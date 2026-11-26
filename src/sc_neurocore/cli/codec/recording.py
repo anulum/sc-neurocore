@@ -13,6 +13,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
+import hashlib
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -20,6 +21,7 @@ from sc_neurocore.spike_codec import describe_codec
 
 from .file import (
     MAX_FRAME_VALUES,
+    _LENGTH,
     CodecFileHeader,
     atomic_codec_output,
     iter_codec_packets,
@@ -136,6 +138,7 @@ def encode_recording(
     backend: str = "auto",
     overwrite: bool = False,
     progress: Progress | None = None,
+    max_output_bytes: int | None = None,
 ) -> EncodedRecording:
     """Encode bounded source windows and publish the complete packet file.
 
@@ -152,6 +155,8 @@ def encode_recording(
     progress
         Optional callback with processed and total input rows, called after
         each window is encoded. Raising abandons the pending destination.
+    max_output_bytes
+        Optional total file limit, including frame lengths, header and digest.
 
     Returns
     -------
@@ -160,6 +165,11 @@ def encode_recording(
     """
     from .routes import make_file_encoder
 
+    if max_output_bytes is not None and (
+        type(max_output_bytes) is not int or max_output_bytes <= 0
+    ):
+        raise ValueError("recording output limit must be a positive integer")
+    packet_overhead = _LENGTH.size + hashlib.sha256().digest_size
     with open_recording_source(source, options) as samples:
         header = recording_header(source, samples, options)
         encoder = make_file_encoder(header, backend)
@@ -168,6 +178,11 @@ def encode_recording(
             processed = 0
             for window in samples.windows(header.frame_sizes()):
                 packet = encoder.encode(window)
+                if (
+                    max_output_bytes is not None
+                    and stream.tell() + len(packet) + packet_overhead > max_output_bytes
+                ):
+                    raise ValueError("encoded recording exceeds its configured size limit")
                 processed += window.shape[0]
                 if progress is not None:
                     progress(processed, header.rows)
@@ -179,6 +194,8 @@ def encode_recording(
         ):
             digest = write_codec_file(stream, header, packets())
             size = stream.tell()
+            if max_output_bytes is not None and size > max_output_bytes:
+                raise ValueError("encoded recording exceeds its configured size limit")
     return EncodedRecording(header, encoder.backend, encoder.native_scope, size, digest)
 
 

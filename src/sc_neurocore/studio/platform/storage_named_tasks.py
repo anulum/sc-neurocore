@@ -20,6 +20,12 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from sc_neurocore.studio.platform.jobs_models import StudioJobRefused
+from sc_neurocore.studio.recording_request import (
+    RECORDING_NAMED_TASK,
+    RECORDING_SUBMIT_ROUTE,
+    RECORDING_TASK_PATH,
+    RecordingTask,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -63,6 +69,17 @@ class NamedStudioTask:
         Both the isolated API facade and authority apply this registered
         contract. Existing service-task payload contracts remain unchanged.
         """
+        if self.name == RECORDING_NAMED_TASK:
+            recording = RecordingTask.model_validate(dict(payload))
+            if (
+                authorized_route != RECORDING_SUBMIT_ROUTE
+                or not isinstance(admission, Mapping)
+                or admission.get("recording_action") != recording.request.action
+                or admission.get("recording_max_bytes") != recording.max_bytes
+                or recording.request.source.size > recording.max_bytes
+            ):
+                raise StudioJobRefused("recording action and size must match storage admission")
+            return
         if self.name == "graph.run":
             if (
                 set(payload) != {"graph_sha256", "request_sha256"}
@@ -110,6 +127,14 @@ class NamedStudioTask:
 
 
 _TASKS = (
+    NamedStudioTask(
+        RECORDING_NAMED_TASK,
+        "analysis",
+        "",
+        RECORDING_TASK_PATH,
+        (RECORDING_SUBMIT_ROUTE,),
+        requester_owned=True,
+    ),
     NamedStudioTask(
         "graph.run",
         "analysis",

@@ -49,6 +49,7 @@ class StorageRecordRequest(BaseModel):
             "/api/fits/jobs/{job_id}",
             "/api/candidates/jobs/{job_id}",
             "/api/graph/jobs/{job_id}",
+            "/api/recordings/jobs/{job_id}",
         ]
         | None
     ) = Field(default=None, exclude_if=lambda route: route is None)

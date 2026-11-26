@@ -81,3 +81,37 @@ For measured comparisons and their evidence limits, see
 
 User manual: [SNN Studio](../studio/manual/index.md).
 Technical overview: [Studio Guide](https://anulum.github.io/sc-neurocore/studio/)
+
+## Recordings in standalone Studio
+
+Open **Recordings** in the standalone web workbench or desktop application.
+Choose a NumPy array, PCM16 WAV, sorted event CSV, legacy BCI RLE, or an
+existing `.sc-codec` file. **Inspect** shows the sample count, channels and
+sample rate. Select **Legacy BCI RLE** explicitly for a legacy recording.
+For event CSV and legacy BCI RLE, supply the original sample and channel counts. The event CSV header is `sample,channel` and its
+zero-based coordinates are sorted and unique.
+
+Choose a codec family, variant and backend for the source. When a NumPy
+file represents binary spikes, mark it as a **Binary spike raster**. Check
+the fidelity shown for the selected variant before compressing. Use
+**Cancel** to stop the upload or request cancellation of an active job.
+
+A successful compression shows file sizes, measured encode and decode
+times, the backend used and a bounded preview. **Download verified
+recording** saves the framed file. To reopen it in a later session, choose
+that file and select **Verify** or **Export decoded arrays**. Export
+produces a NumPy `.npz` archive with the fields recovered by that variant.
+The receiver verifies every packet and the final file digest before
+making a download available.
+
+### Recording storage limits
+
+Set `SC_NEUROCORE_STUDIO_RECORDING_MAX_BYTES` to configure the separate
+recording limit. The default is 268435456 bytes (256 MiB). In isolated
+storage, set the same value in the API and storage authority processes.
+An operator can stage four uploads with a combined declaration up to
+twice the recording limit. Abandoned uploads expire in 15 minutes.
+Compression and export enforce the recording byte limit.
+
+See the [Python and Rust recording benchmarks](../benchmarks/BENCHMARKS.md#recording-codec-command-line-benchmarks)
+for timings across all codec variants, hardware details and reproduction steps.

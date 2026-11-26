@@ -9,6 +9,7 @@
 """Receive declared storage content within an independent API byte budget."""
 
 import hashlib
+from collections.abc import Iterator
 import socket
 
 from sc_neurocore.studio.platform.jobs_models import StudioJobArtifactRefused
@@ -55,13 +56,35 @@ def receive_artifact_chunks(
     PermissionError, TimeoutError, EOFError, OSError
         Peer verification or transfer fails.
     """
+    return b"".join(
+        stream_artifact_chunks(
+            channel,
+            artifact,
+            expected_service_uid=expected_service_uid,
+            frame_max_bytes=frame_max_bytes,
+            max_artifact_bytes=max_artifact_bytes,
+            deadline=deadline,
+        )
+    )
+
+
+def stream_artifact_chunks(
+    channel: socket.socket,
+    artifact: FinishArtifact,
+    *,
+    expected_service_uid: int,
+    frame_max_bytes: int,
+    max_artifact_bytes: int,
+    deadline: float,
+) -> Iterator[bytes]:
+    """Yield bounded frames and refuse an incomplete or differently sealed file."""
     if type(frame_max_bytes) is not int or not 0 < frame_max_bytes <= 0xFFFFFFFF:
         raise ValueError("invalid artifact frame limit")
     if type(max_artifact_bytes) is not int or max_artifact_bytes <= 0:
         raise ValueError("invalid artifact content limit")
     if artifact.size_bytes > max_artifact_bytes:
         raise StudioJobArtifactRefused("Studio job artifact exceeds the configured byte limit.")
-    chunks: list[bytes] = []
+    digest = hashlib.sha256()
     remaining = artifact.size_bytes
     while remaining:
         chunk = read_verified_frame(
@@ -72,9 +95,8 @@ def receive_artifact_chunks(
         )
         if len(chunk) != min(frame_max_bytes, remaining):
             raise StudioJobArtifactRefused("Studio job artifact chunk size differs.")
-        chunks.append(chunk)
         remaining -= len(chunk)
-    payload = b"".join(chunks)
-    if hashlib.sha256(payload).hexdigest() != artifact.sha256:
+        digest.update(chunk)
+        yield chunk
+    if digest.hexdigest() != artifact.sha256:
         raise StudioJobArtifactRefused("Studio job artifact integrity check failed.")
-    return payload

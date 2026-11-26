@@ -27,10 +27,16 @@ from sc_neurocore.studio.platform.jobs_models import (
     StudioJobStatusSnapshot,
     StudioProcessJobPayload,
 )
+from sc_neurocore.studio.platform.recording_artifact import RecordingArtifact
+from sc_neurocore.studio.platform.recording_upload_state import RecordingStaging
 
 
 class StudioJobService(Protocol):
     """Job submission, observation, control and custody used by the API."""
+
+    @property
+    def recording_staging(self) -> RecordingStaging:
+        """Return the active recording upload authority."""
 
     @property
     def max_seed_file_bytes(self) -> int:
@@ -84,6 +90,9 @@ class StudioJobService(Protocol):
 
     def cancel(self, job_id: str) -> StudioJobRecord:
         """Request cooperative cancellation for one job."""
+
+    def read_recording_artifact(self, job_id: str, actor: str) -> RecordingArtifact:
+        """Return an actor-owned artifact verified under the recording ceiling."""
 
     def read_artifact(self, job_id: str, relative_path: str) -> StudioJobArtifactPayload:
         """Read and verify one declared artefact."""

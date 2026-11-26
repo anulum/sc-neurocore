@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import math
 import time
+from dataclasses import replace
 from collections.abc import Mapping
 
 from pydantic import TypeAdapter, ValidationError
@@ -46,6 +47,16 @@ from sc_neurocore.studio.platform.storage_query_client import QueryReader
 from sc_neurocore.studio.platform.storage_record_client import read_storage_record
 from sc_neurocore.studio.platform.storage_record_protocol import StorageRecordRequest
 from sc_neurocore.studio.platform.storage_requester import Delegation, current_delegation
+
+from sc_neurocore.studio.platform.recording_artifact import (
+    RecordingArtifact,
+    recording_artifact_for,
+)
+from sc_neurocore.studio.platform.storage_recording_artifact_client import (
+    download_recording_from_storage,
+)
+from sc_neurocore.studio.recording_request import RECORDING_ARTIFACT_ROUTE, RECORDING_TASK_PATH
+from sc_neurocore.studio.platform.storage_recording_client import IsolatedRecordingUploads
 
 _ARTIFACT_ROUTE: TypeAdapter[ArtifactRoute] = TypeAdapter(ArtifactRoute)
 
@@ -74,6 +85,13 @@ class IsolatedJobManager:
         self._allowed_kinds = allowed_kinds
         self._default_timeout_seconds = default_timeout_seconds
         self._threads = GenerationThreads(runtime)
+        self._recordings = IsolatedRecordingUploads(
+            runtime.connect,
+            workspace=configuration.workspace,
+            service_uid=runtime.storage_uid,
+            frame_max_bytes=runtime.frame_max_bytes,
+            timeout_seconds=runtime.transfer_timeout_seconds,
+        )
         self._reader = QueryReader(
             runtime.connect,
             workspace=configuration.workspace,
@@ -85,6 +103,11 @@ class IsolatedJobManager:
 
     def _deadline(self) -> float:
         return time.monotonic() + self._runtime.transfer_timeout_seconds
+
+    @property
+    def recording_staging(self) -> IsolatedRecordingUploads:
+        """Delegate staging to the isolated storage authority."""
+        return self._recordings
 
     @property
     def max_seed_file_bytes(self) -> int:
@@ -110,9 +133,10 @@ class IsolatedJobManager:
         """Admit a named process job and supervise its launched worker here."""
         if kind not in self._allowed_kinds:
             raise StudioJobRefused(f"Studio job kind '{kind}' is not allowed.")
+        delegation = _delegation()
         job = submit_named(
             self._configuration,
-            _delegation(),
+            delegation,
             kind=kind,
             owner=owner,
             request_id=request_id,
@@ -131,6 +155,8 @@ class IsolatedJobManager:
         )
         record = self.record(job.job_id)
         if record.status == "pending":
+            if task_path == RECORDING_TASK_PATH:
+                job = replace(job, recording_requester=delegation.requester)
             self._threads.start(job)
         return record
 
@@ -178,6 +204,14 @@ class IsolatedJobManager:
                     "/api/graph/jobs/{job_id}",
                     "/api/graph/jobs/{job_id}/cancel",
                     "/api/graph/jobs/{job_id}/result",
+                }
+                else "/api/recordings/jobs/{job_id}"
+                if _delegation().route
+                in {
+                    "/api/recordings/jobs",
+                    "/api/recordings/jobs/{job_id}",
+                    "/api/recordings/jobs/{job_id}/cancel",
+                    "/api/recordings/jobs/{job_id}/artifact",
                 }
                 else None
             ),
@@ -267,6 +301,7 @@ class IsolatedJobManager:
             "/api/candidates/jobs/{job_id}/cancel",
             "/api/graph/jobs/{job_id}/cancel",
             "/api/fits/jobs/{job_id}/cancel",
+            "/api/recordings/jobs/{job_id}/cancel",
             "/api/studio/jobs/{job_id}/cancel",
         }
         try:
@@ -285,6 +320,8 @@ class IsolatedJobManager:
                         if _delegation().route == "/api/candidates/jobs/{job_id}/cancel"
                         else "/api/graph/jobs/{job_id}/cancel"
                         if _delegation().route == "/api/graph/jobs/{job_id}/cancel"
+                        else "/api/recordings/jobs/{job_id}/cancel"
+                        if _delegation().route == "/api/recordings/jobs/{job_id}/cancel"
                         else None
                     ),
                 ),
@@ -306,6 +343,20 @@ class IsolatedJobManager:
             if signal_worker and events is not None:
                 events[0].set()
         return record
+
+    def read_recording_artifact(self, job_id: str, actor: str) -> RecordingArtifact:
+        """Read an owned verified result without materializing a full recording in RAM."""
+        delegation = _delegation()
+        if (
+            delegation.requester is None
+            or delegation.requester.principal_id != actor
+            or (delegation.method, delegation.route) != ("GET", RECORDING_ARTIFACT_ROUTE)
+        ):
+            raise PermissionError("recording download requires an authorized actor")
+        artifact = recording_artifact_for(self.record(job_id), actor)
+        return download_recording_from_storage(
+            self._runtime, job_id, artifact, delegation.requester
+        )
 
     def read_artifact(self, job_id: str, relative_path: str) -> StudioJobArtifactPayload:
         """Read one sealed artefact through the route the request was authorised for."""

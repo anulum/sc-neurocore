@@ -35,6 +35,10 @@ from sc_neurocore.studio.platform.evidence_limits import (
 from sc_neurocore.studio.platform.jobs import (
     DEFAULT_STUDIO_JOB_MAX_ARTIFACT_BYTES as DEFAULT_STUDIO_JOB_MAX_ARTIFACT_BYTES,
 )
+from sc_neurocore.studio.platform.recording_limits import (
+    RecordingLimits,
+    recording_limits_from_environment,
+)
 from sc_neurocore.studio.platform.storage_configuration import (
     StorageBoundaryConfiguration,
     parse_storage_boundary,
@@ -131,6 +135,7 @@ class StudioRuntimeSettings:
     audit_log_path: str | None = None
     audit_rotation_bytes: int | None = None
     audit_retained_files: int = DEFAULT_STUDIO_AUDIT_RETAINED_FILES
+    recording_limits: RecordingLimits = field(default_factory=RecordingLimits)
     storage_mode: StudioStorageMode = "embedded"
     storage_boundary: StorageBoundaryConfiguration | None = None
     storage_launcher: LauncherClientSettings | None = None
@@ -484,6 +489,7 @@ def build_default_studio_runtime_settings(
         job_root_path=job_root_path,
         job_default_timeout_seconds=job_default_timeout_seconds,
         job_max_artifact_bytes=job_max_artifact_bytes,
+        recording_limits=recording_limits_from_environment(env),
         eda_process_cpu_seconds=eda_process_cpu_seconds,
         eda_process_memory_bytes=eda_process_memory_bytes,
         max_sync_analysis_steps_per_simulation=max_sync_analysis_steps_per_simulation,

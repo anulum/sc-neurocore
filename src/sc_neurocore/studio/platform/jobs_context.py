@@ -125,6 +125,34 @@ class StudioJobContext:
         self._artifacts.append(artifact)
         return artifact
 
+    def recording_output_path(self, relative_path: str) -> Path:
+        """Return a confined output path for an authority-selected recording name."""
+        return self._artifact_path(relative_path)
+
+    def publish_recording_output(self, relative_path: str, *, max_bytes: int) -> StudioJobArtifact:
+        """Register a bounded file without loading a recording into memory."""
+        target = self.recording_output_path(relative_path)
+        with target.open("rb") as handle:
+            size = target.stat().st_size
+            if size <= 0 or size > max_bytes:
+                raise StudioJobRefused("Recording result exceeds its configured size limit.")
+            digest = hashlib.file_digest(handle, "sha256").hexdigest()
+        artifact = StudioJobArtifact(relative_path=relative_path, size_bytes=size, sha256=digest)
+        self._artifacts.append(artifact)
+        return artifact
+
+    def recording_seed_path(self, relative_path: str, *, max_bytes: int) -> Path:
+        """Find an authority-staged file in the worker's private input directory."""
+        target = _resolve_confined_nested_child(
+            root=self._work_dir,
+            subdirectory=STUDIO_SEED_INPUT_DIR,
+            relative_path=relative_path,
+            error_message="Studio recording input escapes its seed directory.",
+        )
+        if not target.is_file() or not 0 < target.stat().st_size <= max_bytes:
+            raise StudioJobRefused("Recording source is unavailable or exceeds its limit.")
+        return target
+
     def read_seed_input(self, relative_path: str) -> bytes:
         """Read one confined, size-bounded submission seed payload."""
         target_path = _resolve_confined_nested_child(

@@ -42,6 +42,7 @@ import StatusBar from "./components/StatusBar";
 import CompilerInspector from "./components/CompilerInspector";
 import SynthesisDashboard from "./components/SynthesisDashboard";
 import TrainingMonitor from "./components/TrainingMonitor";
+import RecordingsPanel from "./components/RecordingsPanel";
 import NetworkCanvas from "./components/NetworkCanvas";
 import OnboardingOverlay, { STUDIO_TITLE_ID } from "./components/OnboardingOverlay";
 import CapabilityStrip from "./components/CapabilityStrip";
@@ -99,6 +100,7 @@ export default function App() {
   const [textPrompt, setTextPrompt] = useState<TextPromptRequest | null>(null);
   const [textPromptKey, setTextPromptKey] = useState(0);
   const [hardwareCatalogueOpen, setHardwareCatalogueOpen] = useState(false);
+  const [recordingsOpen, setRecordingsOpen] = useState(false);
   const evidenceSession = useEvidenceCartSession();
   const s = useStudioStore();
   const { loadCapabilities, loadAuditStatus, loadAuthSession, loadOperatorStatus, loadPresets } = s;
@@ -110,6 +112,7 @@ export default function App() {
   const paramKeys = Object.keys(s.sourceMode === "model" ? s.modelParams : s.odeParams);
   const pattern = s.result?.pattern;
   const panelState = (panelKey: PanelKey) => panelCapabilityState(s.capabilities, panelKey);
+  const standaloneRecordings = window.self === window.top;
   const activePanelState = panelState(s.activeTab);
   const panelUnavailable = (panelKey: PanelKey) => !panelState(panelKey).available;
   const analysisKind: AnalysisJobKind = s.activeTab === "bifurcation" ? "bifurcation" : s.activeTab === "heatmap" ? "heatmap" : s.activeTab === "sensitivity" ? "sensitivity" : "fi_curve";
@@ -545,8 +548,12 @@ export default function App() {
           active={s.activeTab}
           availability={(view) => ({ available: !panelUnavailable(view), message: panelState(view).message })}
           groups={viewTabGroups({ sourceMode: s.sourceMode, hasPhase, hasIsi: hasISI })}
-          onSelect={activatePanel}
+          onSelect={(view) => { setRecordingsOpen(false); activatePanel(view); }}
         />
+        {standaloneRecordings && (
+          <button type="button" aria-pressed={recordingsOpen}
+            onClick={() => { setRecordingsOpen(open => !open); }}>Recordings</button>
+        )}
       </header>
 
       {s.capabilitiesError !== null && (
@@ -839,9 +846,11 @@ export default function App() {
           <ParameterSliders />
         </div>
 
-        <main className="right-panel" id={VIEW_PANEL_ID} role="tabpanel"
-          aria-labelledby={viewTabId(s.activeTab)} tabIndex={-1}>
-          {!activePanelState.available ? (
+        <main className="right-panel" id={VIEW_PANEL_ID} role={recordingsOpen ? "region" : "tabpanel"}
+          aria-labelledby={recordingsOpen ? "recordings-heading" : viewTabId(s.activeTab)} tabIndex={-1}>
+          {recordingsOpen ? (
+            <RecordingsPanel />
+          ) : !activePanelState.available ? (
             <CapabilityUnavailable state={activePanelState} />
           ) : s.activeTab === "canvas" ? (
             <NetworkCanvas />

@@ -19,7 +19,9 @@ from sc_neurocore.studio.platform.jobs_admission_replay import StorageAdmissionR
 from sc_neurocore.studio.platform.storage_event_admission import compact_event_admission
 from sc_neurocore.studio.platform.training_config_storage import EVENT_DATA_MAX_BYTES
 from sc_neurocore.studio.platform.policy_models import Principal
+from sc_neurocore.studio.platform.recording_limits import RECORDING_SUFFIX
 from sc_neurocore.studio.platform.storage_seed_files import ReceivedStorageSeedFile
+from sc_neurocore.studio.recording_request import RECORDING_NAMED_TASK, RecordingTask
 from sc_neurocore.studio.platform.storage_named_tasks import (
     NamedStudioTask,
     resolve_named_studio_task,
@@ -173,6 +175,12 @@ def derive_storage_admission_replay(
         raise ValueError("storage admission seeds exceed entry limit")
     if any(not isinstance(name, str) or not name or not name.isprintable() for name in seed_inputs):
         raise ValueError("invalid storage admission seed name")
+    recording = (
+        RecordingTask.model_validate(original_payload)
+        if task.name == RECORDING_NAMED_TASK
+        else None
+    )
+    seed_limit = max_seed_bytes if recording is None else recording.max_bytes
     seeds: list[dict[str, object]] = []
     total = 0
     for name, data in sorted(seed_inputs.items()):
@@ -182,7 +190,7 @@ def derive_storage_admission_replay(
         elif isinstance(data, ReceivedStorageSeedFile):
             if data.name != name or type(data.size) is not int or data.size < 0:
                 raise ValueError("storage admission staged seed identity is invalid")
-            if total + data.size > max_seed_bytes:
+            if total + data.size > seed_limit:
                 raise ValueError("storage admission seeds exceed aggregate limit")
             digest = hashlib.sha256()
             size = 0
@@ -191,7 +199,7 @@ def derive_storage_admission_replay(
                 if not isinstance(chunk, bytes):
                     raise ValueError("storage admission staged seed is not binary")
                 size += len(chunk)
-                if total + size > max_seed_bytes:
+                if total + size > seed_limit:
                     raise ValueError("storage admission seeds exceed aggregate limit")
                 digest.update(chunk)
             data.stream.seek(0)
@@ -201,9 +209,19 @@ def derive_storage_admission_replay(
         else:
             raise ValueError("storage admission seed must contain received bytes")
         total += size
-        if total > max_seed_bytes:
+        if total > seed_limit:
             raise ValueError("storage admission seeds exceed aggregate limit")
         seeds.append({"name": name, "size": size, "sha256": seed_sha256})
+    if recording is not None:
+        declaration = recording.request.source
+        declared_seed = {
+            "name": f"recording{RECORDING_SUFFIX[declaration.kind]}",
+            "size": declaration.size,
+            "sha256": declaration.sha256,
+        }
+        if seeds and seeds != [declared_seed]:
+            raise ValueError("staged recording identity does not match its declaration")
+        seeds = [declared_seed]
     roles = requester.roles
     if not requester.principal_id or any(
         not isinstance(role, str) or not role or not role.isprintable() for role in roles

@@ -42,6 +42,7 @@ from sc_neurocore.studio.platform.storage_peer import (
     read_verified_frame,
     require_storage_supervisor_identity,
 )
+from sc_neurocore.studio.platform.recording_artifact import recording_job_limit
 from sc_neurocore.studio.platform.storage_view_content import send_view_content, view_content_limit
 
 
@@ -53,7 +54,9 @@ def _requester_owns_cancelled_job(current: StudioJobRecord, request: StorageCanc
     )
     graph = current.kind == "analysis" and current.admission.get("graph_operation") == "simulate"
     laboratory = current.admission.get("laboratory_task") in {"fit", "fit_replay", "cohort"}
+    recording = recording_job_limit(current) is not None
     route_matches = {
+        "/api/recordings/jobs/{job_id}/cancel": recording,
         "/api/candidates/jobs/{job_id}/cancel": candidate,
         "/api/graph/jobs/{job_id}/cancel": graph,
         "/api/fits/jobs/{job_id}/cancel": laboratory,
@@ -61,7 +64,7 @@ def _requester_owns_cancelled_job(current: StudioJobRecord, request: StorageCanc
     route = request.authorized_route
     if route is not None and route in route_matches and not route_matches[route]:
         return False
-    return not (candidate or graph or laboratory) or (
+    return not (candidate or graph or laboratory or recording) or (
         request.requester is not None and current.owner == request.requester.principal_id
     )
 

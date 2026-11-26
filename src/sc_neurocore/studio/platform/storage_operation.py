@@ -14,7 +14,16 @@ import json
 from typing import Literal
 
 StorageOperation = Literal[
-    "record", "admit_named", "supervision", "finish", "query", "cancel", "artifact", "purge"
+    "record",
+    "admit_named",
+    "supervision",
+    "finish",
+    "query",
+    "cancel",
+    "artifact",
+    "purge",
+    "recording",
+    "recording_seed",
 ]
 
 
@@ -50,6 +59,10 @@ def classify_storage_operation(metadata: bytes) -> StorageOperation:
     if not isinstance(parsed, dict):
         raise ValueError("storage operation must be an object")
     version, operation = parsed.get("schema_version"), parsed.get("operation")
+    if version == "studio.storage.recording-seed.v1" and operation == "recording_seed":
+        return "recording_seed"
+    if version == "studio.storage.recording.v1" and operation == "recording":
+        return "recording"
     if version == "studio.storage.record.v3" and operation == "record":
         return "record"
     if (

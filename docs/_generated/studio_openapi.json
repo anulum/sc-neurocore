@@ -3211,6 +3211,137 @@
         "title": "RecordingBody",
         "type": "object"
       },
+      "RecordingRequest": {
+        "additionalProperties": false,
+        "description": "Select a sealed source and the work to run in a supervised process.",
+        "properties": {
+          "action": {
+            "enum": [
+              "inspect",
+              "encode",
+              "verify",
+              "export"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "backend": {
+            "default": "auto",
+            "enum": [
+              "auto",
+              "python",
+              "rust",
+              "gpu"
+            ],
+            "title": "Backend",
+            "type": "string"
+          },
+          "channels": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channels"
+          },
+          "codec": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Codec"
+          },
+          "codec_options": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "maxProperties": 16,
+            "title": "Codec Options",
+            "type": "object"
+          },
+          "frame_rows": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Frame Rows"
+          },
+          "rows": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rows"
+          },
+          "sample_rate_hz": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sample Rate Hz"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceDeclaration"
+          },
+          "upload_id": {
+            "pattern": "^[0-9a-f]{48}$",
+            "title": "Upload Id",
+            "type": "string"
+          },
+          "variant": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variant"
+          }
+        },
+        "required": [
+          "upload_id",
+          "source",
+          "action"
+        ],
+        "title": "RecordingRequest",
+        "type": "object"
+      },
       "ReplayRequest": {
         "additionalProperties": false,
         "description": "An exported fit result.",
@@ -3553,6 +3684,40 @@
           "equations"
         ],
         "title": "SimulateRequest",
+        "type": "object"
+      },
+      "SourceDeclaration": {
+        "additionalProperties": false,
+        "description": "Length, digest and format supplied by the operator.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "npy",
+              "wav",
+              "csv",
+              "legacy-rle",
+              "sc-codec"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Sha256",
+            "type": "string"
+          },
+          "size": {
+            "exclusiveMinimum": 0.0,
+            "title": "Size",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "size",
+          "sha256"
+        ],
+        "title": "SourceDeclaration",
         "type": "object"
       },
       "StudioAuditQuarantineArchivePurgeRequest": {
@@ -8547,6 +8712,377 @@
           }
         },
         "summary": "Api Project Comment"
+      }
+    },
+    "/api/recordings/catalogue": {
+      "get": {
+        "description": "Return installed routes and active upload bounds.",
+        "operationId": "recording_catalogue_api_recordings_catalogue_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Recording Catalogue Api Recordings Catalogue Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Recording Catalogue"
+      }
+    },
+    "/api/recordings/jobs": {
+      "post": {
+        "description": "Submit a digest-bound source by reference to the actual process supervisor.",
+        "operationId": "submit_recording_job_api_recordings_jobs_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "pattern": "^[!-~]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Submit Recording Job Api Recordings Jobs Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Submit Recording Job"
+      }
+    },
+    "/api/recordings/jobs/{job_id}": {
+      "get": {
+        "description": "Return the owned job's true status and verified result receipt.",
+        "operationId": "recording_job_status_api_recordings_jobs__job_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Recording Job Status Api Recordings Jobs  Job Id  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Recording Job Status"
+      }
+    },
+    "/api/recordings/jobs/{job_id}/artifact": {
+      "get": {
+        "description": "Stream the actor's complete artifact after verifying its manifest and bytes.",
+        "operationId": "download_recording_api_recordings_jobs__job_id__artifact_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download Recording"
+      }
+    },
+    "/api/recordings/jobs/{job_id}/cancel": {
+      "post": {
+        "description": "Ask the worker supervisor to cancel this owned recording.",
+        "operationId": "cancel_recording_job_api_recordings_jobs__job_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Cancel Recording Job Api Recordings Jobs  Job Id  Cancel Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel Recording Job"
+      }
+    },
+    "/api/recordings/uploads": {
+      "post": {
+        "description": "Reserve an upload for the operator's declared bytes and digest.",
+        "operationId": "open_upload_api_recordings_uploads_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SourceDeclaration"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Open Upload Api Recordings Uploads Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Open Upload"
+      }
+    },
+    "/api/recordings/uploads/{upload_id}": {
+      "delete": {
+        "description": "Release staging after cancellation or successful admission.",
+        "operationId": "discard_upload_api_recordings_uploads__upload_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "upload_id",
+            "required": true,
+            "schema": {
+              "title": "Upload Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Discard Upload"
+      },
+      "put": {
+        "description": "Commit one bounded body or acknowledge an exact retry.",
+        "operationId": "append_upload_api_recordings_uploads__upload_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "upload_id",
+            "required": true,
+            "schema": {
+              "title": "Upload Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Append Upload Api Recordings Uploads  Upload Id  Put",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Append Upload"
+      }
+    },
+    "/api/recordings/uploads/{upload_id}/seal": {
+      "post": {
+        "description": "Authorize a source only after its full size and digest match.",
+        "operationId": "seal_upload_api_recordings_uploads__upload_id__seal_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "upload_id",
+            "required": true,
+            "schema": {
+              "title": "Upload Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Seal Upload Api Recordings Uploads  Upload Id  Seal Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Seal Upload"
       }
     },
     "/api/sensitivity": {

@@ -18,6 +18,7 @@ its own beyond the values the service configured.
 from __future__ import annotations
 
 from collections.abc import Callable
+from contextlib import ExitStack
 from dataclasses import dataclass
 import socket
 from typing import cast
@@ -47,6 +48,11 @@ from sc_neurocore.studio.platform.storage_supervision import serve_supervision
 
 NamedAdmissionHandler = Callable[[PreparedNamedAdmission], StudioJobSubmission | StudioJobQueueFull]
 
+from sc_neurocore.studio.platform.recording_uploads import RecordingUploads
+from sc_neurocore.studio.platform.storage_recording_endpoint import serve_recording_stage
+from sc_neurocore.studio.platform.storage_recording_seed import serve_recording_seed
+from sc_neurocore.studio.recording_request import RECORDING_NAMED_TASK, RecordingTask
+
 
 @dataclass(frozen=True, slots=True)
 class StorageServices:
@@ -72,6 +78,7 @@ class StorageServices:
     admit_named: NamedAdmissionHandler | None = None
     authority_dirfd: int | None = None
     max_view_content_bytes: int | None = None
+    recordings: RecordingUploads | None = None
 
 
 def _admit(
@@ -80,44 +87,59 @@ def _admit(
     handler, directory = services.admit_named, services.authority_dirfd
     if handler is None or directory is None:
         raise PermissionError("storage named admission has no custody handler")
-    prepared = prepare_named_admission(
-        channel,
-        gateway=services.gateway,
-        workspace=services.workspace,
-        expected_api_uid=services.api_uid,
-        frame_max_bytes=services.frame_max_bytes,
-        max_metadata_bytes=services.max_metadata_bytes,
-        max_seed_bytes=services.max_seed_bytes,
-        max_seed_entries=services.max_seed_entries,
-        max_manifest_bytes=services.max_manifest_bytes,
-        deadline=deadline,
-        initial_frame=metadata,
-        authority_dirfd=directory,
-    )
-    # Seeds are always staged when an authority directory is supplied.
-    staged = cast(ReceivedStorageSeedFiles, prepared.seed_files)
-    with staged:
-        request = decode_named_admission_request(
-            prepared.request_json, max_metadata_bytes=len(prepared.request_json)
-        )
-        outcome: StudioJobSubmission | StudioJobQueueFull | StudioJobConflict
-        try:
-            outcome = handler(prepared)
-        except StudioJobConflict as conflict:
-            outcome = conflict
-        response = encode_named_admission_response(
-            request=request,
-            replay=prepared.replay,
-            outcome=outcome,
-            max_bytes=services.frame_max_bytes,
-        )
-        write_verified_frame(
+    with ExitStack() as resources:
+        prepared = prepare_named_admission(
             channel,
-            response,
-            expected_uid=services.api_uid,
-            max_bytes=services.frame_max_bytes,
+            gateway=services.gateway,
+            workspace=services.workspace,
+            expected_api_uid=services.api_uid,
+            frame_max_bytes=services.frame_max_bytes,
+            max_metadata_bytes=services.max_metadata_bytes,
+            max_seed_bytes=services.max_seed_bytes,
+            max_seed_entries=services.max_seed_entries,
+            max_manifest_bytes=services.max_manifest_bytes,
             deadline=deadline,
+            initial_frame=metadata,
+            authority_dirfd=directory,
+            recording_authority=services.recordings,
+            admission_resources=resources,
         )
+        # Seeds are always staged when an authority directory is supplied.
+        staged = cast(ReceivedStorageSeedFiles, prepared.seed_files)
+        with staged:
+            request = decode_named_admission_request(
+                prepared.request_json, max_metadata_bytes=len(prepared.request_json)
+            )
+            outcome: StudioJobSubmission | StudioJobQueueFull | StudioJobConflict
+            try:
+                outcome = handler(prepared)
+            except StudioJobConflict as conflict:
+                outcome = conflict
+            if (
+                services.recordings is not None
+                and prepared.task.name == RECORDING_NAMED_TASK
+                and isinstance(outcome, StudioJobSubmission)
+                and outcome.record.status == "pending"
+            ):
+                recording = RecordingTask.model_validate(request.payload)
+                services.recordings.pin(
+                    prepared.requester.principal_id,
+                    recording.request.upload_id,
+                    outcome.record.job_id,
+                )
+            response = encode_named_admission_response(
+                request=request,
+                replay=prepared.replay,
+                outcome=outcome,
+                max_bytes=services.frame_max_bytes,
+            )
+            write_verified_frame(
+                channel,
+                response,
+                expected_uid=services.api_uid,
+                max_bytes=services.frame_max_bytes,
+                deadline=deadline,
+            )
 
 
 def serve_operation(
@@ -148,7 +170,34 @@ def serve_operation(
     """
     operation = classify_storage_operation(metadata)
     uid = services.api_uid
-    if operation == "record":
+    if operation == "recording":
+        if services.recordings is None:
+            raise PermissionError("storage recording authority is unavailable")
+        serve_recording_stage(
+            channel,
+            metadata,
+            uploads=services.recordings,
+            gateway=services.gateway,
+            workspace=services.workspace,
+            expected_api_uid=uid,
+            frame_max_bytes=services.frame_max_bytes,
+            deadline=deadline,
+        )
+    elif operation == "recording_seed":
+        if services.recordings is None:
+            raise PermissionError("storage recording authority is unavailable")
+        serve_recording_seed(
+            channel,
+            metadata,
+            uploads=services.recordings,
+            ledger=services.ledger,
+            gateway=services.gateway,
+            workspace=services.workspace,
+            expected_api_uid=uid,
+            frame_max_bytes=services.frame_max_bytes,
+            deadline=deadline,
+        )
+    elif operation == "record":
         serve_record_read(
             channel,
             ledger=services.ledger,
@@ -168,6 +217,9 @@ def serve_operation(
             frame_max_bytes=services.frame_max_bytes,
             max_artifact_bytes=services.max_artifact_bytes,
             max_artifact_entries=services.max_artifact_entries,
+            recording_max_bytes=None
+            if services.recordings is None
+            else services.recordings.limits.max_bytes,
             expected_api_uid=uid,
             deadline=deadline,
             initial_frame=metadata,
@@ -202,6 +254,9 @@ def serve_operation(
             workspace=services.workspace,
             max_bytes=services.frame_max_bytes,
             max_artifact_bytes=services.max_artifact_bytes,
+            max_recording_bytes=None
+            if services.recordings is None
+            else services.recordings.limits.max_bytes,
             expected_api_uid=uid,
             deadline=deadline,
             initial_frame=metadata,

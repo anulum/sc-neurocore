@@ -20,7 +20,7 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import cast
 
-from sc_neurocore.studio.platform.jobs import StudioJobContext
+from sc_neurocore.studio.platform.jobs_context import StudioJobContext
 from sc_neurocore.studio.platform.jobs_worker_limits import apply_worker_limits
 from sc_neurocore.studio.platform.jobs_worker_refusals import (
     WORKER_FAILURE_SCHEMA,

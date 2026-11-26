@@ -1428,7 +1428,9 @@ jobs:
             tests/test_studio_storage_query_pages.py \
             tests/test_studio_storage_query_protocol.py \
             tests/test_studio_storage_record.py \
-            tests/test_studio_storage_record_client.py
+            tests/test_studio_storage_record_client.py \
+            tests/test_studio_recordings.py \
+            tests/test_studio_recordings_isolated.py
           python -m coverage combine --keep "$namespace"
           python -m coverage report --show-missing
 
@@ -1463,6 +1465,8 @@ jobs:
             tests/test_studio_training_config_storage.py \
             tests/test_studio_event_manifest_corruption.py \
             tests/test_studio_storage_worker_grant_process.py \
+            tests/test_studio_recordings.py \
+            tests/test_studio_recordings_isolated.py \
             tests/test_studio_worker_limits.py -q \
             --cov --cov-config=tests/studio_jobs.coveragerc \
             --cov-branch --cov-report=term-missing

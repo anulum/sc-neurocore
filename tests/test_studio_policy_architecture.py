@@ -23,19 +23,18 @@ from sc_neurocore.studio.platform import policy_routes
 from sc_neurocore.studio.platform.policy_routes_compute import COMPUTE_ROUTES
 from sc_neurocore.studio.platform.policy_routes_discovery import DISCOVERY_ROUTES
 from sc_neurocore.studio.platform.policy_routes_platform import PLATFORM_ROUTES
+from sc_neurocore.studio.platform.policy_routes_recordings import RECORDING_ROUTES
 from sc_neurocore.studio.platform.policy_routes_workspace import WORKSPACE_ROUTES
 
 
 def _module_path(module: ModuleType) -> Path:
     """Return the concrete source path for a loaded policy module."""
-
     assert module.__file__ is not None
     return Path(module.__file__)
 
 
 def test_historical_facade_reexports_identical_public_objects() -> None:
     """Every historical public import resolves to its single owning object."""
-
     expected = {
         "AuditEvent": policy_models.AuditEvent,
         "AuditExport": policy_models.AuditExport,
@@ -63,7 +62,6 @@ def test_historical_facade_reexports_identical_public_objects() -> None:
 
 def test_historical_pickle_paths_round_trip() -> None:
     """Representative public value objects retain the historical pickle path."""
-
     principal = facade.Principal(
         principal_id="architecture-test",
         roles=frozenset({"studio.viewer"}),
@@ -75,11 +73,11 @@ def test_historical_pickle_paths_round_trip() -> None:
 
 def test_route_catalogues_form_one_duplicate_free_registry() -> None:
     """Cohesive catalogues preserve the complete route set and stable order."""
-
     routes = (
         *PLATFORM_ROUTES,
         *DISCOVERY_ROUTES,
         *COMPUTE_ROUTES,
+        *RECORDING_ROUTES,
         *WORKSPACE_ROUTES,
     )
     signatures = [(method.upper(), path) for method, path, _visibility, _action in routes]
@@ -91,7 +89,6 @@ def test_route_catalogues_form_one_duplicate_free_registry() -> None:
 
 def test_responsibility_modules_remain_bounded() -> None:
     """The split must not collapse back into a monolithic implementation."""
-
     modules = (
         facade,
         policy_audit,
@@ -103,6 +100,7 @@ def test_responsibility_modules_remain_bounded() -> None:
         "policy_routes_compute.py",
         "policy_routes_discovery.py",
         "policy_routes_platform.py",
+        "policy_routes_recordings.py",
         "policy_routes_workspace.py",
     )
     paths = [_module_path(module) for module in modules]
@@ -112,7 +110,6 @@ def test_responsibility_modules_remain_bounded() -> None:
 
 def test_focused_policy_test_modules_remain_bounded() -> None:
     """Focused tests must not be recombined into another test GodFile."""
-
     test_root = Path(__file__).parent
     paths = sorted(test_root.glob("test_studio_policy_*.py"))
     paths.append(test_root / "studio_policy_support.py")
@@ -122,7 +119,6 @@ def test_focused_policy_test_modules_remain_bounded() -> None:
 
 def test_policy_responsibility_graph_is_acyclic() -> None:
     """Implementation modules must not depend back on the historical facade."""
-
     package_root = Path(facade.__file__).parent
     paths = sorted(package_root.glob("policy*.py"))
     module_names = {path.stem for path in paths}

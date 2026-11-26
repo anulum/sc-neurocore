@@ -37,6 +37,7 @@ CancelAuthorizedRoute = Literal[
     "/api/studio/jobs/{job_id}/cancel",
     "/api/candidates/jobs/{job_id}/cancel",
     "/api/graph/jobs/{job_id}/cancel",
+    "/api/recordings/jobs/{job_id}/cancel",
 ]
 
 _RequestId = Annotated[str, Field(pattern=r"^[0-9a-f]{32}$")]

@@ -46,6 +46,7 @@ from sc_neurocore.studio.platform.jobs_models import (
     STUDIO_SEED_INPUT_DIR,
 )
 from sc_neurocore.studio.platform.jobs_paths import _relative_path_candidate
+from sc_neurocore.studio.platform.storage_seed_files import ReceivedStorageSeedFile
 from sc_neurocore.studio.platform.storage_worker_bootstrap import WorkerDescriptor
 
 DIRECTORY_MODE = 0o750
@@ -162,7 +163,37 @@ def canonical_parts(relative_path: str) -> tuple[str, ...]:
     return candidate.parts
 
 
-def _stage_seeds(work: int, seeds: Mapping[str, bytes], *, group: int) -> None:
+def _write_recording_seed(
+    parent: int, name: str, seed: ReceivedStorageSeedFile, *, group: int
+) -> None:
+    """Copy a verified file into the worker seed directory without materializing it."""
+    if name != seed.name:
+        raise ValueError("recording seed name is inconsistent")
+    descriptor = os.open(name, _CREATE, FILE_MODE, dir_fd=parent)
+    try:
+        os.fchown(descriptor, -1, group)
+        os.fchmod(descriptor, FILE_MODE)
+        seed.stream.seek(0)
+        remaining = seed.size
+        while chunk := seed.stream.read(256 * 1024):
+            remaining -= len(chunk)
+            if remaining < 0:
+                raise ValueError("worker recording seed exceeds its declaration")
+            view = memoryview(chunk)
+            while view:
+                count = os.write(descriptor, view)
+                if count <= 0:
+                    raise OSError("worker recording seed write did not progress")
+                view = view[count:]
+        if remaining != 0:
+            raise ValueError("worker recording seed is incomplete")
+    finally:
+        os.close(descriptor)
+
+
+def _stage_seeds(
+    work: int, seeds: Mapping[str, bytes | ReceivedStorageSeedFile], *, group: int
+) -> None:
     if not seeds:
         return
     seed_root = _directory(work, STUDIO_SEED_INPUT_DIR, group=group, mode=DIRECTORY_MODE)
@@ -177,7 +208,10 @@ def _stage_seeds(work: int, seeds: Mapping[str, bytes], *, group: int) -> None:
                     )
                     os.close(parent)
                     parent = child
-                _write(parent, name, bytes(payload), group=group)
+                if isinstance(payload, ReceivedStorageSeedFile):
+                    _write_recording_seed(parent, name, payload, group=group)
+                else:
+                    _write(parent, name, bytes(payload), group=group)
             finally:
                 os.close(parent)
     finally:
@@ -189,7 +223,7 @@ def stage_generation(
     descriptor: WorkerDescriptor,
     *,
     payload: bytes,
-    seeds: Mapping[str, bytes],
+    seeds: Mapping[str, bytes | ReceivedStorageSeedFile],
     group: int,
 ) -> StagedGeneration:
     """Create one generation's inputs and worker directory in the compute spool.

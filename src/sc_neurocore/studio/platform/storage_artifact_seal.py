@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+from collections.abc import Iterable
 from pathlib import Path
 import stat
 from types import TracebackType
@@ -107,8 +108,16 @@ class SealedArtifactWriter:
         PermissionError
             An intermediate directory is not private to this identity.
         """
+        self.seal_stream(relative_path, (payload,), size=len(payload), sha256=sha256)
+
+    def seal_stream(
+        self, relative_path: str, chunks: Iterable[bytes], *, size: int, sha256: str
+    ) -> None:
+        """Atomically seal an exact verified stream from worker custody."""
         *directories, name = relative_path.split("/")
         parents = [self._job]
+        partial: str | None = None
+        parent = self._job
         try:
             for directory in directories:
                 parents.append(_open_directory(directory, parents[-1]))
@@ -121,17 +130,29 @@ class SealedArtifactWriter:
             flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC
             descriptor = os.open(partial, flags, 0o600, dir_fd=parent)
             with os.fdopen(descriptor, "wb") as handle:
-                handle.write(payload)
+                written = 0
+                for chunk in chunks:
+                    written += len(chunk)
+                    if written > size:
+                        raise ValueError("sealed artefact exceeds its declaration")
+                    handle.write(chunk)
+                if written != size:
+                    raise ValueError("sealed artefact differs from its declaration")
                 handle.flush()
                 os.fsync(handle.fileno())
                 os.fchmod(handle.fileno(), 0o400)
             directory_path = Path(f"/proc/self/fd/{parent}")
             if not move_without_replace(directory_path / partial, directory_path / name):
                 os.unlink(partial, dir_fd=parent)
-                if not _matches(name, parent, size=len(payload), sha256=sha256):
+                if not _matches(name, parent, size=size, sha256=sha256):
                     raise FileExistsError("a different artefact already holds this path")
             os.fsync(parent)
         finally:
+            if partial is not None:
+                try:
+                    os.unlink(partial, dir_fd=parent)
+                except FileNotFoundError:
+                    pass
             for descriptor in parents[1:]:
                 os.close(descriptor)
 

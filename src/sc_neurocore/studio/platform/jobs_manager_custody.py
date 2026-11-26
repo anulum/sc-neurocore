@@ -41,6 +41,14 @@ from sc_neurocore.studio.platform.jobs_models import (
     StudioJobPurgeSnapshot,
 )
 
+from sc_neurocore.studio.platform.recording_artifact import (
+    RecordingArtifact,
+    recording_artifact_for,
+    spool_verified_recording,
+)
+from sc_neurocore.studio.platform.recording_limits import RECORDING_CHUNK_BYTES
+from sc_neurocore.studio.platform.jobs_paths import _resolve_confined_child
+
 
 class StudioJobCustody:
     """The durable read surface of a Studio job manager.
@@ -117,6 +125,23 @@ class StudioJobCustody:
     def purge_terminal_record(self: _StudioJobManagerState, job_id: str) -> StudioJobRecord:
         """Delete one terminal job directory and its in-memory state."""
         return _purge_terminal_job(self, job_id)
+
+    def read_recording_artifact(
+        self: _StudioJobManagerState, job_id: str, actor: str
+    ) -> RecordingArtifact:
+        """Spool a verified snapshot of one actor-owned local recording."""
+        artifact = recording_artifact_for(self.record(job_id), actor)
+        path = _resolve_confined_child(
+            root=self._job_work_dir(job_id),
+            relative_path=artifact.relative_path,
+            error_message="Studio recording escapes the job directory.",
+        )
+        with path.open("rb") as handle:
+            return spool_verified_recording(
+                artifact,
+                iter(lambda: handle.read(RECORDING_CHUNK_BYTES), b""),
+                max_bytes=artifact.size_bytes,
+            )
 
     def read_artifact(
         self: _StudioJobManagerState, job_id: str, relative_path: str

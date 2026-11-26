@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 26,
-    "outdated": 129,
+    "current": 27,
+    "outdated": 128,
     "reviewed": 0,
     "unbound": 175
   },
@@ -2603,23 +2603,7 @@
       "name": "bench_verilog_compiler.json"
     },
     {
-      "changed": [
-        "Cargo.lock",
-        "engine/Cargo.toml",
-        "engine/src/codecs/isi/huffman.rs",
-        "engine/src/codecs/waveform_container/mod.rs",
-        "engine/src/codecs/waveform_container/snippets.rs",
-        "engine/src/codecs/waveform_container/wire.rs",
-        "pyproject.toml",
-        "src/sc_neurocore/spike_codec/_predictive_kernels.py",
-        "src/sc_neurocore/spike_codec/_world_model.py",
-        "src/sc_neurocore/spike_codec/catalogue_types.py",
-        "src/sc_neurocore/spike_codec/codec.py",
-        "src/sc_neurocore/spike_codec/entropy.py",
-        "src/sc_neurocore/spike_codec/waveform_codec.py",
-        "src/sc_neurocore/spike_codec/waveform_stream.py"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "codec_cli_backends.json"
     },
     {

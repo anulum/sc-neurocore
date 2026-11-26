@@ -12,9 +12,11 @@ from __future__ import annotations
 
 import math
 import os
+import shutil
 import secrets
 import threading
 from collections.abc import Mapping
+from contextlib import ExitStack
 from pathlib import Path
 
 from sc_neurocore.studio.platform.jobs_failures import job_failure
@@ -38,6 +40,8 @@ from sc_neurocore.studio.platform.jobs_process_protocol import (
     _validate_process_task_path,
 )
 from sc_neurocore.studio.platform.jobs_refusals import job_refusal
+from sc_neurocore.studio.platform.recording_uploads import RecordingUploads
+from sc_neurocore.studio.recording_request import RECORDING_TASK_PATH, RecordingTask
 
 
 def _submit_process_job(
@@ -55,6 +59,7 @@ def _submit_process_job(
     experiment_sha256: str | None = None,
     admission: Mapping[str, object] | None = None,
     training_config: Mapping[str, object] | None = None,
+    recordings: RecordingUploads | None = None,
 ) -> StudioJobRecord:
     """Submit one importable task to an isolated Python process.
 
@@ -67,6 +72,11 @@ def _submit_process_job(
     if not math.isfinite(timeout) or timeout <= 0:
         raise StudioJobRefused("Studio job timeout must be finite and positive.")
     _validate_process_task_path(task_path)
+    recording = None
+    if task_path == RECORDING_TASK_PATH:
+        recording = RecordingTask.model_validate(dict(payload))
+        if recordings is None or recording.max_bytes != recordings.limits.max_bytes or seed_inputs:
+            raise StudioJobRefused("Recording admission does not match the storage configuration.")
     payload_json = _json_payload(payload, "Studio process job payload must be JSON.")
     if training_config is not None:
         if kind != "training":
@@ -79,71 +89,85 @@ def _submit_process_job(
             raise StudioJobRefused(
                 "Training configuration snapshot does not match the process payload."
             )
-    job_id = f"sj_{secrets.token_hex(8)}"
-    # A slot first, for the same reason as the thread path: a refused
-    # submission never reaches the ledger, and a duplicate holds no slot.
-    submission = manager._admission.admit(
-        job_id=job_id,
-        kind=kind,
-        actor=owner,
-        workspace=workspace or manager._default_workspace,
-        request_id=request_id,
-        idempotency_key=idempotency_key,
-        experiment_sha256=experiment_sha256,
-        admission=admission,
-        execution_model="process",
-        training_config=training_config,
-    )
-    if submission.duplicate:
-        return submission.record
-    try:
-        work_dir = _resolve_job_directory(
-            root=manager._root,
+    with ExitStack() as resources:
+        recording_seed = None
+        if recording is not None and recordings is not None:
+            source = recording.request.source.recording()
+            recording_seed = resources.enter_context(
+                recordings.borrow_seed(owner, recording.request.upload_id, source)
+            )
+        job_id = f"sj_{secrets.token_hex(8)}"
+        # A slot first, for the same reason as the thread path: a refused
+        # submission never reaches the ledger, and a duplicate holds no slot.
+        submission = manager._admission.admit(
             job_id=job_id,
-            error_message="Studio job path escapes the job root.",
+            kind=kind,
+            actor=owner,
+            workspace=workspace or manager._default_workspace,
+            request_id=request_id,
+            idempotency_key=idempotency_key,
+            experiment_sha256=experiment_sha256,
+            admission=admission,
+            execution_model="process",
+            training_config=training_config,
         )
-        work_dir.mkdir(parents=True, exist_ok=False)
-        manager._write_seed_inputs(work_dir, seed_inputs, seed_dir=STUDIO_SEED_INPUT_DIR)
-        payload_path = work_dir / ".studio_process_payload.json"
-        result_path = work_dir / ".studio_process_result.json"
-        payload_path.write_text(payload_json, encoding="utf-8")
-        cancel_event = threading.Event()
-        done_event = threading.Event()
-        with manager._lock:
-            manager._done_events[job_id] = done_event
-            manager._cancel_events[job_id] = cancel_event
-        supervisor = threading.Thread(
-            target=manager._run_process_supervised,
-            args=(
+        if submission.duplicate:
+            return submission.record
+        try:
+            work_dir = _resolve_job_directory(
+                root=manager._root,
+                job_id=job_id,
+                error_message="Studio job path escapes the job root.",
+            )
+            work_dir.mkdir(parents=True, exist_ok=False)
+            manager._write_seed_inputs(work_dir, seed_inputs, seed_dir=STUDIO_SEED_INPUT_DIR)
+            if recording_seed is not None:
+                seed_dir = work_dir / STUDIO_SEED_INPUT_DIR
+                seed_dir.mkdir(mode=0o700, exist_ok=True)
+                with (seed_dir / recording_seed.name).open("xb") as target:
+                    shutil.copyfileobj(recording_seed.stream, target, length=256 * 1024)
+            payload_path = work_dir / ".studio_process_payload.json"
+            result_path = work_dir / ".studio_process_result.json"
+            payload_path.write_text(payload_json, encoding="utf-8")
+            cancel_event = threading.Event()
+            done_event = threading.Event()
+            with manager._lock:
+                manager._done_events[job_id] = done_event
+                manager._cancel_events[job_id] = cancel_event
+            supervisor = threading.Thread(
+                target=manager._run_process_supervised,
+                args=(
+                    job_id,
+                    work_dir,
+                    cancel_event,
+                    done_event,
+                    task_path,
+                    payload_path,
+                    result_path,
+                    timeout,
+                ),
+                daemon=True,
+            )
+            supervisor.start()
+        except Exception as exc:
+            # ``Thread.start`` raises an ``Exception`` only before a thread exists,
+            # so no supervisor owns this job and the slot is released here.
+            manager._update(
                 job_id,
-                work_dir,
-                cancel_event,
-                done_event,
-                task_path,
-                payload_path,
-                result_path,
-                timeout,
-            ),
-            daemon=True,
-        )
-        supervisor.start()
-    except Exception as exc:
-        # ``Thread.start`` raises an ``Exception`` only before a thread exists,
-        # so no supervisor owns this job and the slot is released here.
-        manager._update(
-            job_id,
-            status="failed",
-            error=job_failure(
-                exc, fallback="Studio job could not start.", prefix="Studio job could not start: "
-            ),
-            finished_at_utc=manager._timestamp_utc(),
-        )
-        with manager._lock:
-            done = manager._done_events.get(job_id)
-        if done is not None:
-            done.set()
-        raise
-    return submission.record
+                status="failed",
+                error=job_failure(
+                    exc,
+                    fallback="Studio job could not start.",
+                    prefix="Studio job could not start: ",
+                ),
+                finished_at_utc=manager._timestamp_utc(),
+            )
+            with manager._lock:
+                done = manager._done_events.get(job_id)
+            if done is not None:
+                done.set()
+            raise
+        return submission.record
 
 
 def _send_process_control_command(

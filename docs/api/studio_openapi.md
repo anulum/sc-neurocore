@@ -29,6 +29,7 @@ exists in the checkout.
 | --- | --- |
 | System and capabilities | `/api/health`, `/api/studio/capabilities*`, operator status |
 | Jobs | `/api/studio/jobs*` |
+| Recordings and codecs | `/api/recordings*` |
 | Audit and evidence | `/api/studio/audit*`, `/api/studio/evidence/bundle` |
 | Identity | `/api/studio/auth*`, `/api/studio/identity*` |
 | Catalogue and presets | `/api/models*`, `/api/templates*`, `/api/presets*` |

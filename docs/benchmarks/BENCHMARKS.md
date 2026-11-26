@@ -1431,38 +1431,53 @@ base-only and matching native wheels.
 
 ## Recording codec command-line benchmarks
 
-The installed command measured all 18 variants through the same Python
-and Rust codec APIs. Raster cases used the deterministic 1,027-row,
-three-channel LIF recording. Waveform and event cases used the original
-98,689-sample PCM16 mono recording at 19,531 Hz. Packet and decoded hashes
-matched within every comparison.
+The installed command measured all 18 variants with the same recording in
+both backends. Raster variants used a deterministic LIF recording with
+1,027 rows and three channels. Waveform and event variants used a synthetic
+four-channel PCM16 WAV with 48,000 rows at 24 kHz. Each row in the table
+reports the median of five alternating runs per backend. The packet and
+decoded array digests matched in every comparison.
 
-The Linux x86-64 host used an Intel Core i5-11600K, 32 GiB RAM and
-CPython 3.12.16 with NumPy 2.5.4. The task used CPUs 2–5 and four Rayon
-threads. Measurements are medians of five alternating pairs with up to
-4,096 input rows per frame. The timed sections are the codec calls.
-The separate CLI read, file, hash and output publication operations are
-outside the timed sections.
+The Linux x86-64 host was an MSI GS73 Stealth 8RE with an Intel Core i7-8750H,
+kernel 7.0.0-43, CPython 3.12.3 and NumPy 2.5.5. Both backends ran on logical
+CPU 11 with one BLAS, OpenMP and Rayon thread and Cooler Boost enabled.
+The timed sections cover the codec calls. File reads, hashing and output
+publication are outside the measurement.
 
-| Recording codec | Python encode / decode (ms) | Rust encode / decode (ms) | Payload bytes |
-| --- | ---: | ---: | ---: |
-| Address events | 0.160 / 0.219 | 0.032 / 0.009 | 563 |
-| Grouped delta lossless | 0.229 / 0.300 | 0.055 / 0.030 | 277 |
-| ISI lossless | 0.108 / 0.109 | 0.037 / 0.013 | 121 |
-| Lossless waveform stream | 1,596.549 / 1,494.487 | 11.240 / 8.404 | 129,666 |
-| World-model predictive | 26.336 / 24.613 | 20.266 / 22.316 | 136 |
-| Spike events and band power, sample timing | 163.018 / 3.896 | 1.265 / 0.190 | 495 |
-| SSCF framed raster | 0.405 / 1.593 | 0.046 / 0.010 | 678 |
-| WFC2 full | 67.308 / 14.739 | 4.189 / 0.793 | 6,957 |
+| Codec family | Variant | Python encode / decode (ms) | Rust encode / decode (ms) | Payload bytes |
+| --- | --- | ---: | ---: | ---: |
+| `aer` | `lossless` | 0.136 / 0.260 | 0.024 / 0.007 | 563 |
+| `delta` | `lossless` | 0.246 / 0.337 | 0.054 / 0.035 | 277 |
+| `delta` | `lossy` | 0.243 / 0.344 | 0.055 / 0.036 | 277 |
+| `isi` | `lossless` | 0.122 / 0.133 | 0.034 / 0.014 | 121 |
+| `isi` | `lossy` | 0.126 / 0.141 | 0.034 / 0.015 | 121 |
+| `lossless_stream` | `lossless` | 3,034.939 / 2,877.182 | 14.152 / 13.169 | 167,436 |
+| `predictive` | `ema` | 5.432 / 5.808 | 0.176 / 0.038 | 141 |
+| `predictive` | `lfsr` | 6.767 / 6.072 | 0.097 / 0.033 | 129 |
+| `predictive` | `context` | 2.864 / 2.699 | 0.139 / 0.079 | 126 |
+| `predictive` | `world_model` | 26.443 / 24.844 | 21.378 / 19.415 | 136 |
+| `spike_events` | `bin` | 400.798 / 4.019 | 2.700 / 0.124 | 347 |
+| `spike_events` | `sample` | 403.301 / 4.019 | 2.687 / 0.145 | 347 |
+| `streaming` | `lossless` | 0.601 / 2.333 | 0.037 / 0.011 | 678 |
+| `waveform` | `full` | 63.341 / 7.598 | 3.352 / 0.837 | 9,588 |
+| `waveform` | `waveform` | 36.766 / 1.095 | 2.218 / 0.508 | 792 |
+| `waveform` | `spike` | 36.693 / 0.483 | 1.518 / 0.244 | 576 |
+| `waveform` | `lossless` | 3,216.116 / 3,056.437 | 26.198 / 21.743 | 175,927 |
+| `waveform` | `lossless_rice` | 245.532 / 20.171 | 32.392 / 5.523 | 186,179 |
 
-The same run also measured ten raster variants from the equivalent legacy BCI
-RLE bytes. Every variant produced the same packet and decoded hashes as its
-NPY input. The RLE run reader is outside the timed codec calls.
+The ten raster variants were also measured with the equivalent legacy BCI
+RLE input. Packet and decoded digests matched those from the NumPy input.
+Legacy RLE reading is outside the measured codec calls.
+
+Run `sc-neurocore codec benchmark` with `--backend compare`,
+`--repetitions 5` and `--frame-rows 4096` for the selected family and variant.
+For legacy inputs, supply `--legacy-rle` with the original row and channel
+counts. See the [recording codec commands](../guides/spike_codec_cli.md#measure-both-backends)
+for the CLI setup.
 
 [Raw command-line benchmark results](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/codec_cli_backends.json)
-retain all runs and identify the exact wheels, host, inputs and source hashes.
-See the [recording codec commands](../guides/spike_codec_cli.md#measure-both-backends)
-for reproduction.
+retain the per-run times, input and output digests, wheel and source hashes,
+hardware settings and the Rust acceleration scope used for each case.
 
 ## Recorded spike-event streams
 

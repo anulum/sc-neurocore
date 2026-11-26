@@ -37,6 +37,7 @@ from sc_neurocore.studio.platform.storage_artifact_seal import SealedArtifactWri
 from sc_neurocore.studio.platform.storage_finish_chunks import (
     FinishChunkMismatch,
     receive_finish_artifact,
+    stream_finish_artifact,
 )
 from sc_neurocore.studio.platform.storage_finish_protocol import (
     FINISH_SCHEMA_VERSION,
@@ -53,6 +54,8 @@ from sc_neurocore.studio.platform.storage_peer import (
     require_storage_supervisor_identity,
     write_verified_frame,
 )
+
+from sc_neurocore.studio.platform.recording_artifact import recording_job_limit
 
 _Answer = tuple[FinishReply, FinishReason | None]
 
@@ -245,6 +248,7 @@ def serve_finish(
     max_artifact_entries: int,
     deadline: float,
     initial_frame: bytes | None = None,
+    recording_max_bytes: int | None = None,
 ) -> None:
     """Serve one peer-verified finish exchange and write its final answer.
 
@@ -290,16 +294,52 @@ def serve_finish(
         request = decode_finish_request(frame, max_bytes=frame_max_bytes)
         if request.workspace != workspace:
             raise ValueError("storage request does not match configured workspace")
+        recording_limit = None
+        if recording_max_bytes is not None:
+            try:
+                record = ledger.record(request.job_id, workspace=request.workspace)
+            except KeyError:
+                pass
+            else:
+                admitted = recording_job_limit(record)
+                if admitted is not None:
+                    recording_limit = min(admitted, recording_max_bytes)
         validate_finish_manifest(
             request,
             frame_max_bytes=frame_max_bytes,
-            max_artifact_bytes=max_artifact_bytes,
+            max_artifact_bytes=recording_limit or max_artifact_bytes,
             max_artifact_entries=max_artifact_entries,
         )
         wire = {"expected_api_uid": expected_api_uid, "max_bytes": frame_max_bytes}
         answer = decide_finish(ledger, request, supervisor=supervisor)
         _answer(channel, request, answer, deadline=deadline, **wire)
         if answer[0] != "ready":
+            return
+        if recording_limit is not None and request.artifacts:
+            try:
+                with SealedArtifactWriter(ledger.path.parent, request.job_id) as writer:
+                    for artifact in request.artifacts:
+                        writer.seal_stream(
+                            artifact.relative_path,
+                            stream_finish_artifact(
+                                channel,
+                                size_bytes=artifact.size_bytes,
+                                sha256=artifact.sha256,
+                                expected_api_uid=expected_api_uid,
+                                frame_max_bytes=frame_max_bytes,
+                                deadline=deadline,
+                            ),
+                            size=artifact.size_bytes,
+                            sha256=artifact.sha256,
+                        )
+            except FinishChunkMismatch:
+                _answer(channel, request, ("refused", "bytes"), deadline=deadline, **wire)
+                return
+            except FileExistsError:
+                _answer(channel, request, ("refused", "conflict"), deadline=deadline, **wire)
+                return
+            answer = commit_finish(ledger, request, supervisor=supervisor)
+            _answer(channel, request, answer, deadline=deadline, **wire)
             return
         received: list[bytes] = []
         for artifact in request.artifacts:

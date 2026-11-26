@@ -31,6 +31,7 @@ ARTIFACT_SCHEMA_VERSION: Final[Literal["studio.storage.artifact.v2"]] = "studio.
 
 ArtifactRoute = Literal[
     "/api/graph/jobs/{job_id}/result",
+    "/api/recordings/jobs/{job_id}/artifact",
     "/api/candidates/jobs/{job_id}/artifacts/{artifact_path:path}",
     "/api/studio/jobs/{job_id}/artifacts/{artifact_path:path}",
     "/api/studio/training/weight-restore",
@@ -39,6 +40,7 @@ ArtifactRoute = Literal[
 ]
 ARTIFACT_ROUTE_METHODS: Final[dict[str, str]] = {
     "/api/graph/jobs/{job_id}/result": "GET",
+    "/api/recordings/jobs/{job_id}/artifact": "GET",
     "/api/candidates/jobs/{job_id}/artifacts/{artifact_path:path}": "GET",
     "/api/studio/jobs/{job_id}/artifacts/{artifact_path:path}": "GET",
     "/api/studio/training/weight-restore": "POST",

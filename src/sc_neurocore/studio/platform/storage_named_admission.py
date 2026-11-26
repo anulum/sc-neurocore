@@ -11,8 +11,10 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from contextlib import ExitStack
 from dataclasses import dataclass
 import json
+import os
 import socket
 
 from sc_neurocore.studio.platform.jobs_admission_replay import StorageAdmissionReplay
@@ -38,6 +40,9 @@ from sc_neurocore.studio.platform.storage_seed_files import (
     ReceivedStorageSeedFiles,
     receive_storage_seed_files,
 )
+
+from sc_neurocore.studio.platform.recording_uploads import RecordingUploads
+from sc_neurocore.studio.recording_request import RECORDING_NAMED_TASK, RecordingTask
 
 
 @dataclass(frozen=True, slots=True)
@@ -77,6 +82,8 @@ def prepare_named_admission(
     deadline: float,
     initial_frame: bytes | None = None,
     authority_dirfd: int | None = None,
+    recording_authority: RecordingUploads | None = None,
+    admission_resources: ExitStack | None = None,
 ) -> PreparedNamedAdmission:
     """Read and authorize a real connected API request without ledger mutation.
 
@@ -172,7 +179,27 @@ def prepare_named_admission(
         metadata = request.model_dump_json().encode("utf-8")
         received_bytes: dict[str, bytes] = {}
         seed_inputs: Mapping[str, bytes | ReceivedStorageSeedFile]
-        if authority_dirfd is None:
+        if task.name == RECORDING_NAMED_TASK:
+            if recording_authority is None or admission_resources is None or request.seed_manifest:
+                raise PermissionError("recordings require the storage authority's staged input")
+            recording = RecordingTask.model_validate(request.payload)
+            if recording.max_bytes != recording_authority.limits.max_bytes:
+                raise PermissionError("recording limit does not match the authority configuration")
+            source = recording.request.source.recording()
+            borrowed = admission_resources.enter_context(
+                recording_authority.borrow_seed(
+                    requester.principal_id, recording.request.upload_id, source
+                )
+            )
+            with ExitStack() as pending:
+                stream = pending.enter_context(os.fdopen(os.dup(borrowed.stream.fileno()), "rb"))
+                seed = ReceivedStorageSeedFile(
+                    borrowed.name, stream, borrowed.size, borrowed.sha256
+                )
+                staged = ReceivedStorageSeedFiles((seed,))
+                pending.pop_all()
+            seed_inputs = {seed.name: seed}
+        elif authority_dirfd is None:
             received_bytes = receive_storage_seeds(
                 channel,
                 manifest=request.seed_manifest,

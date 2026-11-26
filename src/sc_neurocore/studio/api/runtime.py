@@ -310,6 +310,7 @@ def _build_job_manager(
         default_timeout_seconds=settings.job_default_timeout_seconds,
         max_artifact_bytes=settings.job_max_artifact_bytes,
         configured=configured,
+        recording_limits=settings.recording_limits,
     )
 
 

@@ -10,6 +10,7 @@
 
 import socket
 import hashlib
+from collections.abc import Iterator
 
 from sc_neurocore.studio.platform.storage_peer import read_verified_frame
 
@@ -57,11 +58,37 @@ def receive_finish_artifact(
     PermissionError, TimeoutError, EOFError, OSError
         Verified transfer cannot finish. No content is sealed here.
     """
+    return b"".join(
+        stream_finish_artifact(
+            channel,
+            size_bytes=size_bytes,
+            sha256=sha256,
+            expected_api_uid=expected_api_uid,
+            frame_max_bytes=frame_max_bytes,
+            deadline=deadline,
+        )
+    )
+
+
+def stream_finish_artifact(
+    channel: socket.socket,
+    *,
+    size_bytes: int,
+    sha256: str,
+    expected_api_uid: int,
+    frame_max_bytes: int,
+    deadline: float,
+) -> Iterator[bytes]:
+    """Yield verified frames and validate the digest before exhaustion.
+
+    Callers must keep the incomplete content private until the iterator
+    finishes successfully.
+    """
     if type(size_bytes) is not int or size_bytes < 0:
         raise ValueError("invalid finish artefact size")
     if type(frame_max_bytes) is not int or not 0 < frame_max_bytes <= 0xFFFFFFFF:
         raise ValueError("invalid finish frame limit")
-    chunks: list[bytes] = []
+    digest = hashlib.sha256()
     remaining = size_bytes
     while remaining:
         chunk = read_verified_frame(
@@ -72,9 +99,8 @@ def receive_finish_artifact(
         )
         if len(chunk) != min(frame_max_bytes, remaining):
             raise FinishChunkMismatch("finish artefact chunk has the wrong size")
-        chunks.append(chunk)
+        digest.update(chunk)
         remaining -= len(chunk)
-    payload = b"".join(chunks)
-    if hashlib.sha256(payload).hexdigest() != sha256:
+        yield chunk
+    if digest.hexdigest() != sha256:
         raise FinishChunkMismatch("finish artefact digest does not match")
-    return payload

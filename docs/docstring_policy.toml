@@ -14,7 +14,95 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5228
+expected_file_count = 5250
+
+[[file]]
+path = "src/sc_neurocore/studio/api/recordings.py"
+rationale = "Describe the authenticated recording routes, request fields, and artifact delivery."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/policy_routes.py"
+rationale = "Describe how the registry assembles Studio route policy catalogues."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/policy_routes_recordings.py"
+rationale = "Describe the authenticated catalogue for Studio recording uploads, jobs, and artifacts."
+
+[[file]]
+path = "tests/test_studio_policy_architecture.py"
+rationale = "Verify that Studio route policy catalogues register once and stay within their module bounds."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/recording_artifact.py"
+rationale = "Document recording artifact names, archive contents, and export handling."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/recording_limits.py"
+rationale = "Name the input, archive, and transfer limits that bound recording jobs."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/recording_upload_state.py"
+rationale = "Describe how the service accounts for and closes an admitted recording upload."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/recording_uploads.py"
+rationale = "Document bounded recording upload admission and validation."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/storage_admission_digest.py"
+rationale = "Specify the digest that binds a storage admission to its request."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/storage_artifact_seal.py"
+rationale = "Describe how the storage worker seals and verifies artifact bytes."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/storage_finish_chunks.py"
+rationale = "Document bounded transfers of finished job artifacts."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/storage_listener.py"
+rationale = "Describe the storage service listener and connection ownership."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/storage_named_admission.py"
+rationale = "Describe how the storage service admits named jobs and their inputs."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/storage_recording_artifact_client.py"
+rationale = "Document how the recording client retrieves job artifacts from isolated storage."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/storage_recording_client.py"
+rationale = "Describe recording job admission and upload through the storage client."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/storage_recording_endpoint.py"
+rationale = "Describe isolated storage operations for recording uploads and artifacts."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/storage_recording_protocol.py"
+rationale = "Specify recording-specific request and response frames."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/storage_recording_seed.py"
+rationale = "Describe how the recording job receives its validated storage inputs."
+
+[[file]]
+path = "src/sc_neurocore/studio/recording_job.py"
+rationale = "Describe execution of recording operations and publication of completed results."
+
+[[file]]
+path = "src/sc_neurocore/studio/recording_request.py"
+rationale = "Document recording operation options and the explicit source declaration."
+
+[[file]]
+path = "tests/test_studio_recordings.py"
+rationale = "Exercise recording jobs through the Studio API and verify exported files."
+
+[[file]]
+path = "tests/test_studio_recordings_isolated.py"
+rationale = "Exercise recording transfers, custody, and unauthorized access through isolated storage."
 
 [[file]]
 path = "src/sc_neurocore/cli/codec/recording.py"

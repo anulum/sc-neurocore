@@ -25,6 +25,7 @@ from sc_neurocore.studio.platform.storage_peer import (
     require_storage_supervisor_identity,
 )
 from sc_neurocore.studio.platform.storage_record_protocol import decode_record_request
+from sc_neurocore.studio.platform.recording_artifact import recording_job_limit
 from sc_neurocore.studio.platform.storage_view_content import send_view_content
 
 _ROUTE = "/api/studio/jobs/{job_id}"
@@ -140,6 +141,10 @@ def serve_record_read(
                         request.authorized_route == "/api/fits/jobs/{job_id}"
                         and record.admission.get("laboratory_task")
                         not in {"fit", "fit_replay", "cohort"}
+                    )
+                    or (
+                        request.authorized_route == "/api/recordings/jobs/{job_id}"
+                        and recording_job_limit(record) is None
                     )
                     or (
                         request.authorized_route == "/api/graph/jobs/{job_id}"

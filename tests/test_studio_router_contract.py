@@ -49,6 +49,7 @@ EXPECTED_HTTP_ROUTE_MODULES = frozenset(
         "sc_neurocore.studio.api.host_jobs",
         "sc_neurocore.studio.api.hardware",
         "sc_neurocore.studio.api.presets",
+        "sc_neurocore.studio.api.recordings",
         "sc_neurocore.studio.api.simulation",
         "sc_neurocore.studio.api.synthesis",
         "sc_neurocore.studio.api.system",
@@ -142,9 +143,24 @@ def test_application_routes_are_owned_by_responsibility_modules() -> None:
     root_routes = [route for route in routes if route.path == "/"]
     signatures = [(route.path, tuple(sorted(route.methods or ()))) for route in routes]
 
-    # Pin the total and the six actor-owned graph routes explicitly so a new
-    # endpoint requires deliberate admission to this ownership contract.
-    assert len(backend_routes) == 166
+    # Pin the total and the actor-owned route signatures so a new operation
+    # requires deliberate admission to this ownership contract.
+    assert len(backend_routes) == 175
+    assert {
+        (route.path, tuple(sorted(route.methods or ())))
+        for route in backend_routes
+        if route.endpoint.__module__ == "sc_neurocore.studio.api.recordings"
+    } == {
+        ("/api/recordings/catalogue", ("GET",)),
+        ("/api/recordings/jobs", ("POST",)),
+        ("/api/recordings/jobs/{job_id}", ("GET",)),
+        ("/api/recordings/jobs/{job_id}/artifact", ("GET",)),
+        ("/api/recordings/jobs/{job_id}/cancel", ("POST",)),
+        ("/api/recordings/uploads", ("POST",)),
+        ("/api/recordings/uploads/{upload_id}", ("PUT",)),
+        ("/api/recordings/uploads/{upload_id}", ("DELETE",)),
+        ("/api/recordings/uploads/{upload_id}/seal", ("POST",)),
+    }
     assert {
         (route.path, tuple(sorted(route.methods or ())))
         for route in backend_routes

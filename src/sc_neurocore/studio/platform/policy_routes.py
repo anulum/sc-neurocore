@@ -15,6 +15,7 @@ from sc_neurocore.studio.platform.policy_models import RoutePolicy, RouteVisibil
 from sc_neurocore.studio.platform.policy_routes_compute import COMPUTE_ROUTES
 from sc_neurocore.studio.platform.policy_routes_discovery import DISCOVERY_ROUTES
 from sc_neurocore.studio.platform.policy_routes_platform import PLATFORM_ROUTES
+from sc_neurocore.studio.platform.policy_routes_recordings import RECORDING_ROUTES
 from sc_neurocore.studio.platform.policy_routes_workspace import WORKSPACE_ROUTES
 
 RouteDefinition = tuple[str, str, RouteVisibility, str]
@@ -25,7 +26,6 @@ def _register_routes(
     routes: tuple[RouteDefinition, ...],
 ) -> None:
     """Register a cohesive route-policy catalogue."""
-
     for method, path_template, visibility, audit_action in routes:
         registry.register(
             method,
@@ -36,12 +36,12 @@ def _register_routes(
 
 def build_default_studio_route_policy_registry() -> RoutePolicyRegistry:
     """Build route policies for the current Studio platform API surface."""
-
     registry = RoutePolicyRegistry()
     for routes in (
         PLATFORM_ROUTES,
         DISCOVERY_ROUTES,
         COMPUTE_ROUTES,
+        RECORDING_ROUTES,
         WORKSPACE_ROUTES,
     ):
         _register_routes(registry, routes)

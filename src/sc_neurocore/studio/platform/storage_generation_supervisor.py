@@ -34,7 +34,7 @@ from sc_neurocore.studio.platform.jobs_failures import (
     public_job_error,
 )
 from sc_neurocore.studio.platform.jobs_ledger_supervisor import supervisor_identity
-from sc_neurocore.studio.platform.storage_finish_client import spool_finish_request
+from sc_neurocore.studio.platform.storage_finish_client import FinishPayload, spool_finish_request
 from sc_neurocore.studio.platform.storage_finish_protocol import (
     FINISH_SCHEMA_VERSION,
     FinishOutcome,
@@ -57,8 +57,12 @@ from sc_neurocore.studio.platform.storage_worker_grant import (
     WorkerGrantEndpoint,
 )
 
+from sc_neurocore.studio.platform.storage_recording_seed import pull_recording_seed
+from sc_neurocore.studio.platform.storage_seed_files import ReceivedStorageSeedFile
+from sc_neurocore.studio.recording_request import RECORDING_NAMED_TASK, RecordingTask
+
 _UNREAPED = "The worker processes were not confirmed stopped."
-_Finish = tuple[StorageFinishRequest, tuple[bytes, ...]]
+_Finish = tuple[StorageFinishRequest, tuple[FinishPayload, ...]]
 _Verdict = tuple[FinishOutcome | None, str | None, int | None]
 
 
@@ -121,10 +125,15 @@ class GenerationSupervisor:
                 outcome=outcome,
                 exit_status=exit_status,
                 frame_max_bytes=self._runtime.frame_max_bytes,
-                max_artifact_bytes=self._runtime.artifact_total_bytes,
+                max_artifact_bytes=(
+                    RecordingTask.model_validate_json(self._job.payload).max_bytes
+                    if self._job.task_name == RECORDING_NAMED_TASK
+                    else self._runtime.artifact_total_bytes
+                ),
                 max_artifact_entries=self._runtime.artifact_entries,
                 error=error,
                 worker_reaped=reaped,
+                stream_recording=self._job.task_name == RECORDING_NAMED_TASK,
             )
         except (OSError, ValueError) as exc:
             refused = job_failure(
@@ -309,12 +318,22 @@ class GenerationSupervisor:
             supervisor=supervisor_identity(),
             max_artifact_bytes=runtime.max_artifact_bytes,
         )
+        recording_seed = None
         try:
+            seeds: dict[str, bytes | ReceivedStorageSeedFile] = dict(job.seeds)
+            if job.task_name == RECORDING_NAMED_TASK:
+                if job.recording_requester is None:
+                    raise ValueError("recording generation has no admitted requester")
+                task = RecordingTask.model_validate_json(job.payload)
+                recording_seed = pull_recording_seed(
+                    runtime, job.job_id, job.recording_requester, task
+                )
+                seeds[recording_seed.name] = recording_seed
             staged = stage_generation(
                 runtime.spool_root,
                 descriptor,
                 payload=job.payload,
-                seeds=job.seeds,
+                seeds=seeds,
                 group=runtime.worker_gid,
             )
         except (OSError, ValueError) as exc:
@@ -327,6 +346,9 @@ class GenerationSupervisor:
                 reaped=True,
             )
             return self._exchanges.finish(*failed)
+        finally:
+            if recording_seed is not None:
+                recording_seed.stream.close()
         runtime.live.attach(job.job_id, staged.work)
         try:
             with staged:

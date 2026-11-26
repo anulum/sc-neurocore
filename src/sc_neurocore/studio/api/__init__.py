@@ -29,6 +29,7 @@ from sc_neurocore.studio.api.host_jobs import build_host_jobs_router
 from sc_neurocore.studio.api.hardware import build_hardware_router
 from sc_neurocore.studio.api.jobs import build_jobs_router
 from sc_neurocore.studio.api.presets import build_presets_router
+from sc_neurocore.studio.api.recordings import build_recordings_router
 from sc_neurocore.studio.api.runtime import StudioApiContext
 from sc_neurocore.studio.api.simulation import build_simulation_router
 from sc_neurocore.studio.api.synthesis import build_synthesis_router
@@ -70,6 +71,7 @@ def build_studio_routers(context: StudioApiContext) -> tuple[APIRouter, ...]:
         build_synthesis_router(context),
         build_design_router(context),
         build_graph_jobs_router(context),
+        build_recordings_router(context),
         build_deploy_router(context),
         build_training_router(context),
         build_export_router(context),

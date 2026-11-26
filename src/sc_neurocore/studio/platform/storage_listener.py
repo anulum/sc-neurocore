@@ -10,8 +10,10 @@
 
 from __future__ import annotations
 
+from functools import partial
 from contextlib import ExitStack
 import os
+from pathlib import Path
 import socket
 import stat
 from threading import TIMEOUT_MAX
@@ -36,6 +38,13 @@ from sc_neurocore.studio.platform.storage_peer import (
     require_storage_supervisor_identity,
 )
 
+from sc_neurocore.studio.platform.recording_limits import (
+    RecordingLimits,
+    recording_limits_from_environment,
+)
+from sc_neurocore.studio.platform.recording_uploads import RecordingUploads
+from sc_neurocore.studio.platform.storage_recording_seed import recording_seed_is_pending
+
 
 class StorageRecordListener:
     """Serve one bounded versioned request at a time from the configured API UID.
@@ -56,6 +65,7 @@ class StorageRecordListener:
         gateway: PolicyGateway,
         admit_named: NamedAdmissionHandler | None = None,
         admission: SharedJobAdmission | None = None,
+        recording_limits: RecordingLimits | None = None,
     ) -> None:
         """Retain explicit configuration and existing authority collaborators."""
         self._configuration = configuration
@@ -63,6 +73,8 @@ class StorageRecordListener:
         self._gateway = gateway
         self._admit_named = admit_named
         self._admission = admission
+        self._recording_limits = recording_limits or recording_limits_from_environment()
+        self._recordings: RecordingUploads | None = None
         self._stack: ExitStack | None = None
         self._directories: StorageDirectoryDescriptors | None = None
         self._listener: socket.socket | None = None
@@ -200,6 +212,12 @@ class StorageRecordListener:
             self._directories = directories
             self._socket_identity = identity
             self._assert_endpoint()
+            self._recordings = RecordingUploads(
+                Path(f"/proc/self/fd/{directories.authority}"),
+                self._recording_limits,
+                is_pending_job=partial(recording_seed_is_pending, self._ledger, config.workspace),
+            )
+            stack.callback(self._recordings.close)
             self._listener = listener
             self._stack = stack
         except BaseException:
@@ -269,6 +287,7 @@ class StorageRecordListener:
                 admission=self._admission,
                 admit_named=self._admit_named,
                 authority_dirfd=directories.authority,
+                recordings=self._recordings,
             )
             serve_operation(channel, metadata, services, deadline=deadline)
 
@@ -288,6 +307,7 @@ class StorageRecordListener:
         self._stack = None
         self._directories = None
         self._socket_identity = None
+        self._recordings = None
         if listener is None or stack is None or directories is None or identity is None:
             return
         listener.close()

@@ -18,10 +18,13 @@ a partial or substituted payload.
 from __future__ import annotations
 
 import hashlib
+from contextlib import contextmanager
 import os
 from itertools import chain
 from pathlib import Path
 import socket
+from collections.abc import Iterator
+from typing import BinaryIO
 import stat
 
 from sc_neurocore.studio.platform.jobs_ledger import StudioJobLedger
@@ -48,22 +51,24 @@ from sc_neurocore.studio.platform.storage_peer import (
     write_verified_frame,
 )
 
+from sc_neurocore.studio.platform.jobs_models import StudioJobArtifactUnavailable
+from sc_neurocore.studio.platform.recording_artifact import (
+    RecordingArtifact,
+    recording_artifact_for,
+    spool_verified_recording,
+)
+from sc_neurocore.studio.platform.recording_limits import RECORDING_CHUNK_BYTES
+from sc_neurocore.studio.recording_request import RECORDING_ARTIFACT_ROUTE
+
 _DIRECTORY = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
 _FILE = os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK
 
 
-def read_sealed_artifact(root: Path, job_id: str, artifact: StudioJobArtifact) -> bytes | None:
-    """Return the sealed bytes of ``artifact``, or ``None`` when they cannot be trusted.
-
-    Parameters
-    ----------
-    root : Path
-        The authority root holding ``<job_id>/<relative path>``.
-    job_id : str
-        Job whose sealed directory is read.
-    artifact : StudioJobArtifact
-        The declaration from the job's terminal record.
-    """
+@contextmanager
+def _open_sealed_artifact(
+    root: Path, job_id: str, artifact: StudioJobArtifact
+) -> Iterator[BinaryIO]:
+    """Open a regular file from held, link-free authority directories."""
     *directories, name = (job_id, *artifact.relative_path.split("/"))
     held: list[int] = []
     try:
@@ -71,28 +76,82 @@ def read_sealed_artifact(root: Path, job_id: str, artifact: StudioJobArtifact) -
         for directory in directories:
             held.append(os.open(directory, _DIRECTORY, dir_fd=held[-1]))
         handle = os.open(name, _FILE, dir_fd=held[-1])
-        try:
-            metadata = os.fstat(handle)
+        with os.fdopen(handle, "rb") as stream:
+            metadata = os.fstat(stream.fileno())
             if (
                 not stat.S_ISREG(metadata.st_mode)
                 or metadata.st_uid != os.geteuid()
                 or metadata.st_size != artifact.size_bytes
             ):
-                return None
-            payload = os.read(handle, artifact.size_bytes + 1) if artifact.size_bytes else b""
-        finally:
-            os.close(handle)
-    except OSError:
-        return None
+                raise ValueError("sealed artefact metadata differs from the manifest")
+            yield stream
     finally:
         for descriptor in reversed(held):
             os.close(descriptor)
+
+
+def read_sealed_artifact(root: Path, job_id: str, artifact: StudioJobArtifact) -> bytes | None:
+    """Read and verify a normal manifest-bound artifact."""
+    try:
+        with _open_sealed_artifact(root, job_id, artifact) as stream:
+            payload = stream.read(artifact.size_bytes + 1)
+    except (OSError, ValueError):
+        return None
     if (
         len(payload) != artifact.size_bytes
         or hashlib.sha256(payload).hexdigest() != artifact.sha256
     ):
         return None
     return payload
+
+
+def _answer_recording(
+    ledger: StudioJobLedger,
+    request: StorageArtifactRequest,
+    *,
+    allowed: bool,
+    max_recording_bytes: int | None,
+) -> tuple[StorageArtifactResponse, RecordingArtifact | None]:
+    """Bind an owned recording to its terminal manifest before sending any bytes."""
+    status = "forbidden"
+    snapshot = None
+    if allowed and request.requester is not None and max_recording_bytes is not None:
+        try:
+            record = ledger.record(request.job_id, workspace=request.workspace)
+            artifact = recording_artifact_for(record, request.requester.principal_id)
+            if artifact.relative_path != request.relative_path:
+                raise KeyError(request.relative_path)
+            with _open_sealed_artifact(ledger.path.parent, request.job_id, artifact) as stream:
+                snapshot = spool_verified_recording(
+                    artifact,
+                    iter(lambda: stream.read(RECORDING_CHUNK_BYTES), b""),
+                    max_bytes=max_recording_bytes,
+                )
+        except KeyError:
+            status = "not_found"
+        except (StudioJobArtifactUnavailable, OSError, ValueError):
+            status = "unavailable"
+        else:
+            status = "ok"
+    declared = (
+        None
+        if snapshot is None
+        else {
+            "relative_path": snapshot.artifact.relative_path,
+            "size_bytes": snapshot.artifact.size_bytes,
+            "sha256": snapshot.artifact.sha256,
+        }
+    )
+    return StorageArtifactResponse.model_validate(
+        {
+            "schema_version": ARTIFACT_SCHEMA_VERSION,
+            "operation": "artifact",
+            "request_id": request.request_id,
+            "status": status,
+            "artifact": declared,
+        },
+        strict=True,
+    ), snapshot
 
 
 def _answer(
@@ -167,6 +226,7 @@ def serve_artifact_read(
     deadline: float,
     initial_frame: bytes | None = None,
     max_artifact_bytes: int = 64 * 1024 * 1024,
+    max_recording_bytes: int | None = None,
 ) -> None:
     """Serve one peer-verified sealed artefact read.
 
@@ -230,6 +290,27 @@ def serve_artifact_read(
             route=request.route,
             request_id=request.request_id,
         )
+        if request.route == RECORDING_ARTIFACT_ROUTE:
+            response, snapshot = _answer_recording(
+                ledger,
+                request,
+                allowed=decision.allowed,
+                max_recording_bytes=max_recording_bytes,
+            )
+            try:
+                frames = () if snapshot is None else snapshot.chunks(max_bytes)
+                for frame_bytes in chain((encode_artifact_message(response),), frames):
+                    write_verified_frame(
+                        channel,
+                        frame_bytes,
+                        expected_uid=expected_api_uid,
+                        max_bytes=max_bytes,
+                        deadline=deadline,
+                    )
+            finally:
+                if snapshot is not None:
+                    snapshot.stream.close()
+            return
         response, payload = _answer(
             ledger, request, allowed=decision.allowed, max_artifact_bytes=max_artifact_bytes
         )

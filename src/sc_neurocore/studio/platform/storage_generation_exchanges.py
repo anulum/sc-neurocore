@@ -27,7 +27,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from sc_neurocore.studio.platform.jobs_failures import authored_job_error
-from sc_neurocore.studio.platform.storage_finish_client import exchange_finish
+from sc_neurocore.studio.platform.recording_artifact import RecordingArtifact
+from sc_neurocore.studio.platform.storage_record_protocol import StorageRequester
+from sc_neurocore.studio.platform.storage_finish_client import FinishPayload, exchange_finish
 from sc_neurocore.studio.platform.storage_finish_protocol import (
     FinishOutcome,
     StorageFinishRequest,
@@ -98,6 +100,7 @@ class GenerationJob:
     payload: bytes
     seeds: Mapping[str, bytes]
     timeout_seconds: float
+    recording_requester: StorageRequester | None = None
 
 
 class StartRefused(Exception):
@@ -221,7 +224,7 @@ class GenerationExchanges:
         )
 
     def finish(
-        self, request: StorageFinishRequest, payloads: tuple[bytes, ...]
+        self, request: StorageFinishRequest, payloads: tuple[FinishPayload, ...]
     ) -> StorageFinishResponse:
         """Deliver the finish, repeating it identically after a lost reply.
 
@@ -234,24 +237,29 @@ class GenerationExchanges:
             No final answer arrived within the configured attempts; the job
             keeps its delegated lease and reservation.
         """
-        runtime = self._runtime
-        for _ in range(runtime.attempts):
-            try:
-                response = exchange_finish(
-                    runtime.connect(),
-                    request,
-                    payloads,
-                    expected_service_uid=runtime.storage_uid,
-                    max_bytes=runtime.frame_max_bytes,
-                    deadline=self._deadline(),
-                )
-            except _LOST:
-                continue
-            if response.reply == "refused" and response.reason == "worker_live":
-                self.stop()
-                continue
-            return response
-        raise TimeoutError("Studio job finish was not answered")
+        try:
+            runtime = self._runtime
+            for _ in range(runtime.attempts):
+                try:
+                    response = exchange_finish(
+                        runtime.connect(),
+                        request,
+                        payloads,
+                        expected_service_uid=runtime.storage_uid,
+                        max_bytes=runtime.frame_max_bytes,
+                        deadline=self._deadline(),
+                    )
+                except _LOST:
+                    continue
+                if response.reply == "refused" and response.reason == "worker_live":
+                    self.stop()
+                    continue
+                return response
+            raise TimeoutError("Studio job finish was not answered")
+        finally:
+            for payload in payloads:
+                if isinstance(payload, RecordingArtifact):
+                    payload.stream.close()
 
 
 __all__ = [

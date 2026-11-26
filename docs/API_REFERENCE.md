@@ -8325,7 +8325,7 @@ Combine the source shape and codec options into bounded recording metadata.
 ### Function `open_recording_source(path, options)`
 Open the declared recording format with its own geometry rules.
 
-### Function `encode_recording(source, destination, options, *, backend, overwrite, progress)`
+### Function `encode_recording(source, destination, options, *, backend, overwrite, progress, max_output_bytes)`
 Encode bounded source windows and publish the complete packet file.
 
 Parameters
@@ -8341,6 +8341,8 @@ overwrite
 progress
     Optional callback with processed and total input rows, called after
     each window is encoded. Raising abandons the pending destination.
+max_output_bytes
+    Optional total file limit, including frame lengths, header and digest.
 
 Returns
 -------
@@ -49426,6 +49428,13 @@ Build the preset and default-flow router over shared Studio runtime state.
 
 ---
 
+## Module `studio.api.recordings`
+
+### Function `build_recordings_router(context)`
+Build standalone recording routes over the configured job and storage authority.
+
+---
+
 ## Module `studio.api.runtime`
 
 ### Class `StudioApiContext`
@@ -55459,6 +55468,12 @@ Execution context passed to one local Studio job task.
   - Append one size-bounded JSON event to a confined live log.
 - **publish_existing_artifact**(relative_path)
   - Validate and declare an existing confined artifact in the manifest.
+- **recording_output_path**(relative_path)
+  - Return a confined output path for an authority-selected recording name.
+- **publish_recording_output**(relative_path, \*, max_bytes)
+  - Register a bounded file without loading a recording into memory.
+- **recording_seed_path**(relative_path, \*, max_bytes)
+  - Find an authority-staged file in the worker's private input directory.
 - **read_seed_input**(relative_path)
   - Read one confined, size-bounded submission seed payload.
 - **poll_control_command**()
@@ -55935,12 +55950,14 @@ Start and supervise local Studio jobs inside per-job sandbox directories.
 Reading what those jobs did is the custody surface this inherits from
 :class:`~sc_neurocore.studio.platform.jobs_manager_custody.StudioJobCustody`.
 
-- **__init__**(\*, root, allowed_kinds, default_timeout_seconds, max_artifact_bytes, configured, clock, workspace, lease_seconds, reconcile, max_concurrent_jobs, max_queued_jobs, worker_limits)
+- **__init__**(\*, root, allowed_kinds, default_timeout_seconds, max_artifact_bytes, configured, clock, workspace, lease_seconds, reconcile, max_concurrent_jobs, max_queued_jobs, worker_limits, recording_limits)
   - Configure bounded execution over the durable job ledger.
 - **root**()
   - Return the directory holding the ledger and every job's sandbox.
 - **close**()
   - Close the ledger connections of every thread; calling it again is harmless.
+- **recording_staging**()
+  - Return staging under this job authority.
 - **max_seed_file_bytes**()
   - Return the existing per-file seed ceiling enforced by this manager and worker.
 - **submit**(\*, kind, owner, request_id, task, timeout_seconds, workspace, idempotency_key, experiment_sha256, admission)
@@ -55985,6 +56002,8 @@ from the supervising half so each file has one responsibility.
   - Return the durable ledger file backing this manager.
 - **purge_terminal_record**(job_id)
   - Delete one terminal job directory and its in-memory state.
+- **read_recording_artifact**(job_id, actor)
+  - Spool a verified snapshot of one actor-owned local recording.
 - **read_artifact**(job_id, relative_path)
   - Read and verify one manifest-declared artifact.
 - **read_live_artifact_bytes**(job_id, relative_path, \*, offset, max_bytes)
@@ -56728,6 +56747,106 @@ int
 
 ---
 
+## Module `studio.platform.recording_artifact`
+
+### Class `RecordingArtifact`
+An unlinked, immutable snapshot of one verified download.
+
+- **chunks**(chunk_bytes)
+  - Stream bounded chunks and release the snapshot on completion.
+
+### Function `recording_job_limit(record)`
+Resolve the independently admitted recording ceiling for a real recording job.
+
+### Function `recording_artifact_for(record, actor)`
+Bind an actor-owned completed job to a declared, reviewed recording output.
+
+### Function `spool_verified_recording(artifact, chunks, *, max_bytes)`
+Verify complete size and SHA-256 before returning any downloadable bytes.
+
+---
+
+## Module `studio.platform.recording_limits`
+
+### Class `RecordingLimits`
+Separate byte, entry and lifetime limits for one recording authority.
+
+- **__post_init__**()
+  - Reject inconsistent limits during startup.
+
+### Function `recording_limits_from_environment(env)`
+Read the same recording ceiling in the API and storage processes.
+
+---
+
+## Module `studio.platform.recording_upload_state`
+
+### Class `RecordingConflict`
+A request contradicts bytes already reserved, written or sealed.
+
+
+### Class `RecordingQuota`
+A recording exceeds the authority's byte or entry allowance.
+
+
+### Class `RecordingDeclaration`
+Identity of the source file as declared before streaming starts.
+
+- **__post_init__**()
+  - Check the kind, byte count and canonical digest.
+
+### Class `RecordingUpload`
+Opaque upload ID and its acknowledged write position.
+
+
+### Class `StagedRecording`
+Authority-owned state for a private file with an active reservation.
+
+- **receipt**(upload_id)
+  - Return only data that is safe to send to the authorized uploader.
+
+### Class `RecordingStaging`
+Actor-scoped staged uploads provided by either Studio storage mode.
+
+- **open**(actor, declaration)
+  - Open an upload with an explicitly reserved length.
+- **append**(actor, upload_id, offset, chunk)
+  - Write or safely repeat an acknowledged range.
+- **seal**(actor, upload_id)
+  - Verify and make the source available for admission.
+- **discard**(actor, upload_id)
+  - Release staged bytes and their reservation.
+
+---
+
+## Module `studio.platform.recording_uploads`
+
+### Class `RecordingUploads`
+Apply the same staging contract in embedded and isolated Studio.
+
+- **__init__**(directory, limits, \*, is_pending_job)
+  - Bind upload limits and the isolated authority's pending-job lookup.
+- **open**(actor, declaration)
+  - Reserve the declared file length and start a private upload.
+- **append**(actor, upload_id, offset, chunk)
+  - Accept the next chunk or an exact repeat of committed bytes.
+- **seal**(actor, upload_id)
+  - Validate the full declared length and digest before exposing a seed.
+- **discard**(actor, upload_id)
+  - Release the upload unless an admitted job still needs its bytes.
+- **pin**(actor, upload_id, job_id)
+  - Transfer a verified admission borrow to a specific pending job.
+- **unpin**(job_id)
+  - Release the worker's reference after transferring the complete input.
+- **borrow_job_seed**(actor, job_id, declaration)
+  - Lend only the sealed input from an exact admitted recording job.
+- **borrow_seed**(actor, upload_id, declaration, \*, pinned_job)
+  - Lend a sealed source to job admission until the source is copied.
+- **close**()
+  - Release every upload; active admissions release their own borrow.
+
+---
+
 ## Module `studio.platform.sessions`
 
 ### Class `StudioBrowserSessionIssue`
@@ -57074,6 +57193,9 @@ StudioJobArtifactUnavailable
 PermissionError, TimeoutError, EOFError, OSError
     Peer verification or transfer fails.
 
+### Function `stream_artifact_chunks(channel, artifact, *, expected_service_uid, frame_max_bytes, max_artifact_bytes, deadline)`
+Yield bounded frames and refuse an incomplete or differently sealed file.
+
 ---
 
 ## Module `studio.platform.storage_artifact_client`
@@ -57160,18 +57282,9 @@ StudioJobArtifactUnavailable
 ## Module `studio.platform.storage_artifact_read`
 
 ### Function `read_sealed_artifact(root, job_id, artifact)`
-Return the sealed bytes of ``artifact``, or ``None`` when they cannot be trusted.
+Read and verify a normal manifest-bound artifact.
 
-Parameters
-----------
-root : Path
-    The authority root holding ``<job_id>/<relative path>``.
-job_id : str
-    Job whose sealed directory is read.
-artifact : StudioJobArtifact
-    The declaration from the job's terminal record.
-
-### Function `serve_artifact_read(channel, *, ledger, gateway, workspace, expected_api_uid, max_bytes, deadline, initial_frame, max_artifact_bytes)`
+### Function `serve_artifact_read(channel, *, ledger, gateway, workspace, expected_api_uid, max_bytes, deadline, initial_frame, max_artifact_bytes, max_recording_bytes)`
 Serve one peer-verified sealed artefact read.
 
 Parameters
@@ -57225,6 +57338,8 @@ job_id : str
   - Hold the authority root and the job directory, creating it if needed.
 - **seal**(relative_path, payload, \*, sha256)
   - Seal one verified artefact at its canonical job-relative path.
+- **seal_stream**(relative_path, chunks, \*, size, sha256)
+  - Atomically seal an exact verified stream from worker custody.
 - **close**()
   - Synchronise and release the held job and root directories.
 - **__enter__**()
@@ -57593,7 +57708,7 @@ Returns
 tuple
     ``sealed``, or the answer for a job that became terminal meanwhile.
 
-### Function `serve_finish(channel, *, ledger, workspace, expected_api_uid, frame_max_bytes, max_artifact_bytes, max_artifact_entries, deadline, initial_frame)`
+### Function `serve_finish(channel, *, ledger, workspace, expected_api_uid, frame_max_bytes, max_artifact_bytes, max_artifact_entries, deadline, initial_frame, recording_max_bytes)`
 Serve one peer-verified finish exchange and write its final answer.
 
 Parameters
@@ -57665,11 +57780,17 @@ ValueError
 PermissionError, TimeoutError, EOFError, OSError
     Verified transfer cannot finish. No content is sealed here.
 
+### Function `stream_finish_artifact(channel, *, size_bytes, sha256, expected_api_uid, frame_max_bytes, deadline)`
+Yield verified frames and validate the digest before exhaustion.
+
+Callers must keep the incomplete content private until the iterator
+finishes successfully.
+
 ---
 
 ## Module `studio.platform.storage_finish_client`
 
-### Function `spool_finish_request(job_directory, *, workspace, job_id, outcome, exit_status, frame_max_bytes, max_artifact_bytes, max_artifact_entries, error, worker_reaped)`
+### Function `spool_finish_request(job_directory, *, workspace, job_id, outcome, exit_status, frame_max_bytes, max_artifact_bytes, max_artifact_entries, error, worker_reaped, stream_recording)`
 Build a finish request and its artefact bytes from a stopped worker's spool.
 
 Parameters
@@ -57695,11 +57816,13 @@ error : str or None
 worker_reaped : bool
     Whether the launcher confirmed that every process of the generation
     ended.
+stream_recording : bool
+    Spool verified recording outputs to a private file for bounded transfer.
 
 Returns
 -------
 tuple
-    The validated request and the artefact bytes in manifest order.
+    The validated request and ordered payloads. The caller owns any file handles.
 
 Raises
 ------
@@ -57717,7 +57840,7 @@ channel : socket.socket
     Connected Unix stream to the storage authority, closed on every outcome.
 request : StorageFinishRequest
     Request to send.
-payloads : sequence of bytes
+payloads : sequence of bytes or RecordingArtifact
     Artefact bytes in manifest order.
 expected_service_uid : int
     Configured storage identity, checked before each frame.
@@ -57943,6 +58066,8 @@ Serve the API's job methods through the storage authority and launcher.
 
 - **__init__**(runtime, configuration, \*, allowed_kinds, default_timeout_seconds)
   - Bind the trusted runtime and boundary; nothing is contacted yet.
+- **recording_staging**()
+  - Delegate staging to the isolated storage authority.
 - **max_seed_file_bytes**()
   - Bound one seed by both the authority ingress and actual worker read ceilings.
 - **submit_process_task**(\*, kind, owner, request_id, task_path, payload, timeout_seconds, seed_inputs, workspace, idempotency_key, experiment_sha256, admission, training_config)
@@ -57965,6 +58090,8 @@ Serve the API's job methods through the storage authority and launcher.
   - Return aggregate path-free health from the authority's summary.
 - **cancel**(job_id)
   - Record the cancellation at the authority; stop a worker supervised here.
+- **read_recording_artifact**(job_id, actor)
+  - Read an owned verified result without materializing a full recording in RAM.
 - **read_artifact**(job_id, relative_path)
   - Read one sealed artefact through the route the request was authorised for.
 - **read_live_artifact_bytes**(job_id, relative_path, \*, offset, max_bytes)
@@ -58293,7 +58420,7 @@ handler that establishes worker custody before returning a durable outcome.
 A caller owns the service loop and calls :meth:`serve_once` repeatedly;
 this class does not claim a deployed isolated profile.
 
-- **__init__**(configuration, \*, ledger, gateway, admit_named, admission)
+- **__init__**(configuration, \*, ledger, gateway, admit_named, admission, recording_limits)
   - Retain explicit configuration and existing authority collaborators.
 - **start**()
   - Bind a new socket through held descriptors after strict path checks.
@@ -58387,7 +58514,7 @@ its response; the admission handler must transfer them before returning.
 ``seed_inputs`` remains the bounded byte path for direct callers.
 
 
-### Function `prepare_named_admission(channel, *, gateway, workspace, expected_api_uid, frame_max_bytes, max_metadata_bytes, max_seed_bytes, max_seed_entries, max_manifest_bytes, deadline, initial_frame, authority_dirfd)`
+### Function `prepare_named_admission(channel, *, gateway, workspace, expected_api_uid, frame_max_bytes, max_metadata_bytes, max_seed_bytes, max_seed_entries, max_manifest_bytes, deadline, initial_frame, authority_dirfd, recording_authority, admission_resources)`
 Read and authorize a real connected API request without ledger mutation.
 
 Event content follows a bounded header only after policy authorization;
@@ -59170,6 +59297,69 @@ Notes
 -----
 Trace matching is not replay authentication. The connected peer is verified
 separately, and errors never expose a partial or mismatched record.
+
+---
+
+## Module `studio.platform.storage_recording_artifact_client`
+
+### Function `download_recording_from_storage(runtime, job_id, artifact, requester)`
+Copy a bounded verified stream into a private response snapshot.
+
+---
+
+## Module `studio.platform.storage_recording_client`
+
+### Class `IsolatedRecordingUploads`
+Expose the staged recording operations over a trusted storage peer.
+
+- **__init__**(connect, \*, workspace, service_uid, frame_max_bytes, timeout_seconds)
+  - Bind one configured storage endpoint and a transfer deadline.
+- **open**(actor, declaration)
+  - Reserve one declared upload in the authority.
+- **append**(actor, upload_id, offset, chunk)
+  - Send one chunk; the caller can repeat a lost acknowledgment.
+- **seal**(actor, upload_id)
+  - Ask the authority to verify its complete stored file.
+- **discard**(actor, upload_id)
+  - Release storage reserved for the caller's upload.
+
+---
+
+## Module `studio.platform.storage_recording_endpoint`
+
+### Function `serve_recording_stage(channel, metadata, *, uploads, gateway, workspace, expected_api_uid, frame_max_bytes, deadline)`
+Reauthorize staging at the storage authority and acknowledge committed bytes.
+
+---
+
+## Module `studio.platform.storage_recording_protocol`
+
+### Class `StagingRequest`
+One staging operation tied to an allowed Studio API request.
+
+- **require_action_fields**()
+  - Require the fields for exactly one operation.
+
+### Class `StagingReceipt`
+Current upload state, bound to the request that produced it.
+
+
+---
+
+## Module `studio.platform.storage_recording_seed`
+
+### Class `SeedTransferRequest`
+A source declaration bound to an admitted job, requester and workspace.
+
+
+### Function `serve_recording_seed(channel, frame, *, uploads, ledger, gateway, workspace, expected_api_uid, frame_max_bytes, deadline)`
+Release pinned bytes only to the authorized generation for this job.
+
+### Function `recording_seed_is_pending(ledger, workspace, job_id)`
+Keep a seed until the ledger can confirm the job no longer needs it.
+
+### Function `pull_recording_seed(runtime, job_id, requester, task)`
+Fetch bounded verified bytes into a private file for local spool staging.
 
 ---
 
@@ -60194,6 +60384,8 @@ kill the kernel refuses to deliver leaves that process unreported.
 ### Class `StudioJobService`
 Job submission, observation, control and custody used by the API.
 
+- **recording_staging**()
+  - Return the active recording upload authority.
 - **max_seed_file_bytes**()
   - Return the effective byte ceiling for one submitted seed file.
 - **submit_process_task**(\*, kind, owner, request_id, task_path, payload, timeout_seconds, seed_inputs, workspace, idempotency_key, experiment_sha256, admission, training_config)
@@ -60212,6 +60404,8 @@ Job submission, observation, control and custody used by the API.
   - Read one operator purge journal page.
 - **cancel**(job_id)
   - Request cooperative cancellation for one job.
+- **read_recording_artifact**(job_id, actor)
+  - Return an actor-owned artifact verified under the recording ceiling.
 - **read_artifact**(job_id, relative_path)
   - Read and verify one declared artefact.
 - **read_live_artifact_bytes**(job_id, relative_path, \*, offset, max_bytes)
@@ -61274,6 +61468,35 @@ Return the sealed verified block of one model.
 
 A model the seal does not hold was not verified when the distribution was
 built; it is reported unverified with that reason, never given tiers.
+
+---
+
+## Module `studio.recording_job`
+
+### Function `run_recording_job(context, payload)`
+Inspect, encode, verify or export a digest-bound recording in the real worker.
+
+---
+
+## Module `studio.recording_request`
+
+### Class `SourceDeclaration`
+Length, digest and format supplied by the operator.
+
+- **recording**()
+  - Translate the HTTP payload into the storage authority declaration.
+
+### Class `RecordingRequest`
+Select a sealed source and the work to run in a supervised process.
+
+- **check_operation**()
+  - Enforce format-specific operations before allocation.
+- **options**()
+  - Build the same recording options used by the installed CLI.
+
+### Class `RecordingTask`
+Bind operator-selected work to the authority's own recording limit.
+
 
 ---
 

@@ -123,6 +123,12 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Added
 
+- Standalone Studio can inspect and compress NumPy recordings, PCM16 WAV,
+  sorted event CSV and legacy BCI RLE. Its Recordings panel shows the selected
+  backend, timing, frame verification and a bounded preview. Operators can
+  cancel an active job, download a verified recording and reopen it for
+  decoded NPZ export.
+
 - HuberBraunNeuron takes an explicit `seed`. It drew its membrane noise
   from NumPy's process-wide generator, so with `eta > 0` its trajectory
   depended on everything else that drew random numbers and two neurons

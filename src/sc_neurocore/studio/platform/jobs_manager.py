@@ -48,6 +48,8 @@ from sc_neurocore.studio.platform.jobs_models import (
     StudioProcessJobPayload,
 )
 from sc_neurocore.studio.platform.jobs_worker_limits import StudioWorkerLimits
+from sc_neurocore.studio.platform.recording_limits import RecordingLimits
+from sc_neurocore.studio.platform.recording_uploads import RecordingUploads
 
 
 class StudioJobManager(StudioJobCustody, StudioJobSupervision):
@@ -72,6 +74,7 @@ class StudioJobManager(StudioJobCustody, StudioJobSupervision):
         max_concurrent_jobs: int = DEFAULT_MAX_CONCURRENT_JOBS,
         max_queued_jobs: int = DEFAULT_MAX_QUEUED_JOBS,
         worker_limits: StudioWorkerLimits | None = None,
+        recording_limits: RecordingLimits | None = None,
     ) -> None:
         """Configure bounded execution over the durable job ledger.
 
@@ -104,6 +107,7 @@ class StudioJobManager(StudioJobCustody, StudioJobSupervision):
         self._ledger = StudioJobLedger(
             root=self._root, clock=self._clock, lease_seconds=lease_seconds
         )
+        self._recordings = RecordingUploads(self._root, recording_limits or RecordingLimits())
         self._admission = SharedJobAdmission(
             self._ledger, max_concurrent=max_concurrent_jobs, max_queued=max_queued_jobs
         )
@@ -125,7 +129,13 @@ class StudioJobManager(StudioJobCustody, StudioJobSupervision):
 
     def close(self) -> None:
         """Close the ledger connections of every thread; calling it again is harmless."""
+        self._recordings.close()
         self._ledger.close_all()
+
+    @property
+    def recording_staging(self) -> RecordingUploads:
+        """Return staging under this job authority."""
+        return self._recordings
 
     @property
     def max_seed_file_bytes(self) -> int:
@@ -205,6 +215,7 @@ class StudioJobManager(StudioJobCustody, StudioJobSupervision):
             experiment_sha256=experiment_sha256,
             admission=admission,
             training_config=training_config,
+            recordings=self._recordings,
         )
 
     def send_control_command(
