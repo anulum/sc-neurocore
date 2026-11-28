@@ -56,7 +56,8 @@ wire [15:0]   cfg_y_min;
 wire [15:0]   cfg_y_max;
 wire [15:0]   cfg_leak;
 wire [15:0]   cfg_gain;
-wire [31:0]   cfg_stream_len;
+localparam integer STREAM_LEN_WIDTH = 32;
+wire [STREAM_LEN_WIDTH-1:0] cfg_stream_len;
 wire [31:0]   cfg_dt_ms;
 wire [31:0]   cfg_scale_q16;
 
@@ -177,7 +178,8 @@ sc_dense_layer_core #(
 // ----------------------------------------------------------------
 sc_firing_rate_bank #(
     .N_NEURONS(N_NEURONS),
-    .CNT_WIDTH(16),
+    // Count every spike across the programmed AXI measurement window.
+    .CNT_WIDTH(STREAM_LEN_WIDTH),
     .SCALE_WIDTH(32)
 ) u_ratebank (
     .clk         (S_AXI_ACLK),

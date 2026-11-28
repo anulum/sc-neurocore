@@ -84,7 +84,13 @@ leak and gain to zero. `STRM_LEN` resets to one clock, `DT_MS` to
 `0x00010000` (1 ms in Q16.16), and `SCALE_Q16` to `0x00010000` (the
 reciprocal of that one-clock window). These neutral defaults keep the
 continuously clocked neuron state defined while the host configures the core.
-Program the complete desired configuration before starting a measurement.
+Program the complete configuration, including a nonzero `STRM_LEN`, before
+starting a measurement and hold it fixed until completion. The firing-rate
+bank counts spikes at the full 32-bit width of `STRM_LEN`. The `RATE` words
+retain the low 32 bits of the spike count multiplied by `SCALE_Q16`. A raw
+scale word of `0x00000001` returns the spike count as a raw register word,
+which the host can divide by `STRM_LEN` even when a reciprocal would round
+to zero in Q16.16.
 `DT_MS` is retained host metadata; the core advances once per hardware clock.
 
 A start received while idle opens the measurement window and clears the

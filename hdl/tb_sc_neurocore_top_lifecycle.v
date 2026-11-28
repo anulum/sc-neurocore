@@ -8,8 +8,7 @@
 
 `timescale 1ns / 1ps
 
-module tb_sc_neurocore_top_lifecycle;
-    localparam integer STREAM_LEN = 64;
+module tb_sc_neurocore_top_lifecycle #(parameter integer STREAM_LEN = 64);
     localparam integer CLK_PERIOD = 10;
     reg clk = 0;
     reg resetn = 0;

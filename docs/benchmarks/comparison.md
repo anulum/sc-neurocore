@@ -62,13 +62,13 @@ on aarch64 targets (`engine/src/simd/neon.rs`).
 
 ## FPGA synthesis (Yosys)
 
-`benchmarks/results/yosys_synth.json` (Yosys 0.63, `synth_xilinx -flatten`,
-Xilinx 7-series) records, among its ten modules:
+`benchmarks/results/yosys_synth.json` records ten modules mapped to Xilinx
+7-series using Yosys 0.70+post, sv2v 0.0.13 and `synth_xilinx -flatten`.
 
 | Module | LUTs | FFs | DSP |
 |---|---:|---:|---:|
-| `sc_dense_layer_top` | 487 | 259 | 10 |
-| `sc_neurocore_top` | 3,673 | 1,221 | 30 |
+| `sc_dense_layer_top` | 512 | 259 | 10 |
+| `sc_neurocore_top` | 1,459 | 1,239 | 37 |
 
 These are synthesis estimates without place and route; no timing (Fmax) is
 recorded. An Artix-7 100T has 63,400 LUTs.

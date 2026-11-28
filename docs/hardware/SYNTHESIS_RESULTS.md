@@ -71,6 +71,25 @@ the historical generic-cell rows above. They do not measure routed timing,
 board power or FPGA acceptance. Neuron arithmetic and encoder dynamics were
 unchanged by this repair.
 
+## Dense-layer measurement counter width — 2026-11-26
+
+The default `sc_neurocore_top` has three inputs and seven neurons. Both
+versions were mapped to Xilinx 7-series using the same eight-module source
+closure, Yosys 0.70+post and sv2v 0.0.13. To reproduce the top measurement, run
+`python tools/yosys_synth.py --module sc_neurocore_top --json <report>`, which
+runs `synth_xilinx -top sc_neurocore_top -flatten; stat`.
+
+| Measurement counter | LUTs | FFs | BRAM | DSP |
+|---------------------|-----:|----:|-----:|----:|
+| 16-bit | 1,339 | 1,127 | 0 | 30 |
+| 32-bit | 1,459 | 1,239 | 0 | 37 |
+| Change | +120 | +112 | 0 | +7 |
+
+The 32-bit counter matches the programmed stream length. The native AXI
+regression completes a 65,536-clock measurement and checks the rate registers.
+The resource counts describe synthesis. Routed timing and board power require
+separate measurements.
+
 ## BCI Codec Hardware Estimates
 
 For a 1024-channel predictive spike codec on-implant:

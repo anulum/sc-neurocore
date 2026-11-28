@@ -31,13 +31,21 @@ COMMAND_TIMEOUT_SECONDS = 120
 
 
 @pytest.mark.parametrize(
-    ("bench", "summary"),
+    ("bench", "summary", "overrides"),
     [
-        ("tb_sc_neurocore_top", "tb_sc_neurocore_top: 6 passed, 0 failed"),
-        ("tb_sc_neurocore_top_lifecycle", "AXI LIFECYCLE PASS"),
+        ("tb_sc_neurocore_top", "tb_sc_neurocore_top: 6 passed, 0 failed", ()),
+        ("tb_sc_neurocore_top_lifecycle", "AXI LIFECYCLE PASS", ()),
+        pytest.param(
+            "tb_sc_neurocore_top_lifecycle",
+            "AXI LIFECYCLE PASS",
+            ("-Ptb_sc_neurocore_top_lifecycle.STREAM_LEN=65536",),
+            id="axi-lifecycle-65536-clocks",
+        ),
     ],
 )
-def test_top_level_axi_measurement(tmp_path: Path, bench: str, summary: str) -> None:
+def test_top_level_axi_measurement(
+    tmp_path: Path, bench: str, summary: str, overrides: tuple[str, ...]
+) -> None:
     """Complete configuration and repeated measurements through native RTL ports.
 
     Parameters
@@ -48,6 +56,8 @@ def test_top_level_axi_measurement(tmp_path: Path, bench: str, summary: str) -> 
         Maintained full-system or lifecycle testbench module.
     summary : str
         Successful terminal marker emitted after every bench assertion.
+    overrides : tuple of str
+        Icarus parameter overrides for the measurement window.
     """
     compiler = shutil.which("iverilog")
     runtime = shutil.which("vvp")
@@ -59,6 +69,7 @@ def test_top_level_axi_measurement(tmp_path: Path, bench: str, summary: str) -> 
             compiler,
             "-g2012",
             "-Wall",
+            *overrides,
             "-s",
             bench,
             "-o",
