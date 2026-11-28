@@ -970,6 +970,17 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- Adaptive Dormand-Prince steps now reject non-finite state or derivatives,
+  invalid shapes and time steps that cannot advance floating-point time.
+  Configurable `min_dt` and `max_rejects` bound rejected trials; exhaustion raises
+  a numerical error. Integration rejects invalid intervals and initial sizes.
+- Implicit Euler and the trapezoidal rule now solve their residual equations with
+  damped finite-difference Newton updates instead of unstable Picard iteration.
+  Converged updates are returned, while singular systems, exhausted line searches
+  and non-convergence raise `FloatingPointError`. Existing positional iteration
+  and tolerance arguments remain supported; Jacobian and backtracking controls
+  are optional keyword arguments.
+
 - NumPy weight quantisation now supports one-bit symmetric extrema, empty
   arrays and extreme finite asymmetric ranges, and rejects invalid widths and
   non-finite weights. Widths above binary64 mantissa precision return a copy.

@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5285
+expected_file_count = 5287
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -21179,3 +21179,11 @@ rationale = "Exercise simulation recording, provenance refusal and decoding acro
 [[file]]
 path = "benchmarks/bench_simulation_spike_recording.py"
 rationale = "Measure publication, descriptor verification and end-to-end simulation spike decode."
+
+[[file]]
+path = "tests/test_solvers_ode_adaptive_failures.py"
+rationale = "Verify bounded adaptive rejection, finite stage data and represented time progress."
+
+[[file]]
+path = "tests/test_solvers_ode_damped_newton.py"
+rationale = "Verify analytic stiff updates, damped Newton convergence and bounded numerical failures."

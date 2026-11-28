@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — ODE Solver Suite
 
-"""Industrial-grade ODE solvers for neuron simulation.
+"""ODE solvers for neuron simulation.
 
 Provides fixed-step (Euler, Heun, RK4), adaptive (Dormand-Prince RK45),
 and exponential integrators for linear ODEs (exact LIF integration).
@@ -24,6 +24,38 @@ from numpy.typing import NDArray
 Vector = NDArray[np.float64]
 
 
+def _state_vector(y: Vector) -> Vector:
+    """Copy a finite, nonempty vector before any solver or RHS can mutate it."""
+    vector = np.asarray(y, dtype=np.float64)
+    if vector.ndim != 1 or vector.size == 0:
+        raise ValueError("state must be a nonempty one-dimensional vector")
+    if not np.all(np.isfinite(vector)):
+        raise ValueError("state must contain only finite values")
+    return vector.copy()
+
+
+def _step_input(y: Vector, t: float, dt: float) -> Vector:
+    """Validate a forward step that can advance represented floating-point time."""
+    vector = _state_vector(y)
+    if not np.isfinite(t) or not np.isfinite(dt) or dt <= 0.0:
+        raise ValueError("time must be finite and dt finite and positive")
+    if not np.isfinite(t + dt) or t + dt <= t:
+        raise FloatingPointError("step cannot advance finite floating-point time")
+    return vector
+
+
+def _checked_rhs(f: Callable[[float, Vector], Vector], t: float, y: Vector) -> Vector:
+    """Refuse non-finite stages and derivative arrays with mismatched shape."""
+    if not np.all(np.isfinite(y)):
+        raise FloatingPointError("non-finite solver stage state")
+    derivative = np.asarray(f(t, y), dtype=np.float64)
+    if derivative.shape != y.shape:
+        raise ValueError("RHS shape must match the state vector")
+    if not np.all(np.isfinite(derivative)):
+        raise FloatingPointError("RHS returned non-finite derivatives")
+    return derivative
+
+
 class ODESolver(abc.ABC):
     """Base class for ODE solvers: dy/dt = f(t, y)."""
 
@@ -34,8 +66,8 @@ class ODESolver(abc.ABC):
         y: Vector,
         t: float,
         dt: float,
-    ) -> tuple[Vector, float]:
-        """Advance one step. Returns (y_new, dt_used)."""
+    ) -> tuple[Vector, float] | tuple[Vector, float, float]:
+        """Return state and used step, plus the next trial size for adaptive methods."""
 
 
 class EulerSolver(ODESolver):
@@ -155,60 +187,95 @@ class DormandPrinceSolver(ODESolver):
         max_factor: float = 5.0,
         min_factor: float = 0.2,
         safety: float = 0.9,
+        *,
+        min_dt: float = 1e-15,
+        max_rejects: int = 32,
     ) -> None:
+        for value in (atol, rtol, max_factor, min_factor, safety, min_dt):
+            if not np.isfinite(value):
+                raise ValueError("adaptive solver parameters must be finite")
+        if atol <= 0.0 or rtol < 0.0:
+            raise ValueError("atol must be positive and rtol nonnegative")
+        if not 0.0 < min_factor < 1.0 or max_factor < 1.0 or not 0.0 < safety < 1.0:
+            raise ValueError("require 0 < min_factor,safety < 1 and max_factor >= 1")
+        if min_dt <= 0.0:
+            raise ValueError("min_dt must be positive")
+        if isinstance(max_rejects, bool) or not isinstance(max_rejects, int) or max_rejects < 0:
+            raise ValueError("max_rejects must be a nonnegative integer")
         self.atol = atol
         self.rtol = rtol
         self.max_factor = max_factor
         self.min_factor = min_factor
         self.safety = safety
+        self.min_dt = min_dt
+        self.max_rejects = max_rejects
 
-    def step(  # type: ignore[override]
+    def step(
         self,
         f: Callable[[float, Vector], Vector],
         y: Vector,
         t: float,
         dt: float,
     ) -> tuple[Vector, float, float]:
-        """Advance one adaptive RK45 step; return ``(y_new, dt_used, dt_next)``."""
+        """Return ``(y_new, dt_used, dt_next)`` for a bounded adaptive RK45 step.
+
+        Inputs must describe a finite forward step and a nonempty state vector.
+        Every RHS result must match that vector and contain finite derivatives.
+        ``min_dt`` bounds trial sizes; ``max_rejects`` bounds failed trials.
+        Numerical exhaustion raises ``FloatingPointError`` without returning a
+        partially advanced state. Invalid shapes or parameters raise ``ValueError``.
+        """
+        y = _step_input(y, t, dt)
+        if dt < self.min_dt:
+            raise FloatingPointError("trial step is below min_dt")
+        rejects = 0
         while True:
-            k1 = f(t, y)
-            k2 = f(t + self._a2 * dt, y + dt * self._b21 * k1)
-            k3 = f(t + self._a3 * dt, y + dt * (self._b31 * k1 + self._b32 * k2))
-            k4 = f(t + self._a4 * dt, y + dt * (self._b41 * k1 + self._b42 * k2 + self._b43 * k3))
-            k5 = f(
-                t + self._a5 * dt,
-                y + dt * (self._b51 * k1 + self._b52 * k2 + self._b53 * k3 + self._b54 * k4),
-            )
-            k6 = f(
-                t + dt,
-                y
-                + dt
-                * (
-                    self._b61 * k1
-                    + self._b62 * k2
-                    + self._b63 * k3
-                    + self._b64 * k4
-                    + self._b65 * k5
-                ),
-            )
+            with np.errstate(over="raise", invalid="raise", divide="raise"):
+                k1 = _checked_rhs(f, t, y)
+                k2 = _checked_rhs(f, t + self._a2 * dt, y + dt * self._b21 * k1)
+                k3 = _checked_rhs(f, t + self._a3 * dt, y + dt * (self._b31 * k1 + self._b32 * k2))
+                k4 = _checked_rhs(
+                    f,
+                    t + self._a4 * dt,
+                    y + dt * (self._b41 * k1 + self._b42 * k2 + self._b43 * k3),
+                )
+                k5 = _checked_rhs(
+                    f,
+                    t + self._a5 * dt,
+                    y + dt * (self._b51 * k1 + self._b52 * k2 + self._b53 * k3 + self._b54 * k4),
+                )
+                k6 = _checked_rhs(
+                    f,
+                    t + dt,
+                    y
+                    + dt
+                    * (
+                        self._b61 * k1
+                        + self._b62 * k2
+                        + self._b63 * k3
+                        + self._b64 * k4
+                        + self._b65 * k5
+                    ),
+                )
 
-            y5 = y + dt * (
-                self._c1 * k1 + self._c3 * k3 + self._c4 * k4 + self._c5 * k5 + self._c6 * k6
-            )
+                y5 = y + dt * (
+                    self._c1 * k1 + self._c3 * k3 + self._c4 * k4 + self._c5 * k5 + self._c6 * k6
+                )
 
-            # Error estimate
-            k7 = f(t + dt, y5)
-            err = dt * (
-                self._e1 * k1
-                + self._e3 * k3
-                + self._e4 * k4
-                + self._e5 * k5
-                + self._e6 * k6
-                + self._e7 * k7
-            )
+                # Error estimate
+                k7 = _checked_rhs(f, t + dt, y5)
+                err = dt * (
+                    self._e1 * k1
+                    + self._e3 * k3
+                    + self._e4 * k4
+                    + self._e5 * k5
+                    + self._e6 * k6
+                    + self._e7 * k7
+                )
 
-            scale = self.atol + self.rtol * np.maximum(np.abs(y), np.abs(y5))
-            err_norm = np.sqrt(np.mean((err / scale) ** 2))
+                scale = self.atol + self.rtol * np.maximum(np.abs(y), np.abs(y5))
+                normalized = err / scale / np.sqrt(y.size)
+                err_norm = float(np.hypot.reduce(normalized))
 
             if err_norm <= 1.0:
                 if err_norm == 0.0:
@@ -217,11 +284,15 @@ class DormandPrinceSolver(ODESolver):
                     factor = min(
                         self.max_factor, max(self.min_factor, self.safety * err_norm ** (-0.2))
                     )
-                dt_next = dt * factor
+                dt_next = max(self.min_dt, min(float(np.finfo(float).max), dt * factor))
                 return y5, dt, dt_next
-            else:
-                factor = max(self.min_factor, self.safety * err_norm ** (-0.25))
-                dt = dt * factor
+            rejects += 1
+            if rejects >= self.max_rejects:
+                raise FloatingPointError("adaptive step exhausted max_rejects rejections")
+            factor = max(self.min_factor, self.safety * err_norm ** (-0.25))
+            dt *= factor
+            if dt < self.min_dt or t + dt <= t:
+                raise FloatingPointError("adaptive rejection reached min_dt or time resolution")
 
     def integrate(
         self,
@@ -232,8 +303,12 @@ class DormandPrinceSolver(ODESolver):
     ) -> tuple[Vector, Vector]:
         """Integrate over [t0, tf]. Returns (t_array, y_array)."""
         t0, tf = t_span
+        if not np.isfinite(t0) or not np.isfinite(tf) or tf < t0:
+            raise ValueError("t_span must contain finite, nondecreasing times")
+        if not np.isfinite(dt0) or dt0 <= 0.0:
+            raise ValueError("dt0 must be finite and positive")
         t = t0
-        y = np.asarray(y0, dtype=float)
+        y = _state_vector(y0)
         dt = min(dt0, tf - t0)
 
         ts = [t]

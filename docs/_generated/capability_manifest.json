@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5636
+    "test_files": 5638
   },
   "documentation": {
     "public_pages": [
@@ -7711,6 +7711,8 @@
       "tests/test_sobol_attention.py",
       "tests/test_softmax_attention_rtl_cosim.py",
       "tests/test_solvers/test_ising.py",
+      "tests/test_solvers_ode_adaptive_failures.py",
+      "tests/test_solvers_ode_damped_newton.py",
       "tests/test_solvers_ode_dormand_prince_solver.py",
       "tests/test_solvers_ode_euler_solver.py",
       "tests/test_solvers_ode_exact_lif_solver.py",

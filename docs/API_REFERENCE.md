@@ -46149,7 +46149,7 @@ Goal: Find configuration that minimizes E.
 Base class for ODE solvers: dy/dt = f(t, y).
 
 - **step**(f, y, t, dt)
-  - Advance one step. Returns (y_new, dt_used).
+  - Return state and used step, plus the next trial size for adaptive methods.
 
 ### Class `EulerSolver`
 Forward Euler — O(h).
@@ -46192,9 +46192,9 @@ below the specified tolerance.
 
 Reference: Dormand, J.R. & Prince, P.J. (1980). J. Comput. Appl. Math. 6:19–26.
 
-- **__init__**(atol, rtol, max_factor, min_factor, safety)
+- **__init__**(atol, rtol, max_factor, min_factor, safety, \*, min_dt, max_rejects)
 - **step**(f, y, t, dt)
-  - Advance one adaptive RK45 step; return ``(y_new, dt_used, dt_next)``.
+  - Return ``(y_new, dt_used, dt_next)`` for a bounded adaptive RK45 step.
 - **integrate**(f, y0, t_span, dt0)
   - Integrate over &#91;t0, tf&#93;. Returns (t_array, y_array).
 
@@ -46237,32 +46237,25 @@ Reference: Hairer, E. & Wanner, G. (1996). Solving ODEs II. Springer.
   - Advance one Rosenbrock-Euler step; return ``(y_new, dt_used)``.
 
 ### Class `ImplicitEuler`
-Backward (implicit) Euler — L-stable, 1st order.
+Backward Euler, a first-order L-stable theta method with theta=1.
 
-y_{n+1} = y_n + h * f(t_{n+1}, y_{n+1})
-
-Solved via fixed-point iteration: for stiff neuron ODEs,
-3–5 iterations typically suffice.
+Solves ``y_new - y - dt*f(t+dt, y_new) = 0`` by damped Newton.
+``max_iterations`` and ``tol`` retain their positional constructor meaning;
+optional ``jacobian_epsilon`` and ``max_backtracks`` control the numerical
+Jacobian and line search. Failure raises instead of returning a stale iterate.
 
 Reference: Hairer, E. & Wanner, G. (1996). Solving ODEs II. Springer.
 
-- **__init__**(max_iterations, tol)
-- **step**(f, y, t, dt)
-  - Advance one backward-Euler step; return ``(y_new, dt_used)``.
 
 ### Class `TrapezoidalRule`
-Trapezoidal rule (Crank-Nicolson) — A-stable, 2nd order.
+Trapezoidal (Crank-Nicolson), a second-order A-stable theta=1/2 method.
 
-y_{n+1} = y_n + h/2 * (f(t_n, y_n) + f(t_{n+1}, y_{n+1}))
-
-Higher-order than implicit Euler while retaining A-stability.
-Solved via fixed-point iteration.
+Solves ``y_new-y-dt/2*(f(t,y)+f(t+dt,y_new)) = 0`` by damped Newton.
+Uses the same residual tolerance, iteration and line-search controls as
+``ImplicitEuler``; non-convergence raises instead of returning an iterate.
 
 Reference: Crank, J. & Nicolson, P. (1947). Proc. Camb. Phil. Soc. 43:50–67.
 
-- **__init__**(max_iterations, tol)
-- **step**(f, y, t, dt)
-  - Advance one trapezoidal-rule step; return ``(y_new, dt_used)``.
 
 ---
 

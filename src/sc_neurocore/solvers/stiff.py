@@ -19,7 +19,7 @@ from typing import Callable
 
 import numpy as np
 
-from .ode import ODESolver, Vector
+from .ode import ODESolver, Vector, _checked_rhs, _step_input
 
 
 def _finite_difference_jacobian(
@@ -78,73 +78,120 @@ class RosenbrockEuler(ODESolver):
         return y_vec + increment, dt
 
 
-class ImplicitEuler(ODESolver):
-    """Backward (implicit) Euler — L-stable, 1st order.
+class _DampedNewtonSolver(ODESolver):
+    """Solve a theta-method residual with finite differences and backtracking."""
 
-    y_{n+1} = y_n + h * f(t_{n+1}, y_{n+1})
+    _theta: float
 
-    Solved via fixed-point iteration: for stiff neuron ODEs,
-    3–5 iterations typically suffice.
+    def __init__(
+        self,
+        max_iterations: int = 10,
+        tol: float = 1e-10,
+        *,
+        jacobian_epsilon: float = float(np.sqrt(np.finfo(float).eps)),
+        max_backtracks: int = 20,
+    ) -> None:
+        if (
+            isinstance(max_iterations, bool)
+            or not isinstance(max_iterations, int)
+            or max_iterations < 1
+        ):
+            raise ValueError("max_iterations must be a positive integer")
+        if (
+            isinstance(max_backtracks, bool)
+            or not isinstance(max_backtracks, int)
+            or max_backtracks < 0
+        ):
+            raise ValueError("max_backtracks must be a nonnegative integer")
+        for value in (tol, jacobian_epsilon):
+            if not np.isfinite(value) or value <= 0.0:
+                raise ValueError("tol and jacobian_epsilon must be finite and positive")
+        self.max_iterations = max_iterations
+        self.tol = tol
+        self.jacobian_epsilon = jacobian_epsilon
+        self.max_backtracks = max_backtracks
+
+    def step(
+        self,
+        f: Callable[[float, Vector], Vector],
+        y: Vector,
+        t: float,
+        dt: float,
+    ) -> tuple[Vector, float]:
+        """Return a converged implicit update or raise ``FloatingPointError``.
+
+        The residual infinity norm must be at most ``tol``. Newton updates use
+        a finite-difference Jacobian and at most ``max_backtracks`` halvings to
+        reduce that norm. Non-finite trials are damped; singular systems, failed
+        line searches and iteration exhaustion raise without returning an iterate.
+        """
+        y_vec = _step_input(y, t, dt)
+        t_next = t + dt
+        x = y_vec.copy()
+        with np.errstate(over="raise", invalid="raise", divide="raise"):
+            f_n = _checked_rhs(f, t, y_vec)
+            base = y_vec + dt * (1.0 - self._theta) * f_n
+            for _ in range(self.max_iterations):
+                f_x = _checked_rhs(f, t_next, x)
+                residual = x - base - dt * self._theta * f_x
+                norm = float(np.max(np.abs(residual)))
+                if norm <= self.tol:
+                    return x, dt
+                jacobian = _finite_difference_jacobian(
+                    lambda time, state: _checked_rhs(f, time, state),
+                    t_next,
+                    x,
+                    f_x,
+                    self.jacobian_epsilon,
+                )
+                system = np.eye(x.size) - dt * self._theta * jacobian
+                try:
+                    increment = np.linalg.solve(system, -residual)
+                except np.linalg.LinAlgError as exc:
+                    raise FloatingPointError("singular Newton linear system") from exc
+                damping = 1.0
+                for _ in range(self.max_backtracks + 1):
+                    try:
+                        trial = x + damping * increment
+                        f_trial = _checked_rhs(f, t_next, trial)
+                        trial_residual = trial - base - dt * self._theta * f_trial
+                        trial_norm = float(np.max(np.abs(trial_residual)))
+                    except FloatingPointError:
+                        damping *= 0.5
+                        continue
+                    if trial_norm < norm:
+                        x = trial
+                        break
+                    damping *= 0.5
+                else:
+                    raise FloatingPointError("Newton line search failed to reduce residual")
+                if trial_norm <= self.tol:
+                    return x, dt
+        raise FloatingPointError("Newton iterations did not converge")
+
+
+class ImplicitEuler(_DampedNewtonSolver):
+    """Backward Euler, a first-order L-stable theta method with theta=1.
+
+    Solves ``y_new - y - dt*f(t+dt, y_new) = 0`` by damped Newton.
+    ``max_iterations`` and ``tol`` retain their positional constructor meaning;
+    optional ``jacobian_epsilon`` and ``max_backtracks`` control the numerical
+    Jacobian and line search. Failure raises instead of returning a stale iterate.
 
     Reference: Hairer, E. & Wanner, G. (1996). Solving ODEs II. Springer.
     """
 
-    def __init__(self, max_iterations: int = 10, tol: float = 1e-10) -> None:
-        self.max_iterations = max_iterations
-        self.tol = tol
-
-    def step(
-        self,
-        f: Callable[[float, Vector], Vector],
-        y: Vector,
-        t: float,
-        dt: float,
-    ) -> tuple[Vector, float]:
-        """Advance one backward-Euler step; return ``(y_new, dt_used)``."""
-        t_next = t + dt
-        y_next = y + dt * f(t, y)  # initial guess from forward Euler
-
-        for _ in range(self.max_iterations):
-            y_new = y + dt * f(t_next, y_next)
-            if np.max(np.abs(y_new - y_next)) < self.tol:
-                break
-            y_next = y_new
-
-        return y_next, dt
+    _theta = 1.0
 
 
-class TrapezoidalRule(ODESolver):
-    """Trapezoidal rule (Crank-Nicolson) — A-stable, 2nd order.
+class TrapezoidalRule(_DampedNewtonSolver):
+    """Trapezoidal (Crank-Nicolson), a second-order A-stable theta=1/2 method.
 
-    y_{n+1} = y_n + h/2 * (f(t_n, y_n) + f(t_{n+1}, y_{n+1}))
-
-    Higher-order than implicit Euler while retaining A-stability.
-    Solved via fixed-point iteration.
+    Solves ``y_new-y-dt/2*(f(t,y)+f(t+dt,y_new)) = 0`` by damped Newton.
+    Uses the same residual tolerance, iteration and line-search controls as
+    ``ImplicitEuler``; non-convergence raises instead of returning an iterate.
 
     Reference: Crank, J. & Nicolson, P. (1947). Proc. Camb. Phil. Soc. 43:50–67.
     """
 
-    def __init__(self, max_iterations: int = 10, tol: float = 1e-10) -> None:
-        self.max_iterations = max_iterations
-        self.tol = tol
-
-    def step(
-        self,
-        f: Callable[[float, Vector], Vector],
-        y: Vector,
-        t: float,
-        dt: float,
-    ) -> tuple[Vector, float]:
-        """Advance one trapezoidal-rule step; return ``(y_new, dt_used)``."""
-        f_n = f(t, y)
-        t_next = t + dt
-        y_next = y + dt * f_n  # initial guess
-
-        for _ in range(self.max_iterations):
-            f_next = f(t_next, y_next)
-            y_new = y + 0.5 * dt * (f_n + f_next)
-            if np.max(np.abs(y_new - y_next)) < self.tol:
-                break
-            y_next = y_new
-
-        return y_next, dt
+    _theta = 0.5
