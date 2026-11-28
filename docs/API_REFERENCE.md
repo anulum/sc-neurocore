@@ -27101,6 +27101,7 @@ Deterministic pre-synthesis resource estimate for one online-learning block.
 Emit a synthesisable reward-modulated STDP state machine.
 
 - **__init__**(\*, module_name, config)
+  - Bind a valid module name and the supplied or default fixed-point configuration.
 - **generate**()
   - Return Verilog for one bounded online-learning synapse lane.
 - **estimate_resources**(\*, n_synapses, target)

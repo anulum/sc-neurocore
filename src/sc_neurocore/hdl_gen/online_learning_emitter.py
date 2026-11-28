@@ -41,7 +41,6 @@ class OnlineO1ResourceEstimate:
 
     def as_dict(self) -> dict[str, Any]:
         """Return a deterministic JSON-ready estimate payload."""
-
         return {
             "schema_version": ONLINE_O1_RESOURCE_ESTIMATE_SCHEMA_VERSION,
             "target": self.target,
@@ -68,12 +67,12 @@ class OnlineO1LearningEmitter:
         module_name: str = "sc_online_o1_reward_stdp",
         config: OnlineO1Config | None = None,
     ) -> None:
+        """Bind a valid module name and the supplied or default fixed-point configuration."""
         self.module_name = sanitize_ident(module_name, context="module name")
         self.config = config if config is not None else OnlineO1Config()
 
     def generate(self) -> str:
         """Return Verilog for one bounded online-learning synapse lane."""
-
         cfg = self.config
         return "\n".join(
             [
@@ -118,21 +117,21 @@ class OnlineO1LearningEmitter:
                 "",
                 "    function automatic signed [TRACE_BITS-1:0] decay_signed_trace;",
                 "        input signed [TRACE_BITS-1:0] value;",
-                "        reg signed [TRACE_BITS-1:0] magnitude;",
+                "        reg [TRACE_BITS:0] magnitude;",
                 "        begin",
                 "            if (TRACE_DECAY_SHIFT == 0) begin",
                 "                decay_signed_trace = value;",
                 "            end else if (value >= 0) begin",
                 "                decay_signed_trace = value - (value >>> TRACE_DECAY_SHIFT);",
                 "            end else begin",
-                "                magnitude = -value;",
-                "                decay_signed_trace = -(magnitude - (magnitude >>> TRACE_DECAY_SHIFT));",
+                "                magnitude = -$signed({value[TRACE_BITS-1], value});",
+                "                decay_signed_trace = -(magnitude - (magnitude >> TRACE_DECAY_SHIFT));",
                 "            end",
                 "        end",
                 "    endfunction",
                 "",
                 "    function automatic signed [TRACE_BITS-1:0] sat_eligibility;",
-                "        input signed [TRACE_BITS:0] value;",
+                "        input signed [TRACE_BITS+1:0] value;",
                 "        begin",
                 "            if (value > $signed({1'b0, {TRACE_BITS-1{1'b1}}}))",
                 "                sat_eligibility = $signed({1'b0, {TRACE_BITS-1{1'b1}}});",
@@ -160,8 +159,8 @@ class OnlineO1LearningEmitter:
                 "    always @(*) begin",
                 "        decayed_eligibility = decay_signed_trace(eligibility);",
                 "        potentiation_trace = pre_spike ? {1'b0, {TRACE_BITS{1'b1}}} : $signed({1'b0, pre_trace});",
-                "        eligibility_delta = post_spike ? potentiation_trace : '0;",
-                "        eligibility_delta = eligibility_delta - (pre_spike ? $signed({1'b0, post_trace}) : '0);",
+                "        eligibility_delta = post_spike ? potentiation_trace : {TRACE_BITS+1{1'b0}};",
+                "        eligibility_delta = eligibility_delta - (pre_spike ? $signed({1'b0, post_trace}) : {TRACE_BITS+1{1'b0}});",
                 "        weight_update_acc = $signed({1'b0, weight}) + (($signed(reward) * $signed(sat_eligibility(decayed_eligibility + eligibility_delta))) >>> LEARNING_SHIFT);",
                 "    end",
                 "",
@@ -196,7 +195,6 @@ class OnlineO1LearningEmitter:
         fields and one update lane. It deliberately does not claim synthesis,
         place-and-route, timing, power, or board measurement evidence.
         """
-
         if not isinstance(n_synapses, int) or isinstance(n_synapses, bool) or n_synapses <= 0:
             raise ValueError("n_synapses must be a positive integer")
         if not target:
@@ -231,7 +229,6 @@ class OnlineO1LearningEmitter:
 
     def manifest(self, *, verilog_path: str, n_synapses: int | None = None) -> dict[str, Any]:
         """Return deterministic metadata for the generated learning lane."""
-
         annotation = self.config.to_scnir_annotation(rule_id=self.module_name)
         resource_estimate = (
             self.estimate_resources(n_synapses=n_synapses, target="artix7").as_dict()

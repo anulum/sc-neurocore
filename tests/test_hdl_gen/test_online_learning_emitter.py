@@ -6,7 +6,11 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Tests for O(1) online-learning HDL emitter
 
+"""Verify emitted lane structure, planning metadata and real RTL parity."""
+
 from __future__ import annotations
+
+from pathlib import Path
 
 import shutil
 import subprocess
@@ -18,6 +22,7 @@ from sc_neurocore.learning.online_o1 import OnlineO1Config, OnlineO1Synapse
 
 
 def test_online_o1_emitter_generates_bounded_saturating_state_machine() -> None:
+    """Emitted lane exposes bounded state, saturation helpers and deterministic metadata."""
     config = OnlineO1Config(
         weight_bits=8,
         trace_bits=6,
@@ -37,13 +42,13 @@ def test_online_o1_emitter_generates_bounded_saturating_state_machine() -> None:
     assert "reg signed [TRACE_BITS-1:0] eligibility;" in verilog
     assert "function automatic [WEIGHT_BITS-1:0] sat_weight;" in verilog
     assert "function automatic signed [TRACE_BITS-1:0] sat_eligibility;" in verilog
-    assert "eligibility_delta = post_spike ? potentiation_trace : '0;" in verilog
+    assert "eligibility_delta = post_spike ? potentiation_trace : {TRACE_BITS+1{1'b0}};" in verilog
     assert (
         "potentiation_trace = pre_spike ? {1'b0, {TRACE_BITS{1'b1}}} : "
         "$signed({1'b0, pre_trace});" in verilog
     )
     assert (
-        "eligibility_delta = eligibility_delta - (pre_spike ? $signed({1'b0, post_trace}) : '0);"
+        "eligibility_delta = eligibility_delta - (pre_spike ? $signed({1'b0, post_trace}) : {TRACE_BITS+1{1'b0}});"
         in verilog
     )
     assert "weight <= sat_weight(weight_update_acc);" in verilog
@@ -59,6 +64,7 @@ def test_online_o1_emitter_generates_bounded_saturating_state_machine() -> None:
 
 
 def test_online_o1_emitter_reports_presynthesis_bram_lut_estimate() -> None:
+    """Resource planning remains deterministic and distinguishes estimates from measurements."""
     config = OnlineO1Config(
         weight_bits=8,
         trace_bits=6,
@@ -90,6 +96,7 @@ def test_online_o1_emitter_reports_presynthesis_bram_lut_estimate() -> None:
 
 
 def test_online_o1_resource_estimate_rejects_invalid_synapse_count() -> None:
+    """Resource planning rejects nonpositive synapse counts."""
     emitter = OnlineO1LearningEmitter(config=OnlineO1Config())
 
     with pytest.raises(ValueError, match="n_synapses"):
@@ -97,6 +104,7 @@ def test_online_o1_resource_estimate_rejects_invalid_synapse_count() -> None:
 
 
 def test_online_o1_resource_estimate_rejects_empty_target() -> None:
+    """Resource planning requires a nonempty target identifier."""
     emitter = OnlineO1LearningEmitter(config=OnlineO1Config())
 
     with pytest.raises(ValueError, match="target must be non-empty"):
@@ -104,11 +112,13 @@ def test_online_o1_resource_estimate_rejects_empty_target() -> None:
 
 
 def test_online_o1_emitter_rejects_invalid_module_name() -> None:
+    """Module names must be valid HDL identifiers before source emission."""
     with pytest.raises(ValueError, match="module name"):
         OnlineO1LearningEmitter(module_name="bad module", config=OnlineO1Config())
 
 
-def test_online_o1_emitted_rtl_matches_python_reference_on_seeded_trace(tmp_path) -> None:
+def test_online_o1_emitted_rtl_matches_python_reference_on_seeded_trace(tmp_path: Path) -> None:
+    """An actual Icarus execution matches the Python synapse weights on seeded events."""
     if shutil.which("iverilog") is None or shutil.which("vvp") is None:
         pytest.skip("iverilog and vvp are required for online O(1) RTL parity")
 

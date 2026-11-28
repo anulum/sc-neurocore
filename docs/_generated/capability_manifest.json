@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5627
+    "test_files": 5629
   },
   "documentation": {
     "public_pages": [
@@ -5489,6 +5489,7 @@
       "tests/test_hdl_gen/test_kuramoto_rtl_fixed_point_reference.py",
       "tests/test_hdl_gen/test_kuramoto_rtl_hdl_compile.py",
       "tests/test_hdl_gen/test_online_learning_emitter.py",
+      "tests/test_hdl_gen/test_online_learning_rtl_arithmetic.py",
       "tests/test_hdl_gen/test_side_channel_encoding_emitter.py",
       "tests/test_hdl_gen/test_spice_generator.py",
       "tests/test_hdl_gen/test_stochastic_source_emitters_ir_routing.py",
@@ -7914,6 +7915,7 @@
       "tests/test_static_analysis_overflow_proof.py",
       "tests/test_static_analysis_sva_generation.py",
       "tests/test_stdp_network.py",
+      "tests/test_stdp_synapse_rtl.py",
       "tests/test_stochastic_attention_engine_binding_runtime.py",
       "tests/test_stochastic_backprop_benchmark.py",
       "tests/test_stochastic_backprop_docs.py",

@@ -964,6 +964,16 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- Generated online-learning RTL now widens signed eligibility magnitudes before
+  decay and the eligibility sum before saturation, preserving the signed minimum
+  and preventing intermediate wraparound. Explicit sized zero literals compile
+  without SystemVerilog extensions under Verilog-2001 and Verilog-2005.
+- The hardware STDP synapse now decays traces before adding saturating spike
+  bumps. Learning scales each contribution by its entry trace in the configured
+  fixed-point format, combines simultaneous LTP and LTD, and clamps a widened
+  weight sum to the legal range. Reset also bounds the initial weight. Timing,
+  rounding and coefficient assumptions are documented in the RTL header.
+
 - Event-driven simulation now sums all queued inputs at each exact timestamp
   per target before threshold and refractory decisions. Simultaneous excitation
   and inhibition are independent of heap tie order. Targets run in ascending
