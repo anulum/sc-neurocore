@@ -27,13 +27,18 @@ jobs:
   analyze:
     runs-on: ubuntu-24.04
     permissions:
+      actions: read
+      contents: read
       security-events: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: github/codeql-action/init@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
         with:
-          languages: python
+          languages: python, javascript-typescript, actions
+          build-mode: none
 
       - run: mkdir -p security/codeql-results
 
@@ -45,4 +50,48 @@ jobs:
         with:
           name: codeql-results
           path: security/codeql-results
+          retention-days: 30
+
+  analyze-go:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: "1.27.4"
+
+      - uses: github/codeql-action/init@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+        with:
+          languages: go
+          build-mode: manual
+
+      - name: Build tracked Go modules for CodeQL
+        shell: bash
+        run: |
+          set -euo pipefail
+          for module_dir in \
+            src/sc_neurocore/accel/go \
+            src/sc_neurocore/accel/go/services/aer_router \
+            src/sc_neurocore/accel/go/services/hil_debugger \
+            src/sc_neurocore/accel/go/services/services \
+            src/sc_neurocore/accel/go/services/services_ext; do
+            (cd "${module_dir}" && go build ./...)
+          done
+
+      - run: mkdir -p security/codeql-go-results
+
+      - uses: github/codeql-action/analyze@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+        with:
+          output: security/codeql-go-results
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: codeql-go-results
+          path: security/codeql-go-results
           retention-days: 30

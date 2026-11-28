@@ -14,6 +14,21 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Security
 
+- Hardened CI security scanning, container dispatch and dependency-pinning
+  workflows: `.github/workflows/security-scanners.yml` now triggers on pull
+  requests and pushes modifying application, Studio, Rust, tooling and
+  packaging paths; `.github/workflows/codeql.yml` extends static analysis to
+  `javascript-typescript`, GitHub `actions` and all five tracked Go modules;
+  `.github/workflows/docker.yml` validates dispatched `image_tag` inputs
+  against strict OCI tag rules and rejects line breaks or `latest` before
+  metadata extraction; `.github/workflows/nir-canary.yml` installs
+  hash-locked build, runtime, hub and test dependencies before isolating the
+  latest `nir` upgrade; every checkout in those four workflows sets
+  `persist-credentials: false`; `pyproject.toml` re-enables Bandit
+  `B307` (`eval`) checks across `src/sc_neurocore` and `tools`; and
+  `tools/gpu_waveform_encoder_evidence.py` parses JUnit reports through
+  `defusedxml` so DTD payloads are rejected and Bandit passes cleanly.
+
 - Studio federated parent `postMessage` bridges (`hostBridge.ts`, `hostApi.ts`)
   now resolve a concrete HTTP(S) host origin via `hostOrigin.ts` (rejecting
   wildcard `"*"`, opaque `"null"`, and non-HTTP(S) schemes), fail closed when

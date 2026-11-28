@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5297
+expected_file_count = 5299
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -21227,3 +21227,11 @@ rationale = "HybridLinearAttentionNeuron behavioural contracts: parameter domain
 [[file]]
 path = "tests/test_serve_server_security.py"
 rationale = "Real-socket SpikeServer witnesses covering Slowloris resilience, non-ASCII Content-Length, CSRF/Host refusals, and Bearer authentication."
+
+[[file]]
+path = "tests/test_tools/test_security_workflow_hardening.py"
+rationale = "Verify security scanner triggers, multi-language CodeQL, image tag validation, NIR canary hash pinning, checkout credential hygiene and Bandit eval enforcement."
+
+[[file]]
+path = "tools/security_scan/run_lightweight_security_scanners.py"
+rationale = "Document the lightweight security scanner CLI and runner entrypoint."

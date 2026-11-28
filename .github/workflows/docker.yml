@@ -83,6 +83,28 @@ jobs:
       attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Validate image tag
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.image_tag != '' }}
+        shell: bash
+        env:
+          IMAGE_TAG: ${{ inputs.image_tag }}
+        run: |
+          if [[ "${IMAGE_TAG}" == *$'\n'* || "${IMAGE_TAG}" == *$'\r'* ]]; then
+            echo "Invalid image_tag: line breaks are not allowed" >&2
+            exit 1
+          fi
+          tag_pattern='^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$'
+          if [[ ! "${IMAGE_TAG}" =~ ${tag_pattern} ]]; then
+            echo "Invalid image_tag: must match ${tag_pattern}" >&2
+            exit 1
+          fi
+          if [[ "${IMAGE_TAG,,}" == "latest" ]]; then
+            echo "Invalid image_tag: dispatched tags must not move latest" >&2
+            exit 1
+          fi
 
       - name: Log in to GHCR
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0

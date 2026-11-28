@@ -39,9 +39,11 @@ import argparse
 import datetime as dt
 import json
 import sys
-import xml.etree.ElementTree as ElementTree
 from pathlib import Path
 from typing import Any
+
+from defusedxml import ElementTree
+from defusedxml.common import DefusedXmlException
 
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -83,7 +85,7 @@ def _test_outcome(junit_text: str) -> str:
     classname = module.removesuffix(".py").replace("/", ".")
     try:
         tree = ElementTree.fromstring(junit_text)
-    except ElementTree.ParseError as error:
+    except (ElementTree.ParseError, DefusedXmlException) as error:
         raise EvidenceError(f"the JUnit report cannot be parsed: {error}") from error
     for case in tree.iter("testcase"):
         if case.get("name") == name and case.get("classname") == classname:

@@ -24,6 +24,16 @@ on:
   push:
     paths:
       - ".github/workflows/security-scanners.yml"
+      - "src/**"
+      - "studio/**"
+      - "engine/**"
+      - "crates/**"
+      - "bridge/**"
+      - "tools/**"
+      - "deploy/**"
+      - "pyproject.toml"
+      - "Cargo.toml"
+      - "Cargo.lock"
       - "tools/security_scanner_manifest.py"
       - "tools/security_scan/**"
       - "security/**"
@@ -34,6 +44,7 @@ on:
       - "tests/test_tools/test_run_gitleaks_scanners.py"
       - "tests/test_tools/test_run_trivy_fs_scanners.py"
       - "tests/test_tools/test_security_scanner_workflow.py"
+      - "tests/test_tools/test_security_workflow_hardening.py"
       - "tests/test_tools/test_python_dependency_*.py"
       - "tests/test_tools/test_run_python_compliance_scanners.py"
       - "tests/test_tools/test_release_security_artifact_index.py"
@@ -44,6 +55,16 @@ on:
   pull_request:
     paths:
       - ".github/workflows/security-scanners.yml"
+      - "src/**"
+      - "studio/**"
+      - "engine/**"
+      - "crates/**"
+      - "bridge/**"
+      - "tools/**"
+      - "deploy/**"
+      - "pyproject.toml"
+      - "Cargo.toml"
+      - "Cargo.lock"
       - "tools/security_scan/**"
       - "security/**"
       - "requirements/**"
@@ -53,6 +74,7 @@ on:
       - "tests/test_tools/test_run_gitleaks_scanners.py"
       - "tests/test_tools/test_run_trivy_fs_scanners.py"
       - "tests/test_tools/test_security_scanner_workflow.py"
+      - "tests/test_tools/test_security_workflow_hardening.py"
       - "tests/test_tools/test_python_dependency_*.py"
       - "tests/test_tools/test_run_python_compliance_scanners.py"
       - "tests/test_tools/test_release_security_artifact_index.py"
@@ -68,6 +90,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -172,6 +196,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -206,6 +232,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:

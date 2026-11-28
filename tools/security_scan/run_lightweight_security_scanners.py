@@ -23,6 +23,13 @@ RunCommand = Callable[..., subprocess.CompletedProcess[str]]
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Build the command-line parser for the lightweight scanner runner.
+
+    Returns
+    -------
+    argparse.ArgumentParser
+        Configured CLI argument parser.
+    """
     parser = argparse.ArgumentParser(
         description="Run lightweight security scanners and write JSON artefacts."
     )
@@ -88,6 +95,22 @@ def run_lightweight_scanners(
     output_dir: Path,
     run_command: RunCommand = subprocess.run,
 ) -> dict[str, Any]:
+    """Run Ruff, Bandit and actionlint and write JSON summaries under ``output_dir``.
+
+    Parameters
+    ----------
+    repo_root : Path
+        Repository root to inspect.
+    output_dir : Path
+        Packet directory receiving ``security/*.json`` artefacts.
+    run_command : RunCommand, optional
+        Subprocess runner callback, defaulting to :func:`subprocess.run`.
+
+    Returns
+    -------
+    dict[str, Any]
+        Structured summary payload including per-scanner exit codes.
+    """
     security_dir = output_dir / "security"
     security_dir.mkdir(parents=True, exist_ok=True)
 
@@ -124,8 +147,8 @@ def run_lightweight_scanners(
     bandit_output = security_dir / "bandit.json"
     # Honour the repository's reviewed bandit policy (pyproject.toml [tool.bandit]
     # skips), identical to the preflight bandit gate. Without it the scanner uses
-    # bandit's default policy and re-flags already-reviewed controlled patterns
-    # (e.g. B307 eval of pre-compiled neuron equations), yielding a false red.
+    # bandit's default policy and re-flags reviewed low-risk skips (such as B101
+    # assertions and subprocess argument-vector invocations), yielding a false red.
     bandit = _run(
         [
             "bandit",
@@ -199,6 +222,20 @@ def main(
     *,
     runner: Callable[..., dict[str, Any]] = run_lightweight_scanners,
 ) -> int:
+    """Parse arguments, run the lightweight scanner suite and return an exit status.
+
+    Parameters
+    ----------
+    argv : list[str] | None, optional
+        Explicit CLI argument vector, or ``None`` to read ``sys.argv``.
+    runner : Callable[..., dict[str, Any]], optional
+        Scanner execution callable, defaulting to :func:`run_lightweight_scanners`.
+
+    Returns
+    -------
+    int
+        ``0`` when all scanners pass, otherwise ``1``.
+    """
     args = build_parser().parse_args(argv)
     summary = runner(repo_root=args.repo_root, output_dir=args.output_dir)
     print(json.dumps(summary, indent=2, sort_keys=True))
