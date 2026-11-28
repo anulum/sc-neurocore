@@ -22,10 +22,12 @@ let parent: Window;
 let host: HTMLDivElement;
 let requests: Request[];
 let baselineTimers: number;
+const HOST_ORIGIN = "http://127.0.0.1:5173";
 
 beforeEach(async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.useFakeTimers();
+  document.documentElement.dataset.hostOrigin = HOST_ORIGIN;
   const frame = document.createElement("iframe");
   document.body.append(frame);
   const frameWindow = frame.contentWindow;
@@ -33,7 +35,8 @@ beforeEach(async () => {
   parent = frameWindow;
   vi.stubGlobal("parent", parent);
   requests = [];
-  vi.spyOn(parent, "postMessage").mockImplementation((data: unknown) => {
+  vi.spyOn(parent, "postMessage").mockImplementation((data: unknown, targetOrigin?: unknown) => {
+    if (targetOrigin !== HOST_ORIGIN) throw new Error("Unexpected targetOrigin");
     if (typeof data !== "object" || data === null || !("id" in data)
       || !("capability" in data) || typeof data.id !== "string"
       || typeof data.capability !== "string") throw new Error("Invalid bridge request");
@@ -51,6 +54,7 @@ afterEach(async () => {
     expect(fetch).not.toHaveBeenCalled();
     expect(vi.getTimerCount()).toBe(baselineTimers);
   } finally {
+    document.documentElement.removeAttribute("data-host-origin");
     document.body.replaceChildren();
     vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers();
   }
@@ -68,7 +72,7 @@ async function answer(result: unknown, ok: unknown = true): Promise<void> {
   const request = requests.at(-1);
   if (!request) throw new Error("Request missing");
   await act(async () => {
-    window.dispatchEvent(new MessageEvent("message", { source: parent,
+    window.dispatchEvent(new MessageEvent("message", { source: parent, origin: HOST_ORIGIN,
       data: { type: "scpn:bridge:response", id: request.id, ok, result, error: "private host detail" } }));
   });
 }
@@ -118,14 +122,15 @@ it.each([false, null, "true"])("hides host refusal detail when ok=%j and retries
   await answer([own]); expect(host.querySelector("dl")).not.toBeNull();
 });
 
-it("ignores wrong source, id, type, malformed messages and cancelled StrictMode answers", async () => {
+it("ignores wrong source, origin, id, type, malformed messages and cancelled StrictMode answers", async () => {
   await mount(); const active = requests.at(-1); const old = requests[0];
   if (!active || !old) throw new Error("Requests missing");
   const valid = { type: "scpn:bridge:response", id: active.id, ok: true, result: [own] };
   await act(async () => {
-    window.dispatchEvent(new MessageEvent("message", { source: window, data: valid }));
+    window.dispatchEvent(new MessageEvent("message", { source: window, origin: HOST_ORIGIN, data: valid }));
+    window.dispatchEvent(new MessageEvent("message", { source: parent, origin: "https://evil.example", data: valid }));
     for (const data of [null, [], { ...valid, type: "other" }, { ...valid, id: "wrong" }, { ...valid, id: old.id }]) {
-      window.dispatchEvent(new MessageEvent("message", { source: parent, data }));
+      window.dispatchEvent(new MessageEvent("message", { source: parent, origin: HOST_ORIGIN, data }));
     }
   });
   expect(host.textContent).toContain("Reading host catalogue");
@@ -182,7 +187,7 @@ it("connects explicitly from catalogue metadata to the actual hosted scientific 
 it("does not restore catalogue state if unmounted immediately after its real message response", async () => {
   await mount(); const request = requests.at(-1); if (request === undefined) throw new Error("Missing catalogue request");
   await act(async () => {
-    window.dispatchEvent(new MessageEvent("message", { source: parent,
+    window.dispatchEvent(new MessageEvent("message", { source: parent, origin: HOST_ORIGIN,
       data: { type: "scpn:bridge:response", id: request.id, ok: true, result: [own] } }));
     root?.unmount(); root = undefined;
   });

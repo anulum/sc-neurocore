@@ -6,6 +6,8 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — bounded hosted federation metadata request
 
+import { resolveHostOrigin } from "./hostOrigin";
+
 /** A deliberately authored refusal safe to display in the hosted view. */
 export class HostCatalogueRefusal extends Error {}
 
@@ -51,12 +53,21 @@ function isHostedStudio(value: unknown): value is HostedStudio {
  * credential or browser-storage operation.
  *
  * @param signal - Cancel the request when the hosted view unmounts.
+ * @param hostOrigin - Optional explicit HTTP(S) origin of the embedding host.
  * @returns Validated host metadata; rejects on refusal, invalid data or timeout.
  */
-export function requestHostFederation(signal: AbortSignal): Promise<HostedStudio[]> {
+export function requestHostFederation(
+  signal: AbortSignal,
+  hostOrigin?: string,
+): Promise<HostedStudio[]> {
   return new Promise((resolve, reject) => {
     if (signal.aborted) {
       reject(new HostCatalogueRefusal("Host catalogue request cancelled."));
+      return;
+    }
+    const targetOrigin = resolveHostOrigin(hostOrigin);
+    if (targetOrigin === null) {
+      reject(new HostCatalogueRefusal("Host catalogue origin is unavailable."));
       return;
     }
     const id = crypto.randomUUID();
@@ -77,13 +88,13 @@ export function requestHostFederation(signal: AbortSignal): Promise<HostedStudio
       reject(new HostCatalogueRefusal("Host catalogue request cancelled."));
     }
     /**
-     * Accept only a correlated answer from the actual immediate parent.
+     * Accept only a correlated answer from the actual immediate parent and origin.
      *
-     * @param event - A window message, including its browser-assigned source.
+     * @param event - A window message, including its browser-assigned source and origin.
      */
     function receive(event: MessageEvent<unknown>): void {
       const data: unknown = event.data;
-      if (event.source !== parent || !isRecord(data)
+      if (event.source !== parent || event.origin !== targetOrigin || !isRecord(data)
         || data.type !== "scpn:bridge:response" || data.id !== id) return;
       cleanup();
       if (data.ok !== true) {
@@ -98,7 +109,7 @@ export function requestHostFederation(signal: AbortSignal): Promise<HostedStudio
     signal.addEventListener("abort", cancel, { once: true });
     try {
       parent.postMessage({ type: "scpn:bridge:request", id,
-        capability: "federation:config", payload: null }, "*");
+        capability: "federation:config", payload: null }, targetOrigin);
     } catch {
       cleanup();
       reject(new HostCatalogueRefusal("Host catalogue request could not be sent."));

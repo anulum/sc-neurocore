@@ -18,15 +18,18 @@ import { HOST_API_PROTOCOL, HOST_OPERATIONS } from "./hostApiTypes";
 interface Sent { id: string; capability: string; payload: unknown }
 let parent: Window, controller: AbortController, sent: Sent[];
 const JOB = "sj_1234567890abcdef";
+const HOST_ORIGIN = "http://127.0.0.1:5173";
 const baseline = { jobId: JOB, kind: "analysis", status: "completed", artifacts: [] };
 
 beforeEach(async () => {
   const frame = document.createElement("iframe"); document.body.append(frame);
   if (frame.contentWindow === null) throw new Error("Parent window unavailable");
   parent = frame.contentWindow; controller = new AbortController(); sent = [];
+  document.documentElement.dataset.hostOrigin = HOST_ORIGIN;
   vi.stubGlobal("parent", parent); vi.stubGlobal("crypto", webcrypto);
   vi.stubGlobal("fetch", vi.fn(() => { throw new Error("Hosted HTTP forbidden"); }));
-  vi.spyOn(parent, "postMessage").mockImplementation((data: unknown) => {
+  vi.spyOn(parent, "postMessage").mockImplementation((data: unknown, targetOrigin?: unknown) => {
+    if (targetOrigin !== HOST_ORIGIN) throw new Error("Unexpected targetOrigin");
     if (typeof data !== "object" || data === null || !("id" in data) || !("capability" in data)
       || !("payload" in data) || typeof data.id !== "string" || typeof data.capability !== "string") {
       throw new Error("Invalid outgoing request");
@@ -37,13 +40,14 @@ beforeEach(async () => {
 });
 afterEach(() => {
   controller.abort(); expect(fetch).not.toHaveBeenCalled();
+  document.documentElement.removeAttribute("data-host-origin");
   document.body.replaceChildren(); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers();
 });
 
 /** Send a correlated response from the real designated parent window. */
 function answer(result: unknown, ok: unknown = true): void {
   const request = sent.at(-1); if (!request) throw new Error("No request sent");
-  window.dispatchEvent(new MessageEvent("message", { source: parent,
+  window.dispatchEvent(new MessageEvent("message", { source: parent, origin: HOST_ORIGIN,
     data: { type: "scpn:bridge:response", id: request.id, ok,
       result: typeof result === "object" && result !== null ? { protocol: HOST_API_PROTOCOL, ...result } : result,
       error: "private runtime diagnostics" } }));
@@ -152,16 +156,28 @@ it.each(["status", "digest", "bytes"])("refuses a mismatched download %s receipt
   await expect(pending).rejects.toThrow("receipt");
 });
 
-it("ignores other source, id and type, then cancels without accepting a late reply", async () => {
+it("ignores other source, origin, id and type, then cancels without accepting a late reply", async () => {
   const pending = describeHost(controller.signal), request = sent[0];
   if (!request) throw new Error("Missing request");
-  for (const [source, data] of [[window, { type: "scpn:bridge:response", id: request.id }],
-    [parent, null], [parent, { type: "other", id: request.id }], [parent, { type: "scpn:bridge:response", id: "other" }]] as const) {
-    window.dispatchEvent(new MessageEvent("message", { source, data }));
+  for (const [source, origin, data] of [
+    [window, HOST_ORIGIN, { type: "scpn:bridge:response", id: request.id }],
+    [parent, "https://evil.example", { type: "scpn:bridge:response", id: request.id, ok: true, result: { protocol: HOST_API_PROTOCOL, operations: [] } }],
+    [parent, HOST_ORIGIN, null],
+    [parent, HOST_ORIGIN, { type: "other", id: request.id }],
+    [parent, HOST_ORIGIN, { type: "scpn:bridge:response", id: "other" }],
+  ] as const) {
+    window.dispatchEvent(new MessageEvent("message", { source, origin, data }));
   }
   controller.abort(); answer({ operations: [] }); await expect(pending).rejects.toThrow("cancelled");
   await expect(describeHost(controller.signal)).rejects.toThrow("cancelled");
   expect(sent).toHaveLength(1);
+});
+
+it("fails closed when no concrete host origin is available", async () => {
+  document.documentElement.removeAttribute("data-host-origin");
+  vi.stubGlobal("location", { origin: "null" });
+  await expect(describeHost(controller.signal)).rejects.toThrow("origin");
+  expect(sent).toEqual([]);
 });
 
 it("times out finitely and hides host diagnostic text on refusal", async () => {

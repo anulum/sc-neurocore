@@ -41,7 +41,8 @@ export const fetchModels = () => get<ModelSummary[]>("/models");
  * @param name - The model's catalogue name.
  * @returns Everything needed to configure and run it.
  */
-export const fetchModelDetail = (name: string) => get<ModelDetail>(`/models/${name}`);
+export const fetchModelDetail = (name: string) =>
+  get<ModelDetail>(`/models/${encodeURIComponent(name)}`);
 
 /**
  * Read the facets the catalogue can be filtered by.
@@ -115,7 +116,8 @@ export const fetchPresets = () => get<PresetSummary[]>("/presets");
  * @param id - The preset's identifier.
  * @returns The configuration the preset stands for.
  */
-export const fetchPreset = (id: string) => get<Record<string, unknown>>(`/presets/${id}`);
+export const fetchPreset = (id: string) =>
+  get<Record<string, unknown>>(`/presets/${encodeURIComponent(id)}`);
 
 /**
  * Read the last catalogue scan the server completed.

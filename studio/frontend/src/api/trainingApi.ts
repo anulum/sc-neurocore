@@ -73,7 +73,7 @@ export const stopTraining = (jobId: string) =>
  * @returns Its status, its config, and every epoch it has recorded.
  */
 export const fetchTrainingStatus = (jobId: string) =>
-  get<TrainingJobStatus>(`/training/status/${jobId}`);
+  get<TrainingJobStatus>(`/training/status/${encodeURIComponent(jobId)}`);
 
 /**
  * List the training runs the server knows about.
@@ -89,7 +89,7 @@ export const fetchTrainingJobs = () => get<TrainingJobSummary[]>("/training/jobs
  * @returns The checkpoint, with the config digest it was trained under.
  */
 export const exportTrainingCheckpoint = (jobId: string) =>
-  get<TrainingCheckpointPayload>(`/training/checkpoint/${jobId}`);
+  get<TrainingCheckpointPayload>(`/training/checkpoint/${encodeURIComponent(jobId)}`);
 
 /**
  * Import a checkpoint document the server did not produce.

@@ -22,6 +22,7 @@ let root: Root | null, host: HTMLDivElement, parent: Window, requests: Request[]
 let status: string, refused: boolean, hold: boolean, operation: string;
 let missingGraph: boolean, malformedResult: boolean;
 const JOB = "sj_1234567890abcdef";
+const HOST_ORIGIN = "http://127.0.0.1:5173";
 
 /** Compute a real content binding for a UI contract document. */
 function document(json: string): { json: string; digest: string; bytes: number } {
@@ -51,11 +52,13 @@ function job(): object {
 beforeEach(async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true); vi.stubGlobal("crypto", webcrypto);
   vi.stubGlobal("fetch", vi.fn(() => { throw new Error("Child backend HTTP forbidden"); }));
+  window.document.documentElement.dataset.hostOrigin = HOST_ORIGIN;
   const frame = window.document.createElement("iframe"); window.document.body.append(frame);
   if (frame.contentWindow === null) throw new Error("Parent missing");
   parent = frame.contentWindow; vi.stubGlobal("parent", parent);
   requests = []; status = "pending"; refused = false; hold = false; operation = "simulate"; missingGraph = false; malformedResult = false;
-  vi.spyOn(parent, "postMessage").mockImplementation((data: unknown) => {
+  vi.spyOn(parent, "postMessage").mockImplementation((data: unknown, targetOrigin?: unknown) => {
+    if (targetOrigin !== HOST_ORIGIN) throw new Error("Unexpected targetOrigin");
     if (typeof data !== "object" || data === null || !("id" in data) || typeof data.id !== "string"
       || !("payload" in data) || typeof data.payload !== "object" || data.payload === null
       || !("capability" in data) || data.capability !== "custom:sc-neurocore:api") throw new Error("Invalid bridge request");
@@ -79,7 +82,7 @@ beforeEach(async () => {
       }
       default: throw new Error("Unknown UI action");
     }
-    queueMicrotask(() => { window.dispatchEvent(new MessageEvent("message", { source: parent,
+    queueMicrotask(() => { window.dispatchEvent(new MessageEvent("message", { source: parent, origin: HOST_ORIGIN,
       data: { type: "scpn:bridge:response", id: request.id, ok: !refused,
         result: { protocol: HOST_API_PROTOCOL, ...response }, error: "private backend detail" } })); });
   });
@@ -88,6 +91,7 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   await act(async () => { root?.unmount(); }); root = null;
+  window.document.documentElement.removeAttribute("data-host-origin");
   expect(fetch).not.toHaveBeenCalled(); window.document.body.replaceChildren();
   vi.restoreAllMocks(); vi.unstubAllGlobals();
 });
@@ -166,7 +170,7 @@ it("aborts outstanding messages on unmount without a child HTTP request or socke
   await mount(); expect(host.textContent).toContain("Checking installed local runtime");
   await act(async () => { root?.unmount(); }); root = null;
   expect(host.childElementCount).toBe(0); expect(sockets).not.toHaveBeenCalled();
-  for (const request of requests) window.dispatchEvent(new MessageEvent("message", { source: parent,
+  for (const request of requests) window.dispatchEvent(new MessageEvent("message", { source: parent, origin: HOST_ORIGIN,
     data: { type: "scpn:bridge:response", id: request.id, ok: true,
       result: { protocol: HOST_API_PROTOCOL, operations: HOST_OPERATIONS } } }));
   expect(host.childElementCount).toBe(0);
@@ -231,7 +235,7 @@ it.each(["describe", "submit", "status", "cancel", "result", "models", "template
     });
     const selected = requests.at(-1); if (selected === undefined) throw new Error("Missing lifecycle request");
     if (action === "result") {
-      await act(async () => { window.dispatchEvent(new MessageEvent("message", { source: parent,
+      await act(async () => { window.dispatchEvent(new MessageEvent("message", { source: parent, origin: HOST_ORIGIN,
         data: { type: "scpn:bridge:response", id: selected.id, ok: true,
           result: { protocol: HOST_API_PROTOCOL, jobId: JOB, kind: "analysis", status: "completed", artifacts: [] } } })); });
     }
@@ -239,7 +243,7 @@ it.each(["describe", "submit", "status", "cancel", "result", "models", "template
     const response = ["describe", "retry"].includes(action) ? { operations: [...HOST_OPERATIONS] }
       : ["result", "models", "templates"].includes(action) ? result() : job();
     await act(async () => {
-      window.dispatchEvent(new MessageEvent("message", { source: parent,
+      window.dispatchEvent(new MessageEvent("message", { source: parent, origin: HOST_ORIGIN,
         data: { type: "scpn:bridge:response", id: pending.id, ok: true, result: { protocol: HOST_API_PROTOCOL, ...response } } }));
       root?.unmount(); root = null;
     });

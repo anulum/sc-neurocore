@@ -14,6 +14,17 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Security
 
+- Studio federated parent `postMessage` bridges (`hostBridge.ts`, `hostApi.ts`)
+  now resolve a concrete HTTP(S) host origin via `hostOrigin.ts` (rejecting
+  wildcard `"*"`, opaque `"null"`, and non-HTTP(S) schemes), fail closed when
+  no concrete origin is available, pass the resolved `targetOrigin` on every
+  `postMessage` call, and enforce `event.origin === targetOrigin` on replies.
+- Studio frontend project, model, preset, and training API helpers now
+  percent-encode path parameters with `encodeURIComponent`, laboratory job
+  polling (`useLaboratoryJob.ts`) terminates cleanly on `interrupted`,
+  `unknown`, and HTTP `401` responses, and `POST /api/studio/host-jobs`
+  records `request.state.studio_request_id` onto admitted job records.
+
 - The streaming inference server (`SpikeServer`) now runs on a multi-threaded
   `ThreadingHTTPServer` with daemon threads and per-connection socket timeouts
   (`request_timeout`, default 10 s) so a stalled client cannot block other

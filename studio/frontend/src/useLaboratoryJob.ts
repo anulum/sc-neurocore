@@ -10,6 +10,15 @@ import { useEffect, useState } from "react";
 import { StudioRequestError } from "./api/http";
 import { cancelLaboratoryJob, laboratoryJob, type LaboratorySubmission } from "./api/fitsApi";
 
+const TERMINAL_JOB_STATUSES = new Set([
+  "completed",
+  "failed",
+  "cancelled",
+  "timed_out",
+  "interrupted",
+  "unknown",
+]);
+
 
 /** Actual server-owned task state and workbench actions. */
 interface LaboratoryState<T> {
@@ -52,14 +61,14 @@ export function useLaboratoryJob<T>(storageKey: string): LaboratoryState<T> {
         if (record.job_id !== id) throw new Error("The response belongs to a different job.");
         setStatus(record.status);
         setError(record.error);
-        if (["completed", "failed", "cancelled", "timed_out"].includes(record.status)) {
+        if (TERMINAL_JOB_STATUSES.has(record.status)) {
           if (record.status === "completed") setResult(record.result);
           return;
         }
       } catch (caught) {
         if (disposed) return;
         setError(laboratoryError(caught));
-        if (caught instanceof StudioRequestError && [403, 404].includes(caught.status)) { setStatus("unavailable"); return; }
+        if (caught instanceof StudioRequestError && [401, 403, 404].includes(caught.status)) { setStatus("unavailable"); return; }
         setStatus("status unavailable; retrying");
       }
       timer = setTimeout(() => { void poll(); }, 400);
@@ -92,6 +101,6 @@ export function useLaboratoryJob<T>(storageKey: string): LaboratoryState<T> {
       setStatus(record.status);
     } catch (caught) { setError(laboratoryError(caught)); }
   }
-  const busy = submitting || (id !== null && !["completed", "failed", "cancelled", "timed_out", "unavailable"].includes(status));
+  const busy = submitting || (id !== null && !TERMINAL_JOB_STATUSES.has(status) && status !== "unavailable");
   return { id, status, result, error, busy, start, cancel };
 }

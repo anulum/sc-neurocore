@@ -81,7 +81,7 @@ def build_host_jobs_router(context: StudioApiContext) -> APIRouter:
             record = manager.submit_process_task(
                 kind="analysis" if analysis else "compiler",
                 owner="studio-host-analysis" if analysis else "studio-host-compiler",
-                request_id=getattr(request.state, "request_id", None),
+                request_id=getattr(request.state, "studio_request_id", None),
                 task_path=HOST_ANALYSIS_TASK if analysis else HOST_COMPILER_TASK,
                 payload={"envelope_json": text},
             )

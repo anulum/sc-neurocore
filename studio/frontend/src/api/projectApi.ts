@@ -53,7 +53,7 @@ export const branchRefusedEdit = (
   state: Record<string, unknown>,
   baseRevision: number,
 ) =>
-  post<ProjectBranchResponse>(`/project/${name}/branch-refused-edit`, {
+  post<ProjectBranchResponse>(`/project/${encodeURIComponent(name)}/branch-refused-edit`, {
     state,
     base_revision: baseRevision,
   });
@@ -68,8 +68,8 @@ export const branchRefusedEdit = (
 export const loadProject = (name: string, revision: number | null = null) =>
   get<Record<string, unknown>>(
     revision === null
-      ? `/project/load/${name}`
-      : `/project/load/${name}?revision=${encodeURIComponent(String(revision))}`,
+      ? `/project/load/${encodeURIComponent(name)}`
+      : `/project/load/${encodeURIComponent(name)}?revision=${encodeURIComponent(String(revision))}`,
   );
 
 /**
@@ -79,7 +79,7 @@ export const loadProject = (name: string, revision: number | null = null) =>
  * @returns The revisions and what each was saved from.
  */
 export const listProjectRevisions = (name: string) =>
-  get<ProjectRevisionList>(`/project/${name}/revisions`);
+  get<ProjectRevisionList>(`/project/${encodeURIComponent(name)}/revisions`);
 
 /**
  * List the stored workspaces.
@@ -99,9 +99,10 @@ export const listProjects = () => get<ProjectSummary[]>("/project/list");
  * @returns The name the server deleted.
  */
 export const deleteProject = (name: string) =>
-  fetch(`/api/project/${name}`, { method: "DELETE", headers: authHeaders() }).then((r) =>
-    json<{ deleted: string }>(r),
-  );
+  fetch(`/api/project/${encodeURIComponent(name)}`, {
+    method: "DELETE",
+    headers: authHeaders(),
+  }).then((r) => json<{ deleted: string }>(r));
 
 /**
  * List the workspaces waiting in the recoverable trash, newest first.

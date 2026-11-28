@@ -8,6 +8,7 @@
 
 import { HOST_API_PROTOCOL, HOST_OPERATIONS, type HostApiRequest, type HostArtifact,
   type HostJob, type HostJson, type HostOperation } from "./hostApiTypes";
+import { resolveHostOrigin } from "./hostOrigin";
 
 /** Authored client refusal that never contains backend diagnostics. */
 export class HostApiRefusal extends Error {}
@@ -37,6 +38,8 @@ function record(value: unknown): value is Record<string, unknown> {
 function exchange(request: HostApiRequest, signal: AbortSignal): Promise<Record<string, unknown>> {
   return new Promise((resolve, reject) => {
     if (signal.aborted) { reject(new HostApiRefusal("Runtime request cancelled.")); return; }
+    const targetOrigin = resolveHostOrigin();
+    if (targetOrigin === null) { reject(new HostApiRefusal("Host runtime origin is unavailable.")); return; }
     const id = crypto.randomUUID(), parent = window.parent;
     const timer = window.setTimeout(() => {
       cleanup(); reject(new HostApiRefusal("Runtime request timed out."));
@@ -49,14 +52,14 @@ function exchange(request: HostApiRequest, signal: AbortSignal): Promise<Record<
     /** Reject an unmounted caller before accepting any late response. */
     function cancel(): void { cleanup(); reject(new HostApiRefusal("Runtime request cancelled.")); }
     /**
-     * Validate browser-assigned source and correlation before trusting response data.
+     * Validate browser-assigned source, origin, and correlation before trusting response data.
      *
      * @param event - Actual window message.
      */
     function receive(event: MessageEvent<unknown>): void {
       const data = event.data;
-      if (event.source !== parent || !record(data) || data.type !== "scpn:bridge:response"
-        || data.id !== id) return;
+      if (event.source !== parent || event.origin !== targetOrigin || !record(data)
+        || data.type !== "scpn:bridge:response" || data.id !== id) return;
       cleanup();
       if (data.ok !== true || !record(data.result) || data.result.protocol !== HOST_API_PROTOCOL) {
         reject(new HostApiRefusal("Local runtime request was refused."));
@@ -66,7 +69,7 @@ function exchange(request: HostApiRequest, signal: AbortSignal): Promise<Record<
     signal.addEventListener("abort", cancel, { once: true });
     try {
       parent.postMessage({ type: "scpn:bridge:request", id,
-        capability: "custom:sc-neurocore:api", payload: { protocol: HOST_API_PROTOCOL, ...request } }, "*");
+        capability: "custom:sc-neurocore:api", payload: { protocol: HOST_API_PROTOCOL, ...request } }, targetOrigin);
     } catch {
       cleanup(); reject(new HostApiRefusal("Runtime request could not be sent."));
     }

@@ -366,3 +366,27 @@ def test_actual_shared_admission_pressure_and_unknown_record_refuse_cleanly(tmp_
                         future.result(timeout=15)
         finally:
             peer.close()
+
+
+def test_host_job_submission_records_studio_request_id(client: TestClient) -> None:
+    """Propagate request.state.studio_request_id onto admitted hosted job records."""
+    trace_id = "req-host-jobs-trace-01"
+    submitted = client.post(
+        "/api/studio/host-jobs",
+        headers={"X-Request-Id": trace_id},
+        json={
+            "operation": "simulate",
+            "request": {
+                "equations": ["dv/dt = (I-v)/tau"],
+                "params": {"tau": 10},
+                "init": {"v": 0},
+                "duration": 1,
+                "dt": 0.1,
+            },
+        },
+    )
+    assert submitted.status_code == 200, submitted.text
+    payload = submitted.json()
+    assert payload["request_id"] == trace_id
+    record = completed(client, payload["job_id"])
+    assert record["request_id"] == trace_id
