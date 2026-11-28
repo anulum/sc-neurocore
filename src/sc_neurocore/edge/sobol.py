@@ -20,11 +20,70 @@ from typing import Any
 import numpy as np
 
 
-class SobolGenerator:
-    """1D Sobol sequence generator with 16-bit resolution.
+# Joe and Kuo, D(6), dimensions 2..16:
+# https://web.maths.unsw.edu.au/~fkuo/sobol/new-joe-kuo-6.21201
+_JOE_KUO = (
+    (1, 0, (1,)),
+    (2, 1, (1, 3)),
+    (3, 1, (1, 3, 1)),
+    (3, 2, (1, 1, 1)),
+    (4, 1, (1, 1, 3, 3)),
+    (4, 4, (1, 3, 5, 13)),
+    (5, 2, (1, 1, 5, 5, 17)),
+    (5, 4, (1, 1, 5, 5, 5)),
+    (5, 7, (1, 1, 7, 11, 19)),
+    (5, 11, (1, 1, 5, 1, 1)),
+    (5, 13, (1, 1, 1, 3, 11)),
+    (5, 14, (1, 3, 5, 5, 31)),
+    (6, 1, (1, 3, 3, 9, 7, 49)),
+    (6, 13, (1, 1, 1, 15, 21, 21)),
+    (6, 16, (1, 3, 1, 13, 27, 49)),
+)
 
-    Uses Joe-Kuo direction numbers (dimension 1) and Gray-code indexing
-    so only one XOR per step.
+
+def sobol_direction_numbers(dimension: int = 1) -> tuple[int, ...]:
+    """Return the sixteen Joe-Kuo direction words for one coordinate.
+
+    Parameters
+    ----------
+    dimension : int, default 1
+        Coordinate from 1 to 16, inclusive. Booleans are refused.
+
+    Returns
+    -------
+    tuple[int, ...]
+        Sixteen unsigned 16-bit direction words, most significant first.
+
+    Raises
+    ------
+    ValueError
+        If the coordinate is not a supported non-boolean integer.
+    """
+    if isinstance(dimension, bool) or not isinstance(dimension, int) or not 1 <= dimension <= 16:
+        raise ValueError("dimension must be an integer from 1 to 16")
+    if dimension == 1:
+        return tuple(1 << (15 - index) for index in range(16))
+    degree, coefficients, initial = _JOE_KUO[dimension - 2]
+    words = [value << (15 - index) for index, value in enumerate(initial)]
+    for index in range(degree, 16):
+        value = words[index - degree] ^ (words[index - degree] >> degree)
+        for offset in range(1, degree):
+            if coefficients & (1 << (degree - 1 - offset)):
+                value ^= words[index - offset]
+        words.append(value)
+    return tuple(words)
+
+
+class SobolGenerator:
+    """Sobol coordinate generator with 16-bit resolution.
+
+    Parameters
+    ----------
+    seed : int, default 0
+        Initial digital shift, retaining the existing unsigned 16-bit contract.
+    dimension : int, default 1
+        Joe-Kuo coordinate from 1 to 16, inclusive. The default preserves the
+        existing first-advance convention and 32-bit sample counter.
     """
 
     DIRECTION_NUMBERS = np.array(
@@ -49,7 +108,8 @@ class SobolGenerator:
         dtype=np.uint16,
     )
 
-    def __init__(self, seed: int = 0):
+    def __init__(self, seed: int = 0, dimension: int = 1) -> None:
+        self.DIRECTION_NUMBERS = np.array(sobol_direction_numbers(dimension), dtype=np.uint16)
         self._reg = np.uint16(seed)
         self._index = np.uint32(0)
 

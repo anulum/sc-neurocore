@@ -20,9 +20,34 @@ from ._ident import sanitize_ident
 
 
 class Lfsr16Emitter:
-    """Emit a synthesisable standalone LFSR-16 Verilog module."""
+    """Emit a synthesisable sixteen-bit Fibonacci LFSR.
 
-    def __init__(self, module_name: str = "sc_lfsr16_source", seed: int = 0xACE1) -> None:
+    Parameters
+    ----------
+    module_name : str, default "sc_lfsr16_source"
+        Verilog module identifier.
+    seed : int, default 0xACE1
+        Initial state, masked to sixteen bits; zero becomes 0xACE1.
+    tap_mask : int, default 0xB400
+        Polynomial coefficients: bit ``degree - 1`` selects ``x**degree``;
+        the constant term is one. The degree-sixteen bit is required.
+        A coefficient at degree ``d`` selects state bit ``16 - d`` in the
+        right-shifting Fibonacci recurrence. No maximal-period claim is made
+        for arbitrary accepted masks.
+    """
+
+    def __init__(
+        self, module_name: str = "sc_lfsr16_source", seed: int = 0xACE1, tap_mask: int = 0xB400
+    ) -> None:
+        if (
+            isinstance(tap_mask, bool)
+            or not isinstance(tap_mask, int)
+            or not 0x8000 <= tap_mask <= 0xFFFF
+        ):
+            raise ValueError(
+                "tap_mask must be a sixteen-bit integer with the degree-sixteen bit set"
+            )
+        self.tap_mask = tap_mask
         self.module_name = sanitize_ident(module_name, context="module name")
         self.seed = seed & 0xFFFF
         if self.seed == 0:
@@ -31,7 +56,10 @@ class Lfsr16Emitter:
     def generate(self) -> str:
         """Return the standalone LFSR-16 Verilog module."""
         seed_hex = f"16'h{self.seed:04X}"
-        first_sample_hex = f"16'h{self._advance(self.seed):04X}"
+        first_sample_hex = f"16'h{self._advance(self.seed, self.tap_mask):04X}"
+        feedback = " ^ ".join(
+            f"state[{index}]" for index in range(16) if self.tap_mask & (1 << (15 - index))
+        )
         lines = [
             f"module {self.module_name} (",
             "    input wire clk,",
@@ -47,7 +75,7 @@ class Lfsr16Emitter:
             "",
             "    // Compare the current generated sample before the next advance.",
             "    assign bit_out = (state < threshold);",
-            "    assign feedback = state[0] ^ state[2] ^ state[3] ^ state[5];",
+            f"    assign feedback = {feedback};",
             "",
             "    always @(posedge clk or negedge rst_n) begin",
             "        if (!rst_n) begin",
@@ -61,6 +89,8 @@ class Lfsr16Emitter:
         return "\n".join(lines)
 
     @staticmethod
-    def _advance(state: int) -> int:
-        feedback = ((state >> 0) ^ (state >> 2) ^ (state >> 3) ^ (state >> 5)) & 1
+    def _advance(state: int, tap_mask: int = 0xB400) -> int:
+        feedback = (
+            sum((state >> index) & 1 for index in range(16) if tap_mask & (1 << (15 - index))) & 1
+        )
         return ((state >> 1) | (feedback << 15)) & 0xFFFF

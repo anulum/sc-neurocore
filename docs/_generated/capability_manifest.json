@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5638
+    "test_files": 5642
   },
   "documentation": {
     "public_pages": [
@@ -4890,6 +4890,7 @@
       "tests/test_edge/test_edge_sobol_generator.py",
       "tests/test_edge/test_power_thermal.py",
       "tests/test_edge/test_sc_network_contracts.py",
+      "tests/test_edge/test_sobol_dimensions.py",
       "tests/test_edge/test_tinysc_ports_cascade_semantics.py",
       "tests/test_edge/test_tinysc_ports_device_telemetry.py",
       "tests/test_edge/test_tinysc_ports_end_to_end.py",
@@ -5491,9 +5492,11 @@
       "tests/test_hdl_gen/test_kuramoto_rtl_error_report.py",
       "tests/test_hdl_gen/test_kuramoto_rtl_fixed_point_reference.py",
       "tests/test_hdl_gen/test_kuramoto_rtl_hdl_compile.py",
+      "tests/test_hdl_gen/test_lfsr_taps_cosim.py",
       "tests/test_hdl_gen/test_online_learning_emitter.py",
       "tests/test_hdl_gen/test_online_learning_rtl_arithmetic.py",
       "tests/test_hdl_gen/test_side_channel_encoding_emitter.py",
+      "tests/test_hdl_gen/test_sobol_dimensions_cosim.py",
       "tests/test_hdl_gen/test_spice_generator.py",
       "tests/test_hdl_gen/test_stochastic_source_emitters_ir_routing.py",
       "tests/test_hdl_gen/test_stochastic_source_emitters_lfsr_sobol_parity.py",
@@ -7597,6 +7600,7 @@
       "tests/test_scnir_handoff_audit_source_layout_rejects.py",
       "tests/test_scnir_handoff_audit_unit_helpers.py",
       "tests/test_scnir_handoff_audit_verilog_hierarchy_rejects.py",
+      "tests/test_scnir_hdl_parameters.py",
       "tests/test_scnir_hdl_source_bundle.py",
       "tests/test_scnir_schema_cli_and_schema_resource.py",
       "tests/test_scnir_schema_hierarchy.py",

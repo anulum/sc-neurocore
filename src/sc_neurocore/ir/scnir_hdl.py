@@ -10,7 +10,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import re
 from typing import Any, Literal, Mapping
 
@@ -89,17 +89,33 @@ def build_scnir_source_bundle(document: SCNIRDocument) -> SCNIRHDLSourceBundle:
     materialised here. Unsupported SC-NIR source kinds fail closed instead of
     being lowered to semantically incompatible RTL.
     """
-    scnir_to_dict(document)
+    streams = []
+    for stream in document.streams:
+        source = stream.source
+        if source.kind == "sobol":
+            source = replace(
+                source,
+                sobol_dimension=1 if source.sobol_dimension is None else source.sobol_dimension,
+            )
+        elif source.kind == "lfsr":
+            mask = Lfsr16Emitter(
+                tap_mask=0xB400 if source.tap_mask is None else source.tap_mask
+            ).tap_mask
+            source = replace(
+                source,
+                tap_mask=mask,
+                lfsr_polynomial=_lfsr_polynomial(mask)
+                if source.lfsr_polynomial is None
+                else source.lfsr_polynomial,
+            )
+        streams.append(replace(stream, source=source))
+    scnir_to_dict(replace(document, streams=streams))
     modules: dict[str, str] = {}
     manifest: list[SCNIRHDLSourceManifestEntry] = []
 
     for index, stream in enumerate(document.streams):
         module_name = _module_name_for_stream(stream, index)
         entry, verilog = _emit_stream_source(stream, module_name=module_name)
-        if (
-            module_name in modules
-        ):  # pragma: no cover - unreachable: the per-stream index makes every module name unique
-            raise ValueError(f"duplicate SC-NIR source module name {module_name!r}")
         modules[module_name] = verilog
         manifest.append(entry)
 
@@ -116,26 +132,38 @@ def _emit_stream_source(
 
     if source.kind == "lfsr":
         source_kind: SCNIRHDLSourceKind = "lfsr16"
+        emitter = Lfsr16Emitter(
+            module_name=module_name,
+            seed=seed,
+            tap_mask=0xB400 if source.tap_mask is None else source.tap_mask,
+        )
+        polynomial = _lfsr_polynomial(emitter.tap_mask)
+        if source.lfsr_polynomial is not None and re.sub(
+            r"\s+", "", source.lfsr_polynomial
+        ) != polynomial.replace(" ", ""):
+            raise ValueError("lfsr_polynomial disagrees with the emitted tap_mask")
         entry = _manifest_entry(
             stream,
             module_name=module_name,
             source_kind=source_kind,
-            seed=seed,
-            lfsr_polynomial=source.lfsr_polynomial,
-            tap_mask=source.tap_mask,
+            seed=emitter.seed,
+            lfsr_polynomial=polynomial,
+            tap_mask=emitter.tap_mask,
         )
-        return entry, Lfsr16Emitter(module_name=module_name, seed=seed).generate()
+        return entry, emitter.generate()
 
     if source.kind == "sobol":
         source_kind = "sobol16"
+        dimension = 1 if source.sobol_dimension is None else source.sobol_dimension
+        sobol = Sobol16Emitter(module_name=module_name, seed=seed, dimension=dimension)
         entry = _manifest_entry(
             stream,
             module_name=module_name,
             source_kind=source_kind,
             seed=seed,
-            sobol_dimension=source.sobol_dimension,
+            sobol_dimension=dimension,
         )
-        return entry, Sobol16Emitter(module_name=module_name, seed=seed).generate()
+        return entry, sobol.generate()
 
     raise ValueError(
         f"source_kind {source.kind!r} for stream {stream.stream_id!r} cannot be "
@@ -185,13 +213,23 @@ def _manifest_entry(
     )
 
 
+def _lfsr_polynomial(tap_mask: int) -> str:
+    return (
+        " + ".join(f"x^{degree}" for degree in range(16, 0, -1) if tap_mask & (1 << (degree - 1)))
+        + " + 1"
+    )
+
+
 def _require_seed(stream: SCNIRStream) -> int:
     seed = stream.source.seed
     if seed is None:
         raise ValueError(
             f"source_kind {stream.source.kind!r} stream {stream.stream_id!r} needs seed"
         )
-    return seed & 0xFFFF
+    seed &= 0xFFFF
+    if stream.source.kind == "lfsr" and seed == 0:
+        raise ValueError("an LFSR stream needs a non-zero sixteen-bit seed")
+    return seed
 
 
 def _module_name_for_stream(stream: SCNIRStream, index: int) -> str:

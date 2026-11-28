@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5287
+expected_file_count = 5294
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -21187,3 +21187,31 @@ rationale = "Verify bounded adaptive rejection, finite stage data and represente
 [[file]]
 path = "tests/test_solvers_ode_damped_newton.py"
 rationale = "Verify analytic stiff updates, damped Newton convergence and bounded numerical failures."
+
+[[file]]
+path = "src/sc_neurocore/edge/sobol.py"
+rationale = "Document stochastic source coordinates, polynomial semantics and real HDL parity."
+
+[[file]]
+path = "src/sc_neurocore/hdl_gen/sobol16_emitter.py"
+rationale = "Document stochastic source coordinates, polynomial semantics and real HDL parity."
+
+[[file]]
+path = "src/sc_neurocore/hdl_gen/lfsr16_emitter.py"
+rationale = "Document stochastic source coordinates, polynomial semantics and real HDL parity."
+
+[[file]]
+path = "tests/test_edge/test_sobol_dimensions.py"
+rationale = "Document stochastic source coordinates, polynomial semantics and real HDL parity."
+
+[[file]]
+path = "tests/test_hdl_gen/test_sobol_dimensions_cosim.py"
+rationale = "Document stochastic source coordinates, polynomial semantics and real HDL parity."
+
+[[file]]
+path = "tests/test_hdl_gen/test_lfsr_taps_cosim.py"
+rationale = "Document stochastic source coordinates, polynomial semantics and real HDL parity."
+
+[[file]]
+path = "tests/test_scnir_hdl_parameters.py"
+rationale = "Document stochastic source coordinates, polynomial semantics and real HDL parity."

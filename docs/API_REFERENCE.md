@@ -22804,18 +22804,41 @@ Usage::
 ## Module `edge.sobol`
 
 ### Class `SobolGenerator`
-1D Sobol sequence generator with 16-bit resolution.
+Sobol coordinate generator with 16-bit resolution.
 
-Uses Joe-Kuo direction numbers (dimension 1) and Gray-code indexing
-so only one XOR per step.
+Parameters
+----------
+seed : int, default 0
+    Initial digital shift, retaining the existing unsigned 16-bit contract.
+dimension : int, default 1
+    Joe-Kuo coordinate from 1 to 16, inclusive. The default preserves the
+    existing first-advance convention and 32-bit sample counter.
 
-- **__init__**(seed)
+- **__init__**(seed, dimension)
 - **step**()
   - Advance by one step, return the next Sobol value in &#91;0, 65535&#93;.
 - **encode**(threshold, length)
   - Encode a probability into packed u64 words using Sobol sequence.
 - **reset**(seed)
   - Reset to initial state.
+
+### Function `sobol_direction_numbers(dimension)`
+Return the sixteen Joe-Kuo direction words for one coordinate.
+
+Parameters
+----------
+dimension : int, default 1
+    Coordinate from 1 to 16, inclusive. Booleans are refused.
+
+Returns
+-------
+tuple&#91;int, ...&#93;
+    Sixteen unsigned 16-bit direction words, most significant first.
+
+Raises
+------
+ValueError
+    If the coordinate is not a supported non-boolean integer.
 
 ---
 
@@ -27131,9 +27154,22 @@ the production Kuramoto solvers.
 ## Module `hdl_gen.lfsr16_emitter`
 
 ### Class `Lfsr16Emitter`
-Emit a synthesisable standalone LFSR-16 Verilog module.
+Emit a synthesisable sixteen-bit Fibonacci LFSR.
 
-- **__init__**(module_name, seed)
+Parameters
+----------
+module_name : str, default "sc_lfsr16_source"
+    Verilog module identifier.
+seed : int, default 0xACE1
+    Initial state, masked to sixteen bits; zero becomes 0xACE1.
+tap_mask : int, default 0xB400
+    Polynomial coefficients: bit ``degree - 1`` selects ``x**degree``;
+    the constant term is one. The degree-sixteen bit is required.
+    A coefficient at degree ``d`` selects state bit ``16 - d`` in the
+    right-shifting Fibonacci recurrence. No maximal-period claim is made
+    for arbitrary accepted masks.
+
+- **__init__**(module_name, seed, tap_mask)
 - **generate**()
   - Return the standalone LFSR-16 Verilog module.
 
@@ -27209,9 +27245,18 @@ Emit a synthesisable ROM-style wrapper for one protected encoding record.
 ## Module `hdl_gen.sobol16_emitter`
 
 ### Class `Sobol16Emitter`
-Emit a synthesisable standalone Sobol-16 Verilog module.
+Emit a synthesisable Sobol coordinate with the software advance convention.
 
-- **__init__**(module_name, seed)
+Parameters
+----------
+module_name : str, default "sc_sobol16_source"
+    Verilog module identifier.
+seed : int, default 0
+    Digital shift, masked to sixteen bits.
+dimension : int, default 1
+    Joe-Kuo coordinate from 1 to 16, inclusive; booleans are refused.
+
+- **__init__**(module_name, seed, dimension)
 - **generate**()
   - Return the standalone Sobol-16 Verilog module.
 

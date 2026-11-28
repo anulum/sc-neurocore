@@ -970,6 +970,15 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- Sobol stochastic sources now use the selected Joe-Kuo coordinate in both
+  software and emitted RTL, supporting dimensions one through sixteen while
+  retaining the default first-coordinate sequence. RTL also follows the software
+  sample counter beyond the sixteen-bit output-index rollover.
+- SC-NIR source manifests now record the actual defaulted Sobol coordinate and
+  LFSR polynomial, taps and seed. LFSR emission supports explicit sixteen-bit
+  polynomial masks; SC-NIR refuses contradictory polynomial metadata and seeds
+  with zero low sixteen bits instead of silently emitting a different source.
+
 - Adaptive Dormand-Prince steps now reject non-finite state or derivatives,
   invalid shapes and time steps that cannot advance floating-point time.
   Configurable `min_dt` and `max_rejects` bound rejected trials; exhaustion raises
