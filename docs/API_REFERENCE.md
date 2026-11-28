@@ -19944,7 +19944,10 @@ validated in their original representation (see the module's input
 contract) and must have the same shape.
 
 ### Function `bipolar_mac(inputs, weights, L, seed)`
-Bipolar multiply-accumulate: weighted sum via XNOR + popcount.
+Bipolar multiply-accumulate with row-streamed XNOR and popcounts.
+
+Temporary bitstream workspace is O(N*L), not O(M*N*L). Row-wise RNG draws
+preserve the dense C-order sequence and float32 per-input reductions.
 
 Parameters
 ----------
@@ -22906,7 +22909,8 @@ threshold : float
 
 Returns
 -------
-ndarray of same shape, binary
+ndarray of shape (T, N), binary
+    Vector inputs retain the existing (T, 1) column output.
 
 ### Function `phase_encode(values, T, n_phases)`
 Phase coding: value encoded as spike phase within oscillation cycle.
@@ -22961,7 +22965,8 @@ threshold : float
 
 Returns
 -------
-ndarray of same shape, binary
+ndarray of shape (T, N), binary
+    Vector inputs retain the existing (T, 1) column output.
 
 ---
 
@@ -23133,6 +23138,8 @@ Energy costs for a specific hardware target.
 
 All values in picojoules (pJ).
 
+- **__post_init__**()
+  - Reject negative or non-finite physical operation and leakage costs.
 
 ### Class `LayerEnergy`
 Energy breakdown for one layer.
@@ -23142,8 +23149,11 @@ Energy breakdown for one layer.
 Complete energy accounting report.
 
 - **summary**()
+  - Render per-layer totals and the routing contribution in picojoules.
 - **dominant_layer**()
+  - Return the highest-energy layer name, or None for an empty report.
 - **energy_per_spike_pj**()
+  - Return total energy per output spike, or zero when no spikes occurred.
 
 ### Class `EnergyAccountant`
 Per-spike energy accounting system.
@@ -23154,8 +23164,9 @@ hardware : str or HardwareCostModel
     Target hardware for cost mapping.
 
 - **__init__**(hardware)
-- **account**(layer_names, layer_sizes, spike_counts, n_timesteps)
-  - Compute energy breakdown from spike activity.
+  - Select a named hardware cost model or an explicitly supplied model.
+- **account**(layer_names, layer_sizes, spike_counts, n_timesteps, \*, input_spike_counts, dt_seconds)
+  - Compute a layer energy breakdown from nonnegative activity counts.
 
 ---
 
@@ -42273,6 +42284,7 @@ step : torch.nn.Parameter
     The learned step size(s). Lazily initialised from the first input.
 
 - **__init__**(n_bits, \*, per_channel, ch_axis, num_channels)
+  - Initialise the learned-step quantiser and its lazy calibration state.
 - **forward**(x)
   - Fake-quantise ``x`` at the learned step, with the LSQ gradient.
 - **integer_weights**(x)
@@ -42296,6 +42308,7 @@ bias : bool
     Whether to include a full-precision bias.
 
 - **__init__**(in_features, out_features, \*, n_bits, per_channel, bias)
+  - Construct a linear layer with scalar or per-output learned quantisation.
 - **forward**(x)
   - Apply the layer with LSQ-quantised weights.
 - **export_quantized**()
@@ -42422,11 +42435,14 @@ Threshold-based: weights with |w| < threshold become 0.
 Parameters
 ----------
 threshold_ratio : float
-    Fraction of max(|w|) below which weights are zeroed.
+    Fraction of mean(|w|) below which weights are zeroed.
 
 - **__init__**(threshold_ratio)
+  - Set the mean-magnitude threshold ratio for ternary weights.
 - **quantize**(weights)
+  - Map weights above or below the threshold to signed unit values.
 - **sparsity**(weights)
+  - Return the fraction of weights mapped to zero by ternary quantisation.
 
 ### Class `QuantizedSNNLayer`
 SNN layer with quantization-aware forward pass.
@@ -42444,11 +42460,13 @@ threshold : float
 tau_mem : float
 
 - **__post_init__**()
+  - Initialise reproducible floating weights and zero membrane state.
 - **forward**(x, dt)
   - Quantization-aware forward pass.
 - **export_weights**()
   - Export quantized weights for hardware deployment.
 - **reset**()
+  - Clear membrane state without changing trained or exported weights.
 
 ### Function `quantize_aware_train_step(layer, x, target, lr)`
 One QAT training step with STE.
@@ -64100,6 +64118,12 @@ dt : float
 Stochastic synapse with spike-timing-dependent plasticity.
 
 LTP on pre→post coincidence, LTD on pre-without-post.
+Conditional learning uses one deterministic step of learning_rate times
+the weight span (and ltd_ratio for depression), then clips to the bounds.
+This applies the learning rate once rather than squaring its expected drift
+through a second Bernoulli learning gate. Bit outputs remain stochastic;
+seeded output trajectories change because the removed learning gates no
+longer consume random draws. Saturation limits the linear drift at bounds.
 Asymmetry ratio from Bi & Poo, J. Neurosci. 18(24), 1998.
 
 Example
@@ -64111,6 +64135,7 @@ Example
 True
 
 - **__post_init__**()
+  - Validate learning controls and create the bounded presynaptic history.
 - **process_step**(pre_bit, post_bit)
   - Process one timestep: compute output, update trace, apply STDP.
 

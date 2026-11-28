@@ -154,6 +154,7 @@ class LSQQuantizer(nn.Module):
         ch_axis: int = 0,
         num_channels: int | None = None,
     ) -> None:
+        """Initialise the learned-step quantiser and its lazy calibration state."""
         super().__init__()
         if n_bits < 2:
             raise ValueError(f"n_bits must be >= 2, got {n_bits}")
@@ -229,11 +230,12 @@ class LSQQuantizer(nn.Module):
         -------
         tuple of (torch.Tensor, torch.Tensor)
             Integer codes clamped to the grid, and the per-tensor or
-            per-channel step size(s).
+            per-channel effective positive step size(s), clamped to the same
+            minimum of ``1e-8`` used by the forward quantiser.
         """
         step = self._broadcast_step(x.dim()).clamp(min=1e-8)
         codes = torch.round(x / step).clamp(self.qmin, self.qmax)
-        return codes.to(torch.int32), self.step.detach()
+        return codes.to(torch.int32), self.step.detach().clamp(min=1e-8)
 
 
 class LSQLinear(nn.Module):
@@ -263,6 +265,7 @@ class LSQLinear(nn.Module):
         per_channel: bool = True,
         bias: bool = True,
     ) -> None:
+        """Construct a linear layer with scalar or per-output learned quantisation."""
         super().__init__()
         self.linear = nn.Linear(in_features, out_features, bias=bias)
         self.weight_quant = LSQQuantizer(

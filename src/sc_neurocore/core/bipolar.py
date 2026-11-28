@@ -103,7 +103,10 @@ def bipolar_mac(
     L: int,
     seed: int = 42,
 ) -> FloatArray:
-    """Bipolar multiply-accumulate: weighted sum via XNOR + popcount.
+    """Bipolar multiply-accumulate with row-streamed XNOR and popcounts.
+
+    Temporary bitstream workspace is O(N*L), not O(M*N*L). Row-wise RNG draws
+    preserve the dense C-order sequence and float32 per-input reductions.
 
     Parameters
     ----------
@@ -136,17 +139,17 @@ def bipolar_mac(
     input_probs = (inputs + 1.0) / 2.0
     input_bits = (rng.random((N, L)) < input_probs[:, None]).astype(np.uint8)
 
-    # Encode weights as bitstreams: (M, N, L)
-    weight_probs = (weights + 1.0) / 2.0
-    weight_bits = (rng.random((M, N, L)) < weight_probs[:, :, None]).astype(np.uint8)
-
-    # XNOR multiplication: per-input bipolar product, then sum (dot product)
+    # Stream weight rows in the same C-order RNG sequence as a dense draw.
+    # Workspace is O(N*L), independent of the number of output rows M.
     outputs: FloatArray = np.zeros(M, dtype=np.float64)
     for j in range(M):
-        xnor = (input_bits == weight_bits[j]).astype(np.float32)  # (N, L)
-        # Per-input: average over L, decode to bipolar [-1, 1]
-        per_input = 2.0 * xnor.mean(axis=1) - 1.0  # (N,)
-        # Sum across inputs = dot product (matches w @ x)
+        weight_probs = (weights[j] + 1.0) / 2.0
+        weight_bits = rng.random((N, L)) < weight_probs[:, None]
+        counts = np.count_nonzero(input_bits == weight_bits, axis=1)
+        # Retain the original float32 mean/reduction without a float32 bit tensor.
+        per_input = counts.astype(np.float32)
+        np.divide(per_input, L, out=per_input, casting="unsafe")
+        per_input = 2.0 * per_input - 1.0
         outputs[j] = per_input.sum()
 
     return outputs

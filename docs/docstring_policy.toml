@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5271
+expected_file_count = 5280
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -21124,3 +21124,39 @@ rationale = "Verify real Verilog language conformance and bit-exact trace and el
 [[file]]
 path = "tests/test_stdp_synapse_rtl.py"
 rationale = "Verify trace decay, simultaneous learning, saturation and output timing against an integer reference."
+
+[[file]]
+path = "src/sc_neurocore/qat/quantize.py"
+rationale = "Document and verify numerical boundaries, physical accounting or bounded-memory scientific computation."
+
+[[file]]
+path = "src/sc_neurocore/energy_accounting/accountant.py"
+rationale = "Document and verify numerical boundaries, physical accounting or bounded-memory scientific computation."
+
+[[file]]
+path = "src/sc_neurocore/synapses/stochastic_stdp.py"
+rationale = "Document and verify numerical boundaries, physical accounting or bounded-memory scientific computation."
+
+[[file]]
+path = "tests/test_qat_quantize_boundaries.py"
+rationale = "Document and verify numerical boundaries, physical accounting or bounded-memory scientific computation."
+
+[[file]]
+path = "tests/test_qat_lsq_export_consistency.py"
+rationale = "Document and verify numerical boundaries, physical accounting or bounded-memory scientific computation."
+
+[[file]]
+path = "tests/test_encoding_boundaries.py"
+rationale = "Document and verify numerical boundaries, physical accounting or bounded-memory scientific computation."
+
+[[file]]
+path = "tests/test_energy_accounting_boundaries.py"
+rationale = "Document and verify numerical boundaries, physical accounting or bounded-memory scientific computation."
+
+[[file]]
+path = "tests/test_stochastic_stdp_learning_scale.py"
+rationale = "Document and verify numerical boundaries, physical accounting or bounded-memory scientific computation."
+
+[[file]]
+path = "tests/test_bipolar_streaming.py"
+rationale = "Document and verify numerical boundaries, physical accounting or bounded-memory scientific computation."

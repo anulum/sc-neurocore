@@ -8,13 +8,40 @@
 
 """7 spike encoding schemes: rate, latency, delta, phase, burst, rank-order, sigma-delta.
 
-No framework provides all 7 in one place with consistent API.
+Static inputs are finite real vectors; temporal inputs are finite vectors or
+time-by-channel matrices. Horizons, burst lengths and phase counts are positive
+integers; error thresholds are positive and finite. Temporal vectors retain the
+existing column-shaped output contract. Nonpositive burst inputs are silent.
 """
 
 from __future__ import annotations
 
 from typing import Any
+from numbers import Integral
+import math
 import numpy as np
+
+
+def _positive_integer(value: int, name: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, Integral) or value <= 0:
+        raise ValueError(f"{name} must be a positive integer")
+    return int(value)
+
+
+def _values(values: np.ndarray[Any, Any], *, temporal: bool = False) -> np.ndarray[Any, Any]:
+    array = np.asarray(values)
+    if array.ndim not in ((1, 2) if temporal else (1,)):
+        raise ValueError("values have an unsupported rank")
+    if array.dtype.kind not in "buif" or not np.all(np.isfinite(array)):
+        raise ValueError("values must be finite real numbers")
+    if temporal and array.shape[0] == 0:
+        raise ValueError("T must be positive")
+    return array
+
+
+def _threshold(threshold: float) -> None:
+    if not math.isfinite(threshold) or threshold <= 0:
+        raise ValueError("threshold must be positive and finite")
 
 
 def rate_encode(values: np.ndarray[Any, Any], T: int, seed: int = 42) -> np.ndarray[Any, Any]:
@@ -32,6 +59,8 @@ def rate_encode(values: np.ndarray[Any, Any], T: int, seed: int = 42) -> np.ndar
     -------
     ndarray of shape (T, N), binary
     """
+    T = _positive_integer(T, "T")
+    values = _values(values)
     rng = np.random.RandomState(seed)
     rates = np.clip(values, 0, 1)
     return np.asarray((rng.random((T, len(rates))) < rates[np.newaxis, :]).astype(np.int8))
@@ -50,6 +79,8 @@ def latency_encode(values: np.ndarray[Any, Any], T: int) -> np.ndarray[Any, Any]
     -------
     ndarray of shape (T, N), binary
     """
+    T = _positive_integer(T, "T")
+    values = _values(values)
     spikes = np.zeros((T, len(values)), dtype=np.int8)
     for i, v in enumerate(values):
         if v > 0:
@@ -69,8 +100,11 @@ def delta_encode(values: np.ndarray[Any, Any], threshold: float = 0.1) -> np.nda
 
     Returns
     -------
-    ndarray of same shape, binary
+    ndarray of shape (T, N), binary
+        Vector inputs retain the existing (T, 1) column output.
     """
+    values = _values(values, temporal=True)
+    _threshold(threshold)
     if values.ndim == 1:
         values = values[:, np.newaxis]
     diff = np.abs(np.diff(values, axis=0, prepend=values[:1]))
@@ -93,6 +127,9 @@ def phase_encode(values: np.ndarray[Any, Any], T: int, n_phases: int = 8) -> np.
     -------
     ndarray of shape (T, N), binary
     """
+    n_phases = _positive_integer(n_phases, "n_phases")
+    T = _positive_integer(T, "T")
+    values = _values(values)
     spikes = np.zeros((T, len(values)), dtype=np.int8)
     for i, v in enumerate(values):
         phase = int(np.clip(v, 0, 1) * (n_phases - 1))
@@ -116,8 +153,13 @@ def burst_encode(values: np.ndarray[Any, Any], T: int, max_burst: int = 5) -> np
     -------
     ndarray of shape (T, N), binary
     """
+    max_burst = _positive_integer(max_burst, "max_burst")
+    T = _positive_integer(T, "T")
+    values = _values(values)
     spikes = np.zeros((T, len(values)), dtype=np.int8)
     for i, v in enumerate(values):
+        if v <= 0:
+            continue
         burst_len = max(1, int(np.clip(v, 0, 1) * max_burst))
         for t in range(min(burst_len, T)):
             spikes[t, i] = 1
@@ -136,6 +178,8 @@ def rank_order_encode(values: np.ndarray[Any, Any], T: int) -> np.ndarray[Any, A
     -------
     ndarray of shape (T, N), binary
     """
+    T = _positive_integer(T, "T")
+    values = _values(values)
     N = len(values)
     spikes = np.zeros((T, N), dtype=np.int8)
     order = np.argsort(-values)  # highest first
@@ -159,8 +203,11 @@ def sigma_delta_encode(
 
     Returns
     -------
-    ndarray of same shape, binary
+    ndarray of shape (T, N), binary
+        Vector inputs retain the existing (T, 1) column output.
     """
+    values = _values(values, temporal=True)
+    _threshold(threshold)
     if values.ndim == 1:
         values = values[:, np.newaxis]
     T, N = values.shape

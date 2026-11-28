@@ -17,6 +17,8 @@ Reference: QP-SNN (ICLR 2025), SpikeFit (EurIPS 2025)
 from __future__ import annotations
 
 from dataclasses import dataclass
+import math
+from numbers import Integral
 from typing import Any
 
 import numpy as np
@@ -25,17 +27,36 @@ import numpy as np
 def _ste_quantize(
     x: np.ndarray[Any, Any], bits: int, symmetric: bool = True
 ) -> np.ndarray[Any, Any]:
-    """Quantize with straight-through estimator (forward quantized, backward identity)."""
-    n_levels = 2**bits
+    """Return finite floating-point quantised values for a conceptual STE forward pass.
+
+    Positive integral widths are required. One-bit symmetric quantisation uses
+    the two extrema, assigning zero ties positively; an all-zero range stays
+    zero. Empty arrays retain their shape. Widths above the binary64 mantissa
+    precision return a copy because a finer grid cannot improve that precision.
+    """
+    if isinstance(bits, bool) or not isinstance(bits, Integral) or bits < 1:
+        raise ValueError("bits must be a positive integer")
+    values = np.asarray(x, dtype=np.float64)
+    if not np.all(np.isfinite(values)):
+        raise ValueError("weights must be finite")
+    if values.size == 0 or bits > 53:
+        return values.copy()
+    n_levels = 2 ** int(bits)
     if symmetric:
-        abs_max = max(np.abs(x).max(), 1e-8)
-        scale = abs_max / (n_levels // 2 - 1)
-        quantized: np.ndarray[Any, Any] = np.round(x / scale) * scale
-        return quantized
-    x_min, x_max = x.min(), x.max()
-    x_range = max(x_max - x_min, 1e-8)
-    scale = x_range / (n_levels - 1)
-    asymmetric_q: np.ndarray[Any, Any] = np.round((x - x_min) / scale) * scale + x_min
+        abs_max = float(np.abs(values).max())
+        if bits == 1:
+            return np.where(values >= 0, abs_max, -abs_max)
+        scale = max(abs_max, 1e-8) / (n_levels // 2 - 1)
+        quantised: np.ndarray[Any, Any] = np.round(values / scale) * scale
+        return quantised
+    x_min, x_max = float(values.min()), float(values.max())
+    span = x_max - x_min
+    if not math.isfinite(span):
+        normaliser = max(abs(x_min), abs(x_max))
+        normalised = _ste_quantize(values / normaliser, int(bits), symmetric=False)
+        return np.clip(normalised, x_min / normaliser, x_max / normaliser) * normaliser
+    scale = max(span, 1e-8) / (n_levels - 1)
+    asymmetric_q: np.ndarray[Any, Any] = np.round((values - x_min) / scale) * scale + x_min
     return asymmetric_q
 
 
@@ -48,13 +69,15 @@ class TernaryWeights:
     Parameters
     ----------
     threshold_ratio : float
-        Fraction of max(|w|) below which weights are zeroed.
+        Fraction of mean(|w|) below which weights are zeroed.
     """
 
-    def __init__(self, threshold_ratio: float = 0.7):
+    def __init__(self, threshold_ratio: float = 0.7) -> None:
+        """Set the mean-magnitude threshold ratio for ternary weights."""
         self.threshold_ratio = threshold_ratio
 
     def quantize(self, weights: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
+        """Map weights above or below the threshold to signed unit values."""
         threshold = self.threshold_ratio * np.mean(np.abs(weights))
         ternary = np.zeros_like(weights)
         ternary[weights > threshold] = 1.0
@@ -62,6 +85,7 @@ class TernaryWeights:
         return ternary
 
     def sparsity(self, weights: np.ndarray[Any, Any]) -> float:
+        """Return the fraction of weights mapped to zero by ternary quantisation."""
         t = self.quantize(weights)
         return float(np.mean(t == 0))
 
@@ -90,6 +114,7 @@ class QuantizedSNNLayer:
     tau_mem: float = 20.0
 
     def __post_init__(self) -> None:
+        """Initialise reproducible floating weights and zero membrane state."""
         rng = np.random.RandomState(42)
         self.W = rng.randn(self.n_neurons, self.n_inputs) * np.sqrt(2.0 / self.n_inputs)
         self._v = np.zeros(self.n_neurons)
@@ -108,7 +133,8 @@ class QuantizedSNNLayer:
         """Export quantized weights for hardware deployment."""
         return _ste_quantize(self.W, self.weight_bits)
 
-    def reset(self) -> None:  # pragma: no cover
+    def reset(self) -> None:
+        """Clear membrane state without changing trained or exported weights."""
         self._v = np.zeros(self.n_neurons)
 
 

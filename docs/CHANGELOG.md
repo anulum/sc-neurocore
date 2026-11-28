@@ -964,6 +964,25 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- NumPy weight quantisation now supports one-bit symmetric extrema, empty
+  arrays and extreme finite asymmetric ranges, and rejects invalid widths and
+  non-finite weights. Widths above binary64 mantissa precision return a copy.
+  LSQ exports the same positive clamped step used by its forward quantiser.
+- Spike encoders now validate finite real input shapes, positive integral
+  horizons and discrete controls, and positive finite error thresholds.
+  Nonpositive burst inputs stay silent; small positive inputs retain one spike.
+- Energy accounting rejects mismatched layer lengths, negative counts and
+  invalid costs. Optional presynaptic counts use the target-neuron fan-out;
+  legacy calls retain an explicitly marked uniform-rate synop estimate.
+  Optional seconds-per-step adds dimensionally correct per-neuron leakage.
+- Trace-conditioned STDP now applies the learning rate once to a bounded
+  weight-span update, including the depression ratio once. Bit outputs remain
+  stochastic; removed learning gates change seeded random-draw trajectories.
+- Bipolar MAC now generates weight bitstreams one row at a time and reduces
+  boolean XNOR counts without a floating-point bit tensor. Temporary bitstream
+  memory is independent of output-row count; C-order random draws and existing
+  float32 per-input reductions are retained.
+
 - Generated online-learning RTL now widens signed eligibility magnitudes before
   decay and the eligibility sum before saturation, preserving the signed minimum
   and preventing intermediate wraparound. Explicit sized zero literals compile

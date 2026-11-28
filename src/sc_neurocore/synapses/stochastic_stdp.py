@@ -6,6 +6,8 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Stochastic synapse with spike-timing-dependent plasticity
 
+"""Stochastic bit outputs with bounded, linear-rate trace-conditioned STDP updates."""
+
 from __future__ import annotations
 from typing import Any
 from dataclasses import dataclass, field
@@ -22,6 +24,12 @@ class StochasticSTDPSynapse(BitstreamSynapse):
     Stochastic synapse with spike-timing-dependent plasticity.
 
     LTP on pre→post coincidence, LTD on pre-without-post.
+    Conditional learning uses one deterministic step of learning_rate times
+    the weight span (and ltd_ratio for depression), then clips to the bounds.
+    This applies the learning rate once rather than squaring its expected drift
+    through a second Bernoulli learning gate. Bit outputs remain stochastic;
+    seeded output trajectories change because the removed learning gates no
+    longer consume random draws. Saturation limits the linear drift at bounds.
     Asymmetry ratio from Bi & Poo, J. Neurosci. 18(24), 1998.
 
     Example
@@ -40,6 +48,7 @@ class StochasticSTDPSynapse(BitstreamSynapse):
     _pre_trace: np.ndarray[Any, Any] = field(init=False, repr=False)
 
     def __post_init__(self) -> None:
+        """Validate learning controls and create the bounded presynaptic history."""
         super().__post_init__()
         if not math.isfinite(self.learning_rate) or not 0.0 <= self.learning_rate <= 1.0:
             raise ValueError("learning_rate must be finite and within [0, 1]")
@@ -65,11 +74,9 @@ class StochasticSTDPSynapse(BitstreamSynapse):
         # Trace-based STDP: post spike + recent pre activity → LTP.
         # Pre spike without post → LTD. Mutually exclusive per timestep.
         if post_bit == 1 and np.any(self._pre_trace[1:]):
-            if self._rng.random() < self.learning_rate:
-                self._potentiate()
+            self._potentiate()
         elif pre_bit == 1 and post_bit == 0:
-            if self._rng.random() < self.learning_rate * self.ltd_ratio:
-                self._depress()
+            self._depress()
 
         return output_bit
 
@@ -78,7 +85,9 @@ class StochasticSTDPSynapse(BitstreamSynapse):
         self.update_weight(new_w)
 
     def _depress(self) -> None:
-        new_w = max(self.w_min, self.w - self.learning_rate * (self.w_max - self.w_min))
+        new_w = max(
+            self.w_min, self.w - self.learning_rate * self.ltd_ratio * (self.w_max - self.w_min)
+        )
         self.update_weight(new_w)
 
     @staticmethod

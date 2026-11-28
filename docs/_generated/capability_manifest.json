@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5629
+    "test_files": 5635
   },
   "documentation": {
     "public_pages": [
@@ -4186,6 +4186,7 @@
       "tests/test_bipolar_sc_bipolar_validation_paths.py",
       "tests/test_bipolar_sc_bit_input_contract.py",
       "tests/test_bipolar_sc_float_to_bipolar_weights.py",
+      "tests/test_bipolar_streaming.py",
       "tests/test_bit_true_cosim_bit_true_cosim.py",
       "tests/test_bit_true_cosim_rust_matches_c.py",
       "tests/test_bit_true_kernel_integrators.py",
@@ -4910,6 +4911,7 @@
       "tests/test_edge_crossing_detection_edge_detection_runner.py",
       "tests/test_edge_neuron_and_online_o1.py",
       "tests/test_ei_network_engine_binding.py",
+      "tests/test_encoding_boundaries.py",
       "tests/test_encoding_zoo_burst_encode.py",
       "tests/test_encoding_zoo_delta_encode.py",
       "tests/test_encoding_zoo_encoding_optimizer.py",
@@ -4936,6 +4938,7 @@
       "tests/test_energy_accounting/test_sustainability_profiler_thermal_model.py",
       "tests/test_energy_accounting/test_sustainability_profiler_thermal_suggestion.py",
       "tests/test_energy_accounting/test_sustainability_profiler_vivado_parser.py",
+      "tests/test_energy_accounting_boundaries.py",
       "tests/test_energy_accounting_energy_accountant.py",
       "tests/test_energy_accounting_hardware_costs.py",
       "tests/test_energy_accounting_unified_energy_reporter.py",
@@ -7180,6 +7183,7 @@
       "tests/test_pynq_driver_run_step_determinism.py",
       "tests/test_pynq_driver_verify_hardware_link.py",
       "tests/test_q_format_contracts.py",
+      "tests/test_qat_lsq_export_consistency.py",
       "tests/test_qat_lsq_lsq_gradients.py",
       "tests/test_qat_lsq_lsq_linear.py",
       "tests/test_qat_lsq_lsq_per_channel.py",
@@ -7192,6 +7196,7 @@
       "tests/test_qat_pact_pact_activation.py",
       "tests/test_qat_pact_pact_clip.py",
       "tests/test_qat_pact_round_ste.py",
+      "tests/test_qat_quantize_boundaries.py",
       "tests/test_qat_quantized_snn_layer.py",
       "tests/test_qat_ste_quantize.py",
       "tests/test_qat_ternary_weights.py",
@@ -7935,6 +7940,7 @@
       "tests/test_stochastic_if_seed.py",
       "tests/test_stochastic_lif.py",
       "tests/test_stochastic_lif_descriptor.py",
+      "tests/test_stochastic_stdp_learning_scale.py",
       "tests/test_streaming_spike_codec_streaming_spike_codec_compression.py",
       "tests/test_streaming_spike_codec_streaming_spike_codec_edge_cases.py",
       "tests/test_streaming_spike_codec_streaming_spike_codec_frame_api.py",

@@ -210,7 +210,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/energy_accounting/accountant.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "44/54",
+      "verbatim_line_share": "32/54",
       "transcription_candidates": []
     },
     {
@@ -663,7 +663,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/core/bipolar.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "20/46",
+      "verbatim_line_share": "16/46",
       "transcription_candidates": []
     },
     {
@@ -3509,7 +3509,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/qat/quantize.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "15/30",
+      "verbatim_line_share": "10/30",
       "transcription_candidates": []
     },
     {

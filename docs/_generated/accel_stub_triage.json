@@ -2311,7 +2311,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/bipolar.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "20/46",
+          "verbatim_line_share": "16/46",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -2988,7 +2988,8 @@
       "markers": {
         "app": [],
         "numeric": [
-          "numpy calls"
+          "numpy calls",
+          "pure numeric calls with multiplicative operators"
         ],
         "operators": 7,
         "basis": "a"
@@ -3094,17 +3095,18 @@
       "markers": {
         "app": [],
         "numeric": [
+          "pure numeric calls with multiplicative operators",
           "multiplicative operators"
         ],
-        "operators": 11,
-        "basis": "c"
+        "operators": 15,
+        "basis": "b"
       },
       "stubs": [
         {
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/accountant.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "44/54",
+          "verbatim_line_share": "32/54",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -7562,9 +7564,10 @@
         "app": [],
         "numeric": [
           "numpy calls",
+          "pure numeric calls with multiplicative operators",
           "multiplicative operators"
         ],
-        "operators": 18,
+        "operators": 22,
         "basis": "a"
       },
       "stubs": [
@@ -7572,7 +7575,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/quantize.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "15/30",
+          "verbatim_line_share": "10/30",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -11671,6 +11674,7 @@
     "src/sc_neurocore/topology/analyzer.py",
     "src/sc_neurocore/utils/fault_injection.py",
     "src/sc_neurocore/utils/rng.py",
+    "src/sc_neurocore/energy_accounting/accountant.py",
     "src/sc_neurocore/energy_accounting/sustainability_profiler.py",
     "src/sc_neurocore/adapters/neuroml.py",
     "src/sc_neurocore/bridges/photonic_noc.py",
@@ -11704,7 +11708,6 @@
     "src/sc_neurocore/neurons/models/traub_miles.py",
     "src/sc_neurocore/synapses/dopamine_stdp.py",
     "src/sc_neurocore/synapses/short_term_plasticity.py",
-    "src/sc_neurocore/energy_accounting/accountant.py",
     "src/sc_neurocore/adapters/holonomic/l10_fire.py",
     "src/sc_neurocore/adapters/holonomic/l11_noos.py",
     "src/sc_neurocore/adapters/holonomic/l12_gaian.py",
