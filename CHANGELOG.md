@@ -964,6 +964,20 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- CPU analogue learning now advances an independent per-layer counter in
+  deterministic mode and checkpoints that counter in Python state dictionaries.
+  Per-synapse and pre/post seed mixing removes the additive diagonal stream
+  copies and symmetric counter/index cancellation. Legacy state dictionaries
+  start their counter at 42; raw native
+  save/load files still contain rule state only. Explicit CPU batch seeds outside
+  deterministic mode retain one-batch replay semantics. The generated sequences
+  change; CPU/GPU bit equality is not promised.
+- WGPU probability sampling now separates base seed, step, synapse and channel.
+  Reapplying a deterministic base seed no longer rewinds the layer's step counter,
+  and a following pre stream no longer copies the preceding post stream by
+  construction. GPU counter period is 2**32 steps, CPU counter period 2**64.
+  These generators support scientific reproducibility, not cryptographic use.
+
 - The hosted coverage union now reaches its exception gate. The
   repository's 100 % threshold also applied to the commands that only
   write the union's JSON, XML and HTML reports, so the JSON step ended

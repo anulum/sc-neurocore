@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5262
+expected_file_count = 5264
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -21088,3 +21088,11 @@ rationale = "Witness that graph ids are refused at the boundary and never reach 
 [[file]]
 path = "tests/test_studio_notebook_label_injection.py"
 rationale = "Verify via ast.parse that newlines and control characters in labels, foreign NIR node names, and projection comments cannot inject Python code into exported notebooks."
+
+[[file]]
+path = "tests/test_native/test_learning_bridge_rng.py"
+rationale = "Witness native deterministic progression, checkpoint continuation and refused-step sequence preservation."
+
+[[file]]
+path = "tests/test_native/test_learning_bridge_rust_layer.py"
+rationale = "Maintain the native rule owner, counter serialization and atomic restoration test contract."

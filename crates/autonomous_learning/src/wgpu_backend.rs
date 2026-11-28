@@ -32,7 +32,7 @@ pub struct WgpuRuleParams {
 
     pub param_c: f32, // tau_e (R-STDP / ELIGENT)
     pub param_d: f32, // target_sum_weights (ELIGENT)
-    pub _pad0: u32,
+    pub step_counter: u32,
     pub _pad1: u32,
 }
 
@@ -62,6 +62,7 @@ pub struct WgpuRuleLayer {
     pub param_c: f32,
     pub param_d: f32,
     seed_offset: u32,
+    step_counter: u32,
 }
 
 impl WgpuRuleLayer {
@@ -325,9 +326,11 @@ impl WgpuRuleLayer {
             param_c,
             param_d,
             seed_offset: 42,
+            step_counter: 0,
         })
     }
 
+    /// Set the base seed without rewinding this layer's independent step counter.
     pub fn set_deterministic_mode(&mut self, seed: u32) {
         self.seed_offset = seed;
     }
@@ -353,10 +356,10 @@ impl WgpuRuleLayer {
             seed: self.seed_offset,
             param_c: self.param_c,
             param_d: self.param_d,
-            _pad0: 0,
+            step_counter: self.step_counter,
             _pad1: 0,
         };
-        self.seed_offset = self.seed_offset.wrapping_add(1);
+        self.step_counter = self.step_counter.wrapping_add(1);
 
         self.queue
             .write_buffer(&self.params_buf, 0, bytemuck::bytes_of(&params));
@@ -517,6 +520,88 @@ impl WgpuRuleLayer {
 #[cfg(test)]
 mod tests {
     use super::WgpuRuleLayer;
+
+    // The production automatic profile requires 1 GiB storage bindings, which
+    // llvmpipe need not support. This explicit fixture supplies a real software
+    // Vulkan device at its advertised limits. The unmodified production shader,
+    // constructor, dispatch and weight readback still execute; this does not
+    // qualify the automatic production adapter-admission profile.
+    fn software_context() {
+        super::WGPU_CONTEXT
+            .get_or_init(|| {
+                let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
+                descriptor.backends = wgpu::Backends::VULKAN;
+                let instance = wgpu::Instance::new(descriptor);
+                let adapter =
+                    pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+                        power_preference: wgpu::PowerPreference::LowPower,
+                        compatible_surface: None,
+                        force_fallback_adapter: true,
+                    }))
+                    .expect("software Vulkan adapter required by explicit test gate");
+                let info = adapter.get_info();
+                assert_eq!(info.device_type, wgpu::DeviceType::Cpu);
+                eprintln!(
+                    "software Vulkan adapter: {info:?}; limits: {:?}",
+                    adapter.limits()
+                );
+                let (device, queue) =
+                    pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
+                        label: Some("software Vulkan scientific witness"),
+                        required_limits: adapter.limits(),
+                        ..Default::default()
+                    }))
+                    .expect("software Vulkan device creation failed");
+                Some(super::WgpuContext {
+                    device: std::sync::Arc::new(device),
+                    queue: std::sync::Arc::new(queue),
+                })
+            })
+            .as_ref()
+            .expect("software context initialized");
+    }
+
+    #[test]
+    #[ignore = "requires explicit software Vulkan adapter execution"]
+    fn stochastic_gpu_has_no_previous_post_next_pre_alias() {
+        software_context();
+        let mut layer = WgpuRuleLayer::new(1024, 1, 0.5, 0.01, 0.012, 20.0, 20.0, 20.0, 1.0)
+            .expect("explicit WGPU gate requires an available adapter");
+        let zero = vec![0.0; 1024];
+        let half = vec![0.5; 1024];
+        layer.step(&zero, &half, &zero, 1.0);
+        layer.step(&half, &zero, &zero, 1.0);
+        let depressed = layer
+            .get_weights()
+            .unwrap()
+            .iter()
+            .filter(|&&w| w < 0.5)
+            .count();
+        // Independent Bernoulli(1/2) pairs give about 1/4, whereas the old
+        // exact channel alias gave about 1/2. Wide bounds, fixed seed.
+        assert!(
+            (150..360).contains(&depressed),
+            "correlated channel pair count: {depressed}"
+        );
+    }
+
+    #[test]
+    #[ignore = "requires explicit software Vulkan adapter execution"]
+    fn repeated_gpu_seed_configuration_preserves_step_progress() {
+        software_context();
+        let mut left = WgpuRuleLayer::new(256, 1, 0.5, 0.01, 0.012, 20.0, 20.0, 20.0, 1.0).unwrap();
+        let mut right =
+            WgpuRuleLayer::new(256, 1, 0.5, 0.01, 0.012, 20.0, 20.0, 20.0, 1.0).unwrap();
+        left.set_deterministic_mode(97);
+        let half = vec![0.5; 256];
+        let zero = vec![0.0; 256];
+        for _ in 0..5 {
+            right.set_deterministic_mode(97);
+            left.step(&half, &half, &zero, 1.0);
+            right.step(&half, &half, &zero, 1.0);
+            assert_eq!(left.get_weights(), right.get_weights());
+        }
+    }
 
     #[test]
     fn rejects_oversized_buffer_before_requesting_an_adapter() {

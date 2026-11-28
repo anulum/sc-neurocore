@@ -167,7 +167,7 @@ Own a parallel Rust rule layer with length-checked array boundaries.
 - **step**(pre_spikes, post_spikes, rewards, dt)
   - Process one exactly sized spatial batch on Rayon threads.
 - **step_analog**(pre_probs, post_probs, rewards, dt, seed)
-  - Sample probability vectors natively using an explicit safe seed.
+  - Sample one advancing probability batch with a per-layer counter.
 - **get_weights**()
   - Return a detached copy of every native rule weight.
 - **save**(path)

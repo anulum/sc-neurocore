@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 27,
-    "outdated": 128,
+    "current": 26,
+    "outdated": 129,
     "reviewed": 0,
     "unbound": 175
   },
@@ -2510,7 +2510,12 @@
       ]
     },
     {
-      "currency": "current",
+      "changed": [
+        "crates/autonomous_learning/src/lib.rs",
+        "crates/autonomous_learning/src/wgpu_backend.rs",
+        "src/sc_neurocore/_native/learning_rust_layer.py"
+      ],
+      "currency": "outdated",
       "name": "bench_learning_bridge.json"
     },
     {

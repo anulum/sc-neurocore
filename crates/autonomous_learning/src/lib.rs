@@ -1303,17 +1303,27 @@ pub unsafe extern "C" fn step_rule_layer_analog(
         .zip(rew_slice.par_iter())
         .enumerate()
         .for_each(|(idx, (((rule, &pre_p), &post_p), &rew))| {
-            // Seed uniquely per spatial node trace to guarantee structural
-            // reproducibility across CPU parallel partitioning. In rand 0.8
-            // we used `SmallRng`, which was backed by Xoshiro256PlusPlus;
-            // rand 0.10 unbundled the alias, so we construct the same
-            // underlying algorithm directly from `rand_xoshiro`.
-            let mut rng = Xoshiro256PlusPlus::seed_from_u64(seed.wrapping_add(idx as u64));
-            // rand 0.9+: `Rng::gen` renamed to `Rng::random`.
-            let pre_spike = rng.random::<f32>() < pre_p;
-            let post_spike = rng.random::<f32>() < post_p;
+            // Domain-separate the batch seed, spatial index and pre/post tag.
+            // Mixing each dimension before combination removes seed+index
+            // diagonal copies. Fixed-dimension maps are bijections; arbitrary
+            // tuples can still collide in a finite 64-bit seed space.
+            // Bias the spatial domain independently of the Python counter mixer.
+            let spatial = mix_u64((idx as u64).wrapping_add(0x9e37_79b9_7f4a_7c15));
+            let mut pre_rng =
+                Xoshiro256PlusPlus::seed_from_u64(mix_u64(seed ^ spatial ^ 0x243f_6a88_85a3_08d3));
+            let mut post_rng =
+                Xoshiro256PlusPlus::seed_from_u64(mix_u64(seed ^ spatial ^ 0x1319_8a2e_0370_7344));
+            let pre_spike = pre_rng.random::<f32>() < pre_p;
+            let post_spike = post_rng.random::<f32>() < post_p;
             rule.step(pre_spike, post_spike, rew, dt);
         });
+}
+
+/// SplitMix64 finalizer: a permutation, not a cryptographic generator.
+fn mix_u64(mut value: u64) -> u64 {
+    value = (value ^ (value >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+    value = (value ^ (value >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+    value ^ (value >> 31)
 }
 
 /// Copy every Rayon-layer weight into a caller-owned buffer.
@@ -1543,6 +1553,78 @@ fn encode_rule_layer(layer: &RuleLayerHandle) -> Option<Vec<u8>> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn counter_and_spatial_domains_do_not_cancel_on_the_diagonal() {
+        let half = vec![0.5; 64];
+        let zero = vec![0.0; 64];
+        let mut diagonal = std::collections::HashSet::new();
+        for index in 0..64 {
+            unsafe {
+                let layer = create_rule_layer(64, 1, 0.5, 0.01, 0.012);
+                // These are batch seeds produced by the wrapper's counter
+                // finalizer with base^counter == index. Exercise native FFI,
+                // not merely equality of seed-helper results.
+                step_rule_layer_analog(
+                    layer,
+                    half.as_ptr(),
+                    half.as_ptr(),
+                    zero.as_ptr(),
+                    mix_u64(index as u64),
+                    1.0,
+                );
+                let state = (&(*layer).rules)[index].get_state();
+                diagonal.insert((state[1] > 0.0, state[2] > 0.0));
+                destroy_rule_layer(layer);
+            }
+        }
+        assert!(
+            diagonal.len() > 1,
+            "counter and spatial coordinates cancel into a constant sample pair"
+        );
+    }
+
+    #[test]
+    fn analog_sampling_does_not_shift_diagonally_between_seeds() {
+        // Exercise the exported CPU stepping surface, then inspect real rule traces.
+        let count = 512;
+        let probabilities = vec![0.5; count];
+        let rewards = vec![0.0; count];
+        unsafe {
+            let left = create_rule_layer(count, 1, 0.5, 0.01, 0.012);
+            let right = create_rule_layer(count, 1, 0.5, 0.01, 0.012);
+            assert!(!left.is_null() && !right.is_null());
+            step_rule_layer_analog(
+                left,
+                probabilities.as_ptr(),
+                probabilities.as_ptr(),
+                rewards.as_ptr(),
+                42,
+                1.0,
+            );
+            step_rule_layer_analog(
+                right,
+                probabilities.as_ptr(),
+                probabilities.as_ptr(),
+                rewards.as_ptr(),
+                43,
+                1.0,
+            );
+            let shifted_matches = (*left)
+                .rules
+                .iter()
+                .skip(1)
+                .zip((*right).rules.iter())
+                .filter(|(a, b)| a.get_state()[1..] == b.get_state()[1..])
+                .count();
+            destroy_rule_layer(left);
+            destroy_rule_layer(right);
+            assert!(
+                shifted_matches < 300,
+                "adjacent seeds must not copy neighboring synapse streams: {shifted_matches}"
+            );
+        }
+    }
     use super::*;
 
     #[test]

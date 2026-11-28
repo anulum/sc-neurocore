@@ -22,7 +22,7 @@ struct RuleParams {
     seed: u32,
     param_c: f32,
     param_d: f32,
-    _pad0: u32,
+    step_counter: u32,
     _pad1: u32,
 }
 
@@ -33,7 +33,26 @@ fn pcg_hash(input: u32) -> f32 {
     var state = input * 747796405u + 2891336453u;
     var word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
     var result = (word >> 22u) ^ word;
-    return f32(result) / 4294967296.0;
+    // Top 24 bits convert exactly to f32 and keep the sample strictly below 1.
+    return f32(result >> 8u) / 16777216.0;
+}
+
+// Bijective u32 finalizer. The step and spatial/channel coordinates are mixed
+// before combination, removing the old next-pre == previous-post identity.
+// This is scientific sampling, not a cryptographic construction; finite-word
+// tuple collisions remain possible. CPU and GPU promise replay, not bit parity.
+fn mix_word(input: u32) -> u32 {
+    var value = input;
+    value = (value ^ (value >> 16u)) * 0x7feb352du;
+    value = (value ^ (value >> 15u)) * 0x846ca68bu;
+    return value ^ (value >> 16u);
+}
+
+fn probability_sample(index: u32, channel: u32) -> f32 {
+    let time = mix_word(params.step_counter ^ 0x9e3779b9u);
+    // Constructor storage limits keep 2*index+channel below u32 wraparound.
+    let spatial_channel = mix_word(index * 2u + channel);
+    return pcg_hash(params.seed ^ time ^ spatial_channel);
 }
 
 // Note on WGSL Tuning: The workgroup_size is statically set to 256.
@@ -60,14 +79,14 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     if (pre_prob >= 1.0) {
         is_pre = true;
     } else if (pre_prob > 0.0) {
-        let rand_val = pcg_hash(params.seed + index * 2u);
+        let rand_val = probability_sample(index, 0u);
         is_pre = rand_val < pre_prob;
     }
 
     if (post_prob >= 1.0) {
         is_post = true;
     } else if (post_prob > 0.0) {
-        let rand_val = pcg_hash(params.seed + index * 2u + 1u);
+        let rand_val = probability_sample(index, 1u);
         is_post = rand_val < post_prob;
     }
 

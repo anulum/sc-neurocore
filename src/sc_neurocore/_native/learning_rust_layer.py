@@ -35,7 +35,9 @@ from .learning_validation import (
 _STATE_FIELDS = ("count", "rule_type", "weight", "param_a", "param_b", "mem_buffer")
 
 
-def _validated_state(state: Mapping[str, object]) -> tuple[int, int, float, float, float, bytes]:
+def _validated_state(
+    state: Mapping[str, object],
+) -> tuple[int, int, float, float, float, bytes, int]:
     """Validate Python metadata and copy the opaque Rust state payload."""
     missing = [field for field in _STATE_FIELDS if field not in state]
     if missing:
@@ -53,6 +55,7 @@ def _validated_state(state: Mapping[str, object]) -> tuple[int, int, float, floa
         require_non_negative_float(name="param_a", value=state["param_a"]),
         require_non_negative_float(name="param_b", value=state["param_b"]),
         data,
+        require_u64_seed(name="analog_seed_counter", value=state.get("analog_seed_counter", 42)),
     )
 
 
@@ -69,6 +72,13 @@ class RustRuleLayer(_NativeOwner):
         "_analog_seed_counter",
     )
     _destroy_symbol = "destroy_rule_layer"
+
+    @staticmethod
+    def _mix_u64(value: int) -> int:
+        """Permute one unsigned word using the SplitMix64 finalizer."""
+        value = ((value ^ (value >> 30)) * 0xBF58476D1CE4E5B9) & MAX_U64
+        value = ((value ^ (value >> 27)) * 0x94D049BB133111EB) & MAX_U64
+        return value ^ (value >> 31)
 
     def __init__(
         self,
@@ -146,6 +156,7 @@ class RustRuleLayer(_NativeOwner):
             "param_a": self._param_a,
             "param_b": self._param_b,
             "mem_buffer": bytes(buffer),
+            "analog_seed_counter": self._analog_seed_counter,
         }
 
     def get_state_dict(self) -> dict[str, Any]:
@@ -156,7 +167,7 @@ class RustRuleLayer(_NativeOwner):
         """Atomically replace this layer from a validated serialized state."""
         if not runtime.is_available() and not runtime._load_native_library():
             raise RuntimeError("libautonomous_learning is not available")
-        count, rule_type, weight, param_a, param_b, payload = _validated_state(state)
+        count, rule_type, weight, param_a, param_b, payload, counter = _validated_state(state)
         pointer = self._create_handle(count, rule_type, weight, param_a, param_b)
         try:
             self._restore_payload(pointer, payload)
@@ -165,6 +176,7 @@ class RustRuleLayer(_NativeOwner):
             raise
         old_pointer = getattr(self, "_ptr", None)
         self._install(pointer, count, rule_type, weight, param_a, param_b)
+        self._analog_seed_counter = counter
         runtime.destroy_noexcept(self._destroy_symbol, old_pointer)
 
     def load_state_dict(self, state_dict: Mapping[str, object]) -> None:
@@ -198,26 +210,35 @@ class RustRuleLayer(_NativeOwner):
         dt: float = 0.001,
         seed: int | None = None,
     ) -> None:
-        """Sample probability vectors natively using an explicit safe seed."""
-        configured = runtime.deterministic_seed()
-        if configured is not None:
-            actual_seed = configured
-        elif seed is not None:
-            actual_seed = require_u64_seed(name="seed", value=seed)
-        else:
-            actual_seed = self._analog_seed_counter
-            self._analog_seed_counter = (actual_seed + 1) & MAX_U64
+        """Sample one advancing probability batch with a per-layer counter.
+
+        Deterministic mode selects a base seed, while successful calls advance
+        this layer's independent counter. An explicit seed outside that mode
+        replays one supplied batch seed. State dictionaries preserve the next
+        counter; legacy dictionaries start at 42. Raw native save/load files
+        contain rule state only and do not checkpoint the Python RNG counter.
+        """
         pre = as_probability_vector(pre_probs, name="pre_probs", length=self._count)
         post = as_probability_vector(post_probs, name="post_probs", length=self._count)
         reward = as_float_vector(rewards, name="rewards", length=self._count)
+        step_dt = require_positive_float(name="dt", value=dt)
+        configured = runtime.deterministic_seed()
+        if configured is None and seed is not None:
+            actual_seed = require_u64_seed(name="seed", value=seed)
+        else:
+            base_seed = 42 if configured is None else configured
+            # For a fixed base, the bijective finalizer maps every counter to
+            # a distinct u64 batch seed until counter wraparound (2**64 steps).
+            actual_seed = self._mix_u64(base_seed ^ self._analog_seed_counter)
         runtime.require_symbol("step_rule_layer_analog")(
             self._ptr,
             pre.ctypes.data_as(ct.POINTER(ct.c_float)),
             post.ctypes.data_as(ct.POINTER(ct.c_float)),
             reward.ctypes.data_as(ct.POINTER(ct.c_float)),
             ct.c_uint64(actual_seed),
-            ct.c_float(require_positive_float(name="dt", value=dt)),
+            ct.c_float(step_dt),
         )
+        self._analog_seed_counter = (self._analog_seed_counter + 1) & MAX_U64
 
     def get_weights(self) -> np.ndarray[Any, Any]:
         """Return a detached copy of every native rule weight."""
