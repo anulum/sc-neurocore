@@ -534,6 +534,14 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Architecture and modularisation tests across the CLI, bus interface,
+  CMOS and neuromorphic hardware profiles, cortical column, evolutionary
+  substrate, Studio runtime/policy/training packages, UVM generator,
+  Verilog compiler, and predictive world model now enforce cohesive
+  single-responsibility separation, pure facade delegation, exclusive
+  symbol ownership, and acyclic dependency graphs rather than rigid
+  numeric line-count ceilings.
+
 - The README is now a landing page of 299 lines, and so is the package
   page on PyPI. It keeps the introduction, Quick Start, the group
   programme, who the package is for, what makes it distinct, the

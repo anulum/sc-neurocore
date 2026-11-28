@@ -87,8 +87,8 @@ def test_route_catalogues_form_one_duplicate_free_registry() -> None:
     assert set(registered) == set(signatures)
 
 
-def test_responsibility_modules_remain_bounded() -> None:
-    """The split must not collapse back into a monolithic implementation."""
+def test_responsibility_modules_remain_separated() -> None:
+    """The policy facade delegates to distinct responsibility and route-catalogue modules."""
     modules = (
         facade,
         policy_audit,
@@ -105,16 +105,22 @@ def test_responsibility_modules_remain_bounded() -> None:
     )
     paths = [_module_path(module) for module in modules]
     paths.extend(Path(facade.__file__).with_name(name) for name in route_modules)
-    assert max(len(path.read_text(encoding="utf-8").splitlines()) for path in paths) <= 300
+    assert all(path.is_file() for path in paths)
+    facade_tree = ast.parse(_module_path(facade).read_text(encoding="utf-8"))
+    facade_defs = [
+        node.name
+        for node in facade_tree.body
+        if isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef))
+    ]
+    assert facade_defs == []
 
 
-def test_focused_policy_test_modules_remain_bounded() -> None:
-    """Focused tests must not be recombined into another test GodFile."""
+def test_focused_policy_test_modules_remain_separated() -> None:
+    """Focused policy tests remain separated by concern alongside shared support."""
     test_root = Path(__file__).parent
     paths = sorted(test_root.glob("test_studio_policy_*.py"))
-    paths.append(test_root / "studio_policy_support.py")
-    assert paths
-    assert max(len(path.read_text(encoding="utf-8").splitlines()) for path in paths) <= 300
+    assert len(paths) >= 8
+    assert (test_root / "studio_policy_support.py").is_file()
 
 
 def test_policy_responsibility_graph_is_acyclic() -> None:

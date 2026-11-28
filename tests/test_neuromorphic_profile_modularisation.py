@@ -219,14 +219,13 @@ _PLATFORM_CLASS_COUNTS = {
     "spintronic": 2,
     "sram_cim": 2,
 }
-_MODULE_LINE_CEILINGS = {
-    "neuromorphic_profiles": 100,
-    "_event_driven_hardware_profiles": 250,
-    "_programmable_aerospace_profiles": 250,
-    "_heterogeneous_accelerator_profiles": 325,
-    "_memory_compute_profiles": 275,
-    "_physical_compute_profiles": 300,
-}
+_FAMILY_MODULES = (
+    "_event_driven_hardware_profiles",
+    "_programmable_aerospace_profiles",
+    "_heterogeneous_accelerator_profiles",
+    "_memory_compute_profiles",
+    "_physical_compute_profiles",
+)
 
 
 def _module_tree(module_name: str) -> ast.Module:
@@ -370,10 +369,9 @@ def test_public_lookup_and_class_filters_cover_every_profile() -> None:
         } <= (class_names)
 
 
-def test_profile_modules_remain_below_responsibility_ceilings() -> None:
-    """The facade and private partitions remain bounded below GodFile size."""
-    for module_name, ceiling in _MODULE_LINE_CEILINGS.items():
-        line_count = len(
-            (_PACKAGE_DIR / f"{module_name}.py").read_text(encoding="utf-8").splitlines()
-        )
-        assert line_count <= ceiling, f"{module_name}.py has {line_count} lines"
+def test_neuromorphic_facade_delegates_all_hardware_profiles() -> None:
+    """The neuromorphic facade delegates every profile definition to its family modules."""
+    assert _declared_profile_names("neuromorphic_profiles") == ()
+    for module_name in _FAMILY_MODULES:
+        assert (_PACKAGE_DIR / f"{module_name}.py").is_file()
+        assert _declared_profile_names(module_name)

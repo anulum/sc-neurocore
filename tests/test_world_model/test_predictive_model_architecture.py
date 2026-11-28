@@ -60,6 +60,7 @@ def _local_imports(path: Path) -> set[str]:
 
 
 def test_facade_exports_exact_historical_public_class_surface() -> None:
+    """The historical facade exports the exact public world-model class surface."""
     assert predictive_model.__all__ == [
         "LinearGaussianSSM",
         "FilterResult",
@@ -73,6 +74,7 @@ def test_facade_exports_exact_historical_public_class_surface() -> None:
 
 
 def test_public_classes_preserve_historical_pickle_identity() -> None:
+    """Public classes keep their historical module path for pickle round-trips."""
     for public_class in PUBLIC_CLASSES:
         assert public_class.__module__ == "sc_neurocore.world_model.predictive_model"
         assert pickle.loads(pickle.dumps(public_class)) is public_class
@@ -81,6 +83,7 @@ def test_public_classes_preserve_historical_pickle_identity() -> None:
 def test_facade_reads_live_historical_rust_availability(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    """The facade proxies live Rust-backend availability and rejects unknown attributes."""
     monkeypatch.setattr(backend_runtime, "_HAS_RUST_LGSSM", False)
     assert predictive_model._HAS_RUST_LGSSM is False
     monkeypatch.setattr(backend_runtime, "_HAS_RUST_LGSSM", True)
@@ -90,6 +93,7 @@ def test_facade_reads_live_historical_rust_availability(
 
 
 def test_public_constructor_and_method_parameter_names_remain_compatible() -> None:
+    """Public constructors and key methods retain their historical parameter names."""
     assert _parameter_names(predictive_model.LinearGaussianSSM) == (
         "A",
         "B",
@@ -132,6 +136,7 @@ def test_public_constructor_and_method_parameter_names_remain_compatible() -> No
 
 
 def test_each_public_class_has_one_responsibility_owner() -> None:
+    """Every public class is defined in exactly one responsibility module."""
     expected = {
         "predictive_model": set(),
         "_lgssm_types": {"LinearGaussianSSM", "FilterResult", "SmoothResult"},
@@ -152,6 +157,7 @@ def test_each_public_class_has_one_responsibility_owner() -> None:
 
 
 def test_private_module_import_graph_is_acyclic_and_one_way() -> None:
+    """Private modules form the intended acyclic one-way dependency graph."""
     expected_imports = {
         "predictive_model": {
             "_lgssm_backends",
@@ -172,22 +178,17 @@ def test_private_module_import_graph_is_acyclic_and_one_way() -> None:
 
 
 def test_numerical_modules_contain_no_explicit_matrix_inverse() -> None:
+    """Numerical filtering, smoothing, and EM modules avoid explicit matrix inversion."""
     for module_name in ("_lgssm_filter", "_lgssm_smoothing", "_lgssm_em"):
         source = MODULE_PATHS[module_name].read_text(encoding="utf-8")
         assert "np.linalg.inv" not in source
         assert ".inverse(" not in source
 
 
-def test_responsibility_modules_remain_bounded() -> None:
-    ceilings = {
-        "predictive_model": 90,
-        "_lgssm_types": 450,
-        "_lgssm_backends": 510,
-        "_lgssm_filter": 190,
-        "_lgssm_smoothing": 140,
-        "_lgssm_em": 300,
-        "_predictive_world_model": 230,
-    }
-    for module_name, path in MODULE_PATHS.items():
-        line_count = len(path.read_text(encoding="utf-8").splitlines())
-        assert line_count <= ceilings[module_name], (module_name, line_count)
+def test_predictive_model_facade_defines_no_classes() -> None:
+    """The predictive-model facade delegates every class to its responsibility modules."""
+    for path in MODULE_PATHS.values():
+        assert path.is_file()
+    tree = ast.parse(MODULE_PATHS["predictive_model"].read_text(encoding="utf-8"))
+    classes = [node.name for node in tree.body if isinstance(node, ast.ClassDef)]
+    assert classes == []

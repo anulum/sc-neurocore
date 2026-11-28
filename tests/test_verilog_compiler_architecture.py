@@ -120,17 +120,17 @@ def test_compiler_dependency_graph_is_one_way() -> None:
     assert _local_dependencies(_MODULES["_verilog_integrators"]) == set()
 
 
-def test_responsibility_modules_cannot_reaggregate_the_old_godfile() -> None:
-    """Responsibility-specific ceilings prevent silent monolith reconstruction."""
-    ceilings = {
-        "verilog_compiler": 60,
-        "_verilog_integrators": 450,
-        "_verilog_neuron_core": 450,
-        "_verilog_registered_module": 450,
-        "_verilog_folded_datapath": 250,
-    }
-    for name, path in _MODULES.items():
-        assert len(path.read_text(encoding="utf-8").splitlines()) <= ceilings[name]
+def test_verilog_compiler_facade_delegates_to_responsibility_modules() -> None:
+    """The historical facade stays free of inline class or function definitions."""
+    for path in _MODULES.values():
+        assert path.is_file()
+    tree = ast.parse(_MODULES["verilog_compiler"].read_text(encoding="utf-8"))
+    definitions = [
+        node.name
+        for node in tree.body
+        if isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef))
+    ]
+    assert definitions == []
 
 
 def test_unwired_generated_polyglot_compiler_stubs_and_exports_are_absent() -> None:

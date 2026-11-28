@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5250
+expected_file_count = 5255
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -21040,3 +21040,23 @@ rationale = "Studio platform facade: lazy sources match TYPE_CHECKING and __all_
 [[file]]
 path = "benchmarks/bench_izhikevich2007_simulate.py"
 rationale = "Izhikevich 2007 RK4 five-backend benchmark: source custody hashes, backend probes, timing and the recorded host isolation."
+
+[[file]]
+path = "tests/test_cmos_profile_modularisation.py"
+rationale = "Verify CMOS hardware-profile facade delegation, single-responsibility family ownership, and registry ordering."
+
+[[file]]
+path = "tests/test_cortical_column_architecture.py"
+rationale = "Verify cortical-column responsibility boundaries, facade identity, and acyclic dependency direction."
+
+[[file]]
+path = "tests/test_neuromorphic_profile_modularisation.py"
+rationale = "Verify neuromorphic hardware-profile facade delegation, family ownership, and registry ordering."
+
+[[file]]
+path = "tests/test_studio_training_architecture.py"
+rationale = "Verify Studio training facade contracts, single-direction responsibility dependencies, and HTTP route wiring."
+
+[[file]]
+path = "tests/test_world_model/test_predictive_model_architecture.py"
+rationale = "Verify predictive world-model facade delegation, class ownership, acyclic imports, and numerical contracts."

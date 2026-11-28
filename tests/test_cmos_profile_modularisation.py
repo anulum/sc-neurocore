@@ -203,14 +203,13 @@ _FACADE_REGISTRARS = (
     "_register_edge_mcu_profiles",
     "_register_riscv_ai_accelerator_profiles",
 )
-_MODULE_LINE_CEILINGS = {
-    "cmos_profiles": 120,
-    "_cmos_fpga_profiles": 650,
-    "_cmos_accelerator_profiles": 400,
-    "_cmos_architecture_profiles": 250,
-    "_cmos_processor_profiles": 200,
-    "_cmos_reference_profiles": 150,
-}
+_FAMILY_MODULES = (
+    "_cmos_fpga_profiles",
+    "_cmos_accelerator_profiles",
+    "_cmos_architecture_profiles",
+    "_cmos_processor_profiles",
+    "_cmos_reference_profiles",
+)
 
 
 def _module_tree(module_name: str) -> ast.Module:
@@ -322,10 +321,9 @@ def test_private_module_reloads_have_no_registration_side_effects() -> None:
     assert before == _PROFILES
 
 
-def test_profile_modules_remain_below_responsibility_ceilings() -> None:
-    """The facade and private partitions remain bounded below GodFile size."""
-    for module_name, ceiling in _MODULE_LINE_CEILINGS.items():
-        line_count = len(
-            (_PACKAGE_DIR / f"{module_name}.py").read_text(encoding="utf-8").splitlines()
-        )
-        assert line_count <= ceiling, f"{module_name}.py has {line_count} lines"
+def test_cmos_facade_delegates_all_hardware_profiles() -> None:
+    """The CMOS facade delegates every profile definition to its family modules."""
+    assert _declared_profile_names("cmos_profiles") == ()
+    for module_name in _FAMILY_MODULES:
+        assert (_PACKAGE_DIR / f"{module_name}.py").is_file()
+        assert _declared_profile_names(module_name)

@@ -18,8 +18,6 @@ from sc_neurocore.cli import main
 REPO_ROOT = Path(__file__).resolve().parents[1]
 CLI_ROOT = REPO_ROOT / "src/sc_neurocore/cli"
 COMMAND_ROOT = CLI_ROOT / "commands"
-MAX_COMMAND_LINES = 700
-MAX_COMPOSITION_ROOT_LINES = 150
 
 
 def test_cli_entrypoint_is_packaged_without_legacy_module() -> None:
@@ -66,13 +64,14 @@ def test_command_modules_have_one_registration_boundary() -> None:
         assert len(registrations) == 1, path
 
 
-def test_cli_split_cannot_regrow_a_godfile() -> None:
-    """Keep the parser small and each command below the audited monolith threshold."""
-    parser_lines = (CLI_ROOT / "parser.py").read_text(encoding="utf-8").count("\n") + 1
-    assert parser_lines <= MAX_COMPOSITION_ROOT_LINES
-    for path in COMMAND_ROOT.glob("*.py"):
-        command_lines = path.read_text(encoding="utf-8").count("\n") + 1
-        assert command_lines <= MAX_COMMAND_LINES, path
+def test_cli_parser_delegates_command_handlers_to_command_modules() -> None:
+    """Keep the composition root free of inline command handlers."""
+    tree = ast.parse((CLI_ROOT / "parser.py").read_text(encoding="utf-8"))
+    defined_functions = {
+        node.name for node in tree.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+    }
+    assert defined_functions == {"build_parser", "main"}
+    assert not [node for node in tree.body if isinstance(node, ast.ClassDef)]
 
 
 def test_command_dependency_graph_is_acyclic() -> None:

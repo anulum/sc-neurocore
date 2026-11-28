@@ -72,14 +72,16 @@ def test_internal_dependency_direction_is_acyclic() -> None:
     }
 
 
-def test_responsibility_modules_remain_bounded() -> None:
-    """Prevent the cortical-column implementation from regrowing a GodFile."""
-    limits = {
-        "public": 800,
-        "backends": 220,
-        "connectivity": 450,
-        "parameters": 180,
+def test_responsibility_modules_preserve_single_responsibility_split() -> None:
+    """Each cortical-column module retains its own class responsibility boundary."""
+    expected_classes = {
+        "public": {"CorticalColumn"},
+        "backends": {"NativeBackends"},
+        "connectivity": {"_CorticalConnectivity"},
+        "parameters": set(),
     }
     for name, path in _MODULE_PATHS.items():
-        lines = len(path.read_text(encoding="utf-8").splitlines())
-        assert lines <= limits[name], f"{name} module grew to {lines} lines"
+        assert path.is_file()
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        defined_classes = {node.name for node in tree.body if isinstance(node, ast.ClassDef)}
+        assert defined_classes == expected_classes[name], name

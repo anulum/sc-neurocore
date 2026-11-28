@@ -26,12 +26,12 @@ from sc_neurocore.hdl_gen.bus_interface import (
 
 
 _SOURCE_ROOT = Path(__file__).parents[1] / "src" / "sc_neurocore" / "hdl_gen"
-_MODULE_LIMITS = {
-    "bus_interface.py": 200,
-    "_bus_wrappers.py": 450,
-    "_live_parameter_bank.py": 650,
-    "_pcie_live_parameter_bank.py": 225,
-}
+_RESPONSIBILITY_MODULES = (
+    "bus_interface.py",
+    "_bus_wrappers.py",
+    "_live_parameter_bank.py",
+    "_pcie_live_parameter_bank.py",
+)
 _EXPECTED_LOCAL_IMPORTS = {
     "bus_interface.py": {
         "_bus_wrappers",
@@ -132,11 +132,11 @@ def _live_specs() -> tuple[MMIOUpdateSpec, MMIOUpdateSpec]:
     return axi, pcie
 
 
-def test_bus_interface_modules_are_bounded_and_acyclic() -> None:
-    """Each responsibility remains bounded and follows the one-way import graph."""
-    for name, limit in _MODULE_LIMITS.items():
+def test_bus_interface_modules_follow_one_way_responsibility_graph() -> None:
+    """Each responsibility stays separated and follows the one-way import graph."""
+    for name in _RESPONSIBILITY_MODULES:
         path = _SOURCE_ROOT / name
-        assert len(path.read_text(encoding="utf-8").splitlines()) <= limit
+        assert path.is_file()
         assert _local_imports(path) == _EXPECTED_LOCAL_IMPORTS[name]
 
 

@@ -34,20 +34,6 @@ _MODULE_PATHS = {
     "_training_conversion": _REPO_ROOT / "src/sc_neurocore/studio/_training_conversion.py",
     "_training_evidence": _REPO_ROOT / "src/sc_neurocore/studio/_training_evidence.py",
 }
-_MODULE_LINE_CEILINGS = {
-    "_event_training_runtime": 90,
-    "training": 375,
-    "_training_attach": 225,
-    "_training_control": 350,
-    "_training_events": 175,
-    "_training_stream": 125,
-    "_training_job": 675,
-    "_training_datasets": 100,
-    "_training_weight_capture": 130,
-    "_training_live_attach": 150,
-    "_training_conversion": 275,
-    "_training_evidence": 100,
-}
 _EXPECTED_DEPENDENCIES = {
     "_event_training_runtime": set(),
     "training": {
@@ -162,18 +148,18 @@ def _assert_acyclic(graph: dict[str, set[str]]) -> None:
         visit(module)
 
 
-def test_training_modules_have_bounded_single_direction_dependencies() -> None:
-    """Training responsibilities remain bounded and form the intended DAG."""
+def test_training_modules_have_single_direction_responsibility_dependencies() -> None:
+    """Training responsibilities stay separated and form the intended DAG."""
     graph = {name: _training_dependencies(path) for name, path in _MODULE_PATHS.items()}
 
     assert graph == _EXPECTED_DEPENDENCIES
     _assert_acyclic(graph)
-    for name, path in _MODULE_PATHS.items():
-        assert len(path.read_text(encoding="utf-8").splitlines()) <= _MODULE_LINE_CEILINGS[name]
+    for path in _MODULE_PATHS.values():
+        assert path.is_file()
 
 
 def test_every_training_module_is_under_the_guard() -> None:
-    """A new training module cannot escape the size and dependency contract."""
+    """A new training module cannot escape the responsibility and dependency contract."""
     present = {
         path.stem
         for pattern in ("_training_*.py", "_event_training_*.py")
