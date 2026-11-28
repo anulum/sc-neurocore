@@ -266,7 +266,8 @@ def _source_image(root: Path, revision: str, names: list[str], image: Path) -> N
     selected = [
         name
         for name in names
-        if name.endswith((".rs", ".toml", ".lock", ".md", ".wgsl")) or "/.cargo/" in "/" + name
+        if name.endswith((".rs", ".toml", ".lock", ".md", ".wgsl", ".tsv"))
+        or "/.cargo/" in "/" + name
     ]
     archive = git_bytes(root, "archive", "--format=tar", revision, "--", *selected)
     with tarfile.open(fileobj=io.BytesIO(archive)) as stream:

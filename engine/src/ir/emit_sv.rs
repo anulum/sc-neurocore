@@ -46,21 +46,21 @@ pub fn emit_systemverilog_with_target(
     target: SvTarget,
 ) -> Result<(String, ResourceReport), String> {
     let header = target.header_comment();
-    let sv = emit_systemverilog_body(graph, &target, &header)?;
+    let sv = emit_systemverilog_body(graph, &target, &header, false)?;
     Ok((sv, target.estimate_graph(graph)))
 }
 
 /// Emit SystemVerilog for the iCE40 UltraPlus UP5K with its calibrated report.
 ///
-/// The RTL is the generic emission with a device header. The report carries a
-/// static estimate only for a single calibrated structural block inside its
-/// measured domain; any other graph gets the reason why it has none.
+/// Dense designs outside the structural calibration may use a bounded
+/// constant-current lookup. The report carries a static estimate only for a
+/// calibrated block inside its measured domain.
 pub fn emit_systemverilog_for_ice40_up5k(
     graph: &ScGraph,
     clock_mhz: u32,
 ) -> Result<(String, Ice40Report), String> {
     let report = crate::ir::ice40_estimate::report(graph, clock_mhz)?;
-    let sv = emit_systemverilog_body(graph, &SvTarget::Generic, &report.header_comment())?;
+    let sv = emit_systemverilog_body(graph, &SvTarget::Generic, &report.header_comment(), true)?;
     Ok((sv, report))
 }
 
@@ -68,6 +68,7 @@ fn emit_systemverilog_body(
     graph: &ScGraph,
     target: &SvTarget,
     header: &str,
+    ice40_current_lookup: bool,
 ) -> Result<String, String> {
     crate::ir::verify::verify(graph).map_err(|errors| {
         errors
@@ -347,7 +348,10 @@ fn emit_systemverilog_body(
                     *id,
                     [*inputs, *weights, *leak, *gain],
                     params,
-                    target,
+                    dense::Lowering {
+                        target,
+                        ice40_current_lookup,
+                    },
                 )?;
                 inst_idx += 1;
             }

@@ -26,8 +26,9 @@ from sc_neurocore.neurons.fixed_point_lif import FixedPointBitstreamEncoder, Fix
 
 @pytest.mark.parametrize("width", [10, 16, 24, 32])
 @pytest.mark.parametrize("y_min,y_max", [(0, 300), (300, -31)])
+@pytest.mark.parametrize("ice40", [False, True])
 def test_public_dense_graph_matches_python_state_and_spikes(
-    tmp_path: Path, width: int, y_min: int, y_max: int
+    tmp_path: Path, width: int, y_min: int, y_max: int, ice40: bool
 ) -> None:
     """Simulate real emitted matrix RTL using the wheel's packaged dependencies."""
     builder = ScGraphBuilder("dense_python")
@@ -54,8 +55,15 @@ def test_public_dense_graph_matches_python_state_and_spikes(
     assert graph.num_inputs == 1 and graph.num_outputs == 1
     restored = parse_ir(graph.to_text())
     assert restored.emit_sv() == graph.emit_sv()
+    systemverilog = restored.emit_sv()
+    if ice40:
+        systemverilog, report = restored.emit_sv_with_report("ice40:UP5K", 12)
+        expects_lookup = (y_min, y_max) != (0, 300)
+        assert (".USE_CONSTANT_CURRENT(1)" in systemverilog) == expects_lookup
+        if expects_lookup:
+            assert not report["static_estimate"]
     source = tmp_path / "top.sv"
-    source.write_text(restored.emit_sv(), encoding="utf-8")
+    source.write_text(systemverilog, encoding="utf-8")
     encoders = [FixedPointBitstreamEncoder(seed_init=0x1234 + i * 7) for i in range(2)]
     weight_encoders = [FixedPointBitstreamEncoder(seed_init=0x1235 + i * 13) for i in range(4)]
     neurons = [FixedPointLIFNeuron(data_width=width, refractory_period=0) for _ in range(2)]

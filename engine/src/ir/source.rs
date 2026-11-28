@@ -37,7 +37,8 @@ fn hex(bytes: &[u8]) -> String {
     text
 }
 
-fn digest(bytes: &[u8]) -> String {
+/// Format the SHA-256 of exact bytes as a lowercase hexadecimal graph identity.
+pub(super) fn digest(bytes: &[u8]) -> String {
     hex(&Sha256::digest(bytes))
 }
 

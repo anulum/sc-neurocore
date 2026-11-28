@@ -134,8 +134,13 @@ def _cli(
 
 
 def test_original_native_cases_are_protected(parser: NativeParser, tmp_path: Path) -> None:
-    """An unchanged compiler case passes the public CLI with independently measured originals."""
-    root, ceiling = _baseline(tmp_path / "repo", parser)
+    """The CLI reproduces original Rust debt with an embedded calibration table."""
+    source = """//! Native original crate.
+pub fn old() -> &'static str { include_str!("calibration.tsv") }
+"""
+    root, ceiling = _baseline(
+        tmp_path / "repo", parser, source, extra={"calibration.tsv": "width\tcost\n8\t23\n"}
+    )
     measured = measure_rust_findings(root, "Cargo.toml", parser=parser)
     protected = protect_rust_debt(root, measured, ceiling, parser=parser)
     assert protected.original.cases == measured.cases

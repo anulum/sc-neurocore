@@ -211,6 +211,7 @@ def run_benchmark(samples: int, warmup: int, command: str) -> dict[str, object]:
         ROOT / "src/sc_neurocore/neurons/_units.py",
         ROOT / "src/sc_neurocore/neurons/expression_derivative.py",
         *ROOT.glob("engine/src/ir/**/*.rs"),
+        ROOT / "engine/src/ir/ice40_qualified.tsv",
         ROOT / "bridge/sc_neurocore_engine/ir.py",
         ROOT / "bridge/sc_neurocore_engine/_ir_native.py",
         ROOT / "Cargo.lock",

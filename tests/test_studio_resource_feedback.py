@@ -396,7 +396,7 @@ def test_weights_that_quantise_to_zero_only_remove_logic() -> None:
 
 @real_flow
 def test_a_fitting_core_whose_harness_overflows_is_undetermined_with_its_size() -> None:
-    """12x4 w12 packs 5404 cells with its harness; its 5208-cell core is reported, not judged.
+    """Report the 5224-cell iCE40 core even when its 5420-cell harness cannot route.
 
     Its ports exceed the SG48 pins, so the overall verdict is that I/O violation.
     """
@@ -405,7 +405,11 @@ def test_a_fitting_core_whose_harness_overflows_is_undetermined_with_its_size() 
     result = feedback.run_resource_feedback(
         _graph(design), clock_mhz=12, timeout_seconds=2 * TOOL_TIMEOUT_S
     )
-    assert result["core_logic_cells"] == design["packed_core_logic_cells"] == 5208
+    # The earlier measurement used the generic Dense primitive.
+    assert design["packed_core_logic_cells"] == 5208
+    assert result["core_logic_cells"] == 5224
+    assert result["harness"]["logic_cells"] == 196
+    assert result["place_and_route"]["success"] is False
     assert _verdicts(result) == {
         "io_fits_package": "violation",
         "logic_fits_device": "undetermined",

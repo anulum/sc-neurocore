@@ -254,7 +254,7 @@
     },
     {
       "artefact": "benchmarks/results/bench_expif.json",
-      "description": "Fourcaud-Trocmé ExpIF deterministic zero-noise source-profile complete-packet evidence across five public runtimes.",
+      "description": "Fourcaud-Trocm\u00e9 ExpIF deterministic zero-noise source-profile complete-packet evidence across five public runtimes.",
       "expected_values": {
         "backends.go.available": true,
         "backends.go.event_count": 182,
@@ -1980,10 +1980,18 @@
         }
       ],
       "regression_limits": {
-        "backend_summary.go.parity_max_abs_diff": {"max": 0.0},
-        "backend_summary.julia.parity_max_abs_diff": {"max": 0.0},
-        "backend_summary.mojo.parity_max_abs_diff": {"max": 0.001},
-        "backend_summary.rust.parity_max_abs_diff": {"max": 0.0}
+        "backend_summary.go.parity_max_abs_diff": {
+          "max": 0.0
+        },
+        "backend_summary.julia.parity_max_abs_diff": {
+          "max": 0.0
+        },
+        "backend_summary.mojo.parity_max_abs_diff": {
+          "max": 0.001
+        },
+        "backend_summary.rust.parity_max_abs_diff": {
+          "max": 0.0
+        }
       },
       "required_numbers": [
         "backend_summary.python.median_ms",
@@ -2049,7 +2057,7 @@
           "max": 0.0
         },
         "backend_summary.mojo.parity_max_abs_diff": {
-          "max": 1.0e-12
+          "max": 1e-12
         },
         "backend_summary.rust.parity_max_abs_diff": {
           "max": 0.0
@@ -2121,7 +2129,7 @@
           "max": 0.0
         },
         "backend_summary.mojo.parity_max_abs_diff": {
-          "max": 1.0e-12
+          "max": 1e-12
         },
         "backend_summary.rust.parity_max_abs_diff": {
           "max": 0.0
@@ -2321,17 +2329,45 @@
         }
       ],
       "regression_limits": {
-        "backend_summary.go.parity_max_abs_diff": {"max": 0.0},
-        "backend_summary.julia.parity_max_abs_diff": {"max": 0.0},
-        "backend_summary.mojo.parity_max_abs_diff": {"max": 1.0e-6},
-        "backend_summary.rust.parity_max_abs_diff": {"max": 0.0}
+        "backend_summary.go.parity_max_abs_diff": {
+          "max": 0.0
+        },
+        "backend_summary.julia.parity_max_abs_diff": {
+          "max": 0.0
+        },
+        "backend_summary.mojo.parity_max_abs_diff": {
+          "max": 1e-06
+        },
+        "backend_summary.rust.parity_max_abs_diff": {
+          "max": 0.0
+        }
       },
       "required_numbers": [
-        "backend_summary.python.median_ms", "backend_summary.python.min_ms", "backend_summary.python.spikes", "backend_summary.python.v_final", "backend_summary.python.u_final",
-        "backend_summary.rust.median_ms", "backend_summary.rust.min_ms", "backend_summary.rust.spikes", "backend_summary.rust.v_final", "backend_summary.rust.u_final",
-        "backend_summary.julia.median_ms", "backend_summary.julia.min_ms", "backend_summary.julia.spikes", "backend_summary.julia.v_final", "backend_summary.julia.u_final",
-        "backend_summary.go.median_ms", "backend_summary.go.min_ms", "backend_summary.go.spikes", "backend_summary.go.v_final", "backend_summary.go.u_final",
-        "backend_summary.mojo.median_ms", "backend_summary.mojo.min_ms", "backend_summary.mojo.spikes", "backend_summary.mojo.v_final", "backend_summary.mojo.u_final"
+        "backend_summary.python.median_ms",
+        "backend_summary.python.min_ms",
+        "backend_summary.python.spikes",
+        "backend_summary.python.v_final",
+        "backend_summary.python.u_final",
+        "backend_summary.rust.median_ms",
+        "backend_summary.rust.min_ms",
+        "backend_summary.rust.spikes",
+        "backend_summary.rust.v_final",
+        "backend_summary.rust.u_final",
+        "backend_summary.julia.median_ms",
+        "backend_summary.julia.min_ms",
+        "backend_summary.julia.spikes",
+        "backend_summary.julia.v_final",
+        "backend_summary.julia.u_final",
+        "backend_summary.go.median_ms",
+        "backend_summary.go.min_ms",
+        "backend_summary.go.spikes",
+        "backend_summary.go.v_final",
+        "backend_summary.go.u_final",
+        "backend_summary.mojo.median_ms",
+        "backend_summary.mojo.min_ms",
+        "backend_summary.mojo.spikes",
+        "backend_summary.mojo.v_final",
+        "backend_summary.mojo.u_final"
       ],
       "source_hashes": {
         "benchmarks/bench_izhikevich2007_simulate.py": "source_hashes.benchmarks/bench_izhikevich2007_simulate.py",
@@ -2373,13 +2409,13 @@
       ],
       "regression_limits": {
         "backend_summary.go.parity_max_abs_diff": {
-          "max": 1.0e-10
+          "max": 1e-10
         },
         "backend_summary.julia.parity_max_abs_diff": {
-          "max": 1.0e-10
+          "max": 1e-10
         },
         "backend_summary.mojo.parity_max_abs_diff": {
-          "max": 1.0e-10
+          "max": 1e-10
         },
         "backend_summary.rust.parity_max_abs_diff": {
           "max": 0.0
@@ -3528,7 +3564,7 @@
         "production_speed_claim": false,
         "schema_version": "sc-neurocore.polyglot-benchmark.v1",
         "workload.current": 20.0,
-        "workload.mojo_trace_atol": 0.000002,
+        "workload.mojo_trace_atol": 2e-06,
         "workload.n_steps": 100,
         "workload.repeats": 11
       },
@@ -3559,10 +3595,10 @@
           "max": 1e-09
         },
         "backends.mojo.final_state_max_abs_diff": {
-          "max": 0.000002
+          "max": 2e-06
         },
         "backends.mojo.parity_max_abs_diff": {
-          "max": 0.000002
+          "max": 2e-06
         },
         "backends.rust.final_state_max_abs_diff": {
           "max": 1e-09
@@ -4026,7 +4062,7 @@
             "results.learning-modular.go_weight",
             "results.learning-modular.julia_weight"
           ],
-          "tolerance": 0.000001
+          "tolerance": 1e-06
         }
       ],
       "required_numbers": [
@@ -4514,8 +4550,30 @@
         "steps": 200000
       },
       "id": "sigma-delta-apsdm-multibackend-local-regression",
-      "parity_groups": [{"paths": ["backend_summary.python.spikes", "backend_summary.rust.spikes", "backend_summary.go.spikes", "backend_summary.julia.spikes", "backend_summary.mojo.spikes"], "tolerance": 0.0}],
-      "required_numbers": ["backend_summary.python.median_ns_per_step", "backend_summary.python.spikes", "backend_summary.rust.median_ns_per_step", "backend_summary.rust.spikes", "backend_summary.go.median_ns_per_step", "backend_summary.go.spikes", "backend_summary.julia.median_ns_per_step", "backend_summary.julia.spikes", "backend_summary.mojo.median_ns_per_step", "backend_summary.mojo.spikes"],
+      "parity_groups": [
+        {
+          "paths": [
+            "backend_summary.python.spikes",
+            "backend_summary.rust.spikes",
+            "backend_summary.go.spikes",
+            "backend_summary.julia.spikes",
+            "backend_summary.mojo.spikes"
+          ],
+          "tolerance": 0.0
+        }
+      ],
+      "required_numbers": [
+        "backend_summary.python.median_ns_per_step",
+        "backend_summary.python.spikes",
+        "backend_summary.rust.median_ns_per_step",
+        "backend_summary.rust.spikes",
+        "backend_summary.go.median_ns_per_step",
+        "backend_summary.go.spikes",
+        "backend_summary.julia.median_ns_per_step",
+        "backend_summary.julia.spikes",
+        "backend_summary.mojo.median_ns_per_step",
+        "backend_summary.mojo.spikes"
+      ],
       "source_hashes": {
         "benchmarks/_non_resetting_lif_benchmark.py": "source_hashes.benchmarks/_non_resetting_lif_benchmark.py",
         "benchmarks/_sigma_delta_benchmark.py": "source_hashes.benchmarks/_sigma_delta_benchmark.py",
@@ -4551,8 +4609,30 @@
         "steps": 200000
       },
       "id": "sc-sigma-delta-accumulator-multibackend-local-regression",
-      "parity_groups": [{"paths": ["backend_summary.python.spikes", "backend_summary.rust.spikes", "backend_summary.go.spikes", "backend_summary.julia.spikes", "backend_summary.mojo.spikes"], "tolerance": 0.0}],
-      "required_numbers": ["backend_summary.python.median_ns_per_step", "backend_summary.python.spikes", "backend_summary.rust.median_ns_per_step", "backend_summary.rust.spikes", "backend_summary.go.median_ns_per_step", "backend_summary.go.spikes", "backend_summary.julia.median_ns_per_step", "backend_summary.julia.spikes", "backend_summary.mojo.median_ns_per_step", "backend_summary.mojo.spikes"],
+      "parity_groups": [
+        {
+          "paths": [
+            "backend_summary.python.spikes",
+            "backend_summary.rust.spikes",
+            "backend_summary.go.spikes",
+            "backend_summary.julia.spikes",
+            "backend_summary.mojo.spikes"
+          ],
+          "tolerance": 0.0
+        }
+      ],
+      "required_numbers": [
+        "backend_summary.python.median_ns_per_step",
+        "backend_summary.python.spikes",
+        "backend_summary.rust.median_ns_per_step",
+        "backend_summary.rust.spikes",
+        "backend_summary.go.median_ns_per_step",
+        "backend_summary.go.spikes",
+        "backend_summary.julia.median_ns_per_step",
+        "backend_summary.julia.spikes",
+        "backend_summary.mojo.median_ns_per_step",
+        "backend_summary.mojo.spikes"
+      ],
       "source_hashes": {
         "benchmarks/_non_resetting_lif_benchmark.py": "source_hashes.benchmarks/_non_resetting_lif_benchmark.py",
         "benchmarks/_sigma_delta_benchmark.py": "source_hashes.benchmarks/_sigma_delta_benchmark.py",
@@ -4588,8 +4668,30 @@
         "steps": 200000
       },
       "id": "energy-lif-fardet-levina-multibackend-local-regression",
-      "parity_groups": [{"paths": ["backend_summary.python.spikes", "backend_summary.rust.spikes", "backend_summary.go.spikes", "backend_summary.julia.spikes", "backend_summary.mojo.spikes"], "tolerance": 0.0}],
-      "required_numbers": ["backend_summary.python.median_ns_per_step", "backend_summary.python.spikes", "backend_summary.rust.median_ns_per_step", "backend_summary.rust.spikes", "backend_summary.go.median_ns_per_step", "backend_summary.go.spikes", "backend_summary.julia.median_ns_per_step", "backend_summary.julia.spikes", "backend_summary.mojo.median_ns_per_step", "backend_summary.mojo.spikes"],
+      "parity_groups": [
+        {
+          "paths": [
+            "backend_summary.python.spikes",
+            "backend_summary.rust.spikes",
+            "backend_summary.go.spikes",
+            "backend_summary.julia.spikes",
+            "backend_summary.mojo.spikes"
+          ],
+          "tolerance": 0.0
+        }
+      ],
+      "required_numbers": [
+        "backend_summary.python.median_ns_per_step",
+        "backend_summary.python.spikes",
+        "backend_summary.rust.median_ns_per_step",
+        "backend_summary.rust.spikes",
+        "backend_summary.go.median_ns_per_step",
+        "backend_summary.go.spikes",
+        "backend_summary.julia.median_ns_per_step",
+        "backend_summary.julia.spikes",
+        "backend_summary.mojo.median_ns_per_step",
+        "backend_summary.mojo.spikes"
+      ],
       "source_hashes": {
         "benchmarks/_energy_lif_benchmark.py": "source_hashes.benchmarks/_energy_lif_benchmark.py",
         "benchmarks/_non_resetting_lif_benchmark.py": "source_hashes.benchmarks/_non_resetting_lif_benchmark.py",
@@ -4625,8 +4727,30 @@
         "steps": 200000
       },
       "id": "sc-normalized-energy-lif-multibackend-local-regression",
-      "parity_groups": [{"paths": ["backend_summary.python.spikes", "backend_summary.rust.spikes", "backend_summary.go.spikes", "backend_summary.julia.spikes", "backend_summary.mojo.spikes"], "tolerance": 0.0}],
-      "required_numbers": ["backend_summary.python.median_ns_per_step", "backend_summary.python.spikes", "backend_summary.rust.median_ns_per_step", "backend_summary.rust.spikes", "backend_summary.go.median_ns_per_step", "backend_summary.go.spikes", "backend_summary.julia.median_ns_per_step", "backend_summary.julia.spikes", "backend_summary.mojo.median_ns_per_step", "backend_summary.mojo.spikes"],
+      "parity_groups": [
+        {
+          "paths": [
+            "backend_summary.python.spikes",
+            "backend_summary.rust.spikes",
+            "backend_summary.go.spikes",
+            "backend_summary.julia.spikes",
+            "backend_summary.mojo.spikes"
+          ],
+          "tolerance": 0.0
+        }
+      ],
+      "required_numbers": [
+        "backend_summary.python.median_ns_per_step",
+        "backend_summary.python.spikes",
+        "backend_summary.rust.median_ns_per_step",
+        "backend_summary.rust.spikes",
+        "backend_summary.go.median_ns_per_step",
+        "backend_summary.go.spikes",
+        "backend_summary.julia.median_ns_per_step",
+        "backend_summary.julia.spikes",
+        "backend_summary.mojo.median_ns_per_step",
+        "backend_summary.mojo.spikes"
+      ],
       "source_hashes": {
         "benchmarks/_energy_lif_benchmark.py": "source_hashes.benchmarks/_energy_lif_benchmark.py",
         "benchmarks/_non_resetting_lif_benchmark.py": "source_hashes.benchmarks/_non_resetting_lif_benchmark.py",
@@ -4665,11 +4789,21 @@
       },
       "id": "hindmarsh-rose-five-runtime-local-regression",
       "regression_limits": {
-        "backends.go.parity_max_abs_diff": {"max": 0.0},
-        "backends.julia.parity_max_abs_diff": {"max": 0.0},
-        "backends.mojo.parity_max_abs_diff": {"max": 1e-06},
-        "backends.python.parity_max_abs_diff": {"max": 0.0},
-        "backends.rust.parity_max_abs_diff": {"max": 0.0}
+        "backends.go.parity_max_abs_diff": {
+          "max": 0.0
+        },
+        "backends.julia.parity_max_abs_diff": {
+          "max": 0.0
+        },
+        "backends.mojo.parity_max_abs_diff": {
+          "max": 1e-06
+        },
+        "backends.python.parity_max_abs_diff": {
+          "max": 0.0
+        },
+        "backends.rust.parity_max_abs_diff": {
+          "max": 0.0
+        }
       },
       "required_numbers": [
         "backends.python.median_ms",
@@ -4714,11 +4848,21 @@
       },
       "id": "fitzhugh-rinzel-five-runtime-local-regression",
       "regression_limits": {
-        "backends.go.parity_max_abs_diff": {"max": 0.0},
-        "backends.julia.parity_max_abs_diff": {"max": 0.0},
-        "backends.mojo.parity_max_abs_diff": {"max": 1e-06},
-        "backends.python.parity_max_abs_diff": {"max": 0.0},
-        "backends.rust.parity_max_abs_diff": {"max": 0.0}
+        "backends.go.parity_max_abs_diff": {
+          "max": 0.0
+        },
+        "backends.julia.parity_max_abs_diff": {
+          "max": 0.0
+        },
+        "backends.mojo.parity_max_abs_diff": {
+          "max": 1e-06
+        },
+        "backends.python.parity_max_abs_diff": {
+          "max": 0.0
+        },
+        "backends.rust.parity_max_abs_diff": {
+          "max": 0.0
+        }
       },
       "required_numbers": [
         "backends.python.median_ms",
@@ -4763,11 +4907,21 @@
       },
       "id": "pernarowski-five-runtime-local-regression",
       "regression_limits": {
-        "backends.go.parity_max_abs_diff": {"max": 0.0},
-        "backends.julia.parity_max_abs_diff": {"max": 0.0},
-        "backends.mojo.parity_max_abs_diff": {"max": 1e-06},
-        "backends.python.parity_max_abs_diff": {"max": 0.0},
-        "backends.rust.parity_max_abs_diff": {"max": 0.0}
+        "backends.go.parity_max_abs_diff": {
+          "max": 0.0
+        },
+        "backends.julia.parity_max_abs_diff": {
+          "max": 0.0
+        },
+        "backends.mojo.parity_max_abs_diff": {
+          "max": 1e-06
+        },
+        "backends.python.parity_max_abs_diff": {
+          "max": 0.0
+        },
+        "backends.rust.parity_max_abs_diff": {
+          "max": 0.0
+        }
       },
       "required_numbers": [
         "backends.python.median_ms",
@@ -4812,11 +4966,21 @@
       },
       "id": "terman-wang-five-runtime-local-regression",
       "regression_limits": {
-        "backends.go.parity_max_abs_diff": {"max": 1e-09},
-        "backends.julia.parity_max_abs_diff": {"max": 1e-09},
-        "backends.mojo.parity_max_abs_diff": {"max": 1e-08},
-        "backends.python.parity_max_abs_diff": {"max": 0.0},
-        "backends.rust.parity_max_abs_diff": {"max": 0.0}
+        "backends.go.parity_max_abs_diff": {
+          "max": 1e-09
+        },
+        "backends.julia.parity_max_abs_diff": {
+          "max": 1e-09
+        },
+        "backends.mojo.parity_max_abs_diff": {
+          "max": 1e-08
+        },
+        "backends.python.parity_max_abs_diff": {
+          "max": 0.0
+        },
+        "backends.rust.parity_max_abs_diff": {
+          "max": 0.0
+        }
       },
       "required_numbers": [
         "backends.python.median_ms",
@@ -4873,11 +5037,21 @@
         }
       ],
       "regression_limits": {
-        "backends.go.parity_max_abs_diff": {"max": 0.0},
-        "backends.julia.parity_max_abs_diff": {"max": 0.0},
-        "backends.mojo.parity_max_abs_diff": {"max": 1e-09},
-        "backends.python.parity_max_abs_diff": {"max": 0.0},
-        "backends.rust.parity_max_abs_diff": {"max": 0.0}
+        "backends.go.parity_max_abs_diff": {
+          "max": 0.0
+        },
+        "backends.julia.parity_max_abs_diff": {
+          "max": 0.0
+        },
+        "backends.mojo.parity_max_abs_diff": {
+          "max": 1e-09
+        },
+        "backends.python.parity_max_abs_diff": {
+          "max": 0.0
+        },
+        "backends.rust.parity_max_abs_diff": {
+          "max": 0.0
+        }
       },
       "required_numbers": [
         "backends.python.median_ms",
@@ -4939,11 +5113,21 @@
         }
       ],
       "regression_limits": {
-        "backends.go.parity_max_abs_diff": {"max": 0.0},
-        "backends.julia.parity_max_abs_diff": {"max": 0.0},
-        "backends.mojo.parity_max_abs_diff": {"max": 2.5e-12},
-        "backends.python.parity_max_abs_diff": {"max": 0.0},
-        "backends.rust.parity_max_abs_diff": {"max": 0.0}
+        "backends.go.parity_max_abs_diff": {
+          "max": 0.0
+        },
+        "backends.julia.parity_max_abs_diff": {
+          "max": 0.0
+        },
+        "backends.mojo.parity_max_abs_diff": {
+          "max": 2.5e-12
+        },
+        "backends.python.parity_max_abs_diff": {
+          "max": 0.0
+        },
+        "backends.rust.parity_max_abs_diff": {
+          "max": 0.0
+        }
       },
       "required_numbers": [
         "backends.python.median_ms",
@@ -5093,8 +5277,30 @@
         "steps": 20000
       },
       "id": "mckean-tonnelier-multibackend-local-regression",
-      "parity_groups": [{"paths": ["backend_summary.python.spikes", "backend_summary.rust.spikes", "backend_summary.go.spikes", "backend_summary.julia.spikes", "backend_summary.mojo.spikes"], "tolerance": 0.0}],
-      "required_numbers": ["backend_summary.python.median_ns_per_step", "backend_summary.python.spikes", "backend_summary.rust.median_ns_per_step", "backend_summary.rust.spikes", "backend_summary.go.median_ns_per_step", "backend_summary.go.spikes", "backend_summary.julia.median_ns_per_step", "backend_summary.julia.spikes", "backend_summary.mojo.median_ns_per_step", "backend_summary.mojo.spikes"],
+      "parity_groups": [
+        {
+          "paths": [
+            "backend_summary.python.spikes",
+            "backend_summary.rust.spikes",
+            "backend_summary.go.spikes",
+            "backend_summary.julia.spikes",
+            "backend_summary.mojo.spikes"
+          ],
+          "tolerance": 0.0
+        }
+      ],
+      "required_numbers": [
+        "backend_summary.python.median_ns_per_step",
+        "backend_summary.python.spikes",
+        "backend_summary.rust.median_ns_per_step",
+        "backend_summary.rust.spikes",
+        "backend_summary.go.median_ns_per_step",
+        "backend_summary.go.spikes",
+        "backend_summary.julia.median_ns_per_step",
+        "backend_summary.julia.spikes",
+        "backend_summary.mojo.median_ns_per_step",
+        "backend_summary.mojo.spikes"
+      ],
       "source_hashes": {
         "benchmarks/bench_model_mckean.py": "source_hashes.benchmarks/bench_model_mckean.py",
         "src/sc_neurocore/accel/go/services/mckean.go": "source_hashes.src/sc_neurocore/accel/go/services/mckean.go",
@@ -5128,8 +5334,30 @@
         "steps": 512
       },
       "id": "sc-triangular-mckean-multibackend-local-regression",
-      "parity_groups": [{"paths": ["backend_summary.python.spikes", "backend_summary.rust.spikes", "backend_summary.go.spikes", "backend_summary.julia.spikes", "backend_summary.mojo.spikes"], "tolerance": 0.0}],
-      "required_numbers": ["backend_summary.python.median_ns_per_step", "backend_summary.python.spikes", "backend_summary.rust.median_ns_per_step", "backend_summary.rust.spikes", "backend_summary.go.median_ns_per_step", "backend_summary.go.spikes", "backend_summary.julia.median_ns_per_step", "backend_summary.julia.spikes", "backend_summary.mojo.median_ns_per_step", "backend_summary.mojo.spikes"],
+      "parity_groups": [
+        {
+          "paths": [
+            "backend_summary.python.spikes",
+            "backend_summary.rust.spikes",
+            "backend_summary.go.spikes",
+            "backend_summary.julia.spikes",
+            "backend_summary.mojo.spikes"
+          ],
+          "tolerance": 0.0
+        }
+      ],
+      "required_numbers": [
+        "backend_summary.python.median_ns_per_step",
+        "backend_summary.python.spikes",
+        "backend_summary.rust.median_ns_per_step",
+        "backend_summary.rust.spikes",
+        "backend_summary.go.median_ns_per_step",
+        "backend_summary.go.spikes",
+        "backend_summary.julia.median_ns_per_step",
+        "backend_summary.julia.spikes",
+        "backend_summary.mojo.median_ns_per_step",
+        "backend_summary.mojo.spikes"
+      ],
       "source_hashes": {
         "benchmarks/bench_model_sc_triangular_mckean.py": "source_hashes.benchmarks/bench_model_sc_triangular_mckean.py",
         "src/sc_neurocore/accel/go/neurons/mckean/mckean.go": "source_hashes.src/sc_neurocore/accel/go/neurons/mckean/mckean.go",
@@ -5151,20 +5379,74 @@
     {
       "artefact": "benchmarks/results/bench_benda_herz.json",
       "description": "Benda-Herz source adaptation and phase parity across five runtimes.",
-      "expected_values": {"benchmark": "Benda-Herz source universal adaptation and phase generator", "evidence_class": "local_regression_non_isolated", "hardware_measurement_claimed": false, "production_speed_claim": false, "repeats": 5, "steps": 20000},
+      "expected_values": {
+        "benchmark": "Benda-Herz source universal adaptation and phase generator",
+        "evidence_class": "local_regression_non_isolated",
+        "hardware_measurement_claimed": false,
+        "production_speed_claim": false,
+        "repeats": 5,
+        "steps": 20000
+      },
       "id": "benda-herz-source-multibackend-local-regression",
-      "parity_groups": [{"paths": ["backend_summary.python.events", "backend_summary.rust.events", "backend_summary.go.events", "backend_summary.julia.events", "backend_summary.mojo.events"], "tolerance": 0.0}],
-      "required_numbers": ["backend_summary.python.median_ns", "backend_summary.rust.median_ns", "backend_summary.go.median_ns", "backend_summary.julia.median_ns", "backend_summary.mojo.median_ns"],
-      "source_hashes": {"benchmarks/bench_model_benda_herz.py": "source_hashes.benchmark", "src/sc_neurocore/neurons/models/benda_herz.py": "source_hashes.python"}
+      "parity_groups": [
+        {
+          "paths": [
+            "backend_summary.python.events",
+            "backend_summary.rust.events",
+            "backend_summary.go.events",
+            "backend_summary.julia.events",
+            "backend_summary.mojo.events"
+          ],
+          "tolerance": 0.0
+        }
+      ],
+      "required_numbers": [
+        "backend_summary.python.median_ns",
+        "backend_summary.rust.median_ns",
+        "backend_summary.go.median_ns",
+        "backend_summary.julia.median_ns",
+        "backend_summary.mojo.median_ns"
+      ],
+      "source_hashes": {
+        "benchmarks/bench_model_benda_herz.py": "source_hashes.benchmark",
+        "src/sc_neurocore/neurons/models/benda_herz.py": "source_hashes.python"
+      }
     },
     {
       "artefact": "benchmarks/results/bench_sc_stochastic_rate_adaptation.json",
       "description": "Retained SC stochastic adaptation explicit-uniform parity across five runtimes.",
-      "expected_values": {"benchmark": "SC retained stochastic rate-adaptation recurrence", "evidence_class": "local_regression_non_isolated", "hardware_measurement_claimed": false, "production_speed_claim": false, "repeats": 5, "steps": 20000},
+      "expected_values": {
+        "benchmark": "SC retained stochastic rate-adaptation recurrence",
+        "evidence_class": "local_regression_non_isolated",
+        "hardware_measurement_claimed": false,
+        "production_speed_claim": false,
+        "repeats": 5,
+        "steps": 20000
+      },
       "id": "sc-stochastic-rate-adaptation-multibackend-local-regression",
-      "parity_groups": [{"paths": ["backend_summary.python.events", "backend_summary.rust.events", "backend_summary.go.events", "backend_summary.julia.events", "backend_summary.mojo.events"], "tolerance": 0.0}],
-      "required_numbers": ["backend_summary.python.median_ns", "backend_summary.rust.median_ns", "backend_summary.go.median_ns", "backend_summary.julia.median_ns", "backend_summary.mojo.median_ns"],
-      "source_hashes": {"benchmarks/bench_model_sc_stochastic_rate_adaptation.py": "source_hashes.benchmark", "src/sc_neurocore/neurons/models/sc_stochastic_rate_adaptation.py": "source_hashes.python"}
+      "parity_groups": [
+        {
+          "paths": [
+            "backend_summary.python.events",
+            "backend_summary.rust.events",
+            "backend_summary.go.events",
+            "backend_summary.julia.events",
+            "backend_summary.mojo.events"
+          ],
+          "tolerance": 0.0
+        }
+      ],
+      "required_numbers": [
+        "backend_summary.python.median_ns",
+        "backend_summary.rust.median_ns",
+        "backend_summary.go.median_ns",
+        "backend_summary.julia.median_ns",
+        "backend_summary.mojo.median_ns"
+      ],
+      "source_hashes": {
+        "benchmarks/bench_model_sc_stochastic_rate_adaptation.py": "source_hashes.benchmark",
+        "src/sc_neurocore/neurons/models/sc_stochastic_rate_adaptation.py": "source_hashes.python"
+      }
     },
     {
       "artefact": "benchmarks/results/bench_function_call_domains.json",
@@ -5365,7 +5647,7 @@
         "cross_language_comparison": false,
         "performance_promotion_claimed": false,
         "hardware_measurement_claimed": false,
-        "native_sha256": "5e345e9408afc518d25d52458a2f46691976ba9e2d06c704abe3402b0c5a3b6a"
+        "native_sha256": "e85579f741aa902a1c3efa3a109e868344b68fa7bd5ed1c89e123ac95240bbcd"
       },
       "required_numbers": [
         "cases.bench_euler.median_ms",
@@ -5428,6 +5710,8 @@
         "engine/src/ir/emit_mlir/state.rs": "source_sha256.engine/src/ir/emit_mlir/state.rs",
         "engine/src/ir/emit_mlir/word.rs": "source_sha256.engine/src/ir/emit_mlir/word.rs",
         "engine/src/ir/emit_sv.rs": "source_sha256.engine/src/ir/emit_sv.rs",
+        "engine/src/ir/ice40_qualified.rs": "source_sha256.engine/src/ir/ice40_qualified.rs",
+        "engine/src/ir/ice40_qualified.tsv": "source_sha256.engine/src/ir/ice40_qualified.tsv",
         "engine/src/ir/emit_sv/constants.rs": "source_sha256.engine/src/ir/emit_sv/constants.rs",
         "engine/src/ir/emit_sv/count.rs": "source_sha256.engine/src/ir/emit_sv/count.rs",
         "engine/src/ir/emit_sv/dense.rs": "source_sha256.engine/src/ir/emit_sv/dense.rs",
@@ -5719,7 +6003,7 @@
         "cross_language_comparison": false,
         "performance_promotion_claimed": false,
         "hardware_measurement_claimed": false,
-        "native_sha256": "5e345e9408afc518d25d52458a2f46691976ba9e2d06c704abe3402b0c5a3b6a"
+        "native_sha256": "e85579f741aa902a1c3efa3a109e868344b68fa7bd5ed1c89e123ac95240bbcd"
       },
       "required_numbers": [
         "cases.bench_euler.median_ms",
@@ -5790,6 +6074,8 @@
         "engine/src/ir/emit_mlir/state.rs": "source_sha256.engine/src/ir/emit_mlir/state.rs",
         "engine/src/ir/emit_mlir/word.rs": "source_sha256.engine/src/ir/emit_mlir/word.rs",
         "engine/src/ir/emit_sv.rs": "source_sha256.engine/src/ir/emit_sv.rs",
+        "engine/src/ir/ice40_qualified.rs": "source_sha256.engine/src/ir/ice40_qualified.rs",
+        "engine/src/ir/ice40_qualified.tsv": "source_sha256.engine/src/ir/ice40_qualified.tsv",
         "engine/src/ir/emit_sv/constants.rs": "source_sha256.engine/src/ir/emit_sv/constants.rs",
         "engine/src/ir/emit_sv/count.rs": "source_sha256.engine/src/ir/emit_sv/count.rs",
         "engine/src/ir/emit_sv/dense.rs": "source_sha256.engine/src/ir/emit_sv/dense.rs",
@@ -6566,6 +6852,9 @@
         "engine/src/ir/emit_sv/state.rs": "source_sha256.engine/src/ir/emit_sv/state.rs",
         "engine/src/ir/emit_sv/word.rs": "source_sha256.engine/src/ir/emit_sv/word.rs",
         "engine/src/ir/emit_sv.rs": "source_sha256.engine/src/ir/emit_sv.rs",
+        "engine/src/ir/ice40_estimate.rs": "source_sha256.engine/src/ir/ice40_estimate.rs",
+        "engine/src/ir/ice40_qualified.rs": "source_sha256.engine/src/ir/ice40_qualified.rs",
+        "engine/src/ir/ice40_qualified.tsv": "source_sha256.engine/src/ir/ice40_qualified.tsv",
         "engine/src/ir/graph.rs": "source_sha256.engine/src/ir/graph.rs",
         "engine/src/ir/identifiers.rs": "source_sha256.engine/src/ir/identifiers.rs",
         "engine/src/ir/kernel_contract.rs": "source_sha256.engine/src/ir/kernel_contract.rs",
@@ -6624,42 +6913,117 @@
         "src/sc_neurocore/hdl/primitives/sc_kuramoto_step.v": "source_sha256.src/sc_neurocore/hdl/primitives/sc_kuramoto_step.v",
         "src/sc_neurocore/hdl/primitives/sc_lif_neuron.v": "source_sha256.src/sc_neurocore/hdl/primitives/sc_lif_neuron.v",
         "src/sc_neurocore/hdl/primitives/sc_softmax_attention.v": "source_sha256.src/sc_neurocore/hdl/primitives/sc_softmax_attention.v",
-        "src/sc_neurocore/hdl/resources.py": "source_sha256.src/sc_neurocore/hdl/resources.py"
+        "src/sc_neurocore/hdl/resources.py": "source_sha256.src/sc_neurocore/hdl/resources.py",
+        "engine/src/ir/ice40_calibration.rs": "source_sha256.engine/src/ir/ice40_calibration.rs"
       }
     },
     {
       "artefact": "benchmarks/results/bench_bertram_phantom.json",
       "description": "Bertram phantom burster event parity across five runtimes; the record keys its source digests by lane, and this map names their paths.",
-      "expected_values": {"benchmark": "Bertram et al. 2000 four-state phantom burster", "evidence_class": "local_regression_non_isolated", "hardware_measurement_claimed": false, "production_speed_claim": false, "repeats": 3, "steps": 10000},
+      "expected_values": {
+        "benchmark": "Bertram et al. 2000 four-state phantom burster",
+        "evidence_class": "local_regression_non_isolated",
+        "hardware_measurement_claimed": false,
+        "production_speed_claim": false,
+        "repeats": 3,
+        "steps": 10000
+      },
       "id": "bertram-phantom-multibackend-local-regression",
-      "parity_groups": [{"paths": ["backend_summary.python.events", "backend_summary.rust.events", "backend_summary.go.events", "backend_summary.julia.events", "backend_summary.mojo.events"], "tolerance": 0.0}],
-      "required_numbers": ["backend_summary.python.median_ns", "backend_summary.rust.median_ns", "backend_summary.go.median_ns", "backend_summary.julia.median_ns", "backend_summary.mojo.median_ns", "max_native_state_error"],
-      "source_hashes": {"src/sc_neurocore/accel/go/services/bertram_phantom.go": "source_hashes.go", "src/sc_neurocore/accel/julia/neurons/bertram_phantom.jl": "source_hashes.julia", "src/sc_neurocore/accel/mojo/kernels/bertram_phantom.mojo": "source_hashes.mojo", "src/sc_neurocore/accel/rust/safety/bertram_phantom.rs": "source_hashes.rust", "src/sc_neurocore/neurons/models/bertram_phantom.py": "source_hashes.python"}
+      "parity_groups": [
+        {
+          "paths": [
+            "backend_summary.python.events",
+            "backend_summary.rust.events",
+            "backend_summary.go.events",
+            "backend_summary.julia.events",
+            "backend_summary.mojo.events"
+          ],
+          "tolerance": 0.0
+        }
+      ],
+      "required_numbers": [
+        "backend_summary.python.median_ns",
+        "backend_summary.rust.median_ns",
+        "backend_summary.go.median_ns",
+        "backend_summary.julia.median_ns",
+        "backend_summary.mojo.median_ns",
+        "max_native_state_error"
+      ],
+      "source_hashes": {
+        "src/sc_neurocore/accel/go/services/bertram_phantom.go": "source_hashes.go",
+        "src/sc_neurocore/accel/julia/neurons/bertram_phantom.jl": "source_hashes.julia",
+        "src/sc_neurocore/accel/mojo/kernels/bertram_phantom.mojo": "source_hashes.mojo",
+        "src/sc_neurocore/accel/rust/safety/bertram_phantom.rs": "source_hashes.rust",
+        "src/sc_neurocore/neurons/models/bertram_phantom.py": "source_hashes.python"
+      }
     },
     {
       "artefact": "benchmarks/results/bench_glif_simulate.json",
       "description": "GLIF simulation across five runtimes: the workload and the six sources the record keys by lane. Its per-lane results form a list, which gate paths do not address.",
-      "expected_values": {"benchmark": "glif_simulate", "workload.current": 30.0, "workload.n_steps": 2000000, "workload.repeats": 5},
+      "expected_values": {
+        "benchmark": "glif_simulate",
+        "workload.current": 30.0,
+        "workload.n_steps": 2000000,
+        "workload.repeats": 5
+      },
       "id": "glif-simulate-multibackend-source-binding",
-      "required_numbers": ["workload.current", "workload.n_steps", "workload.repeats"],
-      "source_hashes": {"engine/src/neurons/biophysical/glif.rs": "source_sha256.rust", "src/sc_neurocore/accel/go/neurons/glif/glif.go": "source_sha256.go", "src/sc_neurocore/accel/julia/neurons/glif.jl": "source_sha256.julia", "src/sc_neurocore/accel/mojo/neurons/glif.mojo": "source_sha256.mojo", "src/sc_neurocore/neurons/models/glif.py": "source_sha256.python", "src/sc_neurocore/neurons/reference_receipts/glif5_teeter_2018.json": "source_sha256.receipt"}
+      "required_numbers": [
+        "workload.current",
+        "workload.n_steps",
+        "workload.repeats"
+      ],
+      "source_hashes": {
+        "engine/src/neurons/biophysical/glif.rs": "source_sha256.rust",
+        "src/sc_neurocore/accel/go/neurons/glif/glif.go": "source_sha256.go",
+        "src/sc_neurocore/accel/julia/neurons/glif.jl": "source_sha256.julia",
+        "src/sc_neurocore/accel/mojo/neurons/glif.mojo": "source_sha256.mojo",
+        "src/sc_neurocore/neurons/models/glif.py": "source_sha256.python",
+        "src/sc_neurocore/neurons/reference_receipts/glif5_teeter_2018.json": "source_sha256.receipt"
+      }
     },
     {
       "artefact": "benchmarks/results/bench_sc_four_state_glif.json",
       "description": "SC four-state GLIF simulation across five runtimes: the workload and the six sources the record keys by lane. Its per-lane results form a list, which gate paths do not address.",
-      "expected_values": {"benchmark": "sc_four_state_glif", "environment.hardware_measurement_claimed": false, "workload.current": 30.0, "workload.n_steps": 2000000, "workload.repeats": 3},
+      "expected_values": {
+        "benchmark": "sc_four_state_glif",
+        "environment.hardware_measurement_claimed": false,
+        "workload.current": 30.0,
+        "workload.n_steps": 2000000,
+        "workload.repeats": 3
+      },
       "id": "sc-four-state-glif-multibackend-source-binding",
-      "required_numbers": ["workload.current", "workload.n_steps", "workload.repeats"],
-      "source_hashes": {"engine/src/neurons/biophysical/sc_four_state_glif.rs": "source_sha256.rust", "src/sc_neurocore/accel/go/neurons/sc_four_state_glif/sc_four_state_glif.go": "source_sha256.go", "src/sc_neurocore/accel/julia/neurons/sc_four_state_glif.jl": "source_sha256.julia", "src/sc_neurocore/accel/mojo/neurons/sc_four_state_glif.mojo": "source_sha256.mojo", "src/sc_neurocore/neurons/models/sc_four_state_glif.py": "source_sha256.python", "src/sc_neurocore/neurons/reference_receipts/sc_four_state_glif_project.json": "source_sha256.receipt"}
+      "required_numbers": [
+        "workload.current",
+        "workload.n_steps",
+        "workload.repeats"
+      ],
+      "source_hashes": {
+        "engine/src/neurons/biophysical/sc_four_state_glif.rs": "source_sha256.rust",
+        "src/sc_neurocore/accel/go/neurons/sc_four_state_glif/sc_four_state_glif.go": "source_sha256.go",
+        "src/sc_neurocore/accel/julia/neurons/sc_four_state_glif.jl": "source_sha256.julia",
+        "src/sc_neurocore/accel/mojo/neurons/sc_four_state_glif.mojo": "source_sha256.mojo",
+        "src/sc_neurocore/neurons/models/sc_four_state_glif.py": "source_sha256.python",
+        "src/sc_neurocore/neurons/reference_receipts/sc_four_state_glif_project.json": "source_sha256.receipt"
+      }
     },
     {
       "artefact": "benchmarks/results/mnist_conv_accuracy_reproducibility.json",
       "description": "ConvSpikingNet MNIST test accuracy of the committed training run, bound to the checkpoint and training log the record names by path and digest.",
-      "expected_values": {"benchmark_id": "mnist_conv_spiking_net_99_49_2026_03_26", "dataset.test_examples": 10000, "result.best_test_accuracy_percent": 99.49, "result.claim_boundary": "committed_training_log_and_checkpoint"},
+      "expected_values": {
+        "benchmark_id": "mnist_conv_spiking_net_99_49_2026_03_26",
+        "dataset.test_examples": 10000,
+        "result.best_test_accuracy_percent": 99.49,
+        "result.claim_boundary": "committed_training_log_and_checkpoint"
+      },
       "id": "mnist-conv-accuracy-committed-run",
-      "required_numbers": ["result.best_test_accuracy_percent", "result.final_test_accuracy_percent"],
-      "source_hashes": {"examples/mnist_conv_train/results/conv_spiking_net_best.pt": "checkpoint.sha256", "examples/mnist_conv_train/results/mnist_training.log": "training_log.sha256"}
+      "required_numbers": [
+        "result.best_test_accuracy_percent",
+        "result.final_test_accuracy_percent"
+      ],
+      "source_hashes": {
+        "examples/mnist_conv_train/results/conv_spiking_net_best.pt": "checkpoint.sha256",
+        "examples/mnist_conv_train/results/mnist_training.log": "training_log.sha256"
+      }
     }
-  ],
-  "schema_version": "sc-neurocore.benchmark-regression-gates.v1"
+  ]
 }

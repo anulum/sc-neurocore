@@ -193,9 +193,8 @@ device's report. `clock_mhz` must be positive. Targets:
 
 Any other target, including `generic` and a bare `ice40`, raises `ValueError`.
 
-**The iCE40 estimate.** An `Ice40ResourceReport` has `static_estimate: true`
-only when the graph holds exactly one calibrated block inside its measured
-domain:
+**The iCE40 estimate.** The original iCE40 models cover the following
+structural forms.
 
 | Block | Domain |
 | --- | --- |
@@ -210,13 +209,30 @@ synthesis follows constants and ports:
 | Block | Required form |
 | --- | --- |
 | dense | inputs an input port of `vec<rate,n>`; weights a constant rate vector; leak 16 and gain 256 as constants of `fixed<width,8>`; stream length 7, seeds 4660 and 4661, `y_min` 0 and `y_max` 300 |
-| LIF | all four operands input ports of `fixed<width,8>`; fraction 8, rest 0, reset 0, threshold 256, refractory period 7 |
-| synapse stream | both probabilities input ports of `rate`; seeds `0xACE1` and `0xBEEF` |
+| LIF | four distinct input ports of `fixed<width,8>`; fraction 8, rest 0, reset 0, threshold 256, refractory period 7 |
+| synapse stream | two distinct `rate` input ports; seeds `0xACE1` and `0xBEEF`; both encoder outputs feed the AND, whose output feeds the decoder |
 | integer word arithmetic | One wrapping operation whose result drives a single output. Operands are equal-width input ports, one input used twice, or one input and one in-range integer literal. |
 
 A weight vector or leak/gain on a port builds a runtime multiplier, and other
-constants change the logic, so any other form has no estimate
-(`"operand source, type or parameter outside the calibration"`).
+constants can change the logic. Shapes outside the measured domain receive an
+explanation such as `"operand source, type or parameter outside the calibration"`.
+The calibrated block's result must drive the graph's only output. Rewiring the
+calibrated block or exposing an additional output makes the estimate unavailable
+(`"graph wiring outside the calibration"`).
+
+For Dense operations outside the calibrated form, `ice40:UP5K` uses a
+constant-current lookup when the operation has at most 16 inputs. Each
+population count selects the signed current obtained by interpolation
+with division towards zero, even when the endpoints are reversed.
+The lookup is evaluated during HDL elaboration.
+
+At 12 MHz on the iCE40UP5K-SG48, the report also recognizes exact measured
+Dense, LIF and synapse graphs outside the original forms. The graph identity
+includes the graph name, its port names, wiring, types, constants and
+parameters. Valid source provenance annotations do not change that identity.
+Exact graphs measured beyond capacity before routing have no timing estimate.
+Changes to a measured graph or a different clock can require a new
+synthesis and placement run. The original forms keep their existing estimates.
 
 With an estimate, the report carries `logic_cells_estimated`,
 `critical_path_estimate_ns`, `fits_logic_cells` and `meets_timing_estimate`.
@@ -229,7 +245,13 @@ envelope of the sampled out-of-context routes. The calibration uses Yosys 0.70
 and nextpnr-ice40 0.6-3build5. Its measurements are recorded in
 `benchmarks/results/ice40_up5k_calibration/designs.json`. Run
 `tools/ice40_up5k_calibration.py --check` to refit the models and report their
-coverage of the recorded designs.
+coverage of the original recorded designs. The exact-graph estimates at
+12 MHz are recorded in `engine/src/ir/ice40_qualified.tsv`, with the frozen
+model and independent score digests in its header. The expanded study
+covered 872 graph configurations and three placement seeds per configuration.
+The estimates characterize the registered measurement harness. Package I/O
+limits and final circuit timing are checked by resource feedback on the
+actual emitted design.
 
 - **Measurement:** each design is synthesised, wrapped in a five-pin
   shift-register harness, and placed and routed with seeds 1, 2 and 3.

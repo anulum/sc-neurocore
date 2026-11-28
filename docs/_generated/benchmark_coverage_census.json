@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 28,
-    "outdated": 127,
+    "current": 31,
+    "outdated": 124,
     "reviewed": 0,
     "unbound": 175
   },
@@ -2760,6 +2760,7 @@
         "engine/src/ir/dense_contract.rs",
         "engine/src/ir/emit_mlir.rs",
         "engine/src/ir/emit_sv.rs",
+        "engine/src/ir/emit_sv/dense.rs",
         "engine/src/ir/emit_sv/probability.rs",
         "engine/src/ir/graph.rs",
         "engine/src/ir/mod.rs",
@@ -2781,6 +2782,7 @@
         "engine/src/ir/emit_mlir/primitives.rs",
         "engine/src/ir/emit_mlir/word.rs",
         "engine/src/ir/emit_sv.rs",
+        "engine/src/ir/emit_sv/dense.rs",
         "engine/src/ir/emit_sv/divide.rs",
         "engine/src/ir/emit_sv/probability.rs",
         "engine/src/ir/emit_sv/word.rs",
@@ -2809,6 +2811,7 @@
         "engine/src/ir/emit_mlir/divide.rs",
         "engine/src/ir/emit_mlir/primitives.rs",
         "engine/src/ir/emit_sv.rs",
+        "engine/src/ir/emit_sv/dense.rs",
         "engine/src/ir/emit_sv/divide.rs",
         "engine/src/ir/emit_sv/probability.rs",
         "engine/src/ir/graph.rs",
@@ -2835,9 +2838,11 @@
         "engine/src/ir/emit_mlir.rs",
         "engine/src/ir/emit_mlir/primitives.rs",
         "engine/src/ir/emit_sv.rs",
+        "engine/src/ir/emit_sv/dense.rs",
         "engine/src/ir/emit_sv/probability.rs",
         "engine/src/ir/graph.rs",
         "engine/src/ir/mod.rs",
+        "engine/src/ir/source.rs",
         "engine/src/ir/stream_contract.rs",
         "engine/src/ir/sv_target.rs",
         "engine/src/ir/verify.rs",
@@ -2888,9 +2893,11 @@
         "engine/src/ir/emit_mlir.rs",
         "engine/src/ir/emit_mlir/primitives.rs",
         "engine/src/ir/emit_sv.rs",
+        "engine/src/ir/emit_sv/dense.rs",
         "engine/src/ir/emit_sv/probability.rs",
         "engine/src/ir/graph.rs",
         "engine/src/ir/mod.rs",
+        "engine/src/ir/source.rs",
         "engine/src/ir/stream_contract.rs",
         "engine/src/ir/sv_target.rs",
         "engine/src/ir/verify.rs",
@@ -2912,9 +2919,11 @@
         "engine/src/ir/emit_mlir.rs",
         "engine/src/ir/emit_mlir/primitives.rs",
         "engine/src/ir/emit_sv.rs",
+        "engine/src/ir/emit_sv/dense.rs",
         "engine/src/ir/emit_sv/probability.rs",
         "engine/src/ir/graph.rs",
         "engine/src/ir/mod.rs",
+        "engine/src/ir/source.rs",
         "engine/src/ir/stream_contract.rs",
         "engine/src/ir/sv_target.rs",
         "engine/src/ir/verify.rs",
@@ -2946,23 +2955,11 @@
       "name": "local_python_2026-10-28_equation_ir.json"
     },
     {
-      "changed": [
-        "Cargo.lock",
-        "engine/Cargo.toml",
-        "src/sc_neurocore/compiler/fixed_point_quantization.py",
-        "src/sc_neurocore/neurons/equation_builder.py"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "local_python_2026-10-29_equation_ir.json"
     },
     {
-      "changed": [
-        "Cargo.lock",
-        "engine/Cargo.toml",
-        "src/sc_neurocore/compiler/fixed_point_quantization.py",
-        "src/sc_neurocore/neurons/equation_builder.py"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "local_python_2026-10-29_initial_state_equation_ir.json"
     },
     {
@@ -2973,6 +2970,7 @@
         "engine/src/ir/dense_contract.rs",
         "engine/src/ir/emit_mlir.rs",
         "engine/src/ir/emit_sv.rs",
+        "engine/src/ir/emit_sv/dense.rs",
         "engine/src/ir/emit_sv/probability.rs",
         "engine/src/ir/graph.rs",
         "engine/src/ir/mod.rs",
@@ -2994,6 +2992,7 @@
         "engine/src/ir/emit_mlir/primitives.rs",
         "engine/src/ir/emit_mlir/word.rs",
         "engine/src/ir/emit_sv.rs",
+        "engine/src/ir/emit_sv/dense.rs",
         "engine/src/ir/emit_sv/divide.rs",
         "engine/src/ir/emit_sv/probability.rs",
         "engine/src/ir/emit_sv/word.rs",
@@ -3022,6 +3021,7 @@
         "engine/src/ir/emit_mlir/divide.rs",
         "engine/src/ir/emit_mlir/primitives.rs",
         "engine/src/ir/emit_sv.rs",
+        "engine/src/ir/emit_sv/dense.rs",
         "engine/src/ir/emit_sv/divide.rs",
         "engine/src/ir/emit_sv/probability.rs",
         "engine/src/ir/graph.rs",
@@ -3045,9 +3045,11 @@
         "engine/src/ir/emit_mlir.rs",
         "engine/src/ir/emit_mlir/primitives.rs",
         "engine/src/ir/emit_sv.rs",
+        "engine/src/ir/emit_sv/dense.rs",
         "engine/src/ir/emit_sv/probability.rs",
         "engine/src/ir/graph.rs",
         "engine/src/ir/mod.rs",
+        "engine/src/ir/source.rs",
         "engine/src/ir/stream_contract.rs",
         "engine/src/ir/sv_target.rs",
         "engine/src/ir/verify.rs",
@@ -3057,24 +3059,7 @@
       "name": "local_rust_2026-10-23_equation_ir_target.json"
     },
     {
-      "changed": [
-        "Cargo.lock",
-        "Cargo.toml",
-        "engine/Cargo.toml",
-        "engine/src/ir/bindings.rs",
-        "engine/src/ir/emit_sv.rs",
-        "engine/src/ir/mod.rs",
-        "engine/src/ir/sv_target.rs",
-        "hdl/sc_bitstream_encoder.v",
-        "hdl/sc_dense_layer_core.v",
-        "hdl/sc_firing_rate_bank.v",
-        "hdl/sc_lif_neuron.v",
-        "src/sc_neurocore/hdl/primitives/sc_bitstream_encoder.v",
-        "src/sc_neurocore/hdl/primitives/sc_dense_layer_core.v",
-        "src/sc_neurocore/hdl/primitives/sc_firing_rate_bank.v",
-        "src/sc_neurocore/hdl/primitives/sc_lif_neuron.v"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "local_rust_2026-10-29_compound_ir.json"
     },
     {

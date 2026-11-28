@@ -59,7 +59,12 @@ def _weights(pattern: str, name: str, count: int) -> list[float]:
 
 
 def _dense(
-    n_inputs: int, n_neurons: int, width: int = 16, weights: list[float] | None = None
+    n_inputs: int,
+    n_neurons: int,
+    width: int = 16,
+    weights: list[float] | None = None,
+    *,
+    expose_input: bool = False,
 ) -> ScGraph:
     """Build the calibration's dense layer, by default with every weight non-zero."""
     builder = ScGraphBuilder(f"dense_{n_inputs}x{n_neurons}_w{width}")
@@ -83,6 +88,8 @@ def _dense(
         y_max=300,
     )
     builder.output("spikes", result)
+    if expose_input:
+        builder.output("original_input", inputs)
     graph = builder.build()
     assert graph.verify() is None
     return graph
@@ -293,6 +300,93 @@ def test_operands_or_parameters_outside_the_calibration_get_no_estimate(graph: A
     assert not ESTIMATE_KEYS & set(report)
     _, calibrated = _dense_with_ports(False, False).emit_sv_with_report("ice40:UP5K", 12)
     assert calibrated["static_estimate"] is True
+
+
+def _assert_uncalibrated_wiring(graph: ScGraph) -> None:
+    """Verify that valid alternate wiring has no measured iCE40 estimate."""
+    assert graph.verify() is None
+    _, report = graph.emit_sv_with_report("ice40:UP5K", 12)
+    assert report["static_estimate"] is False
+    assert report["static_estimate_reason"] == "graph wiring outside the calibration"
+    assert not ESTIMATE_KEYS & set(report)
+
+
+def test_dense_with_an_extra_output_has_no_estimate() -> None:
+    """Exporting a second path changes the measured graph interface."""
+    _assert_uncalibrated_wiring(_dense(2, 2, expose_input=True))
+
+
+@pytest.mark.parametrize("alias_input", [False, True])
+def test_lif_with_different_wiring_has_no_estimate(alias_input: bool) -> None:
+    """Aliasing two ports or exporting an input changes the measured LIF path."""
+    builder = ScGraphBuilder("lif_changed_wiring")
+    current, leak, gain, noise = [
+        builder.input(name, "fixed<16,8>") for name in ("current", "leak", "gain", "noise")
+    ]
+    spike = builder.lif_step(
+        current, leak, current if alias_input else gain, noise, refractory_period=7
+    )
+    builder.output("result", spike if alias_input else current)
+    _assert_uncalibrated_wiring(builder.build())
+
+
+@pytest.mark.parametrize("change", ["same_source", "same_stream", "bypass", "extra_output"])
+def test_synapse_with_different_wiring_has_no_estimate(change: str) -> None:
+    """The bound requires distinct encoders, one AND, and one decoded result."""
+    builder = ScGraphBuilder("synapse_changed_wiring")
+    x = builder.input("x", "rate")
+    w = builder.input("w", "rate")
+    left = builder.encode(x, length=128, seed=0xACE1)
+    right = builder.encode(x if change == "same_source" else w, length=128, seed=0xBEEF)
+    product = builder.bitwise_and(left, left if change == "same_stream" else right)
+    builder.output("rate", builder.decode(left if change == "bypass" else product))
+    if change == "extra_output":
+        builder.output("raw", right)
+    _assert_uncalibrated_wiring(builder.build())
+
+
+def _qualified_lif(*, port: str = "current", provenance: bool = False) -> ScGraph:
+    """Rebuild one independently routed minimum-threshold LIF graph."""
+    builder = ScGraphBuilder("lif_calibration")
+    ports = [builder.input(name, "fixed<12,3>") for name in (port, "leak", "gain", "noise")]
+    spike = builder.lif_step(
+        *ports, data_width=12, fraction=3, v_threshold=-2048, refractory_period=0
+    )
+    builder.output("spike", spike)
+    if provenance:
+        builder.bind_source("This annotation preserves the exact measured graph.")
+    return builder.build()
+
+
+def test_exact_measured_graph_uses_the_bound_only_at_the_reference_clock() -> None:
+    """Use the qualified table without normalizing physical port names."""
+    plain = _qualified_lif()
+    annotated = _qualified_lif(provenance=True)
+    rtl, report = plain.emit_sv_with_report("ice40:UP5K", 12)
+    assert annotated.emit_sv_with_report("ice40:UP5K", 12) == (rtl, report)
+    assert report["static_estimate"] is True
+    assert report["block"] == "lif"
+    assert report["logic_cells_estimated"] == 52
+    assert report["critical_path_estimate_ns"] == pytest.approx(18.770)
+    assert report["meets_timing_estimate"] is True
+    for graph, clock in ((plain, 24), (_qualified_lif(port="drive"), 12)):
+        _, unmeasured = graph.emit_sv_with_report("ice40:UP5K", clock)
+        assert unmeasured["static_estimate"] is False
+        assert not ESTIMATE_KEYS & set(unmeasured)
+
+
+def test_exact_over_capacity_graph_has_no_routed_estimate() -> None:
+    """Decline timing when the measured graph could not be routed."""
+    builder = ScGraphBuilder("lif_calibration")
+    ports = [builder.input(name, "fixed<32,31>") for name in ("current", "leak", "gain", "noise")]
+    spike = builder.lif_step(
+        *ports, data_width=32, fraction=31, v_rest=129, v_threshold=257, refractory_period=31
+    )
+    builder.output("spike", spike)
+    _, report = builder.build().emit_sv_with_report("ice40:UP5K", 12)
+    assert report["static_estimate"] is False
+    assert report["static_estimate_reason"] == "the measured graph exceeded capacity before routing"
+    assert not ESTIMATE_KEYS & set(report)
 
 
 def test_engine_bound_covers_every_recorded_in_domain_design() -> None:

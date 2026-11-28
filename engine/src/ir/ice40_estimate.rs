@@ -20,6 +20,9 @@ use crate::ir::graph::{DenseParams, LifParams, ScConst, ScGraph, ScOp, ScType, V
 use crate::ir::ice40_calibration as cal;
 use crate::ir::word::{WordBinaryOp, WordOp};
 
+#[path = "ice40_qualified.rs"]
+mod qualified;
+
 /// iCE40 UP5K logic cells (Lattice FPGA-DS-02008).
 pub const LOGIC_CELL_BUDGET: u32 = 5_280;
 /// iCE40 UP5K 4 Kbit embedded block RAMs.
@@ -94,7 +97,7 @@ impl Ice40Report {
     }
 }
 
-/// Build the iCE40 UP5K report of a graph at a clock.
+/// Build the iCE40 UP5K report, using exact measured graphs at the reference clock.
 ///
 /// # Errors
 /// A zero clock has no period to judge and is refused.
@@ -102,9 +105,16 @@ pub fn report(graph: &ScGraph, clock_mhz: u32) -> Result<Ice40Report, String> {
     if clock_mhz == 0 {
         return Err("clock_mhz must be positive".to_string());
     }
+    let legacy = estimate(graph);
+    let estimate =
+        if clock_mhz == cal::CLOCK_MHZ && matches!(&legacy, Ice40Estimate::Unavailable { .. }) {
+            qualified::estimate(graph).unwrap_or(legacy)
+        } else {
+            legacy
+        };
     Ok(Ice40Report {
         clock_mhz,
-        estimate: estimate(graph),
+        estimate,
     })
 }
 
@@ -152,7 +162,7 @@ fn is_fixed_constant(graph: &ScGraph, id: ValueId, width: u32, expected: i64) ->
 
 /// The measured dense form: input port of rates, constant rate weights, the
 /// calibration's leak and gain constants and its stream parameters.
-fn dense_in_calibrated_form(
+pub(super) fn dense_in_calibrated_form(
     graph: &ScGraph,
     [inputs, weights, leak, gain]: [ValueId; 4],
     p: &DenseParams,
@@ -246,19 +256,20 @@ fn word_estimate(graph: &ScGraph) -> Option<Ice40Estimate> {
 /// Return the calibrated estimate of a graph, or why it has none.
 ///
 /// A block has a number only in the form the calibration measured: its
-/// operands' sources and types and its parameter values. Synthesis follows
-/// constants, so any other form gets [`OUTSIDE_CALIBRATED_FORM`].
+/// operands' sources and types, wiring, and parameter values.
 pub fn estimate(graph: &ScGraph) -> Ice40Estimate {
     if let Some(estimate) = word_estimate(graph) {
         return estimate;
     }
     let mut blocks = Vec::new();
     let mut calibrated_form = true;
+    let mut calibrated_wiring = true;
     let (mut encodes, mut and_ops, mut decodes) = (Vec::new(), 0_usize, 0_usize);
     for op in &graph.ops {
         match op {
             ScOp::Input { .. } | ScOp::Output { .. } | ScOp::Constant { .. } => {}
             ScOp::DenseForward {
+                id,
                 inputs,
                 weights,
                 leak,
@@ -268,6 +279,7 @@ pub fn estimate(graph: &ScGraph) -> Ice40Estimate {
             } => {
                 calibrated_form &=
                     dense_in_calibrated_form(graph, [*inputs, *weights, *leak, *gain], params);
+                calibrated_wiring &= exposes_only_result(graph, *id);
                 blocks.push(Block::Dense {
                     n_inputs: params.n_inputs,
                     n_neurons: params.n_neurons,
@@ -275,6 +287,7 @@ pub fn estimate(graph: &ScGraph) -> Ice40Estimate {
                 });
             }
             ScOp::LifStep {
+                id,
                 current,
                 leak,
                 gain,
@@ -282,17 +295,25 @@ pub fn estimate(graph: &ScGraph) -> Ice40Estimate {
                 params,
                 ..
             } => {
-                calibrated_form &=
-                    lif_in_calibrated_form(graph, [*current, *leak, *gain, *noise], params);
+                let inputs = [*current, *leak, *gain, *noise];
+                calibrated_form &= lif_in_calibrated_form(graph, inputs, params);
+                calibrated_wiring &= exposes_only_result(graph, *id)
+                    && inputs
+                        .iter()
+                        .enumerate()
+                        .all(|(index, id)| !inputs[..index].contains(id));
                 blocks.push(Block::Lif {
                     data_width: params.data_width,
                 });
             }
             ScOp::Encode {
-                prob, length, seed, ..
+                id,
+                prob,
+                length,
+                seed,
             } => {
                 calibrated_form &= is_input(graph, *prob, &ScType::Rate);
-                encodes.push((*length, *seed));
+                encodes.push((*id, *prob, *length, *seed));
             }
             ScOp::BitwiseAnd { .. } => and_ops += 1,
             ScOp::Decode { .. } => decodes += 1,
@@ -303,26 +324,47 @@ pub fn estimate(graph: &ScGraph) -> Ice40Estimate {
         }
     }
     if !encodes.is_empty() || and_ops > 0 || decodes > 0 {
-        let synapse =
-            encodes.len() == 2 && and_ops == 1 && decodes == 1 && encodes[0].0 == encodes[1].0;
-        if !synapse {
-            return unavailable(
-                "only a two-encoder synapse stream is calibrated among stream operations",
-            );
+        const STREAM_FORM: &str =
+            "only a two-encoder synapse stream is calibrated among stream operations";
+        let [(left, left_prob, length, left_seed), (right, right_prob, right_length, right_seed)] =
+            encodes.as_slice()
+        else {
+            return unavailable(STREAM_FORM);
+        };
+        if and_ops != 1 || decodes != 1 || length != right_length {
+            return unavailable(STREAM_FORM);
         }
-        let seeds = (encodes[0].1, encodes[1].1);
+        let seeds = (*left_seed, *right_seed);
         calibrated_form &=
             seeds == CALIBRATED_SYNAPSE_SEEDS || (seeds.1, seeds.0) == CALIBRATED_SYNAPSE_SEEDS;
+        calibrated_wiring &= left_prob != right_prob
+            && matches!(
+                graph.ops.as_slice(),
+                [_, _, _, _, ScOp::BitwiseAnd { id, lhs, rhs }, ScOp::Decode {
+                    id: decoded, input,
+                }, ScOp::Output { source, .. }]
+                    if ((*lhs, *rhs) == (*left, *right) || (*lhs, *rhs) == (*right, *left))
+                        && id == input && decoded == source
+            );
         blocks.push(Block::Synapse {
-            stream_length: encodes[0].0,
+            stream_length: *length,
         });
     }
     match blocks.as_slice() {
         [_] if !calibrated_form => unavailable(OUTSIDE_CALIBRATED_FORM),
+        [_] if !calibrated_wiring => unavailable("graph wiring outside the calibration"),
         [block] => block.estimate(),
         [] => unavailable("the graph holds no calibrated block"),
         _ => unavailable("composition of blocks is not calibrated"),
     }
+}
+
+/// Match four operand definitions, the block, and its only exported result.
+fn exposes_only_result(graph: &ScGraph, result: ValueId) -> bool {
+    matches!(
+        graph.ops.as_slice(),
+        [_, _, _, _, _, ScOp::Output { source, .. }] if *source == result
+    )
 }
 
 fn unavailable(reason: &str) -> Ice40Estimate {
