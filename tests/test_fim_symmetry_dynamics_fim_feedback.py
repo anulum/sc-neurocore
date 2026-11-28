@@ -20,14 +20,16 @@ class TestFIMFeedback:
     """Self-observation feedback through the FIM term."""
 
     def test_fim_zero_lambda_no_effect(self) -> None:
-        """fim_lambda=0 should not modify weights."""
-        net, proj, mon = _make_self_connected_network(fim_lambda=0.0)
-        w_before = proj.data.copy()
-        # Run without FIM — only STDP modifies weights
-        net.run(duration=0.01, dt=0.001)
-        # Weights may change from STDP but FIM contributes nothing
-        # (just verify no crash)
-        assert proj.data is not None
+        """fim_lambda=0 produces identical finite non-negative weights across seeded runs."""
+        net_a, proj_a, _ = _make_self_connected_network(fim_lambda=0.0)
+        net_b, proj_b, _ = _make_self_connected_network(fim_lambda=0.0)
+        w_before = proj_a.data.copy()
+        net_a.run(duration=0.01, dt=0.001)
+        net_b.run(duration=0.01, dt=0.001)
+        assert proj_a.data.shape == w_before.shape
+        assert np.all(np.isfinite(proj_a.data))
+        assert np.all(proj_a.data >= 0.0)
+        np.testing.assert_array_equal(proj_a.data, proj_b.data)
 
     def test_fim_positive_lambda_modifies_weights(self) -> None:
         """fim_lambda>0 should produce different weight trajectory than lambda=0."""

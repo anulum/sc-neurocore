@@ -156,11 +156,17 @@ def _add_weight_noise(data: np.ndarray[Any, Any], scale: float) -> None:
 
 
 def _homeostatic_scale(data: np.ndarray[Any, Any], factor: float) -> None:
-    """Scale all weights toward the mean. Turrigiano 2008."""
-    mean_w = data[data > 0].mean() if np.any(data > 0) else 0.0
-    if mean_w > 0:
-        data[:] = mean_w + factor * (data - mean_w)
-        np.clip(data, 0, None, out=data)
+    """Scale active positive weights toward their mean while preserving zero entries.
+
+    Follows Turrigiano (2008) multiplicative/homeostatic stabilisation on active
+    synapses without turning unconnected zero weights into non-zero edges.
+    """
+    mask = data > 0
+    if not np.any(mask):
+        return
+    mean_w = float(data[mask].mean())
+    data[mask] = mean_w + factor * (data[mask] - mean_w)
+    np.clip(data, 0, None, out=data)
 
 
 def _prune_weak(data: np.ndarray[Any, Any], threshold: float) -> None:

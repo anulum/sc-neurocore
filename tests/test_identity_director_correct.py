@@ -46,11 +46,14 @@ class TestCorrect:
         assert np.mean(np.abs(sub.proj_ie.data)) < np.mean(np.abs(ie_before)) + 1e-6
 
     def test_correct_silent(self) -> None:
-        """The correction runs for this diagnosis; its effect is not checked."""
+        """Silence weakens inhibitory weights by 10 percent and increments corrections."""
         sub = _make_substrate()
         director = DirectorController(sub)
+        ie_before = sub.proj_ie.data.copy()
         with patch.object(director, "diagnose", return_value=["silent"]):
             director.correct()
+        np.testing.assert_allclose(sub.proj_ie.data, ie_before * 0.9)
+        assert director._corrections_applied == 1
 
     def test_correct_too_regular(self) -> None:
         """Too regular firing perturbs the excitatory weights."""
@@ -63,25 +66,46 @@ class TestCorrect:
         assert not np.allclose(sub.proj_ee.data, ee_before)
 
     def test_correct_too_chaotic(self) -> None:
-        """The correction runs for this diagnosis; its effect is not checked."""
+        """Chaotic firing pulls active excitatory weights toward their mean without filling zeros."""
         sub = _make_substrate()
+        sub.proj_ee.data[:] = 0.0
+        sub.proj_ee.data[:4] = np.array([0.1, 0.5, 0.9, 0.5])
         director = DirectorController(sub)
+        zero_mask = sub.proj_ee.data == 0.0
+        active_before = sub.proj_ee.data[~zero_mask].copy()
+        mean_before = float(active_before.mean())
         with patch.object(director, "diagnose", return_value=["too_chaotic"]):
             director.correct()
+        assert np.all(sub.proj_ee.data[zero_mask] == 0.0)
+        np.testing.assert_allclose(
+            sub.proj_ee.data[~zero_mask],
+            mean_before + 0.95 * (active_before - mean_before),
+        )
+        assert director._corrections_applied == 1
 
     def test_correct_bursty(self) -> None:
-        """The correction runs for this diagnosis; its effect is not checked."""
+        """Bursty firing strengthens both IE and II inhibitory weights by 5 percent."""
         sub = _make_substrate()
         director = DirectorController(sub)
+        ie_before = sub.proj_ie.data.copy()
+        ii_before = sub.proj_ii.data.copy()
         with patch.object(director, "diagnose", return_value=["bursty"]):
             director.correct()
+        np.testing.assert_allclose(sub.proj_ie.data, ie_before * 1.05)
+        np.testing.assert_allclose(sub.proj_ii.data, ii_before * 1.05)
+        assert director._corrections_applied == 1
 
     def test_correct_connectivity_too_dense(self) -> None:
-        """The correction runs for this diagnosis; its effect is not checked."""
+        """Excessive connectivity prunes weak excitatory weights below the threshold."""
         sub = _make_substrate()
+        sub.proj_ee.data[:] = 0.5
+        sub.proj_ee.data[:3] = np.array([0.001, 0.005, 0.009])
         director = DirectorController(sub)
         with patch.object(director, "diagnose", return_value=["connectivity_too_dense"]):
             director.correct()
+        assert np.all(sub.proj_ee.data[:3] == 0.0)
+        assert np.all(sub.proj_ee.data[3:] == 0.5)
+        assert director._corrections_applied == 1
 
     def test_correct_connectivity_too_sparse(self) -> None:
         """Too sparse connectivity grows synapses."""
@@ -109,4 +133,23 @@ class TestCorrect:
         assert director._corrections_applied == 0
         with patch.object(director, "diagnose", return_value=["rate_too_high"]):
             director.correct()
+        assert director._corrections_applied == 1
+
+    def test_monitor_short_history_and_unknown_diagnosis(self) -> None:
+        """Short spike histories report NaN variability and unknown diagnoses leave weights untouched."""
+        sub = _make_substrate()
+        sub.spike_history.clear()
+        director = DirectorController(sub)
+        metrics = director.monitor()
+        assert metrics["mean_rate"] == 0.0
+        assert np.isnan(metrics["cv"])
+        assert metrics["n_steps"] == 0
+
+        sub.proj_ee.data = np.array([], dtype=np.float64)
+        assert "connectivity_too_sparse" not in director.diagnose()
+
+        ie_before = sub.proj_ie.data.copy()
+        with patch.object(director, "diagnose", return_value=["unrecognised_diagnostic"]):
+            director.correct()
+        np.testing.assert_array_equal(sub.proj_ie.data, ie_before)
         assert director._corrections_applied == 1

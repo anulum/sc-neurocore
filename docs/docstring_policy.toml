@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5294
+expected_file_count = 5296
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -21215,3 +21215,11 @@ rationale = "Document stochastic source coordinates, polynomial semantics and re
 [[file]]
 path = "tests/test_scnir_hdl_parameters.py"
 rationale = "Document stochastic source coordinates, polynomial semantics and real HDL parity."
+
+[[file]]
+path = "src/sc_neurocore/world_model/planner.py"
+rationale = "SCPlanner action selection and greedy rollout: positive integer candidate counts, non-negative horizons, and finite state-prediction refusal."
+
+[[file]]
+path = "tests/test_model_hybrid_linear_attention.py"
+rationale = "HybridLinearAttentionNeuron behavioural contracts: parameter domains, feature map, decay, exact sliding-window averaging, and dimension scaling."

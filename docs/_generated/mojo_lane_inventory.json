@@ -1294,7 +1294,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/identity/director.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "54/90",
+      "verbatim_line_share": "52/90",
       "transcription_candidates": []
     },
     {
@@ -3274,7 +3274,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/world_model/planner.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "15/28",
+      "verbatim_line_share": "10/28",
       "transcription_candidates": []
     },
     {

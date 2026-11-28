@@ -66451,12 +66451,12 @@ This class preserves the historical planning-facing API. Use
 ## Module `world_model.planner`
 
 ### Class `SCPlanner`
-A planner that uses a PredictiveWorldModel to select actions.
+Action planner that evaluates candidate actions through a predictive world model.
 
 - **propose_action**(current_state, goal_state, n_candidates)
-  - Propose the best action among n_candidates based on predicted outcome.
+  - Propose the lowest-distance action among sampled candidates.
 - **plan_sequence**(current_state, goal_state, horizon)
-  - Simple greedy planning for a sequence of actions.
+  - Plan a greedy sequence of actions over a fixed horizon.
 
 ---
 

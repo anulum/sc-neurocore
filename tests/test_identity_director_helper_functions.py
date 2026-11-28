@@ -35,10 +35,10 @@ class TestHelperFunctions:
         assert data[0] == 0.0
 
     def test_homeostatic_scale(self) -> None:
-        """Scaling keeps weights non-negative."""
+        """Scaling pulls active positive weights toward their mean while preserving zeros."""
         data = np.array([0.0, 0.1, 0.5, 0.9, 0.0])
         _homeostatic_scale(data, factor=0.5)
-        # Weights should be pulled toward mean
+        np.testing.assert_allclose(data, np.array([0.0, 0.3, 0.5, 0.7, 0.0]))
         assert np.all(data >= 0)
 
     def test_homeostatic_scale_all_zero(self) -> None:
@@ -66,6 +66,8 @@ class TestHelperFunctions:
         assert np.any(grown > 0)
 
     def test_grow_synapses_no_zeros(self) -> None:
-        """Growing without zero weights runs; nothing is checked."""
+        """Growing without zero weights leaves every existing weight unchanged."""
         data = np.array([0.1, 0.5, 0.3])
+        before = data.copy()
         _grow_synapses(data, fraction=0.5, seed=42)
+        np.testing.assert_array_equal(data, before)

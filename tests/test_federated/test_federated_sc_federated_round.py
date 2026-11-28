@@ -98,22 +98,32 @@ class TestFederatedRound:
         assert len(fr.convergence.grad_norms) == 1
 
     def test_gradient_clipping_active(self) -> None:
-        """A round with clipping completes."""
+        """Clipping bounds the decoded aggregated gradient coordinates within the clip norm."""
         rng = np.random.default_rng(42)
-        fr = self._make_round(clip_norm=0.01)
-        data = [rng.standard_normal((10, 3)) for _ in range(3)]
-        labels = [rng.standard_normal(10) for _ in range(3)]
+        clip_norm = 0.01
+        fr = self._make_round(clip_norm=clip_norm)
+        data = [rng.standard_normal((10, 3)) * 5.0 for _ in range(3)]
+        labels = [rng.standard_normal(10) * 5.0 for _ in range(3)]
         result = fr.run(data, labels)
         assert result is not None
+        assert result.shape == (3,)
+        assert np.all(np.isfinite(result))
+        assert np.all(np.abs(result) <= clip_norm + 1e-9)
 
     def test_subsampling_round(self) -> None:
-        """A round with subsampling completes."""
+        """Subsampling activates a strict subset of clients and records the active count."""
         rng = np.random.default_rng(42)
-        fr = self._make_round(num_clients=10, sampling_rate=0.5)
+        audit_log = AuditLog()
+        fr = self._make_round(num_clients=10, sampling_rate=0.5, audit_log=audit_log)
         data = [rng.standard_normal((10, 3)) for _ in range(10)]
         labels = [rng.standard_normal(10) for _ in range(10)]
         result = fr.run(data, labels)
         assert result is not None
+        assert result.shape == (3,)
+        assert np.all(np.isfinite(result))
+        assert fr.round_number == 1
+        assert len(audit_log.entries) == 1
+        assert 1 <= audit_log.entries[0].num_active_clients < 10
 
     def test_weighted_round(self) -> None:
         """A weighted round returns an update per client."""

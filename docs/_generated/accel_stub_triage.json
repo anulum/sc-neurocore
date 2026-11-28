@@ -4490,7 +4490,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/director.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "54/90",
+          "verbatim_line_share": "52/90",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -11349,7 +11349,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/planner.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "15/28",
+          "verbatim_line_share": "10/28",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"

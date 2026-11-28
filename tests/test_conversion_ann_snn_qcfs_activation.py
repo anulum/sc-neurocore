@@ -40,14 +40,16 @@ class TestQCFSActivation:
         assert out.max().item() <= 1.0 + 1e-6
 
     def test_gradient_flows(self) -> None:
-        """A gradient reaches the input."""
+        """Straight-through gradient equals 1 inside the quantisation range and 0 outside."""
         from sc_neurocore.conversion.qcfs import QCFSActivation
 
         act = QCFSActivation(T=8, theta=1.0)
-        x = torch.tensor([0.5], requires_grad=True)
+        x = torch.tensor([-0.5, 0.5, 1.5], requires_grad=True)
         out = act(x)
-        out.backward()
+        out.sum().backward()
         assert x.grad is not None
+        assert torch.isfinite(x.grad).all()
+        assert torch.allclose(x.grad, torch.tensor([0.0, 1.0, 0.0]))
 
     def test_learnable_theta(self) -> None:
         """Theta is a learnable parameter."""

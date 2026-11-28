@@ -970,6 +970,17 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- `DirectorController` homeostatic scaling in `sc_neurocore.identity.director`
+  now scales only active positive weights toward their mean instead of turning
+  unconnected zero synapses into non-zero edges; `SCPlanner.propose_action` and
+  `SCPlanner.plan_sequence` in `sc_neurocore.world_model.planner` now refuse
+  non-positive or boolean candidate counts, negative or boolean horizons, and
+  all-non-finite predictions instead of returning `None` behind a type-ignore
+  suppression. Nine scientific test suites across identity control, world-model
+  planning, hybrid linear attention, homeostatic plasticity, QCFS straight-through
+  gradients, federated clipping/subsampling, and FIM zero-lambda invariance now
+  assert quantitative mathematical post-conditions instead of vacuous checks.
+
 - Sobol stochastic sources now use the selected Joe-Kuo coordinate in both
   software and emitted RTL, supporting dimensions one through sixteen while
   retaining the default first-coordinate sequence. RTL also follows the software
