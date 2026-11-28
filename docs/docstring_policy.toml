@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5255
+expected_file_count = 5261
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -21060,3 +21060,27 @@ rationale = "Verify Studio training facade contracts, single-direction responsib
 [[file]]
 path = "tests/test_world_model/test_predictive_model_architecture.py"
 rationale = "Verify predictive world-model facade delegation, class ownership, acyclic imports, and numerical contracts."
+
+[[file]]
+path = "tests/test_studio_network_nir.py"
+rationale = "Document the NIR export and import witnesses, including the generated ids of a foreign file."
+
+[[file]]
+path = "src/sc_neurocore/studio/network_nir.py"
+rationale = "Document the NIR import and export, and the generated ids a foreign file is read under."
+
+[[file]]
+path = "src/sc_neurocore/studio/network_hardware.py"
+rationale = "Document the hardware lowering, its generated population names and the ids kept beside them."
+
+[[file]]
+path = "src/sc_neurocore/studio/network_hardware_cosim.py"
+rationale = "Document co-simulation of the RTL, its bit-true C model and the Studio over generated names."
+
+[[file]]
+path = "tests/test_studio_network_hardware.py"
+rationale = "Exercise the lowering and co-simulation of a Studio network on its real compilers."
+
+[[file]]
+path = "tests/test_studio_graph_id_boundary.py"
+rationale = "Witness that graph ids are refused at the boundary and never reach generated C or Verilog."

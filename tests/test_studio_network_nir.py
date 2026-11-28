@@ -537,6 +537,8 @@ class TestForeignImport:
         assert imported["origin"] == "foreign"
         graph = imported["graph"]
         a, b = graph["populations"]
+        # Foreign node names need not be Studio ids: ids are generated, names kept as labels.
+        assert [(a["id"], a["label"]), (b["id"], b["label"])] == [("pop_0", "a"), ("pop_1", "b")]
         assert (a["model"], a["count"]) == ("SCLapicqueLIFNeuron", 2)
         assert a["params"] == {
             "tau": 10.0,
@@ -554,17 +556,17 @@ class TestForeignImport:
         assert b["params"] == {"c_m": 2.0, "v_threshold": 2.0, "v_reset": 0.25}
         assert graph["projections"] == [
             {
-                "id": "w_ab",
-                "source": "a",
-                "target": "b",
+                "id": "proj_0",
+                "source": "pop_0",
+                "target": "pop_1",
                 "weight": 0.7,
                 "delay": 4.0 - 0.1,
                 "rule": "all_to_all",
             },
             {
-                "id": "w_ba",
-                "source": "b",
-                "target": "a",
+                "id": "proj_1",
+                "source": "pop_1",
+                "target": "pop_0",
                 "weight": -0.2,
                 "delay": 0.0,
                 "rule": "all_to_all",
@@ -581,7 +583,9 @@ class TestForeignImport:
         )
         assert any(note.startswith("w_ba: the Studio runtime adds a 1-step") for note in notes)
         assert "b: read as inhibitory, its outgoing weights are negative" in notes
-        assert not any(note.startswith("w_ab:") for note in notes)
+        assert not any(note.startswith("w_ab: the Studio runtime") for note in notes)
+        assert {"a: read as population pop_0", "b: read as population pop_1"} <= set(notes)
+        assert {"w_ab: read as projection proj_0", "w_ba: read as projection proj_1"} <= set(notes)
         resolve_graph(graph)
 
     @pytest.mark.parametrize(

@@ -356,7 +356,8 @@ def build_design_router(context: StudioApiContext) -> APIRouter:
                 if "content_base64" in data:
                     return nir_file_to_graph(data["content_base64"])
                 try:
-                    graph = envelope_to_graph(data)
+                    renames: list[str] = []
+                    graph = envelope_to_graph(data, notes=renames)
                 except (LookupError, TypeError, ValueError, AttributeError) as exc:
                     if isinstance(exc, GraphEnvelopeRefusal):
                         raise
@@ -371,7 +372,8 @@ def build_design_router(context: StudioApiContext) -> APIRouter:
                     "origin": "studio-envelope",
                     "notes": [
                         "read as a Studio graph envelope (JSON), not as NIR; export again to "
-                        "obtain a real NIR file"
+                        "obtain a real NIR file",
+                        *renames,
                     ],
                 }
             except (GraphRejected, GraphEnvelopeRefusal, NIRMappingRefused) as exc:

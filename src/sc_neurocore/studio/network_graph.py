@@ -40,6 +40,7 @@ from sc_neurocore.studio.network_graph_spec import (
     DEFAULT_MODEL,
     GraphRejected,
     graph_issues,
+    is_graph_id,
     resolve_graph,
     validate_graph,
 )
@@ -326,7 +327,7 @@ def graph_to_envelope(graph: object) -> dict[str, Any]:
     }
 
 
-def envelope_to_graph(nir_data: object) -> dict[str, Any]:
+def envelope_to_graph(nir_data: object, *, notes: list[str] | None = None) -> dict[str, Any]:
     """Import a Studio graph envelope (JSON), current or legacy, to a network graph.
 
     Every node ``type`` must be a catalogue model name, and an unknown type is
@@ -344,6 +345,24 @@ def envelope_to_graph(nir_data: object) -> dict[str, Any]:
     graph is validated against the graph schema, so a non-executable import (sign conflicts,
     delays that are not whole default steps, inadmissible models, budgets) is
     rejected here instead of surfacing later on the canvas.
+
+    A node key or edge id that is not a Studio id (see
+    :func:`~sc_neurocore.studio.network_graph_spec.is_graph_id`), which an
+    older document may carry, is imported under a generated ``pop_<i>`` or
+    ``proj_<i>`` id that collides with no other id; edges are reconnected to
+    it and the key stays the population label.
+
+    Parameters
+    ----------
+    nir_data : object
+        The decoded envelope document.
+    notes : list of str, optional
+        Receives one line for every generated id, naming the key it replaces.
+
+    Returns
+    -------
+    dict[str, Any]
+        The validated network graph.
 
     Raises
     ------
@@ -382,22 +401,46 @@ def envelope_to_graph(nir_data: object) -> dict[str, Any]:
     populations = []
     projections = []
 
+    # A key or edge id outside the Studio id rule (an older document's ``exc-1`` or ``0``) gets a
+    # generated id that collides with no admitted one; the key stays the population label.
+    taken = {key for key in raw_nodes if isinstance(key, str) and is_graph_id(key)}
+    taken.update(
+        edge["id"]
+        for edge in raw_edges
+        if isinstance(edge, Mapping) and isinstance(edge.get("id"), str) and is_graph_id(edge["id"])
+    )
+    renamed: dict[str, str] = {}
+    renamed_edges: dict[str, str] = {}
+    reported = notes if notes is not None else []
+
+    def mint(prefix: str, original: str) -> str:
+        index = 0
+        while f"{prefix}_{index}" in taken:
+            index += 1
+        minted = f"{prefix}_{index}"
+        taken.add(minted)
+        reported.append(f"{original!r} is not a Studio id; imported as {minted}")
+        return minted
+
     x_offset = 0
-    for node_id, node in raw_nodes.items():
-        if not isinstance(node_id, str) or not node_id:
+    for key, node in raw_nodes.items():
+        if not isinstance(key, str) or not key:
             raise GraphEnvelopeRefusal("Graph envelope node ids must be non-empty strings")
+        node_id = key
+        if not is_graph_id(key):
+            node_id = renamed[key] = mint("pop", key)
         if not isinstance(node, Mapping):
-            raise GraphEnvelopeRefusal(f"Graph envelope node {node_id!r} must be an object")
+            raise GraphEnvelopeRefusal(f"Graph envelope node {key!r} must be an object")
         model = node.get("type", DEFAULT_MODEL)
         if not isinstance(model, str) or model not in MODEL_MODULES:
             raise GraphEnvelopeRefusal(
-                f"Graph envelope node {node_id!r} type {model!r} is not a catalogue model"
+                f"Graph envelope node {key!r} type {model!r} is not a catalogue model"
             )
         populations.append(
             {
                 "id": node_id,
                 "type": "population",
-                "label": node_id,
+                "label": key,
                 "model": model,
                 "count": node.get("count", 1),
                 "neuron_type": node.get("neuron_type", "excitatory"),
@@ -426,10 +469,15 @@ def envelope_to_graph(nir_data: object) -> dict[str, Any]:
             raise GraphEnvelopeRefusal(
                 f"Graph envelope edge {index} target must be a non-empty string"
             )
+        edge_id = edge.get("id", f"proj_{secrets.token_hex(4)}")
+        if isinstance(edge_id, str) and edge_id and not is_graph_id(edge_id):
+            if edge_id not in renamed_edges:
+                renamed_edges[edge_id] = mint("proj", edge_id)
+            edge_id = renamed_edges[edge_id]
         projection: dict[str, Any] = {
-            "id": edge.get("id", f"proj_{secrets.token_hex(4)}"),
-            "source": source,
-            "target": target,
+            "id": edge_id,
+            "source": renamed.get(source, source),
+            "target": renamed.get(target, target),
             "weight": edge.get("weight", 1.0),
             "delay": edge.get("delay", 0.0),
             # A document that carries no rule is a version-1 export, which never

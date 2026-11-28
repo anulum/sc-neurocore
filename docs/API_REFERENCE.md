@@ -53502,7 +53502,7 @@ Raises
 GraphEnvelopeRefusal
     When the graph does not validate.
 
-### Function `envelope_to_graph(nir_data)`
+### Function `envelope_to_graph(nir_data, *, notes)`
 Import a Studio graph envelope (JSON), current or legacy, to a network graph.
 
 Every node ``type`` must be a catalogue model name, and an unknown type is
@@ -53520,6 +53520,24 @@ and layout. Older documents keep their documented defaults. The assembled
 graph is validated against the graph schema, so a non-executable import (sign conflicts,
 delays that are not whole default steps, inadmissible models, budgets) is
 rejected here instead of surfacing later on the canvas.
+
+A node key or edge id that is not a Studio id (see
+:func:`~sc_neurocore.studio.network_graph_spec.is_graph_id`), which an
+older document may carry, is imported under a generated ``pop_<i>`` or
+``proj_<i>`` id that collides with no other id; edges are reconnected to
+it and the key stays the population label.
+
+Parameters
+----------
+nir_data : object
+    The decoded envelope document.
+notes : list of str, optional
+    Receives one line for every generated id, naming the key it replaces.
+
+Returns
+-------
+dict&#91;str, Any&#93;
+    The validated network graph.
 
 Raises
 ------
@@ -53655,6 +53673,20 @@ Raises
 GraphRejected
     With the field and message of the first validation issue.
 
+### Function `is_graph_id(text)`
+Return whether ``text`` is admitted as a population or projection id.
+
+Parameters
+----------
+text : str
+    A candidate id.
+
+Returns
+-------
+bool
+    ``True`` when ``text`` is a letter followed by at most 63 letters, digits or underscores and
+    is not an ISO C 2011 or Verilog-2005 reserved word.
+
 ---
 
 ## Module `studio.network_hardware`
@@ -53666,6 +53698,10 @@ The graph holds something the hardware lowering cannot reproduce exactly.
 
 ### Class `LoweredNetwork`
 A Studio network as the hardware compiler's graph, with its drive lanes.
+
+The compiler's graph names its populations ``pop_0``, ``pop_1`` and so on, in the order of
+``population_ids``, which keeps each population's Studio id. No caller-supplied id reaches the
+generated C or Verilog.
 
 - **input_sha256**()
   - Return the digest every later artefact of this lowering is bound to.

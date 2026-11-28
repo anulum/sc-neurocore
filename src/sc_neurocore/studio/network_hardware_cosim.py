@@ -392,8 +392,10 @@ def _studio_raster(graph: object, lowered: LoweredNetwork, steps: int) -> tuple[
     raster = np.zeros((steps, neurons), dtype=np.int8)
     offset = 0
     offsets: dict[str, int] = {}
-    for population in lowered.graph.populations:
-        offsets[population.name] = offset
+    for population_id, population in zip(
+        lowered.population_ids, lowered.graph.populations, strict=True
+    ):
+        offsets[population_id] = offset
         offset += population.n_neurons
     for population in result["populations"]:
         base = offsets[population["id"]]

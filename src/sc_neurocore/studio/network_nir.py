@@ -502,6 +502,7 @@ def _foreign_graph(nir: Any, nir_graph: Any) -> dict[str, Any]:
             )
     projections = _foreign_projections(nir, nir_graph, populations, notes)
     _foreign_neuron_types(populations, projections, notes)
+    _foreign_ids(populations, projections, notes)
     graph = {
         "populations": list(populations.values()),
         "projections": projections,
@@ -514,6 +515,28 @@ def _foreign_graph(nir: Any, nir_graph: Any) -> dict[str, Any]:
             f"the imported network does not validate: {exc.field}: {exc.reason}"
         ) from exc
     return {"graph": graph, "origin": "foreign", "notes": notes}
+
+
+def _foreign_ids(
+    populations: Mapping[str, dict[str, Any]],
+    projections: list[dict[str, Any]],
+    notes: list[str],
+) -> None:
+    """Give every foreign population and projection a generated id.
+
+    A foreign node name, such as ``0`` or ``layers.0`` from a PyTorch export, need not be a
+    Studio id, so populations become ``pop_<i>`` and projections ``proj_<i>`` in file order.
+    A population keeps its node name as its label, and the notes record every mapping.
+    """
+    ids = {name: f"pop_{index}" for index, name in enumerate(populations)}
+    for name, population in populations.items():
+        population["id"] = ids[name]
+        notes.append(f"{name}: read as population {ids[name]}")
+    for index, projection in enumerate(projections):
+        notes.append(f"{projection['id']}: read as projection proj_{index}")
+        projection["id"] = f"proj_{index}"
+        projection["source"] = ids[projection["source"]]
+        projection["target"] = ids[projection["target"]]
 
 
 def _foreign_neuron_types(

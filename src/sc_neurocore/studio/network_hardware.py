@@ -70,7 +70,12 @@ class HardwareLoweringRefused(ValueError):
 
 @dataclass(frozen=True, slots=True)
 class LoweredNetwork:
-    """A Studio network as the hardware compiler's graph, with its drive lanes."""
+    """A Studio network as the hardware compiler's graph, with its drive lanes.
+
+    The compiler's graph names its populations ``pop_0``, ``pop_1`` and so on, in the order of
+    ``population_ids``, which keeps each population's Studio id. No caller-supplied id reaches the
+    generated C or Verilog.
+    """
 
     graph: NeuronGraph
     spec: GraphSpec
@@ -78,6 +83,7 @@ class LoweredNetwork:
     data_width: int
     fraction: int
     notes: tuple[str, ...]
+    population_ids: tuple[str, ...]
 
     def input_sha256(self) -> str:
         """Return the digest every later artefact of this lowering is bound to.
@@ -114,6 +120,8 @@ def lower_graph(graph: object, *, data_width: int = 16, fraction: int = 8) -> Lo
     connections: list[ConnectionSpec] = []
     drive_lanes: list[tuple[str, tuple[float, ...]]] = []
     signatures: dict[str, tuple[str, dict[str, float]]] = {}
+    # Generated hardware names: no caller-supplied id ever reaches the generated C or Verilog.
+    names = {population.id: f"pop_{index}" for index, population in enumerate(spec.populations)}
 
     for population in spec.populations:
         lowered = _population(population, spec.dt, reasons)
@@ -129,7 +137,7 @@ def lower_graph(graph: object, *, data_width: int = 16, fraction: int = 8) -> Lo
             )
         populations.append(
             NeuronSpec(
-                name=population.id,
+                name=names[population.id],
                 neuron_type=neuron_type,
                 n_neurons=population.count,
                 params={name: np.full(population.count, value) for name, value in params.items()},
@@ -138,7 +146,7 @@ def lower_graph(graph: object, *, data_width: int = 16, fraction: int = 8) -> Lo
         )
         drive = population.drive
         if drive.kind == "constant" and drive.current is not None:
-            source = f"drive_{population.id}"
+            source = f"drive_{names[population.id]}"
             _check_values(
                 f"population {population.id} drive", {"current": drive.current}, q, reasons, notes
             )
@@ -148,7 +156,7 @@ def lower_graph(graph: object, *, data_width: int = 16, fraction: int = 8) -> Lo
             connections.append(
                 ConnectionSpec(
                     src=source,
-                    dst=population.id,
+                    dst=names[population.id],
                     weights=np.eye(population.count),
                     bias=None,
                     delay_steps=0,
@@ -173,8 +181,8 @@ def lower_graph(graph: object, *, data_width: int = 16, fraction: int = 8) -> Lo
         )
         connections.append(
             ConnectionSpec(
-                src=projection.source,
-                dst=projection.target,
+                src=names[projection.source],
+                dst=names[projection.target],
                 weights=dense_weight(
                     projection, counts[projection.source], counts[projection.target]
                 ),
@@ -199,6 +207,7 @@ def lower_graph(graph: object, *, data_width: int = 16, fraction: int = 8) -> Lo
         data_width=data_width,
         fraction=fraction,
         notes=tuple(notes),
+        population_ids=tuple(population.id for population in spec.populations),
     )
 
 
@@ -281,8 +290,15 @@ def lowering_public_dict(lowered: LoweredNetwork) -> dict[str, Any]:
         "graph_sha256": lowered.spec.to_public_dict()["graph_sha256"],
         "q_format": f"Q{lowered.data_width - lowered.fraction}.{lowered.fraction}",
         "populations": [
-            {"id": pop.name, "template": pop.neuron_type, "count": pop.n_neurons}
-            for pop in lowered.graph.populations
+            {
+                "id": population_id,
+                "hardware_name": pop.name,
+                "template": pop.neuron_type,
+                "count": pop.n_neurons,
+            }
+            for population_id, pop in zip(
+                lowered.population_ids, lowered.graph.populations, strict=True
+            )
         ],
         "drive_lanes": [
             {"source": source, "currents": list(currents)}

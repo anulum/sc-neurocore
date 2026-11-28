@@ -117,7 +117,10 @@ def _leaky() -> dict[str, Any]:
 
 
 class TestLowering:
+    """The lowering maps a Studio graph onto the hardware compiler's graph, or lists why it cannot."""
+
     def test_each_model_keeps_its_own_step_and_the_drive_is_an_input(self) -> None:
+        """Each model lowers to its own template, under generated names, with the drive as an input lane."""
         graph = _leaky()
         graph["populations"].append(
             _population("acc", "PerfectIntegratorNeuron", 2, {"c_m": 2.0, "v_threshold": 1.5})
@@ -125,35 +128,39 @@ class TestLowering:
         lowered = lower_graph(graph)
 
         templates = {pop.name: pop.neuron_type for pop in lowered.graph.populations}
-        assert templates == {"a": "sc_lif", "b": "sc_lif", "acc": "sc_if"}
+        assert templates == {"pop_0": "sc_lif", "pop_1": "sc_lif", "pop_2": "sc_if"}
+        assert lowered.population_ids == ("a", "b", "acc")
         a = lowered.graph.populations[0]
         decay = math.exp(-1.0 / 10.0)
         assert a.params["decay"][0] == decay
         assert a.params["gain"][0] == 1.0 - decay
         assert lowered.graph.populations[2].params["r"][0] == 0.5
-        assert lowered.drive_lanes == (("drive_a", (1.5, 1.5, 1.5, 1.5)),)
+        assert lowered.drive_lanes == (("drive_pop_0", (1.5, 1.5, 1.5, 1.5)),)
         drive, projection = lowered.graph.connections
-        assert (drive.src, drive.dst) == ("drive_a", "a")
+        assert (drive.src, drive.dst) == ("drive_pop_0", "pop_0")
         np.testing.assert_array_equal(drive.weights, np.eye(4))
-        assert (projection.src, projection.dst, projection.delay_steps) == ("a", "b", 1)
+        assert (projection.src, projection.dst, projection.delay_steps) == ("pop_0", "pop_1", 1)
         assert projection.weights.shape == (3, 4)
         assert set(np.unique(projection.weights)) <= {0.0, 0.75}
-        assert lowered.graph.input_pop == "drive_a"
+        assert lowered.graph.input_pop == "drive_pop_0"
 
     def test_an_undriven_network_takes_its_first_population_as_input(self) -> None:
+        """Without a drive lane, the first population is the compiled network's input."""
         graph = _integrators()
         graph["populations"][0]["drive"] = {"kind": "none"}
         lowered = lower_graph(graph)
         assert lowered.drive_lanes == ()
-        assert lowered.graph.input_pop == "src"
+        assert lowered.graph.input_pop == "pop_0"
 
     def test_the_input_digest_follows_the_graph_and_the_format(self) -> None:
+        """The lowering digest changes with the graph and with the fixed-point format, and only then."""
         first = lower_graph(_integrators()).input_sha256()
         assert lower_graph(_integrators()).input_sha256() == first
         assert lower_graph(_integrators(delay=2.0)).input_sha256() != first
         assert lower_graph(_integrators(), data_width=32, fraction=16).input_sha256() != first
 
     def test_rounded_values_are_noted_and_exact_ones_are_not(self) -> None:
+        """A value the format rounds is noted; an exactly representable one is not."""
         assert lower_graph(_integrators()).notes == ()
         notes = lower_graph(_leaky()).notes
         assert any(
@@ -162,18 +169,20 @@ class TestLowering:
         )
 
     def test_the_public_projection_names_what_was_compiled(self) -> None:
+        """The JSON projection names each population by its Studio id beside its generated name."""
         lowered = lower_graph(_leaky(), data_width=32, fraction=16)
         public = lowering_public_dict(lowered)
         assert public["schema_version"] == NETWORK_HARDWARE_SCHEMA_VERSION
         assert public["input_sha256"] == lowered.input_sha256()
         assert public["q_format"] == "Q16.16"
         assert public["populations"] == [
-            {"id": "a", "template": "sc_lif", "count": 4},
-            {"id": "b", "template": "sc_lif", "count": 3},
+            {"id": "a", "hardware_name": "pop_0", "template": "sc_lif", "count": 4},
+            {"id": "b", "hardware_name": "pop_1", "template": "sc_lif", "count": 3},
         ]
-        assert public["drive_lanes"] == [{"source": "drive_a", "currents": [1.5] * 4}]
+        assert public["drive_lanes"] == [{"source": "drive_pop_0", "currents": [1.5] * 4}]
 
     def test_everything_it_cannot_reproduce_is_refused_at_once(self) -> None:
+        """Every population, drive and projection the hardware cannot reproduce is reported together."""
         graph = _integrators()
         graph["populations"] += [
             _population("adex", "AdExNeuron", 1, {}),
@@ -227,12 +236,15 @@ class TestLowering:
         assert "populations src and big" in reasons  # the same template, different threshold
 
     def test_a_graph_that_does_not_validate_is_rejected_first(self) -> None:
+        """An invalid graph is refused by validation before any lowering."""
         with pytest.raises(GraphRejected):
             lower_graph({"populations": []})
 
 
 @needs_tools
 class TestCosimulation:
+    """The compiled RTL, its bit-true C model and the Studio agree step by step, or report where not."""
+
     @pytest.mark.parametrize("delay", [0.0, 2.0])
     def test_integrators_spike_identically_in_rtl_model_and_studio(
         self, tmp_path: Path, delay: float
@@ -252,6 +264,7 @@ class TestCosimulation:
         assert receipt["studio_agreement"] == {"identical": True, "first_divergent_step": None}
 
     def test_the_delay_moves_the_target_by_its_steps(self, tmp_path: Path) -> None:
+        """A projection delay moves the target's first spike by exactly its steps."""
         direct = cosimulate(
             lower_graph(_integrators(0.0)), _integrators(0.0), tmp_path / "d0", steps=12
         )
@@ -265,6 +278,7 @@ class TestCosimulation:
     def test_rounding_shows_as_a_reported_divergence_not_a_model_mismatch(
         self, tmp_path: Path
     ) -> None:
+        """Format rounding shows as a reported Studio divergence, never as an RTL-model mismatch."""
         graph = _leaky()
         q88 = cosimulate(lower_graph(graph), graph, tmp_path / "q88")
         q1616 = cosimulate(
@@ -277,6 +291,7 @@ class TestCosimulation:
         assert q1616.studio_first_divergence is None
 
     def test_different_networks_give_different_rtl(self, tmp_path: Path) -> None:
+        """Two different networks give different RTL, model and input digests."""
         first = cosimulate(lower_graph(_integrators()), _integrators(), tmp_path / "a", steps=4)
         graph = copy.deepcopy(_integrators())
         graph["projections"][0]["weight"] = 0.25

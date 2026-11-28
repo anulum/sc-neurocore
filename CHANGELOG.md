@@ -14,6 +14,24 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Security
 
+- A Studio network's population and projection ids can no longer become
+  source text. The co-simulation wrote each population id into the C
+  program it compiled and ran, and the hardware compiler wrote it into
+  the Verilog, so an id such as `p0[1]; /*...*/ int x` was compiled as
+  code. The graph now refuses an id that is not a letter followed by at
+  most 63 letters, digits or underscores, or that is a C or Verilog
+  reserved word, and the hardware lowering names its populations
+  `pop_0`, `pop_1` and so on, keeping each Studio id beside its
+  generated name, so no caller text reaches the generated C or Verilog
+  even if an id were admitted.
+  An imported NIR file or older graph envelope whose names are not ids,
+  such as a PyTorch export's `0` or `layers.0` or an envelope's `exc-1`,
+  imports under generated `pop_<i>` and `proj_<i>` ids, with each
+  original name kept as the population label and reported in the import
+  notes. A saved project that holds such an id still opens but is
+  refused when it runs; importing its network again gives it generated
+  ids.
+
 - The hardware-in-the-loop debugger's Go module no longer uses
   `github.com/gorilla/websocket` v1.5.3, which
   [GO-2026-6278](https://pkg.go.dev/vuln/GO-2026-6278)

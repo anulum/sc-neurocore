@@ -26,6 +26,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from numbers import Integral, Real
@@ -66,6 +67,182 @@ ConnectionRule = Literal["random", "all_to_all"]
 DriveKind = Literal["none", "constant", "poisson"]
 SeedSource = Literal["request", "derived", "none"]
 GraphExecutionMode = Literal["synchronous", "async_job"]
+
+#: Population and projection ids: a letter, then up to 63 letters, digits or underscores. An id names its
+#: population in messages and results only; generated hardware sources never carry it. It is stricter than
+#: ``hdl_gen._ident.sanitize_ident`` (no leading underscore, C as well as Verilog words) on purpose: a
+#: later unification must not weaken it to that rule.
+GRAPH_ID_PATTERN = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,63}")
+_ID_RULE = (
+    "must be a letter followed by at most 63 letters, digits or underscores, "
+    "and not a C or Verilog reserved word"
+)
+#: ISO C 2011 and Verilog-2005 reserved words, refused as ids so no id can be mistaken for a keyword in a
+#: generated source, even though the generators use their own names.
+GRAPH_ID_RESERVED_WORDS: frozenset[str] = frozenset(
+    {
+        "_Alignas",
+        "_Alignof",
+        "_Atomic",
+        "_Bool",
+        "_Complex",
+        "_Generic",
+        "_Imaginary",
+        "_Noreturn",
+        "_Static_assert",
+        "_Thread_local",
+        "always",
+        "and",
+        "assign",
+        "auto",
+        "automatic",
+        "begin",
+        "break",
+        "buf",
+        "bufif0",
+        "bufif1",
+        "case",
+        "casex",
+        "casez",
+        "cell",
+        "char",
+        "cmos",
+        "config",
+        "const",
+        "continue",
+        "deassign",
+        "default",
+        "defparam",
+        "design",
+        "disable",
+        "do",
+        "double",
+        "edge",
+        "else",
+        "end",
+        "endcase",
+        "endconfig",
+        "endfunction",
+        "endgenerate",
+        "endmodule",
+        "endprimitive",
+        "endspecify",
+        "endtable",
+        "endtask",
+        "enum",
+        "event",
+        "extern",
+        "float",
+        "for",
+        "force",
+        "forever",
+        "fork",
+        "function",
+        "generate",
+        "genvar",
+        "goto",
+        "highz0",
+        "highz1",
+        "if",
+        "ifnone",
+        "incdir",
+        "include",
+        "initial",
+        "inline",
+        "inout",
+        "input",
+        "instance",
+        "int",
+        "integer",
+        "join",
+        "large",
+        "liblist",
+        "library",
+        "localparam",
+        "long",
+        "macromodule",
+        "medium",
+        "module",
+        "nand",
+        "negedge",
+        "nmos",
+        "nor",
+        "noshowcancelled",
+        "not",
+        "notif0",
+        "notif1",
+        "or",
+        "output",
+        "parameter",
+        "pmos",
+        "posedge",
+        "primitive",
+        "pull0",
+        "pull1",
+        "pulldown",
+        "pullup",
+        "pulsestyle_ondetect",
+        "pulsestyle_onevent",
+        "rcmos",
+        "real",
+        "realtime",
+        "reg",
+        "register",
+        "release",
+        "repeat",
+        "restrict",
+        "return",
+        "rnmos",
+        "rpmos",
+        "rtran",
+        "rtranif0",
+        "rtranif1",
+        "scalared",
+        "short",
+        "showcancelled",
+        "signed",
+        "sizeof",
+        "small",
+        "specify",
+        "specparam",
+        "static",
+        "strong0",
+        "strong1",
+        "struct",
+        "supply0",
+        "supply1",
+        "switch",
+        "table",
+        "task",
+        "time",
+        "tran",
+        "tranif0",
+        "tranif1",
+        "tri",
+        "tri0",
+        "tri1",
+        "triand",
+        "trior",
+        "trireg",
+        "typedef",
+        "union",
+        "unsigned",
+        "use",
+        "uwire",
+        "vectored",
+        "void",
+        "volatile",
+        "wait",
+        "wand",
+        "weak0",
+        "weak1",
+        "while",
+        "wire",
+        "wor",
+        "xnor",
+        "xor",
+    }
+)
 
 _GRAPH_FIELDS: frozenset[str] = frozenset({"populations", "projections", "duration", "dt", "seed"})
 _POPULATION_FIELDS: frozenset[str] = frozenset(
@@ -457,6 +634,9 @@ def _validate_populations(
         if not isinstance(pop_id, str) or not pop_id:
             collector.add(f"{field}.id", f"Population {index} id must be a non-empty string")
             continue
+        if not is_graph_id(pop_id):
+            collector.add(f"{field}.id", f"Population {index} id {_ID_RULE}")
+            continue
         label_text = pop_id
         if pop_id in ids:
             collector.add(f"{field}.id", f"Population {label_text} id is duplicated")
@@ -589,6 +769,9 @@ def _validate_projections(
         ok = True
         if not isinstance(proj_id, str) or not proj_id:
             collector.add(f"{field}.id", f"Projection {label} id must be a non-empty string")
+            ok = False
+        elif not is_graph_id(proj_id):
+            collector.add(f"{field}.id", f"Projection {index} id {_ID_RULE}")
             ok = False
         elif proj_id in seen:
             collector.add(f"{field}.id", f"Projection {label} id is duplicated")
@@ -945,6 +1128,23 @@ def resolve_graph(
     return spec
 
 
+def is_graph_id(text: str) -> bool:
+    """Return whether ``text`` is admitted as a population or projection id.
+
+    Parameters
+    ----------
+    text : str
+        A candidate id.
+
+    Returns
+    -------
+    bool
+        ``True`` when ``text`` is a letter followed by at most 63 letters, digits or underscores and
+        is not an ISO C 2011 or Verilog-2005 reserved word.
+    """
+    return GRAPH_ID_PATTERN.fullmatch(text) is not None and text not in GRAPH_ID_RESERVED_WORDS
+
+
 __all__ = [
     "CONNECTION_RULES",
     "DEFAULT_DT_MS",
@@ -967,6 +1167,7 @@ __all__ = [
     "ProjectionSpec",
     "derived_seed",
     "graph_issues",
+    "is_graph_id",
     "resolve_graph",
     "validate_graph",
 ]
