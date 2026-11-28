@@ -49,6 +49,8 @@ jobs:
       deployments: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Record measurement reason
         env:
@@ -56,6 +58,9 @@ jobs:
           BENCHMARK_CHANGE_REF: ${{ inputs.change_ref }}
         run: |
           test -n "${BENCHMARK_CHANGE_REF//[[:space:]]/}"
+          case "$BENCHMARK_CHANGE_REF" in
+            *$'\n'*|*$'\r'*) echo "change_ref must be single-line" >&2; exit 1 ;;
+          esac
           printf 'Reason: %s\nReference: %s\nSource: %s\n' \
             "$BENCHMARK_RUN_REASON" "$BENCHMARK_CHANGE_REF" "$GITHUB_SHA" \
             | tee benchmark_run_context.txt
@@ -95,9 +100,9 @@ jobs:
           auto-push: true
           gh-pages-branch: metrics
           benchmark-data-dir-path: benchmarks/criterion
-          alert-threshold: "500%"
+          alert-threshold: "150%"
           comment-on-alert: true
-          fail-on-alert: false
+          fail-on-alert: true
           alert-comment-cc-users: "@anulum-maintainers"
 
       - name: Upload measurement context
@@ -118,6 +123,8 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Record measurement reason
         env:
@@ -125,6 +132,9 @@ jobs:
           BENCHMARK_CHANGE_REF: ${{ inputs.change_ref }}
         run: |
           test -n "${BENCHMARK_CHANGE_REF//[[:space:]]/}"
+          case "$BENCHMARK_CHANGE_REF" in
+            *$'\n'*|*$'\r'*) echo "change_ref must be single-line" >&2; exit 1 ;;
+          esac
           printf 'Reason: %s\nReference: %s\nSource: %s\n' \
             "$BENCHMARK_RUN_REASON" "$BENCHMARK_CHANGE_REF" "$GITHUB_SHA" \
             > benchmarks/results/ci_benchmark_run_context.txt
@@ -166,6 +176,8 @@ jobs:
       SC_NEUROCORE_PERF: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:

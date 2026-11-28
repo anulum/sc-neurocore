@@ -626,6 +626,18 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- `benchmarks/benchmark_suite.py` now uses explicit deterministic RNG seeds
+  (`np.random.default_rng`), configurable warmup rounds and repeated samples,
+  and reports median latency, interquartile range, 95% confidence interval
+  half-width, min/max bounds, and runtime provenance in JSON and Markdown
+  outputs. `.github/workflows/benchmark.yml` tightens the Criterion
+  regression threshold to `150%` with `fail-on-alert: true`, validates
+  single-line dispatch references, and disables persisted checkout
+  credentials; `.github/workflows/brunel-parity.yml` disables persisted
+  checkout credentials and widens pull-request triggers to include
+  `src/sc_neurocore/network/**`, `src/sc_neurocore/neurons/**`, and
+  `engine/src/**`.
+
 - Architecture and modularisation tests across the CLI, bus interface,
   CMOS and neuromorphic hardware profiles, cortical column, evolutionary
   substrate, Studio runtime/policy/training packages, UVM generator,
