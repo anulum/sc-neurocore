@@ -279,7 +279,13 @@ class EventDrivenSimulator:
     def run(self, duration: float) -> tuple[list[tuple[float, int]], EventStats]:
         """Process every event due at or before ``duration``.
 
-        Events due later stay queued for the next call.
+        Events due later stay queued for the next call. All currently queued
+        events at the earliest exact timestamp form one causal wave. Their
+        weights are summed per target before refractory, decay and threshold
+        checks, with targets visited in ascending neuron order. Zero-delay
+        outputs enter the next wave at the same timestamp; they do not alter
+        the input batch already being evaluated. Statistics count raw events,
+        including discarded refractory inputs, and the physical heap peak.
 
         Parameters
         ----------
@@ -299,44 +305,40 @@ class EventDrivenSimulator:
             If ``duration`` is negative or not finite.
         """
         end = _non_negative(duration, "duration")
-        stats = EventStats(simulation_time=end)
+        stats = EventStats(simulation_time=end, max_queue_size=len(self._event_queue))
         self._spike_log = []
 
         while self._event_queue and self._event_queue[0].time <= end:
-            stats.max_queue_size = max(stats.max_queue_size, len(self._event_queue))
-            event = heapq.heappop(self._event_queue)
-            stats.total_events_processed += 1
-
-            nid = event.target_id
-            t = event.time
+            t = self._event_queue[0].time
+            inputs: dict[int, list[float]] = {}
+            while self._event_queue and self._event_queue[0].time == t:
+                event = heapq.heappop(self._event_queue)
+                inputs.setdefault(event.target_id, []).append(event.weight)
+                stats.total_events_processed += 1
             self._time = t
 
-            # Check refractory
-            if t - self._last_spike_time[nid] < self.refractory:
-                continue
+            for nid in sorted(inputs):
+                if t - self._last_spike_time[nid] < self.refractory:
+                    continue
 
-            # LIF membrane dynamics: exact decay since this neuron's last update
-            if t > self._last_update[nid]:
-                decay = math.exp(-(t - self._last_update[nid]) / self.tau_mem)
-                self._v[nid] = self.v_rest + (self._v[nid] - self.v_rest) * decay
-            self._last_update[nid] = t
+                # Exact decay once per target and causal wave.
+                if t > self._last_update[nid]:
+                    decay = math.exp(-(t - self._last_update[nid]) / self.tau_mem)
+                    self._v[nid] = self.v_rest + (self._v[nid] - self.v_rest) * decay
+                self._last_update[nid] = t
+                self._v[nid] += math.fsum(inputs[nid])
 
-            # Apply synaptic input
-            self._v[nid] += event.weight
-
-            # Threshold check
-            if self._v[nid] >= self.threshold:
-                self._v[nid] = self.v_reset
-                self._last_spike_time[nid] = t
-                self._spike_log.append((t, nid))
-                stats.total_spikes_generated += 1
-
-                # Propagate spike to all targets
-                for tgt, w, d in self._adjacency.get(nid, []):
-                    heapq.heappush(
-                        self._event_queue,
-                        SpikeEvent(time=t + d, source_id=nid, target_id=tgt, weight=w, delay=d),
-                    )
+                if self._v[nid] >= self.threshold:
+                    self._v[nid] = self.v_reset
+                    self._last_spike_time[nid] = t
+                    self._spike_log.append((t, nid))
+                    stats.total_spikes_generated += 1
+                    for tgt, w, d in self._adjacency.get(nid, []):
+                        heapq.heappush(
+                            self._event_queue,
+                            SpikeEvent(time=t + d, source_id=nid, target_id=tgt, weight=w, delay=d),
+                        )
+                    stats.max_queue_size = max(stats.max_queue_size, len(self._event_queue))
 
         # One clock-driven update per neuron per started millisecond
         clock_driven_ops = self.n_neurons * math.ceil(end)

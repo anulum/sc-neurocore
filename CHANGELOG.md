@@ -964,6 +964,18 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- Event-driven simulation now sums all queued inputs at each exact timestamp
+  per target before threshold and refractory decisions. Simultaneous excitation
+  and inhibition are independent of heap tie order. Targets run in ascending
+  neuron order within each causal wave; zero-delay outputs enter the next wave
+  at the same timestamp. Statistics count raw inputs, including refractory
+  discards, and include queued future outputs in the maximum queue size.
+- Greedy, balanced and locality-aware hardware mapping now require square
+  adjacency and positive integer core and per-core neuron capacities. Networks
+  larger than the device's total neuron capacity raise `ValueError` rather than
+  overflowing core or local neuron identifiers. Empty square graphs return an
+  empty layout, and locality ties use stable neuron ordering.
+
 - CPU analogue learning now advances an independent per-layer counter in
   deterministic mode and checkpoints that counter in Python state dictionaries.
   Per-synapse and pre/post seed mixing removes the additive diagonal stream

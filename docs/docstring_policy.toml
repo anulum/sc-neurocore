@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5264
+expected_file_count = 5267
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -21096,3 +21096,15 @@ rationale = "Witness native deterministic progression, checkpoint continuation a
 [[file]]
 path = "tests/test_native/test_learning_bridge_rust_layer.py"
 rationale = "Maintain the native rule owner, counter serialization and atomic restoration test contract."
+
+[[file]]
+path = "src/sc_neurocore/hardware/mapping.py"
+rationale = "Document square graph inputs, physical capacity validation and bounded placement results."
+
+[[file]]
+path = "tests/test_event_driven_simultaneous.py"
+rationale = "Verify exact-time input coalescing, deterministic causal waves and raw-event accounting."
+
+[[file]]
+path = "tests/test_hardware_mapping_boundaries.py"
+rationale = "Verify physical capacity boundaries for every public neuron placement strategy."

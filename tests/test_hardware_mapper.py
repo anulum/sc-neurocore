@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from typing import Any
 import numpy as np
+import pytest
 from sc_neurocore.hardware import (
     DeviceFamily,
     DeviceSpec,
@@ -84,8 +85,8 @@ class TestMapper:
             assert p.core_id >= 0
             assert p.local_id >= 0
 
-    def test_balanced_mapping_caps_core_count_to_device_limit(self) -> None:
-        """Balanced mapping stays within the device cores."""
+    def test_balanced_mapping_rejects_network_beyond_device_capacity(self) -> None:
+        """Balanced mapping refuses a graph that would overflow local neuron slots."""
         adj = self._make_adj(n=10, density=0.2)
         mapper = Mapper()
         device = DeviceSpec(
@@ -99,12 +100,11 @@ class TestMapper:
             supports_learning=True,
             power_per_core_mw=1.0,
         )
-        placements = mapper.map_balanced(adj, device)
-        assert len(placements) == 10
-        assert {p.core_id for p in placements} <= {0, 1}
+        with pytest.raises(ValueError, match="capacity"):
+            mapper.map_balanced(adj, device)
 
-    def test_locality_mapping_fallback_places_all_remaining_neurons(self) -> None:
-        """The locality fallback places every remaining neuron."""
+    def test_locality_mapping_rejects_network_beyond_device_capacity(self) -> None:
+        """Locality mapping refuses a graph that would overflow physical cores."""
         n = 9
         adj = np.zeros((n, n), dtype=float)
         mapper = Mapper()
@@ -119,6 +119,5 @@ class TestMapper:
             supports_learning=True,
             power_per_core_mw=1.0,
         )
-        placements = mapper.map_locality(adj, device)
-        assert len(placements) == n
-        assert sorted(p.neuron_id for p in placements) == list(range(n))
+        with pytest.raises(ValueError, match="capacity"):
+            mapper.map_locality(adj, device)

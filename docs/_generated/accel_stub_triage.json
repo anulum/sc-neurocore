@@ -3220,7 +3220,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/simulator.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "24/60",
+          "verbatim_line_share": "18/60",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
