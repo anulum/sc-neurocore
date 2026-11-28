@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5300
+expected_file_count = 5301
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -21239,3 +21239,7 @@ rationale = "Document the lightweight security scanner CLI and runner entrypoint
 [[file]]
 path = "tests/test_container_packaging_contract.py"
 rationale = "Verify Dockerfile INSTALL_EXTRAS alignment, GPU Dockerfile build context and lock pinning, and HubBundleConfig input validation."
+
+[[file]]
+path = "tests/test_studio_security_csp_and_ws_auth.py"
+rationale = "Verify production Studio CSP loopback stripping, header injection defence, ASCII Content-Length refusal, and WebSocket token validation."

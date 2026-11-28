@@ -49942,6 +49942,22 @@ Identical to :class:`SimulateRequest` plus the ``mode`` discriminator.
 
 ## Module `studio.api.security`
 
+### Function `harden_studio_csp_for_profile(policy, *, deployment_profile)`
+Strip cleartext loopback WebSocket ``connect-src`` entries in production.
+
+Parameters
+----------
+policy:
+    Content-Security-Policy header string.
+deployment_profile:
+    Active Studio deployment profile (``"development"`` or ``"production"``).
+
+Returns
+-------
+str
+    Original policy in development, or production-hardened CSP without
+    cleartext loopback ``ws://`` endpoints in ``connect-src``.
+
 ### Function `install_studio_security_middleware(app, context)`
 Install request limits, policy checks, and response security headers.
 

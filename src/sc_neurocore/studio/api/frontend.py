@@ -30,6 +30,7 @@ from fastapi.openapi.docs import get_redoc_html, get_swagger_ui_html
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
+from sc_neurocore.studio.api.security import harden_studio_csp_for_profile
 from sc_neurocore.studio.platform.settings import DEFAULT_STUDIO_HTTP_SECURITY_HEADERS
 from sc_neurocore.studio.frontend_resources import (
     studio_frontend_candidates as studio_frontend_candidates,
@@ -90,7 +91,11 @@ class _DocumentationScripts(HTMLParser):
 
 
 def _docs_response(
-    response: HTMLResponse, headers: Mapping[str, str], *, image_sources: Sequence[str]
+    response: HTMLResponse,
+    headers: Mapping[str, str],
+    *,
+    image_sources: Sequence[str],
+    deployment_profile: str = "development",
 ) -> HTMLResponse:
     """Admit generated bootstrap scripts and the documentation's declared resources."""
     scripts = _DocumentationScripts()
@@ -99,6 +104,7 @@ def _docs_response(
     policy = headers.get(
         "content-security-policy", DEFAULT_STUDIO_HTTP_SECURITY_HEADERS["content-security-policy"]
     )
+    policy = harden_studio_csp_for_profile(policy, deployment_profile=deployment_profile)
     policy = policy.replace(
         "script-src 'self'",
         "script-src 'self' https://cdn.jsdelivr.net " + " ".join(scripts.hashes),
@@ -112,6 +118,10 @@ def _docs_response(
 def mount_studio_api_docs(app: FastAPI, *, security_headers: Mapping[str, str]) -> None:
     """Serve interactive API docs under a CSP with exact bootstrap-script hashes."""
 
+    def _active_deployment_profile() -> str:
+        runtime_settings = getattr(app.state, "studio_runtime_settings", None)
+        return str(getattr(runtime_settings, "deployment_profile", "development"))
+
     @app.get("/docs", include_in_schema=False)
     def api_docs() -> HTMLResponse:
         """Serve Swagger without allowing arbitrary inline JavaScript."""
@@ -123,6 +133,7 @@ def mount_studio_api_docs(app: FastAPI, *, security_headers: Mapping[str, str]) 
             ),
             security_headers,
             image_sources=(_DOCS_FAVICON,),
+            deployment_profile=_active_deployment_profile(),
         )
 
     @app.get("/redoc", include_in_schema=False)
@@ -137,6 +148,7 @@ def mount_studio_api_docs(app: FastAPI, *, security_headers: Mapping[str, str]) 
             ),
             security_headers,
             image_sources=(_DOCS_FAVICON, _REDOC_LOGO),
+            deployment_profile=_active_deployment_profile(),
         )
 
 

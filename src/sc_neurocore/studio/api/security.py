@@ -33,6 +33,100 @@ from sc_neurocore.studio.platform.settings import DEFAULT_STUDIO_HTTP_SECURITY_H
 from sc_neurocore.studio.platform.storage_requester import delegated
 
 
+_MAX_WEBSOCKET_BEARER_TOKEN_LENGTH = 4096
+_LOOPBACK_CLEARTEXT_WS_PREFIXES = (
+    "ws://127.0.0.1",
+    "ws://localhost",
+    "ws://[::1]",
+)
+
+
+def _is_cleartext_loopback_ws_source(token: str) -> bool:
+    lowered = token.strip().lower()
+    for prefix in _LOOPBACK_CLEARTEXT_WS_PREFIXES:
+        if (
+            lowered == prefix
+            or lowered.startswith(f"{prefix}:")
+            or lowered.startswith(f"{prefix}/")
+        ):
+            return True
+    return False
+
+
+def harden_studio_csp_for_profile(policy: str, *, deployment_profile: str) -> str:
+    """Strip cleartext loopback WebSocket ``connect-src`` entries in production.
+
+    Parameters
+    ----------
+    policy:
+        Content-Security-Policy header string.
+    deployment_profile:
+        Active Studio deployment profile (``"development"`` or ``"production"``).
+
+    Returns
+    -------
+    str
+        Original policy in development, or production-hardened CSP without
+        cleartext loopback ``ws://`` endpoints in ``connect-src``.
+    """
+    if deployment_profile != "production":
+        return policy
+    hardened_directives: list[str] = []
+    for raw_directive in policy.split(";"):
+        directive = raw_directive.strip()
+        if not directive:
+            continue
+        parts = directive.split()
+        if parts[0].lower() == "connect-src":
+            filtered = [
+                source for source in parts[1:] if not _is_cleartext_loopback_ws_source(source)
+            ]
+            if not filtered:
+                filtered = ["'self'"]
+            hardened_directives.append(" ".join([parts[0], *filtered]))
+        else:
+            hardened_directives.append(directive)
+    return "; ".join(hardened_directives)
+
+
+def _is_safe_header_token(value: str) -> bool:
+    return not any(char in value for char in ("\r", "\n", "\x00"))
+
+
+def _effective_studio_security_headers(
+    configured_headers: Mapping[str, str],
+    *,
+    deployment_profile: str,
+) -> dict[str, str]:
+    merged: dict[str, str] = {
+        name.strip().lower(): value for name, value in DEFAULT_STUDIO_HTTP_SECURITY_HEADERS.items()
+    }
+    for name, value in configured_headers.items():
+        if not _is_safe_header_token(name) or not _is_safe_header_token(value):
+            continue
+        merged[name.strip().lower()] = value
+    merged["content-security-policy"] = harden_studio_csp_for_profile(
+        merged["content-security-policy"], deployment_profile=deployment_profile
+    )
+    return merged
+
+
+def _parse_studio_content_length(raw_value: str | None) -> tuple[int | None, bool]:
+    """Parse an ASCII unsigned HTTP Content-Length header value.
+
+    Returns ``(parsed_length, is_valid)``. Absent or empty values return
+    ``(None, True)``; malformed or non-ASCII values return ``(None, False)``.
+    """
+    if raw_value is None:
+        return None, True
+    stripped = raw_value.strip()
+    if not stripped:
+        return None, True
+    if not (stripped.isascii() and stripped.isdecimal()):
+        return None, False
+    return int(stripped), True
+
+
 def _studio_request_id(candidate: str | None) -> str:
     if candidate is not None:
         cleaned = candidate.strip()
@@ -90,12 +184,18 @@ def _studio_identity_from_headers(
 def _studio_websocket_authorization_from_headers(headers: Mapping[str, str]) -> str | None:
     authorization = headers.get("authorization")
     if authorization is not None and authorization.strip():
+        if not _is_safe_header_token(authorization):
+            return None
         return authorization
     protocols = headers.get("sec-websocket-protocol", "")
     for raw_protocol in protocols.split(","):
         protocol = raw_protocol.strip()
-        if protocol.startswith("studio-bearer.") and len(protocol) > len("studio-bearer."):
-            return f"Bearer {protocol.removeprefix('studio-bearer.')}"
+        if protocol.startswith("studio-bearer."):
+            token = protocol.removeprefix("studio-bearer.")
+            if 0 < len(token) <= _MAX_WEBSOCKET_BEARER_TOKEN_LENGTH and all(
+                33 <= ord(char) <= 126 for char in token
+            ):
+                return f"Bearer {token}"
     return None
 
 
@@ -249,12 +349,12 @@ def install_studio_security_middleware(
         mutation_refusal = _studio_mutation_refusal(
             app, request, allowed_origins=settings.cors_allowed_origins
         )
-        content_length = request.headers.get("content-length")
-        if (
-            content_length is not None
-            and content_length.isdecimal()
-            and int(content_length) > settings.max_request_body_bytes
-        ):
+        declared_length, length_valid = _parse_studio_content_length(
+            request.headers.get("content-length")
+        )
+        if not length_valid:
+            response = JSONResponse({"detail": "invalid_content_length"}, status_code=400)
+        elif declared_length is not None and declared_length > settings.max_request_body_bytes:
             response = JSONResponse(
                 {"detail": "Studio request body exceeds configured limit."},
                 status_code=413,
@@ -314,10 +414,10 @@ def install_studio_security_middleware(
                     )
         else:
             response = await call_next(request)
-        for name, value in {
-            **DEFAULT_STUDIO_HTTP_SECURITY_HEADERS,
-            **settings.http_security_headers,
-        }.items():
+        for name, value in _effective_studio_security_headers(
+            settings.http_security_headers,
+            deployment_profile=settings.deployment_profile,
+        ).items():
             response.headers.setdefault(name, value)
         response.headers.setdefault(settings.request_id_header, request_id)
         return response

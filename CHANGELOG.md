@@ -14,6 +14,15 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Security
 
+- Studio HTTP security middleware and interactive API documentation now
+  strip cleartext loopback WebSocket `connect-src` directives
+  (`ws://127.0.0.1:*`, `ws://localhost:*`, `ws://[::1]:*`) when running
+  under the `production` deployment profile, reject header names/values
+  containing control characters, refuse malformed or non-ASCII
+  `Content-Length` headers with HTTP 400, and restrict
+  `studio-bearer.<token>` WebSocket subprotocol credentials to bounded
+  printable ASCII tokens without whitespace or control characters.
+
 - Aligned self-hosted hub container packaging and hardened GPU container
   builds: `deploy/Dockerfile` now accepts `studio,nir` and `nir,studio` in
   `INSTALL_EXTRAS` via the hash-locked `requirements/hub.txt` (which carries
