@@ -22,6 +22,33 @@ def _fixed_integer_bounds(q: QFormat) -> tuple[int, int]:
     return -(1 << (q.total_bits - 1)), (1 << (q.total_bits - 1)) - 1
 
 
+_INT64_MIN: int = -(1 << 63)
+_INT64_MAX: int = (1 << 63) - 1
+_FLOAT64_INT64_MIN: float = -float(1 << 63)
+_FLOAT64_TWO_POW_63: float = float(1 << 63)
+
+
+def _resolve_rng(
+    rng: np.random.Generator | int | None,
+) -> np.random.Generator | None:
+    if rng is None:
+        return None
+    if isinstance(rng, np.random.Generator):
+        return rng
+    if type(rng) is int:
+        return np.random.default_rng(rng)
+    raise TypeError("rng must be None, an int seed, or a numpy.random.Generator")
+
+
+def _validate_positive_scale(scale: float) -> float:
+    if type(scale) is bool or not isinstance(scale, (int, float)):
+        raise TypeError("scale must be a real number")
+    scale_value = float(scale)
+    if not math.isfinite(scale_value) or scale_value <= 0.0:
+        raise ValueError("scale must be finite and positive")
+    return scale_value
+
+
 def _coerce_q_format(fmt: str | QFormat) -> QFormat:
     if isinstance(fmt, QFormat):
         return fmt
@@ -37,23 +64,38 @@ def _finite_float_array(values: np.ndarray[Any, Any], *, label: str) -> np.ndarr
     return arr
 
 
-def _round_scaled(scaled: np.ndarray[Any, Any], rounding: str) -> np.ndarray[Any, Any]:
+def _round_scaled(
+    scaled: np.ndarray[Any, Any],
+    rounding: str,
+    *,
+    rng: np.random.Generator | int | None = None,
+) -> np.ndarray[Any, Any]:
+    generator = _resolve_rng(rng)
+    hi_mask = scaled >= _FLOAT64_TWO_POW_63
+    lo_mask = scaled <= _FLOAT64_INT64_MIN
+    in_range = np.where(hi_mask | lo_mask, 0.0, scaled)
+
     if rounding == "nearest":
-        rounded: np.ndarray[Any, Any] = np.rint(scaled).astype(np.int64)
-        return rounded
-    if rounding == "stochastic":
-        floor = np.floor(scaled)
-        probability = scaled - floor
-        stochastic: np.ndarray[Any, Any] = (
-            floor + (np.random.random(scaled.shape) < probability)
-        ).astype(np.int64)
-        return stochastic
-    if rounding == "floor":
-        floored: np.ndarray[Any, Any] = np.floor(scaled).astype(np.int64)
-        return floored
-    raise ValueError(
-        f"Unknown rounding mode: {rounding!r}. Use 'nearest', 'stochastic', or 'floor'."
-    )
+        rounded = np.rint(in_range).astype(np.int64)
+    elif rounding == "stochastic":
+        floor = np.floor(in_range)
+        probability = in_range - floor
+        draws = (
+            np.random.random(in_range.shape)
+            if generator is None
+            else generator.random(in_range.shape)
+        )
+        rounded = (floor + (draws < probability)).astype(np.int64)
+    elif rounding == "floor":
+        rounded = np.floor(in_range).astype(np.int64)
+    else:
+        raise ValueError(
+            f"Unknown rounding mode: {rounding!r}. Use 'nearest', 'stochastic', or 'floor'."
+        )
+
+    result = np.where(hi_mask, np.int64(_INT64_MAX), rounded)
+    result = np.where(lo_mask, np.int64(_INT64_MIN), result)
+    return np.asarray(result, dtype=np.int64)
 
 
 def _quantize_fixed_array(
@@ -62,15 +104,21 @@ def _quantize_fixed_array(
     *,
     rounding: str,
     clip: bool,
+    rng: np.random.Generator | int | None = None,
 ) -> np.ndarray[Any, Any]:
     w = _finite_float_array(weights, label="weights")
 
     if clip:
         w = np.clip(w, q.min_value, q.max_value)
 
-    quantized = _round_scaled(w * q.scale, rounding)
     min_int, max_int = _fixed_integer_bounds(q)
-    return np.asarray(np.clip(quantized, min_int, max_int))
+    scaled = w * q.scale
+    if clip and type(q) is QFormat and q.total_bits < 64 and rounding == "nearest" and rng is None:
+        # Clipping a narrower signed word bounds rounding away from the int64 limits.
+        quantized = np.rint(scaled).astype(np.int64)
+    else:
+        quantized = _round_scaled(scaled, rounding, rng=rng)
+    return np.asarray(np.clip(quantized, min_int, max_int), dtype=np.int64)
 
 
 def _mixed_tensor_scale(weights: np.ndarray[Any, Any], fmt: QFormatMixed) -> float:
@@ -91,6 +139,7 @@ def _quantize_mixed_precision_weights(
     *,
     rounding: str,
     clip: bool,
+    rng: np.random.Generator | int | None = None,
 ) -> tuple[np.ndarray[Any, Any], float]:
     w = _finite_float_array(weights, label="weights")
     tensor_scale = _mixed_tensor_scale(w, fmt)
@@ -100,9 +149,13 @@ def _quantize_mixed_precision_weights(
     if clip and not fmt.scale_per_tensor:
         w = np.clip(w, fmt.weight_fmt.min_value, fmt.weight_fmt.max_value)
 
-    quantized = _round_scaled(w * fmt.weight_fmt.scale * tensor_scale, rounding)
     min_int, max_int = _fixed_integer_bounds(fmt.weight_fmt)
-    return np.clip(quantized, min_int, max_int), tensor_scale
+    quantized = _round_scaled(
+        w * fmt.weight_fmt.scale * tensor_scale,
+        rounding,
+        rng=rng,
+    )
+    return np.asarray(np.clip(quantized, min_int, max_int), dtype=np.int64), tensor_scale
 
 
 def quantize_weights(
@@ -110,6 +163,8 @@ def quantize_weights(
     fmt: str | QFormat | QFormatMixed = "Q8.8",
     rounding: str | None = None,
     clip: bool = True,
+    *,
+    rng: np.random.Generator | int | None = None,
 ) -> np.ndarray[Any, Any] | tuple[np.ndarray[Any, Any], float]:
     """Quantize float weights to fixed-point integers.
 
@@ -123,6 +178,9 @@ def quantize_weights(
         ``nearest`` (round half to even), ``stochastic``, or ``floor``.
     clip : bool
         If True, clip values to the representable range before quantization.
+    rng : np.random.Generator | int | None
+        Optional random generator or integer seed for reproducible
+        stochastic rounding.
     """
     if isinstance(fmt, QFormatMixed):
         return _quantize_mixed_precision_weights(
@@ -130,6 +188,7 @@ def quantize_weights(
             fmt,
             rounding=rounding or fmt.rounding,
             clip=clip,
+            rng=rng,
         )
 
     if isinstance(fmt, str) and fmt.upper().startswith("BFP"):
@@ -139,7 +198,13 @@ def quantize_weights(
         )
 
     q = _coerce_q_format(fmt)
-    return _quantize_fixed_array(weights, q, rounding=rounding or "nearest", clip=clip)
+    return _quantize_fixed_array(
+        weights,
+        q,
+        rounding=rounding or "nearest",
+        clip=clip,
+        rng=rng,
+    )
 
 
 def dequantize_weights(
@@ -150,11 +215,11 @@ def dequantize_weights(
     """Convert quantized fixed-point weights back to float."""
     if isinstance(fmt, str) and fmt.upper().startswith("BFP"):
         raise ValueError("BFP formats require dequantize_block_floating().")
-    if not math.isfinite(scale) or scale <= 0.0:
-        raise ValueError("scale must be finite and positive")
+    scale_value = _validate_positive_scale(scale)
+    q_arr = _finite_float_array(quantized, label="quantized")
 
     q = fmt.weight_fmt if isinstance(fmt, QFormatMixed) else _coerce_q_format(fmt)
-    return quantized.astype(np.float64) / (q.scale * scale)
+    return np.asarray(q_arr / (q.scale * scale_value), dtype=np.float64)
 
 
 def dequantize(
@@ -172,17 +237,24 @@ def q_weights_to_sc_probabilities(
     """Convert fixed-point quantized weights to SC probabilities in [0, 1]."""
     q = _coerce_q_format(fmt)
     min_int, max_int = _fixed_integer_bounds(q)
-    return (quantized.astype(np.float64) - min_int) / (max_int - min_int)
+    q_arr = _finite_float_array(quantized, label="quantized")
+    if np.any((q_arr < min_int) | (q_arr > max_int)):
+        raise ValueError(f"quantized values must lie within [{min_int}, {max_int}] for {q.q_label}")
+    return np.asarray((q_arr - min_int) / (max_int - min_int), dtype=np.float64)
 
 
 def quantization_error(
     weights: np.ndarray[Any, Any],
     fmt: str | QFormat = "Q8.8",
     rounding: str = "nearest",
+    *,
+    rng: np.random.Generator | int | None = None,
 ) -> dict[str, float]:
     """Compute quantization error statistics."""
     w = _finite_float_array(weights, label="weights")
-    quantized = quantize_weights(w, fmt=fmt, rounding=rounding)
+    if w.size == 0:
+        raise ValueError("weights must not be empty")
+    quantized = quantize_weights(w, fmt=fmt, rounding=rounding, rng=rng)
     if isinstance(quantized, tuple):
         raise TypeError("quantization_error expects a fixed-point QFormat, not QFormatMixed")
     recovered = dequantize_weights(quantized, fmt=fmt)
@@ -190,10 +262,12 @@ def quantization_error(
     mae = float(np.mean(np.abs(error)))
     rmse = float(np.sqrt(np.mean(error**2)))
     signal_power = float(np.mean(w**2))
-    snr = 10 * np.log10(signal_power / max(rmse**2, 1e-30))
+    snr = (
+        0.0 if signal_power == 0.0 else float(10.0 * math.log10(signal_power / max(rmse**2, 1e-30)))
+    )
     return {
         "max_abs_error": float(np.max(np.abs(error))),
         "mean_abs_error": mae,
         "rmse": rmse,
-        "snr_db": float(snr),
+        "snr_db": snr,
     }

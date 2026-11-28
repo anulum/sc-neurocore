@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 27,
-    "outdated": 128,
+    "current": 28,
+    "outdated": 127,
     "reviewed": 0,
     "unbound": 175
   },
@@ -2480,11 +2480,7 @@
       "name": "bench_equation_program.json"
     },
     {
-      "changed": [
-        "src/sc_neurocore/neurons/equation_builder.py",
-        "src/sc_neurocore/neurons/stochastic_lif.py"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "bench_function_call_domains.json"
     },
     {
@@ -2856,6 +2852,7 @@
         "src/sc_neurocore/compiler/equivalence_check.py",
         "src/sc_neurocore/compiler/equivalence_miter.py",
         "src/sc_neurocore/compiler/expr_lut_tables.py",
+        "src/sc_neurocore/compiler/fixed_point_quantization.py",
         "src/sc_neurocore/compiler/function_unit_ir.py",
         "src/sc_neurocore/compiler/function_unit_programs.py",
         "src/sc_neurocore/compiler/function_units.py",
@@ -2929,6 +2926,7 @@
         "src/sc_neurocore/compiler/equation_lowering.py",
         "src/sc_neurocore/compiler/equivalence_check.py",
         "src/sc_neurocore/compiler/equivalence_miter.py",
+        "src/sc_neurocore/compiler/fixed_point_quantization.py",
         "src/sc_neurocore/compiler/function_unit_programs.py",
         "src/sc_neurocore/compiler/function_units.py",
         "src/sc_neurocore/compiler/hardware_numeric_contract.py",
@@ -2951,6 +2949,7 @@
       "changed": [
         "Cargo.lock",
         "engine/Cargo.toml",
+        "src/sc_neurocore/compiler/fixed_point_quantization.py",
         "src/sc_neurocore/neurons/equation_builder.py"
       ],
       "currency": "outdated",
@@ -2960,6 +2959,7 @@
       "changed": [
         "Cargo.lock",
         "engine/Cargo.toml",
+        "src/sc_neurocore/compiler/fixed_point_quantization.py",
         "src/sc_neurocore/neurons/equation_builder.py"
       ],
       "currency": "outdated",

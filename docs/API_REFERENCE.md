@@ -10908,7 +10908,7 @@ SyntaxError
 
 ## Module `compiler.fixed_point_quantization`
 
-### Function `quantize_weights(weights, fmt, rounding, clip)`
+### Function `quantize_weights(weights, fmt, rounding, clip, *, rng)`
 Quantize float weights to fixed-point integers.
 
 Parameters
@@ -10921,6 +10921,9 @@ rounding : str
     ``nearest`` (round half to even), ``stochastic``, or ``floor``.
 clip : bool
     If True, clip values to the representable range before quantization.
+rng : np.random.Generator | int | None
+    Optional random generator or integer seed for reproducible
+    stochastic rounding.
 
 ### Function `dequantize_weights(quantized, fmt, scale)`
 Convert quantized fixed-point weights back to float.
@@ -10931,7 +10934,7 @@ Alias matching the mixed-precision public API.
 ### Function `q_weights_to_sc_probabilities(quantized, fmt)`
 Convert fixed-point quantized weights to SC probabilities in &#91;0, 1&#93;.
 
-### Function `quantization_error(weights, fmt, rounding)`
+### Function `quantization_error(weights, fmt, rounding, *, rng)`
 Compute quantization error statistics.
 
 ---
@@ -28782,9 +28785,9 @@ the population mean rate near target_rate.
 Tsodyks-Markram short-term plasticity (STP).
 
 Tsodyks & Markram 1997. Models depression (tau_d) and facilitation (tau_f)
-with use parameter u_se.
+with use parameter u_se using unconditionally stable exponential recovery.
 
-- **__init__**(tau_d, tau_f, u_se)
+- **__init__**(tau_d, tau_f, u_se, dt)
 - **update**(pre_spikes)
   - Compute effective weight scaling given pre-synaptic spikes.
 
@@ -28793,7 +28796,7 @@ Activity-dependent synapse creation and elimination.
 
 Grows new synapses between correlated neurons and prunes weak ones.
 
-- **__init__**(growth_rate, prune_threshold)
+- **__init__**(growth_rate, prune_threshold, rng)
 - **update**(projection)
   - Grow or prune synapses in a Projection based on activity.
 

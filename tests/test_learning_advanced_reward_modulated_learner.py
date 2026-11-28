@@ -10,10 +10,14 @@
 
 from __future__ import annotations
 
+from typing import Any, cast
+
 import numpy as np
+import pytest
 from sc_neurocore.learning.advanced import (
     RewardModulatedLearner,
 )
+from sc_neurocore.network.projection import Projection
 from tests.learning_advanced_support import (
     _make_small_network,
 )
@@ -22,16 +26,22 @@ from tests.learning_advanced_support import (
 class TestRewardModulatedLearner:
     """Reward-modulated STDP."""
 
-    def test_positive_reward_does_not_crash(self) -> None:
-        """An R-STDP step with positive reward executes without error.
-
-        Weight changes depend on spike coincidence detection (voltage > 0.9),
-        which may not trigger with default LIF parameters.
-        """
+    def test_coincident_activity_potentiates_and_depresses_with_reward_sign(self) -> None:
+        """Positive reward potentiates coincident synapses; negative reward depresses >= 0."""
         net, proj = _make_small_network()
+        proj.data[:] = 0.5
         rstdp = RewardModulatedLearner(net, tau_reward=100.0)
-        net.run(duration=0.05, dt=0.001)
-        rstdp.step(reward=10.0)  # should not raise
+        proj.source.voltages[:] = 1.0
+        proj.target.voltages[:] = 1.0
+
+        w_before = proj.data.copy()
+        rstdp.step(reward=10.0)
+        assert np.all(proj.data > w_before)
+        np.testing.assert_allclose(proj.data, w_before + 0.1)
+
+        # Negative reward drives weights down and clamps at zero.
+        rstdp.step(reward=-1000.0)
+        assert np.all(proj.data == 0.0)
 
     def test_zero_reward_minimal_change(self) -> None:
         """Zero reward leaves the weights unchanged."""
@@ -42,3 +52,22 @@ class TestRewardModulatedLearner:
         rstdp.step(reward=0.0)
         dw = proj.data - w_before
         np.testing.assert_allclose(dw, 0.0, atol=1e-10)
+
+    def test_rejects_invalid_tau_reward_and_handles_late_projection(self) -> None:
+        """Non-positive tau_reward, non-finite reward fail closed; late projections initialise."""
+        net, proj = _make_small_network()
+        with pytest.raises(ValueError, match="tau_reward"):
+            RewardModulatedLearner(net, tau_reward=0.0)
+
+        rstdp = RewardModulatedLearner(net, tau_reward=50.0)
+        with pytest.raises(ValueError, match="reward"):
+            rstdp.step(reward=float("nan"))
+        with pytest.raises(TypeError, match="reward"):
+            rstdp.step(reward=cast(Any, True))
+
+        late_proj = Projection(proj.source, proj.target, weight=0.2)
+        net.projections.append(late_proj)
+        proj.source.voltages[:] = 1.0
+        proj.target.voltages[:] = 1.0
+        rstdp.step(reward=1.0)
+        assert np.all(late_proj.data > 0.2)

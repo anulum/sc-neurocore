@@ -1040,6 +1040,27 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- Fixed-point weight quantisation and advanced plasticity routines now
+  saturate safely, validate physical domains, and support deterministic
+  random streams. `sc_neurocore.compiler.fixed_point_quantization`
+  preserves the full signed 64-bit integer range while saturating
+  out-of-range scaled values cleanly to `[INT64_MIN, INT64_MAX]` before
+  Q-format clipping so unclipped extreme positive weights saturate to the
+  upper Q-format bound rather than wrapping negative, accepts an optional
+  `rng` seed or `numpy.random.Generator` for reproducible stochastic
+  rounding, rejects non-finite payloads, boolean or non-positive scales,
+  out-of-range fixed-point codes in `q_weights_to_sc_probabilities`, and
+  empty tensors in `quantization_error`, and returns finite `0.0` dB SNR
+  without a divide-by-zero warning for exact all-zero tensors.
+  `sc_neurocore.learning.advanced` validates learning rates, time
+  constants, step counts, and finite 1D spike vectors, replaces
+  forward-Euler steps with unconditionally stable exponential integration
+  in `ShortTermPlasticity` and `HomeostaticPlasticity`, honours
+  `growth_rate=0.0` with optional seeded regrowth in
+  `StructuralPlasticity`, initialises traces lazily for late-attached
+  projections in `RewardModulatedLearner`, and replaces existence-only
+  plasticity assertions with behavioural and boundary tests.
+
 - `DirectorController` homeostatic scaling in `sc_neurocore.identity.director`
   now scales only active positive weights toward their mean instead of turning
   unconnected zero synapses into non-zero edges; `SCPlanner.propose_action` and

@@ -10,10 +10,17 @@
 
 from __future__ import annotations
 
+from typing import Any, cast
+
 import numpy as np
+import pytest
 from sc_neurocore.learning.advanced import (
+    BPTTLearner,
     EligibilityTrace,
+    MetaLearner,
+    TBPTTLearner,
 )
+from tests.learning_advanced_support import _make_small_network
 
 
 class TestEligibilityTrace:
@@ -63,3 +70,50 @@ class TestEligibilityTrace:
         et = EligibilityTrace(tau_e=20.0, dt=1.0)
         expected_decay = np.exp(-1.0 / 20.0)
         np.testing.assert_allclose(et.decay, expected_decay)
+
+    def test_rejects_invalid_parameters_and_shapes(self) -> None:
+        """Invalid time constants, non-1D, mismatched, non-finite, or resized traces fail."""
+        with pytest.raises(ValueError, match="tau_e"):
+            EligibilityTrace(tau_e=0.0)
+        with pytest.raises(ValueError, match="dt"):
+            EligibilityTrace(dt=-1.0)
+
+        et = EligibilityTrace(tau_e=10.0, dt=1.0)
+        with pytest.raises(ValueError, match="1D"):
+            et.update(np.ones((2, 1)), np.ones(1), np.ones(1))
+        with pytest.raises(ValueError, match="error_signal"):
+            et.update(np.ones(2), np.ones(3), np.ones(2))
+        with pytest.raises(ValueError, match="finite"):
+            et.update(np.array([np.nan]), np.ones(1), np.ones(1))
+
+        et.update(np.ones(2), np.ones(3), np.ones(3))
+        with pytest.raises(ValueError, match="expected trace shape"):
+            et.update(np.ones(4), np.ones(3), np.ones(3))
+
+    def test_learner_hyperparameter_guards(self) -> None:
+        """BPTT, TBPTT, and MetaLearner reject negative/non-finite rates and bad counts."""
+        net, proj = _make_small_network()
+        n_src = proj.source.n
+        n_tgt = proj.target.n
+
+        def loss(p: np.ndarray[Any, Any], t: np.ndarray[Any, Any]) -> float:
+            return float(np.mean((p - t) ** 2))
+
+        with pytest.raises(ValueError, match="lr"):
+            BPTTLearner(net, loss_fn=loss, lr=-1e-3)
+        with pytest.raises(ValueError, match="lr"):
+            TBPTTLearner(net, loss_fn=loss, lr=float("nan"))
+        with pytest.raises(TypeError, match="k must be an integer"):
+            TBPTTLearner(net, loss_fn=loss, k=cast(Any, True)).train_step(
+                np.zeros((1, n_src)), np.zeros((1, n_tgt))
+            )
+        with pytest.raises(ValueError, match="inner_lr"):
+            MetaLearner(net, inner_lr=-0.1)
+        with pytest.raises(ValueError, match="outer_lr"):
+            MetaLearner(net, outer_lr=float("inf"))
+
+        ml = MetaLearner(net)
+        with pytest.raises(ValueError, match="n_steps"):
+            ml.inner_loop((np.zeros((1, n_src)), np.zeros((1, n_tgt))), n_steps=0)
+        with pytest.raises(TypeError, match="n_steps"):
+            ml.inner_loop((np.zeros((1, n_src)), np.zeros((1, n_tgt))), n_steps=cast(Any, True))

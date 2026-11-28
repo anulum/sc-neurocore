@@ -16,6 +16,7 @@ Tsodyks-Markram STP, and structural plasticity (synapse grow/prune).
 from __future__ import annotations
 
 from collections.abc import Callable
+import math
 from typing import Any
 
 import numpy as np
@@ -23,6 +24,57 @@ import numpy as np
 # --- Surrogate gradient for BPTT ---
 
 SURROGATE_BETA = 25.0  # steepness of fast-sigmoid surrogate
+
+
+def _require_finite_real(value: float, name: str) -> float:
+    if type(value) is bool or not isinstance(value, (int, float)):
+        raise TypeError(f"{name} must be a real number")
+    result = float(value)
+    if not math.isfinite(result):
+        raise ValueError(f"{name} must be finite")
+    return result
+
+
+def _require_positive_real(value: float, name: str) -> float:
+    result = _require_finite_real(value, name)
+    if result <= 0.0:
+        raise ValueError(f"{name} must be positive")
+    return result
+
+
+def _require_non_negative_real(value: float, name: str) -> float:
+    result = _require_finite_real(value, name)
+    if result < 0.0:
+        raise ValueError(f"{name} must be non-negative")
+    return result
+
+
+def _require_1d_finite(
+    values: np.ndarray[Any, Any],
+    name: str,
+    *,
+    non_empty: bool = False,
+) -> np.ndarray[Any, Any]:
+    arr = np.asarray(values, dtype=np.float64)
+    if arr.ndim != 1:
+        raise ValueError(f"{name} must be a 1D array")
+    if non_empty and arr.size == 0:
+        raise ValueError(f"{name} must be non-empty")
+    if not np.all(np.isfinite(arr)):
+        raise ValueError(f"{name} must contain only finite values")
+    return arr
+
+
+def _resolve_rng(
+    rng: np.random.Generator | int | None,
+) -> np.random.Generator | None:
+    if rng is None:
+        return None
+    if isinstance(rng, np.random.Generator):
+        return rng
+    if type(rng) is int:
+        return np.random.default_rng(rng)
+    raise TypeError("rng must be None, an int seed, or a numpy.random.Generator")
 
 
 def _fast_sigmoid_surrogate(
@@ -151,7 +203,7 @@ class BPTTLearner:
     def __init__(self, network: Any, loss_fn: Callable[..., float], lr: float = 1e-3) -> None:
         self.network = network
         self.loss_fn = loss_fn
-        self.lr = lr
+        self.lr = _require_non_negative_real(lr, "lr")
 
     def train_step(self, inputs: np.ndarray[Any, Any], targets: np.ndarray[Any, Any]) -> float:
         """One BPTT step: forward pass, loss, backward with surrogate gradients.
@@ -199,7 +251,7 @@ class TBPTTLearner:
     ) -> None:
         self.network = network
         self.loss_fn = loss_fn
-        self.lr = lr
+        self.lr = _require_non_negative_real(lr, "lr")
         self.k = k
 
     def train_step(self, inputs: np.ndarray[Any, Any], targets: np.ndarray[Any, Any]) -> float:
@@ -218,6 +270,8 @@ class TBPTTLearner:
             Total loss summed across chunks.
         """
         projection = _validate_training_arrays(self.network, inputs, targets)
+        if type(self.k) is not int:
+            raise TypeError("k must be an integer")
         if self.k <= 0:
             raise ValueError("k must be positive")
         n_steps = inputs.shape[0]
@@ -256,7 +310,9 @@ class EligibilityTrace:
     """
 
     def __init__(self, tau_e: float = 20.0, dt: float = 1.0) -> None:
-        self.decay = float(np.exp(-dt / tau_e))
+        tau_e_val = _require_positive_real(tau_e, "tau_e")
+        dt_val = _require_positive_real(dt, "dt")
+        self.decay = float(math.exp(-dt_val / tau_e_val))
         self._trace: np.ndarray[Any, Any] | None = None
 
     def update(
@@ -279,11 +335,18 @@ class EligibilityTrace:
         np.ndarray[Any, Any]
             Weight delta matrix of shape (n_pre, n_post).
         """
-        outer = np.outer(pre_spike, post_spike)
+        pre = _require_1d_finite(pre_spike, "pre_spike")
+        post = _require_1d_finite(post_spike, "post_spike")
+        error = _require_1d_finite(error_signal, "error_signal")
+        if error.shape != post.shape:
+            raise ValueError("error_signal length must match post_spike length")
+        outer = np.outer(pre, post)
         if self._trace is None:
             self._trace = np.zeros_like(outer)
+        elif self._trace.shape != outer.shape:
+            raise ValueError(f"expected trace shape {self._trace.shape}, got {outer.shape}")
         self._trace = self.decay * self._trace + outer
-        delta: np.ndarray[Any, Any] = self._trace * error_signal[np.newaxis, :]
+        delta: np.ndarray[Any, Any] = self._trace * error[np.newaxis, :]
         return delta
 
 
@@ -295,19 +358,25 @@ class RewardModulatedLearner:
     """
 
     def __init__(self, network: Any, tau_reward: float = 100.0) -> None:
+        tau_val = _require_positive_real(tau_reward, "tau_reward")
         self.network = network
-        self.reward_decay = np.exp(-1.0 / tau_reward)
+        self.reward_decay = float(math.exp(-1.0 / tau_val))
         self._elig: dict[int, np.ndarray[Any, Any]] = {}
         self._pre_trace: dict[int, np.ndarray[Any, Any]] = {}
         self._post_trace: dict[int, np.ndarray[Any, Any]] = {}
         self._init_traces()
 
-    def _init_traces(self) -> None:
-        for proj in self.network.projections:
-            pid = id(proj)
+    def _ensure_projection_traces(self, proj: Any) -> int:
+        pid = id(proj)
+        if pid not in self._elig:
             self._elig[pid] = np.zeros_like(proj.data)
             self._pre_trace[pid] = np.zeros(proj.source.n)
             self._post_trace[pid] = np.zeros(proj.target.n)
+        return pid
+
+    def _init_traces(self) -> None:
+        for proj in self.network.projections:
+            self._ensure_projection_traces(proj)
 
     def step(self, reward: float) -> None:
         """Apply reward-modulated weight update.
@@ -317,10 +386,11 @@ class RewardModulatedLearner:
         reward : float
             Scalar reward signal.
         """
+        reward_value = _require_finite_real(reward, "reward")
         tau_trace = 20.0
-        trace_decay = np.exp(-1.0 / tau_trace)
+        trace_decay = math.exp(-1.0 / tau_trace)
         for proj in self.network.projections:
-            pid = id(proj)
+            pid = self._ensure_projection_traces(proj)
             pre_sp = proj.source.voltages > 0.9
             post_sp = proj.target.voltages > 0.9
             self._pre_trace[pid] = trace_decay * self._pre_trace[pid] + pre_sp
@@ -333,7 +403,7 @@ class RewardModulatedLearner:
                         self.reward_decay * self._elig[pid][k]
                         + self._pre_trace[pid][i] * self._post_trace[pid][j]
                     )
-            proj.data += 0.01 * reward * self._elig[pid]
+            proj.data += 0.01 * reward_value * self._elig[pid]
             np.clip(proj.data, 0.0, None, out=proj.data)
 
 
@@ -346,8 +416,8 @@ class MetaLearner:
 
     def __init__(self, network: Any, inner_lr: float = 0.01, outer_lr: float = 0.001) -> None:
         self.network = network
-        self.inner_lr = inner_lr
-        self.outer_lr = outer_lr
+        self.inner_lr = _require_non_negative_real(inner_lr, "inner_lr")
+        self.outer_lr = _require_non_negative_real(outer_lr, "outer_lr")
 
     def _snapshot_weights(self) -> list[np.ndarray[Any, Any]]:
         return [proj.data.copy() for proj in self.network.projections]
@@ -368,6 +438,10 @@ class MetaLearner:
         n_steps : int
             Number of inner-loop updates.
         """
+        if type(n_steps) is not int:
+            raise TypeError("n_steps must be an integer")
+        if n_steps <= 0:
+            raise ValueError("n_steps must be positive")
         inputs, targets = task_data
         projection = _validate_training_arrays(self.network, inputs, targets)
         for _ in range(n_steps):
@@ -413,9 +487,10 @@ class HomeostaticPlasticity:
     """
 
     def __init__(self, target_rate: float = 10.0, tau: float = 1000.0) -> None:
-        self.target_rate = target_rate
-        self.tau = tau
+        self.target_rate = _require_positive_real(target_rate, "target_rate")
+        self.tau = _require_positive_real(tau, "tau")
         self._rate_estimate: float | None = None
+        self._last_scale: float | None = None
 
     def update(self, population: Any) -> None:
         """Scale weights of all incoming projections to *population*.
@@ -425,34 +500,56 @@ class HomeostaticPlasticity:
         population : Population
             Target population whose rate should be regulated.
         """
-        current_rate = np.mean(population.voltages > 0.9) * 1000.0
+        voltages = np.asarray(population.voltages, dtype=np.float64)
+        if voltages.size == 0:
+            return
+        if not np.all(np.isfinite(voltages)):
+            raise ValueError("population voltages must contain only finite values")
+        current_rate = float(np.mean(voltages > 0.9) * 1000.0)
         if self._rate_estimate is None:
             self._rate_estimate = current_rate
-        alpha = 1.0 / self.tau
-        self._rate_estimate += alpha * (current_rate - self._rate_estimate)
-        if self._rate_estimate <= 0:
+        else:
+            alpha = 1.0 - math.exp(-1.0 / self.tau)
+            self._rate_estimate += alpha * (current_rate - self._rate_estimate)
+        if self._rate_estimate <= 0.0:
             return
-        scale = self.target_rate / self._rate_estimate
-        scale = np.clip(scale, 0.9, 1.1)
+        scale = float(np.clip(self.target_rate / self._rate_estimate, 0.9, 1.1))
         for proj in getattr(population, "_projections", []):
             if hasattr(proj, "data"):
                 proj.data *= scale
-        self._last_scale = float(scale)
+        self._last_scale = scale
 
 
 class ShortTermPlasticity:
     """Tsodyks-Markram short-term plasticity (STP).
 
     Tsodyks & Markram 1997. Models depression (tau_d) and facilitation (tau_f)
-    with use parameter u_se.
+    with use parameter u_se using unconditionally stable exponential recovery.
     """
 
-    def __init__(self, tau_d: float = 200.0, tau_f: float = 600.0, u_se: float = 0.2) -> None:
-        self.tau_d = tau_d
-        self.tau_f = tau_f
-        self.u_se = u_se
-        self._x: np.ndarray[Any, Any] | None = None
-        self._u: np.ndarray[Any, Any] | None = None
+    def __init__(
+        self,
+        tau_d: float = 200.0,
+        tau_f: float = 600.0,
+        u_se: float = 0.2,
+        dt: float = 1.0,
+    ) -> None:
+        self.tau_d = _require_positive_real(tau_d, "tau_d")
+        self.tau_f = _require_positive_real(tau_f, "tau_f")
+        u_val = _require_positive_real(u_se, "u_se")
+        if u_val > 1.0:
+            raise ValueError("u_se must be in (0, 1]")
+        self.u_se = u_val
+        self.dt = _require_positive_real(dt, "dt")
+        self._state: tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]] | None = None
+
+    @property
+    def _x(self) -> np.ndarray[Any, Any] | None:
+        return None if self._state is None else self._state[0]
+
+    @property
+    def _u(self) -> np.ndarray[Any, Any] | None:
+        return None if self._state is None else self._state[1]
 
     def update(self, pre_spikes: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
         """Compute effective weight scaling given pre-synaptic spikes.
@@ -467,20 +564,30 @@ class ShortTermPlasticity:
         np.ndarray[Any, Any]
             Effective weight multiplier per pre-synaptic neuron.
         """
-        n = pre_spikes.shape[0]
-        if self._x is None:
-            self._x = np.ones(n)
-            self._u = np.full(n, self.u_se)
-        assert self._x is not None and self._u is not None
+        spikes = _require_1d_finite(pre_spikes, "pre_spikes", non_empty=True)
+        n = spikes.shape[0]
+        if self._state is None:
+            x = np.ones(n, dtype=np.float64)
+            u = np.full(n, self.u_se, dtype=np.float64)
+        else:
+            x, u = self._state
+            if x.shape[0] != n:
+                raise ValueError(
+                    f"pre_spikes length mismatch: expected length {x.shape[0]}, got {n}"
+                )
 
-        dt = 1.0
-        self._x += dt / self.tau_d * (1.0 - self._x)
-        self._u += dt / self.tau_f * (self.u_se - self._u)
+        decay_d = math.exp(-self.dt / self.tau_d)
+        decay_f = math.exp(-self.dt / self.tau_f)
+        x = 1.0 - (1.0 - x) * decay_d
+        u = self.u_se + (u - self.u_se) * decay_f
 
-        mask = pre_spikes.astype(bool)
-        self._u[mask] += self.u_se * (1.0 - self._u[mask])
-        release: np.ndarray[Any, Any] = self._u * self._x
-        self._x[mask] -= release[mask]
+        mask = spikes != 0.0
+        u[mask] += self.u_se * (1.0 - u[mask])
+        release: np.ndarray[Any, Any] = u * x
+        x[mask] -= release[mask]
+        np.clip(x, 0.0, 1.0, out=x)
+        np.clip(u, 0.0, 1.0, out=u)
+        self._state = (x, u)
 
         return release
 
@@ -491,9 +598,18 @@ class StructuralPlasticity:
     Grows new synapses between correlated neurons and prunes weak ones.
     """
 
-    def __init__(self, growth_rate: float = 0.001, prune_threshold: float = 0.01) -> None:
-        self.growth_rate = growth_rate
-        self.prune_threshold = prune_threshold
+    def __init__(
+        self,
+        growth_rate: float = 0.001,
+        prune_threshold: float = 0.01,
+        rng: np.random.Generator | int | None = None,
+    ) -> None:
+        rate = _require_non_negative_real(growth_rate, "growth_rate")
+        if rate > 1.0:
+            raise ValueError("growth_rate must be in [0, 1]")
+        self.growth_rate = rate
+        self.prune_threshold = _require_non_negative_real(prune_threshold, "prune_threshold")
+        self._rng = _resolve_rng(rng)
 
     def update(self, projection: Any) -> None:
         """Grow or prune synapses in a Projection based on activity.
@@ -506,13 +622,14 @@ class StructuralPlasticity:
         prune_mask = np.abs(projection.data) < self.prune_threshold
         projection.data[prune_mask] = 0.0
 
-        n_src = projection.source.n
         n_pruned = int(prune_mask.sum())
+        if self.growth_rate == 0.0 or n_pruned == 0:
+            return
         n_grow = min(n_pruned, max(1, int(self.growth_rate * len(projection.data))))
-        if n_grow > 0:
-            zero_indices = np.where(projection.data == 0.0)[0]
-            if zero_indices.size > 0:
-                chosen = np.random.choice(
-                    zero_indices, size=min(n_grow, zero_indices.size), replace=False
-                )
-                projection.data[chosen] = np.random.uniform(0.001, 0.05, size=chosen.size)
+        zero_indices = np.where(projection.data == 0.0)[0]
+        if self._rng is None:
+            chosen = np.random.choice(zero_indices, size=n_grow, replace=False)
+            projection.data[chosen] = np.random.uniform(0.001, 0.05, size=chosen.size)
+        else:
+            chosen = self._rng.choice(zero_indices, size=n_grow, replace=False)
+            projection.data[chosen] = self._rng.uniform(0.001, 0.05, size=chosen.size)
