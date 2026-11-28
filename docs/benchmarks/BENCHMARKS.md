@@ -782,40 +782,42 @@ python benchmarks/snntorch_vs_sc_microbench.py --runs 5 --scales 100 500 1000
 ## ISI codec Python and Rust timing
 
 Each comparison measures both installed backends processing the same rasters
-and producing identical packets. These measurements ran on 2026-11-20 UTC.
-The source and wheel hashes, paired samples and hardware profile are in
-`benchmarks/results/isi_codec_backends.json`. The [latest installed-wheel comparison](#installed-codec-catalogue)
-adds the current catalogue round trips on Linux.
+and producing identical packets. These measurements started on 2026-11-26
+UTC. The source and wheel hashes, paired samples and hardware profile are in
+`benchmarks/results/isi_codec_backends.json`. Raw reports use schema version 3
+and record the sample-grid conversion under `rasterisation`.
+The [installed-wheel catalogue comparison](#installed-codec-catalogue)
+also measures whole-catalogue round trips on Linux.
 
-The MSI GS73 Stealth 8RE has an Intel Core i7-8750H and 32 GiB of visible RAM.
-It ran Windows 11. Both backends used logical CPU 8 with SMT
-sibling 9 and one thread per numerical runtime. Windows processor
-counters and Job Object accounting recorded other CPU activity for every case.
-The maximum estimate was 18.9% of one logical CPU.
-Fresh-process peak RSS is unavailable on this profile.
+The MSI GS73 Stealth 8RE has an Intel Core i7-8750H and
+31.2 GiB of visible RAM. The comparison ran on
+Ubuntu 24.04.5 LTS with kernel 7.0.0-43-generic and Cooler Boost enabled.
+It used CPython 3.12.3, NumPy 2.5.5 and a native
+wheel built with Rust 1.99.1. Both backends used logical CPU
+4 with sibling 10, with the numerical libraries set to
+one thread. Linux CPU counters and reaped process CPU time estimate
+that other activity on the physical core reached 0.7% of one logical CPU.
 
 Each warm timing is the median of sums of resident per-recording calls.
-SHD and the standard synthetic runs use seven repetitions. The JSON lists
-any synthetic cases repeated with 63 warm repetitions to reduce the effect
-of process startup on the load estimate. Use `--repetitions 63` for those
-rows. The speedup is the median of paired Python/Rust round-trip ratios.
+The SHD runs use seven repetitions and the synthetic runs use 63.
+The speedup is the median of paired Python/Rust round-trip ratios.
 The JSON contains paired quartiles and five independent fresh-interpreter
 samples per backend for a representative recording.
 
 | Input | Entropy | Timing precision | Hardware | Python encode / decode / round trip (ms) | Rust encode / decode / round trip (ms) | Paired round-trip speedup |
 |---|---|---:|---|---:|---:|---:|
-| SHD | auto | 1 | MSI Windows | 12336.323 / 15957.029 / 28292.968 | 1132.577 / 141.243 / 1256.182 | 22.47× |
-| SHD | auto | 5 | MSI Windows | 10403.909 / 14981.633 / 25415.590 | 1126.561 / 119.229 / 1227.359 | 20.72× |
-| SHD | huffman | 1 | MSI Windows | 13407.856 / 32025.600 / 45407.805 | 2210.082 / 2454.172 / 4609.466 | 9.84× |
-| SHD | huffman | 5 | MSI Windows | 9787.069 / 21453.639 / 31218.481 | 1983.691 / 1446.511 / 3430.168 | 9.11× |
-| SHD | varint | 1 | MSI Windows | 11962.783 / 15718.503 / 27645.068 | 1086.804 / 134.562 / 1207.790 | 22.90× |
-| SHD | varint | 5 | MSI Windows | 9970.879 / 14527.476 / 24521.733 | 1083.396 / 101.828 / 1177.143 | 20.79× |
-| Synthetic | auto | 1 | MSI Windows | 10.639 / 29.437 / 40.029 | 2.183 / 2.227 / 4.267 | 9.40× |
-| Synthetic | auto | 5 | MSI Windows | 6.211 / 11.898 / 17.999 | 1.499 / 0.733 / 2.137 | 8.45× |
-| Synthetic | huffman | 1 | MSI Windows | 11.726 / 36.058 / 47.347 | 2.386 / 3.096 / 5.403 | 8.74× |
-| Synthetic | huffman | 5 | MSI Windows | 6.716 / 17.140 / 23.700 | 1.784 / 1.337 / 3.040 | 7.77× |
-| Synthetic | varint | 1 | MSI Windows | 10.732 / 17.034 / 27.970 | 0.892 / 0.210 / 1.075 | 26.84× |
-| Synthetic | varint | 5 | MSI Windows | 6.747 / 11.072 / 17.823 | 0.887 / 0.092 / 0.945 | 18.86× |
+| SHD | auto | 1 | MSI Linux | 10220.362 / 12140.099 / 22356.057 | 1050.739 / 131.553 / 1144.901 | 19.52× |
+| SHD | auto | 5 | MSI Linux | 8381.491 / 11257.391 / 19631.060 | 1037.224 / 104.902 / 1113.786 | 17.62× |
+| SHD | huffman | 1 | MSI Linux | 11024.615 / 28200.691 / 39216.967 | 2106.083 / 2125.893 / 4169.352 | 9.41× |
+| SHD | huffman | 5 | MSI Linux | 8061.115 / 18951.821 / 27019.514 | 1922.061 / 1286.272 / 3166.420 | 8.54× |
+| SHD | varint | 1 | MSI Linux | 10460.146 / 12236.465 / 22709.273 | 1054.343 / 132.523 / 1145.663 | 19.82× |
+| SHD | varint | 5 | MSI Linux | 8435.480 / 11353.217 / 19782.563 | 1037.826 / 104.001 / 1111.067 | 17.78× |
+| Synthetic | auto | 1 | MSI Linux | 8.433 / 25.607 / 34.085 | 1.978 / 1.925 / 3.868 | 8.82× |
+| Synthetic | auto | 5 | MSI Linux | 5.031 / 10.043 / 15.133 | 1.414 / 0.604 / 2.006 | 7.51× |
+| Synthetic | huffman | 1 | MSI Linux | 9.471 / 32.713 / 42.207 | 2.295 / 2.701 / 4.982 | 8.47× |
+| Synthetic | huffman | 5 | MSI Linux | 5.361 / 15.334 / 20.603 | 1.673 / 1.168 / 2.833 | 7.29× |
+| Synthetic | varint | 1 | MSI Linux | 9.098 / 13.337 / 22.419 | 0.818 / 0.151 / 0.942 | 23.82× |
+| Synthetic | varint | 5 | MSI Linux | 5.874 / 8.492 / 14.379 | 0.839 / 0.086 / 0.902 | 15.92× |
 
 Synthetic inputs cover sparse, dense and bursting rasters. The recorded
 cohort uses all 2,264 Spiking Heidelberg Digits test recordings from Cramer,

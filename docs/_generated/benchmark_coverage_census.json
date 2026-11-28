@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 26,
-    "outdated": 129,
+    "current": 27,
+    "outdated": 128,
     "reviewed": 0,
     "unbound": 175
   },
@@ -2447,6 +2447,7 @@
     {
       "changed": [
         "Cargo.lock",
+        "benchmarks/bench_isi_codec.py",
         "engine/Cargo.toml"
       ],
       "currency": "outdated",
@@ -2614,6 +2615,7 @@
     {
       "changed": [
         "Cargo.lock",
+        "benchmarks/bench_isi_codec.py",
         "engine/Cargo.toml",
         "engine/src/codecs/isi/huffman.rs",
         "engine/src/codecs/mod.rs",
@@ -2744,17 +2746,7 @@
       "name": "installed_codec_backends.json"
     },
     {
-      "changed": [
-        "Cargo.lock",
-        "engine/Cargo.toml",
-        "engine/src/codecs/isi/huffman.rs",
-        "engine/src/codecs/mod.rs",
-        "src/sc_neurocore/spike_codec/catalogue.py",
-        "src/sc_neurocore/spike_codec/codec.py",
-        "src/sc_neurocore/spike_codec/entropy.py",
-        "src/sc_neurocore/spike_codec/waveform_codec.py"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "isi_codec_backends.json"
     },
     {
@@ -3094,6 +3086,7 @@
     {
       "changed": [
         "Cargo.lock",
+        "benchmarks/bench_isi_codec.py",
         "bridge/sc_neurocore_engine/__init__.py",
         "engine/Cargo.toml",
         "engine/src/codecs/isi/huffman.rs",
@@ -3109,6 +3102,7 @@
     {
       "changed": [
         "Cargo.lock",
+        "benchmarks/bench_isi_codec.py",
         "engine/Cargo.toml"
       ],
       "currency": "outdated",
@@ -3139,6 +3133,7 @@
     {
       "changed": [
         "Cargo.lock",
+        "benchmarks/bench_isi_codec.py",
         "engine/Cargo.toml",
         "src/sc_neurocore/spike_codec/waveform_stream.py"
       ],

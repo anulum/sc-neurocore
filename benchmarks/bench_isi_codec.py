@@ -214,7 +214,7 @@ def main() -> None:
         )
 
     report = {
-        "schema_version": 2,
+        "schema_version": 3,
         "started_utc": started,
         "finished_utc": datetime.now(UTC).isoformat(),
         "platform": platform.platform(),
@@ -231,7 +231,7 @@ def main() -> None:
         },
         "dataset": "synthetic" if args.shd is None else "Spiking Heidelberg Digits",
         "dataset_sha256": None if args.shd is None else _hash(args.shd),
-        "rasterization": "int8 binary, 700 channels and floor(seconds * 1000)"
+        "rasterisation": "int8 binary, 700 channels and floor(seconds * 1000)"
         if args.shd
         else None,
         "synthetic_seed": _SEED if args.shd is None else None,

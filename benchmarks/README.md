@@ -243,6 +243,9 @@ the whole cohort. Compare runs on the same physical core and record
 competing work on that core and its SMT sibling.
 The [recorded comparisons](results/isi_codec_backends.json) report
 Python and Rust timings with the hardware specified for every case.
+Raw reports use schema version 3 and record the sample-grid conversion under
+`rasterisation`. The value is null for synthetic input. The combined
+comparison uses the same spelling for the recorded cohort.
 
 ```sh
 python benchmarks/bench_isi_codec.py --entropy auto --output isi-synthetic.json
