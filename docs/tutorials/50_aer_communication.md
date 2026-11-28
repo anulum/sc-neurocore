@@ -94,6 +94,10 @@ active. The socket receive queue is finite. The adapter accepts
 reordering within the expected sequence window and reports loss on timeout.
 It refuses malformed or duplicate datagrams and does not retransmit them.
 The verified round trip uses software on localhost.
+The adapter checks the declared rows × channels before allocating a
+raster. The default admits up to 67,108,864 int8 cells. Pass
+`max_raster_cells` with the same application budget on both sides to
+enforce a smaller limit, or choose an explicit larger admitted window.
 
 ## Packet Format
 

@@ -102,6 +102,60 @@ fields and packet streams are written to temporary files beside the
 destination. A failed encode, decode or integrity check leaves a previously
 published destination intact.
 
+## Encode spikes from a simulation
+
+Attach a `SpikeMonitor` before the first run for a complete capture.
+Export the observed window directly from the network using a lossless
+raster codec. This example captures the full window of a driven population
+through two consecutive runs.
+
+```python
+from pathlib import Path
+
+from sc_neurocore.network import Network, Population, SpikeMonitor, StepCurrent
+from sc_neurocore.network.spike_recording import export_spike_recording
+from sc_neurocore.network.spike_recording_descriptor import verify_simulation_recording
+from sc_neurocore.neurons.equation_builder import EquationNeuron
+
+population = Population(
+    EquationNeuron,
+    4,
+    params={
+        "equations": {"v": "v + I"},
+        "dt": 1.0,
+        "method": "map",
+        "state": {"v": 0.0},
+        "threshold": "v >= 2.0",
+        "reset": {"v": "0.0"},
+    },
+)
+stimulus = StepCurrent(onset=2, offset=22, amplitude=1.0)
+stimulus.target = population
+monitor = SpikeMonitor(population)
+network = Network(population, stimulus, monitor, seed=184)
+network.run(0.023, dt=0.001, backend="python")
+network.run(0.038, dt=0.001, backend="python")
+
+descriptor = Path("simulation.json")
+export_spike_recording(network, monitor, descriptor, frame_rows=17)
+recording = verify_simulation_recording(descriptor)
+print(recording.codec_path)
+```
+
+Use the printed file path with `sc-neurocore codec verify` or
+`sc-neurocore codec decode`. A decoded raster has shape `(61, 4)` and
+retains the quiet tail. The file keeps the integer 1,000 Hz sampling rate.
+The JSON descriptor also keeps the exact represented step duration, the
+absolute half-open capture interval and the network seed. Copy both
+files together. The digest-named codec file can be shared by descriptors
+whose binary content matches.
+
+A late monitor requires `allow_partial=True`; its first decoded row
+then represents the descriptor's `start_step`. A complete window may
+have zero events. Under MPI, export on the aggregate rank. Pass
+`overwrite=True` to replace a descriptor after the new codec file is
+complete. Older codec files remain available to their other descriptors.
+
 ## Bound memory and select codec options
 
 The input reader maps NPY and streams WAV and CSV. A codec frame holds at

@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5280
+expected_file_count = 5285
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -21160,3 +21160,22 @@ rationale = "Document and verify numerical boundaries, physical accounting or bo
 [[file]]
 path = "tests/test_bipolar_streaming.py"
 rationale = "Document and verify numerical boundaries, physical accounting or bounded-memory scientific computation."
+[[file]]
+path = "src/sc_neurocore/network/_spike_capture.py"
+rationale = "Record the source interval and event slice for a completed simulation capture."
+
+[[file]]
+path = "src/sc_neurocore/network/spike_recording.py"
+rationale = "Export verified simulation spike rasters over the public codec backends."
+
+[[file]]
+path = "src/sc_neurocore/network/spike_recording_descriptor.py"
+rationale = "Verify simulation provenance and the complete content-addressed codec file."
+
+[[file]]
+path = "tests/test_network_spike_recording.py"
+rationale = "Exercise simulation recording, provenance refusal and decoding across backends."
+
+[[file]]
+path = "benchmarks/bench_simulation_spike_recording.py"
+rationale = "Measure publication, descriptor verification and end-to-end simulation spike decode."

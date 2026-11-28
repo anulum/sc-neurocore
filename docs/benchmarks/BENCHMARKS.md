@@ -1122,13 +1122,13 @@ recreates the per-packet measurements.
 
 ## Address-event packets and localhost UDP
 
-Measured on 2026-11-20 UTC on a ProLiant ML350p Gen8 with two
-Intel Xeon E5-2640 processors, 251.9 GiB of visible memory and Linux
-6.8.0-149-generic. Both implementations ran on logical CPU 9 with
-SMT sibling 21, one numerical thread and the schedutil governor.
-Other CPU activity reached an estimated 0.2% of one logical CPU on
-that physical core. The release wheels used Rust 1.98.1, CPython
-3.12.3 and NumPy 2.5.5.
+Measured on 2026-11-27 UTC on an MSI GS73 Stealth 8RE with an Intel
+Core i7-8750H, 31.2 GiB of visible memory and Linux 7.0.0-43-generic.
+Both implementations ran on logical CPU 3 with SMT sibling 9, one numerical
+thread, the powersave governor, and Cooler Boost enabled. Other CPU
+activity reached an estimated 0.56% of one logical CPU on that physical core.
+The native wheel was built with Rust 1.99.1. The runs used CPython 3.12.3
+and NumPy 2.5.5.
 
 The complete packet comparison uses six deterministic rasters and
 Spiking Heidelberg Digits test recording 0. The recording has 731
@@ -1142,20 +1142,20 @@ nine alternating, resident calls after two warmups.
 
 | Input | Escape bits | Format | Packet (B) | Python round trip (ms) | Rust round trip (ms) | Paired Python / Rust |
 |---|---:|---|---:|---:|---:|---:|
-| Sparse short | 8 | AERX | 23 | 0.098 | 0.011 | 9.00× |
-| Sparse long | 8 | AERX | 12542 | 17.599 | 1.263 | 13.94× |
-| Dense | 8 | AERX | 59141 | 69.354 | 1.003 | 69.11× |
-| Correlated bursts | 8 | AERX | 9092 | 10.900 | 0.237 | 46.05× |
-| Inverted dense | 8 | AERI | 39548 | 45.827 | 0.739 | 61.95× |
-| Long timestamp gap | 8 | AERX | 794 | 1.821 | 0.606 | 3.00× |
-| Sparse short | 16 | AERX | 23 | 0.098 | 0.011 | 8.89× |
-| Sparse long | 16 | AERX | 12542 | 17.130 | 1.276 | 13.39× |
-| Dense | 16 | AERX | 59141 | 66.868 | 1.003 | 66.72× |
-| Correlated bursts | 16 | AERX | 9092 | 10.696 | 0.236 | 45.62× |
-| Inverted dense | 16 | AERI | 39548 | 45.292 | 0.737 | 61.72× |
-| Long timestamp gap | 16 | AERX | 26 | 1.522 | 0.602 | 2.53× |
-| SHD recording 0 | 8 | AERX | 45109 | 41.869 | 1.482 | 28.26× |
-| SHD recording 0 | 16 | AERX | 45109 | 42.055 | 1.486 | 28.34× |
+| Sparse short | 8 | AERX | 23 | 0.039 | 0.005 | 9.04× |
+| Sparse long | 8 | AERX | 12542 | 9.093 | 0.720 | 12.61× |
+| Dense | 8 | AERX | 59141 | 34.699 | 0.741 | 46.77× |
+| Correlated bursts | 8 | AERX | 9092 | 5.525 | 0.143 | 39.18× |
+| Inverted dense | 8 | AERI | 39548 | 23.552 | 0.529 | 44.10× |
+| Long timestamp gap | 8 | AERX | 794 | 1.093 | 0.382 | 2.87× |
+| Sparse short | 16 | AERX | 23 | 0.037 | 0.005 | 7.97× |
+| Sparse long | 16 | AERX | 12542 | 8.951 | 0.705 | 12.69× |
+| Dense | 16 | AERX | 59141 | 34.657 | 0.726 | 47.58× |
+| Correlated bursts | 16 | AERX | 9092 | 5.572 | 0.143 | 39.75× |
+| Inverted dense | 16 | AERI | 39548 | 22.930 | 0.518 | 44.40× |
+| Long timestamp gap | 16 | AERX | 26 | 0.915 | 0.373 | 2.45× |
+| SHD recording 0 | 8 | AERX | 45109 | 21.827 | 0.914 | 23.58× |
+| SHD recording 0 | 16 | AERX | 45109 | 21.695 | 0.916 | 23.55× |
 
 ### Localhost UDP
 
@@ -1169,20 +1169,20 @@ headers and event fields. The artifact lists each region's shape and hash.
 
 | Input | Escape bits | Raw events | Raw UDP (µs) | Adapter events | Adapter datagrams | Adapter payload (B) | Python adapter (µs) | Rust adapter (µs) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Sparse short | 8 | 2 | 51.30 | 2 | 1 | 24 | 236.91 | 143.97 |
-| Sparse long | 8 | 16 | 63.03 | 16 | 1 | 136 | 434.00 | 284.93 |
-| Dense | 8 | 186 | 197.45 | 420 | 3 | 3384 | 2643.55 | 1164.68 |
-| Correlated bursts | 8 | 82 | 116.63 | 82 | 1 | 664 | 762.07 | 395.55 |
-| Inverted dense | 8 | 186 | 199.21 | 1178 | 7 | 9480 | 3759.53 | 2697.95 |
-| Long timestamp gap | 8 | 1 | 49.63 | 1 | 1 | 16 | 356.49 | 274.79 |
-| Sparse short | 16 | 2 | 50.38 | 2 | 1 | 24 | 229.00 | 142.04 |
-| Sparse long | 16 | 16 | 62.79 | 16 | 1 | 136 | 429.89 | 279.86 |
-| Dense | 16 | 186 | 197.46 | 420 | 3 | 3384 | 2619.18 | 1162.64 |
-| Correlated bursts | 16 | 82 | 116.75 | 82 | 1 | 664 | 748.28 | 390.85 |
-| Inverted dense | 16 | 186 | 198.98 | 1178 | 7 | 9480 | 3749.54 | 2693.67 |
-| Long timestamp gap | 16 | 1 | 49.37 | 1 | 1 | 16 | 352.79 | 277.91 |
-| SHD recording 0 | 8 | 3 | 51.96 | 3 | 1 | 32 | 244.50 | 142.43 |
-| SHD recording 0 | 16 | 3 | 51.95 | 3 | 1 | 32 | 253.50 | 142.07 |
+| Sparse short | 8 | 2 | 21.56 | 2 | 1 | 24 | 99.95 | 61.55 |
+| Sparse long | 8 | 16 | 28.54 | 16 | 1 | 136 | 182.21 | 114.59 |
+| Dense | 8 | 186 | 107.30 | 420 | 3 | 3384 | 1334.33 | 591.00 |
+| Correlated bursts | 8 | 82 | 60.16 | 82 | 1 | 664 | 359.77 | 184.04 |
+| Inverted dense | 8 | 186 | 107.43 | 1178 | 7 | 9480 | 1944.59 | 1411.12 |
+| Long timestamp gap | 8 | 1 | 20.68 | 1 | 1 | 16 | 138.85 | 104.53 |
+| Sparse short | 16 | 2 | 21.21 | 2 | 1 | 24 | 101.54 | 61.24 |
+| Sparse long | 16 | 16 | 29.31 | 16 | 1 | 136 | 214.46 | 146.96 |
+| Dense | 16 | 186 | 106.55 | 420 | 3 | 3384 | 1329.71 | 584.13 |
+| Correlated bursts | 16 | 82 | 59.38 | 82 | 1 | 664 | 356.96 | 183.23 |
+| Inverted dense | 16 | 186 | 105.36 | 1178 | 7 | 9480 | 1987.77 | 1445.30 |
+| Long timestamp gap | 16 | 1 | 20.52 | 1 | 1 | 16 | 139.35 | 104.52 |
+| SHD recording 0 | 8 | 3 | 21.89 | 3 | 1 | 32 | 109.47 | 62.58 |
+| SHD recording 0 | 16 | 3 | 21.27 | 3 | 1 | 32 | 110.25 | 61.51 |
 
 The artifact retains the full encode and decode timings, fresh-process
 latency and peak RSS, packet hashes and the measured process receipts.
@@ -1442,30 +1442,30 @@ decoded array digests matched in every comparison.
 
 The Linux x86-64 host was an MSI GS73 Stealth 8RE with an Intel Core i7-8750H,
 kernel 7.0.0-43, CPython 3.12.3 and NumPy 2.5.5. Both backends ran on logical
-CPU 11 with one BLAS, OpenMP and Rayon thread and Cooler Boost enabled.
+CPU 4 with one BLAS, OpenMP and Rayon thread and Cooler Boost enabled.
 The timed sections cover the codec calls. File reads, hashing and output
 publication are outside the measurement.
 
 | Codec family | Variant | Python encode / decode (ms) | Rust encode / decode (ms) | Payload bytes |
 | --- | --- | ---: | ---: | ---: |
-| `aer` | `lossless` | 0.136 / 0.260 | 0.024 / 0.007 | 563 |
-| `delta` | `lossless` | 0.246 / 0.337 | 0.054 / 0.035 | 277 |
-| `delta` | `lossy` | 0.243 / 0.344 | 0.055 / 0.036 | 277 |
-| `isi` | `lossless` | 0.122 / 0.133 | 0.034 / 0.014 | 121 |
-| `isi` | `lossy` | 0.126 / 0.141 | 0.034 / 0.015 | 121 |
-| `lossless_stream` | `lossless` | 3,034.939 / 2,877.182 | 14.152 / 13.169 | 167,436 |
-| `predictive` | `ema` | 5.432 / 5.808 | 0.176 / 0.038 | 141 |
-| `predictive` | `lfsr` | 6.767 / 6.072 | 0.097 / 0.033 | 129 |
-| `predictive` | `context` | 2.864 / 2.699 | 0.139 / 0.079 | 126 |
-| `predictive` | `world_model` | 26.443 / 24.844 | 21.378 / 19.415 | 136 |
-| `spike_events` | `bin` | 400.798 / 4.019 | 2.700 / 0.124 | 347 |
-| `spike_events` | `sample` | 403.301 / 4.019 | 2.687 / 0.145 | 347 |
-| `streaming` | `lossless` | 0.601 / 2.333 | 0.037 / 0.011 | 678 |
-| `waveform` | `full` | 63.341 / 7.598 | 3.352 / 0.837 | 9,588 |
-| `waveform` | `waveform` | 36.766 / 1.095 | 2.218 / 0.508 | 792 |
-| `waveform` | `spike` | 36.693 / 0.483 | 1.518 / 0.244 | 576 |
-| `waveform` | `lossless` | 3,216.116 / 3,056.437 | 26.198 / 21.743 | 175,927 |
-| `waveform` | `lossless_rice` | 245.532 / 20.171 | 32.392 / 5.523 | 186,179 |
+| `aer` | `lossless` | 0.137 / 0.259 | 0.025 / 0.007 | 563 |
+| `delta` | `lossless` | 0.266 / 0.345 | 0.058 / 0.036 | 277 |
+| `delta` | `lossy` | 0.250 / 0.351 | 0.058 / 0.037 | 277 |
+| `isi` | `lossless` | 0.125 / 0.135 | 0.036 / 0.014 | 121 |
+| `isi` | `lossy` | 0.130 / 0.137 | 0.036 / 0.015 | 121 |
+| `lossless_stream` | `lossless` | 3,071.935 / 2,962.357 | 13.509 / 12.538 | 167,436 |
+| `predictive` | `ema` | 4.527 / 3.708 | 0.089 / 0.029 | 141 |
+| `predictive` | `lfsr` | 6.778 / 6.127 | 0.095 / 0.033 | 129 |
+| `predictive` | `context` | 2.920 / 2.715 | 0.141 / 0.079 | 126 |
+| `predictive` | `world_model` | 27.737 / 25.670 | 21.456 / 19.949 | 136 |
+| `spike_events` | `bin` | 417.424 / 3.992 | 2.777 / 0.125 | 347 |
+| `spike_events` | `sample` | 415.616 / 4.129 | 2.682 / 0.148 | 347 |
+| `streaming` | `lossless` | 0.585 / 2.161 | 0.037 / 0.011 | 678 |
+| `waveform` | `full` | 65.330 / 7.472 | 3.907 / 0.733 | 9,588 |
+| `waveform` | `waveform` | 37.547 / 1.123 | 2.494 / 0.418 | 792 |
+| `waveform` | `spike` | 36.356 / 0.491 | 1.633 / 0.246 | 576 |
+| `waveform` | `lossless` | 3,269.643 / 3,087.664 | 20.490 / 16.533 | 175,927 |
+| `waveform` | `lossless_rice` | 258.052 / 19.171 | 31.912 / 5.222 | 186,179 |
 
 The ten raster variants were also measured with the equivalent legacy BCI
 RLE input. Packet and decoded digests matched those from the NumPy input.
@@ -1480,6 +1480,34 @@ for the CLI setup.
 [Raw command-line benchmark results](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/codec_cli_backends.json)
 retain the per-run times, input and output digests, wheel and source hashes,
 hardware settings and the Rust acceleration scope used for each case.
+
+## Simulation spike recording
+
+On the same MSI host, a seeded network produced 10,097 events in an
+8,193-row, 32-channel raster with a quiet tail. Each backend exported the
+lossless streaming recording in 101-row frames, verified its descriptor
+and decoded the file to NPY. The five alternating repeats per backend
+include file writes, hashing and descriptor verification. Packet and
+decoded array digests matched.
+
+| Operation | Python median (ms) | Rust median (ms) |
+| --- | ---: | ---: |
+| Export and publish | 22.101 | 15.906 |
+| Verify descriptor and file | 0.411 | 0.350 |
+| Decode and write NPY | 29.597 | 7.514 |
+| Complete workflow | 52.063 | 23.900 |
+
+The raw command-line benchmark results include the timed operations, the
+matching wheel hashes and hardware settings. Run the same seeded workload
+with both packages installed.
+
+```sh
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 RAYON_NUM_THREADS=1
+taskset -c 4 python benchmarks/bench_simulation_spike_recording.py --output simulation-timing.json
+```
+
+Choose an available logical CPU and a work volume with enough free space
+for the temporary files. The benchmark reports the actual affinity.
 
 ## Recorded spike-event streams
 

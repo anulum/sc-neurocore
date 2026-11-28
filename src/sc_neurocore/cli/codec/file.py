@@ -148,9 +148,11 @@ def write_codec_file(stream: BinaryIO, header: CodecFileHeader, packets: Iterabl
 
 
 @contextmanager
-def atomic_codec_output(path: Path, source: Path, overwrite: bool) -> Iterator[Path]:
+def atomic_codec_output(path: Path, source: Path | None, overwrite: bool) -> Iterator[Path]:
     """Stage a complete sibling file and publish atomically after successful work."""
-    if path.resolve() == source.resolve() or (path.exists() and source.samefile(path)):
+    if source is not None and (
+        path.resolve() == source.resolve() or (path.exists() and source.samefile(path))
+    ):
         raise ValueError("input and output refer to the same file")
     if not overwrite and (path.exists() or path.is_symlink()):
         raise FileExistsError(f"output already exists: {path}")

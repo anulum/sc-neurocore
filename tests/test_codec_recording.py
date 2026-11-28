@@ -15,7 +15,13 @@ import numpy as np
 import pytest
 
 from sc_neurocore.cli import main
-from sc_neurocore.cli.codec.recording import RecordingOptions, decode_recording, encode_recording
+from sc_neurocore.cli.codec.file import CodecFileHeader
+from sc_neurocore.cli.codec.recording import (
+    RecordingOptions,
+    decode_recording,
+    encode_recording,
+    encode_recording_windows,
+)
 from sc_neurocore.cli.codec.samples import Samples
 from tools.installed_codec_cases import acquisition
 
@@ -96,3 +102,47 @@ def test_recording_cancellation_keeps_the_previous_destination(
         exported.name,
         packet.name,
     ]
+
+
+def test_sample_window_writer_checks_geometry_and_byte_budget(tmp_path: Path) -> None:
+    """Admit precisely fitting windows and preserve an existing file on failure."""
+    header = CodecFileHeader("streaming", "lossless", 4, 2, 4, 1000, {})
+    target = tmp_path / "recording.sc-codec"
+    samples = np.array([[1, 0], [0, 1], [1, 1], [0, 0]], dtype=np.int8)
+    initial = encode_recording_windows(target, header, [samples], backend="python")
+    original = target.read_bytes()
+    accepted = encode_recording_windows(
+        target,
+        header,
+        [samples],
+        backend="python",
+        overwrite=True,
+        max_output_bytes=initial.size_bytes,
+    )
+    assert accepted == initial
+    with pytest.raises(ValueError, match="declared geometry"):
+        encode_recording_windows(target, header, [samples[:-1]], overwrite=True)
+    with pytest.raises(ValueError, match="configured size limit"):
+        encode_recording_windows(
+            target,
+            header,
+            [samples],
+            backend="python",
+            overwrite=True,
+            max_output_bytes=initial.size_bytes - 1,
+        )
+    assert target.read_bytes() == original
+
+
+def test_recording_rejects_a_hard_link_to_the_source(tmp_path: Path) -> None:
+    """Refuse an aliased destination before touching the input acquisition file."""
+    source = tmp_path / "source.npy"
+    np.save(source, np.ones((4, 2), dtype=np.int8), allow_pickle=False)
+    output = tmp_path / "recording.sc-codec"
+    output.hardlink_to(source)
+    original = source.read_bytes()
+    with pytest.raises(ValueError, match="input and output refer to the same file"):
+        encode_recording(
+            source, output, RecordingOptions("streaming"), backend="python", overwrite=True
+        )
+    assert source.read_bytes() == original == output.read_bytes()

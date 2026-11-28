@@ -22,6 +22,16 @@ from sc_neurocore.spike_codec.aer_packet import _Packet
 from .aer_udp import MAX_EVENTS_PER_PACKET, AEREvent, AERReceiver, AERSender
 
 
+DEFAULT_MAX_RASTER_CELLS = 1 << 26
+
+
+def _bound_raster(rows: int, channels: int, limit: int) -> None:
+    if type(limit) is not int or limit < 1:
+        raise ValueError("AER raster cell limit must be a positive integer")
+    if rows * channels > limit:
+        raise ValueError("AER transfer exceeds the configured raster cell limit")
+
+
 def _clock(rows: int, origin: int, stride: int) -> tuple[int, int]:
     start, step = index(origin), index(stride)
     if start < 0 or step < 1 or start + max(rows - 1, 0) * step > 0xFFFFFFFF:
@@ -75,6 +85,7 @@ def send_aer_packet(
     timestamp_origin: int = 0,
     ticks_per_sample: int = 1,
     announce: Callable[[AERTransfer], None] | None = None,
+    max_raster_cells: int = DEFAULT_MAX_RASTER_CELLS,
 ) -> AERTransfer:
     """Send the active positions from an AERX or AERI packet over the real UDP sender.
 
@@ -91,6 +102,9 @@ def send_aer_packet(
     announce : callable or None
         Optional application callback to publish the transfer descriptor
         before the first data datagram is sent.
+    max_raster_cells : int
+        Maximum raster cells admitted before decompression. The default
+        bounds the materialised int8 raster at 64 MiB.
 
     Returns
     -------
@@ -103,6 +117,7 @@ def send_aer_packet(
     one datagram of events. A socket error may follow partial UDP delivery.
     """
     header = _Packet.parse(packet)
+    _bound_raster(header.rows, header.channels, max_raster_cells)
     if header.channels > 0x10000:
         raise ValueError("AER transfer dimensions exceed UDP field widths")
     start, step = _clock(header.rows, timestamp_origin, ticks_per_sample)
@@ -129,7 +144,11 @@ def send_aer_packet(
 
 
 def receive_aer_packet(
-    receiver: AERReceiver, transfer: AERTransfer, *, codec: AERSpikeCodec | None = None
+    receiver: AERReceiver,
+    transfer: AERTransfer,
+    *,
+    codec: AERSpikeCodec | None = None,
+    max_raster_cells: int = DEFAULT_MAX_RASTER_CELLS,
 ) -> ReceivedAERPacket:
     """Receive a complete described UDP batch and encode its binary raster.
 
@@ -141,6 +160,8 @@ def receive_aer_packet(
         Shape, clock and sequence window supplied by the controlling application.
     codec : AERSpikeCodec or None
         Encoder to use. Match the sending codec settings for the same wire bytes.
+    max_raster_cells : int
+        Maximum raster cells admitted before allocating the receive buffer.
 
     Returns
     -------
@@ -162,6 +183,7 @@ def receive_aer_packet(
     Repeated occurrences of the same spike remain one binary position.
     """
     rows, channels = index(transfer.rows), index(transfer.channels)
+    _bound_raster(rows, channels, max_raster_cells)
     total, first = index(transfer.packet_count), index(transfer.first_sequence)
     origin, stride = _clock(rows, transfer.timestamp_origin, transfer.ticks_per_sample)
     selected = codec if codec is not None else AERSpikeCodec()

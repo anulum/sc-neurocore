@@ -10,7 +10,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 import hashlib
@@ -163,6 +163,64 @@ def encode_recording(
     EncodedRecording
         Metadata and content digest of the published file.
     """
+    with open_recording_source(source, options) as samples:
+        header = recording_header(source, samples, options)
+        return encode_recording_windows(
+            destination,
+            header,
+            samples.windows(header.frame_sizes()),
+            source=source,
+            backend=backend,
+            overwrite=overwrite,
+            progress=progress,
+            max_output_bytes=max_output_bytes,
+        )
+
+
+def encode_recording_windows(
+    destination: Path,
+    header: CodecFileHeader,
+    windows: Iterable[Samples],
+    *,
+    source: Path | None = None,
+    backend: str = "auto",
+    overwrite: bool = False,
+    progress: Progress | None = None,
+    max_output_bytes: int | None = None,
+) -> EncodedRecording:
+    """Encode a sequence of bounded sample windows as one recording.
+
+    Parameters
+    ----------
+    destination
+        File in which to publish the complete recording.
+    header
+        Codec and expected geometry, including the final window size.
+    windows
+        Consecutive sample windows in the exact order and sizes declared by
+        the header. A shape or count mismatch aborts publication.
+    source
+        Optional on-disk input, for refusing input/output aliasing.
+    backend
+        Backend selector forwarded to the declared codec.
+    overwrite
+        Replace an existing destination atomically after successful encoding.
+    progress
+        Optional callback called after encoding each window. Raising leaves
+        the previous destination intact.
+    max_output_bytes
+        Optional positive bound on the completed file size.
+
+    Returns
+    -------
+    EncodedRecording
+        Published framing metadata, digest and effective backend.
+
+    Raises
+    ------
+    ValueError
+        The dimensions, codec options or a window violate the file contract.
+    """
     from .routes import make_file_encoder
 
     if max_output_bytes is not None and (
@@ -170,32 +228,32 @@ def encode_recording(
     ):
         raise ValueError("recording output limit must be a positive integer")
     packet_overhead = _LENGTH.size + hashlib.sha256().digest_size
-    with open_recording_source(source, options) as samples:
-        header = recording_header(source, samples, options)
-        encoder = make_file_encoder(header, backend)
+    encoder = make_file_encoder(header, backend)
 
-        def packets() -> Iterator[bytes]:
-            processed = 0
-            for window in samples.windows(header.frame_sizes()):
-                packet = encoder.encode(window)
-                if (
-                    max_output_bytes is not None
-                    and stream.tell() + len(packet) + packet_overhead > max_output_bytes
-                ):
-                    raise ValueError("encoded recording exceeds its configured size limit")
-                processed += window.shape[0]
-                if progress is not None:
-                    progress(processed, header.rows)
-                yield packet
-
-        with (
-            atomic_codec_output(destination, source, overwrite) as pending,
-            pending.open("xb") as stream,
-        ):
-            digest = write_codec_file(stream, header, packets())
-            size = stream.tell()
-            if max_output_bytes is not None and size > max_output_bytes:
+    def packets() -> Iterator[bytes]:
+        processed = 0
+        for rows, window in zip(header.frame_sizes(), windows, strict=True):
+            if window.shape != (rows, header.channels):
+                raise ValueError("recording window does not match the declared geometry")
+            packet = encoder.encode(window)
+            if (
+                max_output_bytes is not None
+                and stream.tell() + len(packet) + packet_overhead > max_output_bytes
+            ):
                 raise ValueError("encoded recording exceeds its configured size limit")
+            processed += rows
+            if progress is not None:
+                progress(processed, header.rows)
+            yield packet
+
+    with (
+        atomic_codec_output(destination, source, overwrite) as pending,
+        pending.open("xb") as stream,
+    ):
+        digest = write_codec_file(stream, header, packets())
+        size = stream.tell()
+        if max_output_bytes is not None and size > max_output_bytes:
+            raise ValueError("encoded recording exceeds its configured size limit")
     return EncodedRecording(header, encoder.backend, encoder.native_scope, size, digest)
 
 

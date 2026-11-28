@@ -156,3 +156,31 @@ def test_udp_reports_loss_and_rejects_mixed_senders() -> None:
         foreign.sendto(_raw(1, ((0, 1, 0),)), target)
         with pytest.raises(ValueError, match="different sources"):
             receive_aer_packet(receiver, transfer)
+
+
+def test_udp_refuses_an_over_budget_raster_before_send_or_receive() -> None:
+    """Reject a valid packet shape beyond the caller's budget without using its sockets."""
+    codec = AERSpikeCodec(backend="python")
+    raster = np.ones((4, 3), dtype=np.int8)
+    packet, _ = codec.compress(raster)
+    with (
+        closing(AERReceiver(port=0, timeout=1.0)) as receiver,
+        closing(AERSender(port=receiver.bound_port)) as sender,
+    ):
+        with pytest.raises(ValueError, match="raster cell limit"):
+            send_aer_packet(sender, packet, codec=codec, max_raster_cells=11)
+        assert sender.next_sequence == 0
+        with pytest.raises(ValueError, match="raster cell limit"):
+            receive_aer_packet(receiver, AERTransfer(4, 3, 0, 1), codec=codec, max_raster_cells=11)
+        transfer = send_aer_packet(sender, packet, codec=codec, max_raster_cells=12)
+        received = receive_aer_packet(receiver, transfer, codec=codec, max_raster_cells=12)
+    assert received.packet == packet
+
+
+def test_udp_refuses_an_invalid_application_cell_limit() -> None:
+    """Require a meaningful cell budget before accepting complete transfer descriptors."""
+    with (
+        closing(AERReceiver(port=0, timeout=1.0)) as receiver,
+        pytest.raises(ValueError, match="must be a positive integer"),
+    ):
+        receive_aer_packet(receiver, AERTransfer(0, 0, 0, 0), max_raster_cells=0)

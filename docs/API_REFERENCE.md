@@ -8349,6 +8349,40 @@ Returns
 EncodedRecording
     Metadata and content digest of the published file.
 
+### Function `encode_recording_windows(destination, header, windows, *, source, backend, overwrite, progress, max_output_bytes)`
+Encode a sequence of bounded sample windows as one recording.
+
+Parameters
+----------
+destination
+    File in which to publish the complete recording.
+header
+    Codec and expected geometry, including the final window size.
+windows
+    Consecutive sample windows in the exact order and sizes declared by
+    the header. A shape or count mismatch aborts publication.
+source
+    Optional on-disk input, for refusing input/output aliasing.
+backend
+    Backend selector forwarded to the declared codec.
+overwrite
+    Replace an existing destination atomically after successful encoding.
+progress
+    Optional callback called after encoding each window. Raising leaves
+    the previous destination intact.
+max_output_bytes
+    Optional positive bound on the completed file size.
+
+Returns
+-------
+EncodedRecording
+    Published framing metadata, digest and effective backend.
+
+Raises
+------
+ValueError
+    The dimensions, codec options or a window violate the file contract.
+
 ### Function `decode_recording(source, destination, *, backend, field_name, overwrite, progress, preview)`
 Verify every packet and optionally export decoded fields atomically.
 
@@ -9130,7 +9164,7 @@ application before receiving the packet batch.
 Reconstructed raster packet and the number of reordered datagrams.
 
 
-### Function `send_aer_packet(sender, packet, *, codec, timestamp_origin, ticks_per_sample, announce)`
+### Function `send_aer_packet(sender, packet, *, codec, timestamp_origin, ticks_per_sample, announce, max_raster_cells)`
 Send the active positions from an AERX or AERI packet over the real UDP sender.
 
 Parameters
@@ -9146,6 +9180,9 @@ timestamp_origin, ticks_per_sample : int
 announce : callable or None
     Optional application callback to publish the transfer descriptor
     before the first data datagram is sent.
+max_raster_cells : int
+    Maximum raster cells admitted before decompression. The default
+    bounds the materialised int8 raster at 64 MiB.
 
 Returns
 -------
@@ -9157,7 +9194,7 @@ Notes
 Each UDP event carries a zero data field. The adapter buffers at most
 one datagram of events. A socket error may follow partial UDP delivery.
 
-### Function `receive_aer_packet(receiver, transfer, *, codec)`
+### Function `receive_aer_packet(receiver, transfer, *, codec, max_raster_cells)`
 Receive a complete described UDP batch and encode its binary raster.
 
 Parameters
@@ -9168,6 +9205,8 @@ transfer : AERTransfer
     Shape, clock and sequence window supplied by the controlling application.
 codec : AERSpikeCodec or None
     Encoder to use. Match the sending codec settings for the same wire bytes.
+max_raster_cells : int
+    Maximum raster cells admitted before allocating the receive buffer.
 
 Returns
 -------
@@ -30334,6 +30373,16 @@ materialising the full synapse graph.
 
 ---
 
+## Module `network._spike_capture`
+
+### Class `SpikeCapture`
+Describe one contiguous captured interval and its slice of monitor events.
+
+- **extend**(following)
+  - Include the next capture only when its whole source timeline is contiguous.
+
+---
+
 ## Module `network._torch_bridge`
 
 ### Class `NetworkTorchBridge`
@@ -30987,6 +31036,89 @@ Execute the frozen SC 2,560-cell network with deterministic receipts.
   - Advance one atomic midpoint-RK2 step and return complete event receipts.
 - **run**(duration_ms, \*, stimuli, statistics_window_ms)
   - Execute an integral number of steps and return bounded run evidence.
+
+---
+
+## Module `network.spike_recording`
+
+### Function `export_spike_recording(network, monitor, descriptor, *, codec, variant, frame_rows, backend, allow_partial, overwrite)`
+Export one contiguous, authoritative simulation spike window.
+
+Parameters
+----------
+network, monitor
+    Completed simulation and one of its registered population monitors.
+    Distributed simulations can export only on the aggregate rank.
+descriptor
+    Destination JSON file with a sibling content-addressed codec file.
+    The parent directory must already exist. Publish the descriptor last.
+codec, variant
+    A lossless binary raster family and optional variant.
+frame_rows
+    Maximum sample rows in each codec packet.
+backend
+    Codec implementation selector. Independent of the simulation backend.
+allow_partial
+    Export the explicit captured interval when monitoring began after
+    step zero or a single capture cannot describe earlier runs.
+overwrite
+    Replace the descriptor after the new codec file is complete. Existing
+    content-addressed codec files remain available to other readers.
+
+Returns
+-------
+SimulationSpikeRecording
+    Source clock, absolute interval, seed, shape and codec identity.
+
+Raises
+------
+ValueError
+    The capture is incomplete or incompatible with the selected codec.
+OSError
+    An output cannot be published. A descriptor cannot point to a
+    partially published codec file.
+
+---
+
+## Module `network.spike_recording_descriptor`
+
+### Class `SimulationSpikeRecording`
+Describe a complete simulation capture and its content-addressed codec file.
+
+The half-open interval uses absolute network step indices. Row zero of
+the codec file corresponds to start_step. step_seconds preserves the
+exact Python float used by the simulation. mpi_rank is zero for a
+distributed aggregate and None for a local capture.
+
+- **descriptor_bytes**()
+  - Serialise the bounded, versioned metadata without machine-local paths.
+
+### Function `integer_sample_rate(step_seconds)`
+Return an integral sample rate that reproduces the represented step duration.
+
+### Function `check_lossless_raster_header(header)`
+Reject incompatible and lossy parameters for an observed simulation.
+
+### Function `verify_simulation_recording(descriptor)`
+Verify metadata and complete framing before handing the file to a decoder.
+
+Parameters
+----------
+descriptor
+    JSON descriptor placed beside its content-addressed codec file.
+
+Returns
+-------
+SimulationSpikeRecording
+    Verified simulation interval, clock and codec file path.
+
+Raises
+------
+ValueError
+    The metadata, file length, digest, packet framing or declared
+    geometry is invalid or inconsistent.
+OSError
+    The descriptor or its codec file cannot be opened.
 
 ---
 

@@ -15,6 +15,7 @@ from typing import Any
 
 import numpy as np
 
+from ._spike_capture import SpikeCapture
 from .population import Population
 from .rust_dispatch import network_divergences, projection_divergences
 from .projection import Projection
@@ -75,6 +76,7 @@ class Network:
         # projections as a single longer run would.
         self._elapsed_steps = 0
         self._clock_dt: float | None = None
+        self._spike_captures: dict[SpikeMonitor, SpikeCapture] = {}
         self._last_spikes: dict[int, np.ndarray[Any, Any]] = {}
         for obj in objects:
             self.add(obj)
@@ -196,8 +198,11 @@ class Network:
                 "for another dt"
             )
         self._spike_gating = spike_gating
+        start_step = self._elapsed_steps
+        event_starts = {monitor: monitor.count for monitor in self.spike_monitors}
+        mpi_rank = None
         if backend == "mpi":
-            self._run_mpi(duration, dt)
+            mpi_rank = self._run_mpi(duration, dt)
         elif backend == "rust":
             self._raise_for_rust_incompatibilities()
             self._run_rust(duration, dt)
@@ -211,8 +216,33 @@ class Network:
         for sp_mon in self.spike_monitors:
             if id(sp_mon.population) in monitored_populations:
                 sp_mon.advance_to(self._elapsed_steps)
+        if self._elapsed_steps > start_step and mpi_rank in (None, 0):
+            for monitor, event_start in event_starts.items():
+                if id(monitor.population) in monitored_populations:
+                    self._remember_spike_capture(monitor, start_step, event_start, dt, mpi_rank)
 
-    def _run_mpi(self, duration: float, dt: float) -> None:
+    def _remember_spike_capture(
+        self,
+        monitor: SpikeMonitor,
+        start_step: int,
+        event_start: int,
+        dt: float,
+        mpi_rank: int | None,
+    ) -> None:
+        capture = SpikeCapture(
+            start_step,
+            self._elapsed_steps,
+            event_start,
+            monitor.count,
+            float(dt),
+            monitor.population.n,
+            self.seed,
+            mpi_rank,
+        )
+        previous = self._spike_captures.get(monitor)
+        self._spike_captures[monitor] = previous.extend(capture) if previous else capture
+
+    def _run_mpi(self, duration: float, dt: float) -> int | None:
         # MPIRunner does not honour spike_gating or fim_lambda; refuse
         # rather than silently producing wrong results.
         if self._spike_gating:
@@ -247,6 +277,7 @@ class Network:
         carried = {index[pid]: s for pid, s in self._last_spikes.items() if pid in index}
         final = runner.run(n_steps, dt, start_step=self._elapsed_steps, carried_spikes=carried)
         self._last_spikes = {id(self.populations[i]): s for i, s in final.items()}
+        return runner.rank if self.spike_monitors else None
 
     def _run_rust(self, duration: float, dt: float) -> None:
         self._raise_for_rust_incompatibilities()

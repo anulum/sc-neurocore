@@ -151,6 +151,12 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Added
 
+- Export simulation spikes from a network monitor with a verified, lossless
+  raster codec. The source descriptor keeps the observed step interval,
+  exact clock and network seed, and verifies the codec file before decoding.
+  Partial captures require explicit selection. The AER raster adapter
+  checks an application cell budget before allocating the transfer raster.
+
 - Standalone Studio can inspect and compress NumPy recordings, PCM16 WAV,
   sorted event CSV and legacy BCI RLE. Its Recordings panel shows the selected
   backend, timing, frame verification and a bounded preview. Operators can
