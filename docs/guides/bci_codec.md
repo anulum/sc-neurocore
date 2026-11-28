@@ -529,8 +529,8 @@ blocks do not establish a synthesised whole-codec implementation:
 
 The shared LFSR polynomial is x^16 + x^14 + x^13 + x^11 + 1.
 The [repository-wide formal source inventory](../tutorials/21_formal_verification.md)
-contains 92 SymbiYosys proof jobs and 591 formal statements
-(403 assert, 133 assume, 55 cover), counted from Git-tracked sources under
+contains 93 SymbiYosys proof jobs and 621 formal statements
+(427 assert, 135 assume, 59 cover), counted from Git-tracked sources under
 `hdl/formal` and the inline `FORMAL` properties in `hdl/sc_neurocore_top.v`.
 These source counts do not establish that every proof job has
 passed, end-to-end codec equivalence or a synthesised whole-codec implementation.

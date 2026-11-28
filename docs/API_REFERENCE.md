@@ -12057,6 +12057,10 @@ parameters : Mapping&#91;str, str&#93;
     Every module parameter as the harness instantiates it, as written.
 defaults : Mapping&#91;str, str&#93;
     The module's own parameter defaults, as written in its declaration.
+property_scope : str or None
+    Specific behaviour established by the harness, when documented.
+cosimulation_test : str or None
+    Emitted-RTL co-simulation retained alongside the formal job.
 
 
 ### Class `CosimEvidence`

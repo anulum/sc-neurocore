@@ -197,7 +197,9 @@ def test_a_real_dense_design_exports_a_verifying_packet(label: str, tmp_path: Pa
     assert (out / "design.sc").read_text(encoding="utf-8") == text
     assert (out / "design.sv").read_text(encoding="utf-8") == graph.emit_sv()
     assert read_json(out / "design.guarantees.json") == summarize_graph(graph)
-    assert "CO-SIMULATED ONLY" in (out / "design.guarantees.txt").read_text(encoding="utf-8")
+    assert "PROVEN AT OTHER PARAMETERS" in (out / "design.guarantees.txt").read_text(
+        encoding="utf-8"
+    )
     design = parse_dense_design(graph.to_text())
     assert read_json(out / "parameters.json") == design.to_parameters()
     reference = cosimulate(design, graph.emit_sv())
@@ -220,7 +222,7 @@ def test_a_real_dense_design_exports_a_verifying_packet(label: str, tmp_path: Pa
     assert evidence["schema"] == SCHEMA and evidence["graph"] == graph.name
     boundary = evidence["boundary"]
     assert any("all 256 cycles" in sentence for sentence in boundary["establishes"])
-    assert any("No unbounded proof" in s for s in boundary["does_not_establish"])
+    assert any("Bounded checks apply through" in s for s in boundary["does_not_establish"])
     assert any("not a signature" in s for s in boundary["does_not_establish"])
     text_summary = (out / "evidence.txt").read_text(encoding="utf-8")
     assert "This packet does not establish:" in text_summary
@@ -245,7 +247,10 @@ def _check_formal(out: Path) -> None:
     assert boundary["module"] == "sc_dense_matrix_layer"
     assert boundary["test"] == "tests/test_ir_dense_rtl.py"
     jobs = {record["module"]: record for record in formal["jobs"]}
-    assert list(jobs) == list(CONTAINED_MODULES["sc_dense_matrix_layer"])
+    assert list(jobs) == ["sc_dense_matrix_layer", *CONTAINED_MODULES["sc_dense_matrix_layer"]]
+    matrix = jobs["sc_dense_matrix_layer"]
+    assert matrix["class"] == "PROVEN AT OTHER PARAMETERS" and "N_NEURONS" in matrix["differs"]
+    assert "signed current mapping" in matrix["property_scope"]
     for module, record in jobs.items():
         assert record["job"] == f"hdl/formal/{module}.sby"
         assert record["mode"] == "prove" and record["depth"] > 0
@@ -647,11 +652,42 @@ def test_unsupported_and_invalid_graphs_write_nothing(tmp_path: Path) -> None:
     assert sorted(p.name for p in tmp_path.iterdir()) == ["used"]
 
 
-def test_the_contained_modules_are_the_layer_instances() -> None:
-    """The modules recorded inside the layer are exactly the ones its RTL instantiates."""
-    source = baseline_primitive_text("sc_dense_matrix_layer.v")
-    instantiated = re.findall(r"^\s*(sc_[a-z0-9_]+)\s*(?:#\(|u_\w+\s*\()", source, re.M)
-    assert tuple(sorted(set(instantiated))) == CONTAINED_MODULES["sc_dense_matrix_layer"]
+def test_the_contained_modules_are_the_layer_instances(tmp_path: Path) -> None:
+    """The packet names the modules Yosys elaborates for the default Dense layer.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Temporary directory for the packaged RTL and the elaborated netlist.
+    """
+    yosys = shutil.which("yosys")
+    if yosys is None:
+        if os.environ.get("SC_NEUROCORE_REQUIRE_FPGA_TOOLS") == "1":
+            pytest.fail("SC_NEUROCORE_REQUIRE_FPGA_TOOLS=1 but Yosys is missing")
+        pytest.skip("Yosys is not installed")
+    top = "sc_dense_matrix_layer"
+    source = "\n".join(baseline_primitive_text(name) for name in PRIMITIVES)
+    (tmp_path / "dense.v").write_text(source, encoding="utf-8")
+    result = subprocess.run(
+        [
+            yosys,
+            "-Q",
+            "-p",
+            f"read_verilog dense.v; hierarchy -check -top {top}; proc; write_json dense.json",
+        ],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=SYNTHESIS_TIMEOUT_SECONDS,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    modules = read_json(tmp_path / "dense.json")["modules"]
+    instantiated = {
+        modules[cell["type"]]["attributes"].get("hdlname", cell["type"])
+        for cell in modules[top]["cells"].values()
+        if cell["type"] in modules
+    }
+    assert tuple(sorted(instantiated)) == CONTAINED_MODULES[top]
     assert {f"{name}.v" for name in instantiated} | {"sc_dense_matrix_layer.v"} == set(PRIMITIVES)
     for name in CONTAINED_MODULES["sc_dense_matrix_layer"]:
         assert (ROOT / "hdl" / "formal" / f"{name}.sby").is_file()

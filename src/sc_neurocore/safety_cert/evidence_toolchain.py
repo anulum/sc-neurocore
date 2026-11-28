@@ -200,7 +200,13 @@ def run_formal_job(
     """
     record: dict[str, Any] = {"module": target.module, "job": target.job, "origin": target.origin}
     if target.summary is not None:
-        for key in ("class", "proved_parameters", "instance_parameters", "differs"):
+        for key in (
+            "class",
+            "proved_parameters",
+            "instance_parameters",
+            "differs",
+            "property_scope",
+        ):
             if key in target.summary:
                 record[key] = target.summary[key]
     if repository is None or not (repository / target.job).is_file():

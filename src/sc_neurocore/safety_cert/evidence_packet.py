@@ -68,7 +68,11 @@ from sc_neurocore.safety_cert.dense_cosim import (
     cosimulate,
     parse_dense_design,
 )
-from sc_neurocore.compiler.guarantee_summary import render_guarantee_text, summarize_graph
+from sc_neurocore.compiler.guarantee_summary import (
+    render_guarantee_text,
+    summarize_graph,
+    verilog_value,
+)
 from sc_neurocore.hdl.resources import baseline_primitive_text
 from sc_neurocore.safety_cert.evidence import EvidenceBag, EvidenceItem
 from sc_neurocore.safety_cert.evidence_toolchain import (
@@ -110,7 +114,6 @@ MANIFEST = "manifest.json"
 """File name of the manifest inside a packet."""
 
 CONTAINED_MODULES: Mapping[str, tuple[str, ...]] = {
-    # sc_dense_matrix_layer.v lines 98, 119, 134, 143 and 155.
     "sc_dense_matrix_layer": (
         "sc_bitstream_encoder",
         "sc_bitstream_synapse",
@@ -118,7 +121,7 @@ CONTAINED_MODULES: Mapping[str, tuple[str, ...]] = {
         "sc_lif_neuron",
     ),
 }
-"""Library modules each co-simulated-only module instantiates inside itself."""
+"""Library modules instantiated under the default elaboration used by packet export."""
 
 
 _CATEGORIES = (
@@ -208,6 +211,7 @@ def formal_targets(summary: Mapping[str, Any]) -> tuple[list[FormalTarget], list
     for entry in summary["operations"]:
         for guarantee in entry["guarantees"]:
             kind = guarantee["class"]
+            test = None
             if kind in {"FORMAL", "PROVEN AT OTHER PARAMETERS"}:
                 targets.setdefault(
                     entry["module"],
@@ -218,31 +222,45 @@ def formal_targets(summary: Mapping[str, Any]) -> tuple[list[FormalTarget], list
                         guarantee,
                     ),
                 )
+                test = guarantee.get("cosimulation_test")
             elif kind == "CO-SIMULATED ONLY":
-                module = entry["module"]
-                contained = CONTAINED_MODULES.get(module, ())
+                test = guarantee["test"]
+            if test is None:
+                continue
+            module = entry["module"]
+            formal_children = CONTAINED_MODULES.get(module, ())
+            contained = formal_children
+            if (
+                module == "sc_dense_matrix_layer"
+                and verilog_value(
+                    guarantee.get("instance_parameters", {}).get("USE_CONSTANT_CURRENT", "0")
+                )
+                != 0
+            ):
+                formal_children = tuple(
+                    child for child in formal_children if child != "sc_dotproduct_to_current"
+                )
+                contained = tuple(sorted((*formal_children, "sc_dense_current_lookup")))
+            if kind != "FORMAL":
                 boundaries.append(
                     {
                         "module": module,
                         "operation": f"{entry['id']} {entry['operation']}",
-                        "class": kind,
-                        "test": guarantee["test"],
+                        "class": "CO-SIMULATED ONLY",
+                        "test": test,
                         "contained_modules": list(contained),
                         "statement": (
-                            f"{module} has no formal job of its own. Its composition is "
-                            "established only by co-simulation; the formal jobs of the "
-                            "modules it contains prove each of them alone, in its own "
-                            "harness."
+                            f"The composition of this {module} instance is covered by "
+                            "co-simulation. The named formal jobs use their stated harnesses "
+                            "and parameters."
                         ),
                     }
                 )
-                for name in contained:
-                    targets.setdefault(
-                        name,
-                        FormalTarget(
-                            name, f"hdl/formal/{name}.sby", f"instantiated inside {module}"
-                        ),
-                    )
+            for name in formal_children:
+                targets.setdefault(
+                    name,
+                    FormalTarget(name, f"hdl/formal/{name}.sby", f"instantiated inside {module}"),
+                )
     return list(targets.values()), boundaries
 
 
@@ -301,12 +319,17 @@ def boundary_statement(
                 f"{record.get('verdict')}, which proves nothing."
             )
         else:
-            establishes.append(
+            finding = (
                 f"{record['job']} ran for {record['module']} with verdict PASS "
                 f"({record['mode']}, depth {record['depth']}, engine "
                 f"{record['engine'] or 'default'}), in its own harness at the harness's "
                 "parameters, under the recorded assumptions."
             )
+            if record["mode"] == "prove":
+                finding += " The proved harness properties apply for arbitrary cycle counts."
+            if "property_scope" in record:
+                finding += f" {record['property_scope']}"
+            establishes.append(finding)
         if record.get("proved_source_equals_simulated_primitive") is False:
             missing.append(
                 f"No formal result for the simulated {record['module']}: {record['job']} "
@@ -338,13 +361,12 @@ def boundary_statement(
         )
     excluded = [
         *missing,
-        "No unbounded proof: each formal verdict holds only to its stated depth, for the "
-        "module in its own harness at the harness's parameters and under its assumptions; "
-        "a passing prove-mode job is a k-induction proof of that harness only.",
+        "Formal results apply to the stated harness parameters and assumptions. "
+        "Bounded checks apply through their stated depth.",
         "No formal proof of the generated top level, nor of a library module at "
         "parameters other than those its harness proves.",
-        "No statement about inputs, cycles or seeds other than the recorded stimulus, "
-        "and no error bound on the stochastic bitstream estimates.",
+        "Co-simulation covers the recorded inputs, cycles and seeds. Stochastic "
+        "bitstream estimates have no established error bound.",
         "No measured power, timing or behaviour on hardware. Routed timing is the "
         "place-and-route tool's static analysis of the core in its harness, and package "
         "I/O is judged by the core's port count, not on a board.",

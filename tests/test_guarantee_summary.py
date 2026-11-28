@@ -44,6 +44,7 @@ from sc_neurocore.compiler.guarantee_summary import (
     verilog_value,
     write_guarantee_summary,
 )
+from sc_neurocore.safety_cert.evidence_packet import formal_targets
 from tests.engine_requirement import require_engine
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -199,8 +200,52 @@ def test_a_stream_of_unknown_length_is_reported_as_unknown() -> None:
 
 def test_a_co_simulated_module_is_rendered_with_its_test() -> None:
     """The text names the co-simulation test of a module without its own formal job."""
-    text = render_guarantee_text(summarize_graph(_graph("dense")))
-    assert "CO-SIMULATED ONLY tests/test_ir_dense_rtl.py (no receipt)" in text
+    text = render_guarantee_text(summarize_graph(_graph("graph_forward")))
+    assert "CO-SIMULATED ONLY tests/test_graph_forward_rtl_cosim.py (no receipt)" in text
+
+
+def test_dense_summary_names_the_inductive_properties_of_default_emitted_rtl() -> None:
+    """The native 3-by-7 graph reports only the matching matrix harness scope."""
+    summary = summarize_graph(_graph("dense"))
+    dense = next(
+        entry for entry in summary["operations"] if entry["operation"] == "sc.dense_forward"
+    )
+    (guarantee,) = dense["guarantees"]
+    assert guarantee["class"] == "FORMAL" and guarantee["mode"] == "prove"
+    assert guarantee["instance_parameters"] == guarantee["proved_parameters"]
+    assert guarantee["proved_parameters"]["USE_CONSTANT_CURRENT"] == "0"
+    assert "any fixed positive 32-bit stream length" in guarantee["property_scope"]
+    assert "with runtime-current mapping" in guarantee["property_scope"]
+    assert guarantee["cosimulation_test"] == "tests/test_ir_dense_rtl.py"
+    assert guarantee["property_scope"] in render_guarantee_text(summary)
+
+
+def test_ice40_dense_lookup_does_not_inherit_the_runtime_current_proof() -> None:
+    """The real iCE40 emission reports a proof at different parameters."""
+    graph = _graph("dense")
+    rtl, _ = graph.emit_sv_with_report("ice40:UP5K", 12)
+    summary = summarize_ir_text(graph.name, graph.to_text(), rtl)
+    dense = next(
+        entry for entry in summary["operations"] if entry["operation"] == "sc.dense_forward"
+    )
+    (guarantee,) = dense["guarantees"]
+    assert guarantee["class"] == "PROVEN AT OTHER PARAMETERS"
+    assert "USE_CONSTANT_CURRENT" in guarantee["differs"]
+    assert guarantee["proved_parameters"]["USE_CONSTANT_CURRENT"] == "0"
+    assert guarantee["instance_parameters"]["USE_CONSTANT_CURRENT"] == "1"
+    targets, (boundary,) = formal_targets(summary)
+    assert boundary["contained_modules"] == [
+        "sc_bitstream_encoder",
+        "sc_bitstream_synapse",
+        "sc_dense_current_lookup",
+        "sc_lif_neuron",
+    ]
+    assert {target.module for target in targets} == {
+        "sc_bitstream_encoder",
+        "sc_bitstream_synapse",
+        "sc_dense_matrix_layer",
+        "sc_lif_neuron",
+    }
 
 
 def test_an_unclassified_operation_is_refused() -> None:
@@ -560,7 +605,7 @@ def _solver_missing(engine: str) -> str | None:
     """Return why a job's solver cannot run here, or ``None`` when it can."""
     if shutil.which("sby") is None:
         return "SymbiYosys is not installed"
-    solver = engine.split()[1] if len(engine.split()) > 1 else "yices"
+    solver = next((token for token in engine.split()[1:] if not token.startswith("-")), "yices")
     binary = {"yices": "yices-smt2", "cvc5": "cvc5", "z3": "z3"}[solver]
     if shutil.which(binary) is None:
         return f"the {solver} solver is not installed"
@@ -608,4 +653,4 @@ def test_every_formal_job_the_summary_names_passes(module: str, tmp_path: Path) 
         timeout=1800,
         check=False,
     )
-    assert "DONE (PASS, rc=0)" in run.stdout, run.stdout[-2000:]
+    assert run.returncode == 0 and "DONE (PASS, rc=0)" in run.stdout, run.stdout[-2000:]

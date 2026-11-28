@@ -262,9 +262,9 @@ summary names what the emitted hardware rests on:
 
 | Class | Meaning |
 | --- | --- |
-| `FORMAL` | The operation instantiates a library module with its own tracked SymbiYosys job, and the instance's effective parameters equal those the job's harness proves; the entry gives the job, mode, depth, engine, assertion count, harness assumptions and parameters. Modules with a job today: `sc_bitstream_encoder`, `sc_lif_neuron`, `sc_dcls_layer_core`. |
+| `FORMAL` | The operation instantiates a library module with its own tracked SymbiYosys job, and the instance's effective parameters equal those the job's harness proves; the entry gives the job, mode, depth, engine, assertion count, harness assumptions and parameters. Modules with a job include `sc_bitstream_encoder`, `sc_lif_neuron`, `sc_dcls_layer_core`, and `sc_dense_matrix_layer`. |
 | `PROVEN AT OTHER PARAMETERS` | The module has its own job, but the instance differs from the harness in at least one parameter (for example another LFSR seed or threshold), so the proof does not cover it; the entry gives both parameter sets and the differing names. |
-| `CO-SIMULATED ONLY` | The library module has no formal job of its own, but a committed test simulates the emitted RTL against its Python reference. Today: `sc_dense_matrix_layer`, `sc_graph_forward`, `sc_softmax_attention`, `sc_kuramoto_step`. |
+| `CO-SIMULATED ONLY` | The library module has no formal job of its own, but a committed test simulates the emitted RTL against its Python reference. Today: `sc_graph_forward`, `sc_softmax_attention`, `sc_kuramoto_step`. |
 | `PROBABILISTIC` | The value is a stochastic-bitstream estimate (encode, AND, XOR, popcount, decode); the entry records the stream length and seed. No error bound is established for LFSR streams yet, so `bound` is empty. |
 | `NONE` | Inline logic or wiring the compiler writes itself (ports, constants, registers, fixed-point arithmetic, checks), with no separate proof or receipt. |
 
@@ -277,6 +277,15 @@ an IR operation has no classification, when the table names a module the emitter
 does not instantiate, when a formal entry no longer matches its committed job,
 harness parameters or module defaults, and, where SymbiYosys and its solvers are installed, when a named job does not
 pass.
+
+The Dense matrix job proves the run window, row-major bitstream sampling,
+signed current mapping and Q8 membrane and spike transitions by k-induction.
+It covers the emitted three-input, seven-neuron instance with 16-bit state
+and probabilities, seed bases `0xACE1` and `0xACE2`, a fixed stream length
+from 1 to 4,294,967,295, and an initial reset. The depth of five is the
+induction depth. The summary reports the harness and property scope for other
+parameter sets and also cites the emitted-RTL co-simulation for Dense.
+Co-simulation continues to cover the graph wiring and the recorded stimuli.
 
 ### 3.6 Evidence Packet of a Dense Layer Design
 
@@ -313,16 +322,14 @@ period. Spikes, every membrane word and the run controller's `running` and
 
 The boundary statement says what the packet establishes: the exact artefacts,
 bit-exact agreement of the emitted top level with the reference over the
-recorded stimulus and cycles, and each formal verdict at its stated depth and
-harness parameters. It also says what it does not: no unbounded proof, no
-formal proof of the generated top level or of a module at parameters other
-than its harness proves, nothing about other stimuli or seeds and no error
-bound on the stochastic estimates, no measured power, timing or behaviour on
-hardware and no place and route, synthesis figures that are estimates of
-the named tool for the named target, and no authenticity: the manifest is a
-digest list, not a signature, so a rewritten packet with a rewritten manifest
-verifies. Keep the reported `manifest_sha256` apart from the packet and compare
-it.
+recorded stimulus and cycles, and each formal verdict within its harness.
+A passing bounded job checks through its stated depth. A passing induction job
+establishes its specific harness properties for arbitrary cycle counts under
+its recorded assumptions. The generated top level is exercised by co-simulation
+on the recorded stimulus. The packet gives synthesis and optional routing
+estimates for its named tools and targets. Stochastic error bounds, physical
+power, timing and hardware measurements remain separate. Verify provenance by
+comparing the reported `manifest_sha256` with an independently held digest.
 
 Only a formal job that ran with verdict `PASS` is listed as established. A job
 that did not run, or ran with any other verdict (`FAIL`, `TIMEOUT`, `UNKNOWN`,
@@ -1095,10 +1102,10 @@ The native equation-IR receipt `benchmarks/results/local_python_2026-10-29_initi
 records 11 samples after two warmups for twelve workloads. Each timed transaction
 compiles the model, replays its source, emits SystemVerilog and MLIR, and checks
 the output checksum. The partial-state power transaction with zero pipeline
-registers has a median of 7022.969693 ms. The held-state RK4 median is 78.030930 ms.
-The constant-power and dynamic-power medians are 1541.398499 ms and
-1364.439777 ms. The run used the Cargo dev profile with default features on a
-shared Intel Xeon E5-2640 host. The Python frontend was imported from the
+registers has a median of 507.785505 ms. The held-state RK4 median is 9.614513 ms.
+The constant-power and dynamic-power medians are 117.029929 ms and
+119.665566 ms. The run used a freshly built release engine wheel on the shared Intel
+Xeon E5-2640 host. The Python frontend was imported from the
 source-bound 4.2.0 checkout. The receipt's `versions.sc-neurocore` value of 4.1.0
 comes from the installed distribution metadata. All twelve output checksums,
 cycle counts, pipeline register counts and model payloads match the preceding

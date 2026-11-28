@@ -106,6 +106,10 @@ class FormalEvidence:
         Every module parameter as the harness instantiates it, as written.
     defaults : Mapping[str, str]
         The module's own parameter defaults, as written in its declaration.
+    property_scope : str or None
+        Specific behaviour established by the harness, when documented.
+    cosimulation_test : str or None
+        Emitted-RTL co-simulation retained alongside the formal job.
     """
 
     job: str
@@ -116,6 +120,8 @@ class FormalEvidence:
     assumptions: tuple[str, ...]
     parameters: Mapping[str, str]
     defaults: Mapping[str, str]
+    property_scope: str | None = None
+    cosimulation_test: str | None = None
 
 
 @dataclass(frozen=True)
@@ -235,7 +241,48 @@ LIBRARY_MODULES: Mapping[str, LibraryModule] = {
         ),
     ),
     "sc_dense_matrix_layer": LibraryModule(
-        "sc_dense_matrix_layer", CosimEvidence("tests/test_ir_dense_rtl.py")
+        "sc_dense_matrix_layer",
+        FormalEvidence(
+            job="hdl/formal/sc_dense_matrix_layer.sby",
+            mode="prove",
+            depth=5,
+            engine="smtbmc --unroll z3",
+            assertions=24,
+            assumptions=(
+                "always @* assume(stream_len != 0);",
+                "if (!past_valid) assume(!rst_n);",
+            ),
+            parameters={
+                "N_INPUTS": "3",
+                "N_NEURONS": "7",
+                "DATA_WIDTH": "16",
+                "FRACTION": "8",
+                "PROBABILITY_WIDTH": "16",
+                "INPUT_SEED_BASE": "16'hACE1",
+                "WEIGHT_SEED_BASE": "16'hACE2",
+                "USE_CONSTANT_CURRENT": "0",
+                "CURRENT_MIN": "0",
+                "CURRENT_MAX": "0",
+            },
+            defaults={
+                "N_INPUTS": "16",
+                "N_NEURONS": "10",
+                "DATA_WIDTH": "16",
+                "FRACTION": "8",
+                "PROBABILITY_WIDTH": "DATA_WIDTH",
+                "INPUT_SEED_BASE": "16'hACE1",
+                "WEIGHT_SEED_BASE": "16'hBEEF",
+                "USE_CONSTANT_CURRENT": "0",
+                "CURRENT_MIN": "0",
+                "CURRENT_MAX": "0",
+            },
+            property_scope=(
+                "Run-window timing, row-major LFSR sampling, signed current mapping and "
+                "Q8 membrane and spike transitions for any fixed positive 32-bit stream length "
+                "after initial reset, with runtime-current mapping (USE_CONSTANT_CURRENT=0)."
+            ),
+            cosimulation_test="tests/test_ir_dense_rtl.py",
+        ),
     ),
     "sc_graph_forward": LibraryModule(
         "sc_graph_forward", CosimEvidence("tests/test_graph_forward_rtl_cosim.py")
@@ -432,6 +479,10 @@ def _module_guarantee(module: LibraryModule, instance: Mapping[str, str]) -> dic
     }
     if differs:
         entry["differs"] = differs
+    if evidence.property_scope is not None:
+        entry["property_scope"] = evidence.property_scope
+    if evidence.cosimulation_test is not None:
+        entry["cosimulation_test"] = evidence.cosimulation_test
     return entry
 
 
@@ -549,13 +600,19 @@ def _describe(guarantee: Mapping[str, Any]) -> str:
             f"assumptions: {assumptions})"
         )
         if kind == "FORMAL":
-            return f"FORMAL {job} at {_parameters(guarantee['proved_parameters'])}"
-        differs = ", ".join(guarantee["differs"])
-        return (
-            f"PROVEN AT OTHER PARAMETERS {job}: proved at "
-            f"{_parameters(guarantee['proved_parameters'])}, instance has "
-            f"{_parameters(guarantee['instance_parameters'])} (differs: {differs})"
-        )
+            description = f"FORMAL {job} at {_parameters(guarantee['proved_parameters'])}"
+        else:
+            differs = ", ".join(guarantee["differs"])
+            description = (
+                f"PROVEN AT OTHER PARAMETERS {job}: proved at "
+                f"{_parameters(guarantee['proved_parameters'])}, instance has "
+                f"{_parameters(guarantee['instance_parameters'])} (differs: {differs})"
+            )
+        if "property_scope" in guarantee:
+            description += f". {guarantee['property_scope']}"
+        if "cosimulation_test" in guarantee:
+            description += f" Co-simulation uses {guarantee['cosimulation_test']}."
+        return description
     if kind == "CO-SIMULATED ONLY":
         return f"CO-SIMULATED ONLY {guarantee['test']} (no receipt)"
     if kind == "PROBABILISTIC":
