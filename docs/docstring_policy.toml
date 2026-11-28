@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5261
+expected_file_count = 5262
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -21084,3 +21084,7 @@ rationale = "Exercise the lowering and co-simulation of a Studio network on its 
 [[file]]
 path = "tests/test_studio_graph_id_boundary.py"
 rationale = "Witness that graph ids are refused at the boundary and never reach generated C or Verilog."
+
+[[file]]
+path = "tests/test_studio_notebook_label_injection.py"
+rationale = "Verify via ast.parse that newlines and control characters in labels, foreign NIR node names, and projection comments cannot inject Python code into exported notebooks."

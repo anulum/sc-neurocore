@@ -14,6 +14,16 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Security
 
+- Studio tutorial notebook generation in
+  `src/sc_neurocore/studio/network_notebook.py` now escapes line
+  terminators and non-printable control characters (`\n`, `\r`, `\x0b`,
+  `\x0c`, `\x1b`, `\x85`, `\u2028`, `\u2029`) whenever population labels
+  or projection metadata are rendered into Python `#` comments, and uses
+  ASCII-escaped dictionary literals for `OFFSETS`. Previously, a
+  newline inside a canvas label or imported foreign NIR node name broke
+  out of the comment line and became an executable Python statement in
+  the downloaded notebook's code cell.
+
 - A Studio network's population and projection ids can no longer become
   source text. The co-simulation wrote each population id into the C
   program it compiled and ran, and the hardware compiler wrote it into

@@ -39,6 +39,26 @@ from sc_neurocore.studio.replay_notebook import (
 )
 
 NETWORK_NOTEBOOK_KIND = "sc-neurocore.network-tutorial.v1"
+_COMMENT_LINE_BREAKS = frozenset("\r\n\x0b\x0c\x1c\x1d\x1e\x1f\x85\u2028\u2029")
+
+
+def _comment_text(value: str) -> str:
+    """Escape line terminators and non-printable characters for a Python comment line.
+
+    Parameters
+    ----------
+    value : str
+        Arbitrary graph text (for example a population label or identifier).
+
+    Returns
+    -------
+    str
+        Single-line printable string that cannot break out of a ``#`` comment.
+    """
+    return "".join(
+        ch if ch.isprintable() and ch not in _COMMENT_LINE_BREAKS else ascii(ch)[1:-1]
+        for ch in value
+    )
 
 
 def spike_events_sha256(result: Mapping[str, Any]) -> str:
@@ -92,8 +112,10 @@ def _params(population: PopulationSpec) -> str:
 def _population_code(population: PopulationSpec) -> str:
     pid = repr(population.id)
     cls = population.inputs.cls.__name__
+    label = _comment_text(population.label)
+    neuron_type = _comment_text(population.neuron_type)
     lines = [
-        f"# {population.label}: {population.count} {cls} neurons, {population.neuron_type}.",
+        f"# {label}: {population.count} {cls} neurons, {neuron_type}.",
         f"populations[{pid}] = Population(",
         f"    {cls}, {population.count}, params={_params(population)}, label={pid}",
         ")",
@@ -133,8 +155,9 @@ def _projection_code(projection: ProjectionSpec) -> str:
         )
         described = f"each pair with probability {projection.probability!r}, seed {projection.seed}"
     lines = [
-        f"# {projection.id}: {projection.source} -> {projection.target}, {described}.",
-        f"# Weight {projection.weight!r} ({projection.sign}); delay {projection.delay_ms!r} ms "
+        f"# {_comment_text(projection.id)}: {_comment_text(projection.source)} -> "
+        f"{_comment_text(projection.target)}, {described}.",
+        f"# Weight {projection.weight!r} ({_comment_text(projection.sign)}); delay {projection.delay_ms!r} ms "
         f"= {projection.delay_steps} whole steps.",
         f"indptr, indices, data = {rule}",
     ]
@@ -235,7 +258,7 @@ def _check_code(spec: GraphSpec, sealed: Mapping[str, Any]) -> str:
     return "\n".join(
         [
             f"SEALED = json.loads({json.dumps(json.dumps(sealed, sort_keys=True))})",
-            f"OFFSETS = {offsets!r}  # first network-wide index of each population",
+            f"OFFSETS = {ascii(offsets)}  # first network-wide index of each population",
             "",
             "steps, neurons = [], []",
             "for population_id, monitor in monitors.items():",

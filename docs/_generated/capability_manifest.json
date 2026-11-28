@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5623
+    "test_files": 5624
   },
   "documentation": {
     "public_pages": [
@@ -8220,6 +8220,7 @@
       "tests/test_studio_network_notebook.py",
       "tests/test_studio_nir_compile.py",
       "tests/test_studio_nir_interop_corpus.py",
+      "tests/test_studio_notebook_label_injection.py",
       "tests/test_studio_nullcline_budget.py",
       "tests/test_studio_nullclines.py",
       "tests/test_studio_ode_compile_refusals.py",
