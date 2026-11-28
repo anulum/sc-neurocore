@@ -138,3 +138,47 @@ def test_the_page_links_the_split_map_and_its_gate() -> None:
     text = _page()
     assert f"({SOURCE}blob/main/tools/sc_nc_split_map.json)" in text
     assert "(development/maintenance_tools.md#split-import-gate)" in text
+
+
+def test_embedded_ecosystem_svgs_exist_parse_and_match_split_map() -> None:
+    """Embedded ecosystem SVGs exist, parse as XML and list the exact split-map destinations."""
+    import xml.etree.ElementTree as ET
+
+    text = _page()
+    embedded = sorted(set(re.findall(r"!\[[^\]]+\]\((assets/sc_neurocore_[^)]+\.svg)\)", text)))
+    required_new = {
+        "assets/sc_neurocore_capability_proof_matrix.svg",
+        "assets/sc_neurocore_delivery_status_2026.svg",
+        "assets/sc_neurocore_moats_pipeline.svg",
+        "assets/sc_neurocore_roadmap_layers_gates.svg",
+    }
+    assert required_new.issubset(set(embedded)), required_new - set(embedded)
+
+    for rel in embedded:
+        svg_path = ROOT / "docs" / rel
+        assert svg_path.is_file(), rel
+        raw = svg_path.read_text(encoding="utf-8")
+        root = ET.fromstring(raw.encode("utf-8"))
+        assert root.tag.endswith("svg"), rel
+        assert "<script" not in raw.lower(), rel
+
+    delivery_svg = (ROOT / "docs/assets/sc_neurocore_delivery_status_2026.svg").read_text(
+        encoding="utf-8"
+    )
+    order = _split()["order"]
+    expected_suffixes = [name.removeprefix("SC-NC-") for name in order]
+    line_match = re.search(
+        r"13 Neuromorphic Extraction Destinations</text>\s*"
+        r"<text[^>]*>SC-NC-([^<]+)</text>\s*"
+        r"<text[^>]*>([^<]+)</text>",
+        delivery_svg,
+    )
+    assert line_match is not None, (
+        "Delivery SVG missing 13 Neuromorphic Extraction Destinations panel"
+    )
+    listed_tokens = [
+        tok.strip().rstrip(".")
+        for tok in (line_match.group(1) + " " + line_match.group(2)).split(",")
+        if tok.strip()
+    ]
+    assert listed_tokens == expected_suffixes, (listed_tokens, expected_suffixes)

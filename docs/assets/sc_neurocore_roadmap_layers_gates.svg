@@ -1,0 +1,179 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Commercial license available -->
+<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- ORCID: 0009-0009-3560-0851 -->
+<!-- Contact: www.anulum.li | protoscience@anulum.li -->
+<!-- SC-NeuroCore — Programme architecture and delivery diagram -->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:cc="http://creativecommons.org/ns#" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:x="adobe:ns:meta/" xmlns:xmpRights="http://ns.adobe.com/xap/1.0/rights/" width="1600" height="1080" viewBox="0 0 1600 1080" role="img" aria-labelledby="title desc" xml:lang="en">
+<title id="title">SC Neuromorphic Computing Systems — Six-Layer Circuit Platform and Dual-Track Admission Gates</title>
+<desc id="desc">Two-track roadmap showing the bottom-up six-layer general circuit platform on the left (Layer 0 evidence spine through Layer 5 laboratory, manufacturing and automation with explicit admission gates between layers) and the six-milestone neuromorphic transition roadmap on the right (v4.3.0 hardening active, retained workbench stability in progress, component boundaries specified, and progressive extraction planned), separated by a strict zero-import isolation boundary so general circuit layers never import SC-NeuroCore code.</desc>
+<metadata id="project-metadata"><x:xmpmeta><rdf:RDF><rdf:Description rdf:about=""><dc:title><rdf:Alt><rdf:li xml:lang="x-default">SC Neuromorphic Computing Systems — Six-Layer Circuit Platform and Dual-Track Admission Gates</rdf:li></rdf:Alt></dc:title><dc:description><rdf:Alt><rdf:li xml:lang="x-default">Two-track roadmap showing the bottom-up six-layer general circuit platform on the left (Layer 0 evidence spine through Layer 5 laboratory, manufacturing and automation with explicit admission gates between layers) and the six-milestone neuromorphic transition roadmap on the right (v4.3.0 hardening active, retained workbench stability in progress, component boundaries specified, and progressive extraction planned), separated by a strict zero-import isolation boundary so general circuit layers never import SC-NeuroCore code.</rdf:li></rdf:Alt></dc:description><dc:rights><rdf:Alt><rdf:li xml:lang="x-default">© Concepts 1996–2026 Miroslav Šotek. All rights reserved. © Code 2020–2026 Miroslav Šotek. All rights reserved.</rdf:li></rdf:Alt></dc:rights><dc:creator><rdf:Seq><rdf:li>Miroslav Šotek</rdf:li></rdf:Seq></dc:creator><dc:publisher><rdf:Bag><rdf:li>ANULUM / Fortis Studio</rdf:li></rdf:Bag></dc:publisher><dc:subject><rdf:Bag><rdf:li>SC-NeuroCore</rdf:li><rdf:li>SC Neuromorphic Computing Systems</rdf:li><rdf:li>Architecture</rdf:li></rdf:Bag></dc:subject><dc:source>https://github.com/anulum/sc-neurocore/blob/main/docs/ecosystem.md</dc:source><dc:relation>https://orcid.org/0009-0009-3560-0851</dc:relation><dc:format>image/svg+xml</dc:format><dc:identifier>https://github.com/anulum/sc-neurocore/blob/main/docs/assets/sc_neurocore_roadmap_layers_gates.svg</dc:identifier><xmpRights:Marked>True</xmpRights:Marked><xmpRights:UsageTerms><rdf:Alt><rdf:li xml:lang="x-default">AGPL-3.0-or-later; commercial licensing available</rdf:li></rdf:Alt></xmpRights:UsageTerms><xmpRights:WebStatement>https://spdx.org/licenses/AGPL-3.0-or-later.html</xmpRights:WebStatement><cc:license rdf:resource="https://spdx.org/licenses/AGPL-3.0-or-later.html" /></rdf:Description></rdf:RDF></x:xmpmeta></metadata>
+<defs>
+  <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#40566e" /></marker>
+  <marker id="arrow-teal" markerWidth="10" markerHeight="10" refX="8" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#126b68" /></marker>
+  <marker id="arrow-blue" markerWidth="10" markerHeight="10" refX="8" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#365ab1" /></marker>
+  <marker id="arrow-amber" markerWidth="10" markerHeight="10" refX="8" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#855025" /></marker>
+
+</defs>
+<style>
+  text { font-family: DejaVu Sans, Arial, sans-serif; fill: #172c46; }
+  .banner-title { font-size: 30px; font-weight: 700; fill: #ffffff; }
+  .banner-sub { font-size: 18px; font-weight: 400; fill: #d5e4f4; }
+  .banner-badge { font-size: 13.5px; font-weight: 700; fill: #f0f6fd; letter-spacing: 0.4px; }
+  .hdr-white { font-size: 13.5px; font-weight: 700; fill: #ffffff; letter-spacing: 0.3px; }
+  .bar-top-w { font-size: 14px; font-weight: 700; fill: #ffffff; }
+  .bar-bot-w { font-size: 12px; font-weight: 400; fill: #ebf3fc; }
+  .bar-top-d { font-size: 14px; font-weight: 700; fill: #172c46; }
+  .bar-bot-d { font-size: 12px; font-weight: 400; fill: #40566e; }
+  .section-hdr { font-size: 20px; font-weight: 700; fill: #172c46; }
+  .card-title { font-size: 17.5px; font-weight: 700; fill: #172c46; }
+  .card-sub { font-size: 13.5px; font-weight: 700; letter-spacing: 0.4px; }
+  .body { font-size: 14.5px; fill: #172c46; }
+  .muted { font-size: 13.5px; fill: #40566e; }
+  .tiny { font-size: 12.5px; fill: #40566e; }
+  .kpi-lbl { font-size: 10.8px; fill: #40566e; }
+  .pill-text { font-size: 12.5px; font-weight: 700; }
+  .num-big { font-size: 28px; font-weight: 700; }
+  .built { fill: #e6f4eb; stroke: #126b68; stroke-width: 2; }
+  .spec { fill: #edf2ff; stroke: #365ab1; stroke-width: 2; }
+  .staged { fill: #fff6e6; stroke: #855025; stroke-width: 2; }
+  .planned { fill: #ffffff; stroke: #b5c5d8; stroke-width: 2; stroke-dasharray: 8 5; }
+  .note { fill: #e9eef5; stroke: #b5c5d8; stroke-width: 1.5; }
+  .panel { fill: #ffffff; stroke: #c8d6e5; stroke-width: 1.5; }
+  .t-built { fill: #0e5a57; }
+  .t-spec { fill: #294894; }
+  .t-staged { fill: #855025; }
+  .t-planned { fill: #40566e; }
+  .t-navy { fill: #172c46; }
+  .sub-blue { font-size: 13.5px; font-weight: 700; fill: #294894; }
+  .sub-navy { font-size: 13.5px; font-weight: 700; fill: #172c46; }
+  .gate-lbl { font-size: 11.5px; font-weight: 700; fill: #40566e; }
+  .barrier-lbl { font-size: 12.5px; font-weight: 700; fill: #855025; }
+
+</style>
+<rect x="0" y="0" width="1600" height="1080" rx="16" fill="#f5f8fc" />
+
+<rect x="0" y="0" width="1600" height="106" rx="16" fill="#122c45" />
+<rect x="0" y="90" width="1600" height="16" fill="#122c45" />
+<text x="44" y="47" class="banner-title">Architecture Layers &amp; Dual-Track Admission-Gate Roadmap</text>
+<text x="44" y="81" class="banner-sub">Bottom-up circuit-platform strata (left) paired with the neuromorphic workbench extraction gates (right)</text>
+<rect x="1256" y="30" width="300" height="44" rx="22" fill="#1f4468" stroke="#6c96be" stroke-width="1.5" />
+<text x="1406.0" y="57" text-anchor="middle" class="banner-badge">GATED PROGRESSION · 2026-11-28</text>
+
+<rect x="44" y="128" width="816" height="874" rx="16" class="panel" />
+<text x="68" y="162" class="section-hdr">Track A — General Circuit-Design Platform (Bottom-Up Layers 0 → 5)</text>
+<text x="68" y="184" class="tiny">Each stratum admits the layer above only after its contract, isolation and verification gate passes.</text>
+<rect x="906" y="128" width="650" height="874" rx="16" class="panel" />
+<text x="930" y="162" class="section-hdr">Track B — Neuromorphic Transition</text>
+<text x="930" y="184" class="tiny">Ordered milestones governed by retained workbench stability gates.</text>
+<line x1="883" y1="144" x2="883" y2="986" stroke="#855025" stroke-width="2.5" stroke-dasharray="10 6" />
+<rect x="867" y="408" width="32" height="330" rx="10" fill="#fff6e6" stroke="#855025" stroke-width="1.5" />
+<text x="888" y="573" text-anchor="middle" class="barrier-lbl" transform="rotate(-90 888 573)">ZERO-IMPORT ISOLATION BOUNDARY</text>
+<rect x="68" y="204" width="768" height="104" rx="12" class="planned" />
+<text x="86" y="233" font-size="16" font-weight="700" class="t-navy">Layer 5 · Laboratory, Manufacturing &amp; Automation</text>
+<rect x="616" y="214" width="206" height="26" rx="13" class="planned" />
+<text x="719.0" y="231.4" text-anchor="middle" class="pill-text t-planned">PLANNED · GATE M6</text>
+
+<text x="86" y="260" font-size="12.5" font-weight="700" class="t-planned">CIRCUIT-LAB · CIRCUIT-MANUFACTURING · CIRCUIT-AUTOMATION</text>
+<text x="86" y="286" class="tiny">Read-only provider round-trips, material genealogy &amp; local protective control before any actuated claim.</text>
+<line x1="358" y1="334" x2="358" y2="311" stroke="#40566e" stroke-width="2.2" marker-end="url(#arrow)" />
+<rect x="372" y="312" width="420" height="20" rx="6" fill="#f5f8fc" stroke="#cfdbe8" stroke-width="1" />
+<text x="382" y="326" class="gate-lbl">Gate M5→M6: read-only round-trips &amp; local protection</text>
+<rect x="68" y="336" width="768" height="104" rx="12" class="planned" />
+<text x="86" y="365" font-size="16" font-weight="700" class="t-navy">Layer 4 · Acceptance, Workspace &amp; Bounded Learning</text>
+<rect x="616" y="346" width="206" height="26" rx="13" class="planned" />
+<text x="719.0" y="363.4" text-anchor="middle" class="pill-text t-planned">PLANNED · GATE M3–M5</text>
+
+<text x="86" y="392" font-size="12.5" font-weight="700" class="t-planned">CIRCUIT-ACCEPTANCE · CIRCUIT-WORKBENCH · CIRCUIT-LEARNING</text>
+<text x="86" y="418" class="tiny">Requirement roll-up, headless UI parity &amp; bounded proposal grading (proposal models never sign off).</text>
+<line x1="358" y1="466" x2="358" y2="443" stroke="#40566e" stroke-width="2.2" marker-end="url(#arrow)" />
+<rect x="372" y="444" width="420" height="20" rx="6" fill="#f5f8fc" stroke="#cfdbe8" stroke-width="1" />
+<text x="382" y="458" class="gate-lbl">Gate M4→M5: measured DUT + uncertainty + SIM-REAL</text>
+<rect x="68" y="468" width="768" height="104" rx="12" class="planned" />
+<text x="86" y="497" font-size="16" font-weight="700" class="t-navy">Layer 3 · Domain, Physical &amp; Specialist Engines</text>
+<rect x="616" y="478" width="206" height="26" rx="13" class="planned" />
+<text x="719.0" y="495.4" text-anchor="middle" class="pill-text t-planned">PLANNED · GATE M2–M4</text>
+
+<text x="86" y="524" font-size="11.0" font-weight="700" class="t-planned">DIGITAL · ANALOG · MIXED-SIGNAL · PHYSICAL · PROTOTYPING · ASSEMBLY · FIELDS · PHOTONICS · DEVICES</text>
+<text x="86" y="550" class="tiny">Isolated open-source/admitted EDA runs (Yosys/OpenROAD, xschem/ngspice, KiCad); separate error laws.</text>
+<line x1="358" y1="598" x2="358" y2="575" stroke="#40566e" stroke-width="2.2" marker-end="url(#arrow)" />
+<rect x="372" y="576" width="420" height="20" rx="6" fill="#f5f8fc" stroke="#cfdbe8" stroke-width="1" />
+<text x="382" y="590" class="gate-lbl">Gate M2→M3: multi-domain reference &amp; coupling checks</text>
+<rect x="68" y="600" width="768" height="104" rx="12" class="spec" />
+<text x="86" y="629" font-size="16" font-weight="700" class="t-navy">Layer 2 · Deterministic Orchestration</text>
+<rect x="590" y="610" width="232" height="26" rx="13" class="spec" />
+<text x="706.0" y="627.4" text-anchor="middle" class="pill-text t-spec">3 .v1 SCHEMAS · PLANNED</text>
+
+<text x="86" y="656" font-size="12.5" font-weight="700" class="t-spec">CIRCUIT-FLOW (run_plan.v1 · run_observation.v1 · design_step_learning_record.v1)</text>
+<text x="86" y="682" class="tiny">DAG dispatcher with deterministic no-model baseline, crash quarantine &amp; branch re-verification.</text>
+<line x1="358" y1="730" x2="358" y2="707" stroke="#40566e" stroke-width="2.2" marker-end="url(#arrow)" />
+<rect x="372" y="708" width="420" height="20" rx="6" fill="#f5f8fc" stroke="#cfdbe8" stroke-width="1" />
+<text x="382" y="722" class="gate-lbl">Gate M1→M2: runtime kernel + untrusted-deck isolation</text>
+<rect x="68" y="732" width="768" height="104" rx="12" class="spec" />
+<text x="86" y="761" font-size="16" font-weight="700" class="t-navy">Layer 1 · Neutral Contract &amp; Technology Kernel</text>
+<rect x="590" y="742" width="232" height="26" rx="13" class="spec" />
+<text x="706.0" y="759.4" text-anchor="middle" class="pill-text t-spec">13 .v1 SCHEMAS · PLANNED</text>
+
+<text x="86" y="788" font-size="12.0" font-weight="700" class="t-spec">CIRCUIT-CORE (10 .v1 schemas) · CIRCUIT-TECHNOLOGY (3 .v1 schemas, incl. leaf_cell_binding_map)</text>
+<text x="86" y="814" class="tiny">Domain-free views, operation profiles, admission/approval/autonomy envelopes &amp; PDK readiness; zero neural deps.</text>
+<line x1="358" y1="862" x2="358" y2="839" stroke="#40566e" stroke-width="2.2" marker-end="url(#arrow)" />
+<rect x="372" y="840" width="420" height="20" rx="6" fill="#f5f8fc" stroke="#cfdbe8" stroke-width="1" />
+<text x="382" y="854" class="gate-lbl">Gate M0→M1: manifest.v1 digest &amp; offline validation</text>
+<rect x="68" y="864" width="768" height="104" rx="12" class="built" />
+<text x="86" y="893" font-size="16" font-weight="700" class="t-navy">Layer 0 · Tamper-Evident Evidence Spine</text>
+<rect x="590" y="874" width="232" height="26" rx="13" class="built" />
+<text x="706.0" y="891.4" text-anchor="middle" class="pill-text t-built">ACTIVE DEV0 · 17 SCHEMAS</text>
+
+<text x="86" y="920" font-size="12.5" font-weight="700" class="t-built">EVIDENCE-MANIFEST-TOOLKIT (149 Python modules · 200 test files · 4 offline CLI grammars)</text>
+<text x="86" y="946" class="tiny">Canonical bytes, digests, signed statements, root-signed trust snapshots &amp; fail-closed clock qualification.</text>
+<rect x="930" y="204" width="602" height="104" rx="12" class="built" />
+<text x="946" y="233" font-size="15.5" font-weight="700" class="t-navy">M1 · v4.3.0 Workbench Hardening</text>
+<rect x="1378" y="214" width="140" height="26" rx="13" class="built" />
+<text x="1448.0" y="231.4" text-anchor="middle" class="pill-text t-built">ACTIVE NOW</text>
+
+<text x="946" y="262" class="tiny">Land reviewed numerics, Studio, codecs, quantisation, multi-target</text>
+<text x="946" y="283" class="tiny">FPGA, Dense k-induction &amp; AXI fixes; green CI &amp; security -&gt; tag v4.3.0.</text>
+<line x1="1231" y1="310" x2="1231" y2="333" stroke="#40566e" stroke-width="2.2" marker-end="url(#arrow)" />
+<rect x="930" y="336" width="602" height="104" rx="12" class="staged" />
+<text x="946" y="365" font-size="15.5" font-weight="700" class="t-navy">M2 · Retained Workbench Stability</text>
+<rect x="1378" y="346" width="140" height="26" rx="13" class="staged" />
+<text x="1448.0" y="363.4" text-anchor="middle" class="pill-text t-staged">IN PROGRESS</text>
+
+<text x="946" y="394" class="tiny">Close retained model-fidelity, Studio &amp; zero unexcused cross-boundary</text>
+<text x="946" y="415" class="tiny">imports in split import gate; responsibility-aligned AST tests live.</text>
+<line x1="1231" y1="442" x2="1231" y2="465" stroke="#40566e" stroke-width="2.2" marker-end="url(#arrow)" />
+<rect x="930" y="468" width="602" height="104" rx="12" class="spec" />
+<text x="946" y="497" font-size="15.5" font-weight="700" class="t-navy">M3 · Versioned Component Boundaries</text>
+<rect x="1378" y="478" width="140" height="26" rx="13" class="spec" />
+<text x="1448.0" y="495.4" text-anchor="middle" class="pill-text t-spec">SPECIFIED</text>
+
+<text x="946" y="526" class="tiny">Publish versioned public APIs &amp; optional dependency contracts matching</text>
+<text x="946" y="547" class="tiny">tools/sc_nc_split_map.json; verify real consumers before code moves.</text>
+<line x1="1231" y1="574" x2="1231" y2="597" stroke="#40566e" stroke-width="2.2" marker-end="url(#arrow)" />
+<rect x="930" y="600" width="602" height="104" rx="12" class="planned" />
+<text x="946" y="629" font-size="15.5" font-weight="700" class="t-navy">M4 · First Qualified Extraction</text>
+<rect x="1378" y="610" width="140" height="26" rx="13" class="planned" />
+<text x="1448.0" y="627.4" text-anchor="middle" class="pill-text t-planned">PLANNED</text>
+
+<text x="946" y="658" class="tiny">Extract SC-NC-CORE first in dependency order as an independently</text>
+<text x="946" y="679" class="tiny">installable package consumed by SC-NEUROCORE with matching parity.</text>
+<line x1="1231" y1="706" x2="1231" y2="729" stroke="#40566e" stroke-width="2.2" marker-end="url(#arrow)" />
+<rect x="930" y="732" width="602" height="104" rx="12" class="planned" />
+<text x="946" y="761" font-size="15.5" font-weight="700" class="t-navy">M5 · Progressive Migration</text>
+<rect x="1378" y="742" width="140" height="26" rx="13" class="planned" />
+<text x="1448.0" y="759.4" text-anchor="middle" class="pill-text t-planned">PLANNED</text>
+
+<text x="946" y="790" class="tiny">Extract remaining SC-NC-* components per accepted gate; move asic_flow,</text>
+<text x="946" y="811" class="tiny">chiplet &amp; optics to circuit destinations without importing workbench code.</text>
+<line x1="1231" y1="838" x2="1231" y2="861" stroke="#40566e" stroke-width="2.2" marker-end="url(#arrow)" />
+<rect x="930" y="864" width="602" height="104" rx="12" class="planned" />
+<text x="946" y="893" font-size="15.5" font-weight="700" class="t-navy">M6 · Integrated Ecosystem</text>
+<rect x="1378" y="874" width="140" height="26" rx="13" class="planned" />
+<text x="1448.0" y="891.4" text-anchor="middle" class="pill-text t-planned">PLANNED</text>
+
+<text x="946" y="922" class="tiny">Workbench, 13 SC-NC components, witness family &amp; signed provenance</text>
+<text x="946" y="943" class="tiny">spine interoperate over versioned contracts &amp; maintained releases.</text>
+<rect x="44" y="1016" width="1512" height="46" rx="12" class="note" />
+<text x="64" y="1044" class="tiny">No announced split date, migration deadline or tapeout schedule: advancement is governed strictly by passing admission-gate evidence.</text>
+</svg>
