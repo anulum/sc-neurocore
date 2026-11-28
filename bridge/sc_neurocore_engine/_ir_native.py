@@ -16,7 +16,7 @@ is provided for missing or misspelled members.
 from __future__ import annotations
 
 from importlib import import_module
-from typing import Callable, NotRequired, Protocol, TypedDict, cast
+from typing import Callable, Literal, NotRequired, Protocol, TypedDict, cast
 
 
 class DenseFoldPlan(TypedDict):
@@ -36,12 +36,50 @@ class DenseFoldPlan(TypedDict):
     fits_dsp_budget: bool
 
 
+class CalibratedFpgaEstimate(TypedDict):
+    """Empirical bounds for a graph within one FPGA device's measured domain.
+
+    Resource estimates use the named physical resource units, and exclude the
+    timing harness. A timing value describes the measured reference constraint.
+    A missing internal timing estimate is represented by None.
+    """
+
+    toolchain: str
+    reference_clock_mhz: int
+    block: str
+    logic_unit: Literal["TRELLIS_COMB", "Slice LUT", "CLB LUT"]
+    logic_upper_bound: int
+    register_upper_bound: int
+    memory_unit: Literal["DP16KD", "BRAM36 tile"]
+    memory_upper_bound: float
+    dsp_upper_bound: int
+    critical_path_upper_bound_ns: float | None
+
+
+class Ecp5ResourceReport(TypedDict):
+    """SystemVerilog target report for LFE5U-25F-CABGA381-6.
+
+    The device capacities are fixed properties of its package profile. When a
+    calibrated estimate is unavailable, the report identifies the reason.
+    """
+
+    target_name: str
+    device_part: str
+    clock_mhz: int
+    logic_cell_budget: int
+    register_budget: int
+    ram_block_budget: int
+    dsp_budget: int
+    calibrated_estimate: CalibratedFpgaEstimate | None
+    static_estimate_reason: str | None
+
+
 class HeuristicResourceReport(TypedDict):
     """Uncalibrated heuristic estimate of SystemVerilog for a Zynq device.
 
-    ``calibration`` is ``"uncalibrated heuristic"``: no number here has been
-    measured against synthesis. Budgets equal to ``2**32 - 1`` mean the target
-    names no limit for that resource.
+    ``calibration`` labels the existing heuristic planning fields. A measured
+    estimate, when available for this graph and part, has its own field.
+    Budgets equal to ``2**32 - 1`` mean the target names no limit for that resource.
     """
 
     target_name: str
@@ -61,6 +99,7 @@ class HeuristicResourceReport(TypedDict):
     fits_bram_budget: bool
     fits_uram_budget: bool
     dense_fold_plan: DenseFoldPlan | None
+    calibrated_estimate: NotRequired[CalibratedFpgaEstimate]
 
 
 class Ice40ResourceReport(TypedDict):
@@ -319,7 +358,7 @@ class NativeIR(Protocol):
 
     def ir_emit_sv_with_target(
         self, graph: NativeGraph, target: str, clock_mhz: int
-    ) -> tuple[str, Ice40ResourceReport | HeuristicResourceReport]:
+    ) -> tuple[str, Ice40ResourceReport | Ecp5ResourceReport | HeuristicResourceReport]:
         """Emit SystemVerilog for a device target with that target's report."""
         ...
 

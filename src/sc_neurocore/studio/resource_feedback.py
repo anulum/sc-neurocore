@@ -61,6 +61,13 @@ PASS, VIOLATION, UNDETERMINED = "pass", "violation", "undetermined"
 _PACKED_LOGIC_CELLS = re.compile(r"ICESTORM_LC:\s+(\d+)/\s*\d+")
 
 
+#: Header emitted by the compiler for the calibrated iCE40 UP5K target.
+_ICE40_TARGET_HEADER = re.compile(
+    r"^// Target: iCE40 UltraPlus UP5K, part=iCE40UP5K-SG48, clock=\d+ MHz$",
+    flags=re.MULTILINE,
+)
+
+
 class FeedbackGraph(Protocol):
     """The graph surface the feedback needs from ``sc_neurocore_engine.ir.ScGraph``."""
 
@@ -77,8 +84,9 @@ class FeedbackGraph(Protocol):
 def with_instanced_primitives(verilog: str) -> str:
     """Append every baseline primitive the design instances, transitively.
 
-    Only instanced primitives are read: an unused primitive with an
-    unpacked-array port would stop Yosys's Verilog reader.
+    The compiler's iCE40 target header selects the Dense primitive measured
+    for that device. Other targets use the baseline Dense source. Only
+    instanced primitives are appended so Yosys does not read unused ports.
 
     Parameters
     ----------
@@ -90,8 +98,9 @@ def with_instanced_primitives(verilog: str) -> str:
     str
         The top level followed by the primitives it needs.
     """
+    ice40 = _ICE40_TARGET_HEADER.search(verilog) is not None
     texts = {
-        name.removesuffix(".v"): baseline_primitive_text(name)
+        name.removesuffix(".v"): baseline_primitive_text(name, ice40=ice40)
         for name in list_baseline_primitive_rtl()
     }
     used: list[str] = []

@@ -138,7 +138,8 @@ fn defining(graph: &ScGraph, id: ValueId) -> Option<&ScOp> {
     graph.ops.iter().find(|op| op.result_id() == id)
 }
 
-fn is_input(graph: &ScGraph, id: ValueId, expected: &ScType) -> bool {
+/// Check that a calibration operand is an input port with the required type.
+pub(super) fn is_input(graph: &ScGraph, id: ValueId, expected: &ScType) -> bool {
     matches!(defining(graph, id), Some(ScOp::Input { ty, .. }) if ty == expected)
 }
 
@@ -186,7 +187,11 @@ pub(super) fn dense_in_calibrated_form(
 }
 
 /// The measured LIF form: four input ports of the neuron's word and its parameters.
-fn lif_in_calibrated_form(graph: &ScGraph, operands: [ValueId; 4], p: &LifParams) -> bool {
+pub(super) fn lif_in_calibrated_form(
+    graph: &ScGraph,
+    operands: [ValueId; 4],
+    p: &LifParams,
+) -> bool {
     operands
         .iter()
         .all(|id| is_input(graph, *id, &fixed(p.data_width)))

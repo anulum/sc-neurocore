@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5304
+expected_file_count = 5309
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -21255,3 +21255,23 @@ rationale = "Verify benchmark statistical rigor, seeded RNG usage, workflow regr
 [[file]]
 path = "src/sc_neurocore/compiler/fixed_point_quantization.py"
 rationale = "Public fixed-point quantisation, dequantisation, stochastic-probability conversion, and error reporting API with safe signed 64-bit saturation and reproducible RNG."
+
+[[file]]
+path = "tools/fpga_calibration_observations.py"
+rationale = "Match native FPGA resource and timing measurements to their planned designs."
+
+[[file]]
+path = "tools/fpga_calibration_model.py"
+rationale = "Fit FPGA resource and internal timing bounds with independent validation."
+
+[[file]]
+path = "tools/fpga_calibration_export.py"
+rationale = "Render validated FPGA coefficients and exact runtime graph coverage for the Rust compiler."
+
+[[file]]
+path = "tests/test_tools/test_fpga_calibration_model.py"
+rationale = "Check physical allocation units, absent timing and independent RTL identities."
+
+[[file]]
+path = "tests/test_tools/test_fpga_calibration_study.py"
+rationale = "Exercise native measurement and receipt validation through FPGA calibration export."

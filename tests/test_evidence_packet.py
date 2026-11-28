@@ -652,13 +652,16 @@ def test_unsupported_and_invalid_graphs_write_nothing(tmp_path: Path) -> None:
     assert sorted(p.name for p in tmp_path.iterdir()) == ["used"]
 
 
-def test_the_contained_modules_are_the_layer_instances(tmp_path: Path) -> None:
-    """The packet names the modules Yosys elaborates for the default Dense layer.
+@pytest.mark.parametrize("ice40_lookup", [False, True], ids=["generic", "ice40-lookup"])
+def test_the_contained_modules_are_the_layer_instances(tmp_path: Path, ice40_lookup: bool) -> None:
+    """Yosys elaborates the expected modules for the generic and iCE40 primitives.
 
     Parameters
     ----------
     tmp_path : Path
         Temporary directory for the packaged RTL and the elaborated netlist.
+    ice40_lookup : bool
+        Select the packaged iCE40 primitive and enable its current lookup.
     """
     yosys = shutil.which("yosys")
     if yosys is None:
@@ -666,14 +669,16 @@ def test_the_contained_modules_are_the_layer_instances(tmp_path: Path) -> None:
             pytest.fail("SC_NEUROCORE_REQUIRE_FPGA_TOOLS=1 but Yosys is missing")
         pytest.skip("Yosys is not installed")
     top = "sc_dense_matrix_layer"
-    source = "\n".join(baseline_primitive_text(name) for name in PRIMITIVES)
+    source = "\n".join(baseline_primitive_text(name, ice40=ice40_lookup) for name in PRIMITIVES)
     (tmp_path / "dense.v").write_text(source, encoding="utf-8")
+    parameters = " -chparam USE_CONSTANT_CURRENT 1" if ice40_lookup else ""
     result = subprocess.run(
         [
             yosys,
             "-Q",
             "-p",
-            f"read_verilog dense.v; hierarchy -check -top {top}; proc; write_json dense.json",
+            f"read_verilog dense.v; hierarchy -check -top {top}{parameters}; "
+            "proc; write_json dense.json",
         ],
         cwd=tmp_path,
         capture_output=True,
@@ -687,9 +692,13 @@ def test_the_contained_modules_are_the_layer_instances(tmp_path: Path) -> None:
         for cell in modules[top]["cells"].values()
         if cell["type"] in modules
     }
-    assert tuple(sorted(instantiated)) == CONTAINED_MODULES[top]
-    assert {f"{name}.v" for name in instantiated} | {"sc_dense_matrix_layer.v"} == set(PRIMITIVES)
-    for name in CONTAINED_MODULES["sc_dense_matrix_layer"]:
+    generic = set(CONTAINED_MODULES[top])
+    required = generic
+    if ice40_lookup:
+        required = (generic - {"sc_dotproduct_to_current"}) | {"sc_dense_current_lookup"}
+    assert instantiated == required
+    assert {f"{name}.v" for name in generic | {top}} == set(PRIMITIVES)
+    for name in generic:
         assert (ROOT / "hdl" / "formal" / f"{name}.sby").is_file()
 
 

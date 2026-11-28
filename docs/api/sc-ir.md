@@ -182,16 +182,55 @@ measurements and reserve isolated CPUs before making throughput claims.
 
 ## Device targets and resource reports
 
-`ScGraph.emit_sv_with_report(target, clock_mhz)` emits the same SystemVerilog
-as `emit_sv`, headed by one target comment, and returns it with that
-device's report. `clock_mhz` must be positive. Targets:
+`ScGraph.emit_sv_with_report(target, clock_mhz)` returns target SystemVerilog and
+the device's resource report. The iCE40 and ECP5 emitters add a target header to
+the generic RTL. Zynq can emit device-specific synthesis attributes.
+`clock_mhz` must be positive.
 
 | Target | Report |
 | --- | --- |
 | `ice40:UP5K` | `Ice40ResourceReport`: device `iCE40UP5K-SG48`, budgets (5280 logic cells, 30 RAM blocks, 8 DSPs) and, where calibrated, a static estimate. |
-| `zynq-ultrascale-plus:ZU3EG`, `zynq-ultrascale-plus:ZU9EG`, `zynq7:<device>` | `HeuristicResourceReport`, labelled `"uncalibrated heuristic"`, with the dense fold plan. |
+| `ecp5:LFE5U-25F-CABGA381-6` | `Ecp5ResourceReport` with the part's logic, register, memory and DSP capacities. |
+| `zynq-ultrascale-plus:ZU3EG`, `zynq-ultrascale-plus:ZU9EG`, `zynq7:<device>` | `HeuristicResourceReport` with the existing heuristic and dense fold plan. The optional `calibrated_estimate` field is specific to a measured part and graph domain. |
 
-Any other target, including `generic` and a bare `ice40`, raises `ValueError`.
+Any other target, including `generic`, `ice40` and `ecp5`, raises `ValueError`.
+
+**ECP5 and Zynq estimates.** A calibrated estimate names the pinned toolchain
+and the reference clock used for routing. Zynq calibration covers
+`zynq7:xc7z020clg400-1` and `zynq-ultrascale-plus:ZU3EG` for
+`xczu3eg-sbva484-1-e`. ZU9EG and other Zynq-7000 parts use the heuristic
+report. Core resource counts exclude the
+timing harness. ECP5 uses packed `TRELLIS_COMB` elements and whole `DP16KD`
+blocks. Vivado uses Slice LUTs on Zynq-7000 and CLB LUTs on UltraScale+, with
+BRAM reported in BRAM36 tiles, including half tiles. The optional internal
+timing bound describes the reference constraint. XCZU3EG constant-division
+synapses use a minimum period derived from the measured training designs and
+checked against a fresh independent cohort. A graph can have a resource
+estimate without an internal timing bound. Dense estimates require the measured
+dimensions and the same constant weights after quantisation. Outside the
+measured domain the ECP5 report gives `static_estimate_reason` and the Zynq
+report has only its heuristic fields.
+
+The Rust counterparts are `emit_systemverilog_for_ecp5` and
+`emit_systemverilog_with_calibration` in `ir::emit_sv`. Both use the same
+embedded calibration as the Python report. The existing
+`emit_systemverilog_with_target` continues to return the heuristic planning
+report.
+
+Run `python -m tools.fpga_calibration_export --help` for regeneration from
+complete ECP5 and Vivado study directories. Supply the pinned corpus,
+selection, engine and tool digests from the measurement record. For synapse
+calibration, provide the plan digest for the separately measured non-power-of-two
+stream lengths. The exporter verifies the original and supplemental receipts
+before fitting and checks the independent measurements before replacing the
+formatted Rust table. For the XCZU3EG division timing bound, pass the pinned
+holdout plan and receipt with `--timing-floor-plan-sha256` and
+`--timing-floor-receipt-sha256`.
+
+Pass `--dense-supplement DIR PLAN_SHA256 RECEIPT_SHA256` to fit the Vivado
+Dense logic and timing estimates with the signed dot-product and neuron word
+widths. The supplement uses separate fitting and held designs. The exporter
+checks each native measurement's digest and rejects overlapping geometries.
 
 **The iCE40 estimate.** The original iCE40 models cover the following
 structural forms.
@@ -219,6 +258,12 @@ explanation such as `"operand source, type or parameter outside the calibration"
 The calibrated block's result must drive the graph's only output. Rewiring the
 calibrated block or exposing an additional output makes the estimate unavailable
 (`"graph wiring outside the calibration"`).
+
+Use the iCE40 Dense primitive when assembling RTL emitted for `ice40:UP5K`.
+The resource feedback pipeline selects it from the emitted target header.
+Manual bundling can pass `ice40=True` to `baseline_primitive_path` or
+`baseline_primitive_text`. ECP5 and Zynq use the baseline Dense primitive
+whose source was used to establish their calibration.
 
 For Dense operations outside the calibrated form, `ice40:UP5K` uses a
 constant-current lookup when the operation has at most 16 inputs. Each
@@ -424,8 +469,9 @@ identity; otherwise the shift is less than N. `clamp` is separate from arithmeti
 so that the equation frontend can preserve the original commit boundaries.
 These word operations provide arithmetic circuits; they do not by themselves
 establish arbitrary equation, integration-method or state-machine lowering.
-Resource reports remain planning heuristics; use synthesis and post-route
-reports for actual FPGA utilization and timing.
+Word add and subtract graphs within a measured device domain can receive
+calibrated resource bounds. Use synthesis and post-route reports for actual
+utilisation and timing of the complete FPGA design.
 
 Module and port names must be ASCII HDL identifiers and cannot be language
 keywords. Ports are unique across inputs and outputs. `clk`, `rst_n`, `sc_*`,

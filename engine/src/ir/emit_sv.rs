@@ -26,12 +26,51 @@ mod runtime_check;
 mod state;
 mod word;
 
+use crate::ir::fpga_calibration_domain::{
+    calibration_device, CalibrationDevice, ECP5_DEVICE_PART, ECP5_TARGET_NAME,
+};
+pub use crate::ir::fpga_calibration_model::FpgaResourceBounds;
+use crate::ir::fpga_calibration_report::calibrated_report_for_graph;
+pub use crate::ir::fpga_calibration_report::CalibratedFpgaReport;
 use crate::ir::graph::*;
 use crate::ir::ice40_estimate::Ice40Report;
 use crate::ir::kernel_contract::{
     attention_shape as softmax_attention_shape, const_f64_vec, q_fixed,
 };
 use crate::ir::sv_target::{ResourceReport, SvTarget};
+
+/// Device capacities and optional empirical estimate for the ECP5 target.
+#[derive(Debug, PartialEq)]
+pub struct Ecp5ResourceReport {
+    /// Clock requested for this emission.
+    pub clock_mhz: u32,
+    /// Bounds for a graph covered by the embedded calibration.
+    pub calibrated_estimate: Option<CalibratedFpgaReport<'static>>,
+}
+
+impl Ecp5ResourceReport {
+    /// Complete compiler target name.
+    pub const TARGET_NAME: &'static str = ECP5_TARGET_NAME;
+    /// Physical part, including package and speed grade.
+    pub const DEVICE_PART: &'static str = ECP5_DEVICE_PART;
+    /// Part capacity in packed TRELLIS_COMB elements.
+    pub const LOGIC_CELL_BUDGET: u32 = 24_288;
+    /// Part capacity in flip-flops.
+    pub const REGISTER_BUDGET: u32 = 24_288;
+    /// Part capacity in DP16KD blocks.
+    pub const RAM_BLOCK_BUDGET: u32 = 56;
+    /// Part capacity in MULT18X18D blocks.
+    pub const DSP_BUDGET: u32 = 28;
+}
+
+/// Existing planning estimate with optional validated device bounds.
+#[derive(Debug, PartialEq)]
+pub struct TargetResourceReport {
+    /// Heuristic estimate and dense fold plan.
+    pub planning: ResourceReport,
+    /// Independently validated estimate for a measured part and graph.
+    pub calibrated_estimate: Option<CalibratedFpgaReport<'static>>,
+}
 
 /// Emit a synthesizable SystemVerilog module from an SC graph.
 ///
@@ -50,6 +89,24 @@ pub fn emit_systemverilog_with_target(
     Ok((sv, target.estimate_graph(graph)))
 }
 
+/// Emit target RTL with the planning report and any validated device bounds.
+pub fn emit_systemverilog_with_calibration(
+    graph: &ScGraph,
+    target: SvTarget,
+) -> Result<(String, TargetResourceReport), String> {
+    let device = calibration_device(&target);
+    let (sv, planning) = emit_systemverilog_with_target(graph, target)?;
+    let calibrated_estimate =
+        device.and_then(|device| calibrated_report_for_graph(graph, device, planning.clock_mhz));
+    Ok((
+        sv,
+        TargetResourceReport {
+            planning,
+            calibrated_estimate,
+        },
+    ))
+}
+
 /// Emit SystemVerilog for the iCE40 UltraPlus UP5K with its calibrated report.
 ///
 /// Dense designs outside the structural calibration may use a bounded
@@ -62,6 +119,36 @@ pub fn emit_systemverilog_for_ice40_up5k(
     let report = crate::ir::ice40_estimate::report(graph, clock_mhz)?;
     let sv = emit_systemverilog_body(graph, &SvTarget::Generic, &report.header_comment(), true)?;
     Ok((sv, report))
+}
+
+/// Emit RTL and the empirical resource report for the measured ECP5 part.
+pub fn emit_systemverilog_for_ecp5(
+    graph: &ScGraph,
+    clock_mhz: u32,
+) -> Result<(String, Ecp5ResourceReport), String> {
+    let sv = emit_ecp5_rtl(graph, clock_mhz)?;
+    let calibrated_estimate =
+        calibrated_report_for_graph(graph, CalibrationDevice::Ecp5, clock_mhz);
+    Ok((
+        sv,
+        Ecp5ResourceReport {
+            clock_mhz,
+            calibrated_estimate,
+        },
+    ))
+}
+
+/// Emit the reference ECP5 RTL for a positive requested clock.
+///
+/// The part header records the target without changing the generic logic
+/// synthesized by the ECP5 calibration study.
+pub(super) fn emit_ecp5_rtl(graph: &ScGraph, clock_mhz: u32) -> Result<String, String> {
+    if clock_mhz == 0 {
+        return Err("clock_mhz must be positive".to_string());
+    }
+    let device = CalibrationDevice::Ecp5.device_part();
+    let header = format!("// Target: Lattice ECP5, part={device}, clock={clock_mhz} MHz\n\n");
+    emit_systemverilog_body(graph, &SvTarget::Generic, &header, false)
 }
 
 fn emit_systemverilog_body(

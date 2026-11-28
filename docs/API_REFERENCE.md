@@ -26705,13 +26705,15 @@ Returns
 tuple of str
     Allowed resource names, including dense, delay and constant-vector kernel cores.
 
-### Function `baseline_primitive_path(name)`
+### Function `baseline_primitive_path(name, *, ice40)`
 Return an importlib resource handle for a known baseline primitive.
 
 Parameters
 ----------
 name : str
     Filename from :func:`list_baseline_primitive_rtl`.
+ice40 : bool
+    Select the iCE40 implementation of the Dense matrix primitive.
 
 Returns
 -------
@@ -26725,13 +26727,15 @@ ValueError
 FileNotFoundError
     A catalogued primitive is absent from this installation.
 
-### Function `baseline_primitive_text(name)`
+### Function `baseline_primitive_text(name, *, ice40)`
 Read a known baseline primitive as UTF-8 text.
 
 Parameters
 ----------
 name : str
     Filename from :func:`list_baseline_primitive_rtl`.
+ice40 : bool
+    Read the iCE40 implementation of the Dense matrix primitive.
 
 Returns
 -------
@@ -62031,8 +62035,9 @@ The graph surface the feedback needs from ``sc_neurocore_engine.ir.ScGraph``.
 ### Function `with_instanced_primitives(verilog)`
 Append every baseline primitive the design instances, transitively.
 
-Only instanced primitives are read: an unused primitive with an
-unpacked-array port would stop Yosys's Verilog reader.
+The compiler's iCE40 target header selects the Dense primitive measured
+for that device. Other targets use the baseline Dense source. Only
+instanced primitives are appended so Yosys does not read unused ports.
 
 Parameters
 ----------

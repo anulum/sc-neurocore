@@ -213,9 +213,8 @@ def test_dense_summary_names_the_inductive_properties_of_default_emitted_rtl() -
     (guarantee,) = dense["guarantees"]
     assert guarantee["class"] == "FORMAL" and guarantee["mode"] == "prove"
     assert guarantee["instance_parameters"] == guarantee["proved_parameters"]
-    assert guarantee["proved_parameters"]["USE_CONSTANT_CURRENT"] == "0"
+    assert "USE_CONSTANT_CURRENT" not in guarantee["proved_parameters"]
     assert "any fixed positive 32-bit stream length" in guarantee["property_scope"]
-    assert "with runtime-current mapping" in guarantee["property_scope"]
     assert guarantee["cosimulation_test"] == "tests/test_ir_dense_rtl.py"
     assert guarantee["property_scope"] in render_guarantee_text(summary)
 
@@ -231,7 +230,7 @@ def test_ice40_dense_lookup_does_not_inherit_the_runtime_current_proof() -> None
     (guarantee,) = dense["guarantees"]
     assert guarantee["class"] == "PROVEN AT OTHER PARAMETERS"
     assert "USE_CONSTANT_CURRENT" in guarantee["differs"]
-    assert guarantee["proved_parameters"]["USE_CONSTANT_CURRENT"] == "0"
+    assert "USE_CONSTANT_CURRENT" not in guarantee["proved_parameters"]
     assert guarantee["instance_parameters"]["USE_CONSTANT_CURRENT"] == "1"
     targets, (boundary,) = formal_targets(summary)
     assert boundary["contained_modules"] == [

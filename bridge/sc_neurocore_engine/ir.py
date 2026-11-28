@@ -13,7 +13,9 @@ from __future__ import annotations
 from typing import Literal, overload
 
 from sc_neurocore_engine._ir_native import (
+    CalibratedFpgaEstimate as CalibratedFpgaEstimate,
     DenseFoldPlan as DenseFoldPlan,
+    Ecp5ResourceReport as Ecp5ResourceReport,
     HeuristicResourceReport as HeuristicResourceReport,
     Ice40ResourceReport as Ice40ResourceReport,
     NativeGraph as _ScGraph,
@@ -605,29 +607,42 @@ class ScGraph:
 
     @overload
     def emit_sv_with_report(
+        self, target: Literal["ecp5:LFE5U-25F-CABGA381-6"], clock_mhz: int
+    ) -> tuple[str, Ecp5ResourceReport]: ...
+
+    @overload
+    def emit_sv_with_report(
+        self,
+        target: Literal["zynq-ultrascale-plus:ZU3EG", "zynq-ultrascale-plus:ZU9EG"],
+        clock_mhz: int,
+    ) -> tuple[str, HeuristicResourceReport]: ...
+
+    @overload
+    def emit_sv_with_report(
         self, target: str, clock_mhz: int
-    ) -> tuple[str, Ice40ResourceReport | HeuristicResourceReport]: ...
+    ) -> tuple[str, Ice40ResourceReport | Ecp5ResourceReport | HeuristicResourceReport]: ...
 
     def emit_sv_with_report(
         self, target: str, clock_mhz: int
-    ) -> tuple[str, Ice40ResourceReport | HeuristicResourceReport]:
+    ) -> tuple[str, Ice40ResourceReport | Ecp5ResourceReport | HeuristicResourceReport]:
         """Emit SystemVerilog for a device with that device's report.
 
         Parameters
         ----------
         target : str
-            ``ice40:UP5K`` for the calibrated iCE40 UltraPlus UP5K report;
+            ``ice40:UP5K`` for UltraPlus UP5K,
+            ``ecp5:LFE5U-25F-CABGA381-6`` for the named Lattice ECP5 part,
             ``zynq-ultrascale-plus:ZU3EG``, ``zynq-ultrascale-plus:ZU9EG`` or
-            ``zynq7:<device>`` for an uncalibrated heuristic estimate.
+            ``zynq7:<device>`` for Zynq.
         clock_mhz : int
             Target clock in MHz; must be positive.
 
         Returns
         -------
-        tuple of (str, Ice40ResourceReport or HeuristicResourceReport)
-            The SystemVerilog and the report. An iCE40 report has a static
-            estimate only for one calibrated block inside its measured domain.
-            A literal ``"ice40:UP5K"`` target is typed as an iCE40 report.
+        tuple of (str, Ice40ResourceReport or Ecp5ResourceReport or HeuristicResourceReport)
+            The SystemVerilog and the device report. Calibrated estimates are
+            available within the corresponding measured device and graph domain.
+            The iCE40 and ECP5 target literals select their respective report types.
 
         Raises
         ------

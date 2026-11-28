@@ -158,3 +158,19 @@ reports remain historical records. The resource estimate remains
 
 The report filenames retain the campaign start date, 2026-10-22; each capture
 records its actual timestamp.
+
+## FPGA calibration and compiler benchmarks (2026-11-28)
+
+| Record | Workload |
+| --- | --- |
+| [Equation compilation](local_python_2026-11-20_fpga_equation_ir.json) | 12 workloads through the installed Python and native Rust compiler, 11 samples and two warmups each |
+| [Equation call domains](local_python_2026-11-20_fpga_call_domain_equation_ir.json) | The 10 call-domain workloads from the same measured run |
+| [Compound compiler](local_rust_2026-11-20_fpga_compound_ir.json) | 144 Rust debug workloads, 10 compiler calls per sample and seven samples per workload |
+| [Python target manifest](local_python_2026-11-20_ultrascale_plus_target.json) | 2 manifests, 2,000 iterations and seven repeats, 584.679 µs per manifest |
+| [Rust target RTL](local_rust_2026-11-20_ultrascale_plus_target.json) | 64 × 32 Dense graph, 2,000 iterations and seven repeats, 5214.036 µs per emit |
+| [Calibrated report parity](local_python_rust_2026-11-20_calibrated_fpga_report.json) | Six paired Python and Rust emit-and-report cases, 300 calls per sample and seven samples per case |
+
+The compound inputs were qualified on the installed compiler with 10,730
+matching direct SystemVerilog and CIRCT simulation observations. Calibration
+and report validation uses its own out-of-context FPGA toolchain measurements
+at 100 MHz. The benchmark durations measure the compiler on the recorded host.

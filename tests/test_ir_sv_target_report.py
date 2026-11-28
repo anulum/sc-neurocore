@@ -12,17 +12,19 @@ from __future__ import annotations
 
 import json
 import math
-import random
 from pathlib import Path
-from typing import Any, get_type_hints
+from typing import Any, cast, get_type_hints
 
 import pytest
 
 from tests.engine_requirement import require_engine
+from tools.fpga_calibration_observations import _dense_weights
 
 require_engine()
 
 from sc_neurocore_engine.ir import (  # noqa: E402
+    CalibratedFpgaEstimate,
+    Ecp5ResourceReport,
     HeuristicResourceReport,
     Ice40ResourceReport,
     ScGraph,
@@ -42,22 +44,6 @@ ESTIMATE_KEYS = {
 }
 
 
-def _weights(pattern: str, name: str, count: int) -> list[float]:
-    """Return the recorded weight pattern of a calibration design.
-
-    ``fit``: every weight non-zero, the measured logic-cell worst case.
-    ``random``: random non-zero Q8 codes seeded by the design name.
-    ``folded``: about half zero or negative, which synthesis folds away.
-    """
-    if pattern == "fit":
-        return [0.05 + 0.9 * ((i * 7) % 11) / 10 for i in range(count)]
-    if pattern == "random":
-        rng = random.Random(name)
-        return [(1 + rng.randrange(256)) / 256 for _ in range(count)]
-    assert pattern == "folded"
-    return [((i * 7) % 11 - 5) / 10 for i in range(count)]
-
-
 def _dense(
     n_inputs: int,
     n_neurons: int,
@@ -70,7 +56,7 @@ def _dense(
     builder = ScGraphBuilder(f"dense_{n_inputs}x{n_neurons}_w{width}")
     inputs = builder.input("inputs", f"vec<rate,{n_inputs}>")
     if weights is None:
-        weights = _weights("fit", "", n_inputs * n_neurons)
+        weights = _dense_weights("fit", "", n_inputs * n_neurons)
     matrix = builder.constant_f64_vec(weights)
     leak = builder.constant_i64(16, f"fixed<{width},8>")
     gain = builder.constant_i64(256, f"fixed<{width},8>")
@@ -123,7 +109,7 @@ def _graph(design: dict[str, object]) -> ScGraph:
     assert isinstance(params, dict)
     if design["family"] == "dense":
         count = params["n_inputs"] * params["n_neurons"]
-        weights = _weights(str(design["weight_pattern"]), str(design["name"]), count)
+        weights = _dense_weights(str(design["weight_pattern"]), str(design["name"]), count)
         return _dense(params["n_inputs"], params["n_neurons"], params["data_width"], weights)
     if design["family"] == "lif":
         return _lif(params["data_width"])
@@ -252,7 +238,7 @@ def _dense_with_ports(port_weights: bool, port_leak_gain: bool) -> ScGraph:
     weights = (
         builder.input("weights", "vec<rate,4>")
         if port_weights
-        else builder.constant_f64_vec(_weights("fit", "", 4))
+        else builder.constant_f64_vec(_dense_weights("fit", "", 4))
     )
     if port_leak_gain:
         leak, gain = builder.input("leak", "fixed<16,8>"), builder.input("gain", "fixed<16,8>")
@@ -436,21 +422,77 @@ def test_timing_verdict_compares_the_bound_with_the_clock_period() -> None:
 
 
 def test_zynq_targets_keep_their_labelled_heuristic_report() -> None:
-    """A Zynq target returns the uncalibrated heuristic report with its fold plan."""
-    _, report = _dense(12, 8).emit_sv_with_report("zynq-ultrascale-plus:ZU3EG", 250)
-    assert set(report) == set(get_type_hints(HeuristicResourceReport))
+    """Unmeasured weights keep the Zynq heuristic fields and fold plan."""
+    graph = _dense(12, 8, weights=[0.5] * 96)
+    _, report = graph.emit_sv_with_report("zynq-ultrascale-plus:ZU3EG", 250)
+    assert set(report) == set(get_type_hints(HeuristicResourceReport)) - {"calibrated_estimate"}
     assert report["calibration"] == "uncalibrated heuristic"
     assert report["device_part"] == "xczu3eg-sbva484-1-e"
 
 
-@pytest.mark.parametrize("target", ["generic", "ice40", "ice40:up5k", "zynq7:", ""])
+@pytest.mark.parametrize(
+    "target,logic_unit,memory_unit,logic,dsps,period_ns",
+    [
+        ("ecp5:LFE5U-25F-CABGA381-6", "TRELLIS_COMB", "DP16KD", 551, 4, 14.325),
+        ("zynq7:xc7z020clg400-1", "Slice LUT", "BRAM36 tile", 259, 6, 12.909),
+        ("zynq-ultrascale-plus:ZU3EG", "CLB LUT", "BRAM36 tile", 279, 6, 6.047),
+    ],
+)
+def test_installed_dense_bounds_cover_each_devices_measured_case(
+    target: str, logic_unit: str, memory_unit: str, logic: int, dsps: int, period_ns: float
+) -> None:
+    """Check each embedded bound against a routed 2×2 Dense design at 100 MHz."""
+    graph = _dense(2, 2, 12)
+    _, report = graph.emit_sv_with_report(target, 100)
+    estimate = cast(CalibratedFpgaEstimate | None, report.get("calibrated_estimate"))
+    assert estimate is not None
+    assert estimate["block"] == "dense"
+    assert estimate["logic_unit"] == logic_unit
+    assert estimate["memory_unit"] == memory_unit
+    assert estimate["reference_clock_mhz"] == 100
+    assert estimate["logic_upper_bound"] >= logic
+    assert estimate["register_upper_bound"] >= 192
+    assert estimate["dsp_upper_bound"] >= dsps
+    path = estimate["critical_path_upper_bound_ns"]
+    assert path is not None and path >= period_ns
+
+    _, other_report = graph.emit_sv_with_report(target, 125)
+    other = cast(CalibratedFpgaEstimate | None, other_report.get("calibrated_estimate"))
+    assert other == {**estimate, "critical_path_upper_bound_ns": None}
+
+
+def test_ecp5_report_uses_measured_part_capacity_and_retains_generic_logic() -> None:
+    """An out-of-domain graph emits for the explicit part without a calibrated number."""
+    builder = ScGraphBuilder("multiply")
+    value = builder.input("a", "i16")
+    builder.output("y", builder.word_binary("mul", value, value, "i16"))
+    graph = builder.build()
+    verilog, report = graph.emit_sv_with_report("ecp5:LFE5U-25F-CABGA381-6", 100)
+    header = "// Target: Lattice ECP5, part=LFE5U-25F-CABGA381-6, clock=100 MHz\n\n"
+    assert header in verilog
+    assert verilog.replace(header, "", 1) == graph.emit_sv()
+    assert set(report) == set(get_type_hints(Ecp5ResourceReport))
+    assert report["device_part"] == "LFE5U-25F-CABGA381-6"
+    assert report["clock_mhz"] == 100
+    assert report["logic_cell_budget"] == report["register_budget"] == 24_288
+    assert report["ram_block_budget"] == 56
+    assert report["dsp_budget"] == 28
+    assert report["calibrated_estimate"] is None
+    assert report["static_estimate_reason"]
+
+
+@pytest.mark.parametrize(
+    "target", ["generic", "ice40", "ice40:up5k", "ecp5", "ecp5:LFE5U-25F-CABGA381-7", "zynq7:", ""]
+)
 def test_unknown_or_deviceless_targets_raise_value_error(target: str) -> None:
     """Only device targets with a name the engine writes are accepted."""
     with pytest.raises(ValueError, match="unknown SystemVerilog target"):
         _dense(2, 2).emit_sv_with_report(target, 12)
 
 
-@pytest.mark.parametrize("target", ["ice40:UP5K", "zynq-ultrascale-plus:ZU3EG"])
+@pytest.mark.parametrize(
+    "target", ["ice40:UP5K", "ecp5:LFE5U-25F-CABGA381-6", "zynq-ultrascale-plus:ZU3EG"]
+)
 def test_clock_must_be_a_positive_32_bit_value(target: str) -> None:
     """A zero clock has no period; a negative one does not convert."""
     graph = _dense(2, 2)

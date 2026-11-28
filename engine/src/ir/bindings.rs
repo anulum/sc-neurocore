@@ -9,8 +9,9 @@
 //! Python bindings for constructing, verifying, serialising, and emitting SC IR graphs.
 
 use crate::ir;
+use crate::ir::emit_sv::{CalibratedFpgaReport, Ecp5ResourceReport, TargetResourceReport};
 use crate::ir::ice40_estimate::{self, Ice40Estimate, Ice40Report};
-use crate::ir::sv_target::{ResourceReport, SvTarget};
+use crate::ir::sv_target::SvTarget;
 use pyo3::exceptions::{PyOverflowError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
@@ -598,10 +599,9 @@ fn ir_emit_sv(graph: PyRef<'_, PyScGraph>) -> PyResult<String> {
 
 /// Emit SystemVerilog for a device target with that target's report.
 ///
-/// `ice40:UP5K` returns the calibrated iCE40 report; the Zynq targets
-/// (`zynq-ultrascale-plus:ZU3EG`, `zynq-ultrascale-plus:ZU9EG`,
-/// `zynq7:<device>`) return their uncalibrated heuristic estimate. An unknown
-/// name or a zero clock raises `ValueError`.
+/// iCE40 and ECP5 use their device-specific reports. Zynq exposes its
+/// planning fields and includes calibrated device bounds when available.
+/// An unknown name or zero clock raises `ValueError`.
 #[pyfunction]
 fn ir_emit_sv_with_target<'py>(
     py: Python<'py>,
@@ -615,10 +615,68 @@ fn ir_emit_sv_with_target<'py>(
                 .map_err(PyValueError::new_err)?;
         return Ok((systemverilog, ice40_report_dict(py, &report)?));
     }
+    if target == Ecp5ResourceReport::TARGET_NAME {
+        let (systemverilog, report) =
+            ir::emit_sv::emit_systemverilog_for_ecp5(&graph.inner, clock_mhz)
+                .map_err(PyValueError::new_err)?;
+        return Ok((systemverilog, ecp5_report_dict(py, &report)?));
+    }
     let target = SvTarget::from_spec(target, clock_mhz).map_err(PyValueError::new_err)?;
-    let (systemverilog, report) = ir::emit_sv::emit_systemverilog_with_target(&graph.inner, target)
-        .map_err(PyValueError::new_err)?;
+    let (systemverilog, report) =
+        ir::emit_sv::emit_systemverilog_with_calibration(&graph.inner, target)
+            .map_err(PyValueError::new_err)?;
     Ok((systemverilog, heuristic_report_dict(py, &report)?))
+}
+
+/// Convert ECP5 capacities and the optional measured estimate.
+fn ecp5_report_dict<'py>(
+    py: Python<'py>,
+    report: &Ecp5ResourceReport,
+) -> PyResult<Bound<'py, PyDict>> {
+    let dict = PyDict::new(py);
+    dict.set_item("target_name", Ecp5ResourceReport::TARGET_NAME)?;
+    dict.set_item("device_part", Ecp5ResourceReport::DEVICE_PART)?;
+    dict.set_item("clock_mhz", report.clock_mhz)?;
+    dict.set_item("logic_cell_budget", Ecp5ResourceReport::LOGIC_CELL_BUDGET)?;
+    dict.set_item("register_budget", Ecp5ResourceReport::REGISTER_BUDGET)?;
+    dict.set_item("ram_block_budget", Ecp5ResourceReport::RAM_BLOCK_BUDGET)?;
+    dict.set_item("dsp_budget", Ecp5ResourceReport::DSP_BUDGET)?;
+    match &report.calibrated_estimate {
+        Some(estimate) => {
+            dict.set_item("calibrated_estimate", calibrated_fpga_dict(py, estimate)?)?;
+            dict.set_item("static_estimate_reason", py.None())?;
+        }
+        None => {
+            dict.set_item("calibrated_estimate", py.None())?;
+            dict.set_item(
+                "static_estimate_reason",
+                "no calibrated estimate for this graph",
+            )?;
+        }
+    }
+    Ok(dict)
+}
+
+/// Convert validated native bounds with their measurement units and clock.
+fn calibrated_fpga_dict<'py>(
+    py: Python<'py>,
+    report: &CalibratedFpgaReport<'_>,
+) -> PyResult<Bound<'py, PyDict>> {
+    let dict = PyDict::new(py);
+    dict.set_item("toolchain", report.toolchain)?;
+    dict.set_item("reference_clock_mhz", report.reference_clock_mhz)?;
+    dict.set_item("block", report.block)?;
+    dict.set_item("logic_unit", report.logic_unit)?;
+    dict.set_item("logic_upper_bound", report.bounds.logic)?;
+    dict.set_item("register_upper_bound", report.bounds.registers)?;
+    dict.set_item("memory_unit", report.memory_unit)?;
+    dict.set_item("memory_upper_bound", report.bounds.memory_blocks)?;
+    dict.set_item("dsp_upper_bound", report.bounds.dsps)?;
+    dict.set_item(
+        "critical_path_upper_bound_ns",
+        report.bounds.internal_period_ns,
+    )?;
+    Ok(dict)
 }
 
 /// Convert an iCE40 UP5K report into a Python dictionary.
@@ -657,11 +715,12 @@ fn ice40_report_dict<'py>(py: Python<'py>, report: &Ice40Report) -> PyResult<Bou
     Ok(dict)
 }
 
-/// Convert a heuristic resource estimate into a Python dictionary.
+/// Preserve the existing planning fields and add validated bounds when available.
 fn heuristic_report_dict<'py>(
     py: Python<'py>,
-    report: &ResourceReport,
+    target_report: &TargetResourceReport,
 ) -> PyResult<Bound<'py, PyDict>> {
+    let report = &target_report.planning;
     let dict = PyDict::new(py);
     dict.set_item("target_name", &report.target_name)?;
     dict.set_item("device_part", &report.device_part)?;
@@ -700,6 +759,9 @@ fn heuristic_report_dict<'py>(
             dict.set_item("dense_fold_plan", fold)?;
         }
         None => dict.set_item("dense_fold_plan", py.None())?,
+    }
+    if let Some(estimate) = &target_report.calibrated_estimate {
+        dict.set_item("calibrated_estimate", calibrated_fpga_dict(py, estimate)?)?;
     }
     Ok(dict)
 }

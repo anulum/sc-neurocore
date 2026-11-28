@@ -20,8 +20,8 @@ from tests.engine_requirement import require_engine
 require_engine()
 
 from sc_neurocore_engine.ir import ScGraphBuilder, parse_ir
-from sc_neurocore.hdl.resources import baseline_primitive_path
 from sc_neurocore.neurons.fixed_point_lif import FixedPointBitstreamEncoder, FixedPointLIFNeuron
+from sc_neurocore.studio.resource_feedback import with_instanced_primitives
 
 
 @pytest.mark.parametrize("width", [10, 16, 24, 32])
@@ -63,7 +63,9 @@ def test_public_dense_graph_matches_python_state_and_spikes(
         if expects_lookup:
             assert not report["static_estimate"]
     source = tmp_path / "top.sv"
-    source.write_text(systemverilog, encoding="utf-8")
+    bundled = with_instanced_primitives(systemverilog)
+    assert ("module sc_dense_current_lookup" in bundled) is ice40
+    source.write_text(bundled, encoding="utf-8")
     encoders = [FixedPointBitstreamEncoder(seed_init=0x1234 + i * 7) for i in range(2)]
     weight_encoders = [FixedPointBitstreamEncoder(seed_init=0x1235 + i * 13) for i in range(4)]
     neurons = [FixedPointLIFNeuron(data_width=width, refractory_period=0) for _ in range(2)]
@@ -104,14 +106,6 @@ def test_public_dense_graph_matches_python_state_and_spikes(
         + "\n$finish; end endmodule\n",
         encoding="utf-8",
     )
-    names = [
-        "sc_bitstream_encoder.v",
-        "sc_bitstream_synapse.v",
-        "sc_dotproduct_to_current.v",
-        "sc_lif_neuron.v",
-        "sc_dense_matrix_layer.v",
-    ]
-    primitives = [str(baseline_primitive_path(name)) for name in names]
     binary = tmp_path / "sim.vvp"
     subprocess.run(
         [
@@ -124,7 +118,6 @@ def test_public_dense_graph_matches_python_state_and_spikes(
             str(binary),
             str(source),
             str(bench),
-            *primitives,
         ],
         capture_output=True,
         text=True,

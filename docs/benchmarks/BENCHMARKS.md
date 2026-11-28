@@ -1440,32 +1440,32 @@ four-channel PCM16 WAV with 48,000 rows at 24 kHz. Each row in the table
 reports the median of five alternating runs per backend. The packet and
 decoded array digests matched in every comparison.
 
-The Linux x86-64 host was an MSI GS73 Stealth 8RE with an Intel Core i7-8750H,
-kernel 7.0.0-43, CPython 3.12.3 and NumPy 2.5.5. Both backends ran on logical
-CPU 4 with one BLAS, OpenMP and Rayon thread and Cooler Boost enabled.
+The Linux x86-64 host ran on an Intel(R) Xeon(R) CPU E5-2640 0 @ 2.50GHz, with CPython 3.12.16 and NumPy 2.5.4. Both backends ran on logical
+CPU 0 with one BLAS, OpenMP and Rayon thread. The optional
+PyWavelets and Zstandard packages were absent.
 The timed sections cover the codec calls. File reads, hashing and output
 publication are outside the measurement.
 
 | Codec family | Variant | Python encode / decode (ms) | Rust encode / decode (ms) | Payload bytes |
 | --- | --- | ---: | ---: | ---: |
-| `aer` | `lossless` | 0.137 / 0.259 | 0.025 / 0.007 | 563 |
-| `delta` | `lossless` | 0.266 / 0.345 | 0.058 / 0.036 | 277 |
-| `delta` | `lossy` | 0.250 / 0.351 | 0.058 / 0.037 | 277 |
-| `isi` | `lossless` | 0.125 / 0.135 | 0.036 / 0.014 | 121 |
-| `isi` | `lossy` | 0.130 / 0.137 | 0.036 / 0.015 | 121 |
-| `lossless_stream` | `lossless` | 3,071.935 / 2,962.357 | 13.509 / 12.538 | 167,436 |
-| `predictive` | `ema` | 4.527 / 3.708 | 0.089 / 0.029 | 141 |
-| `predictive` | `lfsr` | 6.778 / 6.127 | 0.095 / 0.033 | 129 |
-| `predictive` | `context` | 2.920 / 2.715 | 0.141 / 0.079 | 126 |
-| `predictive` | `world_model` | 27.737 / 25.670 | 21.456 / 19.949 | 136 |
-| `spike_events` | `bin` | 417.424 / 3.992 | 2.777 / 0.125 | 347 |
-| `spike_events` | `sample` | 415.616 / 4.129 | 2.682 / 0.148 | 347 |
-| `streaming` | `lossless` | 0.585 / 2.161 | 0.037 / 0.011 | 678 |
-| `waveform` | `full` | 65.330 / 7.472 | 3.907 / 0.733 | 9,588 |
-| `waveform` | `waveform` | 37.547 / 1.123 | 2.494 / 0.418 | 792 |
-| `waveform` | `spike` | 36.356 / 0.491 | 1.633 / 0.246 | 576 |
-| `waveform` | `lossless` | 3,269.643 / 3,087.664 | 20.490 / 16.533 | 175,927 |
-| `waveform` | `lossless_rice` | 258.052 / 19.171 | 31.912 / 5.222 | 186,179 |
+| `aer` | `lossless` | 0.245 / 0.450 | 0.040 / 0.012 | 563 |
+| `delta` | `lossless` | 0.440 / 0.554 | 0.095 / 0.066 | 277 |
+| `delta` | `lossy` | 0.456 / 0.561 | 0.096 / 0.068 | 277 |
+| `isi` | `lossless` | 0.215 / 0.234 | 0.060 / 0.024 | 121 |
+| `isi` | `lossy` | 0.207 / 0.222 | 0.061 / 0.026 | 121 |
+| `lossless_stream` | `lossless` | 5,522.811 / 5,395.509 | 23.954 / 22.178 | 167,436 |
+| `predictive` | `ema` | 14.420 / 11.066 | 0.182 / 0.056 | 141 |
+| `predictive` | `lfsr` | 19.850 / 17.253 | 0.212 / 0.065 | 129 |
+| `predictive` | `context` | 6.044 / 5.634 | 0.312 / 0.156 | 126 |
+| `predictive` | `world_model` | 76.898 / 72.037 | 61.110 / 56.793 | 136 |
+| `spike_events` | `bin` | 1,318.799 / 13.413 | 6.986 / 0.469 | 347 |
+| `spike_events` | `sample` | 928.003 / 10.065 | 5.154 / 0.319 | 347 |
+| `streaming` | `lossless` | 3.804 / 13.785 | 0.138 / 0.035 | 678 |
+| `waveform` | `full` | 187.219 / 28.618 | 8.130 / 1.451 | 9,588 |
+| `waveform` | `waveform` | 72.441 / 2.449 | 4.772 / 0.841 | 792 |
+| `waveform` | `spike` | 86.182 / 1.324 | 3.765 / 0.634 | 576 |
+| `waveform` | `lossless` | 10,482.280 / 10,046.289 | 74.420 / 62.869 | 175,927 |
+| `waveform` | `lossless_rice` | 830.770 / 75.904 | 75.260 / 13.767 | 186,179 |
 
 The ten raster variants were also measured with the equivalent legacy BCI
 RLE input. Packet and decoded digests matched those from the NumPy input.
@@ -1483,7 +1483,7 @@ hardware settings and the Rust acceleration scope used for each case.
 
 ## Simulation spike recording
 
-On the same MSI host, a seeded network produced 10,097 events in an
+On an MSI GS73 Stealth 8RE, a seeded network produced 10,097 events in an
 8,193-row, 32-channel raster with a quiet tail. Each backend exported the
 lossless streaming recording in 101-row frames, verified its descriptor
 and decoded the file to NPY. The five alternating repeats per backend
@@ -1539,3 +1539,20 @@ stores the exact inputs, settings, packet digests, installed wheel hashes and
 timing samples. The
 [reproduction steps](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/README.md#recorded-spike-event-and-band-power-streams)
 use the same two acquisitions.
+
+## FPGA calibration and compiler benchmarks (2026-11-28)
+
+The compiler reports use measured domains for the ECP5 LFE5U-25F, Zynq-7000
+XC7Z020 and Zynq UltraScale+ XCZU3EG. The installed compiler was audited
+against 1,247 ECP5 and 878 Zynq outcomes, including expected refusals. The
+resource and internal path observations come from toolchain runs out of
+context at 100 MHz.
+
+The equation benchmark measures 12 compilation workloads with the installed
+native package. It records 11 samples per workload after two warmups. The
+compound benchmark measures 144 public Rust compiler workloads with the
+default-feature debug example. The direct SystemVerilog and CIRCT comparison
+covers 10,730 simulation observations. Raw repetitions, output digests and
+source digests are in `benchmarks/results/local_python_2026-11-20_fpga_equation_ir.json`
+and `benchmarks/results/local_rust_2026-11-20_fpga_compound_ir.json`.
+These sample durations describe compiler software on the measured host.

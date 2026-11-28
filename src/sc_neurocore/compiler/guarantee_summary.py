@@ -260,9 +260,6 @@ LIBRARY_MODULES: Mapping[str, LibraryModule] = {
                 "PROBABILITY_WIDTH": "16",
                 "INPUT_SEED_BASE": "16'hACE1",
                 "WEIGHT_SEED_BASE": "16'hACE2",
-                "USE_CONSTANT_CURRENT": "0",
-                "CURRENT_MIN": "0",
-                "CURRENT_MAX": "0",
             },
             defaults={
                 "N_INPUTS": "16",
@@ -272,14 +269,11 @@ LIBRARY_MODULES: Mapping[str, LibraryModule] = {
                 "PROBABILITY_WIDTH": "DATA_WIDTH",
                 "INPUT_SEED_BASE": "16'hACE1",
                 "WEIGHT_SEED_BASE": "16'hBEEF",
-                "USE_CONSTANT_CURRENT": "0",
-                "CURRENT_MIN": "0",
-                "CURRENT_MAX": "0",
             },
             property_scope=(
                 "Run-window timing, row-major LFSR sampling, signed current mapping and "
                 "Q8 membrane and spike transitions for any fixed positive 32-bit stream length "
-                "after initial reset, with runtime-current mapping (USE_CONSTANT_CURRENT=0)."
+                "after initial reset."
             ),
             cosimulation_test="tests/test_ir_dense_rtl.py",
         ),

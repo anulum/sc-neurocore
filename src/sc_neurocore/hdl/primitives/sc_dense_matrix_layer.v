@@ -25,11 +25,7 @@ module sc_dense_matrix_layer #(
     // Encoder threshold geometry is independent of signed state/current words.
     parameter integer PROBABILITY_WIDTH = DATA_WIDTH,
     parameter [15:0] INPUT_SEED_BASE = 16'hACE1,
-    parameter [15:0] WEIGHT_SEED_BASE = 16'hBEEF,
-    // Explicit opt-in for compiler-bound endpoint words.
-    parameter integer USE_CONSTANT_CURRENT = 0,
-    parameter signed [DATA_WIDTH-1:0] CURRENT_MIN = 0,
-    parameter signed [DATA_WIDTH-1:0] CURRENT_MAX = 0
+    parameter [15:0] WEIGHT_SEED_BASE = 16'hBEEF
 )(
     input wire                                       clk,
     input wire                                       rst_n,
@@ -144,27 +140,15 @@ generate
 
         // Dot-product → current
         wire [DATA_WIDTH-1:0] I_t_j;
-        if (USE_CONSTANT_CURRENT) begin : CONSTANT_CURRENT
-            sc_dense_current_lookup #(
-                .N_INPUTS   (N_INPUTS),
-                .DATA_WIDTH (DATA_WIDTH),
-                .CURRENT_MIN(CURRENT_MIN),
-                .CURRENT_MAX(CURRENT_MAX)
-            ) u_dot (
-                .post_bits(post_bits),
-                .current  (I_t_j)
-            );
-        end else begin : RUNTIME_CURRENT
-            sc_dotproduct_to_current #(
-                .N_INPUTS  (N_INPUTS),
-                .DATA_WIDTH(DATA_WIDTH)
-            ) u_dot (
-                .post_bits (post_bits),
-                .y_min     (y_min_fp),
-                .y_max     (y_max_fp),
-                .I_t       (I_t_j)
-            );
-        end
+        sc_dotproduct_to_current #(
+            .N_INPUTS  (N_INPUTS),
+            .DATA_WIDTH(DATA_WIDTH)
+        ) u_dot (
+            .post_bits (post_bits),
+            .y_min     (y_min_fp),
+            .y_max     (y_max_fp),
+            .I_t       (I_t_j)
+        );
 
         // LIF neuron
         wire signed [DATA_WIDTH-1:0] v_out_j;
@@ -184,43 +168,4 @@ generate
     end
 endgenerate
 
-endmodule
-
-// Each reachable population count selects a signed, elaboration-time word.
-// Widen before multiplying and divide as signed integers towards zero.
-module sc_dense_current_lookup #(
-    parameter integer N_INPUTS = 1,
-    parameter integer DATA_WIDTH = 16,
-    parameter signed [DATA_WIDTH-1:0] CURRENT_MIN = 0,
-    parameter signed [DATA_WIDTH-1:0] CURRENT_MAX = 0
-)(
-    input wire [N_INPUTS-1:0] post_bits,
-    output wire signed [DATA_WIDTH-1:0] current
-);
-    localparam integer COUNT_WIDTH = $clog2(N_INPUTS + 1);
-    localparam integer CALC_WIDTH = DATA_WIDTH + COUNT_WIDTH + 2;
-    localparam signed [CALC_WIDTH-1:0] LOWER = CURRENT_MIN;
-    localparam signed [CALC_WIDTH-1:0] UPPER = CURRENT_MAX;
-    localparam signed [CALC_WIDTH-1:0] INPUT_COUNT = N_INPUTS;
-
-    wire signed [DATA_WIDTH-1:0] current_by_count [0:N_INPUTS];
-    genvar entry;
-    generate
-        for (entry = 0; entry <= N_INPUTS; entry = entry + 1) begin : TABLE_ENTRY
-            localparam signed [CALC_WIDTH-1:0] COUNT = entry;
-            localparam signed [CALC_WIDTH-1:0] WORD =
-                LOWER + ((UPPER - LOWER) * COUNT) / INPUT_COUNT;
-            assign current_by_count[entry] = WORD[DATA_WIDTH-1:0];
-        end
-    endgenerate
-
-    reg [COUNT_WIDTH-1:0] population;
-    integer input_index;
-    always @* begin
-        population = {COUNT_WIDTH{1'b0}};
-        for (input_index = 0; input_index < N_INPUTS; input_index = input_index + 1)
-            if (post_bits[input_index])
-                population = population + 1'b1;
-    end
-    assign current = current_by_count[population];
 endmodule

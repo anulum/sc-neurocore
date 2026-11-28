@@ -47,13 +47,15 @@ def list_baseline_primitive_rtl() -> tuple[str, ...]:
     return BASELINE_PRIMITIVE_RTL
 
 
-def baseline_primitive_path(name: str) -> Traversable:
+def baseline_primitive_path(name: str, *, ice40: bool = False) -> Traversable:
     """Return an importlib resource handle for a known baseline primitive.
 
     Parameters
     ----------
     name : str
         Filename from :func:`list_baseline_primitive_rtl`.
+    ice40 : bool
+        Select the iCE40 implementation of the Dense matrix primitive.
 
     Returns
     -------
@@ -69,19 +71,24 @@ def baseline_primitive_path(name: str) -> Traversable:
     """
     if name not in _BASELINE_PRIMITIVE_SET:
         raise ValueError(f"Unknown baseline HDL primitive: {name!r}")
-    resource = files("sc_neurocore.hdl.primitives").joinpath(name)
+    directory = files("sc_neurocore.hdl.primitives")
+    if ice40 and name == "sc_dense_matrix_layer.v":
+        directory = directory.joinpath("ice40")
+    resource = directory.joinpath(name)
     if not resource.is_file():
         raise FileNotFoundError(f"Missing packaged HDL primitive: {name}")
     return resource
 
 
-def baseline_primitive_text(name: str) -> str:
+def baseline_primitive_text(name: str, *, ice40: bool = False) -> str:
     """Read a known baseline primitive as UTF-8 text.
 
     Parameters
     ----------
     name : str
         Filename from :func:`list_baseline_primitive_rtl`.
+    ice40 : bool
+        Read the iCE40 implementation of the Dense matrix primitive.
 
     Returns
     -------
@@ -95,4 +102,4 @@ def baseline_primitive_text(name: str) -> str:
     FileNotFoundError
         The primitive is missing from this installation.
     """
-    return baseline_primitive_path(name).read_text(encoding="utf-8")
+    return baseline_primitive_path(name, ice40=ice40).read_text(encoding="utf-8")

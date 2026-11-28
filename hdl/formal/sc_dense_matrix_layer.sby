@@ -30,7 +30,7 @@ connect -set \INPUT_SEQUENCE[2].lfsr \dut.IN_ENC[2].u_enc.lfsr_reg
 connect -set \ROW_SEQUENCE[0].weight_samples \dut.NEURON[0].w_bits
 connect -set \ROW_SEQUENCE[0].post_samples \dut.NEURON[0].post_bits
 connect -set \ROW_SEQUENCE[0].current \dut.NEURON[0].I_t_j
-connect -set \ROW_SEQUENCE[0].rtl_ones \dut.NEURON[0].RUNTIME_CURRENT.u_dot.VALID_INPUT_COUNT.count_ones
+connect -set \ROW_SEQUENCE[0].rtl_ones \dut.NEURON[0].u_dot.VALID_INPUT_COUNT.count_ones
 connect -set \ROW_SEQUENCE[0].membrane \dut.NEURON[0].u_lif.v_reg
 connect -set \ROW_SEQUENCE[0].refractory \dut.NEURON[0].u_lif.refractory_counter
 connect -set \ROW_SEQUENCE[0].WEIGHT_SEQUENCE[0].lfsr \dut.NEURON[0].W_ENC[0].u_w_enc.lfsr_reg
@@ -39,7 +39,7 @@ connect -set \ROW_SEQUENCE[0].WEIGHT_SEQUENCE[2].lfsr \dut.NEURON[0].W_ENC[2].u_
 connect -set \ROW_SEQUENCE[1].weight_samples \dut.NEURON[1].w_bits
 connect -set \ROW_SEQUENCE[1].post_samples \dut.NEURON[1].post_bits
 connect -set \ROW_SEQUENCE[1].current \dut.NEURON[1].I_t_j
-connect -set \ROW_SEQUENCE[1].rtl_ones \dut.NEURON[1].RUNTIME_CURRENT.u_dot.VALID_INPUT_COUNT.count_ones
+connect -set \ROW_SEQUENCE[1].rtl_ones \dut.NEURON[1].u_dot.VALID_INPUT_COUNT.count_ones
 connect -set \ROW_SEQUENCE[1].membrane \dut.NEURON[1].u_lif.v_reg
 connect -set \ROW_SEQUENCE[1].refractory \dut.NEURON[1].u_lif.refractory_counter
 connect -set \ROW_SEQUENCE[1].WEIGHT_SEQUENCE[0].lfsr \dut.NEURON[1].W_ENC[0].u_w_enc.lfsr_reg
@@ -48,7 +48,7 @@ connect -set \ROW_SEQUENCE[1].WEIGHT_SEQUENCE[2].lfsr \dut.NEURON[1].W_ENC[2].u_
 connect -set \ROW_SEQUENCE[2].weight_samples \dut.NEURON[2].w_bits
 connect -set \ROW_SEQUENCE[2].post_samples \dut.NEURON[2].post_bits
 connect -set \ROW_SEQUENCE[2].current \dut.NEURON[2].I_t_j
-connect -set \ROW_SEQUENCE[2].rtl_ones \dut.NEURON[2].RUNTIME_CURRENT.u_dot.VALID_INPUT_COUNT.count_ones
+connect -set \ROW_SEQUENCE[2].rtl_ones \dut.NEURON[2].u_dot.VALID_INPUT_COUNT.count_ones
 connect -set \ROW_SEQUENCE[2].membrane \dut.NEURON[2].u_lif.v_reg
 connect -set \ROW_SEQUENCE[2].refractory \dut.NEURON[2].u_lif.refractory_counter
 connect -set \ROW_SEQUENCE[2].WEIGHT_SEQUENCE[0].lfsr \dut.NEURON[2].W_ENC[0].u_w_enc.lfsr_reg
@@ -57,7 +57,7 @@ connect -set \ROW_SEQUENCE[2].WEIGHT_SEQUENCE[2].lfsr \dut.NEURON[2].W_ENC[2].u_
 connect -set \ROW_SEQUENCE[3].weight_samples \dut.NEURON[3].w_bits
 connect -set \ROW_SEQUENCE[3].post_samples \dut.NEURON[3].post_bits
 connect -set \ROW_SEQUENCE[3].current \dut.NEURON[3].I_t_j
-connect -set \ROW_SEQUENCE[3].rtl_ones \dut.NEURON[3].RUNTIME_CURRENT.u_dot.VALID_INPUT_COUNT.count_ones
+connect -set \ROW_SEQUENCE[3].rtl_ones \dut.NEURON[3].u_dot.VALID_INPUT_COUNT.count_ones
 connect -set \ROW_SEQUENCE[3].membrane \dut.NEURON[3].u_lif.v_reg
 connect -set \ROW_SEQUENCE[3].refractory \dut.NEURON[3].u_lif.refractory_counter
 connect -set \ROW_SEQUENCE[3].WEIGHT_SEQUENCE[0].lfsr \dut.NEURON[3].W_ENC[0].u_w_enc.lfsr_reg
@@ -66,7 +66,7 @@ connect -set \ROW_SEQUENCE[3].WEIGHT_SEQUENCE[2].lfsr \dut.NEURON[3].W_ENC[2].u_
 connect -set \ROW_SEQUENCE[4].weight_samples \dut.NEURON[4].w_bits
 connect -set \ROW_SEQUENCE[4].post_samples \dut.NEURON[4].post_bits
 connect -set \ROW_SEQUENCE[4].current \dut.NEURON[4].I_t_j
-connect -set \ROW_SEQUENCE[4].rtl_ones \dut.NEURON[4].RUNTIME_CURRENT.u_dot.VALID_INPUT_COUNT.count_ones
+connect -set \ROW_SEQUENCE[4].rtl_ones \dut.NEURON[4].u_dot.VALID_INPUT_COUNT.count_ones
 connect -set \ROW_SEQUENCE[4].membrane \dut.NEURON[4].u_lif.v_reg
 connect -set \ROW_SEQUENCE[4].refractory \dut.NEURON[4].u_lif.refractory_counter
 connect -set \ROW_SEQUENCE[4].WEIGHT_SEQUENCE[0].lfsr \dut.NEURON[4].W_ENC[0].u_w_enc.lfsr_reg
@@ -75,7 +75,7 @@ connect -set \ROW_SEQUENCE[4].WEIGHT_SEQUENCE[2].lfsr \dut.NEURON[4].W_ENC[2].u_
 connect -set \ROW_SEQUENCE[5].weight_samples \dut.NEURON[5].w_bits
 connect -set \ROW_SEQUENCE[5].post_samples \dut.NEURON[5].post_bits
 connect -set \ROW_SEQUENCE[5].current \dut.NEURON[5].I_t_j
-connect -set \ROW_SEQUENCE[5].rtl_ones \dut.NEURON[5].RUNTIME_CURRENT.u_dot.VALID_INPUT_COUNT.count_ones
+connect -set \ROW_SEQUENCE[5].rtl_ones \dut.NEURON[5].u_dot.VALID_INPUT_COUNT.count_ones
 connect -set \ROW_SEQUENCE[5].membrane \dut.NEURON[5].u_lif.v_reg
 connect -set \ROW_SEQUENCE[5].refractory \dut.NEURON[5].u_lif.refractory_counter
 connect -set \ROW_SEQUENCE[5].WEIGHT_SEQUENCE[0].lfsr \dut.NEURON[5].W_ENC[0].u_w_enc.lfsr_reg
@@ -84,7 +84,7 @@ connect -set \ROW_SEQUENCE[5].WEIGHT_SEQUENCE[2].lfsr \dut.NEURON[5].W_ENC[2].u_
 connect -set \ROW_SEQUENCE[6].weight_samples \dut.NEURON[6].w_bits
 connect -set \ROW_SEQUENCE[6].post_samples \dut.NEURON[6].post_bits
 connect -set \ROW_SEQUENCE[6].current \dut.NEURON[6].I_t_j
-connect -set \ROW_SEQUENCE[6].rtl_ones \dut.NEURON[6].RUNTIME_CURRENT.u_dot.VALID_INPUT_COUNT.count_ones
+connect -set \ROW_SEQUENCE[6].rtl_ones \dut.NEURON[6].u_dot.VALID_INPUT_COUNT.count_ones
 connect -set \ROW_SEQUENCE[6].membrane \dut.NEURON[6].u_lif.v_reg
 connect -set \ROW_SEQUENCE[6].refractory \dut.NEURON[6].u_lif.refractory_counter
 connect -set \ROW_SEQUENCE[6].WEIGHT_SEQUENCE[0].lfsr \dut.NEURON[6].W_ENC[0].u_w_enc.lfsr_reg

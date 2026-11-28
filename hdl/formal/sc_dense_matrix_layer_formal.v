@@ -38,10 +38,7 @@ module sc_dense_matrix_layer_formal (
         .FRACTION(8),
         .PROBABILITY_WIDTH(16),
         .INPUT_SEED_BASE(16'hACE1),
-        .WEIGHT_SEED_BASE(16'hACE2),
-        .USE_CONSTANT_CURRENT(0),
-        .CURRENT_MIN(0),
-        .CURRENT_MAX(0)
+        .WEIGHT_SEED_BASE(16'hACE2)
     ) dut (
         .clk(clk), .rst_n(rst_n),
         .start_pulse(start_pulse), .stream_len(stream_len),
