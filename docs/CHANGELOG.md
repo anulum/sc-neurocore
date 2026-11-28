@@ -14,6 +14,19 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Security
 
+- Aligned self-hosted hub container packaging and hardened GPU container
+  builds: `deploy/Dockerfile` now accepts `studio,nir` and `nir,studio` in
+  `INSTALL_EXTRAS` via the hash-locked `requirements/hub.txt` (which carries
+  both Studio and NIR dependencies) while continuing to exit `64` on
+  unrecognised values; `deploy/Dockerfile.gpu` pins `RUST_VERSION=1.98.1`
+  and `CUPY_VERSION=13.4.1`, builds the Rust wheel with `maturin --locked`
+  and C/C++ toolchain dependencies, copies the required model docs and
+  conversion benchmark inputs before building the Python wheel via
+  hash-locked `requirements/build.txt` and `requirements/runtime.txt` with
+  `--no-isolation`; and `HubBundleConfig` rejects boolean ports, whitespace
+  or control characters in `image`, and colons or control characters in
+  relative volume paths.
+
 - Hardened CI security scanning, container dispatch and dependency-pinning
   workflows: `.github/workflows/security-scanners.yml` now triggers on pull
   requests and pushes modifying application, Studio, Rust, tooling and

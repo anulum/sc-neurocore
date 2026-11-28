@@ -11,7 +11,8 @@
 
 ARG CUDA_VERSION=12.4.1
 ARG PYTHON_VERSION=3.12
-ARG RUST_VERSION=stable
+ARG RUST_VERSION=1.98.1
+ARG CUPY_VERSION=13.4.1
 
 # ── Stage 1: Rust engine build ───────────────────────────────────
 FROM nvidia/cuda:${CUDA_VERSION}-devel-ubuntu22.04@sha256:da6791294b0b04d7e65d87b7451d6f2390b4d36225ab0701ee7dfec5769829f5 AS rust-builder
@@ -20,7 +21,7 @@ ARG PYTHON_VERSION
 ARG RUST_VERSION
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    curl build-essential pkg-config software-properties-common \
+    curl build-essential cmake clang libclang-dev pkg-config software-properties-common \
     && add-apt-repository ppa:deadsnakes/ppa \
     && apt-get update \
     && apt-get install -y --no-install-recommends \
@@ -33,6 +34,7 @@ ENV PATH="/opt/venv/bin:${PATH}"
 RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
     | sh -s -- -y --default-toolchain ${RUST_VERSION} --profile minimal  # pinned via RUST_VERSION ARG
 ENV PATH="/root/.cargo/bin:${PATH}"
+ENV CMAKE_POLICY_VERSION_MINIMUM=3.5
 
 WORKDIR /build
 COPY requirements/maturin.txt ./requirements/maturin.txt
@@ -43,13 +45,14 @@ COPY engine/ ./engine/
 COPY bridge/ ./bridge/
 COPY README.md ./README.md
 
-RUN cd bridge && maturin build --release --interpreter python3 \
+RUN cd bridge && maturin build --release --locked --interpreter python3 \
     && ls /build/target/wheels/
 
 # ── Stage 2: Python package build ────────────────────────────────
 FROM nvidia/cuda:${CUDA_VERSION}-runtime-ubuntu22.04@sha256:517da2300c184c9999ec203c2665244bdebd3578d12fcc7065e83667932643d9 AS py-builder
 
 ARG PYTHON_VERSION
+ARG CUPY_VERSION
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential software-properties-common \
@@ -63,13 +66,22 @@ RUN python${PYTHON_VERSION} -m venv /opt/venv
 ENV PATH="/opt/venv/bin:${PATH}"
 
 WORKDIR /build
+COPY requirements/build.txt ./requirements/build.txt
+COPY requirements/runtime.txt ./requirements/runtime.txt
 COPY pyproject.toml README.md LICENSE ./
 COPY src/ ./src/
+# src/build_support.py packages these into the wheel and refuses to build without them.
+COPY docs/api/models/ ./docs/api/models/
+COPY benchmarks/bench_ann_to_snn_replay.py benchmarks/_ann_to_snn_replay_profiles.py benchmarks/_ann_to_snn_replay_measurement.py ./benchmarks/
 
-RUN pip install --no-cache-dir ".[gpu]"
+RUN pip install --no-cache-dir --require-hashes -r requirements/build.txt \
+    && pip install --no-cache-dir --require-hashes -r requirements/runtime.txt \
+    && pip install --no-cache-dir --only-binary=:all: "cupy-cuda12x==${CUPY_VERSION}"
+RUN python -m build --wheel --no-isolation --outdir /tmp/sc-neurocore-wheel \
+    && python -m installer /tmp/sc-neurocore-wheel/*.whl
 
 COPY --from=rust-builder /build/target/wheels/*.whl /tmp/
-RUN pip install --no-cache-dir /tmp/*.whl
+RUN python -m installer /tmp/*.whl
 
 # ── Stage 3: Runtime ─────────────────────────────────────────────
 FROM nvidia/cuda:${CUDA_VERSION}-runtime-ubuntu22.04@sha256:517da2300c184c9999ec203c2665244bdebd3578d12fcc7065e83667932643d9 AS runtime

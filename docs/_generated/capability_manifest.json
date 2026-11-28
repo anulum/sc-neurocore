@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5644
+    "test_files": 5645
   },
   "documentation": {
     "public_pages": [
@@ -4546,6 +4546,7 @@
       "tests/test_connor_stevens_mojo.py",
       "tests/test_constants.py",
       "tests/test_container_build_parallelism.py",
+      "tests/test_container_packaging_contract.py",
       "tests/test_continual_continual_learner.py",
       "tests/test_continual_plasticity_config.py",
       "tests/test_contrastive_csdp_rule.py",

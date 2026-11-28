@@ -92,10 +92,12 @@ class HubBundleConfig:
             audit_log_path="/var/lib/sc-neurocore/studio/audit/events.jsonl",
             job_root_path="/var/lib/sc-neurocore/studio/jobs",
         ).validate_bind_host(_ALL_INTERFACES_IPV4)
-        if not 1 <= self.studio_port <= 65535:
+        if type(self.studio_port) is not int or not 1 <= self.studio_port <= 65535:
             raise ValueError("studio_port must be in the range 1..65535")
         if not self.image:
             raise ValueError("image must not be empty")
+        if any(char.isspace() or ord(char) < 0x20 or ord(char) == 0x7F for char in self.image):
+            raise ValueError("image must not contain whitespace or control characters")
         for label, value in (
             ("cache_dir", self.cache_dir),
             ("models_dir", self.models_dir),
@@ -509,8 +511,16 @@ def _repo_root() -> Path:
 
 def _validate_relative_path(label: str, value: str) -> None:
     path = PurePosixPath(value)
-    if not value or path.is_absolute() or ".." in path.parts:
-        raise ValueError(f"{label} must be a non-empty relative path without '..'")
+    if (
+        not value
+        or ":" in value
+        or any(ord(char) < 0x20 or ord(char) == 0x7F for char in value)
+        or path.is_absolute()
+        or ".." in path.parts
+    ):
+        raise ValueError(
+            f"{label} must be a non-empty relative path without '..', ':' or control characters"
+        )
 
 
 def _validate_bind_host(value: str) -> None:

@@ -69,8 +69,8 @@ RUN pip install --no-cache-dir --require-hashes -r requirements/build.txt \
 RUN case "${INSTALL_EXTRAS}" in \
       ""|"core") true ;; \
       "hdl") pip install --no-cache-dir --require-hashes --prefix=/install -r requirements/hdl.txt ;; \
-      "hub"|"studio") pip install --no-cache-dir --require-hashes --prefix=/install -r requirements/hub.txt ;; \
-      *) echo "Unsupported INSTALL_EXTRAS=${INSTALL_EXTRAS}; use core, hdl, hub, or studio" >&2; exit 64 ;; \
+      "hub"|"studio"|"studio,nir"|"nir,studio") pip install --no-cache-dir --require-hashes --prefix=/install -r requirements/hub.txt ;; \
+      *) echo "Unsupported INSTALL_EXTRAS=${INSTALL_EXTRAS}; use core, hdl, hub, studio, or studio,nir" >&2; exit 64 ;; \
     esac
 RUN if [ "${INSTALL_EXTRAS}" = "hdl" ]; then \
         python -c "from pathlib import Path; import sys; sys.path.insert(0, 'src'); from sc_neurocore.hdl.resources import list_baseline_primitive_rtl; assert list_baseline_primitive_rtl(); assert Path('src/sc_neurocore/hdl/primitives/sc_bitstream_encoder.v').is_file()"; \
