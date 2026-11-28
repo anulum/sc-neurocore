@@ -45741,14 +45741,21 @@ port : int, default=8001
     Listen port.
 max_body_bytes : int, default=DEFAULT_MAX_BODY_BYTES
     The largest ``/step`` request body read; a longer one is refused with 413 unread.
+request_timeout : float, default=DEFAULT_REQUEST_TIMEOUT_SECONDS
+    Per-connection socket timeout in seconds to bound stalled clients.
+auth_token : str or None, default=None
+    Optional Bearer token required on ``/step``, ``/reset``, and ``/info``. Mandatory when
+    ``host`` is not a loopback address.
 
 Raises
 ------
 ServeRefusal
     If the network has projections without ``step``, if any served population lacks a unique
-    non-empty string label, or if ``max_body_bytes`` is not a positive integer.
+    non-empty string label, if ``max_body_bytes`` is not a positive integer, if
+    ``request_timeout`` is not a finite positive number, if ``auth_token`` is empty/blank, or
+    if binding a non-loopback ``host`` without ``auth_token``.
 
-- **__init__**(network, host, port, \*, max_body_bytes)
+- **__init__**(network, host, port, \*, max_body_bytes, request_timeout, auth_token)
   - Validate the served network and configure the HTTP listener state.
 - **reset**()
   - Reset the network and the timestep, under the same lock as :meth:`step`.

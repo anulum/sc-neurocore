@@ -14,6 +14,16 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Security
 
+- The streaming inference server (`SpikeServer`) now runs on a multi-threaded
+  `ThreadingHTTPServer` with daemon threads and per-connection socket timeouts
+  (`request_timeout`, default 10 s) so a stalled client cannot block other
+  requests, rejects non-ASCII digits in `Content-Length` with HTTP 400, blocks
+  cross-origin/cross-site mutating requests and loopback DNS-rebinding `Host`
+  headers with HTTP 403, enforces optional constant-time Bearer token
+  authentication (`auth_token`, mandatory on non-loopback binds), sets
+  `Content-Length`, `X-Content-Type-Options: nosniff`, and `Cache-Control:
+  no-store`, and closes sockets cleanly on `stop()`.
+
 - Studio tutorial notebook generation in
   `src/sc_neurocore/studio/network_notebook.py` now escapes line
   terminators and non-printable control characters (`\n`, `\r`, `\x0b`,

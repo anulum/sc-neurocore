@@ -24,11 +24,13 @@ Usage:
 
 from __future__ import annotations
 
+import hmac
 import json
 import math
 import threading
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, HTTPServer, ThreadingHTTPServer
 from typing import Any
+from urllib.parse import urlparse
 
 import numpy as np
 
@@ -37,8 +39,55 @@ from sc_neurocore.refusals import AuthoredRefusal
 DEFAULT_MAX_BODY_BYTES = 1 << 20
 """The largest ``/step`` request body the server reads, in bytes, unless a server is given another limit."""
 
+DEFAULT_REQUEST_TIMEOUT_SECONDS = 10.0
+"""Default per-connection socket timeout in seconds to bound stalled clients."""
+
 STEP_FAILED = "The network step failed."
 """The fixed answer to any fault inside a step that is not a deliberate refusal."""
+
+_LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
+
+
+class _BoundedThreadingHTTPServer(ThreadingHTTPServer):
+    """Multi-threaded HTTP server with daemon worker threads for Slowloris resilience."""
+
+    daemon_threads = True
+    allow_reuse_address = True
+
+
+def _host_without_port(raw_host: str) -> str:
+    """Extract the normalised hostname from an HTTP ``Host`` header value."""
+    try:
+        parsed = urlparse(f"http://{raw_host.strip()}")
+    except ValueError:
+        return ""
+    return (parsed.hostname or "").lower()
+
+
+def _is_trusted_host(host_header: str | None, *, bind_host: str) -> bool:
+    """Validate the ``Host`` header against loopback DNS rebinding when loopback-bound."""
+    if bind_host not in _LOOPBACK_HOSTS or host_header is None:
+        return True
+    return _host_without_port(host_header) in _LOOPBACK_HOSTS
+
+
+def _is_loopback_origin(origin_header: str) -> bool:
+    """Return True if an ``Origin`` header targets an HTTP(S) loopback host."""
+    try:
+        parsed = urlparse(origin_header.strip())
+    except ValueError:
+        return False
+    return parsed.scheme in {"http", "https"} and (parsed.hostname or "").lower() in _LOOPBACK_HOSTS
+
+
+def _bearer_matches(auth_header: str | None, expected_token: str) -> bool:
+    """Compare an ``Authorization: Bearer`` header against ``expected_token`` in constant time."""
+    if auth_header is None:
+        return False
+    scheme, separator, token = auth_header.strip().partition(" ")
+    if separator != " " or scheme.lower() != "bearer":
+        return False
+    return hmac.compare_digest(token.strip(), expected_token)
 
 
 class ServeRefusal(AuthoredRefusal):
@@ -94,12 +143,19 @@ class SpikeServer:
         Listen port.
     max_body_bytes : int, default=DEFAULT_MAX_BODY_BYTES
         The largest ``/step`` request body read; a longer one is refused with 413 unread.
+    request_timeout : float, default=DEFAULT_REQUEST_TIMEOUT_SECONDS
+        Per-connection socket timeout in seconds to bound stalled clients.
+    auth_token : str or None, default=None
+        Optional Bearer token required on ``/step``, ``/reset``, and ``/info``. Mandatory when
+        ``host`` is not a loopback address.
 
     Raises
     ------
     ServeRefusal
         If the network has projections without ``step``, if any served population lacks a unique
-        non-empty string label, or if ``max_body_bytes`` is not a positive integer.
+        non-empty string label, if ``max_body_bytes`` is not a positive integer, if
+        ``request_timeout`` is not a finite positive number, if ``auth_token`` is empty/blank, or
+        if binding a non-loopback ``host`` without ``auth_token``.
     """
 
     def __init__(
@@ -109,6 +165,8 @@ class SpikeServer:
         port: int = 8001,
         *,
         max_body_bytes: int = DEFAULT_MAX_BODY_BYTES,
+        request_timeout: float = DEFAULT_REQUEST_TIMEOUT_SECONDS,
+        auth_token: str | None = None,
     ) -> None:
         """Validate the served network and configure the HTTP listener state."""
         if not hasattr(network, "step") and hasattr(network, "populations"):
@@ -134,10 +192,23 @@ class SpikeServer:
             or max_body_bytes < 1
         ):
             raise ServeRefusal("max_body_bytes must be a positive integer.")
+        if (
+            isinstance(request_timeout, bool)
+            or not isinstance(request_timeout, (int, float))
+            or not math.isfinite(float(request_timeout))
+            or float(request_timeout) <= 0.0
+        ):
+            raise ServeRefusal("request_timeout must be a finite positive number.")
+        if auth_token is not None and (not isinstance(auth_token, str) or not auth_token.strip()):
+            raise ServeRefusal("auth_token must be a non-empty string.")
+        if host not in _LOOPBACK_HOSTS and auth_token is None:
+            raise ServeRefusal("Non-loopback SpikeServer binding requires an explicit auth_token.")
         self.network = network
         self.host = host
         self.port = port
         self.max_body_bytes = max_body_bytes
+        self.request_timeout = float(request_timeout)
+        self.auth_token = auth_token.strip() if auth_token is not None else None
         self._timestep = 0
         self._lock = threading.Lock()
         self._server: HTTPServer | None = None
@@ -240,13 +311,41 @@ class SpikeServer:
         server_ref = self
 
         class Handler(BaseHTTPRequestHandler):
+            timeout = server_ref.request_timeout
+
+            def _check_access(self, *, mutating: bool, require_auth: bool) -> bool:
+                """Enforce Host, CSRF origin/fetch-site, and optional Bearer auth checks."""
+                if not _is_trusted_host(self.headers.get("Host"), bind_host=server_ref.host):
+                    self._respond(403, {"error": "Untrusted Host header."})
+                    return False
+                if mutating:
+                    origin = self.headers.get("Origin")
+                    if (
+                        origin is not None
+                        and server_ref.host in _LOOPBACK_HOSTS
+                        and not _is_loopback_origin(origin)
+                    ):
+                        self._respond(403, {"error": "Cross-origin requests are refused."})
+                        return False
+                    fetch_site = self.headers.get("Sec-Fetch-Site")
+                    if fetch_site is not None and fetch_site.strip().lower() == "cross-site":
+                        self._respond(403, {"error": "Cross-site requests are refused."})
+                        return False
+                if require_auth and server_ref.auth_token is not None:
+                    if not _bearer_matches(
+                        self.headers.get("Authorization"), server_ref.auth_token
+                    ):
+                        self._respond(401, {"error": "Authentication required."})
+                        return False
+                return True
+
             def _body(self) -> bytes | None:
                 """Read the request body within the server's limit, or answer 411/400/413."""
                 declared = self.headers.get("Content-Length")
                 if declared is None:
                     self._respond(411, {"error": "Content-Length is required."})
                     return None
-                if not declared.isdigit():
+                if not (declared.isascii() and declared.isdigit()):
                     self._respond(400, {"error": "Content-Length must be a non-negative integer."})
                     return None
                 length = int(declared)
@@ -260,6 +359,8 @@ class SpikeServer:
                 return self.rfile.read(length)
 
             def do_POST(self) -> None:
+                if not self._check_access(mutating=self.path != "/info", require_auth=True):
+                    return
                 if self.path == "/step":
                     body = self._body()
                     if body is None:
@@ -297,7 +398,13 @@ class SpikeServer:
                     self._respond(404, {"error": "Not found. Use /step, /reset, /info"})
 
             def do_GET(self) -> None:
-                if self.path == "/info":
+                if self.path == "/health":
+                    if not self._check_access(mutating=False, require_auth=False):
+                        return
+                    self._respond(200, {"status": "ok"})
+                elif self.path == "/info":
+                    if not self._check_access(mutating=False, require_auth=True):
+                        return
                     self._respond(
                         200,
                         {
@@ -305,21 +412,25 @@ class SpikeServer:
                             "type": type(server_ref.network).__name__,
                         },
                     )
-                elif self.path == "/health":
-                    self._respond(200, {"status": "ok"})
                 else:
+                    if not self._check_access(mutating=False, require_auth=True):
+                        return
                     self._respond(404, {"error": "Not found"})
 
             def _respond(self, code: int, data: dict[str, Any]) -> None:
+                payload = json.dumps(data).encode("utf-8")
                 self.send_response(code)
                 self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(payload)))
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("Cache-Control", "no-store")
                 self.end_headers()
-                self.wfile.write(json.dumps(data).encode("utf-8"))
+                self.wfile.write(payload)
 
             def log_message(self, format: str, *args: Any) -> None:
                 pass  # suppress default logging
 
-        self._server = HTTPServer((self.host, self.port), Handler)
+        self._server = _BoundedThreadingHTTPServer((self.host, self.port), Handler)
 
         if blocking:
             print(f"SC-NeuroCore inference server on {self.host}:{self.port}")
@@ -333,3 +444,5 @@ class SpikeServer:
         """Shut down the HTTP server if running."""
         if self._server:
             self._server.shutdown()
+            self._server.server_close()
+            self._server = None
