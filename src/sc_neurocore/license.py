@@ -10,16 +10,20 @@
 
 from __future__ import annotations
 
+import json
+import math
 import os
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any, Literal
+from urllib.parse import urlsplit
 
 from sc_neurocore.exceptions import SCDependencyError
 
 POLAR_LICENSE_VALIDATION_ENDPOINT = "https://api.polar.sh/v1/customer-portal/license-keys/validate"
 LICENSE_KEY_ENV = "SC_NEUROCORE_LICENSE_KEY"
 POLAR_ORGANIZATION_ENV = "SC_NEUROCORE_POLAR_ORGANIZATION_ID"
+_MAX_LICENSE_RESPONSE_BYTES = 65_536
 
 LicenseMode = Literal["agpl", "commercial"]
 LicenseTransport = Callable[[str, dict[str, str], float], Mapping[str, Any]]
@@ -57,13 +61,11 @@ _CURRENT_STATUS = _AGPL_STATUS
 
 def get_license_status() -> CommercialLicenseStatus:
     """Return the current local licence state without contacting a network."""
-
     return _CURRENT_STATUS
 
 
 def reset_license_status() -> None:
     """Reset process-local licence state to the default AGPL mode."""
-
     global _CURRENT_STATUS
     _CURRENT_STATUS = _AGPL_STATUS
 
@@ -77,7 +79,6 @@ def set_license_key(
     transport: LicenseTransport | None = None,
 ) -> CommercialLicenseStatus:
     """Validate and install an explicit commercial licence key for this process."""
-
     status = validate_license_key(
         key,
         organization_id=organization_id,
@@ -97,7 +98,6 @@ def load_license_from_env(
     transport: LicenseTransport | None = None,
 ) -> CommercialLicenseStatus | None:
     """Validate ``SC_NEUROCORE_LICENSE_KEY`` when it is explicitly configured."""
-
     key = os.environ.get(LICENSE_KEY_ENV)
     if not key:
         return None
@@ -124,19 +124,20 @@ def validate_license_key(
     ``set_license_key()``, and do not set ``SC_NEUROCORE_LICENSE_KEY`` are not
     blocked and do not need the HTTP dependency.
     """
-
     stripped_key = key.strip()
     if not stripped_key:
         raise ValueError("Licence key must be a non-empty string")
+    validated_endpoint = _validate_endpoint(endpoint)
+    validated_timeout = _validate_timeout(timeout)
 
     payload = {"key": stripped_key}
     if organization_id:
         payload["organization_id"] = organization_id
 
     response = (
-        dict(transport(endpoint, payload, timeout))
+        dict(transport(validated_endpoint, payload, validated_timeout))
         if transport is not None
-        else _post_json_with_httpx(endpoint, payload, timeout=timeout)
+        else _post_json_with_httpx(validated_endpoint, payload, timeout=validated_timeout)
     )
     return _status_from_polar_response(response, organization_id=organization_id)
 
@@ -146,7 +147,7 @@ def _status_from_polar_response(
     *,
     organization_id: str | None,
 ) -> CommercialLicenseStatus:
-    valid = bool(response.get("valid"))
+    valid = response.get("valid") is True
     license_key = response.get("license_key")
     license_payload = license_key if isinstance(license_key, Mapping) else {}
     status = _string_value(
@@ -158,7 +159,7 @@ def _status_from_polar_response(
     benefit_payload = benefits if isinstance(benefits, Mapping) else {}
     message = _string_value(response.get("error") or response.get("message") or status)
     license_id = _optional_string(license_payload.get("id") or response.get("license_key_id"))
-    priority_support = valid and bool(benefit_payload.get("priority_support"))
+    priority_support = valid and benefit_payload.get("priority_support") is True
 
     return CommercialLicenseStatus(
         mode="commercial",
@@ -173,22 +174,71 @@ def _status_from_polar_response(
     )
 
 
+def _validate_endpoint(endpoint: str) -> str:
+    """Validate that a licence validation endpoint is a strict single-line HTTPS URL."""
+    if not isinstance(endpoint, str) or not endpoint:
+        raise ValueError("Licence validation endpoint must be a non-empty HTTPS URL")
+    if any(char.isspace() or ord(char) < 0x20 or ord(char) == 0x7F for char in endpoint):
+        raise ValueError("Licence validation endpoint must not contain whitespace or control chars")
+    parsed = urlsplit(endpoint)
+    if parsed.scheme != "https" or not parsed.hostname:
+        raise ValueError("Licence validation endpoint must use https with a non-empty host")
+    if parsed.username is not None or parsed.password is not None:
+        raise ValueError("Licence validation endpoint must not embed credentials")
+    return endpoint
+
+
+def _validate_timeout(timeout: float) -> float:
+    """Validate that timeout is a finite positive number (rejecting booleans)."""
+    if (
+        isinstance(timeout, bool)
+        or not isinstance(timeout, (int, float))
+        or not math.isfinite(timeout)
+        or timeout <= 0.0
+    ):
+        raise ValueError("timeout must be a finite positive number")
+    return float(timeout)
+
+
 def _post_json_with_httpx(
     endpoint: str,
     payload: dict[str, str],
     *,
     timeout: float,
+    client_factory: Callable[..., Any] | None = None,
 ) -> dict[str, Any]:
-    try:
-        import httpx
-    except ImportError as exc:
-        raise SCDependencyError(
-            "Install sc-neurocore[license] to validate commercial licence keys"
-        ) from exc
+    validated_endpoint = _validate_endpoint(endpoint)
+    validated_timeout = _validate_timeout(timeout)
+    if client_factory is None:
+        try:
+            import httpx
+        except ImportError as exc:
+            raise SCDependencyError(
+                "Install sc-neurocore[license] to validate commercial licence keys"
+            ) from exc
+        active_factory: Callable[..., Any] = httpx.Client
+    else:
+        active_factory = client_factory
 
-    response = httpx.post(endpoint, json=payload, timeout=timeout)
-    response.raise_for_status()
-    data = response.json()
+    with (
+        active_factory(follow_redirects=False, timeout=validated_timeout) as client,
+        client.stream("POST", validated_endpoint, json=payload) as response,
+    ):
+        if 300 <= response.status_code < 400:
+            raise ValueError(
+                f"Licence validation endpoint returned unsupported redirect status "
+                f"{response.status_code}"
+            )
+        response.raise_for_status()
+        chunks = bytearray()
+        for chunk in response.iter_bytes():
+            chunks.extend(chunk)
+            if len(chunks) > _MAX_LICENSE_RESPONSE_BYTES:
+                raise ValueError(
+                    "Licence validation response exceeded maximum size limit "
+                    f"({_MAX_LICENSE_RESPONSE_BYTES} bytes)"
+                )
+    data = json.loads(chunks.decode("utf-8"))
     if not isinstance(data, dict):
         raise ValueError("Licence validation response must be a JSON object")
     return data

@@ -6,7 +6,14 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — SVG vector export for simulation traces
 
+"""SVG vector export helpers for Studio simulation traces."""
+
 from __future__ import annotations
+
+import math
+from xml.sax.saxutils import escape as _xml_escape
+
+_MAX_SVG_DIMENSION = 16384
 
 
 COLORS = ["#4fc3f7", "#81c784", "#ffb74d", "#e57373", "#ce93d8"]
@@ -43,6 +50,18 @@ def traces_to_svg(
     and colour-coded polylines. Traces are downsampled to <=2000 points.
     """
     pad_top, pad_right, pad_bottom, pad_left = 20, 20, 40, 60
+    if (
+        type(width) is not int
+        or type(height) is not int
+        or width <= pad_left + pad_right
+        or height <= pad_top + pad_bottom
+        or width > _MAX_SVG_DIMENSION
+        or height > _MAX_SVG_DIMENSION
+    ):
+        raise ValueError(
+            "width and height must be integers larger than plot padding and at most "
+            f"{_MAX_SVG_DIMENSION}"
+        )
     pw = width - pad_left - pad_right
     ph = height - pad_top - pad_bottom
 
@@ -50,7 +69,16 @@ def traces_to_svg(
     if not var_names or not time:
         return _empty_svg(width, height)
 
-    all_y = [v for name in var_names for v in states[name]]
+    if not all(math.isfinite(t) for t in time):
+        raise ValueError("time values must be finite")
+    all_y: list[float] = []
+    for name in var_names:
+        values = states[name]
+        if len(values) != len(time):
+            raise ValueError(f"state series {name!r} length does not match time length")
+        if not all(math.isfinite(v) for v in values):
+            raise ValueError(f"state series {name!r} contains non-finite values")
+        all_y.extend(values)
     y_min, y_max = min(all_y), max(all_y)
     y_range = y_max - y_min or 1.0
     x_min, x_max = time[0], time[-1]
@@ -132,19 +160,21 @@ def traces_to_svg(
     for vi, name in enumerate(var_names):
         x_offset = pad_left + vi * 80
         colour = COLORS[vi % len(COLORS)]
+        safe_name = _xml_escape(name, {'"': "&quot;", "'": "&apos;"})
         lines.append(
             f'<line x1="{x_offset}" y1="10" x2="{x_offset + 15}" y2="10" '
             f'stroke="{colour}" stroke-width="2"/>'
             f'<text x="{x_offset + 18}" y="13" fill="{LABEL}" '
-            f'font-size="10">{name}</text>'
+            f'font-size="10">{safe_name}</text>'
         )
 
     # Model name watermark
     if model_name:
+        safe_model = _xml_escape(model_name, {'"': "&quot;", "'": "&apos;"})
         lines.append(
             f'<text x="{width - pad_right}" y="13" text-anchor="end" '
             f'fill="{AXIS}" font-size="9" font-family="monospace">'
-            f"{model_name}</text>"
+            f"{safe_model}</text>"
         )
 
     lines.append("</svg>")

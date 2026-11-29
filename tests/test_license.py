@@ -5,6 +5,8 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 
+"""Contract tests for opt-in commercial licence validation."""
+
 from __future__ import annotations
 
 from typing import Any
@@ -25,10 +27,12 @@ from sc_neurocore.license import (
 
 
 def teardown_function() -> None:
+    """Restore AGPL licence state after each test."""
     reset_license_status()
 
 
 def test_default_license_status_keeps_agpl_users_unblocked() -> None:
+    """Default AGPL mode keeps users unblocked with commercial features off."""
     status = get_license_status()
 
     assert status.mode == "agpl"
@@ -39,6 +43,7 @@ def test_default_license_status_keeps_agpl_users_unblocked() -> None:
 
 
 def test_valid_polar_key_enables_commercial_mode_without_storing_key() -> None:
+    """A valid Polar key activates commercial status without retaining the raw key."""
     calls: list[tuple[str, dict[str, str], float]] = []
 
     def transport(endpoint: str, payload: dict[str, str], timeout: float) -> dict[str, Any]:
@@ -75,6 +80,8 @@ def test_valid_polar_key_enables_commercial_mode_without_storing_key() -> None:
 
 
 def test_invalid_or_expired_polar_key_does_not_enable_commercial_mode() -> None:
+    """Invalid or expired keys leave commercial mode disabled."""
+
     def transport(_endpoint: str, _payload: dict[str, str], _timeout: float) -> dict[str, Any]:
         return {
             "valid": False,
@@ -94,6 +101,7 @@ def test_invalid_or_expired_polar_key_does_not_enable_commercial_mode() -> None:
 
 
 def test_env_license_validation_is_opt_in(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Environment-driven validation stays dormant until the key variable is set."""
     monkeypatch.delenv("SC_NEUROCORE_LICENSE_KEY", raising=False)
 
     assert load_license_from_env() is None
@@ -116,6 +124,7 @@ def test_env_license_validation_is_opt_in(monkeypatch: pytest.MonkeyPatch) -> No
 def test_missing_http_dependency_is_reported_only_when_validation_is_requested(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    """Missing ``httpx`` surfaces ``SCDependencyError`` only when validating a key."""
     import sc_neurocore.license as license_module
 
     def missing_httpx(
@@ -151,55 +160,55 @@ def test_post_json_with_httpx_reports_missing_dependency(monkeypatch: pytest.Mon
         _post_json_with_httpx("https://example.test", {"key": "scn"}, timeout=1.0)
 
 
-class _FakeHttpxResponse:
-    """Minimal httpx.Response stand-in returning a preset JSON payload."""
-
-    def __init__(self, payload: Any) -> None:
-        self._payload = payload
-        self.raise_for_status_calls = 0
-
-    def raise_for_status(self) -> None:
-        self.raise_for_status_calls += 1
-
-    def json(self) -> Any:
-        return self._payload
-
-
-def test_post_json_with_httpx_returns_decoded_object(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_post_json_with_httpx_returns_decoded_object() -> None:
     """A successful POST returns the decoded JSON object after raising for status."""
     import httpx
 
     from sc_neurocore.license import _post_json_with_httpx
 
-    response = _FakeHttpxResponse({"valid": True, "status": "active"})
+    real_client = httpx.Client
+    transport = httpx.MockTransport(
+        lambda request: httpx.Response(200, json={"valid": True, "status": "active"})
+    )
 
-    def fake_post(endpoint: str, *, json: dict[str, str], timeout: float) -> _FakeHttpxResponse:
-        assert json == {"key": "scn"}
-        return response
+    def make_client(*args: Any, **kwargs: Any) -> httpx.Client:
+        assert kwargs.get("follow_redirects") is False
+        kwargs["transport"] = transport
+        return real_client(*args, **kwargs)
 
-    monkeypatch.setattr(httpx, "post", fake_post)
-
-    data = _post_json_with_httpx("https://example.test", {"key": "scn"}, timeout=2.0)
+    data = _post_json_with_httpx(
+        "https://example.test",
+        {"key": "scn"},
+        timeout=2.0,
+        client_factory=make_client,
+    )
 
     assert data == {"valid": True, "status": "active"}
-    assert response.raise_for_status_calls == 1
 
 
-def test_post_json_with_httpx_rejects_non_object_response(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_post_json_with_httpx_rejects_non_object_response() -> None:
     """A JSON response that is not an object is rejected."""
     import httpx
 
     from sc_neurocore.license import _post_json_with_httpx
 
-    def fake_post(endpoint: str, *, json: dict[str, str], timeout: float) -> _FakeHttpxResponse:
-        return _FakeHttpxResponse([1, 2, 3])
+    real_client = httpx.Client
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, json=[1, 2, 3]))
 
-    monkeypatch.setattr(httpx, "post", fake_post)
+    def make_client(*args: Any, **kwargs: Any) -> httpx.Client:
+        kwargs["transport"] = transport
+        return real_client(*args, **kwargs)
 
     with pytest.raises(ValueError, match="must be a JSON object"):
-        _post_json_with_httpx("https://example.test", {"key": "scn"}, timeout=2.0)
+        _post_json_with_httpx(
+            "https://example.test",
+            {"key": "scn"},
+            timeout=2.0,
+            client_factory=make_client,
+        )
 
 
 def test_root_api_exports_license_helpers() -> None:
+    """Package root re-exports ``set_license_key`` and ``get_license_status``."""
     assert sc_neurocore.set_license_key is set_license_key
     assert sc_neurocore.get_license_status is get_license_status

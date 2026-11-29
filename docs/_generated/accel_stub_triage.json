@@ -9904,17 +9904,18 @@
       "markers": {
         "app": [],
         "numeric": [
+          "pure numeric calls with multiplicative operators",
           "multiplicative operators"
         ],
         "operators": 13,
-        "basis": "c"
+        "basis": "b"
       },
       "stubs": [
         {
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/svg_export.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "83/101",
+          "verbatim_line_share": "80/101",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -11688,6 +11689,7 @@
     "src/sc_neurocore/network/export.py",
     "src/sc_neurocore/neurons/homeostatic_lif.py",
     "src/sc_neurocore/optimizer/sc_optimizer.py",
+    "src/sc_neurocore/studio/svg_export.py",
     "src/sc_neurocore/synapses/bcm.py",
     "src/sc_neurocore/synapses/clopath_stdp.py",
     "src/sc_neurocore/synapses/tripartite.py",
@@ -11733,7 +11735,6 @@
     "src/sc_neurocore/profiling/energy.py",
     "src/sc_neurocore/robotics/cpg.py",
     "src/sc_neurocore/spike_codec/entropy.py",
-    "src/sc_neurocore/studio/svg_export.py",
     "src/sc_neurocore/synapses/r_stdp.py",
     "src/sc_neurocore/neurons/dendritic.py",
     "src/sc_neurocore/neurons/fixed_point_lif.py",

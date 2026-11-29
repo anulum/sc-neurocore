@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5660
+    "test_files": 5661
   },
   "documentation": {
     "public_pages": [
@@ -8455,6 +8455,7 @@
       "tests/test_surrogate_python_differentiable_dense_layer.py",
       "tests/test_surrogate_python_surrogate_lif.py",
       "tests/test_sva_gen.py",
+      "tests/test_svg_license_mdl_security.py",
       "tests/test_swarm.py",
       "tests/test_swarm_agent_evolver_contracts.py",
       "tests/test_swarm_control_collective_fields.py",

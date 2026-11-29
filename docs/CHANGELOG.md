@@ -14,6 +14,15 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Security
 
+- Hardened SVG vector export, commercial licence validation and MDL
+  serialisation: `traces_to_svg` now XML-escapes state variable and model
+  names and validates integer dimensions, finite values and matching series
+  lengths; `sc_neurocore.license` enforces strict single-line `https://`
+  endpoints without embedded credentials, finite positive non-boolean
+  timeouts, strict boolean licence/benefit flags, disabled redirects and a
+  64 KiB response bound; and `sc_neurocore.core.mdl_parser` imports PyYAML
+  lazily, uses `safe_dump` and bounds decoded MDL inputs to 1 MiB.
+
 - `LocalLLMBridge` now routes loopback requests through a proxy-disabled,
   redirect-refusing opener (`ProxyHandler({})` + `_NoRedirectHandler`) and
   bounds both response bodies (`max_response_bytes`, default 4 MiB) and HTTP

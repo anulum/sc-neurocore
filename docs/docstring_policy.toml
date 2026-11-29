@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5330
+expected_file_count = 5334
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -21359,3 +21359,19 @@ rationale = "Document and verify bounded neuron fitting, finite recording refusa
 [[file]]
 path = "tests/test_native/test_rust_statistics_boundaries.py"
 rationale = "Verify compiled PyO3 fault guards, ordinal entropy and normalized packed/byte statistics."
+
+[[file]]
+path = "src/sc_neurocore/studio/svg_export.py"
+rationale = "Document SVG vector export helpers and XML-escaped trace rendering."
+
+[[file]]
+path = "src/sc_neurocore/license.py"
+rationale = "Document opt-in commercial licence validation, strict HTTPS checks and bounded transport."
+
+[[file]]
+path = "tests/test_license.py"
+rationale = "Document opt-in commercial licence contract tests."
+
+[[file]]
+path = "tests/test_svg_license_mdl_security.py"
+rationale = "Verify XML escaping in SVG export, strict HTTPS and bounded licence validation, and lazy bounded MDL YAML handling."
