@@ -1040,6 +1040,14 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- Native fixed-point LIF batches, parallel NumPy bitstream encoding, dense
+  forward methods and network execution now release the Python GIL during
+  heavy Rust computation. Shared NumPy inputs are copied into fallibly
+  allocated owned snapshots before release; Python result construction and
+  error conversion remain under the GIL. Existing input/layout refusals,
+  unpublished NumPy output ownership and seeded output bits are preserved.
+  The separate zero-copy `forward_prepacked_numpy` path retains the GIL.
+
 - AVX2 packed population counts, fused AND counts and fused XOR counts now use
   explicit register nibble lookups and bounded byte accumulation. Short inputs use four independent vectors with one SAD reduction. Each batch
   covers at most 16 vectors before widening, preserving exact counts for all-one

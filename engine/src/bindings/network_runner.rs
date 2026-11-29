@@ -9,10 +9,11 @@
 //! Python bindings for heterogeneous network execution and named-model batches.
 
 use numpy::{IntoPyArray, PyArray1, PyReadonlyArray1};
-use pyo3::exceptions::PyValueError;
+use pyo3::exceptions::{PyMemoryError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
 
+use crate::fixed_point_lif_binding::snapshot_slice;
 use crate::{network_runner, runtime_control_binding::ensure_parallel_runtime};
 
 /// Register network execution surfaces with the extension module.
@@ -72,16 +73,20 @@ impl PyNetworkRunner {
         pop_index: usize,
         currents: PyReadonlyArray1<'py, f64>,
     ) -> PyResult<Py<PyAny>> {
-        let currents = currents.as_slice()?;
+        let current_slice = currents.as_slice()?;
         self.inner
-            .validate_population_currents(pop_index, currents)
+            .validate_population_currents(pop_index, current_slice)
             .map_err(PyValueError::new_err)?;
-        if !currents.is_empty() {
+        let owned_currents = snapshot_slice(current_slice, "current snapshot cannot be allocated")?;
+        drop(currents);
+        if !owned_currents.is_empty() {
             ensure_parallel_runtime()?;
         }
-        let (spikes, voltages) = self
-            .inner
-            .step_population_with_currents(pop_index, currents)
+        let (spikes, voltages) = py
+            .detach(|| {
+                self.inner
+                    .step_population_with_currents(pop_index, &owned_currents)
+            })
             .map_err(PyValueError::new_err)?;
         let dict = PyDict::new(py);
         dict.set_item("spikes", spikes.into_pyarray(py))?;
@@ -94,7 +99,7 @@ impl PyNetworkRunner {
         if n_steps != 0 && self.inner.populations.iter().any(|pop| !pop.is_empty()) {
             ensure_parallel_runtime()?;
         }
-        let results = self.inner.run(n_steps);
+        let results = py.detach(|| self.inner.run(n_steps));
         let dict = PyDict::new(py);
         let spike_counts: Vec<u64> = results.spike_counts.iter().map(|&c| c as u64).collect();
         dict.set_item("spike_counts", spike_counts.into_pyarray(py))?;
@@ -132,16 +137,27 @@ fn py_batch_simulate<'py>(
     let currents = current_trace.as_slice()?;
     let steps = n_steps.min(currents.len());
 
-    let mut voltages = vec![0.0f64; steps];
+    let owned_currents =
+        snapshot_slice(&currents[..steps], "current snapshot cannot be allocated")?;
+    drop(current_trace);
+    let mut voltages = Vec::new();
+    voltages
+        .try_reserve_exact(steps)
+        .map_err(|_| PyMemoryError::new_err("voltage trace cannot be allocated"))?;
+    voltages.resize(steps, 0.0f64);
     let mut spikes: Vec<u64> = Vec::new();
-
-    for t in 0..steps {
-        let fired = neuron.step(currents[t]);
-        voltages[t] = neuron.soma_voltage();
-        if fired != 0 {
-            spikes.push(t as u64);
+    py.detach(|| {
+        for (t, &current) in owned_currents.iter().enumerate() {
+            let fired = neuron.step(current);
+            voltages[t] = neuron.soma_voltage();
+            if fired != 0 {
+                spikes.try_reserve(1)?;
+                spikes.push(t as u64);
+            }
         }
-    }
+        Ok::<(), std::collections::TryReserveError>(())
+    })
+    .map_err(|_| PyMemoryError::new_err("spike trace cannot be allocated"))?;
 
     let d = PyDict::new(py);
     d.set_item("voltages", voltages.into_pyarray(py))?;

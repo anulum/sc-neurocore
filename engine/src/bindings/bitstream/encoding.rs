@@ -79,7 +79,8 @@ pub(super) fn batch_encode(
 /// Parameters
 /// ----------
 /// probs : numpy.ndarray, float64, shape (N,)
-///     Contiguous input, optionally read-only. Retain byte-threshold sampling,
+///     Contiguous input, optionally read-only, snapshotted before GIL release.
+///     Retain byte-threshold sampling,
 ///     clamped endpoint and NaN behavior, with wrapping `seed + row_index`.
 /// length : int, optional
 ///     Logical bits per row; zero is valid. Defaults to 1024.
@@ -112,27 +113,38 @@ pub(super) fn batch_encode_numpy<'py>(
         .map_err(|e| PyValueError::new_err(format!("Cannot read probs: {e}")))?;
     let words = length.div_ceil(64);
     validate_output(prob_slice.len(), words)?;
-    let output = crate::fixed_point_lif_binding::array_allocation::zeros_2d::<u64>(
-        py,
-        prob_slice.len(),
-        words,
-    )?;
-    if words == 0 || prob_slice.is_empty() {
+    let rows = prob_slice.len();
+    let owned_probs = if words == 0 {
+        Vec::new()
+    } else {
+        crate::fixed_point_lif_binding::snapshot_slice(
+            prob_slice,
+            "probability snapshot cannot be allocated",
+        )?
+    };
+    drop(probs);
+    let output =
+        crate::fixed_point_lif_binding::array_allocation::zeros_2d::<u64>(py, rows, words)?;
+    if words == 0 || rows == 0 {
         return Ok(output);
     }
     crate::runtime_control_binding::ensure_parallel_runtime()?;
     let mut writable = output.readwrite();
-    writable
-        .as_slice_mut()?
-        .par_chunks_mut(words)
-        .zip(prob_slice.par_iter())
-        .enumerate()
-        .try_for_each(|(index, (row, &probability))| {
-            let mut rng =
-                rand_xoshiro::Xoshiro256PlusPlus::seed_from_u64(seed.wrapping_add(index as u64));
-            bitstream::bernoulli_packed_simd_into(probability, length, &mut rng, row)
-        })
-        .map_err(PyValueError::new_err)?;
+    // The new output is not published to Python until detached work completes.
+    let destination = writable.as_slice_mut()?;
+    py.detach(|| {
+        destination
+            .par_chunks_mut(words)
+            .zip(owned_probs.par_iter())
+            .enumerate()
+            .try_for_each(|(index, (row, &probability))| {
+                let mut rng = rand_xoshiro::Xoshiro256PlusPlus::seed_from_u64(
+                    seed.wrapping_add(index as u64),
+                );
+                bitstream::bernoulli_packed_simd_into(probability, length, &mut rng, row)
+            })
+    })
+    .map_err(PyValueError::new_err)?;
     drop(writable);
     Ok(output)
 }

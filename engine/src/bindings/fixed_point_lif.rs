@@ -9,7 +9,7 @@
 //! Python bindings for sequential and parallel fixed-point LIF batch kernels.
 
 use numpy::{PyArray1, PyArray2, PyArrayMethods, PyReadonlyArray1};
-use pyo3::exceptions::PyValueError;
+use pyo3::exceptions::{PyMemoryError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
 
@@ -23,6 +23,16 @@ use array_allocation::{zeros_1d, zeros_2d};
 type VectorOutputs<'py> = (Bound<'py, PyArray1<i32>>, Bound<'py, PyArray1<i16>>);
 /// Owned matrix outputs in neuron-major order.
 type MatrixOutputs<'py> = (Bound<'py, PyArray2<i32>>, Bound<'py, PyArray2<i16>>);
+
+/// Snapshot borrowed numeric input before Python threads may mutate its owner.
+pub(crate) fn snapshot_slice<T: Copy>(values: &[T], message: &'static str) -> PyResult<Vec<T>> {
+    let mut owned = Vec::new();
+    owned
+        .try_reserve_exact(values.len())
+        .map_err(|_| PyMemoryError::new_err(message))?;
+    owned.extend_from_slice(values);
+    Ok(owned)
+}
 
 /// Register fixed-point LIF batch kernels with the extension module.
 pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
@@ -138,24 +148,28 @@ fn batch_lif_run<'py>(
     let spikes_arr = zeros_1d::<i32>(py, n_steps)?;
     let voltages_arr = zeros_1d::<i16>(py, n_steps)?;
 
-    // SAFETY: Arrays are newly allocated and contiguous.
+    // SAFETY: Arrays are newly allocated, contiguous and unpublished.
+    // Their owners remain alive until detached computation has joined.
     let spikes_slice = unsafe {
         spikes_arr
             .as_slice_mut()
             .expect("newly allocated spikes array must be contiguous")
     };
-    // SAFETY: Arrays are newly allocated and contiguous.
+    // SAFETY: Arrays are newly allocated, contiguous and unpublished.
+    // Their owners remain alive until detached computation has joined.
     let voltages_slice = unsafe {
         voltages_arr
             .as_slice_mut()
             .expect("newly allocated voltages array must be contiguous")
     };
 
-    for i in 0..n_steps {
-        let (s, v) = lif.step(leak_k, gain_k, i_t, noise_in);
-        spikes_slice[i] = s;
-        voltages_slice[i] = v;
-    }
+    py.detach(|| {
+        for i in 0..n_steps {
+            let (s, v) = lif.step(leak_k, gain_k, i_t, noise_in);
+            spikes_slice[i] = s;
+            voltages_slice[i] = v;
+        }
+    });
 
     Ok((spikes_arr, voltages_arr))
 }
@@ -216,6 +230,12 @@ fn batch_lif_run_multi<'py>(
         refractory_period,
     )
     .map_err(PyValueError::new_err)?;
+    let owned_currents = if n_steps == 0 {
+        Vec::new()
+    } else {
+        snapshot_slice(curr_slice, "current snapshot cannot be allocated")?
+    };
+    drop(currents);
     let spikes_arr = zeros_2d::<i32>(py, n_neurons, n_steps)?;
     let voltages_arr = zeros_2d::<i16>(py, n_neurons, n_steps)?;
 
@@ -224,31 +244,35 @@ fn batch_lif_run_multi<'py>(
     }
     crate::runtime_control_binding::ensure_parallel_runtime()?;
 
-    // SAFETY: Arrays are newly allocated and contiguous.
+    // SAFETY: Arrays are newly allocated, contiguous and unpublished.
+    // Their owners remain alive until detached computation has joined.
     let spikes_flat = unsafe {
         spikes_arr
             .as_slice_mut()
             .expect("newly allocated spikes array must be contiguous")
     };
-    // SAFETY: Arrays are newly allocated and contiguous.
+    // SAFETY: Arrays are newly allocated, contiguous and unpublished.
+    // Their owners remain alive until detached computation has joined.
     let voltages_flat = unsafe {
         voltages_arr
             .as_slice_mut()
             .expect("newly allocated voltages array must be contiguous")
     };
 
-    spikes_flat
-        .par_chunks_mut(n_steps)
-        .zip(voltages_flat.par_chunks_mut(n_steps))
-        .zip(curr_slice.par_iter().copied())
-        .for_each(|((spike_row, voltage_row), i_t)| {
-            let mut lif = initial.clone();
-            for step in 0..n_steps {
-                let (s, v) = lif.step(leak_k, gain_k, i_t, 0);
-                spike_row[step] = s;
-                voltage_row[step] = v;
-            }
-        });
+    py.detach(|| {
+        spikes_flat
+            .par_chunks_mut(n_steps)
+            .zip(voltages_flat.par_chunks_mut(n_steps))
+            .zip(owned_currents.par_iter().copied())
+            .for_each(|((spike_row, voltage_row), i_t)| {
+                let mut lif = initial.clone();
+                for step in 0..n_steps {
+                    let (s, v) = lif.step(leak_k, gain_k, i_t, 0);
+                    spike_row[step] = s;
+                    voltage_row[step] = v;
+                }
+            });
+    });
 
     Ok((spikes_arr, voltages_arr))
 }
@@ -313,28 +337,38 @@ fn batch_lif_run_varying<'py>(
         refractory_period,
     )
     .map_err(PyValueError::new_err)?;
+    let owned_currents = snapshot_slice(curr_slice, "current snapshot cannot be allocated")?;
+    let owned_noises = noise_slice
+        .map(|values| snapshot_slice(values, "noise snapshot cannot be allocated"))
+        .transpose()?;
+    drop(currents);
+    drop(noises);
     let spikes_arr = zeros_1d::<i32>(py, n_steps)?;
     let voltages_arr = zeros_1d::<i16>(py, n_steps)?;
 
-    // SAFETY: Arrays are newly allocated and contiguous.
+    // SAFETY: Arrays are newly allocated, contiguous and unpublished.
+    // Their owners remain alive until detached computation has joined.
     let spikes_slice = unsafe {
         spikes_arr
             .as_slice_mut()
             .expect("newly allocated spikes array must be contiguous")
     };
-    // SAFETY: Arrays are newly allocated and contiguous.
+    // SAFETY: Arrays are newly allocated, contiguous and unpublished.
+    // Their owners remain alive until detached computation has joined.
     let voltages_slice = unsafe {
         voltages_arr
             .as_slice_mut()
             .expect("newly allocated voltages array must be contiguous")
     };
 
-    for i in 0..n_steps {
-        let noise_in = noise_slice.map_or(0, |ns| ns[i]);
-        let (s, v) = lif.step(leak_k, gain_k, curr_slice[i], noise_in);
-        spikes_slice[i] = s;
-        voltages_slice[i] = v;
-    }
+    py.detach(|| {
+        for i in 0..n_steps {
+            let noise_in = owned_noises.as_deref().map_or(0, |ns| ns[i]);
+            let (s, v) = lif.step(leak_k, gain_k, owned_currents[i], noise_in);
+            spikes_slice[i] = s;
+            voltages_slice[i] = v;
+        }
+    });
 
     Ok((spikes_arr, voltages_arr))
 }

@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5309
+expected_file_count = 5311
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -21275,3 +21275,11 @@ rationale = "Check physical allocation units, absent timing and independent RTL 
 [[file]]
 path = "tests/test_tools/test_fpga_calibration_study.py"
 rationale = "Exercise native measurement and receipt validation through FPGA calibration export."
+
+[[file]]
+path = "tests/test_native/test_gil_batch_concurrency.py"
+rationale = "Verify installed native heartbeat progress, owned input snapshots and active receiver borrows."
+
+[[file]]
+path = "tests/test_native/test_gil_batch_parity.py"
+rationale = "Verify fixed baseline output hashes and preserved public input-layout refusals."

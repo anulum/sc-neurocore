@@ -16,6 +16,7 @@ use pyo3::prelude::*;
 use pyo3::types::PyList;
 
 use crate::fixed_point_lif_binding::array_allocation::{zeros_1d, zeros_2d};
+use crate::fixed_point_lif_binding::snapshot_slice;
 use crate::{layer, runtime_control_binding::ensure_parallel_runtime};
 
 #[path = "dense_layer/sequences.rs"]
@@ -91,9 +92,8 @@ impl DenseLayer {
         input_values: Values<f64>,
         seed: u64,
     ) -> PyResult<Bound<'py, PyList>> {
-        let output = self
-            .inner
-            .try_forward(&input_values.0, seed)
+        let output = py
+            .detach(|| self.inner.try_forward(&input_values.0, seed))
             .map_err(python_error)?;
         float_list(py, &output)
     }
@@ -106,14 +106,14 @@ impl DenseLayer {
         input_values: Values<f64>,
         seed: u64,
     ) -> PyResult<Bound<'py, PyList>> {
-        let output = self
-            .inner
-            .try_forward_fast(&input_values.0, seed)
+        let output = py
+            .detach(|| self.inner.try_forward_fast(&input_values.0, seed))
             .map_err(python_error)?;
         float_list(py, &output)
     }
 
-    /// Dense forward accepting contiguous float64 input and returning float64 output.
+    /// Dense forward with an owned snapshot of contiguous float64 input.
+    /// Release the GIL during compute, returning independently owned float64 output.
     #[pyo3(signature = (input_values, seed=44257))]
     fn forward_numpy<'py>(
         &self,
@@ -124,19 +124,24 @@ impl DenseLayer {
         let slice = input_values
             .as_slice()
             .map_err(|error| PyValueError::new_err(format!("Cannot read input array: {error}")))?;
-        let admitted = self.inner.validate_inputs(slice).map_err(python_error)?;
+        self.inner.validate_inputs(slice).map_err(python_error)?;
+        let owned_inputs = snapshot_slice(slice, "dense input snapshot cannot be allocated")?;
+        drop(input_values);
+        let admitted = self
+            .inner
+            .validate_inputs(&owned_inputs)
+            .map_err(python_error)?;
         let output = zeros_1d::<f64>(py, self.inner.n_neurons)?;
         // SAFETY: The new contiguous output is exclusively owned and
         // unpublished. Its storage cannot alias the borrowed input slice.
         let destination = unsafe { output.as_slice_mut() }
             .map_err(|_| PyValueError::new_err("dense output must be contiguous"))?;
-        admitted
-            .try_forward_fast_into(seed, destination)
+        py.detach(|| admitted.try_forward_fast_into(seed, destination))
             .map_err(python_error)?;
         Ok(output)
     }
 
-    /// Dense forward for a contiguous float64 batch of shape `(samples, inputs)`.
+    /// Snapshot a contiguous float64 batch `(samples, inputs)` before GIL-free compute.
     #[pyo3(signature = (inputs, seed=44257))]
     fn forward_batch_numpy<'py>(
         &self,
@@ -156,14 +161,18 @@ impl DenseLayer {
         let flat_inputs = inputs
             .as_slice()
             .map_err(|error| PyValueError::new_err(format!("Array not contiguous: {error}")))?;
+        let owned_inputs = snapshot_slice(flat_inputs, "dense input snapshot cannot be allocated")?;
+        drop(inputs);
         let output = zeros_2d::<f64>(py, samples, self.inner.n_neurons)?;
         // SAFETY: The array is newly allocated, contiguous and unpublished.
         // No alias can mutate it until it is returned after complete inference.
         let destination = unsafe { output.as_slice_mut() }
             .map_err(|_| PyValueError::new_err("dense output must be contiguous"))?;
-        self.inner
-            .try_forward_batch_unpublished_into(flat_inputs, samples, seed, destination)
-            .map_err(python_error)?;
+        py.detach(|| {
+            self.inner
+                .try_forward_batch_unpublished_into(&owned_inputs, samples, seed, destination)
+        })
+        .map_err(python_error)?;
         Ok(output)
     }
 
@@ -201,9 +210,8 @@ impl DenseLayer {
                 })?
                 .0
         };
-        let values = self
-            .inner
-            .try_forward_prepacked(&rows)
+        let values = py
+            .detach(|| self.inner.try_forward_prepacked(&rows))
             .map_err(python_error)?;
         float_list(py, &values)
     }
