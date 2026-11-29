@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5340
+expected_file_count = 5345
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -21399,3 +21399,23 @@ rationale = "CompilerPipeline contract tests covering work-directory confinement
 [[file]]
 path = "tests/test_compiler_pipeline_security.py"
 rationale = "Real-subprocess security witnesses for CompilerPipeline Yosys script isolation, PnR target dispatch, and bounded timeouts."
+
+[[file]]
+path = "src/sc_neurocore/compiler/intelligence/pqc_protection.py"
+rationale = "Canonical SHA3-256 IP content-digest helper with explicit unimplemented FIPS 204 / ML-DSA signing boundary."
+
+[[file]]
+path = "src/sc_neurocore/compiler/intelligence/compliance_matrix.py"
+rationale = "Self-assessed DO-254, IEC 61508, and ISO 26262 engineering checklist with gap defaults and optional on-disk artefact verification."
+
+[[file]]
+path = "src/sc_neurocore/compiler/intelligence/sbom_gen.py"
+rationale = "Lightweight component inventory summary reporting the live package version and non-regulatory scope."
+
+[[file]]
+path = "tests/test_compiler_wave6_integration.py"
+rationale = "Wave 6 compiler integration contracts covering explicit compliance flags, timescale partitioning, equivalence sketches, and energy schedules."
+
+[[file]]
+path = "tests/test_intelligence_honesty_contracts.py"
+rationale = "Verify PQC content-digest honesty, fail-closed require_pqc, gap-by-default compliance checklists with file verification, and live-version SBOM summaries."

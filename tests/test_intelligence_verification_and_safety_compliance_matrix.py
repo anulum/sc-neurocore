@@ -38,19 +38,21 @@ class TestComplianceMatrix:
             has_checksum=True,
             has_sva=True,
             has_provenance=True,
+            has_compilation_summary=True,
+            has_comparison_report=True,
         )
         covered = [e for e in entries if e.status == "covered"]
         assert len(covered) == len(entries)
 
     def test_gaps_without_tmr(self) -> None:
-        """Without TMR there are gaps."""
+        """Without evidence flags every entry is a gap."""
         from sc_neurocore.compiler.intelligence import (
             generate_compliance_matrix,
         )
 
         entries = generate_compliance_matrix("sc_lif")
         gaps = [e for e in entries if e.status == "gap"]
-        assert len(gaps) > 0
+        assert len(gaps) == len(entries)
 
     def test_format_report(self) -> None:
         """The report names its standards."""

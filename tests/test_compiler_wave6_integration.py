@@ -29,6 +29,8 @@ class TestWave6Integration:
             has_tmr=True,
             has_checksum=True,
             has_sva=True,
+            has_compilation_summary=True,
+            has_comparison_report=True,
         )
         all_covered = all(e.status == "covered" for e in matrix)
         assert all_covered

@@ -11,30 +11,38 @@
 from __future__ import annotations
 
 import unittest
+
 from sc_neurocore.compiler.intelligence import (
     protect_ip_pqc,
 )
 
 
 class TestPQC(unittest.TestCase):
-    """Post-quantum signing of bitstreams."""
+    """Honest content-digest and unimplemented PQC boundary tests."""
 
     def test_basic(self) -> None:
-        """Dilithium gives a quantum-safe signature."""
+        """Default call returns a SHA3-256 content digest without claiming PQC signing."""
         r = protect_ip_pqc("sc_lif", {"v": "a"})
-        self.assertTrue(r.quantum_safe)
-        self.assertEqual(r.algorithm, "CRYSTALS-Dilithium")
-        self.assertEqual(len(r.signature_hex), 32)
-        self.assertEqual(r.key_size_bits, 1952)
+        self.assertFalse(r.quantum_safe)
+        self.assertFalse(r.cryptographic_signature)
+        self.assertEqual(r.algorithm, "SHA3-256-digest-only")
+        self.assertEqual(r.requested_algorithm, "CRYSTALS-Dilithium")
+        self.assertEqual(r.signature_hex, "")
+        self.assertEqual(r.key_size_bits, 0)
+        self.assertEqual(len(r.digest_hex), 64)
 
     def test_security_levels(self) -> None:
-        """A higher security level uses a larger key."""
+        """Valid security levels are recorded and distinct in the canonical digest."""
         r2 = protect_ip_pqc("m", {"v": "a"}, security_level=2)
         r5 = protect_ip_pqc("m", {"v": "a"}, security_level=5)
-        self.assertLess(r2.key_size_bits, r5.key_size_bits)
+        self.assertEqual(r2.security_level, 2)
+        self.assertEqual(r5.security_level, 5)
+        self.assertNotEqual(r2.digest_hex, r5.digest_hex)
 
     def test_deterministic(self) -> None:
-        """The same input gives the same signature."""
+        """The same module and equation values produce the same digest; value changes differ."""
         r1 = protect_ip_pqc("m", {"v": "a"})
         r2 = protect_ip_pqc("m", {"v": "a"})
-        self.assertEqual(r1.signature_hex, r2.signature_hex)
+        r3 = protect_ip_pqc("m", {"v": "b"})
+        self.assertEqual(r1.digest_hex, r2.digest_hex)
+        self.assertNotEqual(r1.digest_hex, r3.digest_hex)

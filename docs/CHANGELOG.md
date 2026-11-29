@@ -14,6 +14,30 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Security
 
+- The compiler intelligence helpers for post-quantum IP digests, safety
+  compliance checklists, and SBOM summaries no longer emit unverified
+  cryptographic or certification claims. `protect_ip_pqc` in
+  `src/sc_neurocore/compiler/intelligence/pqc_protection.py` previously
+  hashed only equation keys with a keyless truncated SHA3-256 while
+  returning `algorithm="CRYSTALS-Dilithium"` and `quantum_safe=True`; it
+  now hashes the canonical module name and all equation keys and values
+  with full 64-character SHA3-256 (`digest_hex`), returns
+  `algorithm="SHA3-256-digest-only"`, `signature_hex=""`,
+  `key_size_bits=0`, `quantum_safe=False`, and
+  `cryptographic_signature=False`, validates `security_level` in
+  `{2, 3, 5}`, and raises `NotImplementedError` when `require_pqc=True`.
+  `generate_compliance_matrix` in `compliance_matrix.py` no longer marks
+  `DO254-1`, `IEC61508-1`, or `ISO26262-1` `"covered"` or unflagged items
+  `"partial"` unconditionally: every entry defaults to `"gap"`,
+  `has_compilation_summary` and `has_comparison_report` are opt-in,
+  optional `artefact_dir` checks that declared artefacts exist as
+  non-empty regular files on disk, and `format_compliance_report` states
+  that the table is a self-assessed engineering checklist rather than a
+  formal certification artefact. `generate_sbom` in `sbom_gen.py` reads
+  the live package version from `sc_neurocore._version.VERSION` instead
+  of the hardcoded `"3.15.7"`, validates `sbom_format`, and explicitly
+  reports `spec_compliant=False`.
+
 - `CompilerPipeline` now isolates Yosys synthesis scripts from path
   metacharacters by validating every relative path segment under `work_dir`
   and invoking `yosys` with `cwd=work_dir` and `write_json` (fixing Xilinx

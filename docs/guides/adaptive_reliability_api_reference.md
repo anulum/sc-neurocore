@@ -33,9 +33,9 @@ Generates a dynamic voltage and frequency scaling (DVFS) state machine that scal
 **`explore_pareto(equations)`**
 Sweeps compilation parameters to find the non-dominated set of configurations balancing power, area, and latency.
 
-### §73. Post-Quantum IP Protector
-**`protect_ip_pqc(module_name, equations)`**
-Applies NIST-standardized post-quantum cryptography (CRYSTALS-Dilithium) to sign the generated IP.
+### §73. Post-Quantum IP Content-Digest Boundary
+**`protect_ip_pqc(module_name, equations, *, algorithm="CRYSTALS-Dilithium", security_level=3, require_pqc=False)`**
+Computes a canonical SHA3-256 content digest over the module name and all equation keys and expressions, returning `quantum_safe=False`, `cryptographic_signature=False`, `signature_hex=""`, and `key_size_bits=0`. Cryptographic FIPS 204 (ML-DSA / CRYSTALS-Dilithium) signing is not implemented in `sc-neurocore`; pass `require_pqc=True` to fail closed with `NotImplementedError`.
 
 ### §74. Statistical Fault Injector
 **`run_fault_campaign(equations)`**

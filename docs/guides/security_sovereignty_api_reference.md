@@ -97,13 +97,19 @@ assert r.risk_level == "LOW"
 
 ### §61. `generate_sbom(module_name, profile_name, *, dependencies=None, sbom_format="CycloneDX") → SBOM`
 
-Generate CycloneDX/SPDX Bill of Materials. **Required by EU CRA (2026).**
+Generate a lightweight internal software/hardware component inventory summary
+carrying the live `sc-neurocore` package version. The returned dataclass sets
+`spec_compliant=False` and `schema_status="summary_inventory_not_regulatory_sbom"`;
+it is not a schema-validated CycloneDX/SPDX document or EU CRA regulatory filing.
 
 | Return field | Type | Description |
 |---|---|---|
 | `format` | `str` | `CycloneDX` or `SPDX` |
-| `components` | `list[dict]` | Component inventory |
+| `components` | `list[dict]` | Component inventory (with live `sc-neurocore` version) |
 | `total_components` | `int` | Total count |
+| `spec_compliant` | `bool` | Always `False` (internal summary only) |
+| `schema_status` | `str` | `"summary_inventory_not_regulatory_sbom"` |
+| `notice` | `str` | Plain-English scope disclosure |
 
 ```python
 from sc_neurocore.compiler.intelligence import generate_sbom

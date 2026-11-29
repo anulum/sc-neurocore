@@ -12937,7 +12937,7 @@ str
 ## Module `compiler.intelligence.compliance_matrix`
 
 ### Class `ComplianceEntry`
-Single compliance requirement mapping.
+Single safety-checklist requirement mapping.
 
 Attributes
 ----------
@@ -12948,41 +12948,71 @@ standard : str
 description : str
     Requirement description.
 verification : str
-    How it is verified.
+    Expected verification artefact or method.
 status : str
     ``"covered"``, ``"partial"``, or ``"gap"``.
 artefact : str
-    File or test that provides evidence.
+    Expected artefact filename(s) providing evidence.
 
 
-### Function `generate_compliance_matrix(module_name, *, standards, has_tmr, has_checksum, has_sva, has_provenance)`
-Generate safety compliance matrix for certification.
+### Function `generate_compliance_matrix(module_name, *, standards, has_tmr, has_checksum, has_sva, has_provenance, has_compilation_summary, has_comparison_report, artefact_dir)`
+Generate an engineering safety-compliance checklist for a module.
 
-Maps DO-254 / IEC 61508 / ISO 26262 requirements to SC-NeuroCore
-verification artefacts.
+Every entry defaults to ``"gap"`` unless its corresponding evidence flag is
+set to ``True`` (and, when ``artefact_dir`` is provided, the named artefact
+file exists as a non-empty regular file inside ``artefact_dir``).
 
 Parameters
 ----------
 module_name : str
-    Module under certification.
-standards : list&#91;str&#93;, optional
-    Standards to cover. Default: all three.
-has_tmr : bool
-    TMR wrapper is present.
-has_checksum : bool
-    Model checksum is embedded.
-has_sva : bool
-    SVA assertions are generated.
-has_provenance : bool
-    Provenance chain exists.
+    Module name used to construct expected artefact filenames.
+standards : sequence of str, optional
+    Subset of ``("DO-254", "IEC 61508", "ISO 26262")``. Defaults to all
+    three standards.
+has_tmr : bool, default=False
+    Whether a TMR wrapper artefact (``<module>_tmr.v``) has been generated.
+has_checksum : bool, default=False
+    Whether a checksum artefact (``<module>_checksum.v``) has been
+    generated.
+has_sva : bool, default=False
+    Whether SystemVerilog assertions (``<module>_sva.sv``) have been
+    generated.
+has_provenance : bool, default=False
+    Whether a provenance chain (``<module>_provenance.json``) has been
+    generated.
+has_compilation_summary : bool, default=False
+    Whether a compilation summary report
+    (``<module>_compilation_summary.md``) has been generated.
+has_comparison_report : bool, default=False
+    Whether a multi-target comparison report (``<module>_comparison.md``)
+    has been generated.
+artefact_dir : Path or str, optional
+    Optional directory on disk. When provided, each flagged artefact must
+    exist as a non-empty regular file inside this directory before the
+    corresponding entry can be marked ``"covered"`` or ``"partial"``.
 
 Returns
 -------
-list&#91;ComplianceEntry&#93;
-    Compliance matrix entries.
+list of ComplianceEntry
+    Checklist entries in standard order.
+
+Raises
+------
+ValueError
+    If ``standards`` contains an unsupported standard name.
 
 ### Function `format_compliance_report(entries)`
-Format compliance matrix as markdown.
+Format a compliance checklist as Markdown with an explicit scope disclaimer.
+
+Parameters
+----------
+entries : sequence of ComplianceEntry
+    Checklist entries produced by :func:`generate_compliance_matrix`.
+
+Returns
+-------
+str
+    Markdown report containing a self-assessment disclaimer and table.
 
 ---
 
@@ -14059,18 +14089,72 @@ Generate sleep/wake/hibernate FSM for ultra-low-power.
 ## Module `compiler.intelligence.pqc_protection`
 
 ### Class `PQCProtection`
-Post-quantum cryptographic IP protection result.
+Content-digest record with explicit disclosure that PQC signing is absent.
 
 Attributes
 ----------
 algorithm : str
+    Always ``"SHA3-256-digest-only"`` because no PQC signing primitive is
+    executed.
 signature_hex : str
+    Always ``""`` because no cryptographic signature is produced.
 key_size_bits : int
+    Always ``0`` because no cryptographic key material is generated or used.
 quantum_safe : bool
+    Always ``False`` because an unauthenticated hash is not a post-quantum
+    signature.
+digest_hex : str
+    Full 64-character lowercase SHA3-256 hexadecimal digest over the
+    canonical JSON representation of the module name, all equation
+    key-value pairs, requested algorithm, and security level.
+requested_algorithm : str
+    Algorithm name requested by the caller (recorded for traceability, not
+    executed).
+security_level : int
+    Validated NIST security level category (``2``, ``3``, or ``5``).
+cryptographic_signature : bool
+    Always ``False``; distinguishes this digest from a keyed signature.
+notice : str
+    Plain-English disclosure of the unimplemented cryptographic boundary.
 
 
-### Function `protect_ip_pqc(module_name, equations, *, algorithm, security_level)`
-Apply post-quantum cryptographic protection to IP core.
+### Function `protect_ip_pqc(module_name, equations, *, algorithm, security_level, require_pqc)`
+Compute a canonical SHA3-256 IP content digest without claiming PQC signing.
+
+Because no FIPS 204 (ML-DSA / CRYSTALS-Dilithium) key generation or signing
+primitive is implemented in ``sc-neurocore``, this function never fabricates
+a signature or claims ``quantum_safe=True``. Pass ``require_pqc=True`` to
+fail closed with :class:`NotImplementedError`.
+
+Parameters
+----------
+module_name : str
+    Identifier of the compiled IP module.
+equations : mapping of str to str
+    Mapping from state variable names to equation expressions. Both keys
+    and expression values are included in the canonical SHA3-256 digest.
+algorithm : str, default="CRYSTALS-Dilithium"
+    Requested PQC algorithm label recorded in ``requested_algorithm``.
+security_level : int, default=3
+    Requested NIST security category; must be ``2``, ``3``, or ``5``.
+require_pqc : bool, default=False
+    When ``True``, fail closed with :class:`NotImplementedError` because no
+    cryptographic PQC signer is implemented.
+
+Returns
+-------
+PQCProtection
+    Honest content-digest record with ``quantum_safe=False``,
+    ``cryptographic_signature=False``, ``signature_hex=""``,
+    ``key_size_bits=0``, and a 64-character SHA3-256 ``digest_hex``.
+
+Raises
+------
+ValueError
+    If ``security_level`` is not one of ``2``, ``3``, or ``5`` (or is a
+    boolean).
+NotImplementedError
+    If ``require_pqc=True`` is requested.
 
 ---
 
@@ -14180,17 +14264,54 @@ Synthesize reversible (lossless) logic for zero-energy computation.
 ## Module `compiler.intelligence.sbom_gen`
 
 ### Class `SBOM`
-Software/Hardware Bill of Materials.
+Lightweight software/hardware component inventory summary.
 
 Attributes
 ----------
 format : str
-components : list&#91;dict&#93;
+    Requested target taxonomy label (``"CycloneDX"`` or ``"SPDX"``).
+components : list of dict
+    Component entries describing ``sc-neurocore``, the target hardware
+    profile, the compiled module, and any explicit dependencies.
 total_components : int
+    Number of entries in ``components``.
+spec_compliant : bool
+    Always ``False`` because this dataclass is an internal summary rather
+    than a schema-validated CycloneDX or SPDX document.
+schema_status : str
+    Always ``"summary_inventory_not_regulatory_sbom"``.
+notice : str
+    Plain-English disclosure of the non-regulatory summary scope.
 
 
 ### Function `generate_sbom(module_name, profile_name, *, dependencies, sbom_format)`
-Generate SBOM/HBOM for IP core compliance.
+Generate a lightweight component inventory summary for a compiled module.
+
+Reads the live package version from ``sc_neurocore._version.VERSION`` and
+marks the result ``spec_compliant=False`` so callers never mistake this
+summary for a schema-validated CycloneDX/SPDX regulatory filing.
+
+Parameters
+----------
+module_name : str
+    Compiled module identifier.
+profile_name : str
+    Hardware profile name resolved via :func:`sc_neurocore.compiler.platforms.get_profile`.
+dependencies : mapping of str to str, optional
+    Additional ``name -> version`` library dependencies to include.
+sbom_format : str, default="CycloneDX"
+    Target format label; must be ``"CycloneDX"`` or ``"SPDX"``.
+
+Returns
+-------
+SBOM
+    Lightweight component inventory summary with live package version and
+    ``spec_compliant=False``.
+
+Raises
+------
+ValueError
+    If ``sbom_format`` is not ``"CycloneDX"`` or ``"SPDX"``.
 
 ---
 

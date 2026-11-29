@@ -15,12 +15,15 @@ class TestSBOM:
     """Generating a software bill of materials."""
 
     def test_basic(self) -> None:
-        """The SBOM is CycloneDX with at least three components."""
+        """The summary records live sc-neurocore version and discloses non-regulatory status."""
+        import sc_neurocore
         from sc_neurocore.compiler.intelligence import generate_sbom
 
         s = generate_sbom("sc_lif", "artix7")
         assert s.total_components >= 3
         assert s.format == "CycloneDX"
+        assert s.components[0]["version"] == sc_neurocore.__version__
+        assert s.spec_compliant is False
 
     def test_with_deps(self) -> None:
         """Dependencies add components."""

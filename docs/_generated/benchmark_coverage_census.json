@@ -2875,6 +2875,9 @@
         "src/sc_neurocore/compiler/function_unit_programs.py",
         "src/sc_neurocore/compiler/function_units.py",
         "src/sc_neurocore/compiler/hardware_numeric_contract.py",
+        "src/sc_neurocore/compiler/intelligence/compliance_matrix.py",
+        "src/sc_neurocore/compiler/intelligence/pqc_protection.py",
+        "src/sc_neurocore/compiler/intelligence/sbom_gen.py",
         "src/sc_neurocore/compiler/lut_accuracy.py",
         "src/sc_neurocore/compiler/native_equation/arithmetic.py",
         "src/sc_neurocore/compiler/native_equation/clock.py",
@@ -2953,6 +2956,9 @@
         "src/sc_neurocore/compiler/function_unit_programs.py",
         "src/sc_neurocore/compiler/function_units.py",
         "src/sc_neurocore/compiler/hardware_numeric_contract.py",
+        "src/sc_neurocore/compiler/intelligence/compliance_matrix.py",
+        "src/sc_neurocore/compiler/intelligence/pqc_protection.py",
+        "src/sc_neurocore/compiler/intelligence/sbom_gen.py",
         "src/sc_neurocore/compiler/lut_accuracy.py",
         "src/sc_neurocore/compiler/magnitude_function_programs.py",
         "src/sc_neurocore/compiler/native_equation/transactions.py",
@@ -2980,6 +2986,9 @@
         "engine/src/ir/ice40_estimate.rs",
         "engine/src/ir/mod.rs",
         "src/sc_neurocore/compiler/guarantee_summary.py",
+        "src/sc_neurocore/compiler/intelligence/compliance_matrix.py",
+        "src/sc_neurocore/compiler/intelligence/pqc_protection.py",
+        "src/sc_neurocore/compiler/intelligence/sbom_gen.py",
         "src/sc_neurocore/compiler/pipeline.py"
       ],
       "currency": "outdated",
@@ -2996,6 +3005,9 @@
         "engine/src/ir/ice40_estimate.rs",
         "engine/src/ir/mod.rs",
         "src/sc_neurocore/compiler/guarantee_summary.py",
+        "src/sc_neurocore/compiler/intelligence/compliance_matrix.py",
+        "src/sc_neurocore/compiler/intelligence/pqc_protection.py",
+        "src/sc_neurocore/compiler/intelligence/sbom_gen.py",
         "src/sc_neurocore/compiler/pipeline.py"
       ],
       "currency": "outdated",
@@ -3005,6 +3017,9 @@
       "changed": [
         "Cargo.lock",
         "engine/Cargo.toml",
+        "src/sc_neurocore/compiler/intelligence/compliance_matrix.py",
+        "src/sc_neurocore/compiler/intelligence/pqc_protection.py",
+        "src/sc_neurocore/compiler/intelligence/sbom_gen.py",
         "src/sc_neurocore/compiler/pipeline.py"
       ],
       "currency": "outdated",
@@ -3014,6 +3029,9 @@
       "changed": [
         "Cargo.lock",
         "engine/Cargo.toml",
+        "src/sc_neurocore/compiler/intelligence/compliance_matrix.py",
+        "src/sc_neurocore/compiler/intelligence/pqc_protection.py",
+        "src/sc_neurocore/compiler/intelligence/sbom_gen.py",
         "src/sc_neurocore/compiler/pipeline.py"
       ],
       "currency": "outdated",

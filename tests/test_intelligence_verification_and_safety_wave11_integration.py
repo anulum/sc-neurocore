@@ -60,4 +60,5 @@ class TestWave11Integration(unittest.TestCase):
         self.assertGreater(len(pareto), 0)
 
         pqc = protect_ip_pqc("sc_sensor", {"v": "a"})
-        self.assertTrue(pqc.quantum_safe)
+        self.assertFalse(pqc.quantum_safe)
+        self.assertEqual(len(pqc.digest_hex), 64)

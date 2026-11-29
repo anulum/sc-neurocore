@@ -88,21 +88,25 @@ print(chain.stages)      # list of provenance records
 
 ---
 
-### §29. Compliance Matrix — `generate_compliance_matrix()`
+### §29. Compliance Matrix Checklist — `generate_compliance_matrix()`
 
-Auto-generates a certification compliance matrix mapping SC-NeuroCore features
-to regulatory requirements (DO-254, IEC 61508, ISO 26262).
+Generates a self-assessed engineering checklist mapping named artefacts to
+DO-254, IEC 61508, and ISO 26262 clauses. Every clause defaults to `"gap"`
+until its evidence flag is enabled (and, when `artefact_dir` is supplied, the
+named artefact exists as a non-empty regular file on disk). Output is not a
+formal certification artefact.
 
 ```python
 from sc_neurocore.compiler.intelligence import generate_compliance_matrix
 
-matrix = generate_compliance_matrix(
-    standard="DO-254",
-    equations={"v": "expr"},
-    profile_name="artix7",
+entries = generate_compliance_matrix(
+    "sc_lif",
+    standards=["DO-254"],
+    has_compilation_summary=True,
+    has_tmr=True,
 )
-for req in matrix.requirements[:3]:
-    print(f"{req['id']}: {req['status']}")
+for entry in entries[:3]:
+    print(f"{entry.req_id}: {entry.status}")
 ```
 
 ---
@@ -846,16 +850,19 @@ print(f"Checks: {result.total_checks}")
 
 ---
 
-### §61. SBOM/HBOM Generator — `generate_sbom()`
+### §61. Component Inventory Summary — `generate_sbom()`
 
-Generates CycloneDX/SPDX Bill of Materials. **Required by EU CRA (2026).**
+Generates a lightweight internal software/hardware component inventory summary
+carrying the live `sc-neurocore` package version. The returned dataclass sets
+`spec_compliant=False` and `schema_status="summary_inventory_not_regulatory_sbom"`;
+it is not a schema-validated CycloneDX/SPDX document or EU CRA regulatory filing.
 
 ```python
 from sc_neurocore.compiler.intelligence import generate_sbom
 
 sbom = generate_sbom("sc_lif", "artix7",
     dependencies={"numpy": "1.26.0"}, sbom_format="CycloneDX")
-print(f"Components: {sbom.total_components}")
+print(f"Components: {sbom.total_components}, spec_compliant={sbom.spec_compliant}")
 ```
 
 ---
@@ -1027,17 +1034,21 @@ for p in pareto[:3]:
 
 ---
 
-### §73. Post-Quantum IP Protector — `protect_ip_pqc()`
+### §73. Post-Quantum IP Content-Digest Boundary — `protect_ip_pqc()`
 
-Applies NIST-standardized post-quantum cryptography (CRYSTALS-Dilithium) to
-sign the generated IP, securing the design against future quantum threats.
+Computes a canonical SHA3-256 content digest over the module name and all
+equation keys and expressions without claiming cryptographic post-quantum
+signing. Returns `quantum_safe=False`, `cryptographic_signature=False`,
+`signature_hex=""`, and `key_size_bits=0`. Pass `require_pqc=True` to fail
+closed with `NotImplementedError` (FIPS 204 / ML-DSA signing is not implemented
+in `sc-neurocore`).
 
 ```python
 from sc_neurocore.compiler.intelligence import protect_ip_pqc
 
 pqc = protect_ip_pqc("sc_lif", {"v": "expr"})
-print(f"Algorithm: {pqc.algorithm}")
-print(f"Signature: {pqc.signature_hex}")
+print(f"Algorithm: {pqc.algorithm}, quantum_safe={pqc.quantum_safe}")
+print(f"Digest: {pqc.digest_hex}")
 ```
 
 ---
