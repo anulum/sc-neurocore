@@ -1040,6 +1040,16 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- AVX2 packed population counts, fused AND counts and fused XOR counts now use
+  explicit register nibble lookups and bounded byte accumulation. Short inputs use four independent vectors with one SAD reduction. Each batch
+  covers at most 16 vectors before widening, preserving exact counts for all-one
+  inputs, unequal operand lengths and scalar tails without source stack arrays.
+- CSR construction returns an error when the row count cannot represent its
+  offset sentinel. Dense conversions and graph construction check dimension
+  products before allocation or indexing; existing infallible constructors keep
+  their panic API with explicit dimension messages. Seeded graph computation
+  retains bit-exact results across local Rayon thread counts.
+
 - Fixed-point weight quantisation and advanced plasticity routines now
   saturate safely, validate physical domains, and support deterministic
   random streams. `sc_neurocore.compiler.fixed_point_quantization`

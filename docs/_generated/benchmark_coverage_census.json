@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 35,
-    "outdated": 126,
+    "current": 26,
+    "outdated": 135,
     "reviewed": 0,
     "unbound": 175
   },
@@ -113,6 +113,8 @@
           "attribution": "bound_script",
           "changed": [
             ".github/workflows/ci.yml",
+            "Cargo.lock",
+            "engine/Cargo.toml",
             "pyproject.toml"
           ],
           "currency": "outdated",
@@ -2445,7 +2447,11 @@
   },
   "uncited_bound_records": [
     {
-      "currency": "current",
+      "changed": [
+        "Cargo.lock",
+        "engine/Cargo.toml"
+      ],
+      "currency": "outdated",
       "name": "address_event_backends.json"
     },
     {
@@ -2600,7 +2606,11 @@
       "name": "bench_verilog_compiler.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "Cargo.lock",
+        "engine/Cargo.toml"
+      ],
+      "currency": "outdated",
       "name": "codec_cli_backends.json"
     },
     {
@@ -2737,7 +2747,11 @@
       "name": "installed_codec_backends.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "Cargo.lock",
+        "engine/Cargo.toml"
+      ],
+      "currency": "outdated",
       "name": "isi_codec_backends.json"
     },
     {
@@ -2953,8 +2967,10 @@
     },
     {
       "changed": [
+        "Cargo.lock",
         "bridge/sc_neurocore_engine/_ir_native.py",
         "bridge/sc_neurocore_engine/ir.py",
+        "engine/Cargo.toml",
         "engine/src/ir/bindings.rs",
         "engine/src/ir/emit_sv.rs",
         "engine/src/ir/ice40_estimate.rs",
@@ -2966,8 +2982,10 @@
     },
     {
       "changed": [
+        "Cargo.lock",
         "bridge/sc_neurocore_engine/_ir_native.py",
         "bridge/sc_neurocore_engine/ir.py",
+        "engine/Cargo.toml",
         "engine/src/ir/bindings.rs",
         "engine/src/ir/emit_sv.rs",
         "engine/src/ir/ice40_estimate.rs",
@@ -2978,19 +2996,35 @@
       "name": "local_python_2026-10-29_initial_state_equation_ir.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "Cargo.lock",
+        "engine/Cargo.toml"
+      ],
+      "currency": "outdated",
       "name": "local_python_2026-11-20_fpga_call_domain_equation_ir.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "Cargo.lock",
+        "engine/Cargo.toml"
+      ],
+      "currency": "outdated",
       "name": "local_python_2026-11-20_fpga_equation_ir.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "Cargo.lock",
+        "engine/Cargo.toml"
+      ],
+      "currency": "outdated",
       "name": "local_python_2026-11-20_ultrascale_plus_target.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "Cargo.lock",
+        "engine/Cargo.toml"
+      ],
+      "currency": "outdated",
       "name": "local_python_rust_2026-11-20_calibrated_fpga_report.json"
     },
     {
@@ -3091,6 +3125,8 @@
     },
     {
       "changed": [
+        "Cargo.lock",
+        "engine/Cargo.toml",
         "engine/src/ir/bindings.rs",
         "engine/src/ir/emit_sv.rs",
         "engine/src/ir/ice40_estimate.rs",
@@ -3103,11 +3139,19 @@
       "name": "local_rust_2026-10-29_compound_ir.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "Cargo.lock",
+        "engine/Cargo.toml"
+      ],
+      "currency": "outdated",
       "name": "local_rust_2026-11-20_fpga_compound_ir.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "Cargo.lock",
+        "engine/Cargo.toml"
+      ],
+      "currency": "outdated",
       "name": "local_rust_2026-11-20_ultrascale_plus_target.json"
     },
     {

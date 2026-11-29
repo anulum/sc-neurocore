@@ -71,6 +71,7 @@ bytemuck = { version = "1.21", features = ["derive"], optional = true }
 z3 = { version = "0.23", features = ["bundled"], optional = true }
 
 [dev-dependencies]
+arbitrary = "=1.5.0"
 criterion = { version = "0.8", features = ["html_reports"] }
 proptest = "1.4"
 # Reads engine/test_host_profiles.toml for the performance tests' host-derived budgets
@@ -221,3 +222,6 @@ harness = false
 name = "gpu_bench"
 harness = false
 required-features = ["gpu"]
+
+[[example]]
+name = "bench_avx2_popcount"

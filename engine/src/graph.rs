@@ -48,11 +48,14 @@ impl CsrMatrix {
         n_rows: usize,
         n_cols: usize,
     ) -> Result<Self, String> {
-        if row_offsets.len() != n_rows + 1 {
+        let expected_offsets = n_rows
+            .checked_add(1)
+            .ok_or("row count overflows n_rows + 1")?;
+        if row_offsets.len() != expected_offsets {
             return Err(format!(
                 "row_offsets length {} != n_rows + 1 = {}",
                 row_offsets.len(),
-                n_rows + 1
+                expected_offsets
             ));
         }
         if col_indices.len() != values.len() {
@@ -107,9 +110,20 @@ impl CsrMatrix {
     ///
     /// # Panics
     ///
-    /// If `dense` holds fewer than `n_rows * n_cols` values.
+    /// If either dimension product/row count overflows, or `dense` holds fewer
+    /// than `n_rows * n_cols` values.
     pub fn from_dense(dense: &[f64], n_rows: usize, n_cols: usize, threshold: f64) -> Self {
-        let mut row_offsets = Vec::with_capacity(n_rows + 1);
+        let elements = n_rows
+            .checked_mul(n_cols)
+            .expect("matrix dimensions overflow");
+        let offsets = n_rows
+            .checked_add(1)
+            .expect("row count overflows n_rows + 1");
+        assert!(
+            dense.len() >= elements,
+            "dense input is shorter than its matrix dimensions"
+        );
+        let mut row_offsets = Vec::with_capacity(offsets);
         let mut col_indices = Vec::new();
         let mut values = Vec::new();
 
@@ -135,8 +149,16 @@ impl CsrMatrix {
     }
 
     /// Expand back to dense row-major layout.
+    ///
+    /// # Panics
+    ///
+    /// If the dense matrix dimension product overflows.
     pub fn to_dense(&self) -> Vec<f64> {
-        let mut dense = vec![0.0_f64; self.n_rows * self.n_cols];
+        let elements = self
+            .n_rows
+            .checked_mul(self.n_cols)
+            .expect("matrix dimensions overflow");
+        let mut dense = vec![0.0_f64; elements];
         for i in 0..self.n_rows {
             for idx in self.row_offsets[i]..self.row_offsets[i + 1] {
                 dense[i * self.n_cols + self.col_indices[idx]] = self.values[idx];
@@ -193,7 +215,10 @@ pub struct StochasticGraphLayer {
 
 fn random_weights(n_features: usize, seed: u64) -> Vec<f64> {
     let mut rng = ChaCha8Rng::seed_from_u64(seed);
-    let mut weights = vec![0.0_f64; n_features * n_features];
+    let elements = n_features
+        .checked_mul(n_features)
+        .expect("weight dimensions overflow");
+    let mut weights = vec![0.0_f64; elements];
     for w in &mut weights {
         *w = rng.random::<f64>();
     }
@@ -221,11 +246,21 @@ impl StochasticGraphLayer {
     ///
     /// # Panics
     ///
-    /// If `adj_flat` does not hold `n_nodes * n_nodes` values.
+    /// If adjacency, weight or node-feature dimensions overflow, or `adj_flat`
+    /// does not hold `n_nodes * n_nodes` values.
     pub fn new(adj_flat: Vec<f64>, n_nodes: usize, n_features: usize, seed: u64) -> Self {
+        let elements = n_nodes
+            .checked_mul(n_nodes)
+            .expect("adjacency dimensions overflow");
+        n_nodes
+            .checked_mul(n_features)
+            .expect("node-feature dimensions overflow");
+        n_features
+            .checked_mul(n_features)
+            .expect("weight dimensions overflow");
         assert_eq!(
             adj_flat.len(),
-            n_nodes * n_nodes,
+            elements,
             "adj_flat must have length n_nodes * n_nodes",
         );
         let degrees = dense_degrees(&adj_flat, n_nodes);
@@ -247,6 +282,12 @@ impl StochasticGraphLayer {
             ));
         }
         let n_nodes = csr.n_rows;
+        n_nodes
+            .checked_mul(n_features)
+            .ok_or("node-feature dimensions overflow")?;
+        n_features
+            .checked_mul(n_features)
+            .ok_or("weight dimensions overflow")?;
         let degrees = csr_degrees(&csr);
         Ok(Self {
             n_nodes,
@@ -261,7 +302,8 @@ impl StochasticGraphLayer {
     ///
     /// # Panics
     ///
-    /// If `adj_flat` does not hold `n_nodes * n_nodes` values.
+    /// If adjacency, weight or node-feature dimensions overflow, or `adj_flat`
+    /// does not hold `n_nodes * n_nodes` values.
     pub fn from_dense_auto(
         adj_flat: Vec<f64>,
         n_nodes: usize,
@@ -269,8 +311,17 @@ impl StochasticGraphLayer {
         seed: u64,
         density_threshold: f64,
     ) -> Self {
-        assert_eq!(adj_flat.len(), n_nodes * n_nodes);
-        let total = (n_nodes * n_nodes) as f64;
+        let elements = n_nodes
+            .checked_mul(n_nodes)
+            .expect("adjacency dimensions overflow");
+        n_nodes
+            .checked_mul(n_features)
+            .expect("node-feature dimensions overflow");
+        n_features
+            .checked_mul(n_features)
+            .expect("weight dimensions overflow");
+        assert_eq!(adj_flat.len(), elements);
+        let total = elements as f64;
         let nnz = adj_flat.iter().filter(|v| v.abs() > 1e-15).count() as f64;
         let density = nnz / total;
 
@@ -295,11 +346,15 @@ impl StochasticGraphLayer {
     }
 
     fn validate_features(&self, node_features: &[f64]) -> Result<(), String> {
-        if node_features.len() != self.n_nodes * self.n_features {
+        let expected = self
+            .n_nodes
+            .checked_mul(self.n_features)
+            .ok_or("node-feature dimensions overflow")?;
+        if node_features.len() != expected {
             return Err(format!(
                 "node_features length mismatch: got {}, expected {}.",
                 node_features.len(),
-                self.n_nodes * self.n_features
+                expected
             ));
         }
         Ok(())
@@ -533,11 +588,15 @@ impl StochasticGraphLayer {
     /// If `weights` does not hold `n_features * n_features` values; the weights are then
     /// unchanged.
     pub fn set_weights(&mut self, weights: Vec<f64>) -> Result<(), String> {
-        if weights.len() != self.n_features * self.n_features {
+        let expected = self
+            .n_features
+            .checked_mul(self.n_features)
+            .ok_or("weight dimensions overflow")?;
+        if weights.len() != expected {
             return Err(format!(
                 "weights length mismatch: got {}, expected {}.",
                 weights.len(),
-                self.n_features * self.n_features
+                expected
             ));
         }
         self.weights = weights;

@@ -11,36 +11,209 @@ use core::arch::x86_64::*;
 
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx2")]
+#[inline]
+// Nibble lookup: Mula, Kurz and Lemire, doi:10.1093/comjnl/bxx046.
+unsafe fn byte_popcounts(value: __m256i, lookup: __m256i, mask: __m256i) -> __m256i {
+    let lower = _mm256_and_si256(value, mask);
+    let upper = _mm256_and_si256(_mm256_srli_epi16::<4>(value), mask);
+    _mm256_add_epi8(
+        _mm256_shuffle_epi8(lookup, lower),
+        _mm256_shuffle_epi8(lookup, upper),
+    )
+}
+
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "avx2")]
+#[inline]
+unsafe fn sum_popcount_lanes(total: __m256i) -> u64 {
+    let halves = _mm_add_epi64(
+        _mm256_castsi256_si128(total),
+        _mm256_extracti128_si256::<1>(total),
+    );
+    let sum = _mm_add_epi64(halves, _mm_unpackhi_epi64(halves, halves));
+    _mm_cvtsi128_si64(sum) as u64
+}
+
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "avx2")]
+#[inline]
+unsafe fn load_popcounts<const OP: u8>(
+    a: *const u64,
+    b: *const u64,
+    offset: usize,
+    lookup: __m256i,
+    mask: __m256i,
+) -> __m256i {
+    let va = _mm256_loadu_si256(a.add(offset).cast());
+    let value = if OP == 1 {
+        _mm256_and_si256(va, _mm256_loadu_si256(b.add(offset).cast()))
+    } else if OP == 2 {
+        _mm256_xor_si256(va, _mm256_loadu_si256(b.add(offset).cast()))
+    } else {
+        va
+    };
+    byte_popcounts(value, lookup, mask)
+}
+
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "avx2")]
+#[inline]
+unsafe fn tail_popcount<const OP: u8>(a: *const u64, b: *const u64, length: usize) -> u64 {
+    let rest = length & 3;
+    let start = length - rest;
+    let mut total = 0;
+    // Explicit zero-to-three-word cases prevent a speculative vectorised tail loop.
+    if rest > 0 {
+        let va = *a.add(start);
+        let value = if OP == 1 {
+            va & *b.add(start)
+        } else if OP == 2 {
+            va ^ *b.add(start)
+        } else {
+            va
+        };
+        total += u64::from(value.count_ones());
+    }
+    if rest > 1 {
+        let va = *a.add(start + 1);
+        let value = if OP == 1 {
+            va & *b.add(start + 1)
+        } else if OP == 2 {
+            va ^ *b.add(start + 1)
+        } else {
+            va
+        };
+        total += u64::from(value.count_ones());
+    }
+    if rest > 2 {
+        let va = *a.add(start + 2);
+        let value = if OP == 1 {
+            va & *b.add(start + 2)
+        } else if OP == 2 {
+            va ^ *b.add(start + 2)
+        } else {
+            va
+        };
+        total += u64::from(value.count_ones());
+    }
+    total
+}
+
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "avx2")]
+#[inline]
+unsafe fn short_popcount<const OP: u8>(a: *const u64, b: *const u64, length: usize) -> u64 {
+    let lookup = _mm256_setr_epi8(
+        0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4, 0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3,
+        3, 4,
+    );
+    let mask = _mm256_set1_epi8(0x0f);
+    let zero = _mm256_setzero_si256();
+    // Independent vectors avoid both a serial byte dependency and batch-loop setup.
+    let first = if length >= 4 {
+        load_popcounts::<OP>(a, b, 0, lookup, mask)
+    } else {
+        zero
+    };
+    let second = if length >= 8 {
+        load_popcounts::<OP>(a, b, 4, lookup, mask)
+    } else {
+        zero
+    };
+    let third = if length >= 12 {
+        load_popcounts::<OP>(a, b, 8, lookup, mask)
+    } else {
+        zero
+    };
+    let fourth = if length >= 16 {
+        load_popcounts::<OP>(a, b, 12, lookup, mask)
+    } else {
+        zero
+    };
+    let bytes = _mm256_add_epi8(
+        _mm256_add_epi8(first, second),
+        _mm256_add_epi8(third, fourth),
+    );
+    sum_popcount_lanes(_mm256_sad_epu8(bytes, zero)) + tail_popcount::<OP>(a, b, length)
+}
+
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "avx2")]
+#[inline(never)]
+unsafe fn long_popcount<const OP: u8>(a: &[u64], b: &[u64]) -> u64 {
+    let lookup = _mm256_setr_epi8(
+        0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4, 0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3,
+        3, 4,
+    );
+    let mask = _mm256_set1_epi8(0x0f);
+    let zero = _mm256_setzero_si256();
+    let length = a.len().min(b.len());
+    let full = length & !3;
+    let (a, b) = (a.as_ptr(), b.as_ptr());
+    let mut offset = 0;
+    let mut total = zero;
+    // Four independent accumulators; 16 vectors contribute at most 16*8=128 per byte.
+    while full - offset >= 64 {
+        let (mut first, mut second, mut third, mut fourth) = (zero, zero, zero, zero);
+        for _ in 0..4 {
+            first = _mm256_add_epi8(first, load_popcounts::<OP>(a, b, offset, lookup, mask));
+            second = _mm256_add_epi8(second, load_popcounts::<OP>(a, b, offset + 4, lookup, mask));
+            third = _mm256_add_epi8(third, load_popcounts::<OP>(a, b, offset + 8, lookup, mask));
+            fourth = _mm256_add_epi8(
+                fourth,
+                load_popcounts::<OP>(a, b, offset + 12, lookup, mask),
+            );
+            offset += 16;
+        }
+        let bytes = _mm256_add_epi8(
+            _mm256_add_epi8(first, second),
+            _mm256_add_epi8(third, fourth),
+        );
+        total = _mm256_add_epi64(total, _mm256_sad_epu8(bytes, zero));
+    }
+    let (mut first, mut second, mut third, mut fourth) = (zero, zero, zero, zero);
+    // At most 15 remaining vectors: the combined byte count is bounded by 120.
+    while full - offset >= 16 {
+        first = _mm256_add_epi8(first, load_popcounts::<OP>(a, b, offset, lookup, mask));
+        second = _mm256_add_epi8(second, load_popcounts::<OP>(a, b, offset + 4, lookup, mask));
+        third = _mm256_add_epi8(third, load_popcounts::<OP>(a, b, offset + 8, lookup, mask));
+        fourth = _mm256_add_epi8(
+            fourth,
+            load_popcounts::<OP>(a, b, offset + 12, lookup, mask),
+        );
+        offset += 16;
+    }
+    if full - offset >= 4 {
+        first = _mm256_add_epi8(first, load_popcounts::<OP>(a, b, offset, lookup, mask));
+        offset += 4;
+    }
+    if full - offset >= 4 {
+        second = _mm256_add_epi8(second, load_popcounts::<OP>(a, b, offset, lookup, mask));
+        offset += 4;
+    }
+    if full - offset >= 4 {
+        third = _mm256_add_epi8(third, load_popcounts::<OP>(a, b, offset, lookup, mask));
+    }
+    let bytes = _mm256_add_epi8(
+        _mm256_add_epi8(first, second),
+        _mm256_add_epi8(third, fourth),
+    );
+    total = _mm256_add_epi64(total, _mm256_sad_epu8(bytes, zero));
+    sum_popcount_lanes(total) + tail_popcount::<OP>(a, b, length)
+}
+
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "avx2")]
 /// Count set bits in 64-bit words using AVX2.
 ///
 /// # Safety
 /// Caller must ensure the current CPU supports `avx2`.
 pub unsafe fn popcount_avx2(data: &[u64]) -> u64 {
-    let mut total = 0_u64;
-    let (chunks, remainder) = data.as_chunks::<16>();
-
-    for chunk in chunks {
-        let v0 = _mm256_loadu_si256(chunk.as_ptr() as *const __m256i);
-        let v1 = _mm256_loadu_si256(chunk.as_ptr().add(4) as *const __m256i);
-        let v2 = _mm256_loadu_si256(chunk.as_ptr().add(8) as *const __m256i);
-        let v3 = _mm256_loadu_si256(chunk.as_ptr().add(12) as *const __m256i);
-
-        let mut lanes = [0_u64; 16];
-        _mm256_storeu_si256(lanes.as_mut_ptr() as *mut __m256i, v0);
-        _mm256_storeu_si256(lanes.as_mut_ptr().add(4) as *mut __m256i, v1);
-        _mm256_storeu_si256(lanes.as_mut_ptr().add(8) as *mut __m256i, v2);
-        _mm256_storeu_si256(lanes.as_mut_ptr().add(12) as *mut __m256i, v3);
-
-        for &w in lanes.iter() {
-            total += w.count_ones() as u64;
-        }
+    if data.len() <= 16 {
+        short_popcount::<0>(data.as_ptr(), data.as_ptr(), data.len())
+    } else {
+        long_popcount::<0>(data, data)
     }
-
-    total
-        + remainder
-            .iter()
-            .map(|&w| w.count_ones() as u64)
-            .sum::<u64>()
 }
 
 #[cfg(target_arch = "x86_64")]
@@ -112,94 +285,32 @@ pub unsafe fn pack_avx2_into(bits: &[u8], data: &mut [u64]) -> Result<(), &'stat
 
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx2")]
-/// Fused AND+popcount over packed words using AVX2 for the AND stage.
+/// Fused AND and vectorised population count over packed words.
 ///
 /// # Safety
 /// Caller must ensure the current CPU supports `avx2`.
 pub unsafe fn fused_and_popcount_avx2(a: &[u64], b: &[u64]) -> u64 {
-    let len = a.len().min(b.len());
-    let mut total = 0_u64;
-    let (chunks_a, remainder_a) = a[..len].as_chunks::<16>();
-    let (chunks_b, remainder_b) = b[..len].as_chunks::<16>();
-
-    for (ca, cb) in chunks_a.iter().zip(chunks_b) {
-        let va0 = _mm256_loadu_si256(ca.as_ptr() as *const __m256i);
-        let vb0 = _mm256_loadu_si256(cb.as_ptr() as *const __m256i);
-        let va1 = _mm256_loadu_si256(ca.as_ptr().add(4) as *const __m256i);
-        let vb1 = _mm256_loadu_si256(cb.as_ptr().add(4) as *const __m256i);
-        let va2 = _mm256_loadu_si256(ca.as_ptr().add(8) as *const __m256i);
-        let vb2 = _mm256_loadu_si256(cb.as_ptr().add(8) as *const __m256i);
-        let va3 = _mm256_loadu_si256(ca.as_ptr().add(12) as *const __m256i);
-        let vb3 = _mm256_loadu_si256(cb.as_ptr().add(12) as *const __m256i);
-
-        let and0 = _mm256_and_si256(va0, vb0);
-        let and1 = _mm256_and_si256(va1, vb1);
-        let and2 = _mm256_and_si256(va2, vb2);
-        let and3 = _mm256_and_si256(va3, vb3);
-
-        let mut lanes = [0_u64; 16];
-        _mm256_storeu_si256(lanes.as_mut_ptr() as *mut __m256i, and0);
-        _mm256_storeu_si256(lanes.as_mut_ptr().add(4) as *mut __m256i, and1);
-        _mm256_storeu_si256(lanes.as_mut_ptr().add(8) as *mut __m256i, and2);
-        _mm256_storeu_si256(lanes.as_mut_ptr().add(12) as *mut __m256i, and3);
-
-        for &w in lanes.iter() {
-            total += w.count_ones() as u64;
-        }
+    let length = a.len().min(b.len());
+    if length <= 16 {
+        short_popcount::<1>(a.as_ptr(), b.as_ptr(), length)
+    } else {
+        long_popcount::<1>(a, b)
     }
-
-    total
-        + remainder_a
-            .iter()
-            .zip(remainder_b)
-            .map(|(&wa, &wb)| (wa & wb).count_ones() as u64)
-            .sum::<u64>()
 }
 
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx2")]
-/// Fused XOR+popcount over packed words using AVX2 for the XOR stage.
+/// Fused XOR and vectorised population count over packed words.
 ///
 /// # Safety
 /// Caller must ensure the current CPU supports `avx2`.
 pub unsafe fn fused_xor_popcount_avx2(a: &[u64], b: &[u64]) -> u64 {
-    let len = a.len().min(b.len());
-    let mut total = 0_u64;
-    let (chunks_a, remainder_a) = a[..len].as_chunks::<16>();
-    let (chunks_b, remainder_b) = b[..len].as_chunks::<16>();
-
-    for (ca, cb) in chunks_a.iter().zip(chunks_b) {
-        let va0 = _mm256_loadu_si256(ca.as_ptr() as *const __m256i);
-        let vb0 = _mm256_loadu_si256(cb.as_ptr() as *const __m256i);
-        let va1 = _mm256_loadu_si256(ca.as_ptr().add(4) as *const __m256i);
-        let vb1 = _mm256_loadu_si256(cb.as_ptr().add(4) as *const __m256i);
-        let va2 = _mm256_loadu_si256(ca.as_ptr().add(8) as *const __m256i);
-        let vb2 = _mm256_loadu_si256(cb.as_ptr().add(8) as *const __m256i);
-        let va3 = _mm256_loadu_si256(ca.as_ptr().add(12) as *const __m256i);
-        let vb3 = _mm256_loadu_si256(cb.as_ptr().add(12) as *const __m256i);
-
-        let xor0 = _mm256_xor_si256(va0, vb0);
-        let xor1 = _mm256_xor_si256(va1, vb1);
-        let xor2 = _mm256_xor_si256(va2, vb2);
-        let xor3 = _mm256_xor_si256(va3, vb3);
-
-        let mut lanes = [0_u64; 16];
-        _mm256_storeu_si256(lanes.as_mut_ptr() as *mut __m256i, xor0);
-        _mm256_storeu_si256(lanes.as_mut_ptr().add(4) as *mut __m256i, xor1);
-        _mm256_storeu_si256(lanes.as_mut_ptr().add(8) as *mut __m256i, xor2);
-        _mm256_storeu_si256(lanes.as_mut_ptr().add(12) as *mut __m256i, xor3);
-
-        for &w in lanes.iter() {
-            total += w.count_ones() as u64;
-        }
+    let length = a.len().min(b.len());
+    if length <= 16 {
+        short_popcount::<2>(a.as_ptr(), b.as_ptr(), length)
+    } else {
+        long_popcount::<2>(a, b)
     }
-
-    total
-        + remainder_a
-            .iter()
-            .zip(remainder_b)
-            .map(|(&wa, &wb)| (wa ^ wb).count_ones() as u64)
-            .sum::<u64>()
 }
 
 #[cfg(not(target_arch = "x86_64"))]
