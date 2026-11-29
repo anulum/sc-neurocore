@@ -1084,6 +1084,19 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- Rust fault injectors ignore non-finite or nonpositive error rates consistently,
+  including Gaussian noise, so invalid sigma values cannot panic the constructor.
+  Finite positive rates retain their existing seeded sampling behavior.
+- Rust permutation entropy returns `NaN` for invalid order/delay or insufficient
+  embedding samples. Vector ordinal-pattern keys avoid large-order integer
+  collisions, and a sum of logarithms normalizes entropy without factorial
+  overflow. Ties retain original position order and exact embedding spans work.
+- Stochastic-doctor packed statistics use only the declared low-bit prefix,
+  ignoring excess words and masking trailing padding. Overclaimed capacity yields
+  `NaN` in scalar results or `false` with unchanged FFI output buffers. Byte-level
+  correlation, precision and histograms consistently treat every nonzero byte as
+  one Boolean observation.
+
 - Neuron auto-fitting now searches bounded continuous constructor parameters
   with deterministic Powell and least-squares refinement, retaining the best
   valid response and replayable timestep/seed parameters. Invalid recordings

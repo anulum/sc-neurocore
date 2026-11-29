@@ -260,49 +260,38 @@ pub fn sample_entropy(binary_train: &[i32], m: usize, r_factor: f64) -> f64 {
     -((a as f64 + 1e-30) / (b as f64 + 1e-30)).ln()
 }
 
-/// Bandt-Pompe permutation entropy. Normalised to [0, 1].
+/// Bandt-Pompe permutation entropy, normalised to [0, 1].
+///
+/// Returns NaN for order < 2, zero delay or insufficient embedding samples.
+/// Equal values are ranked in their original positional order. Vector pattern
+/// keys preserve distinct permutations without bounded integer encodings.
 pub fn permutation_entropy(binary_train: &[i32], order: usize, delay: usize) -> f64 {
-    let x: Vec<f64> = binary_train.iter().map(|&v| v as f64).collect();
-    let n = x.len();
-    if n < order * delay {
+    if order < 2 || delay == 0 {
         return f64::NAN;
     }
-    let n_patterns = n - (order - 1) * delay;
-    if n_patterns < 1 {
+    let Some(span) = (order - 1).checked_mul(delay) else {
+        return f64::NAN;
+    };
+    if span >= binary_train.len() {
         return f64::NAN;
     }
-    // Encode each ordinal pattern as a unique integer
+    let n_patterns = binary_train.len() - span;
     let mut pattern_counts = std::collections::HashMap::new();
-    for i in 0..n_patterns {
-        let window: Vec<f64> = (0..order).map(|j| x[i + j * delay]).collect();
-        // Rank encode
-        let mut indices: Vec<usize> = (0..order).collect();
-        indices.sort_by(|&a, &b| window[a].partial_cmp(&window[b]).unwrap());
-        let mut rank = vec![0usize; order];
-        for (pos, &idx) in indices.iter().enumerate() {
-            rank[idx] = pos;
-        }
-        let mut key = 0u64;
-        for (j, &r) in rank.iter().enumerate() {
-            key += r as u64 * (order as u64).pow(j as u32);
-        }
-        *pattern_counts.entry(key).or_insert(0usize) += 1;
+    for start in 0..n_patterns {
+        let mut pattern: Vec<usize> = (0..order).collect();
+        pattern.sort_unstable_by_key(|&offset| (binary_train[start + offset * delay], offset));
+        *pattern_counts.entry(pattern).or_insert(0usize) += 1;
     }
     let total = n_patterns as f64;
-    let mut h = 0.0;
-    for &c in pattern_counts.values() {
-        let p = c as f64 / total;
-        if p > 0.0 {
-            h -= p * p.log2();
-        }
-    }
-    // h_max = log2(order!)
-    let h_max = (1..=order).map(|i| i as f64).product::<f64>().log2();
-    if h_max > 0.0 {
-        h / h_max
-    } else {
-        0.0
-    }
+    let h = pattern_counts
+        .values()
+        .map(|&count| {
+            let probability = count as f64 / total;
+            -probability * probability.log2()
+        })
+        .sum::<f64>();
+    let h_max = (2..=order).map(|value| (value as f64).log2()).sum::<f64>();
+    (h / h_max).clamp(0.0, 1.0)
 }
 
 /// Hurst exponent via detrended fluctuation analysis (DFA). Peng et al. 1994.

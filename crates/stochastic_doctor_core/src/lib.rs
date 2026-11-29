@@ -33,27 +33,28 @@ fn validated_len_matches(len: usize, validated_len: usize) -> bool {
 // Chunked popcount
 // ---------------------------------------------------------------------------
 
-/// Popcount over a byte slice using u64-aligned chunks for throughput.
+/// Count Boolean observations, treating every nonzero byte as one.
 #[inline]
 fn popcount_bytes(data: &[u8]) -> usize {
-    let (prefix, chunks, suffix) = unsafe { data.align_to::<u64>() };
-    let mut count = 0usize;
-    for &x in prefix {
-        count += x.count_ones() as usize;
-    }
-    for &x in chunks {
-        count += x.count_ones() as usize;
-    }
-    for &x in suffix {
-        count += x.count_ones() as usize;
-    }
-    count
+    data.iter().filter(|&&value| value != 0).count()
 }
 
-/// Popcount over a u64 slice.
+/// Count only the declared low-bit prefix, rejecting insufficient storage.
 #[inline]
-fn popcount_u64(data: &[u64]) -> u64 {
-    data.iter().map(|&w| w.count_ones() as u64).sum()
+fn popcount_packed(data: &[u64], bit_length: usize) -> Option<u64> {
+    if bit_length.div_ceil(64) > data.len() {
+        return None;
+    }
+    let full_words = bit_length / 64;
+    let mut count = data[..full_words]
+        .iter()
+        .map(|word| word.count_ones() as u64)
+        .sum();
+    let remainder = bit_length % 64;
+    if remainder != 0 {
+        count += (data[full_words] & ((1u64 << remainder) - 1)).count_ones() as u64;
+    }
+    Some(count)
 }
 
 // ---------------------------------------------------------------------------
@@ -62,7 +63,7 @@ fn popcount_u64(data: &[u64]) -> u64 {
 
 /// Compute the Stochastic Cross-Correlation between two byte-level bitstreams.
 ///
-/// Each element in `a` and `b` is 0 or 1 (one bit per byte, unpacked format).
+/// Each element is one Boolean observation: zero is false, nonzero is true.
 ///
 /// # Safety
 /// `a_ptr` and `b_ptr` must be valid for `len` bytes.
@@ -87,7 +88,7 @@ pub unsafe extern "C" fn compute_scc_f64(
     scc_bytes(a, b)
 }
 
-/// Pure Rust SCC computation on byte-level (0/1) streams.
+/// Pure Rust SCC on byte streams, normalizing every nonzero byte to one.
 pub fn scc_bytes(a: &[u8], b: &[u8]) -> f64 {
     let len = a.len();
     assert_eq!(len, b.len(), "stream length mismatch");
@@ -99,11 +100,11 @@ pub fn scc_bytes(a: &[u8], b: &[u8]) -> f64 {
     let pa_count = popcount_bytes(a);
     let pb_count = popcount_bytes(b);
 
-    // AND in unpacked format: a[i] & b[i]
+    // Boolean conjunction, not bitwise intersection of raw nonbinary bytes.
     let and_count: usize = a
         .iter()
         .zip(b.iter())
-        .map(|(&x, &y)| (x & y) as usize)
+        .map(|(&x, &y)| usize::from(x != 0 && y != 0))
         .sum();
 
     let pa = pa_count as f64 / n;
@@ -132,22 +133,33 @@ pub fn scc_bytes(a: &[u8], b: &[u8]) -> f64 {
 // SCC computation (packed u64 streams)
 // ---------------------------------------------------------------------------
 
-/// SCC on packed u64 bitstreams (matching core_engine Bitstream layout).
+/// SCC on a declared low-bit prefix of packed u64 streams.
+///
+/// Padding and extra words are ignored; insufficient capacity returns NaN.
 pub fn scc_packed(a: &[u64], b: &[u64], bit_length: usize) -> f64 {
-    assert_eq!(a.len(), b.len(), "word count mismatch");
     if bit_length == 0 {
         return 0.0;
     }
+    let Some(pa_count) = popcount_packed(a, bit_length) else {
+        return f64::NAN;
+    };
+    let Some(pb_count) = popcount_packed(b, bit_length) else {
+        return f64::NAN;
+    };
     let n = bit_length as f64;
-
-    let pa = popcount_u64(a) as f64 / n;
-    let pb = popcount_u64(b) as f64 / n;
-
-    let and_count: u64 = a
+    let pa = pa_count as f64 / n;
+    let pb = pb_count as f64 / n;
+    let full_words = bit_length / 64;
+    let mut and_count: u64 = a[..full_words]
         .iter()
-        .zip(b.iter())
+        .zip(&b[..full_words])
         .map(|(&x, &y)| (x & y).count_ones() as u64)
         .sum();
+    let remainder = bit_length % 64;
+    if remainder != 0 {
+        and_count +=
+            ((a[full_words] & b[full_words]) & ((1u64 << remainder) - 1)).count_ones() as u64;
+    }
     let p_and = and_count as f64 / n;
 
     let numerator = p_and - (pa * pb);
@@ -180,17 +192,18 @@ pub unsafe extern "C" fn compute_scc_packed(
     word_count_validated: usize,
     bit_length: usize,
 ) -> f64 {
-    if !validated_len_matches(word_count, word_count_validated) {
+    let used_words = bit_length.div_ceil(64);
+    if !validated_len_matches(word_count, word_count_validated) || used_words > word_count {
         return f64::NAN;
     }
-    if word_count == 0 || bit_length == 0 {
+    if bit_length == 0 {
         return 0.0;
     }
     if a_ptr.is_null() || b_ptr.is_null() {
         return f64::NAN;
     }
-    let a = unsafe { slice::from_raw_parts(a_ptr, word_count) };
-    let b = unsafe { slice::from_raw_parts(b_ptr, word_count) };
+    let a = unsafe { slice::from_raw_parts(a_ptr, used_words) };
+    let b = unsafe { slice::from_raw_parts(b_ptr, used_words) };
     scc_packed(a, b, bit_length)
 }
 
@@ -289,12 +302,16 @@ pub unsafe extern "C" fn compute_precision_f64(
 
 /// Estimate precision and variance for a packed u64 bitstream.
 ///
-/// Returns `(probability, variance_bound)`.
+/// Returns `(probability, variance_bound)`, or `(NaN, NaN)` for insufficient capacity.
+/// Padding bits and excess words beyond `bit_length` are ignored.
 pub fn precision_packed(data: &[u64], bit_length: usize) -> (f64, f64) {
     if bit_length == 0 {
         return (0.0, 0.0);
     }
-    let p = popcount_u64(data) as f64 / bit_length as f64;
+    let Some(count) = popcount_packed(data, bit_length) else {
+        return (f64::NAN, f64::NAN);
+    };
+    let p = count as f64 / bit_length as f64;
     let variance = p * (1.0 - p) / bit_length as f64;
     (p, variance)
 }
@@ -313,13 +330,14 @@ pub unsafe extern "C" fn compute_precision_packed(
     out_prob: *mut f64,
     out_variance: *mut f64,
 ) -> bool {
-    if !validated_len_matches(word_count, word_count_validated) {
+    let used_words = bit_length.div_ceil(64);
+    if !validated_len_matches(word_count, word_count_validated) || used_words > word_count {
         return false;
     }
     if out_prob.is_null() || out_variance.is_null() {
         return false;
     }
-    if word_count == 0 || bit_length == 0 {
+    if bit_length == 0 {
         unsafe {
             *out_prob = 0.0;
             *out_variance = 0.0;
@@ -329,7 +347,7 @@ pub unsafe extern "C" fn compute_precision_packed(
     if data_ptr.is_null() {
         return false;
     }
-    let data = unsafe { slice::from_raw_parts(data_ptr, word_count) };
+    let data = unsafe { slice::from_raw_parts(data_ptr, used_words) };
     let (p, v) = precision_packed(data, bit_length);
     unsafe {
         *out_prob = p;
@@ -1059,7 +1077,7 @@ mod python {
         }
         let mut hist = vec![0i64; word_size + 1];
         for chunk in slice.chunks(word_size) {
-            let pc: usize = chunk.iter().map(|&x| x as usize).sum();
+            let pc = popcount_bytes(chunk);
             if pc <= word_size {
                 hist[pc] += 1;
             }

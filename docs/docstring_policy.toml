@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5329
+expected_file_count = 5330
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -21355,3 +21355,7 @@ rationale = "Document and verify bounded neuron fitting, finite recording refusa
 [[file]]
 path = "tests/test_quantum_bridge.py"
 rationale = "Document and verify bounded neuron fitting, finite recording refusals and real quantum shot sampling."
+
+[[file]]
+path = "tests/test_native/test_rust_statistics_boundaries.py"
+rationale = "Verify compiled PyO3 fault guards, ordinal entropy and normalized packed/byte statistics."

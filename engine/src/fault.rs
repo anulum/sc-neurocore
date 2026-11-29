@@ -7,6 +7,7 @@
 // SC-NeuroCore — Hardware fault injection for robustness testing
 
 //! Hardware fault injection for robustness testing.
+//! Non-finite or nonpositive rates leave the input unchanged.
 
 use rand::{RngExt, SeedableRng};
 use rand_distr::{Distribution, Normal};
@@ -14,7 +15,7 @@ use rand_xoshiro::Xoshiro256PlusPlus;
 
 /// Flip random bits in packed u64 words with given probability per bit.
 pub fn inject_bitflips(data: &mut [u64], rate: f64, seed: u64) {
-    if rate <= 0.0 {
+    if !rate.is_finite() || rate <= 0.0 {
         return;
     }
     let mut rng = Xoshiro256PlusPlus::seed_from_u64(seed);
@@ -31,7 +32,7 @@ pub fn inject_bitflips(data: &mut [u64], rate: f64, seed: u64) {
 
 /// Force bits to a fixed value with given probability per bit.
 pub fn inject_stuck_at(data: &mut [u64], rate: f64, value: bool, seed: u64) {
-    if rate <= 0.0 {
+    if !rate.is_finite() || rate <= 0.0 {
         return;
     }
     let mut rng = Xoshiro256PlusPlus::seed_from_u64(seed);
@@ -59,7 +60,7 @@ pub fn inject_stuck_at(data: &mut [u64], rate: f64, value: bool, seed: u64) {
 /// BIT_FLIP: each input bit flips with probability `ber`.
 /// Returns number of bits flipped.
 pub fn inject_bitflip_u8(bitstream: &mut [u8], ber: f64, seed: u64) -> u64 {
-    if ber <= 0.0 {
+    if !ber.is_finite() || ber <= 0.0 {
         return 0;
     }
     let mut rng = Xoshiro256PlusPlus::seed_from_u64(seed);
@@ -76,7 +77,7 @@ pub fn inject_bitflip_u8(bitstream: &mut [u8], ber: f64, seed: u64) -> u64 {
 /// STUCK_AT_0: each bit forced to 0 with probability `ber`.
 /// Returns number of 1-bits actually changed (i.e., mask AND original).
 pub fn inject_stuck_at_0_u8(bitstream: &mut [u8], ber: f64, seed: u64) -> u64 {
-    if ber <= 0.0 {
+    if !ber.is_finite() || ber <= 0.0 {
         return 0;
     }
     let mut rng = Xoshiro256PlusPlus::seed_from_u64(seed);
@@ -95,7 +96,7 @@ pub fn inject_stuck_at_0_u8(bitstream: &mut [u8], ber: f64, seed: u64) -> u64 {
 /// STUCK_AT_1: each bit forced to 1 with probability `ber`.
 /// Returns number of 0-bits actually changed (i.e., mask AND NOT original).
 pub fn inject_stuck_at_1_u8(bitstream: &mut [u8], ber: f64, seed: u64) -> u64 {
-    if ber <= 0.0 {
+    if !ber.is_finite() || ber <= 0.0 {
         return 0;
     }
     let mut rng = Xoshiro256PlusPlus::seed_from_u64(seed);
@@ -119,11 +120,11 @@ pub fn inject_dropout_u8(bitstream: &mut [u8], ber: f64, seed: u64) -> u64 {
 /// GAUSSIAN_NOISE: add N(0, ber) noise to bitstream cast to f64,
 /// clip to `[0,1]`, then threshold at 0.5. Returns count of flipped bits.
 pub fn inject_gaussian_u8(bitstream: &mut [u8], ber: f64, seed: u64) -> u64 {
-    if ber <= 0.0 {
+    if !ber.is_finite() || ber <= 0.0 {
         return 0;
     }
     let mut rng = Xoshiro256PlusPlus::seed_from_u64(seed);
-    let normal = Normal::new(0.0_f64, ber).expect("ber > 0");
+    let normal = Normal::new(0.0_f64, ber).expect("finite positive standard deviation");
     let mut flipped: u64 = 0;
     for b in bitstream.iter_mut() {
         let original = *b;
