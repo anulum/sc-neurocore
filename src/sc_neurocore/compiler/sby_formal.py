@@ -19,7 +19,15 @@ this flow to completion rather than only emitting the script.
 
 from __future__ import annotations
 
+import re
 from typing import Literal
+
+from sc_neurocore.hdl_gen._ident import sanitize_ident
+
+#: A file the script names: one path component of letters, digits, dots, underscores or hyphens.
+_SCRIPT_FILE_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}")
+#: A solver or engine token.
+_SCRIPT_TOKEN = re.compile(r"[a-z][a-z0-9_]{0,31}")
 
 
 def generate_sby_script(
@@ -55,7 +63,20 @@ def generate_sby_script(
     -------
     str
         Complete ``.sby`` configuration file.
+
+    Raises
+    ------
+    ValueError
+        If ``module_name`` is not a plain HDL identifier, ``sva_file`` is not a single file name,
+        or ``solver`` or ``engine`` is not a lowercase token, so no argument can add a line or a
+        directive to the script.
     """
+    module_name = sanitize_ident(module_name, context="module name")
+    if sva_file is not None and not _SCRIPT_FILE_NAME.fullmatch(sva_file):
+        raise ValueError(f"Invalid SVA file name: {sva_file!r}")
+    for label, token in (("solver", solver), ("engine", engine)):
+        if not _SCRIPT_TOKEN.fullmatch(token):
+            raise ValueError(f"Invalid {label}: {token!r}")
     if sva_file is None:
         sva_file = f"{module_name}_sva.sv"
     verilog_file = f"{module_name}.v"

@@ -401,7 +401,13 @@ class AdaptivePrecisionFormalBundleRequest(BaseModel):
     min_length: int = Field(default=32, ge=1, le=65536)
     max_length: int = Field(default=4096, ge=1, le=262144)
     confidence: float = Field(default=0.95, gt=0.0, lt=1.0)
-    module_name: str = Field(default="adaptive_precision_plan", min_length=1, max_length=128)
+    module_name: str = Field(
+        default="adaptive_precision_plan",
+        min_length=1,
+        max_length=64,
+        pattern=r"^[A-Za-z_][A-Za-z0-9_]{0,63}$",
+        json_schema_extra={"not": {"pattern": r"[\r\n]"}},
+    )
 
 
 class PresetActionResolveRequest(BaseModel):

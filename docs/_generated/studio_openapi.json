@@ -167,8 +167,12 @@
           },
           "module_name": {
             "default": "adaptive_precision_plan",
-            "maxLength": 128,
+            "maxLength": 64,
             "minLength": 1,
+            "not": {
+              "pattern": "[\\r\\n]"
+            },
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$",
             "title": "Module Name",
             "type": "string"
           },

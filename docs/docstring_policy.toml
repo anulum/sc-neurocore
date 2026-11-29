@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5346
+expected_file_count = 5349
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -21423,3 +21423,15 @@ rationale = "Verify PQC content-digest honesty, fail-closed require_pqc, gap-by-
 [[file]]
 path = "tests/test_release_supply_chain_hardening.py"
 rationale = "Release and publish workflow least-privilege job isolation, security-sweep gating, locked builds and Studio frontend CycloneDX SBOM checks."
+
+[[file]]
+path = "src/sc_neurocore/compiler/formal_evidence.py"
+rationale = "Document the formal bundle writer, its identifier rule and confinement of every artefact."
+
+[[file]]
+path = "src/sc_neurocore/compiler/sby_formal.py"
+rationale = "Document the SymbiYosys script generator and the arguments it refuses."
+
+[[file]]
+path = "tests/test_formal_evidence_module_name.py"
+rationale = "Witness the formal bundle module name and script argument contracts."

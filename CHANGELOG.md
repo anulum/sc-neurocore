@@ -14,6 +14,16 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Security
 
+- The adaptive-precision formal bundle no longer writes outside its
+  directory. It named its Verilog, SVA, SymbiYosys and manifest files
+  after the caller's module name, so a name such as `../x` wrote beside
+  the bundle, outside the request's temporary directory, and the same
+  text reached the generated Verilog and script. The writer and the
+  SymbiYosys script generator now accept only a plain HDL identifier,
+  refuse an SVA file name, solver or engine that could add a line, and
+  check that every artefact is written directly inside the bundle; the
+  Studio request schema refuses such a name before any work starts.
+
 - Hardened `.github/workflows/publish.yml` and `.github/workflows/release.yml`
   for supply-chain least privilege and reproducible builds. All PyPI and
   crates.io publication jobs in `publish.yml` are now gated on a read-only

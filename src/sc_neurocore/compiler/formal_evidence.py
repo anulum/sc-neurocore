@@ -37,6 +37,8 @@ from pathlib import Path
 from string import Template
 from typing import Any
 
+from sc_neurocore.hdl_gen._ident import sanitize_ident
+
 from .synapse_precision import SynapsePrecision
 
 _Q16_ONE = 65536.0
@@ -298,6 +300,32 @@ def _execute_precision_proof(
     return "symbiyosys_bmc_executed_no_silicon_claim"
 
 
+def _inside(out: Path, name: str) -> Path:
+    """Return ``out / name``, refusing any name that would leave ``out``.
+
+    Parameters
+    ----------
+    out : Path
+        The bundle directory.
+    name : str
+        One artefact's file name.
+
+    Returns
+    -------
+    Path
+        The artefact path, directly inside ``out``.
+
+    Raises
+    ------
+    ValueError
+        If the resolved path is not a direct child of the resolved ``out``.
+    """
+    target = out / name
+    if target.resolve().parent != out.resolve():
+        raise ValueError(f"artefact {name!r} would be written outside {out}")
+    return target
+
+
 def write_precision_formal_evidence_bundle(
     output_dir: str | Path,
     assignments: list[SynapsePrecision],
@@ -344,10 +372,13 @@ def write_precision_formal_evidence_bundle(
     Raises
     ------
     ValueError
-        If ``assignments`` is empty.
+        If ``assignments`` is empty, or ``module_name`` is not a plain HDL identifier (a
+        letter or underscore, then letters, digits or underscores, not a reserved word), so
+        every artefact stays a single file inside ``output_dir``.
     """
     if not assignments:
         raise ValueError("assignments must not be empty")
+    module_name = sanitize_ident(module_name, context="module name")
     out = Path(output_dir)
     out.mkdir(parents=True, exist_ok=True)
 
@@ -365,12 +396,12 @@ def write_precision_formal_evidence_bundle(
 
     rtl = _precision_monitor_rtl(module_name, params)
     sva = _precision_monitor_sva(module_name, params)
-    (out / rtl_file).write_text(rtl, encoding="utf-8")
-    (out / sva_file).write_text(sva, encoding="utf-8")
+    _inside(out, rtl_file).write_text(rtl, encoding="utf-8")
+    _inside(out, sva_file).write_text(sva, encoding="utf-8")
 
     from .deployment import generate_sby_script
 
-    (out / sby_file).write_text(
+    _inside(out, sby_file).write_text(
         generate_sby_script(
             module_name,
             sva_file=sva_file,
@@ -396,7 +427,7 @@ def write_precision_formal_evidence_bundle(
             rtl,
             sva,
             formal_claim,
-            out / f"{module_name}_proof_work",
+            _inside(out, f"{module_name}_proof_work"),
             mode=proof_mode,
             depth=proof_depth,
         )
@@ -416,7 +447,7 @@ def write_precision_formal_evidence_bundle(
             "report": report_file,
         },
     }
-    (out / f"{module_name}_formal_manifest.json").write_text(
+    _inside(out, f"{module_name}_formal_manifest.json").write_text(
         json.dumps(manifest, indent=2, sort_keys=True) + "\n",
         encoding="utf-8",
     )

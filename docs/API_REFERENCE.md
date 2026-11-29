@@ -10999,7 +10999,9 @@ dict&#91;str, Any&#93;
 Raises
 ------
 ValueError
-    If ``assignments`` is empty.
+    If ``assignments`` is empty, or ``module_name`` is not a plain HDL identifier (a
+    letter or underscore, then letters, digits or underscores, not a reserved word), so
+    every artefact stays a single file inside ``output_dir``.
 
 ---
 
@@ -17716,6 +17718,13 @@ Returns
 -------
 str
     Complete ``.sby`` configuration file.
+
+Raises
+------
+ValueError
+    If ``module_name`` is not a plain HDL identifier, ``sva_file`` is not a single file name,
+    or ``solver`` or ``engine`` is not a lowercase token, so no argument can add a line or a
+    directive to the script.
 
 ---
 
