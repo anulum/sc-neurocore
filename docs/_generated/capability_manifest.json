@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5656
+    "test_files": 5657
   },
   "documentation": {
     "public_pages": [
@@ -6756,6 +6756,7 @@
       "tests/test_native/test_array_guards_ndarray_non_contiguous_rejected.py",
       "tests/test_native/test_array_guards_non_ndarray_conversion.py",
       "tests/test_native/test_array_guards_non_ndarray_non_contiguous_rejected.py",
+      "tests/test_native/test_core_engine_bridge_abi_and_safety.py",
       "tests/test_native/test_core_engine_bridge_import_and_fallback.py",
       "tests/test_native/test_core_engine_bridge_native_delegation.py",
       "tests/test_native/test_core_engine_bridge_rejects.py",

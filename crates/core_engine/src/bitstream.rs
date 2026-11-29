@@ -23,13 +23,31 @@ pub struct Bitstream {
 }
 
 impl Bitstream {
-    /// Create from pre-packed words.
+    /// Create from pre-packed words, returning `None` if `data` has fewer words
+    /// than required for `length`. Excess words are truncated and unused
+    /// trailing bits in the final word are zero-masked.
+    pub fn try_from_words(mut data: Vec<u64>, length: usize) -> Option<Self> {
+        let required_words = length.div_ceil(64);
+        if data.len() < required_words {
+            return None;
+        }
+        data.truncate(required_words);
+        let trailing = length % 64;
+        if trailing > 0 {
+            if let Some(last) = data.last_mut() {
+                *last &= (1u64 << trailing) - 1;
+            }
+        }
+        Some(Self { data, length })
+    }
+
+    /// Create from pre-packed words, truncating excess words and masking unused
+    /// trailing bits beyond `length`.
+    ///
+    /// # Panics
+    /// Panics if `data.len() < length.div_ceil(64)`.
     pub fn from_words(data: Vec<u64>, length: usize) -> Self {
-        debug_assert!(
-            data.len() >= length.div_ceil(64),
-            "insufficient words for bitstream length"
-        );
-        Self { data, length }
+        Self::try_from_words(data, length).expect("insufficient words for bitstream length")
     }
 
     /// Create an all-zeros bitstream of given length.
@@ -131,6 +149,9 @@ impl Bitstream {
     /// Hamming distance (normalized, 0.0 = identical, 1.0 = opposite).
     pub fn hamming_distance(&self, other: &Bitstream) -> f64 {
         assert_eq!(self.length, other.length, "bitstream length mismatch");
+        if self.length == 0 {
+            return 0.0;
+        }
         let xor_count: u64 = self
             .data
             .iter()
@@ -214,9 +235,17 @@ pub struct Lfsr16 {
 }
 
 impl Lfsr16 {
+    /// Construct an LFSR with a non-zero seed, returning `None` for seed 0.
+    pub fn try_new(seed: u16) -> Option<Self> {
+        if seed == 0 {
+            None
+        } else {
+            Some(Self { reg: seed })
+        }
+    }
+
     pub fn new(seed: u16) -> Self {
-        assert_ne!(seed, 0, "LFSR seed must be non-zero");
-        Self { reg: seed }
+        Self::try_new(seed).expect("LFSR seed must be non-zero")
     }
 
     /// Advance one step and return the new register value.
@@ -472,5 +501,34 @@ mod tests {
         let a = pack(&[1, 0, 1, 0]);
         let b = pack(&[0, 1, 0, 1]);
         assert!((a.hamming_distance(&b) - 1.0).abs() < 1e-10);
+    }
+
+    #[test]
+    fn hamming_distance_empty_is_zero() {
+        let empty = Bitstream::zeros(0);
+        assert_eq!(empty.hamming_distance(&empty), 0.0);
+    }
+
+    #[test]
+    fn from_words_masks_trailing_bits_and_truncates_excess_words() {
+        let bs = Bitstream::from_words(vec![0xFFFF_FFFF_FFFF_FF0F, 0xFFFF_FFFF_FFFF_FFFF], 8);
+        assert_eq!(bs.data, vec![0x0F]);
+        assert_eq!(bs.popcount(), 4);
+        assert!((bs.probability() - 0.5).abs() < 1e-12);
+        assert!((scc(&bs, &bs) - 1.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn try_from_words_rejects_insufficient_words() {
+        assert!(Bitstream::try_from_words(vec![1], 65).is_none());
+        let empty = Bitstream::try_from_words(vec![0xDEAD_BEEF], 0).expect("zero length is valid");
+        assert!(empty.data.is_empty());
+        assert_eq!(empty.length, 0);
+    }
+
+    #[test]
+    fn lfsr_try_new_rejects_zero_seed() {
+        assert!(Lfsr16::try_new(0).is_none());
+        assert_eq!(Lfsr16::try_new(0xACE1).expect("non-zero seed").reg, 0xACE1);
     }
 }

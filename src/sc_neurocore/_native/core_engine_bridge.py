@@ -10,8 +10,8 @@
 
 Provides:
 - sc_multiply, sc_mux, sc_popcount, sc_popcount64
-- sc_and_packed, sc_mux_packed, sc_popcount_packed
-- sc_scc_packed, sc_cordiv_packed
+- sc_and_packed, sc_mux_packed, sc_popcount_packed, sc_popcount_packed_np
+- sc_scc_packed, sc_scc_packed_np, sc_cordiv_packed, sc_cordiv_packed_np
 - lfsr_create, lfsr_step, lfsr_encode, lfsr_destroy
 """
 
@@ -21,6 +21,8 @@ import ctypes as _ct
 import pathlib as _pl
 from typing import Any
 
+_U32_MASK = 0xFFFF_FFFF
+_U64_MASK = 0xFFFF_FFFF_FFFF_FFFF
 _LIB_PATH = _pl.Path(__file__).parent / "libcore_engine.so"
 _HAS_CORE_ENGINE = False
 _lib: _ct.CDLL | None = None
@@ -36,88 +38,99 @@ def _get_lib() -> _ct.CDLL:
     return _lib
 
 
-if _LIB_PATH.exists():
+def _bind_library(lib: _ct.CDLL) -> _ct.CDLL:
+    """Configure exact C-ABI argtypes and restypes on a loaded ``libcore_engine``."""
+    # --- scalar ops ---
+    lib.sc_multiply.argtypes = [_ct.c_uint32, _ct.c_uint32]
+    lib.sc_multiply.restype = _ct.c_uint32
+
+    lib.sc_mux.argtypes = [_ct.c_uint32, _ct.c_uint32, _ct.c_uint32]
+    lib.sc_mux.restype = _ct.c_uint32
+
+    lib.sc_popcount.argtypes = [_ct.c_uint32]
+    lib.sc_popcount.restype = _ct.c_uint32
+
+    lib.sc_popcount64.argtypes = [_ct.c_uint64]
+    lib.sc_popcount64.restype = _ct.c_uint32
+
+    lib.sc_saturating_sub.argtypes = [_ct.c_uint32, _ct.c_uint32]
+    lib.sc_saturating_sub.restype = _ct.c_uint32
+
+    # --- packed SIMD ops ---
+    lib.sc_and_packed.argtypes = [
+        _ct.POINTER(_ct.c_uint64),
+        _ct.POINTER(_ct.c_uint64),
+        _ct.POINTER(_ct.c_uint64),
+        _ct.c_size_t,
+    ]
+    lib.sc_and_packed.restype = None
+
+    lib.sc_mux_packed.argtypes = [
+        _ct.POINTER(_ct.c_uint64),
+        _ct.POINTER(_ct.c_uint64),
+        _ct.POINTER(_ct.c_uint64),
+        _ct.POINTER(_ct.c_uint64),
+        _ct.c_size_t,
+    ]
+    lib.sc_mux_packed.restype = None
+
+    lib.sc_popcount_packed.argtypes = [_ct.POINTER(_ct.c_uint64), _ct.c_size_t]
+    lib.sc_popcount_packed.restype = _ct.c_uint64
+
+    lib.sc_scc_packed.argtypes = [
+        _ct.POINTER(_ct.c_uint64),
+        _ct.POINTER(_ct.c_uint64),
+        _ct.c_size_t,
+        _ct.c_size_t,
+    ]
+    lib.sc_scc_packed.restype = _ct.c_double
+
+    lib.sc_cordiv_packed.argtypes = [
+        _ct.POINTER(_ct.c_uint64),
+        _ct.POINTER(_ct.c_uint64),
+        _ct.c_size_t,
+        _ct.c_size_t,
+        _ct.POINTER(_ct.POINTER(_ct.c_uint64)),
+        _ct.POINTER(_ct.c_size_t),
+    ]
+    lib.sc_cordiv_packed.restype = None
+
+    # --- LFSR ---
+    lib.lfsr_create.argtypes = [_ct.c_uint16]
+    lib.lfsr_create.restype = _ct.c_void_p
+
+    lib.lfsr_step.argtypes = [_ct.c_void_p]
+    lib.lfsr_step.restype = _ct.c_uint16
+
+    lib.lfsr_encode.argtypes = [
+        _ct.c_void_p,
+        _ct.c_uint16,
+        _ct.c_size_t,
+        _ct.POINTER(_ct.POINTER(_ct.c_uint64)),
+        _ct.POINTER(_ct.c_size_t),
+    ]
+    lib.lfsr_encode.restype = None
+
+    lib.lfsr_destroy.argtypes = [_ct.c_void_p]
+    lib.lfsr_destroy.restype = None
+
+    lib.bitstream_free.argtypes = [_ct.POINTER(_ct.c_uint64), _ct.c_size_t]
+    lib.bitstream_free.restype = None
+    return lib
+
+
+def _load_library(path: _pl.Path) -> _ct.CDLL | None:
+    """Load and bind ``libcore_engine.so`` from ``path``, or return ``None``."""
+    if not path.exists():
+        return None
     try:
-        _lib = _ct.CDLL(str(_LIB_PATH))
-
-        # --- scalar ops ---
-        _lib.sc_multiply.argtypes = [_ct.c_uint32, _ct.c_uint32]
-        _lib.sc_multiply.restype = _ct.c_uint32
-
-        _lib.sc_mux.argtypes = [_ct.c_uint32, _ct.c_uint32, _ct.c_uint32]
-        _lib.sc_mux.restype = _ct.c_uint32
-
-        _lib.sc_popcount.argtypes = [_ct.c_uint32]
-        _lib.sc_popcount.restype = _ct.c_uint32
-
-        _lib.sc_popcount64.argtypes = [_ct.c_uint64]
-        _lib.sc_popcount64.restype = _ct.c_uint32
-
-        _lib.sc_saturating_sub.argtypes = [_ct.c_uint32, _ct.c_uint32]
-        _lib.sc_saturating_sub.restype = _ct.c_uint32
-
-        # --- packed SIMD ops ---
-        _lib.sc_and_packed.argtypes = [
-            _ct.POINTER(_ct.c_uint64),
-            _ct.POINTER(_ct.c_uint64),
-            _ct.POINTER(_ct.c_uint64),
-            _ct.c_size_t,
-        ]
-        _lib.sc_and_packed.restype = None
-
-        _lib.sc_mux_packed.argtypes = [
-            _ct.POINTER(_ct.c_uint64),
-            _ct.POINTER(_ct.c_uint64),
-            _ct.POINTER(_ct.c_uint64),
-            _ct.POINTER(_ct.c_uint64),
-            _ct.c_size_t,
-        ]
-        _lib.sc_mux_packed.restype = None
-
-        _lib.sc_popcount_packed.argtypes = [_ct.POINTER(_ct.c_uint64), _ct.c_size_t]
-        _lib.sc_popcount_packed.restype = _ct.c_uint64
-
-        _lib.sc_scc_packed.argtypes = [
-            _ct.POINTER(_ct.c_uint64),
-            _ct.POINTER(_ct.c_uint64),
-            _ct.c_size_t,
-            _ct.c_size_t,
-        ]
-        _lib.sc_scc_packed.restype = _ct.c_double
-
-        _lib.sc_cordiv_packed.argtypes = [
-            _ct.POINTER(_ct.c_uint64),
-            _ct.POINTER(_ct.c_uint64),
-            _ct.POINTER(_ct.c_uint64),
-            _ct.c_size_t,
-        ]
-        _lib.sc_cordiv_packed.restype = None
-
-        # --- LFSR ---
-        _lib.lfsr_create.argtypes = [_ct.c_uint16]
-        _lib.lfsr_create.restype = _ct.c_void_p
-
-        _lib.lfsr_step.argtypes = [_ct.c_void_p]
-        _lib.lfsr_step.restype = _ct.c_uint16
-
-        _lib.lfsr_encode.argtypes = [
-            _ct.c_void_p,
-            _ct.c_uint16,
-            _ct.c_size_t,
-            _ct.POINTER(_ct.POINTER(_ct.c_uint64)),
-            _ct.POINTER(_ct.c_size_t),
-        ]
-        _lib.lfsr_encode.restype = None
-
-        _lib.lfsr_destroy.argtypes = [_ct.c_void_p]
-        _lib.lfsr_destroy.restype = None
-
-        _lib.bitstream_free.argtypes = [_ct.POINTER(_ct.c_uint64), _ct.c_size_t]
-        _lib.bitstream_free.restype = None
-
-        _HAS_CORE_ENGINE = True
+        return _bind_library(_ct.CDLL(str(path)))
     except OSError:
-        pass
+        return None
+
+
+_lib = _load_library(_LIB_PATH)
+_HAS_CORE_ENGINE = _lib is not None
 
 
 def is_available() -> bool:
@@ -128,47 +141,53 @@ def is_available() -> bool:
 def sc_multiply(a: int, b: int) -> int:
     """SC multiply: AND of two u32 bitstreams."""
     if not _HAS_CORE_ENGINE:
-        return a & b
+        return (a & b) & _U32_MASK
     return int(_get_lib().sc_multiply(_ct.c_uint32(a), _ct.c_uint32(b)))
 
 
 def sc_mux(a: int, b: int, sel: int) -> int:
-    """SC MUX: (sel & a) | (~sel & b)."""
+    """SC MUX: ((sel & a) | (~sel & b)) truncated to u32."""
     if not _HAS_CORE_ENGINE:
-        return (sel & a) | (~sel & b) & 0xFFFFFFFF
+        return ((sel & a) | (~sel & b)) & _U32_MASK
     return int(_get_lib().sc_mux(_ct.c_uint32(a), _ct.c_uint32(b), _ct.c_uint32(sel)))
 
 
 def sc_popcount(a: int) -> int:
-    """Population count of a u32."""
+    """Return the population count of a u32."""
     if not _HAS_CORE_ENGINE:
-        return bin(a).count("1")
+        return (a & _U32_MASK).bit_count()
     return int(_get_lib().sc_popcount(_ct.c_uint32(a)))
 
 
 def sc_popcount64(a: int) -> int:
-    """Population count of a u64."""
+    """Return the population count of a u64."""
     if not _HAS_CORE_ENGINE:
-        return bin(a).count("1")
+        return (a & _U64_MASK).bit_count()
     return int(_get_lib().sc_popcount64(_ct.c_uint64(a)))
 
 
 def sc_popcount_packed(data: list[int]) -> int:
     """Popcount of packed u64 array (from Python list)."""
+    if not data:
+        return 0
     if not _HAS_CORE_ENGINE:
-        return sum(bin(w).count("1") for w in data)
+        return sum((w & _U64_MASK).bit_count() for w in data)
     n = len(data)
     arr = (_ct.c_uint64 * n)(*data)
     return int(_get_lib().sc_popcount_packed(arr, _ct.c_size_t(n)))
 
 
 def sc_popcount_packed_np(data: Any) -> int:
-    """Popcount of packed u64 numpy array (zero-copy)."""
+    """Popcount of packed u64 numpy array (zero-copy when native is loaded)."""
     import numpy as np
 
-    data = np.ascontiguousarray(data, dtype=np.uint64)
-    ptr = data.ctypes.data_as(_ct.POINTER(_ct.c_uint64))
-    return int(_get_lib().sc_popcount_packed(ptr, _ct.c_size_t(data.size)))
+    arr = np.ascontiguousarray(data, dtype=np.uint64).ravel()
+    if arr.size == 0:
+        return 0
+    if not _HAS_CORE_ENGINE:
+        return int(np.bitwise_count(arr).sum())
+    ptr = arr.ctypes.data_as(_ct.POINTER(_ct.c_uint64))
+    return int(_get_lib().sc_popcount_packed(ptr, _ct.c_size_t(arr.size)))
 
 
 def sc_scc_packed(a: list[int], b: list[int], *, bit_length: int | None = None) -> float:
@@ -179,53 +198,101 @@ def sc_scc_packed(a: list[int], b: list[int], *, bit_length: int | None = None) 
     logical_bits = _logical_bit_length(n, bit_length)
     masked_a = _mask_trailing_words(a[:n], logical_bits)
     masked_b = _mask_trailing_words(b[:n], logical_bits)
+    used_words = len(masked_a)
     if not _HAS_CORE_ENGINE:
         return _python_scc_packed(masked_a, masked_b, bit_length=logical_bits)
-    arr_a = (_ct.c_uint64 * n)(*masked_a)
-    arr_b = (_ct.c_uint64 * n)(*masked_b)
+    arr_a = (_ct.c_uint64 * used_words)(*masked_a)
+    arr_b = (_ct.c_uint64 * used_words)(*masked_b)
     return float(
         _get_lib().sc_scc_packed(
             arr_a,
             arr_b,
-            _ct.c_size_t(n),
+            _ct.c_size_t(used_words),
             _ct.c_size_t(logical_bits),
         )
     )
 
 
 def sc_scc_packed_np(a: Any, b: Any, *, bit_length: int | None = None) -> float:
-    """Stochastic cross-correlation of packed u64 numpy arrays (zero-copy)."""
+    """Stochastic cross-correlation of packed u64 numpy arrays (zero-copy when aligned)."""
     import numpy as np
 
-    a = np.ascontiguousarray(a, dtype=np.uint64)
-    b = np.ascontiguousarray(b, dtype=np.uint64)
-    n = min(a.size, b.size)
+    arr_a = np.ascontiguousarray(a, dtype=np.uint64).ravel()
+    arr_b = np.ascontiguousarray(b, dtype=np.uint64).ravel()
+    n = min(arr_a.size, arr_b.size)
     if n == 0:
         return 0.0
     logical_bits = _logical_bit_length(n, bit_length)
-    masked_a = np.ascontiguousarray(
-        _mask_trailing_words(a[:n].tolist(), logical_bits), dtype=np.uint64
-    )
-    masked_b = np.ascontiguousarray(
-        _mask_trailing_words(b[:n].tolist(), logical_bits), dtype=np.uint64
-    )
+    masked_a = _mask_trailing_words_np(arr_a[:n], logical_bits)
+    masked_b = _mask_trailing_words_np(arr_b[:n], logical_bits)
     if not _HAS_CORE_ENGINE:
-        return sc_scc_packed(masked_a.tolist(), masked_b.tolist(), bit_length=logical_bits)
+        return _python_scc_packed_np(masked_a, masked_b, bit_length=logical_bits)
     ptr_a = masked_a.ctypes.data_as(_ct.POINTER(_ct.c_uint64))
     ptr_b = masked_b.ctypes.data_as(_ct.POINTER(_ct.c_uint64))
     return float(
         _get_lib().sc_scc_packed(
             ptr_a,
             ptr_b,
-            _ct.c_size_t(n),
+            _ct.c_size_t(masked_a.size),
             _ct.c_size_t(logical_bits),
         )
     )
 
 
+def sc_cordiv_packed(
+    x: list[int],
+    y: list[int],
+    *,
+    bit_length: int | None = None,
+) -> list[int]:
+    """CORDIV stochastic division of packed u64 arrays (from Python list)."""
+    n = min(len(x), len(y))
+    if n == 0:
+        return []
+    logical_bits = _logical_bit_length(n, bit_length)
+    masked_x = _mask_trailing_words(x[:n], logical_bits)
+    masked_y = _mask_trailing_words(y[:n], logical_bits)
+    if not _HAS_CORE_ENGINE:
+        return _python_cordiv_packed(masked_x, masked_y, bit_length=logical_bits)
+    import numpy as np
+
+    result = _native_cordiv_packed_np(
+        np.asarray(masked_x, dtype=np.uint64),
+        np.asarray(masked_y, dtype=np.uint64),
+        bit_length=logical_bits,
+    )
+    return [int(word) for word in result.tolist()]
+
+
+def sc_cordiv_packed_np(
+    x: Any,
+    y: Any,
+    *,
+    bit_length: int | None = None,
+) -> Any:
+    """CORDIV stochastic division of packed u64 numpy arrays."""
+    import numpy as np
+
+    arr_x = np.ascontiguousarray(x, dtype=np.uint64).ravel()
+    arr_y = np.ascontiguousarray(y, dtype=np.uint64).ravel()
+    n = min(arr_x.size, arr_y.size)
+    if n == 0:
+        return np.zeros(0, dtype=np.uint64)
+    logical_bits = _logical_bit_length(n, bit_length)
+    masked_x = _mask_trailing_words_np(arr_x[:n], logical_bits)
+    masked_y = _mask_trailing_words_np(arr_y[:n], logical_bits)
+    if not _HAS_CORE_ENGINE:
+        words = _python_cordiv_packed(
+            [int(word) for word in masked_x.tolist()],
+            [int(word) for word in masked_y.tolist()],
+            bit_length=logical_bits,
+        )
+        return np.asarray(words, dtype=np.uint64)
+    return _native_cordiv_packed_np(masked_x, masked_y, bit_length=logical_bits)
+
+
 def lfsr_encode_packed(*, seed: int, threshold: int, bit_length: int) -> Any:
     """Encode an LFSR-16 stochastic bitstream as packed little-endian u64 words."""
-
     import numpy as np
 
     _validate_lfsr_contract(seed=seed, threshold=threshold, bit_length=bit_length)
@@ -259,12 +326,11 @@ def lfsr_encode_packed(*, seed: int, threshold: int, bit_length: int) -> Any:
         if out_ptr:
             lib.bitstream_free(out_ptr, _ct.c_size_t(int(out_words.value)))
         lib.lfsr_destroy(handle)
-    return np.ascontiguousarray(_mask_trailing_words(data.tolist(), bit_length), dtype=np.uint64)
+    return _mask_trailing_words_np(data, bit_length)
 
 
 def lfsr_encode_bits(*, seed: int, threshold: int, bit_length: int) -> Any:
     """Encode an LFSR-16 stochastic bitstream as a uint8 0/1 numpy array."""
-
     import numpy as np
 
     packed = lfsr_encode_packed(seed=seed, threshold=threshold, bit_length=bit_length)
@@ -274,10 +340,38 @@ def lfsr_encode_bits(*, seed: int, threshold: int, bit_length: int) -> Any:
     return bits
 
 
+def _native_cordiv_packed_np(x: Any, y: Any, *, bit_length: int) -> Any:
+    """Invoke the 6-argument native ``sc_cordiv_packed`` symbol and free its buffer."""
+    import numpy as np
+
+    lib = _get_lib()
+    expected_words = (bit_length + 63) // 64
+    out_ptr = _ct.POINTER(_ct.c_uint64)()
+    out_words = _ct.c_size_t(0)
+    ptr_x = x.ctypes.data_as(_ct.POINTER(_ct.c_uint64))
+    ptr_y = y.ctypes.data_as(_ct.POINTER(_ct.c_uint64))
+    try:
+        lib.sc_cordiv_packed(
+            ptr_x,
+            ptr_y,
+            _ct.c_size_t(x.size),
+            _ct.c_size_t(bit_length),
+            _ct.byref(out_ptr),
+            _ct.byref(out_words),
+        )
+        word_count = int(out_words.value)
+        if not out_ptr or word_count != expected_words:
+            raise RuntimeError("sc_cordiv_packed returned an invalid native bitstream result")
+        data = np.ctypeslib.as_array(out_ptr, shape=(word_count,)).copy()
+    finally:
+        lib.bitstream_free(out_ptr, _ct.c_size_t(int(out_words.value)))
+    return _mask_trailing_words_np(data, bit_length)
+
+
 def _logical_bit_length(word_count: int, bit_length: int | None) -> int:
     if bit_length is None:
         return word_count * 64
-    if bit_length <= 0:
+    if not isinstance(bit_length, int) or isinstance(bit_length, bool) or bit_length <= 0:
         raise ValueError("bit_length must be positive")
     if bit_length > word_count * 64:
         raise ValueError("bit_length exceeds packed word capacity")
@@ -287,11 +381,28 @@ def _logical_bit_length(word_count: int, bit_length: int | None) -> int:
 def _mask_trailing_words(words: list[int], bit_length: int) -> list[int]:
     if not words:
         return []
-    masked = [int(word) & 0xFFFF_FFFF_FFFF_FFFF for word in words]
+    required_words = (bit_length + 63) // 64
+    masked = [int(word) & _U64_MASK for word in words[:required_words]]
     trailing = bit_length % 64
     if trailing:
         masked[-1] &= (1 << trailing) - 1
     return masked
+
+
+def _mask_trailing_words_np(words: Any, bit_length: int) -> Any:
+    import numpy as np
+
+    required_words = (bit_length + 63) // 64
+    sliced = words[:required_words]
+    trailing = bit_length % 64
+    if trailing == 0:
+        return sliced
+    mask = (1 << trailing) - 1
+    if (int(sliced[-1]) & (~mask & _U64_MASK)) == 0:
+        return sliced
+    copied = np.array(sliced, dtype=np.uint64, copy=True)
+    copied[-1] = np.uint64(int(copied[-1]) & mask)
+    return copied
 
 
 def _validate_lfsr_contract(*, seed: int, threshold: int, bit_length: int) -> None:
@@ -320,14 +431,30 @@ def _python_lfsr_encode_packed(*, seed: int, threshold: int, bit_length: int) ->
     return words
 
 
-def _python_scc_packed(a: list[int], b: list[int], *, bit_length: int) -> float:
+def _python_cordiv_packed(x: list[int], y: list[int], *, bit_length: int) -> list[int]:
+    words = [0 for _ in range((bit_length + 63) // 64)]
+    prev_out = 0
+    for index in range(bit_length):
+        word_idx = index // 64
+        bit_shift = index % 64
+        x_bit = (x[word_idx] >> bit_shift) & 1
+        y_bit = (y[word_idx] >> bit_shift) & 1
+        if x_bit == 1:
+            out_bit = 1
+        elif y_bit == 1:
+            out_bit = 0
+        else:
+            out_bit = prev_out
+        prev_out = out_bit
+        if out_bit == 1:
+            words[word_idx] |= 1 << bit_shift
+    return words
+
+
+def _scc_from_counts(a_count: int, b_count: int, and_count: int, bit_length: int) -> float:
     n = float(bit_length)
     if n == 0.0:
         return 0.0
-
-    a_count = sum(word.bit_count() for word in a)
-    b_count = sum(word.bit_count() for word in b)
-    and_count = sum((left & right).bit_count() for left, right in zip(a, b, strict=True))
 
     pa = a_count / n
     pb = b_count / n
@@ -343,3 +470,19 @@ def _python_scc_packed(a: list[int], b: list[int], *, bit_length: int) -> float:
     if abs(denominator) < 1e-12:
         return 0.0
     return max(-1.0, min(1.0, numerator / denominator))
+
+
+def _python_scc_packed(a: list[int], b: list[int], *, bit_length: int) -> float:
+    a_count = sum(word.bit_count() for word in a)
+    b_count = sum(word.bit_count() for word in b)
+    and_count = sum((left & right).bit_count() for left, right in zip(a, b, strict=True))
+    return _scc_from_counts(a_count, b_count, and_count, bit_length)
+
+
+def _python_scc_packed_np(a: Any, b: Any, *, bit_length: int) -> float:
+    import numpy as np
+
+    a_count = int(np.bitwise_count(a).sum())
+    b_count = int(np.bitwise_count(b).sum())
+    and_count = int(np.bitwise_count(np.bitwise_and(a, b)).sum())
+    return _scc_from_counts(a_count, b_count, and_count, bit_length)

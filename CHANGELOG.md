@@ -1084,6 +1084,19 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- The Python `core_engine` C-FFI bridge now binds `sc_cordiv_packed` with its
+  exact six-argument signature `(x_ptr, y_ptr, word_count, bit_length, out_ptr,
+  out_words)` and exposes `sc_cordiv_packed` and `sc_cordiv_packed_np` with
+  native/Python parity and cleanup via `bitstream_free`. Scalar Python fallbacks
+  mask results to native `u32`/`u64` widths (fixing `sc_mux` operator
+  precedence), `sc_popcount_packed_np` works without the native library, and
+  `sc_scc_packed_np` handles multi-dimensional arrays and trailing-bit masking
+  without `.tolist()` round-trips. In `crates/core_engine`, `Bitstream::from_words`
+  and `try_from_words` truncate excess words and mask unused trailing bits,
+  `lfsr_create(0)` returns null instead of panicking across FFI, and every
+  `extern "C"` entry point checks null pointers, zero lengths, `bit_length`
+  bounds, and allocator symmetry before dereferencing.
+
 - Fixed ELIGENT synaptic weight scaling across the Rust CPU, WGPU shader and
   Torch backends so sub-ceiling weights respond proportionally to reward sign
   and magnitude instead of locking at `1.0` on every step, and added explicit

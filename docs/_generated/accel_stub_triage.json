@@ -42,7 +42,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/core_engine_bridge.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "13/21",
+          "verbatim_line_share": "11/21",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"

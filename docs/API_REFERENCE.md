@@ -37,25 +37,31 @@ Return True if the Rust core engine is loaded.
 SC multiply: AND of two u32 bitstreams.
 
 ### Function `sc_mux(a, b, sel)`
-SC MUX: (sel & a) | (~sel & b).
+SC MUX: ((sel & a) | (~sel & b)) truncated to u32.
 
 ### Function `sc_popcount(a)`
-Population count of a u32.
+Return the population count of a u32.
 
 ### Function `sc_popcount64(a)`
-Population count of a u64.
+Return the population count of a u64.
 
 ### Function `sc_popcount_packed(data)`
 Popcount of packed u64 array (from Python list).
 
 ### Function `sc_popcount_packed_np(data)`
-Popcount of packed u64 numpy array (zero-copy).
+Popcount of packed u64 numpy array (zero-copy when native is loaded).
 
 ### Function `sc_scc_packed(a, b, *, bit_length)`
 Stochastic cross-correlation of packed u64 arrays (from Python list).
 
 ### Function `sc_scc_packed_np(a, b, *, bit_length)`
-Stochastic cross-correlation of packed u64 numpy arrays (zero-copy).
+Stochastic cross-correlation of packed u64 numpy arrays (zero-copy when aligned).
+
+### Function `sc_cordiv_packed(x, y, *, bit_length)`
+CORDIV stochastic division of packed u64 arrays (from Python list).
+
+### Function `sc_cordiv_packed_np(x, y, *, bit_length)`
+CORDIV stochastic division of packed u64 numpy arrays.
 
 ### Function `lfsr_encode_packed(*, seed, threshold, bit_length)`
 Encode an LFSR-16 stochastic bitstream as packed little-endian u64 words.
