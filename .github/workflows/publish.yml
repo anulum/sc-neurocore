@@ -26,9 +26,68 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  security-sweep:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12.16"
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: "1.27.4"
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # stable
+        with:
+          toolchain: "1.98.1"
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # nightly
+        with:
+          toolchain: nightly-2026-11-13
+      - name: Install publish security sweep tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq shellcheck=0.9.0-1
+          python -m pip install --require-hashes -r requirements/security-scanners.txt
+          SEMGREP_VENV="${RUNNER_TEMP}/sc-neurocore-semgrep"
+          python -m venv "$SEMGREP_VENV"
+          . "$SEMGREP_VENV/bin/activate"
+          python -m pip install --no-deps --require-hashes -r requirements/semgrep.txt
+          deactivate
+          echo "$SEMGREP_VENV/bin" >> "$GITHUB_PATH"
+          python -m pip install --require-hashes -r requirements/fuzz.txt -r requirements/runtime.txt
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+          go install github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.7.0
+          go install github.com/anchore/syft/cmd/syft@v1.57.0
+          go install github.com/zricethezav/gitleaks/v8@v8.30.1
+          go install github.com/aquasecurity/trivy/cmd/trivy@v0.76.2
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+          cargo install cargo-audit --version 0.22.2 --locked
+          cargo install cargo-deny --version 0.20.2 --locked
+          cargo install cargo-fuzz --version 0.13.2 --locked
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Run publish security sweep
+        run: |
+          mkdir -p "${RUNNER_TEMP}/publish-security-packet"
+          "${pythonLocation}/bin/python" tools/security_scan/release_security_sweep.py \
+            --output-dir "${RUNNER_TEMP}/publish-security-packet" \
+            --include-fuzz \
+            --fuzz-max-total-time 300
+      - name: Upload publish security packet artifact
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: publish-security-packet
+          path: ${{ runner.temp }}/publish-security-packet
+          retention-days: 30
+
   build-python-dist:
     needs: [build-engine-wheels]
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -48,7 +107,7 @@ jobs:
           npm ci
           npm run build
       - run: pip install --require-hashes -r requirements/build.txt
-      - run: python -m build
+      - run: python -m build --no-isolation
         env:
           SC_NEUROCORE_STUDIO_UI: required
       - name: Download the matching native wheel for Studio acceptance
@@ -91,7 +150,7 @@ jobs:
 
   publish-python-pypi:
     if: github.event_name != 'workflow_dispatch' || github.event.inputs.publish == 'true'
-    needs: [build-python-dist]
+    needs: [build-python-dist, security-sweep]
     runs-on: ubuntu-24.04
     environment: pypi
     permissions:
@@ -108,6 +167,8 @@ jobs:
 
   build-engine-wheels:
     runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
     env:
       CMAKE_POLICY_VERSION_MINIMUM: "3.5"
     strategy:
@@ -141,6 +202,8 @@ jobs:
 
   build-engine-linux-arm:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
     env:
       CMAKE_POLICY_VERSION_MINIMUM: "3.5"
     strategy:
@@ -177,6 +240,8 @@ jobs:
   smoke-engine-wheels:
     needs: [build-engine-wheels, build-engine-linux-arm]
     runs-on: ${{ matrix.target.runner }}
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
@@ -229,7 +294,7 @@ jobs:
 
   publish-engine-pypi:
     if: github.event_name != 'workflow_dispatch' || github.event.inputs.publish == 'true'
-    needs: [smoke-engine-wheels]
+    needs: [smoke-engine-wheels, security-sweep]
     runs-on: ubuntu-24.04
     environment: pypi
     permissions:
@@ -254,6 +319,8 @@ jobs:
   dry-run-crate:
     if: github.event_name == 'workflow_dispatch' && github.event.inputs.publish != 'true'
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
     env:
       CMAKE_POLICY_VERSION_MINIMUM: "3.5"
     steps:
@@ -268,9 +335,11 @@ jobs:
 
   publish-crate:
     if: github.event_name != 'workflow_dispatch' || github.event.inputs.publish == 'true'
-    needs: [publish-python-pypi]
+    needs: [publish-python-pypi, security-sweep]
     runs-on: ubuntu-24.04
     environment: crates-io
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # stable
@@ -284,7 +353,7 @@ jobs:
               echo "The engine crate version already exists on crates.io; skipping publish."
               ;;
             unpublished)
-              cargo publish --manifest-path engine/Cargo.toml
+              cargo publish --manifest-path engine/Cargo.toml --locked
               ;;
             *)
               echo "Unexpected crates.io release status: $STATUS" >&2

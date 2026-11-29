@@ -35,9 +35,9 @@ def _workflow_events(workflow: dict[str, Any]) -> dict[str, Any]:
 
 
 def test_release_workflow_builds_security_packet_before_release() -> None:
-    """The release job runs the security sweep, with fuzzing, into the packet directory."""
+    """The build-and-verify job runs the security sweep, with fuzzing, before the release job."""
     workflow = _load_release_workflow()
-    steps = workflow["jobs"]["release"]["steps"]
+    steps = workflow["jobs"]["build-and-verify"]["steps"]
     run_steps = [step["run"] for step in steps if isinstance(step, dict) and "run" in step]
 
     assert any("tools/security_scan/release_security_sweep.py" in step for step in run_steps)
@@ -60,7 +60,8 @@ def test_release_workflow_supports_manual_tag_backfill() -> None:
     assert dispatch["inputs"]["publish"]["required"] is True
     assert dispatch["inputs"]["publish"]["default"] is False
 
-    steps = workflow["jobs"]["release"]["steps"]
+    builder = workflow["jobs"]["build-and-verify"]
+    steps = builder["steps"]
     checkout = steps[0]
     assert (
         checkout["with"]["ref"]
@@ -73,20 +74,21 @@ def test_release_workflow_supports_manual_tag_backfill() -> None:
     assert 'RELEASE_TAG="${DISPATCH_TAG}"' in resolve["run"]
     assert 'TAG="$RELEASE_TAG"' in run_text
 
+    release_job = workflow["jobs"]["release"]
+    assert release_job["if"] == "${{ github.event_name != 'workflow_dispatch' || inputs.publish }}"
     release_step = [
         step
-        for step in steps
+        for step in release_job["steps"]
         if isinstance(step, dict)
         and str(step.get("uses", "")).startswith("softprops/action-gh-release@")
     ][0]
-    assert release_step["if"] == "${{ github.event_name != 'workflow_dispatch' || inputs.publish }}"
-    assert release_step["with"]["tag_name"] == "${{ env.RELEASE_TAG }}"
+    assert release_step["with"]["tag_name"] == "${{ needs.build-and-verify.outputs.release_tag }}"
 
 
 def test_release_workflow_installs_real_release_sweep_tools() -> None:
     """The sweep's scanners come from hash-locked requirements and pinned tool versions."""
     workflow = _load_release_workflow()
-    steps = workflow["jobs"]["release"]["steps"]
+    steps = workflow["jobs"]["build-and-verify"]["steps"]
     run_text = "\n".join(step["run"] for step in steps if isinstance(step, dict) and "run" in step)
 
     assert (
@@ -110,7 +112,7 @@ def test_release_workflow_installs_real_release_sweep_tools() -> None:
 def test_release_workflow_uploads_security_packet_even_on_failure() -> None:
     """The security packet is uploaded as an artifact even when a later step fails."""
     workflow = _load_release_workflow()
-    steps = workflow["jobs"]["release"]["steps"]
+    steps = workflow["jobs"]["build-and-verify"]["steps"]
     upload_steps = [
         step
         for step in steps
@@ -126,25 +128,21 @@ def test_release_workflow_uploads_security_packet_even_on_failure() -> None:
 
 
 def test_release_workflow_attaches_cve_status_to_github_release() -> None:
-    """Both security summaries are attachments the release step publishes and checksums.
-
-    The release step takes its files from the one attachment list of the release-notes
-    step, which also writes their SHA-256 into the release body.
-    """
+    """Both security summaries are staged, verified, and attached to the GitHub Release."""
     workflow = _load_release_workflow()
-    steps = workflow["jobs"]["release"]["steps"]
+    builder_steps = workflow["jobs"]["build-and-verify"]["steps"]
     release_steps = [
         step
-        for step in steps
+        for step in workflow["jobs"]["release"]["steps"]
         if isinstance(step, dict)
         and str(step.get("uses", "")).startswith("softprops/action-gh-release@")
     ]
 
     assert len(release_steps) == 1
-    assert release_steps[0]["with"]["files"] == "${{ steps.changelog.outputs.files }}"
+    assert release_steps[0]["with"]["files"] == "${{ steps.bundle.outputs.files }}"
     notes = [
         step
-        for step in steps
+        for step in builder_steps
         if isinstance(step, dict) and step.get("name") == "Release notes for this tag"
     ]
     assert len(notes) == 1

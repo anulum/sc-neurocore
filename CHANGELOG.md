@@ -14,6 +14,22 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Security
 
+- Hardened `.github/workflows/publish.yml` and `.github/workflows/release.yml`
+  for supply-chain least privilege and reproducible builds. All PyPI and
+  crates.io publication jobs in `publish.yml` are now gated on a read-only
+  `security-sweep` job running `tools/security_scan/release_security_sweep.py`
+  with fuzzing; non-OIDC jobs explicitly restrict permissions to
+  `contents: read`, Python distributions build with
+  `python -m build --no-isolation` against hash-locked `requirements/build.txt`,
+  and `cargo publish` enforces `--locked`. `release.yml` is now split into a
+  read-only `build-and-verify` job (`contents: read`) and a minimal privileged
+  `release` job (`contents: write`, `id-token: write`, `attestations: write`)
+  that runs no build or installer steps, verifies the staged bundle's
+  `SHA256SUMS` manifest before Sigstore attestation and release creation,
+  emits a CycloneDX SBOM for `studio/frontend/package-lock.json`
+  (`sbom-studio-frontend.json`), and stages notes under `$RUNNER_TEMP`
+  instead of `/tmp`.
+
 - The compiler intelligence helpers for post-quantum IP digests, safety
   compliance checklists, and SBOM summaries no longer emit unverified
   cryptographic or certification claims. `protect_ip_pqc` in

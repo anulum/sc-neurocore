@@ -129,7 +129,7 @@ def test_rollback_plan_completes_a_partial_publication_only_by_existing_mechanis
     release = _named_workflow("release.yml")
     inputs = cast(dict[Any, Any], release).get(True, {})["workflow_dispatch"]["inputs"]
     assert inputs["tag"]["required"] is True and inputs["publish"]["type"] == "boolean"
-    checkout = release["jobs"]["release"]["steps"][0]
+    checkout = release["jobs"]["build-and-verify"]["steps"][0]
     assert "inputs.publish && inputs.tag" in checkout["with"]["ref"]
     # GHCR: once a tag is pushed, missing tags come from it through the alias job, not a rebuild.
     assert "`alias_from` and `alias_to` inputs of `docker.yml`" in section
@@ -231,7 +231,7 @@ def test_publish_workflow_builds_and_smoke_tests_engine_wheels_before_upload() -
     assert "import sc_neurocore_engine" in smoke_text
     assert "simd_tier()" in smoke_text
 
-    assert jobs["publish-engine-pypi"]["needs"] == ["smoke-engine-wheels"]
+    assert jobs["publish-engine-pypi"]["needs"] == ["smoke-engine-wheels", "security-sweep"]
 
 
 def test_every_uploaded_engine_wheel_is_smoke_tested_on_its_own_platform() -> None:
@@ -332,14 +332,14 @@ def test_python_dist_is_accepted_installed_before_it_can_be_published() -> None:
     names = [step.get("name", step.get("run", step.get("uses", ""))) for step in steps]
 
     assert names.index("Accept the installed Studio the wheel provides") > names.index(
-        "python -m build"
+        "python -m build --no-isolation"
     )
     assert "--require-hashes" in build
     assert "--no-deps dist/sc_neurocore-*.whl" in build
     assert 'tools/studio_installed_acceptance.py --python "$RUNNER_TEMP/installed/bin/python"' in (
         build
     )
-    assert jobs["publish-python-pypi"]["needs"] == ["build-python-dist"]
+    assert jobs["publish-python-pypi"]["needs"] == ["build-python-dist", "security-sweep"]
     assert (_repo_root() / "tools" / "studio_installed_acceptance.py").is_file()
 
 
@@ -389,6 +389,7 @@ RELEASE_ATTACHMENTS = (
     "dist/sc_neurocore-4.0.0-py3-none-any.whl",
     "sbom.json",
     "sbom-engine-rust.json",
+    "sbom-studio-frontend.json",
     "security/ci-security-packet/release_security_artifact_index.json",
     "security/ci-security-packet/security/release_security_sweep_summary.json",
 )
@@ -415,7 +416,7 @@ def _run_release_notes_step(
     subprocess.CompletedProcess
         The finished step, with ``GITHUB_OUTPUT`` written to ``tmp_path/github_output``.
     """
-    release = _named_workflow("release.yml")["jobs"]["release"]
+    release = _named_workflow("release.yml")["jobs"]["build-and-verify"]
     script = _step(release, "Release notes for this tag")[1]["run"]
     (tmp_path / "docs/development").mkdir(parents=True)
     (tmp_path / "docs/development/RELEASE_NOTES_v4.0.0.md").write_text(notes, "utf-8")
@@ -429,12 +430,13 @@ def _run_release_notes_step(
             "bash",
             "-e",
             "-c",
-            script.replace("/tmp/release_notes.md", str(tmp_path / "body.md")),
+            script,
         ],
         cwd=tmp_path,
         env={
             "PATH": os.environ["PATH"],
             "RELEASE_TAG": "v4.0.0",
+            "RUNNER_TEMP": str(tmp_path),
             "GITHUB_OUTPUT": str(tmp_path / "github_output"),
         },
         capture_output=True,
@@ -461,7 +463,7 @@ def test_release_body_is_the_curated_notes_with_checksums_and_fits_github(
     assert "Studio 1.0.0" not in notes, "4.0.0 ships SNN Studio as a development preview"
     done = _run_release_notes_step(tmp_path, notes)
     assert done.returncode == 0, done.stderr
-    body = (tmp_path / "body.md").read_text("utf-8")
+    body = (tmp_path / "release_notes.md").read_text("utf-8")
     assert body.startswith(notes)
     rows = [line for line in body.splitlines() if line.startswith("| `")]
     assert len(rows) == len(RELEASE_ATTACHMENTS), rows
@@ -474,22 +476,23 @@ def test_release_body_is_the_curated_notes_with_checksums_and_fits_github(
     attached = "".join(f"{name}\n" for name in [*dists, *fixed])
     output = (tmp_path / "github_output").read_text("utf-8")
     assert output == (
-        f"notes_file={tmp_path / 'body.md'}\n"
+        f"notes_file={tmp_path / 'release_notes.md'}\n"
         f"files<<RELEASE_ATTACHMENTS\n{attached}RELEASE_ATTACHMENTS\n"
     )
 
 
 def test_release_attaches_exactly_the_files_whose_checksums_it_publishes() -> None:
-    """The release step takes its file list from the step that hashes it, and from nowhere else.
-
-    A second hand-written list once attached two security summaries that the body's checksum
-    table omitted, so the notes' promise of a SHA-256 for every attachment was false.
-    """
-    release = _named_workflow("release.yml")["jobs"]["release"]
-    notes_index, _ = _step(release, "Release notes for this tag")
+    """The release job verifies the staged checksum manifest and attaches only that verified list."""
+    workflow = _named_workflow("release.yml")["jobs"]
+    builder = workflow["build-and-verify"]
+    release = workflow["release"]
+    notes_index, _ = _step(builder, "Release notes for this tag")
+    upload_index, _ = _step(builder, "Upload staged release bundle")
+    assert notes_index < upload_index
+    verify_index, _ = _step(release, "Verify staged release bundle")
     create_index, create = _step(release, "Create GitHub Release")
-    assert notes_index < create_index
-    assert create["with"]["files"] == "${{ steps.changelog.outputs.files }}"
+    assert verify_index < create_index
+    assert create["with"]["files"] == "${{ steps.bundle.outputs.files }}"
 
 
 @pytest.mark.parametrize("name", RELEASE_ATTACHMENTS)
@@ -541,20 +544,28 @@ def test_release_body_refuses_missing_or_oversized_notes(tmp_path: Path) -> None
 
 
 def test_release_sboms_describe_what_users_install() -> None:
-    """The attached SBOMs cover the accepted install environment and the locked Rust graph."""
-    job = _named_workflow("release.yml")["jobs"]["release"]
+    """The attached SBOMs cover the accepted install environment, locked Rust graph, and Studio UI."""
+    jobs = _named_workflow("release.yml")["jobs"]
+    job = jobs["build-and-verify"]
     sbom_position, sbom = _step(job, "Generate SBOM")
     assert sbom_position > _step(job, "Accept the installed Studio the wheel provides")[0]
     assert 'cyclonedx-py environment "$RUNNER_TEMP/installed/bin/python"' in sbom["run"]
     assert "syft scan file:Cargo.lock -o cyclonedx-json=sbom-engine-rust.json" in sbom["run"]
+    assert (
+        "syft scan file:studio/frontend/package-lock.json -o cyclonedx-json=sbom-studio-frontend.json"
+        in sbom["run"]
+    )
     published = [
-        s for s in job["steps"] if "softprops/action-gh-release@" in str(s.get("uses", ""))
+        s
+        for s in jobs["release"]["steps"]
+        if "softprops/action-gh-release@" in str(s.get("uses", ""))
     ]
-    # The release takes its files from the attachment list of the release-notes step.
-    assert published[0]["with"]["files"] == "${{ steps.changelog.outputs.files }}"
+    # The release job takes its files from the verified staged bundle manifest.
+    assert published[0]["with"]["files"] == "${{ steps.bundle.outputs.files }}"
     attachments = _step(job, "Release notes for this tag")[1]["run"]
     assert re.search(r"^\s+sbom\.json$", attachments, re.MULTILINE)
     assert re.search(r"^\s+sbom-engine-rust\.json$", attachments, re.MULTILINE)
+    assert re.search(r"^\s+sbom-studio-frontend\.json$", attachments, re.MULTILINE)
 
 
 def test_unpublished_dispatch_runs_the_full_crate_verify_build() -> None:
@@ -617,18 +628,19 @@ def test_release_files_and_image_get_signed_build_provenance() -> None:
     before the Release is created; the Docker job attests the digest the registry reported
     for the pushed image and stores the attestation in the registry.
     """
-    release = _named_workflow("release.yml")["jobs"]["release"]
+    release_jobs = _named_workflow("release.yml")["jobs"]
+    assert release_jobs["build-and-verify"]["permissions"] == {"contents": "read"}
+    release = release_jobs["release"]
     assert release["permissions"] == {
         "contents": "write",
         "id-token": "write",
         "attestations": "write",
     }
-    notes_at, _ = _step(release, "Release notes for this tag")
+    verify_at, _ = _step(release, "Verify staged release bundle")
     attest_at, attest = _step(release, "Attest the release attachments")
     create_at, create = _step(release, "Create GitHub Release")
-    assert notes_at < attest_at < create_at
+    assert verify_at < attest_at < create_at
     assert attest["uses"] == _ATTEST
-    assert attest["if"] == create["if"]
     assert attest["with"] == {"subject-path": create["with"]["files"]}
 
     docker = _named_workflow("docker.yml")["jobs"]["build-push"]
@@ -654,7 +666,7 @@ def test_release_files_and_image_get_signed_build_provenance() -> None:
 
 def test_release_fuzz_subset_can_import_the_package() -> None:
     """The release sweep's fuzz subset imports the package, so the runtime lock is installed with it."""
-    release = _named_workflow("release.yml")["jobs"]["release"]
+    release = _named_workflow("release.yml")["jobs"]["build-and-verify"]
     tools = _step(release, "Install release security sweep tools")[1]["run"]
     assert "-r requirements/fuzz.txt -r requirements/runtime.txt" in tools
 

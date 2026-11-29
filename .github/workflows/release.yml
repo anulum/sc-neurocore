@@ -30,13 +30,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
+  build-and-verify:
     runs-on: ubuntu-24.04
     permissions:
-      contents: write
-      # Signing the build provenance of each attachment through Sigstore.
-      id-token: write
-      attestations: write
+      contents: read
+    outputs:
+      release_tag: ${{ steps.tag.outputs.release_tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -47,6 +46,7 @@ jobs:
 
       # The dispatch input reaches the script through env, never as script text.
       - name: Resolve release tag
+        id: tag
         env:
           DISPATCH_TAG: ${{ inputs.tag }}
         run: |
@@ -56,6 +56,7 @@ jobs:
             RELEASE_TAG="${GITHUB_REF#refs/tags/}"
           fi
           echo "RELEASE_TAG=${RELEASE_TAG}" >> "$GITHUB_ENV"
+          echo "release_tag=${RELEASE_TAG}" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -119,8 +120,8 @@ jobs:
         env:
           SC_NEUROCORE_STUDIO_UI: required
         run: |
-          pip install --require-hashes -r requirements/release.txt
-          python -m build
+          pip install --require-hashes -r requirements/build.txt -r requirements/release.txt
+          python -m build --no-isolation
 
       - name: Accept the installed Studio the wheel provides
         env:
@@ -158,11 +159,12 @@ jobs:
           retention-days: 30
 
       # The SBOMs describe what users install: the clean environment the release wheels were
-      # accepted in, and the Rust dependency graph locked for the engine.
+      # accepted in, the Rust dependency graph locked for the engine, and the locked Studio UI.
       - name: Generate SBOM
         run: |
           cyclonedx-py environment "$RUNNER_TEMP/installed/bin/python" -o sbom.json --output-format json
           syft scan file:Cargo.lock -o cyclonedx-json=sbom-engine-rust.json
+          syft scan file:studio/frontend/package-lock.json -o cyclonedx-json=sbom-studio-frontend.json
 
       - name: Generate release security packet
         run: |
@@ -182,11 +184,12 @@ jobs:
 
       # GitHub refuses release bodies over 125,000 characters. The body is the curated notes of this
       # version plus the SHA-256 of every attached file; the full history stays in the CHANGELOG.
-      # This step owns the one list of attachments: it hashes exactly the files the release step
-      # attaches, and refuses a missing or empty attachment.
+      # This step owns the one list of attachments: it hashes exactly the files the release job
+      # attaches, stages them with a checksum manifest, and refuses a missing or empty attachment.
       - name: Release notes for this tag
         id: changelog
         run: |
+          : "${RUNNER_TEMP:?RUNNER_TEMP must be set}"
           TAG="$RELEASE_TAG"
           VERSION="${TAG#v}"
           NOTES="docs/development/RELEASE_NOTES_v${VERSION}.md"
@@ -198,43 +201,99 @@ jobs:
             "${dist[@]}"
             sbom.json
             sbom-engine-rust.json
+            sbom-studio-frontend.json
             security/ci-security-packet/release_security_artifact_index.json
             security/ci-security-packet/security/release_security_sweep_summary.json
           )
           for f in "${attachments[@]}"; do
             test -s "$f" || { echo "missing release attachment: $f" >&2; exit 1; }
           done
+          NOTES_FILE="$RUNNER_TEMP/release_notes.md"
+          BUNDLE_DIR="$RUNNER_TEMP/release-bundle"
+          rm -rf "$BUNDLE_DIR"
+          mkdir -p "$BUNDLE_DIR"
           {
             cat "$NOTES"
             echo
             echo "| File | SHA-256 |"
             echo "|---|---|"
             for f in "${attachments[@]}"; do
-              echo "| \`$(basename "$f")\` | \`$(sha256sum "$f" | cut -d' ' -f1)\` |"
+              base="$(basename "$f")"
+              digest="$(sha256sum "$f" | cut -d' ' -f1)"
+              echo "| \`${base}\` | \`${digest}\` |"
+              cp "$f" "$BUNDLE_DIR/$base"
+              printf '%s  %s\n' "$digest" "$base" >> "$BUNDLE_DIR/SHA256SUMS"
             done
-          } > /tmp/release_notes.md
-          size="$(wc -c < /tmp/release_notes.md)"
+          } > "$NOTES_FILE"
+          size="$(wc -c < "$NOTES_FILE")"
           test "$size" -le 125000 || { echo "release body is $size bytes; GitHub allows 125000 characters" >&2; exit 1; }
-          echo "notes_file=/tmp/release_notes.md" >> "$GITHUB_OUTPUT"
+          cp "$NOTES_FILE" "$BUNDLE_DIR/release_notes.md"
+          echo "notes_file=$NOTES_FILE" >> "$GITHUB_OUTPUT"
           {
             echo "files<<RELEASE_ATTACHMENTS"
             printf '%s\n' "${attachments[@]}"
             echo "RELEASE_ATTACHMENTS"
           } >> "$GITHUB_OUTPUT"
 
+      - name: Upload staged release bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: release-bundle
+          path: ${{ runner.temp }}/release-bundle
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    needs: [build-and-verify]
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.publish }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      # Signing the build provenance of each attachment through Sigstore.
+      id-token: write
+      attestations: write
+    steps:
+      - name: Download staged release bundle
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: release-bundle
+          path: release-bundle
+
+      - name: Verify staged release bundle
+        id: bundle
+        run: |
+          test -s release-bundle/release_notes.md || { echo "missing staged release notes" >&2; exit 1; }
+          test -s release-bundle/SHA256SUMS || { echo "missing staged checksum manifest" >&2; exit 1; }
+          while IFS= read -r entry; do
+            file="${entry#*  }"
+            case "$file" in
+              ""|*/*|.*|*..*)
+                echo "invalid staged attachment name: $file" >&2
+                exit 1
+                ;;
+            esac
+            test -s "release-bundle/$file" || { echo "missing staged attachment: $file" >&2; exit 1; }
+          done < release-bundle/SHA256SUMS
+          (cd release-bundle && sha256sum -c SHA256SUMS)
+          {
+            echo "files<<RELEASE_ATTACHMENTS"
+            while IFS= read -r entry; do
+              printf 'release-bundle/%s\n' "${entry#*  }"
+            done < release-bundle/SHA256SUMS
+            echo "RELEASE_ATTACHMENTS"
+          } >> "$GITHUB_OUTPUT"
+
       # Each attachment gets a signed SLSA build provenance attestation, verifiable with
       # `gh attestation verify <file> -R anulum/sc-neurocore`.
       - name: Attest the release attachments
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.publish }}
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: ${{ steps.changelog.outputs.files }}
+          subject-path: ${{ steps.bundle.outputs.files }}
 
       - name: Create GitHub Release
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.publish }}
         uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
         with:
-          tag_name: ${{ env.RELEASE_TAG }}
-          body_path: ${{ steps.changelog.outputs.notes_file }}
+          tag_name: ${{ needs.build-and-verify.outputs.release_tag }}
+          body_path: release-bundle/release_notes.md
           generate_release_notes: false
-          files: ${{ steps.changelog.outputs.files }}
+          files: ${{ steps.bundle.outputs.files }}

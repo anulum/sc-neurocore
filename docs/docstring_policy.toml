@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5345
+expected_file_count = 5346
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -21419,3 +21419,7 @@ rationale = "Wave 6 compiler integration contracts covering explicit compliance 
 [[file]]
 path = "tests/test_intelligence_honesty_contracts.py"
 rationale = "Verify PQC content-digest honesty, fail-closed require_pqc, gap-by-default compliance checklists with file verification, and live-version SBOM summaries."
+
+[[file]]
+path = "tests/test_release_supply_chain_hardening.py"
+rationale = "Release and publish workflow least-privilege job isolation, security-sweep gating, locked builds and Studio frontend CycloneDX SBOM checks."
