@@ -777,6 +777,17 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- The Zenith hybrid ResNet example (`examples/zenith_hybrid_resnet.py`)
+  runs again and describes what it does. It passed its zero rewards
+  shaped `(1, 10)` to the Torch BCM layer, which accepts only `(10,)`,
+  so it stopped at its first training step. Its comments and output no
+  longer speak of exfiltration, exascale persistence, canonicalised
+  hardware saves or exact STDP Jacobians, which the code never did. It
+  checks that the reloaded Rust BCM layer weights equal the saved ones
+  and returns a non-zero exit code if they differ, and it writes its
+  state file into a chosen or temporary directory instead of the working
+  directory. A test runs it as a script and through `main`.
+
 - `benchmarks/benchmark_suite.py` now uses explicit deterministic RNG seeds
   (`np.random.default_rng`), configurable warmup rounds and repeated samples,
   and reports median latency, interquartile range, 95% confidence interval

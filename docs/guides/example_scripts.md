@@ -28,7 +28,7 @@ Runnable scripts in `examples/`:
 | `10_benchmark_report.py` | Head-to-head v2/v3 benchmark suite (v3 Rust engine) |
 | `11_sc_training_demo.py` | Surrogate-gradient training of an SC dense layer (v3 Rust engine) |
 | `12_load_pretrained_model.py` | Load pretrained ConvSpikingNet and classify MNIST digits |
-| `zenith_hybrid_resnet.py` | Train a hybrid network with a Torch BCM plasticity layer through autograd, then save and reload a Rust-backend layer state file |
+| `zenith_hybrid_resnet.py` | Train a hybrid network with a Torch BCM plasticity layer through autograd, then save a Rust-backend layer state file, reload it and check that the reloaded weights equal the saved ones |
 | `jax_training_demo.py` | JAX JIT surrogate-gradient SNN training on synthetic data |
 | `mnist_fpga/demo.py` | MNIST classifier: train → quantise Q8.8 → SC simulate → Verilog export |
 | `mnist_conv_train.py` | **ConvSpikingNet: 99.49% MNIST** in the committed 2026-03-26 run (learnable beta/threshold, cosine LR; evidence in `benchmarks/results/mnist_conv_accuracy_reproducibility.json`) |

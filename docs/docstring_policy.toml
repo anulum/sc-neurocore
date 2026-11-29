@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5355
+expected_file_count = 5357
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -21459,3 +21459,11 @@ rationale = "Place-and-route host path confinement, O_NOFOLLOW traversal, FIFO r
 [[file]]
 path = "tests/test_studio_synthesis_process.py"
 rationale = "Contract tests for isolated Studio synthesis and place-and-route process tasks and payload validation."
+
+[[file]]
+path = "examples/zenith_hybrid_resnet.py"
+rationale = "The executable example trains a hybrid network with a Torch BCM layer and checks that a saved Rust BCM layer reloads the same weights."
+
+[[file]]
+path = "tests/test_examples_zenith_hybrid_resnet.py"
+rationale = "Runs the Zenith hybrid example through its script and main entry points and checks its weight round trip and reported text."

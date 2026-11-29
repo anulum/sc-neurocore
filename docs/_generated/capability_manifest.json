@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5668
+    "test_files": 5669
   },
   "documentation": {
     "public_pages": [
@@ -5120,6 +5120,7 @@
       "tests/test_examples_nir_to_fpga.py",
       "tests/test_examples_power_comparison.py",
       "tests/test_examples_pretrained_checkpoint_contract.py",
+      "tests/test_examples_zenith_hybrid_resnet.py",
       "tests/test_exceptions.py",
       "tests/test_exp_euler_golden.py",
       "tests/test_experimental_memory_routes.py",
