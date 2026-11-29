@@ -5303,27 +5303,34 @@ Result of fitting one model to experimental data.
 
 
 ### Function `fit(voltage, current, dt, threshold, candidates, top_k)`
-Fit neuron models to an experimental voltage recording.
+Fit and rank valid neuron responses using bounded deterministic search.
 
 Parameters
 ----------
 voltage : ndarray
-    Target voltage trace.
+    Nonempty finite real one-dimensional target voltage trace.
 current : ndarray
-    Injected current trace (same length as voltage).
-dt : float
-    Timestep in ms.
-threshold : float
-    Spike detection threshold.
+    Finite real current trace with exactly the same shape.
+dt : float, default 0.1
+    Positive finite timestep in milliseconds, retained in replay parameters.
+threshold : float, default 0.0
+    Finite spike-detection threshold.
 candidates : list of str, optional
-    Model names to try. Default: all fittable models.
-top_k : int
-    Return top K best-fitting models.
+    Registry model names. Unknown or unsimulatable models are omitted.
+top_k : int, default 5
+    Positive non-boolean number of best results to return.
 
 Returns
 -------
 list of FittedModel
-    Sorted by combined_score (lower is better).
+    Results ranked by combined voltage/feature score. Parameters include
+    fixed timestep and seed where supported. Search retains the valid
+    baseline and never returns a worse score merely because a trial failed.
+
+Raises
+------
+ValueError
+    If recordings, timestep, threshold or discrete controls are invalid.
 
 ---
 
@@ -42794,12 +42801,22 @@ Quantize tensor with straight-through estimator.
 ## Module `quantum.hardware_bridge`
 
 ### Class `QuantumHardwareLayer`
-Executes a Quantum-Classical Hybrid Layer on Qiskit/PennyLane.
-Maps bitstream probability -> Qubit Rotation -> True Measurement.
+Sample each input mean with output-one probability equal to that mean.
+
+Parameters
+----------
+n_qubits : int
+    Positive number of input streams and measured qubits.
+length : int, default 1024
+    Positive input width and number of measurement shots.
+backend_type : str, default "aer_simulator"
+    Either "aer_simulator" or "pennylane.default.qubit"; "qiskit" and
+    "pennylane" are accepted compatibility aliases.
 
 - **__post_init__**()
+  - Validate discrete controls before constructing the selected simulator.
 - **forward**(input_bitstreams)
-  - input_bitstreams: (n_qubits, length)
+  - Measure streams using the exact Born-rule probability encoding.
 
 ---
 

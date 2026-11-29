@@ -50,8 +50,8 @@ class TestSimulate:
         v = _simulate(MockNeuron, {"gain": 2.0}, np.ones(5), dt=0.1)
         assert v[-1] == pytest.approx(2.0)
 
-    def test_model_exception_handling(self) -> None:
-        """A model that raises still gives a full trace."""
+    def test_model_step_failure_is_propagated(self) -> None:
+        """A model step failure is propagated without a fabricated padded trace."""
 
         class BrokenNeuron:
             def __init__(self) -> None:
@@ -60,11 +60,11 @@ class TestSimulate:
             def step(self, current: float) -> Never:
                 raise RuntimeError("boom")
 
-        v = _simulate(BrokenNeuron, {}, np.ones(5), dt=0.1)
-        assert len(v) == 5
+        with pytest.raises(RuntimeError, match="boom"):
+            _simulate(BrokenNeuron, {}, np.ones(5), dt=0.1)
 
-    def test_model_init_fallback(self) -> None:
-        """A model that cannot be built still gives a full trace."""
+    def test_model_init_failure_is_propagated(self) -> None:
+        """A rejected constructor parameter is propagated instead of silently replaced."""
 
         class FussyNeuron:
             def __init__(self, required_param: str | None = None) -> None:
@@ -75,5 +75,5 @@ class TestSimulate:
             def step(self, current: float) -> None:
                 self.v = current
 
-        v = _simulate(FussyNeuron, {"required_param": "bad"}, np.ones(3), dt=0.1)
-        assert len(v) == 3
+        with pytest.raises(TypeError, match="bad param"):
+            _simulate(FussyNeuron, {"required_param": "bad"}, np.ones(3), dt=0.1)

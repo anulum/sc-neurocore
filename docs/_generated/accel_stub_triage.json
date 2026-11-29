@@ -1757,9 +1757,11 @@
       "markers": {
         "app": [],
         "numeric": [
-          "numpy calls"
+          "numpy calls",
+          "scipy calls",
+          "multiplicative operators"
         ],
-        "operators": 7,
+        "operators": 19,
         "basis": "a"
       },
       "stubs": [
@@ -1767,7 +1769,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/fitter.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "56/77",
+          "verbatim_line_share": "33/77",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -7647,7 +7649,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/hardware_bridge.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "17/37",
+          "verbatim_line_share": "1/37",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"

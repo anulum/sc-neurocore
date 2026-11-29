@@ -6,24 +6,23 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Automatic neuron model fitting engine
 
-"""Fit SC-NeuroCore neuron models to experimental voltage recordings.
+"""Fit neuron voltage recordings with deterministic bounded parameter search.
 
-Takes a voltage trace and current injection protocol, sweeps candidate
-models, optimizes parameters for each, and ranks by fit quality.
-
-Usage:
-    from sc_neurocore.autofit import fit
-    results = fit(voltage_trace, current_trace, dt=0.1, top_k=5)
-    best = results[0]
-    print(f"Best model: {best.model_name}, RMSE: {best.rmse:.4f}")
+Continuous constructor parameters are searched within one quarter to four times
+nonzero defaults; zero defaults use [-1, 1]. Dynamic state, timestep, noise and
+discrete controls are not optimised. These numerical search bounds are not
+physiological priors or a guarantee of unique parameter identification.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import inspect
+from numbers import Real
 from typing import Any
 
 import numpy as np
+from scipy.optimize import least_squares, minimize
 
 from .features import extract_features
 
@@ -43,10 +42,6 @@ class FittedModel:
     model_features: dict[str, Any] = field(repr=False, default_factory=dict)
 
 
-# Models that can be auto-fitted (single-compartment with step(current)).
-# Every name here must resolve: `fit` skips a candidate it cannot resolve, so a
-# name that does not exist silently narrows the sweep instead of failing.
-# `tests/test_autofit_fit.py` holds that contract.
 _FITTABLE_MODELS = [
     "StochasticLIFNeuron",
     "HodgkinHuxleyNeuron",
@@ -63,6 +58,29 @@ _FITTABLE_MODELS = [
     "ResonateAndFireNeuron",
 ]
 
+_STATE_PARAMETERS = frozenset(
+    {
+        "v",
+        "u",
+        "w",
+        "x",
+        "y",
+        "z",
+        "m",
+        "h",
+        "n",
+        "theta",
+        "v0",
+        "i_exc",
+        "i_inh",
+        "a_exc",
+        "a_inh",
+        "refractory_remaining",
+        "dt",
+        "noise_std",
+    }
+)
+
 
 def _get_model_class(name: str) -> type[Any] | None:
     """Resolve model name to class."""
@@ -72,26 +90,36 @@ def _get_model_class(name: str) -> type[Any] | None:
     return result
 
 
+def _real_trace(values: np.ndarray[Any, Any], name: str) -> np.ndarray[Any, Any]:
+    raw = np.asarray(values)
+    if raw.ndim != 1 or raw.size == 0 or raw.dtype.kind not in "biuf":
+        raise ValueError(f"{name} must be a nonempty one-dimensional real trace")
+    trace = np.asarray(raw, dtype=np.float64)
+    if not np.all(np.isfinite(trace)):
+        raise ValueError(f"{name} must contain only finite values")
+    return trace
+
+
 def _simulate(
     model_class: type[Any], params: dict[str, Any], current: np.ndarray[Any, Any], dt: float
 ) -> np.ndarray[Any, Any]:
-    """Run a model with given params and current injection."""
-    try:
-        neuron = model_class(**params)
-    except Exception:
-        neuron = model_class()
-
+    """Run a complete model trace, propagating construction or simulation errors."""
+    current = _real_trace(current, "current")
+    if isinstance(dt, bool) or not isinstance(dt, Real) or not np.isfinite(dt) or dt <= 0:
+        raise ValueError("dt must be finite and positive")
+    neuron = model_class(**params)
+    if not hasattr(neuron, "v"):
+        raise ValueError("model must expose an observable voltage v")
     if hasattr(neuron, "dt"):
         neuron.dt = dt
-
-    voltages = np.zeros(len(current))
-    for t in range(len(current)):
-        try:
-            neuron.step(float(current[t]))
-        except Exception:
-            break
-        voltages[t] = getattr(neuron, "v", 0.0)
-
+    voltages = np.empty(len(current), dtype=np.float64)
+    with np.errstate(over="raise", invalid="raise", divide="raise"):
+        for index, value in enumerate(current):
+            neuron.step(float(value))
+            voltage = float(neuron.v)
+            if not np.isfinite(voltage):
+                raise ValueError("model produced a non-finite voltage")
+            voltages[index] = voltage
     return voltages
 
 
@@ -105,23 +133,49 @@ def _cost_rmse(voltage_target: np.ndarray[Any, Any], voltage_model: np.ndarray[A
 def _cost_features(target_feats: dict[str, Any], model_feats: dict[str, Any]) -> float:
     """Feature-based cost: compare spike count, rate, ISI statistics."""
     errors = []
-
     sc_t = target_feats["spike_count"]
     sc_m = model_feats["spike_count"]
     if sc_t > 0:
         errors.append(abs(sc_t - sc_m) / max(sc_t, 1))
     elif sc_m > 0:
         errors.append(1.0)
-
     if target_feats["mean_isi"] > 0 and model_feats["mean_isi"] > 0:
         isi_err = abs(target_feats["mean_isi"] - model_feats["mean_isi"])
         errors.append(isi_err / max(target_feats["mean_isi"], 1e-6))
-
     v_range = max(target_feats["v_max"] - target_feats["v_min"], 1e-6)
-    rest_err = abs(target_feats["v_rest"] - model_feats["v_rest"]) / v_range
-    errors.append(rest_err)
+    errors.append(abs(target_feats["v_rest"] - model_feats["v_rest"]) / v_range)
+    return float(np.mean(errors))
 
-    return float(np.mean(errors)) if errors else 1.0
+
+def _evaluate_model(
+    model_class: type[Any],
+    model_name: str,
+    params: dict[str, Any],
+    voltage_target: np.ndarray[Any, Any],
+    current: np.ndarray[Any, Any],
+    dt: float,
+    threshold: float,
+    target_features: dict[str, Any],
+    scale: float,
+) -> FittedModel:
+    simulated = _simulate(model_class, params, current, dt)
+    features = extract_features(simulated, dt, threshold)
+    rmse = _cost_rmse(voltage_target, simulated)
+    feature_error = _cost_features(target_features, features)
+    score = 0.5 * rmse / scale + 0.5 * feature_error
+    if not np.isfinite(score):
+        raise ValueError("fit score must be finite")
+    return FittedModel(
+        model_name,
+        model_class,
+        dict(params),
+        rmse,
+        feature_error,
+        float(score),
+        simulated,
+        target_features,
+        features,
+    )
 
 
 def _fit_single_model(
@@ -131,29 +185,108 @@ def _fit_single_model(
     current: np.ndarray[Any, Any],
     dt: float,
     threshold: float,
-) -> FittedModel | None:
-    """Fit one model to the target recording."""
-    target_feats = extract_features(voltage_target, dt, threshold)
-
-    # Simulate with default params
-    default_v = _simulate(model_class, {}, current, dt)
-    model_feats = extract_features(default_v, dt, threshold)
-
-    rmse = _cost_rmse(voltage_target, default_v)
-    feat_err = _cost_features(target_feats, model_feats)
-    combined = 0.5 * rmse / max(np.std(voltage_target), 1e-6) + 0.5 * feat_err
-
-    return FittedModel(
-        model_name=model_name,
-        model_class=model_class,
-        params={},
-        rmse=rmse,
-        feature_error=feat_err,
-        combined_score=combined,
-        simulated_voltage=default_v,
-        target_features=target_feats,
-        model_features=model_feats,
+) -> FittedModel:
+    """Keep the best valid bounded Powell and least-squares candidate."""
+    signature = inspect.signature(model_class)
+    fixed: dict[str, Any] = {}
+    if "dt" in signature.parameters:
+        fixed["dt"] = dt
+    if "seed" in signature.parameters:
+        fixed["seed"] = 0
+    target_features = extract_features(voltage_target, dt, threshold)
+    scale = max(float(np.std(voltage_target)), 1e-6)
+    best = _evaluate_model(
+        model_class,
+        model_name,
+        fixed,
+        voltage_target,
+        current,
+        dt,
+        threshold,
+        target_features,
+        scale,
     )
+    defaults = {
+        name: float(parameter.default)
+        for name, parameter in signature.parameters.items()
+        if name not in _STATE_PARAMETERS
+        and isinstance(parameter.default, (float, np.floating))
+        and np.isfinite(parameter.default)
+    }
+    if not defaults or best.combined_score == 0:
+        return best
+    names = list(defaults)
+    lower = np.array(
+        [min(value * 0.25, value * 4) if value != 0 else -1.0 for value in defaults.values()]
+    )
+    upper = np.array(
+        [max(value * 0.25, value * 4) if value != 0 else 1.0 for value in defaults.values()]
+    )
+    centre = (lower + upper) / 2
+    radius = (upper - lower) / 2
+    initial = (np.array(list(defaults.values())) - centre) / radius
+
+    def objective(coordinates: np.ndarray[Any, Any]) -> float:
+        nonlocal best
+        params = {**fixed, **dict(zip(names, (float(x) for x in centre + radius * coordinates)))}
+        try:
+            candidate = _evaluate_model(
+                model_class,
+                model_name,
+                params,
+                voltage_target,
+                current,
+                dt,
+                threshold,
+                target_features,
+                scale,
+            )
+        except (ValueError, TypeError, RuntimeError, ArithmeticError):
+            return 1e100
+        if candidate.combined_score < best.combined_score:
+            best = candidate
+        return candidate.combined_score
+
+    minimize(
+        objective,
+        initial,
+        method="Powell",
+        bounds=[(-1.0, 1.0)] * len(names),
+        options={"maxfev": 512, "maxiter": 8, "xtol": 1e-4, "ftol": 1e-6},
+    )
+
+    def residual(coordinates: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
+        params = {**fixed, **dict(zip(names, (float(x) for x in centre + radius * coordinates)))}
+        try:
+            candidate = _evaluate_model(
+                model_class,
+                model_name,
+                params,
+                voltage_target,
+                current,
+                dt,
+                threshold,
+                target_features,
+                scale,
+            )
+        except (ValueError, TypeError, RuntimeError, ArithmeticError):
+            return np.full_like(voltage_target, 1e6)
+        nonlocal best
+        if candidate.combined_score < best.combined_score:
+            best = candidate
+        return np.asarray((candidate.simulated_voltage - voltage_target) / scale, dtype=np.float64)
+
+    start = (np.array([best.params.get(name, defaults[name]) for name in names]) - centre) / radius
+    least_squares(
+        residual,
+        np.clip(start, -1.0, 1.0),
+        bounds=(-1.0, 1.0),
+        max_nfev=64,
+        ftol=1e-8,
+        xtol=1e-8,
+        gtol=1e-8,
+    )
+    return best
 
 
 def fit(
@@ -164,31 +297,49 @@ def fit(
     candidates: list[str] | None = None,
     top_k: int = 5,
 ) -> list[FittedModel]:
-    """Fit neuron models to an experimental voltage recording.
+    """Fit and rank valid neuron responses using bounded deterministic search.
 
     Parameters
     ----------
     voltage : ndarray
-        Target voltage trace.
+        Nonempty finite real one-dimensional target voltage trace.
     current : ndarray
-        Injected current trace (same length as voltage).
-    dt : float
-        Timestep in ms.
-    threshold : float
-        Spike detection threshold.
+        Finite real current trace with exactly the same shape.
+    dt : float, default 0.1
+        Positive finite timestep in milliseconds, retained in replay parameters.
+    threshold : float, default 0.0
+        Finite spike-detection threshold.
     candidates : list of str, optional
-        Model names to try. Default: all fittable models.
-    top_k : int
-        Return top K best-fitting models.
+        Registry model names. Unknown or unsimulatable models are omitted.
+    top_k : int, default 5
+        Positive non-boolean number of best results to return.
 
     Returns
     -------
     list of FittedModel
-        Sorted by combined_score (lower is better).
+        Results ranked by combined voltage/feature score. Parameters include
+        fixed timestep and seed where supported. Search retains the valid
+        baseline and never returns a worse score merely because a trial failed.
+
+    Raises
+    ------
+    ValueError
+        If recordings, timestep, threshold or discrete controls are invalid.
     """
+    voltage = _real_trace(voltage, "voltage")
+    current = _real_trace(current, "current")
+    if voltage.shape != current.shape:
+        raise ValueError("voltage and current must have the same shape")
+    if isinstance(dt, bool) or not isinstance(dt, Real) or not np.isfinite(dt) or dt <= 0:
+        raise ValueError("dt must be finite and positive")
+    if isinstance(threshold, bool) or not isinstance(threshold, Real) or not np.isfinite(threshold):
+        raise ValueError("threshold must be finite and real")
+    if isinstance(top_k, bool) or not isinstance(top_k, int) or top_k <= 0:
+        raise ValueError("top_k must be a positive integer")
     if candidates is None:
         candidates = _FITTABLE_MODELS
-
+    if not isinstance(candidates, list) or any(not isinstance(name, str) for name in candidates):
+        raise ValueError("candidates must be a list of model names")
     results = []
     for name in candidates:
         cls = _get_model_class(name)
@@ -196,10 +347,8 @@ def fit(
             continue
         try:
             result = _fit_single_model(cls, name, voltage, current, dt, threshold)
-            if result is not None:
-                results.append(result)
         except (ValueError, TypeError, RuntimeError, ArithmeticError):
             continue
-
-    results.sort(key=lambda r: r.combined_score)
+        results.append(result)
+    results.sort(key=lambda result: result.combined_score)
     return results[:top_k]

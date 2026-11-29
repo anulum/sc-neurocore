@@ -1798,7 +1798,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/autofit/fitter.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "56/77",
+      "verbatim_line_share": "33/77",
       "transcription_candidates": []
     },
     {
@@ -2010,7 +2010,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/quantum/hardware_bridge.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "17/37",
+      "verbatim_line_share": "1/37",
       "transcription_candidates": []
     },
     {

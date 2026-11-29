@@ -1084,6 +1084,17 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- Neuron auto-fitting now searches bounded continuous constructor parameters
+  with deterministic Powell and least-squares refinement, retaining the best
+  valid response and replayable timestep/seed parameters. Invalid recordings
+  are refused, while failed model construction or steps no longer fabricate
+  zero-padded voltage traces.
+- Quantum hardware layers now map input means to the exact Born-rule output
+  probabilities and retain individual Qiskit measurement shots instead of
+  histogram blocks. Probability domains, layouts and discrete controls are
+  validated; PennyLane retains one-shot/one-qubit output shapes and both SDKs
+  accept their existing short backend aliases.
+
 - The Python `core_engine` C-FFI bridge now binds `sc_cordiv_packed` with its
   exact six-argument signature `(x_ptr, y_ptr, word_count, bit_length, out_ptr,
   out_words)` and exposes `sc_cordiv_packed` and `sc_cordiv_packed_np` with

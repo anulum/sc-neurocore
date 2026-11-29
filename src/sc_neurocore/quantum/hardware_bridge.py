@@ -6,26 +6,15 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Hardware Bridge for Quantum-Classical Hybrid execution
 
-"""
-Hardware Bridge for Quantum-Classical Hybrid execution.
-
-This module provides the interface to offload the simulated quantum
-stochastic logic to actual quantum hardware via Qiskit, or to high-fidelity
-tensor-network simulators via PennyLane.
-
-Usage::
-
-    from sc_neurocore.quantum.hardware_bridge import QuantumHardwareLayer
-    layer = QuantumHardwareLayer(n_qubits=4, backend_type="aer_simulator")
-    out_bits = layer.forward(input_bitstreams)
-"""
+"""Sample probability-faithful quantum bitstreams through local quantum SDKs."""
 
 from dataclasses import dataclass
+from numbers import Integral
 from typing import Any
+
 import numpy as np
 
 try:
-    import qiskit  # noqa: F401
     from qiskit import QuantumCircuit, transpile
     from qiskit_aer import AerSimulator
 
@@ -43,93 +32,117 @@ except (ImportError, AttributeError):
 
 @dataclass
 class QuantumHardwareLayer:
-    """
-    Executes a Quantum-Classical Hybrid Layer on Qiskit/PennyLane.
-    Maps bitstream probability -> Qubit Rotation -> True Measurement.
+    """Sample each input mean with output-one probability equal to that mean.
+
+    Parameters
+    ----------
+    n_qubits : int
+        Positive number of input streams and measured qubits.
+    length : int, default 1024
+        Positive input width and number of measurement shots.
+    backend_type : str, default "aer_simulator"
+        Either "aer_simulator" or "pennylane.default.qubit"; "qiskit" and
+        "pennylane" are accepted compatibility aliases.
     """
 
     n_qubits: int
     length: int = 1024
-    backend_type: str = "aer_simulator"  # "aer_simulator", "pennylane.default.qubit", etc.
+    backend_type: str = "aer_simulator"
     _qiskit_simulator: Any = None
     _pennylane_dev: Any = None
 
     def __post_init__(self) -> None:
-        if self.backend_type.startswith("aer") and not HAS_QISKIT:
-            from sc_neurocore.exceptions import SCDependencyError
+        """Validate discrete controls before constructing the selected simulator."""
+        if (
+            isinstance(self.n_qubits, bool)
+            or not isinstance(self.n_qubits, Integral)
+            or self.n_qubits <= 0
+        ):
+            raise ValueError("n_qubits must be a positive integer")
+        if (
+            isinstance(self.length, bool)
+            or not isinstance(self.length, Integral)
+            or self.length <= 0
+        ):
+            raise ValueError("length must be a positive integer")
+        self.n_qubits = int(self.n_qubits)
+        self.length = int(self.length)
+        if self.backend_type not in (
+            "aer_simulator",
+            "qiskit",
+            "pennylane.default.qubit",
+            "pennylane",
+        ):
+            raise ValueError(f"Unknown backend: {self.backend_type}")
+        if self.backend_type in ("aer_simulator", "qiskit"):
+            if not HAS_QISKIT:
+                from sc_neurocore.exceptions import SCDependencyError
 
-            raise SCDependencyError("Qiskit is required for aer_simulator backend.")
-        if self.backend_type.startswith("pennylane") and not HAS_PENNYLANE:
-            from sc_neurocore.exceptions import SCDependencyError
-
-            raise SCDependencyError("PennyLane is required for pennylane backend.")
-
-        if self.backend_type == "aer_simulator":
+                raise SCDependencyError("Qiskit is required for aer_simulator backend.")
             self._qiskit_simulator = AerSimulator()
-        elif self.backend_type.startswith("pennylane"):
-            self._pennylane_dev = qml.device(
-                "default.qubit", wires=self.n_qubits, shots=self.length
-            )
+        else:
+            if not HAS_PENNYLANE:
+                from sc_neurocore.exceptions import SCDependencyError
+
+                raise SCDependencyError("PennyLane is required for pennylane backend.")
+            self._pennylane_dev = qml.device("default.qubit", wires=self.n_qubits)
 
     def forward(self, input_bitstreams: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
-        """
-        input_bitstreams: (n_qubits, length)
-        Returns:
-        output_bitstreams: (n_qubits, length)
-        """
-        p_in = np.mean(input_bitstreams, axis=1)
-        theta = p_in * np.pi
+        """Measure streams using the exact Born-rule probability encoding.
 
-        if self.backend_type == "aer_simulator":
+        Parameters
+        ----------
+        input_bitstreams : ndarray
+            Real finite array of shape (n_qubits, length), with values in [0, 1].
+            Each row's mean sets its output-one probability.
+
+        Returns
+        -------
+        ndarray
+            Unsigned binary samples of shape (n_qubits, length), in shot order.
+
+        Raises
+        ------
+        ValueError
+            If the input shape, probability domain or backend is invalid.
+        """
+        values = np.asarray(input_bitstreams)
+        if values.shape != (self.n_qubits, self.length) or values.dtype.kind not in "biuf":
+            raise ValueError("input_bitstreams must be a real array of shape (n_qubits, length)")
+        if not np.all(np.isfinite(values)) or np.any(values < 0) or np.any(values > 1):
+            raise ValueError("input_bitstreams must contain finite probabilities in [0, 1]")
+        probabilities = np.mean(values, axis=1, dtype=np.float64)
+        theta = 2 * np.arccos(np.sqrt(np.clip(probabilities, 0, 1)))
+        if self.backend_type in ("aer_simulator", "qiskit"):
             return self._run_qiskit(theta)
-        elif self.backend_type.startswith("pennylane"):
+        if self.backend_type.startswith("pennylane"):
             return self._run_pennylane(theta)
-        else:
-            raise ValueError(f"Unknown backend: {self.backend_type}")
+        raise ValueError(f"Unknown backend: {self.backend_type}")
 
     def _run_qiskit(self, theta: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
-        """Runs the circuit on Qiskit AerSimulator for `length` shots."""
-        qc = QuantumCircuit(self.n_qubits, self.n_qubits)
-
-        # Apply Ry rotations based on theta
-        for i in range(self.n_qubits):
-            qc.ry(theta[i], i)
-
-        qc.measure(range(self.n_qubits), range(self.n_qubits))
-
-        # Run circuit for self.length shots
-        compiled_circuit = transpile(qc, self._qiskit_simulator)
-        job = self._qiskit_simulator.run(compiled_circuit, shots=self.length)
-        result = job.result()
-        counts = result.get_counts(compiled_circuit)
-
-        # Reconstruct bitstreams from shot counts
-        out_bits = np.zeros((self.n_qubits, self.length), dtype=np.uint8)
-        current_idx = 0
-        for bitstring, count in counts.items():
-            # bitstring is like '0101' where index 0 is the last character in string
-            for i in range(count):
-                if current_idx < self.length:
-                    for qubit_idx in range(self.n_qubits):
-                        # Qiskit orders bitstrings right-to-left
-                        bit_val = int(bitstring[self.n_qubits - 1 - qubit_idx])
-                        # Invert because measurement logic expects |0> as 1
-                        out_bits[qubit_idx, current_idx] = 1 - bit_val
-                    current_idx += 1
-
-        return out_bits
+        """Return individual Aer shots, retaining little-endian qubit order."""
+        circuit = QuantumCircuit(self.n_qubits, self.n_qubits)
+        for index in range(self.n_qubits):
+            circuit.ry(theta[index], index)
+        circuit.measure(range(self.n_qubits), range(self.n_qubits))
+        compiled = transpile(circuit, self._qiskit_simulator)
+        result = self._qiskit_simulator.run(compiled, shots=self.length, memory=True).result()
+        memory = result.get_memory(compiled)
+        return np.array(
+            [
+                [1 - int(shot[self.n_qubits - 1 - index]) for shot in memory]
+                for index in range(self.n_qubits)
+            ],
+            dtype=np.uint8,
+        )
 
     def _run_pennylane(self, theta: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
-        """Runs the circuit on PennyLane for `length` shots."""
+        """Return PennyLane shots with explicit single-shot shape normalisation."""
 
-        @qml.qnode(self._pennylane_dev)  # type: ignore[untyped-decorator]
         def circuit(angles: np.ndarray[Any, Any]) -> Any:
-            for i in range(self.n_qubits):
-                qml.RY(angles[i], wires=i)
-            return qml.sample()
+            for index in range(self.n_qubits):
+                qml.RY(angles[index], wires=index)
+            return qml.sample(wires=range(self.n_qubits))
 
-        # Returns shape: (shots, n_qubits)
-        samples = circuit(theta)
-        # Transpose to (n_qubits, shots) and invert so |0> -> 1
-        res: np.ndarray[Any, Any] = (1 - samples).T.astype(np.uint8)
-        return res
+        samples = qml.QNode(circuit, self._pennylane_dev, shots=self.length)(theta)
+        return (1 - np.asarray(samples).reshape(self.length, self.n_qubits)).T.astype(np.uint8)

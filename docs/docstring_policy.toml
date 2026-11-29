@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5324
+expected_file_count = 5329
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -21335,3 +21335,23 @@ rationale = "Core-engine C-FFI bridge binding six-argument sc_cordiv_packed and 
 [[file]]
 path = "tests/test_native/test_core_engine_bridge_abi_and_safety.py"
 rationale = "Verify six-argument sc_cordiv_packed C-ABI binding, Python/Rust parity, and defensive FFI null/bounds safety against compiled libcore_engine."
+
+[[file]]
+path = "src/sc_neurocore/autofit/fitter.py"
+rationale = "Document and verify bounded neuron fitting, finite recording refusals and real quantum shot sampling."
+
+[[file]]
+path = "src/sc_neurocore/quantum/hardware_bridge.py"
+rationale = "Document and verify bounded neuron fitting, finite recording refusals and real quantum shot sampling."
+
+[[file]]
+path = "tests/test_autofit_parameter_optimisation.py"
+rationale = "Document and verify bounded neuron fitting, finite recording refusals and real quantum shot sampling."
+
+[[file]]
+path = "tests/test_quantum_hardware_sampling.py"
+rationale = "Document and verify bounded neuron fitting, finite recording refusals and real quantum shot sampling."
+
+[[file]]
+path = "tests/test_quantum_bridge.py"
+rationale = "Document and verify bounded neuron fitting, finite recording refusals and real quantum shot sampling."

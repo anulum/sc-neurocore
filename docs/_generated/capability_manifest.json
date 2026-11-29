@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5657
+    "test_files": 5659
   },
   "documentation": {
     "public_pages": [
@@ -4006,6 +4006,7 @@
       "tests/test_autofit_fit.py",
       "tests/test_autofit_fit_single_model.py",
       "tests/test_autofit_fitted_model_dataclass.py",
+      "tests/test_autofit_parameter_optimisation.py",
       "tests/test_autofit_simulate.py",
       "tests/test_backend_lane_facets.py",
       "tests/test_backend_lane_receipts.py",
@@ -7282,6 +7283,7 @@
       "tests/test_quantum_cognition_quantum_studio_hook.py",
       "tests/test_quantum_cognition_spin_pool_exact_mps.py",
       "tests/test_quantum_cognition_spin_pool_mps.py",
+      "tests/test_quantum_hardware_sampling.py",
       "tests/test_quantum_hybrid.py",
       "tests/test_quantum_qec_contracts.py",
       "tests/test_quantum_stabilisation_heron_noise_model.py",
