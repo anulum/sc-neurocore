@@ -21,9 +21,15 @@ def test_compiler_pipeline_invokes_real_lowering(monkeypatch: pytest.MonkeyPatch
     """The pipeline runs CIRCT, Yosys and nextpnr in turn."""
 
     def fake_tool(
-        cmd: list[str], check: bool, capture_output: bool = False, text: bool = False
+        cmd: list[str],
+        check: bool,
+        capture_output: bool = False,
+        text: bool = False,
+        cwd: str | None = None,
+        timeout: float | None = None,
     ) -> subprocess.CompletedProcess[str]:
         assert check is True
+        assert timeout is not None and timeout > 0.0
         if cmd[0] == "circt-opt":
             # compile_mlir_to_verilog runs circt-opt --export-verilog and captures
             # the exported Verilog from stdout (the -o sink is discarded).
@@ -33,9 +39,11 @@ def test_compiler_pipeline_invokes_real_lowering(monkeypatch: pytest.MonkeyPatch
             )
         if cmd[0] == "yosys":
             assert "-s" in cmd
+            assert cwd == pipeline.work_dir
         elif cmd[0] == "nextpnr-ice40":
             assert "--json" in cmd
             assert "--asc" in cmd
+            assert cwd == pipeline.work_dir
         else:
             raise AssertionError(f"unexpected tool command: {cmd}")
         return subprocess.CompletedProcess(cmd, 0)

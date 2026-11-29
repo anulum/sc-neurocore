@@ -10,13 +10,11 @@
 
 from __future__ import annotations
 
-import logging
 import os
 import subprocess
 import tempfile
 
 import pytest
-from _pytest.logging import LogCaptureFixture
 from _pytest.monkeypatch import MonkeyPatch
 
 from sc_neurocore.compiler.pipeline import CompilerPipeline
@@ -28,6 +26,7 @@ def _fake_tool_path(tool_name: str) -> str:
 
 
 def test_compiler_pipeline_creates_nested_work_directory() -> None:
+    """Create missing nested work directories during initialisation."""
     with tempfile.TemporaryDirectory() as tmp:
         work_dir = os.path.join(tmp, "sub", "dir")
 
@@ -37,6 +36,7 @@ def test_compiler_pipeline_creates_nested_work_directory() -> None:
 
 
 def test_compiler_pipeline_fails_closed_when_circt_does_not_lower() -> None:
+    """Fail closed with no fallback Verilog when circt-opt cannot lower input."""
     with tempfile.TemporaryDirectory() as tmp:
         pipeline = CompilerPipeline(work_dir=tmp)
 
@@ -49,12 +49,19 @@ def test_compiler_pipeline_fails_closed_when_circt_does_not_lower() -> None:
 
 
 def test_compiler_pipeline_uses_real_circt_output(monkeypatch: MonkeyPatch) -> None:
+    """Write lowered Verilog from circt-opt stdout while discarding the -o sink."""
+
     def fake_circt(
-        cmd: list[str], check: bool, capture_output: bool, text: bool
+        cmd: list[str],
+        check: bool,
+        capture_output: bool,
+        text: bool,
+        timeout: float,
     ) -> subprocess.CompletedProcess[str]:
         assert check is True
         assert capture_output is True
         assert text is True
+        assert timeout > 0.0
         assert cmd[0] == _fake_tool_path("circt-opt")
         assert cmd[1] == "--export-verilog"
         # The exported Verilog arrives on stdout; the -o sink is discarded.
@@ -77,6 +84,7 @@ def test_compiler_pipeline_uses_real_circt_output(monkeypatch: MonkeyPatch) -> N
 
 
 def test_compiler_pipeline_rejects_empty_or_escaping_names() -> None:
+    """Reject empty sanitised stems and paths escaping work_dir."""
     pipeline = CompilerPipeline(work_dir="/tmp/safe")
 
     with pytest.raises(ValueError, match="Invalid output name"):
@@ -96,6 +104,7 @@ def test_compiler_pipeline_resolve_tool_fails_for_missing_binary(
 
 
 def test_compiler_pipeline_rejects_sibling_work_directory_prefix() -> None:
+    """Reject sibling directories sharing the same string prefix as work_dir."""
     with tempfile.TemporaryDirectory() as tmp:
         work_dir = os.path.join(tmp, "safe")
         sibling_path = os.path.join(tmp, "safe_sibling", "design.v")
@@ -106,6 +115,7 @@ def test_compiler_pipeline_rejects_sibling_work_directory_prefix() -> None:
 
 
 def test_compiler_pipeline_rejects_unknown_synthesis_target() -> None:
+    """Reject unsupported Yosys FPGA synthesis targets."""
     with tempfile.TemporaryDirectory() as tmp:
         pipeline = CompilerPipeline(work_dir=tmp)
         verilog_path = os.path.join(tmp, "dummy.v")
@@ -121,8 +131,15 @@ def test_compiler_pipeline_deletes_stale_verilog_on_circt_failure(
 ) -> None:
     """A stale Verilog file from a prior run is removed when circt-opt fails."""
 
-    def fake_circt(cmd: list[str], check: bool, capture_output: bool, text: bool) -> None:
+    def fake_circt(
+        cmd: list[str],
+        check: bool,
+        capture_output: bool,
+        text: bool,
+        timeout: float,
+    ) -> None:
         assert check is True
+        assert timeout > 0.0
         raise subprocess.CalledProcessError(1, cmd)
 
     with tempfile.TemporaryDirectory() as tmp:
@@ -139,15 +156,16 @@ def test_compiler_pipeline_deletes_stale_verilog_on_circt_failure(
         assert not os.path.exists(stale)
 
 
-def test_compiler_pipeline_tolerates_missing_yosys(
+def test_compiler_pipeline_fails_closed_on_missing_yosys(
     monkeypatch: MonkeyPatch,
-    caplog: LogCaptureFixture,
 ) -> None:
-    """A missing or failing yosys is logged, not raised, and the json path is returned."""
+    """A missing yosys raises SCCompilerError and removes any stale JSON netlist."""
 
-    def fake_yosys(cmd: list[str], check: bool) -> None:
+    def fake_yosys(cmd: list[str], check: bool, cwd: str, timeout: float) -> None:
         assert check is True
         assert cmd[0] == _fake_tool_path("yosys")
+        assert cwd
+        assert timeout > 0.0
         raise FileNotFoundError("yosys")
 
     with tempfile.TemporaryDirectory() as tmp:
@@ -155,23 +173,26 @@ def test_compiler_pipeline_tolerates_missing_yosys(
         monkeypatch.setattr("subprocess.run", fake_yosys)
         pipeline = CompilerPipeline(work_dir=tmp)
         v_path = os.path.join(pipeline.work_dir, "design.v")
+        stale_json = os.path.join(pipeline.work_dir, "design.json")
+        with open(stale_json, "w", encoding="utf-8") as handle:
+            handle.write('{"stale": true}')
 
-        with caplog.at_level(logging.WARNING):
-            json_path = pipeline.run_synthesis(v_path, target_fpga="ice40")
+        with pytest.raises(SCCompilerError, match="yosys synthesis failed"):
+            pipeline.run_synthesis(v_path, target_fpga="ice40")
 
-        assert json_path == os.path.join(pipeline.work_dir, "design.json")
-        assert any("yosys failed or not found" in record.message for record in caplog.records)
+        assert not os.path.exists(stale_json)
 
 
-def test_compiler_pipeline_tolerates_missing_nextpnr(
+def test_compiler_pipeline_fails_closed_on_failing_nextpnr(
     monkeypatch: MonkeyPatch,
-    caplog: LogCaptureFixture,
 ) -> None:
-    """A missing or failing nextpnr is logged, not raised, and the asc path is returned."""
+    """A failing nextpnr raises SCCompilerError and removes any stale ASC artefact."""
 
-    def fake_nextpnr(cmd: list[str], check: bool) -> None:
+    def fake_nextpnr(cmd: list[str], check: bool, cwd: str, timeout: float) -> None:
         assert check is True
         assert cmd[0] == _fake_tool_path("nextpnr-ice40")
+        assert cwd
+        assert timeout > 0.0
         raise subprocess.CalledProcessError(127, cmd)
 
     with tempfile.TemporaryDirectory() as tmp:
@@ -179,9 +200,11 @@ def test_compiler_pipeline_tolerates_missing_nextpnr(
         monkeypatch.setattr("subprocess.run", fake_nextpnr)
         pipeline = CompilerPipeline(work_dir=tmp)
         json_path = os.path.join(pipeline.work_dir, "design.json")
+        stale_asc = os.path.join(pipeline.work_dir, "design.asc")
+        with open(stale_asc, "w", encoding="utf-8") as handle:
+            handle.write("stale asc")
 
-        with caplog.at_level(logging.WARNING):
-            asc_path = pipeline.run_pnr(json_path, target_device="up5k")
+        with pytest.raises(SCCompilerError, match="nextpnr-ice40 failed"):
+            pipeline.run_pnr(json_path, target_device="up5k")
 
-        assert asc_path == os.path.join(pipeline.work_dir, "design.asc")
-        assert any("nextpnr failed or not found" in record.message for record in caplog.records)
+        assert not os.path.exists(stale_asc)

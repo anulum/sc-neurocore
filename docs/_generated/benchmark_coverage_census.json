@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 27,
-    "outdated": 134,
+    "current": 26,
+    "outdated": 135,
     "reviewed": 0,
     "unbound": 175
   },
@@ -2477,7 +2477,10 @@
       "name": "bench_equation_program.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "src/sc_neurocore/compiler/pipeline.py"
+      ],
+      "currency": "outdated",
       "name": "bench_function_call_domains.json"
     },
     {
@@ -2880,6 +2883,7 @@
         "src/sc_neurocore/compiler/native_equation/expressions.py",
         "src/sc_neurocore/compiler/native_equation/transactions.py",
         "src/sc_neurocore/compiler/native_program.py",
+        "src/sc_neurocore/compiler/pipeline.py",
         "src/sc_neurocore/compiler/testbench_gen.py",
         "src/sc_neurocore/compiler/verilog_expr_emitter.py",
         "src/sc_neurocore/neurons/_units.py",
@@ -2952,6 +2956,7 @@
         "src/sc_neurocore/compiler/lut_accuracy.py",
         "src/sc_neurocore/compiler/magnitude_function_programs.py",
         "src/sc_neurocore/compiler/native_equation/transactions.py",
+        "src/sc_neurocore/compiler/pipeline.py",
         "src/sc_neurocore/compiler/reciprocal_root_programs.py",
         "src/sc_neurocore/compiler/testbench_gen.py",
         "src/sc_neurocore/compiler/verilog_expr_emitter.py",
@@ -2974,7 +2979,8 @@
         "engine/src/ir/emit_sv.rs",
         "engine/src/ir/ice40_estimate.rs",
         "engine/src/ir/mod.rs",
-        "src/sc_neurocore/compiler/guarantee_summary.py"
+        "src/sc_neurocore/compiler/guarantee_summary.py",
+        "src/sc_neurocore/compiler/pipeline.py"
       ],
       "currency": "outdated",
       "name": "local_python_2026-10-29_equation_ir.json"
@@ -2989,7 +2995,8 @@
         "engine/src/ir/emit_sv.rs",
         "engine/src/ir/ice40_estimate.rs",
         "engine/src/ir/mod.rs",
-        "src/sc_neurocore/compiler/guarantee_summary.py"
+        "src/sc_neurocore/compiler/guarantee_summary.py",
+        "src/sc_neurocore/compiler/pipeline.py"
       ],
       "currency": "outdated",
       "name": "local_python_2026-10-29_initial_state_equation_ir.json"
@@ -2997,7 +3004,8 @@
     {
       "changed": [
         "Cargo.lock",
-        "engine/Cargo.toml"
+        "engine/Cargo.toml",
+        "src/sc_neurocore/compiler/pipeline.py"
       ],
       "currency": "outdated",
       "name": "local_python_2026-11-20_fpga_call_domain_equation_ir.json"
@@ -3005,7 +3013,8 @@
     {
       "changed": [
         "Cargo.lock",
-        "engine/Cargo.toml"
+        "engine/Cargo.toml",
+        "src/sc_neurocore/compiler/pipeline.py"
       ],
       "currency": "outdated",
       "name": "local_python_2026-11-20_fpga_equation_ir.json"

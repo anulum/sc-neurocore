@@ -16304,16 +16304,34 @@ ValueError
 ### Class `CompilerPipeline`
 Coordinate MLIR lowering, synthesis, and place-and-route tool steps.
 
-The pipeline writes generated artifacts under ``work_dir`` and validates
-artifact paths before invoking the external EDA toolchain.
+The pipeline writes generated artefacts under ``work_dir``, validates
+artefact paths before invoking the external EDA toolchain, enforces a
+bounded subprocess timeout, and fails closed on every tool error.
 
-- **__init__**(work_dir)
+Parameters
+----------
+work_dir : str, default='.tmp/compiler'
+    Directory where intermediate and output artefacts are stored.
+timeout : float, default=DEFAULT_TOOL_TIMEOUT_SECONDS
+    Positive finite subprocess timeout in seconds applied to each EDA
+    tool invocation.
+tool_search_path : str or None, default=None
+    Optional ``PATH``-formatted directory list used when resolving external
+    EDA binaries via ``shutil.which``; defaults to the process ``PATH``.
+
+Raises
+------
+SCCompilerError
+    If ``timeout`` is not a finite positive number.
+
+- **__init__**(work_dir, \*, timeout, tool_search_path)
+  - Initialise the pipeline work directory and validate the tool timeout.
 - **compile_mlir_to_verilog**(mlir_content, output_name)
   - Lower ``hw``/``comb`` dialect MLIR to Verilog with ``circt-opt``.
 - **run_synthesis**(v_path, target_fpga)
-  - Run Yosys synthesis and return the expected JSON netlist path.
+  - Run Yosys synthesis and return the generated JSON netlist path.
 - **run_pnr**(json_path, target_device)
-  - Run nextpnr place-and-route and return the expected ASC path.
+  - Run nextpnr place-and-route for ``target_device`` and return the output path.
 
 ---
 

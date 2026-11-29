@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5338
+expected_file_count = 5340
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -21391,3 +21391,11 @@ rationale = "Document Studio synthesis routes, TTL tool-status caching and estim
 [[file]]
 path = "tests/test_studio_nir_and_synth_security.py"
 rationale = "Verify isolated NIR HDF5 compilation, upload validation, tool-status caching and synthesis estimate bounds."
+
+[[file]]
+path = "tests/test_compiler_pipeline_contracts.py"
+rationale = "CompilerPipeline contract tests covering work-directory confinement, fail-closed tool handling, and stale-artefact cleanup."
+
+[[file]]
+path = "tests/test_compiler_pipeline_security.py"
+rationale = "Real-subprocess security witnesses for CompilerPipeline Yosys script isolation, PnR target dispatch, and bounded timeouts."

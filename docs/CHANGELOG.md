@@ -14,6 +14,16 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Security
 
+- `CompilerPipeline` now isolates Yosys synthesis scripts from path
+  metacharacters by validating every relative path segment under `work_dir`
+  and invoking `yosys` with `cwd=work_dir` and `write_json` (fixing Xilinx
+  JSON netlist output as well), validates and dispatches `target_device`
+  across allowlisted iCE40 and ECP5 devices in `run_pnr` instead of
+  hardcoding `--up5k`, enforces a validated finite positive subprocess
+  `timeout` across CIRCT, Yosys, and nextpnr invocations, and fails closed
+  with `SCCompilerError` while removing stale outputs on missing tools,
+  non-zero exits, or timeouts. Because this modifies `src/sc_neurocore/compiler`, the four compiler-bound co-simulation receipts (`AdaptiveThresholdIFNeuron`, `BrunelWangNeuron`, `LapicqueNeuron`, `ResonateAndFireNeuron`) are marked stale in the readiness ledger until co-simulation receipts are refreshed at integration.
+
 - Isolated Studio NIR compilation and bounded synthesis endpoints:
   `POST /api/nir/compile` now pre-validates non-empty uploads up to 10 MiB,
   the HDF5 magic header, strict Verilog `module_name` identifiers and
