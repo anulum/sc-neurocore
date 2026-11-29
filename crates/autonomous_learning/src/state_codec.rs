@@ -6,17 +6,30 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Autonomous-learning state codec
 
-//! Bounds-checked, endian-stable state transport for native rule layers.
+//! Bounds-checked, endian-stable, versioned state transport for native rule layers.
+//!
+//! Version 2 serialises full ELIGENT (`sum_weights`) and BCM (`activity_avg`)
+//! state. Decoding remains backward compatible with version 1 checkpoints
+//! produced before those fields were persisted, enforcing exact per-version
+//! record widths and rejecting malformed or cross-version layouts atomically.
 
 const MAGIC: &[u8; 4] = b"SCAL";
-const VERSION: u32 = 1;
+pub(crate) const LEGACY_VERSION: u32 = 1;
+pub(crate) const VERSION: u32 = 2;
 const HEADER_BYTES: usize = 12;
 const RECORD_HEADER_BYTES: usize = 8;
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) struct RuleState {
     pub(crate) rule_id: u32,
     pub(crate) values: Vec<f32>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct ExpectedRuleLayout {
+    pub(crate) rule_id: u32,
+    pub(crate) current_len: usize,
+    pub(crate) legacy_v1_len: usize,
 }
 
 fn push_u32(output: &mut Vec<u8>, value: u32) {
@@ -30,7 +43,7 @@ fn read_u32(input: &[u8], offset: &mut usize) -> Option<u32> {
     Some(u32::from_le_bytes(bytes))
 }
 
-pub(crate) fn encode(records: &[RuleState]) -> Option<Vec<u8>> {
+fn encode_with_version(records: &[RuleState], version: u32) -> Option<Vec<u8>> {
     let count = u32::try_from(records.len()).ok()?;
     let payload_bytes = records.iter().try_fold(0usize, |total, record| {
         let values_bytes = record.values.len().checked_mul(4)?;
@@ -41,7 +54,7 @@ pub(crate) fn encode(records: &[RuleState]) -> Option<Vec<u8>> {
     let capacity = HEADER_BYTES.checked_add(payload_bytes)?;
     let mut output = Vec::with_capacity(capacity);
     output.extend_from_slice(MAGIC);
-    push_u32(&mut output, VERSION);
+    push_u32(&mut output, version);
     push_u32(&mut output, count);
     for record in records {
         if record.values.iter().any(|value| !value.is_finite()) {
@@ -57,30 +70,40 @@ pub(crate) fn encode(records: &[RuleState]) -> Option<Vec<u8>> {
     Some(output)
 }
 
-pub(crate) fn decode(input: &[u8], expected: &[(u32, usize)]) -> Option<Vec<RuleState>> {
+pub(crate) fn encode(records: &[RuleState]) -> Option<Vec<u8>> {
+    encode_with_version(records, VERSION)
+}
+
+pub(crate) fn decode(input: &[u8], expected: &[ExpectedRuleLayout]) -> Option<Vec<RuleState>> {
     if input.get(..4)? != MAGIC {
         return None;
     }
     let mut offset = 4;
-    if read_u32(input, &mut offset)? != VERSION {
+    let version = read_u32(input, &mut offset)?;
+    if version != VERSION && version != LEGACY_VERSION {
         return None;
     }
     if usize::try_from(read_u32(input, &mut offset)?).ok()? != expected.len() {
         return None;
     }
     let mut records = Vec::with_capacity(expected.len());
-    for &(expected_id, expected_values) in expected {
+    for &layout in expected {
+        let expected_values = if version == VERSION {
+            layout.current_len
+        } else {
+            layout.legacy_v1_len
+        };
         let rule_id = read_u32(input, &mut offset)?;
         let value_count = usize::try_from(read_u32(input, &mut offset)?).ok()?;
-        if rule_id != expected_id || value_count != expected_values {
+        if rule_id != layout.rule_id || value_count != expected_values {
             return None;
         }
         let byte_count = value_count.checked_mul(4)?;
         let end = offset.checked_add(byte_count)?;
         let payload = input.get(offset..end)?;
         let mut values = Vec::with_capacity(value_count);
-        for bytes in payload.chunks_exact(4) {
-            let value = f32::from_le_bytes(bytes.try_into().ok()?);
+        for &bytes in payload.as_chunks::<4>().0 {
+            let value = f32::from_le_bytes(bytes);
             if !value.is_finite() {
                 return None;
             }
@@ -94,7 +117,9 @@ pub(crate) fn decode(input: &[u8], expected: &[(u32, usize)]) -> Option<Vec<Rule
 
 #[cfg(test)]
 mod tests {
-    use super::{decode, encode, RuleState};
+    use super::{
+        decode, encode, encode_with_version, ExpectedRuleLayout, RuleState, LEGACY_VERSION, VERSION,
+    };
 
     fn records() -> Vec<RuleState> {
         vec![RuleState {
@@ -103,17 +128,53 @@ mod tests {
         }]
     }
 
+    fn layout(rule_id: u32, current_len: usize, legacy_v1_len: usize) -> ExpectedRuleLayout {
+        ExpectedRuleLayout {
+            rule_id,
+            current_len,
+            legacy_v1_len,
+        }
+    }
+
     #[test]
     fn round_trip_is_exact() {
         let encoded = encode(&records()).expect("valid state must encode");
-        assert_eq!(decode(&encoded, &[(1, 3)]), Some(records()));
+        assert_eq!(decode(&encoded, &[layout(1, 3, 3)]), Some(records()));
+    }
+
+    #[test]
+    fn decodes_legacy_v1_layout_and_rejects_mismatched_version_widths() {
+        let legacy_records = vec![RuleState {
+            rule_id: 0,
+            values: vec![0.5, 1.0, 0.25],
+        }];
+        let v1_bytes = encode_with_version(&legacy_records, LEGACY_VERSION)
+            .expect("valid v1 state must encode");
+        let expected = [layout(0, 4, 3)];
+        assert_eq!(decode(&v1_bytes, &expected), Some(legacy_records.clone()));
+
+        // v2 header with legacy 3-float width must be rejected.
+        let bad_v2 = encode_with_version(&legacy_records, VERSION).expect("encodes raw");
+        assert_eq!(decode(&bad_v2, &expected), None);
+
+        // v1 header with expanded 4-float width must be rejected.
+        let v2_records = vec![RuleState {
+            rule_id: 0,
+            values: vec![0.5, 1.0, 0.25, 0.5],
+        }];
+        let bad_v1 = encode_with_version(&v2_records, LEGACY_VERSION).expect("encodes raw");
+        assert_eq!(decode(&bad_v1, &expected), None);
+
+        // Unknown version must be rejected.
+        let bad_ver = encode_with_version(&v2_records, 3).expect("encodes raw");
+        assert_eq!(decode(&bad_ver, &expected), None);
     }
 
     #[test]
     fn rejects_every_truncation() {
         let encoded = encode(&records()).expect("valid state must encode");
         for end in 0..encoded.len() {
-            assert_eq!(decode(&encoded[..end], &[(1, 3)]), None);
+            assert_eq!(decode(&encoded[..end], &[layout(1, 3, 3)]), None);
         }
     }
 
@@ -121,9 +182,15 @@ mod tests {
     fn rejects_trailing_bytes_and_wrong_layout() {
         let mut encoded = encode(&records()).expect("valid state must encode");
         encoded.push(0);
-        assert_eq!(decode(&encoded, &[(1, 3)]), None);
-        assert_eq!(decode(&encoded[..encoded.len() - 1], &[(2, 3)]), None);
-        assert_eq!(decode(&encoded[..encoded.len() - 1], &[(1, 4)]), None);
+        assert_eq!(decode(&encoded, &[layout(1, 3, 3)]), None);
+        assert_eq!(
+            decode(&encoded[..encoded.len() - 1], &[layout(2, 3, 3)]),
+            None
+        );
+        assert_eq!(
+            decode(&encoded[..encoded.len() - 1], &[layout(1, 4, 3)]),
+            None
+        );
     }
 
     #[test]

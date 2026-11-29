@@ -70,22 +70,28 @@ class _BiologicalAutogradFactory(torch.autograd.Function):
             potentiation = p_a_plus * next_pre * post_spikes_f
             depression = p_a_minus * next_post * pre_spikes_f
             next_eligibility += potentiation - depression
-            next_eligibility *= torch.exp(-dt / p_tau_e)
+            next_eligibility = torch.clamp(
+                next_eligibility * torch.exp(-dt / p_tau_e), -100.0, 100.0
+            )
             next_weights = torch.clamp(next_weights + next_eligibility * rewards_f, 0.0, 1.0)
             next_pre += pre_spikes_f
             next_post += post_spikes_f
         elif rule_type == RULE_ELIGENT:
             next_theta += p_a_minus * (post_spikes_f - p_a_plus) * dt
             next_eligibility += pre_spikes_f
-            next_eligibility *= torch.exp(-dt / p_tau_e)
-            delta = next_eligibility * rewards_f
-            next_weights += delta
-            next_average += delta
-            active = next_average > 0.0
-            next_weights = torch.where(
-                active, next_weights / next_average, torch.zeros_like(next_weights)
+            next_eligibility = torch.clamp(
+                next_eligibility * torch.exp(-dt / p_tau_e), -100.0, 100.0
             )
-            next_average = torch.ones_like(next_average)
+            delta = next_eligibility * rewards_f
+            raw_weights = torch.clamp(next_weights + delta, min=0.0)
+            effective_delta = raw_weights - next_weights
+            next_weights = raw_weights
+            next_average = torch.maximum(next_average + effective_delta, next_weights)
+            exceeded = next_average > 1.0
+            safe_average = torch.where(exceeded, next_average, torch.ones_like(next_average))
+            next_weights = torch.where(exceeded, next_weights / safe_average, next_weights)
+            next_average = torch.where(exceeded, torch.ones_like(next_average), next_average)
+            next_weights = torch.clamp(next_weights, 0.0, 1.0)
         elif rule_type == RULE_BCM:
             activity = post_spikes_f
             next_weights = torch.clamp(

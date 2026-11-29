@@ -2501,8 +2501,10 @@
     {
       "changed": [
         "crates/autonomous_learning/src/lib.rs",
+        "crates/autonomous_learning/src/state_codec.rs",
         "crates/autonomous_learning/src/wgpu_backend.rs",
-        "src/sc_neurocore/_native/learning_rust_layer.py"
+        "src/sc_neurocore/_native/learning_rust_layer.py",
+        "src/sc_neurocore/_native/learning_torch_autograd.py"
       ],
       "currency": "outdated",
       "name": "bench_learning_bridge.json"

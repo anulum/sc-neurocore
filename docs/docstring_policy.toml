@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5312
+expected_file_count = 5313
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -21287,3 +21287,7 @@ rationale = "Verify fixed baseline output hashes and preserved public input-layo
 [[file]]
 path = "tests/test_bench_lapicque.py"
 rationale = "Lapicque benchmark tests verify the native input contract source digest."
+
+[[file]]
+path = "tests/test_native/test_learning_bridge_eligent_parity.py"
+rationale = "Witness ELIGENT reward sensitivity, ceiling exhaustion, trace clamping and Torch parity."

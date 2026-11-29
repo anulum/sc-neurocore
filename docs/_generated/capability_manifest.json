@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5651
+    "test_files": 5652
   },
   "documentation": {
     "public_pages": [
@@ -6761,6 +6761,7 @@
       "tests/test_native/test_gil_batch_concurrency.py",
       "tests/test_native/test_gil_batch_parity.py",
       "tests/test_native/test_learning_bridge_architecture.py",
+      "tests/test_native/test_learning_bridge_eligent_parity.py",
       "tests/test_native/test_learning_bridge_rng.py",
       "tests/test_native/test_learning_bridge_runtime.py",
       "tests/test_native/test_learning_bridge_rust.py",

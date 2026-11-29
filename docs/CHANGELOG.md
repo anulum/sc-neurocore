@@ -1040,6 +1040,19 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- Fixed ELIGENT synaptic weight scaling across the Rust CPU, WGPU shader and
+  Torch backends so sub-ceiling weights respond proportionally to reward sign
+  and magnitude instead of locking at `1.0` on every step, and added explicit
+  fan-in vector normalisation (`normalize_eligent_fan_in`).
+- Aligned WGPU ELIGENT initialisation, trace clamping and reset behaviour with
+  the CPU and Torch backends, cleared the GPU `rewards_buf` when an empty
+  rewards slice is supplied so stale rewards are never replayed, cached the
+  static WGPU compute bind group across steps, upgraded native rule-layer
+  checkpoints to version 2 to persist `sum_weights` (ELIGENT) and
+  `activity_avg` (BCM), and preserved atomic backward-compatible migration for
+  version 1 checkpoints using deterministic defaults (`sum_weights =
+  max(weight, 0.0)`, `activity_avg = 0.0`).
+
 - Lapicque timing captures now bind the Rust input contract in their source
   manifests. The capture, sample validator and five-runtime benchmark record
   use the same reviewed harness identity.

@@ -51,6 +51,11 @@ pub trait PlasticityRule: Send + Sync {
         vec![]
     }
 
+    /// Number of state floats serialised by the legacy v1 checkpoint format.
+    fn legacy_v1_state_len(&self) -> usize {
+        self.get_state().len()
+    }
+
     /// Restore internal state.
     fn set_state(&mut self, _state: &[f32]) {}
 }
@@ -59,13 +64,13 @@ pub trait PlasticityRule: Send + Sync {
 // Rule 0: ELIGENT (Eligibility + Intrinsic Adaptation)
 // ---------------------------------------------------------------------------
 
-/// NOTE: The `sum_weights` variable in this struct governs a Local Synaptic Exhaustion (LSE) boundary.
-/// It deliberately normalizes only this single synaptic junction, diverging from global Oja layer norms.
-/// This replicates exact constrained bounds found natively in isolated discrete MTJ circuits.
+/// Eligibility-trace and intrinsic-homeostasis plasticity rule.
 ///
 /// The neuron adjusts its firing threshold toward a target rate (homeostasis)
 /// while an eligibility trace modulated by global reward drives synaptic weight change.
-/// Weight normalization enforces a target sum.
+/// `sum_weights` tracks the local synaptic weight sum (or an explicit neuron fan-in
+/// total updated via [`normalize_eligent_fan_in`]) and enforces an upper ceiling at
+/// `target_sum_weights` without collapsing sub-ceiling weights to `target_sum_weights`.
 ///
 /// References:
 /// - Turrigiano, Cold Spring Harb Perspect Biol 4:a005736, 2012 (homeostasis)
@@ -82,6 +87,32 @@ pub struct EligentRule {
     pub target_sum_weights: f32,
 }
 
+/// Normalise a neuron's incoming ELIGENT fan-in synapses against `target_sum_weights`.
+///
+/// Preserves relative synaptic ratios when the total fan-in weight exceeds
+/// `target_sum_weights` and updates each synapse's tracked `sum_weights` and
+/// `target_sum_weights` fields. Sub-ceiling totals keep their learned weights intact.
+pub fn normalize_eligent_fan_in(synapses: &mut [EligentRule], target_sum_weights: f32) {
+    if synapses.is_empty() || !target_sum_weights.is_finite() || target_sum_weights < 0.0 {
+        return;
+    }
+    let total: f32 = synapses.iter().map(|synapse| synapse.weight.max(0.0)).sum();
+    if target_sum_weights > 0.0 && total > target_sum_weights {
+        let scale = target_sum_weights / total;
+        for synapse in synapses.iter_mut() {
+            synapse.weight = (synapse.weight.max(0.0) * scale).clamp(0.0, 1.0);
+            synapse.sum_weights = target_sum_weights;
+            synapse.target_sum_weights = target_sum_weights;
+        }
+    } else {
+        for synapse in synapses.iter_mut() {
+            synapse.weight = synapse.weight.clamp(0.0, 1.0);
+            synapse.sum_weights = total;
+            synapse.target_sum_weights = target_sum_weights;
+        }
+    }
+}
+
 impl PlasticityRule for EligentRule {
     fn step(&mut self, pre_spike: bool, post_spike: bool, reward: f32, dt: f32) {
         let current_rate = if post_spike { 1.0 } else { 0.0 };
@@ -90,16 +121,20 @@ impl PlasticityRule for EligentRule {
         if pre_spike {
             self.eligibility_trace += 1.0;
         }
-        self.eligibility_trace *= (-dt / self.tau_e).exp();
+        self.eligibility_trace =
+            (self.eligibility_trace * (-dt / self.tau_e).exp()).clamp(-100.0, 100.0);
         let delta = self.eligibility_trace * reward;
-        self.weight += delta;
-        self.sum_weights += delta; // Update sum_weights physically!
+        let raw_weight = (self.weight + delta).max(0.0);
+        let effective_delta = raw_weight - self.weight;
+        self.weight = raw_weight;
+        self.sum_weights = (self.sum_weights + effective_delta).max(self.weight);
 
-        if self.sum_weights > 0.0 {
+        if self.target_sum_weights > 0.0 && self.sum_weights > self.target_sum_weights {
             let scale = self.target_sum_weights / self.sum_weights;
             self.weight *= scale;
-            self.sum_weights = self.target_sum_weights; // Reset sum_weights to normalized target
+            self.sum_weights = self.target_sum_weights;
         }
+        self.weight = self.weight.clamp(0.0, 1.0);
     }
 
     fn reset(&mut self) {
@@ -115,7 +150,16 @@ impl PlasticityRule for EligentRule {
     }
 
     fn get_state(&self) -> Vec<f32> {
-        vec![self.weight, self.threshold, self.eligibility_trace]
+        vec![
+            self.weight,
+            self.threshold,
+            self.eligibility_trace,
+            self.sum_weights,
+        ]
+    }
+
+    fn legacy_v1_state_len(&self) -> usize {
+        3
     }
 
     fn set_state(&mut self, state: &[f32]) {
@@ -123,6 +167,11 @@ impl PlasticityRule for EligentRule {
             self.weight = state[0];
             self.threshold = state[1];
             self.eligibility_trace = state[2];
+            self.sum_weights = if state.len() >= 4 {
+                state[3].max(0.0)
+            } else {
+                self.weight.max(0.0)
+            };
         }
     }
 }
@@ -280,7 +329,7 @@ impl PlasticityRule for RewardStdpRule {
         }
 
         // Decay eligibility
-        self.eligibility *= (-dt / self.tau_e).exp();
+        self.eligibility = (self.eligibility * (-dt / self.tau_e).exp()).clamp(-100.0, 100.0);
 
         // Reward-gated weight update
         self.weight += self.eligibility * reward;
@@ -577,13 +626,18 @@ impl PlasticityRule for BcmRule {
     }
 
     fn get_state(&self) -> Vec<f32> {
-        vec![self.weight, self.theta_m]
+        vec![self.weight, self.theta_m, self.activity_avg]
+    }
+
+    fn legacy_v1_state_len(&self) -> usize {
+        2
     }
 
     fn set_state(&mut self, state: &[f32]) {
         if state.len() >= 2 {
             self.weight = state[0];
             self.theta_m = state[1];
+            self.activity_avg = if state.len() >= 3 { state[2] } else { 0.0 };
         }
     }
 }
@@ -1520,10 +1574,14 @@ pub unsafe extern "C" fn set_rule_layer_state_mem_checked(
         return false;
     }
     let layer = unsafe { &mut *layer_ptr };
-    let expected: Vec<(u32, usize)> = layer
+    let expected: Vec<state_codec::ExpectedRuleLayout> = layer
         .rules
         .iter()
-        .map(|rule| (rule.rule_id(), rule.get_state().len()))
+        .map(|rule| state_codec::ExpectedRuleLayout {
+            rule_id: rule.rule_id(),
+            current_len: rule.get_state().len(),
+            legacy_v1_len: rule.legacy_v1_state_len(),
+        })
         .collect();
     let input = unsafe { std::slice::from_raw_parts(in_buffer, in_buffer_len) };
     let Some(records) = state_codec::decode(input, &expected) else {
@@ -1896,5 +1954,302 @@ mod tests {
             assert_eq!(observed, expected_snapshot);
         }
         assert_eq!(synapse.per_synapse_state_bits(), 26);
+    }
+
+    #[test]
+    fn eligent_zero_reward_preserves_weight() {
+        let mut rule = EligentRule {
+            threshold: 1.0,
+            target_rate: 0.1,
+            eta_intrinsic: 0.001,
+            eligibility_trace: 0.0,
+            tau_e: 0.95,
+            weight: 0.5,
+            sum_weights: 0.5,
+            target_sum_weights: 1.0,
+        };
+        rule.step(false, false, 0.0, 1.0);
+        assert!(
+            (rule.weight() - 0.5).abs() < 1e-6,
+            "Zero spikes and zero reward must preserve weight, got {}",
+            rule.weight()
+        );
+        rule.step(true, false, 0.0, 1.0);
+        assert!(
+            (rule.weight() - 0.5).abs() < 1e-6,
+            "Presynaptic spike with zero reward must preserve weight, got {}",
+            rule.weight()
+        );
+    }
+
+    #[test]
+    fn eligent_reward_sign_magnitude_and_ceiling_recovery() {
+        let make = || EligentRule {
+            threshold: 1.0,
+            target_rate: 0.1,
+            eta_intrinsic: 0.001,
+            eligibility_trace: 0.0,
+            tau_e: 1.0,
+            weight: 0.5,
+            sum_weights: 0.5,
+            target_sum_weights: 1.0,
+        };
+        let mut high = make();
+        let mut low = make();
+        let mut neg = make();
+
+        high.step(true, false, 0.5, 1.0);
+        low.step(true, false, 0.1, 1.0);
+        neg.step(true, false, -0.5, 1.0);
+
+        assert!(high.weight() > low.weight());
+        assert!(low.weight() > 0.5);
+        assert!(neg.weight() < 0.5);
+
+        // Saturate at ceiling 1.0, then verify negative reward depresses below 1.0.
+        high.step(true, false, 3.0, 1.0);
+        assert!((high.weight() - 1.0).abs() < 1e-6);
+        assert!((high.sum_weights - 1.0).abs() < 1e-6);
+        high.step(true, false, -0.5, 1.0);
+        assert!(
+            high.weight() < 0.95,
+            "Weight must not remain locked at 1.0 under negative reward, got {}",
+            high.weight()
+        );
+    }
+
+    #[test]
+    fn eligent_ceiling_scaling_caps_at_target_sum() {
+        let mut rule = EligentRule {
+            threshold: 1.0,
+            target_rate: 0.1,
+            eta_intrinsic: 0.001,
+            eligibility_trace: 0.0,
+            tau_e: 1.0,
+            weight: 0.5,
+            sum_weights: 0.5,
+            target_sum_weights: 0.8,
+        };
+        rule.step(true, false, 2.0, 1.0);
+        assert!((rule.weight() - 0.8).abs() < 1e-6);
+        assert!((rule.sum_weights - 0.8).abs() < 1e-6);
+    }
+
+    #[test]
+    fn eligent_fan_in_normalization_preserves_relative_ratios() {
+        let weights = [0.6_f32, 0.4, 0.2, 0.2];
+        let mut fan_in: Vec<EligentRule> = weights
+            .iter()
+            .map(|&w| EligentRule {
+                threshold: 1.0,
+                target_rate: 0.1,
+                eta_intrinsic: 0.001,
+                eligibility_trace: 0.0,
+                tau_e: 1.0,
+                weight: w,
+                sum_weights: w,
+                target_sum_weights: 1.0,
+            })
+            .collect();
+
+        normalize_eligent_fan_in(&mut fan_in, 1.0);
+        let total: f32 = fan_in.iter().map(|s| s.weight).sum();
+        assert!((total - 1.0).abs() < 1e-6);
+        assert!(((fan_in[0].weight / fan_in[1].weight) - 1.5).abs() < 1e-5);
+        assert!(((fan_in[1].weight / fan_in[2].weight) - 2.0).abs() < 1e-5);
+        for synapse in &fan_in {
+            assert!((synapse.sum_weights - 1.0).abs() < 1e-6);
+        }
+
+        // Below budget, weights remain unchanged while sum_weights records actual fan-in total.
+        normalize_eligent_fan_in(&mut fan_in, 2.0);
+        let total_after: f32 = fan_in.iter().map(|s| s.weight).sum();
+        assert!((total_after - 1.0).abs() < 1e-6);
+        for synapse in &fan_in {
+            assert!((synapse.sum_weights - 1.0).abs() < 1e-6);
+            assert!((synapse.target_sum_weights - 2.0).abs() < 1e-6);
+        }
+    }
+
+    #[test]
+    fn eligent_and_bcm_checkpoints_preserve_full_state_trajectory() {
+        // 1. BCM checkpoint must retain activity_avg so subsequent theta_m matches uninterrupted run.
+        unsafe {
+            let uninterrupted = create_rule_layer(4, 3, 0.5, 0.05, 5.0);
+            let restored = create_rule_layer(4, 3, 0.5, 0.05, 5.0);
+            assert!(!uninterrupted.is_null() && !restored.is_null());
+            let all_on = [true; 4];
+            let all_off = [false; 4];
+            let zeros = [0.0_f32; 4];
+            for _ in 0..8 {
+                step_rule_layer(
+                    uninterrupted,
+                    all_on.as_ptr(),
+                    all_on.as_ptr(),
+                    zeros.as_ptr(),
+                    1.0,
+                );
+            }
+            let size = get_rule_layer_state_size(uninterrupted);
+            let mut buf = vec![0_u8; size];
+            assert!(get_rule_layer_state_mem(uninterrupted, buf.as_mut_ptr()));
+            assert!(set_rule_layer_state_mem_checked(
+                restored,
+                buf.as_ptr(),
+                buf.len()
+            ));
+
+            // Verify activity_avg was restored by stepping further and comparing full state.
+            for _ in 0..5 {
+                step_rule_layer(
+                    uninterrupted,
+                    all_on.as_ptr(),
+                    all_off.as_ptr(),
+                    zeros.as_ptr(),
+                    1.0,
+                );
+                step_rule_layer(
+                    restored,
+                    all_on.as_ptr(),
+                    all_off.as_ptr(),
+                    zeros.as_ptr(),
+                    1.0,
+                );
+            }
+            assert_eq!(
+                (&(*uninterrupted).rules)[0].get_state(),
+                (&(*restored).rules)[0].get_state(),
+                "BCM checkpoint lost activity_avg and diverged"
+            );
+            assert_eq!((&(*uninterrupted).rules)[0].get_state().len(), 3);
+            destroy_rule_layer(uninterrupted);
+            destroy_rule_layer(restored);
+        }
+
+        // 2. ELIGENT checkpoint must retain sum_weights so subsequent exhaustion matches.
+        unsafe {
+            let uninterrupted = create_rule_layer(2, 0, 0.4, 0.1, 1.0);
+            let restored = create_rule_layer(2, 0, 0.4, 0.1, 1.0);
+            assert!(!uninterrupted.is_null() && !restored.is_null());
+            // Set an explicit shared fan-in sum_weights distinct from weight on uninterrupted layer.
+            let initial_state = vec![0.4_f32, 1.05, 0.3, 0.9];
+            (&mut (*uninterrupted).rules)[0].set_state(&initial_state);
+            (&mut (*uninterrupted).rules)[1].set_state(&initial_state);
+
+            let size = get_rule_layer_state_size(uninterrupted);
+            let mut buf = vec![0_u8; size];
+            assert!(get_rule_layer_state_mem(uninterrupted, buf.as_mut_ptr()));
+            assert!(set_rule_layer_state_mem_checked(
+                restored,
+                buf.as_ptr(),
+                buf.len()
+            ));
+
+            let pre = [true, true];
+            let post = [false, false];
+            let rew = [0.5_f32, 0.5];
+            step_rule_layer(
+                uninterrupted,
+                pre.as_ptr(),
+                post.as_ptr(),
+                rew.as_ptr(),
+                1.0,
+            );
+            step_rule_layer(restored, pre.as_ptr(), post.as_ptr(), rew.as_ptr(), 1.0);
+
+            assert_eq!(
+                (&(*uninterrupted).rules)[0].get_state(),
+                (&(*restored).rules)[0].get_state(),
+                "ELIGENT checkpoint lost sum_weights and diverged"
+            );
+            assert_eq!((&(*uninterrupted).rules)[0].get_state().len(), 4);
+            destroy_rule_layer(uninterrupted);
+            destroy_rule_layer(restored);
+        }
+    }
+
+    #[test]
+    fn eligent_and_bcm_migrate_legacy_v1_checkpoints_and_reject_mismatched_widths() {
+        let pack_v1 = |records: &[(u32, &[f32])]| -> Vec<u8> {
+            let mut out = Vec::new();
+            out.extend_from_slice(b"SCAL");
+            out.extend_from_slice(&1_u32.to_le_bytes());
+            out.extend_from_slice(&(records.len() as u32).to_le_bytes());
+            for &(rule_id, vals) in records {
+                out.extend_from_slice(&rule_id.to_le_bytes());
+                out.extend_from_slice(&(vals.len() as u32).to_le_bytes());
+                for &v in vals {
+                    out.extend_from_slice(&v.to_le_bytes());
+                }
+            }
+            out
+        };
+
+        // 1. Legacy v1 ELIGENT (3 floats/record, 52 bytes for 2 synapses) migrates cleanly
+        //    with deterministic sum_weights = max(weight, 0.0) and re-encodes as v2 (60 bytes).
+        unsafe {
+            let layer = create_rule_layer(2, 0, 0.5, 0.1, 1.0);
+            assert!(!layer.is_null());
+            (&mut (*layer).rules)[0].set_state(&[0.9, 1.2, 0.4, 0.99]);
+            let v1_bytes = pack_v1(&[(0, &[0.35, 1.05, 0.2]), (0, &[0.65, 0.95, 0.1])]);
+            assert_eq!(v1_bytes.len(), 52);
+            assert!(set_rule_layer_state_mem_checked(
+                layer,
+                v1_bytes.as_ptr(),
+                v1_bytes.len()
+            ));
+            assert_eq!(
+                (&(*layer).rules)[0].get_state(),
+                vec![0.35_f32, 1.05, 0.2, 0.35]
+            );
+            assert_eq!(
+                (&(*layer).rules)[1].get_state(),
+                vec![0.65_f32, 0.95, 0.1, 0.65]
+            );
+            assert_eq!(get_rule_layer_state_size(layer), 60);
+
+            // Corrupt version header to v2 while keeping legacy 3-float width: must fail atomically.
+            let mut bad_v2 = v1_bytes.clone();
+            bad_v2[4..8].copy_from_slice(&2_u32.to_le_bytes());
+            assert!(!set_rule_layer_state_mem_checked(
+                layer,
+                bad_v2.as_ptr(),
+                bad_v2.len()
+            ));
+            assert_eq!(
+                (&(*layer).rules)[0].get_state(),
+                vec![0.35_f32, 1.05, 0.2, 0.35]
+            );
+            destroy_rule_layer(layer);
+        }
+
+        // 2. Legacy v1 BCM (2 floats/record, 44 bytes for 2 synapses) migrates cleanly
+        //    with deterministic activity_avg = 0.0 (clearing any prior live activity_avg).
+        unsafe {
+            let layer = create_rule_layer(2, 3, 0.5, 0.05, 5.0);
+            assert!(!layer.is_null());
+            (&mut (*layer).rules)[0].set_state(&[0.8, 0.7, 0.9]);
+            let v1_bytes = pack_v1(&[(3, &[0.37, 0.52]), (3, &[0.61, 0.48])]);
+            assert_eq!(v1_bytes.len(), 44);
+            assert!(set_rule_layer_state_mem_checked(
+                layer,
+                v1_bytes.as_ptr(),
+                v1_bytes.len()
+            ));
+            assert_eq!((&(*layer).rules)[0].get_state(), vec![0.37_f32, 0.52, 0.0]);
+            assert_eq!((&(*layer).rules)[1].get_state(), vec![0.61_f32, 0.48, 0.0]);
+            assert_eq!(get_rule_layer_state_size(layer), 52);
+
+            // v2 header with legacy 2-float width must fail atomically.
+            let mut bad_v2 = v1_bytes.clone();
+            bad_v2[4..8].copy_from_slice(&2_u32.to_le_bytes());
+            assert!(!set_rule_layer_state_mem_checked(
+                layer,
+                bad_v2.as_ptr(),
+                bad_v2.len()
+            ));
+            assert_eq!((&(*layer).rules)[0].get_state(), vec![0.37_f32, 0.52, 0.0]);
+            destroy_rule_layer(layer);
+        }
     }
 }

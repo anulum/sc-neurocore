@@ -107,25 +107,24 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         threshold += eta_intrinsic * (current_rate - target_rate) * dt;
 
         if (is_pre) { elig += 1.0; }
-        elig *= exp(-dt / tau_e);
+        elig = clamp(elig * exp(-dt / tau_e), -100.0, 100.0);
 
         let delta = elig * reward;
-        w += delta;
-        sum_w += delta;
+        let raw_w = max(w + delta, 0.0);
+        let effective_delta = raw_w - w;
+        w = raw_w;
+        sum_w = max(sum_w + effective_delta, w);
 
-        // Exact hardware mapping bounded constraints normalization
-        // NOTE: This implements Local Synaptic Exhaustion (LSE) boundary logic
-        // natively exactly matching the Rust CPU baseline implementation, operating
-        // deliberately distinct from Torch tensor-wide normalizers!
-        if (sum_w > 0.0) {
-            let scale = params.param_d / sum_w; // using target_sum_weights explicitly!
+        // Enforce ceiling synaptic exhaustion matching the Rust CPU and Torch rules.
+        if (params.param_d > 0.0 && sum_w > params.param_d) {
+            let scale = params.param_d / sum_w;
             w *= scale;
             sum_w = params.param_d;
         }
 
         weights[index] = clamp(w, 0.0, 1.0);
         param_extra3[index] = threshold;
-        param_extra[index] = clamp(elig, -100.0, 100.0);
+        param_extra[index] = elig;
         param_extra2[index] = sum_w;
     }
     // STDP Rule (1)
@@ -161,7 +160,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         if (is_post) { elig += params.a_plus * pre_t; }
         if (is_pre) { elig -= params.a_minus * post_t; }
 
-        elig *= exp(-dt / tau_e);
+        elig = clamp(elig * exp(-dt / tau_e), -100.0, 100.0);
         w += elig * reward;
 
         if (is_pre) { pre_t += 1.0; }

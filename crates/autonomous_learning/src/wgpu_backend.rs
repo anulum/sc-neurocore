@@ -40,7 +40,7 @@ pub struct WgpuRuleLayer {
     device: std::sync::Arc<wgpu::Device>,
     queue: std::sync::Arc<wgpu::Queue>,
     compute_pipeline: wgpu::ComputePipeline,
-    bind_group_layout: wgpu::BindGroupLayout,
+    bind_group: wgpu::BindGroup,
 
     weights_buf: wgpu::Buffer,
     pre_trace_buf: wgpu::Buffer,
@@ -63,6 +63,7 @@ pub struct WgpuRuleLayer {
     pub param_d: f32,
     seed_offset: u32,
     step_counter: u32,
+    rewards_nonzero: bool,
 }
 
 impl WgpuRuleLayer {
@@ -282,41 +283,98 @@ impl WgpuRuleLayer {
             })
         };
 
-        // Initialize state arrays accurately out of box
+        // Initialise per-rule state arrays to match CPU and Torch constructors.
         let zeros = vec![0.0f32; count];
-        let mut param_extra2_init = vec![0.0f32; count];
-
-        // Setup BCM theta_m (Starts at 0.5 default) and ELIGENT sum_weights (Starts at 1.0)
         let param_extra2_val = if rule_type == 0 {
-            1.0f32
+            initial_weight
         } else if rule_type == 3 {
             0.5f32
         } else {
             0.0f32
         };
-        param_extra2_init.fill(param_extra2_val);
+        let param_extra2_init = vec![param_extra2_val; count];
+        let param_extra3_val = if rule_type == 0 { 1.0f32 } else { 0.0f32 };
+        let param_extra3_init = vec![param_extra3_val; count];
+
+        let weights_buf = create_storage_buf(&device, &vec![initial_weight; count]);
+        let pre_trace_buf = create_storage_buf(&device, &zeros);
+        let post_trace_buf = create_storage_buf(&device, &zeros);
+        let pre_probs_buf = create_storage_buf(&device, &zeros);
+        let post_probs_buf = create_storage_buf(&device, &zeros);
+        let param_extra_buf = create_storage_buf(&device, &zeros);
+        let param_extra2_buf = create_storage_buf(&device, &param_extra2_init);
+        let param_extra3_buf = create_storage_buf(&device, &param_extra3_init);
+        let rewards_buf = create_storage_buf(&device, &zeros);
+        let params_buf = device.create_buffer(&wgpu::BufferDescriptor {
+            label: None,
+            size: std::mem::size_of::<WgpuRuleParams>() as u64,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+
+        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("Cached Plasticity BindGroup"),
+            layout: &bind_group_layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: weights_buf.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: pre_trace_buf.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: post_trace_buf.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: pre_probs_buf.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 4,
+                    resource: post_probs_buf.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 5,
+                    resource: param_extra_buf.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 6,
+                    resource: param_extra2_buf.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 7,
+                    resource: param_extra3_buf.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 8,
+                    resource: rewards_buf.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 9,
+                    resource: params_buf.as_entire_binding(),
+                },
+            ],
+        });
 
         Some(Self {
-            weights_buf: create_storage_buf(&device, &vec![initial_weight; count]),
-            pre_trace_buf: create_storage_buf(&device, &zeros),
-            post_trace_buf: create_storage_buf(&device, &zeros),
-            pre_probs_buf: create_storage_buf(&device, &zeros),
-            post_probs_buf: create_storage_buf(&device, &zeros),
-            param_extra_buf: create_storage_buf(&device, &zeros),
-            param_extra2_buf: create_storage_buf(&device, &param_extra2_init),
-            param_extra3_buf: create_storage_buf(&device, &zeros),
-            rewards_buf: create_storage_buf(&device, &zeros),
-            params_buf: device.create_buffer(&wgpu::BufferDescriptor {
-                label: None,
-                size: std::mem::size_of::<WgpuRuleParams>() as u64,
-                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-                mapped_at_creation: false,
-            }),
+            weights_buf,
+            pre_trace_buf,
+            post_trace_buf,
+            pre_probs_buf,
+            post_probs_buf,
+            param_extra_buf,
+            param_extra2_buf,
+            param_extra3_buf,
+            rewards_buf,
+            params_buf,
 
             device,
             queue,
             compute_pipeline,
-            bind_group_layout,
+            bind_group,
             count: count as u32,
             rule_type,
             a_plus,
@@ -327,6 +385,7 @@ impl WgpuRuleLayer {
             param_d,
             seed_offset: 42,
             step_counter: 0,
+            rewards_nonzero: false,
         })
     }
 
@@ -336,14 +395,34 @@ impl WgpuRuleLayer {
     }
 
     pub fn step(&mut self, pre_probs: &[f32], post_probs: &[f32], rewards: &[f32], dt: f32) {
+        let count = self.count as usize;
+        let invalid_prob = |value: &f32| !value.is_finite() || !(0.0..=1.0).contains(value);
+        if !dt.is_finite()
+            || dt <= 0.0
+            || pre_probs.len() != count
+            || post_probs.len() != count
+            || (!rewards.is_empty() && rewards.len() != count)
+            || pre_probs.iter().any(invalid_prob)
+            || post_probs.iter().any(invalid_prob)
+            || rewards.iter().any(|reward| !reward.is_finite())
+        {
+            return;
+        }
         self.queue
             .write_buffer(&self.pre_probs_buf, 0, bytemuck::cast_slice(pre_probs));
         self.queue
             .write_buffer(&self.post_probs_buf, 0, bytemuck::cast_slice(post_probs));
-        if !rewards.is_empty() {
+        let clear_rewards = if !rewards.is_empty() {
             self.queue
                 .write_buffer(&self.rewards_buf, 0, bytemuck::cast_slice(rewards));
-        }
+            self.rewards_nonzero = true;
+            false
+        } else if self.rewards_nonzero {
+            self.rewards_nonzero = false;
+            true
+        } else {
+            false
+        };
 
         let params = WgpuRuleParams {
             rule_type: self.rule_type,
@@ -364,63 +443,19 @@ impl WgpuRuleLayer {
         self.queue
             .write_buffer(&self.params_buf, 0, bytemuck::bytes_of(&params));
 
-        let bind_group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("Runtime BindGroup"),
-            layout: &self.bind_group_layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: self.weights_buf.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: self.pre_trace_buf.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: self.post_trace_buf.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 3,
-                    resource: self.pre_probs_buf.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 4,
-                    resource: self.post_probs_buf.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 5,
-                    resource: self.param_extra_buf.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 6,
-                    resource: self.param_extra2_buf.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 7,
-                    resource: self.param_extra3_buf.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 8,
-                    resource: self.rewards_buf.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 9,
-                    resource: self.params_buf.as_entire_binding(),
-                },
-            ],
-        });
-
         let mut encoder = self
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
+        if clear_rewards {
+            encoder.clear_buffer(&self.rewards_buf, 0, None);
+        }
         {
             let mut cpass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
                 label: None,
                 timestamp_writes: None,
             });
             cpass.set_pipeline(&self.compute_pipeline);
-            cpass.set_bind_group(0, &bind_group, &[]);
+            cpass.set_bind_group(0, &self.bind_group, &[]);
             let mut workgroups_x = (self.count as f32 / 256.0).ceil() as u32;
             let mut workgroups_y = 1;
             if workgroups_x > 65535 {
@@ -438,12 +473,11 @@ impl WgpuRuleLayer {
 
     /// Zero the plasticity traces without changing the learned weights.
     ///
-    /// Mirrors the `PlasticityRule::reset` contract used by the CPU backend:
-    /// pre/post traces, eligibility (param_extra) and threshold (param_extra3)
-    /// are cleared; the rule-dependent accumulator (param_extra2 = BCM θ_m
-    /// or ELIGENT sum_weights) is re-initialised to the same value used at
-    /// construction (0.5 for BCM, 1.0 for ELIGENT, 0.0 otherwise); the
-    /// weights buffer is untouched.
+    /// Mirrors the `PlasticityRule::reset` contract used by the CPU and Torch
+    /// backends: pre/post traces, eligibility or BCM activity average
+    /// (`param_extra`), and stale rewards are cleared; BCM resets `theta_m`
+    /// (`param_extra2`) to `0.5`; ELIGENT retains its learned `weight`,
+    /// `sum_weights` (`param_extra2`), and adaptive `threshold` (`param_extra3`).
     pub fn reset(&mut self) {
         let count = self.count as usize;
         let zeros = vec![0.0f32; count];
@@ -454,18 +488,19 @@ impl WgpuRuleLayer {
         self.queue
             .write_buffer(&self.param_extra_buf, 0, bytemuck::cast_slice(&zeros));
         self.queue
-            .write_buffer(&self.param_extra3_buf, 0, bytemuck::cast_slice(&zeros));
+            .write_buffer(&self.rewards_buf, 0, bytemuck::cast_slice(&zeros));
+        self.rewards_nonzero = false;
 
-        let param_extra2_val = if self.rule_type == 0 {
-            1.0f32
-        } else if self.rule_type == 3 {
-            0.5f32
-        } else {
-            0.0f32
-        };
-        let extra2 = vec![param_extra2_val; count];
-        self.queue
-            .write_buffer(&self.param_extra2_buf, 0, bytemuck::cast_slice(&extra2));
+        if self.rule_type == 3 {
+            let extra2 = vec![0.5f32; count];
+            self.queue
+                .write_buffer(&self.param_extra2_buf, 0, bytemuck::cast_slice(&extra2));
+        } else if self.rule_type != 0 {
+            self.queue
+                .write_buffer(&self.param_extra2_buf, 0, bytemuck::cast_slice(&zeros));
+            self.queue
+                .write_buffer(&self.param_extra3_buf, 0, bytemuck::cast_slice(&zeros));
+        }
 
         let _ = self.device.poll(wgpu::PollType::wait_indefinitely());
     }
@@ -481,6 +516,10 @@ impl WgpuRuleLayer {
         }
         self.queue
             .write_buffer(&self.weights_buf, 0, bytemuck::cast_slice(weights));
+        if self.rule_type == 0 {
+            self.queue
+                .write_buffer(&self.param_extra2_buf, 0, bytemuck::cast_slice(weights));
+        }
         let _ = self.device.poll(wgpu::PollType::wait_indefinitely());
         true
     }
@@ -613,5 +652,103 @@ mod tests {
     fn rejects_invalid_configuration_before_requesting_an_adapter() {
         assert!(WgpuRuleLayer::new(1, 4, 0.5, 0.01, 0.005, 20.0, 20.0, 20.0, 1.0).is_none());
         assert!(WgpuRuleLayer::new(1, 1, f32::NAN, 0.01, 0.005, 20.0, 20.0, 20.0, 1.0).is_none());
+    }
+
+    #[test]
+    #[ignore = "requires explicit software Vulkan adapter execution"]
+    fn wgpu_eligent_matches_cpu_and_responds_to_reward_sign() {
+        software_context();
+        let count = 4;
+        let mut gpu = WgpuRuleLayer::new(count, 0, 0.5, 0.1, 0.001, 20.0, 20.0, 1.0, 1.0).unwrap();
+        let mut cpu: Vec<crate::EligentRule> = (0..count)
+            .map(|_| crate::EligentRule {
+                threshold: 1.0,
+                target_rate: 0.1,
+                eta_intrinsic: 0.001,
+                eligibility_trace: 0.0,
+                tau_e: 1.0,
+                weight: 0.5,
+                sum_weights: 0.5,
+                target_sum_weights: 1.0,
+            })
+            .collect();
+
+        // Step 1: zero reward with spikes must keep weights at 0.5 on both CPU and GPU.
+        let pre = [1.0_f32, 1.0, 1.0, 0.0];
+        let post = [0.0_f32, 1.0, 0.0, 1.0];
+        let zero_r = [0.0_f32; 4];
+        gpu.step(&pre, &post, &zero_r, 1.0);
+        for i in 0..count {
+            use crate::PlasticityRule;
+            cpu[i].step(pre[i] >= 1.0, post[i] >= 1.0, zero_r[i], 1.0);
+        }
+        let w_gpu_1 = gpu.get_weights().unwrap();
+        for i in 0..count {
+            assert!(
+                (w_gpu_1[i] - 0.5).abs() < 1e-6,
+                "GPU ELIGENT weight[{i}] moved under zero reward: {}",
+                w_gpu_1[i]
+            );
+            assert!((w_gpu_1[i] - cpu[i].weight).abs() < 1e-5);
+        }
+
+        // Step 2: positive, small positive, negative, and unspiked rewards.
+        let rewards = [0.5_f32, 0.1, -0.5, 0.5];
+        gpu.step(&pre, &post, &rewards, 1.0);
+        for i in 0..count {
+            use crate::PlasticityRule;
+            cpu[i].step(pre[i] >= 1.0, post[i] >= 1.0, rewards[i], 1.0);
+        }
+        let w_gpu_2 = gpu.get_weights().unwrap();
+        assert!(w_gpu_2[0] > w_gpu_2[1] && w_gpu_2[1] > 0.5 && w_gpu_2[2] < 0.5);
+        for i in 0..count {
+            assert!(
+                (w_gpu_2[i] - cpu[i].weight).abs() < 1e-5,
+                "CPU/GPU ELIGENT parity mismatch at {i}: gpu={} cpu={}",
+                w_gpu_2[i],
+                cpu[i].weight
+            );
+        }
+
+        // Step 3: hit ceiling then recover below 1.0 under negative reward.
+        let boost = [3.0_f32, 0.0, 0.0, 0.0];
+        let depress = [-0.5_f32, 0.0, 0.0, 0.0];
+        gpu.step(&pre, &post, &boost, 1.0);
+        gpu.step(&pre, &post, &depress, 1.0);
+        for i in 0..count {
+            use crate::PlasticityRule;
+            cpu[i].step(pre[i] >= 1.0, post[i] >= 1.0, boost[i], 1.0);
+            cpu[i].step(pre[i] >= 1.0, post[i] >= 1.0, depress[i], 1.0);
+        }
+        let w_gpu_3 = gpu.get_weights().unwrap();
+        assert!(w_gpu_3[0] < 0.95);
+        for i in 0..count {
+            assert!((w_gpu_3[i] - cpu[i].weight).abs() < 1e-5);
+        }
+    }
+
+    #[test]
+    #[ignore = "requires explicit software Vulkan adapter execution"]
+    fn wgpu_empty_rewards_do_not_replay_stale_buffer() {
+        software_context();
+        let count = 8;
+        let mut gpu = WgpuRuleLayer::new(count, 2, 0.5, 0.1, 0.05, 20.0, 20.0, 20.0, 1.0).unwrap();
+        let ones = vec![1.0_f32; count];
+        let zeros = vec![0.0_f32; count];
+        let pos_rewards = vec![0.5_f32; count];
+
+        // Build eligibility (pre then post) and apply positive reward on step 2.
+        gpu.step(&ones, &zeros, &zeros, 1.0);
+        gpu.step(&zeros, &ones, &pos_rewards, 1.0);
+        let after_reward = gpu.get_weights().unwrap();
+        assert!(after_reward[0] > 0.5);
+
+        // Step 3 passes EMPTY rewards (&[]): stale 0.5 reward buffer must NOT replay.
+        gpu.step(&zeros, &zeros, &[], 1.0);
+        let after_empty = gpu.get_weights().unwrap();
+        assert_eq!(
+            after_empty, after_reward,
+            "Empty rewards slice replayed stale GPU rewards_buf"
+        );
     }
 }
