@@ -10,11 +10,13 @@
 
 from __future__ import annotations
 
+import base64
 from collections.abc import Callable
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel
+from starlette.concurrency import run_in_threadpool
 
 from sc_neurocore.refusals import AuthoredRefusal
 from sc_neurocore.studio.api.common import _safe
@@ -38,7 +40,7 @@ from sc_neurocore.studio.equation_ir_schema import (
 from sc_neurocore.studio.model_catalogue import get_model_detail
 from sc_neurocore.studio.model_compile_configuration import resolve_model_compile_configuration
 from sc_neurocore.studio.model_cosim import refuse_cosim_request
-from sc_neurocore.studio.nir_compile import compile_nir_file_bytes
+from sc_neurocore.studio.nir_compile import validate_nir_upload
 from sc_neurocore.studio.platform.compile_process import (
     COMPILE_PROCESS_TASK,
     compile_equation_payload,
@@ -48,6 +50,7 @@ from sc_neurocore.studio.platform.equation_ir_process import (
 )
 from sc_neurocore.studio.platform.model_compile_process import MODEL_COMPILE_PROCESS_TASK
 from sc_neurocore.studio.platform.model_cosim_process import MODEL_COSIM_PROCESS_TASK
+from sc_neurocore.studio.platform.nir_compile_process import NIR_COMPILE_PROCESS_TASK
 
 
 def refuse_before_admission(payload: dict[str, Any]) -> None:
@@ -186,7 +189,7 @@ def build_compiler_router(context: StudioApiContext) -> APIRouter:
     router = APIRouter()
     _add_equation_compile_route(router, context)
     _add_model_routes(router, context)
-    _add_nir_route(router)
+    _add_nir_route(router, context)
     _add_equation_ir_routes(router, context)
     return router
 
@@ -245,8 +248,8 @@ def _add_model_routes(router: APIRouter, context: StudioApiContext) -> None:
         )
 
 
-def _add_nir_route(router: APIRouter) -> None:
-    """Register ``POST /api/nir/compile`` for an uploaded NIR graph."""
+def _add_nir_route(router: APIRouter, context: StudioApiContext) -> None:
+    """Register ``POST /api/nir/compile`` with pre-admission checks and isolated execution."""
 
     @router.post("/api/nir/compile")
     async def api_nir_compile(
@@ -255,9 +258,23 @@ def _add_nir_route(router: APIRouter) -> None:
         source_kind: str = Query("lfsr"),
     ) -> Any:
         data = await request.body()
-        kind = source_kind if source_kind in ("lfsr", "sobol") else "lfsr"
-        return _safe(
-            lambda: compile_nir_file_bytes(data, module_name=module_name, source_kind=kind)
+        try:
+            kind = validate_nir_upload(data, module_name=module_name, source_kind=source_kind)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+        payload: dict[str, Any] = {
+            "module_name": module_name,
+            "nir_bytes_b64": base64.b64encode(data).decode("ascii"),
+            "source_kind": kind,
+        }
+        return await run_in_threadpool(
+            _safe,
+            lambda: context.run_studio_process_job_sync(
+                kind="compiler",
+                owner="studio-nir-compiler",
+                task_path=NIR_COMPILE_PROCESS_TASK,
+                payload=payload,
+            ),
         )
 
 

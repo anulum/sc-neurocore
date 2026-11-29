@@ -50019,6 +50019,9 @@ Build the simulation and analysis router over shared Studio runtime state.
 
 ## Module `studio.api.synthesis`
 
+### Function `clear_tools_status_cache()`
+Invalidate the cached EDA tool-availability snapshot.
+
 ### Function `build_synthesis_router(context)`
 Build the synthesis and place-and-route router over shared Studio runtime state.
 
@@ -54110,6 +54113,29 @@ GraphExecutionFailure
 
 ## Module `studio.nir_compile`
 
+### Function `validate_nir_upload(data, *, module_name, source_kind)`
+Validate raw NIR upload bytes, module identifier and stochastic source kind.
+
+Parameters
+----------
+data : bytes
+    Uploaded ``.nir`` HDF5 bytes.
+module_name : str, optional
+    Target Verilog top-module identifier.
+source_kind : str, optional
+    Stochastic bitstream source kind (``"lfsr"`` or ``"sobol"``).
+
+Returns
+-------
+Literal&#91;"lfsr", "sobol"&#93;
+    Validated stochastic source kind.
+
+Raises
+------
+ValueError
+    If the payload is empty, exceeds :data:`MAX_NIR_UPLOAD_BYTES`, lacks the
+    HDF5 signature, or carries an invalid ``module_name`` or ``source_kind``.
+
 ### Function `compile_nir_graph(graph, *, module_name, dt, data_width, fraction, source_kind, target)`
 Lower a parsed NIR graph to synthesisable Verilog and return the artefacts.
 
@@ -56760,6 +56786,25 @@ Resolve and compile one catalogue model through its canonical schema.
 
 ### Function `run_model_cosim_process_task(context, payload)`
 Resolve one selected model and emit real external-tool parity evidence.
+
+---
+
+## Module `studio.platform.nir_compile_process`
+
+### Function `run_nir_compile_process_task(context, payload)`
+Decode and compile one uploaded NIR graph inside a bounded worker subprocess.
+
+Parameters
+----------
+context : StudioJobContext
+    Active isolated Studio worker context for artefact publication.
+payload : Mapping&#91;str, object&#93;
+    Job payload containing ``nir_bytes_b64``, ``module_name`` and ``source_kind``.
+
+Returns
+-------
+dict&#91;str, object&#93;
+    Compiled Verilog artefact mapping matching :func:`compile_nir_file_bytes`.
 
 ---
 

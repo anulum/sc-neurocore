@@ -14,6 +14,16 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Security
 
+- Isolated Studio NIR compilation and bounded synthesis endpoints:
+  `POST /api/nir/compile` now pre-validates non-empty uploads up to 10 MiB,
+  the HDF5 magic header, strict Verilog `module_name` identifiers and
+  explicit `source_kind` (`lfsr` or `sobol`), then offloads HDF5 parsing and
+  lowering off the asyncio event loop into a bounded isolated Studio process
+  worker (`sc_neurocore.studio.platform.nir_compile_process`);
+  `GET /api/synth/tools-status` caches EDA probe subprocesses for 30 seconds
+  per `PATH` with defensive copies; and `POST /api/synth/estimate` rejects
+  boolean counts, values above 10,000,000 and unrecognised synthesis targets.
+
 - Hardened SVG vector export, commercial licence validation and MDL
   serialisation: `traces_to_svg` now XML-escapes state variable and model
   names and validates integer dimensions, finite values and matching series

@@ -10,6 +10,10 @@
 
 from __future__ import annotations
 
+import copy
+import os
+import threading
+import time
 from typing import Any
 
 from fastapi import APIRouter, HTTPException
@@ -28,6 +32,38 @@ from sc_neurocore.studio.synthesis import (
     estimate_resources,
     supported_targets,
 )
+
+
+_TOOLS_STATUS_CACHE_TTL_SECONDS = 30.0
+_MAX_ESTIMATE_IR_OPS = 10_000_000
+_TOOLS_STATUS_LOCK = threading.Lock()
+_TOOLS_STATUS_CACHE: tuple[float, str, dict[str, Any]] | None = None
+
+
+def clear_tools_status_cache() -> None:
+    """Invalidate the cached EDA tool-availability snapshot."""
+    global _TOOLS_STATUS_CACHE
+    with _TOOLS_STATUS_LOCK:
+        _TOOLS_STATUS_CACHE = None
+
+
+def _cached_tools_status() -> dict[str, Any]:
+    """Return a defensive copy of tool detection results cached for a short TTL."""
+    global _TOOLS_STATUS_CACHE
+    path_env = os.environ.get("PATH", "")
+    now = time.monotonic()
+    with _TOOLS_STATUS_LOCK:
+        cached = _TOOLS_STATUS_CACHE
+        if (
+            cached is not None
+            and cached[1] == path_env
+            and (now - cached[0]) < _TOOLS_STATUS_CACHE_TTL_SECONDS
+        ):
+            return copy.deepcopy(cached[2])
+    fresh = check_tools()
+    with _TOOLS_STATUS_LOCK:
+        _TOOLS_STATUS_CACHE = (time.monotonic(), path_env, copy.deepcopy(fresh))
+    return copy.deepcopy(fresh)
 
 
 def _validate_synthesis_verilog(verilog: Any) -> str:
@@ -57,7 +93,7 @@ def build_synthesis_router(context: StudioApiContext) -> APIRouter:
 
     @router.get("/api/synth/tools-status")
     def api_synth_tools() -> Any:
-        return check_tools()
+        return _cached_tools_status()
 
     @router.post("/api/synth/run")
     def api_synth_run(data: dict[str, Any]) -> Any:
@@ -119,12 +155,12 @@ def build_synthesis_router(context: StudioApiContext) -> APIRouter:
     @router.post("/api/synth/estimate")
     def api_synth_estimate(data: dict[str, Any]) -> Any:
         raw_ir_op_count = data.get("ir_op_count", 0)
-        target = data.get("target", "ice40")
-        if not isinstance(raw_ir_op_count, int):
+        target = _validate_synthesis_target(data.get("target", "ice40"))
+        if type(raw_ir_op_count) is not int:
             raise HTTPException(422, "ir_op_count must be an integer >= 1")
         ir_op_count = raw_ir_op_count
-        if ir_op_count < 1:
-            raise HTTPException(422, "ir_op_count must be >= 1")
+        if ir_op_count < 1 or ir_op_count > _MAX_ESTIMATE_IR_OPS:
+            raise HTTPException(422, f"ir_op_count must be between 1 and {_MAX_ESTIMATE_IR_OPS}")
         return _safe(lambda: estimate_resources(ir_op_count, target))
 
     @router.post("/api/synth/pnr")

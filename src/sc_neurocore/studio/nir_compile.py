@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# © Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Sotek. All rights reserved.
+# © Code 2020–2026 Miroslav Sotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Studio server-side NIR -> FPGA Verilog compilation
@@ -18,11 +18,57 @@ without any hardware toolchain installed.
 from __future__ import annotations
 
 import os
+import re
 import tempfile
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 from sc_neurocore.nir_bridge import compile_network_to_fpga, from_nir, from_scnetwork
-from sc_neurocore.nir_bridge.interchange_notes import read_nir_file_version
+
+MAX_NIR_UPLOAD_BYTES = 10 * 1024 * 1024
+_HDF5_SIGNATURE = b"\x89HDF\r\n\x1a\n"
+_VALID_MODULE_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,127}$")
+_ALLOWED_SOURCE_KINDS = frozenset({"lfsr", "sobol"})
+
+
+def validate_nir_upload(
+    data: bytes,
+    *,
+    module_name: str = "sc_nir_network",
+    source_kind: str = "lfsr",
+) -> Literal["lfsr", "sobol"]:
+    """Validate raw NIR upload bytes, module identifier and stochastic source kind.
+
+    Parameters
+    ----------
+    data : bytes
+        Uploaded ``.nir`` HDF5 bytes.
+    module_name : str, optional
+        Target Verilog top-module identifier.
+    source_kind : str, optional
+        Stochastic bitstream source kind (``"lfsr"`` or ``"sobol"``).
+
+    Returns
+    -------
+    Literal["lfsr", "sobol"]
+        Validated stochastic source kind.
+
+    Raises
+    ------
+    ValueError
+        If the payload is empty, exceeds :data:`MAX_NIR_UPLOAD_BYTES`, lacks the
+        HDF5 signature, or carries an invalid ``module_name`` or ``source_kind``.
+    """
+    if not data:
+        raise ValueError("Empty NIR upload: no .nir bytes were provided.")
+    if len(data) > MAX_NIR_UPLOAD_BYTES:
+        raise ValueError(f"NIR upload exceeded maximum size limit ({MAX_NIR_UPLOAD_BYTES} bytes).")
+    if not data.startswith(_HDF5_SIGNATURE):
+        raise ValueError("Invalid NIR upload: payload does not carry an HDF5 header.")
+    if not isinstance(module_name, str) or not _VALID_MODULE_NAME_RE.match(module_name):
+        raise ValueError("Invalid module_name: expected a Verilog identifier up to 128 chars.")
+    if source_kind not in _ALLOWED_SOURCE_KINDS:
+        raise ValueError("Invalid source_kind: expected 'lfsr' or 'sobol'.")
+    return cast(Literal["lfsr", "sobol"], source_kind)
 
 
 def compile_nir_graph(
@@ -40,6 +86,10 @@ def compile_nir_graph(
     The result carries ``interchange_notes``: what importing the graph assumed
     (the timestep, the reset rule, recurrent delays) or approximated.
     """
+    if not isinstance(module_name, str) or not _VALID_MODULE_NAME_RE.match(module_name):
+        raise ValueError("Invalid module_name: expected a Verilog identifier up to 128 chars.")
+    if source_kind not in _ALLOWED_SOURCE_KINDS:
+        raise ValueError("Invalid source_kind: expected 'lfsr' or 'sobol'.")
     network = from_nir(graph, dt=dt)
     neuron_graph = from_scnetwork(network, dt=dt)
     result = compile_network_to_fpga(
@@ -71,14 +121,16 @@ def compile_nir_file_bytes(data: bytes, **options: Any) -> dict[str, Any]:
     records ``nir_version``, the NIR version the document stores (``None``
     when it stores none).
     """
-    if not data:
-        raise ValueError("Empty NIR upload: no .nir bytes were provided.")
+    module_name = options.get("module_name", "sc_nir_network")
+    source_kind = options.get("source_kind", "lfsr")
+    validate_nir_upload(data, module_name=module_name, source_kind=source_kind)
     try:
         import nir
-    except ImportError as exc:  # pragma: no cover - exercised only without the nir extra
+    except ImportError as exc:
         raise RuntimeError(
             "NIR compilation requires the 'nir' package: pip install 'sc-neurocore[nir]'"
         ) from exc
+    from sc_neurocore.nir_bridge.interchange_notes import read_nir_file_version
 
     handle, path = tempfile.mkstemp(suffix=".nir")
     os.close(handle)
