@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 from sc_neurocore.spike_codec import (
     CompressionResult,
     SpikeCodec,
@@ -108,3 +109,77 @@ class TestSpikeCodec:
         assert reconstructed.shape == (12, 2)
         assert reconstructed[:, 0].sum() == 1
         assert reconstructed[:, 1].sum() == 1
+
+    def test_varint_roundtrip_uint64_max(self) -> None:
+        """Unsigned 64-bit boundary values round-trip cleanly with exact byte length."""
+        max_u64 = (1 << 64) - 1
+        encoded = SpikeCodec._encode_varint(max_u64)
+        assert len(encoded) == 10
+        decoded, next_pos = SpikeCodec._decode_varint(encoded + b"\x2a", 0)
+        assert decoded == max_u64
+        assert next_pos == 10
+
+    @pytest.mark.parametrize(
+        ("payload", "pos", "match"),
+        [
+            (b"", 0, "out of range"),
+            (b"\x01", -1, "out of range"),
+            (b"\x01", 1, "out of range"),
+            (b"\x01", True, "non-boolean integer"),
+            (b"\x01", False, "non-boolean integer"),
+            (b"\x80", 0, "truncated"),
+            (b"\x80\x80", 0, "truncated"),
+            (b"\x80\x00", 0, "nonminimal"),
+            (b"\x80" * 9 + b"\x02", 0, "exceeds uint64"),
+            (b"\x80" * 10 + b"\x01", 0, "exceeds uint64"),
+        ],
+    )
+    def test_decode_varint_refuses_malformed_inputs(
+        self, payload: bytes, pos: int, match: str
+    ) -> None:
+        """Malformed, truncated, non-minimal, out-of-range, or overflowing varints are refused."""
+        with pytest.raises(ValueError, match=match):
+            SpikeCodec._decode_varint(payload, pos)
+
+    @pytest.mark.parametrize("bad_value", [-1, True, False, 1 << 64])
+    def test_encode_varint_refuses_invalid_values(self, bad_value: int | bool) -> None:
+        """Varint encoding refuses negative integers, booleans, and values exceeding uint64."""
+        with pytest.raises(ValueError, match="uint64"):
+            SpikeCodec._encode_varint(bad_value)
+
+    @pytest.mark.parametrize("bad_type", [3.7, "12", None])
+    def test_varint_encoders_refuse_non_integer_types(self, bad_type: object) -> None:
+        """Both varint encoders enforce operator.index instead of truncating floats or strings."""
+        from typing import Any
+        from sc_neurocore.spike_codec.isi_packet import encode_varint
+
+        untyped: Any = bad_type
+        with pytest.raises(TypeError):
+            SpikeCodec._encode_varint(untyped)
+        with pytest.raises(TypeError):
+            encode_varint(untyped)
+
+    def test_isi_encode_varint_matches_uint32_reader_and_rust_width(self) -> None:
+        """ISI packet varint encoding enforces uint32 parity with the Python and Rust readers."""
+        from sc_neurocore.spike_codec.isi_packet import _Reader, encode_varint
+
+        max_u32 = (1 << 32) - 1
+        encoded = encode_varint(max_u32)
+        assert len(encoded) == 5
+        reader = _Reader(memoryview(encoded))
+        assert reader.varint() == max_u32
+        reader.finish()
+
+        for bad_value in (-1, True, False, 1 << 32):
+            with pytest.raises(ValueError, match="uint32"):
+                encode_varint(bad_value)
+
+    @pytest.mark.parametrize("bad_precision", [True, False])
+    def test_timing_precision_refuses_booleans(self, bad_precision: bool) -> None:
+        """Boolean timing_precision values are refused instead of coerced to 0 or 1."""
+        with pytest.raises(ValueError, match="timing_precision"):
+            SpikeCodec(mode="lossy", timing_precision=bad_precision)
+        codec = SpikeCodec(mode="lossy", timing_precision=2)
+        codec.timing_precision = bad_precision
+        with pytest.raises(ValueError, match="timing_precision"):
+            codec._precision(10)

@@ -9206,7 +9206,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/codec.mojo",
           "rule": "stem_by_lines",
-          "verbatim_line_share": "12/169",
+          "verbatim_line_share": "8/169",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"

@@ -1103,6 +1103,13 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- `SpikeCodec._decode_varint` in `sc_neurocore.spike_codec.codec` now enforces
+  bounded canonical unsigned 64-bit LEB128 decoding (10-byte ceiling, EOF
+  refusal on truncated continuation bytes, non-minimal encoding refusal, and
+  non-boolean in-range offset validation); `encode_varint` in
+  `sc_neurocore.spike_codec.isi_packet` validates non-boolean uint64 inputs,
+  and `SpikeCodec` refuses boolean `timing_precision` values.
+
 - Rust fault injectors ignore non-finite or nonpositive error rates consistently,
   including Gaussian noise, so invalid sigma values cannot panic the constructor.
   Finite positive rates retain their existing seeded sampling behavior.

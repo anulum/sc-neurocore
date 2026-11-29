@@ -46872,7 +46872,14 @@ Code signed 32-bit symbols with canonical codes and MSB-first bits.
 ## Module `spike_codec.isi_packet`
 
 ### Function `encode_varint(value)`
-Encode one nonnegative integer as unsigned LEB128.
+Encode one unsigned 32-bit integer as canonical LEB128 (ISI Python/Rust parity).
+
+Raises
+------
+TypeError
+    If ``value`` is not an integer indexable via ``operator.index``.
+ValueError
+    If ``value`` is a boolean or outside ``&#91;0, 2**32 - 1&#93;``.
 
 ### Function `encode_packet(events, rows, channels, entropy)`
 Encode ordered event times in the selected ISI wire format.

@@ -19,7 +19,7 @@ from typing import Any, Protocol, cast
 
 import numpy as np
 
-from .isi_packet import decode_packet, encode_packet, encode_varint
+from .isi_packet import decode_packet, encode_packet
 from .wire_fields import uint32_field
 
 _ENGINE_PACKAGE = "sc_neurocore_engine"
@@ -124,8 +124,8 @@ class SpikeCodec:
             raise ValueError("mode must be lossless or lossy")
         if entropy not in _ENTROPY_MODES:
             raise ValueError("entropy must be auto, varint or huffman")
-        if index(timing_precision) < 1:
-            raise ValueError("timing_precision must be positive")
+        if isinstance(timing_precision, bool) or index(timing_precision) < 1:
+            raise ValueError("timing_precision must be a positive integer")
         self.mode = mode
         self.timing_precision = timing_precision
         self.entropy = entropy
@@ -139,9 +139,11 @@ class SpikeCodec:
     def _precision(self, rows: int) -> int:
         if self.mode != "lossy":
             return 1
+        if isinstance(self.timing_precision, bool):
+            raise ValueError("timing_precision must be a positive integer")
         precision = index(self.timing_precision)
         if precision < 1:
-            raise ValueError("timing_precision must be positive")
+            raise ValueError("timing_precision must be a positive integer")
         # Larger precisions have the same zero-bin geometry and need not cross FFI.
         return min(precision, rows + 1)
 
@@ -205,19 +207,53 @@ class SpikeCodec:
 
     @staticmethod
     def _encode_varint(value: int) -> bytes:
-        """Encode unsigned LEB128 for the waveform section writers."""
-        return encode_varint(value)
+        """Encode one unsigned 64-bit integer as canonical LEB128 for waveform sections.
+
+        Raises
+        ------
+        TypeError
+            If ``value`` is not an integer indexable via ``operator.index``.
+        ValueError
+            If ``value`` is a boolean or outside ``[0, 2**64 - 1]``.
+        """
+        if isinstance(value, bool):
+            raise ValueError("varint value must be a non-boolean uint64 integer")
+        raw = index(value)
+        if raw < 0 or raw > (1 << 64) - 1:
+            raise ValueError("varint value must be within uint64 range [0, 2**64 - 1]")
+        result = bytearray()
+        while raw >= 0x80:
+            result.append((raw & 0x7F) | 0x80)
+            raw >>= 7
+        result.append(raw)
+        return bytes(result)
 
     @staticmethod
     def _decode_varint(data: bytes, pos: int) -> tuple[int, int]:
-        """Decode variable-length integer, return (value, new_position)."""
+        """Decode one bounded canonical unsigned 64-bit LEB128 integer from ``data[pos:]``.
+
+        Raises
+        ------
+        ValueError
+            If ``pos`` is a boolean or out of range, the encoding is truncated,
+            non-minimal, or exceeds the 10-byte unsigned 64-bit limit.
+        """
+        if isinstance(pos, bool):
+            raise ValueError("varint position must be a non-boolean integer")
+        cursor = index(pos)
+        if cursor < 0 or cursor >= len(data):
+            raise ValueError("varint position is out of range")
         value = 0
         shift = 0
-        while pos < len(data):
-            byte = data[pos]
-            pos += 1
+        while cursor < len(data):
+            byte = data[cursor]
+            cursor += 1
+            if shift == 63 and byte > 1:
+                raise ValueError("varint exceeds uint64 range")
             value |= (byte & 0x7F) << shift
-            if not (byte & 0x80):
-                break
+            if byte < 0x80:
+                if byte == 0 and shift != 0:
+                    raise ValueError("nonminimal varint encoding")
+                return value, cursor
             shift += 7
-        return value, pos
+        raise ValueError("truncated varint encoding")

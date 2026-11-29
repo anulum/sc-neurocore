@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import struct
 from collections.abc import Iterable, Iterator
+from operator import index
 from typing import Any
 
 import numpy as np
@@ -19,13 +20,29 @@ import numpy as np
 from .entropy import HuffmanEncoder
 
 
+_UINT32_MAX = (1 << 32) - 1
+
+
 def encode_varint(value: int) -> bytes:
-    """Encode one nonnegative integer as unsigned LEB128."""
+    """Encode one unsigned 32-bit integer as canonical LEB128 (ISI Python/Rust parity).
+
+    Raises
+    ------
+    TypeError
+        If ``value`` is not an integer indexable via ``operator.index``.
+    ValueError
+        If ``value`` is a boolean or outside ``[0, 2**32 - 1]``.
+    """
+    if isinstance(value, bool):
+        raise ValueError("ISI varint value must be a non-boolean uint32 integer")
+    raw = index(value)
+    if raw < 0 or raw > _UINT32_MAX:
+        raise ValueError("ISI varint value must be within uint32 range [0, 2**32 - 1]")
     result = bytearray()
-    while value >= 0x80:
-        result.append((value & 0x7F) | 0x80)
-        value >>= 7
-    result.append(value)
+    while raw >= 0x80:
+        result.append((raw & 0x7F) | 0x80)
+        raw >>= 7
+    result.append(raw)
     return bytes(result)
 
 

@@ -2601,7 +2601,9 @@
     {
       "changed": [
         "Cargo.lock",
-        "engine/Cargo.toml"
+        "engine/Cargo.toml",
+        "src/sc_neurocore/spike_codec/codec.py",
+        "src/sc_neurocore/spike_codec/isi_packet.py"
       ],
       "currency": "outdated",
       "name": "codec_cli_backends.json"
@@ -2614,7 +2616,8 @@
         "engine/src/codecs/isi/huffman.rs",
         "engine/src/codecs/mod.rs",
         "src/sc_neurocore/spike_codec/codec.py",
-        "src/sc_neurocore/spike_codec/entropy.py"
+        "src/sc_neurocore/spike_codec/entropy.py",
+        "src/sc_neurocore/spike_codec/isi_packet.py"
       ],
       "currency": "outdated",
       "name": "delta_codec_backends.json"
@@ -2733,6 +2736,7 @@
         "src/sc_neurocore/spike_codec/catalogue_types.py",
         "src/sc_neurocore/spike_codec/codec.py",
         "src/sc_neurocore/spike_codec/entropy.py",
+        "src/sc_neurocore/spike_codec/isi_packet.py",
         "src/sc_neurocore/spike_codec/waveform_codec.py",
         "src/sc_neurocore/spike_codec/waveform_stream.py"
       ],
@@ -2742,7 +2746,9 @@
     {
       "changed": [
         "Cargo.lock",
-        "engine/Cargo.toml"
+        "engine/Cargo.toml",
+        "src/sc_neurocore/spike_codec/codec.py",
+        "src/sc_neurocore/spike_codec/isi_packet.py"
       ],
       "currency": "outdated",
       "name": "isi_codec_backends.json"
@@ -3162,6 +3168,7 @@
         "src/sc_neurocore/spike_codec/_world_model.py",
         "src/sc_neurocore/spike_codec/codec.py",
         "src/sc_neurocore/spike_codec/entropy.py",
+        "src/sc_neurocore/spike_codec/isi_packet.py",
         "src/sc_neurocore/spike_codec/predictive_codec.py"
       ],
       "currency": "outdated",
