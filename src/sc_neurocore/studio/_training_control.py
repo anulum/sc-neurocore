@@ -14,6 +14,7 @@ import threading
 from typing import Any, cast
 
 from sc_neurocore.studio._training_events import (
+    _owner_allowed,
     _training_status_from_platform_status,
 )
 from sc_neurocore.studio._training_job import TrainingJob
@@ -57,9 +58,33 @@ def _get_registered_pair(
         return _jobs.get(first_job_id), _jobs.get(second_job_id)
 
 
+def _training_job_accessible(
+    job_id: str,
+    job_manager: StudioJobService | None = None,
+    *,
+    actor: str | None = None,
+    is_admin: bool = False,
+) -> bool:
+    """Return whether ``job_id`` refers to a training job accessible to ``actor``."""
+    if job_manager is not None:
+        try:
+            record = job_manager.record(job_id)
+        except KeyError:
+            record = None
+        if record is not None:
+            return record.kind == "training" and _owner_allowed(
+                record.owner, actor=actor, is_admin=is_admin
+            )
+    job = _get_registered_job(job_id)
+    return job is not None and _owner_allowed(job.owner, actor=actor, is_admin=is_admin)
+
+
 def _start_training(
     config: dict[str, Any],
     job_manager: StudioJobService | None = None,
+    *,
+    owner: str = "studio-training",
+    request_id: str | None = None,
 ) -> dict[str, Any]:
     """Start a process-backed or legacy-thread training job.
 
@@ -68,6 +93,17 @@ def _start_training(
     job id exists, before a sandbox is allocated and before any tensor is
     built. What is submitted is the resolved configuration, so the run and the
     checkpoint cannot describe different networks.
+
+    Parameters
+    ----------
+    config : dict[str, Any]
+        Raw training request payload.
+    job_manager : StudioJobService or None, optional
+        Durable job manager for process-backed execution.
+    owner : str, optional
+        Authenticated actor identifier stamped onto the job record and proxy.
+    request_id : str or None, optional
+        Optional caller request identifier forwarded to the job ledger.
 
     Raises
     ------
@@ -85,18 +121,20 @@ def _start_training(
 
         record = job_manager.submit_process_task(
             kind="training",
-            owner="studio-training",
-            request_id=None,
+            owner=owner,
+            request_id=request_id,
             task_path=TRAINING_PROCESS_TASK,
             payload=config,
             training_config=config,
         )
         proxy = TrainingJob(config, job_id=record.job_id)
+        proxy.owner = owner
         proxy.status = "running"
         _register_job(proxy)
         return {"job_id": record.job_id, "status": "running"}
 
     job = TrainingJob(config)
+    job.owner = owner
     _register_job(job)
     job.start()
     return {"job_id": job.id, "status": "running"}
@@ -105,6 +143,9 @@ def _start_training(
 def _stop_training(
     job_id: str,
     job_manager: StudioJobService | None = None,
+    *,
+    actor: str | None = None,
+    is_admin: bool = True,
 ) -> dict[str, Any]:
     """Request cooperative stop, or report the state the run already reached.
 
@@ -114,20 +155,35 @@ def _stop_training(
     still affect. The status the job actually reached is returned instead.
     With a manager, a persisted training record remains stoppable after the
     process-local proxy is lost; a different job kind is not a training run.
+
+    Parameters
+    ----------
+    job_id : str
+        Training Monitor job identifier.
+    job_manager : StudioJobService or None, optional
+        Durable job manager owning persisted training records.
+    actor : str or None, optional
+        Requesting principal identifier checked against job ownership.
+    is_admin : bool, optional
+        Whether the caller holds administrative access. Defaults to ``True``
+        only for direct unauthenticated local Python facade callers; HTTP
+        routes always pass explicit principal roles from ``_request_access``.
     """
     job = _get_registered_job(job_id)
     if job_manager is not None:
         try:
             record = job_manager.record(job_id)
         except KeyError:
-            if job is None:
+            if job is None or not _owner_allowed(job.owner, actor=actor, is_admin=is_admin):
                 return {"error": f"Job {job_id} not found"}
         else:
-            if record.kind != "training":
+            if record.kind != "training" or not _owner_allowed(
+                record.owner, actor=actor, is_admin=is_admin
+            ):
                 return {"error": f"Job {job_id} not found"}
             if record.status == "unknown":
                 return {"job_id": job_id, "status": "unknown"}
-    elif job is None:
+    elif job is None or not _owner_allowed(job.owner, actor=actor, is_admin=is_admin):
         return {"error": f"Job {job_id} not found"}
     if job is not None:
         job.stop()
@@ -136,9 +192,11 @@ def _stop_training(
     try:
         record = job_manager.cancel(job_id)
     except KeyError:
-        if job is None:
-            return {"error": f"Job {job_id} not found"}
-        return {"job_id": job_id, "status": "stopping"}
+        return (
+            {"error": f"Job {job_id} not found"}
+            if job is None
+            else {"job_id": job_id, "status": "stopping"}
+        )
     except StudioJobRejected:
         record = job_manager.record(job_id)
         if record.kind != "training" or record.status not in TERMINAL_STATUSES | {"unknown"}:
@@ -146,16 +204,16 @@ def _stop_training(
     if record.status == "unknown":
         return {"job_id": job_id, "status": "unknown"}
     if record.status in TERMINAL_STATUSES:
-        return {
-            "job_id": job_id,
-            "status": _training_status_from_platform_status(record.status),
-        }
+        return {"job_id": job_id, "status": _training_status_from_platform_status(record.status)}
     return {"job_id": job_id, "status": "stopping"}
 
 
 def _get_training_status(
     job_id: str,
     job_manager: StudioJobService | None = None,
+    *,
+    actor: str | None = None,
+    is_admin: bool = True,
 ) -> dict[str, Any]:
     """Return path-free status for a local job or persisted platform record."""
     job = _get_registered_job(job_id)
@@ -166,13 +224,14 @@ def _get_training_status(
             except KeyError:
                 pass
             else:
-                if record.kind != "training":
+                if record.kind != "training" or not _owner_allowed(
+                    record.owner, actor=actor, is_admin=is_admin
+                ):
                     return {"error": f"Job {job_id} not found"}
                 return _status_from_platform_record(
                     record,
                     evidence_summary=build_training_evidence_summary(
-                        record,
-                        job_manager.read_artifact,
+                        record, job_manager.read_artifact
                     ),
                 )
         return {"error": f"Job {job_id} not found"}
@@ -180,36 +239,58 @@ def _get_training_status(
         try:
             record = job_manager.record(job_id)
         except KeyError:
+            if not _owner_allowed(job.owner, actor=actor, is_admin=is_admin):
+                return {"error": f"Job {job_id} not found"}
             return job._public_status()
+        if record.kind != "training" or not _owner_allowed(
+            record.owner, actor=actor, is_admin=is_admin
+        ):
+            return {"error": f"Job {job_id} not found"}
         _sync_proxy_job(job, record.status, record.error, record.result)
         return _status_with_evidence_summary(
-            job._public_status(),
-            build_training_evidence_summary(record, job_manager.read_artifact),
+            job._public_status(), build_training_evidence_summary(record, job_manager.read_artifact)
         )
+    if not _owner_allowed(job.owner, actor=actor, is_admin=is_admin):
+        return {"error": f"Job {job_id} not found"}
     return job._public_status()
 
 
-def _list_jobs(job_manager: StudioJobService | None = None) -> list[dict[str, Any]]:
+def _list_jobs(
+    job_manager: StudioJobService | None = None,
+    *,
+    actor: str | None = None,
+    is_admin: bool = True,
+) -> list[dict[str, Any]]:
     """Return durable training summaries, or the legacy local registry."""
     if job_manager is not None:
+        records = (
+            job_manager.list_records()
+            if is_admin or actor is None
+            else job_manager.list_records(actor=actor)
+        )
         return [
             {
-                "job_id": record.job_id,
-                "status": _training_status_from_platform_status(record.status),
-                "config": record.training_config,
+                "job_id": r.job_id,
+                "status": _training_status_from_platform_status(r.status),
+                "config": r.training_config,
             }
-            for record in job_manager.list_records()
-            if record.kind == "training"
+            for r in records
+            if r.kind == "training" and _owner_allowed(r.owner, actor=actor, is_admin=is_admin)
         ]
     with _jobs_lock:
         return [
-            {"job_id": job.id, "status": job.status, "config": job.config} for job in _jobs.values()
+            {"job_id": job.id, "status": job.status, "config": job.config}
+            for job in _jobs.values()
+            if _owner_allowed(job.owner, actor=actor, is_admin=is_admin)
         ]
 
 
 def _export_training_checkpoint(
     job_id: str,
     job_manager: StudioJobService | None = None,
+    *,
+    actor: str | None = None,
+    is_admin: bool = True,
 ) -> dict[str, Any]:
     """Build a checkpoint from a retained training record after proxy loss."""
     job = _get_registered_job(job_id)
@@ -220,16 +301,20 @@ def _export_training_checkpoint(
         except KeyError:
             pass
         else:
-            if record.kind != "training":
+            if record.kind != "training" or not _owner_allowed(
+                record.owner, actor=actor, is_admin=is_admin
+            ):
                 return {"error": f"Job {job_id} not found"}
-    if record is None and job is None:
+    if record is None and (
+        job is None or not _owner_allowed(job.owner, actor=actor, is_admin=is_admin)
+    ):
         return {"error": f"Job {job_id} not found"}
     config = record.training_config if record is not None else None
     if config is None and job is not None:
         config = job.config
     if config is None:
         return {"error": f"Job {job_id} has no retained training configuration"}
-    status = _get_training_status(job_id, job_manager)
+    status = _get_training_status(job_id, job_manager, actor=actor, is_admin=is_admin)
     final_metrics = status.get("final_metrics")
     evidence_summary = status.get("evidence_summary")
     weight_checkpoint = status.get("weight_checkpoint")

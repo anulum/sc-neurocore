@@ -14,6 +14,19 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Security
 
+- Studio Training Monitor routes (`/api/training/start`, `/api/training/jobs`,
+  `/api/training/status/{job_id}`, `/api/training/checkpoint/{job_id}`,
+  `/api/training/stop`, and `/api/training/stream/{job_id}`) now record the
+  authenticated requester's principal and Studio request identifier on
+  submitted training jobs instead of hardcoding `owner="studio-training"`, and
+  enforce owner-or-admin authorisation across job listing, status inspection,
+  checkpoint export, cancellation, and SSE streaming (returning HTTP 404
+  without an existence oracle when a non-admin addresses another user's job).
+  Live SSE streaming in `src/sc_neurocore/studio/_training_stream.py` and
+  `_training_events.py` also replaces shared `Queue.get()` consumption with a
+  per-subscriber bounded fan-out hub so concurrent streams receive independent
+  complete event sequences and clean up automatically on disconnect.
+
 - The adaptive-precision formal bundle no longer writes outside its
   directory. It named its Verilog, SVA, SymbiYosys and manifest files
   after the caller's module name, so a name such as `../x` wrote beside

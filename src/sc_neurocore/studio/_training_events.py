@@ -10,8 +10,13 @@
 
 from __future__ import annotations
 
+from collections import deque
+from collections.abc import Iterator
+from contextlib import contextmanager, suppress
 import json
 import math
+import queue
+import threading
 import time
 from typing import Any, cast
 
@@ -47,30 +52,31 @@ def _event_from_platform_record(
 ) -> dict[str, Any]:
     """Return an SSE event synthesized from a platform job record."""
     training_status = _training_status_from_platform_status(platform_status)
+    now = time.time()
     if training_status == "completed":
         final_metrics = (platform_result or {}).get("final_metrics")
         return {
             "data": final_metrics if isinstance(final_metrics, dict) else {},
             "event": "completed",
-            "timestamp": time.time(),
+            "timestamp": now,
         }
     if training_status == "interrupted":
         return {
             "data": {"message": public_job_error(platform_error) or "Training interrupted."},
             "event": "interrupted",
-            "timestamp": time.time(),
+            "timestamp": now,
         }
     if training_status == "failed":
         return {
             "data": {"message": public_job_error(platform_error) or "Training failed."},
             "event": "error",
-            "timestamp": time.time(),
+            "timestamp": now,
         }
     if training_status == "stopped":
         return {
             "data": {"message": public_job_error(platform_error) or "Training stopped."},
             "event": "stopped",
-            "timestamp": time.time(),
+            "timestamp": now,
         }
     return {"event": "heartbeat"}
 
@@ -103,17 +109,12 @@ def _read_live_training_events(
 ) -> tuple[list[dict[str, object]], int, str]:
     """Read complete JSONL Training Monitor events appended by a worker."""
     payload, new_offset = job_manager.read_live_artifact_bytes(
-        job_id,
-        TRAINING_EVENT_LOG_ARTIFACT_PATH,
-        offset=offset,
+        job_id, TRAINING_EVENT_LOG_ARTIFACT_PATH, offset=offset
     )
     if not payload:
         return [], new_offset, buffer
-    text = buffer + payload.decode("utf-8")
-    lines = text.splitlines(keepends=True)
-    next_buffer = ""
-    if lines and not lines[-1].endswith("\n"):
-        next_buffer = lines.pop()
+    lines = (buffer + payload.decode("utf-8")).splitlines(keepends=True)
+    next_buffer = lines.pop() if lines and not lines[-1].endswith("\n") else ""
     events: list[dict[str, object]] = []
     for line in lines:
         stripped = line.strip()
@@ -139,3 +140,68 @@ def _read_live_training_events(
                 copied["data"] = {"message": message.public_message}
             events.append(cast(dict[str, object], copied))
     return events, new_offset, next_buffer
+
+
+def _owner_allowed(owner: str, *, actor: str | None, is_admin: bool = False) -> bool:
+    """Return whether ``actor`` may access a training job owned by ``owner``.
+
+    Defaults to fail-closed (``is_admin=False``): a ``None`` actor is denied
+    unless ``is_admin=True`` is explicitly passed by an unauthenticated local
+    facade or administrator context.
+    """
+    return is_admin or (actor is not None and owner == actor)
+
+
+def _enqueue_bounded(target: queue.Queue[dict[str, Any]], item: dict[str, Any]) -> None:
+    """Push one event into a bounded queue, dropping the oldest if full."""
+    try:
+        target.put_nowait(item)
+    except queue.Full:
+        with suppress(queue.Empty):
+            target.get_nowait()
+        with suppress(queue.Full):
+            target.put_nowait(item)
+
+
+class _TrainingEventHub:
+    """Per-subscriber bounded SSE fan-out hub for one live TrainingJob."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._history: deque[dict[str, Any]] = deque(maxlen=500)
+        self.subscribers: set[queue.Queue[dict[str, Any]]] = set()
+        self._terminal_replayed = False
+
+    def publish(self, legacy: queue.Queue[dict[str, Any]], payload: dict[str, Any]) -> None:
+        """Broadcast ``payload`` to the legacy queue and every active subscriber."""
+        _enqueue_bounded(legacy, payload)
+        with self._lock:
+            self._history.append(dict(payload))
+            for sub in tuple(self.subscribers):
+                _enqueue_bounded(sub, dict(payload))
+
+    @contextmanager
+    def subscribe(self, status: str) -> Iterator[queue.Queue[dict[str, Any]]]:
+        """Yield an independent subscriber queue and remove it on exit.
+
+        Notes
+        -----
+        When ``status`` is already terminal, buffered history is replayed only
+        to the first late subscriber (``_terminal_replayed``); subsequent
+        subscribers observe the terminal state without duplicating buffered
+        epoch history.
+        """
+        sub: queue.Queue[dict[str, Any]] = queue.Queue(maxsize=500)
+        with self._lock:
+            terminal = status in ("completed", "stopped", "failed", "interrupted")
+            if not terminal or not self._terminal_replayed:
+                for item in self._history:
+                    _enqueue_bounded(sub, dict(item))
+                if terminal and self._history:
+                    self._terminal_replayed = True
+            self.subscribers.add(sub)
+        try:
+            yield sub
+        finally:
+            with self._lock:
+                self.subscribers.discard(sub)

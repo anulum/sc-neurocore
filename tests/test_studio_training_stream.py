@@ -191,7 +191,7 @@ def test_training_stream_requires_valid_bearer_under_route_policy(tmp_path: Path
     app = create_app(settings)
     manager = cast(StudioJobManager, app.state.studio_job_manager)
     record = manager.submit(
-        kind="training", owner="studio-training", request_id=None, task=lambda _context: {}
+        kind="training", owner="training-viewer", request_id=None, task=lambda _context: {}
     )
     assert manager.wait(record.job_id, timeout_seconds=5.0).status == "completed"
     client = TestClient(app, base_url="http://127.0.0.1")

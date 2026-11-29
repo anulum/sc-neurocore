@@ -16,13 +16,13 @@ import secrets
 import threading
 import time
 from collections.abc import Callable, Mapping
-from contextlib import suppress
 from typing import Any, Protocol, cast
 
 from sc_neurocore.studio._training_conversion import train_qcfs_conversion
 from sc_neurocore.studio._training_datasets import _load_mnist, _make_synthetic, _seed_everything
 from sc_neurocore.studio._training_events import (
     TRAINING_EVENT_LOG_ARTIFACT_PATH,
+    _TrainingEventHub,
     _json_event_payload,
 )
 from sc_neurocore.studio._training_evidence import seal_training_status, write_refused_evidence
@@ -140,8 +140,10 @@ class TrainingJob:
             )
         self.config = dict(self.resolved_config.to_public_dict())
         self.id = job_id or f"j{secrets.token_hex(6)}"
+        self.owner = "studio-training"
         self.status = "pending"
         self.metrics: queue.Queue[dict[str, Any]] = queue.Queue(maxsize=500)
+        self._event_hub = _TrainingEventHub()
         self._stop_event = threading.Event()
         self._cancelled = cancelled
         self._event_sink = event_sink
@@ -245,12 +247,7 @@ class TrainingJob:
             "data": data,
             "timestamp": time.time(),
         }
-        try:
-            self.metrics.put_nowait(payload)
-        except queue.Full:
-            with suppress(queue.Empty):
-                self.metrics.get_nowait()
-            self.metrics.put_nowait(payload)
+        self._event_hub.publish(self.metrics, payload)
         if self._event_sink is not None and event_type in _PERSISTED_TRAINING_EVENT_TYPES:
             self._event_sink(_json_event_payload(payload))
             self._persisted_event_count += 1

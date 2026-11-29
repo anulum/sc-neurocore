@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5349
+expected_file_count = 5352
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -21435,3 +21435,15 @@ rationale = "Document the SymbiYosys script generator and the arguments it refus
 [[file]]
 path = "tests/test_formal_evidence_module_name.py"
 rationale = "Witness the formal bundle module name and script argument contracts."
+
+[[file]]
+path = "src/sc_neurocore/studio/api/training.py"
+rationale = "Studio training routes enforcing actor-owned job records and owner-or-admin authorisation."
+
+[[file]]
+path = "tests/test_studio_training_authz_and_sse.py"
+rationale = "Owner-or-admin authorisation and non-destructive per-subscriber SSE fan-out witnesses for Studio training."
+
+[[file]]
+path = "tests/test_studio_training_stream.py"
+rationale = "Durable Training Monitor SSE stream recovery, policy authentication, and owner-scoped stream tests."

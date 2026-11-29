@@ -6,18 +6,20 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Studio training metric stream
 
-"""Tail training events through the durable manager after API proxy loss."""
+"""Tail training events through per-subscriber fan-out and durable storage."""
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import nullcontext
 import json
 import queue
 import time
-from collections.abc import Iterator
 
 from sc_neurocore.studio._training_control import _get_registered_job, _sync_proxy_job
 from sc_neurocore.studio._training_events import (
     _event_from_platform_record,
+    _owner_allowed,
     _read_live_training_events,
 )
 from sc_neurocore.studio.platform.jobs_failures import public_job_error
@@ -55,71 +57,73 @@ def _event_from_proxy(job: object) -> dict[str, object]:
 def _stream_metrics(
     job_id: str,
     job_manager: StudioJobService | None = None,
+    *,
+    actor: str | None = None,
+    is_admin: bool = True,
 ) -> Iterator[str]:
-    """Yield live and retained events until a training job reaches a terminal state.
-
-    A restarted API has no process-local proxy. Its stream reads the durable
-    record and bounded event log on every poll, so a running or unknown job does
-    not become a false disconnection after a single heartbeat. The manager's
-    workspace and artifact readers retain their existing custody checks.
-    """
+    """Yield live and retained events with per-subscriber fan-out and owner authz."""
     job = _get_registered_job(job_id)
-    if job is None and job_manager is None:
+    if job_manager is None and (
+        job is None or not _owner_allowed(job.owner, actor=actor, is_admin=is_admin)
+    ):
         yield _frame({"event": "error", "data": {"message": "Job not found"}})
         return
 
     live_event_offset = 0
     live_event_buffer = ""
     finished_polls = 0
-    while True:
-        if job_manager is not None:
-            try:
-                record = job_manager.record(job_id)
-            except KeyError:
-                record = None
-            if record is not None and record.kind != "training":
-                record = None
-            if record is None and job is None:
+    subscription = job._event_hub.subscribe(job.status) if job is not None else nullcontext(None)
+    with subscription as sub_queue:
+        while True:
+            if job_manager is not None:
+                try:
+                    record = job_manager.record(job_id)
+                except KeyError:
+                    record = None
+                if record is not None and (
+                    record.kind != "training"
+                    or not _owner_allowed(record.owner, actor=actor, is_admin=is_admin)
+                ):
+                    yield _frame({"event": "error", "data": {"message": "Job not found"}})
+                    return
+                if record is None and (
+                    job is None or not _owner_allowed(job.owner, actor=actor, is_admin=is_admin)
+                ):
+                    yield _frame({"event": "error", "data": {"message": "Job not found"}})
+                    return
+                if record is not None:
+                    if job is not None:
+                        _sync_proxy_job(job, record.status, record.error, record.result)
+                    live_events, live_event_offset, live_event_buffer = _read_live_training_events(
+                        job_manager, job_id, offset=live_event_offset, buffer=live_event_buffer
+                    )
+                    for event in live_events:
+                        yield _frame(event)
+                        if event.get("event") in ("completed", "stopped", "error"):
+                            return
+                    if record.status in TERMINAL_STATUSES:
+                        yield _frame(
+                            _event_from_platform_record(record.status, record.error, record.result)
+                        )
+                        return
+                    if job is None:
+                        yield _frame({"event": "heartbeat"})
+                        time.sleep(1.0)
+                        continue
+            if job is None or sub_queue is None:
                 yield _frame({"event": "error", "data": {"message": "Job not found"}})
                 return
-            if record is not None:
-                if job is not None:
-                    _sync_proxy_job(job, record.status, record.error, record.result)
-                live_events, live_event_offset, live_event_buffer = _read_live_training_events(
-                    job_manager,
-                    job_id,
-                    offset=live_event_offset,
-                    buffer=live_event_buffer,
-                )
-                for event in live_events:
-                    yield _frame(event)
-                    if event.get("event") in ("completed", "stopped", "error"):
-                        return
-                if record.status in TERMINAL_STATUSES:
-                    yield _frame(
-                        _event_from_platform_record(record.status, record.error, record.result)
-                    )
+            try:
+                event = sub_queue.get(timeout=1.0)
+                yield _frame(event)
+                if event["event"] in ("completed", "stopped", "error"):
                     return
-                if job is None:
-                    yield _frame({"event": "heartbeat"})
-                    time.sleep(1.0)
-                    continue
-        if job is None:
-            yield _frame({"event": "error", "data": {"message": "Job not found"}})
-            return
-        try:
-            event = job.metrics.get(timeout=1.0)
-            yield _frame(event)
-            if event["event"] in ("completed", "stopped", "error"):
-                return
-        except queue.Empty:
-            if job.status in ("completed", "stopped", "failed", "interrupted"):
-                # Wait for the durable record: a proxy can finish before it seals,
-                # leaving the browser running if this stream ends silently.
-                finished_polls += 1
-                if job_manager is not None and finished_polls <= PROXY_TERMINAL_GRACE_POLLS:
-                    continue
-                if job_manager is not None:
-                    yield _frame(_event_from_proxy(job))
-                return
-            yield _frame({"event": "heartbeat"})
+            except queue.Empty:
+                if job.status in ("completed", "stopped", "failed", "interrupted"):
+                    finished_polls += 1
+                    if job_manager is not None and finished_polls <= PROXY_TERMINAL_GRACE_POLLS:
+                        continue
+                    if job_manager is not None:
+                        yield _frame(_event_from_proxy(job))
+                    return
+                yield _frame({"event": "heartbeat"})
