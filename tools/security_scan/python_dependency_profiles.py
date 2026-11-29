@@ -27,6 +27,7 @@ REQUIRED_PROFILES = tuple(
         "ci-dev",
         "ci-mpi",
         "ci-optics",
+        "ci-quantum",
         "ci-torch-cpu",
         "docs",
         "fuzz",

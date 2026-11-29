@@ -120,6 +120,16 @@ EXPECTED_ROWS = (
             ".github/workflows/ci.yml",
         ),
     ),
+    DependencyRow(
+        import_name="qiskit",
+        distribution="qiskit",
+        declared_extra="quantum",
+        test_paths=(
+            "src/sc_neurocore/quantum/hardware_bridge.py",
+            "requirements/ci-quantum.txt",
+            ".github/workflows/ci.yml",
+        ),
+    ),
 )
 
 

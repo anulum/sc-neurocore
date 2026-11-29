@@ -209,6 +209,18 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Added
 
+- Main CI (`test` across Python 3.11–3.14) now builds and exposes the
+  `crates/stochastic_doctor_core` PyO3 extension (`--release --locked`) under
+  both `sc_neurocore.stochastic_doctor.stochastic_doctor_core` and top-level
+  `stochastic_doctor_core`, and installs a hash-locked local CPU quantum
+  simulator profile (`requirements/ci-quantum.txt`: `qiskit==2.6.2`,
+  `qiskit-aer==0.18.4`, `pennylane==0.45.1`, aligned across Python 3.11–3.14
+  with `requirements/ci-dev.txt`, `requirements/ci-torch-cpu.txt` and
+  `requirements/security-scanners.txt`) enrolled in
+  `tools/security_scan/python_dependency_profiles.py`. Native statistical
+  extension regressions and local quantum hardware bridge regressions can
+  therefore run in hosted CI without skips or cloud credentials.
+
 - Export simulation spikes from a network monitor with a verified, lossless
   raster codec. The source descriptor keeps the observed step interval,
   exact clock and network seed, and verifies the codec file before decoding.

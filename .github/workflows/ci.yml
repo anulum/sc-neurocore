@@ -861,6 +861,7 @@ jobs:
         run: |
           python -m pip install --require-hashes --only-binary :all: -r requirements/ci-torch-cpu.txt
           python tools/ci_install_dev.py
+          python -m pip install --require-hashes --only-binary :all: -r requirements/ci-quantum.txt
           # The editable extras resolve the test toolchain from open ranges;
           # reinstall its hash-locked CI pins so every shard, the combined union
           # and the native Go statement gate run and measure with the same releases.
@@ -887,6 +888,7 @@ jobs:
           PY
           python -m pip install --require-hashes --no-deps -r "$RUNNER_TEMP/test-tool-pins.txt"
           python -c "import torch; assert torch.__version__ == '2.15.0+cpu'; assert torch.version.cuda is None"
+          python -c "import qiskit, qiskit_aer, pennylane; assert qiskit.__version__ == '2.6.2'; assert qiskit_aer.__version__ == '0.18.4'; assert pennylane.__version__ == '0.45.1'"
 
       - name: Install locked Python compliance scanners
         run: >-
@@ -919,6 +921,18 @@ jobs:
           cargo build --release --manifest-path crates/core_engine/Cargo.toml
           cp crates/core_engine/target/release/libcore_engine.so \
              src/sc_neurocore/_native/libcore_engine.so
+
+      - name: Build stochastic_doctor_core PyO3 extension
+        shell: bash
+        run: |
+          cargo build --release --locked --manifest-path crates/stochastic_doctor_core/Cargo.toml
+          EXT_SUFFIX="$(python -c 'import sysconfig; print(sysconfig.get_config_var("EXT_SUFFIX"))')"
+          PLATLIB="$(python -c 'import sysconfig; print(sysconfig.get_path("platlib"))')"
+          cp crates/stochastic_doctor_core/target/release/libstochastic_doctor_core.so \
+             "src/sc_neurocore/stochastic_doctor/stochastic_doctor_core${EXT_SUFFIX}"
+          cp crates/stochastic_doctor_core/target/release/libstochastic_doctor_core.so \
+             "${PLATLIB}/stochastic_doctor_core${EXT_SUFFIX}"
+          python -c "import stochastic_doctor_core; from sc_neurocore.stochastic_doctor import stochastic_doctor_core as pkg; assert pkg is not None"
 
       # Compile each neuron's Go c-shared and Mojo shared library into the path
       # its ctypes loader opens (beside the source). These lib*.so are gitignored

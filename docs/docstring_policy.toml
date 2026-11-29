@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5313
+expected_file_count = 5315
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -21291,3 +21291,11 @@ rationale = "Lapicque benchmark tests verify the native input contract source di
 [[file]]
 path = "tests/test_native/test_learning_bridge_eligent_parity.py"
 rationale = "Witness ELIGENT reward sensitivity, ceiling exhaustion, trace clamping and Torch parity."
+
+[[file]]
+path = "tools/security_scan/python_dependency_profiles.py"
+rationale = "Describe maintained hashlocked Python dependency profile discovery and validation."
+
+[[file]]
+path = "tests/test_tools/test_ci_native_quantum_admission_contract.py"
+rationale = "Describe CI admission contracts for stochastic_doctor_core and hashlocked local quantum simulators."
