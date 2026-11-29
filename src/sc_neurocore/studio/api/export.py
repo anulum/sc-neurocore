@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import threading
 from typing import Any
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
@@ -28,11 +29,22 @@ from sc_neurocore.studio.platform import AuditSinkError
 
 def build_export_router(context: StudioApiContext) -> APIRouter:
     """Build the export and progress router over shared Studio runtime state."""
+    from sc_neurocore.studio.progress import (
+        DEFAULT_WS_PROGRESS_MAX_CONCURRENT,
+        DEFAULT_WS_PROGRESS_RECEIVE_TIMEOUT_SECONDS,
+    )
+
     router = APIRouter()
     settings = context.settings
     studio_browser_session_manager = context.studio_browser_session_manager
     studio_policy_gateway = context.studio_policy_gateway
     studio_route_policies = context.studio_route_policies
+    progress_semaphore = threading.Semaphore(DEFAULT_WS_PROGRESS_MAX_CONCURRENT)
+    context.app.state.studio_runtime_settings = settings
+    context.app.state.studio_progress_semaphore = progress_semaphore
+    context.app.state.studio_progress_receive_timeout_seconds = (
+        DEFAULT_WS_PROGRESS_RECEIVE_TIMEOUT_SECONDS
+    )
 
     @router.post("/api/export/svg", responses=MODEL_RUN_ERROR_RESPONSES)
     def export_svg(req: ModelSimulateRequest) -> Any:
@@ -103,6 +115,7 @@ def build_export_router(context: StudioApiContext) -> APIRouter:
                 await websocket.close(code=1008)
                 return
         await websocket.accept(subprotocol=_studio_websocket_accept_subprotocol(websocket.headers))
+
         from sc_neurocore.studio.progress import ws_progress_handler
 
         try:

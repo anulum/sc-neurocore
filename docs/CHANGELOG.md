@@ -14,6 +14,16 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Security
 
+- Studio's `/ws/progress` WebSocket endpoint now enforces an opening-frame byte
+  limit (64 KiB, bounded by the configured request-body limit), an opening
+  receive timeout, strict Pydantic validation on `characterize` and `heatmap`
+  payloads (capping heatmap grids at 30 × 30, rejecting non-finite numbers,
+  booleans and unknown fields), the configured synchronous analysis budget
+  before spawning any worker thread, a bounded per-application concurrency
+  semaphore, cooperative worker cancellation with bounded queue puts on client
+  disconnect, and sanitised error messages that never reflect untrusted
+  operation names or internal exception details.
+
 - Studio HTTP security middleware and interactive API documentation now
   strip cleartext loopback WebSocket `connect-src` directives
   (`ws://127.0.0.1:*`, `ws://localhost:*`, `ws://[::1]:*`) when running

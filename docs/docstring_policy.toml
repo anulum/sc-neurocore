@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5315
+expected_file_count = 5318
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -21299,3 +21299,15 @@ rationale = "Describe maintained hashlocked Python dependency profile discovery 
 [[file]]
 path = "tests/test_tools/test_ci_native_quantum_admission_contract.py"
 rationale = "Describe CI admission contracts for stochastic_doctor_core and hashlocked local quantum simulators."
+
+[[file]]
+path = "src/sc_neurocore/studio/progress.py"
+rationale = "Studio progress WebSocket handler: bounded frames, Pydantic schema validation, analysis budgets, cooperative worker cancellation, concurrency cap and sanitised errors."
+
+[[file]]
+path = "src/sc_neurocore/studio/api/export.py"
+rationale = "Studio export and progress router: SVG trace rendering and policy-authorised, concurrency-bounded WebSocket progress endpoint."
+
+[[file]]
+path = "tests/test_studio_progress_security.py"
+rationale = "Security regression tests verifying frame limits, payload validation, analysis budgets, concurrency limits, cancellation, timeouts and sanitised errors on /ws/progress."

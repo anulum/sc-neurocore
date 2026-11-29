@@ -2,12 +2,12 @@
   "generator": "tools/accel_stub_triage.py",
   "counts": {
     "originals": 338,
-    "compute": 336,
-    "compute_stubs": 606,
+    "compute": 335,
+    "compute_stubs": 605,
     "application": 0,
     "application_stubs": 0,
-    "unclear": 2,
-    "unclear_stubs": 3,
+    "unclear": 3,
+    "unclear_stubs": 4,
     "decided_by_reading": 20,
     "ambiguous_stubs_resolved": 2,
     "stubs_mojo": 309,
@@ -17,9 +17,9 @@
     "unmapped_julia": 133
   },
   "variant_a_only": {
-    "compute": 272,
+    "compute": 271,
     "application": 0,
-    "unclear": 66,
+    "unclear": 67,
     "application_modules": []
   },
   "originals": [
@@ -9830,16 +9830,19 @@
     },
     {
       "module": "src/sc_neurocore/studio/progress.py",
-      "class": "compute",
+      "class": "unclear",
       "decided_by": "rule",
       "reason": null,
       "markers": {
-        "app": [],
+        "app": [
+          "fastapi"
+        ],
         "numeric": [
           "numpy calls",
+          "pure numeric calls with multiplicative operators",
           "multiplicative operators"
         ],
-        "operators": 12,
+        "operators": 14,
         "basis": "a"
       },
       "stubs": [
@@ -9847,7 +9850,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/progress.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "156/180",
+          "verbatim_line_share": "118/180",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -11671,7 +11674,6 @@
     "src/sc_neurocore/spike_train_statistics/basic.py",
     "src/sc_neurocore/spike_train_statistics/spectral.py",
     "src/sc_neurocore/studio/network.py",
-    "src/sc_neurocore/studio/progress.py",
     "src/sc_neurocore/topology/analyzer.py",
     "src/sc_neurocore/utils/fault_injection.py",
     "src/sc_neurocore/utils/rng.py",

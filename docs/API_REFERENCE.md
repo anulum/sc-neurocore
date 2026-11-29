@@ -61425,6 +61425,18 @@ Return the route-facing catalogue of preset action identifiers.
 
 ---
 
+## Module `studio.progress`
+
+### Class `WsCharacterizeConfig`
+Fail-closed configuration for a streamed characterisation request.
+
+
+### Class `WsHeatmapConfig`
+Fail-closed configuration for a streamed two-parameter heatmap sweep.
+
+
+---
+
 ## Module `studio.project`
 
 ### Class `ProjectNameRefused`
