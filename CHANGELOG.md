@@ -14,6 +14,16 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Security
 
+- Studio's browser-login throttle now enforces a bounded per-client bucket cap
+  (defaulting to `min(max_buckets, 64)` and configurable via
+  `SC_NEUROCORE_STUDIO_BROWSER_LOGIN_MAX_BUCKETS_PER_CLIENT`) so a single
+  flooding client IP cannot exhaust the global throttle table and lock out
+  unrelated legitimate users or administrators. Password verification
+  (PBKDF2-HMAC-SHA256) on `/api/studio/auth/login` now runs outside the
+  identity mutation lock, re-checking against the active authenticator before
+  issuing a browser session so concurrent logins neither serialise nor issue
+  sessions after a concurrent password rotation or user disablement.
+
 - Studio's `/ws/progress` WebSocket endpoint now enforces an opening-frame byte
   limit (64 KiB, bounded by the configured request-body limit), an opening
   receive timeout, strict Pydantic validation on `characterize` and `heatmap`

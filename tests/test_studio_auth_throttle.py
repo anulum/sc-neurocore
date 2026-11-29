@@ -207,7 +207,9 @@ def test_login_key_churn_preserves_live_failures_and_lockouts_at_default_capacit
     assert not throttle.record_failure("locked").allowed
     throttle.record_failure("failing")
     for index in range(1022):
-        assert throttle.record_failure(f"retained-{index}").allowed
+        assert throttle.record_failure(
+            f"retained-{index}", client_id=f"client-{index // 32}"
+        ).allowed
     for index in range(1025):
         with throttle.attempt(f"new-{index}", client_id="local") as decision:
             assert not decision.allowed

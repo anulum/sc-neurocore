@@ -128,6 +128,7 @@ class StudioRuntimeSettings:
     browser_session_ttl_seconds: float = DEFAULT_STUDIO_BROWSER_SESSION_TTL_SECONDS
     browser_login_max_failures: int = DEFAULT_STUDIO_BROWSER_LOGIN_MAX_FAILURES
     browser_login_max_buckets: int = 1024
+    browser_login_max_buckets_per_client: int | None = None
     browser_login_failure_window_seconds: float = (
         DEFAULT_STUDIO_BROWSER_LOGIN_FAILURE_WINDOW_SECONDS
     )
@@ -219,6 +220,13 @@ class StudioRuntimeSettings:
             raise ValueError("Studio browser login max failures must be positive.")
         if self.browser_login_max_buckets <= 0:
             raise ValueError("Studio browser login bucket cap must be positive.")
+        if self.browser_login_max_buckets_per_client is not None:
+            if self.browser_login_max_buckets_per_client <= 0:
+                raise ValueError("Studio browser login per-client bucket cap must be positive.")
+            if self.browser_login_max_buckets_per_client > self.browser_login_max_buckets:
+                raise ValueError(
+                    "Studio browser login per-client bucket cap must not exceed bucket cap."
+                )
         if self.browser_login_failure_window_seconds <= 0:
             raise ValueError("Studio browser login failure window must be positive.")
         if self.browser_login_cooldown_seconds <= 0:
@@ -455,12 +463,22 @@ def build_default_studio_runtime_settings(
         )
     except ValueError as exc:
         raise ValueError("Studio retained audit file count must be an integer.") from exc
+    raw_per_client_buckets = source.get("SC_NEUROCORE_STUDIO_BROWSER_LOGIN_MAX_BUCKETS_PER_CLIENT")
+    try:
+        browser_login_max_buckets_per_client = (
+            None
+            if raw_per_client_buckets is None or not raw_per_client_buckets.strip()
+            else int(raw_per_client_buckets)
+        )
+    except ValueError as exc:
+        raise ValueError("Studio browser login per-client bucket cap must be an integer.") from exc
     return StudioRuntimeSettings(
         browser_login_max_buckets=_parse_int_env(
             source.get("SC_NEUROCORE_STUDIO_BROWSER_LOGIN_MAX_BUCKETS"),
             default=1024,
             error_message="Studio browser login bucket cap must be an integer.",
         ),
+        browser_login_max_buckets_per_client=browser_login_max_buckets_per_client,
         benchmark_databank_path=source.get("SC_NEUROCORE_STUDIO_BENCHMARK_DATABANK") or None,
         benchmark_max_bytes=_parse_int_env(
             source.get("SC_NEUROCORE_STUDIO_BENCHMARK_MAX_BYTES"),

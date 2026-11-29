@@ -19,6 +19,7 @@ from datetime import datetime, timedelta, timezone
 
 UTC = timezone.utc
 THROTTLED_BROWSER_LOGIN_REASON = "browser_login_throttled"
+DEFAULT_STUDIO_BROWSER_LOGIN_MAX_BUCKETS_PER_CLIENT = 64
 
 
 @dataclass(frozen=True, slots=True)
@@ -93,6 +94,7 @@ class StudioBrowserLoginThrottle:
         cooldown_seconds: float,
         clock: Callable[[], datetime] | None = None,
         max_buckets: int = 1024,
+        max_buckets_per_client: int | None = None,
     ) -> None:
         if max_failed_attempts <= 0:
             raise ValueError("Studio login throttle max failed attempts must be positive.")
@@ -102,11 +104,23 @@ class StudioBrowserLoginThrottle:
             raise ValueError("Studio login throttle cooldown must be positive.")
         if max_buckets <= 0:
             raise ValueError("Studio login throttle bucket cap must be positive.")
+        per_client_cap = (
+            min(max_buckets, DEFAULT_STUDIO_BROWSER_LOGIN_MAX_BUCKETS_PER_CLIENT)
+            if max_buckets_per_client is None
+            else max_buckets_per_client
+        )
+        if per_client_cap <= 0:
+            raise ValueError("Studio login throttle per-client bucket cap must be positive.")
+        if per_client_cap > max_buckets:
+            raise ValueError(
+                "Studio login throttle per-client bucket cap must not exceed bucket cap."
+            )
         self._max_failed_attempts = max_failed_attempts
         self._failure_window = timedelta(seconds=failure_window_seconds)
         self._cooldown = timedelta(seconds=cooldown_seconds)
         self._clock = clock or self._utc_now
         self._max_buckets = max_buckets
+        self._max_buckets_per_client = per_client_cap
         self._guard = threading.RLock()
         self._buckets: OrderedDict[tuple[str, str], _ThrottleBucket] = OrderedDict()
 
@@ -139,13 +153,28 @@ class StudioBrowserLoginThrottle:
                     bucket.pending -= 1
 
     def _bucket(self, key: tuple[str, str]) -> _ThrottleBucket | None:
-        """Return an LRU bucket without discarding live failure or reservation state."""
+        """Return an LRU bucket bounded per client and globally without discarding live state."""
         if key in self._buckets:
             self._buckets.move_to_end(key)
             return self._buckets[key]
+        now = self._now()
+        client_id = key[1]
+        client_live_count = 0
+        stale_client_keys: list[tuple[str, str]] = []
+        for candidate, value in self._buckets.items():
+            if candidate[1] != client_id:
+                continue
+            self._prune(value, now)
+            if not value.pending and not value.failure_times and value.locked_until is None:
+                stale_client_keys.append(candidate)
+            else:
+                client_live_count += 1
+        for stale_key in stale_client_keys:
+            self._buckets.pop(stale_key, None)
+        if client_live_count >= self._max_buckets_per_client:
+            return None
         if len(self._buckets) >= self._max_buckets:
             idle = None
-            now = self._now()
             for candidate, value in self._buckets.items():
                 self._prune(value, now)
                 if not value.pending and not value.failure_times and value.locked_until is None:

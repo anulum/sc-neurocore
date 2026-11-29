@@ -54739,7 +54739,7 @@ The guard stores only normalized login keys and failure timestamps in memory.
 It does not persist or inspect password material. A successful login clears
 the bucket for the normalized key.
 
-- **__init__**(\*, max_failed_attempts, failure_window_seconds, cooldown_seconds, clock, max_buckets)
+- **__init__**(\*, max_failed_attempts, failure_window_seconds, cooldown_seconds, clock, max_buckets, max_buckets_per_client)
 - **attempt**(username, \*, client_id)
   - Reserve an attempt before verification, bounded per username and direct client.
 - **check**(username, \*, client_id)

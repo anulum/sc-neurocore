@@ -263,6 +263,7 @@ def _build_browser_guards(
         failure_window_seconds=settings.browser_login_failure_window_seconds,
         cooldown_seconds=settings.browser_login_cooldown_seconds,
         max_buckets=settings.browser_login_max_buckets,
+        max_buckets_per_client=settings.browser_login_max_buckets_per_client,
     )
     return sessions, throttle
 

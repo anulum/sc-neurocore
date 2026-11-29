@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5318
+expected_file_count = 5319
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -21311,3 +21311,7 @@ rationale = "Studio export and progress router: SVG trace rendering and policy-a
 [[file]]
 path = "tests/test_studio_progress_security.py"
 rationale = "Security regression tests verifying frame limits, payload validation, analysis budgets, concurrency limits, cancellation, timeouts and sanitised errors on /ws/progress."
+
+[[file]]
+path = "tests/test_studio_auth_throttle_security.py"
+rationale = "Security regression tests verifying per-client login-throttle isolation, settings parsing and unlocked PBKDF2 login verification."

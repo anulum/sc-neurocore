@@ -31,6 +31,7 @@ from sc_neurocore.studio.platform import (
     Principal,
     StudioIdentityAuthenticator,
     StudioIdentityLifecycleError,
+    StudioIdentityResult,
     add_studio_browser_user_record,
     list_studio_browser_user_public_records,
     list_studio_identity_public_records,
@@ -54,6 +55,7 @@ def build_identity_router(context: StudioApiContext) -> APIRouter:
     router = APIRouter()
     identity_runtime_guard = threading.RLock()
     app = context.app
+    app.state.studio_identity_runtime_guard = identity_runtime_guard
     settings = context.settings
     studio_audit_sink = context.studio_audit_sink
     studio_browser_login_throttle = context.studio_browser_login_throttle
@@ -65,7 +67,9 @@ def build_identity_router(context: StudioApiContext) -> APIRouter:
         request: Request,
     ) -> dict[str, list[str] | str]:
         """Authenticate a browser user and issue an expiring bearer session."""
-        if context.studio_identity_authenticator is None:
+        with identity_runtime_guard:
+            authenticator = context.studio_identity_authenticator
+        if authenticator is None:
             raise HTTPException(status_code=409, detail="identity_store_unavailable")
         client_id = request.client.host if request.client is not None else "local"
         with studio_browser_login_throttle.attempt(
@@ -97,61 +101,63 @@ def build_identity_router(context: StudioApiContext) -> APIRouter:
                     detail=throttle_decision.reason or THROTTLED_BROWSER_LOGIN_REASON,
                     headers=headers,
                 )
-            with identity_runtime_guard:
-                identity_result = context.studio_identity_authenticator.authenticate_browser_user(
-                    login.username,
-                    login.password,
-                )
-                request_id = getattr(request.state, "studio_request_id", None)
-                if identity_result.principal is None:
-                    throttle_after_failure = (
-                        studio_browser_login_throttle.record_failure(
+            identity_result = authenticator.authenticate_browser_user(
+                login.username,
+                login.password,
+            )
+            request_id = getattr(request.state, "studio_request_id", None)
+            issued = None
+            if identity_result.principal is not None:
+                with identity_runtime_guard:
+                    current_authenticator = context.studio_identity_authenticator
+                    if current_authenticator is None:
+                        raise HTTPException(status_code=409, detail="identity_store_unavailable")
+                    if current_authenticator is authenticator:
+                        studio_browser_login_throttle.record_success(
                             login.username, client_id=client_id
                         )
-                        if identity_result.failure_reason == "invalid_browser_login"
-                        else None
+                        issued = studio_browser_session_manager.issue(identity_result.principal)
+                if issued is None:
+                    # Identity store rotated concurrently during PBKDF2; re-verify once unlocked.
+                    identity_result = current_authenticator.authenticate_browser_user(
+                        login.username,
+                        login.password,
                     )
-                    reason = identity_result.failure_reason or "invalid_browser_login"
-                    if (
-                        throttle_after_failure is not None
-                        and not throttle_after_failure.allowed
-                        and throttle_after_failure.reason is not None
-                    ):
-                        reason = throttle_after_failure.reason
-                    try:
-                        studio_audit_sink.record(
-                            AuditEvent(
-                                action="studio.auth.login",
-                                decision="deny",
-                                principal_id=None,
-                                reason=reason,
-                                request_id=request_id if isinstance(request_id, str) else None,
-                                route="/api/studio/auth/login",
-                                timestamp_utc=_studio_timestamp_utc(),
-                            )
-                        )
-                    except AuditSinkError as exc:
-                        raise HTTPException(status_code=503, detail="audit_append_failed") from exc
-                    if throttle_after_failure is not None and not throttle_after_failure.allowed:
-                        headers = (
-                            {}
-                            if throttle_after_failure.retry_after_seconds is None
-                            else {"Retry-After": str(throttle_after_failure.retry_after_seconds)}
-                        )
-                        raise HTTPException(status_code=429, detail=reason, headers=headers)
-                    raise HTTPException(
-                        status_code=401,
-                        detail=reason,
+                    rechecked_principal = identity_result.principal
+                    if rechecked_principal is not None:
+                        with identity_runtime_guard:
+                            if context.studio_identity_authenticator is not current_authenticator:
+                                identity_result = StudioIdentityResult(
+                                    principal=None,
+                                    failure_reason="invalid_browser_login",
+                                )
+                            else:
+                                studio_browser_login_throttle.record_success(
+                                    login.username, client_id=client_id
+                                )
+                                issued = studio_browser_session_manager.issue(rechecked_principal)
+            if identity_result.principal is None or issued is None:
+                throttle_after_failure = (
+                    studio_browser_login_throttle.record_failure(
+                        login.username, client_id=client_id
                     )
-                studio_browser_login_throttle.record_success(login.username, client_id=client_id)
-                issued = studio_browser_session_manager.issue(identity_result.principal)
+                    if identity_result.failure_reason == "invalid_browser_login"
+                    else None
+                )
+                reason = identity_result.failure_reason or "invalid_browser_login"
+                if (
+                    throttle_after_failure is not None
+                    and not throttle_after_failure.allowed
+                    and throttle_after_failure.reason is not None
+                ):
+                    reason = throttle_after_failure.reason
                 try:
                     studio_audit_sink.record(
                         AuditEvent(
                             action="studio.auth.login",
-                            decision="allow",
-                            principal_id=identity_result.principal.principal_id,
-                            reason="authenticated",
+                            decision="deny",
+                            principal_id=None,
+                            reason=reason,
                             request_id=request_id if isinstance(request_id, str) else None,
                             route="/api/studio/auth/login",
                             timestamp_utc=_studio_timestamp_utc(),
@@ -159,7 +165,32 @@ def build_identity_router(context: StudioApiContext) -> APIRouter:
                     )
                 except AuditSinkError as exc:
                     raise HTTPException(status_code=503, detail="audit_append_failed") from exc
-                return issued.to_public_dict()
+                if throttle_after_failure is not None and not throttle_after_failure.allowed:
+                    headers = (
+                        {}
+                        if throttle_after_failure.retry_after_seconds is None
+                        else {"Retry-After": str(throttle_after_failure.retry_after_seconds)}
+                    )
+                    raise HTTPException(status_code=429, detail=reason, headers=headers)
+                raise HTTPException(
+                    status_code=401,
+                    detail=reason,
+                )
+            try:
+                studio_audit_sink.record(
+                    AuditEvent(
+                        action="studio.auth.login",
+                        decision="allow",
+                        principal_id=identity_result.principal.principal_id,
+                        reason="authenticated",
+                        request_id=request_id if isinstance(request_id, str) else None,
+                        route="/api/studio/auth/login",
+                        timestamp_utc=_studio_timestamp_utc(),
+                    )
+                )
+            except AuditSinkError as exc:
+                raise HTTPException(status_code=503, detail="audit_append_failed") from exc
+            return issued.to_public_dict()
 
     @router.get("/api/studio/auth/session")
     def api_studio_auth_session(request: Request) -> dict[str, bool | list[str] | str | None]:

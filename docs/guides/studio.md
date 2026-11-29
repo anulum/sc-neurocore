@@ -992,7 +992,14 @@ for a 15-minute cooldown. Tune this deployment policy with
 prior invalid-attempt state for that username and direct client. Unknown,
 disabled, expired and wrong-password logins share `401 invalid_browser_login`
 and the same throttle policy. Reservations bound concurrent verification;
-the registry has a default cap of 1024 username/client keys. Live failures,
+the registry has a default cap of 1024 username/client keys, with each
+direct client address bounded to 64 live buckets by default
+(`min(max_buckets, 64)`) so one flooding client cannot exhaust the global
+table for other clients. Because proxy headers do not define client
+identity, deployments behind a shared reverse proxy or NAT should raise
+`SC_NEUROCORE_STUDIO_BROWSER_LOGIN_MAX_BUCKETS_PER_CLIENT` (up to
+`SC_NEUROCORE_STUDIO_BROWSER_LOGIN_MAX_BUCKETS`) or enforce per-client
+rate limiting at the reverse proxy. Live failures,
 lockouts and in-flight attempts cannot be evicted by new keys. If every slot
 holds protected state, new keys receive `429` until a slot expires or its
 failure state is cleared; existing keys keep their failure and cooldown budgets. The
