@@ -646,7 +646,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/neuroml.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "44/144",
+          "verbatim_line_share": "43/144",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"

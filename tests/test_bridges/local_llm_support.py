@@ -25,9 +25,11 @@ class _FakeHTTPResponse:
     def __exit__(self, *_exc: object) -> None:
         return None
 
-    def read(self) -> bytes:
-        """Return the configured response body."""
-        return self._body
+    def read(self, size: int = -1) -> bytes:
+        """Return the configured response body, optionally bounded by ``size``."""
+        if size < 0:
+            return self._body
+        return self._body[:size]
 
 
 def _patch_urlopen(monkeypatch: pytest.MonkeyPatch, handler: object) -> None:

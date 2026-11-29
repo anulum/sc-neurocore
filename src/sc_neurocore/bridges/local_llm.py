@@ -21,18 +21,56 @@ through a locally hosted language model without introducing a cloud dependency.
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 import numpy as np
+
+DEFAULT_MAX_RESPONSE_BYTES = 4 * 1024 * 1024  # 4 MiB
+DEFAULT_MAX_ERROR_BODY_BYTES = 16 * 1024  # 16 KiB
 
 
 class LocalLLMError(RuntimeError):
     """Raised when the local LLM endpoint is unavailable or malformed."""
+
+
+class _NoRedirectHandler(HTTPRedirectHandler):
+    """Refuse all HTTP redirects so loopback requests cannot leave localhost."""
+
+    def redirect_request(
+        self,
+        req: Request,
+        fp: Any,
+        code: int,
+        msg: str,
+        headers: Any,
+        newurl: str,
+    ) -> Request | None:
+        del req, fp, msg, headers, newurl
+        raise LocalLLMError(f"Local LLM HTTP redirect ({code}) is not permitted")
+
+
+def _loopback_urlopen(req: Request, *, timeout: float) -> Any:
+    """Open a validated loopback HTTP(S) request without proxies or redirects."""
+    LocalLLMBridge._validate_endpoint(req.full_url)
+    opener = build_opener(ProxyHandler({}), _NoRedirectHandler())
+    return opener.open(req, timeout=timeout)
+
+
+def _read_bounded_bytes(stream: Any, max_bytes: int) -> bytes:
+    """Read at most ``max_bytes`` bytes from ``stream`` or raise ``LocalLLMError``."""
+    raw: bytes = stream.read(max_bytes + 1)
+    if len(raw) > max_bytes:
+        raise LocalLLMError(f"Local LLM response exceeded maximum size ({max_bytes} bytes)")
+    return raw
+
+
+urlopen: Callable[..., Any] = _loopback_urlopen
 
 
 class LocalLLMProvider(Enum):
@@ -58,6 +96,12 @@ class LocalLLMConfig:
         "Be precise, concise, and report uncertainty when the signal is weak."
     )
     extra_headers: dict[str, str] = field(default_factory=dict)
+    max_response_bytes: int = DEFAULT_MAX_RESPONSE_BYTES
+
+    def __post_init__(self) -> None:
+        """Validate response-size limits on configuration construction."""
+        if type(self.max_response_bytes) is not int or self.max_response_bytes <= 0:
+            raise ValueError("max_response_bytes must be a positive integer")
 
     def resolved_provider(self) -> LocalLLMProvider:
         """Resolve AUTO to a concrete provider using the configured URL."""
@@ -175,10 +219,10 @@ class LocalLLMBridge:
             method="POST",
         )
         try:
-            with urlopen(req, timeout=self.config.timeout_sec) as resp:  # nosec B310
-                body = resp.read().decode("utf-8")
+            with urlopen(req, timeout=self.config.timeout_sec) as resp:
+                body = _read_bounded_bytes(resp, self.config.max_response_bytes).decode("utf-8")
         except HTTPError as exc:
-            detail = exc.read().decode("utf-8", errors="replace")
+            detail = exc.read(DEFAULT_MAX_ERROR_BODY_BYTES).decode("utf-8", errors="replace")
             raise LocalLLMError(f"Local LLM HTTP error {exc.code}: {detail}") from exc
         except URLError as exc:
             raise LocalLLMError(f"Local LLM endpoint unavailable: {exc.reason}") from exc

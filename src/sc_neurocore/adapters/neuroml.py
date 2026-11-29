@@ -34,13 +34,19 @@ attributes the target model has no place for.
 
 from __future__ import annotations
 
+import errno
 import math
+import os
 import re
-import xml.etree.ElementTree as ET  # nosec B405
+import stat
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from defusedxml import DefusedXmlException
+import defusedxml.ElementTree as DET
+
+DEFAULT_MAX_NEUROML_BYTES = 16 * 1024 * 1024  # 16 MiB
 NS = "{http://www.neuroml.org/schema/neuroml2}"
 
 # Unit -> factor to the base unit this importer uses for each NeuroML dimension:
@@ -331,13 +337,54 @@ _IMPORTERS = {
 }
 
 
-def import_neuroml(path: str | Path) -> list[ImportedCell]:
+def _read_neuroml_bytes(path: str | Path, *, max_bytes: int) -> bytes:
+    """Read a regular, non-symlink NeuroML file within ``max_bytes`` bytes."""
+    if type(max_bytes) is not int or max_bytes <= 0:
+        raise ValueError(f"max_bytes must be a positive integer, got {max_bytes!r}")
+    target = Path(path)
+    if target.parent.is_symlink():
+        raise ValueError(f"NeuroML path must not traverse a symlink: {target}")
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    try:
+        fd = os.open(target, flags)
+    except OSError as exc:
+        if exc.errno == errno.ELOOP:
+            raise ValueError(f"NeuroML path must not be a symlink: {target}") from exc
+        raise
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            raise ValueError(f"NeuroML path must be a regular file: {target}")
+        if st.st_size > max_bytes:
+            raise ValueError(
+                f"NeuroML document exceeds maximum allowed size ({max_bytes} bytes): {target.name}"
+            )
+        with os.fdopen(fd, "rb") as handle:
+            fd = -1
+            data = handle.read(max_bytes + 1)
+    finally:
+        if fd >= 0:
+            os.close(fd)
+    if len(data) > max_bytes:
+        raise ValueError(
+            f"NeuroML document exceeds maximum allowed size ({max_bytes} bytes): {target.name}"
+        )
+    return data
+
+
+def import_neuroml(
+    path: str | Path,
+    *,
+    max_bytes: int = DEFAULT_MAX_NEUROML_BYTES,
+) -> list[ImportedCell]:
     """Parse a NeuroML 2 document and return its point-cell definitions.
 
     Parameters
     ----------
     path : str or Path
         Path to .nml or .xml file.
+    max_bytes : int, optional
+        Maximum permitted document byte size. Defaults to 16 MiB.
 
     Returns
     -------
@@ -347,13 +394,22 @@ def import_neuroml(path: str | Path) -> list[ImportedCell]:
     Raises
     ------
     ValueError
-        The root is not a ``<neuroml>`` element, the document holds an element
-        this importer does not model, or a cell attribute is missing, lacks
-        its unit, has a unit of the wrong dimension or is out of range.
+        The path is a symlink or non-regular file, exceeds ``max_bytes``,
+        contains forbidden XML constructs (DTD/entities), the root is not a
+        ``<neuroml>`` element, the document holds an element this importer does
+        not model, or a cell attribute is missing, lacks its unit, has a unit of
+        the wrong dimension or is out of range.
     """
-    # The caller supplies a local NeuroML file; no remote entity is resolved.
-    tree = ET.parse(path)  # nosec B314
-    root = tree.getroot()
+    data = _read_neuroml_bytes(path, max_bytes=max_bytes)
+    try:
+        root = DET.fromstring(
+            data,
+            forbid_dtd=True,
+            forbid_entities=True,
+            forbid_external=True,
+        )
+    except DefusedXmlException as exc:
+        raise ValueError(f"NeuroML document contains forbidden XML construct: {exc}") from exc
     if _strip_ns(root.tag) != "neuroml":
         raise ValueError(f"NeuroML document root must be <neuroml>, got <{_strip_ns(root.tag)}>")
 

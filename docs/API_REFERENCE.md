@@ -3198,13 +3198,15 @@ notes : tuple of str
     could not carry, in words a user can check against the document.
 
 
-### Function `import_neuroml(path)`
+### Function `import_neuroml(path, *, max_bytes)`
 Parse a NeuroML 2 document and return its point-cell definitions.
 
 Parameters
 ----------
 path : str or Path
     Path to .nml or .xml file.
+max_bytes : int, optional
+    Maximum permitted document byte size. Defaults to 16 MiB.
 
 Returns
 -------
@@ -3214,9 +3216,11 @@ list of ImportedCell
 Raises
 ------
 ValueError
-    The root is not a ``<neuroml>`` element, the document holds an element
-    this importer does not model, or a cell attribute is missing, lacks
-    its unit, has a unit of the wrong dimension or is out of range.
+    The path is a symlink or non-regular file, exceeds ``max_bytes``,
+    contains forbidden XML constructs (DTD/entities), the root is not a
+    ``<neuroml>`` element, the document holds an element this importer does
+    not model, or a cell attribute is missing, lacks its unit, has a unit of
+    the wrong dimension or is out of range.
 
 ### Function `create_neuron(cell)`
 Instantiate an SC-NeuroCore neuron from an ImportedCell.
@@ -7109,6 +7113,8 @@ Local LLM endpoint protocol.
 ### Class `LocalLLMConfig`
 Connection and generation settings for a local LLM endpoint.
 
+- **__post_init__**()
+  - Validate response-size limits on configuration construction.
 - **resolved_provider**()
   - Resolve AUTO to a concrete provider using the configured URL.
 

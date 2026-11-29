@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5319
+expected_file_count = 5322
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -21315,3 +21315,15 @@ rationale = "Security regression tests verifying frame limits, payload validatio
 [[file]]
 path = "tests/test_studio_auth_throttle_security.py"
 rationale = "Security regression tests verifying per-client login-throttle isolation, settings parsing and unlocked PBKDF2 login verification."
+
+[[file]]
+path = "src/sc_neurocore/adapters/neuroml.py"
+rationale = "NeuroML 2 point-cell importer using defusedxml with O_NOFOLLOW regular-file checks and bounded document reads."
+
+[[file]]
+path = "tests/test_bridges/local_llm_support.py"
+rationale = "Shared HTTP response helper supporting bounded read sizing in local-LLM transport tests."
+
+[[file]]
+path = "tests/test_io_and_transport_security.py"
+rationale = "Real-transport and real-filesystem security tests covering local_llm redirects/proxies/bounds, checkpoint O_NOFOLLOW/bool/TOCTOU guards, and NeuroML defusedxml/size/symlink refusals."

@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5655
+    "test_files": 5656
   },
   "documentation": {
     "public_pages": [
@@ -5720,6 +5720,7 @@
       "tests/test_interfaces/test_bci_hil_manifest.py",
       "tests/test_interfaces/test_zenith_bci_loop.py",
       "tests/test_interfaces_real_world.py",
+      "tests/test_io_and_transport_security.py",
       "tests/test_ip_xact.py",
       "tests/test_iqif_backend_loading.py",
       "tests/test_iqif_backends.py",

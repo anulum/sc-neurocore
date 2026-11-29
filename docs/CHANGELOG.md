@@ -14,6 +14,18 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Security
 
+- `LocalLLMBridge` now routes loopback requests through a proxy-disabled,
+  redirect-refusing opener (`ProxyHandler({})` + `_NoRedirectHandler`) and
+  bounds both response bodies (`max_response_bytes`, default 4 MiB) and HTTP
+  error bodies (16 KiB). `checkpoint_loading` now rejects boolean `max_bytes`
+  and parent-directory symlinks, opens checkpoints with `O_NOFOLLOW |
+  O_NONBLOCK`, validates `S_ISREG` and bounded reads on the same file
+  descriptor, and verifies SHA-256 digests with `hmac.compare_digest`.
+  `adapters.neuroml.import_neuroml` now parses with `defusedxml` (forbidding
+  DTDs, entities, and external references), refuses symlinks and non-regular
+  files via `O_NOFOLLOW` + `fstat`, and enforces a bounded document size
+  (`max_bytes`, default 16 MiB).
+
 - Studio's browser-login throttle now enforces a bounded per-client bucket cap
   (defaulting to `min(max_buckets, 64)` and configurable via
   `SC_NEUROCORE_STUDIO_BROWSER_LOGIN_MAX_BUCKETS_PER_CLIENT`) so a single
