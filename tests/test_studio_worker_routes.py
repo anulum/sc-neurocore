@@ -266,13 +266,14 @@ def test_multi_target_synthesis_route_records_bounded_worker_job(tmp_path: Path)
 
 def test_pnr_route_records_bounded_worker_job(tmp_path: Path) -> None:
     """PnR records its result artifact even when the external tool is absent."""
-    netlist = tmp_path / "design.json"
-    netlist.write_text("{}", encoding="utf-8")
     app, client = _client_with_job_root(tmp_path)
+    source_dir = tmp_path / "jobs" / "sj_source" / "synthesis"
+    source_dir.mkdir(parents=True, exist_ok=True)
+    (source_dir / "terminal-netlist.json").write_text("{}", encoding="utf-8")
 
     response = client.post(
         "/api/synth/pnr",
-        json={"json_path": str(netlist), "target": "ice40"},
+        json={"json_path": "sj_source/synthesis/terminal-netlist.json", "target": "ice40"},
     )
 
     assert response.status_code == 200

@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+import errno
 import hashlib
 from math import ceil
 from typing import Any
@@ -24,6 +25,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import subprocess  # nosec B404
 import tempfile
 from pathlib import Path
@@ -51,6 +53,9 @@ from sc_neurocore.studio.synthesis_provenance import (
 
 _EDA_TOOL_ALLOWLIST = frozenset({"yosys", "nextpnr-ice40", "nextpnr-ecp5", "firtool"})
 _MAX_TERMINAL_ARTIFACT_BYTES = 16 * 1024 * 1024
+_PNR_JOB_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$")
+_PNR_MAX_RELATIVE_PATH_LENGTH = 512
+_PNR_MAX_PATH_SEGMENTS = 16
 
 
 @dataclass(frozen=True, slots=True)
@@ -298,7 +303,12 @@ def run_synthesis_terminal(
                 routed_design=None,
             )
 
-        pnr = run_pnr(str(json_path), target, process_limits=process_limits)
+        pnr = run_pnr(
+            str(json_path),
+            target,
+            process_limits=process_limits,
+            output_dir=root,
+        )
         netlist_json = json_path.read_bytes()
         routed_path = _pnr_output_path(json_path, target)
         routed_design = None
@@ -738,24 +748,248 @@ def multi_target_synthesis(
     }
 
 
+def validate_pnr_job_id(job_id: object) -> str:
+    """Validate an opaque Studio synthesis job identifier for place-and-route.
+
+    Parameters
+    ----------
+    job_id : object
+        Candidate opaque Studio job identifier.
+
+    Returns
+    -------
+    str
+        Validated single-segment job identifier.
+
+    Raises
+    ------
+    ValueError
+        If ``job_id`` is not a single opaque alphanumeric/underscore/hyphen token.
+    """
+    if not isinstance(job_id, str) or _PNR_JOB_ID_RE.fullmatch(job_id) is None:
+        raise ValueError("PnR job_id must be a single opaque identifier")
+    return job_id
+
+
+def pnr_netlist_relative_path_for_job(job_id: str) -> str:
+    """Resolve an opaque Studio job identifier to its confined netlist path.
+
+    Parameters
+    ----------
+    job_id : str
+        Opaque Studio synthesis job identifier.
+
+    Returns
+    -------
+    str
+        Confined POSIX relative path below the Studio jobs root.
+    """
+    return f"{validate_pnr_job_id(job_id)}/synthesis/terminal-netlist.json"
+
+
+def validate_pnr_relative_path(raw_path: object) -> str:
+    """Validate a confined relative POSIX path to a Studio JSON netlist.
+
+    Parameters
+    ----------
+    raw_path : object
+        Candidate relative netlist path below the Studio jobs root.
+
+    Returns
+    -------
+    str
+        Normalised POSIX relative path safe for segment-by-segment ``dir_fd`` lookup.
+
+    Raises
+    ------
+    ValueError
+        If the path is absolute, traverses parents, references hidden segments,
+        uses control characters or backslashes, or does not end in ``.json``.
+    """
+    if (
+        not isinstance(raw_path, str)
+        or not raw_path
+        or len(raw_path) > _PNR_MAX_RELATIVE_PATH_LENGTH
+    ):
+        raise ValueError("PnR relative path is invalid")
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in raw_path):
+        raise ValueError("PnR relative path contains forbidden control characters")
+    if "\\" in raw_path or raw_path.startswith(("/", "~")) or ":" in raw_path:
+        raise ValueError("PnR path must be a confined relative POSIX path")
+    segments = raw_path.split("/")
+    if len(segments) > _PNR_MAX_PATH_SEGMENTS:
+        raise ValueError("PnR relative path exceeds maximum depth")
+    for segment in segments:
+        if not segment or segment in {".", ".."} or segment.startswith("."):
+            raise ValueError("PnR relative path contains a forbidden segment")
+    if not segments[-1].lower().endswith(".json"):
+        raise ValueError("PnR input must be a .json netlist file")
+    return "/".join(segments)
+
+
+def _open_error_message(exc: OSError) -> str:
+    """Translate an OS open failure into a path-free PnR input error."""
+    if exc.errno in {errno.ELOOP, errno.EMLINK}:
+        return "PnR input must not be a symlink"
+    if exc.errno == errno.ENOENT:
+        return "PnR input does not exist"
+    if exc.errno in {errno.EISDIR, errno.ENOTDIR}:
+        return "PnR input is not a regular file"
+    return "PnR input cannot be opened"
+
+
+def _read_regular_fd_bounded(file_fd: int) -> tuple[bytes | None, str | None]:
+    """Read a regular file descriptor with a strict upper size bound."""
+    try:
+        st = os.fstat(file_fd)
+    except OSError:
+        os.close(file_fd)
+        return None, "PnR input cannot be opened"
+    if not stat.S_ISREG(st.st_mode):
+        os.close(file_fd)
+        return None, "PnR input is not a regular file"
+    if st.st_size > _MAX_TERMINAL_ARTIFACT_BYTES:
+        os.close(file_fd)
+        return None, "PnR input exceeds 16 MiB size limit"
+    with os.fdopen(file_fd, "rb") as handle:
+        raw_bytes = handle.read(_MAX_TERMINAL_ARTIFACT_BYTES + 1)
+    if len(raw_bytes) > _MAX_TERMINAL_ARTIFACT_BYTES:
+        return None, "PnR input exceeds 16 MiB size limit"
+    return raw_bytes, None
+
+
+def _open_and_read_leaf_netlist(
+    parent_fd: int,
+    leaf_name: str,
+) -> tuple[bytes | None, str | None]:
+    """Open one leaf netlist with ``O_NOFOLLOW`` and ``O_NONBLOCK`` and read its bytes."""
+    leaf_flags = (
+        os.O_RDONLY
+        | getattr(os, "O_NOFOLLOW", 0)
+        | getattr(os, "O_NONBLOCK", 0)
+        | getattr(os, "O_CLOEXEC", 0)
+    )
+    try:
+        file_fd = os.open(leaf_name, leaf_flags, dir_fd=parent_fd)
+    except OSError as exc:
+        return None, _open_error_message(exc)
+    return _read_regular_fd_bounded(file_fd)
+
+
+def _directory_open_error_message(parent_fd: int, segment: str, exc: OSError) -> str:
+    """Translate a confined directory-step open failure into a path-free PnR error."""
+    if exc.errno in {errno.ELOOP, errno.EMLINK}:
+        return "PnR input must not be a symlink"
+    if exc.errno == errno.ENOTDIR:
+        try:
+            st = os.lstat(segment, dir_fd=parent_fd)
+        except OSError:
+            return "PnR input is not a regular file"
+        if stat.S_ISLNK(st.st_mode):
+            return "PnR input must not be a symlink"
+    return _open_error_message(exc)
+
+
+def _open_and_read_confined_netlist(
+    allowed_root: Path,
+    relative_path: str,
+) -> tuple[bytes | None, str | None]:
+    """Traverse a validated relative path under ``allowed_root`` without following symlinks."""
+    try:
+        normalized = validate_pnr_relative_path(relative_path)
+    except ValueError as exc:
+        return None, str(exc)
+
+    dir_flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_CLOEXEC", 0)
+    nofollow_flag = getattr(os, "O_NOFOLLOW", 0)
+    try:
+        current_fd = os.open(os.fspath(allowed_root.resolve()), dir_flags)
+    except OSError:
+        return None, "PnR root directory is unavailable"
+
+    segments = normalized.split("/")
+    try:
+        for segment in segments[:-1]:
+            try:
+                next_fd = os.open(segment, dir_flags | nofollow_flag, dir_fd=current_fd)
+            except OSError as exc:
+                return None, _directory_open_error_message(current_fd, segment, exc)
+            os.close(current_fd)
+            current_fd = next_fd
+        return _open_and_read_leaf_netlist(current_fd, segments[-1])
+    finally:
+        os.close(current_fd)
+
+
+def _open_and_read_direct_netlist(json_path: str) -> tuple[bytes | None, str | None]:
+    """Open a direct library netlist path without following a leaf symlink."""
+    if not isinstance(json_path, str) or not json_path or "\x00" in json_path:
+        return None, "PnR input path is invalid"
+    if json_path.startswith("~"):
+        return None, "PnR input path must not use home expansion"
+    raw_path = Path(json_path)
+    if raw_path.suffix.lower() != ".json":
+        return None, "PnR input must be a .json netlist file"
+
+    dir_flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_CLOEXEC", 0)
+    try:
+        parent_fd = os.open(os.fspath(raw_path.parent), dir_flags)
+    except OSError as exc:
+        return None, _open_error_message(exc)
+    try:
+        return _open_and_read_leaf_netlist(parent_fd, raw_path.name)
+    finally:
+        os.close(parent_fd)
+
+
+def _validate_pnr_json_bytes(raw_bytes: bytes) -> str | None:
+    """Validate that staged netlist bytes decode as a UTF-8 JSON object."""
+    try:
+        payload = json.loads(raw_bytes.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return "PnR input is not valid UTF-8 JSON"
+    if not isinstance(payload, dict):
+        return "PnR input JSON must be an object"
+    return None
+
+
+def _sanitize_pnr_log(text: str, *, host_prefixes: Sequence[str]) -> str:
+    """Redact host directory prefixes from nextpnr logs before returning them."""
+    cleaned = text
+    unique_prefixes = sorted({prefix for prefix in host_prefixes if prefix}, key=len, reverse=True)
+    for prefix in unique_prefixes:
+        cleaned = cleaned.replace(prefix, "<pnr-sandbox>")
+    return cleaned
+
+
 def run_pnr(
     json_path: str,
     target: str = "ice40",
     *,
     process_limits: EdaProcessLimits | None = None,
+    allowed_root: Path | None = None,
+    output_dir: Path | None = None,
 ) -> dict[str, Any]:
     """Run nextpnr place-and-route and return timing report.
 
     Parameters
     ----------
     json_path:
-        Path to a Yosys JSON netlist. The path must point to a regular JSON
-        file and must not be a symlink.
+        Path to a Yosys JSON netlist. When ``allowed_root`` is supplied, the
+        path must be a confined relative POSIX path below ``allowed_root`` and
+        is opened segment-by-segment with ``O_NOFOLLOW``.
     target:
         Studio target identifier with nextpnr support.
     process_limits:
         Optional host-supported CPU and address-space ceilings for the nextpnr
         child process.
+    allowed_root:
+        Optional root directory confining netlist reads. Studio HTTP and worker
+        callers always supply the Studio jobs root.
+    output_dir:
+        Optional private scratch directory for retaining the routed design. When
+        omitted, nextpnr writes only inside a fresh ephemeral temporary
+        directory so pre-existing sibling files are never overwritten.
 
     Returns
     -------
@@ -764,81 +998,85 @@ def run_pnr(
         or a bounded error message.
     """
     cfg = _TARGETS.get(target)
-    if not cfg or not cfg["pnr"]:
+    pnr_tool = cfg["pnr"] if cfg else None
+    if not cfg or pnr_tool is None:
         return {"success": False, "error": f"No PnR tool for target {target}"}
 
-    raw_json_path = Path(json_path).expanduser()
-    if raw_json_path.suffix.lower() != ".json":
-        return {"success": False, "error": "PnR input must be a .json netlist file"}
-    if raw_json_path.is_symlink():
-        return {"success": False, "error": f"PnR input must not be a symlink: {raw_json_path}"}
-    resolved_json = raw_json_path.resolve()
-    if not resolved_json.exists():
-        return {"success": False, "error": f"PnR input does not exist: {resolved_json}"}
-    if not resolved_json.is_file():
-        return {"success": False, "error": f"PnR input is not a regular file: {resolved_json}"}
-    if resolved_json.stat().st_size > _MAX_TERMINAL_ARTIFACT_BYTES:
-        return {"success": False, "error": "PnR input exceeds 16 MiB size limit"}
-    try:
-        with resolved_json.open(encoding="utf-8") as handle:
-            payload = json.load(handle)
-    except (OSError, json.JSONDecodeError):
-        return {"success": False, "error": "PnR input is not valid UTF-8 JSON"}
-    if not isinstance(payload, dict):
-        return {"success": False, "error": "PnR input JSON must be an object"}
+    if allowed_root is not None:
+        raw_bytes, read_error = _open_and_read_confined_netlist(allowed_root, json_path)
+    else:
+        raw_bytes, read_error = _open_and_read_direct_netlist(json_path)
+    if read_error is not None or raw_bytes is None:
+        return {"success": False, "error": read_error or "PnR input cannot be opened"}
 
-    output_path = _pnr_output_path(resolved_json, target)
-    pnr_tool = cfg["pnr"]
-    if pnr_tool is None:
-        return {"success": False, "error": f"No PnR tool for target {target}"}
+    json_error = _validate_pnr_json_bytes(raw_bytes)
+    if json_error is not None:
+        return {"success": False, "error": json_error}
+
     pnr_executable = _resolve_eda_tool(pnr_tool)
     if pnr_executable is None:
         return {"success": False, "error": f"{pnr_tool} not found"}
 
-    try:
-        result = _run_eda_command(
-            _pnr_command(
-                executable=pnr_executable,
-                config=cfg,
-                json_path=resolved_json,
-                output_path=output_path,
-            ),
-            timeout_seconds=120,
-            process_limits=process_limits,
-        )
-        log = result.stdout + result.stderr
+    with tempfile.TemporaryDirectory(prefix="sc_pnr_") as tmpdir:
+        work_root = Path(tmpdir)
+        staged_json = work_root / "design.json"
+        staged_json.write_bytes(raw_bytes)
+        target_output_root = output_dir if output_dir is not None else work_root
+        output_path = _pnr_output_path(target_output_root / "design.json", target)
 
-        max_freq = None
-        critical_path = None
-        for line in log.split("\n"):
-            if "Max frequency" in line:
-                parts = line.split(":")
-                if len(parts) >= 2:
-                    try:
-                        max_freq = float(parts[-1].strip().split()[0])
-                    except (ValueError, IndexError):
-                        pass
-            if "critical path" in line.lower():
-                critical_path = line.strip()
+        host_prefixes = [str(work_root), str(work_root.resolve())]
+        if allowed_root is not None:
+            host_prefixes.extend([str(allowed_root), str(allowed_root.resolve())])
+        if output_dir is not None:
+            host_prefixes.extend([str(output_dir), str(output_dir.resolve())])
 
-        outcome: dict[str, Any] = {
-            "success": result.returncode == 0,
-            "max_freq_mhz": max_freq,
-            "critical_path": critical_path,
-            "log_excerpt": log[-300:],
-        }
-        if result.returncode != 0 and _io_placement_failed(log):
-            outcome["error"] = (
-                "the design needs more I/O pins than the package has; "
-                "wrap the core in an I/O harness or choose a larger package"
+        try:
+            result = _run_eda_command(
+                _pnr_command(
+                    executable=pnr_executable,
+                    config=cfg,
+                    json_path=staged_json,
+                    output_path=output_path,
+                ),
+                timeout_seconds=120,
+                process_limits=process_limits,
             )
-        elif result.returncode != 0 and capacity_failure(log):
-            outcome["error"] = "the design needs more logic than the device has"
-        return outcome
-    except FileNotFoundError:
-        return {"success": False, "error": f"{pnr_tool} not found"}
-    except subprocess.TimeoutExpired:
-        return {"success": False, "error": "PnR timed out (120s)"}
+            log = _sanitize_pnr_log(
+                result.stdout + result.stderr,
+                host_prefixes=host_prefixes,
+            )
+
+            max_freq = None
+            critical_path = None
+            for line in log.split("\n"):
+                if "Max frequency" in line:
+                    parts = line.split(":")
+                    if len(parts) >= 2:
+                        try:
+                            max_freq = float(parts[-1].strip().split()[0])
+                        except (ValueError, IndexError):
+                            pass
+                if "critical path" in line.lower():
+                    critical_path = line.strip()
+
+            outcome: dict[str, Any] = {
+                "success": result.returncode == 0,
+                "max_freq_mhz": max_freq,
+                "critical_path": critical_path,
+                "log_excerpt": log[-300:],
+            }
+            if result.returncode != 0 and _io_placement_failed(log):
+                outcome["error"] = (
+                    "the design needs more I/O pins than the package has; "
+                    "wrap the core in an I/O harness or choose a larger package"
+                )
+            elif result.returncode != 0 and capacity_failure(log):
+                outcome["error"] = "the design needs more logic than the device has"
+            return outcome
+        except FileNotFoundError:
+            return {"success": False, "error": f"{pnr_tool} not found"}
+        except subprocess.TimeoutExpired:
+            return {"success": False, "error": "PnR timed out (120s)"}
 
 
 #: nextpnr-ice40 log lines that mean the logic does not fit the device: the

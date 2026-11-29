@@ -14,6 +14,21 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Security
 
+- `POST /api/synth/pnr`, `run_pnr_process_task`, and `run_pnr` now
+  confine Studio place-and-route netlist reads strictly below the Studio
+  jobs root and never overwrite sibling artefacts next to the input
+  netlist. `POST /api/synth/pnr` accepts either an opaque synthesis
+  `job_id` (resolving to `<job_id>/synthesis/terminal-netlist.json`) or
+  a confined relative POSIX `json_path`, rejecting absolute paths, home
+  expansions, parent traversals, backslashes, control characters, hidden
+  segments, and non-`.json` suffixes with HTTP 422 without echoing host
+  paths. The worker opens every intermediate directory and the leaf
+  netlist with `dir_fd`, `O_NOFOLLOW`, and `O_NONBLOCK`, verifies a
+  regular file within the 16 MiB limit, validates UTF-8 JSON object
+  syntax, stages the validated bytes into a fresh ephemeral temporary
+  directory for `nextpnr`, and redacts host directory prefixes from
+  returned logs and errors.
+
 - Studio Training Monitor routes (`/api/training/start`, `/api/training/jobs`,
   `/api/training/status/{job_id}`, `/api/training/checkpoint/{job_id}`,
   `/api/training/stop`, and `/api/training/stream/{job_id}`) now record the

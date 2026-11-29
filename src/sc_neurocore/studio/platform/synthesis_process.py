@@ -20,10 +20,13 @@ from sc_neurocore.studio.platform.jobs import StudioJobContext
 from sc_neurocore.studio.synthesis import (
     EdaProcessLimits,
     multi_target_synthesis,
+    pnr_netlist_relative_path_for_job,
     run_pnr,
     run_synthesis,
     run_synthesis_terminal,
     supported_targets,
+    validate_pnr_job_id,
+    validate_pnr_relative_path,
 )
 
 SYNTHESIS_RUN_PROCESS_TASK = (
@@ -61,7 +64,6 @@ def run_synthesis_process_task(
     ValueError
         If the payload does not match the JSON-serializable synthesis contract.
     """
-
     request = _synthesis_request_from_payload(payload)
     return _run_with_evidence(
         context,
@@ -100,7 +102,6 @@ def run_multi_target_synthesis_process_task(
     ValueError
         If the payload does not match the JSON-serializable synthesis contract.
     """
-
     request = _multi_target_request_from_payload(payload)
     return _run_with_evidence(
         context,
@@ -138,8 +139,8 @@ def run_pnr_process_task(
     ValueError
         If the payload does not match the JSON-serializable PnR contract.
     """
-
     request = _pnr_request_from_payload(payload)
+    allowed_root = context._work_dir.parent
     return _run_with_evidence(
         context,
         action_kind="studio.synthesis.pnr",
@@ -150,6 +151,7 @@ def run_pnr_process_task(
             request.json_path,
             request.target,
             process_limits=request.process_limits,
+            allowed_root=allowed_root,
         ),
     )
 
@@ -159,7 +161,6 @@ def run_synthesis_terminal_process_task(
     payload: Mapping[str, object],
 ) -> dict[str, object]:
     """Run digest-bound selected-model synthesis and PnR in one isolated job."""
-
     request = _terminal_request_from_payload(payload)
     execution = run_synthesis_terminal(
         request.verilog,
@@ -263,8 +264,27 @@ def _multi_target_request_from_payload(
 
 
 def _pnr_request_from_payload(payload: Mapping[str, object]) -> _PnrProcessRequest:
+    """Validate a confined PnR process payload using either ``job_id`` or ``json_path``."""
+    raw_job_id = payload.get("job_id")
+    raw_json_path = payload.get("json_path")
+    if raw_job_id is not None and raw_json_path is not None:
+        raise ValueError(
+            "Studio synthesis payload must provide either 'job_id' or 'json_path', not both."
+        )
+    if raw_job_id is not None:
+        try:
+            job_id = validate_pnr_job_id(raw_job_id)
+        except ValueError as exc:
+            raise ValueError(f"Studio synthesis payload field 'job_id': {exc}") from exc
+        relative_json_path = pnr_netlist_relative_path_for_job(job_id)
+    else:
+        raw_path = _string_field(payload, "json_path")
+        try:
+            relative_json_path = validate_pnr_relative_path(raw_path)
+        except ValueError as exc:
+            raise ValueError(f"Studio synthesis payload field 'json_path': {exc}") from exc
     return _PnrProcessRequest(
-        json_path=_string_field(payload, "json_path"),
+        json_path=relative_json_path,
         target=_target_field(payload, "target"),
         process_limits=_process_limits_from_payload(payload),
     )

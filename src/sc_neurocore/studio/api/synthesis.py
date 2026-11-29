@@ -31,6 +31,8 @@ from sc_neurocore.studio.synthesis import (
     check_tools,
     estimate_resources,
     supported_targets,
+    validate_pnr_job_id,
+    validate_pnr_relative_path,
 )
 
 
@@ -165,22 +167,43 @@ def build_synthesis_router(context: StudioApiContext) -> APIRouter:
 
     @router.post("/api/synth/pnr")
     def api_synth_pnr(data: dict[str, Any]) -> Any:
-        json_path = data.get("json_path", "")
-        if not json_path:
-            raise HTTPException(422, "json_path required")
-        target = _validate_synthesis_target(data.get("target", "ice40"))
+        raw_job_id = data.get("job_id")
+        raw_json_path = data.get("json_path")
+        if raw_job_id is not None and raw_json_path is not None:
+            raise HTTPException(422, "provide either job_id or json_path, not both")
+        if raw_job_id is not None:
+            try:
+                job_id = validate_pnr_job_id(raw_job_id)
+            except ValueError as exc:
+                raise HTTPException(422, str(exc)) from None
+            target = _validate_synthesis_target(data.get("target", "ice40"))
+            payload: dict[str, Any] = {
+                "eda_process_cpu_seconds": eda_process_limits.cpu_seconds,
+                "eda_process_memory_bytes": eda_process_limits.address_space_bytes,
+                "job_id": job_id,
+                "target": target,
+            }
+        else:
+            if not isinstance(raw_json_path, str) or not raw_json_path.strip():
+                raise HTTPException(422, "job_id or confined relative json_path required")
+            try:
+                confined_path = validate_pnr_relative_path(raw_json_path)
+            except ValueError as exc:
+                raise HTTPException(422, str(exc)) from None
+            target = _validate_synthesis_target(data.get("target", "ice40"))
+            payload = {
+                "eda_process_cpu_seconds": eda_process_limits.cpu_seconds,
+                "eda_process_memory_bytes": eda_process_limits.address_space_bytes,
+                "json_path": confined_path,
+                "target": target,
+            }
         return _safe(
             lambda: run_studio_process_job_sync(
                 kind="synthesis",
                 owner="studio-pnr",
                 task_path=SYNTHESIS_PNR_PROCESS_TASK,
                 include_job_receipt=True,
-                payload={
-                    "eda_process_cpu_seconds": eda_process_limits.cpu_seconds,
-                    "eda_process_memory_bytes": eda_process_limits.address_space_bytes,
-                    "json_path": json_path,
-                    "target": target,
-                },
+                payload=payload,
             )
         )
 

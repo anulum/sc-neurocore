@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5667
+    "test_files": 5668
   },
   "documentation": {
     "public_pages": [
@@ -8264,6 +8264,7 @@
       "tests/test_studio_pipeline_process.py",
       "tests/test_studio_platform.py",
       "tests/test_studio_platform_facade.py",
+      "tests/test_studio_pnr_path_confinement.py",
       "tests/test_studio_policy.py",
       "tests/test_studio_policy_architecture.py",
       "tests/test_studio_policy_audit_export.py",

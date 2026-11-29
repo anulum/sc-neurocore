@@ -29,7 +29,6 @@ from sc_neurocore.studio.synthesis import SynthesisTerminalExecution
 
 def _context(tmp_path: Path, job_id: str) -> StudioJobContext:
     """Return a confined job context for direct process-task tests."""
-
     work_dir = tmp_path / job_id
     work_dir.mkdir()
     return StudioJobContext(
@@ -49,7 +48,6 @@ def _assert_evidence(
     replay_route: str,
 ) -> None:
     """Assert one process-task action evidence manifest."""
-
     evidence_payload = json.loads((tmp_path / job_id / evidence_path).read_text())
     assert evidence_payload["schema_version"] == "studio.action-evidence.v1"
     assert evidence_payload["action_kind"] == action_kind
@@ -60,7 +58,6 @@ def _assert_evidence(
 
 def test_synthesis_process_task_writes_result_and_action_evidence(tmp_path: Path) -> None:
     """Synthesis task writes route-compatible result and evidence artifacts."""
-
     context = _context(tmp_path, "sj_synthesis_test")
 
     result = run_synthesis_process_task(
@@ -97,7 +94,6 @@ def test_synthesis_process_task_writes_result_and_action_evidence(tmp_path: Path
 
 def test_multi_target_process_task_writes_result_and_action_evidence(tmp_path: Path) -> None:
     """Multi-target task writes route-compatible result and evidence artifacts."""
-
     context = _context(tmp_path, "sj_multi_target_test")
 
     result = run_multi_target_synthesis_process_task(
@@ -136,9 +132,9 @@ def test_multi_target_process_task_writes_result_and_action_evidence(tmp_path: P
 
 def test_pnr_process_task_writes_result_and_action_evidence(tmp_path: Path) -> None:
     """PnR task writes route-compatible result and evidence artifacts."""
-
-    netlist = tmp_path / "design.json"
-    netlist.write_text("{}", encoding="utf-8")
+    source_dir = tmp_path / "sj_source" / "synthesis"
+    source_dir.mkdir(parents=True)
+    (source_dir / "terminal-netlist.json").write_text("{}", encoding="utf-8")
     context = _context(tmp_path, "sj_pnr_test")
 
     result = run_pnr_process_task(
@@ -146,7 +142,7 @@ def test_pnr_process_task_writes_result_and_action_evidence(tmp_path: Path) -> N
         {
             "eda_process_cpu_seconds": 30.0,
             "eda_process_memory_bytes": 268435456,
-            "json_path": str(netlist),
+            "json_path": "sj_source/synthesis/terminal-netlist.json",
             "target": "ice40",
         },
     )
@@ -174,7 +170,6 @@ def test_terminal_process_task_custodies_routed_artifacts_and_evidence(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Terminal task retains implementation artifacts without returning host paths."""
-
     context = _context(tmp_path, "sj_terminal_test")
     report = {
         "artifacts": {
@@ -237,6 +232,10 @@ def test_terminal_process_task_custodies_routed_artifacts_and_evidence(
         ("multi", {"verilog": "module t(); endmodule", "eda_process_memory_bytes": 1.5}),
         ("pnr", {"target": "ice40"}),
         ("pnr", {"json_path": "", "target": "ice40"}),
+        ("pnr", {"json_path": "/etc/passwd.json", "target": "ice40"}),
+        ("pnr", {"json_path": "../escape.json", "target": "ice40"}),
+        ("pnr", {"job_id": "../escape", "target": "ice40"}),
+        ("pnr", {"job_id": "sj_ok", "json_path": "sj_ok/design.json", "target": "ice40"}),
         ("pnr", {"json_path": "design.json", "target": "unknown"}),
         ("terminal", {"verilog": "module t; endmodule", "target": "ecp5"}),
     ],
@@ -247,7 +246,6 @@ def test_synthesis_process_tasks_reject_invalid_payloads(
     payload: dict[str, object],
 ) -> None:
     """Invalid process payloads fail before synthesis artifacts are written."""
-
     context = _context(tmp_path, f"sj_invalid_{task_name}")
     tasks = {
         "multi": run_multi_target_synthesis_process_task,

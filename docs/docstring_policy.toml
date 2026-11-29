@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5352
+expected_file_count = 5355
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -21447,3 +21447,15 @@ rationale = "Owner-or-admin authorisation and non-destructive per-subscriber SSE
 [[file]]
 path = "tests/test_studio_training_stream.py"
 rationale = "Durable Training Monitor SSE stream recovery, policy authentication, and owner-scoped stream tests."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/synthesis_process.py"
+rationale = "Isolated Studio synthesis and place-and-route process tasks confined to the Studio jobs root."
+
+[[file]]
+path = "tests/test_studio_pnr_path_confinement.py"
+rationale = "Place-and-route host path confinement, O_NOFOLLOW traversal, FIFO refusal, and sibling-artefact preservation witnesses."
+
+[[file]]
+path = "tests/test_studio_synthesis_process.py"
+rationale = "Contract tests for isolated Studio synthesis and place-and-route process tasks and payload validation."

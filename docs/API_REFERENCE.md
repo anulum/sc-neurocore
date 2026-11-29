@@ -62908,19 +62908,77 @@ Returns
 dict&#91;str, Any&#93;
     Mapping with per-target synthesis results and the supported target list.
 
-### Function `run_pnr(json_path, target, *, process_limits)`
+### Function `validate_pnr_job_id(job_id)`
+Validate an opaque Studio synthesis job identifier for place-and-route.
+
+Parameters
+----------
+job_id : object
+    Candidate opaque Studio job identifier.
+
+Returns
+-------
+str
+    Validated single-segment job identifier.
+
+Raises
+------
+ValueError
+    If ``job_id`` is not a single opaque alphanumeric/underscore/hyphen token.
+
+### Function `pnr_netlist_relative_path_for_job(job_id)`
+Resolve an opaque Studio job identifier to its confined netlist path.
+
+Parameters
+----------
+job_id : str
+    Opaque Studio synthesis job identifier.
+
+Returns
+-------
+str
+    Confined POSIX relative path below the Studio jobs root.
+
+### Function `validate_pnr_relative_path(raw_path)`
+Validate a confined relative POSIX path to a Studio JSON netlist.
+
+Parameters
+----------
+raw_path : object
+    Candidate relative netlist path below the Studio jobs root.
+
+Returns
+-------
+str
+    Normalised POSIX relative path safe for segment-by-segment ``dir_fd`` lookup.
+
+Raises
+------
+ValueError
+    If the path is absolute, traverses parents, references hidden segments,
+    uses control characters or backslashes, or does not end in ``.json``.
+
+### Function `run_pnr(json_path, target, *, process_limits, allowed_root, output_dir)`
 Run nextpnr place-and-route and return timing report.
 
 Parameters
 ----------
 json_path:
-    Path to a Yosys JSON netlist. The path must point to a regular JSON
-    file and must not be a symlink.
+    Path to a Yosys JSON netlist. When ``allowed_root`` is supplied, the
+    path must be a confined relative POSIX path below ``allowed_root`` and
+    is opened segment-by-segment with ``O_NOFOLLOW``.
 target:
     Studio target identifier with nextpnr support.
 process_limits:
     Optional host-supported CPU and address-space ceilings for the nextpnr
     child process.
+allowed_root:
+    Optional root directory confining netlist reads. Studio HTTP and worker
+    callers always supply the Studio jobs root.
+output_dir:
+    Optional private scratch directory for retaining the routed design. When
+    omitted, nextpnr writes only inside a fresh ephemeral temporary
+    directory so pre-existing sibling files are never overwritten.
 
 Returns
 -------

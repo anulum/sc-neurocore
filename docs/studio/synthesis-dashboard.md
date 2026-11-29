@@ -354,11 +354,13 @@ Returns:
 
 ### POST /api/synth/pnr
 
-Place-and-route a Yosys JSON netlist (ice40 and ECP5 only):
+Place-and-route a Yosys JSON netlist stored below the Studio jobs root (iCE40 and ECP5 only), addressed by opaque synthesis `job_id` or a confined relative POSIX `json_path`:
 
 ```json
-{"json_path": "/path/to/design.json", "target": "ice40"}
+{"job_id": "sj_synthesis_01", "target": "ice40"}
 ```
+
+Absolute host paths, parent traversals (`..`), hidden segments, and symlinks are refused. Outputs are written inside a fresh ephemeral temporary directory so sibling artefacts are never overwritten.
 
 Returns timing analysis:
 
