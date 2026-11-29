@@ -29,7 +29,7 @@ from typing import cast
 
 _BACKENDS = ("python", "rust", "julia", "go", "mojo")
 _HARNESS = "benchmarks/bench_model_lapicque.py"
-_SOURCE_SHA256 = "0c709afd6567d7102ef828717b9399f91204300084b58042f94644e4df1e736a"
+_SOURCE_SHA256 = "de4dcf7a3a96779fcd5272a446baa267e6e1fdbab0eae3b56072bc5f85217d95"
 _TOOL_ID = 5  # CPython OPTIMIZER_ID; an existing optimizer/JIT owner is never displaced.
 _TOOL_NAME = "lapicque-raw-duration-return-observer"
 

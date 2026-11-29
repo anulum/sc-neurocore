@@ -1,5 +1,22 @@
 {
-  "entries": [],
+  "entries": [
+    {
+      "cpu_model": "Intel(R) Core(TM) i7-8750H CPU @ 2.20GHz",
+      "currency": "current",
+      "isa_level": "unrecorded",
+      "kernel": "lapicque_1907_exact_polarization_complete_packet",
+      "order": [
+        "mojo",
+        "rust",
+        "julia",
+        "go",
+        "python"
+      ],
+      "record": "bench_lapicque.json",
+      "record_sha256": "e856f0b401ae5d564f15403b996ee1ac627b47cca2bfdfb1510e166a82bf29fd",
+      "source_digests": {}
+    }
+  ],
   "left_out": [
     {
       "reason": "shape",
@@ -220,10 +237,6 @@
     {
       "reason": "shape",
       "record": "bench_kl_refine.json"
-    },
-    {
-      "reason": "outdated",
-      "record": "bench_lapicque.json"
     },
     {
       "reason": "shape",

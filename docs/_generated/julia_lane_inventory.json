@@ -8622,7 +8622,7 @@
     },
     {
       "python": "benchmarks/bench_model_lapicque.py",
-      "line": 54,
+      "line": 55,
       "status": "named",
       "target": "src/sc_neurocore/accel/julia/neurons/lapicque.jl"
     },

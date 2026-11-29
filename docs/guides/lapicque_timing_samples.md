@@ -20,7 +20,8 @@ reference benchmark and the replay command. The command verifies the exact
 benchmark source it supports and refuses source drift. This replay profile
 admits only CPython 3.12. A different minor version needs its own returning-frame
 and local-monitoring qualification before it is admitted; passing static checks
-does not qualify another runtime.
+does not qualify another runtime. The source manifest includes the Rust contract module used to
+validate the kernel inputs.
 
 Run inside the single-CPU allocation supplied by your benchmark supervisor:
 

@@ -43,7 +43,8 @@ The checks require:
 - diagnostic mode disabled and no instrumentation observed at the documented
   installation, return and completion boundaries;
 - the exact capture source and original benchmark version, with every source
-  declared by that benchmark still matching the report;
+  declared by that benchmark, including the Rust input contract, still
+  matching the report;
 - an unchanged original report and the original single-CPU, 100,000-step,
   seven-repetition workload;
 - all five executed backends, seven positive finite durations per backend,

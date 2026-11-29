@@ -1040,6 +1040,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- Lapicque timing captures now bind the Rust input contract in their source
+  manifests. The capture, sample validator and five-runtime benchmark record
+  use the same reviewed harness identity.
+
 - Native fixed-point LIF batches, parallel NumPy bitstream encoding, dense
   forward methods and network execution now release the Python GIL during
   heavy Rust computation. Shared NumPy inputs are copied into fallibly

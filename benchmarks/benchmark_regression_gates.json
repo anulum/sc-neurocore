@@ -829,6 +829,7 @@
         "engine/src/bindings/lapicque_neuron.rs": "source_hashes.engine/src/bindings/lapicque_neuron.rs",
         "engine/src/network_runner/model_factory.rs": "source_hashes.engine/src/network_runner/model_factory.rs",
         "engine/src/neuron/lapicque.rs": "source_hashes.engine/src/neuron/lapicque.rs",
+        "engine/src/neuron/lapicque/contract.rs": "source_hashes.engine/src/neuron/lapicque/contract.rs",
         "hdl/formal/catalogue/sc_lapicque_1907.sby": "source_hashes.hdl/formal/catalogue/sc_lapicque_1907.sby",
         "hdl/formal/catalogue/sc_lapicque_1907.v": "source_hashes.hdl/formal/catalogue/sc_lapicque_1907.v",
         "hdl/formal/catalogue/sc_lapicque_1907_formal.v": "source_hashes.hdl/formal/catalogue/sc_lapicque_1907_formal.v",

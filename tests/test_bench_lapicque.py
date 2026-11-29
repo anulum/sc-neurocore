@@ -60,7 +60,20 @@ def test_committed_evidence_matches_live_sources_and_full_parity() -> None:
     path = benchmark.REPOSITORY / "benchmarks/results/bench_lapicque.json"
     payload = json.loads(path.read_text(encoding="utf-8"))
 
+    manifest = benchmark.REPOSITORY / "benchmarks/benchmark_regression_gates.json"
+    gates = json.loads(manifest.read_text(encoding="utf-8"))["gates"]
+    gate = next(
+        item for item in gates if item["id"] == "lapicque-exact-flow-multibackend-local-regression"
+    )
+    assert gate["source_hashes"] == {
+        relative: f"source_hashes.{relative}" for relative in benchmark.SOURCE_PATHS
+    }
+
     assert committed_source_hash_failures(path, repo_root=benchmark.REPOSITORY) == []
+    contract = benchmark.REPOSITORY / "engine/src/neuron/lapicque/contract.rs"
+    assert payload["source_hashes"][contract.relative_to(benchmark.REPOSITORY).as_posix()] == (
+        hashlib.sha256(contract.read_bytes()).hexdigest()
+    )
     assert payload["workload"]["n_steps"] == benchmark.N_STEPS
     assert payload["workload"]["repeats"] == benchmark.N_REPEATS
     assert set(payload["backends"]) == set(benchmark.BACKENDS)

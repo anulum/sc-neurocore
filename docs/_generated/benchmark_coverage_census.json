@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 26,
-    "outdated": 135,
+    "current": 27,
+    "outdated": 134,
     "reviewed": 0,
     "unbound": 175
   },
@@ -13,8 +13,8 @@
   "catalogue_models": 185,
   "cited_records": 87,
   "record_currency_totals": {
-    "current": 3,
-    "outdated": 83,
+    "current": 4,
+    "outdated": 82,
     "reviewed": 0,
     "unbound": 1
   },
@@ -1059,16 +1059,7 @@
       "records": [
         {
           "attribution": "bound_script",
-          "changed": [
-            "engine/src/neuron/lapicque.rs",
-            "src/sc_neurocore/accel/lapicque.py",
-            "src/sc_neurocore/accel/mojo/kernels/lapicque.mojo",
-            "src/sc_neurocore/neurons/model_descriptors/LapicqueNeuron.toml",
-            "src/sc_neurocore/neurons/model_schemas/lapicque.json",
-            "src/sc_neurocore/neurons/model_schemas/lapicque.toml",
-            "src/sc_neurocore/neurons/models/lapicque.py"
-          ],
-          "currency": "outdated",
+          "currency": "current",
           "name": "bench_lapicque.json",
           "script": "bench_model_lapicque.py"
         },
