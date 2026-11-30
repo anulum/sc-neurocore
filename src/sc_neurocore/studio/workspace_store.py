@@ -60,6 +60,7 @@ from sc_neurocore.studio.workspace_lifecycle import (
 from sc_neurocore.studio.workspace_lock import (
     DEFAULT_LOCK_TIMEOUT,
     LOCK_DIR,
+    lock_path,
     workspace_lock,
 )
 from sc_neurocore.studio.workspace_schema import (
@@ -77,6 +78,10 @@ REVISIONS_DIR = "revisions"
 LEGACY_SUFFIX = ".json"
 TRASH_DIR = ".trash"
 HEAD_FILE = "head.json"
+
+
+class WorkspaceAccessDenied(PermissionError):
+    """Raised when a non-admin caller attempts to modify another user's workspace."""
 
 
 class WorkspaceConflict(ValueError):
@@ -142,6 +147,11 @@ class WorkspaceRevision:
             "schema_version": WORKSPACE_SCHEMA_VERSION,
             "state_sha256": self.state_sha256,
         }
+
+
+def _owner_allowed(owner: str, *, actor: str | None, is_admin: bool) -> bool:
+    """Return whether ``actor`` may access a workspace owned by ``owner``."""
+    return is_admin or actor is None or owner == actor
 
 
 def state_digest(state: Mapping[str, Any]) -> str:
@@ -265,6 +275,7 @@ class WorkspaceStore:
                     "schema_version": WORKSPACE_SCHEMA_VERSION,
                     "schema_number": SCHEMA_VERSION,
                     "name": name,
+                    "owner": "local",
                     "state": {"revision": 1, "saved_at": saved_at},
                 }
             )
@@ -272,14 +283,53 @@ class WorkspaceStore:
         )
         return True
 
+    def _may_exist_unlocked(self, name: str) -> bool:
+        """Return whether a workspace directory or legacy file exists without locking."""
+        lock_path(self._root, name)
+        return self.workspace_dir(name).is_dir() or self._legacy_path(name).is_file()
+
+    def _head_owner_held(self, name: str) -> str:
+        """Return the persisted workspace owner while the workspace lock is held."""
+        path = self._head_path(name)
+        if not path.is_file():
+            return "local"
+        try:
+            document = read_document(path)
+        except WorkspaceSchemaError:
+            return "local"
+        owner = document.get("owner")
+        return owner if isinstance(owner, str) and owner else "local"
+
+    def owner_allowed(
+        self,
+        name: str,
+        *,
+        actor: str | None = None,
+        is_admin: bool = True,
+    ) -> bool:
+        """Return whether ``actor`` is authorised to access workspace ``name``."""
+        if is_admin or actor is None:
+            return True
+        if not self._may_exist_unlocked(name):
+            return False
+        with self.lock(name):
+            self._adopt_legacy_held(name)
+            if not self._head_path(name).is_file():
+                return False
+            return _owner_allowed(self._head_owner_held(name), actor=actor, is_admin=is_admin)
+
     def exists(self, name: str) -> bool:
         """Return whether a workspace has at least one revision."""
+        if not self._may_exist_unlocked(name):
+            return False
         with self.lock(name):
             self._adopt_legacy_held(name)
             return self._head_path(name).is_file()
 
     def head_revision(self, name: str) -> int | None:
         """Return the current revision number, or ``None`` for a new workspace."""
+        if not self._may_exist_unlocked(name):
+            return None
         with self.lock(name):
             return self._head_revision_held(name)
 
@@ -313,6 +363,9 @@ class WorkspaceStore:
         state: Mapping[str, Any],
         *,
         expected_revision: int | None = None,
+        owner: str = "local",
+        actor: str | None = None,
+        is_admin: bool = True,
     ) -> WorkspaceRevision:
         """Append one revision, refusing a save made from a stale one.
 
@@ -326,6 +379,12 @@ class WorkspaceStore:
             The revision the caller edited. ``None`` means "this workspace is
             new"; saving with ``None`` over an existing workspace is a
             conflict, because the caller did not know it was there.
+        owner : str, default="local"
+            Owner recorded when creating a new workspace.
+        actor : str or None, optional
+            Authenticated actor checked against an existing workspace's owner.
+        is_admin : bool, default=True
+            Whether the caller holds administrative privilege.
 
         Returns
         -------
@@ -334,11 +393,20 @@ class WorkspaceStore:
 
         Raises
         ------
+        WorkspaceAccessDenied
+            A non-admin attempted to write to a workspace owned by another actor.
         WorkspaceConflict
             The workspace has moved on since ``expected_revision``.
         """
         with self.lock(name):
-            return self._save_held(name, state, expected_revision=expected_revision)
+            return self._save_held(
+                name,
+                state,
+                expected_revision=expected_revision,
+                owner=owner,
+                actor=actor,
+                is_admin=is_admin,
+            )
 
     def _save_held(
         self,
@@ -346,9 +414,18 @@ class WorkspaceStore:
         state: Mapping[str, Any],
         *,
         expected_revision: int | None,
+        owner: str = "local",
+        actor: str | None = None,
+        is_admin: bool = True,
     ) -> WorkspaceRevision:
         """Append one revision with this workspace already held."""
         current = self._head_revision_held(name)
+        if current is not None:
+            persisted_owner = self._head_owner_held(name)
+            if not _owner_allowed(persisted_owner, actor=actor, is_admin=is_admin):
+                raise WorkspaceAccessDenied("Project access denied")
+        else:
+            persisted_owner = owner
         if current != expected_revision:
             raise WorkspaceConflict(expected=expected_revision, actual=current or 0)
         revision = max(current or 0, self._highest_revision(name)) + 1
@@ -372,6 +449,7 @@ class WorkspaceStore:
             "schema_version": WORKSPACE_SCHEMA_VERSION,
             "schema_number": SCHEMA_VERSION,
             "name": name,
+            "owner": persisted_owner,
             "state": {"revision": revision, "saved_at": saved_at},
         }
         write_atomic(self._head_path(name), dump_canonical(head) + "\n")
@@ -383,20 +461,32 @@ class WorkspaceStore:
             parent=current,
         )
 
-    def load(self, name: str, *, revision: int | None = None) -> dict[str, Any]:
+    def load(
+        self,
+        name: str,
+        *,
+        revision: int | None = None,
+        actor: str | None = None,
+        is_admin: bool = True,
+    ) -> dict[str, Any]:
         """Return one revision's document, defaulting to the current one.
 
         Raises
         ------
         KeyError
-            The workspace or the requested revision does not exist.
+            The workspace or the requested revision does not exist or is not
+            accessible to ``actor``.
         WorkspaceSchemaError
             The stored revision cannot be read as a workspace.
         """
+        if not self._may_exist_unlocked(name):
+            raise KeyError(name)
         with self.lock(name):
             self._adopt_legacy_held(name)
             target = revision if revision is not None else self._head_revision_held(name)
             if target is None:
+                raise KeyError(name)
+            if not _owner_allowed(self._head_owner_held(name), actor=actor, is_admin=is_admin):
                 raise KeyError(name)
             return self._read_revision(name, target)
 
@@ -407,10 +497,26 @@ class WorkspaceStore:
             raise KeyError(f"{name}@{target}")
         return read_document(path)
 
-    def revisions(self, name: str) -> tuple[WorkspaceRevision, ...]:
+    def revisions(
+        self,
+        name: str,
+        *,
+        actor: str | None = None,
+        is_admin: bool = True,
+    ) -> tuple[WorkspaceRevision, ...]:
         """Return every stored revision of one workspace, oldest first."""
+        if not self._may_exist_unlocked(name):
+            if not is_admin and actor is not None:
+                raise KeyError(name)
+            return ()
         with self.lock(name):
             self._adopt_legacy_held(name)
+            if not self._head_path(name).is_file():
+                if not is_admin and actor is not None:
+                    raise KeyError(name)
+                return ()
+            if not _owner_allowed(self._head_owner_held(name), actor=actor, is_admin=is_admin):
+                raise KeyError(name)
             return self._revisions_held(name)
 
     def _revisions_held(self, name: str) -> tuple[WorkspaceRevision, ...]:
@@ -438,14 +544,25 @@ class WorkspaceStore:
             )
         return tuple(found)
 
-    def list_workspaces(self) -> tuple[dict[str, object], ...]:
-        """Return one summary per workspace, by name."""
+    def list_workspaces(
+        self,
+        *,
+        actor: str | None = None,
+        is_admin: bool = True,
+    ) -> tuple[dict[str, object], ...]:
+        """Return one summary per workspace accessible to ``actor``, by name."""
         summaries: list[dict[str, object]] = []
         for path in sorted(self._root.glob(f"*{LEGACY_SUFFIX}")):
-            if path.is_file():
-                self.adopt_legacy(path.name[: -len(LEGACY_SUFFIX)])
+            stem = path.name[: -len(LEGACY_SUFFIX)]
+            if path.is_file() and stem and not stem.startswith("."):
+                self.adopt_legacy(stem)
         for directory in sorted(self._root.iterdir()):
-            if not directory.is_dir() or directory.name in (TRASH_DIR, LOCK_DIR):
+            if (
+                directory.is_symlink()
+                or not directory.is_dir()
+                or directory.name.startswith(".")
+                or directory.name in (TRASH_DIR, LOCK_DIR)
+            ):
                 continue
             name = directory.name
             # One acquisition per workspace: the reads below would each take
@@ -453,6 +570,8 @@ class WorkspaceStore:
             with self.lock(name):
                 head = self._head_revision_held(name)
                 if head is None:
+                    continue
+                if not _owner_allowed(self._head_owner_held(name), actor=actor, is_admin=is_admin):
                     continue
                 summaries.append(
                     {
@@ -463,9 +582,26 @@ class WorkspaceStore:
                 )
         return tuple(summaries)
 
-    def fork(self, name: str, new_name: str, *, revision: int | None = None) -> WorkspaceRevision:
+    def fork(
+        self,
+        name: str,
+        new_name: str,
+        *,
+        revision: int | None = None,
+        owner: str = "local",
+        actor: str | None = None,
+        is_admin: bool = True,
+    ) -> WorkspaceRevision:
         """Copy one revision into a new workspace; see ``workspace_lifecycle``."""
-        return fork_workspace(self, name, new_name, revision=revision)
+        return fork_workspace(
+            self,
+            name,
+            new_name,
+            revision=revision,
+            owner=owner,
+            actor=actor,
+            is_admin=is_admin,
+        )
 
     def branch_conflicting_edit(
         self,
@@ -474,31 +610,80 @@ class WorkspaceStore:
         *,
         base_revision: int,
         branch_name: str | None = None,
+        owner: str = "local",
+        actor: str | None = None,
+        is_admin: bool = True,
     ) -> WorkspaceRevision:
         """Keep an edit refused by a save conflict; see ``workspace_lifecycle``."""
         return branch_conflicting_edit(
-            self, name, state, base_revision=base_revision, branch_name=branch_name
+            self,
+            name,
+            state,
+            base_revision=base_revision,
+            branch_name=branch_name,
+            owner=owner,
+            actor=actor,
+            is_admin=is_admin,
         )
 
-    def delete(self, name: str) -> Path:
+    def delete(
+        self,
+        name: str,
+        *,
+        actor: str | None = None,
+        is_admin: bool = True,
+    ) -> Path:
         """Move a workspace aside so it can be restored."""
-        return delete_workspace(self, name)
+        return delete_workspace(self, name, actor=actor, is_admin=is_admin)
 
-    def deleted(self) -> tuple[dict[str, object], ...]:
+    def deleted(
+        self,
+        *,
+        actor: str | None = None,
+        is_admin: bool = True,
+    ) -> tuple[dict[str, object], ...]:
         """Return the workspaces waiting in the trash, newest first."""
-        return deleted_workspaces(self)
+        return deleted_workspaces(self, actor=actor, is_admin=is_admin)
 
-    def restore(self, token: str) -> str:
+    def restore(
+        self,
+        token: str,
+        *,
+        actor: str | None = None,
+        is_admin: bool = True,
+    ) -> str:
         """Bring one deleted workspace back under its original name."""
-        return restore_workspace(self, token)
+        return restore_workspace(self, token, actor=actor, is_admin=is_admin)
 
-    def export_document(self, name: str, *, revision: int | None = None) -> dict[str, Any]:
+    def export_document(
+        self,
+        name: str,
+        *,
+        revision: int | None = None,
+        actor: str | None = None,
+        is_admin: bool = True,
+    ) -> dict[str, Any]:
         """Return one revision as a self-contained document."""
-        return export_workspace(self, name, revision=revision)
+        return export_workspace(self, name, revision=revision, actor=actor, is_admin=is_admin)
 
-    def import_document(self, name: str, document: Mapping[str, Any]) -> WorkspaceRevision:
+    def import_document(
+        self,
+        name: str,
+        document: Mapping[str, Any],
+        *,
+        owner: str = "local",
+        actor: str | None = None,
+        is_admin: bool = True,
+    ) -> WorkspaceRevision:
         """Create a workspace from an exported document."""
-        return import_workspace(self, name, document)
+        return import_workspace(
+            self,
+            name,
+            document,
+            owner=owner,
+            actor=actor,
+            is_admin=is_admin,
+        )
 
 
 __all__ = [
@@ -506,6 +691,7 @@ __all__ = [
     "LEGACY_SUFFIX",
     "REVISIONS_DIR",
     "TRASH_DIR",
+    "WorkspaceAccessDenied",
     "WorkspaceConflict",
     "WorkspaceRevision",
     "WorkspaceStore",

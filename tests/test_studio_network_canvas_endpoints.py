@@ -198,7 +198,10 @@ class TestEndpoints:
         monkeypatch.setattr(
             design_routes,
             "load_project",
-            lambda name, revision=None: {"name": name, "state": {"zoom": 2}},
+            lambda name, *, revision=None, actor=None, is_admin=True: {
+                "name": name,
+                "state": {"zoom": 2},
+            },
         )
 
         response = client.get("/api/project/load/example")
@@ -215,7 +218,7 @@ class TestEndpoints:
         monkeypatch.setattr(
             design_routes,
             "delete_project",
-            lambda name: {"error": f"Project not found: {name}"},
+            lambda name, *, actor=None, is_admin=True: {"error": f"Project not found: {name}"},
         )
 
         response = client.delete("/api/project/missing")
@@ -232,7 +235,7 @@ class TestEndpoints:
         monkeypatch.setattr(
             design_routes,
             "delete_project",
-            lambda name: {"deleted": name},
+            lambda name, *, actor=None, is_admin=True: {"deleted": name},
         )
 
         response = client.delete("/api/project/example")

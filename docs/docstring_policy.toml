@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5357
+expected_file_count = 5358
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -21467,3 +21467,7 @@ rationale = "The executable example trains a hybrid network with a Torch BCM lay
 [[file]]
 path = "tests/test_examples_zenith_hybrid_resnet.py"
 rationale = "Runs the Zenith hybrid example through its script and main entry points and checks its weight round trip and reported text."
+
+[[file]]
+path = "tests/test_studio_workspace_security.py"
+rationale = "Studio workspace path confinement, recovery-token validation, bounded lock eviction and owner-or-admin project access control."

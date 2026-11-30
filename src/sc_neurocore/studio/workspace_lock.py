@@ -88,6 +88,10 @@ class WorkspaceLockTimeout(TimeoutError):
         }
 
 
+#: Maximum UTF-8 character length accepted for a single workspace name.
+MAX_WORKSPACE_NAME_LENGTH = 128
+
+
 def lock_path(root: Path, name: str) -> Path:
     """Return the lock database of one workspace under a project root.
 
@@ -96,16 +100,26 @@ def lock_path(root: Path, name: str) -> Path:
     root : pathlib.Path
         The project root holding the workspaces.
     name : str
-        Workspace name, one path segment.
+        Workspace name, one non-hidden path segment.
 
     Raises
     ------
     ValueError
-        The name is not a single path segment. The callers validate names
-        already; this refuses rather than trusting them, because the result is
-        a filesystem path.
+        The name is empty, starts with a dot (including ``.locks`` and
+        ``.trash``), contains separators or control characters, or exceeds
+        ``MAX_WORKSPACE_NAME_LENGTH``.
     """
-    if not name or name in (".", "..") or "/" in name or "\\" in name:
+    if (
+        not isinstance(name, str)
+        or not name.strip()
+        or len(name) > MAX_WORKSPACE_NAME_LENGTH
+        or name.startswith(".")
+        or name.strip().startswith(".")
+        or "/" in name
+        or "\\" in name
+        or ":" in name
+        or any(ord(ch) < 32 or ord(ch) == 127 for ch in name)
+    ):
         raise ValueError("Invalid workspace name")
     return root / LOCK_DIR / f"{name}{LOCK_SUFFIX}"
 
@@ -116,26 +130,37 @@ class _Holding:
 
     ``depth`` counts the nested acquisitions of the thread that holds
     ``guard``, so only the outermost one opens and closes the database
-    connection that excludes the other processes.
+    connection that excludes the other processes. ``waiters`` tracks active
+    and waiting callers so the registry evicts idle entries deterministically.
     """
 
     guard: threading.RLock = field(default_factory=threading.RLock)
     depth: int = 0
+    waiters: int = 0
 
 
 _REGISTRY_GUARD = threading.Lock()
 _REGISTRY: dict[str, _Holding] = {}
 
 
-def _holding(path: Path) -> _Holding:
-    """Return this process's record for one lock database, creating it once."""
+def _acquire_holding(path: Path) -> tuple[str, _Holding]:
+    """Return and pin this process's record for one lock database."""
     key = str(path)
     with _REGISTRY_GUARD:
         holding = _REGISTRY.get(key)
         if holding is None:
             holding = _Holding()
             _REGISTRY[key] = holding
-        return holding
+        holding.waiters += 1
+        return key, holding
+
+
+def _release_holding(key: str, holding: _Holding) -> None:
+    """Decrement active waiters and evict the entry once idle."""
+    with _REGISTRY_GUARD:
+        holding.waiters -= 1
+        if holding.waiters <= 0 and holding.depth == 0:
+            _REGISTRY.pop(key, None)
 
 
 def _connect(path: Path, name: str, timeout: float) -> sqlite3.Connection:
@@ -182,29 +207,32 @@ def workspace_lock(
         The name is not a single path segment.
     """
     path = lock_path(root, name)
-    holding = _holding(path)
-    started = time.monotonic()
-    if not holding.guard.acquire(timeout=max(timeout, 0.0)):
-        raise WorkspaceLockTimeout(name=name, timeout=timeout)
-    opened: sqlite3.Connection | None = None
+    key, holding = _acquire_holding(path)
     try:
-        if holding.depth == 0:
-            remaining = timeout - (time.monotonic() - started)
-            opened = _connect(path, name, remaining)
-        holding.depth += 1
-    except BaseException:
-        holding.guard.release()
-        raise
-    try:
-        yield
+        started = time.monotonic()
+        if not holding.guard.acquire(timeout=max(timeout, 0.0)):
+            raise WorkspaceLockTimeout(name=name, timeout=timeout)
+        opened: sqlite3.Connection | None = None
+        try:
+            if holding.depth == 0:
+                remaining = timeout - (time.monotonic() - started)
+                opened = _connect(path, name, remaining)
+            holding.depth += 1
+        except BaseException:
+            holding.guard.release()
+            raise
+        try:
+            yield
+        finally:
+            holding.depth -= 1
+            if opened is not None:
+                # Only the outermost acquisition closes it. Closing rolls the
+                # transaction back and releases the write lock, whether the block
+                # returned or raised.
+                opened.close()
+            holding.guard.release()
     finally:
-        holding.depth -= 1
-        if opened is not None:
-            # Only the outermost acquisition closes it. Closing rolls the
-            # transaction back and releases the write lock, whether the block
-            # returned or raised.
-            opened.close()
-        holding.guard.release()
+        _release_holding(key, holding)
 
 
 __all__ = [

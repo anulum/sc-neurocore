@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5669
+    "test_files": 5670
   },
   "documentation": {
     "public_pages": [
@@ -8451,6 +8451,7 @@
       "tests/test_studio_workspace_review_refusals.py",
       "tests/test_studio_workspace_revisions.py",
       "tests/test_studio_workspace_routes.py",
+      "tests/test_studio_workspace_security.py",
       "tests/test_supervisor_pool_shutdown.py",
       "tests/test_supply_chain_audit.py",
       "tests/test_supported_python_statements.py",

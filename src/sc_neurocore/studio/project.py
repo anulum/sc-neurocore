@@ -32,7 +32,8 @@ from sc_neurocore.studio.project_pipeline import (
     PIPELINE_ROUTE as PIPELINE_ROUTE,
     run_pipeline as run_pipeline,
 )
-from sc_neurocore.studio.workspace_lock import DEFAULT_LOCK_TIMEOUT
+from sc_neurocore.studio.workspace_lifecycle import validate_trash_token
+from sc_neurocore.studio.workspace_lock import DEFAULT_LOCK_TIMEOUT, MAX_WORKSPACE_NAME_LENGTH
 from sc_neurocore.studio.workspace_schema import PROJECT_PAYLOAD_VERSION, WorkspaceSchemaError
 from sc_neurocore.studio.workspace_store import WorkspaceStore
 
@@ -114,15 +115,18 @@ def _projects_root() -> Path:
 
 
 def _safe_name(name: str) -> str:
-    """Validate a project name that maps to one JSON file in the project root."""
+    """Validate a project name that maps to one non-hidden entry in the project root."""
     if not isinstance(name, str):
         raise ProjectNameRefused("Invalid project name")
     raw = name.strip()
     if (
         not raw
-        or raw in (".", "..")
+        or len(raw) > MAX_WORKSPACE_NAME_LENGTH
+        or raw.startswith(".")
         or "/" in raw
         or "\\" in raw
+        or ":" in raw
+        or any(ord(ch) < 32 or ord(ch) == 127 for ch in raw)
         or Path(raw).is_absolute()
         or ".." in Path(raw).parts
     ):
@@ -156,7 +160,13 @@ def _store() -> WorkspaceStore:
 
 
 def save_project(
-    name: str, state: dict[str, Any], *, expected_revision: int | None = None
+    name: str,
+    state: dict[str, Any],
+    *,
+    expected_revision: int | None = None,
+    owner: str = "local",
+    actor: str | None = None,
+    is_admin: bool = True,
 ) -> dict[str, Any]:
     """Save full Studio state as a new immutable revision.
 
@@ -171,6 +181,13 @@ def save_project(
         workspace is new. A save from a revision that is no longer current is
         refused with :class:`~sc_neurocore.studio.workspace_store.WorkspaceConflict`
         rather than silently replacing the other editor's work.
+    owner:
+        Principal recorded as the workspace owner when creating revision 1.
+    actor:
+        Authenticated principal requesting the save; checked against the
+        workspace owner when ``is_admin`` is false.
+    is_admin:
+        Whether the caller holds administrative privilege.
 
     Returns
     -------
@@ -183,6 +200,8 @@ def save_project(
     ValueError
         The name is unusable, the state is not an object, or it carries an
         identifier that would later interpolate into HDL or MLIR source.
+    WorkspaceAccessDenied
+        A non-admin attempted to modify a workspace owned by another actor.
     WorkspaceConflict
         The workspace moved on while the caller was editing.
     """
@@ -193,7 +212,14 @@ def save_project(
     payload_for_validation = {"name": name, "state": state}
     _validate_hdl_identifiers(payload_for_validation)
     store = _store()
-    revision = store.save(name, state, expected_revision=expected_revision)
+    revision = store.save(
+        name,
+        state,
+        expected_revision=expected_revision,
+        owner=owner,
+        actor=actor,
+        is_admin=is_admin,
+    )
     manifest = build_project_save_manifest(
         name=name,
         saved_at=revision.saved_at,
@@ -212,7 +238,13 @@ def save_project(
     return public
 
 
-def load_project(name: str, *, revision: int | None = None) -> dict[str, Any]:
+def load_project(
+    name: str,
+    *,
+    revision: int | None = None,
+    actor: str | None = None,
+    is_admin: bool = True,
+) -> dict[str, Any]:
     """Load one revision of a saved workspace, defaulting to the current one.
 
     Parameters
@@ -222,12 +254,16 @@ def load_project(name: str, *, revision: int | None = None) -> dict[str, Any]:
     revision:
         Revision to read. ``None`` reads the current one; an earlier number
         reads history, which no later save can have rewritten.
+    actor:
+        Authenticated principal requesting the read.
+    is_admin:
+        Whether the caller holds administrative privilege.
 
     Returns
     -------
     dict[str, Any]
         The stored document, or ``{"error": ...}`` when the workspace or the
-        requested revision does not exist.
+        requested revision does not exist or is not accessible.
 
     Raises
     ------
@@ -238,7 +274,7 @@ def load_project(name: str, *, revision: int | None = None) -> dict[str, Any]:
     name = _safe_name(name)
     store = _store()
     try:
-        document = store.load(name, revision=revision)
+        document = store.load(name, revision=revision, actor=actor, is_admin=is_admin)
     except KeyError:
         target = "" if revision is None else f" revision {revision}"
         return {"error": f"Project '{name}'{target} not found"}
@@ -251,8 +287,8 @@ def load_project(name: str, *, revision: int | None = None) -> dict[str, Any]:
     return document
 
 
-def list_projects() -> list[dict[str, Any]]:
-    """List every saved workspace with its current revision.
+def list_projects(*, actor: str | None = None, is_admin: bool = True) -> list[dict[str, Any]]:
+    """List every saved workspace accessible to ``actor`` with its current revision.
 
     A workspace whose revisions cannot be read is reported with a ``null``
     revision rather than omitted, so a corrupt store is visible instead of
@@ -261,10 +297,10 @@ def list_projects() -> list[dict[str, Any]]:
     _ensure_dir()
     store = _store()
     projects: list[dict[str, Any]] = []
-    for summary in store.list_workspaces():
+    for summary in store.list_workspaces(actor=actor, is_admin=is_admin):
         name = str(summary["name"])
         try:
-            document = store.load(name)
+            document = store.load(name, actor=actor, is_admin=is_admin)
             saved_at = document.get("saved_at")
         except (KeyError, WorkspaceSchemaError):
             saved_at = None
@@ -280,7 +316,12 @@ def list_projects() -> list[dict[str, Any]]:
     return projects
 
 
-def delete_project(name: str) -> dict[str, Any]:
+def delete_project(
+    name: str,
+    *,
+    actor: str | None = None,
+    is_admin: bool = True,
+) -> dict[str, Any]:
     """Move a workspace to the recoverable trash.
 
     Nothing is erased: the workspace and its whole revision history move
@@ -290,26 +331,37 @@ def delete_project(name: str) -> dict[str, Any]:
     name = _safe_name(name)
     store = _store()
     try:
-        destination = store.delete(name)
+        destination = store.delete(name, actor=actor, is_admin=is_admin)
     except KeyError:
         return {"error": f"Project '{name}' not found"}
     return {"deleted": name, "recoverable": True, "token": destination.name}
 
 
-def list_deleted_projects() -> list[dict[str, Any]]:
-    """List the workspaces waiting in the recoverable trash, newest first."""
-    return [dict(entry) for entry in _store().deleted()]
+def list_deleted_projects(
+    *, actor: str | None = None, is_admin: bool = True
+) -> list[dict[str, Any]]:
+    """List the accessible workspaces waiting in the recoverable trash, newest first."""
+    return [dict(entry) for entry in _store().deleted(actor=actor, is_admin=is_admin)]
 
 
-def restore_project(token: str) -> dict[str, Any]:
+def restore_project(
+    token: str,
+    *,
+    actor: str | None = None,
+    is_admin: bool = True,
+) -> dict[str, Any]:
     """Restore one deleted workspace under its original name.
 
     Restoring onto a name that is in use is refused rather than performed:
     overwriting a live workspace is the loss this store exists to prevent.
     """
+    try:
+        clean_token = validate_trash_token(token)
+    except ValueError as exc:
+        raise ProjectNameRefused(str(exc)) from None
     store = _store()
     try:
-        name = store.restore(token)
+        name = store.restore(clean_token, actor=actor, is_admin=is_admin)
     except KeyError:
         return {"error": "Deleted project not found"}
     return {"restored": name, "revision": store.head_revision(name)}
@@ -321,6 +373,9 @@ def branch_refused_edit(
     *,
     base_revision: int,
     branch_name: str | None = None,
+    owner: str = "local",
+    actor: str | None = None,
+    is_admin: bool = True,
 ) -> dict[str, Any]:
     """Keep an edit a save conflict refused, as a branch of its own.
 
@@ -339,6 +394,12 @@ def branch_refused_edit(
         Revision the editor was working from.
     branch_name : str, optional
         Name for the branch; defaults to one naming the source and revision.
+    owner : str, default="local"
+        Principal recorded as owner of the newly branched workspace.
+    actor : str or None, optional
+        Authenticated principal requesting the branch.
+    is_admin : bool, default=True
+        Whether the caller holds administrative privilege.
 
     Returns
     -------
@@ -351,7 +412,13 @@ def branch_refused_edit(
     target = _safe_name(branch_name) if branch_name else None
     try:
         created = store.branch_conflicting_edit(
-            name, state, base_revision=base_revision, branch_name=target
+            name,
+            state,
+            base_revision=base_revision,
+            branch_name=target,
+            owner=owner,
+            actor=actor,
+            is_admin=is_admin,
         )
     except KeyError:
         return {"error": f"Project '{name}' revision {base_revision} not found"}
@@ -363,7 +430,15 @@ def branch_refused_edit(
     }
 
 
-def fork_project(name: str, new_name: str, *, revision: int | None = None) -> dict[str, Any]:
+def fork_project(
+    name: str,
+    new_name: str,
+    *,
+    revision: int | None = None,
+    owner: str = "local",
+    actor: str | None = None,
+    is_admin: bool = True,
+) -> dict[str, Any]:
     """Copy one revision of a workspace into a new one.
 
     The source workspace is untouched; the fork starts at revision 1.
@@ -372,39 +447,71 @@ def fork_project(name: str, new_name: str, *, revision: int | None = None) -> di
     new_name = _safe_name(new_name)
     store = _store()
     try:
-        created = store.fork(name, new_name, revision=revision)
+        created = store.fork(
+            name,
+            new_name,
+            revision=revision,
+            owner=owner,
+            actor=actor,
+            is_admin=is_admin,
+        )
     except KeyError:
         return {"error": f"Project '{name}' not found"}
     return {"forked": new_name, "from": name, "revision": created.revision}
 
 
-def project_revisions(name: str) -> list[dict[str, Any]]:
+def project_revisions(
+    name: str,
+    *,
+    actor: str | None = None,
+    is_admin: bool = True,
+) -> list[dict[str, Any]]:
     """Return every stored revision of one workspace, oldest first."""
-    return [revision.to_public_dict() for revision in _store().revisions(_safe_name(name))]
+    return [
+        revision.to_public_dict()
+        for revision in _store().revisions(_safe_name(name), actor=actor, is_admin=is_admin)
+    ]
 
 
-def review_comments(name: str, *, revision: int | None = None) -> dict[str, Any]:
+def review_comments(
+    name: str,
+    *,
+    revision: int | None = None,
+    actor: str | None = None,
+    is_admin: bool = True,
+) -> dict[str, Any]:
     """Return a workspace's review comments, each checked against its revision.
 
     Raises
     ------
     KeyError
-        The workspace does not exist.
+        The workspace does not exist or is not accessible.
     """
-    from sc_neurocore.studio.workspace_review import list_comments
+    from sc_neurocore.studio.workspace_review import WorkspaceReviewMissing, list_comments
 
-    return list_comments(_store(), _safe_name(name), revision=revision)
+    safe = _safe_name(name)
+    store = _store()
+    if not store.owner_allowed(safe, actor=actor, is_admin=is_admin):
+        raise WorkspaceReviewMissing(safe)
+    return list_comments(store, safe, revision=revision)
 
 
 def comment_on_revision(
-    name: str, revision: int, *, author: str, body: str, reply_to: str | None = None
+    name: str,
+    revision: int,
+    *,
+    author: str,
+    body: str,
+    reply_to: str | None = None,
+    actor: str | None = None,
+    is_admin: bool = True,
 ) -> dict[str, Any]:
     """Append a review comment bound to one immutable revision.
 
     Raises
     ------
     KeyError
-        The workspace or the revision does not exist.
+        The workspace or the revision does not exist or is not accessible.
     WorkspaceReviewRefused
         The comment is empty or too long, or replies to a comment on another revision.
     ProjectNameRefused
@@ -414,29 +521,44 @@ def comment_on_revision(
     """
     from dataclasses import asdict
 
-    from sc_neurocore.studio.workspace_review import add_comment
+    from sc_neurocore.studio.workspace_review import WorkspaceReviewMissing, add_comment
 
-    comment = add_comment(
-        _store(), _safe_name(name), revision, author=author, body=body, reply_to=reply_to
-    )
+    safe = _safe_name(name)
+    store = _store()
+    if not store.owner_allowed(safe, actor=actor, is_admin=is_admin):
+        raise WorkspaceReviewMissing(safe)
+    comment = add_comment(store, safe, revision, author=author, body=body, reply_to=reply_to)
     return asdict(comment)
 
 
-def export_project(name: str, *, revision: int | None = None) -> dict[str, Any]:
+def export_project(
+    name: str,
+    *,
+    revision: int | None = None,
+    actor: str | None = None,
+    is_admin: bool = True,
+) -> dict[str, Any]:
     """Return one revision as a self-contained document for transfer."""
     name = _safe_name(name)
     try:
-        return _store().export_document(name, revision=revision)
+        return _store().export_document(name, revision=revision, actor=actor, is_admin=is_admin)
     except KeyError:
         return {"error": f"Project '{name}' not found"}
 
 
-def import_project(name: str, document: dict[str, Any]) -> dict[str, Any]:
+def import_project(
+    name: str,
+    document: dict[str, Any],
+    *,
+    owner: str = "local",
+    actor: str | None = None,
+    is_admin: bool = True,
+) -> dict[str, Any]:
     """Create a workspace from an exported document."""
     name = _safe_name(name)
     store = _store()
     try:
-        created = store.import_document(name, document)
+        created = store.import_document(name, document, owner=owner, actor=actor, is_admin=is_admin)
     except WorkspaceSchemaError:
         logger.exception("Studio workspace import rejected for %s", name)
         return {"error": "Invalid workspace document"}

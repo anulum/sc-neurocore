@@ -61672,7 +61672,7 @@ Fail-closed configuration for a streamed two-parameter heatmap sweep.
 An authored refusal of a name outside the local project namespace.
 
 
-### Function `save_project(name, state, *, expected_revision)`
+### Function `save_project(name, state, *, expected_revision, owner, actor, is_admin)`
 Save full Studio state as a new immutable revision.
 
 Parameters
@@ -61686,6 +61686,13 @@ expected_revision:
     workspace is new. A save from a revision that is no longer current is
     refused with :class:`~sc_neurocore.studio.workspace_store.WorkspaceConflict`
     rather than silently replacing the other editor's work.
+owner:
+    Principal recorded as the workspace owner when creating revision 1.
+actor:
+    Authenticated principal requesting the save; checked against the
+    workspace owner when ``is_admin`` is false.
+is_admin:
+    Whether the caller holds administrative privilege.
 
 Returns
 -------
@@ -61698,10 +61705,12 @@ Raises
 ValueError
     The name is unusable, the state is not an object, or it carries an
     identifier that would later interpolate into HDL or MLIR source.
+WorkspaceAccessDenied
+    A non-admin attempted to modify a workspace owned by another actor.
 WorkspaceConflict
     The workspace moved on while the caller was editing.
 
-### Function `load_project(name, *, revision)`
+### Function `load_project(name, *, revision, actor, is_admin)`
 Load one revision of a saved workspace, defaulting to the current one.
 
 Parameters
@@ -61711,12 +61720,16 @@ name:
 revision:
     Revision to read. ``None`` reads the current one; an earlier number
     reads history, which no later save can have rewritten.
+actor:
+    Authenticated principal requesting the read.
+is_admin:
+    Whether the caller holds administrative privilege.
 
 Returns
 -------
 dict&#91;str, Any&#93;
     The stored document, or ``{"error": ...}`` when the workspace or the
-    requested revision does not exist.
+    requested revision does not exist or is not accessible.
 
 Raises
 ------
@@ -61724,30 +61737,30 @@ ValueError
     The name is unusable, the stored document is not a workspace this
     build reads, or it carries an unsafe HDL-facing identifier.
 
-### Function `list_projects()`
-List every saved workspace with its current revision.
+### Function `list_projects(*, actor, is_admin)`
+List every saved workspace accessible to ``actor`` with its current revision.
 
 A workspace whose revisions cannot be read is reported with a ``null``
 revision rather than omitted, so a corrupt store is visible instead of
 looking empty.
 
-### Function `delete_project(name)`
+### Function `delete_project(name, *, actor, is_admin)`
 Move a workspace to the recoverable trash.
 
 Nothing is erased: the workspace and its whole revision history move
 aside, and :func:`restore_project` brings them back. The returned token
 identifies the deleted copy.
 
-### Function `list_deleted_projects()`
-List the workspaces waiting in the recoverable trash, newest first.
+### Function `list_deleted_projects(*, actor, is_admin)`
+List the accessible workspaces waiting in the recoverable trash, newest first.
 
-### Function `restore_project(token)`
+### Function `restore_project(token, *, actor, is_admin)`
 Restore one deleted workspace under its original name.
 
 Restoring onto a name that is in use is refused rather than performed:
 overwriting a live workspace is the loss this store exists to prevent.
 
-### Function `branch_refused_edit(name, state, *, base_revision, branch_name)`
+### Function `branch_refused_edit(name, state, *, base_revision, branch_name, owner, actor, is_admin)`
 Keep an edit a save conflict refused, as a branch of its own.
 
 A conflicting save is refused so it cannot overwrite the other editor's
@@ -61765,6 +61778,12 @@ base_revision : int
     Revision the editor was working from.
 branch_name : str, optional
     Name for the branch; defaults to one naming the source and revision.
+owner : str, default="local"
+    Principal recorded as owner of the newly branched workspace.
+actor : str or None, optional
+    Authenticated principal requesting the branch.
+is_admin : bool, default=True
+    Whether the caller holds administrative privilege.
 
 Returns
 -------
@@ -61772,29 +61791,29 @@ dict
     ``branched`` name, the source ``from``, and ``base_revision``; or an
     ``error`` when the source workspace or revision does not exist.
 
-### Function `fork_project(name, new_name, *, revision)`
+### Function `fork_project(name, new_name, *, revision, owner, actor, is_admin)`
 Copy one revision of a workspace into a new one.
 
 The source workspace is untouched; the fork starts at revision 1.
 
-### Function `project_revisions(name)`
+### Function `project_revisions(name, *, actor, is_admin)`
 Return every stored revision of one workspace, oldest first.
 
-### Function `review_comments(name, *, revision)`
+### Function `review_comments(name, *, revision, actor, is_admin)`
 Return a workspace's review comments, each checked against its revision.
 
 Raises
 ------
 KeyError
-    The workspace does not exist.
+    The workspace does not exist or is not accessible.
 
-### Function `comment_on_revision(name, revision, *, author, body, reply_to)`
+### Function `comment_on_revision(name, revision, *, author, body, reply_to, actor, is_admin)`
 Append a review comment bound to one immutable revision.
 
 Raises
 ------
 KeyError
-    The workspace or the revision does not exist.
+    The workspace or the revision does not exist or is not accessible.
 WorkspaceReviewRefused
     The comment is empty or too long, or replies to a comment on another revision.
 ProjectNameRefused
@@ -61802,10 +61821,10 @@ ProjectNameRefused
 WorkspaceReviewStorageError
     Saved review or revision data cannot be read safely.
 
-### Function `export_project(name, *, revision)`
+### Function `export_project(name, *, revision, actor, is_admin)`
 Return one revision as a self-contained document for transfer.
 
-### Function `import_project(name, document)`
+### Function `import_project(name, document, *, owner, actor, is_admin)`
 Create a workspace from an exported document.
 
 ---
@@ -63802,28 +63821,38 @@ step it protects, so the boundary is stated rather than implied.
 
 ## Module `studio.workspace_lifecycle`
 
-### Function `fork_workspace(store, name, new_name, *, revision)`
+### Function `validate_trash_token(token)`
+Validate that a recovery token is a single non-hidden directory name.
+
+Parameters
+----------
+token : object
+    Candidate recovery token inside ``.trash``.
+
+Returns
+-------
+str
+    Validated single-segment recovery token.
+
+Raises
+------
+ValueError
+    If ``token`` is empty, traverses parents, starts with a dot, or
+    contains separators, drive colons, or control characters.
+
+### Function `fork_workspace(store, name, new_name, *, revision, owner, actor, is_admin)`
 Copy one revision into a new workspace as its first revision.
 
 Raises
 ------
 KeyError
-    The source workspace or revision does not exist.
+    The source workspace or revision does not exist or is not accessible.
 WorkspaceConflict
     The destination workspace already exists; forking never
     overwrites one.
 
-### Function `branch_conflicting_edit(store, name, state, *, base_revision, branch_name)`
+### Function `branch_conflicting_edit(store, name, state, *, base_revision, branch_name, owner, actor, is_admin)`
 Keep an edit that lost a save conflict, instead of asking for it again.
-
-A save from a stale revision is refused so it cannot overwrite the other
-editor's work, which is correct — but the refused edit then exists only in
-the editor's browser, and the message asks them to reapply it. This stores
-it as the first revision of its own workspace, so both edits survive and
-either can be compared, exported or merged by hand afterwards.
-
-The branch records the workspace and revision it diverged from in its name,
-which is what a reader needs to reconcile the two later.
 
 Parameters
 ----------
@@ -63832,11 +63861,17 @@ store : WorkspaceStore
 name : str
     Workspace the edit was made against.
 state : Mapping&#91;str, Any&#93;
-    The refused state, exactly as the editor had it.
+    The refused Studio state, exactly as the editor had it.
 base_revision : int
     The revision the editor was working from.
 branch_name : str, optional
     Name for the branch. Defaults to ``"<name> (from revision <n>)"``.
+owner : str, default="local"
+    Owner recorded on the newly created branch workspace.
+actor : str or None, optional
+    Authenticated actor checked against the source workspace.
+is_admin : bool, default=True
+    Whether the caller holds administrative privilege.
 
 Returns
 -------
@@ -63846,18 +63881,17 @@ WorkspaceRevision
 Raises
 ------
 KeyError
-    The source workspace or ``base_revision`` does not exist, so the edit
-    does not describe a divergence from anything.
+    The source workspace or ``base_revision`` does not exist or is not
+    accessible.
 WorkspaceConflict
     A workspace of that name already exists; branching never overwrites one.
 
-### Function `delete_workspace(store, name)`
+### Function `delete_workspace(store, name, *, actor, is_admin)`
 Move a workspace aside so it can be restored.
 
-Retained legacy files stay byte-identical. A durable marker beside the lock
-prevents their automatic re-adoption after deletion, including after restart.
-Trash tokens include a random suffix so equal clock readings cannot combine
-two independent revision directories.
+Validates the workspace name and checks existence before taking any lock so
+probes for nonexistent names never create lock files or retain registry
+entries.
 
 Returns
 -------
@@ -63867,26 +63901,28 @@ pathlib.Path
 Raises
 ------
 KeyError
-    The workspace does not exist.
+    The workspace does not exist or is not accessible to ``actor``.
 
-### Function `deleted_workspaces(store)`
-Return the workspaces waiting in the trash, newest first.
+### Function `deleted_workspaces(store, *, actor, is_admin)`
+Return the workspaces waiting in the trash accessible to ``actor``, newest first.
 
-### Function `restore_workspace(store, token)`
+### Function `restore_workspace(store, token, *, actor, is_admin)`
 Bring one deleted workspace back under its original name.
 
 Raises
 ------
+ValueError
+    The token is not a single non-hidden path segment.
 KeyError
-    No deleted workspace carries that token.
+    No accessible deleted workspace carries that token.
 WorkspaceConflict
     A live workspace already holds the name; restoring would overwrite
     it, which is the loss this store exists to prevent.
 
-### Function `export_workspace(store, name, *, revision)`
+### Function `export_workspace(store, name, *, revision, actor, is_admin)`
 Return one revision as a self-contained document.
 
-### Function `import_workspace(store, name, document)`
+### Function `import_workspace(store, name, document, *, owner, actor, is_admin)`
 Create a workspace from an exported document.
 
 Raises
@@ -63922,14 +63958,14 @@ Parameters
 root : pathlib.Path
     The project root holding the workspaces.
 name : str
-    Workspace name, one path segment.
+    Workspace name, one non-hidden path segment.
 
 Raises
 ------
 ValueError
-    The name is not a single path segment. The callers validate names
-    already; this refuses rather than trusting them, because the result is
-    a filesystem path.
+    The name is empty, starts with a dot (including ``.locks`` and
+    ``.trash``), contains separators or control characters, or exceeds
+    ``MAX_WORKSPACE_NAME_LENGTH``.
 
 ### Function `workspace_lock(root, name, *, timeout)`
 Hold one workspace against every other writer for the block's duration.
@@ -64060,6 +64096,10 @@ WorkspaceSchemaError
 
 ## Module `studio.workspace_store`
 
+### Class `WorkspaceAccessDenied`
+Raised when a non-admin caller attempts to modify another user's workspace.
+
+
 ### Class `WorkspaceConflict`
 Raised when a save is made from a revision that is no longer current.
 
@@ -64118,31 +64158,33 @@ lock_timeout : float, optional
   - Return this store's clock, so collaborators stamp the same time.
 - **adopt_legacy**(name)
   - Bring a pre-revision workspace file into the revision layout.
+- **owner_allowed**(name, \*, actor, is_admin)
+  - Return whether ``actor`` is authorised to access workspace ``name``.
 - **exists**(name)
   - Return whether a workspace has at least one revision.
 - **head_revision**(name)
   - Return the current revision number, or ``None`` for a new workspace.
-- **save**(name, state, \*, expected_revision)
+- **save**(name, state, \*, expected_revision, owner, actor, is_admin)
   - Append one revision, refusing a save made from a stale one.
-- **load**(name, \*, revision)
+- **load**(name, \*, revision, actor, is_admin)
   - Return one revision's document, defaulting to the current one.
-- **revisions**(name)
+- **revisions**(name, \*, actor, is_admin)
   - Return every stored revision of one workspace, oldest first.
-- **list_workspaces**()
-  - Return one summary per workspace, by name.
-- **fork**(name, new_name, \*, revision)
+- **list_workspaces**(\*, actor, is_admin)
+  - Return one summary per workspace accessible to ``actor``, by name.
+- **fork**(name, new_name, \*, revision, owner, actor, is_admin)
   - Copy one revision into a new workspace; see ``workspace_lifecycle``.
-- **branch_conflicting_edit**(name, state, \*, base_revision, branch_name)
+- **branch_conflicting_edit**(name, state, \*, base_revision, branch_name, owner, actor, is_admin)
   - Keep an edit refused by a save conflict; see ``workspace_lifecycle``.
-- **delete**(name)
+- **delete**(name, \*, actor, is_admin)
   - Move a workspace aside so it can be restored.
-- **deleted**()
+- **deleted**(\*, actor, is_admin)
   - Return the workspaces waiting in the trash, newest first.
-- **restore**(token)
+- **restore**(token, \*, actor, is_admin)
   - Bring one deleted workspace back under its original name.
-- **export_document**(name, \*, revision)
+- **export_document**(name, \*, revision, actor, is_admin)
   - Return one revision as a self-contained document.
-- **import_document**(name, document)
+- **import_document**(name, document, \*, owner, actor, is_admin)
   - Create a workspace from an exported document.
 
 ### Function `state_digest(state)`

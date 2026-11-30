@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
@@ -37,9 +38,10 @@ from sc_neurocore.studio.network_graph import (
     simulate_graph,
 )
 from sc_neurocore.studio.project import (
+    ProjectNameRefused,
+    branch_refused_edit,
     delete_project,
     export_project,
-    branch_refused_edit,
     fork_project,
     import_project,
     list_deleted_projects,
@@ -49,6 +51,7 @@ from sc_neurocore.studio.project import (
     restore_project,
     save_project,
 )
+from sc_neurocore.studio.workspace_store import WorkspaceAccessDenied
 
 
 class ReviewCommentBody(BaseModel):
@@ -60,12 +63,30 @@ class ReviewCommentBody(BaseModel):
     reply_to: str | None = None
 
 
+def _project_access(request: Request) -> tuple[str, bool]:
+    """Return ``(actor_id, is_admin)`` for the current Studio request."""
+    principal = getattr(request.state, "studio_principal", None)
+    if principal is None:
+        return "local", True
+    return str(principal.principal_id), "studio.admin" in principal.roles
+
+
+def _run_project_call(fn: Callable[[], Any]) -> Any:
+    """Translate workspace authorisation and name refusals into HTTP status codes."""
+    try:
+        return fn()
+    except WorkspaceAccessDenied:
+        raise HTTPException(403, "Project access denied") from None
+    except ProjectNameRefused as exc:
+        raise HTTPException(422, str(exc)) from None
+
+
 def build_design_router(context: StudioApiContext) -> APIRouter:
     """Build the project and network-design router over shared Studio runtime state."""
     router = APIRouter()
 
     @router.post("/api/project/save")
-    def api_project_save(data: dict[str, Any]) -> Any:
+    def api_project_save(data: dict[str, Any], request: Request) -> Any:
         """Save Studio state as a new immutable workspace revision.
 
         ``expected_revision`` is the revision the caller loaded. Omitting it
@@ -78,86 +99,132 @@ def build_design_router(context: StudioApiContext) -> APIRouter:
         if not name:
             raise HTTPException(422, "Project name required")
         expected = data.get("expected_revision")
-        if expected is not None and not isinstance(expected, int):
+        if expected is not None and (isinstance(expected, bool) or not isinstance(expected, int)):
             raise HTTPException(422, "expected_revision must be an integer revision number")
-        return _safe(lambda: save_project(name, state, expected_revision=expected))
+        actor, is_admin = _project_access(request)
+        return _safe(
+            lambda: _run_project_call(
+                lambda: save_project(
+                    name,
+                    state,
+                    expected_revision=expected,
+                    owner=actor,
+                    actor=actor,
+                    is_admin=is_admin,
+                )
+            )
+        )
 
     @router.get("/api/project/list")
-    def api_project_list() -> Any:
+    def api_project_list(request: Request) -> Any:
         """List saved workspaces with their current revision and history depth."""
-        return list_projects()
+        actor, is_admin = _project_access(request)
+        return _safe(lambda: list_projects(actor=actor, is_admin=is_admin))
 
     @router.get("/api/project/load/{name}")
-    def api_project_load(name: str, revision: int | None = None) -> Any:
+    def api_project_load(name: str, request: Request, revision: int | None = None) -> Any:
         """Load one workspace revision, defaulting to the current one."""
-        result = _safe(lambda: load_project(name, revision=revision))
+        actor, is_admin = _project_access(request)
+        result = _safe(
+            lambda: _run_project_call(
+                lambda: load_project(name, revision=revision, actor=actor, is_admin=is_admin)
+            )
+        )
         if "error" in result:
             raise HTTPException(404, result["error"])
         return result
 
     @router.get("/api/project/{name}/revisions")
-    def api_project_revisions(name: str) -> Any:
+    def api_project_revisions(name: str, request: Request) -> Any:
         """List every stored revision of one workspace, oldest first."""
-        return _safe(lambda: {"name": name, "revisions": project_revisions(name)})
-
-    @router.get("/api/project/{name}/comments")
-    def api_project_comments(name: str, revision: int | None = None) -> Any:
-        """List a workspace's review comments, each checked against its revision."""
-        from sc_neurocore.studio.project import ProjectNameRefused, review_comments
-        from sc_neurocore.studio.workspace_review import WorkspaceReviewMissing
+        actor, is_admin = _project_access(request)
 
         def run() -> Any:
             try:
-                return review_comments(name, revision=revision)
+                return {
+                    "name": name,
+                    "revisions": project_revisions(name, actor=actor, is_admin=is_admin),
+                }
+            except KeyError:
+                raise HTTPException(404, f"Project '{name}' not found") from None
+
+        return _safe(lambda: _run_project_call(run))
+
+    @router.get("/api/project/{name}/comments")
+    def api_project_comments(name: str, request: Request, revision: int | None = None) -> Any:
+        """List a workspace's review comments, each checked against its revision."""
+        from sc_neurocore.studio.project import review_comments
+        from sc_neurocore.studio.workspace_review import WorkspaceReviewMissing
+
+        actor, is_admin = _project_access(request)
+
+        def run() -> Any:
+            try:
+                return review_comments(name, revision=revision, actor=actor, is_admin=is_admin)
             except WorkspaceReviewMissing:
                 raise HTTPException(404, f"Project '{name}' not found") from None
-            except ProjectNameRefused as exc:
-                raise HTTPException(422, str(exc)) from None
 
-        return _safe(run)
+        return _safe(lambda: _run_project_call(run))
 
     @router.post("/api/project/{name}/revisions/{revision}/comments")
     def api_project_comment(
         name: str, revision: int, comment: ReviewCommentBody, request: Request
     ) -> Any:
         """Comment on one immutable revision; the author is the request's principal."""
-        from sc_neurocore.studio.project import ProjectNameRefused, comment_on_revision
+        from sc_neurocore.studio.project import comment_on_revision
         from sc_neurocore.studio.workspace_review import (
             WorkspaceReviewMissing,
             WorkspaceReviewRefused,
         )
 
-        principal = getattr(request.state, "studio_principal", None)
-        author = principal.principal_id if principal is not None else "local"
+        actor, is_admin = _project_access(request)
 
         def run() -> Any:
             try:
                 return comment_on_revision(
-                    name, revision, author=author, body=comment.body, reply_to=comment.reply_to
+                    name,
+                    revision,
+                    author=actor,
+                    body=comment.body,
+                    reply_to=comment.reply_to,
+                    actor=actor,
+                    is_admin=is_admin,
                 )
             except WorkspaceReviewMissing:
                 raise HTTPException(404, f"Project '{name}' has no revision {revision}") from None
-            except (ProjectNameRefused, WorkspaceReviewRefused) as exc:
+            except WorkspaceReviewRefused as exc:
                 raise HTTPException(422, str(exc)) from None
 
-        return _safe(run)
+        return _safe(lambda: _run_project_call(run))
 
     @router.post("/api/project/{name}/fork")
-    def api_project_fork(name: str, data: dict[str, Any]) -> Any:
+    def api_project_fork(name: str, data: dict[str, Any], request: Request) -> Any:
         """Copy one revision of a workspace into a new one, leaving the source alone."""
         new_name = data.get("new_name", "")
         if not new_name:
             raise HTTPException(422, "new_name required")
         revision = data.get("revision")
-        if revision is not None and not isinstance(revision, int):
+        if revision is not None and (isinstance(revision, bool) or not isinstance(revision, int)):
             raise HTTPException(422, "revision must be an integer revision number")
-        result = _safe(lambda: fork_project(name, new_name, revision=revision))
+        actor, is_admin = _project_access(request)
+        result = _safe(
+            lambda: _run_project_call(
+                lambda: fork_project(
+                    name,
+                    new_name,
+                    revision=revision,
+                    owner=actor,
+                    actor=actor,
+                    is_admin=is_admin,
+                )
+            )
+        )
         if "error" in result:
             raise HTTPException(404, result["error"])
         return result
 
     @router.post("/api/project/{name}/branch-refused-edit")
-    def api_project_branch_refused_edit(name: str, data: dict[str, Any]) -> Any:
+    def api_project_branch_refused_edit(name: str, data: dict[str, Any], request: Request) -> Any:
         """Keep an edit that a save conflict refused, as a branch of its own.
 
         `POST /api/project/save` refuses a save made from a stale revision so it
@@ -170,14 +237,23 @@ def build_design_router(context: StudioApiContext) -> APIRouter:
         if not isinstance(state, dict):
             raise HTTPException(422, "state required")
         base_revision = data.get("base_revision")
-        if not isinstance(base_revision, int):
+        if isinstance(base_revision, bool) or not isinstance(base_revision, int):
             raise HTTPException(422, "base_revision must be an integer revision number")
         branch_name = data.get("branch_name")
         if branch_name is not None and not isinstance(branch_name, str):
             raise HTTPException(422, "branch_name must be a string")
+        actor, is_admin = _project_access(request)
         result = _safe(
-            lambda: branch_refused_edit(
-                name, state, base_revision=base_revision, branch_name=branch_name
+            lambda: _run_project_call(
+                lambda: branch_refused_edit(
+                    name,
+                    state,
+                    base_revision=base_revision,
+                    branch_name=branch_name,
+                    owner=actor,
+                    actor=actor,
+                    is_admin=is_admin,
+                )
             )
         )
         if "error" in result:
@@ -185,45 +261,64 @@ def build_design_router(context: StudioApiContext) -> APIRouter:
         return result
 
     @router.delete("/api/project/{name}")
-    def api_project_delete(name: str) -> Any:
+    def api_project_delete(name: str, request: Request) -> Any:
         """Move a workspace to the recoverable trash; nothing is erased."""
-        result = _safe(lambda: delete_project(name))
+        actor, is_admin = _project_access(request)
+        result = _safe(
+            lambda: _run_project_call(lambda: delete_project(name, actor=actor, is_admin=is_admin))
+        )
         if "error" in result:
             raise HTTPException(404, result["error"])
         return result
 
     @router.get("/api/project/deleted")
-    def api_project_deleted() -> Any:
+    def api_project_deleted(request: Request) -> Any:
         """List the workspaces waiting in the recoverable trash."""
-        return _safe(lambda: {"deleted": list_deleted_projects()})
+        actor, is_admin = _project_access(request)
+        return _safe(lambda: {"deleted": list_deleted_projects(actor=actor, is_admin=is_admin)})
 
     @router.post("/api/project/restore")
-    def api_project_restore(data: dict[str, Any]) -> Any:
+    def api_project_restore(data: dict[str, Any], request: Request) -> Any:
         """Restore one deleted workspace under its original name."""
         token = data.get("token", "")
         if not token:
             raise HTTPException(422, "token required")
-        result = _safe(lambda: restore_project(token))
+        actor, is_admin = _project_access(request)
+        result = _safe(
+            lambda: _run_project_call(
+                lambda: restore_project(token, actor=actor, is_admin=is_admin)
+            )
+        )
         if "error" in result:
             raise HTTPException(404, result["error"])
         return result
 
     @router.get("/api/project/{name}/export")
-    def api_project_export(name: str, revision: int | None = None) -> Any:
+    def api_project_export(name: str, request: Request, revision: int | None = None) -> Any:
         """Export one revision as a self-contained transfer document."""
-        result = _safe(lambda: export_project(name, revision=revision))
+        actor, is_admin = _project_access(request)
+        result = _safe(
+            lambda: _run_project_call(
+                lambda: export_project(name, revision=revision, actor=actor, is_admin=is_admin)
+            )
+        )
         if "error" in result:
             raise HTTPException(404, result["error"])
         return result
 
     @router.post("/api/project/import")
-    def api_project_import(data: dict[str, Any]) -> Any:
+    def api_project_import(data: dict[str, Any], request: Request) -> Any:
         """Create a workspace from an exported document."""
         name = data.get("name", "")
         document = data.get("document")
         if not name or not isinstance(document, dict):
             raise HTTPException(422, "name and document required")
-        result = _safe(lambda: import_project(name, document))
+        actor, is_admin = _project_access(request)
+        result = _safe(
+            lambda: _run_project_call(
+                lambda: import_project(name, document, owner=actor, actor=actor, is_admin=is_admin)
+            )
+        )
         if "error" in result:
             raise HTTPException(422, result["error"])
         return result

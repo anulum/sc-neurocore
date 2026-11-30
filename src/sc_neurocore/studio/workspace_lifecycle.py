@@ -32,11 +32,13 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
-from sc_neurocore.studio.workspace_lock import LOCK_DIR
+from sc_neurocore.studio.workspace_lock import LOCK_DIR, lock_path
 
 from sc_neurocore.studio.workspace_schema import (
     WORKSPACE_STATE_BLOCKS,
+    WorkspaceSchemaError,
     migrate_document,
+    read_document,
     write_atomic,
 )
 
@@ -46,6 +48,55 @@ if TYPE_CHECKING:  # pragma: no cover - import cycle only matters to type checke
 TRASH_DIR = ".trash"
 #: Persistent marker preventing a retained migration source from being re-adopted.
 LEGACY_RETIRE_SUFFIX = ".legacy-retired"
+#: Maximum length accepted for a single recovery token in ``.trash``.
+MAX_TRASH_TOKEN_LENGTH = 256
+
+
+def validate_trash_token(token: object) -> str:
+    """Validate that a recovery token is a single non-hidden directory name.
+
+    Parameters
+    ----------
+    token : object
+        Candidate recovery token inside ``.trash``.
+
+    Returns
+    -------
+    str
+        Validated single-segment recovery token.
+
+    Raises
+    ------
+    ValueError
+        If ``token`` is empty, traverses parents, starts with a dot, or
+        contains separators, drive colons, or control characters.
+    """
+    if (
+        not isinstance(token, str)
+        or not token
+        or token != token.strip()
+        or len(token) > MAX_TRASH_TOKEN_LENGTH
+        or token.startswith(".")
+        or "/" in token
+        or "\\" in token
+        or ":" in token
+        or any(ord(ch) < 32 or ord(ch) == 127 for ch in token)
+    ):
+        raise ValueError("Invalid recovery token")
+    return token
+
+
+def _trash_entry_owner(directory: Path) -> str:
+    """Return the recorded owner of a trashed workspace, defaulting to ``local``."""
+    head_path = directory / "head.json"
+    if not head_path.is_file() or head_path.is_symlink():
+        return "local"
+    try:
+        document = read_document(head_path)
+    except WorkspaceSchemaError:
+        return "local"
+    owner = document.get("owner")
+    return owner if isinstance(owner, str) and owner else "local"
 
 
 def _conflict(expected: int | None, actual: int) -> Exception:
@@ -59,21 +110,42 @@ def _conflict(expected: int | None, actual: int) -> Exception:
     return WorkspaceConflict(expected=expected, actual=actual)
 
 
+def _access_denied() -> Exception:
+    """Build an access-denied refusal without importing the store at module scope."""
+    from sc_neurocore.studio.workspace_store import WorkspaceAccessDenied
+
+    return WorkspaceAccessDenied("Project access denied")
+
+
 def fork_workspace(
-    store: WorkspaceStore, name: str, new_name: str, *, revision: int | None = None
+    store: WorkspaceStore,
+    name: str,
+    new_name: str,
+    *,
+    revision: int | None = None,
+    owner: str = "local",
+    actor: str | None = None,
+    is_admin: bool = True,
 ) -> WorkspaceRevision:
     """Copy one revision into a new workspace as its first revision.
 
     Raises
     ------
     KeyError
-        The source workspace or revision does not exist.
+        The source workspace or revision does not exist or is not accessible.
     WorkspaceConflict
         The destination workspace already exists; forking never
         overwrites one.
     """
-    document = store.load(name, revision=revision)
-    return store.save(new_name, document["state"], expected_revision=None)
+    document = store.load(name, revision=revision, actor=actor, is_admin=is_admin)
+    return store.save(
+        new_name,
+        document["state"],
+        expected_revision=None,
+        owner=owner,
+        actor=actor,
+        is_admin=is_admin,
+    )
 
 
 def branch_conflicting_edit(
@@ -83,17 +155,11 @@ def branch_conflicting_edit(
     *,
     base_revision: int,
     branch_name: str | None = None,
+    owner: str = "local",
+    actor: str | None = None,
+    is_admin: bool = True,
 ) -> WorkspaceRevision:
     """Keep an edit that lost a save conflict, instead of asking for it again.
-
-    A save from a stale revision is refused so it cannot overwrite the other
-    editor's work, which is correct — but the refused edit then exists only in
-    the editor's browser, and the message asks them to reapply it. This stores
-    it as the first revision of its own workspace, so both edits survive and
-    either can be compared, exported or merged by hand afterwards.
-
-    The branch records the workspace and revision it diverged from in its name,
-    which is what a reader needs to reconcile the two later.
 
     Parameters
     ----------
@@ -102,11 +168,17 @@ def branch_conflicting_edit(
     name : str
         Workspace the edit was made against.
     state : Mapping[str, Any]
-        The refused state, exactly as the editor had it.
+        The refused Studio state, exactly as the editor had it.
     base_revision : int
         The revision the editor was working from.
     branch_name : str, optional
         Name for the branch. Defaults to ``"<name> (from revision <n>)"``.
+    owner : str, default="local"
+        Owner recorded on the newly created branch workspace.
+    actor : str or None, optional
+        Authenticated actor checked against the source workspace.
+    is_admin : bool, default=True
+        Whether the caller holds administrative privilege.
 
     Returns
     -------
@@ -116,23 +188,35 @@ def branch_conflicting_edit(
     Raises
     ------
     KeyError
-        The source workspace or ``base_revision`` does not exist, so the edit
-        does not describe a divergence from anything.
+        The source workspace or ``base_revision`` does not exist or is not
+        accessible.
     WorkspaceConflict
         A workspace of that name already exists; branching never overwrites one.
     """
-    store.load(name, revision=base_revision)
+    store.load(name, revision=base_revision, actor=actor, is_admin=is_admin)
     target = branch_name or f"{name} (from revision {base_revision})"
-    return store.save(target, state, expected_revision=None)
+    return store.save(
+        target,
+        state,
+        expected_revision=None,
+        owner=owner,
+        actor=actor,
+        is_admin=is_admin,
+    )
 
 
-def delete_workspace(store: WorkspaceStore, name: str) -> Path:
+def delete_workspace(
+    store: WorkspaceStore,
+    name: str,
+    *,
+    actor: str | None = None,
+    is_admin: bool = True,
+) -> Path:
     """Move a workspace aside so it can be restored.
 
-    Retained legacy files stay byte-identical. A durable marker beside the lock
-    prevents their automatic re-adoption after deletion, including after restart.
-    Trash tokens include a random suffix so equal clock readings cannot combine
-    two independent revision directories.
+    Validates the workspace name and checks existence before taking any lock so
+    probes for nonexistent names never create lock files or retain registry
+    entries.
 
     Returns
     -------
@@ -142,30 +226,45 @@ def delete_workspace(store: WorkspaceStore, name: str) -> Path:
     Raises
     ------
     KeyError
-        The workspace does not exist.
+        The workspace does not exist or is not accessible to ``actor``.
     """
+    lock_path(store.root, name)
+    candidate_dir = store.workspace_dir(name)
+    legacy_file = store.root / f"{name}.json"
+    if not candidate_dir.is_dir() and not legacy_file.is_file():
+        raise KeyError(name)
     with store.lock(name):
         store.adopt_legacy(name)
         source = store.workspace_dir(name)
-        if not source.is_dir():
+        if source.is_symlink() or not source.is_dir():
+            raise KeyError(name)
+        if not store.owner_allowed(name, actor=actor, is_admin=is_admin):
             raise KeyError(name)
         trash = store.root / TRASH_DIR
         trash.mkdir(parents=True, exist_ok=True)
         destination = trash / f"{name}.{int(store.now() * 1000)}-{uuid4().hex}"
-        if (store.root / f"{name}.json").is_file():
+        if legacy_file.is_file():
             write_atomic(store.root / LOCK_DIR / f"{name}{LEGACY_RETIRE_SUFFIX}", "retired\n")
         source.rename(destination)
         return destination
 
 
-def deleted_workspaces(store: WorkspaceStore) -> tuple[dict[str, object], ...]:
-    """Return the workspaces waiting in the trash, newest first."""
+def deleted_workspaces(
+    store: WorkspaceStore,
+    *,
+    actor: str | None = None,
+    is_admin: bool = True,
+) -> tuple[dict[str, object], ...]:
+    """Return the workspaces waiting in the trash accessible to ``actor``, newest first."""
     trash = store.root / TRASH_DIR
     if not trash.is_dir():
         return ()
     entries: list[dict[str, object]] = []
     for directory in trash.iterdir():
-        if not directory.is_dir():
+        if directory.is_symlink() or not directory.is_dir():
+            continue
+        owner = _trash_entry_owner(directory)
+        if not is_admin and actor is not None and owner != actor:
             continue
         name, _, stamp = directory.name.rpartition(".")
         milliseconds = stamp.partition("-")[0]
@@ -179,35 +278,58 @@ def deleted_workspaces(store: WorkspaceStore) -> tuple[dict[str, object], ...]:
     return tuple(sorted(entries, key=lambda entry: str(entry["token"]), reverse=True))
 
 
-def restore_workspace(store: WorkspaceStore, token: str) -> str:
+def restore_workspace(
+    store: WorkspaceStore,
+    token: str,
+    *,
+    actor: str | None = None,
+    is_admin: bool = True,
+) -> str:
     """Bring one deleted workspace back under its original name.
 
     Raises
     ------
+    ValueError
+        The token is not a single non-hidden path segment.
     KeyError
-        No deleted workspace carries that token.
+        No accessible deleted workspace carries that token.
     WorkspaceConflict
         A live workspace already holds the name; restoring would overwrite
         it, which is the loss this store exists to prevent.
     """
-    source = store.root / TRASH_DIR / token
-    if not source.is_dir():
-        raise KeyError(token)
-    name, _, _stamp = token.rpartition(".")
-    name = name or token
+    clean_token = validate_trash_token(token)
+    trash_root = (store.root / TRASH_DIR).resolve()
+    source = store.root / TRASH_DIR / clean_token
+    if source.is_symlink() or not source.is_dir() or source.resolve().parent != trash_root:
+        raise KeyError(clean_token)
+    name, _, _stamp = clean_token.rpartition(".")
+    name = name or clean_token
+    lock_path(store.root, name)
+    trash_owner = _trash_entry_owner(source)
+    if not is_admin and actor is not None and trash_owner != actor:
+        raise KeyError(clean_token)
     with store.lock(name):
+        if source.is_symlink() or not source.is_dir():
+            raise KeyError(clean_token)
         destination = store.workspace_dir(name)
-        if destination.exists():
+        if destination.exists() or destination.is_symlink():
+            if not store.owner_allowed(name, actor=actor, is_admin=is_admin):
+                raise _access_denied()
             raise _conflict(None, store.head_revision(name) or 0)
         shutil.move(str(source), str(destination))
         return name
 
 
 def export_workspace(
-    store: WorkspaceStore, name: str, *, revision: int | None = None
+    store: WorkspaceStore,
+    name: str,
+    *,
+    revision: int | None = None,
+    actor: str | None = None,
+    is_admin: bool = True,
 ) -> dict[str, Any]:
     """Return one revision as a self-contained document."""
-    document = store.load(name, revision=revision)
+    document = store.load(name, revision=revision, actor=actor, is_admin=is_admin)
     blocks = document.get("state") or {}
     return {
         **document,
@@ -217,7 +339,13 @@ def export_workspace(
 
 
 def import_workspace(
-    store: WorkspaceStore, name: str, document: Mapping[str, Any]
+    store: WorkspaceStore,
+    name: str,
+    document: Mapping[str, Any],
+    *,
+    owner: str = "local",
+    actor: str | None = None,
+    is_admin: bool = True,
 ) -> WorkspaceRevision:
     """Create a workspace from an exported document.
 
@@ -229,10 +357,18 @@ def import_workspace(
         The destination already exists.
     """
     migrated = migrate_document(document)
-    return store.save(name, migrated["state"], expected_revision=None)
+    return store.save(
+        name,
+        migrated["state"],
+        expected_revision=None,
+        owner=owner,
+        actor=actor,
+        is_admin=is_admin,
+    )
 
 
 __all__ = [
+    "MAX_TRASH_TOKEN_LENGTH",
     "TRASH_DIR",
     "delete_workspace",
     "deleted_workspaces",
@@ -240,4 +376,5 @@ __all__ = [
     "fork_workspace",
     "import_workspace",
     "restore_workspace",
+    "validate_trash_token",
 ]

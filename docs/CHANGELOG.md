@@ -14,6 +14,22 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Security
 
+- Studio project workspaces now confine names, recovery tokens, locks,
+  and access control across the full project lifecycle. Leading-dot
+  names (including `.locks` and `.trash`), drive colons, control
+  characters, and names over 128 characters are refused by both
+  `project._safe_name` and `workspace_lock.lock_path`; recovery tokens
+  submitted to `POST /api/project/restore` must be single non-hidden
+  segments inside `.trash`, and symlinks inside the project root or
+  `.trash` are never followed or moved. Probes for absent workspaces no
+  longer create `.lock.sqlite3` files, and the in-process lock registry
+  evicts idle entries deterministically via active-waiter reference
+  counting. Authenticated project routes record the creating principal
+  in `head.json` and enforce owner-or-admin access control across list,
+  load, revisions, comments, save, fork, conflict branching, export,
+  import, delete, trash listing, and restore, refusing cross-user write
+  or restore collisions with HTTP 403 without exposing revision counts.
+
 - `POST /api/synth/pnr`, `run_pnr_process_task`, and `run_pnr` now
   confine Studio place-and-route netlist reads strictly below the Studio
   jobs root and never overwrite sibling artefacts next to the input

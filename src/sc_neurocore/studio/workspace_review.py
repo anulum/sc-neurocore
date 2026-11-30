@@ -153,6 +153,8 @@ def add_comment(
         author.encode("utf-8")
     except UnicodeEncodeError:
         raise WorkspaceReviewRefused("comment text and author must be valid UTF-8") from None
+    if not store.exists(name):
+        raise WorkspaceReviewMissing(name)
     with store.lock(name):
         try:
             document = store.load(name, revision=revision)
