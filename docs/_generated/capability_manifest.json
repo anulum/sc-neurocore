@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5671
+    "test_files": 5672
   },
   "documentation": {
     "public_pages": [
@@ -5305,6 +5305,7 @@
       "tests/test_fitzhugh_rinzel_backends.py",
       "tests/test_fitzhugh_rinzel_engine_binding.py",
       "tests/test_fixed_expression_ranges.py",
+      "tests/test_fixed_kernel_evidence_packet.py",
       "tests/test_fixed_point_lfsr_refusals.py",
       "tests/test_fixed_point_lif_engine_binding.py",
       "tests/test_fixed_point_lif_engine_binding_allocation.py",

@@ -71,8 +71,8 @@ asserts every output, including the zero-extended spike word at a LIF graph
 port. Library classifications still apply to individual operations and the
 optional `graph_equivalence` result applies to the whole output interface.
 The graph checker flattens the miter and uses ABC's bounded model checker.
-For graphs that contain `sc.graph_forward` and have combinational output
-paths, it uses Yices through `smtbmc`.
+For graphs with combinational output paths that contain a constant-operand
+Q8.16 kernel, it uses Yices through `smtbmc`.
 The solver deadline defaults to 300 seconds to bound how long a caller waits
 when the graph or checked horizon makes the proof expensive.
 
@@ -83,11 +83,15 @@ transition, signed fixed-point LIF arithmetic and the Python Q8.8 DCLS
 contraction with independent tap history. Non-positive DCLS sigma yields zero
 weighted output as specified by the emitted hardware.
 
-The verifier also admits `sc.graph_forward` with the two constant matrices
-required by the hardware lowering. The Python reference computes every signed
-Q8.16 aggregate word in node-major order and checks the packed result. This
-establishes the graph's concrete matrix instance. The library classification
-for the general aggregation primitive is still co-simulation.
+The verifier also admits the Q8.16 kernels with constant operands. It checks
+every packed word for `sc.graph_forward` in node-major order,
+`sc.kuramoto_step` in oscillator order and `sc.softmax_attention` in
+query-row and value-column order. The Kuramoto reference uses the
+single-correction phase wrap, and attention uses signed scores and the
+quantized exponential table. A zero fixed-point normalization sum in
+attention cannot produce numeric evidence. Each bounded result applies to the
+concrete graph instance. The general primitives keep their library
+co-simulation classifications.
 
 The requested depth includes two leading reset clocks. The check rejects a
 depth that cannot observe the longest declared path, including registered

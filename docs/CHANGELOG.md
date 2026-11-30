@@ -364,6 +364,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Added
 
+- Extend compiler evidence packets to constant-operand Kuramoto and softmax
+  attention graphs. Icarus and bounded equivalence check every packed Q8.16
+  output against an independent reference.
+
 - Extend compiler evidence packets to `sc.graph_forward` with constant
   feature and adjacency matrices. The packet checks every packed Q8.16
   aggregate lane against an independent Python reference in RTL

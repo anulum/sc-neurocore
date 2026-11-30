@@ -18,7 +18,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from ._ir_equivalence_reference import MODEL_OPERATIONS, RESET_CYCLES, Reference, build_reference
+from ._ir_equivalence_reference import (
+    CONSTANT_KERNELS,
+    MODEL_OPERATIONS,
+    RESET_CYCLES,
+    Reference,
+    build_reference,
+)
 from .equivalence_check import formal_tools_available, prove_equivalence
 from .equivalence_miter import parse_module_interface
 from .guarantee_summary import summarize_ir_text
@@ -157,9 +163,9 @@ def check_graph_equivalence(
 
     source = with_instanced_primitives(verilog)
     source_digest, reference_digest = _digest(source), _digest(reference.verilog)
-    # ABC bmc3 rejects the constant aggregate when the network has no state.
+    # ABC bmc3 rejects the constant-folded circuit when the network has no state.
     use_smt = reference.delay == 0 and any(
-        node.kind == "graph_forward" for node in reference.operations
+        node.kind in CONSTANT_KERNELS for node in reference.operations
     )
     solver = "yices" if use_smt else "yosys-abc"
     engine = "smtbmc yices" if use_smt else "abc bmc3"

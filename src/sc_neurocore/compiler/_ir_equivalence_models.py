@@ -10,24 +10,46 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 
-GRAPH_WIDTH = 24
-GRAPH_FRACTION = 16
+Q816_WIDTH = 24
+Q816_FRACTION = 16
+_SCALE = 1 << Q816_FRACTION
+_ACC_WIDTH = 2 * Q816_WIDTH + 8
+_PHASE_MODULUS = round(math.tau * _SCALE)
+_HALF_PHASE_MODULUS = round(math.pi * _SCALE)
+_SINE_WORDS = tuple(round(math.sin(math.tau * lane / 64) * _SCALE) for lane in range(64))
+_EXP_WORDS = tuple(
+    min(round(math.exp(-16 + lane / 8) * _SCALE), (1 << (Q816_WIDTH - 1)) - 1)
+    for lane in range(256)
+)
 
 
-def _graph_word(token: str) -> int:
-    """Quantize a constant in real units to Q8.16, rounding ties away from zero."""
-    scaled = float(token) * (1 << GRAPH_FRACTION)
-    whole = int(abs(scaled))
-    magnitude = whole + (abs(scaled) - whole >= 0.5)
+def q816_word(value: float) -> int:
+    """Quantize a verified real-unit constant to Q8.16, with ties away from zero."""
+    scaled = value * _SCALE
+    absolute = abs(scaled)
+    whole = int(absolute)
+    magnitude = whole + (absolute - whole >= 0.5)
     return -magnitude if scaled < 0 else magnitude
+
+
+def _vector_words(tokens: Sequence[str]) -> tuple[int, ...]:
+    """Decode original IR vector literals in their real-unit kernel contract."""
+    return tuple(q816_word(float(token)) for token in tokens)
 
 
 def _signed_width(value: int, width: int) -> int:
     """Reduce a signed accumulator modulo its declared two's-complement width."""
     midpoint = 1 << (width - 1)
     return (value + midpoint) % (2 * midpoint) - midpoint
+
+
+def _truncating_division(numerator: int, denominator: int) -> int:
+    """Divide signed integers toward zero, as in the hardware kernels."""
+    magnitude = abs(numerator) // abs(denominator)
+    return -magnitude if (numerator < 0) != (denominator < 0) else magnitude
 
 
 def graph_aggregate(
@@ -39,24 +61,117 @@ def graph_aggregate(
     bits and row degrees in 32 bits. Divide toward zero for nonzero degrees
     and rescale the unnormalised sum for a cancelling degree.
     """
-    feature_words = tuple(map(_graph_word, features))
-    adjacency_words = tuple(map(_graph_word, adjacency))
+    feature_words = _vector_words(features)
+    adjacency_words = _vector_words(adjacency)
     result = []
     for row in range(nodes):
         weights = adjacency_words[row * nodes : (row + 1) * nodes]
-        degree = _signed_width(sum(weights), GRAPH_WIDTH + 8)
+        degree = _signed_width(sum(weights), Q816_WIDTH + 8)
         for channel in range(channels):
             total = sum(
                 weight * feature_words[index * channels + channel]
                 for index, weight in enumerate(weights)
             )
-            total = _signed_width(total, GRAPH_WIDTH * 2 + 8)
+            total = _signed_width(total, _ACC_WIDTH)
             if degree:
-                magnitude = abs(total) // abs(degree)
-                word = -magnitude if (total < 0) != (degree < 0) else magnitude
+                word = _truncating_division(total, degree)
             else:
-                word = total >> GRAPH_FRACTION
-            result.append(_signed_width(word, GRAPH_WIDTH))
+                word = total >> Q816_FRACTION
+            result.append(_signed_width(word, Q816_WIDTH))
+    return tuple(result)
+
+
+def _wrap_phase(value: int, minimum: int, maximum: int) -> int:
+    """Apply the phase kernel's single modulus correction at the packed width."""
+    word = _signed_width(value, Q816_WIDTH)
+    if word > maximum:
+        return word - _PHASE_MODULUS
+    if word < minimum:
+        return word + _PHASE_MODULUS
+    return word
+
+
+def _phase_sine(delta: int) -> int:
+    """Evaluate the quantized phase difference on the 64-bin sine table."""
+    symmetric = _wrap_phase(delta, -_HALF_PHASE_MODULUS, _HALF_PHASE_MODULUS)
+    phase = _wrap_phase(symmetric, 0, _PHASE_MODULUS - 1)
+    return _SINE_WORDS[(phase * 64 // _PHASE_MODULUS) & 63]
+
+
+def kuramoto_step(
+    phases: Sequence[str], omega: Sequence[str], coupling: Sequence[str], dt_word: int
+) -> tuple[int, ...]:
+    """Evaluate the concrete noiseless Q8.16 Kuramoto Euler step.
+
+    Normalize phase literals in radians before quantization. Accumulate the
+    signed interaction terms at full product precision, then wrap the
+    packed next phase as in the single-step hardware contract.
+    """
+    phase_words = tuple(q816_word(float(phase) % math.tau) for phase in phases)
+    omega_words = _vector_words(omega)
+    coupling_words = _vector_words(coupling)
+    count = len(phase_words)
+    result = []
+    for row, phase in enumerate(phase_words):
+        total = sum(
+            coupling_words[row * count + column] * _phase_sine(neighbour - phase)
+            for column, neighbour in enumerate(phase_words)
+        )
+        interaction = _signed_width(total, _ACC_WIDTH) >> Q816_FRACTION
+        velocity = _signed_width(omega_words[row] + interaction, Q816_WIDTH)
+        delta = velocity * dt_word >> Q816_FRACTION
+        result.append(_wrap_phase(phase + delta, 0, _PHASE_MODULUS - 1))
+    return tuple(result)
+
+
+def _attention_weights(
+    query: Sequence[int], keys: Sequence[int], dim: int, temperature: int
+) -> tuple[int, ...]:
+    """Compute signed scores and normalize their clipped exp-table weights."""
+    scores = []
+    for offset in range(0, len(keys), dim):
+        dot = sum(word * keys[offset + lane] for lane, word in enumerate(query))
+        scaled = _signed_width(dot, _ACC_WIDTH) * temperature
+        scores.append(_signed_width(scaled >> (2 * Q816_FRACTION), Q816_WIDTH))
+    maximum = max(scores)
+    exponentials = []
+    for score in scores:
+        difference = _signed_width(score - maximum, Q816_WIDTH)
+        index = (difference + 16 * _SCALE) >> (Q816_FRACTION - 3)
+        exponentials.append(_EXP_WORDS[min(255, max(0, index))])
+    denominator = _signed_width(sum(exponentials), Q816_WIDTH + 8)
+    if denominator == 0:
+        raise ValueError("sc.softmax_attention has a zero fixed-point normalization sum")
+    return tuple(
+        _signed_width(_truncating_division(word * _SCALE, denominator), Q816_WIDTH)
+        for word in exponentials
+    )
+
+
+def softmax_attention(
+    query: Sequence[str], key: Sequence[str], value: Sequence[str], dim: int
+) -> tuple[int, ...]:
+    """Evaluate the concrete Q8.16 scaled-dot-product attention in row order.
+
+    Each query row uses the packed score, max subtraction, clipped exponential
+    table and signed normalization of the hardware datapath. Accumulate one
+    weighted value for each output column before narrowing to Q8.16.
+    """
+    query_words, key_words, value_words = map(_vector_words, (query, key, value))
+    columns = len(value_words) // (len(key_words) // dim)
+    temperature = q816_word(1.0 / math.sqrt(dim))
+    result = []
+    for offset in range(0, len(query_words), dim):
+        weights = _attention_weights(
+            query_words[offset : offset + dim], key_words, dim, temperature
+        )
+        for column in range(columns):
+            total = sum(
+                weight * value_words[row * columns + column] for row, weight in enumerate(weights)
+            )
+            result.append(
+                _signed_width(_signed_width(total, _ACC_WIDTH) >> Q816_FRACTION, Q816_WIDTH)
+            )
     return tuple(result)
 
 

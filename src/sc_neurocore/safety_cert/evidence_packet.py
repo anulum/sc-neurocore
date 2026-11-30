@@ -9,7 +9,7 @@
 """Export and verify a hash-bound evidence packet for one generated design.
 
 :func:`export_evidence_packet` accepts the dense layer shape or a graph admitted
-by the compiler's independent encoder, LIF, DCLS and graph aggregation reference. It writes:
+by the compiler's independent reference for its supported operations. It writes:
 
 ``design.sc``, ``design.sv``
     The IR text exactly as given and the SystemVerilog the engine emits from it.

@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5363
+expected_file_count = 5364
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -7641,6 +7641,9 @@ rationale = "Export real packets, run their formal and synthesis members, and re
 [[file]]
 path = "tests/test_graph_evidence_packet.py"
 rationale = "Run composed graphs through the actual export, verification, and bit-true Icarus comparison."
+[[file]]
+path = "tests/test_fixed_kernel_evidence_packet.py"
+rationale = "Check concrete Kuramoto and attention outputs through the public evidence exporter, simulator, verifier, and bounded miter."
 [[file]]
 path = "src/sc_neurocore/studio/hardware_path.py"
 rationale = "Take one catalogue model through its capability gate, RTL, bit-exact co-simulation, guarantee summary and synthesis, refusing by name at each stage; the guarantee names it re-exports are the classification module's own objects."

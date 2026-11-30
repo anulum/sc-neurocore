@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from random import Random
 
 from sc_neurocore.compiler._ir_equivalence_reference import (
+    CONSTANT_KERNELS,
     RESET_CYCLES,
     Layout,
     Operation,
@@ -25,6 +26,7 @@ from sc_neurocore.safety_cert.dense_cosim import ScalarFormat, lfsr_step, probab
 from sc_neurocore.scpn.dcls_tent_kernel import dcls_max_forward_q88
 
 STIMULUS_SEED = 0xACE1
+_LITERAL_RESULTS = {"constant"} | CONSTANT_KERNELS
 
 
 @dataclass(frozen=True)
@@ -132,7 +134,7 @@ def _graph_values(
     for node in reference.operations:
         result = node.result
         state = states[result.signal]
-        if node.kind in {"constant", "graph_forward"}:
+        if node.kind in _LITERAL_RESULTS:
             raw = _pack(result.words, result.layout.width)
         elif node.kind == "dcls_layer":
             raw = _delay_output(node, state, values)

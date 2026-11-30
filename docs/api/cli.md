@@ -188,7 +188,8 @@ sc-neurocore evidence-packet verify build/dense_packet
 
 `evidence-packet export` accepts a single Dense layer or graphs accepted by
 bounded IR equivalence. These graphs can include encoders, refractory LIF,
-DCLS and `sc.graph_forward` with constant feature and adjacency matrices.
+DCLS, graph aggregation, Kuramoto phase updates and softmax attention with
+constant operands for the three Q8.16 kernels.
 It refuses an output directory that
 exists and is not empty, and it needs Icarus Verilog. The packet holds the IR and
 SystemVerilog, the guarantee summary, `parameters.json`, a co-simulation of the

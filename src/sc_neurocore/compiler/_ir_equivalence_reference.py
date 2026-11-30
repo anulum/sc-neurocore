@@ -27,7 +27,10 @@ _STREAM = re.compile(r"bitstream<\d+>")
 
 STRUCTURAL_OPERATIONS = frozenset({"sc.input", "sc.output", "sc.constant"})
 MODEL_OPERATIONS = frozenset({"sc.encode", "sc.lif_step", "sc.dcls_layer"})
-_REFERENCE_OPERATIONS = STRUCTURAL_OPERATIONS | MODEL_OPERATIONS | {"sc.graph_forward"}
+CONSTANT_KERNELS = frozenset({"graph_forward", "kuramoto_step", "softmax_attention"})
+_REFERENCE_OPERATIONS = (
+    STRUCTURAL_OPERATIONS | MODEL_OPERATIONS | {f"sc.{kind}" for kind in CONSTANT_KERNELS}
+)
 RESET_CYCLES = 2
 
 
@@ -151,6 +154,8 @@ def _produce(
             vector_tokens=tuple(tokens) if layout.vector else (),
         )
         return Operation(keyword, value), _packed_literal(value)
+    if keyword == "softmax_attention":
+        return _softmax_attention(signal, text, values)
     operand, fields = _field_values(text)
     value = values[operand]
     if keyword == "encode":
@@ -173,7 +178,20 @@ def _produce(
         ), model
     if keyword == "graph_forward":
         return _graph_forward(signal, value, fields, values)
+    if keyword == "kuramoto_step":
+        return _kuramoto_step(signal, value, fields, values)
     return _dcls(signal, value, fields, values)
+
+
+def _constant_kernel(
+    kind: str, name: str, operands: tuple[Value, ...], words: tuple[int, ...], **parameters: int
+) -> tuple[Operation, str]:
+    """Bind independently computed Q8.16 words to the packed graph result."""
+    layout = Layout(models.Q816_WIDTH, models.Q816_FRACTION, len(words), vector=True)
+    result = Value(name, layout, computed=True, words=words)
+    return Operation(kind, result, operands, parameters=tuple(parameters.items())), _packed_literal(
+        result
+    )
 
 
 def _graph_forward(
@@ -192,12 +210,46 @@ def _graph_forward(
             "sc.graph_forward needs constant features and adjacency of the declared shape"
         )
     words = models.graph_aggregate(features.vector_tokens, adjacency.vector_tokens, nodes, channels)
-    layout = Layout(models.GRAPH_WIDTH, models.GRAPH_FRACTION, nodes * channels, vector=True)
-    result = Value(name, layout, computed=True, words=words)
-    parameters = (("nodes", nodes), ("features", channels))
-    return Operation(
-        "graph_forward", result, (features, adjacency), parameters=parameters
-    ), _packed_literal(result)
+    return _constant_kernel(
+        "graph_forward", name, (features, adjacency), words, nodes=nodes, features=channels
+    )
+
+
+def _kuramoto_step(
+    name: str, phases: Value, fields: dict[str, str], values: dict[str, Value]
+) -> tuple[Operation, str]:
+    """Check constant phase and frequency vectors and square coupling before evaluation."""
+    omega, coupling = values[fields["omega"]], values[fields["K"]]
+    count = len(phases.vector_tokens)
+    if not count or len(omega.vector_tokens) != count or len(coupling.vector_tokens) != count**2:
+        raise ValueError("sc.kuramoto_step needs matching constant vectors and square coupling")
+    step = models.q816_word(float(fields["dt"]))
+    words = models.kuramoto_step(
+        phases.vector_tokens, omega.vector_tokens, coupling.vector_tokens, step
+    )
+    return _constant_kernel(
+        "kuramoto_step", name, (phases, omega, coupling), words, oscillators=count, dt_q816=step
+    )
+
+
+def _softmax_attention(name: str, text: str, values: dict[str, Value]) -> tuple[Operation, str]:
+    """Check nonempty constant matrix rows and retain the native packed output geometry."""
+    query_id, key_id, value_id, dim_field = text.split(", ")
+    query, key, value = values[query_id], values[key_id], values[value_id]
+    q, k, v = query.vector_tokens, key.vector_tokens, value.vector_tokens
+    dim = int(dim_field.removeprefix("dim_k="))
+    if (
+        dim < 1
+        or not q
+        or not k
+        or not v
+        or len(q) % dim
+        or len(k) % dim
+        or len(v) % (len(k) // dim)
+    ):
+        raise ValueError("sc.softmax_attention needs complete nonempty constant matrix rows")
+    words = models.softmax_attention(q, k, v, dim)
+    return _constant_kernel("softmax_attention", name, (query, key, value), words, dim_k=dim)
 
 
 def _dcls(
