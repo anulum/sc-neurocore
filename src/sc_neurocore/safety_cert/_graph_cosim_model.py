@@ -1,0 +1,195 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — Bit-true reference for composed compiler graphs
+
+"""Evaluate packed output words at each clock edge from independent Python models."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from random import Random
+
+from sc_neurocore.compiler._ir_equivalence_reference import (
+    RESET_CYCLES,
+    Layout,
+    Operation,
+    Reference,
+    Value,
+)
+from sc_neurocore.safety_cert.dense_cosim import ScalarFormat, lfsr_step, probability_threshold
+from sc_neurocore.scpn.dcls_tent_kernel import dcls_max_forward_q88
+
+STIMULUS_SEED = 0xACE1
+
+
+@dataclass(frozen=True)
+class Cycle:
+    """Inputs presented before a rising edge and its active-low reset level."""
+
+    rst_n: int
+    inputs: tuple[int, ...]
+
+
+@dataclass(frozen=True)
+class State:
+    """Python state for an encoder, neuron or delay, stored per canonical operation."""
+
+    signal: int = 0
+    rng: int = 0
+    voltage: int = 0
+    hold: int = 0
+    history: tuple[int, ...] = ()
+
+
+def _mask(width: int) -> int:
+    """Return a mask for the low bits of a packed word."""
+    return (1 << width) - 1
+
+
+def _signed(value: int, width: int) -> int:
+    """Reduce an integer to a signed two's-complement word."""
+    sign = 1 << (width - 1)
+    return ((value & _mask(width)) ^ sign) - sign
+
+
+def _pack(words: Sequence[int], width: int) -> int:
+    """Pack words in native lane order, with the first word in the low bits."""
+    return sum((word & _mask(width)) << (width * index) for index, word in enumerate(words))
+
+
+def _word_sequence(layout: Layout, index: int, rng: Random) -> int:
+    """Exercise zero, sign boundaries, fractional landmarks and interior raw words."""
+    if layout.width == 1:
+        return int(index % 3 != 0)
+    sign = 1 << (layout.width - 1)
+    scale = 1 << layout.fraction
+    candidates = (0, scale, scale // 2, -scale, sign - 1, -sign, -1)
+    word = candidates[index] if index < len(candidates) else rng.getrandbits(layout.width)
+    return word & _mask(layout.width)
+
+
+def stimulus(reference: Reference, cycles: int) -> tuple[Cycle, ...]:
+    """Build a repeatable stimulus including both reset edges."""
+    rng = Random(STIMULUS_SEED)
+    rows = [Cycle(0, (0,) * len(reference.inputs)) for _ in range(RESET_CYCLES)]
+    for index in range(cycles - RESET_CYCLES):
+        data = tuple(
+            _pack(
+                [
+                    _word_sequence(value.layout, index + port + lane, rng)
+                    for lane in range(value.layout.count)
+                ],
+                value.layout.width,
+            )
+            for port, value in enumerate(reference.inputs)
+        )
+        rows.append(Cycle(1, data))
+    return tuple(rows)
+
+
+def _initial(node: Operation) -> State:
+    """Return the reset state with the declared seed, rest and delay geometry."""
+    return State(
+        rng=node.seed or 0,
+        voltage=dict(node.parameters).get("vr", 0),
+        history=(0,) * max(node.offsets, default=0),
+    )
+
+
+def _read(value: Value, values: dict[str, int]) -> int:
+    """Read a scalar operand as the signed raw word consumed by the operation."""
+    return _signed(values[value.signal], value.layout.width)
+
+
+def _delay_output(node: Operation, state: State, values: dict[str, int]) -> int:
+    """Contract the DCLS taps selected from the current event and shifted history."""
+    impulse, weights, centre, sigma = node.operands
+    width = weights.layout.width
+    words = [
+        _signed(values[weights.signal] >> (index * width), width)
+        for index in range(len(node.offsets))
+    ]
+    active = [
+        values[impulse.signal] if offset == 0 else state.history[offset - 1]
+        for offset in node.offsets
+    ]
+    spread = _read(sigma, values)
+    if spread <= 0:
+        return 0
+    return int(dcls_max_forward_q88(active, words, _read(centre, values), spread).output_q88)
+
+
+def _graph_values(
+    reference: Reference, states: dict[str, State], inputs: tuple[int, ...]
+) -> dict[str, int]:
+    """Evaluate combinational values with the given registered state and input words."""
+    values = {value.signal: raw for value, raw in zip(reference.inputs, inputs, strict=True)}
+    for node in reference.operations:
+        result = node.result
+        state = states[result.signal]
+        if node.kind == "constant":
+            raw = _pack(result.words, result.layout.width)
+        elif node.kind == "dcls_layer":
+            raw = _delay_output(node, state, values)
+        else:
+            raw = state.signal
+        values[result.signal] = raw & _mask(result.layout.bits)
+    return values
+
+
+def _lif_edge(node: Operation, before: State, values: dict[str, int]) -> State:
+    """Advance membrane and refractory counter using signed fixed-point products."""
+    parameters = dict(node.parameters)
+    if before.hold:
+        return State(voltage=parameters["vr"], hold=before.hold - 1)
+    current, leak, gain, noise = (_read(value, values) for value in node.operands)
+    width, fraction = parameters["dw"], parameters["frac"]
+    leak_product = _signed((parameters["vr"] - before.voltage) * leak, 2 * width)
+    input_product = _signed(current * gain, 2 * width)
+    next_voltage = _signed(
+        before.voltage + (leak_product >> fraction) + (input_product >> fraction) + noise,
+        width,
+    )
+    if next_voltage >= parameters["vt"]:
+        return State(signal=1, voltage=parameters["reset"], hold=parameters["rp"])
+    return State(voltage=next_voltage)
+
+
+def _clock(node: Operation, before: State, values: dict[str, int]) -> State:
+    """Advance one register domain from the other domains' pre-edge signals."""
+    if node.kind == "encode":
+        operand = node.operands[0]
+        layout = operand.layout
+        scalar = ScalarFormat("fixed", layout.width, layout.fraction, True)
+        threshold = probability_threshold(_read(operand, values), scalar)
+        return State(signal=int(before.rng < threshold), rng=lfsr_step(before.rng))
+    if node.kind == "lif_step":
+        return _lif_edge(node, before, values)
+    if node.kind == "dcls_layer" and before.history:
+        return State(history=(values[node.operands[0].signal], *before.history[:-1]))
+    return before
+
+
+def trace(reference: Reference, cycles: Sequence[Cycle]) -> tuple[tuple[int, ...], ...]:
+    """Evaluate output ports in declared order after each input and rising edge."""
+    initial = {node.result.signal: _initial(node) for node in reference.operations}
+    states = initial
+    outputs = []
+    for row in cycles:
+        before = _graph_values(reference, states, row.inputs)
+        states = (
+            {
+                node.result.signal: _clock(node, states[node.result.signal], before)
+                for node in reference.operations
+            }
+            if row.rst_n
+            else initial
+        )
+        after = _graph_values(reference, states, row.inputs)
+        outputs.append(tuple(after[value.signal] for value in reference.outputs))
+    return tuple(outputs)

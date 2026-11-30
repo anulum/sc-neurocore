@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 27,
-    "outdated": 134,
+    "current": 29,
+    "outdated": 132,
     "reviewed": 0,
     "unbound": 175
   },
@@ -2989,11 +2989,13 @@
         "engine/src/ir/ice40_estimate.rs",
         "engine/src/ir/mod.rs",
         "src/sc_neurocore/compiler/__init__.py",
+        "src/sc_neurocore/compiler/_ir_equivalence_reference.py",
         "src/sc_neurocore/compiler/formal_evidence.py",
         "src/sc_neurocore/compiler/guarantee_summary.py",
         "src/sc_neurocore/compiler/intelligence/compliance_matrix.py",
         "src/sc_neurocore/compiler/intelligence/pqc_protection.py",
         "src/sc_neurocore/compiler/intelligence/sbom_gen.py",
+        "src/sc_neurocore/compiler/ir_equivalence.py",
         "src/sc_neurocore/compiler/pipeline.py",
         "src/sc_neurocore/compiler/proof_transforms.py",
         "src/sc_neurocore/compiler/sby_formal.py"
@@ -3012,11 +3014,13 @@
         "engine/src/ir/ice40_estimate.rs",
         "engine/src/ir/mod.rs",
         "src/sc_neurocore/compiler/__init__.py",
+        "src/sc_neurocore/compiler/_ir_equivalence_reference.py",
         "src/sc_neurocore/compiler/formal_evidence.py",
         "src/sc_neurocore/compiler/guarantee_summary.py",
         "src/sc_neurocore/compiler/intelligence/compliance_matrix.py",
         "src/sc_neurocore/compiler/intelligence/pqc_protection.py",
         "src/sc_neurocore/compiler/intelligence/sbom_gen.py",
+        "src/sc_neurocore/compiler/ir_equivalence.py",
         "src/sc_neurocore/compiler/pipeline.py",
         "src/sc_neurocore/compiler/proof_transforms.py",
         "src/sc_neurocore/compiler/sby_formal.py"
@@ -3025,37 +3029,11 @@
       "name": "local_python_2026-10-29_initial_state_equation_ir.json"
     },
     {
-      "changed": [
-        "Cargo.lock",
-        "engine/Cargo.toml",
-        "src/sc_neurocore/compiler/__init__.py",
-        "src/sc_neurocore/compiler/formal_evidence.py",
-        "src/sc_neurocore/compiler/guarantee_summary.py",
-        "src/sc_neurocore/compiler/intelligence/compliance_matrix.py",
-        "src/sc_neurocore/compiler/intelligence/pqc_protection.py",
-        "src/sc_neurocore/compiler/intelligence/sbom_gen.py",
-        "src/sc_neurocore/compiler/pipeline.py",
-        "src/sc_neurocore/compiler/proof_transforms.py",
-        "src/sc_neurocore/compiler/sby_formal.py"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "local_python_2026-11-20_fpga_call_domain_equation_ir.json"
     },
     {
-      "changed": [
-        "Cargo.lock",
-        "engine/Cargo.toml",
-        "src/sc_neurocore/compiler/__init__.py",
-        "src/sc_neurocore/compiler/formal_evidence.py",
-        "src/sc_neurocore/compiler/guarantee_summary.py",
-        "src/sc_neurocore/compiler/intelligence/compliance_matrix.py",
-        "src/sc_neurocore/compiler/intelligence/pqc_protection.py",
-        "src/sc_neurocore/compiler/intelligence/sbom_gen.py",
-        "src/sc_neurocore/compiler/pipeline.py",
-        "src/sc_neurocore/compiler/proof_transforms.py",
-        "src/sc_neurocore/compiler/sby_formal.py"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "local_python_2026-11-20_fpga_equation_ir.json"
     },
     {

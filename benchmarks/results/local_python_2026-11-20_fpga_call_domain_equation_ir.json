@@ -2,7 +2,7 @@
   "cases": {
     "bench_euler": {
       "clocks_per_timestep": 1,
-      "median_ms": 2.292534,
+      "median_ms": 1.385468,
       "model_source": {
         "model": {
           "base_state_units": {},
@@ -68,22 +68,22 @@
       "output_sha256": "3e7c8d2ffbddb05afaf9bac7039746a0c87ce2e40937452b19ea9e2d1626687f",
       "pipeline_registers": 0,
       "samples_ns": [
-        2287034,
-        2285829,
-        2337715,
-        2335779,
-        2335127,
-        2288272,
-        2295853,
-        2295342,
-        2273690,
-        2288757,
-        2292534
+        1388092,
+        1467216,
+        1414941,
+        1382823,
+        1381485,
+        1344472,
+        1386521,
+        1380187,
+        1382865,
+        1460998,
+        1385468
       ]
     },
     "bench_heaviside": {
       "clocks_per_timestep": 1,
-      "median_ms": 2.408758,
+      "median_ms": 1.452047,
       "model_source": {
         "model": {
           "base_state_units": {},
@@ -152,22 +152,22 @@
       "output_sha256": "3155602379dc252c1f8133fd2ec60306cc3c03c2fade5f5b8ef856016bce292b",
       "pipeline_registers": 0,
       "samples_ns": [
-        2407179,
-        2404306,
-        2436241,
-        2412573,
-        2432498,
-        2424898,
-        2408758,
-        2403150,
-        2401037,
-        2529724,
-        2404799
+        1452047,
+        1496414,
+        1491564,
+        1440087,
+        1444146,
+        1412761,
+        1592465,
+        1530658,
+        1442964,
+        1631247,
+        1441730
       ]
     },
     "bench_hypot": {
       "clocks_per_timestep": 1,
-      "median_ms": 8.744766,
+      "median_ms": 4.79374,
       "model_source": {
         "model": {
           "base_state_units": {},
@@ -228,22 +228,22 @@
       "output_sha256": "da5cee99b40ae9545af8c6df5cf0894bb7670825dd9080b5b57fc47e6892e0f2",
       "pipeline_registers": 0,
       "samples_ns": [
-        8690004,
-        8578246,
-        8871492,
-        8556610,
-        9010730,
-        8890680,
-        8744766,
-        8495624,
-        9015149,
-        8809138,
-        8545990
+        4822614,
+        5051066,
+        4917254,
+        4810773,
+        4773070,
+        4729387,
+        4824847,
+        4783115,
+        4784780,
+        4793740,
+        4784758
       ]
     },
     "bench_macro": {
       "clocks_per_timestep": 3,
-      "median_ms": 3.942366,
+      "median_ms": 2.314733,
       "model_source": {
         "model": {
           "base_state_units": {},
@@ -312,22 +312,22 @@
       "output_sha256": "9ed71eccc810c2975c167ed4e75015f905b55cff944b93bd7e3eedc34698d1a4",
       "pipeline_registers": 0,
       "samples_ns": [
-        4332196,
-        4156245,
-        4197283,
-        3923448,
-        4047261,
-        3922098,
-        4388231,
-        3899612,
-        3942366,
-        3921724,
-        3898101
+        2276402,
+        2443487,
+        2346721,
+        2266623,
+        2314733,
+        2218944,
+        2309341,
+        2354799,
+        2298824,
+        2461710,
+        2425628
       ]
     },
     "bench_power_dynamic": {
       "clocks_per_timestep": 1,
-      "median_ms": 115.416301,
+      "median_ms": 61.168603,
       "model_source": {
         "model": {
           "base_state_units": {},
@@ -388,22 +388,22 @@
       "output_sha256": "cb2ba84712cafa7b2e4501b4a35bbb677aa62bb1c7366ac83692930cb90328d0",
       "pipeline_registers": 0,
       "samples_ns": [
-        115491820,
-        129043509,
-        115586119,
-        115416301,
-        115303187,
-        116009109,
-        115930843,
-        115190299,
-        115173190,
-        115254883,
-        115257956
+        61168603,
+        63399597,
+        62707435,
+        61793364,
+        60265701,
+        61631120,
+        61064113,
+        61857834,
+        61124649,
+        60993421,
+        60957128
       ]
     },
     "bench_power_literal": {
       "clocks_per_timestep": 1,
-      "median_ms": 112.288571,
+      "median_ms": 59.899235,
       "model_source": {
         "model": {
           "base_state_units": {},
@@ -464,22 +464,22 @@
       "output_sha256": "dfd24e637641b1af0fcfd33548b7f0fb4cff4156ed427f08c4fd123567053fad",
       "pipeline_registers": 0,
       "samples_ns": [
-        112825649,
-        112562354,
-        112967008,
-        112288571,
-        112237553,
-        114701356,
-        113357053,
-        112057026,
-        111764957,
-        111794962,
-        112261786
+        59733494,
+        59658195,
+        62769088,
+        59610370,
+        59447723,
+        59899235,
+        60024977,
+        60566857,
+        60708865,
+        60011636,
+        59874067
       ]
     },
     "bench_random": {
       "clocks_per_timestep": 1,
-      "median_ms": 9.46191,
+      "median_ms": 5.412226,
       "model_source": {
         "model": {
           "base_state_units": {},
@@ -550,22 +550,22 @@
       "output_sha256": "89d8cd010a4030c7dc776abf1f0795b1a8a4d3211f5a028e340c396b024c548f",
       "pipeline_registers": 0,
       "samples_ns": [
-        10140730,
-        9584544,
-        9763824,
-        9446886,
-        9696704,
-        9433757,
-        9532202,
-        9448204,
-        9461910,
-        9405435,
-        9405747
+        5387793,
+        5435483,
+        5609049,
+        5388181,
+        5412226,
+        5277150,
+        5387985,
+        5383323,
+        5750425,
+        5767038,
+        5519873
       ]
     },
     "bench_rk4": {
       "clocks_per_timestep": 5,
-      "median_ms": 12.758518,
+      "median_ms": 7.254333,
       "model_source": {
         "model": {
           "base_state_units": {},
@@ -653,22 +653,22 @@
       "output_sha256": "62d20072f11f4790bb3cb391472be1aae656efc836f50149050f94cbeb969a82",
       "pipeline_registers": 4,
       "samples_ns": [
-        13004001,
-        12633658,
-        12823910,
-        12758518,
-        12871864,
-        12765146,
-        12644464,
-        12604330,
-        12634835,
-        12640713,
-        12909454
+        7254333,
+        7332710,
+        7341423,
+        7177769,
+        7165189,
+        7053326,
+        7271117,
+        7142046,
+        7193987,
+        7264994,
+        7359508
       ]
     },
     "bench_round": {
       "clocks_per_timestep": 1,
-      "median_ms": 2.207277,
+      "median_ms": 1.297093,
       "model_source": {
         "model": {
           "base_state_units": {},
@@ -729,22 +729,22 @@
       "output_sha256": "6f384c8a3e7af90c32d537b7da1cff0558b672eb3a6379c0d24e9dbc82bf1863",
       "pipeline_registers": 0,
       "samples_ns": [
-        2207277,
-        2163478,
-        2390332,
-        2166615,
-        2525224,
-        2236686,
-        2362609,
-        2155916,
-        2413849,
-        2159662,
-        2160319
+        1303206,
+        1345470,
+        1329608,
+        1297093,
+        1296742,
+        1266600,
+        1311450,
+        1293430,
+        1291137,
+        1296901,
+        1302237
       ]
     },
     "bench_rsqrt": {
       "clocks_per_timestep": 1,
-      "median_ms": 17.859793,
+      "median_ms": 9.653697,
       "model_source": {
         "model": {
           "base_state_units": {},
@@ -805,31 +805,31 @@
       "output_sha256": "906a6ab5612777ab6c3f0970c62d8113ac1ed6cfdd7fbf639ee2885189fdda29",
       "pipeline_registers": 0,
       "samples_ns": [
-        17931572,
-        17747490,
-        18126040,
-        17784798,
-        17833116,
-        17859793,
-        18225279,
-        17988758,
-        18189437,
-        17690900,
-        17762972
+        10362100,
+        10671369,
+        9922398,
+        9750614,
+        9653697,
+        9915628,
+        9653481,
+        9643253,
+        9610586,
+        9627148,
+        9640855
       ]
     }
   },
   "command": "python benchmarks/bench_equation_ir.py --samples 11 --warmup 2 --json benchmarks/results/local_python_2026-11-20_fpga_equation_ir.json",
   "cross_language_comparison": false,
   "full_record": "local_python_2026-11-20_fpga_equation_ir.json",
-  "generated_at": "2026-11-28T13:59:47.087279+00:00",
+  "generated_at": "2026-11-29T18:05:22.748546+00:00",
   "hardware_measurement_claimed": false,
   "implementation_scope": "Python model frontend with maintained Rust graph backend",
   "isolation": "shared loaded host; no exclusive core reservation",
   "load_average_after": [
-    5.3466796875,
-    6.45947265625,
-    8.8466796875
+    1.75634765625,
+    6.6181640625,
+    8.33203125
   ],
   "measurement_context": {
     "architecture": "x86_64",
@@ -846,62 +846,50 @@
       8,
       9,
       10,
-      11,
-      12,
-      13,
-      14,
-      15,
-      16,
-      17,
-      18,
-      19,
-      20,
-      21,
-      22,
-      23
+      11
     ],
     "cpu_frequency_mhz": {
-      "max_observed_mhz": 2794.122,
-      "min_observed_mhz": 1200.0,
-      "sampled_cpu_count": 24.0
+      "max_observed_mhz": 4003.553,
+      "min_observed_mhz": 800.0,
+      "sampled_cpu_count": 12.0
     },
     "cpu_governor": [
-      "schedutil"
+      "powersave"
     ],
     "cpu_isolation": "taskset affinity only when launched with taskset; no kernel-reserved isolated cores were detected on this workstation",
-    "cpu_model": "Intel(R) Xeon(R) CPU E5-2640 0 @ 2.50GHz",
+    "cpu_model": "Intel(R) Core(TM) i7-8750H CPU @ 2.20GHz",
     "host_load": "workstation under concurrent load during capture",
     "load_average_after": [
-      5.3466796875,
-      6.45947265625,
-      8.8466796875
+      1.75634765625,
+      6.6181640625,
+      8.33203125
     ],
     "load_average_before": [
-      5.2275390625,
-      6.4755859375,
-      8.8779296875
+      1.822265625,
+      6.71337890625,
+      8.3720703125
     ],
-    "logical_cpu_count": 24,
+    "logical_cpu_count": 12,
     "numpy_version": "2.5.4",
-    "operating_system": "Linux-6.8.0-149-generic-x86_64-with-glibc2.39",
+    "operating_system": "Linux-7.0.0-43-generic-x86_64-with-glibc2.39",
     "production_rerun_requirement": "rerun on reserved isolated cores with recorded affinity, governor, frequency, versions, and host-load evidence before publishing performance claims",
-    "python_version": "3.12.16",
-    "ram_bytes": 270423326720,
+    "python_version": "3.12.3",
+    "ram_bytes": 33480065024,
     "timing_interpretation": "use timing medians as local regression context only, not final throughput claims"
   },
-  "native_sha256": "b913edb1ff32a1cf050debbecf418483bd1fd25165bc455603530c1f6300a803",
+  "native_sha256": "4c8e0d0bfcb2cdcee9e2393aa3f79962b83902f5ed67dcfb87445ff33585917d",
   "performance_promotion_claimed": false,
-  "raw_full_report_sha256": "a512844a67ab9f1394caf6f2537355413d85caa3293ce570f20d5fa15606f3e8",
+  "raw_full_report_sha256": "57defbf6f48ecabd9dac54c9854c6be6be5e52c893c72c85599b0b015e458fbb",
   "samples_per_case": 11,
   "schema_version": 1,
-  "source_base_sha": "07942796fc300b68cfadb1ec4519b5b9ee19c7d4",
+  "source_base_sha": "6f9f4124a91c541eaec7dbd695ddac9036994cee",
   "source_sha256": {
-    "Cargo.lock": "038ed19cb06ed9ef503dccc6a322cac9e8773abf0b6281b5a14d69a4a241a544",
+    "Cargo.lock": "aed2c6459d4f9f6efe1bf1f9180af03b5f171e91e998c38d03be221e129016f5",
     "benchmarks/_benchmark_context.py": "0efcfdb16171cbdc0915ddde5f50dd4067f3bbab70195fb5440fb3b7b27680cf",
     "benchmarks/bench_equation_ir.py": "37695d9d0495eaa77793247e868265a54ff47420da07a99f6506eb88bbf4c407",
     "bridge/sc_neurocore_engine/_ir_native.py": "439e4185b56b3752f503b231c0d768dcf93c64fe51df86fd30c5d2d1baa87e29",
     "bridge/sc_neurocore_engine/ir.py": "45b3540a6c597cc6c664b6f38d812f7566b52a931947c81a3fa73cfb6167e510",
-    "engine/Cargo.toml": "dc91f41555d960496c010cb61564212b0de71718be08bf007486a02f92221f7e",
+    "engine/Cargo.toml": "5f5ae29ba2c12b333d5038a6a8b07b17adaa8d16e9acc8e2c0e5cfd0fc5f0ea3",
     "engine/src/ir/arithmetic_contract.rs": "c001b88dfe8526950dc7af40d3fc390f8023e7f29822265724ce9e425f98196e",
     "engine/src/ir/bindings.rs": "957d9ab2890bc3fad66d3a5917cfd7eb09df2c7364ecc434ea9ac330117cd5d6",
     "engine/src/ir/builder.rs": "7aa64bba746103a5acd60895fb66381d662fc536ceddaac7b1c0fb7094dc3c6b",
@@ -965,9 +953,9 @@
     "engine/src/ir/verify.rs": "883a3e8cf11d4f2f5ea4691052274385cab5821d861fd38fa35058eb756da068",
     "engine/src/ir/word.rs": "857881a216027aff2f3b45c886b70a5dcffc029686a7d5fa11bb67ba5fae23e6",
     "engine/src/ir/word_contract.rs": "06da7f4e72c53684193abcd24c6d5b746b30e20711574d2df0eb1d83152acc20",
-    "src/sc_neurocore/compiler/__init__.py": "c438a4c6db49cb6afbacb1ac2d7d8651c6fc066b8c5262fe1071110249acb7f2",
+    "src/sc_neurocore/compiler/__init__.py": "2deb6092711720f0f45cc7d53d4dfdf9c39344b8e472244af27d2b61f378eb41",
     "src/sc_neurocore/compiler/_ir_equivalence_models.py": "9319c54b570c3e4df86aede088c80d50b94a565b00690f0f13c1f36cdce383d4",
-    "src/sc_neurocore/compiler/_ir_equivalence_reference.py": "05c73ab55c3a31cacc87bea466a3c27b1c75a1498846a6060fa0f4c90ba5fd07",
+    "src/sc_neurocore/compiler/_ir_equivalence_reference.py": "a036609cd861e9dd15fa1b505de8650a054e9535bd758b6552ec38d9563079ed",
     "src/sc_neurocore/compiler/_sby_runner.py": "4a5598dc098ff76fb51d7a4f8d833cb2407d98ba5ed0ceb2efa4115b299ef50f",
     "src/sc_neurocore/compiler/_verilog_folded_datapath.py": "ceac657ad2b2d22968b89f43b5f838999f56d7a01dc44c9e96abefec2e1ce5ba",
     "src/sc_neurocore/compiler/_verilog_integrators.py": "39d74be919d7e80e009ee32c0e6b3a6e534ee4b94c140e1d6d8373ad14ff4f2b",
@@ -1002,7 +990,7 @@
     "src/sc_neurocore/compiler/expr_lut_tables.py": "a7af4505632bb7c891a3c183c37bcf5950c0fcb7ffc38a899ca8d0ae4a1ae66f",
     "src/sc_neurocore/compiler/fixed_expression_ranges.py": "1df732250a01f78d671ef2d11fd7855f795a26bb44dcd44f0366cd3173656d41",
     "src/sc_neurocore/compiler/fixed_point_quantization.py": "423cfd5b48645319745225f0cf1ace1bc91caab449536856eac2483b8fbb016c",
-    "src/sc_neurocore/compiler/formal_evidence.py": "9a02bd242e669a6a132ca62dac0115f3290d39dfdd99494a5e9b05e78ef15f2d",
+    "src/sc_neurocore/compiler/formal_evidence.py": "bf8a5b752581d7d763a63f73d026310f41a1f5baae8abe57a0e02adf82ab2ef9",
     "src/sc_neurocore/compiler/formal_property_check.py": "ff364ce4b660848e9f66fe42be416c85a04adc520a8d92aac3f76dd8a7dded29",
     "src/sc_neurocore/compiler/fpga_wrapper.py": "a82626138c56263c4058f6c81d72c470196a2942604065b6f89666b14ef2754f",
     "src/sc_neurocore/compiler/function_call_accuracy.py": "eecccd0408591cb8b5cbffb744945efb0b8e2aa7edd646e37912af8cbff2a33f",
@@ -1011,7 +999,7 @@
     "src/sc_neurocore/compiler/function_unit_ir.py": "ff77cce3736f8ca59eb74ce67a31477ea95e62ac558e7994ca6a501e59b7979a",
     "src/sc_neurocore/compiler/function_unit_programs.py": "384a12dec497b8694b73d203c3cff3a21a8b7b375f3205bb8ea60111752c234b",
     "src/sc_neurocore/compiler/function_units.py": "ab1cc1105824276b889dd3d006237453f6e71df62c211b9def8c4b23c65e5af2",
-    "src/sc_neurocore/compiler/guarantee_summary.py": "c3dfd65c7c0e1f8d43f8327b224a911ca2a375c3bbc8c0a7bbd57eba70726ef5",
+    "src/sc_neurocore/compiler/guarantee_summary.py": "e72d5b4128986d4101f52a974aede5d2c3dd3069cb1d19b2e2929b2e467d3367",
     "src/sc_neurocore/compiler/guard_bits.py": "1ea2f2cbd146909b258bc6914510c61da5530c92eb06bc985bd870d30523438d",
     "src/sc_neurocore/compiler/hardware_numeric_contract.py": "220efa51c8f29b64fa1dc6a70ce9c0f462559a4710ee644fc0bace8382b1f499",
     "src/sc_neurocore/compiler/host_driver_gen.py": "05fd4dc67ec12c544d6b5a41d07d00a93c8f80989a9055c689f2622f3d4f3387",
@@ -1032,7 +1020,7 @@
     "src/sc_neurocore/compiler/intelligence/compilation_cache.py": "520f9a7b80a34a2219ea000269f1d01fd4500f24ea85a8273bcfd951351265dc",
     "src/sc_neurocore/compiler/intelligence/compilation_report.py": "37c312d0a7e9e561bd71240a98cf329d0e598ed3a5209f45fc81d0fc05546b4e",
     "src/sc_neurocore/compiler/intelligence/compilation_summary.py": "7143b221928a97bb3a871c25f35f5198d149f4228cb4c6be86c1af6110a602e6",
-    "src/sc_neurocore/compiler/intelligence/compliance_matrix.py": "bc99718594838af5c5e435f205fc9c91c29f6efa61e9d11836a591e2958cd213",
+    "src/sc_neurocore/compiler/intelligence/compliance_matrix.py": "c6348c622b1937d6fea4125bbd2db2dd69013b6d7a42f0af7fb3f0c99af95a27",
     "src/sc_neurocore/compiler/intelligence/core.py": "ca22882f14dfae728b6eac9c534eec568bb2a1e3b3565d49d0d52dce0ad384e1",
     "src/sc_neurocore/compiler/intelligence/cxl_coherence.py": "971bac73312a35551ee420013f5989d04110d1d8ebdb27194269394723a4a57e",
     "src/sc_neurocore/compiler/intelligence/debug_probes.py": "e7d6d1eea2a59de0491f11e0d0cd2abd7063e9bb70b0eab1562fe2c5ddd7619f",
@@ -1071,13 +1059,13 @@
     "src/sc_neurocore/compiler/intelligence/power_domain_wrapper.py": "badd39c2c4a9c60db5b940b76c352a9437a556be143018086e7345bf093ae9c4",
     "src/sc_neurocore/compiler/intelligence/power_intent.py": "8a3b00a919e1e6fc0cbd5381f61a297cc6daf97a7e631bb7f40d9d491f5b10b1",
     "src/sc_neurocore/compiler/intelligence/power_state_machine.py": "7be2cf976c34bf7a5947e2b54631be328d4fa75d2afd4b3dc61cfd6789ce2ffb",
-    "src/sc_neurocore/compiler/intelligence/pqc_protection.py": "3e0207a2ac2c1c200cb213580ea4ed940e3ad0bd941b78c28667d7e069d5e534",
+    "src/sc_neurocore/compiler/intelligence/pqc_protection.py": "129645e900c31915009897cde93416a43391da8524f51447ec013d7d82a01b3c",
     "src/sc_neurocore/compiler/intelligence/provenance_chain.py": "5632be979bbcea29b655c71fb418af2482107fe9784e61f0122ce0ab0f60d054",
     "src/sc_neurocore/compiler/intelligence/reconfig_planner.py": "2eddefe0f4f3b02b934901865bcd21d36590cbdce17f1662bcf1314bfadc6f51",
     "src/sc_neurocore/compiler/intelligence/regression_watchdog.py": "c97f99156dacd46442cacd2eba6b70c9182e524cccd48d96effb4d24f412aa4a",
     "src/sc_neurocore/compiler/intelligence/reporting.py": "97cd2e1a27879cf4b2606e1fbce057fea2e0b721181891ec54f0542e185c2260",
     "src/sc_neurocore/compiler/intelligence/reversible_logic.py": "485627a5152a4bc1bcc31b0c1b77dbe5c7a99ff5584fa084b7185d4637b8e120",
-    "src/sc_neurocore/compiler/intelligence/sbom_gen.py": "2925c8e10cac30183f152042bdde80536467324dda03d7efeb2837c8ce3d3581",
+    "src/sc_neurocore/compiler/intelligence/sbom_gen.py": "85400f54ce635f7608a39b5eb5495488ab3e366da6239fa9f24dcaeca0f670c1",
     "src/sc_neurocore/compiler/intelligence/security_and_compliance.py": "30f4f032f191fae8df66af56a0a2a8a18e2e5d8996df6704a2c6f04d20668dbd",
     "src/sc_neurocore/compiler/intelligence/seu_scrub_scheduler.py": "bfc20ab524d7910291aef4d2936124b0abeb60f637d3717ae5297832f250607b",
     "src/sc_neurocore/compiler/intelligence/shadow_twin.py": "8b1f9526880384ca26fbdc3a97ebe7d49adeaaab5b9e0c945288e2f69504692b",
@@ -1103,7 +1091,7 @@
     "src/sc_neurocore/compiler/intelligence/weight_noise.py": "d0fd0347acbb3d71d091c9c6b35e690919daa20ab4e8319149646e1563f11962",
     "src/sc_neurocore/compiler/intelligence/weight_rom.py": "277a4e8e15f8c02ac56d430c6ab03ce934fb8c8595d6cddbcb0ac1327aab6cf6",
     "src/sc_neurocore/compiler/intelligence/wetware_mea.py": "593818bee10ac91565de31b967dc4604ca952174df726d422637b2531d26ce4d",
-    "src/sc_neurocore/compiler/ir_equivalence.py": "bc2326c03d1f63631115daf700a2dacaec0fd503ab1a699305a1481317831e37",
+    "src/sc_neurocore/compiler/ir_equivalence.py": "de81389f1b9e8535a0551e97a636eaba3fb6578ee30866755156897228c70736",
     "src/sc_neurocore/compiler/ir_type_checker.py": "0e85973c8cc15f4f2d10c8c6a7389c633f9afc15752df17ecade852904a3e186",
     "src/sc_neurocore/compiler/layer_precision.py": "e7960db8ed6a70ddff6da6e8453fdd547dabbf0e9fc5e44f440ac110b52a731b",
     "src/sc_neurocore/compiler/length_planner.py": "94019da1085715864b3c9308c2b70d5b52960db2d6ff0f1f74da7b0d47e91029",
@@ -1138,7 +1126,7 @@
     "src/sc_neurocore/compiler/operator_abstraction.py": "2e6958b7688de2532243a30ed36a3c1d36bb98aa57146e1f81a63b5b9fd5960b",
     "src/sc_neurocore/compiler/overflow_proof.py": "11faaa112afbb4418917d916ab32200c9f17316faa30b4f10616aa062e38fb7f",
     "src/sc_neurocore/compiler/philox_threshold.py": "bbb3663589361be314b96092de5750abec63a49496d7a4f92b31aac283a7b448",
-    "src/sc_neurocore/compiler/pipeline.py": "7d6b3f7eeb4251b092a9aa147ca3d1d083a46ed98f1d2ed0dc99faf13cc4f941",
+    "src/sc_neurocore/compiler/pipeline.py": "7d5941980bd3e93e84407c703ffeef553bd237c59bf39377908d4af80c93bd11",
     "src/sc_neurocore/compiler/pipeline_analysis.py": "babc674c5035c29e0e38d32f75f000e9dc3d8322844025a97034410300c03569",
     "src/sc_neurocore/compiler/platforms/__init__.py": "fa13610342f0a5d90835a0c905d5acc14ca3392a482214aace697b8ff1072d05",
     "src/sc_neurocore/compiler/platforms/_cmos_accelerator_profiles.py": "78d96a5d6c5e10768ac7442392d93cb93aa565b36480a96889c99530391f9d4a",
@@ -1163,7 +1151,7 @@
     "src/sc_neurocore/compiler/precision_pairs.py": "82af249989cfec4eaa66e19a733541966f621843ebf58d41a9db47020749b1cf",
     "src/sc_neurocore/compiler/precision_presets.py": "192c88ac651a584d4debd37c48154f1c226023da4e0ace67904369e287802651",
     "src/sc_neurocore/compiler/precision_solver.py": "4974a35cab119e0c2258faae575baf19d00986564b5aeced38172515a35afef5",
-    "src/sc_neurocore/compiler/proof_transforms.py": "808decbee8fdbe0e26431a3f596beea76c56ae97ab7ddfcab34b650ad5d542bc",
+    "src/sc_neurocore/compiler/proof_transforms.py": "f7a06c5df503a28d18c9e5232d6c0f96dec31a3af76b2ae8f68cea01a3c96939",
     "src/sc_neurocore/compiler/q_format.py": "c069e20de19f77fe2f42be03d4099e2de8a27e58c3553a31d3301989b1cf9052",
     "src/sc_neurocore/compiler/quantization_reports.py": "7e8dd051596582f154f564156629b6ced93168ac52c82dc819dd43fd27e47c57",
     "src/sc_neurocore/compiler/quantize_core.py": "cfea1879af83675f436295e4360e486f03eb03ae44394b9815a09d828f060c01",
@@ -1175,7 +1163,7 @@
     "src/sc_neurocore/compiler/resource_estimator.py": "9c29c031f93dc37627611c0a285217f54508d37ad12f3ecd3f9891eb2dabd7c8",
     "src/sc_neurocore/compiler/riscv_driver.py": "ba0a7722fe42d0d270cf3b8cb1f51ffd3ed7c7881c21e769360f47143990265b",
     "src/sc_neurocore/compiler/rtl_refusals.py": "7d7b5054d2aba0521a5067175b54e8b3d7623ea287048d618218deecfb4f5666",
-    "src/sc_neurocore/compiler/sby_formal.py": "69ae2b5d7ec0110cac11305bd8e68d77599c421ff476a6330675cb45dc4b9332",
+    "src/sc_neurocore/compiler/sby_formal.py": "f79e46738a6473277c2ac9c42d483de808415723470ea084870a31fff03d3e4b",
     "src/sc_neurocore/compiler/sensitivity_analysis.py": "104dd137733397908f59135f4921960fb94cc6c605cc217f4609db1091922a2b",
     "src/sc_neurocore/compiler/slr_placement.py": "42de08c4a7ff246f6ad35d51f8b326751e2c45c8a8e0ea430500e8c30f1ac3de",
     "src/sc_neurocore/compiler/static_analysis.py": "490f7ebff6d9053272aa5aa136b89b2f4ccffa250c123a228ce794c994bd7e2f",

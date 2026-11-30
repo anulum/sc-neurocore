@@ -1,0 +1,281 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — Cycle-by-cycle evidence for generated compiler graphs
+
+"""Compare the emitted SystemVerilog graph's outputs with its Python reference."""
+
+from __future__ import annotations
+
+import hashlib
+import shutil
+import tempfile
+from collections.abc import Sequence
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Any
+
+from sc_neurocore.compiler._ir_equivalence_reference import RESET_CYCLES, Reference, Value
+from sc_neurocore.safety_cert._graph_cosim_model import (
+    STIMULUS_SEED,
+    Cycle,
+    stimulus,
+    trace,
+)
+from sc_neurocore.safety_cert.dense_cosim import CosimError, SimulatorUnavailableError
+from sc_neurocore.safety_cert.evidence_toolchain import _write_json
+from sc_neurocore.studio.bit_true_execution import (
+    NativeExecutionError,
+    native_tool_version,
+    run_native_command,
+)
+from sc_neurocore.studio.resource_feedback import with_instanced_primitives
+
+_TESTBENCH = "scn_graph_packet_tb"
+_TRACE_TAG = "SCN_GRAPH_TRACE"
+_TIMEOUT_SECONDS = 30.0
+
+
+@dataclass(frozen=True)
+class GraphCosimulation:
+    """Declared port order, exact sources, and independent per-edge trace results."""
+
+    graph: Reference
+    stimulus: tuple[Cycle, ...]
+    reference: tuple[tuple[int, ...], ...]
+    rtl: tuple[tuple[int, ...], ...]
+    testbench: str
+    simulation_source: str
+    simulator: dict[str, str]
+
+    @property
+    def first_difference(self) -> int | None:
+        """Return the first zero-based cycle with unequal output words, if any."""
+        return next(
+            (
+                index
+                for index, (expected, actual) in enumerate(
+                    zip(self.reference, self.rtl, strict=True)
+                )
+                if expected != actual
+            ),
+            None,
+        )
+
+    def parameters(self) -> dict[str, Any]:
+        """Return the input and output layouts, seed and operation parameters for the packet."""
+        labels = {value.signal: value.signal for value in self.graph.inputs}
+        labels.update(
+            (node.result.signal, f"%{node.result.signal.rsplit('_', 1)[1]}")
+            for node in self.graph.operations
+        )
+        return {
+            "inputs": [
+                {"name": value.signal, **asdict(value.layout)} for value in self.graph.inputs
+            ],
+            "outputs": [
+                {"name": port.name, "width": port.width}
+                for port in self.graph.ports
+                if port.direction == "output"
+            ],
+            "operations": [
+                {
+                    "kind": node.kind,
+                    "result": labels[node.result.signal],
+                    "operands": [labels[value.signal] for value in node.operands],
+                    "format": asdict(node.result.layout),
+                    "constant_words": list(node.result.words),
+                    "seed": node.seed,
+                    "parameters": dict(node.parameters),
+                    "delay_offsets": list(node.offsets),
+                }
+                for node in self.graph.operations
+            ],
+            "stimulus_seed": STIMULUS_SEED,
+            "reset_cycles": RESET_CYCLES,
+        }
+
+    def verdict(self) -> dict[str, Any]:
+        """Return the comparison, first differing words and digest of the simulated source."""
+        difference = self.first_difference
+        return {
+            "schema": "sc-neurocore.graph-cosimulation.v1",
+            "verdict": "AGREE" if difference is None else "DIFFER",
+            "cycles": len(self.stimulus),
+            "reference_rows": len(self.reference),
+            "rtl_rows": len(self.rtl),
+            "first_difference": difference,
+            "rows_at_first_difference": (
+                None
+                if difference is None
+                else {"reference": self.reference[difference], "rtl": self.rtl[difference]}
+            ),
+            "compared": "every declared output port after each rising edge",
+            "simulator": self.simulator,
+            "simulation_source_sha256": hashlib.sha256(
+                self.simulation_source.encode("utf-8")
+            ).hexdigest(),
+        }
+
+    def write_members(self, directory: Path) -> dict[str, Any]:
+        """Write the ordered traces, standalone simulation sources and verdict.
+
+        Parameters
+        ----------
+        directory : Path
+            Dedicated packet subdirectory that receives the co-simulation members.
+
+        Returns
+        -------
+        dict
+            Verdict written to the packet's co-simulation directory.
+        """
+        _write_json(directory / "stimulus.json", [asdict(row) for row in self.stimulus])
+        _write_json(directory / "reference_trace.json", self.reference)
+        _write_json(directory / "rtl_trace.json", self.rtl)
+        (directory / "testbench.sv").write_bytes(self.testbench.encode("utf-8"))
+        (directory / "simulation.sv").write_bytes(self.simulation_source.encode("utf-8"))
+        verdict = self.verdict()
+        _write_json(directory / "verdict.json", verdict)
+        return verdict
+
+
+def _drive(values: Sequence[Value], row: Cycle, index: int, display: str) -> str:
+    """Drive one stimulus row while the clock is low and sample after the rising edge."""
+    assignments = [
+        f"    input_{port} = {value.layout.bits}'h{word:x};"
+        for port, (value, word) in enumerate(zip(values, row.inputs, strict=True))
+    ]
+    return "\n".join(
+        [
+            f"    rst_n = 1'b{row.rst_n};",
+            *assignments,
+            "    #5 clk = 1;",
+            f"    #1 $display({display.format(index=index)});",
+            "    #4 clk = 0;",
+        ]
+    )
+
+
+def _testbench(name: str, bench: str, graph: Reference, rows: Sequence[Cycle]) -> str:
+    """Build a standalone Icarus testbench without using user port names as local signals."""
+    declarations = ["reg clk;", "reg rst_n;"]
+    connections = [".clk(clk)", ".rst_n(rst_n)"]
+    outputs = [port for port in graph.ports if port.direction == "output"]
+    for index, value in enumerate(graph.inputs):
+        declarations.append(f"reg [{value.layout.bits - 1}:0] input_{index};")
+        connections.append(f".{value.signal}(input_{index})")
+    for index, port in enumerate(outputs):
+        declarations.append(f"wire [{port.width - 1}:0] output_{index};")
+        connections.append(f".{port.name}(output_{index})")
+    output_names = ", ".join(f"output_{index}" for index in range(len(outputs)))
+    display = f'"{_TRACE_TAG} {{index}}{" %h" * len(outputs)}", {output_names}'
+    lines = [
+        "`timescale 1ns/1ps",
+        f"module {bench};",
+        *declarations,
+        f"{name} subject({', '.join(connections)});",
+        "initial begin",
+        "    clk = 0;",
+        "    rst_n = 1;",
+        *(_drive(graph.inputs, row, index, display) for index, row in enumerate(rows)),
+        "    $finish;",
+        "end",
+        "endmodule",
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def _read_trace(text: str, graph: Reference, cycles: int) -> tuple[tuple[int, ...], ...]:
+    """Parse exact Icarus rows and refuse unknown words, missing cycles or invalid widths."""
+    widths = [port.width for port in graph.ports if port.direction == "output"]
+    rows: list[tuple[int, ...]] = []
+    for line in text.splitlines():
+        if not line.startswith(_TRACE_TAG + " "):
+            continue
+        try:
+            _, index, *raw = line.split()
+            words = tuple(int(word, 16) for word in raw)
+            if (
+                int(index) != len(rows)
+                or len(words) != len(widths)
+                or any(
+                    word < 0 or word >= 1 << width
+                    for word, width in zip(words, widths, strict=True)
+                )
+            ):
+                raise ValueError("unexpected cycle, output count or word width")
+        except ValueError as error:
+            raise CosimError(f"invalid graph simulation trace: {line}") from error
+        rows.append(words)
+    if len(rows) != cycles:
+        raise CosimError(f"graph simulation returned {len(rows)} cycles, expected {cycles}")
+    return tuple(rows)
+
+
+def cosimulate_graph(
+    name: str, graph: Reference, verilog: str, *, cycles: int
+) -> GraphCosimulation:
+    """Run the admitted graph under a deterministic Python and Icarus co-simulation.
+
+    Parameters
+    ----------
+    name : str
+        Verified graph's module name.
+    graph : Reference
+        Independent model admitted by the compiler's graph reference.
+    verilog : str
+        Emitted top-level SystemVerilog source.
+    cycles : int
+        Total rising edges including reset. Must reach an observable post-reset edge.
+
+    Returns
+    -------
+    GraphCosimulation
+        Two complete traces, the exact sources used and the comparison verdict.
+
+    Raises
+    ------
+    ValueError
+        The cycle count is too short to observe the graph.
+    SimulatorUnavailableError
+        Icarus Verilog is unavailable.
+    CosimError
+        Icarus failed or output a malformed or incomplete trace.
+    """
+    if cycles < RESET_CYCLES + graph.delay + 1:
+        raise ValueError(
+            f"graph co-simulation needs at least {RESET_CYCLES + graph.delay + 1} cycles"
+        )
+    iverilog, vvp = shutil.which("iverilog"), shutil.which("vvp")
+    if iverilog is None or vvp is None:
+        raise SimulatorUnavailableError("Icarus Verilog (iverilog and vvp) is required")
+    rows = stimulus(graph, cycles)
+    expected = trace(graph, rows)
+    bench = _TESTBENCH + "_" if name == _TESTBENCH else _TESTBENCH
+    testbench = _testbench(name, bench, graph, rows)
+    source = with_instanced_primitives(verilog)
+    with tempfile.TemporaryDirectory(prefix="scn-graph-cosim-") as scratch:
+        work = Path(scratch)
+        dut, tb, program = (work / file for file in ("design.sv", "tb.sv", "sim.vvp"))
+        dut.write_text(source, encoding="utf-8")
+        tb.write_text(testbench, encoding="utf-8")
+        try:
+            run_native_command(
+                [iverilog, "-g2012", "-s", bench, "-o", str(program), str(dut), str(tb)],
+                timeout_seconds=_TIMEOUT_SECONDS,
+            )
+            completed = run_native_command(
+                [vvp, "-n", str(program)], timeout_seconds=_TIMEOUT_SECONDS
+            )
+        except NativeExecutionError as error:
+            raise CosimError(str(error)) from error
+    actual = _read_trace(completed.stdout, graph, cycles)
+    versions = {
+        tool: native_tool_version(path, tool)
+        for tool, path in (("iverilog", iverilog), ("vvp", vvp))
+    }
+    return GraphCosimulation(graph, rows, expected, actual, testbench, source, versions)

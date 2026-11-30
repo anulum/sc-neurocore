@@ -26,9 +26,9 @@ def add_evidence_packet_command(
     """
     parser = subparsers.add_parser(
         "evidence-packet",
-        help="Export or verify the evidence packet of one dense layer IR graph",
+        help="Export or verify the evidence packet of a supported IR graph",
         description=(
-            "Write, for one dense layer IR graph, its IR and SystemVerilog, guarantee "
+            "Write, for one supported IR graph, its IR and SystemVerilog, guarantee "
             "summary, parameters, co-simulation against the Python reference, formal job "
             "results, synthesis report, place-and-route report with the estimate set "
             "against it, and tool versions into one hash-bound directory, or check such "
@@ -40,14 +40,19 @@ def add_evidence_packet_command(
         "export",
         help="Write the evidence packet of one IR graph",
         description=(
-            "The graph must be one sc.input of vec<rate,N>, constants, one "
-            "sc.dense_forward and one sc.output; any other operation is refused by name."
+            "Accepts one dense layer or a graph of encoders, refractory LIF steps and "
+            "DCLS delay layers admitted by the bounded equivalence reference."
         ),
     )
     export.add_argument("graph", help="IR text file (sc.graph)")
     export.add_argument("--output", "-o", required=True, help="New or empty packet directory")
     export.add_argument(
         "--cycles", type=int, default=256, help="Co-simulation cycles (default 256)"
+    )
+    export.add_argument(
+        "--equivalence-depth",
+        type=int,
+        help="Bounded proof frames for an encoder, LIF or DCLS graph (default: observable depth)",
     )
     export.add_argument(
         "--target", default="ice40", help="Synthesis and place-and-route target (default ice40)"
@@ -105,6 +110,7 @@ def run_evidence_packet_export(args: argparse.Namespace) -> int:
             cycles=args.cycles,
             synthesis_target=args.target,
             clock_mhz=args.clock_mhz,
+            equivalence_depth=args.equivalence_depth,
             pnr_timeout_s=args.pnr_timeout_seconds,
         )
     except (ValueError, SimulatorUnavailableError, CosimError) as error:

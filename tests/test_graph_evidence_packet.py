@@ -1,0 +1,317 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — Exact evidence for composed compiler graphs
+
+"""Exercise the compiler and the evidence packet against real generated RTL."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from sc_neurocore.cli import main
+from sc_neurocore.compiler.equivalence_check import formal_tools_available
+from sc_neurocore.compiler.ir_equivalence import prepare_graph_reference
+from sc_neurocore.compiler.proof_transforms import RtlArtifact
+from sc_neurocore.safety_cert._graph_rtl_check import check_graph_rtl
+from sc_neurocore.safety_cert.dense_cosim import CosimError
+from sc_neurocore.safety_cert.evidence_packet import export_evidence_packet
+from sc_neurocore.safety_cert.graph_cosim import cosimulate_graph
+from tests.test_evidence_packet import TOOL_TIMEOUT_S, require_simulator
+from tests.test_ir_equivalence import _COMPOSED, _DCLS, _DUAL_ENCODER, _LIF
+
+_DYNAMIC_DCLS = (
+    _DCLS.replace("%1 = sc.constant [256, 128, -64]", '%1 = sc.input "weights"')
+    .replace("%2 = sc.constant 256", '%2 = sc.input "centre"')
+    .replace("%3 = sc.constant 512", '%3 = sc.input "sigma"')
+)
+
+
+@pytest.mark.parametrize(
+    "source", [_DUAL_ENCODER, _LIF, _DCLS, _COMPOSED], ids=["encoder", "lif", "dcls", "composed"]
+)
+def test_graph_evidence_export_and_verify(source: str, tmp_path: Path) -> None:
+    """Export a real graph and tie proof, cycle traces and exact sources to the manifest.
+
+    Parameters
+    ----------
+    source : str
+        Valid canonical graph text for an encoder, LIF, DCLS or composed graph.
+    tmp_path : Path
+        Owned directory for the compiled graph's packet.
+    """
+    require_simulator()
+    graph = tmp_path / "graph.sc"
+    graph.write_text(source, encoding="utf-8")
+    packet = tmp_path / "packet"
+    args = [
+        "evidence-packet",
+        "export",
+        str(graph),
+        "-o",
+        str(packet),
+        "--cycles",
+        "64",
+        "--pnr-timeout-seconds",
+        str(TOOL_TIMEOUT_S),
+    ]
+    assert main(args) == 0
+    assert main(["evidence-packet", "verify", str(packet)]) == 0
+    cosim = json.loads((packet / "cosim" / "verdict.json").read_text(encoding="utf-8"))
+    rtl = (packet / "cosim" / "rtl_trace.json").read_bytes()
+    assert rtl == (packet / "cosim" / "reference_trace.json").read_bytes()
+    assert any(any(row) for row in json.loads(rtl))
+    assert (cosim["verdict"], cosim["cycles"], cosim["first_difference"]) == ("AGREE", 64, None)
+    simulation = (packet / "cosim" / "simulation.sv").read_bytes()
+    proof = json.loads((packet / "formal" / "graph_equivalence.json").read_text(encoding="utf-8"))
+    assert proof["dut_sha256"] == hashlib.sha256(simulation).hexdigest()
+    assert cosim["simulation_source_sha256"] == proof["dut_sha256"]
+    assert (
+        proof["reference_sha256"]
+        == hashlib.sha256((packet / "formal" / "graph_reference.sv").read_bytes()).hexdigest()
+    )
+    expected_verdict = "PASS" if formal_tools_available("yosys-abc") else "UNAVAILABLE"
+    assert proof["verdict"] == expected_verdict
+    assert proof["depth"] >= proof["minimum_depth"]
+    text = (packet / "evidence.txt").read_text(encoding="utf-8")
+    assert f"Top-level bounded equivalence: {expected_verdict}" in text
+    assert "every declared output word" in text
+    (packet / "cosim" / "rtl_trace.json").write_bytes(rtl + b"\n")
+    assert main(["evidence-packet", "verify", str(packet)]) == 1
+
+
+@pytest.mark.parametrize(
+    ("original", "replacement", "expected_error"),
+    [
+        (
+            ".x_value(encode_0_probability)",
+            ".x_value(16'hffff)",
+            "graph co-simulation differs at cycle",
+        ),
+        ("assign first = v2;", "assign first = 1'bx;", "invalid graph simulation trace"),
+        (
+            "assign first = v2;",
+            'assign first = v2; initial $display("SCN_GRAPH_TRACE 0 2 0");',
+            "invalid graph simulation trace",
+        ),
+        ("assign first = v2;", "assign first = ;", "Native command"),
+        (
+            "assign first = v2;",
+            "assign first = v2; initial $finish;",
+            "graph simulation returned 0 cycles",
+        ),
+        (
+            "assign first = v2;",
+            "assign first = (first_dut == 16'h0321) ? ~v2 : v2;",
+            "fails bounded equivalence",
+        ),
+    ],
+    ids=[
+        "wrong-wire",
+        "unknown-word",
+        "out-of-width",
+        "syntax",
+        "truncated",
+        "symbolic-counterexample",
+    ],
+)
+def test_graph_check_refuses_a_real_emitted_encoder_wiring_fault(
+    original: str,
+    replacement: str,
+    expected_error: str,
+) -> None:
+    """Check a fault planted in the actual emitted RTL against the genuine graph reference.
+
+    Parameters
+    ----------
+    original : str
+        Fragment of the actual compiler output that is replaced.
+    replacement : str
+        Faulty RTL substituted for the original fragment.
+    expected_error : str
+        Diagnostic of the failed numerical, simulation or formal check.
+    """
+    from sc_neurocore_engine import parse_ir
+
+    require_simulator()
+    if expected_error == "fails bounded equivalence":
+        assert formal_tools_available("yosys-abc"), (
+            "the planted counterexample needs the formal toolchain (Yosys with yosys-abc)"
+        )
+    artifact = RtlArtifact.emit(parse_ir(_DUAL_ENCODER))
+    reference = prepare_graph_reference(artifact.name, artifact.ir_text, artifact.verilog)
+    assert artifact.verilog.count(original) == 1
+    faulty = artifact.verilog.replace(original, replacement, 1)
+    with pytest.raises(CosimError, match=re.escape(expected_error)):
+        check_graph_rtl(
+            artifact.name,
+            artifact.ir_text,
+            faulty,
+            reference,
+            cycles=8,
+            equivalence_depth=None,
+            formal_timeout_s=1800.0,
+        )
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        _DYNAMIC_DCLS,
+        _DCLS.replace("offsets=[0;1;2]", "offsets=[0;0;0]").replace(
+            "@dcls_delay", "@scn_graph_packet_tb"
+        ),
+        _COMPOSED.replace(
+            'sc.output "weighted" %4', 'sc.output "weighted" %4\n  sc.output "passthrough" %0'
+        ),
+    ],
+    ids=["dynamic-dcls", "zero-delay", "structural-output"],
+)
+def test_bit_true_graph_boundaries(source: str) -> None:
+    """Compare real Icarus output words for dynamic, immediate and structural signals.
+
+    Parameters
+    ----------
+    source : str
+        Admitted IR exercising an input-controlled parameter, immediate taps or a raw output.
+    """
+    from sc_neurocore_engine import parse_ir
+
+    require_simulator()
+    graph = parse_ir(source)
+    assert not graph.verify()
+    verilog = graph.emit_sv()
+    model = prepare_graph_reference(graph.name, graph.to_text(), verilog)
+    result = cosimulate_graph(graph.name, model, verilog, cycles=96)
+    assert result.verdict()["verdict"] == "AGREE"
+    assert result.rtl == result.reference
+    assert len(result.rtl) == 96
+    assert any(any(row) for row in result.rtl[2:])
+
+
+@pytest.mark.parametrize(
+    ("extra_options", "diagnostic"),
+    [
+        (["--cycles", "3"], "needs at least 4 cycles"),
+        (["--equivalence-depth", "4"], "equivalence depth 4 is too short"),
+    ],
+    ids=["short-simulation", "short-proof"],
+)
+def test_unobservable_export_writes_nothing(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    extra_options: list[str],
+    diagnostic: str,
+) -> None:
+    """Refuse an export that cannot observe its graph and leave its directory uncreated.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Owned graph and destination directory.
+    capsys : pytest.CaptureFixture[str]
+        Captures the CLI diagnostic.
+    extra_options : list of str
+        Public CLI bounds being tested.
+    diagnostic : str
+        Expected statement of why the graph cannot be observed.
+    """
+    graph = tmp_path / "encoder.sc"
+    graph.write_text(_DUAL_ENCODER, encoding="utf-8")
+    packet = tmp_path / "packet"
+    args = [
+        "evidence-packet",
+        "export",
+        str(graph),
+        "-o",
+        str(packet),
+        "--pnr-timeout-seconds",
+        str(TOOL_TIMEOUT_S),
+        *extra_options,
+    ]
+    assert main(args) == 1
+    assert diagnostic in capsys.readouterr().out
+    assert not packet.exists()
+
+
+def test_export_without_a_simulator_on_the_path_writes_nothing(tmp_path: Path) -> None:
+    """A real CLI process whose PATH holds no tool refuses the export and creates no packet.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Owned graph, empty tool directory and prospective packet directory.
+    """
+    graph = tmp_path / "encoder.sc"
+    graph.write_text(_DUAL_ENCODER, encoding="utf-8")
+    packet, empty = tmp_path / "packet", tmp_path / "empty"
+    empty.mkdir()
+    environment = {
+        **os.environ,
+        "PATH": str(empty),
+        "PYTHONPATH": os.pathsep.join(entry for entry in sys.path if entry),
+    }
+    completed = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "sc_neurocore.cli",
+            "evidence-packet",
+            "export",
+            str(graph),
+            "-o",
+            str(packet),
+            "--pnr-timeout-seconds",
+            str(TOOL_TIMEOUT_S),
+        ],
+        capture_output=True,
+        check=False,
+        env=environment,
+        text=True,
+        timeout=TOOL_TIMEOUT_S,
+    )
+    assert completed.returncode == 1, completed.stderr
+    assert "Icarus Verilog" in completed.stdout
+    assert not packet.exists()
+
+
+def test_cosim_only_export_reports_its_actual_formal_boundary(tmp_path: Path) -> None:
+    """Export exact cycle evidence while the real solver's deadline remains unproven.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Owned evidence packet directory.
+    """
+    require_simulator()
+    packet = tmp_path / "packet"
+    exported = export_evidence_packet(
+        _DUAL_ENCODER,
+        packet,
+        cycles=8,
+        formal_timeout_s=1e-6,
+        equivalence_depth=6,
+        pnr_timeout_s=TOOL_TIMEOUT_S,
+    )
+    assert exported.cosim_agrees
+    evidence = json.loads((packet / "evidence.json").read_text(encoding="utf-8"))
+    proof = evidence["graph_equivalence"]
+    assert proof["depth"] == 6
+    assert proof["verdict"] in {"INCONCLUSIVE", "UNAVAILABLE"}
+    assert proof["reason"]
+    assert any(
+        "No formal proof of the generated top level" in limitation
+        for limitation in evidence["boundary"]["does_not_establish"]
+    )
+    assert main(["evidence-packet", "verify", str(packet)]) == 0

@@ -305,24 +305,25 @@ induction depth. The summary reports the harness and property scope for other
 parameter sets and also cites the emitted-RTL co-simulation for Dense.
 Co-simulation continues to cover the graph wiring and the recorded stimuli.
 
-### 3.6 Evidence Packet of a Dense Layer Design
+### 3.6 Evidence Packet for a Generated Design
 
 `sc-neurocore evidence-packet export GRAPH.sc --output DIR` writes one
 hash-bound directory of evidence for one generated design, and
-`sc-neurocore evidence-packet verify DIR` checks it. The supported design is an
-IR graph of exactly one shape: one `sc.input` of type `vec<rate,N>`, constants
-for the weight matrix, the leak and the gain, one `sc.dense_forward` and one
-`sc.output` of its spikes. Any other operation is refused, and the refusal names
-every unsupported operation (for example `sc.lif_step` or `sc.encode`).
+`sc-neurocore evidence-packet verify DIR` checks it. The Dense path accepts
+one `sc.input` of type `vec<rate,N>`, constants for the weight matrix, leak and
+gain, one `sc.dense_forward` and one `sc.output` of its spikes. A second path
+accepts graphs made of `sc.encode`, `sc.lif_step` and `sc.dcls_layer` within
+their [bounded equivalence domains](formal_equivalence.md#bounded-user-ir-equivalence),
+including composition between those operations.
 
 | Member | Content |
 | --- | --- |
 | `design.sc`, `design.sv` | The IR text exactly as given, and the SystemVerilog the installed engine emits from it. |
 | `design.guarantees.json`, `.txt` | The guarantee summary of §3.5. |
-| `parameters.json` | Geometry, the Q format of the inputs, weights, leak, gain and state words, the current range, the stream length, and the LFSR seed of every input and weight encoder. |
-| `cosim/` | The stimulus, the Python bit-true reference trace, the Icarus Verilog trace of the emitted top level, the testbench and the verdict with the first differing cycle. |
-| `formal/` | For every library module the summary classifies `FORMAL` or `PROVEN AT OTHER PARAMETERS`, and for every module inside a `CO-SIMULATED ONLY` module, its committed SymbiYosys job run in a scratch copy outside the checkout: verdict, mode, depth, engine, assumptions, the SHA-256 of the log and of every job source. A job whose tools are missing is recorded as unavailable with the reason. |
-| `synthesis/` | The Yosys report of `run_synthesis` for the top level with its primitives and its SHA-256, or the reason synthesis is unavailable. No place and route is run. |
+| `parameters.json` | The Dense geometry, fixed-point formats and seeds, or the admitted graph's ordered port layouts, operation parameters, constants, delay offsets and seeds. |
+| `cosim/` | The stimulus, the Python bit-true reference trace, the Icarus Verilog trace, the testbench and the verdict. The admitted graph path includes the exact top level with its instanced primitives as `simulation.sv`. |
+| `formal/` | The applicable committed SymbiYosys library jobs with verdict, mode, depth, engine, assumptions and source digests. The admitted graph path also binds the bounded top-level verdict to `cosim/simulation.sv` and `formal/graph_reference.sv`. Unavailable jobs include their reasons. |
+| `synthesis/` | The Yosys report, plus out-of-context place and route and the estimate comparison when the selected target and tools support it. |
 | `tools.json`, `source.json` | Versions of Icarus Verilog, Yosys, SymbiYosys, the SMT solvers, Python, the package and the engine; the package version and, from a Git checkout, the commit and whether the tree is dirty. |
 | `evidence.json`, `evidence.txt` | The verdicts and the boundary statement. |
 | `manifest.json` | Every other member with its SHA-256 and size, and the content digest of that list computed by `safety_cert.evidence.EvidenceBag`. |
@@ -338,13 +339,22 @@ toward zero; the neuron is `sc_lif_neuron` with threshold 256 and no refractory
 period. Spikes, every membrane word and the run controller's `running` and
 `run_done` are compared after each edge.
 
+For the admitted encoder, refractory LIF and DCLS graphs, the Python reference
+evaluates each operation from its declared operands. The testbench compares
+every visible output word after each rising edge, including the first two
+reset cycles. `parameters.json` defines the port order used by the trace arrays.
+A recorded stimulus seed makes the sampled inputs repeatable. The default
+bounded proof depth reaches the first observable output. Pass
+`--equivalence-depth` for a deeper proof. A cycle mismatch or a bounded
+counterexample causes the graph exporter to refuse the packet.
+
 The boundary statement says what the packet establishes: the exact artefacts,
 bit-exact agreement of the emitted top level with the reference over the
 recorded stimulus and cycles, and each formal verdict within its harness.
 A passing bounded job checks through its stated depth. A passing induction job
 establishes its specific harness properties for arbitrary cycle counts under
-its recorded assumptions. The generated top level is exercised by co-simulation
-on the recorded stimulus. The packet gives synthesis and optional routing
+its recorded assumptions. For admitted graphs the top-level proof and the
+co-simulation are each reported with their own bounds. The packet gives synthesis and optional routing
 estimates for its named tools and targets. Stochastic error bounds, physical
 power, timing and hardware measurements remain separate. Verify provenance by
 comparing the reported `manifest_sha256` with an independently held digest.

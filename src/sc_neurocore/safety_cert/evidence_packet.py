@@ -4,12 +4,12 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Hash-bound evidence packet of one generated dense design
+# SC-NeuroCore — Hash-bound evidence packet for one generated design
 
-"""Export and verify a hash-bound evidence packet for one generated dense layer design.
+"""Export and verify a hash-bound evidence packet for one generated design.
 
-:func:`export_evidence_packet` takes the IR text of a dense layer graph (the shape
-:mod:`sc_neurocore.safety_cert.dense_cosim` supports) and writes into one directory:
+:func:`export_evidence_packet` accepts the dense layer shape or a graph admitted
+by the compiler's independent encoder, LIF and DCLS reference. It writes:
 
 ``design.sc``, ``design.sv``
     The IR text exactly as given and the SystemVerilog the engine emits from it.
@@ -26,7 +26,8 @@
     its committed SymbiYosys job run in a scratch copy outside the checkout, with
     verdict, mode, depth, engine, assumptions and digests of the log and job sources;
     a job that cannot run here is recorded as unavailable with the reason. Each
-    co-simulated-only module is recorded with that boundary.
+    co-simulated-only module is recorded with that boundary. An admitted graph
+    also records a bounded top-level verdict and the exact reference source.
 ``synthesis/``
     The Yosys report of :func:`sc_neurocore.studio.synthesis.run_synthesis` for the
     top level with its primitives, or the reason it is unavailable; for the iCE40
@@ -62,32 +63,54 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from sc_neurocore.safety_cert.dense_cosim import (
-    PRIMITIVES,
-    CosimResult,
-    cosimulate,
-    parse_dense_design,
-)
 from sc_neurocore.compiler.guarantee_summary import (
     render_guarantee_text,
     summarize_ir_text,
     verilog_value,
 )
+from sc_neurocore.compiler.ir_equivalence import (
+    prepare_graph_reference,
+)
 from sc_neurocore.compiler.proof_transforms import RtlArtifact
 from sc_neurocore.hdl.resources import baseline_primitive_text
+from sc_neurocore.safety_cert._graph_rtl_check import check_graph_rtl
+from sc_neurocore.safety_cert.dense_cosim import (
+    PRIMITIVES,
+    CosimResult,
+    UnsupportedDesignError,
+    cosimulate,
+    parse_dense_design,
+)
 from sc_neurocore.safety_cert.evidence import EvidenceBag, EvidenceItem
 from sc_neurocore.safety_cert.evidence_toolchain import (
     TOOLS as TOOLS,
+)
+from sc_neurocore.safety_cert.evidence_toolchain import (
     FormalTarget as FormalTarget,
+)
+from sc_neurocore.safety_cert.evidence_toolchain import (
     _sha256,
     _write_json,
+)
+from sc_neurocore.safety_cert.evidence_toolchain import (
     checkout_root as checkout_root,
+)
+from sc_neurocore.safety_cert.evidence_toolchain import (
     place_and_route as place_and_route,
+)
+from sc_neurocore.safety_cert.evidence_toolchain import (
     run_formal_job as run_formal_job,
+)
+from sc_neurocore.safety_cert.evidence_toolchain import (
     source_identity as source_identity,
+)
+from sc_neurocore.safety_cert.evidence_toolchain import (
     synthesize as synthesize,
+)
+from sc_neurocore.safety_cert.evidence_toolchain import (
     tool_versions as tool_versions,
 )
+from sc_neurocore.safety_cert.graph_cosim import GraphCosimulation
 
 __all__ = [
     "CONTAINED_MODULES",
@@ -270,6 +293,8 @@ def boundary_statement(
     formal: Sequence[Mapping[str, Any]],
     boundaries: Sequence[Mapping[str, Any]],
     synthesis: Mapping[str, Any],
+    *,
+    graph_proof: Mapping[str, Any] | None = None,
 ) -> dict[str, list[str]]:
     """Say what a packet establishes and what it does not.
 
@@ -284,6 +309,8 @@ def boundary_statement(
     synthesis : Mapping[str, Any]
         Synthesis record of :func:`synthesize`, with the record of
         :func:`place_and_route` under ``place_and_route`` when one was made.
+    graph_proof : Mapping[str, Any] or None, optional
+        Bounded equivalence verdict for the exact simulated top level, when requested.
 
     Returns
     -------
@@ -296,10 +323,15 @@ def boundary_statement(
         "its SHA-256 and size.",
     ]
     if cosim["verdict"] == "AGREE":
+        observed = (
+            "every declared output word"
+            if graph_proof is not None
+            else "spikes, every membrane word, running and run_done"
+        )
         establishes.append(
             "Simulated by Icarus Verilog with the packaged library primitives, the emitted "
-            "top level matched the Python bit-true reference exactly (spikes, every "
-            f"membrane word, running and run_done) on all {cosim['cycles']} cycles of the "
+            f"top level matched the Python bit-true reference exactly ({observed}) "
+            f"on all {cosim['cycles']} cycles of the "
             "recorded stimulus."
         )
     else:
@@ -308,6 +340,11 @@ def boundary_statement(
             f"cycle {cosim['first_difference']} of the recorded stimulus."
         )
     missing: list[str] = []
+    if graph_proof is not None and graph_proof["verdict"] == "PASS":
+        establishes.append(
+            f"The exact simulated top level passed bounded equivalence at "
+            f"depth {graph_proof['depth']} with {graph_proof['reset_cycles']} reset frames."
+        )
     for record in formal:
         if record.get("status") != "run":
             missing.append(
@@ -360,12 +397,19 @@ def boundary_statement(
             f"({checks}); the routed figures and the engine's static estimate set against "
             "them are in synthesis/pnr_report.json and synthesis/estimate_vs_real.json."
         )
+    formal_limit = (
+        "No formal proof of the generated top level, nor of a library module at "
+        "parameters other than those its harness proves."
+        if graph_proof is None
+        else "No formal result extends a library module's guarantee beyond its harness parameters."
+    )
+    if graph_proof is not None and graph_proof["verdict"] != "PASS":
+        missing.append(f"No formal proof of the generated top level ({graph_proof['reason']}).")
     excluded = [
         *missing,
         "Formal results apply to the stated harness parameters and assumptions. "
         "Bounded checks apply through their stated depth.",
-        "No formal proof of the generated top level, nor of a library module at "
-        "parameters other than those its harness proves.",
+        formal_limit,
         "Co-simulation covers the recorded inputs, cycles and seeds. Stochastic "
         "bitstream estimates have no established error bound.",
         "No measured power, timing or behaviour on hardware. Routed timing is the "
@@ -392,6 +436,11 @@ def _render_text(summary: Mapping[str, Any]) -> str:
     for record in summary["formal"]:
         outcome = record.get("verdict") or f"unavailable ({record.get('reason')})"
         lines.append(f"Formal {record['module']}: {outcome}")
+    if graph_proof := summary.get("graph_equivalence"):
+        lines.append(
+            f"Top-level bounded equivalence: {graph_proof['verdict']} "
+            f"(depth {graph_proof['depth']})"
+        )
     synthesis = summary["synthesis"]
     lines.append(f"Synthesis ({synthesis['target']}): {synthesis['status']}")
     routed = synthesis["place_and_route"]
@@ -431,15 +480,16 @@ def export_evidence_packet(
     synthesis_target: str = "ice40",
     clock_mhz: int = 12,
     formal_timeout_s: float = 1800.0,
+    equivalence_depth: int | None = None,
     repository: Path | None = None,
     pnr_timeout_s: float,
 ) -> PacketExport:
-    """Write the evidence packet of one dense layer design into a new directory.
+    """Write a dense layer or admitted graph's evidence packet into a new directory.
 
     Parameters
     ----------
     graph_text : str
-        IR text of a supported dense layer graph.
+        IR text of a dense layer or an admitted encoder, LIF or DCLS graph.
     out_dir : Path
         Directory to create; an existing one must be empty.
     cycles : int, default 256
@@ -449,7 +499,11 @@ def export_evidence_packet(
     clock_mhz : int, default 12
         Clock the routed timing is judged at; must be positive.
     formal_timeout_s : float, default 1800.0
-        Wall-clock limit of each formal job.
+        Wall-clock limit of each formal job. The graph solver also has the
+        compiler's bounded equivalence deadline.
+    equivalence_depth : int or None, optional
+        Requested bounded proof frames for an admitted encoder, LIF or DCLS
+        graph. By default use the depth required to observe its declared outputs.
     repository : Path or None, optional
         Source checkout holding the formal jobs and the Git identity; the checkout this
         package runs from when omitted, if any.
@@ -465,13 +519,12 @@ def export_evidence_packet(
     Raises
     ------
     ValueError
-        The text is not valid IR, fails verification, is not a supported dense design
-        (:class:`~sc_neurocore.safety_cert.dense_cosim.UnsupportedDesignError` names the
-        unsupported operations), or ``out_dir`` exists and is not an empty directory.
+        The text is not valid IR, fails verification, contains an unsupported operation,
+        or ``out_dir`` exists and is not an empty directory.
     sc_neurocore.safety_cert.dense_cosim.SimulatorUnavailableError
         Icarus Verilog is not installed.
     sc_neurocore.safety_cert.dense_cosim.CosimError
-        The simulator fails.
+        The simulator fails, or top-level evidence demonstrates a mismatch.
     """
     from sc_neurocore_engine import parse_ir
 
@@ -481,24 +534,56 @@ def export_evidence_packet(
         raise ValueError("the graph fails IR verification: " + "; ".join(problems))
     if clock_mhz <= 0:
         raise ValueError("clock_mhz must be positive")
-    design = parse_dense_design(graph.to_text())
     if out_dir.exists() and (not out_dir.is_dir() or any(out_dir.iterdir())):
         raise ValueError(f"{out_dir} exists and is not an empty directory")
     artifact = RtlArtifact.emit(graph)
-    verilog = artifact.verilog
-    result = cosimulate(design, verilog, cycles=cycles)
+    canonical, verilog = artifact.ir_text, artifact.verilog
+    summary = summarize_ir_text(artifact.name, canonical, artifact)
+    graph_proof: dict[str, Any] | None = None
+    result: CosimResult | GraphCosimulation
+    if any(entry["operation"] == "sc.dense_forward" for entry in summary["operations"]):
+        if equivalence_depth is not None:
+            raise ValueError("the dense packet uses its library proofs without a graph proof depth")
+        design = parse_dense_design(canonical)
+        result = cosimulate(design, verilog, cycles=cycles)
+        parameters = design.to_parameters()
+        source = verilog + "".join(baseline_primitive_text(name) for name in PRIMITIVES)
+    else:
+        try:
+            reference = prepare_graph_reference(graph.name, canonical, verilog)
+        except ValueError as error:
+            raise UnsupportedDesignError(str(error)) from error
+        result, graph_proof = check_graph_rtl(
+            graph.name,
+            canonical,
+            verilog,
+            reference,
+            cycles=cycles,
+            equivalence_depth=equivalence_depth,
+            formal_timeout_s=formal_timeout_s,
+        )
+        parameters = result.parameters()
+        source = result.simulation_source
     repository = checkout_root(Path(__file__)) if repository is None else repository.resolve()
     # Read before any member exists, so a packet written inside the checkout does not
     # mark it dirty.
     identity = source_identity(repository)
     out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / "design.sc").write_text(graph_text, encoding="utf-8")
+    (out_dir / "design.sc").write_bytes(graph_text.encode("utf-8"))
     (out_dir / "design.sv").write_bytes(verilog.encode("utf-8"))
-    summary = summarize_ir_text(artifact.name, artifact.ir_text, artifact)
     _write_json(out_dir / "design.guarantees.json", summary)
     (out_dir / "design.guarantees.txt").write_text(render_guarantee_text(summary), encoding="utf-8")
-    _write_json(out_dir / "parameters.json", design.to_parameters())
-    cosim = _write_cosim(out_dir, result)
+    _write_json(out_dir / "parameters.json", parameters)
+    cosim = (
+        result.write_members(out_dir / "cosim")
+        if isinstance(result, GraphCosimulation)
+        else _write_cosim(out_dir, result)
+    )
+    if graph_proof is not None and isinstance(result, GraphCosimulation):
+        _write_json(out_dir / "formal" / "graph_equivalence.json", graph_proof)
+        (out_dir / "formal" / "graph_reference.sv").write_bytes(
+            result.graph.verilog.encode("utf-8")
+        )
 
     targets, boundaries = formal_targets(summary)
     formal_records = [
@@ -510,7 +595,6 @@ def export_evidence_packet(
         {"jobs": formal_records, "co_simulated_only": boundaries},
     )
 
-    source = verilog + "".join(baseline_primitive_text(name) for name in PRIMITIVES)
     synthesis = synthesize(source, out_dir, synthesis_target)
     synthesis["place_and_route"] = place_and_route(
         graph, out_dir, synthesis_target, clock_mhz, timeout_seconds=pnr_timeout_s
@@ -521,13 +605,17 @@ def export_evidence_packet(
     _write_json(out_dir / "source.json", identity)
     evidence = {
         "schema": SCHEMA,
-        "graph": design.name,
+        "graph": graph.name,
         "cosim": cosim,
         "formal": formal_records,
         "co_simulated_only": boundaries,
         "synthesis": synthesis,
-        "boundary": boundary_statement(cosim, formal_records, boundaries, synthesis),
+        "boundary": boundary_statement(
+            cosim, formal_records, boundaries, synthesis, graph_proof=graph_proof
+        ),
     }
+    if graph_proof is not None:
+        evidence["graph_equivalence"] = graph_proof
     _write_json(out_dir / "evidence.json", evidence)
     (out_dir / "evidence.txt").write_text(_render_text(evidence), encoding="utf-8")
 
@@ -550,9 +638,11 @@ def export_evidence_packet(
     digest = bag.content_sha256()
     _write_json(
         out_dir / MANIFEST,
-        {"schema": SCHEMA, "graph": design.name, "members": members, "manifest_sha256": digest},
+        {"schema": SCHEMA, "graph": graph.name, "members": members, "manifest_sha256": digest},
     )
-    return PacketExport(out_dir, digest, len(members), result.agrees, result.first_difference)
+    return PacketExport(
+        out_dir, digest, len(members), result.first_difference is None, result.first_difference
+    )
 
 
 def _read_manifest(path: Path) -> tuple[dict[str, Any] | None, str | None]:

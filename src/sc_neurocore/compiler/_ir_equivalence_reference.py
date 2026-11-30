@@ -27,6 +27,7 @@ _STREAM = re.compile(r"bitstream<\d+>")
 
 STRUCTURAL_OPERATIONS = frozenset({"sc.input", "sc.output", "sc.constant"})
 MODEL_OPERATIONS = frozenset({"sc.encode", "sc.lif_step", "sc.dcls_layer"})
+RESET_CYCLES = 2
 
 
 @dataclass(frozen=True)
@@ -57,6 +58,18 @@ class Value:
 
 
 @dataclass(frozen=True)
+class Operation:
+    """One canonical operation shared by the formal and cycle references."""
+
+    kind: str
+    result: Value
+    operands: tuple[Value, ...] = ()
+    seed: int | None = None
+    parameters: tuple[tuple[str, int], ...] = ()
+    offsets: tuple[int, ...] = ()
+
+
+@dataclass(frozen=True)
 class Reference:
     """A reference module and the checked graph boundary it independently declares."""
 
@@ -64,6 +77,14 @@ class Reference:
     verilog: str
     ports: tuple[MiterPort, ...]
     delay: int
+    inputs: tuple[Value, ...]
+    outputs: tuple[Value, ...]
+    operations: tuple[Operation, ...]
+
+    @property
+    def minimum_depth(self) -> int:
+        """Return the frame depth needed to reach the first observable result."""
+        return RESET_CYCLES + 2 + self.delay
 
 
 def _layout(text: str) -> Layout:
@@ -108,7 +129,7 @@ def _field_values(text: str) -> tuple[str, dict[str, str]]:
 
 def _produce(
     keyword: str, signal: str, payload: str, values: dict[str, Value]
-) -> tuple[Value, str]:
+) -> tuple[Operation, str]:
     """Emit an eligible operation with independent value and latency tracking."""
     text, type_ = payload.rsplit(" : ", 1)
     if keyword == "constant":
@@ -116,16 +137,18 @@ def _produce(
         words = _constant(text, layout)
         mask = (1 << layout.width) - 1
         packed = sum((word & mask) << (layout.width * index) for index, word in enumerate(words))
-        return Value(signal, layout, words=words), (
+        return Operation(keyword, Value(signal, layout, words=words)), (
             f"localparam [{layout.bits - 1}:0] {signal} = {layout.bits}'h{packed:x};"
         )
     operand, fields = _field_values(text)
     value = values[operand]
     if keyword == "encode":
+        seed = int(fields["seed"], 16)
         model = models.encoder(
-            signal, value.signal, value.layout.width, value.layout.fraction, int(fields["seed"], 16)
+            signal, value.signal, value.layout.width, value.layout.fraction, seed
         )
-        return Value(signal, Layout(1), value.delay + 1, computed=True), model
+        result = Value(signal, Layout(1), value.delay + 1, computed=True)
+        return Operation(keyword, result, (value,), seed=seed), model
     if keyword == "lif_step":
         leak, gain, noise = (values[fields[key]] for key in ("leak", "gain", "noise"))
         parameters = {key: int(fields[key]) for key in ("dw", "frac", "vr", "reset", "vt", "rp")}
@@ -133,13 +156,16 @@ def _produce(
             signal, value.signal, leak.signal, gain.signal, noise.signal, parameters
         )
         delay = 1 + max(value.delay, leak.delay, gain.delay, noise.delay)
-        return Value(signal, Layout(1), delay, parameters["dw"], computed=True), model
+        result = Value(signal, Layout(1), delay, parameters["dw"], computed=True)
+        return Operation(
+            keyword, result, (value, leak, gain, noise), parameters=tuple(parameters.items())
+        ), model
     return _dcls(signal, value, fields, values)
 
 
 def _dcls(
     name: str, impulse: Value, fields: dict[str, str], values: dict[str, Value]
-) -> tuple[Value, str]:
+) -> tuple[Operation, str]:
     """Model delays and the weighted contraction from its declared operands."""
     weights, centre, sigma = (values[fields[key]] for key in ("weights", "centre", "sigma"))
     offsets = tuple(int(index) for index in fields["offsets"][1:-1].split(";"))
@@ -149,7 +175,10 @@ def _dcls(
     else:
         model = models.dcls_symbolic(name, taps, weights.signal, centre.signal, sigma.signal)
     delay = max(impulse.delay + max(offsets), weights.delay, centre.delay, sigma.delay)
-    return Value(name, Layout(16, 8), delay, computed=True), history + model
+    result = Value(name, Layout(16, 8), delay, computed=True)
+    return Operation(
+        "dcls_layer", result, (impulse, weights, centre, sigma), offsets=offsets
+    ), history + model
 
 
 def _parse_port(payload: str) -> tuple[str, str]:
@@ -175,7 +204,9 @@ def build_reference(name: str, text: str) -> Reference:
     values: dict[str, Value] = {}
     ports = [MiterPort("clk", 1, False, "input"), MiterPort("rst_n", 1, False, "input")]
     body = []
+    inputs: list[Value] = []
     outputs = []
+    operations: list[Operation] = []
     for line in text.splitlines():
         line = line.strip()
         if line.startswith("sc.output "):
@@ -196,12 +227,15 @@ def build_reference(name: str, text: str) -> Reference:
         if keyword == "input":
             port, type_ = _parse_port(payload)
             layout = _layout(type_.removeprefix(": "))
-            values[key] = Value(port, layout)
+            values[key] = value = Value(port, layout)
+            inputs.append(value)
             ports.append(MiterPort(port, layout.bits, False, "input"))
             continue
         if f"sc.{keyword}" not in MODEL_OPERATIONS | STRUCTURAL_OPERATIONS:
             raise ValueError(f"sc.{keyword} has no independent IR equivalence reference")
-        values[key], source = _produce(keyword, prefix + key[1:], payload, values)
+        operation, source = _produce(keyword, prefix + key[1:], payload, values)
+        values[key] = operation.result
+        operations.append(operation)
         body.append(source)
     if not any(value.computed for value in outputs):
         raise ValueError("bounded IR equivalence needs an observable formal operation")
@@ -209,4 +243,12 @@ def build_reference(name: str, text: str) -> Reference:
         raise ValueError("bounded IR equivalence needs distinct port names")
     signature = ",\n".join(_declaration(port) for port in ports)
     source = f"module {top}(\n{signature}\n);\n" + "\n".join(body) + "\nendmodule\n"
-    return Reference(top, source, tuple(ports), max(value.delay for value in outputs))
+    return Reference(
+        top,
+        source,
+        tuple(ports),
+        max(value.delay for value in outputs),
+        tuple(inputs),
+        tuple(outputs),
+        tuple(operations),
+    )

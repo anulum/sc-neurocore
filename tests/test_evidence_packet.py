@@ -21,8 +21,8 @@ import hashlib
 import json
 import os
 import re
-import subprocess
 import shutil
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -35,6 +35,8 @@ require_engine()
 from sc_neurocore_engine.ir import ScGraphBuilder, parse_ir  # noqa: E402
 
 from sc_neurocore.cli import main  # noqa: E402
+from sc_neurocore.compiler.guarantee_summary import summarize_graph
+from sc_neurocore.hdl.resources import baseline_primitive_text
 from sc_neurocore.safety_cert.dense_cosim import (  # noqa: E402
     PRIMITIVES,
     SimulatorUnavailableError,
@@ -59,8 +61,6 @@ from sc_neurocore.safety_cert.evidence_packet import (  # noqa: E402
     tool_versions,
     verify_evidence_packet,
 )
-from sc_neurocore.compiler.guarantee_summary import summarize_graph  # noqa: E402
-from sc_neurocore.hdl.resources import baseline_primitive_text  # noqa: E402
 from sc_neurocore.studio.synthesis import SYNTHESIS_TIMEOUT_SECONDS  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -624,7 +624,7 @@ def test_unsupported_and_invalid_graphs_write_nothing(tmp_path: Path) -> None:
     """
     builder = ScGraphBuilder("lif_graph")
     current, leak, gain, noise = (builder.input(n, "i16") for n in ("i", "leak", "gain", "n"))
-    builder.output("spike", builder.lif_step(current, leak, gain, noise))
+    builder.output("spike", builder.lif_step(current, leak, gain, noise, refractory_period=3))
     with pytest.raises(UnsupportedDesignError, match=r"sc\.lif_step"):
         export_evidence_packet(
             builder.build().to_text(), tmp_path / "lif", pnr_timeout_s=TOOL_TIMEOUT_S
@@ -650,6 +650,25 @@ def test_unsupported_and_invalid_graphs_write_nothing(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="not an empty directory"):
         export_evidence_packet(dense_text(*DESIGNS["2x2"]), used, pnr_timeout_s=TOOL_TIMEOUT_S)
     assert sorted(p.name for p in tmp_path.iterdir()) == ["used"]
+
+
+def test_dense_packet_refuses_a_graph_proof_depth(tmp_path: Path) -> None:
+    """Keep Dense evidence tied to its library proof and leave no partial packet.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Destination whose creation must be refused.
+    """
+    destination = tmp_path / "dense"
+    with pytest.raises(ValueError, match="dense packet uses its library proofs"):
+        export_evidence_packet(
+            dense_text(*DESIGNS["2x2"]),
+            destination,
+            equivalence_depth=8,
+            pnr_timeout_s=TOOL_TIMEOUT_S,
+        )
+    assert not destination.exists()
 
 
 @pytest.mark.parametrize("ice40_lookup", [False, True], ids=["generic", "ice40-lookup"])
@@ -1179,7 +1198,7 @@ def test_the_cli_refuses_with_status_one(
     lif = tmp_path / "lif.sc"
     builder = ScGraphBuilder("lif_graph")
     current, leak, gain, noise = (builder.input(n, "i16") for n in ("i", "leak", "gain", "n"))
-    builder.output("spike", builder.lif_step(current, leak, gain, noise))
+    builder.output("spike", builder.lif_step(current, leak, gain, noise, refractory_period=3))
     lif.write_text(builder.build().to_text(), encoding="utf-8")
     assert (
         main(

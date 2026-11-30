@@ -1,0 +1,82 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — Graph RTL qualification for evidence packets
+
+"""Qualify a graph's RTL against its independent reference by co-simulation and bounded proof."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from sc_neurocore.compiler._ir_equivalence_reference import Reference
+from sc_neurocore.compiler.ir_equivalence import (
+    DEFAULT_GRAPH_PROOF_TIMEOUT_SECONDS,
+    check_graph_equivalence,
+)
+from sc_neurocore.safety_cert.dense_cosim import CosimError
+from sc_neurocore.safety_cert.graph_cosim import GraphCosimulation, cosimulate_graph
+
+__all__ = ["check_graph_rtl"]
+
+
+def check_graph_rtl(
+    name: str,
+    ir_text: str,
+    verilog: str,
+    reference: Reference,
+    *,
+    cycles: int,
+    equivalence_depth: int | None,
+    formal_timeout_s: float,
+) -> tuple[GraphCosimulation, dict[str, Any]]:
+    """Co-simulate RTL against a graph's independent reference and run its bounded proof.
+
+    Parameters
+    ----------
+    name : str
+        Module name of the graph.
+    ir_text : str
+        Canonical IR text of the graph.
+    verilog : str
+        SystemVerilog under test.
+    reference : Reference
+        Independent reference prepared from the graph's ordinary compiler output.
+    cycles : int
+        Cycles of the co-simulation stimulus.
+    equivalence_depth : int or None
+        Requested bounded proof frames, or None for the depth that observes every output.
+    formal_timeout_s : float
+        Wall-clock limit of the graph proof, capped by the compiler's proof deadline.
+
+    Returns
+    -------
+    tuple of GraphCosimulation and dict
+        The agreeing co-simulation and the bounded proof record.
+
+    Raises
+    ------
+    ValueError
+        The requested depth cannot observe the graph's outputs.
+    sc_neurocore.safety_cert.dense_cosim.CosimError
+        The simulator fails, the traces differ, or the bounded proof fails.
+    """
+    depth = reference.minimum_depth if equivalence_depth is None else equivalence_depth
+    if depth < reference.minimum_depth:
+        raise ValueError(f"equivalence depth {depth} is too short; need {reference.minimum_depth}")
+    result = cosimulate_graph(name, reference, verilog, cycles=cycles)
+    if result.first_difference is not None:
+        raise CosimError(f"graph co-simulation differs at cycle {result.first_difference}")
+    proof = check_graph_equivalence(
+        name,
+        ir_text,
+        verilog,
+        depth=depth,
+        timeout_s=min(formal_timeout_s, DEFAULT_GRAPH_PROOF_TIMEOUT_SECONDS),
+    )
+    if proof.verdict == "FAIL":
+        raise CosimError(f"the generated graph fails bounded equivalence at depth {proof.depth}")
+    return result, proof.to_json()

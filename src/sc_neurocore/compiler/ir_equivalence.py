@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from ._ir_equivalence_reference import MODEL_OPERATIONS, build_reference
+from ._ir_equivalence_reference import MODEL_OPERATIONS, RESET_CYCLES, Reference, build_reference
 from .equivalence_check import formal_tools_available, prove_equivalence
 from .equivalence_miter import parse_module_interface
 from .guarantee_summary import summarize_ir_text
@@ -26,7 +26,6 @@ from .guarantee_summary import summarize_ir_text
 # Small graph checks must bound the caller's wait because solver cost can
 # grow rapidly with the graph and the requested number of frames.
 DEFAULT_GRAPH_PROOF_TIMEOUT_SECONDS = 300.0
-_RESET_CYCLES = 2
 _IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z_0-9]*")
 
 
@@ -55,7 +54,7 @@ class GraphEquivalence:
             "flattened": True,
             "depth": self.depth,
             "minimum_depth": self.minimum_depth,
-            "reset_cycles": _RESET_CYCLES,
+            "reset_cycles": RESET_CYCLES,
             "verdict": self.verdict,
             "dut_sha256": self.dut_sha256,
             "reference_sha256": self.reference_sha256,
@@ -77,6 +76,37 @@ def _admit_operations(summary: dict[str, Any]) -> None:
 def _digest(text: str) -> str:
     """Return the source identity exactly as passed to the proof runner."""
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def prepare_graph_reference(name: str, ir: str, verilog: str) -> Reference:
+    """Admit a canonical IR graph and match its entire emitted port list.
+
+    Parameters
+    ----------
+    name : str
+        Verified graph's module name.
+    ir : str
+        Canonical text emitted by the native IR printer.
+    verilog : str
+        Exact emitted top-level source.
+
+    Returns
+    -------
+    Reference
+        Independent graph model, its interface, and its generated reference RTL.
+
+    Raises
+    ------
+    ValueError
+        A name, operation, parameter or port falls outside the reference domain.
+    """
+    if not _IDENTIFIER.fullmatch(name) or name == "equiv_miter":
+        raise ValueError("bounded IR equivalence requires an unreserved SystemVerilog module name")
+    _admit_operations(summarize_ir_text(name, ir, verilog))
+    reference = build_reference(name, ir)
+    if parse_module_interface(verilog, name) != list(reference.ports):
+        raise ValueError("the emitted port list differs from the independent graph interface")
+    return reference
 
 
 def check_graph_equivalence(
@@ -112,17 +142,11 @@ def check_graph_equivalence(
     ValueError
         If the graph or bounds cannot establish an observable comparison.
     """
-    if not _IDENTIFIER.fullmatch(name) or name == "equiv_miter":
-        raise ValueError("bounded IR equivalence requires an unreserved SystemVerilog module name")
     if not math.isfinite(timeout_s) or timeout_s <= 0:
         raise ValueError("the equivalence timeout must be positive and finite")
-    _admit_operations(summarize_ir_text(name, ir, verilog))
-    reference = build_reference(name, ir)
-    found = parse_module_interface(verilog, name)
-    if found != list(reference.ports):
-        raise ValueError("the emitted port list differs from the independent graph interface")
+    reference = prepare_graph_reference(name, ir, verilog)
     # The miter samples registered outputs after the transition has taken effect.
-    minimum = _RESET_CYCLES + 2 + reference.delay
+    minimum = reference.minimum_depth
     if depth < minimum:
         raise ValueError(
             f"equivalence depth {depth} is too short to observe this graph; need {minimum}"
@@ -146,11 +170,11 @@ def check_graph_equivalence(
             result = prove_equivalence(
                 source,
                 reference.verilog,
-                found,
+                list(reference.ports),
                 dut_top=name,
                 ref_top=reference.top,
                 depth=depth,
-                reset_cycles=_RESET_CYCLES,
+                reset_cycles=RESET_CYCLES,
                 timeout_s=timeout_s,
                 workdir=Path(workdir),
                 flatten=True,

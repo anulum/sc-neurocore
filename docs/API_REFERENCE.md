@@ -9335,9 +9335,15 @@ The scalar element representation and packed arity from an IR type.
 One independent signal and the longest observable delay feeding it.
 
 
+### Class `Operation`
+One canonical operation shared by the formal and cycle references.
+
+
 ### Class `Reference`
 A reference module and the checked graph boundary it independently declares.
 
+- **minimum_depth**()
+  - Return the frame depth needed to reach the first observable result.
 
 ### Function `build_reference(name, text)`
 Build the reference and its symbolic interface from native canonical IR.
@@ -14981,6 +14987,28 @@ A graph proof outcome bound to the exact reference and DUT sources.
   - Return whether the asserted graph outputs passed the full requested bound.
 - **to_json**()
   - Return the proof record stored in the guarantee summary.
+
+### Function `prepare_graph_reference(name, ir, verilog)`
+Admit a canonical IR graph and match its entire emitted port list.
+
+Parameters
+----------
+name : str
+    Verified graph's module name.
+ir : str
+    Canonical text emitted by the native IR printer.
+verilog : str
+    Exact emitted top-level source.
+
+Returns
+-------
+Reference
+    Independent graph model, its interface, and its generated reference RTL.
+
+Raises
+------
+ValueError
+    A name, operation, parameter or port falls outside the reference domain.
 
 ### Function `check_graph_equivalence(name, ir, verilog, *, depth, timeout_s)`
 Check all visible outputs of a verified canonical IR graph with SymbiYosys.
@@ -44039,6 +44067,60 @@ tuple of LaneStatus
 
 ---
 
+## Module `safety_cert._graph_cosim_model`
+
+### Class `Cycle`
+Inputs presented before a rising edge and its active-low reset level.
+
+
+### Class `State`
+Python state for an encoder, neuron or delay, stored per canonical operation.
+
+
+### Function `stimulus(reference, cycles)`
+Build a repeatable stimulus including both reset edges.
+
+### Function `trace(reference, cycles)`
+Evaluate output ports in declared order after each input and rising edge.
+
+---
+
+## Module `safety_cert._graph_rtl_check`
+
+### Function `check_graph_rtl(name, ir_text, verilog, reference, *, cycles, equivalence_depth, formal_timeout_s)`
+Co-simulate RTL against a graph's independent reference and run its bounded proof.
+
+Parameters
+----------
+name : str
+    Module name of the graph.
+ir_text : str
+    Canonical IR text of the graph.
+verilog : str
+    SystemVerilog under test.
+reference : Reference
+    Independent reference prepared from the graph's ordinary compiler output.
+cycles : int
+    Cycles of the co-simulation stimulus.
+equivalence_depth : int or None
+    Requested bounded proof frames, or None for the depth that observes every output.
+formal_timeout_s : float
+    Wall-clock limit of the graph proof, capped by the compiler's proof deadline.
+
+Returns
+-------
+tuple of GraphCosimulation and dict
+    The agreeing co-simulation and the bounded proof record.
+
+Raises
+------
+ValueError
+    The requested depth cannot observe the graph's outputs.
+sc_neurocore.safety_cert.dense_cosim.CosimError
+    The simulator fails, the traces differ, or the bounded proof fails.
+
+---
+
 ## Module `safety_cert.certification`
 
 ### Class `CertificationPackage`
@@ -44595,7 +44677,7 @@ tuple
     The jobs to run, one per module, and one boundary record per co-simulated-only
     operation.
 
-### Function `boundary_statement(cosim, formal, boundaries, synthesis)`
+### Function `boundary_statement(cosim, formal, boundaries, synthesis, *, graph_proof)`
 Say what a packet establishes and what it does not.
 
 Parameters
@@ -44609,19 +44691,21 @@ boundaries : Sequence&#91;Mapping&#91;str, Any&#93;&#93;
 synthesis : Mapping&#91;str, Any&#93;
     Synthesis record of :func:`synthesize`, with the record of
     :func:`place_and_route` under ``place_and_route`` when one was made.
+graph_proof : Mapping&#91;str, Any&#93; or None, optional
+    Bounded equivalence verdict for the exact simulated top level, when requested.
 
 Returns
 -------
 dict
     ``establishes`` and ``does_not_establish``, each a list of sentences.
 
-### Function `export_evidence_packet(graph_text, out_dir, *, cycles, synthesis_target, clock_mhz, formal_timeout_s, repository, pnr_timeout_s)`
-Write the evidence packet of one dense layer design into a new directory.
+### Function `export_evidence_packet(graph_text, out_dir, *, cycles, synthesis_target, clock_mhz, formal_timeout_s, equivalence_depth, repository, pnr_timeout_s)`
+Write a dense layer or admitted graph's evidence packet into a new directory.
 
 Parameters
 ----------
 graph_text : str
-    IR text of a supported dense layer graph.
+    IR text of a dense layer or an admitted encoder, LIF or DCLS graph.
 out_dir : Path
     Directory to create; an existing one must be empty.
 cycles : int, default 256
@@ -44631,7 +44715,11 @@ synthesis_target : str, default "ice40"
 clock_mhz : int, default 12
     Clock the routed timing is judged at; must be positive.
 formal_timeout_s : float, default 1800.0
-    Wall-clock limit of each formal job.
+    Wall-clock limit of each formal job. The graph solver also has the
+    compiler's bounded equivalence deadline.
+equivalence_depth : int or None, optional
+    Requested bounded proof frames for an admitted encoder, LIF or DCLS
+    graph. By default use the depth required to observe its declared outputs.
 repository : Path or None, optional
     Source checkout holding the formal jobs and the Git identity; the checkout this
     package runs from when omitted, if any.
@@ -44647,13 +44735,12 @@ PacketExport
 Raises
 ------
 ValueError
-    The text is not valid IR, fails verification, is not a supported dense design
-    (:class:`~sc_neurocore.safety_cert.dense_cosim.UnsupportedDesignError` names the
-    unsupported operations), or ``out_dir`` exists and is not an empty directory.
+    The text is not valid IR, fails verification, contains an unsupported operation,
+    or ``out_dir`` exists and is not an empty directory.
 sc_neurocore.safety_cert.dense_cosim.SimulatorUnavailableError
     Icarus Verilog is not installed.
 sc_neurocore.safety_cert.dense_cosim.CosimError
-    The simulator fails.
+    The simulator fails, or top-level evidence demonstrates a mismatch.
 
 ### Function `verify_evidence_packet(directory)`
 Re-read and re-hash every member of an evidence packet.
@@ -44970,6 +45057,50 @@ Detects modules with insufficient formal verification coverage.
   - Return missing or incomplete formal-property coverage by module.
 - **is_fully_covered**(properties, required_modules)
   - Return whether every required module passes the configured screen.
+
+---
+
+## Module `safety_cert.graph_cosim`
+
+### Class `GraphCosimulation`
+Declared port order, exact sources, and independent per-edge trace results.
+
+- **first_difference**()
+  - Return the first zero-based cycle with unequal output words, if any.
+- **parameters**()
+  - Return the input and output layouts, seed and operation parameters for the packet.
+- **verdict**()
+  - Return the comparison, first differing words and digest of the simulated source.
+- **write_members**(directory)
+  - Write the ordered traces, standalone simulation sources and verdict.
+
+### Function `cosimulate_graph(name, graph, verilog, *, cycles)`
+Run the admitted graph under a deterministic Python and Icarus co-simulation.
+
+Parameters
+----------
+name : str
+    Verified graph's module name.
+graph : Reference
+    Independent model admitted by the compiler's graph reference.
+verilog : str
+    Emitted top-level SystemVerilog source.
+cycles : int
+    Total rising edges including reset. Must reach an observable post-reset edge.
+
+Returns
+-------
+GraphCosimulation
+    Two complete traces, the exact sources used and the comparison verdict.
+
+Raises
+------
+ValueError
+    The cycle count is too short to observe the graph.
+SimulatorUnavailableError
+    Icarus Verilog is unavailable.
+CosimError
+    Icarus failed or output a malformed or incomplete trace.
 
 ---
 

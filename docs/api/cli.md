@@ -77,7 +77,7 @@ preserving the original console-script contract.
 | `compile` | Lower one ODE into Verilog and optional HLS C++ | equation builder/compiler, HLS exporter, optional Yosys adapter |
 | `compile-nir` | Lower NIR/ONNX into RTL, SC-NIR metadata, manifests, and optional handoff audit | NIR bridge and SC-NIR writers |
 | `compile-ir` | Emit one IR graph as SystemVerilog with its guarantee summary | engine IR verifier and emitter, `sc_neurocore.compiler.guarantee_summary` |
-| `evidence-packet export`, `evidence-packet verify` | Write or check the hash-bound evidence packet of one dense layer IR graph | `sc_neurocore.safety_cert.evidence_packet`, `sc_neurocore.safety_cert.dense_cosim` |
+| `evidence-packet export`, `evidence-packet verify` | Write or check a hash-bound evidence packet for a supported IR graph | `sc_neurocore.safety_cert.evidence_packet` |
 | `hardware-path` | Take one catalogue model through its capability gate, RTL, bit-exact co-simulation, guarantee summary and synthesis, or list the supported set | `sc_neurocore.studio.hardware_path` |
 | `serve` | Serve a NIR graph over the spike-stream protocol | `sc_neurocore.serve.SpikeServer` |
 | `map-nir` | Emit deterministic target-mapping evidence | NIR silicon-mapping writer |
@@ -178,7 +178,7 @@ inconclusive proof, or a missing tool, writes its verdict and exits with status
 one. Invalid graphs and depths are rejected before writing output. See
 [bounded user IR equivalence](formal_equivalence.md#bounded-user-ir-equivalence).
 
-Write and check the evidence packet of one dense layer design:
+Write and check the evidence packet of a supported graph:
 
 ```bash
 sc-neurocore evidence-packet export dense.sc --output build/dense_packet \
@@ -186,9 +186,9 @@ sc-neurocore evidence-packet export dense.sc --output build/dense_packet \
 sc-neurocore evidence-packet verify build/dense_packet
 ```
 
-`evidence-packet export` accepts only a graph of one `sc.input` of type
-`vec<rate,N>`, constants, one `sc.dense_forward` and one `sc.output`, and names
-every other operation in its refusal. It refuses an output directory that
+`evidence-packet export` accepts a single Dense layer or the encoder, refractory
+LIF and DCLS graphs accepted by bounded IR equivalence. Graphs can compose
+these three operations under their supported parameter domains. It refuses an output directory that
 exists and is not empty, and it needs Icarus Verilog. The packet holds the IR and
 SystemVerilog, the guarantee summary, `parameters.json`, a co-simulation of the
 emitted top level against the Python bit-true reference (`--cycles`, default
@@ -199,13 +199,17 @@ the design out of context (as `resource-check` does, timing judged at
 `--clock-mhz`, default 12, each tool run limited by the required
 `--pnr-timeout-seconds`) and writes `synthesis/pnr_report.json` and
 `synthesis/estimate_vs_real.json`, the engine's static estimate set against the
-routed core. A formal job, synthesis or place and route whose tools are
+routed core. For an admitted encoder, LIF or DCLS graph, the packet also records
+the exact elaborated simulation source and a bounded proof over the visible
+outputs. The default proof depth reaches the first observable result.
+Use `--equivalence-depth` to request more frames for those graphs.
+A formal job, synthesis or place and route whose tools are
 missing is recorded as unavailable with the reason. `evidence-packet verify`
 re-hashes every member and exits with status 1 on a missing, extra, altered or
 symbolically linked member, a directory that holds no member, an entry that is
 not a regular file, or a manifest digest mismatch. Export exits with
-status 1 when the input cannot be read, is refused, or the co-simulation
-differs.
+status 1 when the input cannot be read, is refused, the co-simulation differs,
+or the graph has a bounded counterexample.
 
 Take one catalogue model from its schema to synthesis:
 
