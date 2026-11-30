@@ -1218,6 +1218,14 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- The engine-requirement gate's pinned inventory of binding tests guarded
+  by `require_engine()` again equals the set derived from the tree. The
+  two GIL batch tests, `tests/test_native/test_gil_batch_concurrency.py`
+  and `tests/test_native/test_gil_batch_parity.py`, gate on the engine but
+  were not pinned, so the exact-set test failed on main. They are pinned,
+  the count rises from 218 to 220, and the dominance test now checks that
+  each one gates before its engine import.
+
 - `SpikeCodec._decode_varint` in `sc_neurocore.spike_codec.codec` now enforces
   bounded canonical unsigned 64-bit LEB128 decoding (10-byte ceiling, EOF
   refusal on truncated continuation bytes, non-minimal encoding refusal, and
