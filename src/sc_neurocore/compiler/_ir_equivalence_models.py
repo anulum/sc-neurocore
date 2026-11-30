@@ -179,6 +179,44 @@ from sc_neurocore.neurons.fixed_point_lif import FixedPointLFSR
 from sc_neurocore.scpn.dcls_tent_kernel import dcls_max_forward_q88
 
 
+def population(name: str, source: str, width: int, window: int | None, *, decode: bool) -> str:
+    """Model packed population or a reset-anchored capture of one temporal window.
+
+    The observable count changes only after the last sample in each window.
+    Decoding truncates the exact scaled binary population to Q8.8.
+    """
+    opportunities = width * (window or 1)
+    bits = opportunities.bit_length()
+    sample = f"{name}_sample"
+    count = f"{name}_count"
+    source_text = f"wire [{bits - 1}:0] {sample} = $countones({source});\n"
+    if window is None:
+        source_text += f"wire [{bits - 1}:0] {count} = {sample};\n"
+    else:
+        phase_bits = max(1, (window - 1).bit_length())
+        source_text += f"""
+reg [{bits - 1}:0] {count};
+reg [{bits - 1}:0] {name}_partial;
+reg [{phase_bits - 1}:0] {name}_phase;
+always @(posedge clk or negedge rst_n)
+    if (!rst_n) begin
+        {count} <= 0;
+        {name}_partial <= 0;
+        {name}_phase <= 0;
+    end else if ({name}_phase == {phase_bits}'d{window - 1}) begin
+        {count} <= {name}_partial + {sample};
+        {name}_partial <= 0;
+        {name}_phase <= 0;
+    end else begin
+        {name}_partial <= {name}_partial + {sample};
+        {name}_phase <= {name}_phase + 1'b1;
+    end
+"""
+    if decode:
+        return source_text + f"wire [15:0] {name} = {{{count}, 8'd0}} / 64'd{opportunities};"
+    return source_text + f"wire [63:0] {name} = {count};"
+
+
 def encoder(name: str, source: str, width: int, fraction: int, seed: int) -> str:
     """Render the Python LFSR transition and signed probability comparison."""
     taps = [bit for bit in range(16) if FixedPointLFSR(width=16, seed=1 << bit).step() & 1]

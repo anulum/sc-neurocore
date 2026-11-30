@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from ._ir_equivalence_reference import (
+    BIT_OBSERVATION_OPERATIONS,
     CONSTANT_KERNELS,
     MODEL_OPERATIONS,
     RESET_CYCLES,
@@ -163,9 +164,9 @@ def check_graph_equivalence(
 
     source = with_instanced_primitives(verilog)
     source_digest, reference_digest = _digest(source), _digest(reference.verilog)
-    # ABC bmc3 rejects the constant-folded circuit when the network has no state.
+    # ABC bmc3 rejects combinational networks.
     use_smt = reference.delay == 0 and any(
-        node.kind in CONSTANT_KERNELS for node in reference.operations
+        node.kind in CONSTANT_KERNELS | BIT_OBSERVATION_OPERATIONS for node in reference.operations
     )
     solver = "yices" if use_smt else "yosys-abc"
     engine = "smtbmc yices" if use_smt else "abc bmc3"

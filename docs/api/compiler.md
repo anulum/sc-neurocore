@@ -339,8 +339,8 @@ toward zero; the neuron is `sc_lif_neuron` with threshold 256 and no refractory
 period. Spikes, every membrane word and the run controller's `running` and
 `run_done` are compared after each edge.
 
-For graphs containing admitted encoders, refractory LIF, DCLS or Q8.16
-kernels with constant operands, the Python reference
+For graphs containing admitted encoders, refractory LIF, DCLS, bit
+observations or Q8.16 kernels with constant operands, the Python reference
 evaluates each operation from its declared operands. The testbench compares
 every visible output word after each rising edge, including the first two
 reset cycles. `parameters.json` defines the port order used by the trace arrays.
@@ -348,6 +348,13 @@ A recorded stimulus seed makes the sampled inputs repeatable. The default
 bounded proof depth reaches the first observable output. Pass
 `--equivalence-depth` for a deeper proof. A cycle mismatch or a bounded
 counterexample causes the graph exporter to refuse the packet.
+
+For bit operations the packet records the physical width and the temporal
+window where present. Packed popcount and decode operate on the current
+bits. Temporal observations sample before the rising edge and hold the last
+completed window's result until the next window completes. Reset clears the
+partial and committed counts. Decode scales the count to Q8.8 and truncates
+by the total number of observations in the window.
 
 The boundary statement says what the packet establishes: the exact artefacts,
 bit-exact agreement of the emitted top level with the reference over the

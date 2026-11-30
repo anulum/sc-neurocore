@@ -18,7 +18,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-from sc_neurocore.compiler._ir_equivalence_reference import RESET_CYCLES, Reference, Value
+from sc_neurocore.compiler._ir_equivalence_reference import RESET_CYCLES, Layout, Reference, Value
 from sc_neurocore.safety_cert._graph_cosim_model import (
     STIMULUS_SEED,
     Cycle,
@@ -37,6 +37,11 @@ from sc_neurocore.studio.resource_feedback import with_instanced_primitives
 _TESTBENCH = "scn_graph_packet_tb"
 _TRACE_TAG = "SCN_GRAPH_TRACE"
 _TIMEOUT_SECONDS = 30.0
+
+
+def _layout_record(layout: Layout) -> dict[str, int | bool]:
+    """Record packed geometry and the observation window of temporal values."""
+    return {name: value for name, value in asdict(layout).items() if value is not None}
 
 
 @dataclass(frozen=True)
@@ -74,7 +79,8 @@ class GraphCosimulation:
         )
         return {
             "inputs": [
-                {"name": value.signal, **asdict(value.layout)} for value in self.graph.inputs
+                {"name": value.signal, **_layout_record(value.layout)}
+                for value in self.graph.inputs
             ],
             "outputs": [
                 {"name": port.name, "width": port.width}
@@ -86,7 +92,7 @@ class GraphCosimulation:
                     "kind": node.kind,
                     "result": labels[node.result.signal],
                     "operands": [labels[value.signal] for value in node.operands],
-                    "format": asdict(node.result.layout),
+                    "format": _layout_record(node.result.layout),
                     "constant_words": list(node.result.words),
                     "seed": node.seed,
                     "parameters": dict(node.parameters),

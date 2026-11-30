@@ -9330,6 +9330,12 @@ Each query row uses the packed score, max subtraction, clipped exponential
 table and signed normalization of the hardware datapath. Accumulate one
 weighted value for each output column before narrowing to Q8.16.
 
+### Function `population(name, source, width, window, *, decode)`
+Model packed population or a reset-anchored capture of one temporal window.
+
+The observable count changes only after the last sample in each window.
+Decoding truncates the exact scaled binary population to Q8.8.
+
 ### Function `encoder(name, source, width, fraction, seed)`
 Render the Python LFSR transition and signed probability comparison.
 
@@ -44098,7 +44104,7 @@ Inputs presented before a rising edge and its active-low reset level.
 
 
 ### Class `State`
-Python state for an encoder, neuron or delay, stored per canonical operation.
+Python state for a register, delay or temporal observation counter.
 
 
 ### Function `stimulus(reference, cycles)`

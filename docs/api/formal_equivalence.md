@@ -71,8 +71,8 @@ asserts every output, including the zero-extended spike word at a LIF graph
 port. Library classifications still apply to individual operations and the
 optional `graph_equivalence` result applies to the whole output interface.
 The graph checker flattens the miter and uses ABC's bounded model checker.
-For graphs with combinational output paths that contain a constant-operand
-Q8.16 kernel, it uses Yices through `smtbmc`.
+For combinational output paths containing a constant-operand Q8.16 kernel
+or packed bit observations, it uses Yices through `smtbmc`.
 The solver deadline defaults to 300 seconds to bound how long a caller waits
 when the graph or checked horizon makes the proof expensive.
 
@@ -92,6 +92,12 @@ quantized exponential table. A zero fixed-point normalization sum in
 attention cannot produce numeric evidence. Each bounded result applies to the
 concrete graph instance. The general primitives keep their library
 co-simulation classifications.
+
+The bit reference supports AND, XOR, popcount and decode for packed and
+temporal operands. On temporal paths the proof depth accounts for the
+window and any upstream registration. The assertions check raw hardware
+results and window timing. The probabilistic entries describe the separate
+stochastic-estimation boundary.
 
 The requested depth includes two leading reset clocks. The check rejects a
 depth that cannot observe the longest declared path, including registered

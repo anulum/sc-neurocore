@@ -364,6 +364,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Added
 
+- Extend compiler evidence packets to packed and temporal bit observations.
+  Check AND, XOR, population counts and Q8.8 decoding, including the held
+  result at each completed observation window.
+
 - Extend compiler evidence packets to constant-operand Kuramoto and softmax
   attention graphs. Icarus and bounded equivalence check every packed Q8.16
   output against an independent reference.

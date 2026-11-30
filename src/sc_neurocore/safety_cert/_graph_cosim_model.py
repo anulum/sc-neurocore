@@ -15,7 +15,9 @@ from dataclasses import dataclass
 from random import Random
 
 from sc_neurocore.compiler._ir_equivalence_reference import (
+    BITWISE_OPERATIONS,
     CONSTANT_KERNELS,
+    COUNT_OPERATIONS,
     RESET_CYCLES,
     Layout,
     Operation,
@@ -39,13 +41,15 @@ class Cycle:
 
 @dataclass(frozen=True)
 class State:
-    """Python state for an encoder, neuron or delay, stored per canonical operation."""
+    """Python state for a register, delay or temporal observation counter."""
 
     signal: int = 0
     rng: int = 0
     voltage: int = 0
     hold: int = 0
     history: tuple[int, ...] = ()
+    phase: int = 0
+    accumulated: int = 0
 
 
 def _mask(width: int) -> int:
@@ -138,10 +142,25 @@ def _graph_values(
             raw = _pack(result.words, result.layout.width)
         elif node.kind == "dcls_layer":
             raw = _delay_output(node, state, values)
+        elif node.kind in BITWISE_OPERATIONS:
+            lhs, rhs = (values[operand.signal] for operand in node.operands)
+            raw = lhs & rhs if node.kind == "and" else lhs ^ rhs
+        elif node.kind in COUNT_OPERATIONS:
+            raw = _observation_output(node, state, values)
         else:
             raw = state.signal
         values[result.signal] = raw & _mask(result.layout.bits)
     return values
+
+
+def _observation_output(node: Operation, state: State, values: dict[str, int]) -> int:
+    """Read the current packed population or the last committed temporal count."""
+    (operand,) = node.operands
+    window = operand.layout.window
+    count = values[operand.signal].bit_count() if window is None else state.signal
+    if node.kind == "decode":
+        return (count << 8) // (operand.layout.bits * (window or 1))
+    return count
 
 
 def _lif_edge(node: Operation, before: State, values: dict[str, int]) -> State:
@@ -174,6 +193,15 @@ def _clock(node: Operation, before: State, values: dict[str, int]) -> State:
         return _lif_edge(node, before, values)
     if node.kind == "dcls_layer" and before.history:
         return State(history=(values[node.operands[0].signal], *before.history[:-1]))
+    if node.kind in COUNT_OPERATIONS:
+        (operand,) = node.operands
+        window = operand.layout.window
+        if window is not None:
+            count = before.accumulated + values[operand.signal].bit_count()
+            phase = before.phase + 1
+            if phase == window:
+                return State(signal=count)
+            return State(signal=before.signal, phase=phase, accumulated=count)
     return before
 
 

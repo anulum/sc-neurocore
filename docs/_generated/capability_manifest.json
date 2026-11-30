@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5672
+    "test_files": 5673
   },
   "documentation": {
     "public_pages": [
@@ -7967,6 +7967,7 @@
       "tests/test_stochastic_lif.py",
       "tests/test_stochastic_lif_descriptor.py",
       "tests/test_stochastic_stdp_learning_scale.py",
+      "tests/test_stream_evidence_packet.py",
       "tests/test_streaming_spike_codec_streaming_spike_codec_compression.py",
       "tests/test_streaming_spike_codec_streaming_spike_codec_edge_cases.py",
       "tests/test_streaming_spike_codec_streaming_spike_codec_frame_api.py",

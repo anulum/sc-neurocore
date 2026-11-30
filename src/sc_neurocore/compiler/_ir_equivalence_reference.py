@@ -23,13 +23,18 @@ _PORT = re.compile(r'"([A-Za-z_][A-Za-z_0-9]*)" (.+)')
 _FIXED = re.compile(r"fixed<(\d+),(\d+)>")
 _INTEGER = re.compile(r"([iu])(\d+)")
 _WORD = re.compile(r"(?:[iu]64\()?(-?\d+)\)?")
-_STREAM = re.compile(r"bitstream<\d+>")
+_STREAM = re.compile(r"bitstream<(\d+)>")
 
 STRUCTURAL_OPERATIONS = frozenset({"sc.input", "sc.output", "sc.constant"})
 MODEL_OPERATIONS = frozenset({"sc.encode", "sc.lif_step", "sc.dcls_layer"})
 CONSTANT_KERNELS = frozenset({"graph_forward", "kuramoto_step", "softmax_attention"})
+BITWISE_OPERATIONS = frozenset({"and", "xor"})
+COUNT_OPERATIONS = frozenset({"popcount", "decode"})
+BIT_OBSERVATION_OPERATIONS = BITWISE_OPERATIONS | COUNT_OPERATIONS
 _REFERENCE_OPERATIONS = (
-    STRUCTURAL_OPERATIONS | MODEL_OPERATIONS | {f"sc.{kind}" for kind in CONSTANT_KERNELS}
+    STRUCTURAL_OPERATIONS
+    | MODEL_OPERATIONS
+    | {f"sc.{kind}" for kind in CONSTANT_KERNELS | BIT_OBSERVATION_OPERATIONS}
 )
 RESET_CYCLES = 2
 
@@ -42,6 +47,7 @@ class Layout:
     fraction: int = 0
     count: int = 1
     vector: bool = False
+    window: int | None = None
 
     @property
     def bits(self) -> int:
@@ -94,8 +100,11 @@ class Reference:
 
 def _layout(text: str) -> Layout:
     """Resolve the canonical signed, unsigned, rate, streaming and packed layouts."""
-    if text == "bool" or _STREAM.fullmatch(text):
+    if text == "bool":
         return Layout(1)
+    stream = _STREAM.fullmatch(text)
+    if stream:
+        return Layout(1, window=int(stream[1]))
     if text == "rate":
         return Layout(16, 8)
     fixed = _FIXED.fullmatch(text)
@@ -107,7 +116,13 @@ def _layout(text: str) -> Layout:
     if text.startswith("vec<") and text.endswith(">"):
         element, arity = text[4:-1].rsplit(",", 1)
         layout = _layout(element)
-        return Layout(layout.width, layout.fraction, layout.count * int(arity), vector=True)
+        return Layout(
+            layout.width,
+            layout.fraction,
+            layout.count * int(arity),
+            vector=True,
+            window=layout.window,
+        )
     raise ValueError(f"unsupported IR equivalence type {text!r}")
 
 
@@ -156,6 +171,8 @@ def _produce(
         return Operation(keyword, value), _packed_literal(value)
     if keyword == "softmax_attention":
         return _softmax_attention(signal, text, values)
+    if keyword in BIT_OBSERVATION_OPERATIONS:
+        return _bit_observation(keyword, signal, text, values)
     operand, fields = _field_values(text)
     value = values[operand]
     if keyword == "encode":
@@ -163,7 +180,7 @@ def _produce(
         model = models.encoder(
             signal, value.signal, value.layout.width, value.layout.fraction, seed
         )
-        result = Value(signal, Layout(1), value.delay + 1, computed=True)
+        result = Value(signal, _layout(type_), value.delay + 1, computed=True)
         return Operation(keyword, result, (value,), seed=seed), model
     if keyword == "lif_step":
         leak, gain, noise = (values[fields[key]] for key in ("leak", "gain", "noise"))
@@ -181,6 +198,32 @@ def _produce(
     if keyword == "kuramoto_step":
         return _kuramoto_step(signal, value, fields, values)
     return _dcls(signal, value, fields, values)
+
+
+def _bit_observation(
+    keyword: str, name: str, text: str, values: dict[str, Value]
+) -> tuple[Operation, str]:
+    """Preserve packed width and stream window across compiler bit operands."""
+    operands = tuple(values[token] for token in text.split(", "))
+    if keyword in BITWISE_OPERATIONS:
+        lhs, rhs = operands
+        if lhs.layout != rhs.layout:
+            raise ValueError(f"sc.{keyword} needs matching bit widths and observation windows")
+        symbol = "&" if keyword == "and" else "^"
+        result = Value(name, lhs.layout, max(lhs.delay, rhs.delay), computed=True)
+        source = f"wire [{lhs.layout.bits - 1}:0] {name} = {lhs.signal} {symbol} {rhs.signal};"
+        return Operation(keyword, result, operands), source
+    (operand,) = operands
+    window = operand.layout.window
+    decode = keyword == "decode"
+    output = Layout(16, 8) if decode else Layout(64)
+    result = Value(name, output, operand.delay + (window or 0), computed=True)
+    parameters = (
+        ("window_cycles", window or 0),
+        ("observations", operand.layout.bits * (window or 1)),
+    )
+    source = models.population(name, operand.signal, operand.layout.bits, window, decode=decode)
+    return Operation(keyword, result, operands, parameters=parameters), source
 
 
 def _constant_kernel(
