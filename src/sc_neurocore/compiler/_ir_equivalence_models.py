@@ -10,6 +10,56 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
+GRAPH_WIDTH = 24
+GRAPH_FRACTION = 16
+
+
+def _graph_word(token: str) -> int:
+    """Quantize a constant in real units to Q8.16, rounding ties away from zero."""
+    scaled = float(token) * (1 << GRAPH_FRACTION)
+    whole = int(abs(scaled))
+    magnitude = whole + (abs(scaled) - whole >= 0.5)
+    return -magnitude if scaled < 0 else magnitude
+
+
+def _signed_width(value: int, width: int) -> int:
+    """Reduce a signed accumulator modulo its declared two's-complement width."""
+    midpoint = 1 << (width - 1)
+    return (value + midpoint) % (2 * midpoint) - midpoint
+
+
+def graph_aggregate(
+    features: Sequence[str], adjacency: Sequence[str], nodes: int, channels: int
+) -> tuple[int, ...]:
+    """Evaluate the bound graph's degree-normalised aggregate in node-major order.
+
+    The canonical literal tokens are in real units. Products accumulate in 56
+    bits and row degrees in 32 bits. Divide toward zero for nonzero degrees
+    and rescale the unnormalised sum for a cancelling degree.
+    """
+    feature_words = tuple(map(_graph_word, features))
+    adjacency_words = tuple(map(_graph_word, adjacency))
+    result = []
+    for row in range(nodes):
+        weights = adjacency_words[row * nodes : (row + 1) * nodes]
+        degree = _signed_width(sum(weights), GRAPH_WIDTH + 8)
+        for channel in range(channels):
+            total = sum(
+                weight * feature_words[index * channels + channel]
+                for index, weight in enumerate(weights)
+            )
+            total = _signed_width(total, GRAPH_WIDTH * 2 + 8)
+            if degree:
+                magnitude = abs(total) // abs(degree)
+                word = -magnitude if (total < 0) != (degree < 0) else magnitude
+            else:
+                word = total >> GRAPH_FRACTION
+            result.append(_signed_width(word, GRAPH_WIDTH))
+    return tuple(result)
+
+
 from sc_neurocore.neurons.fixed_point_lif import FixedPointLFSR
 from sc_neurocore.scpn.dcls_tent_kernel import dcls_max_forward_q88
 

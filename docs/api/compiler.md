@@ -339,7 +339,8 @@ toward zero; the neuron is `sc_lif_neuron` with threshold 256 and no refractory
 period. Spikes, every membrane word and the run controller's `running` and
 `run_done` are compared after each edge.
 
-For the admitted encoder, refractory LIF and DCLS graphs, the Python reference
+For graphs containing admitted encoders, refractory LIF, DCLS or graph aggregation
+with constant matrices, the Python reference
 evaluates each operation from its declared operands. The testbench compares
 every visible output word after each rising edge, including the first two
 reset cycles. `parameters.json` defines the port order used by the trace arrays.

@@ -27,6 +27,7 @@ _STREAM = re.compile(r"bitstream<\d+>")
 
 STRUCTURAL_OPERATIONS = frozenset({"sc.input", "sc.output", "sc.constant"})
 MODEL_OPERATIONS = frozenset({"sc.encode", "sc.lif_step", "sc.dcls_layer"})
+_REFERENCE_OPERATIONS = STRUCTURAL_OPERATIONS | MODEL_OPERATIONS | {"sc.graph_forward"}
 RESET_CYCLES = 2
 
 
@@ -55,6 +56,7 @@ class Value:
     observed_width: int | None = None
     computed: bool = False
     words: tuple[int, ...] = ()
+    vector_tokens: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -106,9 +108,8 @@ def _layout(text: str) -> Layout:
     raise ValueError(f"unsupported IR equivalence type {text!r}")
 
 
-def _constant(payload: str, layout: Layout) -> tuple[int, ...]:
+def _constant(tokens: list[str], layout: Layout) -> tuple[int, ...]:
     """Decode the canonical constant as raw words, truncating fractional values toward zero."""
-    tokens = payload[1:-1].split(", ") if layout.vector else [payload]
     words = []
     for token in tokens:
         integer = _WORD.fullmatch(token)
@@ -127,6 +128,14 @@ def _field_values(text: str) -> tuple[str, dict[str, str]]:
     return operand, dict(part.split("=", 1) for part in parts)
 
 
+def _packed_literal(value: Value) -> str:
+    """Declare the independently derived packed words as a sized RTL literal."""
+    layout = value.layout
+    mask = (1 << layout.width) - 1
+    packed = sum((word & mask) << (layout.width * index) for index, word in enumerate(value.words))
+    return f"localparam [{layout.bits - 1}:0] {value.signal} = {layout.bits}'h{packed:x};"
+
+
 def _produce(
     keyword: str, signal: str, payload: str, values: dict[str, Value]
 ) -> tuple[Operation, str]:
@@ -134,12 +143,14 @@ def _produce(
     text, type_ = payload.rsplit(" : ", 1)
     if keyword == "constant":
         layout = _layout(type_)
-        words = _constant(text, layout)
-        mask = (1 << layout.width) - 1
-        packed = sum((word & mask) << (layout.width * index) for index, word in enumerate(words))
-        return Operation(keyword, Value(signal, layout, words=words)), (
-            f"localparam [{layout.bits - 1}:0] {signal} = {layout.bits}'h{packed:x};"
+        tokens = text[1:-1].split(", ") if layout.vector else [text]
+        value = Value(
+            signal,
+            layout,
+            words=_constant(tokens, layout),
+            vector_tokens=tuple(tokens) if layout.vector else (),
         )
+        return Operation(keyword, value), _packed_literal(value)
     operand, fields = _field_values(text)
     value = values[operand]
     if keyword == "encode":
@@ -160,7 +171,33 @@ def _produce(
         return Operation(
             keyword, result, (value, leak, gain, noise), parameters=tuple(parameters.items())
         ), model
+    if keyword == "graph_forward":
+        return _graph_forward(signal, value, fields, values)
     return _dcls(signal, value, fields, values)
+
+
+def _graph_forward(
+    name: str, features: Value, fields: dict[str, str], values: dict[str, Value]
+) -> tuple[Operation, str]:
+    """Materialize the finite aggregate from the original real-unit constants."""
+    adjacency = values[fields["adj"]]
+    nodes, channels = int(fields["nodes"]), int(fields["features"])
+    if (
+        nodes < 1
+        or channels < 1
+        or len(features.vector_tokens) != nodes * channels
+        or len(adjacency.vector_tokens) != nodes * nodes
+    ):
+        raise ValueError(
+            "sc.graph_forward needs constant features and adjacency of the declared shape"
+        )
+    words = models.graph_aggregate(features.vector_tokens, adjacency.vector_tokens, nodes, channels)
+    layout = Layout(models.GRAPH_WIDTH, models.GRAPH_FRACTION, nodes * channels, vector=True)
+    result = Value(name, layout, computed=True, words=words)
+    parameters = (("nodes", nodes), ("features", channels))
+    return Operation(
+        "graph_forward", result, (features, adjacency), parameters=parameters
+    ), _packed_literal(result)
 
 
 def _dcls(
@@ -231,7 +268,7 @@ def build_reference(name: str, text: str) -> Reference:
             inputs.append(value)
             ports.append(MiterPort(port, layout.bits, False, "input"))
             continue
-        if f"sc.{keyword}" not in MODEL_OPERATIONS | STRUCTURAL_OPERATIONS:
+        if f"sc.{keyword}" not in _REFERENCE_OPERATIONS:
             raise ValueError(f"sc.{keyword} has no independent IR equivalence reference")
         operation, source = _produce(keyword, prefix + key[1:], payload, values)
         values[key] = operation.result

@@ -57,8 +57,8 @@ def formal_tools_available(engine: str = "z3") -> bool:
     """Return ``True`` when the full proof toolchain is on ``PATH``.
 
     Checks ``sby`` and ``yosys`` plus the SMT solver binary for ``engine`` — for
-    the ``smtbmc`` backend the engine name is also the solver executable name
-    (``z3``, ``boolector``, ``yices`` …). A runner may have ``sby`` and ``yosys``
+    the ``smtbmc`` backend Yices uses ``yices-smt2`` and the other supported
+    solvers use their engine names. A runner may have ``sby`` and ``yosys``
     installed yet lack the solver (as on a CI image that ships only the HDL
     toolchain), in which case a proof would error out at the engine stage; this
     guard reports that case as unavailable so callers and tests can skip cleanly.
@@ -74,10 +74,11 @@ def formal_tools_available(engine: str = "z3") -> bool:
         ``True`` only when ``sby``, ``yosys``, and the ``engine`` solver all
         resolve on ``PATH``.
     """
+    executable = "yices-smt2" if engine == "yices" else engine
     return (
         shutil.which("sby") is not None
         and shutil.which("yosys") is not None
-        and shutil.which(engine) is not None
+        and shutil.which(executable) is not None
     )
 
 

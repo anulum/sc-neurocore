@@ -22,7 +22,7 @@ import pytest
 
 from sc_neurocore.cli import main
 from sc_neurocore.compiler.equivalence_check import formal_tools_available
-from sc_neurocore.compiler.ir_equivalence import prepare_graph_reference
+from sc_neurocore.compiler.ir_equivalence import check_graph_equivalence, prepare_graph_reference
 from sc_neurocore.compiler.proof_transforms import RtlArtifact
 from sc_neurocore.safety_cert._graph_rtl_check import check_graph_rtl
 from sc_neurocore.safety_cert.dense_cosim import CosimError
@@ -36,6 +36,87 @@ _DYNAMIC_DCLS = (
     .replace("%2 = sc.constant 256", '%2 = sc.input "centre"')
     .replace("%3 = sc.constant 512", '%3 = sc.input "sigma"')
 )
+
+_GRAPH_FORWARD = """sc.graph @weighted_neighbours {
+  %0 = sc.constant [0.00000762939453125, -0.00000762939453125, 2.0, -3.0, 7.0, 8.0] : vec<fixed<24,16>,6>
+  %1 = sc.constant [0.5, 0.5, 0.0, -1.0, 1.0, 0.0, -1.0, -2.0, 0.0] : vec<fixed<24,16>,9>
+  %2 = sc.graph_forward %0, adj=%1, nodes=3, features=2 : rate
+  sc.output "aggregate" %2
+}
+"""
+
+
+def test_export_and_verify_packed_graph_forward(tmp_path: Path) -> None:
+    """Prove and simulate the fixed graph across all six signed output lanes.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Isolates the IR and evidence packet written by the CLI.
+    """
+    require_simulator()
+    graph = tmp_path / "aggregation.sc"
+    graph.write_text(_GRAPH_FORWARD, encoding="utf-8")
+    packet = tmp_path / "packet"
+    assert (
+        main(
+            [
+                "evidence-packet",
+                "export",
+                str(graph),
+                "-o",
+                str(packet),
+                "--cycles",
+                "8",
+                "--pnr-timeout-seconds",
+                str(TOOL_TIMEOUT_S),
+            ]
+        )
+        == 0
+    )
+    assert main(["evidence-packet", "verify", str(packet)]) == 0
+    expected = [65536, -98304, 131071, -196607, 87381, -131072]
+    packed = sum((word & 0xFFFFFF) << (24 * lane) for lane, word in enumerate(expected))
+    for name in ("reference_trace.json", "rtl_trace.json"):
+        data = json.loads((packet / "cosim" / name).read_text(encoding="utf-8"))
+        assert data == [[packed]] * 8
+    proof = json.loads((packet / "formal" / "graph_equivalence.json").read_text(encoding="utf-8"))
+    assert proof["engine"] == "smtbmc yices"
+    assert proof["verdict"] == ("PASS" if formal_tools_available("yices") else "UNAVAILABLE")
+    assert not json.loads((packet / "formal" / "formal.json").read_text(encoding="utf-8"))["jobs"]
+
+
+def test_graph_forward_proof_detects_a_changed_aggregate() -> None:
+    """Check that the actual combinational miter rejects a flipped output bit."""
+    from sc_neurocore_engine import parse_ir
+
+    artifact = RtlArtifact.emit(parse_ir(_GRAPH_FORWARD))
+    assignment = "assign aggregate = v2;"
+    assert artifact.verilog.count(assignment) == 1
+    changed = artifact.verilog.replace(assignment, "assign aggregate = v2 ^ 144'd1;", 1)
+    proof = check_graph_equivalence(artifact.name, artifact.ir_text, changed, depth=4)
+    expected = "FAIL" if formal_tools_available("yices") else "UNAVAILABLE"
+    assert proof.verdict == expected
+
+
+@pytest.mark.parametrize(
+    "dimensions",
+    ["nodes=0, features=2", "nodes=3, features=0", "nodes=3, features=3", "nodes=2, features=3"],
+)
+def test_graph_forward_reference_refuses_changed_dimensions(dimensions: str) -> None:
+    """Reject a changed IR claim that cannot describe the emitted matrix operands.
+
+    Parameters
+    ----------
+    dimensions : str
+        Replacement shape in the independent reference's canonical IR input.
+    """
+    from sc_neurocore_engine import parse_ir
+
+    artifact = RtlArtifact.emit(parse_ir(_GRAPH_FORWARD))
+    changed = artifact.ir_text.replace("nodes=3, features=2", dimensions, 1)
+    with pytest.raises(ValueError, match="constant features and adjacency of the declared shape"):
+        prepare_graph_reference(artifact.name, changed, artifact.verilog)
 
 
 @pytest.mark.parametrize(

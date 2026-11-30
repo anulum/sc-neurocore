@@ -132,7 +132,7 @@ def _graph_values(
     for node in reference.operations:
         result = node.result
         state = states[result.signal]
-        if node.kind == "constant":
+        if node.kind in {"constant", "graph_forward"}:
             raw = _pack(result.words, result.layout.width)
         elif node.kind == "dcls_layer":
             raw = _delay_output(node, state, values)

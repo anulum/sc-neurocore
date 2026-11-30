@@ -186,9 +186,10 @@ sc-neurocore evidence-packet export dense.sc --output build/dense_packet \
 sc-neurocore evidence-packet verify build/dense_packet
 ```
 
-`evidence-packet export` accepts a single Dense layer or the encoder, refractory
-LIF and DCLS graphs accepted by bounded IR equivalence. Graphs can compose
-these three operations under their supported parameter domains. It refuses an output directory that
+`evidence-packet export` accepts a single Dense layer or graphs accepted by
+bounded IR equivalence. These graphs can include encoders, refractory LIF,
+DCLS and `sc.graph_forward` with constant feature and adjacency matrices.
+It refuses an output directory that
 exists and is not empty, and it needs Icarus Verilog. The packet holds the IR and
 SystemVerilog, the guarantee summary, `parameters.json`, a co-simulation of the
 emitted top level against the Python bit-true reference (`--cycles`, default
@@ -199,7 +200,7 @@ the design out of context (as `resource-check` does, timing judged at
 `--clock-mhz`, default 12, each tool run limited by the required
 `--pnr-timeout-seconds`) and writes `synthesis/pnr_report.json` and
 `synthesis/estimate_vs_real.json`, the engine's static estimate set against the
-routed core. For an admitted encoder, LIF or DCLS graph, the packet also records
+routed core. For a graph with an independent reference, the packet also records
 the exact elaborated simulation source and a bounded proof over the visible
 outputs. The default proof depth reaches the first observable result.
 Use `--equivalence-depth` to request more frames for those graphs.

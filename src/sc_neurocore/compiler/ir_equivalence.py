@@ -40,6 +40,7 @@ class GraphEquivalence:
     reference_sha256: str
     reason: str | None = None
     counterexample: str | None = None
+    engine: str = "abc bmc3"
 
     @property
     def proven(self) -> bool:
@@ -50,7 +51,7 @@ class GraphEquivalence:
         """Return the proof record stored in the guarantee summary."""
         return {
             "mode": "bmc",
-            "engine": "abc bmc3",
+            "engine": self.engine,
             "flattened": True,
             "depth": self.depth,
             "minimum_depth": self.minimum_depth,
@@ -156,14 +157,22 @@ def check_graph_equivalence(
 
     source = with_instanced_primitives(verilog)
     source_digest, reference_digest = _digest(source), _digest(reference.verilog)
-    if not formal_tools_available("yosys-abc"):
+    # ABC bmc3 rejects the constant aggregate when the network has no state.
+    use_smt = reference.delay == 0 and any(
+        node.kind == "graph_forward" for node in reference.operations
+    )
+    solver = "yices" if use_smt else "yosys-abc"
+    engine = "smtbmc yices" if use_smt else "abc bmc3"
+    if not formal_tools_available(solver):
+        executable = "yices-smt2" if use_smt else solver
         return GraphEquivalence(
             depth,
             minimum,
             "UNAVAILABLE",
             source_digest,
             reference_digest,
-            reason="SymbiYosys, Yosys and Yosys ABC (yosys-abc) are required on PATH",
+            reason=f"SymbiYosys, Yosys and {executable} are required on PATH",
+            engine=engine,
         )
     with tempfile.TemporaryDirectory(prefix="scn-ir-equivalence-") as workdir:
         try:
@@ -173,17 +182,24 @@ def check_graph_equivalence(
                 list(reference.ports),
                 dut_top=name,
                 ref_top=reference.top,
+                engine=solver,
                 depth=depth,
                 reset_cycles=RESET_CYCLES,
                 timeout_s=timeout_s,
                 workdir=Path(workdir),
                 flatten=True,
-                abc_bmc=True,
+                abc_bmc=not use_smt,
             )
         except (OSError, RuntimeError) as error:
             reason = str(error).split("\n", 1)[0] or type(error).__name__
             return GraphEquivalence(
-                depth, minimum, "INCONCLUSIVE", source_digest, reference_digest, reason=reason
+                depth,
+                minimum,
+                "INCONCLUSIVE",
+                source_digest,
+                reference_digest,
+                reason=reason,
+                engine=engine,
             )
     if result.verdict not in {"PASS", "FAIL"} or (
         result.verdict == "PASS" and result.returncode != 0
@@ -195,6 +211,7 @@ def check_graph_equivalence(
             source_digest,
             reference_digest,
             reason=f"solver returned {result.verdict} with exit status {result.returncode}",
+            engine=engine,
         )
     return GraphEquivalence(
         depth,
@@ -203,4 +220,5 @@ def check_graph_equivalence(
         source_digest,
         reference_digest,
         counterexample=result.counterexample,
+        engine=engine,
     )

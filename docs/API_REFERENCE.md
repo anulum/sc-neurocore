@@ -9306,6 +9306,13 @@ timeout : float
 
 ## Module `compiler._ir_equivalence_models`
 
+### Function `graph_aggregate(features, adjacency, nodes, channels)`
+Evaluate the bound graph's degree-normalised aggregate in node-major order.
+
+The canonical literal tokens are in real units. Products accumulate in 56
+bits and row degrees in 32 bits. Divide toward zero for nonzero degrees
+and rescale the unnormalised sum for a cancelling degree.
+
 ### Function `encoder(name, source, width, fraction, seed)`
 Render the Python LFSR transition and signed probability comparison.
 
@@ -9380,8 +9387,8 @@ stdout : str
 Return ``True`` when the full proof toolchain is on ``PATH``.
 
 Checks ``sby`` and ``yosys`` plus the SMT solver binary for ``engine`` — for
-the ``smtbmc`` backend the engine name is also the solver executable name
-(``z3``, ``boolector``, ``yices`` …). A runner may have ``sby`` and ``yosys``
+the ``smtbmc`` backend Yices uses ``yices-smt2`` and the other supported
+solvers use their engine names. A runner may have ``sby`` and ``yosys``
 installed yet lack the solver (as on a CI image that ships only the HDL
 toolchain), in which case a proof would error out at the engine stage; this
 guard reports that case as unavailable so callers and tests can skip cleanly.
@@ -44705,7 +44712,7 @@ Write a dense layer or admitted graph's evidence packet into a new directory.
 Parameters
 ----------
 graph_text : str
-    IR text of a dense layer or an admitted encoder, LIF or DCLS graph.
+    IR text for a Dense layer or a graph with an independent reference.
 out_dir : Path
     Directory to create; an existing one must be empty.
 cycles : int, default 256
@@ -44718,8 +44725,8 @@ formal_timeout_s : float, default 1800.0
     Wall-clock limit of each formal job. The graph solver also has the
     compiler's bounded equivalence deadline.
 equivalence_depth : int or None, optional
-    Requested bounded proof frames for an admitted encoder, LIF or DCLS
-    graph. By default use the depth required to observe its declared outputs.
+    Requested bounded proof frames for a graph with an independent
+    reference. By default use the depth required to observe its outputs.
 repository : Path or None, optional
     Source checkout holding the formal jobs and the Git identity; the checkout this
     package runs from when omitted, if any.

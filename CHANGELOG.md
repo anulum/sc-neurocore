@@ -364,6 +364,11 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Added
 
+- Extend compiler evidence packets to `sc.graph_forward` with constant
+  feature and adjacency matrices. The packet checks every packed Q8.16
+  aggregate lane against an independent Python reference in RTL
+  co-simulation and bounded equivalence.
+
 - Main CI (`test` across Python 3.11–3.14) now builds and exposes the
   `crates/stochastic_doctor_core` PyO3 extension (`--release --locked`) under
   both `sc_neurocore.stochastic_doctor.stochastic_doctor_core` and top-level

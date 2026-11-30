@@ -9,7 +9,7 @@
 """Export and verify a hash-bound evidence packet for one generated design.
 
 :func:`export_evidence_packet` accepts the dense layer shape or a graph admitted
-by the compiler's independent encoder, LIF and DCLS reference. It writes:
+by the compiler's independent encoder, LIF, DCLS and graph aggregation reference. It writes:
 
 ``design.sc``, ``design.sv``
     The IR text exactly as given and the SystemVerilog the engine emits from it.
@@ -489,7 +489,7 @@ def export_evidence_packet(
     Parameters
     ----------
     graph_text : str
-        IR text of a dense layer or an admitted encoder, LIF or DCLS graph.
+        IR text for a Dense layer or a graph with an independent reference.
     out_dir : Path
         Directory to create; an existing one must be empty.
     cycles : int, default 256
@@ -502,8 +502,8 @@ def export_evidence_packet(
         Wall-clock limit of each formal job. The graph solver also has the
         compiler's bounded equivalence deadline.
     equivalence_depth : int or None, optional
-        Requested bounded proof frames for an admitted encoder, LIF or DCLS
-        graph. By default use the depth required to observe its declared outputs.
+        Requested bounded proof frames for a graph with an independent
+        reference. By default use the depth required to observe its outputs.
     repository : Path or None, optional
         Source checkout holding the formal jobs and the Git identity; the checkout this
         package runs from when omitted, if any.

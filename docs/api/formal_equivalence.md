@@ -71,6 +71,8 @@ asserts every output, including the zero-extended spike word at a LIF graph
 port. Library classifications still apply to individual operations and the
 optional `graph_equivalence` result applies to the whole output interface.
 The graph checker flattens the miter and uses ABC's bounded model checker.
+For graphs that contain `sc.graph_forward` and have combinational output
+paths, it uses Yices through `smtbmc`.
 The solver deadline defaults to 300 seconds to bound how long a caller waits
 when the graph or checked horizon makes the proof expensive.
 
@@ -80,6 +82,12 @@ operations are included in the independent reference. It uses the Python LFSR
 transition, signed fixed-point LIF arithmetic and the Python Q8.8 DCLS
 contraction with independent tap history. Non-positive DCLS sigma yields zero
 weighted output as specified by the emitted hardware.
+
+The verifier also admits `sc.graph_forward` with the two constant matrices
+required by the hardware lowering. The Python reference computes every signed
+Q8.16 aggregate word in node-major order and checks the packed result. This
+establishes the graph's concrete matrix instance. The library classification
+for the general aggregation primitive is still co-simulation.
 
 The requested depth includes two leading reset clocks. The check rejects a
 depth that cannot observe the longest declared path, including registered

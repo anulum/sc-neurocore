@@ -52,7 +52,7 @@ def add_evidence_packet_command(
     export.add_argument(
         "--equivalence-depth",
         type=int,
-        help="Bounded proof frames for an encoder, LIF or DCLS graph (default: observable depth)",
+        help="Bounded proof frames for a graph with an independent reference (default: observable depth)",
     )
     export.add_argument(
         "--target", default="ice40", help="Synthesis and place-and-route target (default ice40)"

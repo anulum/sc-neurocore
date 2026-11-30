@@ -1,6 +1,6 @@
 {
   "schema_version": "sc-neurocore.function-call-domain-benchmark.v1",
-  "generated_at": "2026-11-29T18:04:32.736784+00:00",
+  "generated_at": "2026-11-29T18:56:25.138156+00:00",
   "evidence_class": "local_regression",
   "production_speed_claimed": false,
   "language": "Python",
@@ -19,11 +19,11 @@
   },
   "measurement_context": {
     "architecture": "x86_64",
-    "cpu_model": "Intel(R) Core(TM) i7-8750H CPU @ 2.20GHz",
-    "logical_cpu_count": 12,
-    "ram_bytes": 33480065024,
-    "operating_system": "Linux-7.0.0-43-generic-x86_64-with-glibc2.39",
-    "python_version": "3.12.3",
+    "cpu_model": "Intel(R) Xeon(R) CPU E5-2640 0 @ 2.50GHz",
+    "logical_cpu_count": 24,
+    "ram_bytes": 270423326720,
+    "operating_system": "Linux-6.8.0-149-generic-x86_64-with-glibc2.39",
+    "python_version": "3.12.16",
     "numpy_version": "2.5.4",
     "host_load": "workstation under concurrent load during capture",
     "cpu_isolation": "taskset affinity only when launched with taskset; no kernel-reserved isolated cores were detected on this workstation",
@@ -39,25 +39,37 @@
       8,
       9,
       10,
-      11
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23
     ],
     "load_average_before": [
-      3.51806640625,
-      7.9287109375,
-      8.8408203125
+      2.904296875,
+      9.107421875,
+      8.14892578125
     ],
     "load_average_after": [
-      3.2841796875,
-      7.73291015625,
-      8.76708984375
+      2.8388671875,
+      8.88916015625,
+      8.087890625
     ],
     "cpu_governor": [
-      "powersave"
+      "schedutil"
     ],
     "cpu_frequency_mhz": {
-      "min_observed_mhz": 800.0,
-      "max_observed_mhz": 3903.812,
-      "sampled_cpu_count": 12.0
+      "min_observed_mhz": 1196.426,
+      "max_observed_mhz": 2793.596,
+      "sampled_cpu_count": 24.0
     },
     "concurrent_load_status": "non-exclusive workstation run; other heavy jobs may have been active",
     "timing_interpretation": "use timing medians as local regression context only, not final throughput claims",
@@ -74,9 +86,9 @@
     "benchmarks/_benchmark_context.py": "0efcfdb16171cbdc0915ddde5f50dd4067f3bbab70195fb5440fb3b7b27680cf",
     "benchmarks/bench_function_call_domains.py": "a5cf1111dd1d7031481a9b98ca3f8f27aa364260bd42f142401a4cc300333bf6",
     "src/sc_neurocore/compiler/__init__.py": "2deb6092711720f0f45cc7d53d4dfdf9c39344b8e472244af27d2b61f378eb41",
-    "src/sc_neurocore/compiler/_ir_equivalence_models.py": "9319c54b570c3e4df86aede088c80d50b94a565b00690f0f13c1f36cdce383d4",
-    "src/sc_neurocore/compiler/_ir_equivalence_reference.py": "a036609cd861e9dd15fa1b505de8650a054e9535bd758b6552ec38d9563079ed",
-    "src/sc_neurocore/compiler/_sby_runner.py": "4a5598dc098ff76fb51d7a4f8d833cb2407d98ba5ed0ceb2efa4115b299ef50f",
+    "src/sc_neurocore/compiler/_ir_equivalence_models.py": "6c5b930a30c0feac589a5010ee5f0a19fb5deda069f7190935ea09651684881a",
+    "src/sc_neurocore/compiler/_ir_equivalence_reference.py": "188b2a3142fa14bc0c3edb379f12cfb0529066e29d940e3764653d69b000f765",
+    "src/sc_neurocore/compiler/_sby_runner.py": "a4dd87328a3d47d41c33ffbd634b2f6e8d1928c05d62fad7596f012df17380f1",
     "src/sc_neurocore/compiler/_verilog_folded_datapath.py": "ceac657ad2b2d22968b89f43b5f838999f56d7a01dc44c9e96abefec2e1ce5ba",
     "src/sc_neurocore/compiler/_verilog_integrators.py": "39d74be919d7e80e009ee32c0e6b3a6e534ee4b94c140e1d6d8373ad14ff4f2b",
     "src/sc_neurocore/compiler/_verilog_neuron_core.py": "49ee375424f8cad7f050ba7eb4db7d77933c35e8851e64ae718e7bdb5460af7d",
@@ -121,7 +133,7 @@
     "src/sc_neurocore/compiler/guard_bits.py": "1ea2f2cbd146909b258bc6914510c61da5530c92eb06bc985bd870d30523438d",
     "src/sc_neurocore/compiler/hardware_numeric_contract.py": "220efa51c8f29b64fa1dc6a70ce9c0f462559a4710ee644fc0bace8382b1f499",
     "src/sc_neurocore/compiler/host_driver_gen.py": "05fd4dc67ec12c544d6b5a41d07d00a93c8f80989a9055c689f2622f3d4f3387",
-    "src/sc_neurocore/compiler/ir_equivalence.py": "de81389f1b9e8535a0551e97a636eaba3fb6578ee30866755156897228c70736",
+    "src/sc_neurocore/compiler/ir_equivalence.py": "abc89f9199621057bc34f8e2e4023e8a12f3a974af60f3b5c66240b0b05e8296",
     "src/sc_neurocore/compiler/ir_type_checker.py": "0e85973c8cc15f4f2d10c8c6a7389c633f9afc15752df17ecade852904a3e186",
     "src/sc_neurocore/compiler/layer_precision.py": "e7960db8ed6a70ddff6da6e8453fdd547dabbf0e9fc5e44f440ac110b52a731b",
     "src/sc_neurocore/compiler/length_planner.py": "94019da1085715864b3c9308c2b70d5b52960db2d6ff0f1f74da7b0d47e91029",
@@ -229,17 +241,17 @@
   "source_unchanged_during_capture": true,
   "cases": {
     "paired_exponentials": {
-      "first_call_ns": 3145293,
+      "first_call_ns": 5629710,
       "cached_ns_per_call": [
-        147909.63,
-        145526.05,
-        145918.61,
-        144696.06,
-        146030.58,
-        148663.88,
-        145339.46
+        283747.56,
+        277823.17,
+        289670.5,
+        274798.17,
+        273724.52,
+        275529.28,
+        277771.35
       ],
-      "cached_median_ns_per_call": 145918.61,
+      "cached_median_ns_per_call": 277771.35,
       "contract_sha256": "e71e2fa74244bedb3fac4ca8ce0c24cb58e2a70bbe149a5825bdc8717a632109",
       "contracts": [
         {
@@ -340,17 +352,17 @@
       "all_repeats_equal": true
     },
     "clipped_hypot": {
-      "first_call_ns": 137307022,
+      "first_call_ns": 214547378,
       "cached_ns_per_call": [
-        218935.29,
-        223035.6,
-        212024.4,
-        211463.6,
-        211022.56,
-        253340.98,
-        213319.89
+        359001.81,
+        355438.47,
+        351240.76,
+        352140.42,
+        351596.02,
+        354754.06,
+        351649.5
       ],
-      "cached_median_ns_per_call": 213319.89,
+      "cached_median_ns_per_call": 352140.42,
       "contract_sha256": "d22bb710b6b05bbde156185a0b45160601eac7c2ac2ae836d4ed9756858ee3bc",
       "contracts": [
         {
@@ -423,17 +435,17 @@
       "all_repeats_equal": true
     },
     "literal_dynamic_powers": {
-      "first_call_ns": 1316623736,
+      "first_call_ns": 1971945332,
       "cached_ns_per_call": [
-        304704.05,
-        300645.23,
-        294980.69,
-        294986.87,
-        310189.11,
-        308676.34,
-        298558.76
+        489219.69,
+        480033.06,
+        490617.73,
+        477129.46,
+        479095.36,
+        486883.04,
+        490230.44
       ],
-      "cached_median_ns_per_call": 300645.23,
+      "cached_median_ns_per_call": 486883.04,
       "contract_sha256": "9e860995cd851d22cc87477304bb11a7f3c1a348cede95c87d12e440f0c87129",
       "contracts": [
         {
@@ -560,18 +572,18 @@
       "all_repeats_equal": true
     },
     "exponential_euler_events": {
-      "first_call_ns": 7854403,
+      "first_call_ns": 15674282,
       "cached_ns_per_call": [
-        392679.95,
-        394432.23,
-        390369.86,
-        390603.76,
-        385334.91,
-        387165.66,
-        421662.61
+        646509.81,
+        632826.34,
+        627482.06,
+        632024.18,
+        627410.82,
+        631177.85,
+        626800.97
       ],
-      "cached_median_ns_per_call": 390603.76,
-      "contract_sha256": "29f5d7c2da288f3b0ce00ddf60d6cf6320893b512491d1c5e5f48f96c851e1ec",
+      "cached_median_ns_per_call": 631177.85,
+      "contract_sha256": "4f14282fbb2e1aca132316c0ee881b29599e2bfaf2fc3ca701a0cbbd03ae9637",
       "contracts": [
         {
           "accuracy": {
@@ -674,11 +686,11 @@
             "domain_cardinality": 256,
             "excluded_domain_codes": 0,
             "exhaustive": true,
-            "max_error": 0.030687216576370635,
+            "max_error": 0.030687216576370524,
             "max_error_at_inputs": [
               -2.0625
             ],
-            "max_error_lsb": 0.49099546522193016,
+            "max_error_lsb": 0.4909954652219284,
             "reference": "Python model function, clipped to the signed word",
             "scope": "Cartesian interval hull; holes and operand correlations are not inferred",
             "valid_code_intervals": [

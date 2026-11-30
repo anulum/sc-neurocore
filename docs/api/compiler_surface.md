@@ -22,7 +22,7 @@ can change without a deprecation window.
 
 | Module | Status | Decision |
 | --- | --- | --- |
-| `_ir_equivalence_models` | internal build tool | Symbolic references of the bit-exact Python LFSR encoder, signed fixed-point LIF and Q8.8 DCLS transitions for the bounded IR equivalence reference. |
+| `_ir_equivalence_models` | internal build tool | Symbolic references for the bit-exact LFSR encoder, signed fixed-point LIF and Q8.8 DCLS transitions, plus the Python Q8.16 aggregate for fixed feature and adjacency matrices. |
 | `_ir_equivalence_reference` | internal build tool | Builds the independent reference of a verified canonical IR graph and its declared ports for the bounded IR equivalence proof. |
 | `_sby_runner` | internal build tool | Shared SymbiYosys task runner behind the equivalence and property proof runners. |
 | `_verilog_folded_datapath` | internal build tool | Combinational processing-element emitter reached through the stable Verilog compiler facade. |
