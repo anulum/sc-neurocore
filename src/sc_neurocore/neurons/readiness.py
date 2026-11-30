@@ -96,8 +96,13 @@ FACET_STATUSES: tuple[FacetStatus, ...] = (
 _COMPILER_TREE = "src/sc_neurocore/compiler"
 _COMPILER_FILES = (
     "src/sc_neurocore/neurons/universal_dsl.py",
+    "src/sc_neurocore/neurons/_stochastic_threshold.py",
     "src/sc_neurocore/neurons/equation_builder.py",
+    "src/sc_neurocore/neurons/equation_evaluation.py",
     "src/sc_neurocore/neurons/equation_namespace.py",
+    "src/sc_neurocore/neurons/equation_program.py",
+    "src/sc_neurocore/neurons/equation_random.py",
+    "src/sc_neurocore/neurons/equation_refusals.py",
     "src/sc_neurocore/neurons/equation_safety.py",
     "src/sc_neurocore/neurons/equation_units_runtime.py",
     "src/sc_neurocore/neurons/expression_derivative.py",

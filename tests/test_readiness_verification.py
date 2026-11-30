@@ -244,6 +244,33 @@ def test_one_changed_subject_invalidates_only_its_descendants(
     assert verify_receipt(receipt, class_name=receipt.class_name, repo_root=repo)[0] == "stale"
 
 
+@pytest.mark.parametrize(
+    "runtime_file",
+    (
+        "_stochastic_threshold.py",
+        "equation_evaluation.py",
+        "equation_program.py",
+        "equation_random.py",
+        "equation_refusals.py",
+    ),
+)
+def test_generated_rtl_receipt_stales_after_equation_runtime_edit(
+    copied_receipt: tuple[Path, FacetReceipt],
+    runtime_file: str,
+) -> None:
+    """Editing a real equation runtime input withdraws the co-simulation evidence."""
+    repo, receipt = copied_receipt
+    relative = f"src/sc_neurocore/neurons/{runtime_file}"
+    committed = Path(__file__).resolve().parents[1] / relative
+    (repo / relative).write_bytes(committed.read_bytes() + b"\n# Changed runtime input.\n")
+
+    assert verify_receipt(receipt, class_name=receipt.class_name, repo_root=repo) == (
+        "stale",
+        (f"compiler:{relative}",),
+        (),
+    )
+
+
 def test_current_manifest_rejects_omitted_inputs(
     copied_receipt: tuple[Path, FacetReceipt],
 ) -> None:
