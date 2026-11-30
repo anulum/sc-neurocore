@@ -156,6 +156,10 @@ estimate with its stream length and seed; no error bound is established for LFSR
 streams yet) or `NONE` (inline logic or wiring). The same summary is available from
 Python through `sc_neurocore.compiler.guarantee_summary.summarize_graph`.
 
+Ordinary compilation leaves proof transforms off. Its JSON summary records an
+empty `proof_transforms` list beside the SHA-256 of the emitted SystemVerilog.
+The text summary reports that no proof transforms were applied.
+
 To prove the graph outputs through a bounded sequence of input frames, add
 `--equivalence-depth` and put SymbiYosys, Yosys and `yosys-abc` on `PATH`.
 

@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5358
+expected_file_count = 5359
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -21471,3 +21471,7 @@ rationale = "Runs the Zenith hybrid example through its script and main entry po
 [[file]]
 path = "tests/test_studio_workspace_security.py"
 rationale = "Studio workspace path confinement, recovery-token validation, bounded lock eviction and owner-or-admin project access control."
+
+[[file]]
+path = "tests/test_compiler_proof_transforms.py"
+rationale = "Check typed proof transforms, byte-exact replay and rejection of altered provenance through the compiler guarantee surfaces."

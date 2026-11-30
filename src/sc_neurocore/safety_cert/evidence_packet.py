@@ -70,9 +70,10 @@ from sc_neurocore.safety_cert.dense_cosim import (
 )
 from sc_neurocore.compiler.guarantee_summary import (
     render_guarantee_text,
-    summarize_graph,
+    summarize_ir_text,
     verilog_value,
 )
+from sc_neurocore.compiler.proof_transforms import RtlArtifact
 from sc_neurocore.hdl.resources import baseline_primitive_text
 from sc_neurocore.safety_cert.evidence import EvidenceBag, EvidenceItem
 from sc_neurocore.safety_cert.evidence_toolchain import (
@@ -483,7 +484,8 @@ def export_evidence_packet(
     design = parse_dense_design(graph.to_text())
     if out_dir.exists() and (not out_dir.is_dir() or any(out_dir.iterdir())):
         raise ValueError(f"{out_dir} exists and is not an empty directory")
-    verilog = graph.emit_sv()
+    artifact = RtlArtifact.emit(graph)
+    verilog = artifact.verilog
     result = cosimulate(design, verilog, cycles=cycles)
     repository = checkout_root(Path(__file__)) if repository is None else repository.resolve()
     # Read before any member exists, so a packet written inside the checkout does not
@@ -491,8 +493,8 @@ def export_evidence_packet(
     identity = source_identity(repository)
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "design.sc").write_text(graph_text, encoding="utf-8")
-    (out_dir / "design.sv").write_text(verilog, encoding="utf-8")
-    summary = summarize_graph(graph)
+    (out_dir / "design.sv").write_bytes(verilog.encode("utf-8"))
+    summary = summarize_ir_text(artifact.name, artifact.ir_text, artifact)
     _write_json(out_dir / "design.guarantees.json", summary)
     (out_dir / "design.guarantees.txt").write_text(render_guarantee_text(summary), encoding="utf-8")
     _write_json(out_dir / "parameters.json", design.to_parameters())

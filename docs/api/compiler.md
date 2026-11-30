@@ -278,6 +278,24 @@ does not instantiate, when a formal entry no longer matches its committed job,
 harness parameters or module defaults, and, where SymbiYosys and its solvers are installed, when a named job does not
 pass.
 
+The JSON field `proof_transforms` records applications in order. It is empty
+for ordinary compiler output and `null` when the summary receives raw RTL
+without provenance. Each application names the transform and records the
+SHA-256 of its input and output RTL. The final output digest matches
+`sv_sha256` in the same summary. The summary replays each tracked transform
+with its recorded parameters, starting from ordinary compiler output for that
+graph, and checks the resulting RTL byte for byte. Library-module guarantees still
+describe the library jobs and their assumptions.
+
+To record a proof-only transformation in Python, capture the ordinary output
+with `RtlArtifact.emit(graph)` from `sc_neurocore.compiler`.
+Call `artifact.with_proof_transform(kind, taps=...)` for state taps or
+`artifact.with_proof_transform(kind, signals=...)` for free inputs. Write the
+returned artifact's `verilog` as UTF-8 and pass the artifact to
+`write_guarantee_summary(graph, path, verilog=artifact)`. The writer checks
+that the saved RTL and graph match the artifact. Its transform entries are
+`ProofTransformApplication` records from the same compiler API.
+
 The Dense matrix job proves the run window, row-major bitstream sampling,
 signed current mapping and Q8 membrane and spike transitions by k-induction.
 It covers the emitted three-input, seven-neuron instance with 16-bit state
@@ -341,7 +359,9 @@ inside the checkout does not mark it dirty.
 `verify_evidence_packet(DIR)` re-reads and re-hashes every member and refuses a
 missing member, an extra file, a directory that holds no member, an entry that
 is not a regular file (such as a FIFO, which is never opened), an altered
-member, a symbolic link and a manifest whose digest does not match its list. The Python API is
+member, a symbolic link and a manifest whose digest does not match its list.
+Verification covers packet membership and byte integrity. The export records
+its proof transform history in the guarantee summary. The Python API is
 `sc_neurocore.safety_cert.evidence_packet` (`export_evidence_packet`,
 `verify_evidence_packet`) and `sc_neurocore.safety_cert.dense_cosim`
 (`parse_dense_design`, `reference_trace`, `run_rtl`, `cosimulate`). The

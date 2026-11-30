@@ -14,6 +14,7 @@ import argparse
 from pathlib import Path
 
 from sc_neurocore.compiler.guarantee_summary import write_guarantee_summary
+from sc_neurocore.compiler.proof_transforms import RtlArtifact
 
 
 def add_compile_ir_command(
@@ -82,7 +83,7 @@ def run_compile_ir(args: argparse.Namespace) -> int:
         for problem in problems:
             print(f"  {problem}")
         return 1
-    verilog = graph.emit_sv()
+    artifact = RtlArtifact.emit(graph)
     proof = None
     if args.equivalence_depth is not None:
         from sc_neurocore.compiler.ir_equivalence import (
@@ -97,8 +98,8 @@ def run_compile_ir(args: argparse.Namespace) -> int:
         try:
             proof = check_graph_equivalence(
                 graph.name,
-                graph.to_text(),
-                verilog,
+                artifact.ir_text,
+                artifact.verilog,
                 depth=args.equivalence_depth,
                 timeout_s=timeout,
             )
@@ -111,9 +112,9 @@ def run_compile_ir(args: argparse.Namespace) -> int:
     output = Path(args.output)
     output.mkdir(parents=True, exist_ok=True)
     sv_path = output / f"{graph.name}.sv"
-    sv_path.write_text(verilog, encoding="utf-8")
+    sv_path.write_bytes(artifact.verilog.encode("utf-8"))
     json_path, text_path = write_guarantee_summary(
-        graph, sv_path, verilog=verilog, equivalence=None if proof is None else proof.to_json()
+        graph, sv_path, verilog=artifact, equivalence=None if proof is None else proof.to_json()
     )
     print(f"SystemVerilog:     {sv_path}")
     print(f"Guarantee summary: {json_path}")

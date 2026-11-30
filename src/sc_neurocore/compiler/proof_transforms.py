@@ -18,12 +18,17 @@ pipelines, but none is enabled by default in production compilation.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Literal, TypeAlias
+from hashlib import sha256
+from typing import TYPE_CHECKING, Literal, TypeAlias
 
 from .operator_abstraction import LiftedSignal, abstract_to_free_inputs
 from .whitebox_taps import StateTap, expose_state_taps
+
+if TYPE_CHECKING:
+    from .guarantee_summary import IrGraph
 
 ProofTransformKind: TypeAlias = Literal["whitebox_taps", "operator_abstraction"]
 
@@ -31,7 +36,9 @@ __all__ = [
     "LiftedSignal",
     "PROOF_TRANSFORMS",
     "ProofTransform",
+    "ProofTransformApplication",
     "ProofTransformKind",
+    "RtlArtifact",
     "StateTap",
     "abstract_to_free_inputs",
     "apply_proof_transform",
@@ -65,6 +72,90 @@ class ProofTransform:
     entrypoint: str
     purpose: str
     default_enabled: bool = False
+
+
+@dataclass(frozen=True)
+class ProofTransformApplication:
+    """Record the parameters and byte identities of one reproducible proof transform."""
+
+    kind: ProofTransformKind
+    input_sv_sha256: str
+    output_sv_sha256: str
+    taps: tuple[StateTap, ...] = ()
+    signals: tuple[LiftedSignal, ...] = ()
+
+    def __post_init__(self) -> None:
+        """Validate the registered transform, its digests and its typed parameters."""
+        if not any(transform.kind == self.kind for transform in PROOF_TRANSFORMS):
+            raise ValueError(f"unknown proof transform {self.kind!r}")
+        for digest in (self.input_sv_sha256, self.output_sv_sha256):
+            if not isinstance(digest, str) or re.fullmatch(r"[0-9a-f]{64}", digest) is None:
+                raise ValueError("proof transform hashes must be lowercase hexadecimal SHA-256")
+        if self.kind == "whitebox_taps":
+            if (
+                not self.taps
+                or self.signals
+                or not all(isinstance(tap, StateTap) for tap in self.taps)
+            ):
+                raise ValueError("whitebox_taps history requires only state taps")
+        elif (
+            not self.signals
+            or self.taps
+            or not all(isinstance(signal, LiftedSignal) for signal in self.signals)
+        ):
+            raise ValueError("operator_abstraction history requires only lifted signals")
+
+
+@dataclass(frozen=True)
+class RtlArtifact:
+    """Keep emitted SystemVerilog with its graph and ordered proof transform records."""
+
+    name: str
+    ir_text: str
+    verilog: str
+    proof_transforms: tuple[ProofTransformApplication, ...]
+
+    @classmethod
+    def emit(cls, graph: IrGraph) -> RtlArtifact:
+        """Capture the ordinary emitter output for a built or parsed IR graph."""
+        return cls(graph.name, graph.to_text(), graph.emit_sv(), ())
+
+    def with_proof_transform(
+        self,
+        kind: ProofTransformKind,
+        *,
+        taps: Sequence[StateTap] | None = None,
+        signals: Sequence[LiftedSignal] | None = None,
+    ) -> RtlArtifact:
+        """Apply the selected transform and record its input and output byte identities.
+
+        Parameters
+        ----------
+        kind : ProofTransformKind
+            Registered transform to apply to this artifact's top level.
+        taps : sequence of StateTap, optional
+            Requested state taps for the white-box transform.
+        signals : sequence of LiftedSignal, optional
+            Requested free inputs for the operator abstraction transform.
+
+        Returns
+        -------
+        RtlArtifact
+            Transformed RTL with this application appended to the proof record.
+        """
+        recorded_taps = None if taps is None else tuple(taps)
+        recorded_signals = None if signals is None else tuple(signals)
+        verilog = apply_proof_transform(
+            kind, self.verilog, top=self.name, taps=recorded_taps, signals=recorded_signals
+        )
+        application = ProofTransformApplication(
+            kind,
+            sha256(self.verilog.encode("utf-8")).hexdigest(),
+            sha256(verilog.encode("utf-8")).hexdigest(),
+            taps=recorded_taps or (),
+            signals=recorded_signals or (),
+        )
+        return RtlArtifact(self.name, self.ir_text, verilog, (*self.proof_transforms, application))
 
 
 PROOF_TRANSFORMS: tuple[ProofTransform, ...] = (

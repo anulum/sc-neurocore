@@ -528,7 +528,7 @@ def test_the_written_summary_matches_the_graph(tmp_path: Path) -> None:
     """The JSON beside the top level is the summary; the text names every operation."""
     graph = _graph("encoder")
     sv_path = tmp_path / "encoder.sv"
-    sv_path.write_text(graph.emit_sv(), encoding="utf-8")
+    sv_path.write_bytes(graph.emit_sv().encode("utf-8"))
     json_path, text_path = write_guarantee_summary(graph, sv_path)
     assert json_path.name == "encoder.guarantees.json"
     assert text_path.name == "encoder.guarantees.txt"

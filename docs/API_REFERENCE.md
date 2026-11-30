@@ -12162,20 +12162,24 @@ name : str
     Graph name, which is also the emitted module name.
 text : str
     The graph's IR text, as ``ScGraph.to_text`` writes it.
-verilog : str
-    The SystemVerilog emitted for that graph, whose instances give the parameters.
+verilog : str or RtlArtifact
+    The top level whose instances give the parameters. Raw text has unknown
+    proof transform history. An artifact supplies its recorded applications.
 
 Returns
 -------
 dict
     The summary: schema, graph name, SHA-256 of the IR text and of the top level,
-    one entry per operation in graph order, and the number of entries per class.
+    the proof transform history, one entry per operation in graph order, and
+    the number of entries per class.
 
 Raises
 ------
 ValueError
     An operation keyword has no classification, or an operation's module has no
-    matching instance in the top level.
+    matching instance in the top level, or the artifact does not match the graph
+    or its recorded transform hashes. A tracked artifact is checked against
+    ordinary emission from the supplied IR.
 
 ### Function `summarize_graph(graph)`
 Classify every operation of an engine IR graph.
@@ -12213,8 +12217,9 @@ graph : IrGraph
     The graph whose emitted SystemVerilog is at ``sv_path``.
 sv_path : Path
     Path of the emitted ``.sv`` file.
-verilog : str or None
-    Exact already-emitted top level, if available.
+verilog : str, RtlArtifact or None
+    Already-emitted RTL, with its proof transform history when available.
+    With no argument the graph is emitted through the ordinary compiler.
 equivalence : mapping or None
     Result of an explicitly requested graph-level equivalence check.
 
@@ -12222,6 +12227,13 @@ Returns
 -------
 tuple of Path
     The JSON and text files, ``<stem>.guarantees.json`` and ``<stem>.guarantees.txt``.
+
+Raises
+------
+ValueError
+    A tracked RTL artifact does not match the graph or the file being described.
+FileNotFoundError
+    The RTL file for tracked or ordinary emission has yet to be written.
 
 ---
 
@@ -17092,6 +17104,20 @@ default_enabled : bool
     Whether ordinary compiler emission enables the transform by default.
     Proof transforms remain opt-in, so current registry entries are false.
 
+
+### Class `ProofTransformApplication`
+Record the parameters and byte identities of one reproducible proof transform.
+
+- **__post_init__**()
+  - Validate the registered transform, its digests and its typed parameters.
+
+### Class `RtlArtifact`
+Keep emitted SystemVerilog with its graph and ordered proof transform records.
+
+- **emit**(graph)
+  - Capture the ordinary emitter output for a built or parsed IR graph.
+- **with_proof_transform**(kind, \*, taps, signals)
+  - Apply the selected transform and record its input and output byte identities.
 
 ### Function `list_proof_transforms()`
 Return the formal-proof transforms available to opt-in proof pipelines.

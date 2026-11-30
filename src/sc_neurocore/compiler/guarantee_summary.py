@@ -53,6 +53,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
+from .proof_transforms import RtlArtifact, apply_proof_transform
+
 __all__ = [
     "GUARANTEE_CLASSES",
     "LIBRARY_MODULES",
@@ -480,7 +482,7 @@ def _module_guarantee(module: LibraryModule, instance: Mapping[str, str]) -> dic
     return entry
 
 
-def summarize_ir_text(name: str, text: str, verilog: str) -> dict[str, Any]:
+def summarize_ir_text(name: str, text: str, verilog: str | RtlArtifact) -> dict[str, Any]:
     """Classify every operation of a graph from its IR text and emitted top level.
 
     Parameters
@@ -489,23 +491,76 @@ def summarize_ir_text(name: str, text: str, verilog: str) -> dict[str, Any]:
         Graph name, which is also the emitted module name.
     text : str
         The graph's IR text, as ``ScGraph.to_text`` writes it.
-    verilog : str
-        The SystemVerilog emitted for that graph, whose instances give the parameters.
+    verilog : str or RtlArtifact
+        The top level whose instances give the parameters. Raw text has unknown
+        proof transform history. An artifact supplies its recorded applications.
 
     Returns
     -------
     dict
         The summary: schema, graph name, SHA-256 of the IR text and of the top level,
-        one entry per operation in graph order, and the number of entries per class.
+        the proof transform history, one entry per operation in graph order, and
+        the number of entries per class.
 
     Raises
     ------
     ValueError
         An operation keyword has no classification, or an operation's module has no
-        matching instance in the top level.
+        matching instance in the top level, or the artifact does not match the graph
+        or its recorded transform hashes. A tracked artifact is checked against
+        ordinary emission from the supplied IR.
     """
+    ordinary = ""
+    if isinstance(verilog, RtlArtifact):
+        from sc_neurocore_engine import parse_ir
+
+        ordinary = parse_ir(text).emit_sv()
+    return _summarize_ir_text(name, text, verilog, ordinary)
+
+
+def _summarize_ir_text(
+    name: str, text: str, verilog: str | RtlArtifact, ordinary_verilog: str
+) -> dict[str, Any]:
+    """Classify the graph and replay tracked history from its ordinary RTL emission."""
+    rtl = verilog.verilog if isinstance(verilog, RtlArtifact) else verilog
+    sv_sha256 = hashlib.sha256(rtl.encode("utf-8")).hexdigest()
+    proof_transforms = None
+    if isinstance(verilog, RtlArtifact):
+        if (verilog.name, verilog.ir_text) != (name, text):
+            raise ValueError("RTL artifact belongs to a different graph")
+        applications = verilog.proof_transforms
+        ordinary_digest = hashlib.sha256(ordinary_verilog.encode("utf-8")).hexdigest()
+        initial_digest = applications[0].input_sv_sha256 if applications else sv_sha256
+        if initial_digest != ordinary_digest:
+            raise ValueError("proof transform history does not start at ordinary compiler output")
+        replayed = ordinary_verilog
+        previous_digest = ordinary_digest
+        proof_transforms = []
+        for application in applications:
+            if application.input_sv_sha256 != previous_digest:
+                raise ValueError("proof transform hashes do not match the RTL artifact")
+            replayed = apply_proof_transform(
+                application.kind,
+                replayed,
+                top=name,
+                taps=application.taps or None,
+                signals=application.signals or None,
+            )
+            previous_digest = hashlib.sha256(replayed.encode("utf-8")).hexdigest()
+            if previous_digest != application.output_sv_sha256:
+                raise ValueError("proof transform does not reproduce its recorded output")
+            proof_transforms.append(
+                {
+                    "kind": application.kind,
+                    "input_sv_sha256": application.input_sv_sha256,
+                    "output_sv_sha256": application.output_sv_sha256,
+                }
+            )
+        if replayed != rtl:
+            raise ValueError("proof transform hashes do not match the RTL artifact")
+
     instances: dict[str, list[dict[str, str]]] = {}
-    for module, parameters in parse_instances(verilog):
+    for module, parameters in parse_instances(rtl):
         instances.setdefault(module, []).append(parameters)
     operations: list[dict[str, Any]] = []
     streams: dict[str, int] = {}
@@ -555,7 +610,8 @@ def summarize_ir_text(name: str, text: str, verilog: str) -> dict[str, Any]:
         "schema": SCHEMA,
         "graph": name,
         "ir_sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(),
-        "sv_sha256": hashlib.sha256(verilog.encode("utf-8")).hexdigest(),
+        "sv_sha256": sv_sha256,
+        "proof_transforms": proof_transforms,
         "operations": operations,
         "classes": counts,
     }
@@ -575,7 +631,8 @@ def summarize_graph(graph: IrGraph) -> dict[str, Any]:
         The summary of :func:`summarize_ir_text` for the graph's IR text and its
         emitted top level.
     """
-    return summarize_ir_text(graph.name, graph.to_text(), graph.emit_sv())
+    artifact = RtlArtifact.emit(graph)
+    return _summarize_ir_text(artifact.name, artifact.ir_text, artifact, artifact.verilog)
 
 
 def _parameters(values: Mapping[str, str]) -> str:
@@ -631,6 +688,12 @@ def render_guarantee_text(summary: Mapping[str, Any]) -> str:
         Header, one line per operation and the class counts.
     """
     lines = [f"Guarantee summary of {summary['graph']} ({summary['schema']})"]
+    applications = summary.get("proof_transforms")
+    if applications is None:
+        lines.append("Proof transforms: unknown")
+    else:
+        names = ", ".join(application["kind"] for application in applications)
+        lines.append(f"Proof transforms: {names or 'none'}")
     for entry in summary["operations"]:
         label = entry["id"] or "-"
         phrases = "; ".join(_describe(guarantee) for guarantee in entry["guarantees"])
@@ -652,7 +715,7 @@ def write_guarantee_summary(
     graph: IrGraph,
     sv_path: Path,
     *,
-    verilog: str | None = None,
+    verilog: str | RtlArtifact | None = None,
     equivalence: Mapping[str, object] | None = None,
 ) -> tuple[Path, Path]:
     """Write the summary of a graph next to its emitted top level.
@@ -663,8 +726,9 @@ def write_guarantee_summary(
         The graph whose emitted SystemVerilog is at ``sv_path``.
     sv_path : Path
         Path of the emitted ``.sv`` file.
-    verilog : str or None
-        Exact already-emitted top level, if available.
+    verilog : str, RtlArtifact or None
+        Already-emitted RTL, with its proof transform history when available.
+        With no argument the graph is emitted through the ordinary compiler.
     equivalence : mapping or None
         Result of an explicitly requested graph-level equivalence check.
 
@@ -672,11 +736,23 @@ def write_guarantee_summary(
     -------
     tuple of Path
         The JSON and text files, ``<stem>.guarantees.json`` and ``<stem>.guarantees.txt``.
+
+    Raises
+    ------
+    ValueError
+        A tracked RTL artifact does not match the graph or the file being described.
+    FileNotFoundError
+        The RTL file for tracked or ordinary emission has yet to be written.
     """
+    ordinary = ""
     if verilog is None:
-        summary = summarize_graph(graph)
-    else:
-        summary = summarize_ir_text(graph.name, graph.to_text(), verilog)
+        verilog = RtlArtifact.emit(graph)
+        ordinary = verilog.verilog
+    elif isinstance(verilog, RtlArtifact):
+        ordinary = graph.emit_sv()
+    if isinstance(verilog, RtlArtifact) and sv_path.read_bytes() != verilog.verilog.encode("utf-8"):
+        raise ValueError("RTL artifact does not match the SystemVerilog file")
+    summary = _summarize_ir_text(graph.name, graph.to_text(), verilog, ordinary)
     if equivalence is not None:
         summary["graph_equivalence"] = dict(equivalence)
     json_path = sv_path.with_name(f"{sv_path.stem}.guarantees.json")
