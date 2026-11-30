@@ -40,8 +40,8 @@ def add_evidence_packet_command(
         "export",
         help="Write the evidence packet of one IR graph",
         description=(
-            "Accepts one dense layer or a graph of encoders, refractory LIF steps and "
-            "DCLS delay layers admitted by the bounded equivalence reference."
+            "Accepts one dense layer or an IR graph admitted by the independent "
+            "bounded equivalence reference."
         ),
     )
     export.add_argument("graph", help="IR text file (sc.graph)")

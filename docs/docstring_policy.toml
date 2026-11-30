@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5365
+expected_file_count = 5366
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -7647,6 +7647,9 @@ rationale = "Check concrete Kuramoto and attention outputs through the public ev
 [[file]]
 path = "tests/test_stream_evidence_packet.py"
 rationale = "Check packed bitwidths, completed temporal windows, counting and decoding through the evidence CLI and bounded miter."
+[[file]]
+path = "tests/test_arithmetic_evidence_packet.py"
+rationale = "Check signed and wide raw arithmetic through the public evidence CLI, Icarus and the bounded miter."
 [[file]]
 path = "src/sc_neurocore/studio/hardware_path.py"
 rationale = "Take one catalogue model through its capability gate, RTL, bit-exact co-simulation, guarantee summary and synthesis, refusing by name at each stage; the guarantee names it re-exports are the classification module's own objects."

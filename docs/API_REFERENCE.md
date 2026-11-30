@@ -9330,6 +9330,12 @@ Each query row uses the packed score, max subtraction, clipped exponential
 table and signed normalization of the hardware datapath. Accumulate one
 weighted value for each output column before narrowing to Q8.16.
 
+### Function `scalar_word(name, source, signed, kind, coefficient)`
+Emit an independent raw-word coefficient operation or full-width division.
+
+### Function `lane_reduction(name, source, width, count, signed, maximum)`
+Reduce packed lanes in their declared signedness before narrowing the output.
+
 ### Function `population(name, source, width, window, *, decode)`
 Model packed population or a reset-anchored capture of one temporal window.
 

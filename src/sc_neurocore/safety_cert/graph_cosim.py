@@ -95,7 +95,10 @@ class GraphCosimulation:
                     "format": _layout_record(node.result.layout),
                     "constant_words": list(node.result.words),
                     "seed": node.seed,
-                    "parameters": dict(node.parameters),
+                    "parameters": {
+                        **dict(node.parameters),
+                        **({"mode": node.reduce_mode} if node.reduce_mode is not None else {}),
+                    },
                     "delay_offsets": list(node.offsets),
                 }
                 for node in self.graph.operations

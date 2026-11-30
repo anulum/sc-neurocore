@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5673
+    "test_files": 5674
   },
   "documentation": {
     "public_pages": [
@@ -3966,6 +3966,7 @@
       "tests/test_arcane_zenith/test_arcane_zenith_step_from_bio_rates.py",
       "tests/test_arcane_zenith/test_arcane_zenith_step_from_genome.py",
       "tests/test_arcane_zenith/test_arcane_zenith_symbolic_reasoning_log.py",
+      "tests/test_arithmetic_evidence_packet.py",
       "tests/test_asic_flow/__init__.py",
       "tests/test_asic_flow/test_architecture.py",
       "tests/test_asic_flow/test_asic_flow_package_api.py",

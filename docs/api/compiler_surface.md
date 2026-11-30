@@ -22,7 +22,7 @@ can change without a deprecation window.
 
 | Module | Status | Decision |
 | --- | --- | --- |
-| `_ir_equivalence_models` | internal build tool | Symbolic references for the bit-exact LFSR encoder, signed fixed-point LIF and Q8.8 DCLS transitions, plus the Q8.16 references for graph aggregation, Kuramoto phase updates and softmax attention with constant operands. |
+| `_ir_equivalence_models` | internal build tool | Symbolic references for the bit-exact LFSR encoder, signed fixed-point LIF and Q8.8 DCLS transitions, plus the Q8.16 references for graph aggregation, Kuramoto phase updates and softmax attention with constant operands, and references for packed, temporal and arithmetic operations. |
 | `_ir_equivalence_reference` | internal build tool | Builds the independent reference of a verified canonical IR graph and its declared ports for the bounded IR equivalence proof. |
 | `_sby_runner` | internal build tool | Shared SymbiYosys task runner behind the equivalence and property proof runners. |
 | `_verilog_folded_datapath` | internal build tool | Combinational processing-element emitter reached through the stable Verilog compiler facade. |

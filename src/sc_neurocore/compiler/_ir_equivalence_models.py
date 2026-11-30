@@ -179,6 +179,49 @@ from sc_neurocore.neurons.fixed_point_lif import FixedPointLFSR
 from sc_neurocore.scpn.dcls_tent_kernel import dcls_max_forward_q88
 
 
+def scalar_word(name: str, source: str, signed: bool, kind: str, coefficient: int) -> str:
+    """Emit an independent raw-word coefficient operation or full-width division."""
+    if kind == "div_const":
+        return f"wire [63:0] {name} = $unsigned({source}) / 64'd{coefficient};"
+    lane = f"$signed({source})" if signed else f"$signed({{1'b0, {source}}})"
+    scale = kind == "scale"
+    width = 128 if scale else 64
+    literal = _signed_literal(coefficient, width)
+    if scale:
+        return (
+            f"wire signed [127:0] {name}_product = {lane} * {literal};\n"
+            f"wire [63:0] {name} = {name}_product >>> 8;"
+        )
+    return f"wire signed [63:0] {name} = {lane} + {literal};"
+
+
+def lane_reduction(
+    name: str, source: str, width: int, count: int, signed: bool, maximum: bool
+) -> str:
+    """Reduce packed lanes in their declared signedness before narrowing the output."""
+    width_acc = max(64, width) if maximum else 64
+    sign = "signed " if signed else ""
+    cast = "$signed" if signed else "$unsigned"
+    packed, accumulator, index = f"{name}_packed", f"{name}_acc", f"{name}_index"
+    first = f"{cast}({packed}[0 +: {width}])"
+    word = f"{cast}({packed}[{index}*{width} +: {width}])"
+    update = (
+        f"if ({word} > {accumulator}) {accumulator} = {word};"
+        if maximum
+        else f"{accumulator} = {accumulator} + {word};"
+    )
+    return (
+        f"wire [{width * count - 1}:0] {packed} = {source};\n"
+        f"reg {sign}[{width_acc - 1}:0] {accumulator};\n"
+        f"integer {index};\n"
+        f"always @* begin\n"
+        f"    {accumulator} = {first};\n"
+        f"    for ({index} = 1; {index} < {count}; {index} = {index} + 1)\n"
+        f"        {update}\n"
+        f"end\nwire [63:0] {name} = {accumulator};"
+    )
+
+
 def population(name: str, source: str, width: int, window: int | None, *, decode: bool) -> str:
     """Model packed population or a reset-anchored capture of one temporal window.
 

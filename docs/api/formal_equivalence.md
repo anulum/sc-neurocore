@@ -71,8 +71,8 @@ asserts every output, including the zero-extended spike word at a LIF graph
 port. Library classifications still apply to individual operations and the
 optional `graph_equivalence` result applies to the whole output interface.
 The graph checker flattens the miter and uses ABC's bounded model checker.
-For combinational output paths containing a constant-operand Q8.16 kernel
-or packed bit observations, it uses Yices through `smtbmc`.
+For combinational output paths containing a constant-operand Q8.16 kernel,
+packed bit observations or arithmetic, it uses Yices through `smtbmc`.
 The solver deadline defaults to 300 seconds to bound how long a caller waits
 when the graph or checked horizon makes the proof expensive.
 
@@ -98,6 +98,12 @@ temporal operands. On temporal paths the proof depth accounts for the
 window and any upstream registration. The assertions check raw hardware
 results and window timing. The probabilistic entries describe the separate
 stochastic-estimation boundary.
+
+For `sc.scale`, `sc.offset`, `sc.div_const` and `sc.reduce`, the symbolic
+reference checks the 64-bit result words. It uses the declared input
+signedness for scale, offset and packed reductions. Constant division treats
+the full input word as unsigned. Lane comparisons precede the narrowing of
+a maximum to the output width.
 
 The requested depth includes two leading reset clocks. The check rejects a
 depth that cannot observe the longest declared path, including registered

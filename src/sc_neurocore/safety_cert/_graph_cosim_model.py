@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from random import Random
 
 from sc_neurocore.compiler._ir_equivalence_reference import (
+    ARITHMETIC_OPERATIONS,
     BITWISE_OPERATIONS,
     CONSTANT_KERNELS,
     COUNT_OPERATIONS,
@@ -147,10 +148,33 @@ def _graph_values(
             raw = lhs & rhs if node.kind == "and" else lhs ^ rhs
         elif node.kind in COUNT_OPERATIONS:
             raw = _observation_output(node, state, values)
+        elif node.kind in ARITHMETIC_OPERATIONS:
+            raw = _arithmetic_output(node, values)
         else:
             raw = state.signal
         values[result.signal] = raw & _mask(result.layout.bits)
     return values
+
+
+def _arithmetic_output(node: Operation, values: dict[str, int]) -> int:
+    """Compute raw arithmetic with full input precision and the declared lane signs."""
+    (operand,) = node.operands
+    layout = operand.layout
+    raw = values[operand.signal]
+    parameters = dict(node.parameters)
+    if node.kind == "div_const":
+        return raw // parameters["divisor"]
+    if node.kind == "reduce":
+        lanes = [
+            (raw >> (index * layout.width)) & _mask(layout.width) for index in range(layout.count)
+        ]
+        if layout.signed:
+            lanes = [_signed(word, layout.width) for word in lanes]
+        return max(lanes) if node.reduce_mode == "max" else sum(lanes)
+    value = _signed(raw, layout.width) if layout.signed else raw
+    if node.kind == "scale":
+        return (value * parameters["factor_q88"]) >> 8
+    return value + parameters["offset_q88"]
 
 
 def _observation_output(node: Operation, state: State, values: dict[str, int]) -> int:

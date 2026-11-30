@@ -340,8 +340,8 @@ period. Spikes, every membrane word and the run controller's `running` and
 `run_done` are compared after each edge.
 
 For graphs containing admitted encoders, refractory LIF, DCLS, bit
-observations or Q8.16 kernels with constant operands, the Python reference
-evaluates each operation from its declared operands. The testbench compares
+observations, arithmetic or Q8.16 kernels with constant operands, the Python
+reference evaluates each operation from its declared operands. The testbench compares
 every visible output word after each rising edge, including the first two
 reset cycles. `parameters.json` defines the port order used by the trace arrays.
 A recorded stimulus seed makes the sampled inputs repeatable. The default
@@ -355,6 +355,14 @@ bits. Temporal observations sample before the rising edge and hold the last
 completed window's result until the next window completes. Reset clears the
 partial and committed counts. Decode scales the count to Q8.8 and truncates
 by the total number of observations in the window.
+
+Arithmetic packets cover `sc.scale`, `sc.offset`, `sc.div_const` and `sc.reduce`.
+Coefficients are encoded in Q8.8 with truncation toward zero. Scale uses an
+arithmetic right shift to drop eight fractional bits, and offset adds the
+encoded coefficient to the input word. Constant division uses the full unsigned
+input word. Packed reductions interpret each lane's declared signedness. The
+maximum compares full-width lanes, and the sum adds all lanes. The packet
+compares the low 64 bits of each result and records the operand layouts.
 
 The boundary statement says what the packet establishes: the exact artefacts,
 bit-exact agreement of the emitted top level with the reference over the

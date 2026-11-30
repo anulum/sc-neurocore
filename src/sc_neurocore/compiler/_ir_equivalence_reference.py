@@ -31,10 +31,14 @@ CONSTANT_KERNELS = frozenset({"graph_forward", "kuramoto_step", "softmax_attenti
 BITWISE_OPERATIONS = frozenset({"and", "xor"})
 COUNT_OPERATIONS = frozenset({"popcount", "decode"})
 BIT_OBSERVATION_OPERATIONS = BITWISE_OPERATIONS | COUNT_OPERATIONS
+ARITHMETIC_OPERATIONS = frozenset({"scale", "offset", "reduce", "div_const"})
 _REFERENCE_OPERATIONS = (
     STRUCTURAL_OPERATIONS
     | MODEL_OPERATIONS
-    | {f"sc.{kind}" for kind in CONSTANT_KERNELS | BIT_OBSERVATION_OPERATIONS}
+    | {
+        f"sc.{kind}"
+        for kind in CONSTANT_KERNELS | BIT_OBSERVATION_OPERATIONS | ARITHMETIC_OPERATIONS
+    }
 )
 RESET_CYCLES = 2
 
@@ -48,6 +52,7 @@ class Layout:
     count: int = 1
     vector: bool = False
     window: int | None = None
+    signed: bool = False
 
     @property
     def bits(self) -> int:
@@ -78,6 +83,7 @@ class Operation:
     seed: int | None = None
     parameters: tuple[tuple[str, int], ...] = ()
     offsets: tuple[int, ...] = ()
+    reduce_mode: str | None = None
 
 
 @dataclass(frozen=True)
@@ -106,13 +112,13 @@ def _layout(text: str) -> Layout:
     if stream:
         return Layout(1, window=int(stream[1]))
     if text == "rate":
-        return Layout(16, 8)
+        return Layout(16, 8, signed=True)
     fixed = _FIXED.fullmatch(text)
     if fixed:
-        return Layout(int(fixed[1]), int(fixed[2]))
+        return Layout(int(fixed[1]), int(fixed[2]), signed=True)
     integer = _INTEGER.fullmatch(text)
     if integer:
-        return Layout(int(integer[2]))
+        return Layout(int(integer[2]), signed=integer[1] == "i")
     if text.startswith("vec<") and text.endswith(">"):
         element, arity = text[4:-1].rsplit(",", 1)
         layout = _layout(element)
@@ -122,6 +128,7 @@ def _layout(text: str) -> Layout:
             layout.count * int(arity),
             vector=True,
             window=layout.window,
+            signed=layout.signed,
         )
     raise ValueError(f"unsupported IR equivalence type {text!r}")
 
@@ -197,7 +204,40 @@ def _produce(
         return _graph_forward(signal, value, fields, values)
     if keyword == "kuramoto_step":
         return _kuramoto_step(signal, value, fields, values)
+    if keyword in ARITHMETIC_OPERATIONS:
+        return _arithmetic(keyword, signal, value, fields)
     return _dcls(signal, value, fields, values)
+
+
+def _arithmetic(
+    kind: str, name: str, operand: Value, fields: dict[str, str]
+) -> tuple[Operation, str]:
+    """Bind native arithmetic coefficients, lane formats and 64-bit raw results."""
+    layout = operand.layout
+    if kind == "reduce":
+        mode = fields["mode"]
+        if mode not in {"sum", "max"}:
+            raise ValueError("sc.reduce mode must be sum or max")
+        result = Value(name, Layout(64, signed=layout.signed), operand.delay, computed=True)
+        source = models.lane_reduction(
+            name, operand.signal, layout.width, layout.count, layout.signed, mode == "max"
+        )
+        return Operation(kind, result, (operand,), reduce_mode=mode), source
+    if kind == "div_const":
+        coefficient = int(fields["divisor"])
+        if not 0 < coefficient < 1 << 64:
+            raise ValueError("sc.div_const needs a positive u64 divisor")
+        key = "divisor"
+    else:
+        field = "factor" if kind == "scale" else "offset"
+        raw = float(fields[field]) * 256.0
+        if not -(1 << 63) <= raw < 1 << 63:
+            raise ValueError(f"sc.{kind} coefficient must fit a finite signed Q8.8 word")
+        coefficient = math.trunc(raw)
+        key = f"{field}_q88"
+    result = Value(name, Layout(64, signed=kind != "div_const"), operand.delay, computed=True)
+    source = models.scalar_word(name, operand.signal, layout.signed, kind, coefficient)
+    return Operation(kind, result, (operand,), parameters=((key, coefficient),)), source
 
 
 def _bit_observation(
@@ -216,7 +256,7 @@ def _bit_observation(
     (operand,) = operands
     window = operand.layout.window
     decode = keyword == "decode"
-    output = Layout(16, 8) if decode else Layout(64)
+    output = Layout(16, 8, signed=True) if decode else Layout(64)
     result = Value(name, output, operand.delay + (window or 0), computed=True)
     parameters = (
         ("window_cycles", window or 0),
@@ -230,7 +270,7 @@ def _constant_kernel(
     kind: str, name: str, operands: tuple[Value, ...], words: tuple[int, ...], **parameters: int
 ) -> tuple[Operation, str]:
     """Bind independently computed Q8.16 words to the packed graph result."""
-    layout = Layout(models.Q816_WIDTH, models.Q816_FRACTION, len(words), vector=True)
+    layout = Layout(models.Q816_WIDTH, models.Q816_FRACTION, len(words), vector=True, signed=True)
     result = Value(name, layout, computed=True, words=words)
     return Operation(kind, result, operands, parameters=tuple(parameters.items())), _packed_literal(
         result
@@ -307,7 +347,7 @@ def _dcls(
     else:
         model = models.dcls_symbolic(name, taps, weights.signal, centre.signal, sigma.signal)
     delay = max(impulse.delay + max(offsets), weights.delay, centre.delay, sigma.delay)
-    result = Value(name, Layout(16, 8), delay, computed=True)
+    result = Value(name, Layout(16, 8, signed=True), delay, computed=True)
     return Operation(
         "dcls_layer", result, (impulse, weights, centre, sigma), offsets=offsets
     ), history + model
