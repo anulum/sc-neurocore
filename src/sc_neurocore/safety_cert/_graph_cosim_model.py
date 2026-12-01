@@ -14,6 +14,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from random import Random
 
+from sc_neurocore.compiler._word_equivalence import evaluate_word
 from sc_neurocore.compiler._ir_equivalence_reference import (
     ARITHMETIC_OPERATIONS,
     BITWISE_OPERATIONS,
@@ -102,6 +103,7 @@ def stimulus(reference: Reference, cycles: int) -> tuple[Cycle, ...]:
 def _initial(node: Operation) -> State:
     """Return the reset state with the declared seed, rest and delay geometry."""
     return State(
+        signal=node.operands[0].words[0] if node.kind == "state" else 0,
         rng=node.seed or 0,
         voltage=dict(node.parameters).get("vr", 0),
         history=(0,) * max(node.offsets, default=0),
@@ -150,6 +152,14 @@ def _graph_values(
             raw = _observation_output(node, state, values)
         elif node.kind in ARITHMETIC_OPERATIONS:
             raw = _arithmetic_output(node, values)
+        elif node.word is not None and node.word.opcode != "delay":
+            source = node.operands[0].layout
+            raw = evaluate_word(
+                node.word,
+                tuple(values[value.signal] for value in node.operands),
+                source.width,
+                source.signed,
+            )
         else:
             raw = state.signal
         values[result.signal] = raw & _mask(result.layout.bits)
@@ -207,6 +217,13 @@ def _lif_edge(node: Operation, before: State, values: dict[str, int]) -> State:
 
 def _clock(node: Operation, before: State, values: dict[str, int]) -> State:
     """Advance one register domain from the other domains' pre-edge signals."""
+    if node.kind == "state":
+        _, upcoming, *enables = node.operands
+        if not enables or values[enables[0].signal]:
+            return State(signal=values[upcoming.signal])
+        return before
+    if node.word is not None and node.word.opcode == "delay":
+        return State(signal=values[node.operands[0].signal])
     if node.kind == "encode":
         operand = node.operands[0]
         layout = operand.layout

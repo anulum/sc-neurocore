@@ -166,9 +166,12 @@ def check_graph_equivalence(
     source = with_instanced_primitives(verilog)
     source_digest, reference_digest = _digest(source), _digest(reference.verilog)
     # ABC bmc3 rejects combinational networks.
-    use_smt = reference.delay == 0 and any(
-        node.kind in CONSTANT_KERNELS | BIT_OBSERVATION_OPERATIONS | ARITHMETIC_OPERATIONS
-        for node in reference.operations
+    use_smt = any(node.kind in {"word", "state"} for node in reference.operations) or (
+        reference.delay == 0
+        and any(
+            node.kind in CONSTANT_KERNELS | BIT_OBSERVATION_OPERATIONS | ARITHMETIC_OPERATIONS
+            for node in reference.operations
+        )
     )
     solver = "yices" if use_smt else "yosys-abc"
     engine = "smtbmc yices" if use_smt else "abc bmc3"

@@ -77,3 +77,23 @@ class TestParseModuleInterface:
         widths = {p.name: p.width for p in ports}
         assert widths["a"] == 8  # (2*4) - 1 downto 0 -> 8 bits
         assert widths["b"] == 9  # (1<<3)=8 downto 0 -> 9 bits
+
+    def test_grouped_ports_inherit_direction_width_and_sign(self) -> None:
+        """Read every member of a CIRCT-style declaration with location comments."""
+        source = """module m(input clk, // edge (comment)
+          rst_n, input logic signed [7:0] x, /* source (location) */ y,
+          output [3:0] first, second, output done); endmodule"""
+        assert parse_module_interface(source, "m") == [
+            MiterPort("clk", 1, False, "input"),
+            MiterPort("rst_n", 1, False, "input"),
+            MiterPort("x", 8, True, "input"),
+            MiterPort("y", 8, True, "input"),
+            MiterPort("first", 4, False, "output"),
+            MiterPort("second", 4, False, "output"),
+            MiterPort("done", 1, False, "output"),
+        ]
+
+    def test_unsupported_ansi_port_does_not_disappear(self) -> None:
+        """An unmodelled port rejects the whole interface."""
+        with pytest.raises(ValueError, match="unsupported ANSI port"):
+            parse_module_interface("module m(input a, inout b, output c); endmodule", "m")

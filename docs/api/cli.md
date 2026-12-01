@@ -188,10 +188,11 @@ sc-neurocore evidence-packet verify build/dense_packet
 
 `evidence-packet export` accepts a single Dense layer or graphs accepted by
 bounded IR equivalence. These graphs can include encoders, refractory LIF,
-DCLS, packed and temporal bit operations, arithmetic, and the three Q8.16
-kernels with constant operands. Arithmetic packets record signed layouts,
-encoded coefficients, divisors and reduction modes. A temporal packet records its window size and the number
-of binary observations per count.
+DCLS, packed and temporal bit operations, arithmetic, typed words, register
+transactions and the three Q8.16 kernels with constant operands. Arithmetic
+packets record signed layouts, encoded coefficients, divisors and reduction
+modes. Typed word records include result types and opcode attributes. A
+temporal packet records its window size and the number of observations per count.
 For longer windows, use `--cycles` to reach the minimum reported by the
 exporter. That minimum includes reset and upstream clock latency.
 It refuses an output directory that

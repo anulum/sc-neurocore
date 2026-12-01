@@ -9620,6 +9620,28 @@ random_precision : str, optional
 
 ---
 
+## Module `compiler._word_equivalence`
+
+### Class `WordInstruction`
+Canonical opcode and the explicit result type and literal attributes.
+
+- **parameters**()
+  - Record the opcode and typed attributes consumed by the references.
+
+### Function `parse_instruction(text)`
+Read the opcode, ordered SSA choices and explicit scalar attributes.
+
+### Function `evaluate_word(instruction, words, source_width, signed)`
+Compute one combinational result as an integer before modular narrowing.
+
+### Function `symbolic_word(name, instruction, sources, width, signed)`
+Build a Verilog reference from the physical operand words.
+
+### Function `register_update(name, next_word, width, initial, enable)`
+Commit the reset word or one pre-edge input to a declared register.
+
+---
+
 ## Module `compiler.auto_tune`
 
 ### Function `precision_plan_manifest(assignments)`
@@ -10437,7 +10459,7 @@ direction : str
   - Return a Verilog ``wire`` declaration for this port.
 
 ### Function `parse_module_interface(verilog, top, *, params)`
-Parse the ANSI port interface of a Verilog module.
+Parse the ANSI port interface, including shared declarations.
 
 Parameters
 ----------

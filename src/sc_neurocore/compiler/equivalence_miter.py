@@ -45,6 +45,9 @@ _PORT_RE = re.compile(
     r"\s+(?P<name>[A-Za-z_]\w*)"
 )
 
+_ANSI_NAME = re.compile(r"[A-Za-z_]\w*")
+_SOURCE_COMMENTS = re.compile(r"//[^\n]*|/\*[\s\S]*?\*/")
+
 
 @dataclass(frozen=True)
 class MiterPort:
@@ -182,7 +185,7 @@ def _module_header(verilog: str, top: str) -> str:
 def parse_module_interface(
     verilog: str, top: str, *, params: dict[str, int] | None = None
 ) -> list[MiterPort]:
-    """Parse the ANSI port interface of a Verilog module.
+    """Parse the ANSI port interface, including shared declarations.
 
     Parameters
     ----------
@@ -201,9 +204,18 @@ def parse_module_interface(
         The ports in declaration order.
     """
     params = params or {}
-    header = _module_header(verilog, top)
+    header = _module_header(_SOURCE_COMMENTS.sub(" ", verilog), top).strip()
+    if not header:
+        raise ValueError(f"no ports parsed for module {top!r}")
     ports: list[MiterPort] = []
-    for decl in _PORT_RE.finditer(header):
+    for item in header.split(","):
+        item = item.strip()
+        decl = _PORT_RE.fullmatch(item)
+        if decl is None:
+            if ports and _ANSI_NAME.fullmatch(item):
+                ports.append(replace(ports[-1], name=item))
+                continue
+            raise ValueError(f"unsupported ANSI port {item!r} for module {top!r}")
         msb, lsb = decl.group("msb"), decl.group("lsb")
         if msb is None:
             width = 1
@@ -219,8 +231,6 @@ def parse_module_interface(
                 direction=decl.group("direction"),
             )
         )
-    if not ports:
-        raise ValueError(f"no ports parsed for module {top!r}")
     return ports
 
 

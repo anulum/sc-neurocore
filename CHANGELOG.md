@@ -364,6 +364,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Added
 
+- Extend compiler evidence packets to typed `sc.word` operations and explicit
+  register transactions. Verify signed arithmetic, word widths, reset, hold
+  and simultaneous updates against independent RTL and cycle references.
+
 - Extend compiler evidence packets to `sc.scale`, `sc.offset`, `sc.div_const`
   and `sc.reduce`. Check signed inputs, wide unsigned division and packed
   sums and maxima against independent co-simulation and proof references.

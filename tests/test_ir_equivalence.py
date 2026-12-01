@@ -332,16 +332,20 @@ def test_public_checker_rejects_damaged_ir_records(
 def test_native_graph_with_no_independent_model_is_refused(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """A compilable state cannot borrow a proof from other operations in its graph."""
+    """A compilable dense layer cannot borrow a graph proof from its encoder peers."""
     source = tmp_path / "graph.scir"
     source.write_text(
-        _DUAL_ENCODER.replace(
-            '  sc.output "first" %2\n  sc.output "second" %3',
-            "  %4 = sc.constant 0 : u8\n"
-            "  %5 = sc.state %4 : u8\n"
-            "  %6 = sc.store %5, %4, enable=none\n"
+        _DUAL_ENCODER.split('  sc.output "first"', 1)[0]
+        + (
+            '  %4 = sc.input "feature_bus" : vec<rate,2>\n'
+            "  %5 = sc.constant [0.5, 0.25, 1.0, 0.0] : vec<rate,4>\n"
+            "  %6 = sc.constant 16 : fixed<16,8>\n"
+            "  %7 = sc.constant 256 : fixed<16,8>\n"
+            "  %8 = sc.dense_forward %4, weights=%5, leak=%6, gain=%7, ni=2, nn=2, len=7, "
+            "dw=16, input_seed=4660, weight_seed=4661, y_min=0, y_max=300 : vec<bool,2>\n"
             '  sc.output "first" %2\n'
-            '  sc.output "second" %5',
+            '  sc.output "second" %3\n'
+            '  sc.output "spikes" %8\n}\n'
         ),
         encoding="utf-8",
     )
@@ -349,7 +353,7 @@ def test_native_graph_with_no_independent_model_is_refused(
     command = ["compile-ir", str(source), "-o", str(output)]
     assert main(command) == 0
     assert main([*command, "-o", str(tmp_path / "proof"), "--equivalence-depth", "10"]) == 1
-    assert "sc.state has no independent IR equivalence reference" in capsys.readouterr().out
+    assert "sc.dense_forward has no independent IR equivalence reference" in capsys.readouterr().out
     assert not (tmp_path / "proof").exists()
 
 

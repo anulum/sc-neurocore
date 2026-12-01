@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5366
+expected_file_count = 5368
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -7651,6 +7651,9 @@ rationale = "Check packed bitwidths, completed temporal windows, counting and de
 path = "tests/test_arithmetic_evidence_packet.py"
 rationale = "Check signed and wide raw arithmetic through the public evidence CLI, Icarus and the bounded miter."
 [[file]]
+path = "tests/test_typed_register_evidence_packet.py"
+rationale = "Verify native typed words and simultaneous enabled stores through the real evidence CLI."
+[[file]]
 path = "src/sc_neurocore/studio/hardware_path.py"
 rationale = "Take one catalogue model through its capability gate, RTL, bit-exact co-simulation, guarantee summary and synthesis, refusing by name at each stage; the guarantee names it re-exports are the classification module's own objects."
 [[file]]
@@ -9377,6 +9380,10 @@ rationale = "Verify sc_shd_driver register parity against sc_shd_event_axi, zlib
 [[file]]
 path = "src/sc_neurocore/compiler/_ir_equivalence_models.py"
 rationale = "Describe the three bit-exact symbolic model transitions."
+
+[[file]]
+path = "src/sc_neurocore/compiler/_word_equivalence.py"
+rationale = "Document typed word rounding, register updates and exact reference evaluation."
 
 [[file]]
 path = "src/sc_neurocore/compiler/_ir_equivalence_reference.py"

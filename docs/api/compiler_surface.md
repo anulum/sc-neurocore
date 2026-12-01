@@ -29,6 +29,7 @@ can change without a deprecation window.
 | `_verilog_integrators` | internal build tool | Fixed-point lowering for Euler, Gauss-Seidel, RK4, exponential-Euler, and map recurrences. |
 | `_verilog_neuron_core` | internal build tool | Shared next-state, event, stochastic-threshold, and reset fragment builder for both RTL forms. |
 | `_verilog_registered_module` | internal build tool | Clocked state-owning module emitter reached through the stable Verilog compiler facade. |
+| `_word_equivalence` | internal build tool | Evaluates typed words for co-simulation and emits symbolic word and register reference relationships. |
 | `adaptive_precision` | public facade | Package-level exports provide the adaptive precision planning API. |
 | `auto_tune` | internal build tool | Internal heuristic helper used by precision planning workflows. |
 | `block_floating` | direct public module | Shared-exponent format types are imported directly by quantization workflows. |

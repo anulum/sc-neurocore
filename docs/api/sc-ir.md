@@ -467,6 +467,8 @@ Rounding names are `floor`, `toward_zero`, `half_up` (ties toward positive
 infinity), `half_away` (ties away from zero), and `half_even`. A zero shift is
 identity; otherwise the shift is less than N. `clamp` is separate from arithmetic
 so that the equation frontend can preserve the original commit boundaries.
+An evidence packet can bind these word operations to the emitted RTL and its
+independent bounded reference.
 These word operations provide arithmetic circuits; they do not by themselves
 establish arbitrary equation, integration-method or state-machine lowering.
 Word add and subtract graphs within a measured device domain can receive
@@ -541,6 +543,9 @@ Active-low `rst_n` restores every initial word asynchronously, including pulses
 between edges, and takes priority over enable. Direct SystemVerilog uses
 nonblocking assignments; CIRCT uses `seq.firreg` and an explicit hold mux when
 enabled. Register feedback does not introduce combinational SSA cycles.
+The evidence packet checks enabled updates, holds and reset values at clock
+edges against the independent reference. Its proof depth bounds the checked
+input sequences.
 
 ```python
 from sc_neurocore_engine.ir import ScGraphBuilder

@@ -73,6 +73,8 @@ optional `graph_equivalence` result applies to the whole output interface.
 The graph checker flattens the miter and uses ABC's bounded model checker.
 For combinational output paths containing a constant-operand Q8.16 kernel,
 packed bit observations or arithmetic, it uses Yices through `smtbmc`.
+Typed word and explicit register graphs also use Yices. The interface reader
+expands grouped ANSI declarations emitted by CIRCT and compares every port.
 The solver deadline defaults to 300 seconds to bound how long a caller waits
 when the graph or checked horizon makes the proof expensive.
 
@@ -104,6 +106,12 @@ reference checks the 64-bit result words. It uses the declared input
 signedness for scale, offset and packed reductions. Constant division treats
 the full input word as unsigned. Lane comparisons precede the narrowing of
 a maximum to the output width.
+
+The `sc.word` reference checks the declared output width against independent
+word relationships, including signed quotient and remainder with a defined
+zero divisor and the selected rounding rule. The register reference captures
+`sc.store` expressions from the pre-edge state, with reset taking priority
+over enable. Outputs are compared over the requested bounded sequence.
 
 The requested depth includes two leading reset clocks. The check rejects a
 depth that cannot observe the longest declared path, including registered

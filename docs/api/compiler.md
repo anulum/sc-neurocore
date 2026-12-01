@@ -340,8 +340,9 @@ period. Spikes, every membrane word and the run controller's `running` and
 `run_done` are compared after each edge.
 
 For graphs containing admitted encoders, refractory LIF, DCLS, bit
-observations, arithmetic or Q8.16 kernels with constant operands, the Python
-reference evaluates each operation from its declared operands. The testbench compares
+observations, arithmetic, typed words, register transactions or Q8.16 kernels
+with constant operands, the Python reference evaluates each operation from its
+declared operands. The testbench compares
 every visible output word after each rising edge, including the first two
 reset cycles. `parameters.json` defines the port order used by the trace arrays.
 A recorded stimulus seed makes the sampled inputs repeatable. The default
@@ -363,6 +364,14 @@ encoded coefficient to the input word. Constant division uses the full unsigned
 input word. Packed reductions interpret each lane's declared signedness. The
 maximum compares full-width lanes, and the sum adds all lanes. The packet
 compares the low 64 bits of each result and records the operand layouts.
+
+A typed word record retains the opcode, result type and literal attributes.
+The references check modular arithmetic, signed division and comparison,
+physical shift counts, explicit rounding and width changes. Register records
+give the reset constant, next word and optional Boolean enable in that order.
+The simulation evaluates every next word from the same pre-edge state and
+compares outputs after all enabled stores have committed. A word delay
+samples on the same edge with a zero reset word.
 
 The boundary statement says what the packet establishes: the exact artefacts,
 bit-exact agreement of the emitted top level with the reference over the

@@ -12,9 +12,10 @@ from __future__ import annotations
 
 import math
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from . import _ir_equivalence_models as models
+from . import _word_equivalence as words
 from .equivalence_miter import MiterPort
 
 _ASSIGN = re.compile(r"(%\d+) = sc\.([a-z_]+) (.+)")
@@ -71,6 +72,7 @@ class Value:
     computed: bool = False
     words: tuple[int, ...] = ()
     vector_tokens: tuple[str, ...] = ()
+    type_name: str | None = None
 
 
 @dataclass(frozen=True)
@@ -84,6 +86,8 @@ class Operation:
     parameters: tuple[tuple[str, int], ...] = ()
     offsets: tuple[int, ...] = ()
     reduce_mode: str | None = None
+    word: words.WordInstruction | None = None
+    state_type: str | None = None
 
 
 @dataclass(frozen=True)
@@ -161,6 +165,97 @@ def _packed_literal(value: Value) -> str:
     return f"localparam [{layout.bits - 1}:0] {value.signal} = {layout.bits}'h{packed:x};"
 
 
+def _typed_word(signal: str, payload: str, values: dict[str, Value]) -> tuple[Operation, str]:
+    """Resolve one canonically typed instruction and emit its symbolic value."""
+    instruction, sources = words.parse_instruction(payload)
+    operands = tuple(values[key] for key in sources)
+    layout = _layout(instruction.result_type)
+    source = operands[0]
+    delay = max(operand.delay for operand in operands)
+    registered = instruction.opcode == "delay"
+    result = Value(
+        signal, layout, delay + registered, computed=True, type_name=instruction.result_type
+    )
+    if layout.vector or layout.window is not None or not 0 <= instruction.shift < layout.width:
+        raise ValueError("typed word needs a scalar layout and a shift below the word width")
+    if registered:
+        model = f"reg [{layout.width - 1}:0] {signal};\n" + words.register_update(
+            signal, source.signal, layout.width, 0
+        )
+    else:
+        model = words.symbolic_word(
+            signal,
+            instruction,
+            tuple(value.signal for value in operands),
+            layout.width,
+            source.layout.signed,
+        )
+    return Operation("word", result, operands, word=instruction), model
+
+
+def _state(signal: str, payload: str, values: dict[str, Value]) -> tuple[Operation, str]:
+    """Declare a scalar register with a committed constant reset word."""
+    initial_id, type_ = payload.rsplit(" : ", 1)
+    initial = values[initial_id]
+    layout = _layout(type_)
+    if (
+        layout.vector
+        or layout.window is not None
+        or initial.type_name != type_
+        or len(initial.words) != 1
+    ):
+        raise ValueError("sc.state needs a scalar constant initializer matching its layout")
+    result = Value(signal, layout, 1, computed=True, type_name=type_)
+    return Operation(
+        "state", result, (initial,), state_type=type_
+    ), f"reg [{layout.width - 1}:0] {signal};"
+
+
+def _record_store(
+    payload: str, values: dict[str, Value], drivers: dict[str, tuple[Value, ...]]
+) -> None:
+    """Record a register driver without giving the store terminator a value."""
+    state_id, next_id, enable_field = payload.split(", ")
+    target, upcoming = values[state_id], values[next_id]
+    prefix = "enable="
+    if not enable_field.startswith(prefix) or target.signal in drivers:
+        raise ValueError("sc.store requires an explicit enable and a unique register driver")
+    enable = enable_field.removeprefix(prefix)
+    drivers[target.signal] = (upcoming,) if enable == "none" else (upcoming, values[enable])
+
+
+def _bind_stores(
+    operations: list[Operation], drivers: dict[str, tuple[Value, ...]], body: list[str]
+) -> int:
+    """Bind old-state expressions to one atomic edge and report driver warmup."""
+    states = {node.result.signal for node in operations if node.kind == "state"}
+    if states != drivers.keys():
+        raise ValueError("sc.state requires exactly one sc.store per declared register")
+    latency = 0
+    for index, node in enumerate(operations):
+        current = node.result.signal
+        if current in drivers:
+            initial = node.operands[0]
+            layout = node.result.layout
+            upcoming, *enables = drivers[current]
+            if upcoming.type_name != node.state_type or any(
+                enable.type_name != "bool" for enable in enables
+            ):
+                raise ValueError("sc.store requires a matching next word and a Boolean enable")
+            body.append(
+                words.register_update(
+                    current,
+                    upcoming.signal,
+                    layout.width,
+                    initial.words[0],
+                    enables[0].signal if enables else None,
+                )
+            )
+            operations[index] = replace(node, operands=(initial, *drivers[current]))
+            latency = max(latency, 1 + max(value.delay for value in drivers[current]))
+    return latency
+
+
 def _produce(
     keyword: str, signal: str, payload: str, values: dict[str, Value]
 ) -> tuple[Operation, str]:
@@ -174,6 +269,7 @@ def _produce(
             layout,
             words=_constant(tokens, layout),
             vector_tokens=tuple(tokens) if layout.vector else (),
+            type_name=type_,
         )
         return Operation(keyword, value), _packed_literal(value)
     if keyword == "softmax_attention":
@@ -196,7 +292,7 @@ def _produce(
             signal, value.signal, leak.signal, gain.signal, noise.signal, parameters
         )
         delay = 1 + max(value.delay, leak.delay, gain.delay, noise.delay)
-        result = Value(signal, Layout(1), delay, parameters["dw"], computed=True)
+        result = Value(signal, Layout(1), delay, parameters["dw"], computed=True, type_name="bool")
         return Operation(
             keyword, result, (value, leak, gain, noise), parameters=tuple(parameters.items())
         ), model
@@ -218,7 +314,14 @@ def _arithmetic(
         mode = fields["mode"]
         if mode not in {"sum", "max"}:
             raise ValueError("sc.reduce mode must be sum or max")
-        result = Value(name, Layout(64, signed=layout.signed), operand.delay, computed=True)
+        result_type = "i64" if layout.signed else "u64"
+        result = Value(
+            name,
+            Layout(64, signed=layout.signed),
+            operand.delay,
+            computed=True,
+            type_name=result_type,
+        )
         source = models.lane_reduction(
             name, operand.signal, layout.width, layout.count, layout.signed, mode == "max"
         )
@@ -235,7 +338,14 @@ def _arithmetic(
             raise ValueError(f"sc.{kind} coefficient must fit a finite signed Q8.8 word")
         coefficient = math.trunc(raw)
         key = f"{field}_q88"
-    result = Value(name, Layout(64, signed=kind != "div_const"), operand.delay, computed=True)
+    signed = kind != "div_const"
+    result = Value(
+        name,
+        Layout(64, signed=signed),
+        operand.delay,
+        computed=True,
+        type_name="i64" if signed else "u64",
+    )
     source = models.scalar_word(name, operand.signal, layout.signed, kind, coefficient)
     return Operation(kind, result, (operand,), parameters=((key, coefficient),)), source
 
@@ -257,7 +367,13 @@ def _bit_observation(
     window = operand.layout.window
     decode = keyword == "decode"
     output = Layout(16, 8, signed=True) if decode else Layout(64)
-    result = Value(name, output, operand.delay + (window or 0), computed=True)
+    result = Value(
+        name,
+        output,
+        operand.delay + (window or 0),
+        computed=True,
+        type_name="rate" if decode else "u64",
+    )
     parameters = (
         ("window_cycles", window or 0),
         ("observations", operand.layout.bits * (window or 1)),
@@ -347,7 +463,7 @@ def _dcls(
     else:
         model = models.dcls_symbolic(name, taps, weights.signal, centre.signal, sigma.signal)
     delay = max(impulse.delay + max(offsets), weights.delay, centre.delay, sigma.delay)
-    result = Value(name, Layout(16, 8, signed=True), delay, computed=True)
+    result = Value(name, Layout(16, 8, signed=True), delay, computed=True, type_name="fixed<16,8>")
     return Operation(
         "dcls_layer", result, (impulse, weights, centre, sigma), offsets=offsets
     ), history + model
@@ -379,6 +495,7 @@ def build_reference(name: str, text: str) -> Reference:
     inputs: list[Value] = []
     outputs = []
     operations: list[Operation] = []
+    stores: dict[str, tuple[Value, ...]] = {}
     for line in text.splitlines():
         line = line.strip()
         if line.startswith("sc.output "):
@@ -398,14 +515,24 @@ def build_reference(name: str, text: str) -> Reference:
         key, keyword, payload = assigned.groups()
         if keyword == "input":
             port, type_ = _parse_port(payload)
-            layout = _layout(type_.removeprefix(": "))
-            values[key] = value = Value(port, layout)
+            type_ = type_.removeprefix(": ")
+            layout = _layout(type_)
+            values[key] = value = Value(port, layout, type_name=type_)
             inputs.append(value)
             ports.append(MiterPort(port, layout.bits, False, "input"))
             continue
-        if f"sc.{keyword}" not in _REFERENCE_OPERATIONS:
+        if keyword == "store":
+            _record_store(payload, values, stores)
+            continue
+        signal = prefix + key[1:]
+        if keyword == "state":
+            operation, source = _state(signal, payload, values)
+        elif keyword == "word":
+            operation, source = _typed_word(signal, payload, values)
+        elif f"sc.{keyword}" in _REFERENCE_OPERATIONS:
+            operation, source = _produce(keyword, signal, payload, values)
+        else:
             raise ValueError(f"sc.{keyword} has no independent IR equivalence reference")
-        operation, source = _produce(keyword, prefix + key[1:], payload, values)
         values[key] = operation.result
         operations.append(operation)
         body.append(source)
@@ -413,13 +540,14 @@ def build_reference(name: str, text: str) -> Reference:
         raise ValueError("bounded IR equivalence needs an observable formal operation")
     if len({port.name for port in ports}) != len(ports):
         raise ValueError("bounded IR equivalence needs distinct port names")
+    store_latency = _bind_stores(operations, stores, body)
     signature = ",\n".join(_declaration(port) for port in ports)
     source = f"module {top}(\n{signature}\n);\n" + "\n".join(body) + "\nendmodule\n"
     return Reference(
         top,
         source,
         tuple(ports),
-        max(value.delay for value in outputs),
+        max(store_latency, max(value.delay for value in outputs)),
         tuple(inputs),
         tuple(outputs),
         tuple(operations),

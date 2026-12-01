@@ -98,6 +98,8 @@ class GraphCosimulation:
                     "parameters": {
                         **dict(node.parameters),
                         **({"mode": node.reduce_mode} if node.reduce_mode is not None else {}),
+                        **(node.word.parameters() if node.word is not None else {}),
+                        **({"result_type": node.state_type} if node.state_type is not None else {}),
                     },
                     "delay_offsets": list(node.offsets),
                 }
