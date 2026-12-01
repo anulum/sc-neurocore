@@ -532,7 +532,10 @@ def test_place_and_route_that_cannot_run_writes_no_report(
         "target": "gowin",
         "clock_mhz": 12,
         "status": "unavailable",
-        "reason": "place and route is supported for ['ecp5', 'ice40'], not 'gowin'",
+        "reason": (
+            "place and route is supported for "
+            "['ecp5', 'ice40', 'zynq-ultrascale-plus:ZU3EG', 'zynq7:xc7z020clg400-1'], not 'gowin'"
+        ),
     }
     monkeypatch.setenv("PATH", str(tmp_path / "empty"))
     missing = place_and_route(graph, tmp_path / "missing", timeout_seconds=TOOL_TIMEOUT_S)
@@ -541,7 +544,81 @@ def test_place_and_route_that_cannot_run_writes_no_report(
     ecp5 = place_and_route(graph, tmp_path / "missing-ecp5", "ecp5", timeout_seconds=TOOL_TIMEOUT_S)
     assert ecp5["status"] == "unavailable"
     assert ecp5["reason"] == "not installed: yosys, nextpnr-ecp5"
+    zynq = place_and_route(
+        graph, tmp_path / "missing-vivado", "zynq7:xc7z020clg400-1", timeout_seconds=TOOL_TIMEOUT_S
+    )
+    assert zynq["status"] == "unavailable" and zynq["synthesis"]["status"] == "unavailable"
+    assert zynq["reason"] == "Vivado is not installed"
     assert not any(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize(
+    ("target", "part", "clock", "timing"),
+    [
+        ("zynq7:xc7z020clg400-1", "xc7z020clg400-1", 100, "violation"),
+        ("zynq-ultrascale-plus:ZU3EG", "xczu3eg-sbva484-1-e", 12, "pass"),
+    ],
+)
+def test_zynq_packet_binds_the_real_vivado_flow(
+    target: str, part: str, clock: int, timing: str, tmp_path: Path
+) -> None:
+    """Verify the target RTL, script, raw reports and actual setup slack when Vivado is installed."""
+    from tests.test_ir_equivalence import _COMPOSED_DENSE
+
+    require_simulator()
+    source, packet = tmp_path / "graph.sc", tmp_path / "packet"
+    source.write_text(_COMPOSED_DENSE, encoding="utf-8")
+    assert (
+        main(
+            [
+                "evidence-packet",
+                "export",
+                str(source),
+                "-o",
+                str(packet),
+                "--cycles",
+                "20",
+                "--target",
+                target,
+                "--clock-mhz",
+                str(clock),
+                "--pnr-timeout-seconds",
+                str(TOOL_TIMEOUT_S),
+            ]
+        )
+        == 0
+    )
+    assert main(["evidence-packet", "verify", str(packet)]) == 0
+    record = read_json(packet / "synthesis/synthesis.json")
+    route = record["place_and_route"]
+    assert record["tool"] == route["tool"] == "vivado"
+    installed = shutil.which("vivado") is not None
+    versions = read_json(packet / "tools.json")["tools"]
+    assert versions["vivado"]["available"] is installed
+    if not installed:
+        assert record["status"] == route["status"] == "unavailable"
+        return
+    assert record["status"] == "completed" and route["router_completed"]
+    assert "yosys_report.json" not in {path.name for path in (packet / "synthesis").iterdir()}
+    assert (
+        hashlib.sha256((packet / route["target_rtl"]).read_bytes()).hexdigest()
+        == route["target_rtl_sha256"]
+    )
+    assert (
+        hashlib.sha256((packet / route["tool_script"]).read_bytes()).hexdigest()
+        == route["tool_script_sha256"]
+    )
+    report = read_json(packet / route["report"])
+    assert report["device"] == part
+    assert versions["vivado"]["version"] == report["toolchain"]["vivado"]
+    assert "fully_routed\t1" in (packet / "synthesis/vivado_timing.tsv").read_text(encoding="utf-8")
+    row = report["place_and_route"]["fmax"]["design_clk"]
+    assert row["constraint"] == clock
+    assert route["checks"]["timing"] == timing
+    assert (row["slack_ns"] >= 0) == (timing == "pass")
+    raw_report = packet / "synthesis/vivado_utilization.txt"
+    raw_report.write_bytes(raw_report.read_bytes() + b"\n")
+    assert main(["evidence-packet", "verify", str(packet)]) == 1
 
 
 def test_routed_and_unrouted_place_and_route_are_stated_as_they_are() -> None:

@@ -337,6 +337,16 @@ tool versions match the calibration, the packet compares packed resources
 against its bounds. The calibration's timing bound describes its registered
 measurement harness. The ECP5 packet reports the pinless core's timing separately.
 
+Select `--target zynq7:xc7z020clg400-1` or
+`--target zynq-ultrascale-plus:ZU3EG` for the two device-specific Vivado
+flows. The packet retains `synthesis/target.sv`, `synthesis/route.tcl` and
+the vendor's synthesis utilization, routed utilization, route status and
+internal setup measurements. Vivado can complete synthesis while routing
+fails or times out. The two stages retain their own outcomes. The internal
+setup verdict uses the requested clock constraint. Available calibrated
+resource bounds apply to their named part and Vivado version. The
+calibration's timing bound describes its separate measurement harness.
+
 The reference in `sc_neurocore.safety_cert.dense_cosim` models the emitted
 `sc_dense_matrix_layer` cycle by cycle from the RTL and emitter sources it
 cites: input encoder `i` is seeded with `INPUT_SEED_BASE + 7 i` and weight

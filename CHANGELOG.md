@@ -364,6 +364,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Added
 
+- Export Vivado synthesis, route status and internal setup evidence for
+  the calibrated Zynq-7000 and Zynq UltraScale+ parts.
+
 - Include out-of-context ECP5 routing, exact target RTL and packed resource
   comparison in compiler evidence packets.
 

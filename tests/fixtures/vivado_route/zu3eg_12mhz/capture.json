@@ -1,0 +1,78 @@
+{
+ "case": "zu3eg_12mhz",
+ "target": "zynq-ultrascale-plus:ZU3EG",
+ "part": "xczu3eg-sbva484-1-e",
+ "top": "composed_dense",
+ "clock_mhz": 12,
+ "command": [
+  "vivado",
+  "-mode",
+  "batch",
+  "-nojournal",
+  "-nolog",
+  "-source",
+  "route.tcl",
+  "-tclargs",
+  "xczu3eg-sbva484-1-e",
+  "composed_dense",
+  "12"
+ ],
+ "exit_status": 0,
+ "timed_out": false,
+ "wall_seconds": 199.2,
+ "vivado_version": "vivado v2025.2 (64-bit)\nTool Version Limit: 2025.11\nSW Build 6299465 on Fri Nov 14 12:34:56 MST 2025\nIP Build 6300035 on Fri Nov 14 10:48:45 MST 2025\nSharedData Build 6298862 on Thu Nov 13 04:50:51 MST 2025\nCopyright 1986-2022 Xilinx, Inc. All Rights Reserved.\nCopyright 2022-2025 Advanced Micro Devices, Inc. All Rights Reserved.",
+ "host": "ML350 build host (Linux x86_64)",
+ "recorded_utc": "2026-11-30T22:46:59Z",
+ "files": {
+  "route.tcl": {
+   "sha256": "3869763573a0f94ac32a3de64470fc80b8727506e8a7d3f6d28be9ebbb09d89f",
+   "bytes": 1154
+  },
+  "target.sv": {
+   "sha256": "8a0e9f413b72d1f827f28a27d88f82e0b09cee341b34cb46e63c3af06e7594cf",
+   "bytes": 27087
+  },
+  "vivado_design.tsv": {
+   "sha256": "1e6b1e83044109799f83c7577c62cd8f8a8d4fb27a1a8b55e54154d52fed074c",
+   "bytes": 40
+  },
+  "vivado_synthesis.txt": {
+   "sha256": "6903d9edf79a1a112bcf7ee9022e8e77146fdb00886a7f65ebdf5f425ff9b98c",
+   "bytes": 8703,
+   "recorded": {
+    "sha256": "edf1b18f816859d6de9913da073247e63a65e25ecc344a5a42d418c245d1f230",
+    "bytes": 8716
+   },
+   "normalised": "report header Host line; trailing blank lines"
+  },
+  "vivado_utilization.txt": {
+   "sha256": "8f64485b56850526f855fd100825cbe24fdb10a42aabb6fe962f0e16dda1ab97",
+   "bytes": 10883,
+   "recorded": {
+    "sha256": "a6e575256638b31191a2c13baca2f4eae34999fc3a35dd364f96f66dc245ab5e",
+    "bytes": 10896
+   },
+   "normalised": "report header Host line; trailing blank lines"
+  },
+  "vivado_route.txt": {
+   "sha256": "4907d77f8af9df158387795f235de9f717201e8dfbc489ee49d41e3eea09b84b",
+   "bytes": 713,
+   "recorded": {
+    "sha256": "a088e8f6d373c68857277ed8f31fe2a233103682d8199beab325fadc2d040e02",
+    "bytes": 714
+   },
+   "normalised": "trailing blank lines"
+  },
+  "vivado_timing.tsv": {
+   "sha256": "42309e98f982a4482c6cd6894faa73c80636024e9b2a45e210fad0185568b455",
+   "bytes": 53
+  }
+ },
+ "retained_outside_the_repository": {
+  "vivado.log": {
+   "sha256": "a782c3c698f5ba304af914bf44a3dfcace056a21050d03c9e0aabee576ed4763",
+   "bytes": 123327
+  }
+ },
+ "recorded_by": "a scratch capture that writes the route module's own _TCL and emitted target.sv"
+}

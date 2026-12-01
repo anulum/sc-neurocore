@@ -44231,6 +44231,83 @@ Check the real Icarus exit and normalized diagnostic at the marked phase.
 
 ---
 
+## Module `safety_cert._vivado_route_evidence`
+
+### Function `route_result(target, clock_mhz, estimate)`
+Return the route result of one Zynq run before Vivado has been asked anything.
+
+Parameters
+----------
+target : str
+    Zynq target name, a key of ``ZYNQ_TARGETS``.
+clock_mhz : int
+    Requested clock.
+estimate : mapping
+    The emitter's resource estimate for the target and clock.
+
+Returns
+-------
+dict
+    Undetermined result with empty ``checks`` and a ``synthesis`` record naming Vivado.
+
+### Function `record_vivado_run(result, directory, inputs, run, *, part, prefix, clock_mhz)`
+Record one Vivado run, or its absence, into the route result and the packet directory.
+
+Parameters
+----------
+result : dict
+    Route result with its ``checks`` list and ``synthesis`` record; completed in place.
+directory : Path
+    Packet directory that receives the exact inputs and every report the run wrote.
+inputs : mapping of str to bytes
+    ``target.sv`` and ``route.tcl`` exactly as Vivado received them.
+run : tuple or None
+    The runner's failure diagnosis and report bytes, or None when Vivado is not installed.
+part : str
+    Device part the run was asked for; the design report must name the same part.
+prefix : str
+    Resource-label prefix of the device family (``Slice`` or ``CLB``).
+clock_mhz : int
+    Requested clock, which the internal setup path must agree with.
+
+Returns
+-------
+dict
+    ``result``: unavailable without Vivado, failed synthesis, or synthesis with the route
+    checks, each refusal recorded as an undetermined check.
+
+### Function `run_vivado_feedback(graph, directory, target, *, clock_mhz, timeout_seconds)`
+Capture a single synthesis and routing run on the named Zynq part.
+
+The packet receives the exact tool inputs and the available raw reports.
+Synthesis and routing retain separate outcomes when a later phase fails.
+
+---
+
+## Module `safety_cert._vivado_runner`
+
+### Function `run_vivado(inputs, arguments, reports, timeout_seconds)`
+Run Vivado in batch mode on the given inputs in a scratch directory.
+
+Parameters
+----------
+inputs : mapping of str to bytes
+    Files written into the scratch directory before the run, by name.
+arguments : sequence of str
+    Arguments passed to the Tcl script after ``-tclargs``.
+reports : sequence of str
+    Report names the script may write; each one present after the run is returned.
+timeout_seconds : float
+    Wall-clock limit of the run; the process group is stopped when it passes.
+
+Returns
+-------
+tuple of (str or None, dict of str to bytes) or None
+    None when Vivado is not on the PATH; otherwise the failure diagnosis (None for exit
+    status 0) and the bytes of every report the run wrote.
+
+---
+
 ## Module `safety_cert.certification`
 
 ### Class `CertificationPackage`

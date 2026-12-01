@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5372
+expected_file_count = 5376
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -7636,6 +7636,21 @@ rationale = "Document the exact ECP5 routing input, reported clocks and comparab
 [[file]]
 path = "tests/test_ecp5_route_evidence.py"
 rationale = "Drive every refusal of the ECP5 route evidence with real tools, compiler output and a recorded route."
+[[file]]
+path = "src/sc_neurocore/safety_cert/_vivado_route_evidence.py"
+rationale = "Document the exact Vivado inputs, measured Zynq resources and internal setup timing."
+
+[[file]]
+path = "src/sc_neurocore/safety_cert/_vivado_runner.py"
+rationale = "Run one Vivado batch job in scratch and return its exit diagnosis and reports."
+
+[[file]]
+path = "tests/test_vivado_route_evidence.py"
+rationale = "Qualify the Zynq route evidence against real Vivado runs recorded on the build host."
+
+[[file]]
+path = "tests/test_vivado_ci_contract.py"
+rationale = "Hold the coverage omit of the Vivado runner to one path and to its real-Vivado measurement."
 [[file]]
 path = "tests/test_evidence_toolchain_division.py"
 rationale = "Bind the packet and toolchain division: historical imports reach the same objects, the runners own their qualified names and pickles, and the packet defines only the packet."

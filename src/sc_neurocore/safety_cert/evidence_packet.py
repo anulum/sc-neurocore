@@ -32,7 +32,8 @@ by the compiler's independent reference for its supported operations. It writes:
     The Yosys report of :func:`sc_neurocore.studio.synthesis.run_synthesis` for the
     top level with its primitives, or the reason it is unavailable. The iCE40
     and ECP5 targets include a place-and-route report and comparison against
-    applicable engine estimates. The ECP5 packet includes the exact target RTL.
+    applicable engine estimates. Calibrated Zynq parts capture Vivado synthesis
+    and route reports. ECP5 and Zynq packets include the exact target RTL.
 ``tools.json``, ``source.json``
     Tool, Python, package and engine versions; the package version and, from a Git
     checkout, its commit and whether the tree is dirty.
@@ -72,6 +73,7 @@ from sc_neurocore.compiler.ir_equivalence import (
 from sc_neurocore.compiler.proof_transforms import RtlArtifact
 from sc_neurocore.hdl.resources import baseline_primitive_text
 from sc_neurocore.safety_cert._graph_rtl_check import check_graph_rtl
+from sc_neurocore.safety_cert._vivado_route_evidence import ZYNQ_TARGETS
 from sc_neurocore.safety_cert.dense_cosim import (
     PRIMITIVES,
     CosimResult,
@@ -152,6 +154,7 @@ _CATEGORIES = (
     ("cosim/", "test", "Co-simulation of the emitted top level against the Python reference"),
     ("formal/", "formal", "Formal job record or log"),
     ("synthesis/target.sv", "design", "Target RTL used for out-of-context routing"),
+    ("synthesis/route.tcl", "design", "Vivado script used for out-of-context routing"),
     ("synthesis/pnr_report.json", "report", "Place-and-route resource and timing feedback"),
     (
         "synthesis/estimate_vs_real.json",
@@ -394,10 +397,16 @@ def boundary_statement(
                 f"{record['module']}.v primitive the co-simulation used."
             )
     if synthesis["status"] == "completed":
-        establishes.append(
-            f"Yosys synthesis for the {synthesis['target']} target completed; its resource "
-            "counts are in synthesis/yosys_report.json."
-        )
+        if synthesis.get("tool") == "vivado":
+            establishes.append(
+                f"Vivado synthesized the {synthesis['target']} core out of context. "
+                f"Resource counts are in {synthesis['report']}."
+            )
+        else:
+            establishes.append(
+                f"Yosys synthesis for the {synthesis['target']} target completed; its resource "
+                "counts are in synthesis/yosys_report.json."
+            )
     else:
         missing.append(
             f"No synthesis result: synthesis {synthesis['status']} ({synthesis['reason']})."
@@ -407,6 +416,19 @@ def boundary_statement(
         missing.append("No place and route: none was run for this packet.")
     elif routed["status"] != "run":
         missing.append(f"No place and route: {routed['reason']}.")
+    elif routed.get("tool") == "vivado":
+        checks = ", ".join(f"{name} {verdict}" for name, verdict in routed["checks"].items())
+        if routed["router_completed"]:
+            establishes.append(
+                f"Vivado routed the {routed['target']} core out of context at a "
+                f"{routed['clock_mhz']} MHz constraint with verdict {routed['verdict']} "
+                f"({checks}). Internal setup results are in synthesis/pnr_report.json."
+            )
+        else:
+            missing.append(
+                f"Out-of-context Vivado routing produced no completed result ({checks}). "
+                "Details are in synthesis/pnr_report.json."
+            )
     elif routed.get("tool") == "nextpnr-ecp5":
         checks = ", ".join(f"{name} {verdict}" for name, verdict in routed["checks"].items())
         if routed["router_completed"]:
@@ -647,13 +669,26 @@ def export_evidence_packet(
         {"jobs": formal_records, "co_simulated_only": boundaries},
     )
 
-    synthesis = synthesize(source, out_dir, synthesis_target)
-    synthesis["place_and_route"] = place_and_route(
+    zynq = synthesis_target in ZYNQ_TARGETS
+    synthesis = {} if zynq else synthesize(source, out_dir, synthesis_target)
+    route = place_and_route(
         graph, out_dir, synthesis_target, clock_mhz, timeout_seconds=pnr_timeout_s
     )
+    if zynq:
+        synthesis = route.pop("synthesis")
+    synthesis["place_and_route"] = route
     _write_json(out_dir / "synthesis" / "synthesis.json", synthesis)
 
-    _write_json(out_dir / "tools.json", tool_versions())
+    versions = tool_versions()
+    if zynq:
+        available = synthesis["status"] != "unavailable"
+        versions["tools"]["vivado"] = {
+            "available": available,
+            "version": synthesis.get("version", "available-version-unreported")
+            if available
+            else None,
+        }
+    _write_json(out_dir / "tools.json", versions)
     _write_json(out_dir / "source.json", identity)
     evidence = {
         "schema": SCHEMA,

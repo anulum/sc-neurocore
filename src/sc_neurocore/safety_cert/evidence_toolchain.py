@@ -31,6 +31,7 @@ from typing import Any
 
 from sc_neurocore.compiler._sby_runner import run_sby_task
 from sc_neurocore.hdl.resources import baseline_primitive_text
+from sc_neurocore.safety_cert._vivado_route_evidence import ZYNQ_TARGETS, run_vivado_feedback
 from sc_neurocore.safety_cert.dense_cosim import PRIMITIVES
 from sc_neurocore.studio.bit_true_execution import native_tool_version
 from sc_neurocore.studio.resource_feedback import FeedbackGraph
@@ -321,6 +322,23 @@ def synthesize(verilog: str, out_dir: Path, target: str = "ice40") -> dict[str, 
     return record
 
 
+def _bind_vivado_inputs(record: dict[str, Any], report: Mapping[str, Any]) -> None:
+    """Carry Vivado's synthesis record, and the route script when Vivado ran, into a route record.
+
+    Parameters
+    ----------
+    record : dict
+        Packet route record, completed in place.
+    report : Mapping
+        Zynq route result of ``run_vivado_feedback``.
+    """
+    record["synthesis"] = report["synthesis"]
+    if "tool_script_sha256" in report:
+        record.update(
+            tool_script="synthesis/route.tcl", tool_script_sha256=report["tool_script_sha256"]
+        )
+
+
 def place_and_route(
     graph: FeedbackGraph,
     out_dir: Path,
@@ -357,29 +375,42 @@ def place_and_route(
     """
     from sc_neurocore.studio.resource_feedback import ENGINE_TARGETS, run_resource_feedback
 
-    router = "nextpnr-ecp5" if target == "ecp5" else "nextpnr-ice40"
+    zynq = target in ZYNQ_TARGETS
+    router = "vivado" if zynq else "nextpnr-ecp5" if target == "ecp5" else "nextpnr-ice40"
     record: dict[str, Any] = {"tool": router, "target": target, "clock_mhz": clock_mhz}
-    targets = {*ENGINE_TARGETS, "ecp5"}
+    targets = {*ENGINE_TARGETS, "ecp5", *ZYNQ_TARGETS}
     if target not in targets:
         record.update(
             status="unavailable",
             reason=f"place and route is supported for {sorted(targets)}, not {target!r}",
         )
         return record
-    if target == "ecp5":
+    if zynq:
+        report = run_vivado_feedback(
+            graph,
+            out_dir / "synthesis",
+            target,
+            clock_mhz=clock_mhz,
+            timeout_seconds=timeout_seconds,
+        )
+        _bind_vivado_inputs(record, report)
+    elif target == "ecp5":
         from sc_neurocore.safety_cert._ecp5_route_evidence import run_ecp5_feedback
 
         target_rtl = "synthesis/target.sv"
         report = run_ecp5_feedback(
             graph, out_dir / target_rtl, clock_mhz=clock_mhz, timeout_seconds=timeout_seconds
         )
-        record["router_completed"] = (report.get("place_and_route") or {}).get("success", False)
-        if "target_rtl_sha256" in report:
-            record.update(target_rtl=target_rtl, target_rtl_sha256=report["target_rtl_sha256"])
     else:
         report = run_resource_feedback(
             graph, clock_mhz=clock_mhz, target=target, timeout_seconds=timeout_seconds
         )
+    if zynq or target == "ecp5":
+        record["router_completed"] = (report.get("place_and_route") or {}).get("success", False)
+        if "target_rtl_sha256" in report:
+            record.update(
+                target_rtl="synthesis/target.sv", target_rtl_sha256=report["target_rtl_sha256"]
+            )
     toolchain = next((c for c in report["checks"] if c["name"] == "toolchain"), None)
     if toolchain is not None:
         record.update(status="unavailable", reason=str(toolchain["detail"]))
@@ -393,7 +424,7 @@ def place_and_route(
         "estimate_comparison": report.get("estimate_comparison"),
         "estimate_check": next((c for c in report["checks"] if c["name"] == "estimate"), None),
     }
-    if target == "ecp5":
+    if zynq or target == "ecp5":
         comparison["packed_resources"] = (report.get("place_and_route") or {}).get("utilisation")
         comparison["timing_scope"] = report.get("timing_scope")
     pnr_path = out_dir / "synthesis" / "pnr_report.json"

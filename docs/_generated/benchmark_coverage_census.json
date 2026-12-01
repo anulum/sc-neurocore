@@ -2602,6 +2602,7 @@
       "changed": [
         "Cargo.lock",
         "engine/Cargo.toml",
+        "pyproject.toml",
         "src/sc_neurocore/spike_codec/codec.py",
         "src/sc_neurocore/spike_codec/isi_packet.py"
       ],

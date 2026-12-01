@@ -238,6 +238,11 @@ omit = [
     "*/quantum/hardware_bridge.py",     # IBM Quantum hardware
     "*/quantum_cognition/bridge_adapter.py",  # Optional PennyLane
     "*/integrations/lava_bridge.py",    # Intel Loihi hardware
+    # safety_cert/_vivado_runner.py only finds, starts and waits on Vivado, which hosted runners lack;
+    # every refusal and measurement of the Vivado route is measured on recorded real runs. Pinned omit
+    # (owner, 2026-12-01): tests/test_vivado_ci_contract.py holds it to this one path and to the module
+    # bytes measured with real Vivado on the build host (tests/fixtures/vivado_runner_ml350_coverage.json).
+    "*/safety_cert/_vivado_runner.py",
     # interfaces/ccw_bridge.py is a pure-stdlib+numpy data-transformation bridge,
     # now covered (tests/test_ccw_bridge.py, 100%); no longer omitted.
     # --- Requires optional heavy deps (torch, JAX, nir) ---

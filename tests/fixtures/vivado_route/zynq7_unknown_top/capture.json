@@ -1,0 +1,48 @@
+{
+ "case": "zynq7_unknown_top",
+ "target": "zynq7:xc7z020clg400-1",
+ "part": "xc7z020clg400-1",
+ "top": "no_such_top",
+ "clock_mhz": 100,
+ "command": [
+  "vivado",
+  "-mode",
+  "batch",
+  "-nojournal",
+  "-nolog",
+  "-source",
+  "route.tcl",
+  "-tclargs",
+  "xc7z020clg400-1",
+  "no_such_top",
+  "100"
+ ],
+ "exit_status": 1,
+ "timed_out": false,
+ "wall_seconds": 28.4,
+ "vivado_version": "vivado v2025.2 (64-bit)\nTool Version Limit: 2025.11\nSW Build 6299465 on Fri Nov 14 12:34:56 MST 2025\nIP Build 6300035 on Fri Nov 14 10:48:45 MST 2025\nSharedData Build 6298862 on Thu Nov 13 04:50:51 MST 2025\nCopyright 1986-2022 Xilinx, Inc. All Rights Reserved.\nCopyright 2022-2025 Advanced Micro Devices, Inc. All Rights Reserved.",
+ "host": "ML350 build host (Linux x86_64)",
+ "recorded_utc": "2026-11-30T22:47:27Z",
+ "files": {
+  "route.tcl": {
+   "sha256": "3869763573a0f94ac32a3de64470fc80b8727506e8a7d3f6d28be9ebbb09d89f",
+   "bytes": 1154
+  },
+  "target.sv": {
+   "sha256": "de1746d1208ce151103b7320315052099a66ce8d390be7a626e530e9d07140bb",
+   "bytes": 26845
+  },
+  "vivado_log_tail.txt": {
+   "sha256": "3461cac090e6254813079569f2938872ad1fcce63d190bba89518f0d8ce34e00",
+   "bytes": 600,
+   "source": "last 600 bytes of vivado.log"
+  }
+ },
+ "retained_outside_the_repository": {
+  "vivado.log": {
+   "sha256": "4f41548142a033c88f0348b77a7991897abcc590d2c1ca4a16c5649e7e13589c",
+   "bytes": 2559
+  }
+ },
+ "recorded_by": "a scratch capture that writes the route module's own _TCL and emitted target.sv"
+}
