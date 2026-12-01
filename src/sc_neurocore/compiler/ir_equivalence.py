@@ -186,7 +186,7 @@ def check_graph_equivalence(
     # ABC bmc3 rejects combinational networks.
     use_smt = (
         runtime_checks > 0
-        or any(node.kind in {"word", "state"} for node in reference.operations)
+        or any(node.kind in {"word", "state", "dense_forward"} for node in reference.operations)
         or (
             reference.delay == 0
             and any(

@@ -365,7 +365,7 @@ def _run_synthesis_in_directory(
         # ECP5 the two are the same command. Yosys 0.70 emits portless
         # $scopeinfo debug cells on flattening, which nextpnr 0.6 cannot
         # place ("no BELs remaining to implement cell type '$scopeinfo'").
-        f"read_verilog {v_path.name}; {synth_cmd}; delete t:$scopeinfo; write_json {json_path.name}",
+        f"read_verilog -sv {v_path.name}; {synth_cmd}; delete t:$scopeinfo; write_json {json_path.name}",
         encoding="utf-8",
     )
 

@@ -36,6 +36,7 @@ ARITHMETIC_OPERATIONS = frozenset({"scale", "offset", "reduce", "div_const"})
 _REFERENCE_OPERATIONS = (
     STRUCTURAL_OPERATIONS
     | MODEL_OPERATIONS
+    | {"sc.dense_forward"}
     | {
         f"sc.{kind}"
         for kind in CONSTANT_KERNELS | BIT_OBSERVATION_OPERATIONS | ARITHMETIC_OPERATIONS
@@ -307,6 +308,8 @@ def _produce(
         return Operation(
             keyword, result, (value, leak, gain, noise), parameters=tuple(parameters.items())
         ), model
+    if keyword == "dense_forward":
+        return _dense_forward(signal, value, fields, values, _layout(type_))
     if keyword == "graph_forward":
         return _graph_forward(signal, value, fields, values)
     if keyword == "kuramoto_step":
@@ -314,6 +317,39 @@ def _produce(
     if keyword in ARITHMETIC_OPERATIONS:
         return _arithmetic(keyword, signal, value, fields)
     return _dcls(signal, value, fields, values)
+
+
+def _dense_forward(
+    signal: str,
+    inputs: Value,
+    fields: dict[str, str],
+    values: dict[str, Value],
+    layout: Layout,
+) -> tuple[Operation, str]:
+    """Attach the signed probability and state operands to a matrix-layer reference."""
+    weights, leak, gain = (values[fields[key]] for key in ("weights", "leak", "gain"))
+    operands = (inputs, weights, leak, gain)
+    parameters = {
+        key: int(fields[key])
+        for key in ("ni", "nn", "len", "dw", "input_seed", "weight_seed", "y_min", "y_max")
+    }
+    if layout != Layout(1, count=parameters["nn"], vector=True):
+        raise ValueError("sc.dense_forward result must match its neuron count")
+    if (
+        inputs.layout.count != parameters["ni"]
+        or weights.layout.count != parameters["ni"] * parameters["nn"]
+    ):
+        raise ValueError("sc.dense_forward probability buses must match its matrix geometry")
+    sampled_inputs, sampled_weights = (
+        (operand.signal, operand.layout.width, operand.layout.fraction)
+        for operand in (inputs, weights)
+    )
+    model = models.dense_forward(
+        signal, sampled_inputs, sampled_weights, leak.signal, gain.signal, parameters
+    )
+    delay = max(inputs.delay + 2, weights.delay + 2, leak.delay + 1, gain.delay + 1)
+    result = Value(signal, layout, delay, computed=True)
+    return Operation("dense_forward", result, operands, parameters=tuple(parameters.items())), model
 
 
 def _arithmetic(

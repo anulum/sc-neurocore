@@ -73,7 +73,7 @@ optional `graph_equivalence` result applies to the whole output interface.
 The graph checker flattens the miter and uses ABC's bounded model checker.
 For combinational output paths containing a constant-operand Q8.16 kernel,
 packed bit observations or arithmetic, it uses Yices through `smtbmc`.
-Typed word and explicit register graphs also use Yices. The interface reader
+Typed word, explicit register and Dense graphs also use Yices. The interface reader
 expands grouped ANSI declarations emitted by CIRCT and compares every port.
 The solver deadline defaults to 300 seconds to bound how long a caller waits
 when the graph or checked horizon makes the proof expensive.
@@ -84,6 +84,14 @@ operations are included in the independent reference. It uses the Python LFSR
 transition, signed fixed-point LIF arithmetic and the Python Q8.8 DCLS
 contraction with independent tap history. Non-positive DCLS sigma yields zero
 weighted output as specified by the emitted hardware.
+
+For `sc.dense_forward`, the reference uses each layer's declared matrix
+geometry, signed probability words, encoder seeds and Q8 state width. Inputs
+and weights register their encoder samples on one edge. The neuron consumes
+those samples on the following edge, with the leak and gain applied at that
+edge. Weight, leak and gain operands can be live graph values. The bounded
+proof compares the declared outputs and any downstream observations of those
+spikes. The individual library proofs retain their stated parameters and scope.
 
 The verifier also admits the Q8.16 kernels with constant operands. It checks
 every packed word for `sc.graph_forward` in node-major order,

@@ -574,10 +574,17 @@ def export_evidence_packet(
     summary = summarize_ir_text(artifact.name, canonical, artifact)
     graph_proof: dict[str, Any] | None = None
     result: CosimResult | GraphCosimulation
+    design = None
     if any(entry["operation"] == "sc.dense_forward" for entry in summary["operations"]):
+        try:
+            design = parse_dense_design(canonical)
+        except UnsupportedDesignError:
+            # The standalone trace needs internal probes. Composed graphs use their
+            # actual output ports and simulation checks as observability boundaries.
+            pass
+    if design is not None:
         if equivalence_depth is not None:
             raise ValueError("the dense packet uses its library proofs without a graph proof depth")
-        design = parse_dense_design(canonical)
         result = cosimulate(design, verilog, cycles=cycles)
         parameters = design.to_parameters()
         source = verilog + "".join(baseline_primitive_text(name) for name in PRIMITIVES)

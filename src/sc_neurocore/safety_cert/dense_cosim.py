@@ -260,7 +260,7 @@ class DenseDesign:
             ``INPUT_SEED_BASE + i * 7`` (sc_dense_matrix_layer.v line 100), truncated
             to the 16-bit ``SEED_INIT`` parameter (sc_bitstream_encoder.v line 30).
         """
-        return (self.input_seed_base + i * _INPUT_SEED_STRIDE) & 0xFFFF
+        return dense_input_seed(self.input_seed_base, i)
 
     def weight_seed(self, j: int, i: int) -> int:
         """Return the LFSR seed of the weight encoder of neuron ``j``, input ``i``.
@@ -278,11 +278,7 @@ class DenseDesign:
             ``WEIGHT_SEED_BASE + j * 13 * N_INPUTS + i * 13``
             (sc_dense_matrix_layer.v line 121), truncated to 16 bits.
         """
-        return (
-            self.weight_seed_base
-            + j * _WEIGHT_SEED_STRIDE * self.n_inputs
-            + i * _WEIGHT_SEED_STRIDE
-        ) & 0xFFFF
+        return dense_weight_seed(self.weight_seed_base, j * self.n_inputs + i)
 
     @property
     def weight_thresholds(self) -> tuple[int, ...]:
@@ -647,6 +643,40 @@ def lif_step(v: int, current: int, leak: int, gain: int, width: int) -> tuple[in
     return 0, v_next
 
 
+def dense_input_seed(base: int, lane: int) -> int:
+    """Return the wrapped seed for an input encoder."""
+    return (base + lane * _INPUT_SEED_STRIDE) & _PROBABILITY_MASK
+
+
+def dense_weight_seed(base: int, lane: int) -> int:
+    """Return the wrapped seed for a weight encoder in row-major order."""
+    return (base + lane * _WEIGHT_SEED_STRIDE) & _PROBABILITY_MASK
+
+
+def dense_neuron_edge(
+    inputs: Sequence[int],
+    weights: Sequence[int],
+    membranes: Sequence[int],
+    leak: int,
+    gain: int,
+    y_min: int,
+    y_max: int,
+    width: int,
+) -> tuple[int, tuple[int, ...]]:
+    """Integrate the previously registered encoder bits at one matrix-layer edge."""
+    fan_in = len(inputs)
+    spikes = 0
+    next_membranes = []
+    for neuron, membrane in enumerate(membranes):
+        offset = neuron * fan_in
+        count = sum(bit & weights[offset + lane] for lane, bit in enumerate(inputs))
+        current = dotproduct_current(count, fan_in, y_min, y_max, width)
+        spike, voltage = lif_step(membrane, current, leak, gain, width)
+        spikes |= spike << neuron
+        next_membranes.append(voltage)
+    return spikes, tuple(next_membranes)
+
+
 def parse_dense_design(text: str) -> DenseDesign:
     """Read a supported dense layer design from IR text.
 
@@ -819,24 +849,26 @@ def reference_trace(design: DenseDesign, stimulus: Sequence[Sequence[int]]) -> t
     """
     n, m, width = design.n_inputs, design.n_neurons, design.data_width
     input_lfsr = [design.input_seed(i) for i in range(n)]
-    weight_lfsr = [[design.weight_seed(j, i) for i in range(n)] for j in range(m)]
+    weight_lfsr = [dense_weight_seed(design.weight_seed_base, lane) for lane in range(n * m)]
     weight_threshold = design.weight_thresholds
     pre_bits = [0] * n
-    weight_bits = [[0] * n for _ in range(m)]
-    membranes = [_V_REST] * m
+    weight_bits = [0] * (n * m)
+    membranes = (_V_REST,) * m
     counter = running = run_done = 0
     rows: list[TraceRow] = []
     for cycle, words in enumerate(stimulus):
         if len(words) != n:
             raise ValueError(f"stimulus cycle {cycle} has {len(words)} words, not {n}")
-        spikes = 0
-        for j in range(m):
-            # sc_bitstream_synapse.v line 24 and the AND synapses of
-            # sc_dense_matrix_layer.v lines 133-139.
-            count = sum(pre_bits[i] & weight_bits[j][i] for i in range(n))
-            current = dotproduct_current(count, n, design.y_min, design.y_max, width)
-            spike, membranes[j] = lif_step(membranes[j], current, design.leak, design.gain, width)
-            spikes |= spike << j
+        spikes, membranes = dense_neuron_edge(
+            pre_bits,
+            weight_bits,
+            membranes,
+            design.leak,
+            design.gain,
+            design.y_min,
+            design.y_max,
+            width,
+        )
         # sc_dense_matrix_layer.v lines 63-84 with start_pulse tied high by
         # engine/src/ir/emit_sv/dense.rs line 44.
         if not running:
@@ -849,11 +881,10 @@ def reference_trace(design: DenseDesign, stimulus: Sequence[Sequence[int]]) -> t
         for i in range(n):
             pre_bits[i] = int(input_lfsr[i] < thresholds[i])
             input_lfsr[i] = lfsr_step(input_lfsr[i])
-        for j in range(m):
-            for i in range(n):
-                weight_bits[j][i] = int(weight_lfsr[j][i] < weight_threshold[j * n + i])
-                weight_lfsr[j][i] = lfsr_step(weight_lfsr[j][i])
-        rows.append(TraceRow(cycle, spikes, tuple(membranes), running, run_done))
+        for lane, threshold in enumerate(weight_threshold):
+            weight_bits[lane] = int(weight_lfsr[lane] < threshold)
+            weight_lfsr[lane] = lfsr_step(weight_lfsr[lane])
+        rows.append(TraceRow(cycle, spikes, membranes, running, run_done))
     return tuple(rows)
 
 

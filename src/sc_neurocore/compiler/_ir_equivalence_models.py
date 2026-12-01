@@ -12,6 +12,10 @@ from __future__ import annotations
 
 import math
 from collections.abc import Sequence
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 Q816_WIDTH = 24
 Q816_FRACTION = 16
@@ -333,6 +337,67 @@ def lif_step(
         end
     end
 """
+
+
+def _dense_encoders(
+    name: str, source: tuple[str, int, int], lanes: int, seed: Callable[[int], int]
+) -> tuple[list[str], list[str]]:
+    """Render one symbolic encoder per lane in packed bus order."""
+    wire, width, fraction = source
+    bits = [f"{name}_{index}" for index in range(lanes)]
+    source_text = [
+        encoder(bit, f"{wire}[{index * width} +: {width}]", width, fraction, seed(index))
+        for index, bit in enumerate(bits)
+    ]
+    return bits, source_text
+
+
+def dense_forward(
+    name: str,
+    inputs: tuple[str, int, int],
+    weights: tuple[str, int, int],
+    leak: str,
+    gain: str,
+    parameters: dict[str, int],
+) -> str:
+    """Render a symbolic matrix layer from independent encoder and neuron equations."""
+    from sc_neurocore.safety_cert.dense_cosim import dense_input_seed, dense_weight_seed
+
+    fan_in, neurons, width = (parameters[key] for key in ("ni", "nn", "dw"))
+    input_bits, input_source = _dense_encoders(
+        f"{name}_input",
+        inputs,
+        fan_in,
+        lambda lane: dense_input_seed(parameters["input_seed"], lane),
+    )
+    weight_bits, weight_source = _dense_encoders(
+        f"{name}_weight",
+        weights,
+        fan_in * neurons,
+        lambda lane: dense_weight_seed(parameters["weight_seed"], lane),
+    )
+    body = input_source + weight_source
+    count_width = fan_in.bit_length()
+    product_width = width + count_width + 1
+    ymin = _signed_literal(parameters["y_min"], product_width)
+    span = _signed_literal(parameters["y_max"] - parameters["y_min"], product_width)
+    lif_parameters = {"dw": width, "frac": 8, "vr": 0, "reset": 0, "vt": 256, "rp": 0}
+    spikes = [f"{name}_spike_{index}" for index in range(neurons)]
+    for neuron, spike in enumerate(spikes):
+        count, current = f"{name}_count_{neuron}", f"{name}_current_{neuron}"
+        terms = " + ".join(
+            f"({bit} & {weight_bits[neuron * fan_in + lane]})"
+            for lane, bit in enumerate(input_bits)
+        )
+        body.append(f"wire [{count_width - 1}:0] {count} = {terms};")
+        body.append(
+            f"wire signed [{product_width - 1}:0] {current}_wide = "
+            f"{ymin} + ({span} * $signed({{1'b0, {count}}})) / {product_width}'sd{fan_in};\n"
+            f"wire signed [{width - 1}:0] {current} = {current}_wide[{width - 1}:0];"
+        )
+        body.append(lif_step(spike, current, leak, gain, f"{width}'sd0", lif_parameters))
+    body.append(f"wire [{neurons - 1}:0] {name} = {{{', '.join(reversed(spikes))}}};")
+    return "\n".join(body)
 
 
 def dcls_history(name: str, spike: str, offsets: tuple[int, ...]) -> tuple[str, list[str]]:

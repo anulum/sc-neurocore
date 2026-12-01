@@ -309,12 +309,12 @@ Co-simulation continues to cover the graph wiring and the recorded stimuli.
 
 `sc-neurocore evidence-packet export GRAPH.sc --output DIR` writes one
 hash-bound directory of evidence for one generated design, and
-`sc-neurocore evidence-packet verify DIR` checks it. The Dense path accepts
+`sc-neurocore evidence-packet verify DIR` checks it. The standalone Dense path accepts
 one `sc.input` of type `vec<rate,N>`, constants for the weight matrix, leak and
-gain, one `sc.dense_forward` and one `sc.output` of its spikes. A second path
-accepts graphs made of `sc.encode`, `sc.lif_step` and `sc.dcls_layer` within
-their [bounded equivalence domains](formal_equivalence.md#bounded-user-ir-equivalence),
-including composition between those operations.
+gain, one `sc.dense_forward` and one `sc.output` of its spikes. The graph path
+covers composed Dense layers, including live weight, leak and gain operands,
+and other operations within their
+[bounded equivalence domains](formal_equivalence.md#bounded-user-ir-equivalence).
 
 | Member | Content |
 | --- | --- |
@@ -336,13 +336,14 @@ word at or below zero never fires, a word at or above one fires on every LFSR
 state but `0xFFFF`, and any other word becomes bits `[F +: 16]` of
 `word * 65535`; the current is `y_min + (y_max - y_min) * count / N`, divided
 toward zero; the neuron is `sc_lif_neuron` with threshold 256 and no refractory
-period. Spikes, every membrane word and the run controller's `running` and
-`run_done` are compared after each edge.
+period. The standalone packet compares the spikes, each membrane word and
+the controller's `running` and `run_done` after each edge.
 
-For graphs containing admitted encoders, refractory LIF, DCLS, bit
+For graphs containing admitted Dense layers, encoders, refractory LIF, DCLS, bit
 observations, arithmetic, typed words, register transactions, runtime checks
 or Q8.16 kernels with constant operands, the Python reference evaluates each operation from its
-declared operands. The testbench compares
+declared operands. Each Dense layer has its own encoder and membrane state.
+The packet records its operand bindings and geometry. The testbench compares
 every visible output word after each rising edge, including the first two
 reset cycles. `parameters.json` defines the port order used by the trace arrays.
 A recorded stimulus seed makes the sampled inputs repeatable. The default

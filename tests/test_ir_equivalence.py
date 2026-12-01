@@ -21,7 +21,7 @@ import pytest
 
 from sc_neurocore.cli import main
 from sc_neurocore.compiler.equivalence_check import formal_tools_available, prove_equivalence
-from sc_neurocore.compiler.ir_equivalence import check_graph_equivalence
+from sc_neurocore.compiler.ir_equivalence import check_graph_equivalence, prepare_graph_reference
 from sc_neurocore.studio.resource_feedback import with_instanced_primitives
 from tests.engine_requirement import require_engine
 
@@ -63,6 +63,21 @@ _COMPOSED = _DCLS.replace(
     '  sc.output "encoded" %5\n'
     '  sc.output "weighted" %4',
 )
+
+_COMPOSED_DENSE = """sc.graph @composed_dense {
+  %0 = sc.input "features" : vec<fixed<5,3>,3>
+  %1 = sc.input "weight_words" : vec<fixed<6,4>,6>
+  %2 = sc.input "leak_word" : i10
+  %3 = sc.input "gain_word" : fixed<10,8>
+  %4 = sc.constant 256 : fixed<10,8>
+  %5 = sc.dense_forward %0, weights=%1, leak=%2, gain=%3, ni=3, nn=2, len=7, dw=10, input_seed=1, weight_seed=1, y_min=-128, y_max=499 : vec<bool,2>
+  %6 = sc.dense_forward %0, weights=%1, leak=%2, gain=%4, ni=3, nn=2, len=9, dw=10, input_seed=2, weight_seed=3, y_min=385, y_max=-393 : vec<bool,2>
+  %7 = sc.popcount %5 : u64
+  sc.output "spikes_a" %5
+  sc.output "spikes_b" %6
+  sc.output "active_a" %7
+}
+"""
 
 _CASES = (
     (
@@ -329,32 +344,100 @@ def test_public_checker_rejects_damaged_ir_records(
         check_graph_equivalence(graph.name, corrupt, graph.emit_sv(), depth=12)
 
 
-def test_native_graph_with_no_independent_model_is_refused(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """A compilable dense layer cannot borrow a graph proof from its encoder peers."""
+def test_composed_dense_has_a_bounded_proof_and_rejects_changed_current(tmp_path: Path) -> None:
+    """Exercise the public compiler with two symbolic layers and a changed neuron current."""
+    from sc_neurocore_engine import parse_ir
+
     source = tmp_path / "graph.scir"
-    source.write_text(
-        _DUAL_ENCODER.split('  sc.output "first"', 1)[0]
-        + (
-            '  %4 = sc.input "feature_bus" : vec<rate,2>\n'
-            "  %5 = sc.constant [0.5, 0.25, 1.0, 0.0] : vec<rate,4>\n"
-            "  %6 = sc.constant 16 : fixed<16,8>\n"
-            "  %7 = sc.constant 256 : fixed<16,8>\n"
-            "  %8 = sc.dense_forward %4, weights=%5, leak=%6, gain=%7, ni=2, nn=2, len=7, "
-            "dw=16, input_seed=4660, weight_seed=4661, y_min=0, y_max=300 : vec<bool,2>\n"
-            '  sc.output "first" %2\n'
-            '  sc.output "second" %3\n'
-            '  sc.output "spikes" %8\n}\n'
-        ),
-        encoding="utf-8",
-    )
+    source.write_text(_COMPOSED_DENSE, encoding="utf-8")
     output = tmp_path / "build"
-    command = ["compile-ir", str(source), "-o", str(output)]
-    assert main(command) == 0
-    assert main([*command, "-o", str(tmp_path / "proof"), "--equivalence-depth", "10"]) == 1
-    assert "sc.dense_forward has no independent IR equivalence reference" in capsys.readouterr().out
-    assert not (tmp_path / "proof").exists()
+    available = formal_tools_available("yices")
+    command = ["compile-ir", str(source), "-o", str(output), "--equivalence-depth", "6"]
+    assert main(command) == (0 if available else 1)
+    (report,) = output.glob("*.guarantees.json")
+    proof = json.loads(report.read_bytes())["graph_equivalence"]
+    assert proof["minimum_depth"] == 6
+    assert proof["verdict"] == ("PASS" if available else "UNAVAILABLE")
+    graph = parse_ir(_COMPOSED_DENSE)
+    verilog = graph.emit_sv()
+    connection = ".y_min_fp(10'sd385)"
+    assert verilog.count(connection) == 1
+    altered = verilog.replace(connection, ".y_min_fp(10'sd0)")
+    mutated = check_graph_equivalence(graph.name, graph.to_text(), altered, depth=6)
+    assert mutated.verdict == ("FAIL" if available else "UNAVAILABLE")
+
+
+def test_composed_dense_packet_verifies_the_clocked_spikes_and_observer(tmp_path: Path) -> None:
+    """Export a composed packet whose saved stimulus drives both Dense instances."""
+    from tests.test_evidence_packet import TOOL_TIMEOUT_S, require_simulator
+
+    require_simulator()
+    source, packet = tmp_path / "dense.sc", tmp_path / "packet"
+    source.write_text(_COMPOSED_DENSE, encoding="utf-8")
+    assert (
+        main(
+            [
+                "evidence-packet",
+                "export",
+                str(source),
+                "-o",
+                str(packet),
+                "--cycles",
+                "20",
+                "--equivalence-depth",
+                "6",
+                "--target",
+                "ecp5",
+                "--pnr-timeout-seconds",
+                str(TOOL_TIMEOUT_S),
+            ]
+        )
+        == 0
+    )
+    assert main(["evidence-packet", "verify", str(packet)]) == 0
+    cosim = packet / "cosim"
+    trace = json.loads((cosim / "rtl_trace.json").read_bytes())
+    assert trace == json.loads((cosim / "reference_trace.json").read_bytes())
+    assert trace[:3] == [[0, 0, 0], [0, 0, 0], [0, 3, 0]]
+    assert any(a and a != b for a, b, _ in trace)
+    assert all(active == a.bit_count() for a, _, active in trace)
+    operations = json.loads((packet / "parameters.json").read_bytes())["operations"]
+    layers = [node for node in operations if node["kind"] == "dense_forward"]
+    assert [node["parameters"]["weight_seed"] for node in layers] == [1, 3]
+    assert [node["operands"][-1] for node in layers] == ["gain_word", "%4"]
+    verdict = json.loads((cosim / "verdict.json").read_bytes())
+    proof = json.loads((packet / "formal/graph_equivalence.json").read_bytes())
+    synthesis = json.loads((packet / "synthesis/synthesis.json").read_bytes())
+    assert proof["dut_sha256"] == verdict["simulation_source_sha256"]
+    assert proof["verdict"] == ("PASS" if formal_tools_available("yices") else "UNAVAILABLE")
+    assert synthesis["status"] == ("completed" if shutil.which("yosys") else "unavailable")
+
+
+@pytest.mark.parametrize(
+    ("original", "changed", "reason"),
+    [
+        ("nn=2", "nn=1", "result must match its neuron count"),
+        ("ni=3", "ni=2", "probability buses must match its matrix geometry"),
+        (
+            "vec<fixed<6,4>,6>",
+            "vec<fixed<6,4>,5>",
+            "probability buses must match its matrix geometry",
+        ),
+    ],
+)
+def test_dense_evidence_rejects_corrupted_geometry(
+    original: str, changed: str, reason: str
+) -> None:
+    """Decline a transported matrix declaration that disagrees with its ports or operands."""
+    from sc_neurocore_engine import parse_ir
+
+    graph = parse_ir(_COMPOSED_DENSE)
+    canonical = graph.to_text()
+    assert original in canonical
+    with pytest.raises(ValueError, match=reason):
+        prepare_graph_reference(
+            graph.name, canonical.replace(original, changed, 1), graph.emit_sv()
+        )
 
 
 def test_abc_rejects_the_unbounded_proof_mode(tmp_path: Path) -> None:

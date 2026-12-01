@@ -9348,6 +9348,9 @@ Render the Python LFSR transition and signed probability comparison.
 ### Function `lif_step(name, current, leak, gain, noise, parameters)`
 Render the Python fixed-point neuron state transition and spike output.
 
+### Function `dense_forward(name, inputs, weights, leak, gain, parameters)`
+Render a symbolic matrix layer from independent encoder and neuron equations.
+
 ### Function `dcls_history(name, spike, offsets)`
 Encode the delayed events as a shift history, independent of the device ring buffer.
 
@@ -44137,6 +44140,10 @@ tuple of LaneStatus
 Inputs presented before a rising edge and its active-low reset level.
 
 
+### Class `DenseRegisters`
+Matrix-layer state with input encoders followed by row-major weight encoders.
+
+
 ### Class `State`
 Python state for a register, delay or temporal observation counter.
 
@@ -44508,6 +44515,15 @@ Returns
 -------
 tuple of int
     ``(spike, membrane)`` after the edge.
+
+### Function `dense_input_seed(base, lane)`
+Return the wrapped seed for an input encoder.
+
+### Function `dense_weight_seed(base, lane)`
+Return the wrapped seed for a weight encoder in row-major order.
+
+### Function `dense_neuron_edge(inputs, weights, membranes, leak, gain, y_min, y_max, width)`
+Integrate the previously registered encoder bits at one matrix-layer edge.
 
 ### Function `parse_dense_design(text)`
 Read a supported dense layer design from IR text.
