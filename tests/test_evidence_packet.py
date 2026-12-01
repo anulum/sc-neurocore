@@ -526,19 +526,22 @@ def test_place_and_route_that_cannot_run_writes_no_report(
         Empties ``PATH`` for the second case.
     """
     graph = parse_ir(dense_text(*DESIGNS["2x2"]))
-    other = place_and_route(graph, tmp_path / "ecp5", "ecp5", timeout_seconds=TOOL_TIMEOUT_S)
+    other = place_and_route(graph, tmp_path / "gowin", "gowin", timeout_seconds=TOOL_TIMEOUT_S)
     assert other == {
         "tool": "nextpnr-ice40",
-        "target": "ecp5",
+        "target": "gowin",
         "clock_mhz": 12,
         "status": "unavailable",
-        "reason": "place and route is supported for ['ice40'], not 'ecp5'",
+        "reason": "place and route is supported for ['ecp5', 'ice40'], not 'gowin'",
     }
     monkeypatch.setenv("PATH", str(tmp_path / "empty"))
     missing = place_and_route(graph, tmp_path / "missing", timeout_seconds=TOOL_TIMEOUT_S)
     assert missing["status"] == "unavailable"
     assert missing["reason"] == "not installed: yosys, nextpnr-ice40"
-    assert not (tmp_path / "ecp5").exists() and not (tmp_path / "missing").exists()
+    ecp5 = place_and_route(graph, tmp_path / "missing-ecp5", "ecp5", timeout_seconds=TOOL_TIMEOUT_S)
+    assert ecp5["status"] == "unavailable"
+    assert ecp5["reason"] == "not installed: yosys, nextpnr-ecp5"
+    assert not any(tmp_path.iterdir())
 
 
 def test_routed_and_unrouted_place_and_route_are_stated_as_they_are() -> None:

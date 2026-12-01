@@ -30,11 +30,9 @@ by the compiler's independent reference for its supported operations. It writes:
     also records a bounded top-level verdict and the exact reference source.
 ``synthesis/``
     The Yosys report of :func:`sc_neurocore.studio.synthesis.run_synthesis` for the
-    top level with its primitives, or the reason it is unavailable; for the iCE40
-    target, the place-and-route report of
-    :func:`sc_neurocore.studio.resource_feedback.run_resource_feedback`
-    (``pnr_report.json``) and the engine's static estimate set against the routed
-    result (``estimate_vs_real.json``).
+    top level with its primitives, or the reason it is unavailable. The iCE40
+    and ECP5 targets include a place-and-route report and comparison against
+    applicable engine estimates. The ECP5 packet includes the exact target RTL.
 ``tools.json``, ``source.json``
     Tool, Python, package and engine versions; the package version and, from a Git
     checkout, its commit and whether the tree is dirty.
@@ -153,6 +151,7 @@ _CATEGORIES = (
     ("parameters.json", "design", "Q formats, seeds and constants read from the IR"),
     ("cosim/", "test", "Co-simulation of the emitted top level against the Python reference"),
     ("formal/", "formal", "Formal job record or log"),
+    ("synthesis/target.sv", "design", "Target RTL used for out-of-context routing"),
     ("synthesis/pnr_report.json", "report", "Place-and-route resource and timing feedback"),
     (
         "synthesis/estimate_vs_real.json",
@@ -408,6 +407,19 @@ def boundary_statement(
         missing.append("No place and route: none was run for this packet.")
     elif routed["status"] != "run":
         missing.append(f"No place and route: {routed['reason']}.")
+    elif routed.get("tool") == "nextpnr-ecp5":
+        checks = ", ".join(f"{name} {verdict}" for name, verdict in routed["checks"].items())
+        if routed["router_completed"]:
+            establishes.append(
+                f"nextpnr-ecp5 routed the pinless ECP5 core at a {routed['clock_mhz']} MHz "
+                f"constraint with verdict {routed['verdict']} ({checks}). The packed "
+                "resources and internal clock results are in synthesis/pnr_report.json."
+            )
+        else:
+            missing.append(
+                f"Out-of-context ECP5 routing produced no completed route ({checks}). "
+                "Details are in synthesis/pnr_report.json."
+            )
     else:
         checks = ", ".join(f"{name} {verdict}" for name, verdict in routed["checks"].items())
         establishes.append(
@@ -432,9 +444,9 @@ def boundary_statement(
         formal_limit,
         "Co-simulation covers the recorded inputs, cycles and seeds. Stochastic "
         "bitstream estimates have no established error bound.",
-        "No measured power, timing or behaviour on hardware. Routed timing is the "
-        "place-and-route tool's static analysis of the core in its harness, and package "
-        "I/O is judged by the core's port count, not on a board.",
+        "No measured power, timing or behaviour on hardware. Routed timing describes "
+        "the tool's static analysis of the routed design. The iCE40 report compares "
+        "the core's port count against package pins.",
         "Synthesis figures are estimates of the named tool and version for the named "
         "target, not measurements.",
         "No authenticity: the manifest is a digest list, not a signature. Verification "

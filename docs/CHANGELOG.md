@@ -364,6 +364,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Added
 
+- Include out-of-context ECP5 routing, exact target RTL and packed resource
+  comparison in compiler evidence packets.
+
 - Check composed `sc.dense_forward` graphs against independent cycle and
   bounded formal references, including live weight, leak and gain operands.
 

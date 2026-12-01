@@ -328,6 +328,15 @@ and other operations within their
 | `evidence.json`, `evidence.txt` | The verdicts and the boundary statement. |
 | `manifest.json` | Every other member with its SHA-256 and size, and the content digest of that list computed by `safety_cert.evidence.EvidenceBag`. |
 
+Use `--target ecp5 --clock-mhz 12` to include the ECP5 route in a packet.
+The exporter routes the core on `LFE5U-25F-CABGA381-6` in nextpnr's pinless
+out-of-context mode. It records the exact input to Yosys in `synthesis/target.sv`
+and reports actual packed cells, registers, memory and DSP use. The internal
+clock result is compared with the requested constraint. When the graph and
+tool versions match the calibration, the packet compares packed resources
+against its bounds. The calibration's timing bound describes its registered
+measurement harness. The ECP5 packet reports the pinless core's timing separately.
+
 The reference in `sc_neurocore.safety_cert.dense_cosim` models the emitted
 `sc_dense_matrix_layer` cycle by cycle from the RTL and emitter sources it
 cites: input encoder `i` is seeded with `INPUT_SEED_BASE + 7 i` and weight

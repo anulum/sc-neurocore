@@ -42,6 +42,7 @@ TOOLS = (
     "yosys-smtbmc",
     "sby",
     "nextpnr-ice40",
+    "nextpnr-ecp5",
     "yices-smt2",
     "z3",
     "cvc5",
@@ -356,19 +357,33 @@ def place_and_route(
     """
     from sc_neurocore.studio.resource_feedback import ENGINE_TARGETS, run_resource_feedback
 
-    record: dict[str, Any] = {"tool": "nextpnr-ice40", "target": target, "clock_mhz": clock_mhz}
-    if target not in ENGINE_TARGETS:
+    router = "nextpnr-ecp5" if target == "ecp5" else "nextpnr-ice40"
+    record: dict[str, Any] = {"tool": router, "target": target, "clock_mhz": clock_mhz}
+    targets = {*ENGINE_TARGETS, "ecp5"}
+    if target not in targets:
         record.update(
             status="unavailable",
-            reason=f"place and route is supported for {sorted(ENGINE_TARGETS)}, not {target!r}",
+            reason=f"place and route is supported for {sorted(targets)}, not {target!r}",
         )
         return record
-    report = run_resource_feedback(
-        graph, clock_mhz=clock_mhz, target=target, timeout_seconds=timeout_seconds
-    )
+    if target == "ecp5":
+        from sc_neurocore.safety_cert._ecp5_route_evidence import run_ecp5_feedback
+
+        target_rtl = "synthesis/target.sv"
+        report = run_ecp5_feedback(
+            graph, out_dir / target_rtl, clock_mhz=clock_mhz, timeout_seconds=timeout_seconds
+        )
+        record["router_completed"] = (report.get("place_and_route") or {}).get("success", False)
+        if "target_rtl_sha256" in report:
+            record.update(target_rtl=target_rtl, target_rtl_sha256=report["target_rtl_sha256"])
+    else:
+        report = run_resource_feedback(
+            graph, clock_mhz=clock_mhz, target=target, timeout_seconds=timeout_seconds
+        )
     toolchain = next((c for c in report["checks"] if c["name"] == "toolchain"), None)
     if toolchain is not None:
         record.update(status="unavailable", reason=str(toolchain["detail"]))
+        record.pop("router_completed", None)
         return record
     checks = {check["name"]: check["verdict"] for check in report["checks"]}
     comparison = {
@@ -378,6 +393,9 @@ def place_and_route(
         "estimate_comparison": report.get("estimate_comparison"),
         "estimate_check": next((c for c in report["checks"] if c["name"] == "estimate"), None),
     }
+    if target == "ecp5":
+        comparison["packed_resources"] = (report.get("place_and_route") or {}).get("utilisation")
+        comparison["timing_scope"] = report.get("timing_scope")
     pnr_path = out_dir / "synthesis" / "pnr_report.json"
     comparison_path = out_dir / "synthesis" / "estimate_vs_real.json"
     _write_json(pnr_path, report)

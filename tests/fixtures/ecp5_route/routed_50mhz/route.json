@@ -1,0 +1,2796 @@
+{
+ "critical_paths": [
+  {
+   "from": "posedge clk",
+   "path": [
+    {
+     "delay": 0.5249999761581421,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_dot.VALID_INPUT_COUNT.product_MULT18X18D_P9_B1_PFUMX_Z_C0_LUT4_Z",
+      "loc": [
+       18,
+       6
+      ],
+      "port": "CLK"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_dot.VALID_INPUT_COUNT.product_MULT18X18D_P9_B1_PFUMX_Z_C0_LUT4_Z_C_TRELLIS_FF_Q",
+      "loc": [
+       18,
+       6
+      ],
+      "port": "Q"
+     },
+     "type": "clk-to-q"
+    },
+    {
+     "budget": -0.3240000009536743,
+     "delay": 0.6299999952316284,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_dot.VALID_INPUT_COUNT.product_MULT18X18D_P9_B1_PFUMX_Z_C0_LUT4_Z_C_TRELLIS_FF_Q",
+      "loc": [
+       18,
+       6
+      ],
+      "port": "Q"
+     },
+     "net": "u_dense_1.NEURON[0].u_dot.VALID_INPUT_COUNT.product_MULT18X18D_P9_B1_PFUMX_Z_C0_LUT4_Z_C[0]",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_dot.VALID_INPUT_COUNT.product_MULT18X18D_P9_B1_PFUMX_Z_C0_LUT4_Z",
+      "loc": [
+       18,
+       6
+      ],
+      "port": "C"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0.23600000143051147,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_dot.VALID_INPUT_COUNT.product_MULT18X18D_P9_B1_PFUMX_Z_C0_LUT4_Z",
+      "loc": [
+       18,
+       6
+      ],
+      "port": "C"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_dot.VALID_INPUT_COUNT.product_MULT18X18D_P9_B1_PFUMX_Z_C0_LUT4_Z",
+      "loc": [
+       18,
+       6
+      ],
+      "port": "F"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": -0.3240000009536743,
+     "delay": 0.26600000262260437,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_dot.VALID_INPUT_COUNT.product_MULT18X18D_P9_B1_PFUMX_Z_C0_LUT4_Z",
+      "loc": [
+       18,
+       6
+      ],
+      "port": "F"
+     },
+     "net": "u_dense_1.NEURON[0].u_dot.VALID_INPUT_COUNT.product_MULT18X18D_P9_B1_PFUMX_Z_C0[4]",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_dot.VALID_INPUT_COUNT.product_MULT18X18D_P9_B0_PFUMX_Z_BLUT_LUT4_Z",
+      "loc": [
+       18,
+       7
+      ],
+      "port": "M"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0.25600001215934753,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_dot.VALID_INPUT_COUNT.product_MULT18X18D_P9_B0_PFUMX_Z_BLUT_LUT4_Z",
+      "loc": [
+       18,
+       7
+      ],
+      "port": "M"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_dot.VALID_INPUT_COUNT.product_MULT18X18D_P9_B0_PFUMX_Z_BLUT_LUT4_Z",
+      "loc": [
+       18,
+       7
+      ],
+      "port": "OFX"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": -0.3240000009536743,
+     "delay": 1.184999942779541,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_dot.VALID_INPUT_COUNT.product_MULT18X18D_P9_B0_PFUMX_Z_BLUT_LUT4_Z",
+      "loc": [
+       18,
+       7
+      ],
+      "port": "OFX"
+     },
+     "net": "u_dense_1.NEURON[0].u_dot.VALID_INPUT_COUNT.product_MULT18X18D_P9_B0",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_dot.VALID_INPUT_COUNT.product_MULT18X18D_P9",
+      "loc": [
+       18,
+       13
+      ],
+      "port": "B0"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 3.927000045776367,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_dot.VALID_INPUT_COUNT.product_MULT18X18D_P9",
+      "loc": [
+       18,
+       13
+      ],
+      "port": "B0"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_dot.VALID_INPUT_COUNT.product_MULT18X18D_P9",
+      "loc": [
+       18,
+       13
+      ],
+      "port": "P0"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": -0.20600000023841858,
+     "delay": 1.4609999656677246,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_dot.VALID_INPUT_COUNT.product_MULT18X18D_P9",
+      "loc": [
+       18,
+       13
+      ],
+      "port": "P0"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_B0_LUT4_Z_C[0]",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT$CCU2_COMB1",
+      "loc": [
+       17,
+       9
+      ],
+      "port": "B"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0.44699999690055847,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT$CCU2_COMB1",
+      "loc": [
+       17,
+       9
+      ],
+      "port": "B"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT$CCU2_COMB1",
+      "loc": [
+       17,
+       9
+      ],
+      "port": "FCO"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": 0,
+     "delay": 0,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT$CCU2_COMB1",
+      "loc": [
+       17,
+       9
+      ],
+      "port": "FCO"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT$CCU2_COMB0",
+      "loc": [
+       17,
+       9
+      ],
+      "port": "FCI"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0.07100000232458115,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT$CCU2_COMB0",
+      "loc": [
+       17,
+       9
+      ],
+      "port": "FCI"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT$CCU2_COMB0",
+      "loc": [
+       17,
+       9
+      ],
+      "port": "FCO"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": 0,
+     "delay": 0,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT$CCU2_COMB0",
+      "loc": [
+       17,
+       9
+      ],
+      "port": "FCO"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT$CCU2_FCI_INT",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT$CCU2_COMB1",
+      "loc": [
+       17,
+       9
+      ],
+      "port": "FCI"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT$CCU2_COMB1",
+      "loc": [
+       17,
+       9
+      ],
+      "port": "FCI"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT$CCU2_COMB1",
+      "loc": [
+       17,
+       9
+      ],
+      "port": "FCO"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": 0,
+     "delay": 0,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT$CCU2_COMB1",
+      "loc": [
+       17,
+       9
+      ],
+      "port": "FCO"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT$CCU2_COMB0",
+      "loc": [
+       17,
+       9
+      ],
+      "port": "FCI"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0.07100000232458115,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT$CCU2_COMB0",
+      "loc": [
+       17,
+       9
+      ],
+      "port": "FCI"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT$CCU2_COMB0",
+      "loc": [
+       17,
+       9
+      ],
+      "port": "FCO"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": 0,
+     "delay": 0,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT$CCU2_COMB0",
+      "loc": [
+       17,
+       9
+      ],
+      "port": "FCO"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT$CCU2_FCI_INT",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT$CCU2_COMB1",
+      "loc": [
+       17,
+       9
+      ],
+      "port": "FCI"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT$CCU2_COMB1",
+      "loc": [
+       17,
+       9
+      ],
+      "port": "FCI"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT$CCU2_COMB1",
+      "loc": [
+       17,
+       9
+      ],
+      "port": "FCO"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": 0,
+     "delay": 0,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT$CCU2_COMB1",
+      "loc": [
+       17,
+       9
+      ],
+      "port": "FCO"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_CIN_CCU2C_COUT_CIN",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_CIN_CCU2C_COUT$CCU2_COMB0",
+      "loc": [
+       18,
+       9
+      ],
+      "port": "FCI"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0.07100000232458115,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_CIN_CCU2C_COUT$CCU2_COMB0",
+      "loc": [
+       18,
+       9
+      ],
+      "port": "FCI"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_CIN_CCU2C_COUT$CCU2_COMB0",
+      "loc": [
+       18,
+       9
+      ],
+      "port": "FCO"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": 0,
+     "delay": 0,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_CIN_CCU2C_COUT$CCU2_COMB0",
+      "loc": [
+       18,
+       9
+      ],
+      "port": "FCO"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_CIN_CCU2C_COUT$CCU2_FCI_INT",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_CIN_CCU2C_COUT$CCU2_COMB1",
+      "loc": [
+       18,
+       9
+      ],
+      "port": "FCI"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_CIN_CCU2C_COUT$CCU2_COMB1",
+      "loc": [
+       18,
+       9
+      ],
+      "port": "FCI"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_CIN_CCU2C_COUT$CCU2_COMB1",
+      "loc": [
+       18,
+       9
+      ],
+      "port": "FCO"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": 0,
+     "delay": 0,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_CIN_CCU2C_COUT$CCU2_COMB1",
+      "loc": [
+       18,
+       9
+      ],
+      "port": "FCO"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_CIN",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1$CCU2_COMB0",
+      "loc": [
+       18,
+       9
+      ],
+      "port": "FCI"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0.07100000232458115,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1$CCU2_COMB0",
+      "loc": [
+       18,
+       9
+      ],
+      "port": "FCI"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1$CCU2_COMB0",
+      "loc": [
+       18,
+       9
+      ],
+      "port": "FCO"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": 0,
+     "delay": 0,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1$CCU2_COMB0",
+      "loc": [
+       18,
+       9
+      ],
+      "port": "FCO"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1$CCU2_FCI_INT",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1$CCU2_COMB1",
+      "loc": [
+       18,
+       9
+      ],
+      "port": "FCI"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1$CCU2_COMB1",
+      "loc": [
+       18,
+       9
+      ],
+      "port": "FCI"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1$CCU2_COMB1",
+      "loc": [
+       18,
+       9
+      ],
+      "port": "FCO"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": 0,
+     "delay": 0,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1$CCU2_COMB1",
+      "loc": [
+       18,
+       9
+      ],
+      "port": "FCO"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_COUT",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_COUT_CCU2C_CIN$CCU2_COMB0",
+      "loc": [
+       18,
+       9
+      ],
+      "port": "FCI"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0.07100000232458115,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_COUT_CCU2C_CIN$CCU2_COMB0",
+      "loc": [
+       18,
+       9
+      ],
+      "port": "FCI"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_COUT_CCU2C_CIN$CCU2_COMB0",
+      "loc": [
+       18,
+       9
+      ],
+      "port": "FCO"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": 0,
+     "delay": 0,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_COUT_CCU2C_CIN$CCU2_COMB0",
+      "loc": [
+       18,
+       9
+      ],
+      "port": "FCO"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_COUT_CCU2C_CIN$CCU2_FCI_INT",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_COUT_CCU2C_CIN$CCU2_COMB1",
+      "loc": [
+       18,
+       9
+      ],
+      "port": "FCI"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_COUT_CCU2C_CIN$CCU2_COMB1",
+      "loc": [
+       18,
+       9
+      ],
+      "port": "FCI"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_COUT_CCU2C_CIN$CCU2_COMB1",
+      "loc": [
+       18,
+       9
+      ],
+      "port": "FCO"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": 0,
+     "delay": 0,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_COUT_CCU2C_CIN$CCU2_COMB1",
+      "loc": [
+       18,
+       9
+      ],
+      "port": "FCO"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_COUT_CCU2C_CIN_COUT",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_COUT_CCU2C_CIN_COUT_CCU2C_CIN$CCU2_COMB0",
+      "loc": [
+       18,
+       9
+      ],
+      "port": "FCI"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0.4429999887943268,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_COUT_CCU2C_CIN_COUT_CCU2C_CIN$CCU2_COMB0",
+      "loc": [
+       18,
+       9
+      ],
+      "port": "FCI"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_COUT_CCU2C_CIN_COUT_CCU2C_CIN$CCU2_COMB0",
+      "loc": [
+       18,
+       9
+      ],
+      "port": "F"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": -0.12999999523162842,
+     "delay": 0.796999990940094,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_COUT_CCU2C_CIN_COUT_CCU2C_CIN$CCU2_COMB0",
+      "loc": [
+       18,
+       9
+      ],
+      "port": "F"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_COUT_CCU2C_CIN_COUT_CCU2C_CIN_S0[2]",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_COUT_CCU2C_CIN_COUT_CCU2C_CIN_S0_LUT4_D",
+      "loc": [
+       19,
+       9
+      ],
+      "port": "D"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0.23600000143051147,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_COUT_CCU2C_CIN_COUT_CCU2C_CIN_S0_LUT4_D",
+      "loc": [
+       19,
+       9
+      ],
+      "port": "D"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_COUT_CCU2C_CIN_COUT_CCU2C_CIN_S0_LUT4_D",
+      "loc": [
+       19,
+       9
+      ],
+      "port": "F"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": -0.12600000202655792,
+     "delay": 1.434999942779541,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_COUT_CCU2C_CIN_COUT_CCU2C_CIN_S0_LUT4_D",
+      "loc": [
+       19,
+       9
+      ],
+      "port": "F"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_COUT_CCU2C_CIN_COUT_CCU2C_CIN_S0_LUT4_D_Z[0]",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_COUT_CCU2C_CIN_S1_LUT4_D_Z_CCU2C_S1$CCU2_COMB0",
+      "loc": [
+       20,
+       6
+      ],
+      "port": "A"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0.44699999690055847,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_COUT_CCU2C_CIN_S1_LUT4_D_Z_CCU2C_S1$CCU2_COMB0",
+      "loc": [
+       20,
+       6
+      ],
+      "port": "A"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_COUT_CCU2C_CIN_S1_LUT4_D_Z_CCU2C_S1$CCU2_COMB0",
+      "loc": [
+       20,
+       6
+      ],
+      "port": "FCO"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": 0,
+     "delay": 0,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_COUT_CCU2C_CIN_S1_LUT4_D_Z_CCU2C_S1$CCU2_COMB0",
+      "loc": [
+       20,
+       6
+      ],
+      "port": "FCO"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_COUT_CCU2C_CIN_S1_LUT4_D_Z_CCU2C_S1$CCU2_FCI_INT",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_COUT_CCU2C_CIN_S1_LUT4_D_Z_CCU2C_S1$CCU2_COMB1",
+      "loc": [
+       20,
+       6
+      ],
+      "port": "FCI"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0.40299999713897705,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_COUT_CCU2C_CIN_S1_LUT4_D_Z_CCU2C_S1$CCU2_COMB1",
+      "loc": [
+       20,
+       6
+      ],
+      "port": "FCI"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_COUT_CCU2C_CIN_S1_LUT4_D_Z_CCU2C_S1$CCU2_COMB1",
+      "loc": [
+       20,
+       6
+      ],
+      "port": "F"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": -0.125,
+     "delay": 0.5099999904632568,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_COUT_CCU2C_CIN_S1_LUT4_D_Z_CCU2C_S1$CCU2_COMB1",
+      "loc": [
+       20,
+       6
+      ],
+      "port": "F"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_COUT_CCU2C_CIN_COUT_CCU2C_CIN_S0_LUT4_D_Z[1]",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_COUT_CCU2C_CIN_S0_LUT4_D_Z_LUT4_Z",
+      "loc": [
+       21,
+       5
+      ],
+      "port": "D"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0.23600000143051147,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_COUT_CCU2C_CIN_S0_LUT4_D_Z_LUT4_Z",
+      "loc": [
+       21,
+       5
+      ],
+      "port": "D"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_COUT_CCU2C_CIN_S0_LUT4_D_Z_LUT4_Z",
+      "loc": [
+       21,
+       5
+      ],
+      "port": "F"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": -0.11100000143051147,
+     "delay": 0.8799999952316284,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_COUT_CCU2C_CIN_S0_LUT4_D_Z_LUT4_Z",
+      "loc": [
+       21,
+       5
+      ],
+      "port": "F"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_COUT_CCU2C_CIN_S0_LUT4_D_Z[1]",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_COUT_CCU2C_CIN_S0_LUT4_D_Z_CCU2C_S0_CIN_CCU2C_COUT$CCU2_COMB1",
+      "loc": [
+       20,
+       5
+      ],
+      "port": "A"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0.44699999690055847,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_COUT_CCU2C_CIN_S0_LUT4_D_Z_CCU2C_S0_CIN_CCU2C_COUT$CCU2_COMB1",
+      "loc": [
+       20,
+       5
+      ],
+      "port": "A"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_COUT_CCU2C_CIN_S0_LUT4_D_Z_CCU2C_S0_CIN_CCU2C_COUT$CCU2_COMB1",
+      "loc": [
+       20,
+       5
+      ],
+      "port": "FCO"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": 0,
+     "delay": 0,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_COUT_CCU2C_CIN_S0_LUT4_D_Z_CCU2C_S0_CIN_CCU2C_COUT$CCU2_COMB1",
+      "loc": [
+       20,
+       5
+      ],
+      "port": "FCO"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_COUT_CCU2C_CIN_S0_LUT4_D_Z_CCU2C_S0_CIN",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_COUT_CCU2C_CIN_S0_LUT4_D_Z_CCU2C_S0$CCU2_COMB0",
+      "loc": [
+       20,
+       5
+      ],
+      "port": "FCI"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0.4429999887943268,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_COUT_CCU2C_CIN_S0_LUT4_D_Z_CCU2C_S0$CCU2_COMB0",
+      "loc": [
+       20,
+       5
+      ],
+      "port": "FCI"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_COUT_CCU2C_CIN_S0_LUT4_D_Z_CCU2C_S0$CCU2_COMB0",
+      "loc": [
+       20,
+       5
+      ],
+      "port": "F"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": -0.11100000143051147,
+     "delay": 0.6620000004768372,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_COUT_CCU2C_CIN_S0_LUT4_D_Z_CCU2C_S0$CCU2_COMB0",
+      "loc": [
+       20,
+       5
+      ],
+      "port": "F"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_COUT_CCU2C_CIN_S0_LUT4_D_Z[2]",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_C_LUT4_Z",
+      "loc": [
+       21,
+       5
+      ],
+      "port": "D"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0.23600000143051147,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_C_LUT4_Z",
+      "loc": [
+       21,
+       5
+      ],
+      "port": "D"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_C_LUT4_Z",
+      "loc": [
+       21,
+       5
+      ],
+      "port": "F"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": -0.11100000143051147,
+     "delay": 1.1119999885559082,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_C_LUT4_Z",
+      "loc": [
+       21,
+       5
+      ],
+      "port": "F"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_C[1]",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_C_CCU2C_A0$CCU2_COMB0",
+      "loc": [
+       18,
+       5
+      ],
+      "port": "A"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0.44699999690055847,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_C_CCU2C_A0$CCU2_COMB0",
+      "loc": [
+       18,
+       5
+      ],
+      "port": "A"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_C_CCU2C_A0$CCU2_COMB0",
+      "loc": [
+       18,
+       5
+      ],
+      "port": "FCO"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": 0,
+     "delay": 0,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_C_CCU2C_A0$CCU2_COMB0",
+      "loc": [
+       18,
+       5
+      ],
+      "port": "FCO"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_C_CCU2C_A0$CCU2_FCI_INT",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_C_CCU2C_A0$CCU2_COMB1",
+      "loc": [
+       18,
+       5
+      ],
+      "port": "FCI"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0.40299999713897705,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_C_CCU2C_A0$CCU2_COMB1",
+      "loc": [
+       18,
+       5
+      ],
+      "port": "FCI"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_C_CCU2C_A0$CCU2_COMB1",
+      "loc": [
+       18,
+       5
+      ],
+      "port": "F"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": -0.09200000017881393,
+     "delay": 0.7350000143051147,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_C_CCU2C_A0$CCU2_COMB1",
+      "loc": [
+       18,
+       5
+      ],
+      "port": "F"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z[2]",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT_A1_LUT4_Z",
+      "loc": [
+       21,
+       4
+      ],
+      "port": "D"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0.23600000143051147,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT_A1_LUT4_Z",
+      "loc": [
+       21,
+       4
+      ],
+      "port": "D"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT_A1_LUT4_Z",
+      "loc": [
+       21,
+       4
+      ],
+      "port": "F"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": -0.09000000357627869,
+     "delay": 0.8769999742507935,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT_A1_LUT4_Z",
+      "loc": [
+       21,
+       4
+      ],
+      "port": "F"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT_A1[1]",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT$CCU2_COMB1",
+      "loc": [
+       20,
+       4
+      ],
+      "port": "A"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0.44699999690055847,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT$CCU2_COMB1",
+      "loc": [
+       20,
+       4
+      ],
+      "port": "A"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT$CCU2_COMB1",
+      "loc": [
+       20,
+       4
+      ],
+      "port": "FCO"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": 0,
+     "delay": 0,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT$CCU2_COMB1",
+      "loc": [
+       20,
+       4
+      ],
+      "port": "FCO"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0$CCU2_COMB0",
+      "loc": [
+       20,
+       4
+      ],
+      "port": "FCI"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0.4429999887943268,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0$CCU2_COMB0",
+      "loc": [
+       20,
+       4
+      ],
+      "port": "FCI"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0$CCU2_COMB0",
+      "loc": [
+       20,
+       4
+      ],
+      "port": "F"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": -0.08500000089406967,
+     "delay": 0.6809999942779541,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0$CCU2_COMB0",
+      "loc": [
+       20,
+       4
+      ],
+      "port": "F"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1_A0_LUT4_Z",
+      "loc": [
+       21,
+       4
+      ],
+      "port": "D"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0.23600000143051147,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1_A0_LUT4_Z",
+      "loc": [
+       21,
+       4
+      ],
+      "port": "D"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1_A0_LUT4_Z",
+      "loc": [
+       21,
+       4
+      ],
+      "port": "F"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": -0.08500000089406967,
+     "delay": 0.8709999918937683,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1_A0_LUT4_Z",
+      "loc": [
+       21,
+       4
+      ],
+      "port": "F"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1_A0[1]",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1$CCU2_COMB0",
+      "loc": [
+       23,
+       4
+      ],
+      "port": "A"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0.44699999690055847,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1$CCU2_COMB0",
+      "loc": [
+       23,
+       4
+      ],
+      "port": "A"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1$CCU2_COMB0",
+      "loc": [
+       23,
+       4
+      ],
+      "port": "FCO"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": 0,
+     "delay": 0,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1$CCU2_COMB0",
+      "loc": [
+       23,
+       4
+      ],
+      "port": "FCO"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1$CCU2_FCI_INT",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1$CCU2_COMB1",
+      "loc": [
+       23,
+       4
+      ],
+      "port": "FCI"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0.40299999713897705,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1$CCU2_COMB1",
+      "loc": [
+       23,
+       4
+      ],
+      "port": "FCI"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1$CCU2_COMB1",
+      "loc": [
+       23,
+       4
+      ],
+      "port": "F"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": -0.07500000298023224,
+     "delay": 0.8870000243186951,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1$CCU2_COMB1",
+      "loc": [
+       23,
+       4
+      ],
+      "port": "F"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_CIN_CCU2C_COUT_S1_LUT4_D_Z[1]",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1_A0_LUT4_C_Z_CCU2C_A0_CIN_CCU2C_COUT_A1_LUT4_Z",
+      "loc": [
+       23,
+       5
+      ],
+      "port": "D"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0.23600000143051147,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1_A0_LUT4_C_Z_CCU2C_A0_CIN_CCU2C_COUT_A1_LUT4_Z",
+      "loc": [
+       23,
+       5
+      ],
+      "port": "D"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1_A0_LUT4_C_Z_CCU2C_A0_CIN_CCU2C_COUT_A1_LUT4_Z",
+      "loc": [
+       23,
+       5
+      ],
+      "port": "F"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": -0.07500000298023224,
+     "delay": 0.6320000290870667,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1_A0_LUT4_C_Z_CCU2C_A0_CIN_CCU2C_COUT_A1_LUT4_Z",
+      "loc": [
+       23,
+       5
+      ],
+      "port": "F"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1_A0_LUT4_C_Z_CCU2C_A0_CIN_CCU2C_COUT_A1[1]",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1_A0_LUT4_C_Z_CCU2C_A0_CIN_CCU2C_COUT$CCU2_COMB1",
+      "loc": [
+       23,
+       5
+      ],
+      "port": "A"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0.44699999690055847,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1_A0_LUT4_C_Z_CCU2C_A0_CIN_CCU2C_COUT$CCU2_COMB1",
+      "loc": [
+       23,
+       5
+      ],
+      "port": "A"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1_A0_LUT4_C_Z_CCU2C_A0_CIN_CCU2C_COUT$CCU2_COMB1",
+      "loc": [
+       23,
+       5
+      ],
+      "port": "FCO"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": 0,
+     "delay": 0,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1_A0_LUT4_C_Z_CCU2C_A0_CIN_CCU2C_COUT$CCU2_COMB1",
+      "loc": [
+       23,
+       5
+      ],
+      "port": "FCO"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1_A0_LUT4_C_Z_CCU2C_A0_CIN",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1_A0_LUT4_C_Z_CCU2C_A0$CCU2_COMB0",
+      "loc": [
+       23,
+       5
+      ],
+      "port": "FCI"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0.4429999887943268,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1_A0_LUT4_C_Z_CCU2C_A0$CCU2_COMB0",
+      "loc": [
+       23,
+       5
+      ],
+      "port": "FCI"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1_A0_LUT4_C_Z_CCU2C_A0$CCU2_COMB0",
+      "loc": [
+       23,
+       5
+      ],
+      "port": "F"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": -0.06700000166893005,
+     "delay": 1.0360000133514404,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1_A0_LUT4_C_Z_CCU2C_A0$CCU2_COMB0",
+      "loc": [
+       23,
+       5
+      ],
+      "port": "F"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_CIN_CCU2C_COUT_S0_LUT4_D_Z[1]",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1_A0_LUT4_C_Z_CCU2C_A0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1_A0_LUT4_Z",
+      "loc": [
+       18,
+       4
+      ],
+      "port": "D"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0.23600000143051147,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1_A0_LUT4_C_Z_CCU2C_A0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1_A0_LUT4_Z",
+      "loc": [
+       18,
+       4
+      ],
+      "port": "D"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1_A0_LUT4_C_Z_CCU2C_A0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1_A0_LUT4_Z",
+      "loc": [
+       18,
+       4
+      ],
+      "port": "F"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": -0.06700000166893005,
+     "delay": 0.8029999732971191,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1_A0_LUT4_C_Z_CCU2C_A0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1_A0_LUT4_Z",
+      "loc": [
+       18,
+       4
+      ],
+      "port": "F"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1_A0_LUT4_C_Z_CCU2C_A0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1_A0[1]",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1_A0_LUT4_C_Z_CCU2C_A0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1$CCU2_COMB0",
+      "loc": [
+       18,
+       4
+      ],
+      "port": "A"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0.44699999690055847,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1_A0_LUT4_C_Z_CCU2C_A0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1$CCU2_COMB0",
+      "loc": [
+       18,
+       4
+      ],
+      "port": "A"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1_A0_LUT4_C_Z_CCU2C_A0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1$CCU2_COMB0",
+      "loc": [
+       18,
+       4
+      ],
+      "port": "FCO"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": 0,
+     "delay": 0,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1_A0_LUT4_C_Z_CCU2C_A0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1$CCU2_COMB0",
+      "loc": [
+       18,
+       4
+      ],
+      "port": "FCO"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1_A0_LUT4_C_Z_CCU2C_A0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1$CCU2_FCI_INT",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1_A0_LUT4_C_Z_CCU2C_A0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1$CCU2_COMB1",
+      "loc": [
+       18,
+       4
+      ],
+      "port": "FCI"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0.40299999713897705,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1_A0_LUT4_C_Z_CCU2C_A0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1$CCU2_COMB1",
+      "loc": [
+       18,
+       4
+      ],
+      "port": "FCI"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1_A0_LUT4_C_Z_CCU2C_A0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1$CCU2_COMB1",
+      "loc": [
+       18,
+       4
+      ],
+      "port": "F"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": -0.061000000685453415,
+     "delay": 0.9110000133514404,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1_A0_LUT4_C_Z_CCU2C_A0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1$CCU2_COMB1",
+      "loc": [
+       18,
+       4
+      ],
+      "port": "F"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_S1_LUT4_D_Z[1]",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_S0_LUT4_D_Z_LUT4_Z",
+      "loc": [
+       18,
+       3
+      ],
+      "port": "D"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0.23600000143051147,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_S0_LUT4_D_Z_LUT4_Z",
+      "loc": [
+       18,
+       3
+      ],
+      "port": "D"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_S0_LUT4_D_Z_LUT4_Z",
+      "loc": [
+       18,
+       3
+      ],
+      "port": "F"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": -0.061000000685453415,
+     "delay": 0.8799999952316284,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_S0_LUT4_D_Z_LUT4_Z",
+      "loc": [
+       18,
+       3
+      ],
+      "port": "F"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_S0_LUT4_D_Z[1]",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1_A0_LUT4_C_Z_CCU2C_A0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1_A0_LUT4_C_Z_CCU2C_A0_CIN_CCU2C_COUT$CCU2_COMB1",
+      "loc": [
+       17,
+       3
+      ],
+      "port": "A"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0.44699999690055847,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1_A0_LUT4_C_Z_CCU2C_A0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1_A0_LUT4_C_Z_CCU2C_A0_CIN_CCU2C_COUT$CCU2_COMB1",
+      "loc": [
+       17,
+       3
+      ],
+      "port": "A"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1_A0_LUT4_C_Z_CCU2C_A0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1_A0_LUT4_C_Z_CCU2C_A0_CIN_CCU2C_COUT$CCU2_COMB1",
+      "loc": [
+       17,
+       3
+      ],
+      "port": "FCO"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": 0,
+     "delay": 0,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1_A0_LUT4_C_Z_CCU2C_A0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1_A0_LUT4_C_Z_CCU2C_A0_CIN_CCU2C_COUT$CCU2_COMB1",
+      "loc": [
+       17,
+       3
+      ],
+      "port": "FCO"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1_A0_LUT4_C_Z_CCU2C_A0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1_A0_LUT4_C_Z_CCU2C_A0_CIN",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1_A0_LUT4_C_Z_CCU2C_A0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1_A0_LUT4_C_Z_CCU2C_A0$CCU2_COMB0",
+      "loc": [
+       18,
+       3
+      ],
+      "port": "FCI"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0.4429999887943268,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1_A0_LUT4_C_Z_CCU2C_A0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1_A0_LUT4_C_Z_CCU2C_A0$CCU2_COMB0",
+      "loc": [
+       18,
+       3
+      ],
+      "port": "FCI"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1_A0_LUT4_C_Z_CCU2C_A0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1_A0_LUT4_C_Z_CCU2C_A0$CCU2_COMB0",
+      "loc": [
+       18,
+       3
+      ],
+      "port": "F"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": -0.0560000017285347,
+     "delay": 0.2290000021457672,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1_A0_LUT4_C_Z_CCU2C_A0_CIN_CCU2C_COUT_A1_LUT4_C_Z_CCU2C_A1_A0_LUT4_C_Z_CCU2C_A0$CCU2_COMB0",
+      "loc": [
+       18,
+       3
+      ],
+      "port": "F"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_S0_LUT4_D_Z[2]",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_C_LUT4_Z",
+      "loc": [
+       18,
+       3
+      ],
+      "port": "D"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0.23600000143051147,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_C_LUT4_Z",
+      "loc": [
+       18,
+       3
+      ],
+      "port": "D"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_C_LUT4_Z",
+      "loc": [
+       18,
+       3
+      ],
+      "port": "F"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": -0.0560000017285347,
+     "delay": 0.796999990940094,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_C_LUT4_Z",
+      "loc": [
+       18,
+       3
+      ],
+      "port": "F"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_C[1]",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_C_CCU2C_A0$CCU2_COMB0",
+      "loc": [
+       19,
+       3
+      ],
+      "port": "A"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0.44699999690055847,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_C_CCU2C_A0$CCU2_COMB0",
+      "loc": [
+       19,
+       3
+      ],
+      "port": "A"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_C_CCU2C_A0$CCU2_COMB0",
+      "loc": [
+       19,
+       3
+      ],
+      "port": "FCO"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": 0,
+     "delay": 0,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_C_CCU2C_A0$CCU2_COMB0",
+      "loc": [
+       19,
+       3
+      ],
+      "port": "FCO"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_C_CCU2C_A0$CCU2_FCI_INT",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_C_CCU2C_A0$CCU2_COMB1",
+      "loc": [
+       19,
+       3
+      ],
+      "port": "FCI"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0.40299999713897705,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_C_CCU2C_A0$CCU2_COMB1",
+      "loc": [
+       19,
+       3
+      ],
+      "port": "FCI"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_C_CCU2C_A0$CCU2_COMB1",
+      "loc": [
+       19,
+       3
+      ],
+      "port": "F"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": -0.05000000074505806,
+     "delay": 0.8840000033378601,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_C_CCU2C_A0$CCU2_COMB1",
+      "loc": [
+       19,
+       3
+      ],
+      "port": "F"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_B_LUT4_Z_D_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_S1_LUT4_D_Z[1]",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_C_CCU2C_A0_S1_LUT4_D",
+      "loc": [
+       20,
+       3
+      ],
+      "port": "D"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0.23600000143051147,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_C_CCU2C_A0_S1_LUT4_D",
+      "loc": [
+       20,
+       3
+      ],
+      "port": "D"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_C_CCU2C_A0_S1_LUT4_D",
+      "loc": [
+       20,
+       3
+      ],
+      "port": "F"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": -0.05000000074505806,
+     "delay": 0.6079999804496765,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_C_CCU2C_A0_S1_LUT4_D",
+      "loc": [
+       20,
+       3
+      ],
+      "port": "F"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_B0_LUT4_Z_D_CCU2C_S0_A0_LUT4_Z_C_CCU2C_A0_S1_LUT4_D_Z[1]",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT$CCU2_COMB1",
+      "loc": [
+       21,
+       3
+      ],
+      "port": "A"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0.44699999690055847,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT$CCU2_COMB1",
+      "loc": [
+       21,
+       3
+      ],
+      "port": "A"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT$CCU2_COMB1",
+      "loc": [
+       21,
+       3
+      ],
+      "port": "FCO"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": 0,
+     "delay": 0,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_B0_LUT4_Z_D_CCU2C_S0_CIN_CCU2C_COUT$CCU2_COMB1",
+      "loc": [
+       21,
+       3
+      ],
+      "port": "FCO"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_B0_LUT4_Z_D_CCU2C_S0_CIN",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_B0_LUT4_Z_D_CCU2C_S0$CCU2_COMB0",
+      "loc": [
+       21,
+       3
+      ],
+      "port": "FCI"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0.4429999887943268,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_B0_LUT4_Z_D_CCU2C_S0$CCU2_COMB0",
+      "loc": [
+       21,
+       3
+      ],
+      "port": "FCI"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_B0_LUT4_Z_D_CCU2C_S0$CCU2_COMB0",
+      "loc": [
+       21,
+       3
+      ],
+      "port": "F"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": -0.04800000041723251,
+     "delay": 0.6639999747276306,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_B0_LUT4_Z_D_CCU2C_S0$CCU2_COMB0",
+      "loc": [
+       21,
+       3
+      ],
+      "port": "F"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_B0_LUT4_Z_D",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_B0_LUT4_Z_C_LUT4_Z",
+      "loc": [
+       22,
+       3
+      ],
+      "port": "D"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0.23600000143051147,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_B0_LUT4_Z_C_LUT4_Z",
+      "loc": [
+       22,
+       3
+      ],
+      "port": "D"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_B0_LUT4_Z_C_LUT4_Z",
+      "loc": [
+       22,
+       3
+      ],
+      "port": "F"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": -0.04600000008940697,
+     "delay": 1.1299999952316284,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_B0_LUT4_Z_C_LUT4_Z",
+      "loc": [
+       22,
+       3
+      ],
+      "port": "F"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_B0_LUT4_Z_C[1]",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_B0_LUT4_Z_C_CCU2C_A0$CCU2_COMB0",
+      "loc": [
+       21,
+       2
+      ],
+      "port": "A"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0.44699999690055847,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_B0_LUT4_Z_C_CCU2C_A0$CCU2_COMB0",
+      "loc": [
+       21,
+       2
+      ],
+      "port": "A"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_B0_LUT4_Z_C_CCU2C_A0$CCU2_COMB0",
+      "loc": [
+       21,
+       2
+      ],
+      "port": "FCO"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": 0,
+     "delay": 0,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_B0_LUT4_Z_C_CCU2C_A0$CCU2_COMB0",
+      "loc": [
+       21,
+       2
+      ],
+      "port": "FCO"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_B0_LUT4_Z_C_CCU2C_A0$CCU2_FCI_INT",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_B0_LUT4_Z_C_CCU2C_A0$CCU2_COMB1",
+      "loc": [
+       21,
+       2
+      ],
+      "port": "FCI"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0.40299999713897705,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_B0_LUT4_Z_C_CCU2C_A0$CCU2_COMB1",
+      "loc": [
+       21,
+       2
+      ],
+      "port": "FCI"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_B0_LUT4_Z_C_CCU2C_A0$CCU2_COMB1",
+      "loc": [
+       21,
+       2
+      ],
+      "port": "F"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": -0.04600000008940697,
+     "delay": 0.7429999709129333,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_B0_LUT4_Z_C_CCU2C_A0$CCU2_COMB1",
+      "loc": [
+       21,
+       2
+      ],
+      "port": "F"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_B0_LUT4_Z_C[2]",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_B0_LUT4_Z",
+      "loc": [
+       22,
+       3
+      ],
+      "port": "D"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0.23600000143051147,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_B0_LUT4_Z",
+      "loc": [
+       22,
+       3
+      ],
+      "port": "D"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_B0_LUT4_Z",
+      "loc": [
+       22,
+       3
+      ],
+      "port": "F"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": -0.04399999976158142,
+     "delay": 1.121000051498413,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_B0_LUT4_Z",
+      "loc": [
+       22,
+       3
+      ],
+      "port": "F"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_B0[2]",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT$CCU2_COMB0",
+      "loc": [
+       24,
+       2
+      ],
+      "port": "B"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0.44699999690055847,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT$CCU2_COMB0",
+      "loc": [
+       24,
+       2
+      ],
+      "port": "B"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT$CCU2_COMB0",
+      "loc": [
+       24,
+       2
+      ],
+      "port": "FCO"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": 0,
+     "delay": 0,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT$CCU2_COMB0",
+      "loc": [
+       24,
+       2
+      ],
+      "port": "FCO"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT$CCU2_FCI_INT",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT$CCU2_COMB1",
+      "loc": [
+       24,
+       2
+      ],
+      "port": "FCI"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT$CCU2_COMB1",
+      "loc": [
+       24,
+       2
+      ],
+      "port": "FCI"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT$CCU2_COMB1",
+      "loc": [
+       24,
+       2
+      ],
+      "port": "FCO"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": 0,
+     "delay": 0,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT$CCU2_COMB1",
+      "loc": [
+       24,
+       2
+      ],
+      "port": "FCO"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT$CCU2_COMB0",
+      "loc": [
+       24,
+       2
+      ],
+      "port": "FCI"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0.07100000232458115,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT$CCU2_COMB0",
+      "loc": [
+       24,
+       2
+      ],
+      "port": "FCI"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT$CCU2_COMB0",
+      "loc": [
+       24,
+       2
+      ],
+      "port": "FCO"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": 0,
+     "delay": 0,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT$CCU2_COMB0",
+      "loc": [
+       24,
+       2
+      ],
+      "port": "FCO"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT$CCU2_FCI_INT",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT$CCU2_COMB1",
+      "loc": [
+       24,
+       2
+      ],
+      "port": "FCI"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT$CCU2_COMB1",
+      "loc": [
+       24,
+       2
+      ],
+      "port": "FCI"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT$CCU2_COMB1",
+      "loc": [
+       24,
+       2
+      ],
+      "port": "FCO"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": 0,
+     "delay": 0,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT$CCU2_COMB1",
+      "loc": [
+       24,
+       2
+      ],
+      "port": "FCO"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT$CCU2_COMB0",
+      "loc": [
+       24,
+       2
+      ],
+      "port": "FCI"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0.07100000232458115,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT$CCU2_COMB0",
+      "loc": [
+       24,
+       2
+      ],
+      "port": "FCI"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT$CCU2_COMB0",
+      "loc": [
+       24,
+       2
+      ],
+      "port": "FCO"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": 0,
+     "delay": 0,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT$CCU2_COMB0",
+      "loc": [
+       24,
+       2
+      ],
+      "port": "FCO"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT$CCU2_FCI_INT",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT$CCU2_COMB1",
+      "loc": [
+       24,
+       2
+      ],
+      "port": "FCI"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT$CCU2_COMB1",
+      "loc": [
+       24,
+       2
+      ],
+      "port": "FCI"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT$CCU2_COMB1",
+      "loc": [
+       24,
+       2
+      ],
+      "port": "FCO"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": 0,
+     "delay": 0,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT$CCU2_COMB1",
+      "loc": [
+       24,
+       2
+      ],
+      "port": "FCO"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT$CCU2_COMB0",
+      "loc": [
+       25,
+       2
+      ],
+      "port": "FCI"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0.07100000232458115,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT$CCU2_COMB0",
+      "loc": [
+       25,
+       2
+      ],
+      "port": "FCI"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT$CCU2_COMB0",
+      "loc": [
+       25,
+       2
+      ],
+      "port": "FCO"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": 0,
+     "delay": 0,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT$CCU2_COMB0",
+      "loc": [
+       25,
+       2
+      ],
+      "port": "FCO"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT$CCU2_FCI_INT",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT$CCU2_COMB1",
+      "loc": [
+       25,
+       2
+      ],
+      "port": "FCI"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0.40299999713897705,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT$CCU2_COMB1",
+      "loc": [
+       25,
+       2
+      ],
+      "port": "FCI"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT$CCU2_COMB1",
+      "loc": [
+       25,
+       2
+      ],
+      "port": "F"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": -0.07000000029802322,
+     "delay": 1.1480000019073486,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT$CCU2_COMB1",
+      "loc": [
+       25,
+       2
+      ],
+      "port": "F"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_S1[2]",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_S0_TRELLIS_FF_Q_DI_LUT4_Z_B_CCU2C_S0_COUT_CCU2C_CIN_COUT_CCU2C_CIN_S1_CCU2C_S1_B0_LUT4_Z_D_LUT4_Z",
+      "loc": [
+       27,
+       4
+      ],
+      "port": "D"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0.23600000143051147,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_S0_TRELLIS_FF_Q_DI_LUT4_Z_B_CCU2C_S0_COUT_CCU2C_CIN_COUT_CCU2C_CIN_S1_CCU2C_S1_B0_LUT4_Z_D_LUT4_Z",
+      "loc": [
+       27,
+       4
+      ],
+      "port": "D"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_S0_TRELLIS_FF_Q_DI_LUT4_Z_B_CCU2C_S0_COUT_CCU2C_CIN_COUT_CCU2C_CIN_S1_CCU2C_S1_B0_LUT4_Z_D_LUT4_Z",
+      "loc": [
+       27,
+       4
+      ],
+      "port": "F"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": -0.07000000029802322,
+     "delay": 0.6230000257492065,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_S0_TRELLIS_FF_Q_DI_LUT4_Z_B_CCU2C_S0_COUT_CCU2C_CIN_COUT_CCU2C_CIN_S1_CCU2C_S1_B0_LUT4_Z_D_LUT4_Z",
+      "loc": [
+       27,
+       4
+      ],
+      "port": "F"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_S0_TRELLIS_FF_Q_DI_LUT4_Z_B_CCU2C_S0_COUT_CCU2C_CIN_COUT_CCU2C_CIN_S1_CCU2C_S1_B0_LUT4_Z_D[3]",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_S0_TRELLIS_FF_Q_DI_LUT4_Z_B_CCU2C_S0_COUT_CCU2C_CIN_COUT_CCU2C_CIN_S1_CCU2C_S1_B0_LUT4_Z",
+      "loc": [
+       27,
+       4
+      ],
+      "port": "D"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0.23600000143051147,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_S0_TRELLIS_FF_Q_DI_LUT4_Z_B_CCU2C_S0_COUT_CCU2C_CIN_COUT_CCU2C_CIN_S1_CCU2C_S1_B0_LUT4_Z",
+      "loc": [
+       27,
+       4
+      ],
+      "port": "D"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_S0_TRELLIS_FF_Q_DI_LUT4_Z_B_CCU2C_S0_COUT_CCU2C_CIN_COUT_CCU2C_CIN_S1_CCU2C_S1_B0_LUT4_Z",
+      "loc": [
+       27,
+       4
+      ],
+      "port": "F"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": -0.06300000101327896,
+     "delay": 1.1339999437332153,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_S0_TRELLIS_FF_Q_DI_LUT4_Z_B_CCU2C_S0_COUT_CCU2C_CIN_COUT_CCU2C_CIN_S1_CCU2C_S1_B0_LUT4_Z",
+      "loc": [
+       27,
+       4
+      ],
+      "port": "F"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_S0_TRELLIS_FF_Q_DI_LUT4_Z_B_CCU2C_S0_COUT_CCU2C_CIN_COUT_CCU2C_CIN_S1_CCU2C_S1_B0",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_S0_TRELLIS_FF_Q_DI_LUT4_Z_B_CCU2C_S0_COUT_CCU2C_CIN_COUT_CCU2C_CIN_S1_CCU2C_S1$CCU2_COMB0",
+      "loc": [
+       26,
+       3
+      ],
+      "port": "B"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0.44699999690055847,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_S0_TRELLIS_FF_Q_DI_LUT4_Z_B_CCU2C_S0_COUT_CCU2C_CIN_COUT_CCU2C_CIN_S1_CCU2C_S1$CCU2_COMB0",
+      "loc": [
+       26,
+       3
+      ],
+      "port": "B"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_S0_TRELLIS_FF_Q_DI_LUT4_Z_B_CCU2C_S0_COUT_CCU2C_CIN_COUT_CCU2C_CIN_S1_CCU2C_S1$CCU2_COMB0",
+      "loc": [
+       26,
+       3
+      ],
+      "port": "FCO"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": 0,
+     "delay": 0,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_S0_TRELLIS_FF_Q_DI_LUT4_Z_B_CCU2C_S0_COUT_CCU2C_CIN_COUT_CCU2C_CIN_S1_CCU2C_S1$CCU2_COMB0",
+      "loc": [
+       26,
+       3
+      ],
+      "port": "FCO"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_S0_TRELLIS_FF_Q_DI_LUT4_Z_B_CCU2C_S0_COUT_CCU2C_CIN_COUT_CCU2C_CIN_S1_CCU2C_S1$CCU2_FCI_INT",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_S0_TRELLIS_FF_Q_DI_LUT4_Z_B_CCU2C_S0_COUT_CCU2C_CIN_COUT_CCU2C_CIN_S1_CCU2C_S1$CCU2_COMB1",
+      "loc": [
+       26,
+       3
+      ],
+      "port": "FCI"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0.40299999713897705,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_S0_TRELLIS_FF_Q_DI_LUT4_Z_B_CCU2C_S0_COUT_CCU2C_CIN_COUT_CCU2C_CIN_S1_CCU2C_S1$CCU2_COMB1",
+      "loc": [
+       26,
+       3
+      ],
+      "port": "FCI"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_S0_TRELLIS_FF_Q_DI_LUT4_Z_B_CCU2C_S0_COUT_CCU2C_CIN_COUT_CCU2C_CIN_S1_CCU2C_S1$CCU2_COMB1",
+      "loc": [
+       26,
+       3
+      ],
+      "port": "F"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": -0.07000000029802322,
+     "delay": 1.1749999523162842,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_S0_TRELLIS_FF_Q_DI_LUT4_Z_B_CCU2C_S0_COUT_CCU2C_CIN_COUT_CCU2C_CIN_S1_CCU2C_S1$CCU2_COMB1",
+      "loc": [
+       26,
+       3
+      ],
+      "port": "F"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_S0_TRELLIS_FF_Q_DI_LUT4_Z_B[3]",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_S0_TRELLIS_FF_Q_DI_LUT4_Z_B_CCU2C_S0_COUT_CCU2C_CIN_COUT_CCU2C_CIN_S1_LUT4_Z_D_LUT4_Z_D_TRELLIS_FF_Q_CE_LUT4_Z",
+      "loc": [
+       30,
+       3
+      ],
+      "port": "D"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0.23600000143051147,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_S0_TRELLIS_FF_Q_DI_LUT4_Z_B_CCU2C_S0_COUT_CCU2C_CIN_COUT_CCU2C_CIN_S1_LUT4_Z_D_LUT4_Z_D_TRELLIS_FF_Q_CE_LUT4_Z",
+      "loc": [
+       30,
+       3
+      ],
+      "port": "D"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_S0_TRELLIS_FF_Q_DI_LUT4_Z_B_CCU2C_S0_COUT_CCU2C_CIN_COUT_CCU2C_CIN_S1_LUT4_Z_D_LUT4_Z_D_TRELLIS_FF_Q_CE_LUT4_Z",
+      "loc": [
+       30,
+       3
+      ],
+      "port": "F"
+     },
+     "type": "logic"
+    },
+    {
+     "budget": -0.05700000002980232,
+     "delay": 0.6579999923706055,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_S0_TRELLIS_FF_Q_DI_LUT4_Z_B_CCU2C_S0_COUT_CCU2C_CIN_COUT_CCU2C_CIN_S1_LUT4_Z_D_LUT4_Z_D_TRELLIS_FF_Q_CE_LUT4_Z",
+      "loc": [
+       30,
+       3
+      ],
+      "port": "F"
+     },
+     "net": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_S0_TRELLIS_FF_Q_DI_LUT4_Z_B_CCU2C_S0_COUT_CCU2C_CIN_COUT_CCU2C_CIN_S1_LUT4_Z_D_LUT4_Z_D_TRELLIS_FF_Q_CE",
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_S0_TRELLIS_FF_Q_DI_LUT4_Z_B_CCU2C_S0_COUT_CCU2C_CIN_COUT_CCU2C_CIN_S1_LUT4_Z_D_LUT4_Z_D_TRELLIS_FF_Q_DI_LUT4_Z_C_CCU2C_S1_COUT_CCU2C_CIN_COUT_CCU2C_CIN_COUT_CCU2C_CIN_COUT_CCU2C_CIN_COUT_CCU2C_CIN_COUT_CCU2C_CIN_COUT_CCU2C_CIN_COUT_CCU2C_CIN_COUT_CCU2C_CIN_S1_LUT4_C_Z_TRELLIS_FF_DI",
+      "loc": [
+       32,
+       2
+      ],
+      "port": "CE"
+     },
+     "type": "routing"
+    },
+    {
+     "delay": 0,
+     "from": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_S0_TRELLIS_FF_Q_DI_LUT4_Z_B_CCU2C_S0_COUT_CCU2C_CIN_COUT_CCU2C_CIN_S1_LUT4_Z_D_LUT4_Z_D_TRELLIS_FF_Q_DI_LUT4_Z_C_CCU2C_S1_COUT_CCU2C_CIN_COUT_CCU2C_CIN_COUT_CCU2C_CIN_COUT_CCU2C_CIN_COUT_CCU2C_CIN_COUT_CCU2C_CIN_COUT_CCU2C_CIN_COUT_CCU2C_CIN_COUT_CCU2C_CIN_S1_LUT4_C_Z_TRELLIS_FF_DI",
+      "loc": [
+       32,
+       2
+      ],
+      "port": "CE"
+     },
+     "to": {
+      "cell": "u_dense_1.NEURON[0].u_lif.leak_mul_MULT18X18D_P9_A9_CCU2C_S1_B1_LUT4_A_Z_CCU2C_S1_CIN_CCU2C_COUT_CIN_CCU2C_COUT_CIN_CCU2C_COUT_S0_TRELLIS_FF_Q_DI_LUT4_Z_B_CCU2C_S0_COUT_CCU2C_CIN_COUT_CCU2C_CIN_S1_LUT4_Z_D_LUT4_Z_D_TRELLIS_FF_Q_DI_LUT4_Z_C_CCU2C_S1_COUT_CCU2C_CIN_COUT_CCU2C_CIN_COUT_CCU2C_CIN_COUT_CCU2C_CIN_COUT_CCU2C_CIN_COUT_CCU2C_CIN_COUT_CCU2C_CIN_COUT_CCU2C_CIN_COUT_CCU2C_CIN_S1_LUT4_C_Z_TRELLIS_FF_DI",
+      "loc": [
+       32,
+       2
+      ],
+      "port": "CE"
+     },
+     "type": "setup"
+    }
+   ],
+   "to": "posedge clk"
+  }
+ ],
+ "fmax": {
+  "clk": {
+   "achieved": 20.26055145263672,
+   "constraint": 50
+  }
+ },
+ "utilization": {
+  "ALU54B": {
+   "available": 14,
+   "used": 0
+  },
+  "CLKDIVF": {
+   "available": 4,
+   "used": 0
+  },
+  "DCCA": {
+   "available": 56,
+   "used": 0
+  },
+  "DCSC": {
+   "available": 2,
+   "used": 0
+  },
+  "DCUA": {
+   "available": 1,
+   "used": 0
+  },
+  "DDRDLL": {
+   "available": 4,
+   "used": 0
+  },
+  "DLLDELD": {
+   "available": 8,
+   "used": 0
+  },
+  "DP16KD": {
+   "available": 56,
+   "used": 0
+  },
+  "DQSBUFM": {
+   "available": 8,
+   "used": 0
+  },
+  "DTR": {
+   "available": 1,
+   "used": 0
+  },
+  "ECLKBRIDGECS": {
+   "available": 2,
+   "used": 0
+  },
+  "ECLKSYNCB": {
+   "available": 10,
+   "used": 0
+  },
+  "EHXPLLL": {
+   "available": 2,
+   "used": 0
+  },
+  "EXTREFB": {
+   "available": 1,
+   "used": 0
+  },
+  "GSR": {
+   "available": 1,
+   "used": 0
+  },
+  "IOLOGIC": {
+   "available": 128,
+   "used": 0
+  },
+  "JTAGG": {
+   "available": 1,
+   "used": 0
+  },
+  "MULT18X18D": {
+   "available": 28,
+   "used": 19
+  },
+  "OSCG": {
+   "available": 1,
+   "used": 0
+  },
+  "PCSCLKDIV": {
+   "available": 2,
+   "used": 0
+  },
+  "SEDGA": {
+   "available": 1,
+   "used": 0
+  },
+  "SIOLOGIC": {
+   "available": 69,
+   "used": 0
+  },
+  "TRELLIS_COMB": {
+   "available": 24288,
+   "used": 1989
+  },
+  "TRELLIS_ECLKBUF": {
+   "available": 8,
+   "used": 0
+  },
+  "TRELLIS_FF": {
+   "available": 24288,
+   "used": 478
+  },
+  "TRELLIS_IO": {
+   "available": 197,
+   "used": 0
+  },
+  "TRELLIS_RAMW": {
+   "available": 3036,
+   "used": 0
+  },
+  "USRMCLK": {
+   "available": 1,
+   "used": 0
+  }
+ }
+}

@@ -411,6 +411,48 @@ def test_composed_dense_packet_verifies_the_clocked_spikes_and_observer(tmp_path
     assert proof["dut_sha256"] == verdict["simulation_source_sha256"]
     assert proof["verdict"] == ("PASS" if formal_tools_available("yices") else "UNAVAILABLE")
     assert synthesis["status"] == ("completed" if shutil.which("yosys") else "unavailable")
+    route = synthesis["place_and_route"]
+    assert route["tool"] == "nextpnr-ecp5"
+    if shutil.which("yosys") and shutil.which("nextpnr-ecp5"):
+        assert route["status"] == "run" and route["router_completed"]
+        assert route["checks"]["timing"] == "pass"
+        raw_target = (packet / route["target_rtl"]).read_bytes()
+        assert b"LFE5U-25F-CABGA381-6" in raw_target
+        assert hashlib.sha256(raw_target).hexdigest() == route["target_rtl_sha256"]
+        report = json.loads((packet / route["report"]).read_bytes())
+        comparison = json.loads((packet / route["estimate_vs_real"]).read_bytes())
+        assert report["estimate"]["calibrated_estimate"] is None
+        assert report["place_and_route"]["utilisation"]["TRELLIS_COMB"]["used"] > 0
+        assert comparison["packed_resources"] == report["place_and_route"]["utilisation"]
+        confidence = (packet / "evidence.txt").read_text(encoding="utf-8")
+        assert "nextpnr-ecp5 routed the pinless ECP5 core" in confidence
+        (packet / route["target_rtl"]).write_bytes(raw_target + b"\n")
+        assert main(["evidence-packet", "verify", str(packet)]) == 1
+    else:
+        assert route["status"] == "unavailable"
+
+
+def test_calibrated_ecp5_resources_do_not_hide_a_missed_clock(tmp_path: Path) -> None:
+    """Check the actual router's missed timing and independent calibrated packed area."""
+    from sc_neurocore.safety_cert.evidence_toolchain import place_and_route
+    from tests.test_ir_sv_target_report import _dense
+
+    route = place_and_route(
+        _dense(2, 2, 12), tmp_path, target="ecp5", clock_mhz=100, timeout_seconds=60
+    )
+    if not shutil.which("yosys") or not shutil.which("nextpnr-ecp5"):
+        assert route["status"] != "run" and not route.get("router_completed")
+        return
+    assert route["status"] == "run" and route["router_completed"]
+    report = json.loads((tmp_path / route["report"]).read_bytes())
+    assert report["estimate"]["calibrated_estimate"]["reference_clock_mhz"] == 100
+    assert report["place_and_route"]["utilisation"]["DP16KD"]["used"] == 0
+    assert "timing" in route["checks"] and "estimate" in route["checks"]
+    actual = report["place_and_route"]["fmax"]
+    assert actual["clk"]["constraint"] == 100
+    if route["checks"]["estimate"] == "pass":
+        assert actual["clk"]["achieved"] < 100
+        assert route["checks"]["timing"] == route["verdict"] == "violation"
 
 
 @pytest.mark.parametrize(

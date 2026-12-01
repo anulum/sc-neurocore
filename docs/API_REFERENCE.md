@@ -44134,6 +44134,29 @@ tuple of LaneStatus
 
 ---
 
+## Module `safety_cert._ecp5_route_evidence`
+
+### Function `run_ecp5_feedback(graph, target_source, *, clock_mhz, timeout_seconds)`
+Route ECP5 core RTL and report resource and internal clock outcomes.
+
+Parameters
+----------
+graph : FeedbackGraph
+    Verified compiler graph to route on LFE5U-25F-CABGA381-6.
+target_source : Path
+    Packet member that receives the exact RTL passed to Yosys.
+clock_mhz : int
+    Positive router frequency constraint in MHz.
+timeout_seconds : float
+    Positive finite limit for each external command.
+
+Returns
+-------
+dict
+    Device, truthful tool and timing outcomes, and comparable resource checks.
+
+---
+
 ## Module `safety_cert._graph_cosim_model`
 
 ### Class `Cycle`
