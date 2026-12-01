@@ -343,9 +343,8 @@ actual emitted design.
   path with the requested clock period. The routed checks evaluate logic utilisation,
   timing and direct package pin capacity for the actual design.
 
-Judge a graph against real Yosys and nextpnr runs with
-`sc_neurocore.studio.resource_feedback.run_resource_feedback` or the
-[`resource-check` command](cli.md#hardware-mode).
+Use the [`resource-check` command](cli.md#hardware-mode) to judge a graph
+against actual Yosys and nextpnr runs on iCE40 and ECP5, or Vivado on Zynq.
 
 ## Constant representation
 

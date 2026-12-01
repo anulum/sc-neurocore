@@ -364,6 +364,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Added
 
+- `resource-check` can gate FPGA builds on real ECP5 or Zynq routes in
+  addition to iCE40. It exits with status 1 when a timing or resource check
+  reports a violation and status 2 when the result is undetermined.
+
 - Export Vivado synthesis, route status and internal setup evidence for
   the calibrated Zynq-7000 and Zynq UltraScale+ parts.
 

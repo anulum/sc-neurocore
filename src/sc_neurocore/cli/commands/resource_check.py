@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
+from tempfile import TemporaryDirectory
 from pathlib import Path
 
 #: Exit status for each overall verdict; an undetermined run is never success.
@@ -29,24 +31,26 @@ def add_resource_check_command(
     subparsers : argparse._SubParsersAction[argparse.ArgumentParser]
         Top-level command registry.
     """
+    from sc_neurocore.safety_cert.evidence_toolchain import ROUTE_TARGETS
+
     parser = subparsers.add_parser(
         "resource-check",
         help="Synthesise, place and route an IR graph and judge capacity, I/O, timing and the estimate",
         description=(
-            "Emit one IR graph for an FPGA device, synthesise it with Yosys, place and route it "
-            "out of context with nextpnr, and judge logic capacity, package I/O, timing at the "
-            "given clock and, where the engine has a calibrated static estimate, that estimate. "
+            "Synthesise, place and route one IR graph out of context with Yosys and nextpnr "
+            "or Vivado. Judge logic capacity, timing at the given clock, package I/O where "
+            "supported, and comparable calibrated estimates. "
             "Exit 0 when every check passes, 1 on any violation, 2 when a check is undetermined."
         ),
     )
     parser.add_argument("graph", help="IR text file (sc.graph)")
     parser.add_argument("--clock-mhz", type=int, required=True, help="Target clock in MHz")
-    parser.add_argument("--target", default="ice40", choices=["ice40"], help="FPGA target")
+    parser.add_argument("--target", default="ice40", choices=ROUTE_TARGETS, help="FPGA target")
     parser.add_argument(
         "--timeout-seconds",
         type=float,
         required=True,
-        help="Limit in seconds for each Yosys and nextpnr run, chosen for this host",
+        help="Limit in seconds for each tool run, chosen for this host",
     )
     parser.add_argument("--output", "-o", default=None, help="Write the JSON report to this file")
     parser.set_defaults(handler=run_resource_check)
@@ -68,7 +72,7 @@ def run_resource_check(args: argparse.Namespace) -> int:
     """
     from sc_neurocore_engine import parse_ir
 
-    from sc_neurocore.studio.resource_feedback import run_resource_feedback
+    from sc_neurocore.safety_cert.evidence_toolchain import run_target_feedback
 
     source = Path(args.graph)
     try:
@@ -82,13 +86,21 @@ def run_resource_check(args: argparse.Namespace) -> int:
         for problem in problems:
             print(f"  {problem}")
         return EXIT_CODES["undetermined"]
-    if args.clock_mhz <= 0 or not args.timeout_seconds > 0:
-        print("Error: --clock-mhz and --timeout-seconds must be positive")
-        return EXIT_CODES["undetermined"]
     timeout = args.timeout_seconds
-    report = run_resource_feedback(
-        graph, clock_mhz=args.clock_mhz, target=args.target, timeout_seconds=timeout
-    )
+    if args.clock_mhz <= 0 or not math.isfinite(timeout) or timeout <= 0:
+        print("Error: --clock-mhz and --timeout-seconds must be positive and finite")
+        return EXIT_CODES["undetermined"]
+    with TemporaryDirectory(prefix="scn-resource-check-") as scratch:
+        report = run_target_feedback(
+            graph,
+            Path(scratch),
+            target=args.target,
+            clock_mhz=args.clock_mhz,
+            timeout_seconds=timeout,
+        )
+    if "synthesis" in report:
+        # The standalone JSON retains the report hash. Only a packet retains the raw file.
+        report["synthesis"].pop("report", None)
     if args.output is not None:
         Path(args.output).write_text(json.dumps(report, indent=2, sort_keys=True), encoding="utf-8")
     for check in report["checks"]:

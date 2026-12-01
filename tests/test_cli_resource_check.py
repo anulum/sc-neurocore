@@ -11,6 +11,10 @@
 from __future__ import annotations
 
 import json
+import os
+import shutil
+import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -119,16 +123,17 @@ def test_unreadable_or_unparsable_graphs_and_a_zero_clock_are_undetermined(
         == 2
     )
     assert "--clock-mhz and --timeout-seconds must be positive" in capsys.readouterr().out
-    zero_timeout = [
-        "resource-check",
-        str(graph_file),
-        "--clock-mhz",
-        "12",
-        "--timeout-seconds",
-        "0",
-    ]
-    assert main(zero_timeout) == 2
-    assert "--clock-mhz and --timeout-seconds must be positive" in capsys.readouterr().out
+    for timeout in ("0", "inf", "nan"):
+        invalid_timeout = [
+            "resource-check",
+            str(graph_file),
+            "--clock-mhz",
+            "12",
+            "--timeout-seconds",
+            timeout,
+        ]
+        assert main(invalid_timeout) == 2
+        assert "--clock-mhz and --timeout-seconds must be positive" in capsys.readouterr().out
 
 
 def test_a_graph_that_fails_verification_exits_undetermined(
@@ -149,18 +154,49 @@ def test_a_graph_that_fails_verification_exits_undetermined(
     assert "fails IR verification:" in out and out.count("\n  ") >= 1
 
 
-def test_missing_tools_exit_undetermined(
-    graph_file: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Without Yosys and nextpnr the real command exits 2."""
-    monkeypatch.setenv("PATH", str(tmp_path))
-    assert (
-        main(["resource-check", str(graph_file), "--clock-mhz", "12", "--timeout-seconds", "900"])
-        == 2
+@pytest.mark.parametrize(
+    "target",
+    ["ice40", "ecp5", "zynq7:xc7z020clg400-1", "zynq-ultrascale-plus:ZU3EG"],
+)
+def test_missing_tools_exit_undetermined(target: str, graph_file: Path, tmp_path: Path) -> None:
+    """A real CLI process whose PATH holds no tool exits 2 with an undetermined toolchain."""
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    output = tmp_path / "missing-tools.json"
+    environment = {
+        **os.environ,
+        "PATH": str(empty),
+        "PYTHONPATH": os.pathsep.join(entry for entry in sys.path if entry),
+    }
+    completed = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "sc_neurocore.cli",
+            "resource-check",
+            str(graph_file),
+            "--target",
+            target,
+            "--clock-mhz",
+            "12",
+            "--timeout-seconds",
+            "600",
+            "-o",
+            str(output),
+        ],
+        capture_output=True,
+        check=False,
+        env=environment,
+        text=True,
+        timeout=600,
     )
+    assert completed.returncode == 2, completed.stderr
+    report = json.loads(output.read_bytes())
+    assert report["verdict"] == "undetermined"
+    assert report["checks"][0]["name"] == "toolchain"
 
 
-def test_only_the_calibrated_target_is_offered() -> None:
+def test_an_unsupported_target_is_refused() -> None:
     """An unsupported target is an argument error, not a silent fallback."""
     with pytest.raises(SystemExit) as raised:
         main(
@@ -172,7 +208,7 @@ def test_only_the_calibrated_target_is_offered() -> None:
                 "--timeout-seconds",
                 "900",
                 "--target",
-                "ecp5",
+                "gowin",
             ]
         )
     assert raised.value.code == 2
@@ -197,3 +233,70 @@ def test_a_small_dense_layer_exits_zero_on_the_real_flow(graph_file: Path, tmp_p
     report = json.loads(output.read_text(encoding="utf-8"))
     assert status == 0, report["checks"]
     assert report["verdict"] == "pass"
+
+
+def _check_target(
+    source: Path, output: Path, target: str, *, clock: int
+) -> tuple[int, dict[str, Any]]:
+    status = main(
+        [
+            "resource-check",
+            str(source),
+            "--target",
+            target,
+            "--clock-mhz",
+            str(clock),
+            "--timeout-seconds",
+            "600",
+            "-o",
+            str(output),
+        ]
+    )
+    return status, json.loads(output.read_bytes())
+
+
+@pytest.mark.parametrize(("clock", "status"), [(12, 0), (100, 1)])
+def test_ecp5_build_gate_checks_routed_timing(tmp_path: Path, clock: int, status: int) -> None:
+    """Use real nextpnr-ECP5 to accept and reject clock budgets on a composed graph."""
+    from tests.test_ir_equivalence import _COMPOSED_DENSE
+
+    source = tmp_path / "composed-dense.sc"
+    source.write_text(_COMPOSED_DENSE, encoding="utf-8")
+    actual, report = _check_target(source, tmp_path / "ecp5.json", "ecp5", clock=clock)
+    if not shutil.which("yosys") or not shutil.which("nextpnr-ecp5"):
+        assert actual == 2 and report["verdict"] == "undetermined"
+        assert report["checks"][0]["name"] == "toolchain"
+        return
+    assert actual == status, report["checks"]
+    checks = {check["name"]: check["verdict"] for check in report["checks"]}
+    assert checks["logic_fits_device"] == "pass"
+    assert checks["timing"] == ("pass" if status == 0 else "violation")
+    assert report["place_and_route"]["success"]
+    assert "io_fits_package" not in checks
+
+
+@pytest.mark.parametrize(
+    ("target", "clock", "status"),
+    [
+        ("zynq7:xc7z020clg400-1", 100, 1),
+        ("zynq-ultrascale-plus:ZU3EG", 12, 0),
+    ],
+)
+def test_zynq_build_gate_uses_vivado_setup_slack(
+    tmp_path: Path, target: str, clock: int, status: int
+) -> None:
+    """Judge actual Vivado timing on each supported Zynq family."""
+    from tests.test_ir_equivalence import _COMPOSED_DENSE
+
+    source = tmp_path / "composed-dense.sc"
+    source.write_text(_COMPOSED_DENSE, encoding="utf-8")
+    actual, report = _check_target(source, tmp_path / "zynq.json", target, clock=clock)
+    if not shutil.which("vivado"):
+        assert actual == 2 and report["verdict"] == "undetermined"
+        assert report["checks"][0]["name"] == "toolchain"
+        return
+    assert actual == status, report["checks"]
+    assert report["place_and_route"]["timing_met"] is (status == 0)
+    assert report["synthesis"]["status"] == "completed"
+    assert len(report["synthesis"]["report_sha256"]) == 64
+    assert "report" not in report["synthesis"]

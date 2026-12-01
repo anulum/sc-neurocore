@@ -45045,11 +45045,18 @@ dict
     The record: ``completed``, ``failed`` or ``unavailable`` with the reason, and
     the report path and its SHA-256 when a report exists.
 
+### Function `run_target_feedback(graph, directory, *, target, clock_mhz, timeout_seconds)`
+Run the selected routing flow on a verified graph.
+
+The target must be a member of :data:`ROUTE_TARGETS`. Tool inputs and raw
+reports retained by the backend go in ``directory``. The result contains
+the individual checks, overall verdict and any measurements.
+
 ### Function `place_and_route(graph, out_dir, target, clock_mhz, *, timeout_seconds)`
 Place and route a graph out of context and set the routed result against its estimate.
 
-For a target :func:`~sc_neurocore.studio.resource_feedback.run_resource_feedback`
-supports, its full report is written to ``synthesis/pnr_report.json`` and the
+When :func:`run_target_feedback` can run the target, its full report goes to
+``synthesis/pnr_report.json`` and the
 estimate, the routed core and the estimate check to
 ``synthesis/estimate_vs_real.json`` under ``out_dir``.
 
@@ -45060,7 +45067,7 @@ graph : FeedbackGraph
 out_dir : Path
     Packet directory that receives the reports.
 target : str, default "ice40"
-    Studio target.
+    FPGA routing target selector.
 clock_mhz : int, default 12
     Clock the timing is judged at; must be positive.
 timeout_seconds : float

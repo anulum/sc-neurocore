@@ -200,13 +200,13 @@ exists and is not empty, and it needs Icarus Verilog. The packet holds the IR an
 SystemVerilog, the guarantee summary, `parameters.json`, a co-simulation of the
 emitted top level against the Python bit-true reference (`--cycles`, default
 256), the committed formal jobs of the modules involved run in a scratch copy, a
-Yosys report (`--target`, default `ice40`), tool and source versions, a
-boundary statement and `manifest.json`. For `ice40` it also places and routes
-the design out of context (as `resource-check` does, timing judged at
-`--clock-mhz`, default 12, each tool run limited by the required
-`--pnr-timeout-seconds`) and writes `synthesis/pnr_report.json` and
-`synthesis/estimate_vs_real.json`, the engine's static estimate set against the
-routed core. For a graph with an independent reference, the packet also records
+synthesis report (`--target`, default `ice40`), tool and source versions, a
+boundary statement and `manifest.json`. On iCE40, ECP5 and both Zynq profiles it
+also places and routes the design out of context using the same backend as
+`resource-check`. Timing is judged at `--clock-mhz` (default 12), and the required
+`--pnr-timeout-seconds` limits each routing tool run. The packet records
+`synthesis/pnr_report.json` and `synthesis/estimate_vs_real.json` where the
+routing flow is available. For a graph with an independent reference, the packet also records
 the exact elaborated simulation source and a bounded proof over the visible
 outputs. The default proof depth reaches the first observable result.
 Use `--equivalence-depth` to request more frames for those graphs.
@@ -269,19 +269,20 @@ sc-neurocore map-nir model.nir \
 | --- | --- | --- |
 | `deploy` | Build FPGA or browser deployment artefacts | NIR bridge, trusted checkpoint loader, ANN-to-SNN conversion, web deployer |
 | `collect-synthesis` | Convert vendor reports into optimiser evidence | optimiser report parsers and evidence writer |
-| `resource-check` | Synthesise, place and route one IR graph and judge capacity, I/O, timing and the static estimate | `sc_neurocore.studio.resource_feedback` |
+| `resource-check` | Synthesise, place and route one IR graph and judge capacity, I/O, timing and the static estimate | Yosys and nextpnr or Vivado, by target |
 | `scnir` | Validate, upgrade, export, or audit SC-NIR evidence | `sc_neurocore.ir` schema/conversion/audit APIs |
 | `formal verify-network` | Emit RTL/SVA/SBY/report evidence and replay traces | network formal contracts and optional SymbiYosys |
 | `hub-init` | Generate a self-hosted hub Compose bundle | hub bundle generator |
 
-Judge one IR graph against the iCE40 UP5K with real Yosys and nextpnr runs:
+Use a routed resource and timing check as a build gate. The default target is
+`ice40`.
 
 ```bash
 sc-neurocore resource-check dense.sc --clock-mhz 12 --timeout-seconds 900 \
   --output build/dense_resources.json
 ```
 
-`resource-check` emits the graph for `ice40:UP5K`, synthesises it with Yosys,
+With `--target ice40`, the command emits the graph for `ice40:UP5K`, synthesises it with Yosys,
 wraps the core in a five-pin shift-register harness and places and routes it
 on the SG48 package with nextpnr-ice40. It reports a pass, a violation or
 undetermined for each check:
@@ -301,12 +302,20 @@ undetermined for each check:
   undetermined unless the tools are the calibration's Yosys 0.70 and
   nextpnr-ice40 0.6-3build5.
 
+Use `--target ecp5` to run Yosys and nextpnr on the ECP5 LFE5U-25F. Use
+`--target zynq7:xc7z020clg400-1` or `--target zynq-ultrascale-plus:ZU3EG`
+to run Vivado. These flows check packed core resources and internal timing
+out of context. Package I/O requires a separate board-level check. An estimate
+check runs when calibrated bounds are available for the graph and the report
+states whether the toolchain and resource units are comparable.
+
 A missing tool, a timeout or a tool error is undetermined, never a pass. The
 command exits with status 0 when every check passes, 1 on any violation and 2
 when a check is undetermined or the graph cannot be read, parsed or verified.
 `--timeout-seconds` (required) limits each tool run; choose it for the host
 that runs the tools, since there is no host-independent default. `--output`
-writes the JSON report.
+writes the JSON report. Use `evidence-packet export` to retain the raw Vivado
+reports and their inputs.
 
 Deploy a NIR graph:
 

@@ -32,9 +32,10 @@ from typing import Any
 from sc_neurocore.compiler._sby_runner import run_sby_task
 from sc_neurocore.hdl.resources import baseline_primitive_text
 from sc_neurocore.safety_cert._vivado_route_evidence import ZYNQ_TARGETS, run_vivado_feedback
-from sc_neurocore.safety_cert.dense_cosim import PRIMITIVES
-from sc_neurocore.studio.bit_true_execution import native_tool_version
-from sc_neurocore.studio.resource_feedback import FeedbackGraph
+from sc_neurocore.studio.resource_feedback import ENGINE_TARGETS, FeedbackGraph
+
+ROUTE_TARGETS = (*ENGINE_TARGETS, "ecp5", *ZYNQ_TARGETS)
+"""FPGA target selectors supported by the out-of-context routing flows."""
 
 TOOLS = (
     "iverilog",
@@ -238,6 +239,8 @@ def run_formal_job(
         for line in data.decode("utf-8").splitlines()
         if _ASSUME.search(line)
     ]
+    from sc_neurocore.safety_cert.dense_cosim import PRIMITIVES
+
     module_source = repository / "hdl" / f"{target.module}.v"
     if f"{target.module}.v" in PRIMITIVES and module_source.is_file():
         packaged = baseline_primitive_text(f"{target.module}.v").encode("utf-8")
@@ -322,6 +325,40 @@ def synthesize(verilog: str, out_dir: Path, target: str = "ice40") -> dict[str, 
     return record
 
 
+def run_target_feedback(
+    graph: FeedbackGraph,
+    directory: Path,
+    *,
+    target: str,
+    clock_mhz: int,
+    timeout_seconds: float,
+) -> dict[str, Any]:
+    """Run the selected routing flow on a verified graph.
+
+    The target must be a member of :data:`ROUTE_TARGETS`. Tool inputs and raw
+    reports retained by the backend go in ``directory``. The result contains
+    the individual checks, overall verdict and any measurements.
+    """
+    if target in ZYNQ_TARGETS:
+        return run_vivado_feedback(
+            graph, directory, target, clock_mhz=clock_mhz, timeout_seconds=timeout_seconds
+        )
+    if target == "ecp5":
+        from sc_neurocore.safety_cert._ecp5_route_evidence import run_ecp5_feedback
+
+        return run_ecp5_feedback(
+            graph,
+            directory / "target.sv",
+            clock_mhz=clock_mhz,
+            timeout_seconds=timeout_seconds,
+        )
+    from sc_neurocore.studio.resource_feedback import run_resource_feedback
+
+    return run_resource_feedback(
+        graph, clock_mhz=clock_mhz, target=target, timeout_seconds=timeout_seconds
+    )
+
+
 def _bind_vivado_inputs(record: dict[str, Any], report: Mapping[str, Any]) -> None:
     """Carry Vivado's synthesis record, and the route script when Vivado ran, into a route record.
 
@@ -349,8 +386,8 @@ def place_and_route(
 ) -> dict[str, Any]:
     """Place and route a graph out of context and set the routed result against its estimate.
 
-    For a target :func:`~sc_neurocore.studio.resource_feedback.run_resource_feedback`
-    supports, its full report is written to ``synthesis/pnr_report.json`` and the
+    When :func:`run_target_feedback` can run the target, its full report goes to
+    ``synthesis/pnr_report.json`` and the
     estimate, the routed core and the estimate check to
     ``synthesis/estimate_vs_real.json`` under ``out_dir``.
 
@@ -361,7 +398,7 @@ def place_and_route(
     out_dir : Path
         Packet directory that receives the reports.
     target : str, default "ice40"
-        Studio target.
+        FPGA routing target selector.
     clock_mhz : int, default 12
         Clock the timing is judged at; must be positive.
     timeout_seconds : float
@@ -373,38 +410,24 @@ def place_and_route(
         The record: ``run`` with the overall ``verdict``, the verdict of every check
         and the paths and SHA-256 of both reports, or ``unavailable`` with the reason.
     """
-    from sc_neurocore.studio.resource_feedback import ENGINE_TARGETS, run_resource_feedback
-
     zynq = target in ZYNQ_TARGETS
     router = "vivado" if zynq else "nextpnr-ecp5" if target == "ecp5" else "nextpnr-ice40"
     record: dict[str, Any] = {"tool": router, "target": target, "clock_mhz": clock_mhz}
-    targets = {*ENGINE_TARGETS, "ecp5", *ZYNQ_TARGETS}
-    if target not in targets:
+    if target not in ROUTE_TARGETS:
         record.update(
             status="unavailable",
-            reason=f"place and route is supported for {sorted(targets)}, not {target!r}",
+            reason=f"place and route is supported for {sorted(ROUTE_TARGETS)}, not {target!r}",
         )
         return record
+    report = run_target_feedback(
+        graph,
+        out_dir / "synthesis",
+        target=target,
+        clock_mhz=clock_mhz,
+        timeout_seconds=timeout_seconds,
+    )
     if zynq:
-        report = run_vivado_feedback(
-            graph,
-            out_dir / "synthesis",
-            target,
-            clock_mhz=clock_mhz,
-            timeout_seconds=timeout_seconds,
-        )
         _bind_vivado_inputs(record, report)
-    elif target == "ecp5":
-        from sc_neurocore.safety_cert._ecp5_route_evidence import run_ecp5_feedback
-
-        target_rtl = "synthesis/target.sv"
-        report = run_ecp5_feedback(
-            graph, out_dir / target_rtl, clock_mhz=clock_mhz, timeout_seconds=timeout_seconds
-        )
-    else:
-        report = run_resource_feedback(
-            graph, clock_mhz=clock_mhz, target=target, timeout_seconds=timeout_seconds
-        )
     if zynq or target == "ecp5":
         record["router_completed"] = (report.get("place_and_route") or {}).get("success", False)
         if "target_rtl_sha256" in report:
@@ -458,6 +481,7 @@ def tool_versions() -> dict[str, Any]:
         The ``sc_neurocore_engine`` package is not installed.
     """
     from sc_neurocore._version import VERSION
+    from sc_neurocore.studio.bit_true_execution import native_tool_version
 
     tools: dict[str, dict[str, Any]] = {}
     for name in TOOLS:
