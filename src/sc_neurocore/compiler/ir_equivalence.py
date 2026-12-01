@@ -49,6 +49,7 @@ class GraphEquivalence:
     reason: str | None = None
     counterexample: str | None = None
     engine: str = "abc bmc3"
+    runtime_checks: int = 0
 
     @property
     def proven(self) -> bool:
@@ -69,6 +70,11 @@ class GraphEquivalence:
             "reference_sha256": self.reference_sha256,
             "reason": self.reason,
             "counterexample": self.counterexample,
+            **(
+                {"scope": "synthesized_outputs", "simulation_runtime_checks": self.runtime_checks}
+                if self.runtime_checks
+                else {}
+            ),
         }
 
 
@@ -165,12 +171,28 @@ def check_graph_equivalence(
 
     source = with_instanced_primitives(verilog)
     source_digest, reference_digest = _digest(source), _digest(reference.verilog)
+    runtime_checks = len(reference.checks)
+    if not reference.outputs:
+        return GraphEquivalence(
+            depth,
+            minimum,
+            "UNAVAILABLE",
+            source_digest,
+            reference_digest,
+            reason="the simulation checks have no synthesized data output to compare",
+            engine="none",
+            runtime_checks=runtime_checks,
+        )
     # ABC bmc3 rejects combinational networks.
-    use_smt = any(node.kind in {"word", "state"} for node in reference.operations) or (
-        reference.delay == 0
-        and any(
-            node.kind in CONSTANT_KERNELS | BIT_OBSERVATION_OPERATIONS | ARITHMETIC_OPERATIONS
-            for node in reference.operations
+    use_smt = (
+        runtime_checks > 0
+        or any(node.kind in {"word", "state"} for node in reference.operations)
+        or (
+            reference.delay == 0
+            and any(
+                node.kind in CONSTANT_KERNELS | BIT_OBSERVATION_OPERATIONS | ARITHMETIC_OPERATIONS
+                for node in reference.operations
+            )
         )
     )
     solver = "yices" if use_smt else "yosys-abc"
@@ -185,6 +207,7 @@ def check_graph_equivalence(
             reference_digest,
             reason=f"SymbiYosys, Yosys and {executable} are required on PATH",
             engine=engine,
+            runtime_checks=runtime_checks,
         )
     with tempfile.TemporaryDirectory(prefix="scn-ir-equivalence-") as workdir:
         try:
@@ -201,6 +224,7 @@ def check_graph_equivalence(
                 workdir=Path(workdir),
                 flatten=True,
                 abc_bmc=not use_smt,
+                synthesis_dut=bool(runtime_checks),
             )
         except (OSError, RuntimeError) as error:
             reason = str(error).split("\n", 1)[0] or type(error).__name__
@@ -212,6 +236,7 @@ def check_graph_equivalence(
                 reference_digest,
                 reason=reason,
                 engine=engine,
+                runtime_checks=runtime_checks,
             )
     if result.verdict not in {"PASS", "FAIL"} or (
         result.verdict == "PASS" and result.returncode != 0
@@ -224,6 +249,7 @@ def check_graph_equivalence(
             reference_digest,
             reason=f"solver returned {result.verdict} with exit status {result.returncode}",
             engine=engine,
+            runtime_checks=runtime_checks,
         )
     return GraphEquivalence(
         depth,
@@ -233,4 +259,5 @@ def check_graph_equivalence(
         reference_digest,
         counterexample=result.counterexample,
         engine=engine,
+        runtime_checks=runtime_checks,
     )

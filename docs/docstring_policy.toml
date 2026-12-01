@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5368
+expected_file_count = 5370
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -7618,6 +7618,9 @@ rationale = "Export and verify hash-bound evidence packets for Dense and indepen
 path = "src/sc_neurocore/safety_cert/_graph_rtl_check.py"
 rationale = "Qualify graph RTL against its independent reference by co-simulation and bounded proof."
 [[file]]
+path = "src/sc_neurocore/safety_cert/_graph_runtime_checks.py"
+rationale = "Describe independent Boolean checks and how Icarus terminations are matched."
+[[file]]
 path = "src/sc_neurocore/safety_cert/_graph_cosim_model.py"
 rationale = "Document the independent raw-word graph simulation and deterministic stimulus contract."
 [[file]]
@@ -7650,6 +7653,9 @@ rationale = "Check packed bitwidths, completed temporal windows, counting and de
 [[file]]
 path = "tests/test_arithmetic_evidence_packet.py"
 rationale = "Check signed and wide raw arithmetic through the public evidence CLI, Icarus and the bounded miter."
+[[file]]
+path = "tests/test_runtime_check_evidence_packet.py"
+rationale = "Verify matching and mismatching native runtime failures through the packet and proof paths."
 [[file]]
 path = "tests/test_typed_register_evidence_packet.py"
 rationale = "Verify native typed words and simultaneous enabled stores through the real evidence CLI."

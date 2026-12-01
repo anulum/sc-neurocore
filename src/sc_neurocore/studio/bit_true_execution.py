@@ -93,9 +93,19 @@ def require_native_tools(names: Sequence[str], *, purpose: str) -> dict[str, str
 
 
 def run_native_command(
-    command: list[str], *, timeout_seconds: float
+    command: list[str], *, timeout_seconds: float, accepted_codes: tuple[int, ...] = (0,)
 ) -> subprocess.CompletedProcess[str]:
-    """Run ``command`` without a shell and raise a bounded error on failure."""
+    """Run ``command`` without a shell and require an accepted process status.
+
+    Parameters
+    ----------
+    command : list[str]
+        Executable and ordered arguments.
+    timeout_seconds : float
+        Wall-clock limit for the invocation.
+    accepted_codes : tuple[int, ...], default (0,)
+        Exit statuses to return to the caller for interpretation.
+    """
     try:
         completed = subprocess.run(  # nosec B603
             command,
@@ -107,7 +117,7 @@ def run_native_command(
         )
     except (FileNotFoundError, subprocess.TimeoutExpired) as exc:
         raise NativeExecutionError(f"Native command failed: {Path(command[0]).name}.") from exc
-    if completed.returncode != 0:
+    if completed.returncode not in accepted_codes:
         detail = (completed.stderr or completed.stdout).strip().replace("\n", " ")[:500]
         raise NativeExecutionError(
             f"Native command {Path(command[0]).name!r} exited {completed.returncode}: {detail}"

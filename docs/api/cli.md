@@ -189,7 +189,7 @@ sc-neurocore evidence-packet verify build/dense_packet
 `evidence-packet export` accepts a single Dense layer or graphs accepted by
 bounded IR equivalence. These graphs can include encoders, refractory LIF,
 DCLS, packed and temporal bit operations, arithmetic, typed words, register
-transactions and the three Q8.16 kernels with constant operands. Arithmetic
+transactions, runtime checks and the three Q8.16 kernels with constant operands. Arithmetic
 packets record signed layouts, encoded coefficients, divisors and reduction
 modes. Typed word records include result types and opcode attributes. A
 temporal packet records its window size and the number of observations per count.
@@ -210,6 +210,13 @@ routed core. For a graph with an independent reference, the packet also records
 the exact elaborated simulation source and a bounded proof over the visible
 outputs. The default proof depth reaches the first observable result.
 Use `--equivalence-depth` to request more frames for those graphs.
+
+When a graph contains `sc.check`, the packet records its Boolean conditions
+and enable signals. If the reference predicts a failure, Icarus must stop
+with the matching category and phase. The traces contain the completed
+cycles preceding that exit. Bounded proof covers synthesized outputs when
+present. A packet for a graph with effects only records the simulation result
+and an unavailable graph proof.
 A formal job, synthesis or place and route whose tools are
 missing is recorded as unavailable with the reason. `evidence-packet verify`
 re-hashes every member and exits with status 1 on a missing, extra, altered or

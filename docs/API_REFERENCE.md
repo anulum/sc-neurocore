@@ -9375,6 +9375,10 @@ One independent signal and the longest observable delay feeding it.
 One canonical operation shared by the formal and cycle references.
 
 
+### Class `RuntimeCheck`
+One simulation effect with a canonical identity and Boolean controls.
+
+
 ### Class `Reference`
 A reference module and the checked graph boundary it independently declares.
 
@@ -10390,7 +10394,7 @@ summary : list&#91;str&#93;
     The ``sby`` summary lines, retained for diagnostics.
 
 
-### Function `prove_equivalence(dut_verilog, ref_verilog, io_ports, *, dut_top, ref_top, dut_params, ref_params, depth, engine, mode, reset_cycles, clock, reset_n, timeout_s, workdir, flatten, abc_bmc)`
+### Function `prove_equivalence(dut_verilog, ref_verilog, io_ports, *, dut_top, ref_top, dut_params, ref_params, depth, engine, mode, reset_cycles, clock, reset_n, timeout_s, workdir, flatten, abc_bmc, synthesis_dut)`
 Prove ``dut_verilog`` equivalent to ``ref_verilog`` via SymbiYosys.
 
 Parameters
@@ -10423,6 +10427,8 @@ flatten : bool, default False
     simplified together.
 abc_bmc : bool, default False
     Use the Yosys ABC bounded checker for a BMC proof.
+synthesis_dut : bool, default False
+    Define SYNTHESIS while reading the DUT to compare its synthesized interface.
 
 Returns
 -------
@@ -44139,7 +44145,7 @@ Python state for a register, delay or temporal observation counter.
 Build a repeatable stimulus including both reset edges.
 
 ### Function `trace(reference, cycles)`
-Evaluate output ports in declared order after each input and rising edge.
+Collect observations through the first independently predicted runtime failure.
 
 ---
 
@@ -44176,6 +44182,22 @@ ValueError
     The requested depth cannot observe the graph's outputs.
 sc_neurocore.safety_cert.dense_cosim.CosimError
     The simulator fails, the traces differ, or the bounded proof fails.
+
+---
+
+## Module `safety_cert._graph_runtime_checks`
+
+### Class `ExpectedFailure`
+Checks that can terminate the first failing phase of a stimulus.
+
+- **record**()
+  - Record all eligible check identities and kinds for this phase.
+
+### Function `expected_failure(checks, values, cycle, phase)`
+Identify independently false predicates with a live enable.
+
+### Function `match_termination(output, exit_status, expected)`
+Check the real Icarus exit and normalized diagnostic at the marked phase.
 
 ---
 
@@ -50658,8 +50680,17 @@ Return the absolute path of a supported native tool, or ``None``.
 ### Function `require_native_tools(names, *, purpose)`
 Resolve every tool in ``names`` or raise :class:`NativeToolUnavailable`.
 
-### Function `run_native_command(command, *, timeout_seconds)`
-Run ``command`` without a shell and raise a bounded error on failure.
+### Function `run_native_command(command, *, timeout_seconds, accepted_codes)`
+Run ``command`` without a shell and require an accepted process status.
+
+Parameters
+----------
+command : list&#91;str&#93;
+    Executable and ordered arguments.
+timeout_seconds : float
+    Wall-clock limit for the invocation.
+accepted_codes : tuple&#91;int, ...&#93;, default (0,)
+    Exit statuses to return to the caller for interpretation.
 
 ### Function `native_tool_version(path, name)`
 Return the first version line a tool prints, or a stable placeholder.

@@ -340,8 +340,8 @@ period. Spikes, every membrane word and the run controller's `running` and
 `run_done` are compared after each edge.
 
 For graphs containing admitted encoders, refractory LIF, DCLS, bit
-observations, arithmetic, typed words, register transactions or Q8.16 kernels
-with constant operands, the Python reference evaluates each operation from its
+observations, arithmetic, typed words, register transactions, runtime checks
+or Q8.16 kernels with constant operands, the Python reference evaluates each operation from its
 declared operands. The testbench compares
 every visible output word after each rising edge, including the first two
 reset cycles. `parameters.json` defines the port order used by the trace arrays.
@@ -372,6 +372,13 @@ give the reset constant, next word and optional Boolean enable in that order.
 The simulation evaluates every next word from the same pre-edge state and
 compares outputs after all enabled stores have committed. A word delay
 samples on the same edge with a zero reset word.
+
+A runtime-check packet compares the normal process exit or the first expected
+failure. The reference evaluates each Boolean condition and its optional
+enable before the rising edge and after the registered updates. A failure
+must match the expected cycle, phase and error category. The packet retains
+all eligible checks at that phase, the categories Icarus reported and the
+words from completed cycles. A discrepancy refuses export.
 
 The boundary statement says what the packet establishes: the exact artefacts,
 bit-exact agreement of the emitted top level with the reference over the

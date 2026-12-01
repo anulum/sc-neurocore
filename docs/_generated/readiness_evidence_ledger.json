@@ -995,7 +995,7 @@
           "declared": true,
           "status": "bound",
           "evidence_field": "silicon.cosim_evidence",
-          "receipt": "AdaptiveThresholdIFNeuron__cosim__20261129T210607Z__adaptive_threshold_if.json",
+          "receipt": "AdaptiveThresholdIFNeuron__cosim__20261129T214317Z__adaptive_threshold_if.json",
           "changed_subjects": [],
           "problems": []
         },
@@ -4265,7 +4265,7 @@
           "declared": true,
           "status": "bound",
           "evidence_field": "silicon.cosim_evidence",
-          "receipt": "BrunelWangNeuron__cosim__20261129T210621Z__brunel_wang.json",
+          "receipt": "BrunelWangNeuron__cosim__20261129T214332Z__brunel_wang.json",
           "changed_subjects": [],
           "problems": []
         },
@@ -22625,7 +22625,7 @@
           "declared": true,
           "status": "bound",
           "evidence_field": "silicon.cosim_evidence",
-          "receipt": "ResonateAndFireNeuron__cosim__20261129T210650Z__resonate_fire.json",
+          "receipt": "ResonateAndFireNeuron__cosim__20261129T214402Z__resonate_fire.json",
           "changed_subjects": [],
           "problems": []
         },

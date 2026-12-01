@@ -575,3 +575,22 @@ and one width of mux logic for an enabled store. These are static estimates;
 board resource usage, clock frequency and routed timing require actual synthesis
 and implementation reports. Register transactions provide an IR building block;
 they do not establish general equation, integrator, event or RNG lowering.
+
+
+## Runtime checks
+
+Use `ScGraphBuilder.runtime_check` in Rust or Python to attach a simulation check to a Boolean predicate.
+
+```text
+%0 = sc.input "condition" : bool
+%1 = sc.input "enabled" : bool
+%2 = sc.check overflow, %0, enable=%1
+```
+
+The check runs when its optional Boolean enable is true. Use `enable=none`
+for an unconditional check. A false active predicate terminates simulation
+with the declared `overflow` or `domain` category. The instruction produces
+no data value. The direct Verilog and CIRCT emitters guard the check under
+`SYNTHESIS`, which leaves the compiled data interface available for a bounded
+equivalence proof. The evidence packet records the observed simulation exit
+and its agreement with the independent reference.

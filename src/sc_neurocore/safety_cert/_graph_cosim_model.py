@@ -26,6 +26,7 @@ from sc_neurocore.compiler._ir_equivalence_reference import (
     Reference,
     Value,
 )
+from sc_neurocore.safety_cert._graph_runtime_checks import ExpectedFailure, expected_failure
 from sc_neurocore.safety_cert.dense_cosim import ScalarFormat, lfsr_step, probability_threshold
 from sc_neurocore.scpn.dcls_tent_kernel import dcls_max_forward_q88
 
@@ -246,21 +247,28 @@ def _clock(node: Operation, before: State, values: dict[str, int]) -> State:
     return before
 
 
-def trace(reference: Reference, cycles: Sequence[Cycle]) -> tuple[tuple[int, ...], ...]:
-    """Evaluate output ports in declared order after each input and rising edge."""
+def trace(
+    reference: Reference, cycles: Sequence[Cycle]
+) -> tuple[tuple[tuple[int, ...], ...], ExpectedFailure | None]:
+    """Collect observations through the first independently predicted runtime failure."""
     initial = {node.result.signal: _initial(node) for node in reference.operations}
     states = initial
-    outputs = []
-    for row in cycles:
+    outputs: list[tuple[int, ...]] = []
+    for cycle, row in enumerate(cycles):
+        if not row.rst_n:
+            states = initial
         before = _graph_values(reference, states, row.inputs)
-        states = (
-            {
+        failure = expected_failure(reference.checks, before, cycle, "before_edge")
+        if failure is not None:
+            return tuple(outputs), failure
+        if row.rst_n:
+            states = {
                 node.result.signal: _clock(node, states[node.result.signal], before)
                 for node in reference.operations
             }
-            if row.rst_n
-            else initial
-        )
         after = _graph_values(reference, states, row.inputs)
+        failure = expected_failure(reference.checks, after, cycle, "after_edge")
+        if failure is not None:
+            return tuple(outputs), failure
         outputs.append(tuple(after[value.signal] for value in reference.outputs))
-    return tuple(outputs)
+    return tuple(outputs), None

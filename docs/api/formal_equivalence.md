@@ -113,6 +113,12 @@ zero divisor and the selected rounding rule. The register reference captures
 `sc.store` expressions from the pre-edge state, with reset taking priority
 over enable. Outputs are compared over the requested bounded sequence.
 
+For graphs with `sc.check`, the formal reader defines `SYNTHESIS` on the
+recorded DUT source. The miter proves the declared synthesized data outputs.
+The packet compares the simulation effects separately at the first failing
+phase of the recorded stimulus. An effect-only graph reports the bounded
+data proof as unavailable.
+
 The requested depth includes two leading reset clocks. The check rejects a
 depth that cannot observe the longest declared path, including registered
 steps, chained operations and delayed taps. `PASS` covers the compared

@@ -706,6 +706,8 @@ def render_guarantee_text(summary: Mapping[str, Any]) -> str:
             f"Bounded graph equivalence {proof['verdict']} at depth {proof['depth']} "
             f"with {proof['reset_cycles']} leading reset clocks."
         )
+        if proof.get("scope") == "synthesized_outputs":
+            lines.append("The bounded proof covers synthesized output words.")
         if proof["reason"]:
             lines.append(proof["reason"])
     return "\n".join(lines) + "\n"

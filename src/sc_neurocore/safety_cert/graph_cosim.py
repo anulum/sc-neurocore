@@ -25,6 +25,7 @@ from sc_neurocore.safety_cert._graph_cosim_model import (
     stimulus,
     trace,
 )
+from sc_neurocore.safety_cert._graph_runtime_checks import PHASE_TAG, match_termination
 from sc_neurocore.safety_cert.dense_cosim import CosimError, SimulatorUnavailableError
 from sc_neurocore.safety_cert.evidence_toolchain import _write_json
 from sc_neurocore.studio.bit_true_execution import (
@@ -55,6 +56,7 @@ class GraphCosimulation:
     testbench: str
     simulation_source: str
     simulator: dict[str, str]
+    runtime_checks: dict[str, object] | None = None
 
     @property
     def first_difference(self) -> int | None:
@@ -107,6 +109,21 @@ class GraphCosimulation:
             ],
             "stimulus_seed": STIMULUS_SEED,
             "reset_cycles": RESET_CYCLES,
+            **(
+                {
+                    "runtime_checks": [
+                        {
+                            "id": check.id,
+                            "kind": check.kind,
+                            "condition": labels[check.condition.signal],
+                            "enable": None if check.enable is None else labels[check.enable.signal],
+                        }
+                        for check in self.graph.checks
+                    ]
+                }
+                if self.graph.checks
+                else {}
+            ),
         }
 
     def verdict(self) -> dict[str, Any]:
@@ -124,8 +141,13 @@ class GraphCosimulation:
                 if difference is None
                 else {"reference": self.reference[difference], "rtl": self.rtl[difference]}
             ),
-            "compared": "every declared output port after each rising edge",
+            "compared": (
+                "completed output rows and runtime check termination"
+                if self.runtime_checks is not None
+                else "every declared output port after each rising edge"
+            ),
             "simulator": self.simulator,
+            **({"runtime_checks": self.runtime_checks} if self.runtime_checks is not None else {}),
             "simulation_source_sha256": hashlib.sha256(
                 self.simulation_source.encode("utf-8")
             ).hexdigest(),
@@ -154,21 +176,21 @@ class GraphCosimulation:
         return verdict
 
 
-def _drive(values: Sequence[Value], row: Cycle, index: int, display: str) -> str:
-    """Drive one stimulus row while the clock is low and sample after the rising edge."""
+def _drive(values: Sequence[Value], row: Cycle, index: int, display: str, *, checked: bool) -> str:
+    """Drive a row while the clock is low and mark the two runtime check phases."""
     assignments = [
         f"    input_{port} = {value.layout.bits}'h{word:x};"
         for port, (value, word) in enumerate(zip(values, row.inputs, strict=True))
     ]
-    return "\n".join(
-        [
-            f"    rst_n = 1'b{row.rst_n};",
-            *assignments,
-            "    #5 clk = 1;",
-            f"    #1 $display({display.format(index=index)});",
-            "    #4 clk = 0;",
-        ]
-    )
+    lines = [f"    rst_n = 1'b{row.rst_n};", *assignments]
+    if checked:
+        lines.insert(0, f'    $display("{PHASE_TAG} {index} before_edge");')
+        lines.append(f'    #5 $display("{PHASE_TAG} {index} after_edge");')
+        lines.append("    clk = 1;")
+    else:
+        lines.append("    #5 clk = 1;")
+    lines.extend((f"    #1 $display({display.format(index=index)});", "    #4 clk = 0;"))
+    return "\n".join(lines)
 
 
 def _testbench(name: str, bench: str, graph: Reference, rows: Sequence[Cycle]) -> str:
@@ -183,7 +205,9 @@ def _testbench(name: str, bench: str, graph: Reference, rows: Sequence[Cycle]) -
         declarations.append(f"wire [{port.width - 1}:0] output_{index};")
         connections.append(f".{port.name}(output_{index})")
     output_names = ", ".join(f"output_{index}" for index in range(len(outputs)))
-    display = f'"{_TRACE_TAG} {{index}}{" %h" * len(outputs)}", {output_names}'
+    display = f'"{_TRACE_TAG} {{index}}{" %h" * len(outputs)}"'
+    if outputs:
+        display += f", {output_names}"
     lines = [
         "`timescale 1ns/1ps",
         f"module {bench};",
@@ -192,7 +216,10 @@ def _testbench(name: str, bench: str, graph: Reference, rows: Sequence[Cycle]) -
         "initial begin",
         "    clk = 0;",
         "    rst_n = 1;",
-        *(_drive(graph.inputs, row, index, display) for index, row in enumerate(rows)),
+        *(
+            _drive(graph.inputs, row, index, display, checked=bool(graph.checks))
+            for index, row in enumerate(rows)
+        ),
         "    $finish;",
         "end",
         "endmodule",
@@ -265,7 +292,7 @@ def cosimulate_graph(
     if iverilog is None or vvp is None:
         raise SimulatorUnavailableError("Icarus Verilog (iverilog and vvp) is required")
     rows = stimulus(graph, cycles)
-    expected = trace(graph, rows)
+    expected, expected_end = trace(graph, rows)
     bench = _TESTBENCH + "_" if name == _TESTBENCH else _TESTBENCH
     testbench = _testbench(name, bench, graph, rows)
     source = with_instanced_primitives(verilog)
@@ -279,14 +306,29 @@ def cosimulate_graph(
                 [iverilog, "-g2012", "-s", bench, "-o", str(program), str(dut), str(tb)],
                 timeout_seconds=_TIMEOUT_SECONDS,
             )
+            run = [vvp, "-n", str(program)]
             completed = run_native_command(
-                [vvp, "-n", str(program)], timeout_seconds=_TIMEOUT_SECONDS
+                run,
+                timeout_seconds=_TIMEOUT_SECONDS,
+                accepted_codes=(0, 1) if graph.checks else (0,),
             )
         except NativeExecutionError as error:
             raise CosimError(str(error)) from error
-    actual = _read_trace(completed.stdout, graph, cycles)
+    runtime_checks: dict[str, object] | None = None
+    if graph.checks:
+        actual_end = match_termination(completed.stdout, completed.returncode, expected_end)
+        runtime_checks = {
+            "declared": len(graph.checks),
+            "observes_outputs": bool(graph.outputs),
+            "exit_status": completed.returncode,
+            "expected_failure": expected_end.record() if expected_end is not None else None,
+            "observed_failure": actual_end,
+        }
+    actual = _read_trace(completed.stdout, graph, len(expected))
     versions = {
         tool: native_tool_version(path, tool)
         for tool, path in (("iverilog", iverilog), ("vvp", vvp))
     }
-    return GraphCosimulation(graph, rows, expected, actual, testbench, source, versions)
+    return GraphCosimulation(
+        graph, rows, expected, actual, testbench, source, versions, runtime_checks
+    )

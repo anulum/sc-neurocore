@@ -99,9 +99,13 @@ def _generate_sby(
     engine: str,
     flatten: bool = False,
     abc_bmc: bool = False,
+    synthesis_source: str | None = None,
 ) -> str:
     """Render a ``.sby`` script that reads the sources and checks the miter."""
-    reads = "\n".join(f"read -formal {name}" for name in source_files)
+    reads = "\n".join(
+        f"read -formal {'-DSYNTHESIS ' if name == synthesis_source else ''}{name}"
+        for name in source_files
+    )
     prepare = f"prep -top {miter_top}" + (" -flatten" if flatten else "")
     solver = "abc bmc3" if abc_bmc else f"smtbmc {engine}"
     return (
@@ -190,6 +194,7 @@ def prove_equivalence(
     workdir: str | Path | None = None,
     flatten: bool = False,
     abc_bmc: bool = False,
+    synthesis_dut: bool = False,
 ) -> EquivalenceResult:
     """Prove ``dut_verilog`` equivalent to ``ref_verilog`` via SymbiYosys.
 
@@ -223,6 +228,8 @@ def prove_equivalence(
         simplified together.
     abc_bmc : bool, default False
         Use the Yosys ABC bounded checker for a BMC proof.
+    synthesis_dut : bool, default False
+        Define SYNTHESIS while reading the DUT to compare its synthesized interface.
 
     Returns
     -------
@@ -276,6 +283,7 @@ def prove_equivalence(
             engine=engine,
             flatten=flatten,
             abc_bmc=abc_bmc,
+            synthesis_source=dut_file if synthesis_dut else None,
         ),
         encoding="utf-8",
     )

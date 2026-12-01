@@ -91,6 +91,16 @@ class Operation:
 
 
 @dataclass(frozen=True)
+class RuntimeCheck:
+    """One simulation effect with a canonical identity and Boolean controls."""
+
+    id: str
+    kind: str
+    condition: Value
+    enable: Value | None
+
+
+@dataclass(frozen=True)
 class Reference:
     """A reference module and the checked graph boundary it independently declares."""
 
@@ -101,6 +111,7 @@ class Reference:
     inputs: tuple[Value, ...]
     outputs: tuple[Value, ...]
     operations: tuple[Operation, ...]
+    checks: tuple[RuntimeCheck, ...] = ()
 
     @property
     def minimum_depth(self) -> int:
@@ -482,6 +493,25 @@ def _declaration(port: MiterPort) -> str:
     return f"{port.direction} {port.declaration()}"
 
 
+def _runtime_check(key: str, payload: str, values: dict[str, Value]) -> RuntimeCheck:
+    """Read the native effect grammar without defining a result value."""
+    fields = payload.split(", ")
+    if len(fields) != 3 or fields[0] not in {"overflow", "domain"}:
+        raise ValueError("sc.check requires an overflow or domain kind and two controls")
+    kind, condition_id, enable_field = fields
+    if not enable_field.startswith("enable="):
+        raise ValueError("sc.check requires an explicit enable")
+    enable_id = enable_field.removeprefix("enable=")
+    try:
+        condition = values[condition_id]
+        enable = None if enable_id == "none" else values[enable_id]
+    except KeyError as error:
+        raise ValueError("sc.check control must name an earlier Boolean value") from error
+    if condition.type_name != "bool" or (enable is not None and enable.type_name != "bool"):
+        raise ValueError("sc.check condition and enable must be Boolean")
+    return RuntimeCheck(key, kind, condition, enable)
+
+
 def build_reference(name: str, text: str) -> Reference:
     """Build the reference and its symbolic interface from native canonical IR."""
     prefix = "_reference_"
@@ -495,6 +525,7 @@ def build_reference(name: str, text: str) -> Reference:
     inputs: list[Value] = []
     outputs = []
     operations: list[Operation] = []
+    checks: list[RuntimeCheck] = []
     stores: dict[str, tuple[Value, ...]] = {}
     for line in text.splitlines():
         line = line.strip()
@@ -524,6 +555,9 @@ def build_reference(name: str, text: str) -> Reference:
         if keyword == "store":
             _record_store(payload, values, stores)
             continue
+        if keyword == "check":
+            checks.append(_runtime_check(key, payload, values))
+            continue
         signal = prefix + key[1:]
         if keyword == "state":
             operation, source = _state(signal, payload, values)
@@ -536,19 +570,27 @@ def build_reference(name: str, text: str) -> Reference:
         values[key] = operation.result
         operations.append(operation)
         body.append(source)
-    if not any(value.computed for value in outputs):
+    if not checks and not any(value.computed for value in outputs):
         raise ValueError("bounded IR equivalence needs an observable formal operation")
     if len({port.name for port in ports}) != len(ports):
         raise ValueError("bounded IR equivalence needs distinct port names")
     store_latency = _bind_stores(operations, stores, body)
     signature = ",\n".join(_declaration(port) for port in ports)
     source = f"module {top}(\n{signature}\n);\n" + "\n".join(body) + "\nendmodule\n"
+    observable = [value.delay for value in outputs]
+    observable.extend(
+        value.delay
+        for check in checks
+        for value in (check.condition, check.enable)
+        if value is not None
+    )
     return Reference(
         top,
         source,
         tuple(ports),
-        max(store_latency, max(value.delay for value in outputs)),
+        max(store_latency, max(observable, default=0)),
         tuple(inputs),
         tuple(outputs),
         tuple(operations),
+        tuple(checks),
     )

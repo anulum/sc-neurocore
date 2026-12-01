@@ -322,7 +322,26 @@ def boundary_statement(
         "this installation's engine emitted from it; manifest.json binds every member by "
         "its SHA-256 and size.",
     ]
-    if cosim["verdict"] == "AGREE":
+    checks = cosim.get("runtime_checks")
+    if cosim["verdict"] == "AGREE" and checks:
+        actual = checks["observed_failure"]
+        if checks["observes_outputs"]:
+            establishes.append(
+                "Icarus Verilog and the independent reference matched every declared output word "
+                f"on {cosim['rtl_rows']} completed cycles."
+            )
+        if actual is None:
+            establishes.append(
+                f"The runtime checks completed the recorded {cosim['cycles']}-cycle stimulus."
+            )
+        else:
+            kinds = ", ".join(actual["kinds"])
+            establishes.append(
+                f"Icarus Verilog matched the expected runtime failure ({kinds}) at "
+                f"cycle {actual['cycle']} ({actual['phase']}) and stopped with exit status "
+                f"{checks['exit_status']}."
+            )
+    elif cosim["verdict"] == "AGREE":
         observed = (
             "every declared output word"
             if graph_proof is not None
@@ -341,8 +360,9 @@ def boundary_statement(
         )
     missing: list[str] = []
     if graph_proof is not None and graph_proof["verdict"] == "PASS":
+        proof_scope = " for synthesized outputs" if checks else ""
         establishes.append(
-            f"The exact simulated top level passed bounded equivalence at "
+            f"The exact simulated top level passed bounded equivalence{proof_scope} at "
             f"depth {graph_proof['depth']} with {graph_proof['reset_cycles']} reset frames."
         )
     for record in formal:
@@ -422,6 +442,11 @@ def boundary_statement(
         "together with its manifest; compare manifest_sha256 with a copy held "
         "independently of the packet.",
     ]
+    if checks:
+        excluded.append(
+            "Runtime check evidence covers the recorded stimulus through its first termination. "
+            "The bounded graph proof covers synthesized outputs."
+        )
     for boundary in boundaries:
         excluded.append(boundary["statement"])
     return {"establishes": establishes, "does_not_establish": excluded}
@@ -429,10 +454,18 @@ def boundary_statement(
 
 def _render_text(summary: Mapping[str, Any]) -> str:
     """Render the evidence summary for people."""
-    lines = [
-        f"Evidence packet of {summary['graph']} ({summary['schema']})",
-        f"Co-simulation: {summary['cosim']['verdict']} over {summary['cosim']['cycles']} cycles",
-    ]
+    cosim = summary["cosim"]
+    lines = [f"Evidence packet of {summary['graph']} ({summary['schema']})"]
+    checks = cosim.get("runtime_checks")
+    if checks and checks["observed_failure"] is not None:
+        failure = checks["observed_failure"]
+        kinds = ", ".join(failure["kinds"])
+        lines.append(
+            f"Matched runtime termination ({kinds}) at cycle {failure['cycle']} "
+            f"({failure['phase']}) after {cosim['rtl_rows']} complete cycles."
+        )
+    else:
+        lines.append(f"Co-simulation: {cosim['verdict']} over {cosim['cycles']} cycles")
     for record in summary["formal"]:
         outcome = record.get("verdict") or f"unavailable ({record.get('reason')})"
         lines.append(f"Formal {record['module']}: {outcome}")
