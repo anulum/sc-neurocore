@@ -572,8 +572,8 @@ process assumption and clock.
 The estimate includes activity during reset and warm-up. The energy
 objective scales that rate to one window. Feasible points satisfy the
 representative route and the empirical encoder bias limit. The Pareto
-front minimizes the upper mean absolute dot error, post-reset latency
-and modeled window energy. With labels, it also minimizes the upper
+front minimises the upper mean absolute dot error, post-reset latency
+and modelled window energy. With labels, it also minimises the upper
 classification error independently of numerical error. Hardware power
 measurement requires a board.
 See the [sweep command](cli.md#stochastic-design-space-sweep).

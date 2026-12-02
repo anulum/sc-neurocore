@@ -295,7 +295,7 @@ def test_sweep_rejects_an_accuracy_requirement_without_labels(tmp_path: Path) ->
 def test_sweep_retains_a_more_accurate_classifier_despite_larger_dot_error(
     tmp_path: Path,
 ) -> None:
-    """Keep both designs when class accuracy and score error favor different RTL."""
+    """Keep both designs when class accuracy and score error favour different RTL."""
     require_simulator()
     source, output = tmp_path / "workload.json", tmp_path / "sweep.json"
     source.write_text(
