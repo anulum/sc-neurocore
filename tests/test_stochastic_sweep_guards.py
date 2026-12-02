@@ -294,33 +294,6 @@ def test_measured_windows_refuse_a_count_that_disagrees_with_its_bits() -> None:
         _measure_windows(tuple(rows), workload, _LENGTH)
 
 
-def test_only_probabilistic_guarantees_receive_the_sampled_budget() -> None:
-    """The sampled error budget attaches to PROBABILISTIC entries of AND gates and nothing else."""
-    require_engine()
-    from sc_neurocore.safety_cert.stochastic_sweep import SweepConfig, _attach_seed_evidence
-
-    guarantees: dict[str, Any] = {
-        "operations": [
-            {"operation": "sc.encode", "guarantees": [{"class": "PROBABILISTIC"}]},
-            {
-                "operation": "sc.and",
-                "guarantees": [{"class": "EXACT"}, {"class": "PROBABILISTIC"}],
-            },
-        ]
-    }
-    budget: dict[str, Any] = {"term": 0}
-    expectation: dict[str, object] = {"mean_signed_error": {"numerator": 1, "denominator": 8}}
-    _attach_seed_evidence(guarantees, [budget], [expectation], SweepConfig(lengths=(1,)))
-    encode, conjunction = guarantees["operations"]
-    exact, probabilistic = conjunction["guarantees"]
-    assert encode["guarantees"] == [{"class": "PROBABILISTIC"}]
-    assert exact == {"class": "EXACT"}
-    assert probabilistic["empirical_error"]["seed_trials"] == 16
-    assert probabilistic["empirical_error"]["term"] == 0
-    assert probabilistic["analytical_seed_expectation"]["mean_signed_error"]["denominator"] == 8
-    assert budget["analytical_seed_expectation"] is expectation
-
-
 def test_sweep_cli_reports_a_simulator_timeout_as_disagreement(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

@@ -92,6 +92,9 @@ def _attach_seed_evidence(
 ) -> None:
     """Attach the sampled budget and exact expectation to each AND gate's probabilistic guarantee.
 
+    An AND gate carries exactly one guarantee, the PROBABILISTIC one: the summary's rule for
+    ``sc.and`` names no library module.
+
     Parameters
     ----------
     guarantees : dict
@@ -115,17 +118,16 @@ def _attach_seed_evidence(
         strict=True,
     ):
         for evidence in entry["guarantees"]:
-            if evidence["class"] == "PROBABILISTIC":
-                evidence["empirical_error"] = {
-                    "scope": _SCOPE,
-                    "confidence": config.confidence,
-                    "seed_trials": config.trials,
-                    **budget,
-                }
-                evidence["analytical_seed_expectation"] = {
-                    "scope": "signed mean under the declared encoder recurrence and seed policy",
-                    **expectation,
-                }
+            evidence["empirical_error"] = {
+                "scope": _SCOPE,
+                "confidence": config.confidence,
+                "seed_trials": config.trials,
+                **budget,
+            }
+            evidence["analytical_seed_expectation"] = {
+                "scope": "signed mean under the declared encoder recurrence and seed policy",
+                **expectation,
+            }
         budget["analytical_seed_expectation"] = expectation
 
 

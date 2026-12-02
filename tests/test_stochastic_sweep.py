@@ -95,6 +95,18 @@ def test_compiled_dot_sweep_exports_an_empirical_budget_and_pareto_report(tmp_pa
             evidence["class"] == "PROBABILISTIC" and evidence["bound"] is None
             for evidence in empirical
         )
+        conjunctions = [
+            entry for entry in guarantees["operations"] if entry["operation"] == "sc.and"
+        ]
+        assert [len(entry["guarantees"]) for entry in conjunctions] == [1, 1, 1, 1]
+        assert [evidence["empirical_error"]["term"] for evidence in empirical] == [0, 1, 2, 3]
+        assert {evidence["empirical_error"]["seed_trials"] for evidence in empirical} == {3}
+        assert not any(
+            "empirical_error" in evidence
+            for entry in guarantees["operations"]
+            if entry["operation"] != "sc.and"
+            for evidence in entry["guarantees"]
+        )
         for trial in point["seed_trials"]:
             assert len(trial["ir_sha256"]) == len(trial["rtl_sha256"]) == 64
             assert "classification" not in trial
