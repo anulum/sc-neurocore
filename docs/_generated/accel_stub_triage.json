@@ -7339,7 +7339,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/wolfram_hypergraph.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "56/67",
+          "verbatim_line_share": "55/67",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"

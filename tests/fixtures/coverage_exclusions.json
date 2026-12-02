@@ -400,11 +400,6 @@
    "code_sha256": "37b1d366c6cdd76ca7ecb467191de1fc2de1a569bcbc408ee7a2da05484a2559"
   },
   {
-   "path": "src/sc_neurocore/physics/wolfram_hypergraph.py",
-   "function": "dimension_estimate",
-   "code_sha256": "99614e59c00eb420c644ca90b38d1a03a52921e320c9f3b6e41240dccb5d14de"
-  },
-  {
    "path": "src/sc_neurocore/profiler/platform_profiler.py",
    "function": "_profile_rust",
    "code_sha256": "97770f6dc33442e92014d1b65594f5be84599f6f5644621e42fefaafd4a554c7"

@@ -42436,12 +42436,14 @@ seed : int
 ## Module `physics.wolfram_hypergraph`
 
 ### Class `WolframHypergraph`
-Simulates the Wolfram Physics Project Hypergraph.
-Universe is a set of relations (Hyperedges).
+Simulate the Wolfram Physics Project hypergraph.
+
+The universe is a set of relations (hyperedges).
 
 - **__post_init__**()
+  - Validate the edges and the largest node id after construction.
 - **evolve**(steps)
-  - Applies a rewrite rule.
+  - Apply the rewrite rule ``steps`` times.
 - **dimension_estimate**()
   - Estimate effective dimension via BFS neighborhood growth.
 

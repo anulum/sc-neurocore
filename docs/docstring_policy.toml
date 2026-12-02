@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5401
+expected_file_count = 5402
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -21631,3 +21631,7 @@ rationale = "Pin the driver's refusal of a HARDWARE step, which needs the PYNQ D
 [[file]]
 path = "tests/test_studio_storage_recording_client_refusals.py"
 rationale = "Pin the storage recording client's refusals of an incomplete or mismatched acknowledgement from its peer."
+
+[[file]]
+path = "src/sc_neurocore/physics/wolfram_hypergraph.py"
+rationale = "Describe the hypergraph rewriting model and its spatial-dimension estimate from ball volumes."

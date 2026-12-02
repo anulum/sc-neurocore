@@ -6,6 +6,8 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Simulates the Wolfram Physics Project Hypergraph
 
+"""Simulate the Wolfram Physics Project hypergraph: rule rewriting and a spatial-dimension estimate."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -14,15 +16,16 @@ from typing import List, Tuple
 
 @dataclass
 class WolframHypergraph:
-    """
-    Simulates the Wolfram Physics Project Hypergraph.
-    Universe is a set of relations (Hyperedges).
+    """Simulate the Wolfram Physics Project hypergraph.
+
+    The universe is a set of relations (hyperedges).
     """
 
     edges: List[Tuple[int, ...]]
     max_node_id: int
 
     def __post_init__(self) -> None:
+        """Validate the edges and the largest node id after construction."""
         self.edges = self._validated_edges(self.edges)
         self.max_node_id = self._validated_max_node_id(self.max_node_id, self.edges)
 
@@ -63,10 +66,10 @@ class WolframHypergraph:
         return steps
 
     def evolve(self, steps: int = 1) -> None:
-        """
-        Applies a rewrite rule.
-        Rule: {{x, y}, {y, z}} -> {{x, z}, {x, w}, {y, w}}
-        (Triangle completion with new node w)
+        """Apply the rewrite rule ``steps`` times.
+
+        Rule: {{x, y}, {y, z}} -> {{x, z}, {x, w}, {y, w}}, a triangle completion with a
+        new node w.
         """
         steps = self._validated_steps(steps)
         self.edges = self._validated_edges(self.edges)
@@ -166,7 +169,7 @@ class WolframHypergraph:
         v_vals = np.array(volumes, dtype=np.float64)
         log_r = np.log(r_vals)
         log_v = np.log(np.clip(v_vals, 1, None))
-        if log_r[-1] - log_r[0] < 1e-10:  # pragma: no cover
-            return 0.0
+        # At least two volumes reach this point (fewer returned above), so the radii run 1..n with
+        # n >= 2 and log_r[-1] - log_r[0] = ln n >= ln 2: the denominator below is never zero.
         slope = (log_v[-1] - log_v[0]) / (log_r[-1] - log_r[0])
         return float(max(slope, 0.0))
