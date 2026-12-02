@@ -152,7 +152,7 @@ class TestDeployer:
         assert deployer.validate(pkg) is True
 
     def test_package_marks_fits_false_when_core_usage_exceeds_device_capacity(self) -> None:
-        """A package that needs more cores than the device has is marked as not fitting."""
+        """A package whose placements use more cores than the device has is marked as not fitting."""
         deployer, adj, _, _ = self._pipeline(n=20)
         tiny_device = DeviceSpec(
             family=DeviceFamily.FPGA_GENERIC,
@@ -165,8 +165,12 @@ class TestDeployer:
             supports_learning=True,
             power_per_core_mw=1.0,
         )
-        mapper = Mapper()
-        placements = mapper.map_greedy(adj, tiny_device)
+        # Every mapper refuses a network beyond the device's capacity (the mapping boundary
+        # tests pin that), so the oversubscribed layout is built by hand, one core per neuron,
+        # as a caller of the public package API can pass it.
+        placements = [
+            NeuronPlacement(neuron_id=i, core_id=i, local_id=0) for i in range(adj.shape[0])
+        ]
         pkg = deployer.package(adj, tiny_device, placements)
-        assert pkg.metadata["n_cores_used"] > tiny_device.cores
+        assert pkg.metadata["n_cores_used"] == adj.shape[0] > tiny_device.cores
         assert pkg.metadata["fits"] is False
