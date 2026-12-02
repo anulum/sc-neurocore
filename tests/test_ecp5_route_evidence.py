@@ -11,8 +11,8 @@
 ``tests/fixtures/ecp5_route/routed_50mhz/route.json`` is the router report of a real out-of-context
 route of the composed Dense graph on LFE5U-25F at 50 MHz, recorded with the module's own ``_route``;
 its ``capture.json`` names the Yosys and nextpnr-ecp5 builds. The packed-resource, clock and
-calibration checks read that report, or one recorded field of it read against another part or
-another clock. The router and version refusals run the real tools: a compiled graph with four Dense
+calibration checks pass that report, or an altered copy of it, through ``record_ecp5_run``, the
+function ``run_ecp5_feedback`` hands every router report to. The router and version refusals run the real tools: a compiled graph with four Dense
 layers needs more MULT18X18D than the part has, and a limit no process can meet stops the version
 query. Where the tools are not installed, the same tests check the not-installed record instead.
 """
@@ -30,9 +30,7 @@ import pytest
 from sc_neurocore.cli import main
 from sc_neurocore.safety_cert._ecp5_route_evidence import (
     _DEVICE,
-    _packed_resources,
-    _resource_estimate_check,
-    _routed_clocks,
+    record_ecp5_run,
     run_ecp5_feedback,
 )
 from sc_neurocore.studio.resource_feedback import PASS, UNDETERMINED, VIOLATION
@@ -182,38 +180,98 @@ def test_route_arguments_must_be_positive_and_finite(
         )
 
 
+def _record(
+    report: Any, estimate: dict[str, Any], versions: dict[str, str], clock: int = 50
+) -> dict[str, Any]:
+    """Pass one router report through ``record_ecp5_run``, as ``run_ecp5_feedback`` does after a route.
+
+    Parameters
+    ----------
+    report : object
+        The router report, recorded or altered.
+    estimate : dict
+        The emitter's report: the part's budgets and the calibrated bounds.
+    versions : dict
+        The tool version lines the run reports.
+    clock : int
+        The routing constraint in MHz.
+
+    Returns
+    -------
+    dict
+        The completed route result.
+    """
+    return record_ecp5_run({"checks": []}, estimate, versions, report, clock_mhz=clock)
+
+
+def _named(result: dict[str, Any], name: str) -> dict[str, Any]:
+    """Return the one check of ``result`` with ``name``.
+
+    Parameters
+    ----------
+    result : dict
+        A completed route result.
+    name : str
+        The check's name.
+
+    Returns
+    -------
+    dict
+        That check.
+    """
+    matches: list[dict[str, Any]] = [c for c in result["checks"] if c["name"] == name]
+    (check,) = matches
+    return check
+
+
 def test_packed_resources_are_read_only_for_the_selected_part() -> None:
     """The recorded utilisation fits LFE5U-25F; against another part's budget it is incomplete."""
-    report, _ = _recorded()
-    budgets = _budgets()
-    resources, capacity = _packed_resources(report["utilization"], budgets)
-    assert capacity["verdict"] == PASS
-    assert resources["MULT18X18D"] == {"used": 19, "available": 28}
-    larger = {**budgets, "dsp_budget": 156}
-    partial, check = _packed_resources(report["utilization"], larger)
-    assert "MULT18X18D" not in partial and check["verdict"] == UNDETERMINED
-    assert check["detail"] == "incomplete ECP5 utilisation"
-    _, absent = _packed_resources(report["critical_paths"], budgets)
-    assert absent["detail"] == "incomplete ECP5 utilisation"
+    report, capture = _recorded()
+    budgets, versions = _budgets(), capture["versions"]
+    routed = _record(report, budgets, versions)
+    assert _named(routed, "logic_fits_device")["verdict"] == PASS
+    used = routed["place_and_route"]["utilisation"]
+    assert used["MULT18X18D"] == {"used": 19, "available": 28}
+    assert routed["core_logic_cells"] == used["TRELLIS_COMB"]["used"]
+    larger = _record(report, {**budgets, "dsp_budget": 156}, versions)
+    assert "MULT18X18D" not in larger["place_and_route"]["utilisation"]
+    partial = _named(larger, "logic_fits_device")
+    assert partial["verdict"] == UNDETERMINED and partial["detail"] == "incomplete ECP5 utilisation"
+    over = json.loads(json.dumps(report))
+    over["utilization"]["MULT18X18D"]["used"] = 29
+    exceeded = _named(_record(over, budgets, versions), "logic_fits_device")
+    assert exceeded["verdict"] == VIOLATION and exceeded["detail"] == ["MULT18X18D"]
+    absent = _record({**report, "utilization": report["critical_paths"]}, budgets, versions)
+    assert _named(absent, "logic_fits_device")["detail"] == "incomplete ECP5 utilisation"
+    assert absent["core_logic_cells"] is None
 
 
 def test_routed_clocks_accept_only_complete_measurements_at_the_requested_clock() -> None:
     """The recorded clock holds at its 50 MHz constraint; another clock or a bad value is refused."""
-    report, _ = _recorded()
-    fmax = report["fmax"]
-    assert _routed_clocks(fmax, 50) == fmax
-    assert _routed_clocks(fmax, 25) == {}
-    assert _routed_clocks(report["critical_paths"], 50) == {}
-    (name,) = fmax
-    for achieved in (0, -1.0, math.inf, True, "20"):
-        assert _routed_clocks({name: {**fmax[name], "achieved": achieved}}, 50) == {}
+    report, capture = _recorded()
+    budgets, versions = _budgets(), capture["versions"]
+    routed = _record(report, budgets, versions)
+    assert routed["place_and_route"]["fmax"] == report["fmax"]
+    assert _named(routed, "timing")["detail"] == report["fmax"]
+    (name,) = report["fmax"]
+    altered = [
+        (report, 25),
+        ({**report, "fmax": report["critical_paths"]}, 50),
+        *(
+            ({**report, "fmax": {name: {**report["fmax"][name], "achieved": achieved}}}, 50)
+            for achieved in (0, -1.0, math.inf, True, "20")
+        ),
+    ]
+    for damaged, clock in altered:
+        refused = _record(damaged, budgets, versions, clock)
+        assert refused["place_and_route"]["fmax"] == {}
+        assert _named(refused, "timing")["verdict"] == UNDETERMINED
 
 
 def test_calibrated_bounds_need_the_calibrated_tools_units_and_every_resource() -> None:
     """Packed counts are compared only with calibrated tools and units and complete utilisation."""
     report, capture = _recorded()
-    resources, _ = _packed_resources(report["utilization"], _budgets())
-    versions = capture["versions"]
+    budgets, versions = _budgets(), capture["versions"]
     bounds = {
         "logic_unit": "TRELLIS_COMB",
         "memory_unit": "DP16KD",
@@ -222,13 +280,53 @@ def test_calibrated_bounds_need_the_calibrated_tools_units_and_every_resource() 
         "memory_upper_bound": 0,
         "dsp_upper_bound": 19,
     }
-    assert _resource_estimate_check(bounds, versions, resources)["verdict"] == PASS
-    tight = _resource_estimate_check({**bounds, "dsp_upper_bound": 18}, versions, resources)
+
+    def compare(
+        estimate: dict[str, Any], tools: dict[str, str], dsp_budget: int = budgets["dsp_budget"]
+    ) -> tuple[dict[str, Any], dict[str, Any]]:
+        """Route the recorded report with these bounds; return its estimate check and result."""
+        routed = _record(
+            report,
+            {**budgets, "dsp_budget": dsp_budget, "calibrated_estimate": estimate},
+            tools,
+        )
+        return _named(routed, "estimate"), routed
+
+    within, routed = compare(bounds, versions)
+    assert within["verdict"] == PASS
+    assert (
+        routed["estimate_comparison"] == "packed core resources compared with the calibrated bounds"
+    )
+    tight, _ = compare({**bounds, "dsp_upper_bound": 18}, versions)
     assert tight["verdict"] == VIOLATION and tight["detail"] == ["MULT18X18D: 19 > 18"]
     older = {**versions, "nextpnr-ecp5": "nextpnr-ecp5 -- (Version 0.5)"}
-    for estimate, tools in (({**bounds, "logic_unit": "LUT4"}, versions), (bounds, older)):
-        refused = _resource_estimate_check(estimate, tools, resources)
+    other_yosys = {**versions, "yosys": "Yosys 0.9 (git sha1 1979e0b)"}
+    for estimate, tools in (
+        ({**bounds, "logic_unit": "LUT4"}, versions),
+        ({**bounds, "memory_unit": "EBR"}, versions),
+        (bounds, older),
+        (bounds, other_yosys),
+    ):
+        refused, routed = compare(estimate, tools)
         assert refused["verdict"] == UNDETERMINED
         assert refused["detail"] == "calibration toolchain or resource units differ"
-    incomplete = _resource_estimate_check(bounds, versions, {})
+        assert routed["estimate_comparison"] == refused["detail"]
+    incomplete, _ = compare(bounds, versions, dsp_budget=156)
+    assert incomplete["verdict"] == UNDETERMINED
     assert incomplete["detail"] == "incomplete packed core utilisation"
+    uncalibrated = _record(report, {**budgets, "calibrated_estimate": None}, versions)
+    assert not [c for c in uncalibrated["checks"] if c["name"] == "estimate"]
+    assert uncalibrated["estimate_comparison"] == budgets["static_estimate_reason"]
+
+
+def test_a_report_without_its_sections_leaves_the_route_undetermined() -> None:
+    """A report missing its clocks or utilisation, or not a mapping, records no route at all."""
+    report, capture = _recorded()
+    budgets, versions = _budgets(), capture["versions"]
+    no_clocks = {key: value for key, value in report.items() if key != "fmax"}
+    for damaged, detail in ((no_clocks, "'fmax'"), ([report], None)):
+        result = _record(damaged, budgets, versions)
+        (check,) = result["checks"]
+        assert check["name"] == "place_and_route" and check["verdict"] == UNDETERMINED
+        assert detail is None or check["detail"] == detail
+        assert "place_and_route" not in result and "verdict" not in result

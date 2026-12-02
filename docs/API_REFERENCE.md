@@ -44181,6 +44181,28 @@ Append typed operations and render an explicit ordered output interface.
 
 ## Module `safety_cert._ecp5_route_evidence`
 
+### Function `record_ecp5_run(result, estimate, versions, report, *, clock_mhz)`
+Record one nextpnr-ecp5 router report into the route result.
+
+Parameters
+----------
+result : dict
+    Route result with its ``checks`` list; completed in place.
+estimate : mapping
+    The emitter's report for the routed RTL: the part's budgets and the calibrated bounds.
+versions : mapping of str to str
+    The ``yosys`` and ``nextpnr-ecp5`` version lines of the run.
+report : object
+    The router's ``--report`` JSON as nextpnr wrote it.
+clock_mhz : int
+    The routing constraint the run was given, in MHz.
+
+Returns
+-------
+dict
+    ``result`` with the capacity, timing and estimate checks and the verdict, or an
+    undetermined place-and-route check when the report lacks its utilisation or clocks.
+
 ### Function `run_ecp5_feedback(graph, target_source, *, clock_mhz, timeout_seconds)`
 Route ECP5 core RTL and report resource and internal clock outcomes.
 

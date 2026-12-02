@@ -150,6 +150,73 @@ def _resource_estimate_check(
     return _check("estimate", VIOLATION if exceeded else PASS, exceeded or "within packed bounds")
 
 
+def record_ecp5_run(
+    result: dict[str, Any],
+    estimate: Mapping[str, Any],
+    versions: Mapping[str, str],
+    report: Any,
+    *,
+    clock_mhz: int,
+) -> dict[str, Any]:
+    """Record one nextpnr-ecp5 router report into the route result.
+
+    Parameters
+    ----------
+    result : dict
+        Route result with its ``checks`` list; completed in place.
+    estimate : mapping
+        The emitter's report for the routed RTL: the part's budgets and the calibrated bounds.
+    versions : mapping of str to str
+        The ``yosys`` and ``nextpnr-ecp5`` version lines of the run.
+    report : object
+        The router's ``--report`` JSON as nextpnr wrote it.
+    clock_mhz : int
+        The routing constraint the run was given, in MHz.
+
+    Returns
+    -------
+    dict
+        ``result`` with the capacity, timing and estimate checks and the verdict, or an
+        undetermined place-and-route check when the report lacks its utilisation or clocks.
+    """
+    checks = result["checks"]
+    try:
+        resources, capacity = _packed_resources(report["utilization"], estimate)
+        clocks = _routed_clocks(report["fmax"], clock_mhz)
+    except (TypeError, KeyError) as failure:
+        checks.append(_check("place_and_route", UNDETERMINED, str(failure)))
+        return result
+    checks.append(capacity)
+    timing = timing_met(clocks)
+    checks.append(
+        _check("timing", PASS if timing else VIOLATION if timing is False else UNDETERMINED, clocks)
+    )
+    result["place_and_route"] = {
+        "success": True,
+        "utilisation": resources,
+        "fmax": clocks,
+        "timing_met": timing,
+    }
+    result["timing_scope"] = (
+        "internal clocks of the pinless core; calibrated harness timing is separate"
+    )
+    counts = resources.get("TRELLIS_COMB")
+    result["core_logic_cells"] = counts["used"] if counts is not None else None
+    bounds = estimate["calibrated_estimate"]
+    if bounds is None:
+        result["estimate_comparison"] = estimate["static_estimate_reason"]
+    else:
+        comparison = _resource_estimate_check(bounds, versions, resources)
+        checks.append(comparison)
+        result["estimate_comparison"] = (
+            comparison["detail"]
+            if comparison["verdict"] == UNDETERMINED
+            else "packed core resources compared with the calibrated bounds"
+        )
+    result["verdict"] = overall_verdict(checks)
+    return result
+
+
 def run_ecp5_feedback(
     graph: FeedbackGraph, target_source: Path, *, clock_mhz: int, timeout_seconds: float
 ) -> dict[str, Any]:
@@ -204,44 +271,7 @@ def run_ecp5_feedback(
     result["target_rtl_sha256"] = hashlib.sha256(rtl).hexdigest()
     try:
         raw = _route(yosys, nextpnr, graph.name, rtl, clock_mhz, timeout_seconds)
-        resources, capacity = _packed_resources(raw["utilization"], estimate)
-        clocks = _routed_clocks(raw["fmax"], clock_mhz)
-    except (
-        OSError,
-        subprocess.TimeoutExpired,
-        ValueError,
-        TypeError,
-        KeyError,
-        _ToolFailure,
-    ) as failure:
+    except (OSError, subprocess.TimeoutExpired, ValueError, _ToolFailure) as failure:
         checks.append(_check("place_and_route", UNDETERMINED, str(failure)))
         return result
-    checks.append(capacity)
-    timing = timing_met(clocks)
-    checks.append(
-        _check("timing", PASS if timing else VIOLATION if timing is False else UNDETERMINED, clocks)
-    )
-    result["place_and_route"] = {
-        "success": True,
-        "utilisation": resources,
-        "fmax": clocks,
-        "timing_met": timing,
-    }
-    result["timing_scope"] = (
-        "internal clocks of the pinless core; calibrated harness timing is separate"
-    )
-    counts = resources.get("TRELLIS_COMB")
-    result["core_logic_cells"] = counts["used"] if counts is not None else None
-    bounds = estimate["calibrated_estimate"]
-    if bounds is None:
-        result["estimate_comparison"] = estimate["static_estimate_reason"]
-    else:
-        comparison = _resource_estimate_check(bounds, versions, resources)
-        checks.append(comparison)
-        result["estimate_comparison"] = (
-            comparison["detail"]
-            if comparison["verdict"] == UNDETERMINED
-            else "packed core resources compared with the calibrated bounds"
-        )
-    result["verdict"] = overall_verdict(checks)
-    return result
+    return record_ecp5_run(result, estimate, versions, raw, clock_mhz=clock_mhz)
