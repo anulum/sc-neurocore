@@ -337,8 +337,8 @@ class NetworkTorchBridge(_TorchModuleBase):
                 "Network.to_torch() requires at least one input population with no incoming "
                 "projections; closed recurrent graphs need an explicit input surface"
             )
-        if self.output_dim <= 0:  # pragma: no cover - population width validation guards this.
-            raise ValueError("Network.to_torch() resolved an empty output surface")
+        # output_dim >= 1: every population has n > 0 (checked above), and the output surface is
+        # the populations without an outgoing projection or, when there are none, all of them.
         output_labels = [self.population_specs[pid].label for pid in self._output_population_ids]
         if len(output_labels) != len(set(output_labels)):
             raise ValueError("Network.to_torch() output population labels must be unique")

@@ -144,3 +144,23 @@ def test_network_to_torch_supports_deterministic_stochastic_lif() -> None:
     counts = bridge(torch.tensor([[[3.0, 0.0]], [[3.0, 0.0]]], dtype=torch.float32))
 
     assert counts.shape == (1, 2)
+
+
+def test_network_to_torch_reads_every_population_when_none_is_a_sink() -> None:
+    """When every population projects onward, the output surface is all of them, never empty."""
+    src = Population("LapicqueNeuron", 1, params={"tau": 5.0, "dt": 1.0}, label="src")
+    left = Population("LapicqueNeuron", 1, params={"tau": 5.0, "dt": 1.0}, label="left")
+    right = Population("LapicqueNeuron", 1, params={"tau": 5.0, "dt": 1.0}, label="right")
+    network = Network(
+        src,
+        left,
+        right,
+        Projection(src, left, weight=1.0),
+        Projection(left, right, weight=1.0),
+        Projection(right, left, weight=1.0),
+    )
+
+    bridge = network.to_torch()
+
+    assert bridge.input_dim == 1
+    assert bridge.output_dim == 3

@@ -305,11 +305,6 @@
    "code_sha256": "f5aa9c351decc4c571ad5779fe603b294946aad763b2077f2348a18fe54df8e0"
   },
   {
-   "path": "src/sc_neurocore/network/_torch_bridge.py",
-   "function": "__init__",
-   "code_sha256": "e4b825ca886da4f1d80df3e8acde8739a6ef5232bcc78cf294ffe7115e7f5c4e"
-  },
-  {
    "path": "src/sc_neurocore/network/cortical_column.py",
    "function": "_inject_block",
    "code_sha256": "15b958f3a98cea97f1bd93ef1eabff7f873fbd9e34b7e6251e26f742530307fd"
