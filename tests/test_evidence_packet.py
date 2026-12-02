@@ -592,6 +592,7 @@ def test_place_and_route_that_cannot_run_writes_no_report(tmp_path: Path) -> Non
     assert ecp5["reason"] == "not installed: yosys, nextpnr-ecp5"
     assert zynq["status"] == "unavailable" and zynq["synthesis"]["status"] == "unavailable"
     assert zynq["reason"] == "Vivado is not installed"
+    assert "tool_script" not in zynq and "tool_script_sha256" not in zynq
     assert not any(tmp_path.iterdir())
 
 

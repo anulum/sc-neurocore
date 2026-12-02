@@ -15,7 +15,9 @@ at 12 MHz (routed, timing met) and a run whose top module does not exist (synthe
 The route script and the target RTL carry the repository's SPDX header, which each capture records
 as a normalisation over the bytes Vivado ran; the loader strips it and checks those bytes.
 Every refusal below is driven by those bytes, by a truncation of them, or by one recorded report
-read for another part. The runner tests run real Vivado where it is installed and check its absence
+read for another part, through ``record_vivado_run``: the function that receives a run's bytes in
+production. Its public entry, ``place_and_route`` on a Zynq target, needs Vivado, which hosted CI
+does not have. The runner tests run real Vivado where it is installed and check its absence
 where it is not.
 """
 
@@ -38,11 +40,8 @@ from sc_neurocore.safety_cert._vivado_route_evidence import (
     _REPORTS,
     _TCL,
     ZYNQ_TARGETS,
-    _clock_measurement,
-    _estimate_check,
-    _metadata,
-    _resources,
     record_vivado_run,
+    route_record_fields,
     route_result,
 )
 from sc_neurocore.safety_cert._vivado_runner import run_vivado
@@ -112,8 +111,10 @@ def _record(
     run: tuple[str | None, dict[str, bytes]] | None,
     directory: Path,
     estimate: dict[str, Any] | None = None,
+    *,
+    clock: int | None = None,
 ) -> dict[str, Any]:
-    """Record a run for ``target`` at its recorded clock into ``directory``.
+    """Record a run for ``target`` into ``directory``, as ``run_vivado_feedback`` does after Vivado.
 
     Parameters
     ----------
@@ -127,17 +128,19 @@ def _record(
         Packet directory that receives the files.
     estimate : dict or None
         Emitter estimate placed in the result; empty when None.
+    clock : int or None
+        Requested clock; the run's recorded clock when None.
 
     Returns
     -------
     dict
         The completed route result.
     """
-    clock = 100 if target == ZYNQ7 else 12
+    requested = clock if clock is not None else 100 if target == ZYNQ7 else 12
     part, prefix = ZYNQ_TARGETS[target]
-    result = route_result(target, clock, estimate or {})
+    result = route_result(target, requested, estimate or {})
     return record_vivado_run(
-        result, directory, inputs, run, part=part, prefix=prefix, clock_mhz=clock
+        result, directory, inputs, run, part=part, prefix=prefix, clock_mhz=requested
     )
 
 
@@ -314,44 +317,145 @@ def test_a_design_report_from_another_part_is_refused(tmp_path: Path) -> None:
     assert result["synthesis"]["reason"] == "Vivado reported a different part"
 
 
-def test_metadata_refuses_duplicate_empty_and_unpaired_fields() -> None:
-    """The tool script's key and value file must hold each field once, with a value."""
-    _, _, reports = _case("zynq7_100mhz")
+def _with_report(reports: dict[str, bytes], name: str, text: str) -> tuple[None, dict[str, bytes]]:
+    """Return a clean run whose report ``name`` is replaced by ``text``.
+
+    Parameters
+    ----------
+    reports : dict
+        The recorded run's reports.
+    name : str
+        Report to replace.
+    text : str
+        Its altered content.
+
+    Returns
+    -------
+    tuple
+        No failure diagnosis, and the reports with the one replaced.
+    """
+    return None, {**reports, name: text.encode("utf-8")}
+
+
+def test_key_and_value_reports_hold_each_field_once_with_a_value(tmp_path: Path) -> None:
+    """Repeated, empty or unpaired fields fail synthesis (design report) or routing (timing report).
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Parent of the packet directories.
+    """
+    _, inputs, reports = _case("zynq7_100mhz")
     design = reports["vivado_design.tsv"].decode("utf-8")
-    assert _metadata(design, "vivado_design.tsv") == {
-        "part": "xc7z020clg400-1",
-        "version": "2025.2",
-    }
     first = design.splitlines()[0]
-    with pytest.raises(ValueError, match="duplicate field in vivado_design.tsv"):
-        _metadata(f"{design}{first}\n", "vivado_design.tsv")
-    with pytest.raises(ValueError, match="incomplete or duplicate field"):
-        _metadata(first.split("\t")[0] + "\t\n", "vivado_design.tsv")
-    with pytest.raises(ValueError):
-        _metadata(first.split("\t")[0], "vivado_design.tsv")
+    key = first.split("\t")[0]
+    for label, text, reason in (
+        ("repeated", f"{design}{first}\n", "incomplete or duplicate field in vivado_design.tsv"),
+        ("empty", f"{key}\t\n", "incomplete or duplicate field in vivado_design.tsv"),
+        ("unpaired", f"{key}\n", None),
+    ):
+        result = _record(
+            ZYNQ7, inputs, _with_report(reports, "vivado_design.tsv", text), tmp_path / label
+        )
+        assert result["synthesis"]["status"] == "failed", label
+        assert _checks(result) == {"synthesis": UNDETERMINED}, label
+        if reason is not None:
+            assert result["synthesis"]["reason"] == reason
+        else:
+            assert "unpack" in result["synthesis"]["reason"]
+    timing = reports["vivado_timing.tsv"].decode("utf-8")
+    repeated = f"{timing}{timing.splitlines()[0]}\n"
+    result = _record(
+        ZYNQ7, inputs, _with_report(reports, "vivado_timing.tsv", repeated), tmp_path / "timing"
+    )
+    assert result["synthesis"]["status"] == "completed"
+    assert result["checks"][-1] == {
+        "name": "place_and_route",
+        "verdict": UNDETERMINED,
+        "detail": "incomplete or duplicate field in vivado_timing.tsv",
+    }
+    assert "place_and_route" not in result
 
 
-def test_resources_refuse_truncated_foreign_and_inconsistent_tables() -> None:
-    """Only one complete, consistent table of the requested family is read as core resources."""
-    _, _, zynq7 = _case("zynq7_100mhz")
+def test_only_complete_consistent_tables_of_the_family_are_read_as_resources(
+    tmp_path: Path,
+) -> None:
+    """Damaged or foreign utilisation tables are refused and half Block RAM tiles are read.
+
+    Truncated, other-family, conflicting, malformed and quarter-tile tables leave routing
+    undetermined; a count above the device's is a fit violation; a truncated synthesis table
+    fails synthesis.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Parent of the packet directories.
+    """
+    _, inputs, reports = _case("zynq7_100mhz")
     _, _, zu3eg = _case("zu3eg_12mhz")
-    routed = zynq7["vivado_utilization.txt"].decode("utf-8")
-    assert _resources(routed, "Slice")["Block RAM Tile"] == {"used": 0.0, "available": 140.0}
-    truncated = routed[: routed.index("| DSPs")]
-    with pytest.raises(ValueError, match="incomplete resource counts"):
-        _resources(truncated, "Slice")
-    with pytest.raises(ValueError, match="incomplete resource counts"):
-        _resources(zu3eg["vivado_utilization.txt"].decode("utf-8"), "Slice")
-    synthesised = zynq7["vivado_synthesis.txt"].decode("utf-8")
-    with pytest.raises(ValueError, match="conflicting Vivado utilisation rows: Slice LUTs"):
-        _resources(routed + synthesised, "Slice")
+    routed = reports["vivado_utilization.txt"].decode("utf-8")
+    synthesised = reports["vivado_synthesis.txt"].decode("utf-8")
     row = next(line for line in routed.splitlines() if line.startswith("| DSPs"))
-    with pytest.raises(ValueError, match="malformed Vivado utilisation row: DSPs"):
-        _resources(routed + row.rsplit("|", 2)[0] + "|\n", "Slice")
     tile = next(line for line in routed.splitlines() if line.startswith("| Block RAM Tile"))
-    quarter = tile.replace("|    0 |", "| 0.25 |", 1)
-    with pytest.raises(ValueError, match="invalid Vivado utilisation counts: Block RAM Tile"):
-        _resources(routed.replace(tile, quarter), "Slice")
+    for label, text, detail in (
+        (
+            "truncated",
+            routed[: routed.index("| DSPs")],
+            "Vivado returned incomplete resource counts",
+        ),
+        (
+            "foreign",
+            zu3eg["vivado_utilization.txt"].decode("utf-8"),
+            "Vivado returned incomplete resource counts",
+        ),
+        ("conflicting", routed + synthesised, "conflicting Vivado utilisation rows: Slice LUTs"),
+        (
+            "malformed",
+            routed + row.rsplit("|", 2)[0] + "|\n",
+            "malformed Vivado utilisation row: DSPs",
+        ),
+        (
+            "quarter",
+            routed.replace(tile, tile.replace("|    0 |", "| 0.25 |", 1)),
+            "invalid Vivado utilisation counts: Block RAM Tile",
+        ),
+    ):
+        result = _record(
+            ZYNQ7, inputs, _with_report(reports, "vivado_utilization.txt", text), tmp_path / label
+        )
+        assert result["synthesis"]["status"] == "completed", label
+        assert result["checks"][-1] == {
+            "name": "place_and_route",
+            "verdict": UNDETERMINED,
+            "detail": detail,
+        }, label
+        assert "place_and_route" not in result, label
+    over = routed.replace(row, row.replace("|   10 |", "|  300 |", 1))
+    result = _record(
+        ZYNQ7, inputs, _with_report(reports, "vivado_utilization.txt", over), tmp_path / "over"
+    )
+    assert result["place_and_route"]["utilisation"]["DSPs"] == {"used": 300.0, "available": 220.0}
+    assert {"name": "logic_fits_device", "verdict": VIOLATION, "detail": ["DSPs"]} in result[
+        "checks"
+    ]
+    assert result["verdict"] == VIOLATION
+    half = routed.replace(tile, tile.replace("|    0 |", "|  0.5 |", 1))
+    result = _record(
+        ZYNQ7, inputs, _with_report(reports, "vivado_utilization.txt", half), tmp_path / "half"
+    )
+    assert result["place_and_route"]["utilisation"]["Block RAM Tile"] == {
+        "used": 0.5,
+        "available": 140.0,
+    }
+    truncated = synthesised[: synthesised.index("| DSPs")]
+    result = _record(
+        ZYNQ7,
+        inputs,
+        _with_report(reports, "vivado_synthesis.txt", truncated),
+        tmp_path / "synthesis",
+    )
+    assert result["synthesis"]["status"] == "failed"
+    assert result["synthesis"]["reason"] == "Vivado returned incomplete resource counts"
 
 
 def test_routing_must_be_complete_and_agree_with_the_requested_clock(tmp_path: Path) -> None:
@@ -364,30 +468,37 @@ def test_routing_must_be_complete_and_agree_with_the_requested_clock(tmp_path: P
     """
     _, inputs, reports = _case("zynq7_100mhz")
     timing = reports["vivado_timing.tsv"].decode("utf-8")
-    unrouted = {
-        **reports,
-        "vivado_timing.tsv": timing.replace("fully_routed\t1", "fully_routed\t0").encode(),
-    }
-    result = _record(ZYNQ7, inputs, (None, unrouted), tmp_path / "unrouted")
+    unrouted = timing.replace("fully_routed\t1", "fully_routed\t0")
+    result = _record(
+        ZYNQ7, inputs, _with_report(reports, "vivado_timing.tsv", unrouted), tmp_path / "unrouted"
+    )
     assert result["checks"][-1]["detail"] == "Vivado did not report a fully routed core"
-    values = _metadata(timing, "vivado_timing.tsv")
-    with pytest.raises(ValueError, match="disagrees with the requested clock"):
-        _clock_measurement(values, 50)
-    pathless = {**reports, "vivado_timing.tsv": timing.splitlines(keepends=True)[0].encode()}
-    result = _record(ZYNQ7, inputs, (None, pathless), tmp_path / "pathless")
+    other = _record(ZYNQ7, inputs, (None, reports), tmp_path / "other", clock=50)
+    assert other["clock_mhz"] == 50 and other["synthesis"]["status"] == "completed"
+    assert other["checks"][-1] == {
+        "name": "place_and_route",
+        "verdict": UNDETERMINED,
+        "detail": "Vivado internal path disagrees with the requested clock",
+    }
+    pathless = timing.splitlines(keepends=True)[0]
+    result = _record(
+        ZYNQ7, inputs, _with_report(reports, "vivado_timing.tsv", pathless), tmp_path / "pathless"
+    )
     assert _checks(result)["timing"] == UNDETERMINED and result["place_and_route"]["fmax"] == {}
 
 
 def test_calibrated_bounds_are_compared_only_for_the_same_tool_and_units(tmp_path: Path) -> None:
     """Routed resources pass or exceed calibrated bounds only when tool and units match.
 
+    A count equal to its bound passes; another Vivado build or other resource units leave the
+    comparison undetermined.
+
     Parameters
     ----------
     tmp_path : Path
-        Packet directory of the run.
+        Parent of the packet directories.
     """
     _, inputs, reports = _case("zynq7_100mhz")
-    resources = _resources(reports["vivado_utilization.txt"].decode("utf-8"), "Slice")
     bounds = {
         "toolchain": "Vivado 2025.2",
         "logic_unit": "Slice LUT",
@@ -397,15 +508,28 @@ def test_calibrated_bounds_are_compared_only_for_the_same_tool_and_units(tmp_pat
         "memory_upper_bound": 0,
         "dsp_upper_bound": 10,
     }
-    assert _estimate_check(bounds, "Slice", "2025.2", resources)["verdict"] == PASS
-    tight = {**bounds, "logic_upper_bound": 1300}
-    exceeded = _estimate_check(tight, "Slice", "2025.2", resources)
-    assert exceeded["verdict"] == VIOLATION and exceeded["detail"] == ["Slice LUTs: 1336.0 > 1300"]
-    other = _estimate_check(bounds, "Slice", "2024.1", resources)
-    assert other["verdict"] == UNDETERMINED
-    result = _record(ZYNQ7, inputs, (None, reports), tmp_path, {"calibrated_estimate": tight})
-    assert result["estimate_comparison"] == ["Slice LUTs: 1336.0 > 1300"]
-    assert _checks(result)["estimate"] == VIOLATION
+
+    def compared(label: str, calibrated: dict[str, Any]) -> dict[str, Any]:
+        """Record the run with ``calibrated`` as the emitter's bounds."""
+        return _record(
+            ZYNQ7, inputs, (None, reports), tmp_path / label, {"calibrated_estimate": calibrated}
+        )
+
+    at_bounds = compared("at-bounds", bounds)
+    assert at_bounds["place_and_route"]["utilisation"]["DSPs"]["used"] == 10.0
+    assert _checks(at_bounds)["estimate"] == PASS
+    assert at_bounds["estimate_comparison"] == "within routed bounds"
+    tight = compared("tight", {**bounds, "logic_upper_bound": 1300})
+    assert tight["estimate_comparison"] == ["Slice LUTs: 1336.0 > 1300"]
+    assert _checks(tight)["estimate"] == VIOLATION
+    for label, changed in (
+        ("toolchain", {"toolchain": "Vivado 2024.1"}),
+        ("logic-unit", {"logic_unit": "CLB LUT"}),
+        ("memory-unit", {"memory_unit": "BRAM18 tile"}),
+    ):
+        other = compared(label, {**bounds, **changed})
+        assert _checks(other)["estimate"] == UNDETERMINED, label
+        assert other["estimate_comparison"] == "calibration toolchain or resource units differ"
 
 
 def test_the_runner_reports_vivado_s_real_exit_or_its_absence() -> None:
@@ -510,26 +634,23 @@ def test_the_route_record_carries_the_script_only_when_vivado_ran(
     tmp_path : Path
         Packet directory of the run.
     """
-    from sc_neurocore.safety_cert.evidence_toolchain import _bind_vivado_inputs
-
     record, inputs, reports = _case(name)
     failure = None if record["exit_status"] == 0 else "Vivado exited 1"
     report = _record(ZYNQ7, inputs, (failure, reports), tmp_path / "ran")
-    bound: dict[str, Any] = {}
-    _bind_vivado_inputs(bound, report)
-    assert bound == {
+    assert route_record_fields(report) == {
         "synthesis": report["synthesis"],
         "tool_script": "synthesis/route.tcl",
         "tool_script_sha256": record["files"]["route.tcl"]["recorded"]["sha256"],
     }
     absent = _record(ZYNQ7, inputs, None, tmp_path / "absent")
-    unbound: dict[str, Any] = {}
-    _bind_vivado_inputs(unbound, absent)
-    assert unbound == {"synthesis": absent["synthesis"]}
+    assert route_record_fields(absent) == {"synthesis": absent["synthesis"]}
 
 
 def test_the_runner_reports_a_command_that_cannot_start(tmp_path: Path) -> None:
     """A path that exists but is not executable is reported with the operating system's refusal.
+
+    The only entry to the runner, ``run_vivado``, needs Vivado on the ``PATH``, which hosted CI does
+    not have, so its process handling is driven here with real processes.
 
     Parameters
     ----------
@@ -547,6 +668,9 @@ def test_the_runner_reports_a_command_that_cannot_start(tmp_path: Path) -> None:
 
 def test_the_runner_returns_a_real_process_exit_and_its_output_tail(tmp_path: Path) -> None:
     """A clean exit is no failure; another exit status keeps the last 600 bytes of the output.
+
+    The only entry to the runner, ``run_vivado``, needs Vivado on the ``PATH``, which hosted CI does
+    not have, so its process handling is driven here with real processes.
 
     Parameters
     ----------
@@ -568,6 +692,9 @@ def test_the_runner_returns_a_real_process_exit_and_its_output_tail(tmp_path: Pa
 
 def test_the_runner_stops_the_whole_process_group_at_its_limit(tmp_path: Path) -> None:
     """At the limit the command and the process it started are both stopped.
+
+    The only entry to the runner, ``run_vivado``, needs Vivado on the ``PATH``, which hosted CI does
+    not have, so its process handling is driven here with real processes.
 
     Parameters
     ----------

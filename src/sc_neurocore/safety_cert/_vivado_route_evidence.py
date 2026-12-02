@@ -321,6 +321,28 @@ def record_vivado_run(
     return result
 
 
+def route_record_fields(report: Mapping[str, Any]) -> dict[str, Any]:
+    """Return the packet route record's fields for one Zynq route result.
+
+    Parameters
+    ----------
+    report : Mapping
+        Route result completed by ``record_vivado_run``.
+
+    Returns
+    -------
+    dict
+        Vivado's ``synthesis`` record, and when Vivado ran, the route script's packet path and
+        digest.
+    """
+    fields: dict[str, Any] = {"synthesis": report["synthesis"]}
+    if "tool_script_sha256" in report:
+        fields.update(
+            tool_script="synthesis/route.tcl", tool_script_sha256=report["tool_script_sha256"]
+        )
+    return fields
+
+
 def run_vivado_feedback(
     graph: FeedbackGraph,
     directory: Path,

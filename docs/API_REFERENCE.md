@@ -44417,6 +44417,20 @@ dict
     ``result``: unavailable without Vivado, failed synthesis, or synthesis with the route
     checks, each refusal recorded as an undetermined check.
 
+### Function `route_record_fields(report)`
+Return the packet route record's fields for one Zynq route result.
+
+Parameters
+----------
+report : Mapping
+    Route result completed by ``record_vivado_run``.
+
+Returns
+-------
+dict
+    Vivado's ``synthesis`` record, and when Vivado ran, the route script's packet path and
+    digest.
+
 ### Function `run_vivado_feedback(graph, directory, target, *, clock_mhz, timeout_seconds)`
 Capture a single synthesis and routing run on the named Zynq part.
 

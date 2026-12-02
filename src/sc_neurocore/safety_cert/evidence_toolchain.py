@@ -31,7 +31,11 @@ from typing import Any
 
 from sc_neurocore.compiler._sby_runner import run_sby_task
 from sc_neurocore.hdl.resources import baseline_primitive_text
-from sc_neurocore.safety_cert._vivado_route_evidence import ZYNQ_TARGETS, run_vivado_feedback
+from sc_neurocore.safety_cert._vivado_route_evidence import (
+    ZYNQ_TARGETS,
+    route_record_fields,
+    run_vivado_feedback,
+)
 from sc_neurocore.studio.resource_feedback import ENGINE_TARGETS, FeedbackGraph
 
 ROUTE_TARGETS = (*ENGINE_TARGETS, "ecp5", *ZYNQ_TARGETS)
@@ -359,23 +363,6 @@ def run_target_feedback(
     )
 
 
-def _bind_vivado_inputs(record: dict[str, Any], report: Mapping[str, Any]) -> None:
-    """Carry Vivado's synthesis record, and the route script when Vivado ran, into a route record.
-
-    Parameters
-    ----------
-    record : dict
-        Packet route record, completed in place.
-    report : Mapping
-        Zynq route result of ``run_vivado_feedback``.
-    """
-    record["synthesis"] = report["synthesis"]
-    if "tool_script_sha256" in report:
-        record.update(
-            tool_script="synthesis/route.tcl", tool_script_sha256=report["tool_script_sha256"]
-        )
-
-
 def place_and_route(
     graph: FeedbackGraph,
     out_dir: Path,
@@ -427,7 +414,7 @@ def place_and_route(
         timeout_seconds=timeout_seconds,
     )
     if zynq:
-        _bind_vivado_inputs(record, report)
+        record.update(route_record_fields(report))
     if zynq or target == "ecp5":
         record["router_completed"] = (report.get("place_and_route") or {}).get("success", False)
         if "target_rtl_sha256" in report:
