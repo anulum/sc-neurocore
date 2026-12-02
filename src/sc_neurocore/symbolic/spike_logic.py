@@ -38,6 +38,7 @@ class SpikeGate:
     gate_type: str
 
     def __call__(self, *inputs: int) -> int:
+        """Evaluate the gate, counting each positive input as a spike; refuse an unknown gate type."""
         if self.gate_type == "AND":
             return int(all(i > 0 for i in inputs))
         elif self.gate_type == "OR":
@@ -48,7 +49,7 @@ class SpikeGate:
             return int(not all(i > 0 for i in inputs))
         elif self.gate_type == "XOR":
             return int(sum(i > 0 for i in inputs) % 2 == 1)
-        raise ValueError(f"Unknown gate: {self.gate_type}")  # pragma: no cover
+        raise ValueError(f"Unknown gate: {self.gate_type}")
 
     @property
     def lif_config(self) -> dict[str, Any]:
@@ -100,10 +101,11 @@ class SpikeRegister:
         self._state = bits[: self.n_bits].astype(np.int8)
 
     def read_bits(self) -> np.ndarray[Any, Any]:  # pragma: no cover
-        """Read raw bit array."""
+        """Return a copy of the register's raw bit array."""
         return self._state.copy()
 
     def clear(self) -> None:
+        """Reset every bit of the register to 0."""
         self._state[:] = 0
 
 
@@ -153,18 +155,21 @@ class SpikeALU:
         return result, borrow
 
     def bitwise_and(self, a: int, b: int) -> int:
+        """Bitwise AND over the word width, one AND gate per bit."""
         result = 0
         for i in range(self.n_bits):
             result |= self._and((a >> i) & 1, (b >> i) & 1) << i
         return result
 
     def bitwise_or(self, a: int, b: int) -> int:
+        """Bitwise OR over the word width, one OR gate per bit."""
         result = 0
         for i in range(self.n_bits):
             result |= self._or((a >> i) & 1, (b >> i) & 1) << i
         return result
 
     def bitwise_xor(self, a: int, b: int) -> int:
+        """Bitwise XOR over the word width, one XOR gate per bit."""
         result = 0
         for i in range(self.n_bits):
             result |= self._xor((a >> i) & 1, (b >> i) & 1) << i
@@ -179,10 +184,12 @@ class SpikeALU:
         return 0
 
     def shift_left(self, a: int, n: int = 1) -> int:
+        """Shift left by ``n`` bits, dropping the bits beyond the word width."""
         mask = (1 << self.n_bits) - 1
         return (a << n) & mask
 
     def shift_right(self, a: int, n: int = 1) -> int:
+        """Shift right by ``n`` bits."""
         return a >> n
 
 

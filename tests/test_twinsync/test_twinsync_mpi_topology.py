@@ -44,3 +44,10 @@ class TestMPITopology:
         topo.add_rank(MPIRankMapping(2, "host_b", neuron_range=(200, 300)))
         assert topo.co_located_ranks(0) == [1]
         assert topo.co_located_ranks(2) == []
+
+    def test_unknown_rank_has_no_co_located_ranks(self) -> None:
+        """A rank that was never added has no co-located ranks."""
+        topo = MPITopology()
+        topo.add_rank(MPIRankMapping(0, "host_a", neuron_range=(0, 100)))
+        topo.add_rank(MPIRankMapping(1, "host_a", neuron_range=(100, 200)))
+        assert topo.co_located_ranks(7) == []

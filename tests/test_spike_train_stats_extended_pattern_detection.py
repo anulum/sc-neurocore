@@ -37,3 +37,19 @@ class TestPatternDetection:
         """Synfire-chain detection returns a list (the check is on the type only)."""
         chains = synfire_chain_detection(population)
         assert isinstance(chains, list)
+
+    def test_unitary_events_need_two_trains(self, population: list[np.ndarray[Any, Any]]) -> None:
+        """One train has no coincidences to test, so no unitary events."""
+        assert unitary_events(population[:1]) == []
+
+    def test_cell_assemblies_need_three_trains(
+        self, population: list[np.ndarray[Any, Any]]
+    ) -> None:
+        """Two trains are too few for an assembly."""
+        assert cell_assembly_detection(population[:2]) == []
+
+    def test_synfire_chains_need_min_chain_length_trains(
+        self, population: list[np.ndarray[Any, Any]]
+    ) -> None:
+        """Fewer trains than ``min_chain_length`` hold no chain."""
+        assert synfire_chain_detection(population[:2], min_chain_length=3) == []

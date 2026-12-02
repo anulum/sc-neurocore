@@ -10,6 +10,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from sc_neurocore.analysis.spike_stats import (
     instantaneous_rate,
 )
@@ -37,3 +39,8 @@ class TestInstantaneousRate:
         """A rectangular kernel gives a non-empty rate."""
         rate = instantaneous_rate(_poisson_train(50.0, 0.5), kernel="rectangular")
         assert rate.size > 0
+
+    def test_unknown_kernel_is_refused(self) -> None:
+        """A kernel other than the three supported ones is refused by name."""
+        with pytest.raises(ValueError, match=r"^Unknown kernel: triangular$"):
+            instantaneous_rate(_poisson_train(50.0, 0.5), kernel="triangular")

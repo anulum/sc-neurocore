@@ -33,3 +33,9 @@ class TestBurstDetection:
         train[::50] = 1
         bursts = burst_detection(train, dt=0.001, max_isi_ms=5.0, min_spikes=3)
         assert len(bursts) == 0
+
+    def test_too_few_spikes_give_no_burst(self) -> None:
+        """A train with fewer spikes than ``min_spikes`` has no burst, however short its intervals."""
+        train = np.zeros(100, dtype=np.uint8)
+        train[10:12] = 1
+        assert burst_detection(train, dt=0.001, max_isi_ms=5.0, min_spikes=3) == []

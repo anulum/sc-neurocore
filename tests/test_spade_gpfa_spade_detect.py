@@ -67,3 +67,13 @@ class TestSpadeDetect:
             trains.append(t)
         results = spade_detect(trains, min_support=3, n_surrogates=50, alpha=0.01)
         assert len(results) == 0
+
+    def test_trains_shorter_than_one_bin(self) -> None:
+        """Trains shorter than one bin give no bins, so no patterns."""
+        trains = [np.ones(3, dtype=np.uint8), np.ones(3, dtype=np.uint8)]
+        assert spade_detect(trains, bin_ms=5.0, dt=0.001) == []
+
+    def test_support_above_the_bin_count(self) -> None:
+        """A minimum support above the number of bins leaves no frequent itemset, so no patterns."""
+        trains = _sync_trains(n_neurons=3, n_steps=200, sync_every=10)
+        assert spade_detect(trains, bin_ms=5.0, dt=0.001, min_support=1000, n_surrogates=5) == []

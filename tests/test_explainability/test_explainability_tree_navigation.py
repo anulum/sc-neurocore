@@ -55,3 +55,7 @@ class TestTreeNavigation:
         assert "n0" in spiking
         assert "n1" not in spiking
         assert "n2" in spiking
+
+    def test_empty_tree_has_no_spike_path(self) -> None:
+        """A tree with no decisions has no root, so its spike path is empty."""
+        assert SpikeDecisionTree().spike_path() == []

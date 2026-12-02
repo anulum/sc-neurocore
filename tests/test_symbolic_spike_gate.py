@@ -67,3 +67,8 @@ class TestSpikeGate:
     def test_or_gate_lif_threshold(self) -> None:
         """The OR gate fires at threshold 1."""
         assert SpikeGate("OR").lif_config["threshold"] == 1
+
+    def test_unknown_gate_is_refused_when_called(self) -> None:
+        """A gate type outside the five supported ones is refused by name when the gate is evaluated."""
+        with pytest.raises(ValueError, match=r"^Unknown gate: NOR$"):
+            SpikeGate("NOR")(1, 0)

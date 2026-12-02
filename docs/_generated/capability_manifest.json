@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5683
+    "test_files": 5685
   },
   "documentation": {
     "public_pages": [
@@ -5602,6 +5602,7 @@
       "tests/test_ibm_verification_circuits_two_posner_transport.py",
       "tests/test_identity_and_variability_remaining_branches.py",
       "tests/test_identity_checkpoint_contracts.py",
+      "tests/test_identity_decoder_attractor_states_before_history.py",
       "tests/test_identity_decoder_contracts.py",
       "tests/test_identity_director_correct.py",
       "tests/test_identity_director_diagnose_connectivity.py",
@@ -6944,6 +6945,7 @@
       "tests/test_nir_bridge/test_scalar_broadcast.py",
       "tests/test_nir_bridge/test_scnir_export.py",
       "tests/test_nir_bridge/test_scnir_file_io.py",
+      "tests/test_nir_bridge/test_scnir_source_kind_refusal.py",
       "tests/test_nir_bridge/test_sinabs_interop.py",
       "tests/test_nir_bridge/test_sinabs_runtime.py",
       "tests/test_nir_bridge/test_snntorch_bridge.py",

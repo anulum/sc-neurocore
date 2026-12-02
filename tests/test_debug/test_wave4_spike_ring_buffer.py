@@ -44,3 +44,9 @@ class TestSpikeRingBuffer:
             rb.push(SpikeEvent(sequence=i))
         snap = rb.snapshot(5)
         assert len(snap) == 5
+
+    def test_snapshot_before_the_first_push_is_empty(self) -> None:
+        """A new buffer holds nothing, whatever count is asked for."""
+        rb = SpikeRingBuffer(4)
+        assert rb.snapshot() == []
+        assert rb.snapshot(2) == []

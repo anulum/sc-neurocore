@@ -303,3 +303,37 @@ def test_predictive_coding_and_fusion_layers_refuse_nonfinite_inputs_atomically(
             input_dims={"audio": 3},
             fusion_weights={"audio": bad_val},
         )
+
+
+@pytest.mark.parametrize("bounds", [(1.0, 1.0), (2.0, -2.0)], ids=["equal", "reversed"])
+def test_bitstream_encoder_refuses_an_empty_domain_when_built(bounds: tuple[float, float]) -> None:
+    """An encoder whose lower bound is not below its upper bound is refused at construction.
+
+    Parameters
+    ----------
+    bounds : tuple of float
+        The ``(x_min, x_max)`` pair the encoder is built with.
+    """
+    with pytest.raises(SCEncodingError, match=r"^x_min must be < x_max\.$"):
+        BitstreamEncoder(x_min=bounds[0], x_max=bounds[1], length=16, seed=3)
+
+
+@pytest.mark.parametrize("mode", ["bernoulli", "bipolar", "sobol", "chaotic"])
+def test_bitstream_encoder_refuses_a_domain_emptied_after_construction(mode: str) -> None:
+    """Encoding and decoding check the domain again, without consuming the random stream.
+
+    Parameters
+    ----------
+    mode : str
+        The encoder backend under test.
+    """
+    enc = BitstreamEncoder(x_min=-1.0, x_max=1.0, length=32, seed=11, mode=mode)
+    ref = BitstreamEncoder(x_min=-1.0, x_max=1.0, length=32, seed=11, mode=mode)
+    first = ref.encode(0.25)
+    enc.x_max = enc.x_min
+    with pytest.raises(SCEncodingError, match=r"^x_min must be < x_max\.$"):
+        enc.encode(0.25)
+    with pytest.raises(SCEncodingError, match=r"^x_min must be < x_max\.$"):
+        enc.decode(first)
+    enc.x_max = 1.0
+    np.testing.assert_array_equal(enc.encode(0.25), first)

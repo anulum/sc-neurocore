@@ -35,3 +35,14 @@ class TestNonstationarity:
         """The cubic higher-order statistic with a maximum lag of 10 is 10x10."""
         c3 = cubic_higher_order(poisson_train, max_lag=10)
         assert c3.shape == (10, 10)
+
+    def test_change_points_need_five_bins(self) -> None:
+        """Fewer than five bins give no change points."""
+        t = np.zeros(200)
+        t[::2] = 1.0
+        assert change_point_detection(t, bin_size=50, threshold=3.0) == []
+
+    def test_constant_rate_has_no_change_point(self) -> None:
+        """Bins that all hold the same count have no spread, so no change points."""
+        t = np.tile([1.0, 0.0], 500)
+        assert change_point_detection(t, bin_size=50, threshold=3.0) == []

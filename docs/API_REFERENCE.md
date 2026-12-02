@@ -65111,6 +65111,7 @@ gate_type : str
     'AND', 'OR', 'NOT', 'NAND', 'XOR'
 
 - **__call__**(\*inputs)
+  - Evaluate the gate, counting each positive input as a spike; refuse an unknown gate type.
 - **lif_config**()
   - LIF neuron configuration for this gate.
 
@@ -65134,8 +65135,9 @@ n_bits : int
 - **write_bits**(bits)
   - Write raw bit array.
 - **read_bits**()
-  - Read raw bit array.
+  - Return a copy of the register's raw bit array.
 - **clear**()
+  - Reset every bit of the register to 0.
 
 ### Class `SpikeALU`
 Spike-based Arithmetic Logic Unit.
@@ -65154,12 +65156,17 @@ n_bits : int
 - **sub**(a, b)
   - Subtraction via two's complement: a - b = a + (~b + 1).
 - **bitwise_and**(a, b)
+  - Bitwise AND over the word width, one AND gate per bit.
 - **bitwise_or**(a, b)
+  - Bitwise OR over the word width, one OR gate per bit.
 - **bitwise_xor**(a, b)
+  - Bitwise XOR over the word width, one XOR gate per bit.
 - **compare**(a, b)
   - Compare: returns -1, 0, or 1.
 - **shift_left**(a, n)
+  - Shift left by ``n`` bits, dropping the bits beyond the word width.
 - **shift_right**(a, n)
+  - Shift right by ``n`` bits.
 
 ### Function `spike_sort(values, n_bits)`
 Sort integers using spike-based comparison network.

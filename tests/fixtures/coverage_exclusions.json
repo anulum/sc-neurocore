@@ -285,11 +285,6 @@
    "code_sha256": "59f5f82953e5971a66f86f54f87cfc6a17b139be1223893e245241188fb5ac8c"
   },
   {
-   "path": "src/sc_neurocore/fusion/multimodal.py",
-   "function": "fuse",
-   "code_sha256": "e6dacf506aa21ffff2d6833a81ffeeb97a8f005fca403086f5868d6cb0c9b379"
-  },
-  {
    "path": "src/sc_neurocore/hdl/resources.py",
    "function": "<module>",
    "code_sha256": "675c27cf4847cf5fe49a5f482bda542d78000419b6e9638d968a5435457c5b93"
@@ -638,11 +633,6 @@
    "path": "src/sc_neurocore/studio/workspace_schema.py",
    "function": "write_atomic",
    "code_sha256": "4e6d523f491a1cdecf937770e002cc5d89843c88a57defe5ea32d37510626737"
-  },
-  {
-   "path": "src/sc_neurocore/symbolic/spike_logic.py",
-   "function": "__call__",
-   "code_sha256": "63719bd9e2869934690681f4857ca4897cceef1d143cac440aebfb80183b4be2"
   },
   {
    "path": "src/sc_neurocore/symbolic/spike_logic.py",

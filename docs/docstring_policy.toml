@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5391
+expected_file_count = 5394
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -21591,3 +21591,15 @@ rationale = "Describe the common serialized FPGA score and trigger interface."
 [[file]]
 path = "src/sc_neurocore/safety_cert/_dot_measurement_testbench.py"
 rationale = "Describe checks on the compiled measurement transaction protocol."
+
+[[file]]
+path = "src/sc_neurocore/symbolic/spike_logic.py"
+rationale = "Describe the spike-coded logic gates, the gate refusal, and the bit operations of the symbolic layer."
+
+[[file]]
+path = "tests/test_identity_decoder_attractor_states_before_history.py"
+rationale = "Pin attractor extraction on a substrate that has not stepped yet."
+
+[[file]]
+path = "tests/test_nir_bridge/test_scnir_source_kind_refusal.py"
+rationale = "Pin the SC-NIR converter's refusal of a schema source kind it does not allocate."

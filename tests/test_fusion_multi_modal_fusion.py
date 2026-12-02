@@ -85,3 +85,11 @@ class TestMultiModalFusion:
         """An unknown fusion mode is rejected."""
         with pytest.raises(ValueError, match="Unknown mode"):
             MultiModalFusion(self._make_modalities(), mode="bad")
+
+    def test_mode_changed_after_construction_is_refused_by_fuse(self) -> None:
+        """The constructor checks the mode; ``fuse`` checks it again and refuses one set afterwards by name."""
+        fuser = MultiModalFusion(self._make_modalities(), output_dt_us=100.0, mode="concatenate")
+        fuser.mode = "median"
+        spikes = {"dvs": np.ones((10, 4), dtype=np.int8), "audio": np.ones((10, 2), dtype=np.int8)}
+        with pytest.raises(ValueError, match=r"^Unknown mode 'median'$"):
+            fuser.fuse(spikes, duration_us=1000.0)
