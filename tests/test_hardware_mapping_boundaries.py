@@ -84,7 +84,7 @@ def test_numpy_integer_capacities_are_supported(method: MappingMethod) -> None:
 
 
 def test_locality_keeps_a_strongly_connected_pair_together() -> None:
-    """Strong neighbors share a core without overflowing a full core."""
+    """Strong neighbours share a core without overflowing a full core."""
     adjacency = np.array(
         [[1.0, -3.0, 0.0, 0.0], [-3.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 2.0], [0.0, 0.0, 2.0, 0.0]]
     )

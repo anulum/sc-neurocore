@@ -138,7 +138,7 @@ class Mapper:
         """Locality-aware mapping: cluster connected neurons on same core.
 
         Uses a simple greedy clustering: start from the most connected
-        neuron, pack its neighbors into the same core until full. Degree and
+        neuron, pack its neighbours into the same core until full. Degree and
         connection-strength ties retain ascending neuron order.
 
         Parameters
