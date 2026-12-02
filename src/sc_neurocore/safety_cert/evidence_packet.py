@@ -479,7 +479,7 @@ def boundary_statement(
     if checks:
         excluded.append(
             "Runtime check evidence covers the recorded stimulus through its first termination. "
-            "An available bounded graph proof covers synthesized outputs."
+            "An available bounded graph proof covers synthesised outputs."
         )
     for boundary in boundaries:
         excluded.append(boundary["statement"])
