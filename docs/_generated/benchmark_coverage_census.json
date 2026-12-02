@@ -2483,7 +2483,8 @@
         "src/sc_neurocore/compiler/equivalence_check.py",
         "src/sc_neurocore/compiler/fixed_point_quantization.py",
         "src/sc_neurocore/compiler/guarantee_summary.py",
-        "src/sc_neurocore/compiler/ir_equivalence.py"
+        "src/sc_neurocore/compiler/ir_equivalence.py",
+        "src/sc_neurocore/neurons/base.py"
       ],
       "currency": "outdated",
       "name": "bench_function_call_domains.json"

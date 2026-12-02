@@ -139,21 +139,6 @@ _APPROVED_NOTIMPLEMENTED_GUARDS = {
         "embedded stimuli",
     ),
     _RaiseSite(
-        "src/sc_neurocore/neurons/base.py",
-        "BaseNeuron.get_state",
-        "<abstract>",
-    ),
-    _RaiseSite(
-        "src/sc_neurocore/neurons/base.py",
-        "BaseNeuron.reset_state",
-        "<abstract>",
-    ),
-    _RaiseSite(
-        "src/sc_neurocore/neurons/base.py",
-        "BaseNeuron.step",
-        "<abstract>",
-    ),
-    _RaiseSite(
         "src/sc_neurocore/nir_bridge/node_map.py",
         "map_node",
         "not yet supported",

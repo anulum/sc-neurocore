@@ -75,3 +75,23 @@ def test_network_to_torch_accepts_stochastic_lif_when_reset_differs_from_rest() 
     assert traces[pop.label][:, 0, 0].tolist() == [float(e) for e in expected]
     # Reset to v_rest = 0 would fire at the third step; reset to -1 does not.
     assert expected == [1, 0, 0]
+
+
+def test_network_to_torch_checks_every_neuron_for_noise() -> None:
+    """Each neuron is checked, not only the first: a later neuron with membrane noise is refused."""
+    params = {"noise_std": 0.0, "refractory_period": 0, "v_reset": 0.0, "v_rest": 0.0}
+    pop = Population(StochasticLIFNeuron, 2, params=params)
+    pop.neurons[1].noise_std = 0.1
+
+    with pytest.raises(NotImplementedError, match="for every neuron"):
+        Network(pop).to_torch()
+
+
+def test_network_to_torch_refuses_a_population_with_two_time_steps() -> None:
+    """Neurons that step with different dt give the bridge no single time step, so it refuses."""
+    params = {"noise_std": 0.0, "refractory_period": 0, "v_reset": 0.0, "v_rest": 0.0}
+    pop = Population(StochasticLIFNeuron, 2, params=params)
+    pop.neurons[1].dt = pop.neurons[0].dt / 2.0
+
+    with pytest.raises(NotImplementedError, match="needs one dt per population"):
+        Network(pop).to_torch()

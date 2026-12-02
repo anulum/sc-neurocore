@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5685
+    "test_files": 5687
   },
   "documentation": {
     "public_pages": [
@@ -6883,6 +6883,7 @@
       "tests/test_neuron_module_architecture.py",
       "tests/test_neuron_runtime_state_contracts.py",
       "tests/test_neurons.py",
+      "tests/test_neurons_base_abstract_methods.py",
       "tests/test_neurons_package.py",
       "tests/test_neurons_seed_domain.py",
       "tests/test_neurons_units.py",
@@ -7204,6 +7205,7 @@
       "tests/test_publish_workflow.py",
       "tests/test_pynq_driver_driver_source_hygiene.py",
       "tests/test_pynq_driver_free_tests.py",
+      "tests/test_pynq_driver_hardware_step_refusal.py",
       "tests/test_pynq_driver_physical_twin_bridge.py",
       "tests/test_pynq_driver_run_step_determinism.py",
       "tests/test_pynq_driver_verify_hardware_link.py",
