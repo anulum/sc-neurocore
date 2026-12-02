@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import ast
 import base64
+import dataclasses
 import io
 from typing import Any
 
@@ -23,14 +24,8 @@ import numpy as np
 import pytest
 
 from sc_neurocore.studio.network_graph import create_population, create_projection
-from sc_neurocore.studio.network_graph_spec import (
-    ProjectionSpec,
-    resolve_graph,
-)
-from sc_neurocore.studio.network_notebook import (
-    _projection_code,
-    network_notebook,
-)
+from sc_neurocore.studio.network_graph_spec import resolve_graph
+from sc_neurocore.studio.network_notebook import network_notebook
 from sc_neurocore.studio.network_nir import nir_file_to_graph
 
 
@@ -125,6 +120,8 @@ def test_population_label_cannot_inject_python_statements_into_notebook(
     baseline_check_stmts = [type(node).__name__ for node in ast.parse(baseline_cells[-1]).body]
 
     hostile_nb = network_notebook(resolve_graph(_small_graph(hostile_label)))
+    escaped = hostile_label.encode("unicode_escape").decode("ascii")
+    assert any(f"# {escaped}: 2 " in cell for cell in _code_cells(hostile_nb))
     hostile_cells = _code_cells(hostile_nb)
     hostile_non_check_asts = [ast.dump(ast.parse(cell)) for cell in hostile_cells[:-1]]
     hostile_check_stmts = [type(node).__name__ for node in ast.parse(hostile_cells[-1]).body]
@@ -177,28 +174,46 @@ def test_foreign_nir_node_name_with_newlines_cannot_inject_notebook_code() -> No
         assert "zq9_injected_marker" not in _all_ast_names(cell)
 
 
-def test_projection_code_escapes_control_characters_in_comment_fields() -> None:
-    """Direct projection comment rendering neutralises newlines even without boundary filtering."""
-    projection = ProjectionSpec(
-        index=0,
-        id="p\nzq9_proj = 1\n#",
-        source="s\rzq9_src = 1\r#",
-        target="t\r\nzq9_dst = 1\r\n#",
-        weight=0.5,
-        sign="excitatory",
-        rule="all_to_all",
-        probability=1.0,
-        seed=1,
-        seed_source="request",
-        autapses=False,
-        delay_ms=0.0,
-        delay_steps=0,
-    )
-    code = _projection_code(projection)
-    names = _all_ast_names(code)
-    assert not ({"zq9_proj", "zq9_src", "zq9_dst"} & names)
-    assert code.splitlines()[0].startswith("# ")
-    from sc_neurocore.studio.network_notebook import _comment_text
+def test_projection_and_population_text_cannot_inject_notebook_code() -> None:
+    """Line breaks in a resolved graph's projection and population text never reach notebook code.
 
-    assert _comment_text("Excitatory L2/3") == "Excitatory L2/3"
-    assert _comment_text("a\nb\rc\x1bd\u2028e") == r"a\nb\rc\x1bd\u2028e"
+    The notebook takes a resolved graph, whose specs are public frozen dataclasses. Each case
+    replaces one field after resolution, so the notebook's own comment escaping is what holds:
+    the projection identifier, its sign, and a population identifier with the projection
+    endpoint that names it.
+    """
+    spec = resolve_graph(_small_graph("src"))
+    (projection,) = spec.projections
+
+    def renamed(old: str, new: str, endpoint: str) -> Any:
+        """Rename population ``old`` to ``new`` and point the projection's ``endpoint`` at it."""
+        populations = tuple(
+            dataclasses.replace(population, id=new) if population.id == old else population
+            for population in spec.populations
+        )
+        moved = (
+            dataclasses.replace(projection, source=new)
+            if endpoint == "source"
+            else dataclasses.replace(projection, target=new)
+        )
+        return dataclasses.replace(spec, populations=populations, projections=(moved,))
+
+    # An untyped Python caller of the public spec API can pass this sign, because the NeuronType Literal is not checked
+    # at run time. The document reader cannot produce it: resolve_graph refuses an unknown neuron_type and derives each
+    # projection's sign from its weight. So this case pins network_notebook's escaping for direct API callers; the
+    # local value is typed Any because it is not a NeuronType.
+    hostile_sign: Any = "excitatory\nzq9_sign = 1\n#"
+    cases = {
+        "zq9_proj": dataclasses.replace(
+            spec, projections=(dataclasses.replace(projection, id="p\nzq9_proj = 1\n#"),)
+        ),
+        "zq9_sign": dataclasses.replace(
+            spec,
+            projections=(dataclasses.replace(projection, sign=hostile_sign),),
+        ),
+        "zq9_src": renamed("pop_a", "pop_a\rzq9_src = 1\r#", "source"),
+        "zq9_dst": renamed("pop_b", "pop_b\r\nzq9_dst = 1\r\n#", "target"),
+    }
+    for marker, hostile in cases.items():
+        for cell in _code_cells(network_notebook(hostile)):
+            assert marker not in _all_ast_names(cell), marker
