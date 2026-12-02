@@ -216,7 +216,7 @@ def _state(signal: str, payload: str, values: dict[str, Value]) -> tuple[Operati
         or initial.type_name != type_
         or len(initial.words) != 1
     ):
-        raise ValueError("sc.state needs a scalar constant initializer matching its layout")
+        raise ValueError("sc.state needs a scalar constant initialiser matching its layout")
     result = Value(signal, layout, 1, computed=True, type_name=type_)
     return Operation(
         "state", result, (initial,), state_type=type_

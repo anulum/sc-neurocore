@@ -305,7 +305,7 @@ def test_missing_register_update_is_refuted() -> None:
         ("enable=none", "enable=%12", "Boolean enable"),
         ("sc.store %5,", "sc.store %4,", "unique register driver"),
         ("  %8 = sc.store %5, %6, enable=%0\n", "", "exactly one sc.store"),
-        ("sc.state %2 : i5", "sc.state %1 : i5", "scalar constant initializer"),
+        ("sc.state %2 : i5", "sc.state %1 : i5", "scalar constant initialiser"),
     ],
 )
 def test_corrupted_register_contract_is_not_admitted(old: str, new: str, diagnostic: str) -> None:
