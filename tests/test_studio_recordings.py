@@ -43,11 +43,8 @@ _JOBS = "/api/recordings/jobs"
 
 
 @pytest.fixture
-def client(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
-) -> Iterator[TestClient]:
+def client(tmp_path: Path, request: pytest.FixtureRequest) -> Iterator[TestClient]:
     """Run the installed job service against test-owned durable storage."""
-    monkeypatch.setenv("SC_NEUROCORE_STUDIO_PROJECT_ROOT", str(tmp_path / "projects"))
     app = create_app(
         StudioRuntimeSettings(
             enforce_route_policies=True,
