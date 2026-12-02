@@ -12,6 +12,8 @@
 route module's own Tcl script and emitted RTL: XC7Z020 at 100 MHz (routed, setup violation), XCZU3EG
 at 12 MHz (routed, timing met) and a run whose top module does not exist (synthesis fails). Each
 ``capture.json`` names the command, the Vivado build, the exit status and the sha256 of every file.
+The route script and the target RTL carry the repository's SPDX header, which each capture records
+as a normalisation over the bytes Vivado ran; the loader strips it and checks those bytes.
 Every refusal below is driven by those bytes, by a truncation of them, or by one recorded report
 read for another part. The runner tests run real Vivado where it is installed and check its absence
 where it is not.
@@ -48,6 +50,32 @@ from sc_neurocore.studio.resource_feedback import PASS, UNDETERMINED, VIOLATION,
 
 FIXTURES = Path(__file__).parent / "fixtures" / "vivado_route"
 ZYNQ7, ZU3EG = "zynq7:xc7z020clg400-1", "zynq-ultrascale-plus:ZU3EG"
+HEADED = "SPDX header prepended"
+
+
+def _ran_bytes(root: Path, name: str, entry: dict[str, Any]) -> bytes:
+    """Return the bytes Vivado ran for one recorded input: the fixture less its SPDX header.
+
+    Parameters
+    ----------
+    root : Path
+        Case directory.
+    name : str
+        Input file name in the case.
+    entry : dict
+        The file's capture entry, which must record the header normalisation.
+
+    Returns
+    -------
+    bytes
+        The fixture's bytes after its seven header lines.
+    """
+    assert entry["normalised"] == HEADED, name
+    lines = (root / name).read_bytes().split(b"\n")
+    assert lines[0].endswith(b" SPDX-License-Identifier: AGPL-3.0-or-later"), name
+    assert lines[4].endswith(b" ORCID: 0009-0009-3560-0851"), name
+    assert lines[6].endswith(b"the bytes Vivado ran follow this header"), name
+    return b"\n".join(lines[7:])
 
 
 def _case(name: str) -> tuple[dict[str, Any], dict[str, bytes], dict[str, bytes]]:
@@ -61,11 +89,14 @@ def _case(name: str) -> tuple[dict[str, Any], dict[str, bytes], dict[str, bytes]
     Returns
     -------
     tuple
-        The capture record, ``target.sv`` and ``route.tcl`` by name, and each report by name.
+        The capture record, the bytes Vivado ran as ``target.sv`` and ``route.tcl`` by name, and
+        each report by name.
     """
     root = FIXTURES / name
     record = json.loads((root / "capture.json").read_text(encoding="utf-8"))
-    inputs = {name: (root / name).read_bytes() for name in ("target.sv", "route.tcl")}
+    inputs = {
+        name: _ran_bytes(root, name, record["files"][name]) for name in ("target.sv", "route.tcl")
+    }
     reports = {name: (root / name).read_bytes() for name in _REPORTS if (root / name).is_file()}
     return record, inputs, reports
 
@@ -114,6 +145,8 @@ def _record(
 def test_recorded_runs_are_the_bytes_their_provenance_names(name: str) -> None:
     """Each fixture file has the digest and size its capture names, made with this module's script.
 
+    The headed inputs, less their header, have the digest and size recorded for the run.
+
     Parameters
     ----------
     name : str
@@ -125,6 +158,10 @@ def test_recorded_runs_are_the_bytes_their_provenance_names(name: str) -> None:
         data = (root / file_name).read_bytes()
         assert hashlib.sha256(data).hexdigest() == entry["sha256"], file_name
         assert len(data) == entry["bytes"], file_name
+    for file_name, ran in inputs.items():
+        recorded = record["files"][file_name]["recorded"]
+        assert hashlib.sha256(ran).hexdigest() == recorded["sha256"], file_name
+        assert len(ran) == recorded["bytes"], file_name
     assert inputs["route.tcl"] == _TCL.encode("utf-8")
     part, _ = ZYNQ_TARGETS[record["target"]]
     assert record["part"] == part
@@ -171,8 +208,8 @@ def test_zynq7_run_records_routed_resources_and_a_setup_violation(tmp_path: Path
     assert result["verdict"] == overall_verdict(result["checks"]) == VIOLATION
     for file_name, content in (*inputs.items(), *reports.items()):
         assert (tmp_path / file_name).read_bytes() == content
-    assert result["target_rtl_sha256"] == record["files"]["target.sv"]["sha256"]
-    assert result["tool_script_sha256"] == record["files"]["route.tcl"]["sha256"]
+    assert result["target_rtl_sha256"] == record["files"]["target.sv"]["recorded"]["sha256"]
+    assert result["tool_script_sha256"] == record["files"]["route.tcl"]["recorded"]["sha256"]
 
 
 def test_zu3eg_run_meets_timing_with_clb_resources(tmp_path: Path) -> None:
@@ -483,7 +520,7 @@ def test_the_route_record_carries_the_script_only_when_vivado_ran(
     assert bound == {
         "synthesis": report["synthesis"],
         "tool_script": "synthesis/route.tcl",
-        "tool_script_sha256": record["files"]["route.tcl"]["sha256"],
+        "tool_script_sha256": record["files"]["route.tcl"]["recorded"]["sha256"],
     }
     absent = _record(ZYNQ7, inputs, None, tmp_path / "absent")
     unbound: dict[str, Any] = {}

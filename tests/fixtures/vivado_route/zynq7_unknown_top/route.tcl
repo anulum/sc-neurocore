@@ -1,3 +1,10 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — Recorded Vivado route script; the bytes Vivado ran follow this header
 set part [lindex $argv 0]
 set top [lindex $argv 1]
 set period [expr {1000.0 / [lindex $argv 2]}]

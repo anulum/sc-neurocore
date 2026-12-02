@@ -25,12 +25,22 @@
  "recorded_utc": "2026-11-30T22:47:27Z",
  "files": {
   "route.tcl": {
-   "sha256": "3869763573a0f94ac32a3de64470fc80b8727506e8a7d3f6d28be9ebbb09d89f",
-   "bytes": 1154
+   "sha256": "72550dfbe2a231d14139562ad447ecbad150cadb7b7164955d11d7efd800b29b",
+   "bytes": 1522,
+   "recorded": {
+    "sha256": "3869763573a0f94ac32a3de64470fc80b8727506e8a7d3f6d28be9ebbb09d89f",
+    "bytes": 1154
+   },
+   "normalised": "SPDX header prepended"
   },
   "target.sv": {
-   "sha256": "de1746d1208ce151103b7320315052099a66ce8d390be7a626e530e9d07140bb",
-   "bytes": 26845
+   "sha256": "f155cf1f0fc5e88724d12fba0d08ce4eb3f43a55ddb64de3560b465d42108fdf",
+   "bytes": 27218,
+   "recorded": {
+    "sha256": "de1746d1208ce151103b7320315052099a66ce8d390be7a626e530e9d07140bb",
+    "bytes": 26845
+   },
+   "normalised": "SPDX header prepended"
   },
   "vivado_log_tail.txt": {
    "sha256": "3461cac090e6254813079569f2938872ad1fcce63d190bba89518f0d8ce34e00",

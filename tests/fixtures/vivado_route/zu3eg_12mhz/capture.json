@@ -25,12 +25,22 @@
  "recorded_utc": "2026-11-30T22:46:59Z",
  "files": {
   "route.tcl": {
-   "sha256": "3869763573a0f94ac32a3de64470fc80b8727506e8a7d3f6d28be9ebbb09d89f",
-   "bytes": 1154
+   "sha256": "72550dfbe2a231d14139562ad447ecbad150cadb7b7164955d11d7efd800b29b",
+   "bytes": 1522,
+   "recorded": {
+    "sha256": "3869763573a0f94ac32a3de64470fc80b8727506e8a7d3f6d28be9ebbb09d89f",
+    "bytes": 1154
+   },
+   "normalised": "SPDX header prepended"
   },
   "target.sv": {
-   "sha256": "8a0e9f413b72d1f827f28a27d88f82e0b09cee341b34cb46e63c3af06e7594cf",
-   "bytes": 27087
+   "sha256": "463c90a545735b08596223b8b128b41e088c0910ecd8311ae268a773200bf0ea",
+   "bytes": 27460,
+   "recorded": {
+    "sha256": "8a0e9f413b72d1f827f28a27d88f82e0b09cee341b34cb46e63c3af06e7594cf",
+    "bytes": 27087
+   },
+   "normalised": "SPDX header prepended"
   },
   "vivado_design.tsv": {
    "sha256": "1e6b1e83044109799f83c7577c62cd8f8a8d4fb27a1a8b55e54154d52fed074c",
