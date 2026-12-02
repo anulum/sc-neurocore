@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 29,
-    "outdated": 132,
+    "current": 26,
+    "outdated": 135,
     "reviewed": 0,
     "unbound": 175
   },
@@ -2477,7 +2477,10 @@
       "name": "bench_equation_program.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "src/sc_neurocore/compiler/fixed_point_quantization.py"
+      ],
+      "currency": "outdated",
       "name": "bench_function_call_domains.json"
     },
     {
@@ -2995,6 +2998,7 @@
         "src/sc_neurocore/compiler/_sby_runner.py",
         "src/sc_neurocore/compiler/equivalence_check.py",
         "src/sc_neurocore/compiler/equivalence_miter.py",
+        "src/sc_neurocore/compiler/fixed_point_quantization.py",
         "src/sc_neurocore/compiler/formal_evidence.py",
         "src/sc_neurocore/compiler/guarantee_summary.py",
         "src/sc_neurocore/compiler/intelligence/compliance_matrix.py",
@@ -3024,6 +3028,7 @@
         "src/sc_neurocore/compiler/_sby_runner.py",
         "src/sc_neurocore/compiler/equivalence_check.py",
         "src/sc_neurocore/compiler/equivalence_miter.py",
+        "src/sc_neurocore/compiler/fixed_point_quantization.py",
         "src/sc_neurocore/compiler/formal_evidence.py",
         "src/sc_neurocore/compiler/guarantee_summary.py",
         "src/sc_neurocore/compiler/intelligence/compliance_matrix.py",
@@ -3038,11 +3043,17 @@
       "name": "local_python_2026-10-29_initial_state_equation_ir.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "src/sc_neurocore/compiler/fixed_point_quantization.py"
+      ],
+      "currency": "outdated",
       "name": "local_python_2026-11-20_fpga_call_domain_equation_ir.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "src/sc_neurocore/compiler/fixed_point_quantization.py"
+      ],
+      "currency": "outdated",
       "name": "local_python_2026-11-20_fpga_equation_ir.json"
     },
     {

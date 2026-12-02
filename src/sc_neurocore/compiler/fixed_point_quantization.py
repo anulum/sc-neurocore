@@ -239,7 +239,7 @@ def q_weights_to_sc_probabilities(
     min_int, max_int = _fixed_integer_bounds(q)
     q_arr = _finite_float_array(quantized, label="quantized")
     if np.any((q_arr < min_int) | (q_arr > max_int)):
-        raise ValueError(f"quantized values must lie within [{min_int}, {max_int}] for {q.q_label}")
+        raise ValueError(f"quantised values must lie within [{min_int}, {max_int}] for {q.q_label}")
     return np.asarray((q_arr - min_int) / (max_int - min_int), dtype=np.float64)
 
 
