@@ -1,0 +1,221 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — Stochastic dot-product design-space sweep
+
+"""Measure a fixed unipolar workload on compiled SC hardware across seed and length choices."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import asdict
+from random import Random
+from statistics import fmean
+from typing import Any
+
+from sc_neurocore.safety_cert._stochastic_sweep_trial import (
+    _SEED_MAX,
+    DotProductWorkload,
+    SweepConfig,
+    _observe_trial,
+    _Trial,
+)
+from sc_neurocore.safety_cert.stochastic_error import seed_mean_interval
+
+__all__ = ["DotProductWorkload", "SweepConfig", "sweep_stochastic_dot_product"]
+
+_SCOPE = "mean over uniform seed tuples on the declared workload and length"
+
+
+def _unipolar_interval(values: Sequence[float], confidence: float) -> dict[str, float]:
+    """Bound a mean absolute statistic in probability units."""
+    return seed_mean_interval(values, low=0, high=1, confidence=confidence)
+
+
+def _op_statistics(
+    trials: Sequence[_Trial], confidence: float
+) -> tuple[list[dict[str, Any]], float]:
+    """Aggregate per-term error with case-wise encoder bias to avoid cancellation."""
+    count = len(trials[0].term_errors[0])
+    worst_bias = 0.0
+    operations = []
+    for index in range(count):
+        signed = [fmean(row[index].signed_error for row in trial.term_errors) for trial in trials]
+        absolute = [
+            fmean(abs(row[index].signed_error) for row in trial.term_errors) for trial in trials
+        ]
+        marginal = []
+        for case in range(len(trials[0].term_errors)):
+            samples = [trial.term_errors[case][index] for trial in trials]
+            left = seed_mean_interval(
+                [term.left_bias for term in samples], low=-1, high=1, confidence=confidence
+            )
+            right = seed_mean_interval(
+                [term.right_bias for term in samples], low=-1, high=1, confidence=confidence
+            )
+            worst_bias = max(worst_bias, abs(left["mean"]), abs(right["mean"]))
+            marginal.append({"left_bias": left, "right_bias": right})
+        operations.append(
+            {
+                "term": index,
+                "signed_error": seed_mean_interval(signed, low=-1, high=1, confidence=confidence),
+                "absolute_error": _unipolar_interval(absolute, confidence),
+                "case_encoder_bias": marginal,
+                "mean_abs_scc": fmean(
+                    abs(row[index].scc) for trial in trials for row in trial.term_errors
+                ),
+            }
+        )
+    return operations, worst_bias
+
+
+def _attach_seed_evidence(
+    guarantees: dict[str, Any],
+    operations: Sequence[dict[str, Any]],
+    config: SweepConfig,
+) -> None:
+    """Attach each AND gate's sampled error budget to its probabilistic guarantee.
+
+    Parameters
+    ----------
+    guarantees : dict
+        Guarantee summary of the representative graph; its AND entries are annotated in place.
+    operations : sequence of dict
+        Per-term sampled error budgets, in AND order.
+    config : SweepConfig
+        Confidence and trial count the budgets were sampled with.
+
+    Raises
+    ------
+    ValueError
+        The summary and the budgets name different numbers of AND gates.
+    """
+    for entry, budget in zip(
+        (entry for entry in guarantees["operations"] if entry["operation"] == "sc.and"),
+        operations,
+        strict=True,
+    ):
+        for evidence in entry["guarantees"]:
+            if evidence["class"] == "PROBABILISTIC":
+                evidence["empirical_error"] = {
+                    "scope": _SCOPE,
+                    "confidence": config.confidence,
+                    "seed_trials": config.trials,
+                    **budget,
+                }
+
+
+def _point(
+    workload: DotProductWorkload, config: SweepConfig, length: int, *, shared: bool
+) -> dict[str, Any]:
+    """Evaluate one window length and seed-sharing policy against the acceptance budget."""
+    rng = Random(config.seed)
+    width = len(workload.inputs[0])
+    trials = []
+    route = None
+    guarantees = None
+    for index in range(config.trials):
+        sampled = tuple(
+            rng.randint(1, _SEED_MAX) for _ in range(width * (1 + len(workload.weights)))
+        )
+        seeds = sampled[:width] * (1 + len(workload.weights)) if shared else sampled
+        trial, result, summary = _observe_trial(workload, config, length, seeds, route=index == 0)
+        trials.append(trial)
+        if result is not None:
+            route, guarantees = result, summary
+    assert route is not None and guarantees is not None
+    operations, worst_bias = _op_statistics(trials, config.confidence)
+    absolute = [fmean(abs(error) for row in trial.dot_errors for error in row) for trial in trials]
+    _attach_seed_evidence(guarantees, operations, config)
+    bias_pass = worst_bias <= config.max_encoder_bias
+    power_mw = fmean(trial.estimated_dynamic_mw for trial in trials)
+    return {
+        "length": length,
+        "seed_policy": "shared" if shared else "separate",
+        "absolute_dot_error": _unipolar_interval(absolute, config.confidence),
+        "max_observed_encoder_bias": worst_bias,
+        "encoder_bias_pass": bias_pass,
+        "operation_error_budgets": operations,
+        "modeled_dynamic_mw": power_mw,
+        "modeled_window_energy_nj": power_mw * length / config.clock_mhz,
+        "window_cycles": length,
+        "post_reset_latency_cycles": 2 * length,
+        "representative_route": route,
+        "representative_guarantees": guarantees,
+        "verdict": route["verdict"] if bias_pass else "violation",
+        "seed_trials": [asdict(trial) for trial in trials],
+    }
+
+
+def _frontier(points: Sequence[dict[str, Any]]) -> list[int]:
+    """Return indices of feasible points undominated in error, cycles and modeled energy."""
+    objectives = {
+        index: (
+            point["absolute_dot_error"]["upper"],
+            point["post_reset_latency_cycles"],
+            point["modeled_window_energy_nj"],
+        )
+        for index, point in enumerate(points)
+        if point["verdict"] == "pass"
+    }
+    return [
+        index
+        for index, values in objectives.items()
+        if not any(
+            other != values and all(a <= b for a, b in zip(other, values, strict=True))
+            for other in objectives.values()
+        )
+    ]
+
+
+def sweep_stochastic_dot_product(
+    workload: DotProductWorkload, config: SweepConfig
+) -> dict[str, Any]:
+    """Run the native-emitter, Icarus and FPGA routing sweep.
+
+    Parameters
+    ----------
+    workload : DotProductWorkload
+        Fixed unipolar matrices measured under every design configuration.
+    config : SweepConfig
+        Requested bitstream lengths, seed population, bias and target settings.
+
+    Returns
+    -------
+    dict
+        Trial identities and measurements, per-operator error estimates and
+        intervals, representative route records and feasible Pareto indices.
+        Dynamic power and energy are model estimates based on simulated VCD.
+        Latency counts the two windows needed for a fully post-reset hardware popcount.
+
+    Raises
+    ------
+    ValueError
+        The native compiler or reference rejects the graph.
+    CosimError
+        The simulator fails or its observed trace disagrees with the reference.
+    SimulatorUnavailableError
+        Icarus is unavailable.
+    """
+    points = [
+        _point(workload, config, length, shared=shared)
+        for length in config.lengths
+        for shared in (False, True)
+    ]
+    return {
+        "schema": "sc-neurocore.stochastic-dot-sweep/v1",
+        "workload": asdict(workload),
+        "config": asdict(config),
+        "accuracy": {"scope": _SCOPE, "interval": "per-interval Hoeffding over seed draws"},
+        "power": {
+            "kind": "estimate",
+            "input": "RTL VCD switching over the full stimulus including reset",
+            "energy_scope": "estimated dynamic power scaled by the post-reset window length",
+        },
+        "routing": "real out-of-context route for the first seed draw of each point",
+        "points": points,
+        "pareto_indices": _frontier(points),
+    }

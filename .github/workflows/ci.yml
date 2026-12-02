@@ -890,7 +890,7 @@ jobs:
           python -c "import torch; assert torch.__version__ == '2.15.0+cpu'; assert torch.version.cuda is None"
           python -c "import qiskit, qiskit_aer, pennylane; assert qiskit.__version__ == '2.6.2'; assert qiskit_aer.__version__ == '0.18.4'; assert pennylane.__version__ == '0.45.1'"
 
-      - name: Check the ECP5 build gate on a routed graph
+      - name: Check ECP5 build feasibility and stochastic sweep
         if: matrix.primary
         shell: bash
         run: |
@@ -898,7 +898,8 @@ jobs:
           command -v yosys
           command -v nextpnr-ecp5
           python -m pytest --no-cov -n 2 -q \
-            tests/test_cli_resource_check.py::test_ecp5_build_gate_checks_routed_timing
+            tests/test_cli_resource_check.py::test_ecp5_build_gate_checks_routed_timing \
+            tests/test_stochastic_sweep.py::test_compiled_dot_sweep_exports_an_empirical_budget_and_pareto_report
 
       - name: Install locked Python compliance scanners
         run: >-

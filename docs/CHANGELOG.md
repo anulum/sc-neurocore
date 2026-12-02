@@ -364,6 +364,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Added
 
+- `evidence-packet sweep` measures unipolar stochastic dot-product error,
+  encoder bias and seed uncertainty, and compares routed designs against
+  simulated-switching power estimates on a Pareto front.
+
 - Evidence packets can capture bit-true co-simulation for legal encoder seeds
   outside the formal envelope and report bounded equivalence as unavailable.
 

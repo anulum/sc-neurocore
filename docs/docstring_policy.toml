@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5376
+expected_file_count = 5383
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -21531,3 +21531,31 @@ rationale = "Studio workspace path confinement, recovery-token validation, bound
 [[file]]
 path = "tests/test_compiler_proof_transforms.py"
 rationale = "Check typed proof transforms, byte-exact replay and rejection of altered provenance through the compiler guarantee surfaces."
+
+[[file]]
+path = "src/sc_neurocore/safety_cert/_stochastic_sweep_trial.py"
+rationale = "Validate fixed workloads and capture the native compiler, simulator and routing trial."
+
+[[file]]
+path = "src/sc_neurocore/safety_cert/stochastic_error.py"
+rationale = "Document the exact stochastic error decomposition and seed uncertainty contract."
+
+[[file]]
+path = "src/sc_neurocore/safety_cert/stochastic_sweep.py"
+rationale = "Document the workload-driven experiment and decision report."
+
+[[file]]
+path = "tests/test_stochastic_error.py"
+rationale = "Exercise the error budget with deliberately biased encoder RTL."
+
+[[file]]
+path = "tests/test_stochastic_sweep.py"
+rationale = "Exercise the compiled dot-product sweep and its CLI decision surface."
+
+[[file]]
+path = "src/sc_neurocore/safety_cert/stochastic_trace.py"
+rationale = "Describe captured branch-free stochastic simulation, waveform and comparison evidence."
+
+[[file]]
+path = "tests/test_stochastic_sweep_guards.py"
+rationale = "Drive the stochastic sweep's refusal paths with real compiler output and real tools."

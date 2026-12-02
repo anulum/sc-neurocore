@@ -8688,7 +8688,7 @@ bool
 ## Module `cli.commands.evidence_packet`
 
 ### Function `add_evidence_packet_command(subparsers)`
-Register ``evidence-packet export`` and ``evidence-packet verify``.
+Register packet export, verification and stochastic design-space exploration.
 
 Parameters
 ----------
@@ -8722,6 +8722,21 @@ Returns
 -------
 int
     Zero when every member matches the manifest; one otherwise.
+
+### Function `run_evidence_packet_sweep(args)`
+Write the measured sweep and return its feasibility status.
+
+Parameters
+----------
+args : argparse.Namespace
+    Workload, sampling and routing arguments from the command line.
+
+Returns
+-------
+int
+    Zero when the report has a feasible design, one on disagreement
+    or when all points violate a check, two when feasibility cannot be
+    determined or the input, tool or output is unavailable.
 
 ---
 
@@ -44234,6 +44249,32 @@ Check the real Icarus exit and normalized diagnostic at the marked phase.
 
 ---
 
+## Module `safety_cert._stochastic_sweep_trial`
+
+### Class `DotProductWorkload`
+Fixed Q8.8 input vectors and row-major unipolar weight vectors.
+
+Words in &#91;0, 256&#93; encode probabilities in &#91;0, 1&#93;. Each weight row
+defines one output. Output density is the mean of its term densities.
+
+- **__post_init__**()
+  - Require rectangular input and weight tables of the same nonzero width.
+- **from_json**(value)
+  - Parse a decoded workload object with exactly the input and weight tables.
+
+### Class `SweepConfig`
+Experiment and estimated-power parameters shared by all sweep points.
+
+Confidence applies per reported seed-mean interval. The empirical bias
+limit compares absolute observed mean bias at each workload vector and
+operand. Target, clock and tool timeout govern real representative routing.
+Voltage and process size configure the dynamic-power model.
+
+- **__post_init__**()
+  - Refuse ambiguous sampling plans and invalid physical model parameters.
+
+---
+
 ## Module `safety_cert._vivado_route_evidence`
 
 ### Function `route_result(target, clock_mhz, estimate)`
@@ -45376,6 +45417,148 @@ Safety Integrity Level labels used in reports and screening utilities.
 ### Class `ASILLevel`
 Automotive Safety Integrity Level labels used by a legacy crosswalk.
 
+
+---
+
+## Module `safety_cert.stochastic_error`
+
+### Class `ProductError`
+One exact decomposition of observed output density minus the requested product.
+
+The two marginal biases are relative to the requested operand probabilities.
+Marginal error is the product error implied by the observed marginal
+densities alone. Correlation error is joint density minus that empirical
+product. Logic error is observed output density minus joint density.
+
+
+### Function `measure_stochastic_product(left, right, output, *, left_probability, right_probability)`
+Decompose the error of one observed unipolar multiplier window.
+
+Parameters
+----------
+left, right, output : sequence of int
+    Aligned binary input streams and the actual circuit output.
+left_probability, right_probability : float
+    The two requested probabilities in &#91;0, 1&#93;.
+
+Returns
+-------
+ProductError
+    Signed marginal, correlation and logic contributions. They sum to
+    the signed product error. SCC describes the two observed operands.
+
+Raises
+------
+ValueError
+    If the windows differ in length, are empty, or contain non-binary values,
+    or a probability is outside &#91;0, 1&#93;.
+
+### Function `seed_mean_interval(observations, *, low, high, confidence)`
+Bound a seed-population mean by a two-sided Hoeffding interval.
+
+Parameters
+----------
+observations : sequence of float
+    One workload statistic per independent seed-tuple draw. Cycles
+    within a bitstream are never treated as independent observations.
+low, high : float
+    Known range of the workload statistic.
+confidence : float
+    Per-interval confidence level for the seed-sampling model.
+
+Returns
+-------
+dict
+    Sample mean and interval clipped to the known range.
+
+Raises
+------
+ValueError
+    For fewer than two observations, any value outside the finite range,
+    or a confidence level outside (0, 1).
+
+---
+
+## Module `safety_cert.stochastic_sweep`
+
+### Function `sweep_stochastic_dot_product(workload, config)`
+Run the native-emitter, Icarus and FPGA routing sweep.
+
+Parameters
+----------
+workload : DotProductWorkload
+    Fixed unipolar matrices measured under every design configuration.
+config : SweepConfig
+    Requested bitstream lengths, seed population, bias and target settings.
+
+Returns
+-------
+dict
+    Trial identities and measurements, per-operator error estimates and
+    intervals, representative route records and feasible Pareto indices.
+    Dynamic power and energy are model estimates based on simulated VCD.
+    Latency counts the two windows needed for a fully post-reset hardware popcount.
+
+Raises
+------
+ValueError
+    The native compiler or reference rejects the graph.
+CosimError
+    The simulator fails or its observed trace disagrees with the reference.
+SimulatorUnavailableError
+    Icarus is unavailable.
+
+---
+
+## Module `safety_cert.stochastic_trace`
+
+### Function `capture_stochastic_trace(name, graph, verilog, rows, *, activity_path, timeout_seconds)`
+Compare one declared stimulus in Icarus and capture its VCD.
+
+Parameters
+----------
+name : str
+    Verified module name.
+graph : Reference
+    Independent reference for that graph.
+verilog : str
+    SystemVerilog under test.
+rows : tuple of Cycle
+    Packed stimuli on consecutive edges, including the reset prefix.
+activity_path : Path
+    File receiving the captured switching values on successful simulation.
+timeout_seconds : float
+    Wall-clock limit for each invocation of Icarus.
+
+Returns
+-------
+GraphCosimulation
+    Both traces with exact simulator inputs and tool identities. A caller
+    can inspect disagreement as well as a passing trace.
+
+Raises
+------
+ValueError
+    A stimulus has too few cycles or the module name belongs to the harness.
+SimulatorUnavailableError
+    Icarus Verilog is absent.
+CosimError
+    The simulator fails, a trace is incomplete, or there is runtime termination.
+
+### Function `require_agreement(simulation, subject)`
+Refuse a captured simulation whose RTL trace departs from its reference.
+
+Parameters
+----------
+simulation : GraphCosimulation
+    Result of one stochastic capture.
+subject : str
+    Name of the design under test, used in the diagnostic.
+
+Raises
+------
+CosimError
+    The RTL and reference traces differ at some cycle.
 
 ---
 

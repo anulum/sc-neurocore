@@ -11,13 +11,14 @@
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
 
 
 def add_evidence_packet_command(
     subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
 ) -> None:
-    """Register ``evidence-packet export`` and ``evidence-packet verify``.
+    """Register packet export, verification and stochastic design-space exploration.
 
     Parameters
     ----------
@@ -77,6 +78,22 @@ def add_evidence_packet_command(
     )
     verify.add_argument("directory", help="Packet directory")
     verify.set_defaults(handler=run_evidence_packet_verify)
+    sweep = actions.add_parser(
+        "sweep", help="Measure stochastic dot-product error, routing and estimated power"
+    )
+    sweep.add_argument("workload", help="JSON with inputs and weights in raw Q8.8")
+    sweep.add_argument("--output", "-o", required=True, help="Sweep JSON output file")
+    sweep.add_argument("--lengths", type=int, nargs="+", required=True, help="Bitstream lengths")
+    sweep.add_argument("--trials", type=int, default=16, help="Seed draws for each configuration")
+    sweep.add_argument("--seed", type=int, default=37315, help="Seed for the sampling schedule")
+    sweep.add_argument("--confidence", type=float, default=0.95, help="Per-interval confidence")
+    sweep.add_argument("--max-encoder-bias", type=float, default=0.10, help="Empirical bias limit")
+    sweep.add_argument("--target", default="ecp5", help="FPGA resource-check target")
+    sweep.add_argument("--clock-mhz", type=int, default=12, help="Routing and modeled power clock")
+    sweep.add_argument("--voltage", type=float, default=1.1, help="Power model supply voltage")
+    sweep.add_argument("--process-nm", type=int, default=40, help="Power model process size")
+    sweep.add_argument("--timeout-seconds", type=float, default=180, help="Limit for each tool run")
+    sweep.set_defaults(handler=run_evidence_packet_sweep)
 
 
 def run_evidence_packet_export(args: argparse.Namespace) -> int:
@@ -151,3 +168,55 @@ def run_evidence_packet_verify(args: argparse.Namespace) -> int:
     print(f"Evidence packet {report.directory} verifies: {report.members} members")
     print(f"Manifest SHA-256: {report.manifest_sha256}")
     return 0
+
+
+def run_evidence_packet_sweep(args: argparse.Namespace) -> int:
+    """Write the measured sweep and return its feasibility status.
+
+    Parameters
+    ----------
+    args : argparse.Namespace
+        Workload, sampling and routing arguments from the command line.
+
+    Returns
+    -------
+    int
+        Zero when the report has a feasible design, one on disagreement
+        or when all points violate a check, two when feasibility cannot be
+        determined or the input, tool or output is unavailable.
+    """
+    from sc_neurocore.safety_cert.stochastic_sweep import (
+        DotProductWorkload,
+        SweepConfig,
+        sweep_stochastic_dot_product,
+    )
+    from sc_neurocore.safety_cert.dense_cosim import CosimError, SimulatorUnavailableError
+
+    try:
+        raw = json.loads(Path(args.workload).read_bytes())
+        workload = DotProductWorkload.from_json(raw)
+        config = SweepConfig(
+            lengths=tuple(args.lengths),
+            trials=args.trials,
+            seed=args.seed,
+            confidence=args.confidence,
+            max_encoder_bias=args.max_encoder_bias,
+            target=args.target,
+            clock_mhz=args.clock_mhz,
+            voltage=args.voltage,
+            process_nm=args.process_nm,
+            timeout_seconds=args.timeout_seconds,
+        )
+        report = sweep_stochastic_dot_product(workload, config)
+        output = Path(args.output)
+        output.write_text(json.dumps(report, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    except CosimError as error:
+        print(f"Error: {error}")
+        return 1
+    except (OSError, ValueError, SimulatorUnavailableError) as error:
+        print(f"Error: {error}")
+        return 2
+    print(f"Stochastic sweep: {output} ({len(report['pareto_indices'])} Pareto points)")
+    if report["pareto_indices"]:
+        return 0
+    return 2 if any(point["verdict"] == "undetermined" for point in report["points"]) else 1

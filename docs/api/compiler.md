@@ -505,6 +505,45 @@ reason, derived from the capability matrix. `tools/hardware_path_support.py
 [supported-set table](../_generated/hardware_path_support.md), and a test fails
 when that file is not the current derivation.
 
+
+## Stochastic dot-product design space
+
+`sc_neurocore.safety_cert.stochastic_sweep.sweep_stochastic_dot_product`
+measures a normalized unipolar dot product
+implemented as native SC-IR encoders, ANDs and temporal popcounts. It keeps
+the operands fixed over a window and resets between workload vectors. Each
+reported output uses the second committed popcount, which contains exactly
+one window of post-reset registered bits. The latency objective therefore
+includes two windows after reset. Input and weight rows contain raw Q8.8
+words in [0, 256], and a weight row defines one output.
+
+The error budget compares the actual AND density with the product of the
+requested probabilities. It decomposes signed error into the effect of the
+observed marginal densities, the covariance contribution from the two
+bitstreams, and any disagreement of the AND output with their intersection.
+It reports signed operand bias and stochastic correlation coefficient
+alongside these terms. An empirical bias limit is applied to the absolute
+mean for each workload input and operand. The representative compiler
+guarantee report associates each stochastic AND with this empirical budget
+and retains the original formal scope.
+
+The confidence intervals are two-sided Hoeffding intervals for a fixed
+workload under independent uniform draws of nonzero seed tuples. Each trial
+contributes one statistic. Bits within the LFSR stream are dependent and do
+not increase the sample count. Intervals apply per reported statistic for
+the sampled workload and seed policy. They make no claim across all input
+vectors or across all reported intervals jointly.
+
+The sweep routes the first draw of every length and seed policy using the
+same FPGA route evaluator as `resource-check`. Dynamic power is estimated
+from RTL VCD switching at the chosen voltage, process assumption and clock.
+The estimate includes activity during reset and warm-up. The energy
+objective scales that rate to one window. Feasible points satisfy the
+representative route and the empirical encoder bias limit. The Pareto
+front minimizes the upper mean absolute dot error, post-reset latency
+and modeled window energy. Hardware power measurement requires a board.
+See the [sweep command](cli.md#stochastic-design-space-sweep).
+
 ## 4. Python API
 
 ### 4.1 Equation Compiler

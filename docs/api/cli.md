@@ -265,6 +265,30 @@ sc-neurocore map-nir model.nir \
   --output build/silicon-map
 ```
 
+### Stochastic design-space sweep
+
+`evidence-packet sweep` compiles a unipolar dot-product workload for each
+requested bitstream length and both seed policies. Prepare a workload JSON
+with fixed input vectors and one weight vector per output. For example,
+`{"inputs":[[128,192],[32,224]],"weights":[[192,64]]}` represents Q8.8
+probabilities. The raw word 256 encodes one.
+
+```bash
+sc-neurocore evidence-packet sweep workload.json -o sweep.json \
+  --lengths 16 64 256 --trials 32 --target ecp5 --clock-mhz 12 \
+  --max-encoder-bias 0.1 --timeout-seconds 180
+```
+
+The JSON records trial seeds and source digests, correlated and marginal
+error contributions, seed-mean confidence intervals, the route verdict for
+the first draw of each configuration, and estimates of dynamic power and
+energy from the simulated VCD. `--seed` makes the sampling schedule repeatable.
+`--confidence` applies to each interval. `--voltage` and `--process-nm`
+set assumptions of the power model. Pareto indices refer to feasible points
+in the report. The command exits 0 when at least one point is feasible, 1 on
+RTL disagreement or when all points violate a check, and 2 when feasibility
+cannot be determined or execution cannot start.
+
 ### Hardware mode
 
 | Command | Purpose | Primary downstream surface |
