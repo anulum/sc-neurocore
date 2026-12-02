@@ -133,7 +133,9 @@
         {
           "attribution": "class_name",
           "changed": [
-            "engine/src/neurons/rate/amari_neural_field.rs"
+            "engine/src/neurons/rate/amari_neural_field.rs",
+            "src/sc_neurocore/accel/amari_field.py",
+            "src/sc_neurocore/neurons/models/amari_field.py"
           ],
           "currency": "outdated",
           "name": "bench_amari_field.json"

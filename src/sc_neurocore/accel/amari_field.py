@@ -148,14 +148,8 @@ def _simulate_python(
     rates = np.empty(drive.shape[0], dtype=np.float64)
     for index, row in enumerate(drive):
         rates[index] = field.step(row)
-        current_state = field.u
-        if current_state is None:  # pragma: no cover - constructor invariant
-            raise RuntimeError("Amari field state was not initialized")
-        states[index] = current_state
-    final_state = field.u
-    if final_state is None:  # pragma: no cover - constructor invariant
-        raise RuntimeError("Amari field state was not initialized")
-    return {"states": states, "mean_rates": rates, "final_state": final_state.copy()}
+        states[index] = field._state()
+    return {"states": states, "mean_rates": rates, "final_state": field._state().copy()}
 
 
 def _simulate_rust(

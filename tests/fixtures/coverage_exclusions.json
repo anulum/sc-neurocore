@@ -25,16 +25,6 @@
  ],
  "pragmas": [
   {
-   "path": "src/sc_neurocore/accel/amari_field.py",
-   "function": "_simulate_python",
-   "code_sha256": "1b6c5913a0e649c9c549bc1bcccbc645104184f4104b9d8cf674933c3827dc1b"
-  },
-  {
-   "path": "src/sc_neurocore/accel/amari_field.py",
-   "function": "_simulate_python",
-   "code_sha256": "592425da68e7ab5f3686a2af885146a471a8488793676c20463019e86ed967f0"
-  },
-  {
    "path": "src/sc_neurocore/accel/gpu_backend.py",
    "function": "<module>",
    "code_sha256": "c61c70673ca3cb2a6fffaf3272421e19ed9b6fd5d9f380fd402c45b59ff94e5e"
@@ -358,16 +348,6 @@
    "path": "src/sc_neurocore/neurons/model_profile.py",
    "function": "_linear_relaxation",
    "code_sha256": "2800f23759c55b35f8f5adeabdccf21a5c66aa664178e4c98a86439c38399d9a"
-  },
-  {
-   "path": "src/sc_neurocore/neurons/models/amari_field.py",
-   "function": "step",
-   "code_sha256": "04c349edfb563508f8090132a25b21b29a75ac3b5384d06bea1eaa517aff2e4f"
-  },
-  {
-   "path": "src/sc_neurocore/neurons/models/amari_field.py",
-   "function": "simulate",
-   "code_sha256": "04c349edfb563508f8090132a25b21b29a75ac3b5384d06bea1eaa517aff2e4f"
   },
   {
    "path": "src/sc_neurocore/neurons/models/pinsky_rinzel.py",

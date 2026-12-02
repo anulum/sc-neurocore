@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5402
+expected_file_count = 5404
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -21635,3 +21635,11 @@ rationale = "Pin the storage recording client's refusals of an incomplete or mis
 [[file]]
 path = "src/sc_neurocore/physics/wolfram_hypergraph.py"
 rationale = "Describe the hypergraph rewriting model and its spatial-dimension estimate from ball volumes."
+
+[[file]]
+path = "src/sc_neurocore/neurons/models/amari_field.py"
+rationale = "Describe Amari's 1977 lateral-inhibition neural field on a periodic ring and its execution lanes."
+
+[[file]]
+path = "src/sc_neurocore/accel/amari_field.py"
+rationale = "Describe the Amari field's batch execution lanes (Python, Rust and the other native backends)."

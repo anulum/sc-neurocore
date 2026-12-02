@@ -128,12 +128,17 @@ class AmariNeuralField:
             raise ValueError("current must contain only finite values")
         return drive
 
+    def _state(self) -> FloatArray:
+        """Return the field state, refusing one cleared by assigning ``None`` to the public ``u``."""
+        state = self.u
+        if state is None:
+            raise RuntimeError("Amari field state was not initialized")
+        return state
+
     def step(self, current: ArrayLike) -> float:
         """Advance one atomic Euler step and return mean source-level activity."""
         drive = self._drive(current)
-        state = self.u
-        if state is None:  # pragma: no cover - dataclass invariant
-            raise RuntimeError("Amari field state was not initialized")
+        state = self._state()
         activity = (state > 0.0).astype(np.float64)
         convolution = (self._interaction @ activity) * self.dx
         candidate = state + (-state + convolution + drive) * (self.dt / self.tau)
@@ -152,11 +157,8 @@ class AmariNeuralField:
         """
         from sc_neurocore.accel.amari_field import simulate_amari_field
 
-        state = self.u
-        if state is None:  # pragma: no cover - dataclass invariant
-            raise RuntimeError("Amari field state was not initialized")
         return simulate_amari_field(
-            state,
+            self._state(),
             self.tau,
             self.a_exc,
             self.a_width,

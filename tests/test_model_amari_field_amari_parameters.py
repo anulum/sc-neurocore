@@ -64,3 +64,21 @@ class TestAmariParameters:
         with pytest.raises(ValueError, match="finite"):
             neuron.step([0.0, np.nan, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
         np.testing.assert_array_equal(neuron.u, before)
+
+    def test_a_cleared_state_refuses_a_step_until_reset(self) -> None:
+        """Assigning None to the public state makes step refuse; reset makes the field runnable again."""
+        neuron = AmariNeuralField(n=8)
+        neuron.u = None
+        with pytest.raises(RuntimeError, match="^Amari field state was not initialized$"):
+            neuron.step(0.0)
+        assert neuron.u is None
+        neuron.reset()
+        assert neuron.step(0.0) == 0.0
+
+    def test_a_cleared_state_refuses_a_simulation(self) -> None:
+        """Assigning None to the public state makes simulate refuse before any backend runs."""
+        neuron = AmariNeuralField(n=8)
+        neuron.u = None
+        with pytest.raises(RuntimeError, match="^Amari field state was not initialized$"):
+            neuron.simulate(np.zeros((2, 8)))
+        assert neuron.u is None
