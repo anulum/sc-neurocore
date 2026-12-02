@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — End-to-end measurement transaction checks
 
-"""Generate a clocked tester for serialized inputs, timing and native score words."""
+"""Generate a clocked tester for serialised inputs, timing and native score words."""
 
 from __future__ import annotations
 
