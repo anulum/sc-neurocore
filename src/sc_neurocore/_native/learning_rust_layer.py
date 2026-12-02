@@ -75,7 +75,7 @@ class RustRuleLayer(_NativeOwner):
 
     @staticmethod
     def _mix_u64(value: int) -> int:
-        """Permute one unsigned word using the SplitMix64 finalizer."""
+        """Permute one unsigned word using the SplitMix64 finaliser."""
         value = ((value ^ (value >> 30)) * 0xBF58476D1CE4E5B9) & MAX_U64
         value = ((value ^ (value >> 27)) * 0x94D049BB133111EB) & MAX_U64
         return value ^ (value >> 31)
@@ -227,7 +227,7 @@ class RustRuleLayer(_NativeOwner):
             actual_seed = require_u64_seed(name="seed", value=seed)
         else:
             base_seed = 42 if configured is None else configured
-            # For a fixed base, the bijective finalizer maps every counter to
+            # For a fixed base, the bijective finaliser maps every counter to
             # a distinct u64 batch seed until counter wraparound (2**64 steps).
             actual_seed = self._mix_u64(base_seed ^ self._analog_seed_counter)
         runtime.require_symbol("step_rule_layer_analog")(

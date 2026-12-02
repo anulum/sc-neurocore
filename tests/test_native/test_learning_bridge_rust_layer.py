@@ -110,7 +110,7 @@ def test_layer_analog_rejects_invalid_vectors_and_seed(
 
 
 def test_state_round_trip_replaces_handle_atomically(fake_learning_lib: FakeLearningLib) -> None:
-    """Restore serialized bytes into a candidate before destroying the old owner."""
+    """Restore serialised bytes into a candidate before destroying the old owner."""
     layer = RustRuleLayer(3)
     state = layer.get_state_dict()
     assert state["mem_buffer"] == fake_learning_lib.state_payload
@@ -166,7 +166,7 @@ def test_state_requires_length_aware_symbol(
 
 
 def test_state_get_failures_are_reported(fake_learning_lib: FakeLearningLib) -> None:
-    """Report native state size-query and serialization failures to the caller."""
+    """Report native state size-query and serialisation failures to the caller."""
     layer = RustRuleLayer(3)
     fake_learning_lib.state_payload = b""
     with pytest.raises(RuntimeError, match="size query"):
@@ -232,7 +232,7 @@ def test_layer_constructor_rejects_null_handle(fake_learning_lib: FakeLearningLi
 def test_state_rejects_invalid_counter_atomically(
     fake_learning_lib: FakeLearningLib, counter: object
 ) -> None:
-    """Invalid serialized counters cannot replace an existing native owner."""
+    """Invalid serialised counters cannot replace an existing native owner."""
     layer = RustRuleLayer(3)
     original = layer._ptr
     with pytest.raises((TypeError, ValueError)):
