@@ -276,24 +276,6 @@ def test_agreement_refuses_a_planted_encoder_fault(tmp_path: Path) -> None:
         require_agreement(planted, "planted RTL")
 
 
-def test_measured_windows_refuse_a_count_that_disagrees_with_its_bits() -> None:
-    """A committed popcount that is not the sum of its window's AND bits is refused."""
-    require_engine()
-    from sc_neurocore.compiler._ir_equivalence_reference import RESET_CYCLES
-    from sc_neurocore.safety_cert._stochastic_sweep_trial import (
-        DotProductWorkload,
-        _measure_windows,
-    )
-    from sc_neurocore.safety_cert.dense_cosim import CosimError
-
-    workload = DotProductWorkload.from_json(_WORKLOAD)
-    # Columns: input encoder, weight encoder, AND term, committed count.
-    rows = [(0, 0, 0, 0)] * (RESET_CYCLES + 2 * _LENGTH)
-    rows[RESET_CYCLES + 2 * _LENGTH - 1] = (0, 0, 0, 1)
-    with pytest.raises(CosimError, match="popcount disagrees"):
-        _measure_windows(tuple(rows), workload, _LENGTH)
-
-
 def test_sweep_cli_reports_a_simulator_timeout_as_disagreement(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

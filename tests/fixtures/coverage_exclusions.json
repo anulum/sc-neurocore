@@ -1,0 +1,812 @@
+{
+ "schema": "sc_neurocore.coverage_exclusions.v1",
+ "rulings": [
+  "Owner ruling 2026-12-01 ~15:30Z, 'Pinovaná pragma': exactly three self-check guards keep a coverage pragma",
+  "Owner ruling 2026-12-01 ~15:40Z, 'Opraviť všetko pred pushom': every other exclusion is removed before the push",
+  "Owner ruling 2026-12-01 ~15:50Z, 'Nemerané opraviť pred pushom': every run-omit entry is measured by a named gate or remediated",
+  "Owner direction 2026-12-01 ~15:54Z: the neuron-model files stay omitted until the High-Fidelity catalogue rebuild"
+ ],
+ "licensed": [
+  {
+   "path": "src/sc_neurocore/safety_cert/_stochastic_sweep_trial.py",
+   "function": "_measure_windows",
+   "code_sha256": "b9fc8a7509f28f1d3378817317143ce7c6cab7a276e588fc8240d44b35bdbe54"
+  }
+ ],
+ "pragmas": [
+  {
+   "path": "src/sc_neurocore/accel/amari_field.py",
+   "function": "_simulate_python",
+   "code_sha256": "1b6c5913a0e649c9c549bc1bcccbc645104184f4104b9d8cf674933c3827dc1b"
+  },
+  {
+   "path": "src/sc_neurocore/accel/amari_field.py",
+   "function": "_simulate_python",
+   "code_sha256": "592425da68e7ab5f3686a2af885146a471a8488793676c20463019e86ed967f0"
+  },
+  {
+   "path": "src/sc_neurocore/accel/gpu_backend.py",
+   "function": "<module>",
+   "code_sha256": "c61c70673ca3cb2a6fffaf3272421e19ed9b6fd5d9f380fd402c45b59ff94e5e"
+  },
+  {
+   "path": "src/sc_neurocore/accel/gpu_backend.py",
+   "function": "<module>",
+   "code_sha256": "3774fef33cb8d1fd81674fe38227b8597174fad7b908708cbcb974642a8c649d"
+  },
+  {
+   "path": "src/sc_neurocore/accel/gpu_backend.py",
+   "function": "<module>",
+   "code_sha256": "405bebd6a9da7fa3079e361041c02e8137eae6e2e8e3464421fedd0c2cc0581d"
+  },
+  {
+   "path": "src/sc_neurocore/accel/gpu_backend.py",
+   "function": "to_device",
+   "code_sha256": "0fb60efd189b0e2e5a5745fa785ce89bde62ef2e03d5864e8957c6e5f3c015d2"
+  },
+  {
+   "path": "src/sc_neurocore/accel/gpu_backend.py",
+   "function": "to_device",
+   "code_sha256": "1e34fbf44ac22fd4d57fcb2f3c2aa771be8db4bd12c91381c6cd404f4c3ea7d9"
+  },
+  {
+   "path": "src/sc_neurocore/accel/gpu_backend.py",
+   "function": "to_host",
+   "code_sha256": "6ce182ab6f0f1ebffccee241ed3ad85617f108ccc63003feef32d03154fa1c7f"
+  },
+  {
+   "path": "src/sc_neurocore/accel/gpu_backend.py",
+   "function": "to_host",
+   "code_sha256": "1e34fbf44ac22fd4d57fcb2f3c2aa771be8db4bd12c91381c6cd404f4c3ea7d9"
+  },
+  {
+   "path": "src/sc_neurocore/accel/gpu_backend.py",
+   "function": "gpu_pack_bitstream",
+   "code_sha256": "0fb60efd189b0e2e5a5745fa785ce89bde62ef2e03d5864e8957c6e5f3c015d2"
+  },
+  {
+   "path": "src/sc_neurocore/accel/gpu_backend.py",
+   "function": "gpu_pack_bitstream",
+   "code_sha256": "1e34fbf44ac22fd4d57fcb2f3c2aa771be8db4bd12c91381c6cd404f4c3ea7d9"
+  },
+  {
+   "path": "src/sc_neurocore/accel/gpu_backend.py",
+   "function": "gpu_vec_and",
+   "code_sha256": "0fb60efd189b0e2e5a5745fa785ce89bde62ef2e03d5864e8957c6e5f3c015d2"
+  },
+  {
+   "path": "src/sc_neurocore/accel/gpu_backend.py",
+   "function": "gpu_vec_and",
+   "code_sha256": "1e34fbf44ac22fd4d57fcb2f3c2aa771be8db4bd12c91381c6cd404f4c3ea7d9"
+  },
+  {
+   "path": "src/sc_neurocore/accel/gpu_backend.py",
+   "function": "gpu_popcount",
+   "code_sha256": "0fb60efd189b0e2e5a5745fa785ce89bde62ef2e03d5864e8957c6e5f3c015d2"
+  },
+  {
+   "path": "src/sc_neurocore/accel/gpu_backend.py",
+   "function": "gpu_popcount",
+   "code_sha256": "1e34fbf44ac22fd4d57fcb2f3c2aa771be8db4bd12c91381c6cd404f4c3ea7d9"
+  },
+  {
+   "path": "src/sc_neurocore/accel/gpu_backend.py",
+   "function": "gpu_vec_mac",
+   "code_sha256": "0fb60efd189b0e2e5a5745fa785ce89bde62ef2e03d5864e8957c6e5f3c015d2"
+  },
+  {
+   "path": "src/sc_neurocore/accel/gpu_backend.py",
+   "function": "gpu_vec_mac",
+   "code_sha256": "1e34fbf44ac22fd4d57fcb2f3c2aa771be8db4bd12c91381c6cd404f4c3ea7d9"
+  },
+  {
+   "path": "src/sc_neurocore/accel/jit_kernels.py",
+   "function": "<module>",
+   "code_sha256": "9cb78caa65d23926d8b483666330e4fc4cdb814ad66b8ec85f5e8fb4d3ccd394"
+  },
+  {
+   "path": "src/sc_neurocore/accel/jit_kernels.py",
+   "function": "<module>",
+   "code_sha256": "40ddfdbf39a4954897eda7a83f25d44c80a7380771ed770d85fa5904ff103599"
+  },
+  {
+   "path": "src/sc_neurocore/accel/jit_kernels.py",
+   "function": "jit_pack_bits",
+   "code_sha256": "5266af9ad66bec8818bf60e29d62b649a661e982caf875d01bc5acaf8f408079"
+  },
+  {
+   "path": "src/sc_neurocore/accel/jit_kernels.py",
+   "function": "jit_vec_mac",
+   "code_sha256": "5266af9ad66bec8818bf60e29d62b649a661e982caf875d01bc5acaf8f408079"
+  },
+  {
+   "path": "src/sc_neurocore/accel/mpi_driver.py",
+   "function": "<module>",
+   "code_sha256": "e05ff58d22c32e8b08eddb17aeb0dfa72f30cf6633701b2dc0a6cafda27edc03"
+  },
+  {
+   "path": "src/sc_neurocore/accel/mpi_driver.py",
+   "function": "<module>",
+   "code_sha256": "9d2d1a11856a97cf8fc8fab4d92333881ed187dbd13058a0c2436052e4a3e6c9"
+  },
+  {
+   "path": "src/sc_neurocore/accel/mpi_driver.py",
+   "function": "__init__",
+   "code_sha256": "1a32986900ec1d1791e870bfb80a8c4eaa81a8084d23145c0f1b5ce11edec8dc"
+  },
+  {
+   "path": "src/sc_neurocore/accel/mpi_driver.py",
+   "function": "scatter_workload",
+   "code_sha256": "a5973815ae222562430097bed62aeee7ee0943d5c11d48dba009da8f3a4917a1"
+  },
+  {
+   "path": "src/sc_neurocore/accel/mpi_driver.py",
+   "function": "scatter_workload",
+   "code_sha256": "1c4ccf6429f0242cc4cf0201aa880d88d752910863fd8b39e0ed42a596ee7bfb"
+  },
+  {
+   "path": "src/sc_neurocore/accel/mpi_driver.py",
+   "function": "scatter_workload",
+   "code_sha256": "c39090c347e221ae316bd01ed9ef61af15c8348965840630b9525dbc56ba5b64"
+  },
+  {
+   "path": "src/sc_neurocore/accel/mpi_driver.py",
+   "function": "scatter_workload",
+   "code_sha256": "3d4840e53fd1bfd712156d3c22c26bad7b5c4a592ff6f89b5fb944c668d08e01"
+  },
+  {
+   "path": "src/sc_neurocore/accel/mpi_driver.py",
+   "function": "scatter_workload",
+   "code_sha256": "327637beca3ea12603e048e5b224bb248d5b823e4a9a0bbfbdff438e1650225a"
+  },
+  {
+   "path": "src/sc_neurocore/accel/mpi_driver.py",
+   "function": "scatter_workload",
+   "code_sha256": "5f2f30a8a306428a3d41532b0d714dd4b9f3f8ed94403348262760bf245e56d6"
+  },
+  {
+   "path": "src/sc_neurocore/accel/mpi_driver.py",
+   "function": "scatter_workload",
+   "code_sha256": "2e2a53145feefdb706132557eaa36e401f49d3e93e2e5cc3c12549b6c60da54e"
+  },
+  {
+   "path": "src/sc_neurocore/accel/mpi_driver.py",
+   "function": "gather_results",
+   "code_sha256": "a5973815ae222562430097bed62aeee7ee0943d5c11d48dba009da8f3a4917a1"
+  },
+  {
+   "path": "src/sc_neurocore/accel/mpi_driver.py",
+   "function": "gather_results",
+   "code_sha256": "1c4ccf6429f0242cc4cf0201aa880d88d752910863fd8b39e0ed42a596ee7bfb"
+  },
+  {
+   "path": "src/sc_neurocore/accel/mpi_driver.py",
+   "function": "gather_results",
+   "code_sha256": "e701a3709e063569ca738e4af2bd65574f986f162aa7f10ebf1239d7ef07ea51"
+  },
+  {
+   "path": "src/sc_neurocore/accel/mpi_driver.py",
+   "function": "gather_results",
+   "code_sha256": "436e0a76990b78bfd222ca3e0ff11945db0b198a437968cfb95d8413d382450e"
+  },
+  {
+   "path": "src/sc_neurocore/accel/mpi_driver.py",
+   "function": "gather_results",
+   "code_sha256": "0e87922fdd4168dd71a9974c51efebcca7804cf0464ed2ea184ee3d63392cee9"
+  },
+  {
+   "path": "src/sc_neurocore/accel/mpi_driver.py",
+   "function": "gather_results",
+   "code_sha256": "09482850635d56d4a8f2ec45a64cc9e35c1e380dc6d13883b9654eb3089f610f"
+  },
+  {
+   "path": "src/sc_neurocore/accel/mpi_driver.py",
+   "function": "gather_results",
+   "code_sha256": "4322a099afb8c296930454736b8bfa7eec487f37a51752f35b3e395a5682e9bb"
+  },
+  {
+   "path": "src/sc_neurocore/accel/mpi_driver.py",
+   "function": "barrier",
+   "code_sha256": "d7fbdda2b83eaff4802cbbe9ab0bf013d842bf45f9184db3d207ebf4dd7a8092"
+  },
+  {
+   "path": "src/sc_neurocore/adapters/spikeinterface.py",
+   "function": "from_sorting",
+   "code_sha256": "a1ce0d1e1bda30a92a5c94dd3167b530a8acf0da23f86623c094cde2b5164bdc"
+  },
+  {
+   "path": "src/sc_neurocore/augmentation/curriculum.py",
+   "function": "apply_to_spikes",
+   "code_sha256": "36204d7be132a9c8dedccb0542ac439531814e39c2dcab988579a622b969484f"
+  },
+  {
+   "path": "src/sc_neurocore/augmentation/curriculum.py",
+   "function": "apply_to_spikes",
+   "code_sha256": "57f04109f4d7c845ad30705a00d3042cb5c5ee4ebec492169e3d19c6919a3110"
+  },
+  {
+   "path": "src/sc_neurocore/augmentation/spike_augment.py",
+   "function": "_rate_scaling",
+   "code_sha256": "c6ad98b6cdedc50626e938deacdfcdde0f4e410f7a2ad726ee060bfc7ed8f138"
+  },
+  {
+   "path": "src/sc_neurocore/autofit/features.py",
+   "function": "extract_features",
+   "code_sha256": "931b27b8f325eccad841305af03236088b5335e74ee9d608fe5b0d33a7c63a15"
+  },
+  {
+   "path": "src/sc_neurocore/chaos/rng.py",
+   "function": "autocorrelation",
+   "code_sha256": "a0bca7e7b4c1b6b78e7cbb154ca84ab54ffeb931e7ba9b105d291952e98d867c"
+  },
+  {
+   "path": "src/sc_neurocore/compiler/equivalence_miter.py",
+   "function": "_eval_width_expr",
+   "code_sha256": "725d9221650fad048fce047c54035701861a1b7c598fb9299edd8c701298135f"
+  },
+  {
+   "path": "src/sc_neurocore/compiler/platforms/registry.py",
+   "function": "<module>",
+   "code_sha256": "4c0123a319584d05c125d5a8d8c010d4538a8787fa882c04d1f2ef6c66cee1fd"
+  },
+  {
+   "path": "src/sc_neurocore/doctor/diagnose.py",
+   "function": "_check_hardware",
+   "code_sha256": "675c27cf4847cf5fe49a5f482bda542d78000419b6e9638d968a5435457c5b93"
+  },
+  {
+   "path": "src/sc_neurocore/encoding/optimizer.py",
+   "function": "recommend",
+   "code_sha256": "675c27cf4847cf5fe49a5f482bda542d78000419b6e9638d968a5435457c5b93"
+  },
+  {
+   "path": "src/sc_neurocore/encoding/optimizer.py",
+   "function": "_info_score",
+   "code_sha256": "86f72a642d0b04a9d0f8b93ffdcb1f6a8bfc8be44fd6e856d9dcd843a269401f"
+  },
+  {
+   "path": "src/sc_neurocore/federation/manifest.py",
+   "function": "_resolve_studio_version",
+   "code_sha256": "2800f23759c55b35f8f5adeabdccf21a5c66aa664178e4c98a86439c38399d9a"
+  },
+  {
+   "path": "src/sc_neurocore/federation/manifest.py",
+   "function": "_resolve_studio_version",
+   "code_sha256": "59f5f82953e5971a66f86f54f87cfc6a17b139be1223893e245241188fb5ac8c"
+  },
+  {
+   "path": "src/sc_neurocore/fusion/multimodal.py",
+   "function": "fuse",
+   "code_sha256": "e6dacf506aa21ffff2d6833a81ffeeb97a8f005fca403086f5868d6cb0c9b379"
+  },
+  {
+   "path": "src/sc_neurocore/hdl/resources.py",
+   "function": "<module>",
+   "code_sha256": "675c27cf4847cf5fe49a5f482bda542d78000419b6e9638d968a5435457c5b93"
+  },
+  {
+   "path": "src/sc_neurocore/homeostasis/regulator.py",
+   "function": "summary",
+   "code_sha256": "215e734da9deb09e7941de59b216b60ae112ca87a63bedbec9c33fcefed9a7ad"
+  },
+  {
+   "path": "src/sc_neurocore/layers/vectorized_layer.py",
+   "function": "_has_scipy_sparse",
+   "code_sha256": "2800f23759c55b35f8f5adeabdccf21a5c66aa664178e4c98a86439c38399d9a"
+  },
+  {
+   "path": "src/sc_neurocore/layers/vectorized_layer.py",
+   "function": "_refresh_packed_weights",
+   "code_sha256": "b15e993e7d97678915beec8ae4d94d07cd9923707e1a26829a85fde06d02ad8e"
+  },
+  {
+   "path": "src/sc_neurocore/layers/vectorized_layer.py",
+   "function": "_forward_dense",
+   "code_sha256": "b15e993e7d97678915beec8ae4d94d07cd9923707e1a26829a85fde06d02ad8e"
+  },
+  {
+   "path": "src/sc_neurocore/layers/vectorized_layer.py",
+   "function": "_forward_sparse",
+   "code_sha256": "b15e993e7d97678915beec8ae4d94d07cd9923707e1a26829a85fde06d02ad8e"
+  },
+  {
+   "path": "src/sc_neurocore/layers/vectorized_layer.py",
+   "function": "_forward_sparse_gpu",
+   "code_sha256": "35c9ef69b88a2c96a42101e087747f0362703f3adab55125addae0c8097ecb78"
+  },
+  {
+   "path": "src/sc_neurocore/nas/darts_sc_nas.py",
+   "function": "<module>",
+   "code_sha256": "3412809c1cf42d7343047cba6a497584fa6c468737e2ef3fc443e11211447ea5"
+  },
+  {
+   "path": "src/sc_neurocore/nas/equiv.py",
+   "function": "check_equivalence",
+   "code_sha256": "55b0b638d07dd0d1c177d403314ec8ee90e96b6e265dc8c3433a05cc08beec63"
+  },
+  {
+   "path": "src/sc_neurocore/nas/equiv.py",
+   "function": "check_equivalence",
+   "code_sha256": "2e108cbcc792308e5551d6b98705067183399b03475439057ba715af85d213f9"
+  },
+  {
+   "path": "src/sc_neurocore/nas/equiv.py",
+   "function": "check_equivalence",
+   "code_sha256": "8761c2f50a05555a9fa1d49305b92b83c2e0ce8ab14ba63c491eba8d0f52fb60"
+  },
+  {
+   "path": "src/sc_neurocore/nas/equiv.py",
+   "function": "check_equivalence",
+   "code_sha256": "4e3de57d94b5f54b9f0bdc075cbf5fee38b05cde1b080f8c2715ae6bd8f781fc"
+  },
+  {
+   "path": "src/sc_neurocore/nas/equiv.py",
+   "function": "check_equivalence",
+   "code_sha256": "f5aa9c351decc4c571ad5779fe603b294946aad763b2077f2348a18fe54df8e0"
+  },
+  {
+   "path": "src/sc_neurocore/network/_torch_bridge.py",
+   "function": "__init__",
+   "code_sha256": "e4b825ca886da4f1d80df3e8acde8739a6ef5232bcc78cf294ffe7115e7f5c4e"
+  },
+  {
+   "path": "src/sc_neurocore/network/cortical_column.py",
+   "function": "_inject_block",
+   "code_sha256": "15b958f3a98cea97f1bd93ef1eabff7f873fbd9e34b7e6251e26f742530307fd"
+  },
+  {
+   "path": "src/sc_neurocore/neurons/__init__.py",
+   "function": "_load_rust_map",
+   "code_sha256": "8761c2f50a05555a9fa1d49305b92b83c2e0ce8ab14ba63c491eba8d0f52fb60"
+  },
+  {
+   "path": "src/sc_neurocore/neurons/__init__.py",
+   "function": "__getattr__",
+   "code_sha256": "600cbe44a2df5dc6054dcfe89529c5ba43deaddc78510179637568c4dff7047c"
+  },
+  {
+   "path": "src/sc_neurocore/neurons/_units.py",
+   "function": "<module>",
+   "code_sha256": "2800f23759c55b35f8f5adeabdccf21a5c66aa664178e4c98a86439c38399d9a"
+  },
+  {
+   "path": "src/sc_neurocore/neurons/equation_builder.py",
+   "function": "_build_jacobian",
+   "code_sha256": "e6c560467ea199b715ad6078c8cb84e7869f4d9c26a0c3e931fe57bb02ba4ee1"
+  },
+  {
+   "path": "src/sc_neurocore/neurons/expression_derivative.py",
+   "function": "differentiate",
+   "code_sha256": "725d9221650fad048fce047c54035701861a1b7c598fb9299edd8c701298135f"
+  },
+  {
+   "path": "src/sc_neurocore/neurons/model_catalogue.py",
+   "function": "<module>",
+   "code_sha256": "4c0123a319584d05c125d5a8d8c010d4538a8787fa882c04d1f2ef6c66cee1fd"
+  },
+  {
+   "path": "src/sc_neurocore/neurons/model_profile.py",
+   "function": "_linear_relaxation",
+   "code_sha256": "2800f23759c55b35f8f5adeabdccf21a5c66aa664178e4c98a86439c38399d9a"
+  },
+  {
+   "path": "src/sc_neurocore/neurons/models/amari_field.py",
+   "function": "step",
+   "code_sha256": "04c349edfb563508f8090132a25b21b29a75ac3b5384d06bea1eaa517aff2e4f"
+  },
+  {
+   "path": "src/sc_neurocore/neurons/models/amari_field.py",
+   "function": "simulate",
+   "code_sha256": "04c349edfb563508f8090132a25b21b29a75ac3b5384d06bea1eaa517aff2e4f"
+  },
+  {
+   "path": "src/sc_neurocore/neurons/models/pinsky_rinzel.py",
+   "function": "_derivatives",
+   "code_sha256": "675c27cf4847cf5fe49a5f482bda542d78000419b6e9638d968a5435457c5b93"
+  },
+  {
+   "path": "src/sc_neurocore/neurons/readiness.py",
+   "function": "verify_model",
+   "code_sha256": "2012bd07c66315d02c3e2bea779cce77761ca49daeebfde3e7cf9985580cbd2b"
+  },
+  {
+   "path": "src/sc_neurocore/neurons/reference_trace_io.py",
+   "function": "<module>",
+   "code_sha256": "675c27cf4847cf5fe49a5f482bda542d78000419b6e9638d968a5435457c5b93"
+  },
+  {
+   "path": "src/sc_neurocore/optimizer/resource_optimizer.py",
+   "function": "fit_to_target",
+   "code_sha256": "37b1d366c6cdd76ca7ecb467191de1fc2de1a569bcbc408ee7a2da05484a2559"
+  },
+  {
+   "path": "src/sc_neurocore/physics/wolfram_hypergraph.py",
+   "function": "dimension_estimate",
+   "code_sha256": "99614e59c00eb420c644ca90b38d1a03a52921e320c9f3b6e41240dccb5d14de"
+  },
+  {
+   "path": "src/sc_neurocore/profiler/platform_profiler.py",
+   "function": "_profile_rust",
+   "code_sha256": "97770f6dc33442e92014d1b65594f5be84599f6f5644621e42fefaafd4a554c7"
+  },
+  {
+   "path": "src/sc_neurocore/profiler/platform_profiler.py",
+   "function": "_profile_rust",
+   "code_sha256": "a277c3357f64e5cb177978059d06dd137b55905312d5daab8e9af195de03638f"
+  },
+  {
+   "path": "src/sc_neurocore/profiling/spike_profiler.py",
+   "function": "summary",
+   "code_sha256": "675c27cf4847cf5fe49a5f482bda542d78000419b6e9638d968a5435457c5b93"
+  },
+  {
+   "path": "src/sc_neurocore/qat/__init__.py",
+   "function": "<module>",
+   "code_sha256": "8761c2f50a05555a9fa1d49305b92b83c2e0ce8ab14ba63c491eba8d0f52fb60"
+  },
+  {
+   "path": "src/sc_neurocore/qat/__init__.py",
+   "function": "<module>",
+   "code_sha256": "0d462febe5cd7b362680210bcacfb0c0b494e287f02cb615de34118ac22058ef"
+  },
+  {
+   "path": "src/sc_neurocore/qat/__init__.py",
+   "function": "<module>",
+   "code_sha256": "e3c6655e1ce2ab898954936a2af203565a1abedbcd29e4b34480f83c805eb785"
+  },
+  {
+   "path": "src/sc_neurocore/qat/__init__.py",
+   "function": "<module>",
+   "code_sha256": "146a828855394cab16c2b54464919a48bfa20883e0869a887dbbc7b7011ab371"
+  },
+  {
+   "path": "src/sc_neurocore/qat/__init__.py",
+   "function": "<module>",
+   "code_sha256": "80567f3a46e96e3084ab348c07e9b07e6bce6d96cb1931b0bedb0a90a6a80145"
+  },
+  {
+   "path": "src/sc_neurocore/qat/__init__.py",
+   "function": "<module>",
+   "code_sha256": "7ff9ad7a568b7c40d67ccc643e2fc6a1c02d9cfa18a64e04613551a4432dba4c"
+  },
+  {
+   "path": "src/sc_neurocore/resilience/fault_suite.py",
+   "function": "sweep",
+   "code_sha256": "ae67d49afcf4da2873bda6dacc608c7a51e6de5104857c675ef1702e191e7889"
+  },
+  {
+   "path": "src/sc_neurocore/safety_cert/_stochastic_sweep_trial.py",
+   "function": "_measure_windows",
+   "code_sha256": "b9fc8a7509f28f1d3378817317143ce7c6cab7a276e588fc8240d44b35bdbe54"
+  },
+  {
+   "path": "src/sc_neurocore/sensors/dvs.py",
+   "function": "from_tonic",
+   "code_sha256": "fe7e9aee2c2d806b2c3f071d820afcaa69fa68d41a8117e8b3058fdabe33a5d0"
+  },
+  {
+   "path": "src/sc_neurocore/sensors/dvs.py",
+   "function": "from_tonic",
+   "code_sha256": "ed07bdfec1659c1d26158c33031294e43a8ea1794552ab00e6577b484b5328df"
+  },
+  {
+   "path": "src/sc_neurocore/sensors/dvs.py",
+   "function": "from_tonic",
+   "code_sha256": "9631d3c27f4f0fa33d8ab0a1cd7fe53f2c4cc9ecbc9eeb3c0b3362e3c3a76d29"
+  },
+  {
+   "path": "src/sc_neurocore/sensors/dvs.py",
+   "function": "from_tonic",
+   "code_sha256": "215b641bda316a2ba6e044762c77330ba74e749ac67924b8716f2ba66ef2e2cf"
+  },
+  {
+   "path": "src/sc_neurocore/sensors/dvs.py",
+   "function": "from_tonic",
+   "code_sha256": "aeeb81681684ef7d03c8239f3b8da70ec6eaa84cd289bf63ab74ce94994f6d52"
+  },
+  {
+   "path": "src/sc_neurocore/sensors/dvs.py",
+   "function": "from_tonic",
+   "code_sha256": "52ea39df81431041bbc7df31856b14a9062b890cb179fe0542952e0cace12538"
+  },
+  {
+   "path": "src/sc_neurocore/snn_optimizer/passes.py",
+   "function": "compression_ratio",
+   "code_sha256": "3354e578425a53567e3795e2088d1203352688b74e73e66d68942cf794b749f9"
+  },
+  {
+   "path": "src/sc_neurocore/snn_optimizer/passes.py",
+   "function": "redundancy_elimination",
+   "code_sha256": "f908434bf8185aa5a906f66de5212c0fb4dd87c4c0fa8cce83229d6dfb352a52"
+  },
+  {
+   "path": "src/sc_neurocore/snn_optimizer/passes.py",
+   "function": "redundancy_elimination",
+   "code_sha256": "29950428035a0166597d400130d13eecf444a5b2cf1e56813920c102c8d16f5d"
+  },
+  {
+   "path": "src/sc_neurocore/solvers/exact_lif.py",
+   "function": "next_spike_time",
+   "code_sha256": "3c907dbc85ac3bf46a33fb47eb6aedd3c73895f2d36c4a77ac81365bd3d14111"
+  },
+  {
+   "path": "src/sc_neurocore/spike_codec/predictive_codec.py",
+   "function": "<module>",
+   "code_sha256": "e6baba9709f196de63484d27d3f697e2f7dbec5cce56be9ea6203f93b433f77a"
+  },
+  {
+   "path": "src/sc_neurocore/spike_codec/predictive_codec.py",
+   "function": "<module>",
+   "code_sha256": "40590a3164313294537545e07d579bd03b61116ecbf494c74a4db07703e0065a"
+  },
+  {
+   "path": "src/sc_neurocore/spike_gnn/spike_gnn.py",
+   "function": "forward",
+   "code_sha256": "76d0ffacba265b371b7df4dcd14ae47ed4b734b4123c069da2c9126e7cb6e8c9"
+  },
+  {
+   "path": "src/sc_neurocore/spike_norm/normalizers.py",
+   "function": "forward",
+   "code_sha256": "675c27cf4847cf5fe49a5f482bda542d78000419b6e9638d968a5435457c5b93"
+  },
+  {
+   "path": "src/sc_neurocore/spike_norm/normalizers.py",
+   "function": "forward",
+   "code_sha256": "675c27cf4847cf5fe49a5f482bda542d78000419b6e9638d968a5435457c5b93"
+  },
+  {
+   "path": "src/sc_neurocore/spike_norm/normalizers.py",
+   "function": "forward",
+   "code_sha256": "675c27cf4847cf5fe49a5f482bda542d78000419b6e9638d968a5435457c5b93"
+  },
+  {
+   "path": "src/sc_neurocore/stochastic_doctor/__init__.py",
+   "function": "<module>",
+   "code_sha256": "2800f23759c55b35f8f5adeabdccf21a5c66aa664178e4c98a86439c38399d9a"
+  },
+  {
+   "path": "src/sc_neurocore/studio/_training_datasets.py",
+   "function": "_seed_everything",
+   "code_sha256": "e1dc5d8fac63e2560e26ebbef2485b079aa9bb58074cee0fbb3e432eab2f7269"
+  },
+  {
+   "path": "src/sc_neurocore/studio/platform/jobs_ledger_reads.py",
+   "function": "<module>",
+   "code_sha256": "d563171157cad4afeaf0a559c05f25d760cf72335732ce7d052761a03b9fac3a"
+  },
+  {
+   "path": "src/sc_neurocore/studio/platform/jobs_ledger_recovery.py",
+   "function": "<module>",
+   "code_sha256": "d563171157cad4afeaf0a559c05f25d760cf72335732ce7d052761a03b9fac3a"
+  },
+  {
+   "path": "src/sc_neurocore/studio/platform/jobs_ledger_writes.py",
+   "function": "<module>",
+   "code_sha256": "d563171157cad4afeaf0a559c05f25d760cf72335732ce7d052761a03b9fac3a"
+  },
+  {
+   "path": "src/sc_neurocore/studio/platform/jobs_manager_supervision.py",
+   "function": "<module>",
+   "code_sha256": "d563171157cad4afeaf0a559c05f25d760cf72335732ce7d052761a03b9fac3a"
+  },
+  {
+   "path": "src/sc_neurocore/studio/platform/policy_audit_integrity.py",
+   "function": "_export_paths",
+   "code_sha256": "0c823067a4f59cbf27a34ba679d2d709be8eed559a64f05d6b5ae8f0342684a9"
+  },
+  {
+   "path": "src/sc_neurocore/studio/replay_pack.py",
+   "function": "<module>",
+   "code_sha256": "3412809c1cf42d7343047cba6a497584fa6c468737e2ef3fc443e11211447ea5"
+  },
+  {
+   "path": "src/sc_neurocore/studio/trace_projection.py",
+   "function": "display_sample_indices",
+   "code_sha256": "9b5b8e7d54a679bba2cf91bb6b4f5bc5b176f4762f4534d1f57b766eb6368cf1"
+  },
+  {
+   "path": "src/sc_neurocore/studio/training_resume.py",
+   "function": "_generator_states",
+   "code_sha256": "b84bcd48c28119e372ec4da805d407c8d334e3400101e1ca7c35cbbfde3efe87"
+  },
+  {
+   "path": "src/sc_neurocore/studio/workspace_lifecycle.py",
+   "function": "<module>",
+   "code_sha256": "d563171157cad4afeaf0a559c05f25d760cf72335732ce7d052761a03b9fac3a"
+  },
+  {
+   "path": "src/sc_neurocore/studio/workspace_schema.py",
+   "function": "write_atomic",
+   "code_sha256": "4e6d523f491a1cdecf937770e002cc5d89843c88a57defe5ea32d37510626737"
+  },
+  {
+   "path": "src/sc_neurocore/symbolic/spike_logic.py",
+   "function": "__call__",
+   "code_sha256": "63719bd9e2869934690681f4857ca4897cceef1d143cac440aebfb80183b4be2"
+  },
+  {
+   "path": "src/sc_neurocore/symbolic/spike_logic.py",
+   "function": "read_bits",
+   "code_sha256": "f81fa6624ef12f59a347edcaed920bb4d9ee7ca3a94d6379948153b3378a6a24"
+  },
+  {
+   "path": "src/sc_neurocore/viz/plots.py",
+   "function": "<module>",
+   "code_sha256": "2800f23759c55b35f8f5adeabdccf21a5c66aa664178e4c98a86439c38399d9a"
+  }
+ ],
+ "exclude_lines": [
+  "pragma: no cover",
+  "if __name__",
+  "raise NotImplementedError",
+  "raise SCEncodingError",
+  "raise ValueError\\(f\"Unsupported",
+  "if HAS_MPI",
+  "if HAS_CUPY",
+  "if HAS_NUMBA",
+  "if HAS_JAX",
+  "if HAS_QISKIT",
+  "if HAS_PENNYLANE",
+  "if HAS_TORCH",
+  "if HAS_LAVA",
+  "except ImportError",
+  "if TYPE_CHECKING",
+  "^\\s*\\.\\.\\.\\s*$",
+  "import jax",
+  "HAS_JAX = True",
+  "raise ValueError\\(f\"Unknown",
+  "return \\[\\]$"
+ ],
+ "omit": [
+  "*/quantum/hardware_bridge.py",
+  "*/quantum_cognition/bridge_adapter.py",
+  "*/integrations/lava_bridge.py",
+  "*/safety_cert/_vivado_runner.py",
+  "*/training/*",
+  "*/conversion/*",
+  "*/qat/torch_qat.py",
+  "*/qat/lsq.py",
+  "*/qat/pact.py",
+  "*/qat/observers.py",
+  "*/adapters/sonata.py",
+  "*/nir_bridge/*",
+  "*/accel/jax_backend.py",
+  "*/layers/jax_dense_layer.py",
+  "*/accel/julia/neurons/__init__.py",
+  "*/accel/julia/solvers/__init__.py",
+  "*/accel/julia/scpn/__init__.py",
+  "*/accel/julia/mixed_dense/__init__.py",
+  "*/accel/julia/adc_to_spike/__init__.py",
+  "*/accel/go/rk4_neurons/__init__.py",
+  "*/accel/go/dcls_tent/__init__.py",
+  "*/accel/go/mixed_dense/__init__.py",
+  "*/accel/go/adc_to_spike/__init__.py",
+  "*/accel/mojo/rk4_neurons/__init__.py",
+  "*/accel/mojo/dcls_tent/__init__.py",
+  "*/accel/mojo/mixed_dense/__init__.py",
+  "*/accel/mojo/adc_to_spike/__init__.py",
+  "*/neurons/models/adaptive_threshold_if.py",
+  "*/neurons/models/adaptive_threshold_moe.py",
+  "*/neurons/models/adex.py",
+  "*/neurons/models/aihara_map_neuron.py",
+  "*/neurons/models/alpha_motor_neuron.py",
+  "*/neurons/models/amari_field.py",
+  "*/neurons/models/astrocyte.py",
+  "*/neurons/models/atype_k_neuron.py",
+  "*/neurons/models/balanced_resonate_and_fire.py",
+  "*/neurons/models/benda_herz.py",
+  "*/neurons/models/bertram_phantom.py",
+  "*/neurons/models/bk_neuron.py",
+  "*/neurons/models/booth_rinzel.py",
+  "*/neurons/models/brainscales_adex.py",
+  "*/neurons/models/brunel_wang.py",
+  "*/neurons/models/butera_respiratory.py",
+  "*/neurons/models/cazelles_map.py",
+  "*/neurons/models/cerebellar_basket_neuron.py",
+  "*/neurons/models/chandelier_neuron.py",
+  "*/neurons/models/chay.py",
+  "*/neurons/models/chay_keizer.py",
+  "*/neurons/models/chay_keizer_minimal.py",
+  "*/neurons/models/chialvo_map.py",
+  "*/neurons/models/clif.py",
+  "*/neurons/models/coba_lif.py",
+  "*/neurons/models/cochlear_hair_cell.py",
+  "*/neurons/models/compte_wm.py",
+  "*/neurons/models/connor_stevens.py",
+  "*/neurons/models/courage_nekorkin_map.py",
+  "*/neurons/models/dcn_neuron.py",
+  "*/neurons/models/de_schutter_purkinje.py",
+  "*/neurons/models/dendritic_nmda.py",
+  "*/neurons/models/direction_selective_rgc.py",
+  "*/neurons/models/dpi_neuron.py",
+  "*/neurons/models/durstewitz_dopamine.py",
+  "*/neurons/models/ermentrout_kopell_map_neuron.py",
+  "*/neurons/models/escape_rate.py",
+  "*/neurons/models/expif.py",
+  "*/neurons/models/fitzhugh_nagumo.py",
+  "*/neurons/models/fitzhugh_rinzel.py",
+  "*/neurons/models/gamma_motor_neuron.py",
+  "*/neurons/models/gamma_renewal.py",
+  "*/neurons/models/glif.py",
+  "*/neurons/models/golgi_cell.py",
+  "*/neurons/models/golomb_fs.py",
+  "*/neurons/models/granule_cell.py",
+  "*/neurons/models/gutkin_ermentrout.py",
+  "*/neurons/models/hay_l5.py",
+  "*/neurons/models/hill_tononi.py",
+  "*/neurons/models/hindmarsh_rose.py",
+  "*/neurons/models/hodgkin_huxley.py",
+  "*/neurons/models/ibarz_tanaka_map.py",
+  "*/neurons/models/izhikevich2007.py",
+  "*/neurons/models/jansen_rit.py",
+  "*/neurons/models/lapicque.py",
+  "*/neurons/models/larter_breakspear.py",
+  "*/neurons/models/lugaro_cell.py",
+  "*/neurons/models/marder_stg.py",
+  "*/neurons/models/martinotti_neuron.py",
+  "*/neurons/models/mat.py",
+  "*/neurons/models/mcculloch_pitts.py",
+  "*/neurons/models/mckean.py",
+  "*/neurons/models/medvedev_map.py",
+  "*/neurons/models/mihalas_niebur.py",
+  "*/neurons/models/morris_lecar.py",
+  "*/neurons/models/motor_unit.py",
+  "*/neurons/models/multicompartment_mcn.py",
+  "*/neurons/models/neurogrid.py",
+  "*/neurons/models/nlif.py",
+  "*/neurons/models/non_resetting_lif.py",
+  "*/neurons/models/perfect_integrator.py",
+  "*/neurons/models/pernarowski.py",
+  "*/neurons/models/pinsky_rinzel.py",
+  "*/neurons/models/pospischil.py",
+  "*/neurons/models/pv_fast_spiking_neuron.py",
+  "*/neurons/models/quadratic_if.py",
+  "*/neurons/models/rall_cable.py",
+  "*/neurons/models/renshaw_cell.py",
+  "*/neurons/models/rulkov_map.py",
+  "*/neurons/models/sc_chaotic_map_neuron.py",
+  "*/neurons/models/sc_clipped_logistic_bursting_map.py",
+  "*/neurons/models/sc_clipped_rational_recovery_map.py",
+  "*/neurons/models/sc_decoupled_adaptation_ion_mass.py",
+  "*/neurons/models/sc_four_state_glif.py",
+  "*/neurons/models/sc_non_resetting_adaptive_lif.py",
+  "*/neurons/models/sc_resetting_wilson_hr.py",
+  "*/neurons/models/sc_scaled_reset_adaptive_if.py",
+  "*/neurons/models/sc_sigma_delta_accumulator.py",
+  "*/neurons/models/sc_six_state_thalamocortical.py",
+  "*/neurons/models/sc_stochastic_rate_adaptation.py",
+  "*/neurons/models/sc_triangular_mckean.py",
+  "*/neurons/models/sc_upward_crossing_rulkov_map.py",
+  "*/neurons/models/sc_wb_nmda_magnesium_block.py",
+  "*/neurons/models/sfa.py",
+  "*/neurons/models/sherman_rinzel_keizer.py",
+  "*/neurons/models/siegert.py",
+  "*/neurons/models/sigma_delta.py",
+  "*/neurons/models/sigmoid_rate.py",
+  "*/neurons/models/spinnaker_lif.py",
+  "*/neurons/models/srm0.py",
+  "*/neurons/models/sst_neuron.py",
+  "*/neurons/models/stellate_cell.py",
+  "*/neurons/models/terman_wang.py",
+  "*/neurons/models/theta.py",
+  "*/neurons/models/threshold_linear_rate.py",
+  "*/neurons/models/unipolar_brush_cell.py",
+  "*/neurons/models/upper_motor_neuron.py",
+  "*/neurons/models/vip_neuron.py",
+  "*/neurons/models/wang_buzsaki.py",
+  "*/neurons/models/wendling.py",
+  "*/neurons/models/wilson_cowan.py",
+  "*/neurons/models/wilson_hr.py",
+  "*/neurons/models/wong_wang.py",
+  "*/neurons/models/yamada.py",
+  "*/network/mpi_runner.py",
+  "*/neurons/__main__.py",
+  "*/neurons/dsl_cli.py",
+  "*/quantum_cognition/__main__.py",
+  "*/experiments/*",
+  "*/quantum_cognition/fs_watcher.py",
+  "*/viz/plots.py",
+  "*/studio/*",
+  "*/federation/*"
+ ]
+}

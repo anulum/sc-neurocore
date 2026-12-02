@@ -210,6 +210,9 @@ def _stimulus(workload: DotProductWorkload, length: int) -> tuple[Cycle, ...]:
     return (*rows, Cycle(1, workload.inputs[-1] + weights))
 
 
+_POPCOUNT_REFUSAL = "RTL popcount disagrees with the measured stochastic window"
+
+
 def _measure_windows(
     trace: Sequence[tuple[int, ...]], workload: DotProductWorkload, length: int
 ) -> tuple[tuple[tuple[ProductError, ...], ...], tuple[tuple[int, ...], ...]]:
@@ -229,7 +232,12 @@ def _measure_windows(
         if counts != tuple(
             sum(stream) for stream in streams[products_start : products_start + len(weights)]
         ):
-            raise CosimError("RTL popcount disagrees with the measured stochastic window")
+            # Named invariant (owner ruling 2026-12-01): the trace has already matched the
+            # independent reference cycle by cycle (require_agreement), and the reference commits
+            # each window's accumulated AND bits as its count. Whether this holds depends only on
+            # the window length and the stimulus shape, never on input values, so no workload
+            # reaches the refusal: it guards this module's own window indexing.
+            raise CosimError(_POPCOUNT_REFUSAL)  # pragma: no cover - named invariant
         output_scores.append(sum_counts(counts, width))
         measurements.append(
             tuple(

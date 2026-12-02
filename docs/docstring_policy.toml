@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5390
+expected_file_count = 5391
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -7647,6 +7647,10 @@ rationale = "Run one Vivado batch job in scratch and return its exit diagnosis a
 [[file]]
 path = "tests/test_vivado_route_evidence.py"
 rationale = "Qualify the Zynq route evidence against real Vivado runs recorded on the build host."
+
+[[file]]
+path = "tests/test_coverage_exclusion_contract.py"
+rationale = "Pin the inline coverage pragmas and the exclude_lines list of the package source to the owner's inventory."
 
 [[file]]
 path = "tests/test_vivado_ci_contract.py"
