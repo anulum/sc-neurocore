@@ -572,6 +572,23 @@ classification error independently of numerical error. Hardware power
 measurement requires a board.
 See the [sweep command](cli.md#stochastic-design-space-sweep).
 
+With `SweepConfig.binary_baseline`, the native compiler emits a parallel
+integer dot product with registered operands, balanced addition and
+registered scores. Both designs take the supplied weights as runtime operands. The baseline multiplies
+unsigned raw Q8.8 words at full precision, adds into an accumulator wide
+enough for the entire fan-in and returns a score with 16 fractional bits
+on the second rising edge after reset. The two stages give the router
+an internal register-to-register path. Icarus checks the reference
+on every edge and the exact integer scores at each output.
+
+The baseline is an explicit reference design outside the stochastic
+Pareto front. The baseline routes only the registered score ports, whereas
+the stochastic sweep preserves observation ports for encoder and product
+error. The route records describe these two concrete implementations.
+Each VCD covers its own execution and reset duration. The estimates
+require a common on-board harness and instrument for a physical
+energy comparison.
+
 ## 4. Python API
 
 ### 4.1 Equation Compiler

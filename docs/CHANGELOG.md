@@ -364,6 +364,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Added
 
+- The stochastic sweep can emit and qualify a registered fixed-point RTL
+  baseline on the same workload, target and clock.
+
 - Stochastic sweeps can compare phase-spaced LFSR seeds and report the exact
   signed mean product error under each seed policy beside sampled intervals.
 

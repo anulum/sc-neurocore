@@ -16,6 +16,7 @@ from random import Random
 from statistics import fmean
 from typing import Any
 
+from sc_neurocore.safety_cert._fixed_point_sweep_baseline import observe_fixed_point_baseline
 from sc_neurocore.safety_cert._stochastic_classification import (
     accuracy_interval,
     check_accuracy,
@@ -261,6 +262,8 @@ def sweep_stochastic_dot_product(
         }
     if config.minimum_accuracy is None:
         del reported_config["minimum_accuracy"]
+    if not config.binary_baseline:
+        del reported_config["binary_baseline"]
     policies = config.seed_policies
     expectations = {
         policy: analytical_error_budget(workload.inputs, workload.weights, policy)
@@ -291,4 +294,9 @@ def sweep_stochastic_dot_product(
         "routing": "real out-of-context route for the first seed draw of each point",
         "points": points,
         "pareto_indices": _frontier(points),
+        **(
+            {"binary_baseline": observe_fixed_point_baseline(workload, config)}
+            if config.binary_baseline
+            else {}
+        ),
     }

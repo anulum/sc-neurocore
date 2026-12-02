@@ -14,6 +14,7 @@ import json
 import shutil
 from collections.abc import Callable
 from fractions import Fraction
+from hashlib import sha256
 from pathlib import Path
 
 import pytest
@@ -57,6 +58,8 @@ def test_compiled_dot_sweep_exports_an_empirical_budget_and_pareto_report(tmp_pa
     assert main(args) == (0 if installed else 2)
     data = json.loads(report.read_bytes())
     assert data["power"]["kind"] == "estimate"
+    assert "binary_baseline" not in data
+    assert "binary_baseline" not in data["config"]
     assert "classification" not in data
     assert "labels" not in data["workload"]
     assert "minimum_accuracy" not in data["config"]
@@ -412,3 +415,56 @@ def test_seed_phase_sweep_refuses_more_encoders_than_phases() -> None:
     workload = DotProductWorkload(((0,) * width,), ((0,) * width,))
     with pytest.raises(ValueError, match="at most 65535 encoders"):
         sweep_stochastic_dot_product(workload, SweepConfig((8,), seed_policies=("phase-spaced",)))
+
+
+@pytest.mark.parametrize(
+    ("inputs", "weights"),
+    [
+        ([[256], [0], [128]], [[256], [128]]),
+        ([[256, 256, 256], [255, 0, 1], [0, 128, 128]], [[256, 256, 256], [0, 256, 128]]),
+    ],
+)
+def test_binary_baseline_compiles_the_same_workload_with_exact_scores(
+    tmp_path: Path,
+    inputs: list[list[int]],
+    weights: list[list[int]],
+) -> None:
+    """Check endpoint multiplication and widened accumulation in registered FPGA RTL."""
+    require_simulator()
+    source, target = tmp_path / "input.json", tmp_path / "report.json"
+    source.write_text(json.dumps({"inputs": inputs, "weights": weights}), encoding="utf-8")
+    installed = bool(shutil.which("yosys") and shutil.which("nextpnr-ecp5"))
+    assert main(
+        [
+            "evidence-packet",
+            "sweep",
+            str(source),
+            "-o",
+            str(target),
+            "--lengths",
+            "16",
+            "--trials",
+            "2",
+            "--seed-policies",
+            "separate",
+            "--max-encoder-bias",
+            "1",
+            "--binary-baseline",
+        ]
+    ) == (0 if installed else 2)
+    report = json.loads(target.read_bytes())
+    fixed = report["binary_baseline"]
+    assert fixed["scores"] == [
+        [sum(x * w for x, w in zip(in_, row, strict=True)) for row in weights] for in_ in inputs
+    ]
+    assert fixed["score_bits"] == (65536 * len(weights[0])).bit_length()
+    assert fixed["score_fraction_bits"] == 16
+    assert fixed["post_reset_latency_cycles"] == 2
+    assert report["points"][0]["post_reset_latency_cycles"] == 32
+    assert fixed["power_kind"] == "estimate"
+    assert fixed["ir_sha256"] == sha256(fixed["ir"].encode()).hexdigest()
+    assert fixed["rtl_sha256"] == sha256(fixed["rtl"].encode()).hexdigest()
+    assert "sc.word mul" in fixed["ir"] and "sc.word delay" in fixed["ir"]
+    assert fixed["route"]["target"] == report["points"][0]["representative_route"]["target"]
+    assert fixed["verdict"] == ("pass" if installed else "undetermined")
+    assert fixed["route"]["verdict"] == fixed["verdict"]

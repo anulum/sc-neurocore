@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5385
+expected_file_count = 5386
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -21567,3 +21567,7 @@ rationale = "Document the labelled workload scoring and confidence-based accepta
 [[file]]
 path = "src/sc_neurocore/safety_cert/_stochastic_seed_model.py"
 rationale = "Document seed schedules and exact per-product recurrence expectations."
+
+[[file]]
+path = "src/sc_neurocore/safety_cert/_fixed_point_sweep_baseline.py"
+rationale = "Describe the native fixed-point baseline, reference checks and estimate scope."

@@ -361,6 +361,63 @@ def test_sweep_cli_reports_a_simulator_timeout_as_disagreement(
     assert not report.exists()
 
 
+def test_fixed_point_scores_must_equal_the_exact_dot_products() -> None:
+    """A sampled baseline score other than the exact integer dot product is refused."""
+    require_engine()
+    from sc_neurocore.safety_cert._fixed_point_sweep_baseline import _require_exact_scores
+    from sc_neurocore.safety_cert._stochastic_sweep_trial import DotProductWorkload
+    from sc_neurocore.safety_cert.dense_cosim import CosimError
+
+    workload = DotProductWorkload.from_json(_WORKLOAD)
+    _require_exact_scores(((128 * 192,),), workload)
+    with pytest.raises(CosimError, match="exact raw dot products"):
+        _require_exact_scores(((128 * 192 - 1,),), workload)
+
+
+def test_a_baseline_route_that_does_not_pass_sets_the_sweep_exit_status(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """An unmeetable clock or a missing router stops the sweep on the baseline's own verdict.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Owns the workload and the report.
+    capsys : pytest.CaptureFixture[str]
+        Captures the CLI's baseline diagnostic.
+    """
+    require_engine()
+    from tests.test_evidence_packet import require_simulator
+
+    require_simulator()
+    from sc_neurocore.cli import main
+
+    workload, report = tmp_path / "dot.json", tmp_path / "sweep.json"
+    workload.write_text(json.dumps(_WORKLOAD), encoding="utf-8")
+    status = main(
+        [
+            "evidence-packet",
+            "sweep",
+            str(workload),
+            "-o",
+            str(report),
+            "--lengths",
+            "1",
+            "--trials",
+            "2",
+            "--max-encoder-bias",
+            "1",
+            "--clock-mhz",
+            "5000",
+            "--binary-baseline",
+        ]
+    )
+    verdict = json.loads(report.read_bytes())["binary_baseline"]["verdict"]
+    assert verdict in {"violation", "undetermined"}
+    assert status == (1 if verdict == "violation" else 2)
+    assert f"Fixed-point baseline route: {verdict}" in capsys.readouterr().out
+
+
 def test_the_encoder_orbit_must_be_one_full_nonzero_period() -> None:
     """Only a single closed orbit through every nonzero state supports exact expectations."""
     require_engine()

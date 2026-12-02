@@ -116,6 +116,7 @@ class SweepConfig:
     Voltage and process size configure the dynamic-power model.
     The optional minimum accuracy uses the seed-mean interval on labelled workloads.
     The policy order controls design ordering and defaults to separate and shared seeds.
+    The optional binary baseline compiles the same raw operands as an integer dot product.
     """
 
     lengths: tuple[int, ...]
@@ -130,6 +131,7 @@ class SweepConfig:
     timeout_seconds: float = 180
     minimum_accuracy: float | None = None
     seed_policies: tuple[str, ...] = DEFAULT_SEED_POLICIES
+    binary_baseline: bool = False
 
     def __post_init__(self) -> None:
         """Refuse ambiguous sampling plans and invalid physical model parameters."""

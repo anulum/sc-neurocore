@@ -44,17 +44,23 @@ def classify_scores(scores: tuple[tuple[int, ...], ...], labels: tuple[int, ...]
     return Classification(scores, predictions, tied, correct / len(labels))
 
 
+def fixed_point_scores(
+    inputs: tuple[tuple[int, ...], ...], weights: tuple[tuple[int, ...], ...]
+) -> tuple[tuple[int, ...], ...]:
+    """Compute exact integer dot products before stochastic encoding."""
+    return tuple(
+        tuple(sum(x * w for x, w in zip(vector, row, strict=True)) for row in weights)
+        for vector in inputs
+    )
+
+
 def fixed_point_classification(
     inputs: tuple[tuple[int, ...], ...],
     weights: tuple[tuple[int, ...], ...],
     labels: tuple[int, ...],
 ) -> Classification:
-    """Evaluate exact integer dot products before stochastic encoding."""
-    scores = tuple(
-        tuple(sum(x * w for x, w in zip(vector, row, strict=True)) for row in weights)
-        for vector in inputs
-    )
-    return classify_scores(scores, labels)
+    """Evaluate class scores against labels before stochastic encoding."""
+    return classify_scores(fixed_point_scores(inputs, weights), labels)
 
 
 def accuracy_interval(trials: Sequence[Classification], confidence: float) -> dict[str, float]:

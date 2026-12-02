@@ -290,6 +290,12 @@ interval's lower bound reaches the floor. Its upper bound falling below
 the floor is a violation. An interval spanning the floor leaves the point
 undetermined. A larger trial count narrows the interval.
 
+Add `--binary-baseline` to compile, simulate and route the same workload
+as fixed-point hardware on the same target and clock. The report includes
+raw registered scores, the emitted IR and RTL, digests and the route and
+switching estimates. A requested baseline must pass routing for a zero exit.
+A definite baseline routing violation exits 1. An unresolved route exits 2.
+
 The JSON records trial seeds and source digests, correlated and marginal
 error contributions, exact model expectations and sampled seed-mean
 confidence intervals. It also records the route verdict for

@@ -44172,6 +44172,13 @@ dict
 
 ---
 
+## Module `safety_cert._fixed_point_sweep_baseline`
+
+### Function `observe_fixed_point_baseline(workload, config)`
+Qualify registered integer dot products through the native and Icarus flows.
+
+---
+
 ## Module `safety_cert._graph_cosim_model`
 
 ### Class `Cycle`
@@ -44258,8 +44265,11 @@ Integer output scores, selected classes, zero-based tie cases and accuracy.
 ### Function `classify_scores(scores, labels)`
 Select the lowest index among tied maximum scores and compare with labels.
 
+### Function `fixed_point_scores(inputs, weights)`
+Compute exact integer dot products before stochastic encoding.
+
 ### Function `fixed_point_classification(inputs, weights, labels)`
-Evaluate exact integer dot products before stochastic encoding.
+Evaluate class scores against labels before stochastic encoding.
 
 ### Function `accuracy_interval(trials, confidence)`
 Estimate accuracy over seed draws for the fixed labelled workload.
@@ -44311,6 +44321,7 @@ operand. Target, clock and tool timeout govern real representative routing.
 Voltage and process size configure the dynamic-power model.
 The optional minimum accuracy uses the seed-mean interval on labelled workloads.
 The policy order controls design ordering and defaults to separate and shared seeds.
+The optional binary baseline compiles the same raw operands as an integer dot product.
 
 - **__post_init__**()
   - Refuse ambiguous sampling plans and invalid physical model parameters.
