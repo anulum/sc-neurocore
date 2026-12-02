@@ -122,6 +122,7 @@ class SweepConfig:
     The optional minimum accuracy uses the seed-mean interval on labelled workloads.
     The policy order controls design ordering and defaults to separate and shared seeds.
     The optional binary baseline compiles the same raw operands as an integer dot product.
+    The measurement harness verifies a common serial trigger and score readout for both cores.
     """
 
     lengths: tuple[int, ...]
@@ -137,6 +138,7 @@ class SweepConfig:
     minimum_accuracy: float | None = None
     seed_policies: tuple[str, ...] = DEFAULT_SEED_POLICIES
     binary_baseline: bool = False
+    measurement_harness: bool = False
 
     def __post_init__(self) -> None:
         """Refuse ambiguous sampling plans and invalid physical model parameters."""
@@ -318,6 +320,8 @@ def _observe_trial(
                 "verified_rising_edges": len(rows),
             }
     terms, scores = _measure_windows(simulation.rtl, workload, length)
+    if routed is not None:
+        routed["score_interface"]["scores"] = scores
     dot_errors = tuple(
         tuple(
             fmean(term.signed_error for term in row[start : start + width])

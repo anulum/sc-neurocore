@@ -60,6 +60,7 @@ def test_compiled_dot_sweep_exports_an_empirical_budget_and_pareto_report(tmp_pa
     assert data["power"]["kind"] == "estimate"
     assert "binary_baseline" not in data
     assert "binary_baseline" not in data["config"]
+    assert "measurement_harness" not in data and "measurement_harness" not in data["config"]
     assert "classification" not in data
     assert "labels" not in data["workload"]
     assert "minimum_accuracy" not in data["config"]
@@ -513,3 +514,54 @@ def test_compact_stochastic_score_ports_fit_the_ice40_package(tmp_path: Path) ->
         assert route["io"] == {"port_bits": 24, "package": "SG48", "package_pins": 39}
         assert route["place_and_route"]["success"]
         assert point["verdict"] == "pass"
+
+
+def test_measurement_harness_serializes_same_operands_and_reports_trigger_edges(
+    tmp_path: Path,
+) -> None:
+    """Qualify both wrappers with Icarus and bind exact sources to the sweep report."""
+    require_simulator()
+    workload, output = tmp_path / "workload.json", tmp_path / "sweep.json"
+    workload.write_text(
+        '{"inputs":[[256,0],[0,256],[128,256]],"weights":[[256,0],[0,256]],"labels":[0,1,1]}',
+        encoding="utf-8",
+    )
+    installed = bool(shutil.which("yosys") and shutil.which("nextpnr-ecp5"))
+    assert main(
+        [
+            "evidence-packet",
+            "sweep",
+            str(workload),
+            "-o",
+            str(output),
+            "--lengths",
+            "8",
+            "--trials",
+            "2",
+            "--seed-policies",
+            "separate",
+            "--max-encoder-bias",
+            "1",
+            "--measurement-harness",
+        ]
+    ) == (0 if installed else 2)
+    result = json.loads(output.read_bytes())
+    binary = result["binary_baseline"]
+    (point,) = result["points"]
+    harness = result["measurement_harness"]
+    assert harness["evidence"] == "RTL co-simulation"
+    assert harness["operand_count"] == 6 and harness["operand_word_bits"] == 9
+    assert harness["result_count"] == 2 and harness["result_word_bits"] == 18
+    (stochastic,) = harness["stochastic"]
+    assert binary["scores"] == [[65536, 0], [0, 65536], [32768, 65536]]
+    assert (
+        stochastic["core_rtl_sha256"]
+        == point["representative_route"]["score_interface"]["rtl_sha256"]
+    )
+    assert harness["binary"]["core_rtl_sha256"] == binary["rtl_sha256"]
+    assert stochastic["busy_cycles"] == 17 and harness["binary"]["busy_cycles"] == 3
+    for variant in (harness["binary"], stochastic):
+        assert variant["verified_transactions"] == 3
+        assert "module sc_dot_measurement" in variant["rtl"]
+        assert sha256(variant["rtl"].encode()).hexdigest() == variant["rtl_sha256"]
+        assert "SCN_MEASUREMENT_COMPLETE 3" in variant["testbench"]

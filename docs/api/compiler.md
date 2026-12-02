@@ -595,6 +595,33 @@ Each VCD covers its own execution and reset duration. The estimates
 require a common on-board harness and instrument for a physical
 energy comparison.
 
+### Common instrument interface
+
+`SweepConfig.measurement_harness` includes standalone RTL and a replay
+testbench for each core in the comparison. Each wrapper uses a common
+clock, active-low reset and nine external signals. Keep the alternative
+designs in separate synthesis units because they share a top module name.
+
+- With `busy` low, present one `serial_in` bit per rising edge with
+  `load` asserted. Pack raw nine-bit operands with lane zero least
+  significant. Shift the whole frame most-significant bit first. The
+  operands are the inputs followed by the row-major weights.
+- Pulse `start` once the full frame has been loaded. Short frames do not
+  start. The wrapper holds the operands and ignores load, start and read
+  while busy.
+- High `busy` defines the measured execution window. It starts at accepted
+  start and falls when the score is captured, one edge after the core's
+  latency. `done` pulses on that capture edge. Read the result while idle,
+  sampling `serial_out` before each rising edge with `read` asserted.
+- Result words keep lane zero least significant and use the same width
+  for both cores. Binary scores retain 16 fractional bits. Stochastic
+  scores are raw counts zero-extended to the common width.
+
+The generated testbench checks the score words, edge count, incomplete
+frames and isolation of the load and read controls during computation.
+It runs on the exact emitted RTL. An instrument must separately establish
+board voltage, current, trigger alignment and measurement uncertainty.
+
 ## 4. Python API
 
 ### 4.1 Equation Compiler

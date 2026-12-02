@@ -301,6 +301,13 @@ and one minimum-width integer score per output. The report includes the
 representative score IR and RTL and digest. Every simulated score is checked
 against the full diagnostic circuit on the same rising edge.
 
+Add `--measurement-harness` to include the binary baseline and generate
+the same serial transaction interface for it and each representative
+stochastic core. The report contains standalone RTL and an executable
+Icarus testbench for each wrapper. The wrapper check confirms the exact
+serial score, the trigger window and the capture edge. The existing
+routing verdicts describe the score cores.
+
 The JSON records trial seeds and source digests, correlated and marginal
 error contributions, exact model expectations and sampled seed-mean
 confidence intervals. It also records the route verdict for

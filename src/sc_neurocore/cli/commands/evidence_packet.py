@@ -107,6 +107,11 @@ def add_evidence_packet_command(
         action="store_true",
         help="Compile and route an exact fixed-point baseline for the same workload",
     )
+    sweep.add_argument(
+        "--measurement-harness",
+        action="store_true",
+        help="Verify the same serial measurement interface around both FPGA score cores",
+    )
     sweep.set_defaults(handler=run_evidence_packet_sweep)
 
 
@@ -223,6 +228,7 @@ def run_evidence_packet_sweep(args: argparse.Namespace) -> int:
             timeout_seconds=args.timeout_seconds,
             minimum_accuracy=args.minimum_accuracy,
             binary_baseline=args.binary_baseline,
+            measurement_harness=args.measurement_harness,
             seed_policies=(
                 tuple(args.seed_policies)
                 if args.seed_policies is not None
@@ -239,7 +245,7 @@ def run_evidence_packet_sweep(args: argparse.Namespace) -> int:
         print(f"Error: {error}")
         return 2
     print(f"Stochastic sweep: {output} ({len(report['pareto_indices'])} Pareto points)")
-    if args.binary_baseline:
+    if args.binary_baseline or args.measurement_harness:
         verdict = report["binary_baseline"]["verdict"]
         if verdict != "pass":
             print(f"Fixed-point baseline route: {verdict}")

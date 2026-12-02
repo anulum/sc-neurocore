@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5388
+expected_file_count = 5390
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -21579,3 +21579,11 @@ rationale = "Describe typed graph generation and balanced score reduction."
 [[file]]
 path = "src/sc_neurocore/safety_cert/_stochastic_score_interface.py"
 rationale = "Describe the compact observed score interface and exact diagnostic projection."
+
+[[file]]
+path = "src/sc_neurocore/safety_cert/_dot_measurement_harness.py"
+rationale = "Describe the common serialized FPGA score and trigger interface."
+
+[[file]]
+path = "src/sc_neurocore/safety_cert/_dot_measurement_testbench.py"
+rationale = "Describe checks on the compiled measurement transaction protocol."

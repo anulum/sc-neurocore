@@ -44149,6 +44149,20 @@ tuple of LaneStatus
 
 ---
 
+## Module `safety_cert._dot_measurement_harness`
+
+### Function `qualify_measurement_harness(workload, binary, points, timeout_seconds)`
+Emit and verify the common serial interface for the binary and stochastic scores.
+
+---
+
+## Module `safety_cert._dot_measurement_testbench`
+
+### Function `measurement_testbench(cases, scores, input_width, output_width, busy_cycles)`
+Test reset, short-frame start, control isolation, edge count and score readout.
+
+---
+
 ## Module `safety_cert._dot_sweep_graph`
 
 ### Class `DotGraph`
@@ -44351,6 +44365,7 @@ Voltage and process size configure the dynamic-power model.
 The optional minimum accuracy uses the seed-mean interval on labelled workloads.
 The policy order controls design ordering and defaults to separate and shared seeds.
 The optional binary baseline compiles the same raw operands as an integer dot product.
+The measurement harness verifies a common serial trigger and score readout for both cores.
 
 - **__post_init__**()
   - Refuse ambiguous sampling plans and invalid physical model parameters.

@@ -16,6 +16,7 @@ from random import Random
 from statistics import fmean
 from typing import Any
 
+from sc_neurocore.safety_cert._dot_measurement_harness import qualify_measurement_harness
 from sc_neurocore.safety_cert._fixed_point_sweep_baseline import observe_fixed_point_baseline
 from sc_neurocore.safety_cert._stochastic_classification import (
     accuracy_interval,
@@ -264,6 +265,8 @@ def sweep_stochastic_dot_product(
         del reported_config["minimum_accuracy"]
     if not config.binary_baseline:
         del reported_config["binary_baseline"]
+    if not config.measurement_harness:
+        del reported_config["measurement_harness"]
     policies = config.seed_policies
     expectations = {
         policy: analytical_error_budget(workload.inputs, workload.weights, policy)
@@ -275,6 +278,14 @@ def sweep_stochastic_dot_product(
         for length in config.lengths
         for policy in policies
     ]
+    fixed_point = {}
+    harness = {}
+    if config.binary_baseline or config.measurement_harness:
+        fixed_point = observe_fixed_point_baseline(workload, config)
+        if config.measurement_harness:
+            harness = qualify_measurement_harness(
+                workload, fixed_point, points, config.timeout_seconds
+            )
     return {
         "schema": "sc-neurocore.stochastic-dot-sweep/v1",
         "workload": reported_workload,
@@ -294,9 +305,6 @@ def sweep_stochastic_dot_product(
         "routing": "real route of the compact score interface for the first seed draw of each point",
         "points": points,
         "pareto_indices": _frontier(points),
-        **(
-            {"binary_baseline": observe_fixed_point_baseline(workload, config)}
-            if config.binary_baseline
-            else {}
-        ),
+        **({"binary_baseline": fixed_point} if fixed_point else {}),
+        **({"measurement_harness": harness} if harness else {}),
     }

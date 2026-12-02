@@ -364,6 +364,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Added
 
+- Stochastic sweeps can qualify a common serial measurement interface and
+  trigger window for the fixed-point and stochastic score cores.
+
 - Stochastic sweeps route and estimate power on a compact score interface
   checked against every edge of the diagnostic simulation.
 
