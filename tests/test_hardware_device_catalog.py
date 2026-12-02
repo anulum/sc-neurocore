@@ -10,6 +10,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 from sc_neurocore.hardware import (
     DEVICE_CATALOG,
@@ -50,6 +52,16 @@ class TestDeviceCatalog:
         """An unknown device is rejected."""
         with pytest.raises((ValueError, KeyError)):
             get_device("nonexistent")
+
+    @pytest.mark.parametrize("value", [7, None], ids=["int", "none"])
+    def test_get_device_refuses_a_value_that_is_neither_family_nor_name(self, value: Any) -> None:
+        """A value that is neither a family member nor a name misses the catalogue and is refused.
+
+        An untyped caller can pass such a value; the name lookup applies to strings only, so the
+        catalogue lookup is what refuses it, with the value in the message.
+        """
+        with pytest.raises(ValueError, match=f"^Unknown device family: {value}$"):
+            get_device(value)
 
     def test_loihi_specs_match_datasheet(self) -> None:
         """The Loihi figures match its datasheet."""
