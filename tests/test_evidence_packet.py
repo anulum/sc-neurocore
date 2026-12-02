@@ -23,6 +23,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -39,7 +40,6 @@ from sc_neurocore.compiler.guarantee_summary import summarize_graph
 from sc_neurocore.hdl.resources import baseline_primitive_text
 from sc_neurocore.safety_cert.dense_cosim import (  # noqa: E402
     PRIMITIVES,
-    SimulatorUnavailableError,
     UnsupportedDesignError,
     cosimulate,
     parse_dense_design,
@@ -126,9 +126,9 @@ def dense_text(
 
 
 def require_simulator() -> None:
-    """Skip when Icarus Verilog is missing, without which no packet can be exported."""
+    """Fail without Icarus Verilog, which CI's test job installs; no packet exports without it."""
     if shutil.which("iverilog") is None or shutil.which("vvp") is None:
-        pytest.skip("Icarus Verilog (iverilog, vvp) is not installed; CI installs it")
+        pytest.fail("Icarus Verilog (iverilog, vvp) is required; CI's test job installs it")
 
 
 def read_json(path: Path) -> Any:
@@ -137,11 +137,44 @@ def read_json(path: Path) -> Any:
 
 
 def require_place_and_route() -> None:
-    """Skip without nextpnr-ice40, unless the resource-check CI job demands it."""
+    """Fail without nextpnr-ice40, which every leg of CI's test job installs."""
     if shutil.which("nextpnr-ice40") is None:
-        if os.environ.get("SC_NEUROCORE_REQUIRE_FPGA_TOOLS") == "1":
-            raise RuntimeError("SC_NEUROCORE_REQUIRE_FPGA_TOOLS=1 but nextpnr-ice40 is missing")
-        pytest.skip("nextpnr-ice40 is not installed; the CI test job installs it")
+        pytest.fail("nextpnr-ice40 is required; CI's test job installs it")
+
+
+def run_without_tools(tmp_path: Path, script: str) -> Any:
+    """Run a script in a real process with no tool on ``PATH`` and return the JSON it prints.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Passed to the script as its only argument; the empty ``PATH`` directory sits beside it.
+    script : str
+        Python source that prints one JSON value.
+
+    Returns
+    -------
+    Any
+        The printed value.
+    """
+    empty = tmp_path.parent / f"{tmp_path.name}-empty-path"
+    empty.mkdir(exist_ok=True)
+    environment = {
+        **os.environ,
+        "PATH": str(empty),
+        "PYTHONPATH": os.pathsep.join(entry for entry in sys.path if entry),
+    }
+    completed = subprocess.run(
+        [sys.executable, "-c", script, str(tmp_path)],
+        capture_output=True,
+        check=False,
+        cwd=ROOT,
+        env=environment,
+        text=True,
+        timeout=TOOL_TIMEOUT_S,
+    )
+    assert completed.returncode == 0, completed.stderr
+    return json.loads(completed.stdout.strip().splitlines()[-1])
 
 
 DESIGNS = {
@@ -513,17 +546,13 @@ def test_the_place_and_route_members_are_bound_by_the_manifest(
     assert main(["evidence-packet", "verify", str(copy)]) == 1
 
 
-def test_place_and_route_that_cannot_run_writes_no_report(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_place_and_route_that_cannot_run_writes_no_report(tmp_path: Path) -> None:
     """An unsupported target or missing tools leave an unavailable record and no file.
 
     Parameters
     ----------
     tmp_path : Path
-        Packet directories.
-    monkeypatch : pytest.MonkeyPatch
-        Empties ``PATH`` for the second case.
+        Packet directories; the missing-tool cases run in a process with no tool on ``PATH``.
     """
     graph = parse_ir(dense_text(*DESIGNS["2x2"]))
     other = place_and_route(graph, tmp_path / "gowin", "gowin", timeout_seconds=TOOL_TIMEOUT_S)
@@ -537,16 +566,30 @@ def test_place_and_route_that_cannot_run_writes_no_report(
             "['ecp5', 'ice40', 'zynq-ultrascale-plus:ZU3EG', 'zynq7:xc7z020clg400-1'], not 'gowin'"
         ),
     }
-    monkeypatch.setenv("PATH", str(tmp_path / "empty"))
-    missing = place_and_route(graph, tmp_path / "missing", timeout_seconds=TOOL_TIMEOUT_S)
+    missing, ecp5, zynq = run_without_tools(
+        tmp_path,
+        "import json, sys\n"
+        "from pathlib import Path\n"
+        "from sc_neurocore_engine.ir import parse_ir\n"
+        "from sc_neurocore.safety_cert.evidence_packet import place_and_route\n"
+        "from tests.test_evidence_packet import DESIGNS, TOOL_TIMEOUT_S, dense_text\n"
+        "root = Path(sys.argv[1])\n"
+        "graph = parse_ir(dense_text(*DESIGNS['2x2']))\n"
+        "print(json.dumps([\n"
+        "    place_and_route(graph, root / 'missing', timeout_seconds=TOOL_TIMEOUT_S),\n"
+        "    place_and_route(\n"
+        "        graph, root / 'missing-ecp5', 'ecp5', timeout_seconds=TOOL_TIMEOUT_S\n"
+        "    ),\n"
+        "    place_and_route(\n"
+        "        graph, root / 'missing-vivado', 'zynq7:xc7z020clg400-1',\n"
+        "        timeout_seconds=TOOL_TIMEOUT_S,\n"
+        "    ),\n"
+        "]))\n",
+    )
     assert missing["status"] == "unavailable"
     assert missing["reason"] == "not installed: yosys, nextpnr-ice40"
-    ecp5 = place_and_route(graph, tmp_path / "missing-ecp5", "ecp5", timeout_seconds=TOOL_TIMEOUT_S)
     assert ecp5["status"] == "unavailable"
     assert ecp5["reason"] == "not installed: yosys, nextpnr-ecp5"
-    zynq = place_and_route(
-        graph, tmp_path / "missing-vivado", "zynq7:xc7z020clg400-1", timeout_seconds=TOOL_TIMEOUT_S
-    )
     assert zynq["status"] == "unavailable" and zynq["synthesis"]["status"] == "unavailable"
     assert zynq["reason"] == "Vivado is not installed"
     assert not any(tmp_path.iterdir())
@@ -837,10 +880,10 @@ def test_the_checkout_is_found_only_from_a_source_tree(tmp_path: Path) -> None:
 
 
 def _require_formal(engine_solver: str) -> None:
-    """Skip when SymbiYosys, Yosys or the named solver is missing."""
+    """Fail when SymbiYosys, Yosys or the named solver is missing; CI's test job installs them."""
     missing = [n for n in ("sby", "yosys", engine_solver) if shutil.which(n) is None]
     if missing:
-        pytest.skip(f"not installed: {', '.join(missing)}; CI installs the formal toolchain")
+        pytest.fail(f"required: {', '.join(missing)}; CI installs the formal toolchain")
 
 
 def _dcls_target() -> FormalTarget:
@@ -950,19 +993,15 @@ def _primitive_repository(root: Path, source: str) -> FormalTarget:
     return FormalTarget("sc_lif_neuron", "hdl/formal/sc_lif_neuron.sby", "a test job")
 
 
-def test_a_proof_of_another_source_than_the_simulated_one_is_a_gap(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_proof_of_another_source_than_the_simulated_one_is_a_gap(tmp_path: Path) -> None:
     """A job that reads a source other than the simulated primitive proves nothing about it.
 
     Parameters
     ----------
     tmp_path : Path
-        Repositories and packet directory.
-    monkeypatch : pytest.MonkeyPatch
-        Empties ``PATH`` so that no job runs; the source comparison precedes the run.
+        Repositories and packet directory; the jobs run in a process with no tool on ``PATH``,
+        so no job runs and only the source comparison, which precedes the run, is recorded.
     """
-    monkeypatch.setenv("PATH", str(tmp_path / "empty"))
     cosim = {"verdict": "AGREE", "first_difference": None, "cycles": 9}
     synthesis = {"status": "completed", "reason": None, "target": "ice40"}
     gap = (
@@ -970,14 +1009,25 @@ def test_a_proof_of_another_source_than_the_simulated_one_is_a_gap(
         "reads hdl/sc_lif_neuron.v, which differs from the packaged sc_lif_neuron.v "
         "primitive the co-simulation used."
     )
-    other = _primitive_repository(tmp_path / "other", "module sc_lif_neuron; endmodule\n")
-    record = run_formal_job(tmp_path / "other", other, tmp_path)
-    assert record["proved_source_equals_simulated_primitive"] is False
-    assert gap in boundary_statement(cosim, [record], [], synthesis)["does_not_establish"]
-    same = _primitive_repository(tmp_path / "same", baseline_primitive_text("sc_lif_neuron.v"))
-    record = run_formal_job(tmp_path / "same", same, tmp_path)
-    assert record["proved_source_equals_simulated_primitive"] is True
-    assert gap not in boundary_statement(cosim, [record], [], synthesis)["does_not_establish"]
+    other, same = run_without_tools(
+        tmp_path,
+        "import json, sys\n"
+        "from pathlib import Path\n"
+        "from sc_neurocore.hdl.resources import baseline_primitive_text\n"
+        "from sc_neurocore.safety_cert.evidence_packet import run_formal_job\n"
+        "from tests.test_evidence_packet import _primitive_repository\n"
+        "root = Path(sys.argv[1])\n"
+        "other = _primitive_repository(root / 'other', 'module sc_lif_neuron; endmodule\\n')\n"
+        "same = _primitive_repository(root / 'same', baseline_primitive_text('sc_lif_neuron.v'))\n"
+        "print(json.dumps([\n"
+        "    run_formal_job(root / 'other', other, root),\n"
+        "    run_formal_job(root / 'same', same, root),\n"
+        "]))\n",
+    )
+    assert other["proved_source_equals_simulated_primitive"] is False
+    assert gap in boundary_statement(cosim, [other], [], synthesis)["does_not_establish"]
+    assert same["proved_source_equals_simulated_primitive"] is True
+    assert gap not in boundary_statement(cosim, [same], [], synthesis)["does_not_establish"]
 
 
 def test_a_job_that_overruns_its_limit_is_recorded_as_a_timeout(tmp_path: Path) -> None:
@@ -1006,17 +1056,14 @@ def _small_repository(root: Path, files: str) -> FormalTarget:
     return FormalTarget("small", "hdl/formal/small.sby", "a test job")
 
 
-def test_jobs_that_cannot_run_are_recorded_with_the_reason(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_jobs_that_cannot_run_are_recorded_with_the_reason(tmp_path: Path) -> None:
     """No checkout, absent sources or missing tools leave an unavailable record.
 
     Parameters
     ----------
     tmp_path : Path
-        Repositories and packet directory.
-    monkeypatch : pytest.MonkeyPatch
-        Sets ``PATH`` for the last case only.
+        Repositories and packet directory; the missing-tool case runs in a process with no
+        tool on ``PATH``.
     """
     target = FormalTarget("small", "hdl/formal/small.sby", "a test job")
     record = run_formal_job(None, target, tmp_path)
@@ -1024,9 +1071,16 @@ def test_jobs_that_cannot_run_are_recorded_with_the_reason(
     absent = _small_repository(tmp_path / "absent", "nowhere.v")
     record = run_formal_job(tmp_path / "absent", absent, tmp_path)
     assert record["status"] == "unavailable" and "sources are missing" in record["reason"]
-    good = _small_repository(tmp_path / "good", "../small.v")
-    monkeypatch.setenv("PATH", str(tmp_path / "empty"))
-    record = run_formal_job(tmp_path / "good", good, tmp_path)
+    record = run_without_tools(
+        tmp_path,
+        "import json, sys\n"
+        "from pathlib import Path\n"
+        "from sc_neurocore.safety_cert.evidence_packet import run_formal_job\n"
+        "from tests.test_evidence_packet import _small_repository\n"
+        "root = Path(sys.argv[1])\n"
+        "good = _small_repository(root / 'good', '../small.v')\n"
+        "print(json.dumps(run_formal_job(root / 'good', good, root)))\n",
+    )
     assert record == {
         "module": "small",
         "job": "hdl/formal/small.sby",
@@ -1082,20 +1136,16 @@ def test_the_solver_an_engine_line_needs(engine: str, binary: str | None) -> Non
     assert _solver_binary(engine) == binary
 
 
-def test_synthesis_outcomes_are_recorded_as_they_are(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_synthesis_outcomes_are_recorded_as_they_are(tmp_path: Path) -> None:
     """A completed, failed, refused or impossible synthesis each leaves its own record.
 
     Parameters
     ----------
     tmp_path : Path
-        Packet directories.
-    monkeypatch : pytest.MonkeyPatch
-        Sets ``PATH`` for the last case only.
+        Packet directories; the impossible case runs in a process with no tool on ``PATH``.
     """
     if shutil.which("yosys") is None:
-        pytest.skip("Yosys is not installed; CI installs it")
+        pytest.fail("Yosys is required; CI's test job installs it")
     good = synthesize(
         "module top(input wire a, input wire b, output wire y); assign y = a & b; endmodule\n",
         tmp_path / "good",
@@ -1109,21 +1159,26 @@ def test_synthesis_outcomes_are_recorded_as_they_are(
     large = synthesize("// " + "x" * (2 * 1024 * 1024) + "\n", tmp_path / "large")
     assert large["status"] == "failed" and "2 MiB" in large["reason"]
     assert not (tmp_path / "large").exists()
-    monkeypatch.setenv("PATH", str(tmp_path / "empty"))
-    missing = synthesize("module top; endmodule\n", tmp_path / "missing", "ecp5")
+    missing = run_without_tools(
+        tmp_path,
+        "import json, sys\n"
+        "from pathlib import Path\n"
+        "from sc_neurocore.safety_cert.evidence_packet import synthesize\n"
+        "root = Path(sys.argv[1])\n"
+        "print(json.dumps(synthesize('module top; endmodule\\n', root / 'missing', 'ecp5')))\n",
+    )
     assert missing["status"] == "unavailable" and missing["target"] == "ecp5"
     assert missing["reason"] == "yosys is not installed"
 
 
-def test_tool_versions_and_source_identity(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_tool_versions_and_source_identity(tmp_path: Path) -> None:
     """Versions come from the tools themselves; the commit only from a real checkout.
 
     Parameters
     ----------
     tmp_path : Path
-        A directory outside any checkout.
-    monkeypatch : pytest.MonkeyPatch
-        Sets ``PATH`` for the last cases only.
+        A directory outside any checkout; the last cases run in a process with no tool on
+        ``PATH``.
     """
     import sc_neurocore
 
@@ -1141,9 +1196,15 @@ def test_tool_versions_and_source_identity(tmp_path: Path, monkeypatch: pytest.M
         "reason": "not run from a source checkout",
     }
     assert source_identity(tmp_path)["reason"] == "not run from a Git checkout"
-    monkeypatch.setenv("PATH", str(tmp_path / "empty"))
-    assert source_identity(ROOT)["reason"] == "git is not installed"
-    assert not any(entry["available"] for entry in tool_versions()["tools"].values())
+    without = run_without_tools(
+        tmp_path,
+        "import json\n"
+        "from sc_neurocore.safety_cert.evidence_packet import source_identity, tool_versions\n"
+        "from tests.test_evidence_packet import ROOT\n"
+        "print(json.dumps([source_identity(ROOT), tool_versions()]))\n",
+    )
+    assert without[0]["reason"] == "git is not installed"
+    assert not any(entry["available"] for entry in without[1]["tools"].values())
 
 
 def _git(repository: Path, *arguments: str) -> str:
@@ -1180,7 +1241,7 @@ def test_the_source_identity_records_the_commit_and_a_dirty_tree(tmp_path: Path)
         Holds the test checkout.
     """
     if shutil.which("git") is None:
-        pytest.skip("git is not installed; CI installs it")
+        pytest.fail("git is required; CI's test job installs it")
     root = _checkout(tmp_path / "checkout")
     clean = source_identity(root)
     assert clean["checkout"] is True and clean["dirty"] is False
@@ -1201,7 +1262,7 @@ def test_a_packet_written_inside_the_checkout_does_not_mark_it_dirty(tmp_path: P
         Holds the test checkout and the packet inside it.
     """
     if shutil.which("git") is None:
-        pytest.skip("git is not installed; CI installs it")
+        pytest.fail("git is required; CI's test job installs it")
     require_simulator()
     root = _checkout(tmp_path / "checkout")
     out = root / "packet"
@@ -1244,18 +1305,17 @@ def test_the_cli_exports_and_verifies_a_packet(
 
 
 def test_the_cli_refuses_with_status_one(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """An unreadable file, an unsupported graph or a missing simulator exits with one.
 
     Parameters
     ----------
     tmp_path : Path
-        Graph files and packet directories.
+        Graph files and packet directories; the missing-simulator case runs in a process with
+        no tool on ``PATH``.
     capsys : pytest.CaptureFixture[str]
         Captured output.
-    monkeypatch : pytest.MonkeyPatch
-        Sets ``PATH`` for the last case only.
     """
     missing = tmp_path / "missing.sc"
     assert (
@@ -1295,24 +1355,26 @@ def test_the_cli_refuses_with_status_one(
     assert "sc.lif_step" in capsys.readouterr().out
     dense = tmp_path / "dense.sc"
     dense.write_text(dense_text(*DESIGNS["2x2"]), encoding="utf-8")
-    monkeypatch.setenv("PATH", str(tmp_path / "empty"))
-    assert (
-        main(
-            [
-                "evidence-packet",
-                "export",
-                str(dense),
-                "-o",
-                str(tmp_path / "c"),
-                "--pnr-timeout-seconds",
-                "900",
-            ]
-        )
-        == 1
+    without = run_without_tools(
+        tmp_path,
+        "import contextlib, io, json, sys\n"
+        "from pathlib import Path\n"
+        "from sc_neurocore.cli import main\n"
+        "from sc_neurocore.safety_cert.dense_cosim import SimulatorUnavailableError\n"
+        "from sc_neurocore.safety_cert.evidence_packet import export_evidence_packet\n"
+        "root = Path(sys.argv[1])\n"
+        "output = io.StringIO()\n"
+        "arguments = ['evidence-packet', 'export', str(root / 'dense.sc'), '-o', str(root / 'c')]\n"
+        "with contextlib.redirect_stdout(output):\n"
+        "    status = main([*arguments, '--pnr-timeout-seconds', '900'])\n"
+        "try:\n"
+        "    text = (root / 'dense.sc').read_text(encoding='utf-8')\n"
+        "    export_evidence_packet(text, root / 'd', pnr_timeout_s=900.0)\n"
+        "    raised = None\n"
+        "except SimulatorUnavailableError as error:\n"
+        "    raised = type(error).__name__\n"
+        "print(json.dumps({'status': status, 'output': output.getvalue(), 'raised': raised}))\n",
     )
-    assert "Icarus Verilog" in capsys.readouterr().out
-    assert not any((tmp_path / name).exists() for name in ("a", "b", "c"))
-    with pytest.raises(SimulatorUnavailableError):
-        export_evidence_packet(
-            dense.read_text(encoding="utf-8"), tmp_path / "d", pnr_timeout_s=TOOL_TIMEOUT_S
-        )
+    assert without["status"] == 1 and "Icarus Verilog" in without["output"]
+    assert without["raised"] == "SimulatorUnavailableError"
+    assert not any((tmp_path / name).exists() for name in ("a", "b", "c", "d"))
