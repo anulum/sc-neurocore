@@ -193,7 +193,7 @@ def _point(
 
 
 def _frontier(points: Sequence[dict[str, Any]]) -> list[int]:
-    """Return indices of feasible points undominated in error, cycles and modeled energy."""
+    """Return indices of feasible points undominated in error, cycles and modelled energy."""
     objectives = {
         index: (
             point["absolute_dot_error"]["upper"],

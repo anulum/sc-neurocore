@@ -509,7 +509,7 @@ when that file is not the current derivation.
 ## Stochastic dot-product design space
 
 `sc_neurocore.safety_cert.stochastic_sweep.sweep_stochastic_dot_product`
-measures a normalized unipolar dot product
+measures a normalised unipolar dot product
 implemented as native SC-IR encoders, ANDs and temporal popcounts. It keeps
 the operands fixed over a window and resets between workload vectors. Each
 reported output uses the second committed popcount, which contains exactly

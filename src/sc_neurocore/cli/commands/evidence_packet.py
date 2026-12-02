@@ -98,7 +98,7 @@ def add_evidence_packet_command(
         "--minimum-accuracy", type=float, help="Minimum seed-mean accuracy for labelled inputs"
     )
     sweep.add_argument("--target", default="ecp5", help="FPGA resource-check target")
-    sweep.add_argument("--clock-mhz", type=int, default=12, help="Routing and modeled power clock")
+    sweep.add_argument("--clock-mhz", type=int, default=12, help="Routing and modelled power clock")
     sweep.add_argument("--voltage", type=float, default=1.1, help="Power model supply voltage")
     sweep.add_argument("--process-nm", type=int, default=40, help="Power model process size")
     sweep.add_argument("--timeout-seconds", type=float, default=180, help="Limit for each tool run")
