@@ -56,7 +56,7 @@ def expected_failure(
 def match_termination(
     output: str, exit_status: int, expected: ExpectedFailure | None
 ) -> dict[str, object] | None:
-    """Check the real Icarus exit and normalized diagnostic at the marked phase."""
+    """Check the real Icarus exit and normalised diagnostic at the marked phase."""
     position: tuple[int, str] | None = None
     observed: tuple[int, str] | None = None
     kinds: set[str] = set()
@@ -67,7 +67,7 @@ def match_termination(
         elif line.startswith("FATAL:"):
             diagnostic = _FATAL.fullmatch(line)
             if diagnostic is None or position is None:
-                raise CosimError("unrecognized or unmarked graph simulation fatal")
+                raise CosimError("unrecognised or unmarked graph simulation fatal")
             if observed is not None and observed != position:
                 raise CosimError("graph simulation continued after a runtime fatal")
             observed = position

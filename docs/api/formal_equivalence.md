@@ -122,7 +122,7 @@ zero divisor and the selected rounding rule. The register reference captures
 over enable. Outputs are compared over the requested bounded sequence.
 
 For graphs with `sc.check`, the formal reader defines `SYNTHESIS` on the
-recorded DUT source. The miter proves the declared synthesized data outputs.
+recorded DUT source. The miter proves the declared synthesised data outputs.
 The packet compares the simulation effects separately at the first failing
 phase of the recorded stimulus. An effect-only graph reports the bounded
 data proof as unavailable.

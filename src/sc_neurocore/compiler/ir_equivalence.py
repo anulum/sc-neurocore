@@ -179,7 +179,7 @@ def check_graph_equivalence(
             "UNAVAILABLE",
             source_digest,
             reference_digest,
-            reason="the simulation checks have no synthesized data output to compare",
+            reason="the simulation checks have no synthesised data output to compare",
             engine="none",
             runtime_checks=runtime_checks,
         )

@@ -362,7 +362,7 @@ def boundary_statement(
         )
     missing: list[str] = []
     if graph_proof is not None and graph_proof["verdict"] == "PASS":
-        proof_scope = " for synthesized outputs" if checks else ""
+        proof_scope = " for synthesised outputs" if checks else ""
         establishes.append(
             f"The exact simulated top level passed bounded equivalence{proof_scope} at "
             f"depth {graph_proof['depth']} with {graph_proof['reset_cycles']} reset frames."

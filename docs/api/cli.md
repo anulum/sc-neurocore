@@ -216,7 +216,7 @@ An explicit proof depth for such a graph makes export fail.
 When a graph contains `sc.check`, the packet records its Boolean conditions
 and enable signals. If the reference predicts a failure, Icarus must stop
 with the matching category and phase. The traces contain the completed
-cycles preceding that exit. Bounded proof covers synthesized outputs when
+cycles preceding that exit. Bounded proof covers synthesised outputs when
 present. A packet for a graph with effects only records the simulation result
 and an unavailable graph proof.
 A formal job, synthesis or place and route whose tools are

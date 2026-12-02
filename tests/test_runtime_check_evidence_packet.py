@@ -111,7 +111,7 @@ def test_check_packet_matches_the_actual_termination(
     assert proof["simulation_runtime_checks"] == checks["declared"]
     if source in {_EFFECT_ONLY, _EFFECT_ONLY_PASS}:
         assert proof["verdict"] == "UNAVAILABLE"
-        assert "no synthesized data output" in proof["reason"]
+        assert "no synthesised data output" in proof["reason"]
     else:
         assert proof["verdict"] == ("PASS" if formal_tools_available("yices") else "UNAVAILABLE")
     if phase is None:
@@ -155,7 +155,7 @@ def test_check_packet_matches_the_actual_termination(
         ),
         (_BEFORE_EDGE, "SCIR overflow", "SCIR arithmetic domain", "runtime failure differs"),
         (_AFTER_EDGE, "if (1'b1 && !v2)", "if (1'b1 && v2)", "runtime failure differs"),
-        (_BEFORE_EDGE, "SCIR overflow", "unknown exception", "unrecognized or unmarked"),
+        (_BEFORE_EDGE, "SCIR overflow", "unknown exception", "unrecognised or unmarked"),
         (
             _PASS,
             "if (enabled && !c2)",
@@ -221,7 +221,7 @@ def test_compile_ir_guarantee_names_the_synthesized_scope(tmp_path: Path) -> Non
     status = main(["compile-ir", str(source), "-o", str(output), "--equivalence-depth", "4"])
     assert status == (0 if formal_tools_available("yices") else 1)
     (report,) = output.glob("*.guarantees.txt")
-    assert "The bounded proof covers synthesized output words." in report.read_text(
+    assert "The bounded proof covers synthesised output words." in report.read_text(
         encoding="utf-8"
     )
 

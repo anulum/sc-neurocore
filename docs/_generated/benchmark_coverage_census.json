@@ -2480,7 +2480,10 @@
       "changed": [
         "src/sc_neurocore/compiler/_ir_equivalence_models.py",
         "src/sc_neurocore/compiler/_ir_equivalence_reference.py",
-        "src/sc_neurocore/compiler/fixed_point_quantization.py"
+        "src/sc_neurocore/compiler/equivalence_check.py",
+        "src/sc_neurocore/compiler/fixed_point_quantization.py",
+        "src/sc_neurocore/compiler/guarantee_summary.py",
+        "src/sc_neurocore/compiler/ir_equivalence.py"
       ],
       "currency": "outdated",
       "name": "bench_function_call_domains.json"
@@ -3048,7 +3051,10 @@
       "changed": [
         "src/sc_neurocore/compiler/_ir_equivalence_models.py",
         "src/sc_neurocore/compiler/_ir_equivalence_reference.py",
-        "src/sc_neurocore/compiler/fixed_point_quantization.py"
+        "src/sc_neurocore/compiler/equivalence_check.py",
+        "src/sc_neurocore/compiler/fixed_point_quantization.py",
+        "src/sc_neurocore/compiler/guarantee_summary.py",
+        "src/sc_neurocore/compiler/ir_equivalence.py"
       ],
       "currency": "outdated",
       "name": "local_python_2026-11-20_fpga_call_domain_equation_ir.json"
@@ -3057,7 +3063,10 @@
       "changed": [
         "src/sc_neurocore/compiler/_ir_equivalence_models.py",
         "src/sc_neurocore/compiler/_ir_equivalence_reference.py",
-        "src/sc_neurocore/compiler/fixed_point_quantization.py"
+        "src/sc_neurocore/compiler/equivalence_check.py",
+        "src/sc_neurocore/compiler/fixed_point_quantization.py",
+        "src/sc_neurocore/compiler/guarantee_summary.py",
+        "src/sc_neurocore/compiler/ir_equivalence.py"
       ],
       "currency": "outdated",
       "name": "local_python_2026-11-20_fpga_equation_ir.json"

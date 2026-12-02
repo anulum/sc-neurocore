@@ -10446,7 +10446,7 @@ flatten : bool, default False
 abc_bmc : bool, default False
     Use the Yosys ABC bounded checker for a BMC proof.
 synthesis_dut : bool, default False
-    Define SYNTHESIS while reading the DUT to compare its synthesized interface.
+    Define SYNTHESIS while reading the DUT to compare its synthesised interface.
 
 Returns
 -------
@@ -44282,7 +44282,7 @@ Checks that can terminate the first failing phase of a stimulus.
 Identify independently false predicates with a live enable.
 
 ### Function `match_termination(output, exit_status, expected)`
-Check the real Icarus exit and normalized diagnostic at the marked phase.
+Check the real Icarus exit and normalised diagnostic at the marked phase.
 
 ---
 

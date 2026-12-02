@@ -402,7 +402,7 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 - Record `sc.check` runtime effects in graph evidence packets. Match the
   actual Icarus exit, failure categories and cycle phase to the independent
-  reference and check synthesized data outputs within the formal bound.
+  reference and check synthesised data outputs within the formal bound.
 
 - Extend compiler evidence packets to typed `sc.word` operations and explicit
   register transactions. Verify signed arithmetic, word widths, reset, hold

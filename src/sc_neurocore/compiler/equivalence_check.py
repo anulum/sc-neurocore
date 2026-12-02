@@ -229,7 +229,7 @@ def prove_equivalence(
     abc_bmc : bool, default False
         Use the Yosys ABC bounded checker for a BMC proof.
     synthesis_dut : bool, default False
-        Define SYNTHESIS while reading the DUT to compare its synthesized interface.
+        Define SYNTHESIS while reading the DUT to compare its synthesised interface.
 
     Returns
     -------
