@@ -271,7 +271,7 @@ population count selects the signed current obtained by interpolation
 with division towards zero, even when the endpoints are reversed.
 The lookup is evaluated during HDL elaboration.
 
-At 12 MHz on the iCE40UP5K-SG48, the report also recognizes exact measured
+At 12 MHz on the iCE40UP5K-SG48, the report also recognises exact measured
 Dense, LIF and synapse graphs outside the original forms. The graph identity
 includes the graph name, its port names, wiring, types, constants and
 parameters. Valid source provenance annotations do not change that identity.
@@ -294,7 +294,7 @@ coverage of the original recorded designs. The exact-graph estimates at
 12 MHz are recorded in `engine/src/ir/ice40_qualified.tsv`, with the frozen
 model and independent score digests in its header. The expanded study
 covered 872 graph configurations and three placement seeds per configuration.
-The estimates characterize the registered measurement harness. Package I/O
+The estimates characterise the registered measurement harness. Package I/O
 limits and final circuit timing are checked by resource feedback on the
 actual emitted design.
 

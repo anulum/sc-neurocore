@@ -345,7 +345,7 @@ def _qualified_lif(*, port: str = "current", provenance: bool = False) -> ScGrap
 
 
 def test_exact_measured_graph_uses_the_bound_only_at_the_reference_clock() -> None:
-    """Use the qualified table without normalizing physical port names."""
+    """Use the qualified table without normalising physical port names."""
     plain = _qualified_lif()
     annotated = _qualified_lif(provenance=True)
     rtl, report = plain.emit_sv_with_report("ice40:UP5K", 12)
