@@ -26,15 +26,16 @@ _INTEGER = re.compile(r"([iu])(\d+)")
 _WORD = re.compile(r"(?:[iu]64\()?(-?\d+)\)?")
 _STREAM = re.compile(r"bitstream<(\d+)>")
 
-STRUCTURAL_OPERATIONS = frozenset({"sc.input", "sc.output", "sc.constant"})
 MODEL_OPERATIONS = frozenset({"sc.encode", "sc.lif_step", "sc.dcls_layer"})
 CONSTANT_KERNELS = frozenset({"graph_forward", "kuramoto_step", "softmax_attention"})
 BITWISE_OPERATIONS = frozenset({"and", "xor"})
 COUNT_OPERATIONS = frozenset({"popcount", "decode"})
 BIT_OBSERVATION_OPERATIONS = BITWISE_OPERATIONS | COUNT_OPERATIONS
 ARITHMETIC_OPERATIONS = frozenset({"scale", "offset", "reduce", "div_const"})
+# The keywords _produce builds; sc.state and sc.word have their own builders. Inputs,
+# outputs, stores and checks are records, so an output written as an assignment is refused.
 _REFERENCE_OPERATIONS = (
-    STRUCTURAL_OPERATIONS
+    {"sc.constant"}
     | MODEL_OPERATIONS
     | {"sc.dense_forward"}
     | {

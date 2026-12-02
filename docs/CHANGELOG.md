@@ -1279,6 +1279,12 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- The independent IR equivalence reference refuses, by name, an output
+  record written as a value assignment. Such a record used to reach a
+  value builder with no output case and fail with an uncaught `KeyError`
+  or an unrelated unpacking error. Of the structural keywords, only
+  `sc.constant` now builds a value.
+
 - The engine-requirement gate's pinned inventory of binding tests guarded
   by `require_engine()` again equals the set derived from the tree. The
   two GIL batch tests, `tests/test_native/test_gil_batch_concurrency.py`

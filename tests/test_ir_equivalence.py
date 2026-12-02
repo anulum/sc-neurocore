@@ -339,6 +339,18 @@ def test_invalid_emitted_design_never_gets_a_proof(proof_tools: None) -> None:
             '  %9 = sc.graph "first"\n  sc.output "first" %2',
             "sc.graph has no independent IR equivalence reference",
         ),
+        (
+            _DUAL_ENCODER,
+            '  sc.output "first" %2',
+            '  %9 = sc.output "first" %2 : i8\n  sc.output "first" %2',
+            "sc.output has no independent IR equivalence reference",
+        ),
+        (
+            _DUAL_ENCODER,
+            '  sc.output "first" %2',
+            '  %9 = sc.output "first" %2\n  sc.output "first" %2',
+            "sc.output has no independent IR equivalence reference",
+        ),
         (_DUAL_ENCODER, '"first_dut"', '"rst_n"', "needs distinct port names"),
     ),
 )
