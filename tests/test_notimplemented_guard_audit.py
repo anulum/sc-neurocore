@@ -164,6 +164,11 @@ _APPROVED_NOTIMPLEMENTED_GUARDS = {
         "num_modulators > 0",
     ),
     _RaiseSite(
+        "src/sc_neurocore/compiler/intelligence/pqc_protection.py",
+        "protect_ip_pqc",
+        "<dynamic>",
+    ),
+    _RaiseSite(
         "src/sc_neurocore/compiler/_verilog_registered_module.py",
         "compile_to_verilog",
         "substeps > 1 is only supported for edge-crossing",
