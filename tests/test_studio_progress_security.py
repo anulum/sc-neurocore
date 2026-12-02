@@ -703,7 +703,7 @@ def test_ws_valid_heatmap_and_model_name_alias_succeed() -> None:
 
 
 def test_ws_characterize_sensitivity_cancel_and_backpressure_branches() -> None:
-    """Characterize sensitivity loop exits cleanly on cancellation and full-queue backpressure."""
+    """Characterise sensitivity loop exits cleanly on cancellation and full-queue backpressure."""
     calls = 0
 
     def counting_sim(**kw: Any) -> dict[str, Any]:
@@ -743,7 +743,7 @@ def test_ws_characterize_sensitivity_cancel_and_backpressure_branches() -> None:
 
 
 def test_ws_non_dict_config_and_validation_errors_rejected() -> None:
-    """Non-dict configs and Pydantic validation errors fail closed with 1008 on characterize and heatmap."""
+    """Non-dict configs and Pydantic validation errors fail closed with 1008 on characterise and heatmap."""
     _, client = _make_app_and_client()
     for payload in [
         {"op": "characterize", "config": ["not-a-dict"]},
