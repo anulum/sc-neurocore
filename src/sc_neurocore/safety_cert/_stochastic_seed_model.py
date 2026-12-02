@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Seed schedules and exact stochastic product expectations
 
-"""Schedule native encoder seeds and count the exact idealized phase population."""
+"""Schedule native encoder seeds and count the exact idealised phase population."""
 
 from __future__ import annotations
 
@@ -58,7 +58,7 @@ def _encoder_cycle() -> tuple[int, ...]:
 
 
 def phase_stride(encoder_count: int) -> int:
-    """Return the phase separation between neighboring declared encoders."""
+    """Return the phase separation between neighbouring declared encoders."""
     stride = ENCODER_PERIOD // encoder_count
     if stride == 0:
         raise ValueError("phase-spaced policy requires at most 65535 encoders")
@@ -87,7 +87,7 @@ def _active_states(word: int) -> int:
 
 
 def _rational(value: Fraction) -> dict[str, int]:
-    """Serialize the exact signed ratio without narrowing it to binary floating point."""
+    """Serialise the exact signed ratio without narrowing it to binary floating point."""
     return {"numerator": value.numerator, "denominator": value.denominator}
 
 

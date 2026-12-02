@@ -44325,7 +44325,7 @@ Require the emitted compact outputs to equal the diagnostic projection on every 
 ## Module `safety_cert._stochastic_seed_model`
 
 ### Function `phase_stride(encoder_count)`
-Return the phase separation between neighboring declared encoders.
+Return the phase separation between neighbouring declared encoders.
 
 ### Function `sample_seeds(rng, input_width, output_count, policy)`
 Draw independent base seeds and apply the declared coupling within each draw.

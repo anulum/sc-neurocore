@@ -528,7 +528,7 @@ guarantee report associates each stochastic AND with this empirical budget
 and retains the original formal scope.
 
 The optional `phase-spaced` policy draws one uniformly selected phase on the
-16-bit encoder orbit. Consecutive input and weight encoders are initialized
+16-bit encoder orbit. Consecutive input and weight encoders are initialised
 at intervals of the integer quotient of 65,535 and the encoder count.
 A fixed offset links each input encoder to its matching weight encoder.
 Separate seeding draws the encoder states independently. Shared seeding
