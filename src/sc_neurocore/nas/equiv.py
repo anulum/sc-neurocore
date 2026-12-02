@@ -12,35 +12,59 @@ Uses SymbiYosys (sby) for bounded model checking. The miter circuit
 drives both the DUT and a reference Verilog model with symbolic inputs.
 If outputs match for ALL input sequences up to depth N, equivalence is proved.
 
-Pre-built proofs live in hdl/equiv/. This module generates new proofs
-for arbitrary neuron configurations and optionally runs them.
+A pre-built proof lives in hdl/equiv/. This module generates proofs for
+arbitrary neuron configurations and, on request, runs them in a temporary
+directory, so a run writes nothing into the source tree.
 """
 
 from __future__ import annotations
 
-import subprocess
+import re
+import shutil
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
 HDL_DIR = Path(__file__).resolve().parent.parent.parent.parent / "hdl"
 EQUIV_DIR = HDL_DIR / "equiv"
+ENGINE = "smtbmc z3"
+EQUIV_STATUSES = ("PROVED", "REFUTED", "NOT_RUN", "TOOL_MISSING", "TIMEOUT", "ERROR")
+_VERDICT_STATUS = {"PASS": "PROVED", "FAIL": "REFUTED", "TIMEOUT": "TIMEOUT"}
+_IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+# SymbiYosys enforces ``timeout_s`` itself and stops its solvers; the process limit
+# only catches a run that outlives its own timeout.
+_PROCESS_MARGIN_S = 60.0
 
 
 @dataclass
 class EquivResult:
-    """Result of a formal equivalence check."""
+    """Result of a formal equivalence check.
+
+    ``status`` is one of :data:`EQUIV_STATUSES`: ``"PROVED"`` (no mismatch up to
+    ``depth`` cycles), ``"REFUTED"`` (a counterexample), ``"NOT_RUN"``,
+    ``"TOOL_MISSING"``, ``"TIMEOUT"`` or ``"ERROR"``. ``passed`` is true exactly
+    when the status is ``"PROVED"``.
+    """
 
     module: str
     passed: bool
     depth: int
     engine: str
     log: str
+    status: str
+
+    def __post_init__(self) -> None:
+        """Refuse an unknown status or a ``passed`` flag that contradicts it."""
+        if self.status not in EQUIV_STATUSES:
+            raise ValueError(f"unknown equivalence status: {self.status!r}")
+        if self.passed != (self.status == "PROVED"):
+            raise ValueError("passed must be True exactly when the status is PROVED")
 
     def summary(self) -> str:
         """Return a one-line verdict for the equivalence proof result."""
-        status = "PROVED" if self.passed else "FAILED"
         return (
-            f"Equivalence [{self.module}]: {status} (BMC depth={self.depth}, engine={self.engine})"
+            f"Equivalence [{self.module}]: {self.status} "
+            f"(BMC depth={self.depth}, engine={self.engine})"
         )
 
 
@@ -54,15 +78,16 @@ def generate_miter(
     """Generate a Verilog miter circuit for two modules.
 
     Both modules must have identical port signatures:
-    clk, rst_n, leak_k, gain_k, I_t, noise_in -> spike_out, v_out
+    clk, rst_n, leak_k, gain_k, I_t, noise_in -> spike_out, v_out.
+    The clock is the miter's only port. A behavioural clock generator
+    (``always #5 clk = ~clk``) cannot be read by a formal flow.
     """
     return f"""\
 `timescale 1ns / 1ps
-module {top_name};
+module {top_name} (input wire clk);
     parameter integer DATA_WIDTH = {data_width};
     parameter integer FRACTION = {fraction};
 
-    reg clk = 0;
     reg rst_n;
     (* anyseq *) reg signed [DATA_WIDTH-1:0] leak_k;
     (* anyseq *) reg signed [DATA_WIDTH-1:0] gain_k;
@@ -89,8 +114,6 @@ module {top_name};
         .I_t(I_t), .noise_in(noise_in), .spike_out(spike_ref), .v_out(v_ref)
     );
 
-    always #5 clk = ~clk;
-
     reg [3:0] cyc = 0;
     initial rst_n = 0;
     always @(posedge clk) begin
@@ -113,10 +136,17 @@ def generate_sby(
     verilog_files: list[str],
     depth: int = 30,
     engine: str = "smtbmc z3",
+    timeout_s: int | None = None,
 ) -> str:
-    """Generate a SymbiYosys .sby proof script."""
+    """Generate a SymbiYosys .sby proof script.
+
+    The files are read by name from the task directory. With ``timeout_s``,
+    SymbiYosys stops the task, and its solvers, after that many seconds and
+    reports ``TIMEOUT``.
+    """
     files_block = "\n".join(verilog_files)
-    reads = "\n".join(f"read -formal {f}" for f in verilog_files)
+    reads = "\n".join(f"read -formal {Path(f).name}" for f in verilog_files)
+    limit = "" if timeout_s is None else f"timeout {timeout_s}\n"
     return f"""\
 [tasks]
 bmc
@@ -124,7 +154,7 @@ bmc
 [options]
 bmc: mode bmc
 bmc: depth {depth}
-
+{limit}
 [engines]
 {engine}
 
@@ -137,81 +167,111 @@ prep -top {top_name}
 """
 
 
+def _result(module: str, depth: int, status: str, log: str) -> EquivResult:
+    """Build a result whose ``passed`` flag follows its status."""
+    return EquivResult(
+        module=module,
+        passed=status == "PROVED",
+        depth=depth,
+        engine=ENGINE,
+        log=log,
+        status=status,
+    )
+
+
 def check_equivalence(
     dut_verilog: str = "sc_lif_neuron",
     ref_verilog: str = "sc_lif_reference",
     depth: int = 30,
     run: bool = False,
+    *,
+    data_width: int = 16,
+    fraction: int = 8,
+    timeout_s: int = 300,
+    dut_dir: Path | None = None,
+    ref_dir: Path | None = None,
 ) -> EquivResult:
     """Check formal equivalence between DUT and reference.
+
+    With ``run=True`` the DUT source (``dut_dir``/``<dut_verilog>.v``, default
+    ``hdl/``) and the reference source (``ref_dir``/``<ref_verilog>.v``, default
+    ``hdl/equiv/``) are copied into a temporary directory with a generated miter
+    and ``.sby`` script, and SymbiYosys runs there: nothing is written into
+    ``hdl/`` or ``hdl/equiv/``. ``data_width``, ``fraction``, ``timeout_s``,
+    ``dut_dir`` and ``ref_dir`` are keyword-only.
 
     Parameters
     ----------
     dut_verilog : str
-        DUT module name (must exist in hdl/).
+        DUT module name; a Verilog identifier.
     ref_verilog : str
-        Reference module name (must exist in hdl/equiv/).
+        Reference module name; a Verilog identifier different from the DUT's.
     depth : int
-        BMC depth (number of clock cycles to check).
+        BMC depth (number of clock cycles to check); at least 1.
     run : bool
-        If True, actually run SymbiYosys. Requires sby + z3 installed.
-        If False, generate proof files and return without running.
+        If True, run SymbiYosys (``sby``, ``yosys`` and ``z3`` on ``PATH``).
+        If False, nothing runs and the status is ``"NOT_RUN"``.
+    data_width, fraction : int
+        Fixed-point width and fraction bits passed to both modules.
+    timeout_s : int
+        Time limit SymbiYosys enforces on the proof; at least 1.
+    dut_dir, ref_dir : Path, optional
+        Directories holding the DUT and reference sources.
 
     Returns
     -------
     EquivResult
+        ``"PROVED"``, ``"REFUTED"``, ``"TIMEOUT"`` or ``"ERROR"`` from the run,
+        ``"TOOL_MISSING"`` when the toolchain is not on ``PATH``, or
+        ``"NOT_RUN"``; ``passed`` is true only for ``"PROVED"``.
+
+    Raises
+    ------
+    ValueError
+        If a module name is not a Verilog identifier, the two names are equal,
+        ``depth`` or ``timeout_s`` is below 1, or (when run) a source file does
+        not exist.
+    RuntimeError
+        If SymbiYosys outlives its own time limit by more than a minute.
     """
-    top = f"equiv_{dut_verilog}"
-
+    for name in (dut_verilog, ref_verilog):
+        if not _IDENTIFIER.fullmatch(name):
+            raise ValueError(f"module name must be a Verilog identifier: {name!r}")
+    if dut_verilog == ref_verilog:
+        raise ValueError("the DUT and reference module names must differ")
+    if depth < 1 or timeout_s < 1:
+        raise ValueError("depth and timeout_s must be at least 1")
     if not run:
-        return EquivResult(
-            module=dut_verilog,
-            passed=True,
-            depth=depth,
-            engine="smtbmc z3",
-            log="Proof files generated (not run). Use run=True with SymbiYosys installed.",
+        return _result(
+            dut_verilog,
+            depth,
+            "NOT_RUN",
+            "Not run: pass run=True with SymbiYosys, Yosys and Z3 on PATH.",
         )
+    dut_source = (HDL_DIR if dut_dir is None else dut_dir) / f"{dut_verilog}.v"
+    ref_source = (EQUIV_DIR if ref_dir is None else ref_dir) / f"{ref_verilog}.v"
+    for source in (dut_source, ref_source):
+        if not source.is_file():
+            raise ValueError(f"Verilog source not found: {source}")
 
-    sby_file = EQUIV_DIR / f"{top}.sby"  # pragma: no cover
-    if not sby_file.exists():  # pragma: no cover
-        return EquivResult(
-            module=dut_verilog,
-            passed=False,
-            depth=depth,
-            engine="smtbmc z3",
-            log=f"SBY file not found: {sby_file}",
-        )
+    from sc_neurocore.compiler._sby_runner import formal_tools_available, run_sby_task
 
-    try:  # pragma: no cover
-        result = subprocess.run(
-            ["sby", "-f", str(sby_file)],
-            capture_output=True,
-            text=True,
-            timeout=300,
-            cwd=str(EQUIV_DIR),
+    if not formal_tools_available("z3"):
+        return _result(
+            dut_verilog, depth, "TOOL_MISSING", "SymbiYosys, Yosys or Z3 is not on PATH."
         )
-        passed = result.returncode == 0
-        log = result.stdout[-2000:] if len(result.stdout) > 2000 else result.stdout
-        return EquivResult(
-            module=dut_verilog,
-            passed=passed,
-            depth=depth,
-            engine="smtbmc z3",
-            log=log,
+    top = f"equiv_{dut_verilog}"
+    with tempfile.TemporaryDirectory(prefix="sc_neurocore_equiv_") as work:
+        workdir = Path(work)
+        shutil.copyfile(dut_source, workdir / dut_source.name)
+        shutil.copyfile(ref_source, workdir / ref_source.name)
+        (workdir / f"{top}.v").write_text(
+            generate_miter(dut_verilog, ref_verilog, top, data_width, fraction), encoding="utf-8"
         )
-    except FileNotFoundError:  # pragma: no cover
-        return EquivResult(
-            module=dut_verilog,
-            passed=False,
-            depth=depth,
-            engine="smtbmc z3",
-            log="SymbiYosys (sby) not found. Install: pip install symbiyosys",
+        script = generate_sby(
+            top, [dut_source.name, ref_source.name, f"{top}.v"], depth=depth, timeout_s=timeout_s
         )
-    except subprocess.TimeoutExpired:  # pragma: no cover
-        return EquivResult(
-            module=dut_verilog,
-            passed=False,
-            depth=depth,
-            engine="smtbmc z3",
-            log=f"Proof timed out after 300s at depth {depth}",
-        )
+        (workdir / f"{top}.sby").write_text(script, encoding="utf-8")
+        outcome = run_sby_task(workdir, f"{top}.sby", timeout_s=timeout_s + _PROCESS_MARGIN_S)
+    status = _VERDICT_STATUS.get(outcome.verdict, "ERROR")
+    return _result(dut_verilog, depth, status, outcome.stdout[-2000:])

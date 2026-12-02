@@ -81,13 +81,13 @@ matches the Python simulation exactly:
 ```python
 from sc_neurocore.nas.equiv import check_equivalence
 
-# Check without running (generates proof files)
+# Without run=True nothing is checked: the status is NOT_RUN and passed is False
 result = check_equivalence(run=False)
-print(result.summary())
+print(result.status)
 
-# Run with SymbiYosys (requires sby + z3 installed)
+# Run SymbiYosys (sby, yosys and z3 on PATH) in a temporary directory
 result = check_equivalence(run=True, depth=30)
-print(result.summary())  # "PROVED" or "FAILED"
+print(result.summary())  # PROVED, REFUTED, TIMEOUT, ERROR or TOOL_MISSING
 ```
 
 The miter circuit drives both models with ALL possible inputs via

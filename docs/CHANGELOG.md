@@ -854,6 +854,27 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- `nas.equiv.EquivResult` has a required `status` field: `PROVED`,
+  `REFUTED`, `NOT_RUN`, `TOOL_MISSING`, `TIMEOUT` or `ERROR`. `passed` is
+  true only for `PROVED`, a result whose flag contradicts its status is
+  refused, and `summary()` prints the status. `check_equivalence` takes
+  keyword-only `data_width`, `fraction`, `timeout_s`, `dut_dir` and
+  `ref_dir`, refuses module names that are not Verilog identifiers or that
+  are equal, and raises `ValueError` naming a missing source. Migration:
+  code that builds `EquivResult` passes `status`, and code that read
+  `passed=True` from a check without `run=True` as a proof must run it.
+
+- `nas.equiv.check_equivalence(run=False)` reported `passed=True` although
+  nothing ran. With `run=True` it never reached SymbiYosys: it looked for a
+  pre-built script named after the DUT, which existed for no module,
+  ignored `depth`, and would have run in `hdl/equiv/`. The generated miter
+  toggled its clock with `always #5`, which a formal flow cannot drive, and
+  `generate_sby` read sources by their listed paths although SymbiYosys
+  copies them by name, so the shipped `hdl/equiv/equiv_lif` proof failed
+  too. A run now builds the miter and script in a temporary directory,
+  honours `depth` and a time limit, and proves the LIF neuron against its
+  reference; the shipped proof runs as shipped.
+
 - The Zenith hybrid ResNet example (`examples/zenith_hybrid_resnet.py`)
   runs again and describes what it does. It passed its zero rewards
   shaped `(1, 10)` to the Torch BCM layer, which accepts only `(10,)`,

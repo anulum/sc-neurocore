@@ -280,31 +280,6 @@
    "code_sha256": "3412809c1cf42d7343047cba6a497584fa6c468737e2ef3fc443e11211447ea5"
   },
   {
-   "path": "src/sc_neurocore/nas/equiv.py",
-   "function": "check_equivalence",
-   "code_sha256": "55b0b638d07dd0d1c177d403314ec8ee90e96b6e265dc8c3433a05cc08beec63"
-  },
-  {
-   "path": "src/sc_neurocore/nas/equiv.py",
-   "function": "check_equivalence",
-   "code_sha256": "2e108cbcc792308e5551d6b98705067183399b03475439057ba715af85d213f9"
-  },
-  {
-   "path": "src/sc_neurocore/nas/equiv.py",
-   "function": "check_equivalence",
-   "code_sha256": "8761c2f50a05555a9fa1d49305b92b83c2e0ce8ab14ba63c491eba8d0f52fb60"
-  },
-  {
-   "path": "src/sc_neurocore/nas/equiv.py",
-   "function": "check_equivalence",
-   "code_sha256": "4e3de57d94b5f54b9f0bdc075cbf5fee38b05cde1b080f8c2715ae6bd8f781fc"
-  },
-  {
-   "path": "src/sc_neurocore/nas/equiv.py",
-   "function": "check_equivalence",
-   "code_sha256": "f5aa9c351decc4c571ad5779fe603b294946aad763b2077f2348a18fe54df8e0"
-  },
-  {
    "path": "src/sc_neurocore/network/cortical_column.py",
    "function": "_inject_block",
    "code_sha256": "15b958f3a98cea97f1bd93ef1eabff7f873fbd9e34b7e6251e26f742530307fd"

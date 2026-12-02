@@ -30468,6 +30468,13 @@ Small differentiable hardware-aware search network for SC-NAS.
 ### Class `EquivResult`
 Result of a formal equivalence check.
 
+``status`` is one of :data:`EQUIV_STATUSES`: ``"PROVED"`` (no mismatch up to
+``depth`` cycles), ``"REFUTED"`` (a counterexample), ``"NOT_RUN"``,
+``"TOOL_MISSING"``, ``"TIMEOUT"`` or ``"ERROR"``. ``passed`` is true exactly
+when the status is ``"PROVED"``.
+
+- **__post_init__**()
+  - Refuse an unknown status or a ``passed`` flag that contradicts it.
 - **summary**()
   - Return a one-line verdict for the equivalence proof result.
 
@@ -30475,29 +30482,60 @@ Result of a formal equivalence check.
 Generate a Verilog miter circuit for two modules.
 
 Both modules must have identical port signatures:
-clk, rst_n, leak_k, gain_k, I_t, noise_in -> spike_out, v_out
+clk, rst_n, leak_k, gain_k, I_t, noise_in -> spike_out, v_out.
+The clock is the miter's only port. A behavioural clock generator
+(``always #5 clk = ~clk``) cannot be read by a formal flow.
 
-### Function `generate_sby(top_name, verilog_files, depth, engine)`
+### Function `generate_sby(top_name, verilog_files, depth, engine, timeout_s)`
 Generate a SymbiYosys .sby proof script.
 
-### Function `check_equivalence(dut_verilog, ref_verilog, depth, run)`
+The files are read by name from the task directory. With ``timeout_s``,
+SymbiYosys stops the task, and its solvers, after that many seconds and
+reports ``TIMEOUT``.
+
+### Function `check_equivalence(dut_verilog, ref_verilog, depth, run, *, data_width, fraction, timeout_s, dut_dir, ref_dir)`
 Check formal equivalence between DUT and reference.
+
+With ``run=True`` the DUT source (``dut_dir``/``<dut_verilog>.v``, default
+``hdl/``) and the reference source (``ref_dir``/``<ref_verilog>.v``, default
+``hdl/equiv/``) are copied into a temporary directory with a generated miter
+and ``.sby`` script, and SymbiYosys runs there: nothing is written into
+``hdl/`` or ``hdl/equiv/``. ``data_width``, ``fraction``, ``timeout_s``,
+``dut_dir`` and ``ref_dir`` are keyword-only.
 
 Parameters
 ----------
 dut_verilog : str
-    DUT module name (must exist in hdl/).
+    DUT module name; a Verilog identifier.
 ref_verilog : str
-    Reference module name (must exist in hdl/equiv/).
+    Reference module name; a Verilog identifier different from the DUT's.
 depth : int
-    BMC depth (number of clock cycles to check).
+    BMC depth (number of clock cycles to check); at least 1.
 run : bool
-    If True, actually run SymbiYosys. Requires sby + z3 installed.
-    If False, generate proof files and return without running.
+    If True, run SymbiYosys (``sby``, ``yosys`` and ``z3`` on ``PATH``).
+    If False, nothing runs and the status is ``"NOT_RUN"``.
+data_width, fraction : int
+    Fixed-point width and fraction bits passed to both modules.
+timeout_s : int
+    Time limit SymbiYosys enforces on the proof; at least 1.
+dut_dir, ref_dir : Path, optional
+    Directories holding the DUT and reference sources.
 
 Returns
 -------
 EquivResult
+    ``"PROVED"``, ``"REFUTED"``, ``"TIMEOUT"`` or ``"ERROR"`` from the run,
+    ``"TOOL_MISSING"`` when the toolchain is not on ``PATH``, or
+    ``"NOT_RUN"``; ``passed`` is true only for ``"PROVED"``.
+
+Raises
+------
+ValueError
+    If a module name is not a Verilog identifier, the two names are equal,
+    ``depth`` or ``timeout_s`` is below 1, or (when run) a source file does
+    not exist.
+RuntimeError
+    If SymbiYosys outlives its own time limit by more than a minute.
 
 ---
 

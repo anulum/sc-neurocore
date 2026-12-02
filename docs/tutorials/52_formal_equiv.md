@@ -42,14 +42,22 @@ input sequences up to 30 clock cycles.
 ```python
 from sc_neurocore.nas.equiv import check_equivalence
 
-# Generate proof files without running
+# Without run=True nothing is checked: the status is NOT_RUN
 result = check_equivalence(run=False)
-print(result.summary())
+print(result.status, result.passed)  # NOT_RUN False
 
-# Run the proof (requires SymbiYosys)
+# Run the proof (requires sby, yosys and z3 on PATH)
 result = check_equivalence(run=True, depth=30)
 print(result.summary())
 ```
+
+A run copies the two Verilog sources into a temporary directory with a
+generated miter and `.sby` script, so nothing is written into `hdl/`.
+`result.status` is `PROVED` (no mismatch up to `depth` cycles), `REFUTED`
+(SymbiYosys found a counterexample), `TIMEOUT` (the `timeout_s` limit,
+300 s by default, stopped it), `ERROR` (the tools failed, for example on
+Verilog that does not parse) or `TOOL_MISSING` (sby, yosys or z3 is not
+on `PATH`). `result.passed` is true only for `PROVED`.
 
 ## How It Works
 
