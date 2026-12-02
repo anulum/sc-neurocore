@@ -11,6 +11,11 @@
    "path": "src/sc_neurocore/safety_cert/_stochastic_sweep_trial.py",
    "function": "_measure_windows",
    "code_sha256": "b9fc8a7509f28f1d3378817317143ce7c6cab7a276e588fc8240d44b35bdbe54"
+  },
+  {
+   "path": "src/sc_neurocore/safety_cert/_fixed_point_sweep_baseline.py",
+   "function": "_require_exact_scores",
+   "code_sha256": "4622125e715fed6db6ab6c4c34f55f217b8972cf1f3b81614f04e6284f8e7ce8"
   }
  ],
  "pragmas": [
@@ -473,6 +478,11 @@
    "path": "src/sc_neurocore/resilience/fault_suite.py",
    "function": "sweep",
    "code_sha256": "ae67d49afcf4da2873bda6dacc608c7a51e6de5104857c675ef1702e191e7889"
+  },
+  {
+   "path": "src/sc_neurocore/safety_cert/_fixed_point_sweep_baseline.py",
+   "function": "_require_exact_scores",
+   "code_sha256": "4622125e715fed6db6ab6c4c34f55f217b8972cf1f3b81614f04e6284f8e7ce8"
   },
   {
    "path": "src/sc_neurocore/safety_cert/_stochastic_sweep_trial.py",

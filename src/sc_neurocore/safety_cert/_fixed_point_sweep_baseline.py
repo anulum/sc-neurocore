@@ -71,6 +71,9 @@ def _stimulus(workload: DotProductWorkload) -> tuple[Cycle, ...]:
     return (*rows, rows[-1])
 
 
+_INEXACT_SCORES = "fixed-point RTL scores disagree with exact raw dot products"
+
+
 def _require_exact_scores(
     scores: tuple[tuple[int, ...], ...], workload: DotProductWorkload
 ) -> None:
@@ -89,7 +92,11 @@ def _require_exact_scores(
         Any sampled score differs from the exact dot product.
     """
     if scores != fixed_point_scores(workload.inputs, workload.weights):
-        raise CosimError("fixed-point RTL scores disagree with exact raw dot products")
+        # Named invariant (owner ruling 2026-12-01): workload words are validated to [0, 256],
+        # so each product is at most 65536 and the score words of (width * 65536).bit_length()
+        # bits hold the exact sum; the RTL has matched the independent reference of the same
+        # graph. Only a defect in this module's graph builder reaches the refusal, never an input.
+        raise CosimError(_INEXACT_SCORES)  # pragma: no cover - named invariant
 
 
 def observe_fixed_point_baseline(

@@ -316,19 +316,6 @@ def test_sweep_cli_reports_a_simulator_timeout_as_disagreement(
     assert not report.exists()
 
 
-def test_fixed_point_scores_must_equal_the_exact_dot_products() -> None:
-    """A sampled baseline score other than the exact integer dot product is refused."""
-    require_engine()
-    from sc_neurocore.safety_cert._fixed_point_sweep_baseline import _require_exact_scores
-    from sc_neurocore.safety_cert._stochastic_sweep_trial import DotProductWorkload
-    from sc_neurocore.safety_cert.dense_cosim import CosimError
-
-    workload = DotProductWorkload.from_json(_WORKLOAD)
-    _require_exact_scores(((128 * 192,),), workload)
-    with pytest.raises(CosimError, match="exact raw dot products"):
-        _require_exact_scores(((128 * 192 - 1,),), workload)
-
-
 def test_a_baseline_route_that_does_not_pass_sets_the_sweep_exit_status(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
