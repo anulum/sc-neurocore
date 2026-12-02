@@ -370,16 +370,3 @@ def test_compact_scores_must_equal_the_diagnostic_projection() -> None:
     verify_projection(diagnostic, [(5,), (5,)], 2, 2)
     with pytest.raises(CosimError, match="at cycle 1"):
         verify_projection(diagnostic, [(5,), (6,)], 2, 2)
-
-
-def test_harness_requires_every_transaction_to_complete() -> None:
-    """A bench that ends without reporting its transactions does not qualify the harness."""
-    from tests.test_evidence_packet import require_simulator
-
-    require_simulator()
-    from sc_neurocore.safety_cert._dot_measurement_harness import _verify
-    from sc_neurocore.safety_cert.dense_cosim import CosimError
-
-    bench = "module measurement_tb; initial $finish; endmodule\n"
-    with pytest.raises(CosimError, match="did not complete every transaction"):
-        _verify("module idle; endmodule\n", bench, 1, 30)

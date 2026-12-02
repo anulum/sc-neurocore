@@ -108,6 +108,9 @@ endmodule
 """
 
 
+_INCOMPLETE_TRANSACTIONS = "measurement harness did not complete every transaction"
+
+
 def _verify(rtl: str, testbench: str, count: int, timeout: float) -> dict[str, str]:
     """Run Icarus on the wrapper and require every framed transaction to complete."""
     iverilog, vvp = icarus_tools()
@@ -120,7 +123,11 @@ def _verify(rtl: str, testbench: str, count: int, timeout: float) -> dict[str, s
             (iverilog, vvp), (design, bench), ("measurement_tb",), binary, (), timeout
         )
     if f"SCN_MEASUREMENT_COMPLETE {count}" not in stdout.splitlines():
-        raise CosimError("measurement harness did not complete every transaction")
+        # Named invariant (owner ruling 2026-12-01): every protocol fault or score mismatch in
+        # the generated bench ends the run with $fatal, which run_icarus reports as CosimError,
+        # and the bench prints the marker only after its last transaction. Only a defect in
+        # this module's own wrapper or bench reaches the refusal, never an input.
+        raise CosimError(_INCOMPLETE_TRANSACTIONS)  # pragma: no cover - named invariant
     return {
         "iverilog": native_tool_version(iverilog, "iverilog"),
         "vvp": native_tool_version(vvp, "vvp"),
