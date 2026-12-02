@@ -55,6 +55,9 @@ def test_compiled_dot_sweep_exports_an_empirical_budget_and_pareto_report(tmp_pa
     assert main(args) == (0 if installed else 2)
     data = json.loads(report.read_bytes())
     assert data["power"]["kind"] == "estimate"
+    assert "classification" not in data
+    assert "labels" not in data["workload"]
+    assert "minimum_accuracy" not in data["config"]
     assert {(point["length"], point["seed_policy"]) for point in data["points"]} == {
         (16, "shared"),
         (16, "separate"),
@@ -84,6 +87,7 @@ def test_compiled_dot_sweep_exports_an_empirical_budget_and_pareto_report(tmp_pa
         )
         for trial in point["seed_trials"]:
             assert len(trial["ir_sha256"]) == len(trial["rtl_sha256"]) == 64
+            assert "classification" not in trial
             assert len(trial["dot_errors"]) == 3 and len(trial["dot_errors"][0]) == 2
             if point["seed_policy"] == "shared":
                 assert trial["seeds"][:2] == trial["seeds"][2:4] == trial["seeds"][4:]
@@ -129,11 +133,17 @@ def test_sweep_cli_refuses_to_admit_an_encoder_over_the_bias_limit(tmp_path: Pat
         {"inputs": [[64, 64]], "weights": [[64]]},
         {"inputs": [[True]], "weights": [[64]]},
         {"inputs": [[257]], "weights": [[64]]},
+        {"inputs": [[256]], "weights": [[64]], "labels": [0]},
+        {"inputs": [[256]], "weights": [[64], [128]], "labels": None},
+        {"inputs": [[256]], "weights": [[64], [128]], "labels": []},
+        {"inputs": [[256]], "weights": [[64], [128]], "labels": [True]},
+        {"inputs": [[256]], "weights": [[64], [128]], "labels": [-1]},
+        {"inputs": [[256]], "weights": [[64], [128]], "labels": [2]},
     ],
 )
 def test_stochastic_workload_checks_model_words_and_geometry(raw: object) -> None:
     """A malformed workload cannot generate probabilities or slip into native IR."""
-    with pytest.raises(ValueError, match="workload|vectors|width"):
+    with pytest.raises(ValueError, match="workload|vectors|width|labels"):
         DotProductWorkload.from_json(raw)
 
 
@@ -150,6 +160,10 @@ def test_stochastic_workload_checks_model_words_and_geometry(raw: object) -> Non
         lambda: SweepConfig(lengths=(16,), clock_mhz=0),
         lambda: SweepConfig(lengths=(16,), voltage=-1),
         lambda: SweepConfig(lengths=(16,), timeout_seconds=0),
+        lambda: SweepConfig(lengths=(16,), minimum_accuracy=-0.1),
+        lambda: SweepConfig(lengths=(16,), minimum_accuracy=1.1),
+        lambda: SweepConfig(lengths=(16,), minimum_accuracy=float("nan")),
+        lambda: SweepConfig(lengths=(16,), minimum_accuracy=True),
     ],
 )
 def test_stochastic_sweep_config_refuses_invalid_experiments(
@@ -168,3 +182,139 @@ def test_sweep_cli_invalid_workload_writes_no_report(tmp_path: Path) -> None:
         main(["evidence-packet", "sweep", str(source), "-o", str(output), "--lengths", "16"]) == 2
     )
     assert not output.exists()
+
+
+@pytest.mark.parametrize(
+    ("labels", "confidence", "expected_gate", "expected_exit"),
+    [
+        ([0, 1, 0], ".5", "pass", 0),
+        ([1, 0, 1], ".5", "violation", 1),
+        ([0, 1, 0], ".95", "undetermined", 2),
+    ],
+)
+def test_labelled_sweep_uses_committed_rtl_counts_and_accuracy_bounds(
+    tmp_path: Path,
+    labels: list[int],
+    confidence: str,
+    expected_gate: str,
+    expected_exit: int,
+) -> None:
+    """Classify real RTL counts with deterministic ties and a tri-state accuracy gate."""
+    require_simulator()
+    source = tmp_path / "labelled.json"
+    output = tmp_path / "sweep.json"
+    source.write_text(
+        json.dumps(
+            {
+                "inputs": [[256, 0], [0, 256], [0, 0]],
+                "weights": [[256, 0], [0, 256]],
+                "labels": labels,
+            }
+        ),
+        encoding="utf-8",
+    )
+    installed = bool(shutil.which("yosys") and shutil.which("nextpnr-ecp5"))
+    assert main(
+        [
+            "evidence-packet",
+            "sweep",
+            str(source),
+            "-o",
+            str(output),
+            "--lengths",
+            "16",
+            "--trials",
+            "3",
+            "--max-encoder-bias",
+            "1",
+            "--confidence",
+            confidence,
+            "--minimum-accuracy",
+            ".5",
+        ]
+    ) == (expected_exit if installed or expected_exit else 2)
+    data = json.loads(output.read_bytes())
+    baseline = data["classification"]["baseline"]
+    assert baseline["predictions"] == [0, 1, 0] and baseline["tied_cases"] == [2]
+    assert baseline["scores"] == [[65536, 0], [0, 65536], [0, 0]]
+    verdict = "undetermined" if not installed and expected_gate == "pass" else expected_gate
+    assert bool(data["pareto_indices"]) == (verdict == "pass")
+    for point in data["points"]:
+        result = point["classification"]
+        assert point["verdict"] == verdict
+        assert result["requirement"] == {"minimum": 0.5, "verdict": expected_gate}
+        assert result["accuracy"]["mean"] == float(labels == [0, 1, 0])
+        for trial in point["seed_trials"]:
+            classification = trial["classification"]
+            assert classification["predictions"] == [0, 1, 0]
+            assert classification["tied_cases"] == [2]
+            assert classification["accuracy"] == result["accuracy"]["mean"]
+            for scores, terms in zip(classification["scores"], trial["term_errors"], strict=True):
+                assert scores == [
+                    sum(round(term["observed"] * point["length"]) for term in terms[i : i + 2])
+                    for i in (0, 2)
+                ]
+
+
+def test_sweep_rejects_an_accuracy_requirement_without_labels(tmp_path: Path) -> None:
+    """An accuracy floor without ground truth is refused before simulation."""
+    source, output = tmp_path / "unknown.json", tmp_path / "sweep.json"
+    source.write_text('{"inputs":[[128]],"weights":[[192]]}', encoding="utf-8")
+    assert (
+        main(
+            [
+                "evidence-packet",
+                "sweep",
+                str(source),
+                "-o",
+                str(output),
+                "--lengths",
+                "16",
+                "--minimum-accuracy",
+                ".5",
+            ]
+        )
+        == 2
+    )
+    assert not output.exists()
+
+
+def test_sweep_retains_a_more_accurate_classifier_despite_larger_dot_error(
+    tmp_path: Path,
+) -> None:
+    """Keep both designs when class accuracy and score error favor different RTL."""
+    require_simulator()
+    source, output = tmp_path / "workload.json", tmp_path / "sweep.json"
+    source.write_text(
+        '{"inputs":[[128,192],[32,224],[176,96]],"weights":[[192,64],[64,160]],"labels":[1,1,0]}',
+        encoding="utf-8",
+    )
+    installed = bool(shutil.which("yosys") and shutil.which("nextpnr-ecp5"))
+    assert main(
+        [
+            "evidence-packet",
+            "sweep",
+            str(source),
+            "-o",
+            str(output),
+            "--lengths",
+            "64",
+            "--trials",
+            "12",
+            "--confidence",
+            ".9",
+            "--max-encoder-bias",
+            "1",
+        ]
+    ) == (0 if installed else 2)
+    report = json.loads(output.read_bytes())
+    separate, shared = report["points"]
+    assert separate["seed_policy"] == "separate" and shared["seed_policy"] == "shared"
+    assert separate["absolute_dot_error"]["upper"] < shared["absolute_dot_error"]["upper"]
+    assert separate["post_reset_latency_cycles"] == shared["post_reset_latency_cycles"]
+    assert separate["modeled_window_energy_nj"] <= shared["modeled_window_energy_nj"]
+    assert (
+        separate["classification"]["accuracy"]["lower"]
+        < shared["classification"]["accuracy"]["lower"]
+    )
+    assert report["pareto_indices"] == ([0, 1] if installed else [])

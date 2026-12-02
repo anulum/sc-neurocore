@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5383
+expected_file_count = 5384
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -21559,3 +21559,7 @@ rationale = "Describe captured branch-free stochastic simulation, waveform and c
 [[file]]
 path = "tests/test_stochastic_sweep_guards.py"
 rationale = "Drive the stochastic sweep's refusal paths with real compiler output and real tools."
+
+[[file]]
+path = "src/sc_neurocore/safety_cert/_stochastic_classification.py"
+rationale = "Document the labelled workload scoring and confidence-based acceptance contract."

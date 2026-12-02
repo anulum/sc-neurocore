@@ -81,13 +81,16 @@ def add_evidence_packet_command(
     sweep = actions.add_parser(
         "sweep", help="Measure stochastic dot-product error, routing and estimated power"
     )
-    sweep.add_argument("workload", help="JSON with inputs and weights in raw Q8.8")
+    sweep.add_argument("workload", help="JSON with Q8.8 inputs and weights and optional labels")
     sweep.add_argument("--output", "-o", required=True, help="Sweep JSON output file")
     sweep.add_argument("--lengths", type=int, nargs="+", required=True, help="Bitstream lengths")
     sweep.add_argument("--trials", type=int, default=16, help="Seed draws for each configuration")
     sweep.add_argument("--seed", type=int, default=37315, help="Seed for the sampling schedule")
     sweep.add_argument("--confidence", type=float, default=0.95, help="Per-interval confidence")
     sweep.add_argument("--max-encoder-bias", type=float, default=0.10, help="Empirical bias limit")
+    sweep.add_argument(
+        "--minimum-accuracy", type=float, help="Minimum seed-mean accuracy for labelled inputs"
+    )
     sweep.add_argument("--target", default="ecp5", help="FPGA resource-check target")
     sweep.add_argument("--clock-mhz", type=int, default=12, help="Routing and modeled power clock")
     sweep.add_argument("--voltage", type=float, default=1.1, help="Power model supply voltage")
@@ -185,12 +188,12 @@ def run_evidence_packet_sweep(args: argparse.Namespace) -> int:
         or when all points violate a check, two when feasibility cannot be
         determined or the input, tool or output is unavailable.
     """
+    from sc_neurocore.safety_cert.dense_cosim import CosimError, SimulatorUnavailableError
     from sc_neurocore.safety_cert.stochastic_sweep import (
         DotProductWorkload,
         SweepConfig,
         sweep_stochastic_dot_product,
     )
-    from sc_neurocore.safety_cert.dense_cosim import CosimError, SimulatorUnavailableError
 
     try:
         raw = json.loads(Path(args.workload).read_bytes())
@@ -206,6 +209,7 @@ def run_evidence_packet_sweep(args: argparse.Namespace) -> int:
             voltage=args.voltage,
             process_nm=args.process_nm,
             timeout_seconds=args.timeout_seconds,
+            minimum_accuracy=args.minimum_accuracy,
         )
         report = sweep_stochastic_dot_product(workload, config)
         output = Path(args.output)

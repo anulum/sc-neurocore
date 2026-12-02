@@ -534,6 +534,15 @@ not increase the sample count. Intervals apply per reported statistic for
 the sampled workload and seed policy. They make no claim across all input
 vectors or across all reported intervals jointly.
 
+A `DotProductWorkload` can also declare one expected class index per input.
+The sum of committed hardware popcounts for each output is its integer
+score. The classifier selects the lowest output index among tied maxima.
+The report includes the per-draw scores, predictions, tie cases and
+accuracy, alongside a baseline calculated with exact products of the input
+and weight words before stochastic encoding. `SweepConfig.minimum_accuracy`
+compares the requested floor with the seed-mean accuracy interval. The
+interval conditions on the supplied labelled inputs and sampled seed policy.
+
 The sweep routes the first draw of every length and seed policy using the
 same FPGA route evaluator as `resource-check`. Dynamic power is estimated
 from RTL VCD switching at the chosen voltage, process assumption and clock.
@@ -541,7 +550,9 @@ The estimate includes activity during reset and warm-up. The energy
 objective scales that rate to one window. Feasible points satisfy the
 representative route and the empirical encoder bias limit. The Pareto
 front minimizes the upper mean absolute dot error, post-reset latency
-and modeled window energy. Hardware power measurement requires a board.
+and modeled window energy. With labels, it also minimizes the upper
+classification error independently of numerical error. Hardware power
+measurement requires a board.
 See the [sweep command](cli.md#stochastic-design-space-sweep).
 
 ## 4. Python API

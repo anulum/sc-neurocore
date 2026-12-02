@@ -44249,18 +44249,39 @@ Check the real Icarus exit and normalized diagnostic at the marked phase.
 
 ---
 
+## Module `safety_cert._stochastic_classification`
+
+### Class `Classification`
+Integer output scores, selected classes, zero-based tie cases and accuracy.
+
+
+### Function `classify_scores(scores, labels)`
+Select the lowest index among tied maximum scores and compare with labels.
+
+### Function `fixed_point_classification(inputs, weights, labels)`
+Evaluate exact integer dot products before stochastic encoding.
+
+### Function `accuracy_interval(trials, confidence)`
+Estimate accuracy over seed draws for the fixed labelled workload.
+
+### Function `check_accuracy(interval, minimum)`
+Pass on a qualifying lower bound and reject on a disqualifying upper bound.
+
+---
+
 ## Module `safety_cert._stochastic_sweep_trial`
 
 ### Class `DotProductWorkload`
 Fixed Q8.8 input vectors and row-major unipolar weight vectors.
 
-Words in &#91;0, 256&#93; encode probabilities in &#91;0, 1&#93;. Each weight row
-defines one output. Output density is the mean of its term densities.
+    Words in &#91;0, 256&#93; encode probabilities in &#91;0, 1&#93;. Each weight row
+    defines one output. Output density is the mean of its term densities.
+Optional labels give the expected output index for each input vector.
 
 - **__post_init__**()
   - Require rectangular input and weight tables of the same nonzero width.
 - **from_json**(value)
-  - Parse a decoded workload object with exactly the input and weight tables.
+  - Parse the input and weight matrices and any supplied class labels.
 
 ### Class `SweepConfig`
 Experiment and estimated-power parameters shared by all sweep points.
@@ -44269,6 +44290,7 @@ Confidence applies per reported seed-mean interval. The empirical bias
 limit compares absolute observed mean bias at each workload vector and
 operand. Target, clock and tool timeout govern real representative routing.
 Voltage and process size configure the dynamic-power model.
+The optional minimum accuracy uses the seed-mean interval on labelled workloads.
 
 - **__post_init__**()
   - Refuse ambiguous sampling plans and invalid physical model parameters.
@@ -45496,13 +45518,15 @@ Returns
 dict
     Trial identities and measurements, per-operator error estimates and
     intervals, representative route records and feasible Pareto indices.
+    Labelled workloads include per-trial classifications and a fixed-point baseline.
+    A minimum accuracy gate uses the interval for seed-mean accuracy on the workload.
     Dynamic power and energy are model estimates based on simulated VCD.
     Latency counts the two windows needed for a fully post-reset hardware popcount.
 
 Raises
 ------
 ValueError
-    The native compiler or reference rejects the graph.
+    The native compiler or reference rejects the graph, or an accuracy gate lacks labels.
 CosimError
     The simulator fails or its observed trace disagrees with the reference.
 SimulatorUnavailableError

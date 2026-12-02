@@ -364,6 +364,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Added
 
+- Labelled stochastic sweeps report classification accuracy from hardware
+  popcounts and can require a seed-mean accuracy floor before a point enters
+  the Pareto front.
+
 - `evidence-packet sweep` measures unipolar stochastic dot-product error,
   encoder bias and seed uncertainty, and compares routed designs against
   simulated-switching power estimates on a Pareto front.

@@ -279,6 +279,15 @@ sc-neurocore evidence-packet sweep workload.json -o sweep.json \
   --max-encoder-bias 0.1 --timeout-seconds 180
 ```
 
+For classification, include one zero-based label per input row and at least
+two output weight rows. For example, use
+`{"inputs":[[256,0],[0,256]],"weights":[[256,0],[0,256]],"labels":[0,1]}`.
+Add `--minimum-accuracy 0.80` to require 80 percent seed-mean accuracy
+on this fixed workload. A point passes that check when the confidence
+interval's lower bound reaches the floor. Its upper bound falling below
+the floor is a violation. An interval spanning the floor leaves the point
+undetermined. A larger trial count narrows the interval.
+
 The JSON records trial seeds and source digests, correlated and marginal
 error contributions, seed-mean confidence intervals, the route verdict for
 the first draw of each configuration, and estimates of dynamic power and

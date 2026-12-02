@@ -23,13 +23,14 @@ from sc_neurocore.compiler._ir_equivalence_reference import RESET_CYCLES
 from sc_neurocore.compiler.guarantee_summary import summarize_ir_text
 from sc_neurocore.compiler.power_estimator import estimate_power
 from sc_neurocore.compiler.proof_transforms import RtlArtifact
+from sc_neurocore.safety_cert._stochastic_classification import Classification, classify_scores
+from sc_neurocore.safety_cert.dense_cosim import CosimError
+from sc_neurocore.safety_cert.evidence_toolchain import ROUTE_TARGETS, run_target_feedback
+from sc_neurocore.safety_cert.graph_cosim import prepare_graph_simulation
 from sc_neurocore.safety_cert.stochastic_error import (
     ProductError,
     measure_stochastic_product,
 )
-from sc_neurocore.safety_cert.dense_cosim import CosimError
-from sc_neurocore.safety_cert.evidence_toolchain import ROUTE_TARGETS, run_target_feedback
-from sc_neurocore.safety_cert.graph_cosim import prepare_graph_simulation
 from sc_neurocore.safety_cert.stochastic_trace import (
     Cycle,
     capture_stochastic_trace,
@@ -44,12 +45,14 @@ _SEED_MAX = 65535
 class DotProductWorkload:
     """Fixed Q8.8 input vectors and row-major unipolar weight vectors.
 
-    Words in [0, 256] encode probabilities in [0, 1]. Each weight row
-    defines one output. Output density is the mean of its term densities.
+        Words in [0, 256] encode probabilities in [0, 1]. Each weight row
+        defines one output. Output density is the mean of its term densities.
+    Optional labels give the expected output index for each input vector.
     """
 
     inputs: tuple[tuple[int, ...], ...]
     weights: tuple[tuple[int, ...], ...]
+    labels: tuple[int, ...] | None = None
 
     def __post_init__(self) -> None:
         """Require rectangular input and weight tables of the same nonzero width."""
@@ -64,15 +67,33 @@ class DotProductWorkload:
             for word in row
         ):
             raise ValueError("workload words must be Q8.8 integers in [0, 256]")
+        if self.labels is not None and (
+            len(self.weights) < 2
+            or len(self.labels) != len(self.inputs)
+            or any(
+                type(label) is not int or not 0 <= label < len(self.weights)
+                for label in self.labels
+            )
+        ):
+            raise ValueError("labels require two or more outputs and one valid index per input")
 
     @classmethod
     def from_json(cls, value: object) -> DotProductWorkload:
-        """Parse a decoded workload object with exactly the input and weight tables."""
-        if not isinstance(value, dict) or value.keys() != {"inputs", "weights"}:
-            raise ValueError("workload must contain exactly inputs and weights")
+        """Parse the input and weight matrices and any supplied class labels."""
+        if not isinstance(value, dict) or value.keys() not in (
+            {"inputs", "weights"},
+            {"inputs", "weights", "labels"},
+        ):
+            raise ValueError("workload must contain inputs, weights and optionally labels")
         inputs = _vectors(value["inputs"])
         weights = _vectors(value["weights"])
-        return cls(inputs, weights)
+        labels: tuple[int, ...] | None = None
+        if "labels" in value:
+            raw_labels = value["labels"]
+            if not isinstance(raw_labels, list):
+                raise ValueError("workload labels must be a JSON array")
+            labels = tuple(raw_labels)
+        return cls(inputs, weights, labels)
 
 
 def _vectors(value: object) -> tuple[tuple[int, ...], ...]:
@@ -90,6 +111,7 @@ class SweepConfig:
     limit compares absolute observed mean bias at each workload vector and
     operand. Target, clock and tool timeout govern real representative routing.
     Voltage and process size configure the dynamic-power model.
+    The optional minimum accuracy uses the seed-mean interval on labelled workloads.
     """
 
     lengths: tuple[int, ...]
@@ -102,6 +124,7 @@ class SweepConfig:
     voltage: float = 1.1
     process_nm: int = 40
     timeout_seconds: float = 180
+    minimum_accuracy: float | None = None
 
     def __post_init__(self) -> None:
         """Refuse ambiguous sampling plans and invalid physical model parameters."""
@@ -117,6 +140,10 @@ class SweepConfig:
             raise ValueError("at least two trials and a confidence in (0, 1) are required")
         if not 0 <= self.max_encoder_bias <= 1:
             raise ValueError("maximum encoder bias must be in [0, 1]")
+        if self.minimum_accuracy is not None and (
+            isinstance(self.minimum_accuracy, bool) or not 0 <= self.minimum_accuracy <= 1
+        ):
+            raise ValueError("minimum accuracy must be in [0, 1]")
         if (
             self.target not in ROUTE_TARGETS
             or type(self.clock_mhz) is not int
@@ -143,6 +170,7 @@ class _Trial:
     dot_errors: tuple[tuple[float, ...], ...]
     estimated_dynamic_mw: float
     simulated_toggle_rate: float
+    classification: Classification | None
 
 
 def _graph_text(length: int, seeds: tuple[int, ...], width: int) -> str:
@@ -182,11 +210,12 @@ def _stimulus(workload: DotProductWorkload, length: int) -> tuple[Cycle, ...]:
 
 def _measure_windows(
     trace: Sequence[tuple[int, ...]], workload: DotProductWorkload, length: int
-) -> tuple[tuple[ProductError, ...], ...]:
-    """Read the registered post-reset bits in every fixed-workload window."""
+) -> tuple[tuple[tuple[ProductError, ...], ...], tuple[tuple[int, ...], ...]]:
+    """Read aligned product errors and committed output counts for each input."""
     width = len(workload.inputs[0])
     weights = tuple(word for row in workload.weights for word in row)
     measurements = []
+    output_scores = []
     for index, inputs in enumerate(workload.inputs):
         # The first count includes a reset value. On the last edge of the
         # second window, the committed count consumes the preceding N bits.
@@ -199,6 +228,9 @@ def _measure_windows(
             sum(stream) for stream in streams[products_start : products_start + len(weights)]
         ):
             raise CosimError("RTL popcount disagrees with the measured stochastic window")
+        output_scores.append(
+            tuple(sum(counts[i : i + width]) for i in range(0, len(counts), width))
+        )
         measurements.append(
             tuple(
                 measure_stochastic_product(
@@ -211,7 +243,7 @@ def _measure_windows(
                 for i, weight in enumerate(weights)
             )
         )
-    return tuple(measurements)
+    return tuple(measurements), tuple(output_scores)
 
 
 def _observe_trial(
@@ -264,7 +296,7 @@ def _observe_trial(
         )
         if routed is not None:
             routed.get("synthesis", {}).pop("report", None)
-    terms = _measure_windows(simulation.rtl, workload, length)
+    terms, scores = _measure_windows(simulation.rtl, workload, length)
     dot_errors = tuple(
         tuple(
             fmean(term.signed_error for term in row[start : start + width])
@@ -281,6 +313,7 @@ def _observe_trial(
         dot_errors,
         power.dynamic_mw,
         power.toggle_rate,
+        classify_scores(scores, workload.labels) if workload.labels is not None else None,
     )
     return (
         trial,

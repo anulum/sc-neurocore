@@ -16,6 +16,11 @@ from random import Random
 from statistics import fmean
 from typing import Any
 
+from sc_neurocore.safety_cert._stochastic_classification import (
+    accuracy_interval,
+    check_accuracy,
+    fixed_point_classification,
+)
 from sc_neurocore.safety_cert._stochastic_sweep_trial import (
     _SEED_MAX,
     DotProductWorkload,
@@ -132,6 +137,22 @@ def _point(
     _attach_seed_evidence(guarantees, operations, config)
     bias_pass = worst_bias <= config.max_encoder_bias
     power_mw = fmean(trial.estimated_dynamic_mw for trial in trials)
+    verdict = route["verdict"] if bias_pass else "violation"
+    classification: dict[str, Any] = {}
+    if workload.labels is not None:
+        interval = accuracy_interval(
+            [trial.classification for trial in trials if trial.classification is not None],
+            config.confidence,
+        )
+        classification["accuracy"] = interval
+        if config.minimum_accuracy is not None:
+            accuracy_verdict = check_accuracy(interval, config.minimum_accuracy)
+            classification["requirement"] = {
+                "minimum": config.minimum_accuracy,
+                "verdict": accuracy_verdict,
+            }
+            if accuracy_verdict == "violation" or verdict == "pass":
+                verdict = accuracy_verdict
     return {
         "length": length,
         "seed_policy": "shared" if shared else "separate",
@@ -145,8 +166,12 @@ def _point(
         "post_reset_latency_cycles": 2 * length,
         "representative_route": route,
         "representative_guarantees": guarantees,
-        "verdict": route["verdict"] if bias_pass else "violation",
-        "seed_trials": [asdict(trial) for trial in trials],
+        "verdict": verdict,
+        **({"classification": classification} if classification else {}),
+        "seed_trials": [
+            {name: value for name, value in asdict(trial).items() if value is not None}
+            for trial in trials
+        ],
     }
 
 
@@ -157,6 +182,7 @@ def _frontier(points: Sequence[dict[str, Any]]) -> list[int]:
             point["absolute_dot_error"]["upper"],
             point["post_reset_latency_cycles"],
             point["modeled_window_energy_nj"],
+            1 - point["classification"]["accuracy"]["lower"] if "classification" in point else 0,
         )
         for index, point in enumerate(points)
         if point["verdict"] == "pass"
@@ -188,18 +214,38 @@ def sweep_stochastic_dot_product(
     dict
         Trial identities and measurements, per-operator error estimates and
         intervals, representative route records and feasible Pareto indices.
+        Labelled workloads include per-trial classifications and a fixed-point baseline.
+        A minimum accuracy gate uses the interval for seed-mean accuracy on the workload.
         Dynamic power and energy are model estimates based on simulated VCD.
         Latency counts the two windows needed for a fully post-reset hardware popcount.
 
     Raises
     ------
     ValueError
-        The native compiler or reference rejects the graph.
+        The native compiler or reference rejects the graph, or an accuracy gate lacks labels.
     CosimError
         The simulator fails or its observed trace disagrees with the reference.
     SimulatorUnavailableError
         Icarus is unavailable.
     """
+    if config.minimum_accuracy is not None and workload.labels is None:
+        raise ValueError("minimum accuracy requires workload labels")
+    reported_workload = asdict(workload)
+    reported_config = asdict(config)
+    classification: dict[str, Any] = {}
+    if workload.labels is None:
+        del reported_workload["labels"]
+    else:
+        classification = {
+            "scope": "mean classification accuracy over sampled seed tuples on the declared labelled workload",
+            "tie_break": "lowest output index among maximal integer scores",
+            "trial_scores": "sums of RTL committed product counts by output",
+            "baseline": asdict(
+                fixed_point_classification(workload.inputs, workload.weights, workload.labels)
+            ),
+        }
+    if config.minimum_accuracy is None:
+        del reported_config["minimum_accuracy"]
     points = [
         _point(workload, config, length, shared=shared)
         for length in config.lengths
@@ -207,8 +253,9 @@ def sweep_stochastic_dot_product(
     ]
     return {
         "schema": "sc-neurocore.stochastic-dot-sweep/v1",
-        "workload": asdict(workload),
-        "config": asdict(config),
+        "workload": reported_workload,
+        "config": reported_config,
+        **({"classification": classification} if classification else {}),
         "accuracy": {"scope": _SCOPE, "interval": "per-interval Hoeffding over seed draws"},
         "power": {
             "kind": "estimate",
