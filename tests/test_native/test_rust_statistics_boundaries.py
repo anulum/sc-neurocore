@@ -70,7 +70,7 @@ def test_entropy_invalid_embedding_returns_nan(
 def test_entropy_large_binary_patterns_match_analytic_reference(
     engine_module: ModuleType, order: int
 ) -> None:
-    """Two distinct binary ordinal windows have one bit of unnormalized entropy."""
+    """Two distinct binary ordinal windows have one bit of unnormalised entropy."""
     train = np.zeros(order + 1, dtype=np.int32)
     train[order // 2] = 1
     expected = math.log(2.0) / math.lgamma(order + 1)
@@ -100,6 +100,6 @@ def test_doctor_boolean_byte_statistics(doctor_module: ModuleType) -> None:
 
 
 def test_doctor_histogram_uses_boolean_observations(doctor_module: ModuleType) -> None:
-    """Byte histograms use the same nonzero normalization as SCC and precision."""
+    """Byte histograms use the same nonzero normalisation as SCC and precision."""
     result = doctor_module.py_histogram(np.array([255, 0, 2, 0], dtype=np.uint8), 2)
     np.testing.assert_array_equal(result, [0, 2, 0])

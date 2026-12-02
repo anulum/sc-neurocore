@@ -1296,10 +1296,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 - Rust fault injectors ignore non-finite or nonpositive error rates consistently,
   including Gaussian noise, so invalid sigma values cannot panic the constructor.
-  Finite positive rates retain their existing seeded sampling behavior.
+  Finite positive rates retain their existing seeded sampling behaviour.
 - Rust permutation entropy returns `NaN` for invalid order/delay or insufficient
   embedding samples. Vector ordinal-pattern keys avoid large-order integer
-  collisions, and a sum of logarithms normalizes entropy without factorial
+  collisions, and a sum of logarithms normalises entropy without factorial
   overflow. Ties retain original position order and exact embedding spans work.
 - Stochastic-doctor packed statistics use only the declared low-bit prefix,
   ignoring excess words and masking trailing padding. Overclaimed capacity yields
