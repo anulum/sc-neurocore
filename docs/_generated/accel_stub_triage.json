@@ -51,7 +51,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/_native/core_engine_bridge.jl",
           "rule": "header",
-          "verbatim_line_share": "16/58",
+          "verbatim_line_share": "6/58",
           "loaders": [],
           "named_by": [],
           "declared": null
@@ -655,7 +655,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/adapters/neuroml.jl",
           "rule": "header",
-          "verbatim_line_share": "7/36",
+          "verbatim_line_share": "6/36",
           "loaders": [],
           "named_by": [],
           "declared": null
@@ -1778,7 +1778,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/autofit/fitter.jl",
           "rule": "header",
-          "verbatim_line_share": "13/41",
+          "verbatim_line_share": "12/41",
           "loaders": [],
           "named_by": [],
           "declared": null
@@ -7658,7 +7658,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/quantum/hardware_bridge.jl",
           "rule": "header",
-          "verbatim_line_share": "12/52",
+          "verbatim_line_share": "0/52",
           "loaders": [],
           "named_by": [],
           "declared": null
@@ -9215,7 +9215,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/spike_codec/codec.jl",
           "rule": "header",
-          "verbatim_line_share": "13/212",
+          "verbatim_line_share": "11/212",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -9924,7 +9924,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/studio/svg_export.jl",
           "rule": "header",
-          "verbatim_line_share": "54/96",
+          "verbatim_line_share": "51/96",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"

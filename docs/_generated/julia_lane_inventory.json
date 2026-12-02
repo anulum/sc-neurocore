@@ -1,7 +1,7 @@
 {
   "generator": "tools/julia_lane_inventory.py",
   "julia": {
-    "version": "1.13.3",
+    "version": "1.13.4",
     "parse_method": "Meta.parseall; every :error and :incomplete node is a refusal; nothing is evaluated"
   },
   "counts": {
@@ -40,7 +40,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/_native/core_engine_bridge.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "16/58",
+      "verbatim_line_share": "6/58",
       "transcription_candidates": []
     },
     {
@@ -68,7 +68,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/adapters/neuroml.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "7/36",
+      "verbatim_line_share": "6/36",
       "transcription_candidates": []
     },
     {
@@ -1170,7 +1170,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/autofit/fitter.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "13/41",
+      "verbatim_line_share": "12/41",
       "transcription_candidates": []
     },
     {
@@ -6465,7 +6465,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/quantum/hardware_bridge.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "12/52",
+      "verbatim_line_share": "0/52",
       "transcription_candidates": []
     },
     {
@@ -7213,7 +7213,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/spike_codec/codec.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "13/212",
+      "verbatim_line_share": "11/212",
       "transcription_candidates": []
     },
     {
@@ -7493,7 +7493,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/studio/svg_export.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "54/96",
+      "verbatim_line_share": "51/96",
       "transcription_candidates": []
     },
     {
