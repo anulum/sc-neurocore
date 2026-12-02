@@ -364,6 +364,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Added
 
+- Evidence packets can capture bit-true co-simulation for legal encoder seeds
+  outside the formal envelope and report bounded equivalence as unavailable.
+
 - `resource-check` can gate FPGA builds on real ECP5 or Zynq routes in
   addition to iCE40. It exits with status 1 when a timing or resource check
   reports a violation and status 2 when the result is undetermined.

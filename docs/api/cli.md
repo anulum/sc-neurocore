@@ -187,7 +187,7 @@ sc-neurocore evidence-packet verify build/dense_packet
 ```
 
 `evidence-packet export` accepts a single Dense layer or graphs accepted by
-bounded IR equivalence. These graphs can include encoders, refractory LIF,
+its independent simulation reference. These graphs can include encoders, refractory LIF,
 DCLS, packed and temporal bit operations, arithmetic, typed words, register
 transactions, runtime checks and the three Q8.16 kernels with constant operands. Arithmetic
 packets record signed layouts, encoded coefficients, divisors and reduction
@@ -206,10 +206,12 @@ also places and routes the design out of context using the same backend as
 `resource-check`. Timing is judged at `--clock-mhz` (default 12), and the required
 `--pnr-timeout-seconds` limits each routing tool run. The packet records
 `synthesis/pnr_report.json` and `synthesis/estimate_vs_real.json` where the
-routing flow is available. For a graph with an independent reference, the packet also records
-the exact elaborated simulation source and a bounded proof over the visible
-outputs. The default proof depth reaches the first observable result.
-Use `--equivalence-depth` to request more frames for those graphs.
+routing flow is available. For a graph with an independent reference the packet
+records the exact elaborated simulation source and the outcome of bounded
+equivalence. The default proof depth reaches the first observable result.
+Use `--equivalence-depth` to request more frames. A legal encoder seed outside
+the formal envelope still gets co-simulation and an unavailable proof record.
+An explicit proof depth for such a graph makes export fail.
 
 When a graph contains `sc.check`, the packet records its Boolean conditions
 and enable signals. If the reference predicts a failure, Icarus must stop

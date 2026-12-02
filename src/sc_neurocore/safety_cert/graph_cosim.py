@@ -18,7 +18,18 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-from sc_neurocore.compiler._ir_equivalence_reference import RESET_CYCLES, Layout, Reference, Value
+from sc_neurocore.compiler._ir_equivalence_reference import (
+    MODEL_OPERATIONS,
+    RESET_CYCLES,
+    Layout,
+    Reference,
+    Value,
+    build_reference,
+)
+from sc_neurocore.compiler.equivalence_miter import parse_module_interface
+from sc_neurocore.compiler.guarantee_summary import summarize_ir_text
+from sc_neurocore.compiler.ir_equivalence import prepare_graph_reference
+from sc_neurocore.compiler.proof_transforms import RtlArtifact
 from sc_neurocore.safety_cert._graph_cosim_model import (
     STIMULUS_SEED,
     Cycle,
@@ -252,6 +263,41 @@ def _read_trace(text: str, graph: Reference, cycles: int) -> tuple[tuple[int, ..
     if len(rows) != cycles:
         raise CosimError(f"graph simulation returned {len(rows)} cycles, expected {cycles}")
     return tuple(rows)
+
+
+def prepare_graph_simulation(artifact: RtlArtifact) -> tuple[Reference, str | None]:
+    """Prepare the independent reference for Icarus and report the proof limit.
+
+    Parameters
+    ----------
+    artifact : RtlArtifact
+        Exact IR and SystemVerilog produced from a verified compiler graph.
+
+    Returns
+    -------
+    tuple of Reference and str or None
+        The reference and any reason bounded equivalence cannot run. A legal
+        encoder seed outside the formal envelope is admissible for simulation.
+
+    Raises
+    ------
+    ValueError
+        If an operation, seed or emitted interface is outside the reference domain.
+    """
+    name, ir, verilog = artifact.name, artifact.ir_text, artifact.verilog
+    summary = summarize_ir_text(name, ir, artifact)
+    outside = {
+        entry["operation"]
+        for entry in summary["operations"]
+        if entry["operation"] in MODEL_OPERATIONS
+        and not any(evidence["class"] == "FORMAL" for evidence in entry["guarantees"])
+    }
+    if outside != {"sc.encode"}:
+        return prepare_graph_reference(name, ir, verilog), None
+    reference = build_reference(name, ir)
+    if parse_module_interface(verilog, name) != list(reference.ports):
+        raise ValueError("the emitted port list differs from the independent graph interface")
+    return reference, "sc.encode is outside the library's exact formal parameters"
 
 
 def cosimulate_graph(

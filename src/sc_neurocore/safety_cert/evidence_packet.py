@@ -67,9 +67,6 @@ from sc_neurocore.compiler.guarantee_summary import (
     summarize_ir_text,
     verilog_value,
 )
-from sc_neurocore.compiler.ir_equivalence import (
-    prepare_graph_reference,
-)
 from sc_neurocore.compiler.proof_transforms import RtlArtifact
 from sc_neurocore.hdl.resources import baseline_primitive_text
 from sc_neurocore.safety_cert._graph_rtl_check import check_graph_rtl
@@ -110,7 +107,10 @@ from sc_neurocore.safety_cert.evidence_toolchain import (
 from sc_neurocore.safety_cert.evidence_toolchain import (
     tool_versions as tool_versions,
 )
-from sc_neurocore.safety_cert.graph_cosim import GraphCosimulation
+from sc_neurocore.safety_cert.graph_cosim import (
+    GraphCosimulation,
+    prepare_graph_simulation,
+)
 
 __all__ = [
     "CONTAINED_MODULES",
@@ -479,7 +479,7 @@ def boundary_statement(
     if checks:
         excluded.append(
             "Runtime check evidence covers the recorded stimulus through its first termination. "
-            "The bounded graph proof covers synthesized outputs."
+            "An available bounded graph proof covers synthesized outputs."
         )
     for boundary in boundaries:
         excluded.append(boundary["statement"])
@@ -504,10 +504,12 @@ def _render_text(summary: Mapping[str, Any]) -> str:
         outcome = record.get("verdict") or f"unavailable ({record.get('reason')})"
         lines.append(f"Formal {record['module']}: {outcome}")
     if graph_proof := summary.get("graph_equivalence"):
-        lines.append(
-            f"Top-level bounded equivalence: {graph_proof['verdict']} "
-            f"(depth {graph_proof['depth']})"
+        detail = (
+            graph_proof["reason"]
+            if graph_proof["depth"] is None
+            else f"depth {graph_proof['depth']}"
         )
+        lines.append(f"Top-level bounded equivalence: {graph_proof['verdict']} ({detail})")
     synthesis = summary["synthesis"]
     lines.append(f"Synthesis ({synthesis['target']}): {synthesis['status']}")
     routed = synthesis["place_and_route"]
@@ -624,7 +626,7 @@ def export_evidence_packet(
         source = verilog + "".join(baseline_primitive_text(name) for name in PRIMITIVES)
     else:
         try:
-            reference = prepare_graph_reference(graph.name, canonical, verilog)
+            reference, proof_limit = prepare_graph_simulation(artifact)
         except ValueError as error:
             raise UnsupportedDesignError(str(error)) from error
         result, graph_proof = check_graph_rtl(
@@ -632,6 +634,7 @@ def export_evidence_packet(
             canonical,
             verilog,
             reference,
+            proof_limit,
             cycles=cycles,
             equivalence_depth=equivalence_depth,
             formal_timeout_s=formal_timeout_s,

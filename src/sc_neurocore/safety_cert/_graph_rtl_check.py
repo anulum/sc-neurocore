@@ -18,6 +18,7 @@ from sc_neurocore.compiler.ir_equivalence import (
     check_graph_equivalence,
 )
 from sc_neurocore.safety_cert.dense_cosim import CosimError
+from sc_neurocore.safety_cert.evidence_toolchain import _sha256
 from sc_neurocore.safety_cert.graph_cosim import GraphCosimulation, cosimulate_graph
 
 __all__ = ["check_graph_rtl"]
@@ -28,6 +29,7 @@ def check_graph_rtl(
     ir_text: str,
     verilog: str,
     reference: Reference,
+    proof_limit: str | None,
     *,
     cycles: int,
     equivalence_depth: int | None,
@@ -45,6 +47,8 @@ def check_graph_rtl(
         SystemVerilog under test.
     reference : Reference
         Independent reference prepared from the graph's ordinary compiler output.
+    proof_limit : str or None
+        Why bounded equivalence cannot run, or None when it can.
     cycles : int
         Cycles of the co-simulation stimulus.
     equivalence_depth : int or None
@@ -55,21 +59,34 @@ def check_graph_rtl(
     Returns
     -------
     tuple of GraphCosimulation and dict
-        The agreeing co-simulation and the bounded proof record.
+        The agreeing co-simulation, and the proof record or the reason no bounded
+        proof can run.
 
     Raises
     ------
     ValueError
-        The requested depth cannot observe the graph's outputs.
+        The requested depth cannot run or cannot observe the graph's outputs.
     sc_neurocore.safety_cert.dense_cosim.CosimError
         The simulator fails, the traces differ, or the bounded proof fails.
     """
+    if proof_limit is not None and equivalence_depth is not None:
+        raise ValueError(f"cannot run the requested bounded equivalence: {proof_limit}")
     depth = reference.minimum_depth if equivalence_depth is None else equivalence_depth
     if depth < reference.minimum_depth:
         raise ValueError(f"equivalence depth {depth} is too short; need {reference.minimum_depth}")
     result = cosimulate_graph(name, reference, verilog, cycles=cycles)
     if result.first_difference is not None:
         raise CosimError(f"graph co-simulation differs at cycle {result.first_difference}")
+    if proof_limit is not None:
+        return result, {
+            "verdict": "UNAVAILABLE",
+            "reason": proof_limit,
+            "mode": None,
+            "depth": None,
+            "engine": "none",
+            "dut_sha256": _sha256(result.simulation_source.encode("utf-8")),
+            "reference_sha256": _sha256(reference.verilog.encode("utf-8")),
+        }
     proof = check_graph_equivalence(
         name,
         ir_text,

@@ -27,7 +27,7 @@ from sc_neurocore.compiler.proof_transforms import RtlArtifact
 from sc_neurocore.safety_cert._graph_rtl_check import check_graph_rtl
 from sc_neurocore.safety_cert.dense_cosim import CosimError
 from sc_neurocore.safety_cert.evidence_packet import export_evidence_packet
-from sc_neurocore.safety_cert.graph_cosim import cosimulate_graph
+from sc_neurocore.safety_cert.graph_cosim import cosimulate_graph, prepare_graph_simulation
 from tests.test_evidence_packet import TOOL_TIMEOUT_S, require_simulator
 from tests.test_ir_equivalence import _COMPOSED, _DCLS, _DUAL_ENCODER, _LIF
 
@@ -231,7 +231,7 @@ def test_graph_check_refuses_a_real_emitted_encoder_wiring_fault(
             "the planted counterexample needs the formal toolchain (Yosys with yosys-abc)"
         )
     artifact = RtlArtifact.emit(parse_ir(_DUAL_ENCODER))
-    reference = prepare_graph_reference(artifact.name, artifact.ir_text, artifact.verilog)
+    reference, proof_limit = prepare_graph_simulation(artifact)
     assert artifact.verilog.count(original) == 1
     faulty = artifact.verilog.replace(original, replacement, 1)
     with pytest.raises(CosimError, match=re.escape(expected_error)):
@@ -240,6 +240,7 @@ def test_graph_check_refuses_a_real_emitted_encoder_wiring_fault(
             artifact.ir_text,
             faulty,
             reference,
+            proof_limit,
             cycles=8,
             equivalence_depth=None,
             formal_timeout_s=1800.0,

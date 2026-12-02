@@ -10,15 +10,22 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
 from sc_neurocore.cli import main
 from sc_neurocore.compiler.equivalence_check import formal_tools_available
-from sc_neurocore.compiler.ir_equivalence import check_graph_equivalence, prepare_graph_reference
+from sc_neurocore.compiler.ir_equivalence import (
+    check_graph_equivalence,
+    prepare_graph_reference,
+)
 from sc_neurocore.compiler.proof_transforms import RtlArtifact
+from sc_neurocore.compiler.whitebox_taps import StateTap
+from sc_neurocore.safety_cert.graph_cosim import prepare_graph_simulation
 from tests.test_evidence_packet import TOOL_TIMEOUT_S, require_simulator
 
 _GRAPH = """sc.graph @bit_observation {
@@ -180,3 +187,79 @@ def test_bitwise_reference_refuses_a_changed_window() -> None:
     assert changed != artifact.ir_text
     with pytest.raises(ValueError, match="matching bit widths and observation windows"):
         prepare_graph_reference(artifact.name, changed, artifact.verilog)
+
+
+def test_alternate_encoder_seed_keeps_cosimulation_without_a_proof(tmp_path: Path) -> None:
+    """Export an actual non-default encoder trace and disclose why there is no proof."""
+    from sc_neurocore_engine import parse_ir
+
+    require_simulator()
+    ir = _ENCODER.replace("0xACE1", "0xBEEF")
+    graph = parse_ir(ir)
+    artifact = RtlArtifact.emit(graph)
+    with pytest.raises(
+        ValueError, match="sc.encode is outside the library's exact formal parameters"
+    ):
+        check_graph_equivalence(graph.name, artifact.ir_text, artifact.verilog, depth=12)
+
+    source = tmp_path / "alternate-seed.sc"
+    source.write_text(ir, encoding="utf-8")
+    base = [
+        "evidence-packet",
+        "export",
+        str(source),
+        "--cycles",
+        "24",
+        "--target",
+        "ecp5",
+        "--pnr-timeout-seconds",
+        str(TOOL_TIMEOUT_S),
+    ]
+    demanded_proof = tmp_path / "proof-required"
+    assert main([*base, "-o", str(demanded_proof), "--equivalence-depth", "12"]) == 1
+    assert not demanded_proof.exists()
+
+    packet = tmp_path / "simulation"
+    assert main([*base, "-o", str(packet)]) == 0
+    assert main(["evidence-packet", "verify", str(packet)]) == 0
+    trace = json.loads((packet / "cosim/rtl_trace.json").read_bytes())
+    assert trace == json.loads((packet / "cosim/reference_trace.json").read_bytes())
+    assert {row[0] for row in trace} == {0, 1}
+
+    proof = json.loads((packet / "formal/graph_equivalence.json").read_bytes())
+    assert proof["verdict"] == "UNAVAILABLE" and proof["depth"] is None
+    assert "sc.encode" in proof["reason"]
+    assert (
+        proof["dut_sha256"]
+        == hashlib.sha256((packet / "cosim/simulation.sv").read_bytes()).hexdigest()
+    )
+    assert (
+        proof["reference_sha256"]
+        == hashlib.sha256((packet / "formal/graph_reference.sv").read_bytes()).hexdigest()
+    )
+    report = (packet / "evidence.txt").read_text(encoding="utf-8")
+    assert "Top-level bounded equivalence: UNAVAILABLE" in report
+    assert "matched the Python bit-true reference exactly (every declared output word)" in report
+
+
+def test_encoder_simulation_refuses_a_zero_seed_in_the_reference() -> None:
+    """Refuse a transported IR that replaces a verified seed with the absorbing state."""
+    from sc_neurocore_engine import parse_ir
+
+    artifact = RtlArtifact.emit(parse_ir(_ENCODER))
+    zero_seed = artifact.ir_text.replace("0xACE1", "0x0000")
+    assert zero_seed != artifact.ir_text
+    with pytest.raises(ValueError, match="Encode seed must be nonzero"):
+        prepare_graph_simulation(replace(artifact, ir_text=zero_seed))
+
+
+def test_alternate_encoder_seed_rejects_an_extra_simulation_port() -> None:
+    """Prevent a proof-only extra port from silently entering a simulation comparison."""
+    from sc_neurocore_engine import parse_ir
+
+    artifact = RtlArtifact.emit(parse_ir(_ENCODER.replace("0xACE1", "0xBEEF")))
+    extended = artifact.with_proof_transform(
+        "whitebox_taps", taps=[StateTap("extra_probe", "encoded", "0")]
+    )
+    with pytest.raises(ValueError, match="emitted port list differs"):
+        prepare_graph_simulation(extended)

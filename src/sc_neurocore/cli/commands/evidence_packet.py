@@ -41,7 +41,7 @@ def add_evidence_packet_command(
         help="Write the evidence packet of one IR graph",
         description=(
             "Accepts one dense layer or an IR graph admitted by the independent "
-            "bounded equivalence reference."
+            "simulation reference. Bounded equivalence runs within its formal envelope."
         ),
     )
     export.add_argument("graph", help="IR text file (sc.graph)")

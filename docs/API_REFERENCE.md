@@ -44181,7 +44181,7 @@ Collect observations through the first independently predicted runtime failure.
 
 ## Module `safety_cert._graph_rtl_check`
 
-### Function `check_graph_rtl(name, ir_text, verilog, reference, *, cycles, equivalence_depth, formal_timeout_s)`
+### Function `check_graph_rtl(name, ir_text, verilog, reference, proof_limit, *, cycles, equivalence_depth, formal_timeout_s)`
 Co-simulate RTL against a graph's independent reference and run its bounded proof.
 
 Parameters
@@ -44194,6 +44194,8 @@ verilog : str
     SystemVerilog under test.
 reference : Reference
     Independent reference prepared from the graph's ordinary compiler output.
+proof_limit : str or None
+    Why bounded equivalence cannot run, or None when it can.
 cycles : int
     Cycles of the co-simulation stimulus.
 equivalence_depth : int or None
@@ -44204,12 +44206,13 @@ formal_timeout_s : float
 Returns
 -------
 tuple of GraphCosimulation and dict
-    The agreeing co-simulation and the bounded proof record.
+    The agreeing co-simulation, and the proof record or the reason no bounded
+    proof can run.
 
 Raises
 ------
 ValueError
-    The requested depth cannot observe the graph's outputs.
+    The requested depth cannot run or cannot observe the graph's outputs.
 sc_neurocore.safety_cert.dense_cosim.CosimError
     The simulator fails, the traces differ, or the bounded proof fails.
 
@@ -45276,6 +45279,25 @@ Declared port order, exact sources, and independent per-edge trace results.
   - Return the comparison, first differing words and digest of the simulated source.
 - **write_members**(directory)
   - Write the ordered traces, standalone simulation sources and verdict.
+
+### Function `prepare_graph_simulation(artifact)`
+Prepare the independent reference for Icarus and report the proof limit.
+
+Parameters
+----------
+artifact : RtlArtifact
+    Exact IR and SystemVerilog produced from a verified compiler graph.
+
+Returns
+-------
+tuple of Reference and str or None
+    The reference and any reason bounded equivalence cannot run. A legal
+    encoder seed outside the formal envelope is admissible for simulation.
+
+Raises
+------
+ValueError
+    If an operation, seed or emitted interface is outside the reference domain.
 
 ### Function `cosimulate_graph(name, graph, verilog, *, cycles)`
 Run the admitted graph under a deterministic Python and Icarus co-simulation.

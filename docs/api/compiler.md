@@ -368,7 +368,10 @@ reset cycles. `parameters.json` defines the port order used by the trace arrays.
 A recorded stimulus seed makes the sampled inputs repeatable. The default
 bounded proof depth reaches the first observable output. Pass
 `--equivalence-depth` for a deeper proof. A cycle mismatch or a bounded
-counterexample causes the graph exporter to refuse the packet.
+counterexample causes the graph exporter to refuse the packet. A legal encoder
+seed outside the formal envelope can still be co-simulated. The packet records
+the exact traces and source digests and reports bounded equivalence as unavailable.
+An explicit `--equivalence-depth` request for such a graph fails.
 
 For bit operations the packet records the physical width and the temporal
 window where present. Packed popcount and decode operate on the current
