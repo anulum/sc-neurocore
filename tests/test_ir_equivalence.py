@@ -20,7 +20,6 @@ from pathlib import Path
 import pytest
 
 from sc_neurocore.cli import main
-from sc_neurocore.compiler._ir_equivalence_reference import build_reference
 from sc_neurocore.compiler.equivalence_check import formal_tools_available, prove_equivalence
 from sc_neurocore.compiler.ir_equivalence import check_graph_equivalence, prepare_graph_reference
 from sc_neurocore.studio.resource_feedback import with_instanced_primitives
@@ -328,6 +327,18 @@ def test_invalid_emitted_design_never_gets_a_proof(proof_tools: None) -> None:
             '  unfamiliar record\n  sc.output "first" %2',
             "cannot read canonical IR equivalence operation",
         ),
+        (
+            _DUAL_ENCODER,
+            '  sc.output "first" %2',
+            '  %9 = sc.source "first"\n  sc.output "first" %2',
+            "sc.source has no independent IR equivalence reference",
+        ),
+        (
+            _DUAL_ENCODER,
+            '  sc.output "first" %2',
+            '  %9 = sc.graph "first"\n  sc.output "first" %2',
+            "sc.graph has no independent IR equivalence reference",
+        ),
         (_DUAL_ENCODER, '"first_dut"', '"rst_n"', "needs distinct port names"),
     ),
 )
@@ -551,12 +562,3 @@ def test_actual_emitted_interface_refuses_unsupported_header(
     changed = emitted.replace(original, replacement, 1)
     with pytest.raises(ValueError, match=diagnostic):
         check_graph_equivalence(graph.name, graph.to_text(), changed, depth=10)
-
-
-def test_reference_builder_refuses_an_operation_it_cannot_model() -> None:
-    """The independent reference names an operation outside its domain instead of translating it."""
-    text = '%0 = sc.input "x" : i8\n%1 = sc.histogram %0\n'
-    with pytest.raises(
-        ValueError, match=r"^sc\.histogram has no independent IR equivalence reference$"
-    ):
-        build_reference("graph", text)
