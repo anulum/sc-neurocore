@@ -11,8 +11,8 @@
 from __future__ import annotations
 
 import math
-from xml.sax.saxutils import escape as _xml_escape
 
+_ENTITIES = str.maketrans({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;"})
 _MAX_SVG_DIMENSION = 16384
 
 
@@ -160,7 +160,7 @@ def traces_to_svg(
     for vi, name in enumerate(var_names):
         x_offset = pad_left + vi * 80
         colour = COLORS[vi % len(COLORS)]
-        safe_name = _xml_escape(name, {'"': "&quot;", "'": "&apos;"})
+        safe_name = name.translate(_ENTITIES)
         lines.append(
             f'<line x1="{x_offset}" y1="10" x2="{x_offset + 15}" y2="10" '
             f'stroke="{colour}" stroke-width="2"/>'
@@ -170,7 +170,7 @@ def traces_to_svg(
 
     # Model name watermark
     if model_name:
-        safe_model = _xml_escape(model_name, {'"': "&quot;", "'": "&apos;"})
+        safe_model = model_name.translate(_ENTITIES)
         lines.append(
             f'<text x="{width - pad_right}" y="13" text-anchor="end" '
             f'fill="{AXIS}" font-size="9" font-family="monospace">'

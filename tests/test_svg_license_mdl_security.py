@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -56,6 +57,24 @@ def test_traces_to_svg_escapes_xml_injection_in_model_and_variable_names() -> No
     text_values = [elem.text or "" for elem in root.iter() if elem.tag.endswith("text")]
     assert malicious_var in text_values
     assert malicious_model in text_values
+
+
+@pytest.mark.parametrize("name", ["&", "<", ">", '"', "'", "a&b<c>d\"e'f"])
+def test_traces_to_svg_escapes_every_xml_special_character(name: str) -> None:
+    """Each of the five XML special characters is written as its predefined entity.
+
+    The parsed legend and watermark read back as the exact name, no attribute carries it, and
+    the raw text holds no quote, so the escaped form is also safe inside a quoted attribute.
+    """
+    svg = traces_to_svg(time=[0.0, 0.1], states={name: [0.0, 1.0]}, spikes=[], model_name=name)
+
+    root = ElementTree.fromstring(svg)
+    assert [elem.text for elem in root.iter() if elem.text == name] == [name, name]
+    assert all(name not in value for elem in root.iter() for value in elem.attrib.values())
+    entities = {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;"}
+    escaped = "".join(entities.get(character, character) for character in name)
+    assert svg.count(f">{escaped}</text>") == 2
+    assert all('"' not in text and "'" not in text for text in re.findall(r">([^<]*)</text>", svg))
 
 
 @pytest.mark.parametrize(
