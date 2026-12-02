@@ -9049,7 +9049,7 @@
     },
     "/api/recordings/uploads/{upload_id}/seal": {
       "post": {
-        "description": "Authorize a source only after its full size and digest match.",
+        "description": "Authorise a source only after its full size and digest match.",
         "operationId": "seal_upload_api_recordings_uploads__upload_id__seal_post",
         "parameters": [
           {

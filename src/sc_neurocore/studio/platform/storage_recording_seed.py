@@ -67,7 +67,7 @@ def serve_recording_seed(
     frame_max_bytes: int,
     deadline: float,
 ) -> None:
-    """Release pinned bytes only to the authorized generation for this job."""
+    """Release pinned bytes only to the authorised generation for this job."""
     request = SeedTransferRequest.model_validate_json(frame)
     claim = request.requester
     if request.workspace != workspace:

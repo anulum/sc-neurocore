@@ -57964,7 +57964,7 @@ Opaque upload ID and its acknowledged write position.
 Authority-owned state for a private file with an active reservation.
 
 - **receipt**(upload_id)
-  - Return only data that is safe to send to the authorized uploader.
+  - Return only data that is safe to send to the authorised uploader.
 
 ### Class `RecordingStaging`
 Actor-scoped staged uploads provided by either Studio storage mode.
@@ -59252,7 +59252,7 @@ Serve the API's job methods through the storage authority and launcher.
 - **cancel**(job_id)
   - Record the cancellation at the authority; stop a worker supervised here.
 - **read_recording_artifact**(job_id, actor)
-  - Read an owned verified result without materializing a full recording in RAM.
+  - Read an owned verified result without materialising a full recording in RAM.
 - **read_artifact**(job_id, relative_path)
   - Read one sealed artefact through the route the request was authorised for.
 - **read_live_artifact_bytes**(job_id, relative_path, \*, offset, max_bytes)
@@ -60478,7 +60478,7 @@ Expose the staged recording operations over a trusted storage peer.
 - **open**(actor, declaration)
   - Reserve one declared upload in the authority.
 - **append**(actor, upload_id, offset, chunk)
-  - Send one chunk; the caller can repeat a lost acknowledgment.
+  - Send one chunk; the caller can repeat a lost acknowledgement.
 - **seal**(actor, upload_id)
   - Ask the authority to verify its complete stored file.
 - **discard**(actor, upload_id)
@@ -60489,7 +60489,7 @@ Expose the staged recording operations over a trusted storage peer.
 ## Module `studio.platform.storage_recording_endpoint`
 
 ### Function `serve_recording_stage(channel, metadata, *, uploads, gateway, workspace, expected_api_uid, frame_max_bytes, deadline)`
-Reauthorize staging at the storage authority and acknowledge committed bytes.
+Reauthorise staging at the storage authority and acknowledge committed bytes.
 
 ---
 
@@ -60514,7 +60514,7 @@ A source declaration bound to an admitted job, requester and workspace.
 
 
 ### Function `serve_recording_seed(channel, frame, *, uploads, ledger, gateway, workspace, expected_api_uid, frame_max_bytes, deadline)`
-Release pinned bytes only to the authorized generation for this job.
+Release pinned bytes only to the authorised generation for this job.
 
 ### Function `recording_seed_is_pending(ledger, workspace, job_id)`
 Keep a seed until the ledger can confirm the job no longer needs it.

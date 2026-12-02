@@ -63,7 +63,7 @@ class IsolatedRecordingUploads:
         return self._state(receipt)
 
     def append(self, actor: str, upload_id: str, offset: int, chunk: bytes) -> RecordingUpload:
-        """Send one chunk; the caller can repeat a lost acknowledgment."""
+        """Send one chunk; the caller can repeat a lost acknowledgement."""
         receipt = self._exchange(actor, "append", upload_id=upload_id, offset=offset, chunk=chunk)
         return self._state(receipt)
 
@@ -77,9 +77,9 @@ class IsolatedRecordingUploads:
 
     @staticmethod
     def _state(receipt: StagingReceipt) -> RecordingUpload:
-        """Require a complete and bounded upload acknowledgment."""
+        """Require a complete and bounded upload acknowledgement."""
         if receipt.upload_id is None or receipt.offset is None or receipt.sealed is None:
-            raise ValueError("incomplete storage recording acknowledgment")
+            raise ValueError("incomplete storage recording acknowledgement")
         return RecordingUpload(receipt.upload_id, receipt.offset, receipt.sealed)
 
     def _exchange(
@@ -146,5 +146,5 @@ class IsolatedRecordingUploads:
         if reply.outcome == "quota":
             raise RecordingQuota("recording upload quota exhausted")
         if action not in {"open", "discard"} and reply.upload_id != upload_id:
-            raise ValueError("storage recording acknowledgment names a different upload")
+            raise ValueError("storage recording acknowledgement names a different upload")
         return reply

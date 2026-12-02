@@ -58,7 +58,7 @@ def _actor(request: Request) -> str:
 
 
 def _require_upload_id(upload_id: str) -> None:
-    """Do not forward unrecognized capabilities to either storage service."""
+    """Do not forward unrecognised capabilities to either storage service."""
     if not _UPLOAD_ID.fullmatch(upload_id):
         raise HTTPException(404, "Recording upload not found.")
 
@@ -147,7 +147,7 @@ def build_recordings_router(context: StudioApiContext) -> APIRouter:
 
     @router.post(SEAL_UPLOAD_ROUTE)
     def seal_upload(upload_id: str, request: Request) -> dict[str, object]:
-        """Authorize a source only after its full size and digest match."""
+        """Authorise a source only after its full size and digest match."""
         _require_upload_id(upload_id)
         with _recording_errors():
             return asdict(uploads.seal(_actor(request), upload_id))

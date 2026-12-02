@@ -166,7 +166,7 @@ def canonical_parts(relative_path: str) -> tuple[str, ...]:
 def _write_recording_seed(
     parent: int, name: str, seed: ReceivedStorageSeedFile, *, group: int
 ) -> None:
-    """Copy a verified file into the worker seed directory without materializing it."""
+    """Copy a verified file into the worker seed directory without materialising it."""
     if name != seed.name:
         raise ValueError("recording seed name is inconsistent")
     descriptor = os.open(name, _CREATE, FILE_MODE, dir_fd=parent)

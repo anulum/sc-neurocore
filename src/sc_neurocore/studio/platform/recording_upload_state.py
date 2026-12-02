@@ -68,7 +68,7 @@ class StagedRecording:
     visible: bool = True
 
     def receipt(self, upload_id: str) -> RecordingUpload:
-        """Return only data that is safe to send to the authorized uploader."""
+        """Return only data that is safe to send to the authorised uploader."""
         return RecordingUpload(upload_id, self.offset, self.sealed)
 
 

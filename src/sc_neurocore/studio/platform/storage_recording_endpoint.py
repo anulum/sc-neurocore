@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Recording staging authority endpoint
 
-"""Receive recording chunks only over the authorized storage channel."""
+"""Receive recording chunks only over the authorised storage channel."""
 
 from __future__ import annotations
 
@@ -58,7 +58,7 @@ def serve_recording_stage(
     frame_max_bytes: int,
     deadline: float,
 ) -> None:
-    """Reauthorize staging at the storage authority and acknowledge committed bytes."""
+    """Reauthorise staging at the storage authority and acknowledge committed bytes."""
     request = StagingRequest.model_validate_json(metadata)
     if request.workspace != workspace:
         raise ValueError("recording workspace does not match configured workspace")

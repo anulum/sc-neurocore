@@ -235,7 +235,7 @@ def test_recording_read_requires_an_exact_delegated_route(
             route="/api/recordings/jobs/{job_id}",
             request_id="recording-status-only",
         ),
-        pytest.raises(PermissionError, match="recording download requires an authorized actor"),
+        pytest.raises(PermissionError, match="recording download requires an authorised actor"),
     ):
         graph_manager.read_recording_artifact("sj_0123456789abcdef", "alice")
 

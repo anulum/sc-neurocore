@@ -345,14 +345,14 @@ class IsolatedJobManager:
         return record
 
     def read_recording_artifact(self, job_id: str, actor: str) -> RecordingArtifact:
-        """Read an owned verified result without materializing a full recording in RAM."""
+        """Read an owned verified result without materialising a full recording in RAM."""
         delegation = _delegation()
         if (
             delegation.requester is None
             or delegation.requester.principal_id != actor
             or (delegation.method, delegation.route) != ("GET", RECORDING_ARTIFACT_ROUTE)
         ):
-            raise PermissionError("recording download requires an authorized actor")
+            raise PermissionError("recording download requires an authorised actor")
         artifact = recording_artifact_for(self.record(job_id), actor)
         return download_recording_from_storage(
             self._runtime, job_id, artifact, delegation.requester
