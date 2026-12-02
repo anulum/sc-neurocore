@@ -36,7 +36,7 @@ def capture_stochastic_trace(
     verilog: str,
     rows: tuple[Cycle, ...],
     *,
-    activity_path: Path,
+    activity_path: Path | None,
     timeout_seconds: float,
 ) -> GraphCosimulation:
     """Compare one declared stimulus in Icarus and capture its VCD.
@@ -52,7 +52,7 @@ def capture_stochastic_trace(
     rows : tuple of Cycle
         Packed stimuli on consecutive edges, including the reset prefix.
     activity_path : Path
-        File receiving the captured switching values on successful simulation.
+        Optional file receiving captured switching values on successful simulation.
     timeout_seconds : float
         Wall-clock limit for each invocation of Icarus.
 
@@ -83,9 +83,9 @@ def capture_stochastic_trace(
     expected, termination = trace(graph, rows)
     if termination is not None:
         raise CosimError("runtime termination prevents a complete stochastic observation")
-    bench = (
-        _testbench(name, _BENCH, graph, rows)
-        + f"""
+    bench = _testbench(name, _BENCH, graph, rows)
+    if activity_path is not None:
+        bench += f"""
 module {_CAPTURE};
 string waveform;
 initial begin
@@ -95,7 +95,6 @@ initial begin
 end
 endmodule
 """
-    )
     source = with_instanced_primitives(verilog)
     with tempfile.TemporaryDirectory(prefix="scn-stochastic-trace-") as directory:
         work = Path(directory)
@@ -111,8 +110,7 @@ endmodule
                     "-g2012",
                     "-s",
                     _BENCH,
-                    "-s",
-                    _CAPTURE,
+                    *(("-s", _CAPTURE) if activity_path is not None else ()),
                     "-o",
                     str(program),
                     str(dut),
@@ -121,15 +119,21 @@ endmodule
                 timeout_seconds=timeout_seconds,
             )
             result = run_native_command(
-                [vvp, "-n", str(program), f"+activity={wave}"],
+                [
+                    vvp,
+                    "-n",
+                    str(program),
+                    *([f"+activity={wave}"] if activity_path is not None else []),
+                ],
                 timeout_seconds=timeout_seconds,
             )
         except NativeExecutionError as error:
             raise CosimError(str(error)) from error
         observed = _read_trace(result.stdout, graph, len(expected))
-        # A complete trace means simulated time passed zero, so the capture
-        # module has already opened its VCD file.
-        shutil.copyfile(wave, activity_path)
+        if activity_path is not None:
+            # A complete trace means simulated time passed zero, so the capture
+            # module has already opened its VCD file.
+            shutil.copyfile(wave, activity_path)
     versions = {
         "iverilog": native_tool_version(iverilog, "iverilog"),
         "vvp": native_tool_version(vvp, "vvp"),

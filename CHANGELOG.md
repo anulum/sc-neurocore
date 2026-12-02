@@ -364,6 +364,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Added
 
+- Stochastic sweeps route and estimate power on a compact score interface
+  checked against every edge of the diagnostic simulation.
+
 - The stochastic sweep can emit and qualify a registered fixed-point RTL
   baseline on the same workload, target and clock.
 

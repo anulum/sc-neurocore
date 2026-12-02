@@ -418,6 +418,18 @@ def test_a_baseline_route_that_does_not_pass_sets_the_sweep_exit_status(
     assert f"Fixed-point baseline route: {verdict}" in capsys.readouterr().out
 
 
+def test_compact_scores_must_equal_the_diagnostic_projection() -> None:
+    """Every edge's compact score must be the row sum of the diagnostic product counts."""
+    require_engine()
+    from sc_neurocore.safety_cert._stochastic_score_interface import verify_projection
+    from sc_neurocore.safety_cert.dense_cosim import CosimError
+
+    diagnostic = [(1, 0, 1, 2, 3), (0, 1, 0, 4, 1)]
+    verify_projection(diagnostic, [(5,), (5,)], 2, 2)
+    with pytest.raises(CosimError, match="at cycle 1"):
+        verify_projection(diagnostic, [(5,), (6,)], 2, 2)
+
+
 def test_the_encoder_orbit_must_be_one_full_nonzero_period() -> None:
     """Only a single closed orbit through every nonzero state supports exact expectations."""
     require_engine()

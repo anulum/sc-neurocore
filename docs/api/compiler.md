@@ -561,8 +561,14 @@ compares the requested floor with the seed-mean accuracy interval. The
 interval conditions on the supplied labelled inputs and sampled seed policy.
 
 The sweep routes the first draw of every length and seed policy using the
-same FPGA route evaluator as `resource-check`. Dynamic power is estimated
-from RTL VCD switching at the chosen voltage, process assumption and clock.
+same FPGA route evaluator as `resource-check`. The compact RTL accepts raw
+Q8.8 operands [0, 256] through nine-bit ports. It sums the product counts
+and exposes one raw score per output with enough bits to represent
+fan-in times window length. The port list, emitted sources and hashes
+are retained in the route record. Icarus checks every compact score
+against the diagnostic RTL on the same edge, including reset and warm-up.
+Dynamic power is estimated from the compact RTL VCD at the chosen voltage,
+process assumption and clock.
 The estimate includes activity during reset and warm-up. The energy
 objective scales that rate to one window. Feasible points satisfy the
 representative route and the empirical encoder bias limit. The Pareto
@@ -582,9 +588,9 @@ an internal register-to-register path. Icarus checks the reference
 on every edge and the exact integer scores at each output.
 
 The baseline is an explicit reference design outside the stochastic
-Pareto front. The baseline routes only the registered score ports, whereas
-the stochastic sweep preserves observation ports for encoder and product
-error. The route records describe these two concrete implementations.
+Pareto front. Both routes expose score ports. The diagnostic graph observes
+encoder and product errors during simulation. The route records describe
+the two score implementations.
 Each VCD covers its own execution and reset duration. The estimates
 require a common on-board harness and instrument for a physical
 energy comparison.

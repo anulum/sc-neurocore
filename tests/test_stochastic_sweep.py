@@ -78,6 +78,10 @@ def test_compiled_dot_sweep_exports_an_empirical_budget_and_pareto_report(tmp_pa
         assert error["lower"] <= error["mean"] <= error["upper"]
         assert point["modeled_dynamic_mw"] > 0
         assert point["representative_route"]["verdict"] == ("pass" if installed else "undetermined")
+        interface = point["representative_route"]["score_interface"]
+        assert interface["port_bits"] < interface["diagnostic_port_bits"]
+        assert interface["ir_sha256"] == point["seed_trials"][0]["score_ir_sha256"]
+        assert interface["rtl_sha256"] == point["seed_trials"][0]["score_rtl_sha256"]
         guarantees = point["representative_guarantees"]
         empirical = [
             evidence
@@ -468,3 +472,44 @@ def test_binary_baseline_compiles_the_same_workload_with_exact_scores(
     assert fixed["route"]["target"] == report["points"][0]["representative_route"]["target"]
     assert fixed["verdict"] == ("pass" if installed else "undetermined")
     assert fixed["route"]["verdict"] == fixed["verdict"]
+
+
+def test_compact_stochastic_score_ports_fit_the_ice40_package(tmp_path: Path) -> None:
+    """Route the same window scores through a 24-bit interface on the 39-pin device."""
+    require_simulator()
+    source, target = tmp_path / "input.json", tmp_path / "sweep.json"
+    source.write_text('{"inputs":[[256],[128]],"weights":[[256]]}', encoding="utf-8")
+    installed = bool(shutil.which("yosys") and shutil.which("nextpnr-ice40"))
+    assert main(
+        [
+            "evidence-packet",
+            "sweep",
+            str(source),
+            "-o",
+            str(target),
+            "--lengths",
+            "8",
+            "--trials",
+            "2",
+            "--seed-policies",
+            "separate",
+            "--target",
+            "ice40",
+            "--max-encoder-bias",
+            "1",
+        ]
+    ) == (0 if installed else 2)
+    report = json.loads(target.read_bytes())
+    (point,) = report["points"]
+    route = point["representative_route"]
+    interface = route["score_interface"]
+    assert interface["port_bits"] == 24 and interface["diagnostic_port_bits"] == 101
+    assert interface["verified_rising_edges"] == 37
+    assert point["post_reset_latency_cycles"] == 16
+    assert sha256(interface["ir"].encode()).hexdigest() == interface["ir_sha256"]
+    assert sha256(interface["rtl"].encode()).hexdigest() == interface["rtl_sha256"]
+    assert 'sc.output "score_0"' in interface["ir"] and "observe_" not in interface["rtl"]
+    if installed:
+        assert route["io"] == {"port_bits": 24, "package": "SG48", "package_pins": 39}
+        assert route["place_and_route"]["success"]
+        assert point["verdict"] == "pass"

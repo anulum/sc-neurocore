@@ -288,10 +288,10 @@ def sweep_stochastic_dot_product(
         },
         "power": {
             "kind": "estimate",
-            "input": "RTL VCD switching over the full stimulus including reset",
+            "input": "compact score RTL VCD switching over the full stimulus including reset",
             "energy_scope": "estimated dynamic power scaled by the post-reset window length",
         },
-        "routing": "real out-of-context route for the first seed draw of each point",
+        "routing": "real route of the compact score interface for the first seed draw of each point",
         "points": points,
         "pareto_indices": _frontier(points),
         **(

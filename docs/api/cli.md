@@ -296,6 +296,11 @@ raw registered scores, the emitted IR and RTL, digests and the route and
 switching estimates. A requested baseline must pass routing for a zero exit.
 A definite baseline routing violation exits 1. An unresolved route exits 2.
 
+The sweep routes a compact interface with nine bits per raw Q8.8 operand
+and one minimum-width integer score per output. The report includes the
+representative score IR and RTL and digest. Every simulated score is checked
+against the full diagnostic circuit on the same rising edge.
+
 The JSON records trial seeds and source digests, correlated and marginal
 error contributions, exact model expectations and sampled seed-mean
 confidence intervals. It also records the route verdict for

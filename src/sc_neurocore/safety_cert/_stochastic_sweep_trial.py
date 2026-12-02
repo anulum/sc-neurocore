@@ -24,6 +24,11 @@ from sc_neurocore.compiler.guarantee_summary import summarize_ir_text
 from sc_neurocore.compiler.power_estimator import estimate_power
 from sc_neurocore.compiler.proof_transforms import RtlArtifact
 from sc_neurocore.safety_cert._stochastic_classification import Classification, classify_scores
+from sc_neurocore.safety_cert._stochastic_score_interface import (
+    dot_graph_text,
+    sum_counts,
+    verify_projection,
+)
 from sc_neurocore.safety_cert._stochastic_seed_model import (
     DEFAULT_SEED_POLICIES,
     ENCODER_PERIOD,
@@ -179,33 +184,14 @@ class _Trial:
     seeds: tuple[int, ...]
     ir_sha256: str
     rtl_sha256: str
+    score_ir_sha256: str
+    score_rtl_sha256: str
     simulator: dict[str, str]
     term_errors: tuple[tuple[ProductError, ...], ...]
     dot_errors: tuple[tuple[float, ...], ...]
     estimated_dynamic_mw: float
     simulated_toggle_rate: float
     classification: Classification | None
-
-
-def _graph_text(length: int, seeds: tuple[int, ...], width: int) -> str:
-    """Build the measured dot-product graph with observable encoder and AND ports."""
-    count = len(seeds)
-    terms = count - width
-    rows = ["sc.graph @stochastic_dot {"]
-    rows.extend(f'  %{index} = sc.input "operand_{index}" : rate' for index in range(count))
-    rows.extend(
-        f"  %{count + i} = sc.encode %{i}, length={length}, seed={seed} : bitstream<{length}>"
-        for i, seed in enumerate(seeds)
-    )
-    rows.extend(
-        f"  %{count * 2 + i} = sc.and %{count + i % width}, %{count + width + i} : bitstream"
-        for i in range(terms)
-    )
-    rows.extend(
-        f"  %{2 * count + terms + i} = sc.popcount %{2 * count + i} : u64" for i in range(terms)
-    )
-    rows.extend(f'  sc.output "observe_{i}" %{i}' for i in range(count, 2 * count + 2 * terms))
-    return "\n".join([*rows, "}", ""])
 
 
 def _stimulus(workload: DotProductWorkload, length: int) -> tuple[Cycle, ...]:
@@ -242,9 +228,7 @@ def _measure_windows(
             sum(stream) for stream in streams[products_start : products_start + len(weights)]
         ):
             raise CosimError("RTL popcount disagrees with the measured stochastic window")
-        output_scores.append(
-            tuple(sum(counts[i : i + width]) for i in range(0, len(counts), width))
-        )
+        output_scores.append(sum_counts(counts, width))
         measurements.append(
             tuple(
                 measure_stochastic_product(
@@ -272,8 +256,10 @@ def _observe_trial(
     from sc_neurocore_engine import parse_ir
 
     width = len(workload.inputs[0])
-    graph = parse_ir(_graph_text(length, seeds, width))
-    artifact = RtlArtifact.emit(graph)
+    artifact = RtlArtifact.emit(parse_ir(dot_graph_text(length, seeds, width, compact=False)))
+    score_graph = parse_ir(dot_graph_text(length, seeds, width, compact=True))
+    score_artifact = RtlArtifact.emit(score_graph)
+    score_reference, _ = prepare_graph_simulation(score_artifact)
     reference, _ = prepare_graph_simulation(artifact)
     rows = _stimulus(workload, length)
     with tempfile.TemporaryDirectory(prefix="scn-sweep-") as directory:
@@ -284,12 +270,22 @@ def _observe_trial(
             reference,
             artifact.verilog,
             rows,
-            activity_path=activity,
+            activity_path=None,
             timeout_seconds=config.timeout_seconds,
         )
         require_agreement(simulation, "sweep RTL")
+        compact = capture_stochastic_trace(
+            score_artifact.name,
+            score_reference,
+            score_artifact.verilog,
+            rows,
+            activity_path=activity,
+            timeout_seconds=config.timeout_seconds,
+        )
+        require_agreement(compact, "compact RTL")
+        verify_projection(simulation.rtl, compact.rtl, width * len(workload.weights), width)
         power = estimate_power(
-            artifact.verilog,
+            score_artifact.verilog,
             freq_mhz=config.clock_mhz,
             vdd=config.voltage,
             process_nm=config.process_nm,
@@ -299,7 +295,7 @@ def _observe_trial(
         )
         routed = (
             run_target_feedback(
-                graph,
+                score_graph,
                 work,
                 target=config.target,
                 clock_mhz=config.clock_mhz,
@@ -308,8 +304,19 @@ def _observe_trial(
             if route
             else None
         )
+        score_ir_sha = sha256(score_artifact.ir_text.encode()).hexdigest()
+        score_rtl_sha = sha256(score_artifact.verilog.encode()).hexdigest()
         if routed is not None:
             routed.get("synthesis", {}).pop("report", None)
+            routed["score_interface"] = {
+                "ir": score_artifact.ir_text,
+                "rtl": score_artifact.verilog,
+                "ir_sha256": score_ir_sha,
+                "rtl_sha256": score_rtl_sha,
+                "port_bits": sum(port.width for port in score_reference.ports),
+                "diagnostic_port_bits": sum(port.width for port in reference.ports),
+                "verified_rising_edges": len(rows),
+            }
     terms, scores = _measure_windows(simulation.rtl, workload, length)
     dot_errors = tuple(
         tuple(
@@ -322,6 +329,8 @@ def _observe_trial(
         seeds,
         sha256(artifact.ir_text.encode()).hexdigest(),
         sha256(simulation.simulation_source.encode()).hexdigest(),
+        score_ir_sha,
+        score_rtl_sha,
         simulation.simulator,
         terms,
         dot_errors,

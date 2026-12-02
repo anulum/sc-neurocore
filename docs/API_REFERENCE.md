@@ -44149,6 +44149,22 @@ tuple of LaneStatus
 
 ---
 
+## Module `safety_cert._dot_sweep_graph`
+
+### Class `DotGraph`
+Append typed operations and render an explicit ordered output interface.
+
+- **__init__**(name)
+  - Start a named graph before any SSA values exist.
+- **append**(expression, type_name)
+  - Append a typed operation and return its SSA result ID.
+- **add_tree**(values, bits)
+  - Sum unsigned products or counts in a balanced tree at their declared total width.
+- **render**(names, outputs)
+  - Render the graph with one explicit named port for each chosen SSA value.
+
+---
+
 ## Module `safety_cert._ecp5_route_evidence`
 
 ### Function `run_ecp5_feedback(graph, target_source, *, clock_mhz, timeout_seconds)`
@@ -44276,6 +44292,19 @@ Estimate accuracy over seed draws for the fixed labelled workload.
 
 ### Function `check_accuracy(interval, minimum)`
 Pass on a qualifying lower bound and reject on a disqualifying upper bound.
+
+---
+
+## Module `safety_cert._stochastic_score_interface`
+
+### Function `dot_graph_text(length, seeds, width, *, compact)`
+Emit the same stochastic kernel with tap ports or compact raw-score ports.
+
+### Function `sum_counts(counts, width)`
+Project row-major product counts to the raw dot-product scores.
+
+### Function `verify_projection(diagnostic, compact, term_count, width)`
+Require the emitted compact outputs to equal the diagnostic projection on every edge.
 
 ---
 
@@ -45581,7 +45610,7 @@ verilog : str
 rows : tuple of Cycle
     Packed stimuli on consecutive edges, including the reset prefix.
 activity_path : Path
-    File receiving the captured switching values on successful simulation.
+    Optional file receiving captured switching values on successful simulation.
 timeout_seconds : float
     Wall-clock limit for each invocation of Icarus.
 

@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Any
 from sc_neurocore.compiler._ir_equivalence_reference import RESET_CYCLES
 from sc_neurocore.compiler.power_estimator import estimate_power
 from sc_neurocore.compiler.proof_transforms import RtlArtifact
+from sc_neurocore.safety_cert._dot_sweep_graph import DotGraph
 from sc_neurocore.safety_cert._stochastic_classification import fixed_point_scores
 from sc_neurocore.safety_cert._stochastic_seed_model import Q88_SCALE
 from sc_neurocore.safety_cert.dense_cosim import CosimError
@@ -38,56 +39,25 @@ _FRACTION_BITS = 2 * (_OPERAND_BITS - 1)
 _LATENCY = 2
 
 
-class _DotGraph:
-    """Construct one typed SSA graph with balanced exact summation."""
-
-    def __init__(self) -> None:
-        """Start the graph before any results are declared."""
-        self.lines = ["sc.graph @binary_dot {"]
-
-    def append(self, expression: str, bits: int) -> int:
-        """Append an unsigned typed operation and return its result ID."""
-        index = len(self.lines) - 1
-        self.lines.append(f"  %{index} = {expression} : u{bits}")
-        return index
-
-    def add_tree(self, values: list[int], bits: int) -> int:
-        """Sum products pairwise at a width that represents every legal sum."""
-        while len(values) > 1:
-            pairs = [
-                self.append(f"sc.word add %{left}, %{right}", bits)
-                for left, right in zip(values[::2], values[1::2], strict=False)
-            ]
-            if len(values) % 2:
-                pairs.append(values[-1])
-            values = pairs
-        return values[0]
-
-    def render(self, outputs: list[int]) -> str:
-        """Expose the captured raw score for each output row."""
-        ports = [f'  sc.output "score_{i}" %{value}' for i, value in enumerate(outputs)]
-        return "\n".join([*self.lines, *ports, "}", ""])
-
-
 def _graph(width: int, output_count: int, score_bits: int) -> str:
     """Use balanced exact arithmetic between registered operands and scores."""
-    graph = _DotGraph()
+    graph = DotGraph("binary_dot")
     count = width * (1 + output_count)
-    operands = [graph.append(f'sc.input "operand_{i}"', _OPERAND_BITS) for i in range(count)]
-    captured = [graph.append(f"sc.word delay %{value}", _OPERAND_BITS) for value in operands]
-    widened = [graph.append(f"sc.word resize %{value}", _PRODUCT_BITS) for value in captured]
+    operands = [graph.append(f'sc.input "operand_{i}"', f"u{_OPERAND_BITS}") for i in range(count)]
+    captured = [graph.append(f"sc.word delay %{value}", f"u{_OPERAND_BITS}") for value in operands]
+    widened = [graph.append(f"sc.word resize %{value}", f"u{_PRODUCT_BITS}") for value in captured]
     outputs = []
     for row in range(output_count):
         offset = width * (row + 1)
         products = [
-            graph.append(f"sc.word mul %{widened[i]}, %{widened[offset + i]}", _PRODUCT_BITS)
+            graph.append(f"sc.word mul %{widened[i]}, %{widened[offset + i]}", f"u{_PRODUCT_BITS}")
             for i in range(width)
         ]
         if score_bits != _PRODUCT_BITS:
-            products = [graph.append(f"sc.word resize %{p}", score_bits) for p in products]
+            products = [graph.append(f"sc.word resize %{p}", f"u{score_bits}") for p in products]
         total = graph.add_tree(products, score_bits)
-        outputs.append(graph.append(f"sc.word delay %{total}", score_bits))
-    return graph.render(outputs)
+        outputs.append(graph.append(f"sc.word delay %{total}", f"u{score_bits}"))
+    return graph.render([f"score_{i}" for i in range(output_count)], outputs)
 
 
 def _stimulus(workload: DotProductWorkload) -> tuple[Cycle, ...]:
