@@ -113,13 +113,9 @@ class EncodingOptimizer:
 
         # Score each encoding
         for name, enc_fn, score_fn in self._encodings():
-            encoded = enc_fn(sample, self.T) if name != "delta" and name != "sigma_delta" else None
-            if encoded is not None:
-                sparsity = float(1.0 - encoded.mean())
-                info = self._info_score(sample, encoded)
-            else:  # pragma: no cover
-                sparsity = 0.5
-                info = 0.5
+            encoded = enc_fn(sample, self.T)
+            sparsity = float(1.0 - encoded.mean())
+            info = self._info_score(sample, encoded)
 
             base_score = score_fn(stats)
             final_score = 0.5 * base_score + 0.3 * info + 0.2 * (0.5 + 0.5 * sparsity)
@@ -138,14 +134,17 @@ class EncodingOptimizer:
         return recs
 
     def _info_score(self, original: np.ndarray[Any, Any], encoded: np.ndarray[Any, Any]) -> float:
-        """Estimate how well encoding preserves input information."""
+        """Estimate how well encoding preserves input information.
+
+        Every ranked encoder returns shape (T, N), so the column means align with the N
+        inputs; an encoder of another width makes ``np.corrcoef`` raise instead of being scored.
+        """
         decoded_approx = encoded.mean(axis=0)
-        if len(decoded_approx) != len(original):  # pragma: no cover
-            return 0.5
         corr = np.corrcoef(original, decoded_approx)[0, 1]
         return float(max(0, corr)) if np.isfinite(corr) else 0.0
 
     def _encodings(self) -> list[tuple[str, Any, Any]]:
+        """Return the ranked encoders: name, encoder of (values of shape (N,), T) -> (T, N), score."""
         return [
             ("rate", encoders.rate_encode, lambda s: 0.7 + 0.3 * (1 - s["sparsity"])),
             ("latency", encoders.latency_encode, lambda s: 0.8 if s["sparsity"] < 0.5 else 0.4),

@@ -3036,7 +3036,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/optimizer.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "51/74",
+          "verbatim_line_share": "47/74",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -3045,7 +3045,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/encoding/optimizer.jl",
           "rule": "header",
-          "verbatim_line_share": "60/102",
+          "verbatim_line_share": "56/102",
           "loaders": [],
           "named_by": [],
           "declared": null

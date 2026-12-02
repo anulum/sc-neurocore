@@ -240,16 +240,6 @@
    "code_sha256": "675c27cf4847cf5fe49a5f482bda542d78000419b6e9638d968a5435457c5b93"
   },
   {
-   "path": "src/sc_neurocore/encoding/optimizer.py",
-   "function": "recommend",
-   "code_sha256": "675c27cf4847cf5fe49a5f482bda542d78000419b6e9638d968a5435457c5b93"
-  },
-  {
-   "path": "src/sc_neurocore/encoding/optimizer.py",
-   "function": "_info_score",
-   "code_sha256": "86f72a642d0b04a9d0f8b93ffdcb1f6a8bfc8be44fd6e856d9dcd843a269401f"
-  },
-  {
    "path": "src/sc_neurocore/federation/manifest.py",
    "function": "_resolve_studio_version",
    "code_sha256": "2800f23759c55b35f8f5adeabdccf21a5c66aa664178e4c98a86439c38399d9a"

@@ -10,10 +10,27 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from typing import Any
+
 import numpy as np
+import pytest
 from sc_neurocore.encoding import (
     EncodingOptimizer,
+    burst_encode,
+    latency_encode,
+    phase_encode,
+    rank_order_encode,
+    rate_encode,
 )
+
+ENCODERS_RANKED: dict[str, Callable[[np.ndarray[Any, Any], int], np.ndarray[Any, Any]]] = {
+    "rate": rate_encode,
+    "latency": latency_encode,
+    "phase": phase_encode,
+    "burst": burst_encode,
+    "rank_order": rank_order_encode,
+}
 
 
 class TestEncodingOptimizer:
@@ -62,3 +79,16 @@ class TestEncodingOptimizer:
         data = np.random.rand(32) * 100 - 50
         recs = opt.recommend(data)
         assert len(recs) >= 5
+
+
+def test_the_optimizer_ranks_exactly_the_encoders_whose_shape_is_pinned() -> None:
+    """The recommendation names are the encoders the shape invariant below covers."""
+    recs = EncodingOptimizer(T=8).recommend(np.linspace(0.0, 1.0, 12))
+    assert sorted(r.encoding for r in recs) == sorted(ENCODERS_RANKED)
+
+
+@pytest.mark.parametrize("name", sorted(ENCODERS_RANKED))
+def test_every_ranked_encoder_returns_one_row_per_step_and_one_column_per_input(name: str) -> None:
+    """Each ranked encoder maps N values over T steps to shape (T, N), as the information score needs."""
+    values = np.linspace(0.05, 0.95, 7)
+    assert ENCODERS_RANKED[name](values, 16).shape == (16, 7)
