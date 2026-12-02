@@ -192,9 +192,9 @@ def test_packed_resources_are_read_only_for_the_selected_part() -> None:
     larger = {**budgets, "dsp_budget": 156}
     partial, check = _packed_resources(report["utilization"], larger)
     assert "MULT18X18D" not in partial and check["verdict"] == UNDETERMINED
-    assert check["detail"] == "incomplete ECP5 utilization"
+    assert check["detail"] == "incomplete ECP5 utilisation"
     _, absent = _packed_resources(report["critical_paths"], budgets)
-    assert absent["detail"] == "incomplete ECP5 utilization"
+    assert absent["detail"] == "incomplete ECP5 utilisation"
 
 
 def test_routed_clocks_accept_only_complete_measurements_at_the_requested_clock() -> None:
@@ -231,4 +231,4 @@ def test_calibrated_bounds_need_the_calibrated_tools_units_and_every_resource() 
         assert refused["verdict"] == UNDETERMINED
         assert refused["detail"] == "calibration toolchain or resource units differ"
     incomplete = _resource_estimate_check(bounds, versions, {})
-    assert incomplete["detail"] == "incomplete packed core utilization"
+    assert incomplete["detail"] == "incomplete packed core utilisation"

@@ -50,7 +50,7 @@ _RESOURCES = (
 
 
 def _route(yosys: str, nextpnr: str, top: str, source: bytes, clock: int, timeout: float) -> Any:
-    """Synthesize the core once and read the router's actual out-of-context report."""
+    """Synthesise the core once and read the router's actual out-of-context report."""
     with tempfile.TemporaryDirectory(prefix="scn-ecp5-route-") as scratch:
         root = Path(scratch)
         (root / "design.sv").write_bytes(source)
@@ -104,7 +104,7 @@ def _packed_resources(
             if type(used) is int and used >= 0:
                 resources[resource] = {"used": used, "available": device[budget]}
     if len(resources) != len(_RESOURCES):
-        return resources, _check("logic_fits_device", UNDETERMINED, "incomplete ECP5 utilization")
+        return resources, _check("logic_fits_device", UNDETERMINED, "incomplete ECP5 utilisation")
     exceeded = [name for name, counts in resources.items() if counts["used"] > counts["available"]]
     return resources, _check("logic_fits_device", VIOLATION if exceeded else PASS, exceeded)
 
@@ -141,7 +141,7 @@ def _resource_estimate_check(
     ):
         return _check("estimate", UNDETERMINED, "calibration toolchain or resource units differ")
     if len(resources) != len(_RESOURCES):
-        return _check("estimate", UNDETERMINED, "incomplete packed core utilization")
+        return _check("estimate", UNDETERMINED, "incomplete packed core utilisation")
     exceeded = [
         f"{resource}: {resources[resource]['used']} > {estimate[bound]}"
         for resource, _, bound in _RESOURCES
