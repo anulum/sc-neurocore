@@ -20,9 +20,12 @@ from sc_neurocore._native import learning_runtime as runtime
 from sc_neurocore._native.learning_rust_layer import RustRuleLayer
 from sc_neurocore._native.learning_validation import RULE_BCM, RULE_ELIGENT
 
-pytestmark = pytest.mark.skipif(
-    not runtime.is_available(), reason="native learning library required"
-)
+
+@pytest.fixture(scope="module", autouse=True)
+def native_learning_library() -> None:
+    """Require the native learning library that CI's test job builds; its absence is a failure."""
+    if not runtime.is_available():
+        pytest.fail("the native learning library is required: build crates/autonomous_learning")
 
 
 @pytest.fixture(autouse=True)
