@@ -443,7 +443,7 @@ def _constant_kernel(
 def _graph_forward(
     name: str, features: Value, fields: dict[str, str], values: dict[str, Value]
 ) -> tuple[Operation, str]:
-    """Materialize the finite aggregate from the original real-unit constants."""
+    """Materialise the finite aggregate from the original real-unit constants."""
     adjacency = values[fields["adj"]]
     nodes, channels = int(fields["nodes"]), int(fields["features"])
     if (

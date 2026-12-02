@@ -2478,6 +2478,7 @@
     },
     {
       "changed": [
+        "src/sc_neurocore/compiler/_ir_equivalence_reference.py",
         "src/sc_neurocore/compiler/fixed_point_quantization.py"
       ],
       "currency": "outdated",
@@ -3044,6 +3045,7 @@
     },
     {
       "changed": [
+        "src/sc_neurocore/compiler/_ir_equivalence_reference.py",
         "src/sc_neurocore/compiler/fixed_point_quantization.py"
       ],
       "currency": "outdated",
@@ -3051,6 +3053,7 @@
     },
     {
       "changed": [
+        "src/sc_neurocore/compiler/_ir_equivalence_reference.py",
         "src/sc_neurocore/compiler/fixed_point_quantization.py"
       ],
       "currency": "outdated",
