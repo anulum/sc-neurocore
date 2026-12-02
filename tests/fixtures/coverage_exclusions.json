@@ -430,11 +430,6 @@
    "code_sha256": "52ea39df81431041bbc7df31856b14a9062b890cb179fe0542952e0cace12538"
   },
   {
-   "path": "src/sc_neurocore/solvers/exact_lif.py",
-   "function": "next_spike_time",
-   "code_sha256": "3c907dbc85ac3bf46a33fb47eb6aedd3c73895f2d36c4a77ac81365bd3d14111"
-  },
-  {
    "path": "src/sc_neurocore/spike_codec/predictive_codec.py",
    "function": "<module>",
    "code_sha256": "e6baba9709f196de63484d27d3f697e2f7dbec5cce56be9ea6203f93b433f77a"

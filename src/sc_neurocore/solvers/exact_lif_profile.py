@@ -26,13 +26,13 @@ from typing import Any, Final, Literal
 
 from .exact_lif import ExactLIFSolver
 
-PROFILE_SCHEMA: Final = "sc-neurocore.exact-current-lif-profile.v1"
+PROFILE_SCHEMA: Final = "sc-neurocore.exact-current-lif-profile.v2"
 STATE_SCHEMA: Final = "sc-neurocore.exact-current-lif-state.v1"
 PACKET_SCHEMA: Final = "sc-neurocore.exact-current-lif-packet.v1"
-PROFILE_NAME: Final = "sc_exact_current_hard_reset_lif_v1"
+PROFILE_NAME: Final = "sc_exact_current_hard_reset_lif_v2"
 MODEL_SOURCE: Final = "sc_neurocore.solvers.exact_lif:ExactLIFSolver"
 MODEL_SOURCE_PATH: Final = "solvers/exact_lif.py"
-MODEL_SOURCE_SHA256: Final = "064be334316184e50a85fb82b1a804cdf1342bb927c39588b4d4105c7a087762"
+MODEL_SOURCE_SHA256: Final = "5efdee4219276df62bebe4d4abc91b0732ee0183c0133533011387d7825ddaf3"
 _COMMIT_RE: Final = re.compile(r"[0-9a-f]{40}")
 _MAX_EVENTS_PER_TICK: Final = 1_000_000
 
@@ -111,6 +111,7 @@ class ExactCurrentLIFProfile:
     resistance: float = 1.0
 
     def __post_init__(self) -> None:
+        """Validate and normalise the profile parameters."""
         object.__setattr__(self, "tau_ms", _positive("tau_ms", self.tau_ms))
         object.__setattr__(self, "v_rest", _finite("v_rest", self.v_rest))
         object.__setattr__(self, "v_threshold", _finite("v_threshold", self.v_threshold))
@@ -258,6 +259,7 @@ class CurrentDriveTick:
     currents: tuple[float, ...]
 
     def __post_init__(self) -> None:
+        """Validate the duration, each current and their sum."""
         object.__setattr__(self, "duration_ms", _positive("duration_ms", self.duration_ms))
         currents = tuple(_finite("current", value) for value in self.currents)
         object.__setattr__(self, "currents", currents)
@@ -269,6 +271,7 @@ class CurrentDriveTick:
         return _sum_currents(self.currents)
 
     def to_payload(self) -> dict[str, Any]:
+        """Return the tick as canonical payload fields."""
         return {
             "duration_ms": self.duration_ms,
             "currents": list(self.currents),
@@ -286,6 +289,7 @@ class ExactLIFState:
     reset_epoch: int
 
     def __post_init__(self) -> None:
+        """Validate the voltage, time, shot id and reset epoch."""
         object.__setattr__(self, "voltage", _finite("voltage", self.voltage))
         time_ms = _finite("time_ms", self.time_ms)
         if time_ms < 0.0:
@@ -301,6 +305,7 @@ class ExactLIFState:
             raise ValueError("reset_epoch must be a non-negative integer")
 
     def to_payload(self) -> dict[str, Any]:
+        """Return the state as canonical payload fields."""
         return {
             "voltage": self.voltage,
             "time_ms": self.time_ms,
@@ -320,6 +325,7 @@ class ExactLIFStateSample:
     voltage: float
 
     def to_payload(self) -> dict[str, Any]:
+        """Return the sample as canonical payload fields."""
         return {
             "sequence": self.sequence,
             "tick": self.tick,
@@ -339,6 +345,7 @@ class ExactLIFEvent:
     voltage_before_reset: float
 
     def to_payload(self) -> dict[str, Any]:
+        """Return the event as canonical payload fields."""
         return {
             "sequence": self.sequence,
             "tick": self.tick,
@@ -360,6 +367,7 @@ class ExactLIFExecutionPacket:
     final_state: ExactLIFState
 
     def to_payload(self) -> dict[str, Any]:
+        """Return the complete canonical packet payload."""
         return {
             "schema": PACKET_SCHEMA,
             "producer_commit": self.producer_commit,

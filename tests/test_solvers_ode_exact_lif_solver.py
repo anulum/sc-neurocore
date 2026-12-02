@@ -12,7 +12,10 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from typing import Any, cast
+import hashlib
 import json
+import subprocess
+from fractions import Fraction
 from dataclasses import FrozenInstanceError
 from pathlib import Path
 
@@ -28,12 +31,29 @@ from sc_neurocore.solvers import (
 )
 
 _ROOT = Path(__file__).resolve().parents[1]
-_PROFILE_RECEIPT = (
-    _ROOT / "src/sc_neurocore/neurons/reference_trace_data/exact_current_lif_profile_v1.json"
-)
-_PACKET_RECEIPT = (
-    _ROOT / "src/sc_neurocore/neurons/reference_trace_data/exact_current_lif_multitick_v1.json"
-)
+_DATA = _ROOT / "src/sc_neurocore/neurons/reference_trace_data"
+_PROFILE_RECEIPT_V1 = _DATA / "exact_current_lif_profile_v1.json"
+_PACKET_RECEIPT_V1 = _DATA / "exact_current_lif_multitick_v1.json"
+_PROFILE_RECEIPT_V2 = _DATA / "exact_current_lif_profile_v2.json"
+
+
+def _source_at(commit: str, path: str) -> bytes:
+    """Return one file as it was at ``commit``, from git history; fail by name without it."""
+    shown = subprocess.run(
+        ["git", "-C", str(_ROOT), "show", f"{commit}:{path}"], capture_output=True, check=False
+    )
+    if shown.returncode != 0:
+        raise AssertionError(
+            f"git history lacks {commit}:{path} (a shallow clone?); the published v1 receipts "
+            f"are verified against it: {shown.stderr.decode(errors='replace').strip()}"
+        )
+    return shown.stdout
+
+
+def _exact_log_gap(high: float, low: float) -> float:
+    """Return ln(high - low) from the exact rational difference of two floats."""
+    gap = Fraction(high) - Fraction(low)
+    return math.log(gap.numerator) - math.log(gap.denominator)
 
 
 class TestExactLIFSolver:
@@ -402,23 +422,34 @@ class TestExactCurrentLIFProfile:
             == packet
         )
 
-    def test_immutable_multitick_receipt_matches_independent_oracle(self) -> None:
-        """The frozen multi-tick receipt matches an independent oracle."""
-        implementation_commit = "bc76e5b3c217fec191534bb650685316e645ad34"
-        profile_json = _PROFILE_RECEIPT.read_text(encoding="utf-8").strip()
-        profile = ExactCurrentLIFProfile.from_json(profile_json)
+    def test_published_v1_receipts_hold_against_their_producer_source(self) -> None:
+        """The published v1 profile and multi-tick receipts hold against the source they bind.
 
-        assert profile.to_json() == profile_json
-        assert profile.digest == "c667f3885f564dcf968febaf62125a86abaaee4758df792d5f06b0e82d1f121a"
-        packet = ExactLIFExecutionPacket.from_json(
-            _PACKET_RECEIPT.read_text(encoding="utf-8"),
-            profile=profile,
-            expected_producer_commit=implementation_commit,
+        Both were published with the producer commit below and are never rewritten. They bind
+        exact_lif.py as it was at that commit, read from git history, and are checked here
+        without the library's loader (which serves profile v2) against an independent oracle.
+        """
+        producer = "bc76e5b3c217fec191534bb650685316e645ad34"
+        profile_json = _PROFILE_RECEIPT_V1.read_text(encoding="utf-8").strip()
+        payload = json.loads(profile_json)
+        assert json.dumps(payload, sort_keys=True, separators=(",", ":")) == profile_json
+        assert (
+            hashlib.sha256(profile_json.encode()).hexdigest()
+            == "c667f3885f564dcf968febaf62125a86abaaee4758df792d5f06b0e82d1f121a"
         )
-        assert len(packet.ticks) == 4
-        assert [len(tick.currents) for tick in packet.ticks] == [1, 2, 2, 1]
-        assert [event.tick for event in packet.events] == [1, 3, 3]
-        assert [sample.phase for sample in packet.state_trace] == [
+        assert payload["schema"] == "sc-neurocore.exact-current-lif-profile.v1"
+        source = _source_at(producer, "src/sc_neurocore/solvers/exact_lif.py")
+        assert hashlib.sha256(source).hexdigest() == payload["model"]["source_sha256"]
+        packet = json.loads(_PACKET_RECEIPT_V1.read_text(encoding="utf-8"))
+        assert packet["producer_commit"] == producer
+        assert packet["profile"] == {
+            "name": payload["profile"],
+            "schema": payload["schema"],
+            "sha256": "c667f3885f564dcf968febaf62125a86abaaee4758df792d5f06b0e82d1f121a",
+        }
+        assert [len(tick["currents"]) for tick in packet["ticks"]] == [1, 2, 2, 1]
+        assert [event["tick"] for event in packet["events"]] == [1, 3, 3]
+        assert [sample["phase"] for sample in packet["state_trace"]] == [
             "initial",
             "tick_end",
             "threshold",
@@ -431,6 +462,7 @@ class TestExactCurrentLIFProfile:
             "reset",
             "tick_end",
         ]
+        profile = ExactCurrentLIFProfile(**payload["parameters"])
 
         def evolve(voltage: float, duration_ms: float, current: float) -> float:
             equilibrium = profile.v_rest + profile.resistance * current
@@ -451,10 +483,10 @@ class TestExactCurrentLIFProfile:
         crossing_3 = crossing_2 + reset_isi
         final_voltage = evolve(profile.v_reset, 62.0 - crossing_3, 30.0)
 
-        assert [event.time_ms for event in packet.events] == pytest.approx(
+        assert [event["time_ms"] for event in packet["events"]] == pytest.approx(
             [crossing_1, crossing_2, crossing_3], abs=1e-12
         )
-        assert packet.final_state.voltage == pytest.approx(final_voltage, abs=1e-12)
+        assert packet["final_state"]["voltage"] == pytest.approx(final_voltage, abs=1e-12)
 
     @pytest.mark.parametrize(
         ("mutate", "match"),
@@ -672,3 +704,56 @@ class TestExactCurrentLIFProfile:
         """A session refuses an object that is no profile."""
         with pytest.raises(TypeError, match="ExactCurrentLIFProfile"):
             ExactCurrentLIFSession(cast(Any, object()), producer_commit=self._COMMIT)
+
+
+def test_the_v2_profile_receipt_is_the_current_profile() -> None:
+    """The shipped v2 profile is the default profile of the current solver source."""
+    profile = ExactCurrentLIFProfile()
+    assert _PROFILE_RECEIPT_V2.read_text(encoding="utf-8").strip() == profile.to_json()
+    assert profile.digest == "eaafa1dc59cfa27dd9fca28b73bdb9223e8b41d8e04e7a54420941d2b7d9aa3b"
+    assert profile.to_payload()["schema"] == "sc-neurocore.exact-current-lif-profile.v2"
+    profile.verify_source_binding()
+
+
+def test_the_library_refuses_the_published_v1_profile() -> None:
+    """The v1 profile binds the earlier solver source, so the library does not load it."""
+    with pytest.raises(ValueError, match="unsupported profile schema or name"):
+        ExactCurrentLIFProfile.from_json(_PROFILE_RECEIPT_V1.read_text(encoding="utf-8"))
+
+
+def test_a_spike_time_whose_ratio_underflows_is_finite() -> None:
+    """v_inf one ulp above threshold and v0 = -1.7e308: the time is finite, not None."""
+    solver = ExactLIFSolver(tau=20.0, v_rest=0.0, v_thresh=1.0, v_reset=0.0, r_m=1.0)
+    current = math.nextafter(1.0, 2.0)
+    t = solver.next_spike_time(-1.7e308, current)
+    assert t is not None
+    expected = 20.0 * (_exact_log_gap(current, -1.7e308) - _exact_log_gap(current, 1.0))
+    assert t == pytest.approx(expected, rel=1e-12)
+    assert t == pytest.approx(14915.41, abs=0.01)
+
+
+@pytest.mark.parametrize(
+    ("v_thresh", "v_reset", "current", "v0"),
+    [
+        (1.0e308, 0.0, 1.5e308, -1.0e308),
+        (-0.5e308, -0.6e308, 1.5e308, -1.0e308),
+    ],
+)
+def test_a_spike_time_whose_differences_overflow_is_finite(
+    v_thresh: float, v_reset: float, current: float, v0: float
+) -> None:
+    """v_inf - v0 (and in the second case v_inf - v_thresh) overflow; the time stays exact."""
+    solver = ExactLIFSolver(tau=20.0, v_rest=0.0, v_thresh=v_thresh, v_reset=v_reset, r_m=1.0)
+    t = solver.next_spike_time(v0, current)
+    assert t is not None
+    expected = 20.0 * (_exact_log_gap(current, v0) - _exact_log_gap(current, v_thresh))
+    assert t == pytest.approx(expected, rel=1e-12)
+
+
+def test_a_steady_state_that_overflows_is_refused() -> None:
+    """v_rest + r_m * current beyond binary64 is refused instead of returning nan."""
+    solver = ExactLIFSolver(r_m=1.0e10)
+    with pytest.raises(ValueError, match=r"^v_rest \+ r_m \* current must be finite$"):
+        solver.next_spike_time(-65.0, 1.0e300)
+    with pytest.raises(ValueError, match=r"^v_rest \+ r_m \* current must be finite$"):
+        solver.evolve_to_time(-65.0, 1.0, 1.0e300)

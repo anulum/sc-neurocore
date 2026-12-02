@@ -43,6 +43,18 @@ def _positive_float(name: str, value: Any) -> float:
     return result
 
 
+def _log_gap(high: float, low: float) -> float:
+    """Return ln(high - low) for finite ``high > low`` without overflow in the difference.
+
+    When ``high - low`` overflows, both operands are large, so halving them is exact and
+    ln(high - low) = ln(high / 2 - low / 2) + ln 2.
+    """
+    gap = high - low
+    if math.isinf(gap):
+        return math.log(high / 2.0 - low / 2.0) + math.log(2.0)
+    return math.log(gap)
+
+
 @dataclass
 class ExactLIFSolver:
     """Event-driven exact integration for LIF neurons.
@@ -66,6 +78,13 @@ class ExactLIFSolver:
         if self.v_reset >= self.v_thresh:
             raise ValueError("v_reset must be below v_thresh")
 
+    def _steady_state(self, current: float) -> float:
+        """Return V_inf = V_rest + R*I, refusing a drive whose steady state is not finite."""
+        v_inf = self.v_rest + self.r_m * current
+        if not math.isfinite(v_inf):
+            raise ValueError("v_rest + r_m * current must be finite")
+        return v_inf
+
     def evolve_to_time(self, v0: float, t: float, current: float) -> float:
         """Compute V(t) given initial voltage v0 and constant current.
 
@@ -77,28 +96,32 @@ class ExactLIFSolver:
         if t < 0.0:
             raise ValueError("t must be non-negative")
         decay = math.exp(-t / self.tau)
-        v_inf = self.v_rest + self.r_m * current
+        v_inf = self._steady_state(current)
         return v_inf + (v0 - v_inf) * decay
 
     def next_spike_time(self, v0: float, current: float) -> float | None:
         """Compute time until next spike under constant current.
 
-        Returns None if the neuron will never reach threshold.
+        Returns None if the neuron will never reach threshold. A ratio that underflows
+        (or a difference that overflows) is handled through separate logarithms, and a
+        steady state V_inf that is not finite raises ValueError.
         t_spike = -tau * ln((V_inf - V_thresh) / (V_inf - v0))
         where V_inf = V_rest + R*I
         """
         v0 = _finite_float("v0", v0)
         current = _finite_float("current", current)
-        v_inf = self.v_rest + self.r_m * current
+        v_inf = self._steady_state(current)
         if v_inf <= self.v_thresh:
             return None  # current insufficient to reach threshold
         if v0 >= self.v_thresh:
             return 0.0  # already at or above threshold
 
         ratio = (v_inf - self.v_thresh) / (v_inf - v0)
-        if ratio <= 0:  # pragma: no cover - defensive guard after threshold/current checks.
-            return None
-        return -self.tau * math.log(ratio)
+        if ratio > 0.0:
+            return -self.tau * math.log(ratio)
+        # v0 < v_thresh < v_inf, so both differences are positive. The ratio is zero or nan only
+        # when it underflowed or a difference overflowed: take the logarithms apart.
+        return self.tau * (_log_gap(v_inf, v0) - _log_gap(v_inf, self.v_thresh))
 
     def isi(self, current: float) -> float | None:
         """Compute the inter-spike interval for constant current.

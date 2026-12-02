@@ -67,11 +67,13 @@ validated = type(packet).from_json(
 assert validated == packet
 ```
 
-The canonical default profile and a four-tick complete-state receipt are shipped
-as `exact_current_lif_profile_v1.json` and
-`exact_current_lif_multitick_v1.json` under
-`src/sc_neurocore/neurons/reference_trace_data/`. The receipt binds its profile
-digest and the exact implementation commit and includes three off-grid events.
+The canonical default profile is shipped as `exact_current_lif_profile_v2.json`
+under `src/sc_neurocore/neurons/reference_trace_data/`; it binds the current
+solver source. The v1 profile and its four-tick complete-state receipt
+(`exact_current_lif_profile_v1.json`, `exact_current_lif_multitick_v1.json`)
+were published with the commit the receipt names and are kept unchanged as
+records of the solver source at that commit; the library refuses them, and
+their test checks them against that source in git history.
 
 The profile is a precise software/reference contract. It does not by itself
 claim fixed-point equivalence, generated RTL parity, synthesis timing, PPA,

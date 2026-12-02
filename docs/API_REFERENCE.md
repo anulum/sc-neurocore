@@ -47095,6 +47095,7 @@ Reference: Rotter, S. & Diesmann, M. (1999). Biol. Cybern. 81:381–402.
 Immutable parameters and semantics for one exact-current LIF instance.
 
 - **__post_init__**()
+  - Validate and normalise the profile parameters.
 - **to_payload**()
   - Return the complete canonical profile payload.
 - **digest**()
@@ -47110,30 +47111,37 @@ Immutable parameters and semantics for one exact-current LIF instance.
 One duration with simultaneous piecewise-constant current inputs.
 
 - **__post_init__**()
+  - Validate the duration, each current and their sum.
 - **total_current**()
   - Return the order-independent sum delivered at tick start.
 - **to_payload**()
+  - Return the tick as canonical payload fields.
 
 ### Class `ExactLIFState`
 Complete persistent runtime state at a shot-relative instant.
 
 - **__post_init__**()
+  - Validate the voltage, time, shot id and reset epoch.
 - **to_payload**()
+  - Return the state as canonical payload fields.
 
 ### Class `ExactLIFStateSample`
 One ordered point in the complete execution state trace.
 
 - **to_payload**()
+  - Return the sample as canonical payload fields.
 
 ### Class `ExactLIFEvent`
 One exact threshold-crossing event.
 
 - **to_payload**()
+  - Return the event as canonical payload fields.
 
 ### Class `ExactLIFExecutionPacket`
 Immutable complete trace and provenance packet for one execute call.
 
 - **to_payload**()
+  - Return the complete canonical packet payload.
 - **to_json**()
   - Serialize the packet canonically for deterministic evidence.
 - **from_json**(serialized, \*, profile, expected_producer_commit)

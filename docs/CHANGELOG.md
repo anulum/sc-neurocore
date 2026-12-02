@@ -854,6 +854,21 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- The exact-current LIF profile is now v2
+  (`sc-neurocore.exact-current-lif-profile.v2`,
+  `sc_exact_current_hard_reset_lif_v2`) and binds the corrected solver
+  source. The published v1 profile and multi-tick receipts stay unchanged
+  as records of the source they were produced from; `from_json` refuses
+  them, and their test checks them against that source in git history.
+
+- `ExactLIFSolver.next_spike_time` returned `None` (never spikes) when the
+  ratio `(v_inf - v_thresh) / (v_inf - v0)` underflowed to zero, although
+  the spike time is finite (tau 20, `v_inf` one ulp above threshold,
+  `v0 = -1.7e308`: 14915.41), and `nan` when `v_rest + r_m * current`
+  overflowed. Such a ratio is now split into two logarithms, and a steady
+  state that is not finite raises `ValueError` in `next_spike_time` and
+  `evolve_to_time`. Ordinary inputs give bit-identical times.
+
 - `nas.equiv.EquivResult` has a required `status` field: `PROVED`,
   `REFUTED`, `NOT_RUN`, `TOOL_MISSING`, `TIMEOUT` or `ERROR`. `passed` is
   true only for `PROVED`, a result whose flag contradicts its status is
