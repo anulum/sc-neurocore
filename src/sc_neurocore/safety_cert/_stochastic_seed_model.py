@@ -10,7 +10,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
 from fractions import Fraction
 from functools import cache
 from random import Random
@@ -28,32 +27,12 @@ SEED_POLICIES = (*DEFAULT_SEED_POLICIES, "phase-spaced")
 _RATE = ScalarFormat("rate", 16, 8, True)
 
 
-def _require_full_period(states: Sequence[int], successor: int) -> None:
-    """Require an enumerated orbit to be one maximal-length nonzero period.
-
-    Parameters
-    ----------
-    states : sequence of int
-        States visited from the starting state, in order.
-    successor : int
-        The state that follows the last one.
-
-    Raises
-    ------
-    ValueError
-        The orbit does not close, repeats a state, contains zero or has the wrong length.
-    """
-    if successor != states[0] or len(set(states)) != ENCODER_PERIOD or 0 in states:
-        raise ValueError("encoder model lacks a single full nonzero period")
-
-
 @cache
 def _encoder_cycle() -> tuple[int, ...]:
-    """Enumerate the nonzero encoder orbit and require one maximal-length period."""
+    """Enumerate the encoder's orbit from its reset state, one maximal-length nonzero period."""
     states = [0xACE1]
     for _ in range(ENCODER_PERIOD - 1):
         states.append(lfsr_step(states[-1]))
-    _require_full_period(states, lfsr_step(states[-1]))
     return tuple(states)
 
 

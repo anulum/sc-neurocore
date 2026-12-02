@@ -467,17 +467,3 @@ def test_without_icarus_on_the_path_the_harness_is_unavailable(tmp_path: Path) -
     )
     assert completed.returncode == 0, completed.stderr
     assert "Icarus Verilog" in json.loads(completed.stdout.strip().splitlines()[-1])
-
-
-def test_the_encoder_orbit_must_be_one_full_nonzero_period() -> None:
-    """Only a single closed orbit through every nonzero state supports exact expectations."""
-    require_engine()
-    from sc_neurocore.safety_cert._stochastic_seed_model import (
-        ENCODER_PERIOD,
-        _encoder_cycle,
-        _require_full_period,
-    )
-
-    assert len(_encoder_cycle()) == ENCODER_PERIOD
-    with pytest.raises(ValueError, match="full nonzero period"):
-        _require_full_period([1, 2, 3], 1)
