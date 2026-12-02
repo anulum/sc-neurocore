@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import shutil
 import tempfile
+from collections.abc import Sequence
 from pathlib import Path
 
 from sc_neurocore.compiler._ir_equivalence_reference import RESET_CYCLES, Reference
@@ -28,6 +29,74 @@ from sc_neurocore.studio.resource_feedback import with_instanced_primitives
 
 _BENCH = "scn_stochastic_window_tb"
 _CAPTURE = "scn_stochastic_window_capture"
+
+
+def icarus_tools() -> tuple[str, str]:
+    """Return Icarus Verilog's compiler and runtime from the ``PATH``.
+
+    Returns
+    -------
+    tuple of str
+        The ``iverilog`` and ``vvp`` executables.
+
+    Raises
+    ------
+    SimulatorUnavailableError
+        Either program is absent.
+    """
+    iverilog, vvp = shutil.which("iverilog"), shutil.which("vvp")
+    if iverilog is None or vvp is None:
+        raise SimulatorUnavailableError("Icarus Verilog (iverilog and vvp) is required")
+    return iverilog, vvp
+
+
+def run_icarus(
+    tools: tuple[str, str],
+    sources: Sequence[Path],
+    tops: Sequence[str],
+    program: Path,
+    plusargs: Sequence[str],
+    timeout_seconds: float,
+) -> str:
+    """Compile SystemVerilog sources with Icarus, run the program and return its output.
+
+    Parameters
+    ----------
+    tools : tuple of str
+        ``iverilog`` and ``vvp``, as :func:`icarus_tools` returns them.
+    sources : sequence of Path
+        Design and testbench files, in compile order.
+    tops : sequence of str
+        Top-level modules to elaborate.
+    program : Path
+        Program that ``iverilog`` writes and ``vvp`` runs.
+    plusargs : sequence of str
+        Arguments passed to the running program.
+    timeout_seconds : float
+        Wall-clock limit of each of the two commands.
+
+    Returns
+    -------
+    str
+        Standard output of the simulation.
+
+    Raises
+    ------
+    CosimError
+        Either command fails, exits non-zero or exceeds its limit.
+    """
+    iverilog, vvp = tools
+    elaborate = [argument for top in tops for argument in ("-s", top)]
+    try:
+        run_native_command(
+            [iverilog, "-g2012", *elaborate, "-o", str(program), *map(str, sources)],
+            timeout_seconds=timeout_seconds,
+        )
+        return run_native_command(
+            [vvp, "-n", str(program), *plusargs], timeout_seconds=timeout_seconds
+        ).stdout
+    except NativeExecutionError as error:
+        raise CosimError(str(error)) from error
 
 
 def capture_stochastic_trace(
@@ -76,10 +145,7 @@ def capture_stochastic_trace(
         raise ValueError(f"graph co-simulation needs at least {minimum} cycles")
     if name in {_BENCH, _CAPTURE}:
         raise ValueError("the graph name is reserved by the stochastic testbench")
-    tools = {tool: shutil.which(tool) for tool in ("iverilog", "vvp")}
-    iverilog, vvp = tools["iverilog"], tools["vvp"]
-    if iverilog is None or vvp is None:
-        raise SimulatorUnavailableError("Icarus Verilog (iverilog and vvp) is required")
+    iverilog, vvp = icarus_tools()
     expected, termination = trace(graph, rows)
     if termination is not None:
         raise CosimError("runtime termination prevents a complete stochastic observation")
@@ -103,33 +169,15 @@ endmodule
         )
         dut.write_text(source, encoding="utf-8")
         tb.write_text(bench, encoding="utf-8")
-        try:
-            run_native_command(
-                [
-                    iverilog,
-                    "-g2012",
-                    "-s",
-                    _BENCH,
-                    *(("-s", _CAPTURE) if activity_path is not None else ()),
-                    "-o",
-                    str(program),
-                    str(dut),
-                    str(tb),
-                ],
-                timeout_seconds=timeout_seconds,
-            )
-            result = run_native_command(
-                [
-                    vvp,
-                    "-n",
-                    str(program),
-                    *([f"+activity={wave}"] if activity_path is not None else []),
-                ],
-                timeout_seconds=timeout_seconds,
-            )
-        except NativeExecutionError as error:
-            raise CosimError(str(error)) from error
-        observed = _read_trace(result.stdout, graph, len(expected))
+        stdout = run_icarus(
+            (iverilog, vvp),
+            (dut, tb),
+            (_BENCH, *((_CAPTURE,) if activity_path is not None else ())),
+            program,
+            [f"+activity={wave}"] if activity_path is not None else [],
+            timeout_seconds,
+        )
+        observed = _read_trace(stdout, graph, len(expected))
         if activity_path is not None:
             # A complete trace means simulated time passed zero, so the capture
             # module has already opened its VCD file.

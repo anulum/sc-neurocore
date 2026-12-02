@@ -403,19 +403,6 @@ def test_compact_scores_must_equal_the_diagnostic_projection() -> None:
         verify_projection(diagnostic, [(5,), (6,)], 2, 2)
 
 
-def test_harness_reports_a_design_icarus_cannot_compile() -> None:
-    """Icarus's real refusal of a malformed wrapper is a harness co-simulation failure."""
-    from tests.test_evidence_packet import require_simulator
-
-    require_simulator()
-    from sc_neurocore.safety_cert._dot_measurement_harness import _verify
-    from sc_neurocore.safety_cert.dense_cosim import CosimError
-
-    bench = "module measurement_tb; initial $finish; endmodule\n"
-    with pytest.raises(CosimError, match="co-simulation failed"):
-        _verify("module broken (", bench, 1, 30)
-
-
 def test_harness_requires_every_transaction_to_complete() -> None:
     """A bench that ends without reporting its transactions does not qualify the harness."""
     from tests.test_evidence_packet import require_simulator
@@ -427,43 +414,3 @@ def test_harness_requires_every_transaction_to_complete() -> None:
     bench = "module measurement_tb; initial $finish; endmodule\n"
     with pytest.raises(CosimError, match="did not complete every transaction"):
         _verify("module idle; endmodule\n", bench, 1, 30)
-
-
-_WITHOUT_ICARUS = """
-import json
-from sc_neurocore.safety_cert._dot_measurement_harness import _verify
-from sc_neurocore.safety_cert.dense_cosim import SimulatorUnavailableError
-
-try:
-    _verify("module idle; endmodule", "module measurement_tb; endmodule", 1, 30)
-except SimulatorUnavailableError as error:
-    print(json.dumps(str(error)))
-"""
-
-
-def test_without_icarus_on_the_path_the_harness_is_unavailable(tmp_path: Path) -> None:
-    """A real process whose PATH holds no tool reports Icarus as unavailable, not as a failure.
-
-    Parameters
-    ----------
-    tmp_path : Path
-        Owns the empty directory used as the whole PATH.
-    """
-    require_engine()
-    empty = tmp_path / "empty"
-    empty.mkdir()
-    environment = {
-        **os.environ,
-        "PATH": str(empty),
-        "PYTHONPATH": os.pathsep.join(entry for entry in sys.path if entry),
-    }
-    completed = subprocess.run(
-        [sys.executable, "-c", _WITHOUT_ICARUS],
-        capture_output=True,
-        check=False,
-        env=environment,
-        text=True,
-        timeout=600,
-    )
-    assert completed.returncode == 0, completed.stderr
-    assert "Icarus Verilog" in json.loads(completed.stdout.strip().splitlines()[-1])

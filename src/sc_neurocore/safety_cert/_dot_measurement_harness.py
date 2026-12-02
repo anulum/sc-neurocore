@@ -10,7 +10,6 @@
 
 from __future__ import annotations
 
-import shutil
 import tempfile
 from collections.abc import Sequence
 from hashlib import sha256
@@ -19,12 +18,9 @@ from typing import TYPE_CHECKING, Any
 
 from sc_neurocore.safety_cert._dot_measurement_testbench import measurement_testbench
 from sc_neurocore.safety_cert._stochastic_seed_model import Q88_SCALE
-from sc_neurocore.safety_cert.dense_cosim import CosimError, SimulatorUnavailableError
-from sc_neurocore.studio.bit_true_execution import (
-    NativeExecutionError,
-    native_tool_version,
-    run_native_command,
-)
+from sc_neurocore.safety_cert.dense_cosim import CosimError
+from sc_neurocore.safety_cert.stochastic_trace import icarus_tools, run_icarus
+from sc_neurocore.studio.bit_true_execution import native_tool_version
 from sc_neurocore.studio.resource_feedback import with_instanced_primitives
 
 if TYPE_CHECKING:
@@ -114,34 +110,16 @@ endmodule
 
 def _verify(rtl: str, testbench: str, count: int, timeout: float) -> dict[str, str]:
     """Run Icarus on the wrapper and require every framed transaction to complete."""
-    iverilog, vvp = shutil.which("iverilog"), shutil.which("vvp")
-    if iverilog is None or vvp is None:
-        raise SimulatorUnavailableError(
-            "Icarus Verilog is required to qualify the measurement harness"
-        )
+    iverilog, vvp = icarus_tools()
     with tempfile.TemporaryDirectory(prefix="scn-dot-measurement-") as directory:
         work = Path(directory)
         design, bench, binary = (work / name for name in ("design.sv", "bench.sv", "sim.vvp"))
         design.write_text(rtl, encoding="utf-8")
         bench.write_text(testbench, encoding="utf-8")
-        try:
-            run_native_command(
-                [
-                    iverilog,
-                    "-g2012",
-                    "-s",
-                    "measurement_tb",
-                    "-o",
-                    str(binary),
-                    str(design),
-                    str(bench),
-                ],
-                timeout_seconds=timeout,
-            )
-            result = run_native_command([vvp, "-n", str(binary)], timeout_seconds=timeout)
-        except NativeExecutionError as error:
-            raise CosimError(f"measurement harness co-simulation failed: {error}") from error
-    if f"SCN_MEASUREMENT_COMPLETE {count}" not in result.stdout.splitlines():
+        stdout = run_icarus(
+            (iverilog, vvp), (design, bench), ("measurement_tb",), binary, (), timeout
+        )
+    if f"SCN_MEASUREMENT_COMPLETE {count}" not in stdout.splitlines():
         raise CosimError("measurement harness did not complete every transaction")
     return {
         "iverilog": native_tool_version(iverilog, "iverilog"),

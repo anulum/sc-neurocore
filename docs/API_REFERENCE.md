@@ -45625,6 +45625,47 @@ SimulatorUnavailableError
 
 ## Module `safety_cert.stochastic_trace`
 
+### Function `icarus_tools()`
+Return Icarus Verilog's compiler and runtime from the ``PATH``.
+
+Returns
+-------
+tuple of str
+    The ``iverilog`` and ``vvp`` executables.
+
+Raises
+------
+SimulatorUnavailableError
+    Either program is absent.
+
+### Function `run_icarus(tools, sources, tops, program, plusargs, timeout_seconds)`
+Compile SystemVerilog sources with Icarus, run the program and return its output.
+
+Parameters
+----------
+tools : tuple of str
+    ``iverilog`` and ``vvp``, as :func:`icarus_tools` returns them.
+sources : sequence of Path
+    Design and testbench files, in compile order.
+tops : sequence of str
+    Top-level modules to elaborate.
+program : Path
+    Program that ``iverilog`` writes and ``vvp`` runs.
+plusargs : sequence of str
+    Arguments passed to the running program.
+timeout_seconds : float
+    Wall-clock limit of each of the two commands.
+
+Returns
+-------
+str
+    Standard output of the simulation.
+
+Raises
+------
+CosimError
+    Either command fails, exits non-zero or exceeds its limit.
+
 ### Function `capture_stochastic_trace(name, graph, verilog, rows, *, activity_path, timeout_seconds)`
 Compare one declared stimulus in Icarus and capture its VCD.
 
