@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 from sc_neurocore.autofit.features import (
     extract_features,
 )
@@ -43,22 +44,36 @@ class TestExtractFeatures:
         assert "ap_width" in feats
 
     def test_single_spike_with_clear_width(self) -> None:
-        """A single spike has no interval and a width."""
+        """A single spike has no interval, and its width is its four samples above threshold."""
         v = np.full(100, -1.0)
-        # Crossing detected at idx 49 (v goes from <0 to >0).
-        # extract_spike_times returns idx of the transition = 49.
-        # AP width is measured from idx onward. Since v[49]=-1 < threshold,
-        # width_samples stays 0. To get nonzero width, v[idx] must be >threshold.
-        # Force spike at idx 30 by having v[30] start above threshold:
         v[30:35] = [0.5, 1.0, 1.5, 0.5, -1.0]
         feats = extract_features(v, dt=0.1, threshold=0.0)
         assert feats["spike_count"] == 1
         assert feats["mean_isi"] == 0.0
-        # spike_time idx = 29 (crossing from v[29]<0 to v[30]>0)
-        # ap_width loop: v[29]=-1 < 0, breaks immediately => width=0
-        # Actually the AP width is still 0 because idx points before the spike.
-        # This is a known limitation of the implementation.
-        assert feats["ap_width"] >= 0.0
+        assert feats["ap_width"] == pytest.approx(0.4)
+
+    def test_width_is_the_first_spike_run(self) -> None:
+        """With two spikes, the width is the first spike's run above threshold (three samples at dt 1)."""
+        v = np.zeros(200)
+        v[49:55] = [-0.5, 0.5, 1.0, 0.5, -0.5, -1.0]
+        v[149:156] = [-0.5, 0.5, 1.0, 1.0, 1.0, 0.5, -1.0]
+        feats = extract_features(v, dt=1.0, threshold=0.0)
+        assert feats["spike_count"] == 2
+        assert feats["ap_width"] == pytest.approx(3.0)
+
+    def test_width_has_no_sample_cap(self) -> None:
+        """A run above threshold longer than 100 samples is measured whole."""
+        v = np.full(400, -1.0)
+        v[10:260] = 1.0
+        feats = extract_features(v, dt=0.5, threshold=0.0)
+        assert feats["ap_width"] == pytest.approx(125.0)
+
+    def test_width_of_a_run_that_reaches_the_end(self) -> None:
+        """A run still above threshold at the end of the trace counts to the last sample."""
+        v = np.full(50, -1.0)
+        v[44:] = 2.0
+        feats = extract_features(v, dt=0.2, threshold=0.0)
+        assert feats["ap_width"] == pytest.approx(1.2)
 
     def test_feature_keys(self) -> None:
         """The feature set has its expected keys."""

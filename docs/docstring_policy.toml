@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5396
+expected_file_count = 5397
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -21611,3 +21611,7 @@ rationale = "Describe the chaotic random number generators for stochastic comput
 [[file]]
 path = "src/sc_neurocore/snn_optimizer/passes.py"
 rationale = "Describe the composable optimisation passes for SNN computation graphs and their report."
+
+[[file]]
+path = "src/sc_neurocore/autofit/features.py"
+rationale = "Describe the electrophysiology features extracted from voltage traces, the action-potential width among them."

@@ -225,11 +225,6 @@
    "code_sha256": "a1ce0d1e1bda30a92a5c94dd3167b530a8acf0da23f86623c094cde2b5164bdc"
   },
   {
-   "path": "src/sc_neurocore/autofit/features.py",
-   "function": "extract_features",
-   "code_sha256": "931b27b8f325eccad841305af03236088b5335e74ee9d608fe5b0d33a7c63a15"
-  },
-  {
    "path": "src/sc_neurocore/compiler/equivalence_miter.py",
    "function": "_eval_width_expr",
    "code_sha256": "725d9221650fad048fce047c54035701861a1b7c598fb9299edd8c701298135f"

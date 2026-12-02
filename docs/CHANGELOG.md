@@ -1279,6 +1279,12 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- `autofit.extract_features` reported `ap_width` as 0.0 for every spike: the
+  width count started at the sample before the threshold crossing and so
+  stopped at once. It now counts the first spike's run above threshold, from
+  the sample after the crossing to the last sample above threshold, with no
+  sample cap (the loop stopped at 100 samples).
+
 - The independent IR equivalence reference refuses, by name, an output
   record written as a value assignment. Such a record used to reach a
   value builder with no output case and fail with an uncaught `KeyError`

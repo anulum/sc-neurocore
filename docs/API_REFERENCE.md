@@ -5294,6 +5294,9 @@ Returns dict with:
     spike_times, spike_count, mean_isi, cv_isi, firing_rate,
     v_rest, v_max, v_min, ap_height, ap_width
 
+``ap_width`` is the duration of the first spike's run above ``threshold``: from the first sample after the
+upward crossing to the last sample above threshold, or to the end of the trace.
+
 ---
 
 ## Module `autofit.fitter`

@@ -15,13 +15,18 @@ from typing import Any
 import numpy as np
 
 
+def _upward_crossings(voltage: np.ndarray[Any, Any], threshold: float) -> np.ndarray[Any, Any]:
+    """Return the index of the last sample at or below ``threshold`` before each rise above it."""
+    above = voltage > threshold
+    crossings: np.ndarray[Any, Any] = np.where(np.diff(above.astype(int)) > 0)[0]
+    return crossings
+
+
 def extract_spike_times(
     voltage: np.ndarray[Any, Any], threshold: float = 0.0, dt: float = 1.0
 ) -> np.ndarray[Any, Any]:
     """Find spike times from a voltage trace via threshold crossing."""
-    above = voltage > threshold
-    crossings = np.where(np.diff(above.astype(int)) > 0)[0]
-    return crossings.astype(np.float64) * dt
+    return _upward_crossings(voltage, threshold).astype(np.float64) * dt
 
 
 def extract_features(
@@ -32,6 +37,9 @@ def extract_features(
     Returns dict with:
         spike_times, spike_count, mean_isi, cv_isi, firing_rate,
         v_rest, v_max, v_min, ap_height, ap_width
+
+    ``ap_width`` is the duration of the first spike's run above ``threshold``: from the first sample after the
+    upward crossing to the last sample above threshold, or to the end of the trace.
     """
     spike_times = extract_spike_times(voltage, threshold, dt)
     n_spikes = len(spike_times)
@@ -56,16 +64,13 @@ def extract_features(
     v_min = float(voltage.min())
     ap_height = v_max - v_rest
 
-    # AP width: time above threshold at first spike
+    # AP width: the first spike's run above threshold, counted from the sample after the crossing
     ap_width = 0.0
     if n_spikes > 0:
-        idx = int(spike_times[0] / dt)
-        width_samples = 0
-        for j in range(idx, min(idx + 100, len(voltage))):
-            if voltage[j] > threshold:
-                width_samples += 1  # pragma: no cover
-            else:
-                break
+        start = int(_upward_crossings(voltage, threshold)[0]) + 1
+        run = voltage[start:] > threshold
+        ends = np.flatnonzero(~run)
+        width_samples = int(ends[0]) if ends.size else int(run.size)
         ap_width = width_samples * dt
 
     return {
