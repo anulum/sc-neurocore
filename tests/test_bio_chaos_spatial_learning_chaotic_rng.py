@@ -46,3 +46,8 @@ class TestChaoticRNG:
         """Probabilities 0 and 1 give all zeros and all ones."""
         assert np.all(ChaoticRNG().generate_bitstream(0.0, 100) == 0)
         assert np.all(ChaoticRNG().generate_bitstream(1.0, 100) == 1)
+
+    def test_autocorrelation_at_the_fixed_point_is_zero(self) -> None:
+        """At the logistic map's fixed point (x = 0.75, r = 4) the sequence is constant, so every lag reads 0."""
+        acf = ChaoticRNG(x=0.75, r=4.0).autocorrelation(n_samples=100, max_lag=5)
+        np.testing.assert_array_equal(acf, np.zeros(6))

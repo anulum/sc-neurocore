@@ -118,3 +118,9 @@ class TestSpikeAugment:
         spikes = _make_spikes().astype(np.int8)
         out = aug(spikes)
         assert out.dtype == np.int8
+
+    def test_rate_scale_of_one_or_more_leaves_spikes_unchanged(self) -> None:
+        """Rate scaling only removes spikes: a drawn scale of 1 or more returns the raster as it was."""
+        spikes = np.random.default_rng(0).integers(0, 2, (40, 6)).astype(np.float64)
+        out = SpikeAugment(rate_scale=(1.0, 1.5), seed=5)(spikes)
+        np.testing.assert_array_equal(out, spikes)

@@ -225,29 +225,9 @@
    "code_sha256": "a1ce0d1e1bda30a92a5c94dd3167b530a8acf0da23f86623c094cde2b5164bdc"
   },
   {
-   "path": "src/sc_neurocore/augmentation/curriculum.py",
-   "function": "apply_to_spikes",
-   "code_sha256": "36204d7be132a9c8dedccb0542ac439531814e39c2dcab988579a622b969484f"
-  },
-  {
-   "path": "src/sc_neurocore/augmentation/curriculum.py",
-   "function": "apply_to_spikes",
-   "code_sha256": "57f04109f4d7c845ad30705a00d3042cb5c5ee4ebec492169e3d19c6919a3110"
-  },
-  {
-   "path": "src/sc_neurocore/augmentation/spike_augment.py",
-   "function": "_rate_scaling",
-   "code_sha256": "c6ad98b6cdedc50626e938deacdfcdde0f4e410f7a2ad726ee060bfc7ed8f138"
-  },
-  {
    "path": "src/sc_neurocore/autofit/features.py",
    "function": "extract_features",
    "code_sha256": "931b27b8f325eccad841305af03236088b5335e74ee9d608fe5b0d33a7c63a15"
-  },
-  {
-   "path": "src/sc_neurocore/chaos/rng.py",
-   "function": "autocorrelation",
-   "code_sha256": "a0bca7e7b4c1b6b78e7cbb154ca84ab54ffeb931e7ba9b105d291952e98d867c"
   },
   {
    "path": "src/sc_neurocore/compiler/equivalence_miter.py",
@@ -475,11 +455,6 @@
    "code_sha256": "7ff9ad7a568b7c40d67ccc643e2fc6a1c02d9cfa18a64e04613551a4432dba4c"
   },
   {
-   "path": "src/sc_neurocore/resilience/fault_suite.py",
-   "function": "sweep",
-   "code_sha256": "ae67d49afcf4da2873bda6dacc608c7a51e6de5104857c675ef1702e191e7889"
-  },
-  {
    "path": "src/sc_neurocore/safety_cert/_dot_measurement_harness.py",
    "function": "_verify",
    "code_sha256": "10c7fe2fc2d51fb8d20e9b6b57ffa9d70516f525dd883b23b4296373ecf65444"
@@ -525,21 +500,6 @@
    "code_sha256": "52ea39df81431041bbc7df31856b14a9062b890cb179fe0542952e0cace12538"
   },
   {
-   "path": "src/sc_neurocore/snn_optimizer/passes.py",
-   "function": "compression_ratio",
-   "code_sha256": "3354e578425a53567e3795e2088d1203352688b74e73e66d68942cf794b749f9"
-  },
-  {
-   "path": "src/sc_neurocore/snn_optimizer/passes.py",
-   "function": "redundancy_elimination",
-   "code_sha256": "f908434bf8185aa5a906f66de5212c0fb4dd87c4c0fa8cce83229d6dfb352a52"
-  },
-  {
-   "path": "src/sc_neurocore/snn_optimizer/passes.py",
-   "function": "redundancy_elimination",
-   "code_sha256": "29950428035a0166597d400130d13eecf444a5b2cf1e56813920c102c8d16f5d"
-  },
-  {
    "path": "src/sc_neurocore/solvers/exact_lif.py",
    "function": "next_spike_time",
    "code_sha256": "3c907dbc85ac3bf46a33fb47eb6aedd3c73895f2d36c4a77ac81365bd3d14111"
@@ -553,11 +513,6 @@
    "path": "src/sc_neurocore/spike_codec/predictive_codec.py",
    "function": "<module>",
    "code_sha256": "40590a3164313294537545e07d579bd03b61116ecbf494c74a4db07703e0065a"
-  },
-  {
-   "path": "src/sc_neurocore/spike_gnn/spike_gnn.py",
-   "function": "forward",
-   "code_sha256": "76d0ffacba265b371b7df4dcd14ae47ed4b734b4123c069da2c9126e7cb6e8c9"
   },
   {
    "path": "src/sc_neurocore/spike_norm/normalizers.py",

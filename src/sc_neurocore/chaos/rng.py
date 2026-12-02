@@ -14,12 +14,13 @@ statistical properties for stochastic arithmetic: uniform marginal
 distribution (at r=4), low short-range autocorrelation, and tunable
 correlation structure.
 
-References:
-    Phatak & Rao, "Logistic map as a random number generator",
-    Physical Review E 51(4), 1995.
+References
+----------
+Phatak & Rao, "Logistic map as a random number generator",
+Physical Review E 51(4), 1995.
 
-    Li et al., "Chaotic random bit generator realized with a
-    microcontroller", J. Micromech. Microeng., 2019.
+Li et al., "Chaotic random bit generator realized with a
+microcontroller", J. Micromech. Microeng., 2019.
 """
 
 from __future__ import annotations
@@ -65,6 +66,7 @@ class ChaoticRNG:
     _state: float = field(init=False, repr=False)
 
     def __post_init__(self) -> None:
+        """Check ``x`` and ``r``, then run the burn-in iterations from ``x``."""
         if not 0.0 < self.x < 1.0:
             raise ValueError(f"x must be in (0, 1), got {self.x}")
         if not 3.0 < self.r <= 4.0:
@@ -175,7 +177,7 @@ class ChaoticRNG:
         samples = self.random(n_samples)
         mean = samples.mean()
         var = samples.var()
-        if var == 0:  # pragma: no cover
+        if var == 0:
             return np.zeros(max_lag + 1)
         centered = samples - mean
         acf = np.empty(max_lag + 1, dtype=np.float64)
@@ -224,6 +226,7 @@ class TentMapRNG:
     _state: float = field(init=False, repr=False)
 
     def __post_init__(self) -> None:
+        """Check ``x`` and ``mu``, then run the burn-in iterations from ``x``."""
         if not 0.0 < self.x < 1.0:
             raise ValueError(f"x must be in (0, 1), got {self.x}")
         if not 1.0 < self.mu <= 2.0:
@@ -262,4 +265,5 @@ class TentMapRNG:
 
     @property
     def state(self) -> float:
+        """Current internal state."""
         return self._state

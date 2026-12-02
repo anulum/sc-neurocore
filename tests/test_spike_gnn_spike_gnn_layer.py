@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import numpy as np
 from sc_neurocore.spike_gnn import (
     SpikeGNNLayer,
 )
@@ -42,3 +43,9 @@ class TestSpikeGNNLayer:
         gnn = SpikeGNNLayer([8, 4], T=4)
         out = gnn.forward(features, adj)
         assert out.shape == (3, 4)
+
+    def test_forward_scales_each_layer_to_a_unit_peak(self) -> None:
+        """Strongly driven nodes spike, and each layer's spike counts are scaled so that the largest is 1."""
+        layer = SpikeGNNLayer(layer_dims=[4, 6, 3], threshold=0.1, T=8)
+        out = layer.forward(np.full((5, 4), 5.0), np.ones((5, 5)))
+        assert out.max() == 1.0

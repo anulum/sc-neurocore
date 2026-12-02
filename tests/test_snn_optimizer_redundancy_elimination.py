@@ -10,6 +10,8 @@
 
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
 from sc_neurocore.snn_optimizer import (
     LayerNode,
@@ -43,3 +45,27 @@ class TestRedundancyElimination:
         g = _make_graph()
         result = redundancy_elimination(g)
         assert result.neurons_removed == 0
+
+    def test_a_neuron_merged_once_is_not_merged_again(self) -> None:
+        """A neuron already merged into an earlier keeper is skipped by a later, similar one.
+
+        Neuron 2 (at 7 degrees) correlates above 0.99 with neuron 0 (0 degrees) and with neuron 1
+        (14 degrees), while neurons 0 and 1 do not correlate that well; it is merged once, into neuron 0.
+        """
+        angles = np.radians([0.0, 14.0, 7.0])
+        weights = np.stack([np.cos(angles), np.sin(angles)], axis=1)
+        graph = SNNGraph(layers=[LayerNode("hidden", 2, 3, weights.copy())])
+        result = redundancy_elimination(graph, correlation_threshold=0.99)
+        assert result.neurons_removed == 1
+        np.testing.assert_allclose(graph.layers[0].weights[0], (weights[0] + weights[2]) / 2.0)
+        np.testing.assert_allclose(graph.layers[0].weights[1], weights[1])
+
+    def test_zero_weight_neurons_are_skipped_without_dividing(self) -> None:
+        """Neurons whose weights are all zero have no direction: they are neither merged nor divided by."""
+        weights = np.array([[0.0, 0.0], [0.0, 0.0], [1.0, 0.0]])
+        graph = SNNGraph(layers=[LayerNode("hidden", 2, 3, weights)])
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            result = redundancy_elimination(graph)
+        assert result.neurons_removed == 0
+        assert graph.layers[0].n_neurons == 3

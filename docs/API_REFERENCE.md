@@ -7449,6 +7449,7 @@ Example
 True
 
 - **__post_init__**()
+  - Check ``x`` and ``r``, then run the burn-in iterations from ``x``.
 - **random**(size)
   - Generate *size* chaotic floats in (0, 1).
 - **random_vectorized**(size, n_maps)
@@ -7483,6 +7484,7 @@ x : float
     Initial condition in (0, 1).
 
 - **__post_init__**()
+  - Check ``x`` and ``mu``, then run the burn-in iterations from ``x``.
 - **random**(size)
   - Generate *size* chaotic floats in (0, 1).
 - **generate_bitstream**(p, length)
@@ -7490,6 +7492,7 @@ x : float
 - **reset**(x)
   - Reset to initial condition (with fresh burn-in).
 - **state**()
+  - Current internal state.
 
 ---
 
@@ -46960,13 +46963,17 @@ Usage::
 One layer in the SNN computation graph.
 
 - **n_params**()
+  - Number of weights in the layer.
 
 ### Class `SNNGraph`
 SNN computation graph: sequence of layers.
 
 - **total_params**()
+  - Number of weights over all layers.
 - **total_neurons**()
+  - Number of neurons over all layers.
 - **copy**()
+  - Return a copy whose layers hold copies of the weights and firing rates.
 
 ### Class `PassResult`
 Result of one optimization pass.
@@ -46976,7 +46983,9 @@ Result of one optimization pass.
 Report from running all optimization passes.
 
 - **compression_ratio**()
+  - Parameters before over parameters after; 0 when no parameter remains.
 - **summary**()
+  - Return a text summary: the totals, then one line per pass.
 
 ### Function `dead_neuron_elimination(graph, threshold)`
 Remove neurons that never fire (firing rate below threshold).

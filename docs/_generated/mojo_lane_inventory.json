@@ -1052,7 +1052,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/augmentation/curriculum.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "21/40",
+      "verbatim_line_share": "19/40",
       "transcription_candidates": []
     },
     {
@@ -3184,7 +3184,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/snn_optimizer/passes.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "114/136",
+      "verbatim_line_share": "112/136",
       "transcription_candidates": []
     },
     {
@@ -3674,7 +3674,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/chaos/rng.py",
       "transcription_rule": "stem_by_lines",
-      "verbatim_line_share": "29/63",
+      "verbatim_line_share": "28/63",
       "transcription_candidates": []
     },
     {
@@ -4149,7 +4149,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/augmentation/spike_augment.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "18/26",
+      "verbatim_line_share": "17/26",
       "transcription_candidates": []
     },
     {
@@ -4171,7 +4171,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/spike_gnn/spike_gnn.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "17/35",
+      "verbatim_line_share": "16/35",
       "transcription_candidates": []
     },
     {

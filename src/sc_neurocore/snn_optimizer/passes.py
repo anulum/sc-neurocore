@@ -36,6 +36,7 @@ class LayerNode:
 
     @property
     def n_params(self) -> int:
+        """Number of weights in the layer."""
         return self.weights.size
 
 
@@ -47,13 +48,16 @@ class SNNGraph:
 
     @property
     def total_params(self) -> int:
+        """Number of weights over all layers."""
         return sum(layer.n_params for layer in self.layers)
 
     @property
     def total_neurons(self) -> int:
+        """Number of neurons over all layers."""
         return sum(layer.n_neurons for layer in self.layers)
 
     def copy(self) -> SNNGraph:
+        """Return a copy whose layers hold copies of the weights and firing rates."""
         return SNNGraph(
             layers=[
                 LayerNode(
@@ -92,11 +96,13 @@ class OptimizationReport:
 
     @property
     def compression_ratio(self) -> float:
-        if self.params_after == 0:  # pragma: no cover
+        """Parameters before over parameters after; 0 when no parameter remains."""
+        if self.params_after == 0:
             return 0.0
         return self.params_before / self.params_after
 
     def summary(self) -> str:
+        """Return a text summary: the totals, then one line per pass."""
         lines = [
             f"SNN Optimizer: {self.params_before} -> {self.params_after} params "
             f"({self.compression_ratio:.2f}x compression)",
@@ -213,10 +219,10 @@ def redundancy_elimination(graph: SNNGraph, correlation_threshold: float = 0.99)
             if not keep[a]:
                 continue
             for b in range(a + 1, layer.n_neurons):
-                if not keep[b]:  # pragma: no cover
+                if not keep[b]:
                     continue
                 norms = np.linalg.norm(W[a]) * np.linalg.norm(W[b])
-                if norms < 1e-10:  # pragma: no cover
+                if norms < 1e-10:
                     continue
                 corr = np.dot(W[a], W[b]) / norms
                 if corr > correlation_threshold:

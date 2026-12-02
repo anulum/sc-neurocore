@@ -116,7 +116,7 @@ class SpikeAugment:
     ) -> np.ndarray[Any, Any]:
         lo, hi = self.rate_scale
         scale = rng.uniform(lo, hi)
-        if scale >= 1.0:  # pragma: no cover
+        if scale >= 1.0:
             return spikes
         # Probabilistically drop spikes to reduce rate
         keep_prob = scale

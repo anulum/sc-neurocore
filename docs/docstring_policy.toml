@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5394
+expected_file_count = 5396
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -21603,3 +21603,11 @@ rationale = "Pin attractor extraction on a substrate that has not stepped yet."
 [[file]]
 path = "tests/test_nir_bridge/test_scnir_source_kind_refusal.py"
 rationale = "Pin the SC-NIR converter's refusal of a schema source kind it does not allocate."
+
+[[file]]
+path = "src/sc_neurocore/chaos/rng.py"
+rationale = "Describe the chaotic random number generators for stochastic computing bitstreams and their statistics."
+
+[[file]]
+path = "src/sc_neurocore/snn_optimizer/passes.py"
+rationale = "Describe the composable optimisation passes for SNN computation graphs and their report."

@@ -62,3 +62,7 @@ class TestOptimize:
         g = _make_graph()
         _, report = optimize(g, passes=["nonexistent_pass"])
         assert len(report.pass_results) == 0
+
+    def test_compression_ratio_of_an_empty_result_is_zero(self) -> None:
+        """A result that holds no parameters gives a ratio of 0 instead of dividing by zero."""
+        assert OptimizationReport(params_before=120, params_after=0).compression_ratio == 0.0

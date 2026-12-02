@@ -115,3 +115,8 @@ class TestFaultResilienceSuite:
         report = suite.sweep(FaultType.STUCK_AT_ZERO, rates=[0.5], per_layer=True)
         mvl = report.most_vulnerable_layer()
         assert mvl in [0, 1]
+
+    def test_sweep_without_rates_uses_the_default_rates(self) -> None:
+        """Without explicit rates, the sweep tests faults at 1, 5, 10, 20 and 50 percent."""
+        report = self._make_suite().sweep(FaultType.STUCK_AT_ZERO)
+        assert [r.fault_rate for r in report.results] == [0.01, 0.05, 0.1, 0.2, 0.5]
