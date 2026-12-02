@@ -527,8 +527,25 @@ mean for each workload input and operand. The representative compiler
 guarantee report associates each stochastic AND with this empirical budget
 and retains the original formal scope.
 
+The optional `phase-spaced` policy draws one uniformly selected phase on the
+16-bit encoder orbit. Consecutive input and weight encoders are initialized
+at intervals of the integer quotient of 65,535 and the encoder count.
+A fixed offset links each input encoder to its matching weight encoder.
+Separate seeding draws the encoder states independently. Shared seeding
+uses the same state for the input and weight of a term.
+
+For each product and input case, the report gives an exact rational signed
+mean error under the declared recurrence and policy. As the full orbit
+visits each nonzero state once, separate seeds give the product of the two
+threshold densities. Shared and phase-spaced seeds give the simultaneous
+threshold count at the declared lag. A uniform base phase stays uniform
+after any fixed advance, so the expectation applies at every window length.
+The empirical intervals describe measured error over seed draws, including
+absolute error and classification metrics. The exact signed expectation
+does not bound individual windows or confer a formal RTL guarantee.
+
 The confidence intervals are two-sided Hoeffding intervals for a fixed
-workload under independent uniform draws of nonzero seed tuples. Each trial
+workload under independent draws of its uniform base-seed schedule. Each trial
 contributes one statistic. Bits within the LFSR stream are dependent and do
 not increase the sample count. Intervals apply per reported statistic for
 the sampled workload and seed policy. They make no claim across all input

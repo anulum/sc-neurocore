@@ -44269,13 +44269,32 @@ Pass on a qualifying lower bound and reject on a disqualifying upper bound.
 
 ---
 
+## Module `safety_cert._stochastic_seed_model`
+
+### Function `phase_stride(encoder_count)`
+Return the phase separation between neighboring declared encoders.
+
+### Function `sample_seeds(rng, input_width, output_count, policy)`
+Draw independent base seeds and apply the declared coupling within each draw.
+
+### Function `analytical_error_budget(inputs, weights, policy)`
+Return per-operation signed expectations under the stated encoder seed population.
+
+A uniform initial state stays uniform after a fixed number of steps.
+For independent seeds the two counts factor. Coupled seeds have one
+common uniform phase with a fixed lag, so the joint prefix is exact.
+This identity concerns the mean for any window length and says nothing
+about single-window error tails, classification accuracy or routed power.
+
+---
+
 ## Module `safety_cert._stochastic_sweep_trial`
 
 ### Class `DotProductWorkload`
 Fixed Q8.8 input vectors and row-major unipolar weight vectors.
 
-    Words in &#91;0, 256&#93; encode probabilities in &#91;0, 1&#93;. Each weight row
-    defines one output. Output density is the mean of its term densities.
+Words in &#91;0, 256&#93; encode probabilities in &#91;0, 1&#93;. Each weight row
+defines one output. Output density is the mean of its term densities.
 Optional labels give the expected output index for each input vector.
 
 - **__post_init__**()
@@ -44291,6 +44310,7 @@ limit compares absolute observed mean bias at each workload vector and
 operand. Target, clock and tool timeout govern real representative routing.
 Voltage and process size configure the dynamic-power model.
 The optional minimum accuracy uses the seed-mean interval on labelled workloads.
+The policy order controls design ordering and defaults to separate and shared seeds.
 
 - **__post_init__**()
   - Refuse ambiguous sampling plans and invalid physical model parameters.

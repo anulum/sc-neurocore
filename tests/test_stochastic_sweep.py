@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import shutil
 from collections.abc import Callable
+from fractions import Fraction
 from pathlib import Path
 
 import pytest
@@ -25,6 +26,7 @@ require_engine()
 from sc_neurocore.safety_cert.stochastic_sweep import (
     DotProductWorkload,
     SweepConfig,
+    sweep_stochastic_dot_product,
 )
 from tests.test_evidence_packet import require_simulator
 
@@ -164,6 +166,9 @@ def test_stochastic_workload_checks_model_words_and_geometry(raw: object) -> Non
         lambda: SweepConfig(lengths=(16,), minimum_accuracy=1.1),
         lambda: SweepConfig(lengths=(16,), minimum_accuracy=float("nan")),
         lambda: SweepConfig(lengths=(16,), minimum_accuracy=True),
+        lambda: SweepConfig(lengths=(16,), seed_policies=()),
+        lambda: SweepConfig(lengths=(16,), seed_policies=("shared", "shared")),
+        lambda: SweepConfig(lengths=(16,), seed_policies=("unrecognized",)),
     ],
 )
 def test_stochastic_sweep_config_refuses_invalid_experiments(
@@ -318,3 +323,92 @@ def test_sweep_retains_a_more_accurate_classifier_despite_larger_dot_error(
         < shared["classification"]["accuracy"]["lower"]
     )
     assert report["pareto_indices"] == ([0, 1] if installed else [])
+
+
+def test_phase_spaced_cli_uses_the_declared_orbit_and_exact_mean(tmp_path: Path) -> None:
+    """Compare emitted phase seeds and each expected product against an enumerated orbit."""
+    require_simulator()
+    source, report = tmp_path / "input.json", tmp_path / "report.json"
+    source.write_text('{"inputs":[[128,128],[0,256]],"weights":[[128,128]]}', encoding="utf-8")
+    installed = bool(shutil.which("yosys") and shutil.which("nextpnr-ecp5"))
+    assert main(
+        [
+            "evidence-packet",
+            "sweep",
+            str(source),
+            "-o",
+            str(report),
+            "--lengths",
+            "8",
+            "16",
+            "--trials",
+            "2",
+            "--max-encoder-bias",
+            "1",
+            "--seed-policies",
+            "phase-spaced",
+            "shared",
+            "separate",
+        ]
+    ) == (0 if installed else 2)
+    data = json.loads(report.read_bytes())
+    assert data["seed_model"] == {
+        "period": 65535,
+        "draws_with_replacement": True,
+        "phase_stride": 16383,
+    }
+    assert [p["seed_policy"] for p in data["points"]] == ["phase-spaced", "shared", "separate"] * 2
+
+    first = 0xACE1
+    cycle = [first]
+    for _ in range(65534):
+        state = cycle[-1]
+        cycle.append(((state << 1) & 65535) | ((state & 0xB400).bit_count() & 1))
+    assert len(set(cycle)) == 65535 and 0 not in cycle
+    index = {state: offset for offset, state in enumerate(cycle)}
+    expected_offset = 32766
+    threshold_half = (128 * 65535) // 256
+    common_count = sum(state < threshold_half for state in cycle)
+    both_active = sum(
+        left < threshold_half and right < threshold_half
+        for left, right in zip(
+            cycle, cycle[expected_offset:] + cycle[:expected_offset], strict=True
+        )
+    )
+    expected = {
+        "phase-spaced": Fraction(both_active, 65535) - Fraction(1, 4),
+        "shared": Fraction(common_count, 65535) - Fraction(1, 4),
+        "separate": Fraction(common_count**2, 65535**2) - Fraction(1, 4),
+    }
+    for point in data["points"]:
+        policy = point["seed_policy"]
+        budget = point["operation_error_budgets"][0]
+        analytical = budget["analytical_seed_expectation"]
+        first_case, second_case = analytical["case_signed_errors"]
+        assert Fraction(**first_case) == expected[policy]
+        assert Fraction(**second_case) == 0
+        assert Fraction(**analytical["mean_signed_error"]) == expected[policy] / 2
+        assert analytical.get("relative_phase") == {
+            "phase-spaced": expected_offset,
+            "shared": 0,
+        }.get(policy)
+        for trade in point["representative_guarantees"]["operations"]:
+            if trade["operation"] == "sc.and":
+                for evidence in trade["guarantees"]:
+                    assert evidence["class"] == "PROBABILISTIC" and evidence["bound"] is None
+                    assert "analytical_seed_expectation" in evidence
+                    assert "signed_error" in evidence["empirical_error"]
+        if policy == "phase-spaced":
+            for trial in point["seed_trials"]:
+                offsets = [index[seed] for seed in trial["seeds"]]
+                assert all(
+                    (right - left) % 65535 == 16383 for left, right in zip(offsets, offsets[1:])
+                )
+
+
+def test_seed_phase_sweep_refuses_more_encoders_than_phases() -> None:
+    """Reject an impossible all-distinct schedule before compiling any native graph."""
+    width = 32768
+    workload = DotProductWorkload(((0,) * width,), ((0,) * width,))
+    with pytest.raises(ValueError, match="at most 65535 encoders"):
+        sweep_stochastic_dot_product(workload, SweepConfig((8,), seed_policies=("phase-spaced",)))

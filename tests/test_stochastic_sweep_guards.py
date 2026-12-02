@@ -308,13 +308,17 @@ def test_only_probabilistic_guarantees_receive_the_sampled_budget() -> None:
             },
         ]
     }
-    _attach_seed_evidence(guarantees, [{"term": 0}], SweepConfig(lengths=(1,)))
+    budget: dict[str, Any] = {"term": 0}
+    expectation: dict[str, object] = {"mean_signed_error": {"numerator": 1, "denominator": 8}}
+    _attach_seed_evidence(guarantees, [budget], [expectation], SweepConfig(lengths=(1,)))
     encode, conjunction = guarantees["operations"]
     exact, probabilistic = conjunction["guarantees"]
     assert encode["guarantees"] == [{"class": "PROBABILISTIC"}]
     assert exact == {"class": "EXACT"}
     assert probabilistic["empirical_error"]["seed_trials"] == 16
     assert probabilistic["empirical_error"]["term"] == 0
+    assert probabilistic["analytical_seed_expectation"]["mean_signed_error"]["denominator"] == 8
+    assert budget["analytical_seed_expectation"] is expectation
 
 
 def test_sweep_cli_reports_a_simulator_timeout_as_disagreement(
@@ -355,3 +359,17 @@ def test_sweep_cli_reports_a_simulator_timeout_as_disagreement(
     assert status == 1
     assert "Error: Native command failed" in capsys.readouterr().out
     assert not report.exists()
+
+
+def test_the_encoder_orbit_must_be_one_full_nonzero_period() -> None:
+    """Only a single closed orbit through every nonzero state supports exact expectations."""
+    require_engine()
+    from sc_neurocore.safety_cert._stochastic_seed_model import (
+        ENCODER_PERIOD,
+        _encoder_cycle,
+        _require_full_period,
+    )
+
+    assert len(_encoder_cycle()) == ENCODER_PERIOD
+    with pytest.raises(ValueError, match="full nonzero period"):
+        _require_full_period([1, 2, 3], 1)

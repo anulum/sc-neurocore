@@ -364,6 +364,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Added
 
+- Stochastic sweeps can compare phase-spaced LFSR seeds and report the exact
+  signed mean product error under each seed policy beside sampled intervals.
+
 - Labelled stochastic sweeps report classification accuracy from hardware
   popcounts and can require a seed-mean accuracy floor before a point enters
   the Pareto front.

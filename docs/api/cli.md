@@ -268,7 +268,9 @@ sc-neurocore map-nir model.nir \
 ### Stochastic design-space sweep
 
 `evidence-packet sweep` compiles a unipolar dot-product workload for each
-requested bitstream length and both seed policies. Prepare a workload JSON
+requested bitstream length and seed policy. Separate and shared seeds are
+the defaults. Include `--seed-policies separate shared phase-spaced` to
+compare deterministic phase offsets from a uniform base phase. Prepare a workload JSON
 with fixed input vectors and one weight vector per output. For example,
 `{"inputs":[[128,192],[32,224]],"weights":[[192,64]]}` represents Q8.8
 probabilities. The raw word 256 encodes one.
@@ -289,7 +291,8 @@ the floor is a violation. An interval spanning the floor leaves the point
 undetermined. A larger trial count narrows the interval.
 
 The JSON records trial seeds and source digests, correlated and marginal
-error contributions, seed-mean confidence intervals, the route verdict for
+error contributions, exact model expectations and sampled seed-mean
+confidence intervals. It also records the route verdict for
 the first draw of each configuration, and estimates of dynamic power and
 energy from the simulated VCD. `--seed` makes the sampling schedule repeatable.
 `--confidence` applies to each interval. `--voltage` and `--process-nm`

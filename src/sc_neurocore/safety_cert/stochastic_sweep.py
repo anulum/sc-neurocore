@@ -21,8 +21,13 @@ from sc_neurocore.safety_cert._stochastic_classification import (
     check_accuracy,
     fixed_point_classification,
 )
+from sc_neurocore.safety_cert._stochastic_seed_model import (
+    ENCODER_PERIOD,
+    analytical_error_budget,
+    phase_stride,
+    sample_seeds,
+)
 from sc_neurocore.safety_cert._stochastic_sweep_trial import (
-    _SEED_MAX,
     DotProductWorkload,
     SweepConfig,
     _observe_trial,
@@ -32,7 +37,7 @@ from sc_neurocore.safety_cert.stochastic_error import seed_mean_interval
 
 __all__ = ["DotProductWorkload", "SweepConfig", "sweep_stochastic_dot_product"]
 
-_SCOPE = "mean over uniform seed tuples on the declared workload and length"
+_SCOPE = "mean over uniform base-seed draws with the declared policy, workload and length"
 
 
 def _unipolar_interval(values: Sequence[float], confidence: float) -> dict[str, float]:
@@ -80,27 +85,31 @@ def _op_statistics(
 def _attach_seed_evidence(
     guarantees: dict[str, Any],
     operations: Sequence[dict[str, Any]],
+    analytic: Sequence[dict[str, object]],
     config: SweepConfig,
 ) -> None:
-    """Attach each AND gate's sampled error budget to its probabilistic guarantee.
+    """Attach the sampled budget and exact expectation to each AND gate's probabilistic guarantee.
 
     Parameters
     ----------
     guarantees : dict
         Guarantee summary of the representative graph; its AND entries are annotated in place.
     operations : sequence of dict
-        Per-term sampled error budgets, in AND order.
+        Per-term sampled error budgets, in AND order; each gains its exact expectation.
+    analytic : sequence of dict
+        Per-term exact signed expectations under the seed policy, in AND order.
     config : SweepConfig
         Confidence and trial count the budgets were sampled with.
 
     Raises
     ------
     ValueError
-        The summary and the budgets name different numbers of AND gates.
+        The summary, budgets and expectations name different numbers of AND gates.
     """
-    for entry, budget in zip(
+    for entry, budget, expectation in zip(
         (entry for entry in guarantees["operations"] if entry["operation"] == "sc.and"),
         operations,
+        analytic,
         strict=True,
     ):
         for evidence in entry["guarantees"]:
@@ -111,10 +120,19 @@ def _attach_seed_evidence(
                     "seed_trials": config.trials,
                     **budget,
                 }
+                evidence["analytical_seed_expectation"] = {
+                    "scope": "signed mean under the declared encoder recurrence and seed policy",
+                    **expectation,
+                }
+        budget["analytical_seed_expectation"] = expectation
 
 
 def _point(
-    workload: DotProductWorkload, config: SweepConfig, length: int, *, shared: bool
+    workload: DotProductWorkload,
+    config: SweepConfig,
+    length: int,
+    policy: str,
+    analytic: list[dict[str, object]],
 ) -> dict[str, Any]:
     """Evaluate one window length and seed-sharing policy against the acceptance budget."""
     rng = Random(config.seed)
@@ -123,10 +141,7 @@ def _point(
     route = None
     guarantees = None
     for index in range(config.trials):
-        sampled = tuple(
-            rng.randint(1, _SEED_MAX) for _ in range(width * (1 + len(workload.weights)))
-        )
-        seeds = sampled[:width] * (1 + len(workload.weights)) if shared else sampled
+        seeds = sample_seeds(rng, width, len(workload.weights), policy)
         trial, result, summary = _observe_trial(workload, config, length, seeds, route=index == 0)
         trials.append(trial)
         if result is not None:
@@ -134,7 +149,7 @@ def _point(
     assert route is not None and guarantees is not None
     operations, worst_bias = _op_statistics(trials, config.confidence)
     absolute = [fmean(abs(error) for row in trial.dot_errors for error in row) for trial in trials]
-    _attach_seed_evidence(guarantees, operations, config)
+    _attach_seed_evidence(guarantees, operations, analytic, config)
     bias_pass = worst_bias <= config.max_encoder_bias
     power_mw = fmean(trial.estimated_dynamic_mw for trial in trials)
     verdict = route["verdict"] if bias_pass else "violation"
@@ -155,7 +170,7 @@ def _point(
                 verdict = accuracy_verdict
     return {
         "length": length,
-        "seed_policy": "shared" if shared else "separate",
+        "seed_policy": policy,
         "absolute_dot_error": _unipolar_interval(absolute, config.confidence),
         "max_observed_encoder_bias": worst_bias,
         "encoder_bias_pass": bias_pass,
@@ -246,10 +261,16 @@ def sweep_stochastic_dot_product(
         }
     if config.minimum_accuracy is None:
         del reported_config["minimum_accuracy"]
+    policies = config.seed_policies
+    expectations = {
+        policy: analytical_error_budget(workload.inputs, workload.weights, policy)
+        for policy in policies
+    }
+    encoder_count = len(workload.inputs[0]) * (1 + len(workload.weights))
     points = [
-        _point(workload, config, length, shared=shared)
+        _point(workload, config, length, policy, expectations[policy])
         for length in config.lengths
-        for shared in (False, True)
+        for policy in policies
     ]
     return {
         "schema": "sc-neurocore.stochastic-dot-sweep/v1",
@@ -257,6 +278,11 @@ def sweep_stochastic_dot_product(
         "config": reported_config,
         **({"classification": classification} if classification else {}),
         "accuracy": {"scope": _SCOPE, "interval": "per-interval Hoeffding over seed draws"},
+        "seed_model": {
+            "period": ENCODER_PERIOD,
+            "draws_with_replacement": True,
+            **({"phase_stride": phase_stride(encoder_count)} if "phase-spaced" in policies else {}),
+        },
         "power": {
             "kind": "estimate",
             "input": "RTL VCD switching over the full stimulus including reset",

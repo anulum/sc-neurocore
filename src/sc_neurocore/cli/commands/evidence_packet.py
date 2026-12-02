@@ -86,6 +86,12 @@ def add_evidence_packet_command(
     sweep.add_argument("--lengths", type=int, nargs="+", required=True, help="Bitstream lengths")
     sweep.add_argument("--trials", type=int, default=16, help="Seed draws for each configuration")
     sweep.add_argument("--seed", type=int, default=37315, help="Seed for the sampling schedule")
+    sweep.add_argument(
+        "--seed-policies",
+        nargs="+",
+        metavar="POLICY",
+        help="Compare separate, shared or phase-spaced seeds in the given order",
+    )
     sweep.add_argument("--confidence", type=float, default=0.95, help="Per-interval confidence")
     sweep.add_argument("--max-encoder-bias", type=float, default=0.10, help="Empirical bias limit")
     sweep.add_argument(
@@ -188,6 +194,7 @@ def run_evidence_packet_sweep(args: argparse.Namespace) -> int:
         or when all points violate a check, two when feasibility cannot be
         determined or the input, tool or output is unavailable.
     """
+    from sc_neurocore.safety_cert._stochastic_seed_model import DEFAULT_SEED_POLICIES
     from sc_neurocore.safety_cert.dense_cosim import CosimError, SimulatorUnavailableError
     from sc_neurocore.safety_cert.stochastic_sweep import (
         DotProductWorkload,
@@ -210,6 +217,11 @@ def run_evidence_packet_sweep(args: argparse.Namespace) -> int:
             process_nm=args.process_nm,
             timeout_seconds=args.timeout_seconds,
             minimum_accuracy=args.minimum_accuracy,
+            seed_policies=(
+                tuple(args.seed_policies)
+                if args.seed_policies is not None
+                else DEFAULT_SEED_POLICIES
+            ),
         )
         report = sweep_stochastic_dot_product(workload, config)
         output = Path(args.output)

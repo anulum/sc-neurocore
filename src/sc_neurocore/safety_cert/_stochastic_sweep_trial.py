@@ -24,6 +24,12 @@ from sc_neurocore.compiler.guarantee_summary import summarize_ir_text
 from sc_neurocore.compiler.power_estimator import estimate_power
 from sc_neurocore.compiler.proof_transforms import RtlArtifact
 from sc_neurocore.safety_cert._stochastic_classification import Classification, classify_scores
+from sc_neurocore.safety_cert._stochastic_seed_model import (
+    DEFAULT_SEED_POLICIES,
+    ENCODER_PERIOD,
+    Q88_SCALE,
+    SEED_POLICIES,
+)
 from sc_neurocore.safety_cert.dense_cosim import CosimError
 from sc_neurocore.safety_cert.evidence_toolchain import ROUTE_TARGETS, run_target_feedback
 from sc_neurocore.safety_cert.graph_cosim import prepare_graph_simulation
@@ -37,16 +43,13 @@ from sc_neurocore.safety_cert.stochastic_trace import (
     require_agreement,
 )
 
-_Q_SCALE = 256
-_SEED_MAX = 65535
-
 
 @dataclass(frozen=True, slots=True)
 class DotProductWorkload:
     """Fixed Q8.8 input vectors and row-major unipolar weight vectors.
 
-        Words in [0, 256] encode probabilities in [0, 1]. Each weight row
-        defines one output. Output density is the mean of its term densities.
+    Words in [0, 256] encode probabilities in [0, 1]. Each weight row
+    defines one output. Output density is the mean of its term densities.
     Optional labels give the expected output index for each input vector.
     """
 
@@ -62,7 +65,7 @@ class DotProductWorkload:
         if any(len(row) != width for row in (*self.inputs, *self.weights)):
             raise ValueError("every input and weight vector must have the same width")
         if any(
-            type(word) is not int or not 0 <= word <= _Q_SCALE
+            type(word) is not int or not 0 <= word <= Q88_SCALE
             for row in (*self.inputs, *self.weights)
             for word in row
         ):
@@ -112,6 +115,7 @@ class SweepConfig:
     operand. Target, clock and tool timeout govern real representative routing.
     Voltage and process size configure the dynamic-power model.
     The optional minimum accuracy uses the seed-mean interval on labelled workloads.
+    The policy order controls design ordering and defaults to separate and shared seeds.
     """
 
     lengths: tuple[int, ...]
@@ -125,6 +129,7 @@ class SweepConfig:
     process_nm: int = 40
     timeout_seconds: float = 180
     minimum_accuracy: float | None = None
+    seed_policies: tuple[str, ...] = DEFAULT_SEED_POLICIES
 
     def __post_init__(self) -> None:
         """Refuse ambiguous sampling plans and invalid physical model parameters."""
@@ -132,12 +137,19 @@ class SweepConfig:
             not self.lengths
             or len(set(self.lengths)) != len(self.lengths)
             or any(
-                type(length) is not int or not 1 <= length <= _SEED_MAX for length in self.lengths
+                type(length) is not int or not 1 <= length <= ENCODER_PERIOD
+                for length in self.lengths
             )
         ):
             raise ValueError("lengths must be distinct integers in [1, 65535]")
         if type(self.trials) is not int or self.trials < 2 or not 0 < self.confidence < 1:
             raise ValueError("at least two trials and a confidence in (0, 1) are required")
+        if (
+            not self.seed_policies
+            or any(policy not in SEED_POLICIES for policy in self.seed_policies)
+            or len(set(self.seed_policies)) != len(self.seed_policies)
+        ):
+            raise ValueError("seed policies must be known, nonempty and distinct")
         if not 0 <= self.max_encoder_bias <= 1:
             raise ValueError("maximum encoder bias must be in [0, 1]")
         if self.minimum_accuracy is not None and (
@@ -237,8 +249,8 @@ def _measure_windows(
                     streams[i % width],
                     streams[width + i],
                     streams[products_start + i],
-                    left_probability=inputs[i % width] / _Q_SCALE,
-                    right_probability=weight / _Q_SCALE,
+                    left_probability=inputs[i % width] / Q88_SCALE,
+                    right_probability=weight / Q88_SCALE,
                 )
                 for i, weight in enumerate(weights)
             )

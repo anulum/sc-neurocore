@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5384
+expected_file_count = 5385
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -21563,3 +21563,7 @@ rationale = "Drive the stochastic sweep's refusal paths with real compiler outpu
 [[file]]
 path = "src/sc_neurocore/safety_cert/_stochastic_classification.py"
 rationale = "Document the labelled workload scoring and confidence-based acceptance contract."
+
+[[file]]
+path = "src/sc_neurocore/safety_cert/_stochastic_seed_model.py"
+rationale = "Document seed schedules and exact per-product recurrence expectations."
