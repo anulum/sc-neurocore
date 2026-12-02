@@ -55,7 +55,7 @@ def calibration_features(case: CaseIdentity) -> tuple[float, ...]:
 
 
 def dense_vivado_path_features(case: CaseIdentity) -> tuple[float, ...]:
-    """Describe the signed dot-product normalization and neuron word width."""
+    """Describe the signed dot-product normalisation and neuron word width."""
     inputs, neurons, width = case.geometry
     product_width = width + inputs.bit_length() + 2
     needs_division = bool(inputs & (inputs - 1))
@@ -373,7 +373,7 @@ def fit_upper_envelope(
         Designs that may constrain the linear fit.
     validation : Sequence[Sample]
         Independent designs checked after fitting. Their values never enter
-        the optimizer or adjust the fitted coefficients.
+        the optimiser or adjust the fitted coefficients.
     margin : float
         Predeclared multiplicative margin, at least one.
     minimum_bound : Callable[[Sample], float] or None

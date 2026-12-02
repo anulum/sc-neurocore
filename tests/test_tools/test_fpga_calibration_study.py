@@ -235,7 +235,7 @@ def test_vivado_study_binds_receipt_design_and_route_identity(tmp_path: Path) ->
         ({"route": {**route, "slack_ns": "NaN"}}, "setup slack must be a finite number"),
         ({"effective_period_ns": 2.0}, "effective period"),
         ({"rtl_sha256": "unverified"}, "RTL must be a lowercase SHA-256 digest"),
-        ({"resources": []}, "Vivado core utilization must be a JSON object"),
+        ({"resources": []}, "Vivado core utilisation must be a JSON object"),
         ({"role": ""}, "role must be a non-empty string"),
         ({"kind": "unknown"}, "Unknown FPGA observation kind"),
         ({"kind": "structural", "family": "recurrent"}, "Unmeasured structural family"),

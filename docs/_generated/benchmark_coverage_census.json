@@ -3068,7 +3068,8 @@
       "changed": [
         "Cargo.lock",
         "engine/Cargo.toml",
-        "tests/test_ir_sv_target_report.py"
+        "tests/test_ir_sv_target_report.py",
+        "tools/fpga_calibration_observations.py"
       ],
       "currency": "outdated",
       "name": "local_python_rust_2026-11-20_calibrated_fpga_report.json"

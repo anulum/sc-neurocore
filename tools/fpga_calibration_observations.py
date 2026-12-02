@@ -310,7 +310,7 @@ def ecp5_observation(path: Path, *, seeds: tuple[int, ...], clock_mhz: float) ->
 
 
 def _vivado_counts(value: object) -> ResourceCounts:
-    used = _object(value, "Vivado core utilization")
+    used = _object(value, "Vivado core utilisation")
     ram = _number(used.get("bram36_tiles"), "Block RAM tiles")
     if ram < 0 or not (2 * ram).is_integer():
         raise ValueError("Vivado Block RAM tiles must be counted in half-tile increments")
@@ -323,7 +323,7 @@ def _vivado_counts(value: object) -> ResourceCounts:
 
 
 def vivado_observation(path: Path, *, part: str, version: str, clock_mhz: float) -> Observation:
-    """Read one Vivado utilization and synchronous internal-path observation.
+    """Read one Vivado utilisation and synchronous internal-path observation.
 
     The effective routed period is the required clock period minus setup slack.
     An unavailable path produces no timing value.
