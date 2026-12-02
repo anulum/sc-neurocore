@@ -10,7 +10,7 @@
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date
 import json
 from pathlib import Path
 import tomllib
@@ -152,30 +152,11 @@ def checkout(tmp_path: Path) -> Path:
     return tmp_path
 
 
-def test_the_committed_record_holds_for_the_committed_studio_lock() -> None:
-    """The maintained table loads, and its picomatch record matches the maintained lock exactly."""
+def test_the_committed_table_has_no_active_exceptions() -> None:
+    """The maintained table loads cleanly and carries no active npm exception."""
     raw = (ROOT / EXCEPTION_FILE).read_bytes()
-    # The day before the maintained record's review date, so the test follows each renewal of it.
-    on_review = date.fromisoformat(
-        tomllib.loads(raw.decode())["exception"][0]["review_by"]
-    ) - timedelta(days=1)
-    records = load_npm_exceptions(raw, on_review)
-    assert [(row["lock"], row["package"], row["version"], row["advisory"]) for row in records] == [
-        (LOCK, "picomatch", "4.0.7", ADVISORY)
-    ]
-    decision = npm_lock_decision(
-        ROOT,
-        LOCK,
-        (ROOT / LOCK).read_bytes(),
-        report(advisory(), total=0),
-        read=registry("2.3.1", "4.0.6", "4.0.7"),
-        today=on_review,
-    )
-    assert decision["passed"] is True
-    installations = decision["accepted"][0]["evidence"]["installations"]
-    assert installations and all(
-        item == {"path": item["path"], "version": "4.0.7", "dev": True} for item in installations
-    )
+    assert tomllib.loads(raw.decode()) == {"exception": []}
+    assert load_npm_exceptions(raw, date(2026, 12, 1)) == ()
 
 
 def test_an_empty_table_is_valid() -> None:

@@ -336,8 +336,41 @@ _PICOMATCH = {
 }
 
 
-def _osv_on_the_studio_lock(*vulnerabilities: dict[str, Any], returncode: int) -> Any:
-    """Return a scanner stand-in that reports ``vulnerabilities`` on the maintained Studio lock."""
+_REVIEW_BY = date(2026, 12, 1)
+_SYNTHETIC_NPM_EXCEPTION = """[[exception]]
+lock = "studio/frontend/package-lock.json"
+package = "picomatch"
+version = "4.0.7"
+advisory = "GHSA-fc5q-39xc-vjpf"
+vulnerable_range = "<=4.0.7"
+reason = "dev_only_fix_unreleased"
+review_by = "2026-12-01"
+rationale = "Synthetic dev-only record exercising the OSV npm exception gate."
+"""
+
+
+def _osv_checkout(tmp_path: Path) -> Path:
+    """Create a minimal tracked checkout with the real Studio lock and one npm exception record."""
+    checkout = tmp_path / "checkout"
+    req_dir = checkout / "requirements"
+    req_dir.mkdir(parents=True)
+    for req_file in (_repo_root() / "requirements").glob("*.txt"):
+        (req_dir / req_file.name).write_bytes(req_file.read_bytes())
+    lock_rel = Path("studio") / "frontend" / "package-lock.json"
+    table_rel = Path("tools") / "security_scan" / "npm_advisory_exceptions.toml"
+    (checkout / lock_rel).parent.mkdir(parents=True)
+    (checkout / lock_rel).write_bytes((_repo_root() / lock_rel).read_bytes())
+    (checkout / table_rel).parent.mkdir(parents=True)
+    (checkout / table_rel).write_text(_SYNTHETIC_NPM_EXCEPTION, encoding="utf-8")
+    subprocess.run(["git", "init", "-q"], cwd=checkout, check=True)
+    subprocess.run(["git", "add", "requirements", str(lock_rel)], cwd=checkout, check=True)
+    return checkout
+
+
+def _osv_on_the_studio_lock(
+    checkout: Path, *vulnerabilities: dict[str, Any], returncode: int
+) -> Any:
+    """Return a scanner stand-in that reports ``vulnerabilities`` on the checkout's Studio lock."""
 
     def fake_run(
         command: list[str],
@@ -351,7 +384,7 @@ def _osv_on_the_studio_lock(*vulnerabilities: dict[str, Any], returncode: int) -
         """Write the report the real scanner gives for picomatch 4.0.7 in the Studio lock."""
         del cwd, capture_output, text, timeout, check
         output_path = Path(command[command.index("--output-file") + 1])
-        lock = _repo_root() / "studio" / "frontend" / "package-lock.json"
+        lock = checkout / "studio" / "frontend" / "package-lock.json"
         package = {"name": "picomatch", "version": "4.0.7", "ecosystem": "npm"}
         result = {
             "source": {"path": str(lock), "type": "lockfile"},
@@ -369,24 +402,17 @@ def _registry_without_a_fix(url: str, limit: int) -> bytes:
     return json.dumps({"versions": {"4.0.6": {}, "4.0.7": {}}}).encode("utf-8")
 
 
-# The day before the maintained record's review date, so the tests follow each renewal of it.
-_REVIEW_BY = date.fromisoformat(
-    tomllib.loads(
-        (_repo_root() / "tools" / "security_scan" / "npm_advisory_exceptions.toml").read_text(
-            encoding="utf-8"
-        )
-    )["exception"][0]["review_by"]
-)
 _ON_REVIEW = {"read": _registry_without_a_fix, "today": _REVIEW_BY - timedelta(days=1)}
 
 
 def test_runner_passes_a_finding_the_npm_records_name_and_prove(tmp_path: Path) -> None:
-    """OSV's picomatch finding passes on exit 1 through the maintained record and lock."""
+    """OSV's picomatch finding passes on exit 1 through a matching record and lock."""
     tool = _load_tool()
+    checkout = _osv_checkout(tmp_path)
     summary = tool.run_osv_scanner(
-        repo_root=_repo_root(),
+        repo_root=checkout,
         output_dir=tmp_path / "packet",
-        run_command=_osv_on_the_studio_lock(_PICOMATCH, returncode=1),
+        run_command=_osv_on_the_studio_lock(checkout, _PICOMATCH, returncode=1),
         decision_options=_ON_REVIEW,
     )
     assert summary["passed"] is True
@@ -399,11 +425,12 @@ def test_runner_passes_a_finding_the_npm_records_name_and_prove(tmp_path: Path) 
 def test_runner_keeps_an_unnamed_finding_blocking_beside_an_accepted_one(tmp_path: Path) -> None:
     """One finding no record names blocks the run, whatever the other finding's record proves."""
     tool = _load_tool()
+    checkout = _osv_checkout(tmp_path)
     other = {**_PICOMATCH, "id": "GHSA-2222-3333-4444"}
     summary = tool.run_osv_scanner(
-        repo_root=_repo_root(),
+        repo_root=checkout,
         output_dir=tmp_path / "packet",
-        run_command=_osv_on_the_studio_lock(_PICOMATCH, other, returncode=1),
+        run_command=_osv_on_the_studio_lock(checkout, _PICOMATCH, other, returncode=1),
         decision_options=_ON_REVIEW,
     )
     assert summary["passed"] is False
@@ -415,10 +442,11 @@ def test_runner_keeps_an_unnamed_finding_blocking_beside_an_accepted_one(tmp_pat
 def test_runner_needs_the_findings_exit_status_for_an_exception(tmp_path: Path) -> None:
     """A report with findings and exit 0 is inconsistent and is not judged by the records."""
     tool = _load_tool()
+    checkout = _osv_checkout(tmp_path)
     summary = tool.run_osv_scanner(
-        repo_root=_repo_root(),
+        repo_root=checkout,
         output_dir=tmp_path / "packet",
-        run_command=_osv_on_the_studio_lock(_PICOMATCH, returncode=0),
+        run_command=_osv_on_the_studio_lock(checkout, _PICOMATCH, returncode=0),
         decision_options=_ON_REVIEW,
     )
     assert summary["passed"] is False and summary["npm_advisory_exceptions"] is None
@@ -427,10 +455,11 @@ def test_runner_needs_the_findings_exit_status_for_an_exception(tmp_path: Path) 
 def test_runner_records_an_expired_record_as_blocking(tmp_path: Path) -> None:
     """A record past its review date stops the decision; the summary keeps the reason."""
     tool = _load_tool()
+    checkout = _osv_checkout(tmp_path)
     summary = tool.run_osv_scanner(
-        repo_root=_repo_root(),
+        repo_root=checkout,
         output_dir=tmp_path / "packet",
-        run_command=_osv_on_the_studio_lock(_PICOMATCH, returncode=1),
+        run_command=_osv_on_the_studio_lock(checkout, _PICOMATCH, returncode=1),
         decision_options={"read": _registry_without_a_fix, "today": _REVIEW_BY + timedelta(days=1)},
     )
     assert summary["passed"] is False
