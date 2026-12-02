@@ -399,7 +399,7 @@ def boundary_statement(
     if synthesis["status"] == "completed":
         if synthesis.get("tool") == "vivado":
             establishes.append(
-                f"Vivado synthesized the {synthesis['target']} core out of context. "
+                f"Vivado synthesised the {synthesis['target']} core out of context. "
                 f"Resource counts are in {synthesis['report']}."
             )
         else:

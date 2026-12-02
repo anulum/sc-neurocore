@@ -110,7 +110,7 @@ def _resources(text: str, prefix: str) -> dict[str, dict[str, float]]:
         if label not in labels:
             continue
         if len(fields) != 6:
-            raise ValueError(f"malformed Vivado utilization row: {label}")
+            raise ValueError(f"malformed Vivado utilisation row: {label}")
         used, available = float(fields[1]), float(fields[4])
         scale = 2 if label == "Block RAM Tile" else 1
         if not (
@@ -119,10 +119,10 @@ def _resources(text: str, prefix: str) -> dict[str, dict[str, float]]:
             and (used * scale).is_integer()
             and (available * scale).is_integer()
         ):
-            raise ValueError(f"invalid Vivado utilization counts: {label}")
+            raise ValueError(f"invalid Vivado utilisation counts: {label}")
         counts = {"used": used, "available": available}
         if resources.setdefault(label, counts) != counts:
-            raise ValueError(f"conflicting Vivado utilization rows: {label}")
+            raise ValueError(f"conflicting Vivado utilisation rows: {label}")
     if resources.keys() != labels:
         raise ValueError("Vivado returned incomplete resource counts")
     return resources

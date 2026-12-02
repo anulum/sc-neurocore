@@ -343,14 +343,14 @@ def test_resources_refuse_truncated_foreign_and_inconsistent_tables() -> None:
     with pytest.raises(ValueError, match="incomplete resource counts"):
         _resources(zu3eg["vivado_utilization.txt"].decode("utf-8"), "Slice")
     synthesised = zynq7["vivado_synthesis.txt"].decode("utf-8")
-    with pytest.raises(ValueError, match="conflicting Vivado utilization rows: Slice LUTs"):
+    with pytest.raises(ValueError, match="conflicting Vivado utilisation rows: Slice LUTs"):
         _resources(routed + synthesised, "Slice")
     row = next(line for line in routed.splitlines() if line.startswith("| DSPs"))
-    with pytest.raises(ValueError, match="malformed Vivado utilization row: DSPs"):
+    with pytest.raises(ValueError, match="malformed Vivado utilisation row: DSPs"):
         _resources(routed + row.rsplit("|", 2)[0] + "|\n", "Slice")
     tile = next(line for line in routed.splitlines() if line.startswith("| Block RAM Tile"))
     quarter = tile.replace("|    0 |", "| 0.25 |", 1)
-    with pytest.raises(ValueError, match="invalid Vivado utilization counts: Block RAM Tile"):
+    with pytest.raises(ValueError, match="invalid Vivado utilisation counts: Block RAM Tile"):
         _resources(routed.replace(tile, quarter), "Slice")
 
 
@@ -463,7 +463,7 @@ def test_the_packet_states_a_completed_vivado_route(tmp_path: Path) -> None:
 
 
 def test_the_packet_states_a_vivado_route_that_did_not_complete(tmp_path: Path) -> None:
-    """A run stopped after synthesis is stated as synthesized but without a completed route.
+    """A run stopped after synthesis is stated as synthesised but without a completed route.
 
     Parameters
     ----------
@@ -488,7 +488,7 @@ def test_the_packet_states_a_vivado_route_that_did_not_complete(tmp_path: Path) 
     }
     statement = boundary_statement({"verdict": "AGREE", "cycles": 20}, [], [], synthesis)
     assert any(
-        sentence.startswith(f"Vivado synthesized the {ZYNQ7} core out of context.")
+        sentence.startswith(f"Vivado synthesised the {ZYNQ7} core out of context.")
         for sentence in statement["establishes"]
     )
     assert any(

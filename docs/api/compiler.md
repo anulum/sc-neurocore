@@ -340,7 +340,7 @@ measurement harness. The ECP5 packet reports the pinless core's timing separatel
 Select `--target zynq7:xc7z020clg400-1` or
 `--target zynq-ultrascale-plus:ZU3EG` for the two device-specific Vivado
 flows. The packet retains `synthesis/target.sv`, `synthesis/route.tcl` and
-the vendor's synthesis utilization, routed utilization, route status and
+the vendor's synthesis utilisation, routed utilisation, route status and
 internal setup measurements. Vivado can complete synthesis while routing
 fails or times out. The two stages retain their own outcomes. The internal
 setup verdict uses the requested clock constraint. Available calibrated
