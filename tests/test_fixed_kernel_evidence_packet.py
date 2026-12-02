@@ -166,5 +166,5 @@ def test_attention_refuses_wrapped_zero_normalizer() -> None:
     values = builder.constant_f64_vec([1.0] * count, f"vec<fixed<24,16>,{count}>")
     builder.output("result", builder.softmax_attention(query, keys, values, 1))
     artifact = RtlArtifact.emit(builder.build())
-    with pytest.raises(ValueError, match="zero fixed-point normalization sum"):
+    with pytest.raises(ValueError, match="zero fixed-point normalisation sum"):
         prepare_graph_reference(artifact.name, artifact.ir_text, artifact.verilog)

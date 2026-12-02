@@ -98,7 +98,7 @@ every packed word for `sc.graph_forward` in node-major order,
 `sc.kuramoto_step` in oscillator order and `sc.softmax_attention` in
 query-row and value-column order. The Kuramoto reference uses the
 single-correction phase wrap, and attention uses signed scores and the
-quantized exponential table. A zero fixed-point normalization sum in
+quantised exponential table. A zero fixed-point normalisation sum in
 attention cannot produce numeric evidence. Each bounded result applies to the
 concrete graph instance. The general primitives keep their library
 co-simulation classifications.

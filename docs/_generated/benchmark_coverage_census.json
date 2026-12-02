@@ -2478,6 +2478,7 @@
     },
     {
       "changed": [
+        "src/sc_neurocore/compiler/_ir_equivalence_models.py",
         "src/sc_neurocore/compiler/_ir_equivalence_reference.py",
         "src/sc_neurocore/compiler/fixed_point_quantization.py"
       ],
@@ -3045,6 +3046,7 @@
     },
     {
       "changed": [
+        "src/sc_neurocore/compiler/_ir_equivalence_models.py",
         "src/sc_neurocore/compiler/_ir_equivalence_reference.py",
         "src/sc_neurocore/compiler/fixed_point_quantization.py"
       ],
@@ -3053,6 +3055,7 @@
     },
     {
       "changed": [
+        "src/sc_neurocore/compiler/_ir_equivalence_models.py",
         "src/sc_neurocore/compiler/_ir_equivalence_reference.py",
         "src/sc_neurocore/compiler/fixed_point_quantization.py"
       ],

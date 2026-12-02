@@ -9322,7 +9322,7 @@ timeout : float
 ## Module `compiler._ir_equivalence_models`
 
 ### Function `q816_word(value)`
-Quantize a verified real-unit constant to Q8.16, with ties away from zero.
+Quantise a verified real-unit constant to Q8.16, with ties away from zero.
 
 ### Function `graph_aggregate(features, adjacency, nodes, channels)`
 Evaluate the bound graph's degree-normalised aggregate in node-major order.
@@ -9334,7 +9334,7 @@ and rescale the unnormalised sum for a cancelling degree.
 ### Function `kuramoto_step(phases, omega, coupling, dt_word)`
 Evaluate the concrete noiseless Q8.16 Kuramoto Euler step.
 
-Normalize phase literals in radians before quantization. Accumulate the
+Normalise phase literals in radians before quantisation. Accumulate the
 signed interaction terms at full product precision, then wrap the
 packed next phase as in the single-step hardware contract.
 
@@ -9342,7 +9342,7 @@ packed next phase as in the single-step hardware contract.
 Evaluate the concrete Q8.16 scaled-dot-product attention in row order.
 
 Each query row uses the packed score, max subtraction, clipped exponential
-table and signed normalization of the hardware datapath. Accumulate one
+table and signed normalisation of the hardware datapath. Accumulate one
 weighted value for each output column before narrowing to Q8.16.
 
 ### Function `scalar_word(name, source, signed, kind, coefficient)`

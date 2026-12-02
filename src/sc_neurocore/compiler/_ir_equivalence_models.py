@@ -31,7 +31,7 @@ _EXP_WORDS = tuple(
 
 
 def q816_word(value: float) -> int:
-    """Quantize a verified real-unit constant to Q8.16, with ties away from zero."""
+    """Quantise a verified real-unit constant to Q8.16, with ties away from zero."""
     scaled = value * _SCALE
     absolute = abs(scaled)
     whole = int(absolute)
@@ -96,7 +96,7 @@ def _wrap_phase(value: int, minimum: int, maximum: int) -> int:
 
 
 def _phase_sine(delta: int) -> int:
-    """Evaluate the quantized phase difference on the 64-bin sine table."""
+    """Evaluate the quantised phase difference on the 64-bin sine table."""
     symmetric = _wrap_phase(delta, -_HALF_PHASE_MODULUS, _HALF_PHASE_MODULUS)
     phase = _wrap_phase(symmetric, 0, _PHASE_MODULUS - 1)
     return _SINE_WORDS[(phase * 64 // _PHASE_MODULUS) & 63]
@@ -107,7 +107,7 @@ def kuramoto_step(
 ) -> tuple[int, ...]:
     """Evaluate the concrete noiseless Q8.16 Kuramoto Euler step.
 
-    Normalize phase literals in radians before quantization. Accumulate the
+    Normalise phase literals in radians before quantisation. Accumulate the
     signed interaction terms at full product precision, then wrap the
     packed next phase as in the single-step hardware contract.
     """
@@ -131,7 +131,7 @@ def kuramoto_step(
 def _attention_weights(
     query: Sequence[int], keys: Sequence[int], dim: int, temperature: int
 ) -> tuple[int, ...]:
-    """Compute signed scores and normalize their clipped exp-table weights."""
+    """Compute signed scores and normalise their clipped exp-table weights."""
     scores = []
     for offset in range(0, len(keys), dim):
         dot = sum(word * keys[offset + lane] for lane, word in enumerate(query))
@@ -145,7 +145,7 @@ def _attention_weights(
         exponentials.append(_EXP_WORDS[min(255, max(0, index))])
     denominator = _signed_width(sum(exponentials), Q816_WIDTH + 8)
     if denominator == 0:
-        raise ValueError("sc.softmax_attention has a zero fixed-point normalization sum")
+        raise ValueError("sc.softmax_attention has a zero fixed-point normalisation sum")
     return tuple(
         _signed_width(_truncating_division(word * _SCALE, denominator), Q816_WIDTH)
         for word in exponentials
@@ -158,7 +158,7 @@ def softmax_attention(
     """Evaluate the concrete Q8.16 scaled-dot-product attention in row order.
 
     Each query row uses the packed score, max subtraction, clipped exponential
-    table and signed normalization of the hardware datapath. Accumulate one
+    table and signed normalisation of the hardware datapath. Accumulate one
     weighted value for each output column before narrowing to Q8.16.
     """
     query_words, key_words, value_words = map(_vector_words, (query, key, value))
