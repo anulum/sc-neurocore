@@ -764,9 +764,7 @@ def test_the_contained_modules_are_the_layer_instances(tmp_path: Path, ice40_loo
     """
     yosys = shutil.which("yosys")
     if yosys is None:
-        if os.environ.get("SC_NEUROCORE_REQUIRE_FPGA_TOOLS") == "1":
-            pytest.fail("SC_NEUROCORE_REQUIRE_FPGA_TOOLS=1 but Yosys is missing")
-        pytest.skip("Yosys is not installed")
+        pytest.fail("Yosys is required to elaborate the default Dense layer")
     top = "sc_dense_matrix_layer"
     source = "\n".join(baseline_primitive_text(name, ice40=ice40_lookup) for name in PRIMITIVES)
     (tmp_path / "dense.v").write_text(source, encoding="utf-8")
