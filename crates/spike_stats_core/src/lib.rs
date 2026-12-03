@@ -35,8 +35,8 @@ pub fn van_rossum_distance(train_a: &[f64], train_b: &[f64], dt: f64, tau_ms: f6
     }
 
     let mut decay = vec![0.0f64; n];
-    for i in 0..n {
-        decay[i] = (-(i as f64) * dt / tau).exp();
+    for (i, slot) in decay.iter_mut().enumerate().take(n) {
+        *slot = (-(i as f64) * dt / tau).exp();
     }
 
     let mut fa = vec![0.0f64; n];
@@ -82,8 +82,8 @@ pub fn victor_purpura_distance(times_a: &[f64], times_b: &[f64], cost_per_s: f64
     for i in 0..=na {
         d[i * cols] = i as f64;
     }
-    for j in 0..=nb {
-        d[j] = j as f64;
+    for (j, slot) in d.iter_mut().enumerate().take(nb + 1) {
+        *slot = j as f64;
     }
 
     for i in 1..=na {
@@ -169,6 +169,14 @@ fn compute_isi(train: &[f64], dt: f64) -> Vec<f64> {
 
 /// SPIKE-distance (Kreuz et al. 2013) between spike time arrays.
 pub fn spike_distance(times_a: &[f64], times_b: &[f64], t_start: f64, t_end: f64) -> f64 {
+    if !t_start.is_finite()
+        || !t_end.is_finite()
+        || t_end < t_start
+        || !times_a.iter().all(|t| t.is_finite())
+        || !times_b.iter().all(|t| t.is_finite())
+    {
+        return f64::NAN;
+    }
     let mut ta: Vec<f64> = times_a
         .iter()
         .copied()
@@ -179,8 +187,8 @@ pub fn spike_distance(times_a: &[f64], times_b: &[f64], t_start: f64, t_end: f64
         .copied()
         .filter(|&t| t >= t_start && t <= t_end)
         .collect();
-    ta.sort_unstable_by(|a, b| a.partial_cmp(b).unwrap());
-    tb.sort_unstable_by(|a, b| a.partial_cmp(b).unwrap());
+    ta.sort_unstable_by(f64::total_cmp);
+    tb.sort_unstable_by(f64::total_cmp);
 
     if ta.is_empty() && tb.is_empty() {
         return 0.0;
@@ -229,6 +237,14 @@ fn local_isi(times: &[f64], idx: usize) -> f64 {
 
 /// SPIKE-synchronization (Kreuz et al. 2015).
 pub fn spike_sync(times_a: &[f64], times_b: &[f64], t_start: f64, t_end: f64) -> f64 {
+    if !t_start.is_finite()
+        || !t_end.is_finite()
+        || t_end < t_start
+        || !times_a.iter().all(|t| t.is_finite())
+        || !times_b.iter().all(|t| t.is_finite())
+    {
+        return f64::NAN;
+    }
     let mut ta: Vec<f64> = times_a
         .iter()
         .copied()
@@ -239,8 +255,8 @@ pub fn spike_sync(times_a: &[f64], times_b: &[f64], t_start: f64, t_end: f64) ->
         .copied()
         .filter(|&t| t >= t_start && t <= t_end)
         .collect();
-    ta.sort_unstable_by(|a, b| a.partial_cmp(b).unwrap());
-    tb.sort_unstable_by(|a, b| a.partial_cmp(b).unwrap());
+    ta.sort_unstable_by(f64::total_cmp);
+    tb.sort_unstable_by(f64::total_cmp);
 
     if ta.is_empty() || tb.is_empty() {
         return 0.0;
@@ -603,13 +619,19 @@ pub fn sample_entropy(data: &[f64], m: usize, r: f64) -> f64 {
 /// Permutation entropy (Bandt & Pompe 2002). Normalized to [0, 1].
 pub fn permutation_entropy(data: &[f64], order: usize, delay: usize) -> f64 {
     let n = data.len();
-    if n < order * delay {
+    if order < 2 || delay == 0 || !data.iter().all(|v| v.is_finite()) {
         return f64::NAN;
     }
-    let n_patterns = n - (order - 1) * delay;
-    if n_patterns < 1 {
+    let Some(min_len) = order.checked_mul(delay) else {
+        return f64::NAN;
+    };
+    let Some(span) = (order - 1).checked_mul(delay) else {
+        return f64::NAN;
+    };
+    if n < min_len || n <= span {
         return f64::NAN;
     }
+    let n_patterns = n - span;
 
     // Encode each ordinal pattern as a unique integer
     use std::collections::HashMap;
@@ -617,7 +639,7 @@ pub fn permutation_entropy(data: &[f64], order: usize, delay: usize) -> f64 {
 
     for i in 0..n_patterns {
         let mut window: Vec<(f64, usize)> = (0..order).map(|j| (data[i + j * delay], j)).collect();
-        window.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap());
+        window.sort_by(|a, b| a.0.total_cmp(&b.0));
         let rank: Vec<usize> = {
             let mut r = vec![0usize; order];
             for (pos, &(_, orig_idx)) in window.iter().enumerate() {
@@ -637,9 +659,8 @@ pub fn permutation_entropy(data: &[f64], order: usize, delay: usize) -> f64 {
         })
         .sum();
 
-    // factorial(order)
-    let h_max = (1..=order).fold(1usize, |acc, x| acc * x) as f64;
-    let h_max = h_max.log2();
+    // Compute log2(order!) directly in f64 to avoid usize overflow for order >= 21.
+    let h_max: f64 = (2..=order).map(|x| (x as f64).log2()).sum();
     if h_max > 0.0 {
         h / h_max
     } else {
@@ -655,8 +676,14 @@ pub fn permutation_entropy(data: &[f64], order: usize, delay: usize) -> f64 {
 ///
 /// O(N² × k) due to kth-neighbour distance search. Returns MI in nats.
 pub fn kozachenko_leonenko_mi(x: &[f64], y: &[f64], k: usize) -> f64 {
+    if k == 0 {
+        return f64::NAN;
+    }
     let n = x.len().min(y.len());
-    if n < k + 1 {
+    if !x[..n].iter().all(|v| v.is_finite()) || !y[..n].iter().all(|v| v.is_finite()) {
+        return f64::NAN;
+    }
+    if k.checked_add(1).is_none_or(|min_n| n < min_n) {
         return 0.0;
     }
 
@@ -691,7 +718,7 @@ pub fn kozachenko_leonenko_mi(x: &[f64], y: &[f64], k: usize) -> f64 {
             })
             .collect();
 
-        dists.select_nth_unstable_by(k - 1, |a, b| a.partial_cmp(b).unwrap());
+        dists.select_nth_unstable_by(k - 1, f64::total_cmp);
         let eps = dists[k - 1];
 
         let mut nx = 0usize;
@@ -720,7 +747,7 @@ pub fn kozachenko_leonenko_mi(x: &[f64], y: &[f64], k: usize) -> f64 {
 /// Computes Shannon entropy of binary word distribution.
 pub fn spike_train_entropy(binned: &[u8], word_length: usize) -> f64 {
     let n = binned.len();
-    if n < word_length {
+    if word_length == 0 || word_length > 64 || n < word_length {
         return f64::NAN;
     }
     let n_words = n - word_length + 1;
@@ -933,7 +960,7 @@ mod tests {
     fn multi_vp_symmetric() {
         let trains = vec![vec![0.1, 0.3, 0.5], vec![0.15, 0.35, 0.55]];
         let mat = multi_neuron_victor_purpura(&trains, 1000.0);
-        assert!((mat[0 * 2 + 1] - mat[1 * 2 + 0]).abs() < EPS);
+        assert!((mat[1] - mat[2]).abs() < EPS);
     }
 
     // ── Lempel-Ziv ──────────────────────────────────────────────────
@@ -1030,6 +1057,40 @@ mod tests {
     fn ste_short() {
         assert!(spike_train_entropy(&[0, 1], 4).is_nan());
     }
+
+    #[test]
+    fn kozachenko_leonenko_rejects_zero_k_and_non_finite_inputs() {
+        let xs = [1.0, 2.0, 3.0, 4.0];
+        let ys = [1.0, 2.0, 3.0, 4.0];
+        assert!(kozachenko_leonenko_mi(&xs, &ys, 0).is_nan());
+        assert!(kozachenko_leonenko_mi(&[f64::NAN, 1.0, 2.0, 3.0], &ys, 1).is_nan());
+        assert!(kozachenko_leonenko_mi(&xs, &[1.0, f64::NAN, 3.0, 4.0], 1).is_nan());
+        assert!(kozachenko_leonenko_mi(&[f64::INFINITY, 1.0, 2.0, 3.0], &ys, 1).is_nan());
+        assert_eq!(kozachenko_leonenko_mi(&xs, &ys, usize::MAX), 0.0);
+    }
+
+    #[test]
+    fn permutation_entropy_handles_invalid_params_nan_and_large_order() {
+        let data: Vec<f64> = (0..30).map(|i| ((i * 7) % 13) as f64).collect();
+        assert!(permutation_entropy(&data, 0, 1).is_nan());
+        assert!(permutation_entropy(&data, 1, 1).is_nan());
+        assert!(permutation_entropy(&data, 3, 0).is_nan());
+        assert!(permutation_entropy(&[0.0, f64::NAN, 1.0, 2.0, 3.0], 3, 1).is_nan());
+        // order = 21 exceeds 21! > u64::MAX and previously overflowed usize factorial.
+        let h21 = permutation_entropy(&data, 21, 1);
+        assert!(h21.is_finite() && (0.0..=1.0).contains(&h21), "h21={h21}");
+    }
+
+    #[test]
+    fn spike_train_entropy_and_spike_metrics_reject_invalid_bounds_and_nan() {
+        let bits = [1u8, 0, 1, 1, 0, 1];
+        assert!(spike_train_entropy(&bits, 0).is_nan());
+        assert!(spike_train_entropy(&bits, 65).is_nan());
+        assert!(spike_distance(&[0.1, f64::NAN], &[0.2], 0.0, 1.0).is_nan());
+        assert!(spike_distance(&[0.1], &[0.2], 2.0, 1.0).is_nan());
+        assert!(spike_sync(&[0.1, f64::NAN], &[0.2], 0.0, 1.0).is_nan());
+        assert!(spike_sync(&[0.1], &[0.2], 2.0, 1.0).is_nan());
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -1078,8 +1139,8 @@ mod python {
     ) -> PyResult<Bound<'py, PyArray1<f64>>> {
         let trains: Vec<Vec<f64>> = spike_times_list
             .iter()
-            .map(|a| a.as_slice().unwrap().to_vec())
-            .collect();
+            .map(|a| Ok(a.as_slice()?.to_vec()))
+            .collect::<PyResult<Vec<_>>>()?;
         let mat = multi_neuron_victor_purpura(&trains, cost_per_s);
         Ok(PyArray1::from_vec(py, mat))
     }
