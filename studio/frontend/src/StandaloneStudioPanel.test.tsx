@@ -9,7 +9,7 @@
 
 import { act, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { expect, it, vi } from "vitest";
+import { assert, expect, it, vi } from "vitest";
 import SnnStudioPanel from "./SnnStudioPanel";
 import "./StandaloneStudioPanel";
 import { useStudioStore } from "./stores/studio";
@@ -73,5 +73,51 @@ it("top-level entry retains the real workspace and API failures do not turn it i
     useStudioStore.setState(initial, true);
     document.body.replaceChildren();
     vi.restoreAllMocks(); vi.unstubAllGlobals();
+  }
+});
+
+it("dismisses a refused project save while leaving an independent error visible", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("parent", window);
+  vi.stubGlobal("fetch", vi.fn<typeof fetch>(async input => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    const detail = url.endsWith("/api/project/save") ? "Workspace busy" : "Service unavailable";
+    return Response.json({ detail }, { status: 503 });
+  }));
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const before = useStudioStore.getState();
+  const independent = "An export failed.";
+  try {
+    await act(async () => { root.render(<SnnStudioPanel />); });
+    await act(async () => {
+      useStudioStore.setState({ error: independent });
+      await useStudioStore.getState().saveProjectToServer("Shared experiment");
+    });
+
+    const notice = useStudioStore.getState().projectSaveNotice;
+    assert.isNotNull(notice);
+    expect(notice.message).toContain("Workspace busy");
+    const alerts = Array.from(host.querySelectorAll('[role="alert"]'));
+    const saveAlert = alerts.find(element => element.textContent.includes(notice.message));
+    assert.isDefined(saveAlert);
+    const otherAlert = alerts.find(element => element.textContent.includes(independent));
+    assert.isDefined(otherAlert);
+    expect(otherAlert).not.toBe(saveAlert);
+    const dismiss = saveAlert.querySelector("button");
+    assert.isNotNull(dismiss);
+    expect(dismiss.textContent.trim()).toBe("Dismiss");
+    await act(async () => { dismiss.click(); });
+
+    expect(host.contains(saveAlert)).toBe(false);
+    expect(host.contains(otherAlert)).toBe(true);
+    expect(useStudioStore.getState().projectSaveNotice).toBeNull();
+    expect(useStudioStore.getState().error).toBe(independent);
+  } finally {
+    await act(async () => { root.unmount(); });
+    useStudioStore.setState(before, true);
+    host.remove();
+    vi.unstubAllGlobals();
   }
 });
