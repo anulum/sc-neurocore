@@ -32,11 +32,8 @@ import numpy as np
 
 from sc_neurocore.studio.network_execution import simulate_graph_spec
 from sc_neurocore.studio.network_graph_spec import GraphSpec, PopulationSpec, ProjectionSpec
-from sc_neurocore.studio.replay_notebook import (
-    NOTEBOOK_FORMAT,
-    NOTEBOOK_FORMAT_MINOR,
-    model_citation,
-)
+from sc_neurocore.studio.notebook_document import code_cell, markdown_cell, python_notebook
+from sc_neurocore.studio.replay_notebook import model_citation
 
 NETWORK_NOTEBOOK_KIND = "sc-neurocore.network-tutorial.v1"
 _COMMENT_LINE_BREAKS = frozenset("\r\n\x0b\x0c\x1c\x1d\x1e\x1f\x85\u2028\u2029")
@@ -190,20 +187,6 @@ def without_autapses(indptr, indices, data):
     return new_indptr, indices[keep], data[keep]'''
 
 
-def _markdown(text: str) -> dict[str, Any]:
-    return {"cell_type": "markdown", "metadata": {}, "source": text}
-
-
-def _code(text: str) -> dict[str, Any]:
-    return {
-        "cell_type": "code",
-        "execution_count": None,
-        "metadata": {},
-        "outputs": [],
-        "source": text,
-    }
-
-
 def _setup_code(spec: GraphSpec) -> str:
     classes = sorted({(p.inputs.cls.__module__, p.inputs.cls.__name__) for p in spec.populations})
     imports = [
@@ -338,43 +321,34 @@ def network_notebook(spec: GraphSpec) -> dict[str, Any]:
         ]
     )
     cells = [
-        _markdown(intro),
-        _code(_setup_code(spec)),
-        _markdown(
+        markdown_cell(intro),
+        code_cell(_setup_code(spec)),
+        markdown_cell(
             "## Populations\n\nEach population is a catalogue model with the constructor "
             "keywords the Studio validated, one spike monitor, and its external drive."
         ),
-        *[_code(_population_code(population)) for population in spec.populations],
+        *[code_cell(_population_code(population)) for population in spec.populations],
     ]
     if spec.projections:
         cells.append(
-            _markdown(
+            markdown_cell(
                 "## Projections\n\nA spike at step *t* reaches its targets at step "
                 "*t* + 1 + delay: one step of inherent latency, then the delay in whole "
                 "steps. Each source spike drives its targets with the weight for one step."
             )
         )
-        cells += [_code(_projection_code(projection)) for projection in spec.projections]
+        cells += [code_cell(_projection_code(projection)) for projection in spec.projections]
     cells += [
-        _markdown("## Run"),
-        _code(_run_code(spec)),
-        _markdown(
+        markdown_cell("## Run"),
+        code_cell(_run_code(spec)),
+        markdown_cell(
             "## Check against the Studio run\n\n"
             f"The Studio's run produced {result['n_spikes']} spikes. `spikes match: True` "
             "means every spike event — step and neuron — is the same."
         ),
-        _code("import json\n\n" + _check_code(spec, sealed)),
+        code_cell("import json\n\n" + _check_code(spec, sealed)),
     ]
-    return {
-        "nbformat": NOTEBOOK_FORMAT,
-        "nbformat_minor": NOTEBOOK_FORMAT_MINOR,
-        "metadata": {
-            "kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"},
-            "language_info": {"name": "python"},
-            "sc_neurocore": {"kind": NETWORK_NOTEBOOK_KIND, **sealed},
-        },
-        "cells": cells,
-    }
+    return python_notebook(cells, {"kind": NETWORK_NOTEBOOK_KIND, **sealed})
 
 
 __all__ = ["NETWORK_NOTEBOOK_KIND", "network_notebook", "spike_events_sha256"]

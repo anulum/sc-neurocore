@@ -69,6 +69,15 @@ describe("Studio saved-session persistence", () => {
     trial: "replay",
   };
 
+  it("keeps the exact method and format through browser session serialization", () => {
+    const saved = studioSavedSessionState({ ...demoInput, modelIntegrator: "rk4", modelQFormat: "Q16.16" });
+    const storage = createStorage(JSON.stringify([{ name: "rtl", state: saved }]));
+    expect(studioSavedSessionRestoreState(readStoredStudioSessions(storage)[0]?.state ?? {}))
+      .toMatchObject({ modelIntegrator: "rk4", modelQFormat: "Q16.16" });
+    expect(() => studioSavedSessionRestoreState({ ...saved, modelIntegrator: 7 }))
+      .toThrow("Saved RTL integrator must be a non-empty option.");
+  });
+
   it("returns an empty list when browser storage is unavailable or invalid", () => {
     expect(browserSavedSessionStorage()).toBeNull();
     expect(readStudioSessionsResult()).toEqual({ sessions: [], status: "unavailable", discarded: 0 });

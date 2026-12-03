@@ -291,7 +291,7 @@ class TestExport:
     ) -> None:
         """``sys.modules[name] = None`` is Python's own import block: the extra is absent."""
         monkeypatch.setitem(sys.modules, "nir", None)
-        with pytest.raises(NIRMappingRefused, match=r"install sc-neurocore\[nir\]"):
+        with pytest.raises(NIRMappingRefused, match=r'pip install "sc-neurocore\[studio\]"'):
             graph_to_nir_file(_network())
 
 

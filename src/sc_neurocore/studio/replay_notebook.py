@@ -27,8 +27,13 @@ import json
 from collections.abc import Mapping
 from typing import Any
 
-NOTEBOOK_FORMAT = 4
-NOTEBOOK_FORMAT_MINOR = 5
+from sc_neurocore.studio.notebook_document import (
+    NOTEBOOK_FORMAT as NOTEBOOK_FORMAT,
+)
+from sc_neurocore.studio.notebook_document import (
+    NOTEBOOK_FORMAT_MINOR as NOTEBOOK_FORMAT_MINOR,
+)
+from sc_neurocore.studio.notebook_document import code_cell, markdown_cell, python_notebook
 
 
 def model_citation(class_name: str) -> str:
@@ -64,20 +69,6 @@ def _citation(pack: Mapping[str, Any]) -> str:
     if not class_name:
         return "Custom equations written in the Studio's equation playground; no published source is attached."
     return model_citation(str(class_name))
-
-
-def _markdown(text: str) -> dict[str, Any]:
-    return {"cell_type": "markdown", "metadata": {}, "source": text}
-
-
-def _code(text: str) -> dict[str, Any]:
-    return {
-        "cell_type": "code",
-        "execution_count": None,
-        "metadata": {},
-        "outputs": [],
-        "source": text,
-    }
 
 
 def notebook_from_pack(pack: Mapping[str, Any]) -> dict[str, Any]:
@@ -139,19 +130,13 @@ def notebook_from_pack(pack: Mapping[str, Any]) -> dict[str, Any]:
         f"{expectation.get('n_steps', 0)} steps. "
         "A verdict of `match` or `match-within-tolerance` reproduces it; `mismatch` lists what differs."
     )
-    return {
-        "nbformat": NOTEBOOK_FORMAT,
-        "nbformat_minor": NOTEBOOK_FORMAT_MINOR,
-        "metadata": {
-            "kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"},
-            "language_info": {"name": "python"},
-            "sc_neurocore": {
-                "replay_pack_schema": pack.get("schema_version"),
-                "experiment_sha256": pack.get("experiment_sha256"),
-            },
+    return python_notebook(
+        [markdown_cell(intro), code_cell(load), code_cell(replay), markdown_cell(summary)],
+        {
+            "replay_pack_schema": pack.get("schema_version"),
+            "experiment_sha256": pack.get("experiment_sha256"),
         },
-        "cells": [_markdown(intro), _code(load), _code(replay), _markdown(summary)],
-    }
+    )
 
 
 __all__ = ["NOTEBOOK_FORMAT", "model_citation", "notebook_from_pack"]

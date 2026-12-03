@@ -1,0 +1,88 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Commercial license available
+// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// ORCID: 0009-0009-3560-0851
+// Contact: www.anulum.li | protoscience@anulum.li
+// SC-NeuroCore — Installed heatmap result and cell selection
+
+import { expect, test } from "@playwright/test";
+import type { HeatmapResponse, SimulateResponse } from "../src/api/types";
+
+test("heatmap keeps the measured coordinate when a cell is selected", async ({ page, baseURL }) => {
+  test.setTimeout(180_000);
+  page.setDefaultTimeout(30_000);
+  const origin = new URL(baseURL ?? "").origin;
+  const model = "Izhikevich2007Neuron";
+  const project = `heatmap-measured-cell-${Date.now()}`;
+  await page.addInitScript(() => {
+    localStorage.setItem("sc-studio-onboarding-dismissed", "true");
+  });
+  const saved = await page.request.post(origin + "/api/project/save", {
+    headers: { "Sec-Fetch-Site": "none", Origin: origin },
+    data: { name: project, state: {
+      sourceMode: "model", selectedModelName: model, modelParams: { a: 0.025, b: -4 },
+      current: 500, dt: 0.1, duration: 80, protocol: "sine", frequencyHz: 12.5, trial: "replay",
+    } },
+  });
+  expect(saved.ok()).toBe(true);
+  await page.goto("./");
+  await page.getByRole("button", { name: "Refresh projects", exact: true }).click();
+  await page.getByRole("button", { name: `Open project ${project} revision 1`, exact: true }).click();
+  await page.getByRole("tab", { name: "2-D sweep", exact: true }).click();
+  const axes = page.getByRole("group", { name: "Sweep parameters", exact: true }).getByRole("combobox");
+  await axes.nth(0).selectOption("a");
+  await axes.nth(1).selectOption("b");
+  const [accepted] = await Promise.all([
+    page.waitForResponse((response) => new URL(response.url()).pathname === "/api/analysis/jobs"
+      && response.request().method() === "POST"),
+    page.getByRole("button", { name: "Run async analysis", exact: true }).click(),
+  ]);
+  expect(accepted.ok()).toBe(true);
+  const acceptedBody = await accepted.json() as { status_route: string };
+  const request = accepted.request().postDataJSON() as {
+    payload: { protocol: string; current: number; frequency_hz: number; duration: number };
+  };
+  expect(request.payload).toMatchObject({ protocol: "sine", current: 500, frequency_hz: 12.5, duration: 80 });
+
+  const canvas = page.locator('canvas[role="img"]');
+  await expect(canvas).toHaveAttribute("aria-label", /Firing rate over a × b/);
+  const receipt = await page.request.get(new URL(acceptedBody.status_route, origin).toString());
+  expect(receipt.ok()).toBe(true);
+  const completed = await receipt.json() as {
+    status: string;
+    result: HeatmapResponse & { protocol: string; current: number; frequency_hz: number };
+  };
+  expect(completed.status).toBe("completed");
+  const { result } = completed;
+  expect(result).toMatchObject({ protocol: "sine", current: 500, frequency_hz: 12.5 });
+  expect(new Set(result.rates.flat()).size).toBeGreaterThan(1);
+
+  const i = 10;
+  const j = 1;
+  const x = result.x_values[i];
+  const y = result.y_values[j];
+  const rate = result.rates[j]?.[i];
+  if (x === undefined || y === undefined || rate === undefined) throw new Error("Missing measured heatmap cell");
+  await page.getByRole("button", { name: "Data table", exact: true }).click();
+  const table = page.getByRole("table").last();
+  await expect(table.getByRole("row").nth(j + 1).getByRole("cell").nth(i)).toHaveText(String(rate));
+  await page.getByRole("button", { name: "Data table", exact: true }).click();
+
+  const region = await canvas.boundingBox();
+  if (region === null) throw new Error("The measured heatmap canvas is unavailable");
+  const position = {
+    x: 52 + ((i + 0.5) / result.x_values.length) * (region.width - 64),
+    y: 8 + ((result.y_values.length - j - 0.5) / result.y_values.length) * (region.height - 42),
+  };
+  const [run] = await Promise.all([
+    page.waitForResponse((response) => new URL(response.url()).pathname === "/api/models/simulate"),
+    canvas.click({ position }),
+  ]);
+  expect(run.ok()).toBe(true);
+  expect(run.request().postDataJSON()).toMatchObject({
+    params: { a: x, b: y }, protocol: "sine", frequency_hz: 12.5,
+  });
+  const trace = await run.json() as SimulateResponse;
+  expect(trace.spike_count * 1000 / request.payload.duration).toBe(rate);
+});

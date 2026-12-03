@@ -6,87 +6,301 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — One-click model characterisation for Studio
 
+"""Measure one baseline, a sampled firing-rate curve and local perturbations."""
+
 from __future__ import annotations
 
-from typing import Any
+import math
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any, Literal
+
 import numpy as np
 
+from sc_neurocore.studio.analysis_contract import (
+    MODEL_DEFINED_UNIT,
+    DomainStatus,
+    MetricContract,
+    attach_contract,
+)
+from sc_neurocore.studio.analysis_manifest import attach_analysis_result_manifest
+from sc_neurocore.studio.experiment_spec import (
+    ExperimentRejected,
+    resolve_model_experiment,
+    run_experiment,
+    run_model_analysis_sample,
+)
 from sc_neurocore.studio.firing_pattern import classify_firing_pattern
+from sc_neurocore.studio.model_run_contract import (
+    ModelInputError,
+    ModelSimulationFailure,
+    resolve_model_run_inputs,
+)
 from sc_neurocore.studio.trace_projection import full_state_traces
 
+CHARACTERIZE_SAMPLES = 20
+CHARACTERIZE_MAX_PARAMS = 15
+CharacterizeProgress = Callable[[str, int, str], None]
+PointStatus = Literal["measured", "refused", "failed"]
+Simulate = Callable[..., dict[str, Any]]
 
-def characterize_model(simulate_fn, base_config: dict[str, Any]) -> dict[str, Any]:  # type: ignore[no-untyped-def]
-    """Run a full characterisation suite on a neuron model.
 
-    Returns a dict with:
-    - trace: simulation result at default current
-    - pattern: firing pattern classification
-    - fi_curve: firing rate vs current (20 points)
-    - threshold_current: estimated rheobase (lowest current that produces spikes)
-    - max_rate: maximum firing rate in the f-I sweep
-    - isi_stats: ISI statistics at default current
-    - sensitivity: top 5 most sensitive parameters
-    - state_var_ranges: min/max of each state variable
-    """
-    # 1. Default simulation
-    trace = simulate_fn(**base_config)
-    pattern = classify_firing_pattern(trace["spikes"], trace["n_steps"], trace["dt"])
+@dataclass(frozen=True, slots=True)
+class RateObservation:
+    """A measured rate or the authored domain or numerical refusal."""
 
-    # 2. f-I curve
-    base_current = base_config.get("current", 10.0)
-    i_max = max(abs(base_current) * 3, 50)
-    currents = np.linspace(0, i_max, 20).tolist()
-    rates: list[float] = []
-    for I in currents:
-        try:
-            r = simulate_fn(**{**base_config, "current": I})
-            rates.append(r["stats"]["rate_hz"])
-        except Exception:
-            rates.append(0.0)
+    rate: float | None
+    status: PointStatus
+    reason: str | None = None
 
-    # 3. Threshold current (rheobase)
-    threshold_current = None
-    for i, rate in enumerate(rates):
-        if rate > 0:
-            threshold_current = round(currents[i], 2)
-            break
+    def at(self, value: float | int) -> dict[str, Any]:
+        """Attach the actual input value to a perturbation observation."""
+        return {"value": value, "rate_hz": self.rate, "status": self.status, "reason": self.reason}
 
-    # 4. Max rate
-    max_rate = round(max(rates), 1) if rates else 0.0
 
-    # 5. State variable ranges
-    state_ranges = {}
-    for var, values in full_state_traces(trace).items():
-        arr = np.array(values)
-        state_ranges[var] = {
-            "min": round(float(np.min(arr)), 2),
-            "max": round(float(np.max(arr)), 2),
-            "mean": round(float(np.mean(arr)), 2),
+def _rate(result: dict[str, Any]) -> float:
+    """Read a finite nonnegative rate, letting malformed simulator results fail."""
+    value = float(result["stats"]["rate_hz"])
+    if not math.isfinite(value) or value < 0.0:
+        raise RuntimeError("Simulator returned an invalid firing rate")
+    return value
+
+
+def _observe(simulate: Simulate, config: dict[str, Any]) -> RateObservation:
+    """Run one point and retain only authored domain or numerical failures."""
+    try:
+        return RateObservation(_rate(simulate(**config)), "measured")
+    except (ModelInputError, ExperimentRejected) as refusal:
+        return RateObservation(None, "refused", str(refusal))
+    except ModelSimulationFailure as failure:
+        return RateObservation(None, "failed", failure.diagnostic)
+
+
+def _threshold(
+    currents: list[float], samples: list[RateObservation], base_current: float, base_rate: float
+) -> dict[str, Any]:
+    """Bound the first observed firing point with measured silence and baseline evidence."""
+    observed = [(current, point.rate) for current, point in zip(currents, samples, strict=True)]
+    stepped_upper = min(
+        (current for current, rate in observed if rate is not None and rate > 0), default=None
+    )
+    observed.append((base_current, base_rate))
+    upper = min(
+        (current for current, rate in observed if rate is not None and rate > 0), default=None
+    )
+    step = currents[1] - currents[0]
+    if upper is None:
+        silent = all(point.status == "measured" for point in samples)
+        return {
+            "status": "no_firing_observed" if silent else "unknown",
+            "lower": None,
+            "upper": None,
+            "grid_step": step,
         }
-
-    # 6. Quick sensitivity (top 5)
-    params = base_config.get("params") or {}
-    sensitivities: list[dict[str, Any]] = []
-    for pname, pval in list(params.items())[:15]:
-        if pval == 0:
-            continue
-        delta = abs(pval) * 0.1
-        try:
-            r_lo = simulate_fn(**{**base_config, "params": {**params, pname: pval - delta}})
-            r_hi = simulate_fn(**{**base_config, "params": {**params, pname: pval + delta}})
-            rate_change = abs(r_hi["stats"]["rate_hz"] - r_lo["stats"]["rate_hz"])
-            sensitivities.append({"param": pname, "rate_change": round(rate_change, 2)})
-        except (ValueError, ZeroDivisionError, KeyError, RuntimeError):
-            continue
-    sensitivities.sort(key=lambda s: s["rate_change"], reverse=True)
-
+    lower = max(
+        (current for current, rate in observed if rate == 0.0 and current < upper), default=None
+    )
+    gap = any(
+        rate is None and (lower is None or lower < current) and current < upper
+        for current, rate in observed
+    )
     return {
+        "status": "partial" if lower is None or gap or upper != stepped_upper else "bracketed",
+        "lower": lower,
+        "upper": upper,
+        "grid_step": step,
+    }
+
+
+def _sensitivity(
+    simulate: Simulate,
+    base_config: dict[str, Any],
+    params: dict[str, float | int],
+    integer_params: frozenset[str],
+    progress: CharacterizeProgress,
+) -> list[dict[str, Any]]:
+    """Perturb the requested constructor values and retain both attempted sides."""
+    rows: list[dict[str, Any]] = []
+    selected = list(params.items())[:CHARACTERIZE_MAX_PARAMS]
+    total = 1 + CHARACTERIZE_SAMPLES + 2 * len(selected)
+    for index, (name, value) in enumerate(selected):
+        percent = (1 + CHARACTERIZE_SAMPLES + 2 * index) * 100 // total
+        progress("sensitivity", percent, f"Sensitivity {index + 1}/{len(selected)}: {name}")
+        delta = 1 if name in integer_params else abs(value) * 0.1
+        if delta == 0:
+            rows.append(
+                {
+                    "param": name,
+                    "status": "not_perturbable",
+                    "rate_change": None,
+                    "reason": "A relative perturbation has no scale at zero.",
+                }
+            )
+            continue
+        low, high = value - delta, value + delta
+        left = _observe(simulate, {**base_config, "params": {**params, name: low}})
+        progress(
+            "sensitivity",
+            percent + 100 // total,
+            f"Sensitivity {index + 1}/{len(selected)}: {name}",
+        )
+        right = _observe(simulate, {**base_config, "params": {**params, name: high}})
+        change = (
+            abs(right.rate - left.rate)
+            if left.rate is not None and right.rate is not None
+            else None
+        )
+        rows.append(
+            {
+                "param": name,
+                "status": "measured"
+                if change is not None
+                else "failed"
+                if "failed" in (left.status, right.status)
+                else "refused",
+                "rate_change": change,
+                "lower": left.at(low),
+                "upper": right.at(high),
+            }
+        )
+    return rows
+
+
+def _no_progress(step: str, percent: int, message: str) -> None:
+    """Run synchronously without emitting progress frames."""
+
+
+def characterize_model(
+    simulate: Simulate,
+    base_config: dict[str, Any],
+    *,
+    integer_params: frozenset[str] = frozenset(),
+    progress: CharacterizeProgress = _no_progress,
+    simulate_baseline: Simulate | None = None,
+) -> dict[str, Any]:
+    """Characterise a simulation on one baseline protocol and sampled domain.
+
+    Use nullable rates for uncomputed points and a measured onset interval
+    instead of an exact rheobase. A callback may observe work or cancel it
+    between individual simulations. Unexpected simulator failures propagate.
+    """
+    progress("trace", 0, "Running baseline simulation")
+    baseline = simulate if simulate_baseline is None else simulate_baseline
+    trace = baseline(**base_config)
+    pattern = classify_firing_pattern(trace["spikes"], trace["n_steps"], trace["dt"])
+    base_current = float(base_config.get("current", 10.0))
+    base_rate = _rate(trace)
+    step_limit = max(abs(base_current) * 3.0, 50.0)
+    if not math.isfinite(step_limit):
+        raise ModelInputError(
+            model=base_config.get("name"),
+            field="current",
+            reason="current is too large for a finite sweep",
+        )
+    currents: list[float] = np.linspace(0.0, step_limit, CHARACTERIZE_SAMPLES).tolist()
+    samples = []
+    params = base_config.get("params") or {}
+    total = 1 + CHARACTERIZE_SAMPLES + 2 * min(CHARACTERIZE_MAX_PARAMS, len(params))
+    for index, current in enumerate(currents):
+        progress(
+            "fi_curve", (1 + index) * 100 // total, f"f-I curve {index + 1}/{CHARACTERIZE_SAMPLES}"
+        )
+        samples.append(_observe(simulate, {**base_config, "current": current}))
+    threshold = _threshold(currents, samples, base_current, base_rate)
+    ranks = _sensitivity(simulate, base_config, params, integer_params, progress)
+    ranges = {
+        name: {
+            "min": round(float(np.min(values)), 2),
+            "max": round(float(np.max(values)), 2),
+            "mean": round(float(np.mean(values)), 2),
+        }
+        for name, values in full_state_traces(trace).items()
+    }
+    measured = [point.rate for point in samples if point.rate is not None]
+    protocol = trace.get("experiment", {}).get("protocol", {})
+    drive_unit = protocol.get("drive_unit") or MODEL_DEFINED_UNIT
+    domain: DomainStatus = (
+        "empty"
+        if not measured
+        else "complete"
+        if len(measured) == len(samples) and all(row["status"] == "measured" for row in ranks)
+        else "partial"
+    )
+    top = sorted(
+        (
+            {"param": row["param"], "rate_change": row["rate_change"]}
+            for row in ranks
+            if row["rate_change"] is not None
+        ),
+        key=lambda row: row["rate_change"],
+        reverse=True,
+    )
+    payload: dict[str, Any] = {
         "pattern": pattern,
-        "fi_curve": {"currents": currents, "rates": rates},
-        "threshold_current": threshold_current,
-        "max_rate": max_rate,
-        "state_ranges": state_ranges,
-        "top_sensitivities": sensitivities[:5],
+        "base_run": {"current": base_current, "rate_hz": base_rate, "protocol": protocol},
+        "fi_curve": {
+            "currents": currents,
+            "rates": [point.rate for point in samples],
+            "statuses": [point.status for point in samples],
+            "reasons": [point.reason for point in samples],
+        },
+        "threshold": threshold,
+        "threshold_current": threshold["upper"] if threshold["status"] == "bracketed" else None,
+        "max_rate": max(measured, default=None),
+        "state_ranges": ranges,
+        "top_sensitivities": top[:5],
+        "sensitivity": ranks,
         "spike_count": trace["spike_count"],
         "stats": trace["stats"],
     }
+    return attach_contract(
+        payload,
+        MetricContract(
+            kind="characterize",
+            definition="rates measured on the requested drive; sampled onset bounded by observed silence and firing; sensitivity is the absolute change of rate between two parameter values",
+            units={"current": drive_unit, "rates": "Hz", "rate_change": "Hz"},
+            applicability=(
+                "All observations use the requested drive protocol and simulation duration.",
+            ),
+            limitations=(
+                "An onset interval describes the sampled observations at the stated grid resolution, not a resolved rheobase.",
+                "Refused or failed samples have no measured rate.",
+            ),
+            domain=domain,
+            domain_detail={
+                "samples": len(samples),
+                "measured": len(measured),
+                "sensitivity_attempted": len(ranks),
+                "sensitivity_measured": len(top),
+            },
+        ),
+    )
+
+
+def characterize_catalogue(
+    request: dict[str, Any], *, progress: CharacterizeProgress = _no_progress
+) -> dict[str, Any]:
+    """Give both Studio transports the same model run and evidence contract."""
+    inputs = resolve_model_run_inputs(request["name"], request.get("params"), request.get("dt"))
+    integer_params = frozenset(
+        name for name, parameter in inputs.contracts.overridable.items() if parameter.kind == "int"
+    )
+
+    def baseline(**config: Any) -> dict[str, Any]:
+        """Attach the resolved model's experiment receipt to the baseline."""
+        return run_experiment(resolve_model_experiment(config))
+
+    def sample(**config: Any) -> dict[str, Any]:
+        """Apply the same model execution contract to an individual observation."""
+        return run_model_analysis_sample(config)
+
+    result = characterize_model(
+        sample,
+        request,
+        integer_params=integer_params,
+        progress=progress,
+        simulate_baseline=baseline,
+    )
+    return attach_analysis_result_manifest(
+        analysis_type="characterize", source="model", request_payload=request, result_payload=result
+    )

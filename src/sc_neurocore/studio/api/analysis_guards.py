@@ -15,6 +15,7 @@ from typing import Any
 
 from fastapi import HTTPException
 
+from sc_neurocore.studio.analysis import HeatmapProgress, heatmap_2d
 from sc_neurocore.studio.analysis_manifest import (
     attach_analysis_result_manifest,
     infer_analysis_source,
@@ -277,3 +278,23 @@ def _attach_analysis_metadata(
         request_payload=request_payload,
         result_payload=result_payload,
     )
+
+
+def run_heatmap_analysis(
+    request: dict[str, Any], progress: HeatmapProgress | None = None
+) -> dict[str, Any]:
+    """Compute and bind the same scientific result for direct, streamed and job callers."""
+    result = heatmap_2d(
+        _make_simulate_fn(request),
+        request,
+        request["param_x"],
+        request["x_min"],
+        request["x_max"],
+        request["x_steps"],
+        request["param_y"],
+        request["y_min"],
+        request["y_max"],
+        request["y_steps"],
+        progress=progress,
+    )
+    return _attach_analysis_metadata("heatmap", request, result)

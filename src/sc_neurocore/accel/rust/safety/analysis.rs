@@ -6,6 +6,14 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Rust safety acceleration for analysis
 
+#[path = "frequency_response.rs"]
+mod signed_response;
+pub use signed_response::{
+    signed_frequency_response, FrequencyDrive, FrequencyObservation, FrequencyPoint,
+    FrequencyPointStatus, FrequencySweep, SignedFrequencyResponse, MIN_PHASE_VECTOR_STRENGTH,
+    PHASE_REFERENCE,
+};
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct AnalysisConfig {
     pub params: Vec<(String, f64)>,
@@ -223,6 +231,10 @@ where
     })
 }
 
+/// Measure a rate grid in y-row, x-column order using the same drive at each point.
+///
+/// Refused simulations have no rate and make the complete sweep fail. Report
+/// only a bounded sample of failed coordinates, without simulator-owned text.
 pub fn heatmap_2d<F>(
     simulate_fn: F,
     base_config: &AnalysisConfig,
@@ -234,18 +246,41 @@ pub fn heatmap_2d<F>(
 where
     F: Fn(&AnalysisConfig) -> Result<SimulationResult, String> + Copy,
 {
-    validate_range(x_range.0, x_range.1, x_range.2, "x heatmap range")?;
-    validate_range(y_range.0, y_range.1, y_range.2, "y heatmap range")?;
-    let x_values = linspace(x_range.0, x_range.1, x_range.2);
-    let y_values = linspace(y_range.0, y_range.1, y_range.2);
-    let mut rates = vec![vec![0.0; x_values.len()]; y_values.len()];
+    if param_x.is_empty() || param_y.is_empty() || param_x == param_y {
+        return Err("Choose two distinct heatmap parameters.".to_string());
+    }
+    let x_values = heatmap_axis(x_range)?;
+    let y_values = heatmap_axis(y_range)?;
+    let mut rates = Vec::with_capacity(y_values.len());
+    let mut failures = Vec::new();
+    let mut failed_count = 0;
     for (row, y_val) in y_values.iter().enumerate() {
-        for (col, x_val) in x_values.iter().enumerate() {
+        let mut measured = Vec::with_capacity(x_values.len());
+        for (column, x_val) in x_values.iter().enumerate() {
             let cfg = base_config
                 .with_param(param_x, *x_val)
                 .with_param(param_y, *y_val);
-            rates[row][col] = simulate_fn(&cfg)?.rate_hz;
+            match simulate_fn(&cfg) {
+                Ok(result) if result.rate_hz.is_finite() && result.rate_hz >= 0.0 => {
+                    measured.push(result.rate_hz);
+                }
+                Ok(_) => return Err("Simulator returned an invalid firing rate.".to_string()),
+                Err(_) => {
+                    failed_count += 1;
+                    if failures.len() < 8 {
+                        failures.push(format!("[{row}, {column}]"));
+                    }
+                }
+            }
         }
+        rates.push(measured);
+    }
+    if failed_count > 0 {
+        return Err(format!(
+            "Heatmap sweep failed for {failed_count}/{} points. Failed cells: {}.",
+            x_values.len() * y_values.len(),
+            failures.join(", ")
+        ));
     }
     let (rate_min, rate_max) = min_max_2d(&rates)?;
     Ok(Heatmap2D {
@@ -257,6 +292,23 @@ where
         rate_min,
         rate_max,
     })
+}
+
+fn heatmap_axis((start, stop, points): (f64, f64, usize)) -> Result<Vec<f64>, String> {
+    if points < 1 {
+        return Err("Each heatmap axis needs at least one point.".to_string());
+    }
+    if !start.is_finite() || !stop.is_finite() {
+        return Err("Heatmap axes must contain only finite values.".to_string());
+    }
+    let mut values = linspace(start, stop, points);
+    if values.iter().any(|value| !value.is_finite()) {
+        return Err("Heatmap axes must contain only finite values.".to_string());
+    }
+    if points > 1 {
+        values[points - 1] = stop;
+    }
+    Ok(values)
 }
 
 pub fn spike_triggered_average(
@@ -313,6 +365,9 @@ pub fn spike_triggered_average(
     })
 }
 
+/// Sweep the legacy mean-zero sine and return the simulator's whole-run rate.
+///
+/// Use [`signed_frequency_response`] for the Studio measurement contract.
 pub fn frequency_response<F>(
     simulate_fn: F,
     base_config: &AnalysisConfig,
@@ -530,6 +585,59 @@ mod tests {
             states: vec![("v".to_string(), states)],
             rate_hz: gain * 10.0 + bias + cfg.current * 0.1 + freq,
         })
+    }
+
+    #[test]
+    fn heatmap_keeps_the_selected_drive_and_rectangular_coordinate_order() {
+        let cfg = AnalysisConfig {
+            current: 40.0,
+            protocol: Some("sine".to_string()),
+            frequency_hz: Some(25.0),
+            ..config()
+        };
+        let under_selected_drive = |trial: &AnalysisConfig| {
+            assert_eq!(trial.protocol.as_deref(), Some("sine"));
+            assert_eq!(trial.frequency_hz, Some(25.0));
+            assert_eq!(trial.current, 40.0);
+            simulator(trial)
+        };
+        let result = heatmap_2d(
+            under_selected_drive,
+            &cfg,
+            "gain",
+            (1.0, 3.0, 3),
+            "bias",
+            (4.0, 0.0, 2),
+        )
+        .unwrap();
+        assert_eq!(result.y_values, vec![4.0, 0.0]);
+        assert_eq!(
+            result.rates,
+            vec![vec![43.0, 53.0, 63.0], vec![39.0, 49.0, 59.0]]
+        );
+        assert_eq!((result.rate_min, result.rate_max), (39.0, 63.0));
+    }
+
+    #[test]
+    fn heatmap_refuses_invalid_axes_and_missing_rates() {
+        let cfg = config();
+        let domain = (0.0, 2.0, 3);
+        let refuse = |_: &AnalysisConfig| Err("private simulator diagnostic".to_string());
+        let error = heatmap_2d(refuse, &cfg, "gain", domain, "bias", domain).unwrap_err();
+        assert_eq!(
+            error,
+            "Heatmap sweep failed for 9/9 points. Failed cells: [0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [1, 2], [2, 0], [2, 1]."
+        );
+        assert!(heatmap_2d(simulator, &cfg, "gain", domain, "gain", domain).is_err());
+        assert!(heatmap_2d(simulator, &cfg, "gain", (-1e308, 1e308, 3), "bias", domain).is_err());
+        assert!(heatmap_2d(simulator, &cfg, "gain", (0.0, 1.0, 0), "bias", domain).is_err());
+        let negative_rate = |_: &AnalysisConfig| {
+            Ok(SimulationResult {
+                states: vec![],
+                rate_hz: -1.0,
+            })
+        };
+        assert!(heatmap_2d(negative_rate, &cfg, "gain", domain, "bias", domain).is_err());
     }
 
     #[test]

@@ -11,9 +11,17 @@
 from __future__ import annotations
 
 import math
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, Self
 
-from pydantic import AliasChoices, BaseModel, ConfigDict, Field, StringConstraints, field_validator
+from pydantic import (
+    AliasChoices,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 
 from sc_neurocore.compiler.q_format import QFormat
 from sc_neurocore.studio.model_numeric_contracts import STUDIO_Q_FORMATS
@@ -603,7 +611,9 @@ class FreqResponseRequest(BaseModel):
 
     The drive is ``bias · (1 + depth · sin(2π f t))``. ``amplitude`` named the
     mean-zero sine this analysis used before; a request that still sends it
-    is refused with that reason rather than read under the new definition.
+    is refused as obsolete. Phase is relative to the signed drive's maximum.
+    The effective simulation step must give strictly more than two samples
+    per drive period for a sweep point to be measured.
     """
 
     equations: list[str] | None = None
@@ -612,14 +622,21 @@ class FreqResponseRequest(BaseModel):
     reset: str | None = None
     params: dict[str, float] | None = None
     init: dict[str, float] | None = None
-    dt: float = 0.1
-    duration: float = 200.0
+    dt: float = Field(default=0.1, gt=0.0, allow_inf_nan=False)
+    duration: float = Field(default=200.0, gt=0.0, allow_inf_nan=False)
     bias: float = 10.0
     depth: float = Field(default=0.5, gt=0.0, lt=1.0)
     amplitude: float | None = None
-    freq_min: float = 1.0
-    freq_max: float = 100.0
+    freq_min: float = Field(default=1.0, gt=0.0, allow_inf_nan=False)
+    freq_max: float = Field(default=100.0, gt=0.0, allow_inf_nan=False)
     n_freqs: int = Field(default=15, ge=3, le=50)
+
+    @model_validator(mode="after")
+    def _ordered_sweep_bounds(self) -> Self:
+        """Keep a fixed frequency or an ascending range."""
+        if self.freq_max < self.freq_min:
+            raise ValueError("freq_max must be at least freq_min")
+        return self
 
     @field_validator("amplitude")
     @classmethod
@@ -650,7 +667,7 @@ class HeatmapRequest(BaseModel):
     model_name: str | None = None
     threshold: str | None = None
     reset: str | None = None
-    params: dict[str, float] | None = None
+    params: dict[str, ModelParameter] | None = None
     init: dict[str, float] | None = None
     dt: float = 0.1
     duration: float = 100.0

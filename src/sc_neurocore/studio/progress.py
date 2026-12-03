@@ -21,7 +21,6 @@ import time
 from collections.abc import Callable
 from typing import Annotated, Any
 
-import numpy as np
 from fastapi import HTTPException, WebSocketDisconnect
 from pydantic import (
     AliasChoices,
@@ -33,16 +32,28 @@ from pydantic import (
     field_validator,
 )
 
+from sc_neurocore.studio.analysis import HeatmapProgress, HeatmapRefused
 from sc_neurocore.studio.api.analysis_guards import (
     _analysis_budget_from_settings,
     _guard_analysis_request,
     _guard_model_scan_request,
+    run_heatmap_analysis,
 )
-from sc_neurocore.studio.api.schemas import StudioProtocol
+from sc_neurocore.studio.api.schemas import (
+    ModelSimulateRequest,
+    PositiveFiniteFloat,
+    StudioProtocol,
+)
+from sc_neurocore.studio.characterize import (
+    CHARACTERIZE_MAX_PARAMS,
+    CHARACTERIZE_SAMPLES,
+    characterize_catalogue,
+    characterize_model,
+)
+from sc_neurocore.studio.experiment_spec import ExperimentRejected
 from sc_neurocore.studio.firing_pattern import classify_firing_pattern
 from sc_neurocore.studio.model_run_contract import ModelInputError, ModelSimulationFailure
 from sc_neurocore.studio.platform import AnalysisBudget, StudioRuntimeSettings
-from sc_neurocore.studio.trace_projection import full_state_traces
 
 logger = logging.getLogger("sc_neurocore.studio.progress")
 
@@ -94,10 +105,8 @@ def _validate_param_mapping(
     return validated
 
 
-class WsCharacterizeConfig(BaseModel):
-    """Fail-closed configuration for a streamed characterisation request."""
-
-    model_config = ConfigDict(extra="forbid")
+class WsCharacterizeConfig(ModelSimulateRequest):
+    """Use the HTTP simulation fields and preserve streamed-request defaults."""
 
     name: str = Field(
         default="LIFNeuron",
@@ -105,37 +114,13 @@ class WsCharacterizeConfig(BaseModel):
         max_length=128,
         validation_alias=AliasChoices("name", "model_name"),
     )
-    params: dict[str, Any] | None = None
-    dt: Any = None
-    duration: Any = 200.0
-    current: Any = 10.0
-    protocol: StudioProtocol = "constant"
+    duration: PositiveFiniteFloat = 200.0
 
     @field_validator("params")
     @classmethod
     def _check_params(cls, value: dict[str, Any] | None) -> dict[str, int | float] | None:
-        """Validate parameter override names, count and numeric finiteness."""
+        """Apply the stream's bounds to parameter count and names."""
         return _validate_param_mapping(value)
-
-    @field_validator("dt")
-    @classmethod
-    def _check_dt(cls, value: Any) -> float | None:
-        """Validate optional timestep as a positive finite number."""
-        if value is None:
-            return None
-        return _require_positive_finite_number(value)
-
-    @field_validator("duration")
-    @classmethod
-    def _check_duration(cls, value: Any) -> float:
-        """Validate simulation duration as a positive finite number."""
-        return _require_positive_finite_number(value)
-
-    @field_validator("current")
-    @classmethod
-    def _check_current(cls, value: Any) -> float:
-        """Validate injected current as a finite number."""
-        return _require_finite_number(value)
 
 
 class WsHeatmapConfig(BaseModel):
@@ -148,11 +133,14 @@ class WsHeatmapConfig(BaseModel):
         min_length=1,
         max_length=128,
         validation_alias=AliasChoices("name", "model_name"),
+        serialization_alias="model_name",
     )
     params: dict[str, Any] | None = None
     dt: Any = None
     duration: Any = 100.0
     current: Any = 10.0
+    protocol: StudioProtocol = "constant"
+    frequency_hz: PositiveFiniteFloat = 10.0
     param_x: str = Field(min_length=1, max_length=64)
     x_min: Any = 0.0
     x_max: Any = 1.0
@@ -219,7 +207,7 @@ def _emit_progress(
 
 def _public_progress_error(exc: Exception) -> str:
     """Translate a worker exception into a secret-free, path-free error message."""
-    if isinstance(exc, ModelInputError):
+    if isinstance(exc, (ModelInputError, ExperimentRejected)):
         return "Invalid simulation input"
     if isinstance(exc, ModelSimulationFailure):
         return "Simulation failed"
@@ -227,8 +215,12 @@ def _public_progress_error(exc: Exception) -> str:
     return "Progress operation failed"
 
 
+class _ProgressStopped(Exception):
+    """The stream was cancelled or could not accept another frame."""
+
+
 def _characterize_with_progress(
-    simulate_fn: Callable[..., dict[str, Any]],
+    simulate_fn: Callable[..., dict[str, Any]] | None,
     base_config: dict[str, Any],
     q: queue.Queue[dict[str, Any]],
     *,
@@ -236,208 +228,69 @@ def _characterize_with_progress(
     put_timeout: float = _QUEUE_PUT_TIMEOUT_SECONDS,
     max_wait: float = _QUEUE_MAX_WAIT_SECONDS,
 ) -> None:
-    """Run characterisation with bounded, cancellable progress updates."""
+    """Stream the shared scientific result with bounded cancellation and backpressure."""
+    emit = functools.partial(
+        _emit_progress, cancel_event=cancel_event, put_timeout=put_timeout, max_wait=max_wait
+    )
+
+    def progress(step: str, percent: int, message: str) -> None:
+        """Report an upcoming sample or stop before entering its simulator."""
+        if not emit(q, {"type": "progress", "step": step, "pct": percent, "msg": message}):
+            raise _ProgressStopped
+
     try:
-        if _is_cancelled(cancel_event):
-            return
-        total_steps = 20 + 15 * 2 + 2
-        step = 0
-
-        if not _emit_progress(
-            q,
-            {"type": "progress", "step": "trace", "pct": 0, "msg": "Running default simulation"},
-            cancel_event,
-            put_timeout=put_timeout,
-            max_wait=max_wait,
-        ):
-            return
-        trace = simulate_fn(**base_config)
-        pattern = classify_firing_pattern(trace["spikes"], trace["n_steps"], trace["dt"])
-        step += 1
-
-        base_current = base_config.get("current", 10.0)
-        i_max = max(abs(base_current) * 3, 50)
-        currents = np.linspace(0, i_max, 20).tolist()
-        rates: list[float] = []
-
-        for i, current_val in enumerate(currents):
-            if _is_cancelled(cancel_event):
-                return
-            pct = int((step / total_steps) * 100)
-            if not _emit_progress(
-                q,
-                {
-                    "type": "progress",
-                    "step": "fi_curve",
-                    "pct": pct,
-                    "msg": f"f-I curve {i + 1}/20",
-                },
-                cancel_event,
-                put_timeout=put_timeout,
-                max_wait=max_wait,
-            ):
-                return
-            try:
-                r = simulate_fn(**{**base_config, "current": current_val})
-                rates.append(r["stats"]["rate_hz"])
-            except Exception:
-                rates.append(0.0)
-            step += 1
-
-        threshold_current = None
-        for i, rate in enumerate(rates):
-            if rate > 0:
-                threshold_current = round(currents[i], 2)
-                break
-
-        max_rate = round(max(rates), 1) if rates else 0.0
-
-        state_ranges = {}
-        for var, values in full_state_traces(trace).items():
-            arr = np.array(values)
-            state_ranges[var] = {
-                "min": round(float(np.min(arr)), 2),
-                "max": round(float(np.max(arr)), 2),
-                "mean": round(float(np.mean(arr)), 2),
-            }
-
-        params = base_config.get("params") or {}
-        sensitivities: list[dict[str, Any]] = []
-        param_list = list(params.items())[:15]
-        for pi, (pname, pval) in enumerate(param_list):
-            if _is_cancelled(cancel_event):
-                return
-            if pval == 0:
-                step += 2
-                continue
-            pct = int((step / total_steps) * 100)
-            if not _emit_progress(
-                q,
-                {
-                    "type": "progress",
-                    "step": "sensitivity",
-                    "pct": pct,
-                    "msg": f"Sensitivity {pi + 1}/{len(param_list)}: {pname}",
-                },
-                cancel_event,
-                put_timeout=put_timeout,
-                max_wait=max_wait,
-            ):
-                return
-            delta = abs(pval) * 0.1
-            try:
-                r_lo = simulate_fn(**{**base_config, "params": {**params, pname: pval - delta}})
-                r_hi = simulate_fn(**{**base_config, "params": {**params, pname: pval + delta}})
-                rate_change = abs(r_hi["stats"]["rate_hz"] - r_lo["stats"]["rate_hz"])
-                sensitivities.append({"param": pname, "rate_change": round(rate_change, 2)})
-            except (ValueError, ZeroDivisionError, KeyError, RuntimeError):
-                pass
-            step += 2
-
-        sensitivities.sort(key=lambda s: s["rate_change"], reverse=True)
-
-        result = {
-            "pattern": pattern,
-            "fi_curve": {"currents": currents, "rates": rates},
-            "threshold_current": threshold_current,
-            "max_rate": max_rate,
-            "state_ranges": state_ranges,
-            "top_sensitivities": sensitivities[:5],
-            "spike_count": trace["spike_count"],
-            "stats": trace["stats"],
-        }
-        _emit_progress(
-            q,
-            {"type": "complete", "pct": 100, "result": result},
-            cancel_event,
-            put_timeout=put_timeout,
-            max_wait=max_wait,
+        result = (
+            characterize_catalogue(base_config, progress=progress)
+            if simulate_fn is None
+            else characterize_model(simulate_fn, base_config, progress=progress)
         )
+        emit(q, {"type": "complete", "pct": 100, "result": result})
+    except _ProgressStopped:
+        return
     except Exception as exc:
-        _emit_progress(
-            q,
-            {"type": "error", "msg": _public_progress_error(exc)},
-            cancel_event,
-            put_timeout=put_timeout,
-            max_wait=max_wait,
-        )
+        emit(q, {"type": "error", "msg": _public_progress_error(exc)})
+
+
+class _HeatmapStopped(Exception):
+    """A disconnected or backpressured stream asked the sweep to stop."""
 
 
 def _heatmap_with_progress(
-    simulate_fn: Callable[..., dict[str, Any]],
-    base_config: dict[str, Any],
-    param_x: str,
-    x_vals: list[float],
-    param_y: str,
-    y_vals: list[float],
+    run: Callable[[HeatmapProgress], dict[str, Any]],
     q: queue.Queue[dict[str, Any]],
     *,
     cancel_event: threading.Event | None = None,
     put_timeout: float = _QUEUE_PUT_TIMEOUT_SECONDS,
     max_wait: float = _QUEUE_MAX_WAIT_SECONDS,
 ) -> None:
-    """Run 2D heatmap sweep with bounded, cancellable progress updates."""
+    """Stream the shared sweep with bounded cancellation and backpressure."""
+    emit = functools.partial(
+        _emit_progress, q, cancel_event=cancel_event, put_timeout=put_timeout, max_wait=max_wait
+    )
+
+    def report(done: int, total: int) -> None:
+        """Report a point or stop before the simulator starts it."""
+        if not emit(
+            {
+                "type": "progress",
+                "step": "heatmap",
+                "pct": done * 100 // total,
+                "msg": f"Sweep {done + 1}/{total}",
+            }
+        ):
+            raise _HeatmapStopped
+
+    if _is_cancelled(cancel_event):
+        return
     try:
-        if _is_cancelled(cancel_event):
-            return
-        total = len(x_vals) * len(y_vals)
-        rates: list[list[float]] = []
-        done = 0
-        params = base_config.get("params") or {}
-
-        for xv in x_vals:
-            row: list[float] = []
-            for yv in y_vals:
-                if _is_cancelled(cancel_event):
-                    return
-                pct = int((done / total) * 100) if total > 0 else 100
-                if not _emit_progress(
-                    q,
-                    {
-                        "type": "progress",
-                        "step": "heatmap",
-                        "pct": pct,
-                        "msg": f"Sweep {done + 1}/{total}",
-                    },
-                    cancel_event,
-                    put_timeout=put_timeout,
-                    max_wait=max_wait,
-                ):
-                    return
-                try:
-                    sweep_params = {**params, param_x: float(xv), param_y: float(yv)}
-                    r = simulate_fn(**{**base_config, "params": sweep_params})
-                    row.append(r["stats"]["rate_hz"])
-                except Exception:
-                    row.append(0.0)
-                done += 1
-            rates.append(row)
-
-        all_rates = [r for row in rates for r in row]
-        result = {
-            "param_x": param_x,
-            "x_values": [float(v) for v in x_vals],
-            "param_y": param_y,
-            "y_values": [float(v) for v in y_vals],
-            "rates": rates,
-            "rate_min": round(min(all_rates), 2) if all_rates else 0,
-            "rate_max": round(max(all_rates), 2) if all_rates else 0,
-        }
-        _emit_progress(
-            q,
-            {"type": "complete", "pct": 100, "result": result},
-            cancel_event,
-            put_timeout=put_timeout,
-            max_wait=max_wait,
-        )
+        result = run(report)
+        emit({"type": "complete", "pct": 100, "result": result})
+    except _HeatmapStopped:
+        return
+    except HeatmapRefused as exc:
+        emit({"type": "error", "msg": str(exc), "detail": exc.to_public_detail()})
     except Exception as exc:
-        _emit_progress(
-            q,
-            {"type": "error", "msg": _public_progress_error(exc)},
-            cancel_event,
-            put_timeout=put_timeout,
-            max_wait=max_wait,
-        )
+        emit({"type": "error", "msg": _public_progress_error(exc)})
 
 
 def _scan_with_progress(
@@ -691,11 +544,11 @@ async def ws_progress_handler(
                 code=1008,
             )
             return
-        param_count = min(len(char_cfg.params or {}), 15)
+        param_count = min(len(char_cfg.params or {}), CHARACTERIZE_MAX_PARAMS)
         try:
             _guard_analysis_request(
                 budget,
-                simulation_count=1 + 20 + 2 * param_count,
+                simulation_count=1 + CHARACTERIZE_SAMPLES + 2 * param_count,
                 duration=char_cfg.duration,
                 dt=char_cfg.dt,
                 model_name=char_cfg.name,
@@ -704,28 +557,10 @@ async def ws_progress_handler(
             await _send_error_and_close(websocket, _budget_error_payload(exc), code=1008)
             return
 
-        from sc_neurocore.studio.models import simulate_model
-
-        def char_sim_fn(**kw: Any) -> dict[str, Any]:
-            return simulate_model(
-                name=char_cfg.name,
-                param_overrides=kw.get("params", char_cfg.params),
-                dt=kw.get("dt", char_cfg.dt),
-                duration=kw.get("duration", char_cfg.duration),
-                current=kw.get("current", char_cfg.current),
-                protocol=kw.get("protocol", char_cfg.protocol),
-            )
-
-        char_base_cfg: dict[str, Any] = {
-            "params": char_cfg.params,
-            "dt": char_cfg.dt,
-            "duration": char_cfg.duration,
-            "current": char_cfg.current,
-        }
         worker_target = functools.partial(
             _characterize_with_progress,
-            char_sim_fn,
-            char_base_cfg,
+            None,
+            char_cfg.model_dump(),
             q,
             cancel_event=cancel_event,
         )
@@ -760,32 +595,16 @@ async def ws_progress_handler(
             await _send_error_and_close(websocket, _budget_error_payload(exc), code=1008)
             return
 
-        from sc_neurocore.studio.models import simulate_model
-
-        def heat_sim_fn(**kw: Any) -> dict[str, Any]:
-            return simulate_model(
-                name=heat_cfg.name,
-                param_overrides=kw.get("params"),
-                dt=kw.get("dt", heat_cfg.dt),
-                duration=kw.get("duration", heat_cfg.duration),
-                current=kw.get("current", heat_cfg.current),
-            )
-
-        heat_base_cfg: dict[str, Any] = {
-            "params": heat_cfg.params or {},
-            "duration": heat_cfg.duration,
-            "current": heat_cfg.current,
+        heat_request = {
+            "equations": None,
+            "init": None,
+            "threshold": None,
+            "reset": None,
+            **heat_cfg.model_dump(by_alias=True),
         }
-        x_vals = np.linspace(heat_cfg.x_min, heat_cfg.x_max, heat_cfg.x_steps).tolist()
-        y_vals = np.linspace(heat_cfg.y_min, heat_cfg.y_max, heat_cfg.y_steps).tolist()
         worker_target = functools.partial(
             _heatmap_with_progress,
-            heat_sim_fn,
-            heat_base_cfg,
-            heat_cfg.param_x,
-            x_vals,
-            heat_cfg.param_y,
-            y_vals,
+            functools.partial(run_heatmap_analysis, heat_request),
             q,
             cancel_event=cancel_event,
         )

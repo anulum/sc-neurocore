@@ -17,6 +17,7 @@
  */
 
 import { at } from "../arrayAt";
+import { frequencyPhaseLabel, unmeasuredFrequencyExplanation } from "../frequencyResponsePresentation";
 import type {
   BifurcationResponse,
   FICurveResponse,
@@ -252,8 +253,8 @@ function drawLogFrequencyTicks(
  * Draw the frequency response as a Bode plot: gain above, phase lag below,
  * on a logarithmic frequency axis (the sweep is log-spaced).
  *
- * A frequency with no whole drive cycle in the run was not measured and is
- * not drawn; when none was, the view says what to change instead.
+ * Draw only the measured gain and phase points. Explain a sweep outside
+ * the sampling or observation window and label the actual phase reference.
  *
  * @param ctx - The context to draw into.
  * @param frame - Where the view may draw.
@@ -268,11 +269,13 @@ export function drawFrequencyResponseView(ctx: CanvasRenderingContext2D, frame: 
   ctx.fillStyle = AXIS; ctx.font = "11px monospace"; ctx.textAlign = "left";
   if (gain.x.length === 0) {
     ctx.fillText(header, frame.left + 4, frame.top + 12);
-    ctx.fillText("No drive frequency fits a whole cycle in this run: lengthen the run.", frame.left + 4, frame.top + 30);
+    ctx.fillText(unmeasuredFrequencyExplanation(freqResult), frame.left + 4, frame.top + 30);
     return;
   }
-  const logMin = Math.log10(freqs[0] ?? 1);
-  const logMax = Math.log10(freqs[freqs.length - 1] ?? 10);
+  const logFirst = Math.log10(freqs[0] ?? 1);
+  const logLast = Math.log10(freqs[freqs.length - 1] ?? 10);
+  const logMin = logFirst === logLast ? logFirst - 0.1 : logFirst;
+  const logMax = logFirst === logLast ? logLast + 0.1 : logLast;
   const total = frame.height - frame.top - frame.bottom;
   const gap = 22;
   const gainHeight = Math.round((total - gap) * 0.6);
@@ -288,7 +291,10 @@ export function drawFrequencyResponseView(ctx: CanvasRenderingContext2D, frame: 
 
   ctx.fillStyle = AXIS; ctx.font = "11px monospace"; ctx.textAlign = "left";
   ctx.fillText(`gain (Hz per unit) · ${header}`, frame.left + 4, frame.top + 12);
-  ctx.fillText("phase lag (°)", frame.left + 4, phaseTop + 12);
+  ctx.fillText(`phase lag (°) · ${frequencyPhaseLabel(freqResult)}`, frame.left + 4, phaseTop + 12);
+  if (phase.x.length === 0) {
+    ctx.fillText("No phase estimate in this sweep.", frame.left + 4, phaseTop + 28);
+  }
 }
 
 /**

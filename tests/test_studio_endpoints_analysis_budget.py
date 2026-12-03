@@ -46,7 +46,8 @@ class TestAnalysisBudgetEnforcement:
         assert r.status_code == 422
         assert r.json()["detail"]["limit"] == "steps_per_simulation"
         assert r.json()["detail"]["allowed"] == 1_000
-        assert r.json()["detail"]["projected"] == 200_000
+        # AdEx records two state variables per step in the shared budget.
+        assert r.json()["detail"]["projected"] == 400_000
 
     def test_sensitivity_rejected_over_simulation_budget(self) -> None:
         """A sensitivity sweep over the simulation budget is rejected with its counts."""

@@ -241,6 +241,16 @@ describe("Studio simulation request builders", () => {
     expect(studioFrequencyResponseRequest({ duration: 5000 }, -3)).toMatchObject({ bias: -3, freq_min: 1 });
   });
 
+  it("keeps the upper frequency strictly below half the run's effective sampling rate", () => {
+    const requested = studioFrequencyResponseRequest({ duration: 200, dt: 2.5 }, -4);
+    const observed = studioFrequencyResponseRequest({ duration: 200, dt: 0.1 }, -4, 5);
+    expect(requested.freq_max).toBeLessThan(200);
+    expect(observed.freq_max).toBeLessThan(100);
+    expect(observed.freq_min).toBe(10);
+    expect(observed.bias).toBe(-4);
+    expect(() => studioFrequencyResponseRequest({ dt: 0 }, 4)).toThrow("positive simulation step");
+  });
+
   it("refuses a zero current instead of inventing an operating point", () => {
     expect(() => studioFrequencyResponseRequest({ duration: 200 }, 0)).toThrow("non-zero current");
   });

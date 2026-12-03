@@ -51,7 +51,7 @@ never requires tokens in query strings.
 |------|--------|---------|
 | `progress` | pct, step, msg | Operation in progress |
 | `complete` | pct=100, result | Operation finished successfully |
-| `error` | msg | Operation failed |
+| `error` | msg, optional detail | Operation failed |
 | `heartbeat` | — | Connection alive, worker still running |
 
 ## Frontend Integration
@@ -63,8 +63,8 @@ and `progressMsg` is non-empty. It shows:
 - Percentage bar (0-100%)
 - Percentage number
 
-When WebSocket is unavailable (e.g. behind a proxy that strips WS),
-the frontend falls back to the standard HTTP endpoint without progress.
+When WebSocket is unavailable, browser characterisation uses its HTTP endpoint
+without progress. The workbench submits heatmaps as background analysis jobs.
 If the browser is authenticated, the WebSocket connection carries the same
 session token through the `studio-bearer.<token>` subprotocol.
 
@@ -90,6 +90,20 @@ session token through the `studio-bearer.<token>` subprotocol.
 - `characterize` — full model characterisation with f-I + sensitivity
 - `heatmap` — 2D parameter sweep (requires `param_x`, `param_y`, `x_min`/`x_max`/`x_steps`, `y_min`/`y_max`/`y_steps` in config)
 - `scan` — scan all 179 runtime catalogue entries (no config needed)
+
+### Heatmap grid and refusals
+
+For a streamed heatmap, use `name` or `model_name` to choose the catalogue
+model. The grid uses the selected `protocol` and `current`, plus
+`frequency_hz` for a sine drive. A completed heatmap returns
+`rates[y_index][x_index]` in the same order as the HTTP and job results.
+A measured 0 Hz records a simulation with no spikes.
+
+If a grid point is refused or fails, the operation sends a terminal error.
+The detail gives the total number of requested and failed points, the
+failure rate and the first eight failed coordinates in row-major order.
+The same details accompany an HTTP heatmap refusal. Invalid axes return an
+error before simulation starts.
 
 ## Implementation
 

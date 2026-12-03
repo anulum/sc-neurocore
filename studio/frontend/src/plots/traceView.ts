@@ -26,6 +26,7 @@ import {
   PLOT_COLORS as COLORS,
   PLOT_PANEL_BG as PANEL_BG,
 } from "../simulationPlotCanvas";
+import { isTraceVoltageName } from "../studioTraceImport";
 import type { PlotFrame } from "./plotFrame";
 
 /** What the drive panel of the trace is labelled with. */
@@ -151,6 +152,11 @@ export function drawTraceView(
   const secondH = groups.secondary.length > 0 ? Math.round(voltH * 0.35) : 0;
   const firstH = groups.secondary.length > 0 ? voltH - secondH - gap : voltH;
 
+  const voltageState = vars.find(isTraceVoltageName);
+  const overlayAxis = voltageState !== undefined && groups.secondary.includes(voltageState)
+    ? groups.secondary
+    : groups.primary;
+
   /**
    * Draw one panel of states on its own axis.
    *
@@ -173,6 +179,12 @@ export function drawTraceView(
       drawLine(ctx, frame.left, top, frame.plotWidth, height, time, result.states[name] ?? [],
         zTMin, zTMax, lo, hi, at(COLORS as readonly string[], vars.indexOf(name) % COLORS.length));
     }
+    if (importedTrace && names === overlayAxis) {
+      ctx.setLineDash([4, 3]);
+      drawLine(ctx, frame.left, top, frame.plotWidth, height, importedTrace.time, importedTrace.voltage,
+        zTMin, zTMax, lo, hi, "#ff9800", 1.5);
+      ctx.setLineDash([]);
+    }
     ctx.save();
     ctx.translate(10, top + height / 2);
     ctx.rotate(-Math.PI / 2);
@@ -182,16 +194,6 @@ export function drawTraceView(
   };
   drawStatePanel(groups.primary, frame.top, firstH);
   if (groups.secondary.length > 0) drawStatePanel(groups.secondary, frame.top + firstH + gap, secondH);
-  // The imported trace is a voltage; it is compared on the first state's axis.
-  let vMin = Infinity, vMax = -Infinity;
-  for (const name of groups.primary) {
-    for (const val of result.states[name] ?? []) {
-      if (isFinite(val)) { if (val < vMin) vMin = val; if (val > vMax) vMax = val; }
-    }
-  }
-  const vPad = (vMax - vMin) * 0.06 || 1;
-  vMin -= vPad; vMax += vPad;
-
   // Spike markers
   if (hasSpikes) {
     ctx.strokeStyle = "rgba(255,82,82,0.2)"; ctx.lineWidth = 1;
@@ -211,10 +213,6 @@ export function drawTraceView(
 
   // Imported trace overlay
   if (importedTrace) {
-    ctx.setLineDash([4, 3]);
-    drawLine(ctx, frame.left, frame.top, frame.plotWidth, firstH, importedTrace.time, importedTrace.voltage,
-      zTMin, zTMax, vMin, vMax, "#ff9800", 1.5);
-    ctx.setLineDash([]);
     ctx.fillStyle = "#ff9800"; ctx.font = "11px monospace"; ctx.textAlign = "left";
     ctx.fillText("imported", frame.left + 6 + vars.length * 52, frame.top + 9);
   }

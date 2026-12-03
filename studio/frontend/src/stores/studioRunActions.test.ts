@@ -134,13 +134,14 @@ describe("the network", () => {
 describe("an imported trace", () => {
   const CSV = Array.from({ length: 12 }, (_, i) => `${String(i * 0.1)},${String(-65 + i)}`).join("\n");
 
-  it("sends the trace's voltages with the run's time step and shows the imported trace", async () => {
+  it("sends voltages with the file's original timestamps and shows the imported trace", async () => {
     const store = runStore({ dt: 0.025 });
     const imported = { voltage: [] } as unknown as ImportedTrace;
     vi.mocked(importTrace).mockResolvedValue(imported);
     await store.getState().importCSV(CSV);
     expect(vi.mocked(importTrace).mock.calls[0]?.[0]).toStrictEqual({
-      voltage: Array.from({ length: 12 }, (_, i) => -65 + i), dt: 0.025,
+      voltage: Array.from({ length: 12 }, (_, i) => -65 + i),
+      time: Array.from({ length: 12 }, (_, i) => i * 0.1), dt: 0.025,
     });
     expect(store.getState()).toMatchObject({ importedTrace: imported, activeTab: "trace" });
   });

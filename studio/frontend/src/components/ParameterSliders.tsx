@@ -137,7 +137,7 @@ export function MacroStepRow({ macro }: { macro: { sub_step_ms: number; step_ms:
 export default function ParameterSliders() {
   const {
     sourceMode, modelDetail, modelParams, setModelParam,
-    modelIntegrator, modelQFormat, setModelIntegrator, setModelQFormat,
+    modelIntegrator, modelQFormat, modelCompilerNotice, setModelIntegrator, setModelQFormat,
     odeParams, odeInit, setOdeParam, setOdeInit,
     current, dt, duration, protocol, frequencyHz, seed, trial,
     setCurrent, setDt, setDuration, setProtocol, setFrequencyHz, setSeed, setTrial,
@@ -203,7 +203,10 @@ export default function ParameterSliders() {
               <>
                 <div className="slider-row">
                   <span className="slider-label">integrator</span>
-                  <select value={modelIntegrator} onChange={(event) => { setModelIntegrator(event.target.value); }}>
+                  <select aria-label="Integrator" value={modelIntegrator} onChange={(event) => { setModelIntegrator(event.target.value); }}>
+                    {modelIntegrator && !modelDetail.compile_configuration.integrators.includes(modelIntegrator) && (
+                      <option value={modelIntegrator} disabled>{modelIntegrator} (unavailable)</option>
+                    )}
                     {modelDetail.compile_configuration.integrators.map((integrator) => (
                       <option key={integrator} value={integrator}>{integrator}</option>
                     ))}
@@ -211,12 +214,16 @@ export default function ParameterSliders() {
                 </div>
                 <div className="slider-row">
                   <span className="slider-label">Q-format</span>
-                  <select value={modelQFormat} onChange={(event) => { setModelQFormat(event.target.value); }}>
+                  <select aria-label="Q-format" value={modelQFormat} onChange={(event) => { setModelQFormat(event.target.value); }}>
+                    {modelQFormat && !modelDetail.compile_configuration.q_formats.includes(modelQFormat) && (
+                      <option value={modelQFormat} disabled>{modelQFormat} (unavailable)</option>
+                    )}
                     {modelDetail.compile_configuration.q_formats.map((qFormat) => (
                       <option key={qFormat} value={qFormat}>{qFormat}</option>
                     ))}
                   </select>
                 </div>
+                {modelCompilerNotice && <p className="panel-note" role="status">{modelCompilerNotice}</p>}
                 {qFormatRefusals(modelDetail.compile_configuration).map(({ qFormat, refusal }) => (
                   <div key={qFormat} className="slider-value" data-testid="q-format-refusal">
                     {qFormat} not offered: {refusal}

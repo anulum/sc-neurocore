@@ -228,7 +228,7 @@ def _try_rust_simulate(
     return payload
 
 
-def _simulate_python(inputs: ModelRunInputs, trace: DriveTrace) -> dict[str, Any]:
+def simulate_resolved_model(inputs: ModelRunInputs, trace: DriveTrace) -> dict[str, Any]:
     """Run the Python reference model step by step under the resolved contract."""
     neuron = inputs.instantiate()
     n_steps = trace.n_steps
@@ -441,11 +441,12 @@ def simulate_model(
             )
             return rust_result
 
-    return _simulate_python(inputs, trace)
+    return simulate_resolved_model(inputs, trace)
 
 
 __all__ = [
     "RustStudioBackendError",
     "RustStudioBackendUnavailable",
     "simulate_model",
+    "simulate_resolved_model",
 ]

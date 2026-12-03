@@ -36,7 +36,7 @@ export const studioInitialData = {
   equationIrConfig: defaultEquationIrConfiguration(),
   modelsError: null, presetsError: null,
   models: [], selectedModelName: "", modelDetail: null, modelParams: {},
-  modelIntegrator: "", modelQFormat: "Q8.8",
+  modelIntegrator: "", modelQFormat: "Q8.8", modelCompilerNotice: null,
   capabilities: [], capabilitiesLoading: false, capabilitiesError: null,
   authSession: null, authLoading: false, authError: null,
   auditStatus: null, auditExport: null,

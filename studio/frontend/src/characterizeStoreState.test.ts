@@ -51,6 +51,49 @@ function characterizeResponse(
 }
 
 describe("characterisation store state helpers", () => {
+  it("accepts partial results only when uncomputed points carry no rate", () => {
+    const result: CharacterizeResponse = {
+      ...characterizeResponse(),
+      fi_curve: {
+        currents: [0, 1],
+        rates: [0, null],
+        statuses: ["measured", "refused"],
+        reasons: [null, "Integer drive required"],
+      },
+      threshold: { status: "partial", lower: 0, upper: null, grid_step: 1 },
+      sensitivity: [{
+        param: "a", status: "refused", rate_change: null,
+        lower: { value: 0, status: "refused", rate_hz: null, reason: "Invalid coefficient" },
+        upper: { value: 2, status: "measured", rate_hz: 25, reason: null },
+      }],
+    };
+    const receive = (data: CharacterizeResponse) => characterizeProgressMessageState({ type: "complete", result: data });
+    expect(receive(result)).toEqual(characterizeCompleteState(result));
+    expect(receive({ ...result, fi_curve: { ...result.fi_curve, rates: [0, 0] } })).toEqual(
+      characterizeFailureState("Malformed characterisation result"),
+    );
+  });
+
+  it("validates present metric units and allows a zero-scale perturbation without sides", () => {
+    const result: CharacterizeResponse = {
+      ...characterizeResponse(),
+      threshold: { status: "bracketed", lower: 0, upper: 10, grid_step: 10 },
+      contract: {
+        schema_version: "studio.metric-contract.v1", kind: "characterize", definition: "Rate",
+        units: { current: "pA" }, applicability: [], limitations: [], domain: "partial", domain_detail: {},
+      },
+      sensitivity: [{ param: "b", status: "not_perturbable", rate_change: null, reason: "Zero scale" }],
+    };
+    expect(characterizeProgressMessageState({ type: "complete", result })).toEqual(characterizeCompleteState(result));
+    const perturbations = [{ param: "g", status: "measured", rate_change: 0 }];
+    expect(characterizeProgressMessageState({ type: "complete", result: { ...result, sensitivity: perturbations } }))
+      .toEqual(characterizeCompleteState({ ...result, sensitivity: [{ param: "g", status: "measured", rate_change: 0 }] }));
+    const contract = { ...result.contract, units: {} };
+    expect(characterizeProgressMessageState({ type: "complete", result: { ...result, contract } })).toEqual(
+      characterizeFailureState("Malformed characterisation result"),
+    );
+  });
+
   it("builds request config and start state", () => {
     expect(characterizeRequestConfig({
       current: 9,
@@ -58,12 +101,20 @@ describe("characterisation store state helpers", () => {
       duration: 120,
       modelParams: { tau_m: 10 },
       selectedModelName: "lif",
+      protocol: "sine",
+      frequencyHz: 30,
+      seed: "18446744073709551615",
+      trial: "replay",
     })).toEqual({
       current: 9,
       dt: 0.05,
       duration: 120,
       name: "lif",
       params: { tau_m: 10 },
+      protocol: "sine",
+      frequency_hz: 30,
+      seed: "18446744073709551615",
+      trial: "replay",
     });
     expect(characterizeRunStartState()).toEqual({
       activeTab: "characterize",
@@ -147,6 +198,8 @@ describe("characterisation store state helpers", () => {
       type: "error",
     })).toEqual(characterizeFailureState("worker failed"));
     expect(characterizeProgressMessageState({ type: "heartbeat" })).toBeNull();
+    expect(characterizeProgressMessageState({ type: "progress", pct: Number.POSITIVE_INFINITY }))
+      .toEqual({ progressMsg: "", progressPct: 0 });
   });
 
   it("fails closed on malformed complete payloads", () => {

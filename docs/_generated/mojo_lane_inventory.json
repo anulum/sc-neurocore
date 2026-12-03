@@ -399,7 +399,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/studio/analysis.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "87/247",
+      "verbatim_line_share": "79/247",
       "transcription_candidates": []
     },
     {
@@ -828,7 +828,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/studio/characterize.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "40/55",
+      "verbatim_line_share": "10/55",
       "transcription_candidates": []
     },
     {
@@ -3408,7 +3408,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/studio/progress.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "118/180",
+      "verbatim_line_share": "58/180",
       "transcription_candidates": []
     },
     {

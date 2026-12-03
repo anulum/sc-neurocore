@@ -89,7 +89,7 @@ function safeSimulationStem(modelName: string | undefined, fallback: string): st
  * @param value - The text.
  * @returns The text with SVG's special characters escaped.
  */
-function escapeSvgText(value: string): string {
+export function escapeSvgText(value: string): string {
   return value
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
@@ -166,13 +166,18 @@ export function simulationCsvText(result: SimulateResponse): string {
   const traces = variables.map((variable) => fullStateTrace(result, variable) ?? []);
   const drive = fullDriveTrace(result);
   const times = fullSampleTimes(result);
-  const header = ["time", ...variables, "current"].join(",");
+  const stateHeaders = variables.map((name) => {
+    // Keep the two reserved roles distinct from authored state names.
+    const label = /^(?:time$|current$|state:)/i.test(name) ? `state:${name}` : name;
+    return /[",\r\n]/.test(label) ? `"${label.replaceAll('"', '""')}"` : label;
+  });
+  const header = ["time", ...stateHeaders, "current"].join(",");
   const rows = times.map((time, index) => {
-    const values = traces.map((trace) => trace[index]?.toFixed(6) ?? "");
+    const values = traces.map((trace) => trace[index] ?? "");
     return [
-      time.toFixed(4),
+      time,
       ...values,
-      drive[index]?.toFixed(4) ?? "",
+      drive[index] ?? "",
     ].join(",");
   });
   return [header, ...rows].join("\n");

@@ -9,7 +9,7 @@
 import { createStore } from "zustand/vanilla";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { fetchModelDetail } from "../api/client";
+import { fetchModelDetail, loadProject } from "../api/client";
 import type { ModelDetail } from "../api/types";
 import { studioInitialData } from "./studioInitialState";
 import { createStudioEquationIrActions } from "./studioEquationIrActions";
@@ -18,7 +18,7 @@ import type { StudioState } from "./studioTypes";
 
 vi.mock("../api/client", async () => {
   const actual = await vi.importActual<typeof import("../api/client")>("../api/client");
-  return { ...actual, fetchModelDetail: vi.fn() };
+  return { ...actual, fetchModelDetail: vi.fn(), loadProject: vi.fn() };
 });
 
 afterEach(() => {
@@ -93,6 +93,28 @@ describe("showing a restored experiment", () => {
     await refused.promise.catch(() => undefined);
     await Promise.resolve();
     expect(store.getState().error).toBeNull();
+  });
+
+  it("keeps the latest requested revision when the older response arrives last", async () => {
+    const { store, runSimulation } = restoringStore();
+    type Loaded = Awaited<ReturnType<typeof loadProject>>;
+    const older = deferred<Loaded>();
+    vi.mocked(loadProject).mockReturnValueOnce(older.promise).mockResolvedValueOnce({
+      name: "alpha", revision: 3,
+      state: { sourceMode: "ode", modelIntegrator: "rk4", modelQFormat: "Q16.16" },
+    });
+    const openOlder = store.getState().loadProjectFromServer("alpha", 1);
+    await store.getState().loadProjectFromServer("alpha", 3);
+    older.resolve({
+      name: "alpha", revision: 1,
+      state: { sourceMode: "ode", modelIntegrator: "euler", modelQFormat: "Q8.8" },
+    });
+    await openOlder;
+    expect(vi.mocked(loadProject).mock.calls).toEqual([["alpha", 1], ["alpha", 3]]);
+    expect(store.getState()).toMatchObject({
+      projectRevision: { name: "alpha", revision: 3 }, modelIntegrator: "rk4", modelQFormat: "Q16.16",
+    });
+    expect(runSimulation).toHaveBeenCalledTimes(1);
   });
 
   it("reports details it cannot load, and runs nothing", async () => {

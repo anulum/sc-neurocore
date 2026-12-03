@@ -16,6 +16,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ImportedTrace, SimulateResponse } from "../api/client";
+import { PLOT_COLORS } from "../simulationPlotCanvas";
 import { drewNonFinite, mockPlotContext } from "./mockPlotContext";
 import { plotFrame } from "./plotFrame";
 import {
@@ -136,6 +137,26 @@ describe("drawTraceView", () => {
 
     expect(recording.strokes).toContain("#ff9800");
     expect(drewNonFinite(recording)).toBe(false);
+  });
+
+  it("draws a reimported voltage on its own axis when another state is first", () => {
+    const recording = mockPlotContext();
+    const base = run();
+    const voltage = [-65, -60, -20, -64];
+    const result = { ...base, states: { u: [0, 0.1, 0.2, 0.3], v: voltage } };
+    const imported: ImportedTrace = {
+      voltage, time: base.time, dt: base.dt, spikes: [], spike_count: 0,
+      stats: { mean: 0, std: 0, min: -65, max: -20, threshold_estimate: 0 },
+    };
+    const lines = new Map<string | CanvasGradient | CanvasPattern, string[]>();
+    recording.ctx.stroke = () => {
+      lines.set(recording.ctx.strokeStyle, recording.path.slice(-voltage.length));
+    };
+
+    drawTraceView(recording.ctx, FRAME, result, { ...PLAIN, importedTrace: imported });
+
+    expect(lines.get("#ff9800")).toHaveLength(voltage.length);
+    expect(lines.get("#ff9800")).toEqual(lines.get(PLOT_COLORS[1]));
   });
 
   it("draws finite geometry for a run with no samples at all", () => {

@@ -156,6 +156,15 @@ def test_fi_curve_and_frequency_response_state_their_rate_definition() -> None:
     troughs = frequency_response(locked(0.5), {}, 10.0, 10.0, 3, bias=4.0)
     assert [abs(lag) for lag in troughs["phase_lag_deg"]] == pytest.approx([180.0] * 3)
 
+    negative = frequency_response(locked(0.0), {}, 10.0, 20.0, 2, bias=-4.0)
+    assert negative["gain"] == peaks["gain"]
+    assert [abs(lag) for lag in negative["phase_lag_deg"]] == pytest.approx([180.0, 180.0])
+    assert negative["phase_reference"] == "signed-drive-maximum"
+
+    mismatched_clock = frequency_response(locked(0.0), {"dt": 0.01}, 5000.0, 5000.0, 2)
+    assert mismatched_clock["point_status"] == ["insufficient_sampling"] * 2
+    assert mismatched_clock["samples_per_period"] == [2.0] * 2
+
     # A period longer than the run is not measured, and the domain says so.
     slow = frequency_response(locked(0.0), {}, 0.1, 10.0, 3, bias=4.0)
     assert slow["cycles"] == [0, 0, 2]
@@ -167,6 +176,21 @@ def test_fi_curve_and_frequency_response_state_their_rate_definition() -> None:
         frequency_response(locked(0.0), {}, 1.0, 2.0, 3, bias=0.0)
     with pytest.raises(ValueError, match="depth"):
         frequency_response(locked(0.0), {}, 1.0, 2.0, 3, bias=1.0, depth=1.0)
+
+
+def test_frequency_response_refuses_invalid_clocks_and_ranges() -> None:
+    """Reject invalid direct Python inputs and nonphysical observation clocks."""
+
+    def simulated(**_config: Any) -> dict[str, Any]:
+        """Supply an invalid result clock to the real estimator."""
+        return {"spikes": [], "observation": {"dt": 0.0}, "n_steps": 20}
+
+    with pytest.raises(ValueError, match="positive finite bounds"):
+        frequency_response(simulated, {}, 3.0, 2.0, 3)
+    with pytest.raises(ValueError, match="positive effective simulation step"):
+        frequency_response(simulated, {}, effective_step_ms=float("inf"))
+    with pytest.raises(ValueError, match="positive effective simulation step"):
+        frequency_response(simulated, {})
 
 
 def test_bifurcation_sweep_is_labelled_as_a_numerical_extrema_sweep() -> None:

@@ -6,9 +6,9 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Source/config provenance header
 
-import { useState, useEffect } from "react";
+import { useEffect, useRef } from "react";
 
-import { isTextEntryTarget } from "../workbenchKeyboard";
+import { hasOpenModal, isTextEntryTarget } from "../workbenchKeyboard";
 
 const SHORTCUTS = [
   ["Space", "Run simulation"],
@@ -26,41 +26,46 @@ const SHORTCUTS = [
 ];
 
 /**
- * The shortcut overlay, shown on `?`.
+ * The native shortcut help. Its dialog owns focus and Escape while it is on top.
  *
  * @returns The overlay.
  */
 export default function KeyboardHelp() {
-  const [show, setShow] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") { setShow(false); return; }
-      // Characters typed into a text control are the control's, not a shortcut: in Chromium the
-      // equation editor focuses an EditContext div, so the old input/textarea test swallowed "/".
-      if (isTextEntryTarget(e.target)) return;
-      if (e.key === "?" || e.key === "/") {
-        e.preventDefault();
-        setShow((s) => !s);
+    const handler = (event: KeyboardEvent) => {
+      const panel = dialog.current;
+      if (panel === null || event.defaultPrevented) return;
+      if (event.key === "Tab" && panel.open && !hasOpenModal(panel.ownerDocument, panel)) {
+        event.preventDefault();
+        closeButton.current?.focus();
+        return;
       }
+      if (event.key !== "?" && event.key !== "/") return;
+      if (event.repeat || hasOpenModal(panel.ownerDocument) || isTextEntryTarget(event.target)) return;
+      event.preventDefault();
+      panel.showModal();
+      closeButton.current?.focus();
     };
     window.addEventListener("keydown", handler);
     return () => { window.removeEventListener("keydown", handler); };
   }, []);
 
-  if (!show) return null;
-
   return (
-    <div style={{
-      position: "fixed", inset: 0, zIndex: 100,
-      display: "flex", alignItems: "center", justifyContent: "center",
-      background: "rgba(0,0,0,0.6)",
-    }} onClick={() => { setShow(false); }}>
-      <div style={{
-        background: "var(--bg-secondary)", border: "1px solid var(--border)",
-        borderRadius: 8, padding: "16px 24px", minWidth: 260,
-      }} role="dialog" aria-modal="true" aria-labelledby="keyboard-help-title"
-        onClick={(e) => { e.stopPropagation(); }}>
+    <dialog ref={dialog} className="keyboard-help" aria-modal="true"
+      aria-labelledby="keyboard-help-title"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) event.currentTarget.close();
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "?" || event.key === "/") {
+          event.preventDefault();
+          if (!event.repeat) event.currentTarget.close();
+        }
+      }}>
+      <div className="keyboard-help-panel">
         <h2 id="keyboard-help-title" style={{ fontSize: 13, fontWeight: 600, marginBottom: 12, color: "var(--text-primary)" }}>
           Keyboard shortcuts
         </h2>
@@ -80,7 +85,13 @@ export default function KeyboardHelp() {
         <div style={{ marginTop: 8, fontSize: "var(--fs-meta)", color: "var(--text-muted)", textAlign: "center" }}>
           Press ? or Esc to close
         </div>
+        <div className="text-prompt-actions">
+          <button ref={closeButton} type="button" className="btn btn--ghost"
+            onClick={() => { dialog.current?.close(); }}>
+            Close keyboard shortcuts
+          </button>
+        </div>
       </div>
-    </div>
+    </dialog>
   );
 }

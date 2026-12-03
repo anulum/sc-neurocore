@@ -162,48 +162,77 @@ describe("describeFrequency", () => {
 
   it("names the drive, the gain's extremes, the lag and the rate, over the measured points", () => {
     expect(describeFrequency(sweep).sentence).toBe(
-      "Frequency response to I = 10 · (1 + 0.5 · sin 2πft) from 1 to 100 Hz in 3 points, 2 measured: " +
-      "gain highest 8 Hz per unit at 10 Hz, lowest 2 at 100 Hz; the rate lags the drive by 12° to 75°; " +
-      "mean rate 55 to 60 Hz.",
+      "Frequency response to I = 10 · (1 + 0.5 · sin 2πft) from 1 to 100 Hz in 3 points, 2 measured. " +
+      "Gain highest 8 Hz per unit at 10 Hz, lowest 2 at 100 Hz. Phase lag relative to the positive sine peak (legacy) is 12° to 75°. " +
+      "Mean rate 55 to 60 Hz.",
     );
   });
 
   it("marks a frequency with no whole cycle as not measured in its row", () => {
     const table = describeFrequency(sweep).table;
-    expect(table.columns).toHaveLength(7);
-    expect(table.rows[0]).toEqual(["1", "0", "—", "—", "—", "—", "—"]);
-    expect(table.rows[1]).toEqual(["10", "2", "60", "40", "8", "12", "0.3"]);
+    expect(table.columns).toHaveLength(10);
+    expect(table.rows[0]).toEqual(["1", "0", "—", "—", "—", "—", "—", "—", "—", "—"]);
+    expect(table.rows[1]).toEqual(["10", "2", "60", "40", "8", "12", "0.3", "—", "—", "—"]);
+  });
+
+  it("names the signed phase reference and why a frequency is outside the sampled domain", () => {
+    const report = describeFrequency({
+      ...sweep,
+      phase_reference: "signed-drive-maximum",
+      point_status: ["insufficient_sampling", "phase_unresolved", "measured"],
+      samples_per_period: [2, 5, 4],
+      phase_quantization_deg: [null, null, 45],
+    });
+    expect(report.table.caption).toContain("signed drive maximum");
+    expect(report.table.rows[0]?.at(-1)).toBe("Too few samples per period");
+    expect(report.table.rows[1]?.at(-1)).toBe("Phase below modulation floor");
+    expect(report.table.rows[2]?.slice(-3)).toEqual(["4", "45", "Measured"]);
+  });
+
+  it("explains an entirely undersampled sweep", () => {
+    const report = describeFrequency({
+      ...sweep, gain: [null, null, null], point_status: ["insufficient_sampling"],
+    });
+    expect(report.sentence).toContain("more than two samples per period");
   });
 
   it("says when no frequency could be measured", () => {
     const none = { ...sweep, gain: [null, null, null] } as FreqResponse;
-    expect(describeFrequency(none).sentence).toContain("no drive frequency fits a whole cycle in this run.");
+    expect(describeFrequency(none).sentence).toContain("No drive frequency fits a whole cycle in this run.");
   });
 });
 
 describe("describeCharacterization", () => {
-  it("states the pattern, the threshold, the peak rate and the most sensitive parameter", () => {
+  it("states measured silence, missing samples and the sampled onset interval", () => {
     const char = {
       pattern: { pattern: "tonic", description: "Regular tonic firing (CV=0.05)" },
-      fi_curve: { currents: [], rates: [] }, threshold_current: 3.5, max_rate: 120,
+      fi_curve: { currents: [0, 1, 2], rates: [0, null, 120],
+        statuses: ["measured", "refused", "measured"], reasons: [null, "Drive refused", null] },
+      threshold: { status: "partial", lower: 0, upper: 2, grid_step: 1 },
+      threshold_current: null, max_rate: 120,
       state_ranges: { v: { min: -70, max: 30, mean: -55 } },
-      top_sensitivities: [{ param: "g_na", rate_change: 12 }], spike_count: 9,
+      top_sensitivities: [], sensitivity: [{ param: "g_na", status: "not_perturbable", rate_change: null, reason: "Zero value" }], spike_count: 9,
       stats: { rate_hz: 90, isi_mean_ms: 11, isi_cv: 0.05, isi_histogram: null },
     } as CharacterizeResponse;
     const d = describeCharacterization(char);
-    expect(d.sentence).toBe(
-      "Regular tonic firing (CV=0.05); firing threshold near I = 3.5; highest rate 120 Hz; 9 spikes in the base run; most rate-sensitive parameter g_na.",
-    );
+    expect(d.sentence).toContain("sampled onset: Partial, (0, 2] model units");
+    expect(d.table.rows).toContainEqual(["Current 0 model units", "0 Hz · measured"]);
+    expect(d.table.rows).toContainEqual(["Current 1 model units", "refused · Drive refused"]);
+    expect(d.table.rows).toContainEqual(["Rate change for g_na", "not perturbable · Zero value"]);
     expect(d.table.rows).toContainEqual(["v range", "-70 to 30 (mean -55)"]);
   });
 
-  it("says when no threshold lies in the swept range", () => {
+  it("marks the onset in a legacy characterisation as unverified", () => {
     const char = {
       pattern: { pattern: "silent", description: "No spikes detected" }, fi_curve: { currents: [], rates: [] },
       threshold_current: null, max_rate: 0, state_ranges: {}, top_sensitivities: [], spike_count: 0,
       stats: { rate_hz: 0, isi_mean_ms: null, isi_cv: null, isi_histogram: null },
     } as CharacterizeResponse;
-    expect(describeCharacterization(char).sentence).toContain("no firing threshold within the swept currents");
+    expect(describeCharacterization(char).sentence).toContain("Unverified in this legacy result");
+    const failed: CharacterizeResponse = {
+      ...char, max_rate: null, threshold: { status: "unknown", lower: null, upper: null, grid_step: 1 },
+    };
+    expect(describeCharacterization(failed).sentence).toContain("highest recorded rate unavailable");
   });
 });
 

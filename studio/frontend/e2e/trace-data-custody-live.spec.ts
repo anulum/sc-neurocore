@@ -141,16 +141,11 @@ test("a long trace retains raw sample custody through reduction, pointer interac
   expect(rows).toHaveLength(result.n_steps);
   const numeric = rows.map((row) => row.split(",").map(Number));
   expect(numeric.every((row) => row.length === names.length + 2 && row.every(Number.isFinite))).toBe(true);
-  const errors = numeric.map((row, step) => Math.abs((row[0] ?? NaN) - (step + 1) * result.dt));
-  expect(Math.max(...errors)).toBeLessThanOrEqual(0.000050001);
+  expect(numeric.map((row) => row[0])).toEqual(Array.from({ length: result.n_steps }, (_, step) => (step + 1) * result.dt));
   for (const [column, name] of names.entries()) {
-    const values = states[name];
-    if (values === undefined) throw new Error(`Missing exported raw state ${name}`);
-    expect(Math.max(...numeric.map((row, step) => Math.abs((row[column + 1] ?? NaN) - (values[step] ?? NaN)))))
-      .toBeLessThanOrEqual(0.0000005001);
+    expect(numeric.map((row) => row[column + 1])).toEqual(states[name]);
   }
-  expect(Math.max(...numeric.map((row, step) => Math.abs((row.at(-1) ?? NaN) - (drive[step] ?? NaN)))))
-    .toBeLessThanOrEqual(0.000050001);
+  expect(numeric.map((row) => row.at(-1))).toEqual(drive);
 });
 
 test("omitted raw samples refuse CSV and STA, retain display documents, and recover after a shorter run", async ({ page }) => {
@@ -220,4 +215,75 @@ test("omitted raw samples refuse CSV and STA, retain display documents, and reco
   expect(rows).toHaveLength(complete.n_steps);
   await page.getByRole("button", { name: "Compute STA", exact: true }).click();
   await expect(page.getByRole("tab", { name: "STA", exact: true })).toHaveAttribute("aria-selected", "true");
+});
+
+test("downloaded CSV preserves every voltage and timestamp in the trace overlay", async ({ page }) => {
+  await page.addInitScript(() => { localStorage.setItem("sc-studio-onboarding-dismissed", "true"); });
+  const name = `fine-trace-${String(Date.now())}`;
+  const saved = await page.request.post("/api/project/save", {
+    headers: { "Sec-Fetch-Site": "none" },
+    data: { name, state: {
+      sourceMode: "ode", equations: ["du/dt = 1", "dv/dt = I"], threshold: "", reset: "",
+      odeParams: {}, odeInit: { u: 0, v: -9e-13 }, dt: 0.00001, duration: 0.0002,
+      current: 1.2e-8, protocol: "constant", frequencyHz: 10, seed: null, trial: "replay",
+    } },
+  });
+  expect(saved.ok(), await saved.text()).toBe(true);
+  await page.goto("./");
+  await page.getByRole("button", { name: "Refresh projects", exact: true }).click();
+  const simulated = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api/simulate" && response.ok());
+  await page.getByRole("button", { name: `Open project ${name} revision 1`, exact: true }).click();
+  const result = await (await simulated).json() as SimulateResponse;
+  const voltage = result.raw?.states?.v;
+  const second = result.raw?.states?.u;
+  const drive = result.raw?.drive;
+  if (voltage === undefined || second === undefined || drive === undefined) {
+    throw new Error("The equation run has no full-resolution trace");
+  }
+  const time = voltage.map((_, step) => (step + 1) * result.dt);
+  expect(result.n_steps).toBe(20);
+  expect(voltage.some((value) => value < 0)).toBe(true);
+  expect(voltage.some((value) => value > 0)).toBe(true);
+  const csv = await downloadText(page, "CSV");
+  const [header, ...rows] = csv.split("\n");
+  const names = Object.keys(result.raw?.states ?? {});
+  expect(header).toBe(["time", ...names, "current"].join(","));
+  const numeric = rows.map((row) => row.split(",").map(Number));
+  expect(numeric.map((row) => row[0])).toEqual(time);
+  expect(numeric.map((row) => row[names.indexOf("v") + 1])).toEqual(voltage);
+  expect(numeric.map((row) => row[names.indexOf("u") + 1])).toEqual(second);
+  expect(numeric.map((row) => row.at(-1))).toEqual(drive);
+
+  const submission = async (text: string): Promise<void> => {
+    await page.getByRole("button", { name: "Import trace", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Import trace" });
+    await dialog.getByRole("textbox").fill(text);
+    await dialog.getByRole("button", { name: "Import", exact: true }).click();
+  };
+
+  const importReadback = async (text: string, expectedV: number[], expectedT: number[]): Promise<void> => {
+    const response = page.waitForResponse((candidate) => new URL(candidate.url()).pathname === "/api/import-trace");
+    await submission(text);
+    const reply = await response;
+    expect(reply.ok(), await reply.text()).toBe(true);
+    expect(await reply.json()).toMatchObject({ time: expectedT, voltage: expectedV });
+  };
+  await importReadback(csv, voltage, time);
+  await expect(page.getByRole("img", { name: /^Trace of / })).toBeVisible();
+
+  const irregular = voltage.map((_, index) => -1 + index * index / 10);
+  const external = ["voltage_mv,time_ms", ...voltage.map((value, index) =>
+    `${String(value)},${String(irregular[index])}`,
+  )].join("\n");
+  await importReadback(external, voltage, irregular);
+  await importReadback(voltage.join("\n"), voltage, voltage.map((_, index) => index * result.dt));
+
+  let sent = 0;
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/api/import-trace") sent += 1;
+  });
+  await submission("time,v,voltage,current\n0,1,2,3");
+  await expect(page.getByRole("alert").filter({ hasText: "exactly one voltage column" })).toBeVisible();
+  expect(sent).toBe(0);
 });

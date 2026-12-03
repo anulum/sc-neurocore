@@ -7,13 +7,16 @@
 // SC-NeuroCore — Trace exports and spike-triggered averages from the current run
 
 import type { StudioState } from "./studioTypes";
+import { downloadBrowserArtefact } from "../browserArtefactDownload";
+import { characterisationSvg } from "../characterisationSvg";
 import type { SimulationExportKind } from "../simulationExports";
 import { simulationExportPlan } from "../simulationExports";
 import { fullTraceUnavailableReason } from "../simulationRaw";
+import { frequencyResponseArtefact } from "../frequencyResponsePresentation";
 import { studioAnalysisErrorState, studioSTAResultState } from "../studioAnalysisState";
 
 /**
- * Export the current run, reporting an explicitly unavailable raw trace.
+ * Export the frequency response, characterisation image, or current simulation trace.
  *
  * @param kind - Requested file format.
  * @param get - Read the current public store state.
@@ -24,7 +27,28 @@ export function exportStudioTrace(
   get: () => StudioState,
   set: (patch: Partial<StudioState>) => void,
 ): void {
-  const plan = simulationExportPlan(kind, get().result);
+  const { activeTab, charResult, freqResult, isSimulating, result } = get();
+  if (activeTab === "freq") {
+    if (freqResult === null) {
+      set(studioAnalysisErrorState("Measure a frequency response before exporting it."));
+    } else if (kind === "svg") {
+      set(studioAnalysisErrorState("Download the frequency response as JSON or CSV."));
+    } else {
+      const artefact = frequencyResponseArtefact(kind, freqResult);
+      downloadBrowserArtefact(artefact.blob, artefact.filename);
+    }
+    return;
+  }
+  if (kind === "svg" && activeTab === "characterize") {
+    if (charResult === null || isSimulating) {
+      set(studioAnalysisErrorState("No completed characterisation is available to export."));
+      return;
+    }
+    const image = new Blob([characterisationSvg(charResult)], { type: "image/svg+xml;charset=utf-8" });
+    downloadBrowserArtefact(image, "characterisation.svg");
+    return;
+  }
+  const plan = simulationExportPlan(kind, result);
   if (plan.available) {
     plan.writeArtefact();
   } else {

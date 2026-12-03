@@ -42,7 +42,7 @@ import { networkParamState } from "../studioInputState";
 import { runStoreDirectAnalysis } from "./studioDirectAnalysis";
 import { runStoreHeavyAnalysis, simulationConfigInput } from "./studioHeavyAnalysis";
 import { scheduleStudioAutoSimulation, type StudioAutoSimulationTimer } from "../studioAutoSimulation";
-import { studioPrecisionKey } from "../studioExperimentKey";
+import { studioExperimentKey, studioPrecisionKey, studioResultIsCurrent } from "../studioExperimentKey";
 import { studioStageSet } from "./studioStageFailure";
 import type { StudioState, StudioStoreActions } from "./studioTypes";
 
@@ -180,8 +180,11 @@ export function createStudioRunActions(
   }, "phase"),
 
   runFreqResponse: () => runStoreDirectAnalysis(get, studioStageSet("analyse", get, set), async (s) => {
-    const cfg = studioSimulationConfig(simulationConfigInput(s));
-    const freqResult = await fetchFreqResponse(studioFrequencyResponseRequest(cfg, s.current));
+    const input = simulationConfigInput(s);
+    const cfg = studioSimulationConfig(input);
+    const observedStep = studioResultIsCurrent(s.resultExperimentKey, studioExperimentKey(input))
+      ? s.result?.observation?.dt : undefined;
+    const freqResult = await fetchFreqResponse(studioFrequencyResponseRequest(cfg, s.current, observedStep));
     return studioFrequencyResultState(freqResult);
   }, "freq"),
 

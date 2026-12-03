@@ -296,10 +296,20 @@ describe("drawFrequencyResponseView", () => {
 
     const texts = recording.texts.map((t) => t.text);
     expect(texts).toContain("gain (Hz per unit) · bias 10, depth 0.5: I = bias · (1 + depth · sin 2πft)");
-    expect(texts).toContain("phase lag (°)");
+    expect(texts).toContain("phase lag (°) · positive sine peak (legacy)");
     expect(texts).toContain("freq (Hz, log)");
     // Decade labels, not log10 values.
     expect(texts).toEqual(expect.arrayContaining(["1", "10", "100"]));
+    expect(drewNonFinite(recording)).toBe(false);
+  });
+
+  it("explains phase without drawing a stroke across an unavailable estimate", () => {
+    const recording = mockPlotContext();
+    drawFrequencyResponseView(recording.ctx, FRAME, {
+      ...sweep, frequencies_hz: [20, 20, 20], phase_reference: "signed-drive-maximum",
+      phase_lag_deg: [null, null, null],
+    });
+    expect(recording.texts.map((t) => t.text)).toContain("No phase estimate in this sweep.");
     expect(drewNonFinite(recording)).toBe(false);
   });
 
@@ -309,7 +319,7 @@ describe("drawFrequencyResponseView", () => {
     drawFrequencyResponseView(recording.ctx, FRAME, { ...sweep, gain: [null, null, null], phase_lag_deg: [null, null, null] });
 
     expect(recording.texts.map((t) => t.text)).toContain(
-      "No drive frequency fits a whole cycle in this run: lengthen the run.",
+      "No drive frequency fits a whole cycle in this run. Lengthen the run.",
     );
   });
 });

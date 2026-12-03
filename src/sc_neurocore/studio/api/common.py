@@ -23,6 +23,7 @@ from starlette.responses import JSONResponse, Response
 
 from sc_neurocore.studio.benchmark_databank import BenchmarkDatabankCapacityError
 from sc_neurocore.studio.model_run_contract import ModelInputError, ModelSimulationFailure
+from sc_neurocore.studio.nir_dependency import NIRDependencyUnavailable
 from sc_neurocore.studio.replay_pack import ReplayRejected
 from sc_neurocore.studio.training_contract import TrainingConfigError
 from sc_neurocore.studio.workspace_lock import WorkspaceLockTimeout
@@ -56,6 +57,7 @@ def _safe(fn: Callable[..., Any]) -> Any:
 
     Replay refusals preserve their schema/request stage and explanation as HTTP
     422, including missing full traces and the export byte limit.
+    The NIR installation precondition carries its own HTTP 422 code and remedy.
     """
     try:
         return fn()
@@ -69,7 +71,7 @@ def _safe(fn: Callable[..., Any]) -> Any:
         raise HTTPException(status_code=503, detail=exc.to_public_detail()) from None
     except TrainingConfigError as exc:
         raise HTTPException(status_code=422, detail=exc.to_public_detail()) from None
-    except ReplayRejected as exc:
+    except (ReplayRejected, NIRDependencyUnavailable) as exc:
         raise HTTPException(status_code=422, detail=exc.to_public_detail()) from None
     except (ModelInputError, ModelSimulationFailure) as exc:
         raise HTTPException(status_code=422, detail=exc.to_public_detail()) from None

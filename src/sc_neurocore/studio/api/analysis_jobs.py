@@ -15,15 +15,17 @@ from typing import Any, Literal
 
 from pydantic import ValidationError
 
+from sc_neurocore.refusals import AuthoredRefusal
 from sc_neurocore.studio.analysis import (
+    HeatmapRefused,
     bifurcation_sweep,
     fi_curve_sweep,
-    heatmap_2d,
     sensitivity_analysis,
 )
 from sc_neurocore.studio.api.analysis_guards import (
     _attach_analysis_metadata,
     _make_simulate_fn,
+    run_heatmap_analysis,
 )
 from sc_neurocore.studio.api.schemas import (
     AnalysisJobRequest,
@@ -46,6 +48,7 @@ from sc_neurocore.studio.evidence_scope import simulation_scope
 from sc_neurocore.studio.simulation_manifest import build_simulation_run_manifest
 from sc_neurocore.studio.platform.jobs_context import StudioJobContext
 from sc_neurocore.studio.platform.jobs_models import StudioJobRejected
+from sc_neurocore.studio.platform.jobs_worker_refusals import HEATMAP_INCOMPLETE_MESSAGE
 from sc_neurocore.studio.platform.studio_job_service import StudioJobService
 
 AnalysisKind = Literal["fi_curve", "bifurcation", "heatmap", "sensitivity", "simulate"]
@@ -177,31 +180,12 @@ def run_analysis_job_task(
         result = _attach_analysis_metadata("bifurcation", bif.model_dump(), sweep)
         return dict(result)
     if analysis == "heatmap":
-        heat = HeatmapRequest.model_validate(payload_dump)
-        sim_fn = _make_simulate_fn(heat.model_dump())
-        base_cfg = {
-            "params": heat.params,
-            "init": heat.init,
-            "dt": heat.dt,
-            "duration": heat.duration,
-            "current": heat.current,
-            "protocol": heat.protocol,
-            "frequency_hz": heat.frequency_hz,
-        }
-        heat_payload = heatmap_2d(
-            sim_fn,
-            base_cfg,
-            heat.param_x,
-            heat.x_min,
-            heat.x_max,
-            heat.x_steps,
-            heat.param_y,
-            heat.y_min,
-            heat.y_max,
-            heat.y_steps,
-        )
-        result = _attach_analysis_metadata("heatmap", heat.model_dump(), heat_payload)
-        return dict(result)
+        try:
+            return dict(
+                run_heatmap_analysis(HeatmapRequest.model_validate(payload_dump).model_dump())
+            )
+        except HeatmapRefused as refusal:
+            raise AuthoredRefusal(HEATMAP_INCOMPLETE_MESSAGE) from refusal
     sens = SensitivityRequest.model_validate(payload_dump)
     sim_fn = _make_simulate_fn(sens.model_dump())
     param_names = list((sens.params or {}).keys())

@@ -8,7 +8,18 @@
 // @vitest-environment happy-dom
 
 import { expect, it } from "vitest";
-import { isTextEntryTarget, isWorkbenchShortcutTarget } from "./workbenchKeyboard";
+import { hasOpenModal, isTextEntryTarget, isWorkbenchShortcutTarget } from "./workbenchKeyboard";
+
+it.each([
+  ["<dialog open>Hardware catalogue</dialog>", true],
+  ['<div role="dialog" aria-modal="true">Keyboard shortcuts</div>', true],
+  ["<dialog>Closed import prompt</dialog>", false],
+  ['<div role="dialog" aria-modal="false">Non-modal inspector</div>', false],
+])("assigns keyboard ownership independently of focus for %s", (markup, expected) => {
+  const page = document.implementation.createHTMLDocument();
+  page.body.innerHTML = markup;
+  expect(hasOpenModal(page)).toBe(expected);
+});
 
 it.each([
   "<button data-focus>Open catalogue</button>",

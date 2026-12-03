@@ -853,11 +853,14 @@ export interface CompareResponse {
   b: SimulateResponse;
 }
 
+/** Why a frequency point is measurable, partial or outside the sampled domain. */
+export type FrequencyResponsePointStatus =
+  | "insufficient_sampling" | "incomplete_cycle" | "silent" | "phase_unresolved" | "measured";
+
 /**
  * How the firing rate follows `bias · (1 + depth · sin 2πft)` at each
- * frequency. A frequency with no whole drive cycle in the run is not
- * measured: its values are `null`, and so are phase and vector strength
- * where no spike fell.
+ * frequency. Rate and gain require a whole cycle and more than two samples
+ * per period. Phase also requires resolved modulation.
  */
 export interface FreqResponse {
   analysis_metadata: AnalysisResultMetadata;
@@ -868,8 +871,14 @@ export interface FreqResponse {
   modulation_hz: (number | null)[];
   /** Modulation per unit of modulating current. */
   gain: (number | null)[];
-  /** Degrees by which the rate's peak lags the drive's. */
+  /** Degrees relative to the declared reference, or null for unresolved phase. */
   phase_lag_deg: (number | null)[];
+  /** Stored results without this field used the positive sine peak. */
+  phase_reference?: "signed-drive-maximum";
+  phase_quantization_deg?: (number | null)[];
+  minimum_phase_vector_strength?: number;
+  samples_per_period?: (number | null)[];
+  point_status?: FrequencyResponsePointStatus[];
   vector_strength: (number | null)[];
   /** Whole drive cycles measured at each frequency. */
   cycles: number[];
@@ -1604,21 +1613,62 @@ export interface ModelScanResponse {
   schema_version: "studio.model-scan.v1";
 }
 
-/**
- * A model's character: how it fires, what drives it, and what moves it.
- *
- * `threshold_current` is `null` when the sweep never elicited a spike, which
- * is a finding about the model rather than a missing value.
- */
+/** Whether a characterisation observation has a measured rate. */
+export type CharacterizePointStatus = "measured" | "refused" | "failed";
+
+/** A verified onset interval or the reason one could not be located. */
+export interface CharacterizeThreshold {
+  status: "bracketed" | "partial" | "unknown" | "no_firing_observed";
+  lower: number | null;
+  upper: number | null;
+  grid_step: number;
+}
+
+/** One side of an attempted constructor perturbation. */
+export interface CharacterizePerturbation {
+  value: number;
+  rate_hz: number | null;
+  status: CharacterizePointStatus;
+  reason: string | null;
+}
+
+/** The measured, refused or undefined effect of a parameter change. */
+export interface CharacterizeSensitivity {
+  param: string;
+  status: CharacterizePointStatus | "not_perturbable";
+  rate_change: number | null;
+  reason?: string;
+  lower?: CharacterizePerturbation;
+  upper?: CharacterizePerturbation;
+}
+
+/** A model's sampled behaviour. Older producers omitted the validity contract. */
 export interface CharacterizeResponse {
   pattern: { pattern: string; description: string };
-  fi_curve: { currents: number[]; rates: number[] };
+  fi_curve: {
+    currents: number[];
+    rates: (number | null)[];
+    statuses?: CharacterizePointStatus[];
+    reasons?: (string | null)[];
+  };
+  base_run?: { current: number; rate_hz: number; protocol: Record<string, unknown> };
+  threshold?: CharacterizeThreshold;
   threshold_current: number | null;
-  max_rate: number;
+  max_rate: number | null;
   state_ranges: Record<string, { min: number; max: number; mean: number }>;
   top_sensitivities: { param: string; rate_change: number }[];
+  sensitivity?: CharacterizeSensitivity[];
+  contract?: MetricContract;
   spike_count: number;
   stats: SpikeStats;
+}
+
+/** Voltage samples and their optional clock, in milliseconds. */
+export interface StudioTraceImportRequest {
+  voltage: number[];
+  /** Fallback spacing for traces without explicit times. */
+  dt: number;
+  time?: number[];
 }
 
 /**

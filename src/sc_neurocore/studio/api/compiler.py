@@ -41,6 +41,7 @@ from sc_neurocore.studio.model_catalogue import get_model_detail
 from sc_neurocore.studio.model_compile_configuration import resolve_model_compile_configuration
 from sc_neurocore.studio.model_cosim import refuse_cosim_request
 from sc_neurocore.studio.nir_compile import validate_nir_upload
+from sc_neurocore.studio.nir_dependency import require_studio_nir
 from sc_neurocore.studio.platform.compile_process import (
     COMPILE_PROCESS_TASK,
     compile_equation_payload,
@@ -257,6 +258,8 @@ def _add_nir_route(router: APIRouter, context: StudioApiContext) -> None:
         module_name: str = Query("sc_nir_network"),
         source_kind: str = Query("lfsr"),
     ) -> Any:
+        """Admit a valid NIR upload only after verifying the Studio NIR prerequisite."""
+        await run_in_threadpool(_safe, require_studio_nir)
         data = await request.body()
         try:
             kind = validate_nir_upload(data, module_name=module_name, source_kind=source_kind)

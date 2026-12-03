@@ -67,7 +67,7 @@ import { Btn, CapabilityUnavailable } from "./appChrome";
 import ViewTabs from "./components/ViewTabs";
 import TextPromptDialog from "./components/TextPromptDialog";
 import HardwareCatalogueDialog from "./components/HardwareCatalogueDialog";
-import { isWorkbenchShortcutTarget } from "./workbenchKeyboard";
+import { hasOpenModal, isWorkbenchShortcutTarget } from "./workbenchKeyboard";
 import SessionStorageStatus from "./components/SessionStorageStatus";
 import type { TextPromptRequest } from "./components/TextPromptDialog";
 import { viewTabGroups, viewTabId, VIEW_PANEL_ID } from "./viewTabs";
@@ -103,6 +103,12 @@ export default function App() {
   const [recordingsOpen, setRecordingsOpen] = useState(false);
   const evidenceSession = useEvidenceCartSession();
   const s = useStudioStore();
+  const frequencyView = s.activeTab === "freq";
+  const characterisationView = s.activeTab === "characterize";
+  const canExportSvg = !frequencyView && (characterisationView
+    ? s.charResult !== null && !s.isSimulating
+    : s.result !== null);
+  const canExportData = frequencyView ? s.freqResult !== null : s.result !== null;
   const { loadCapabilities, loadAuditStatus, loadAuthSession, loadOperatorStatus, loadPresets } = s;
   const { applyShareLink } = s;
   const modelCount = s.models.length;
@@ -388,7 +394,7 @@ export default function App() {
   // Keyboard shortcuts
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (!isWorkbenchShortcutTarget(e.target)) return;
+      if (e.defaultPrevented || hasOpenModal(document) || !isWorkbenchShortcutTarget(e.target)) return;
       if (e.code === "Space") {
         e.preventDefault();
         if (!panelUnavailable("trace")) void s.runSimulation();
@@ -519,7 +525,7 @@ export default function App() {
           <div className="toolbar-group" role="group" aria-label="Import and export">
             <Btn label="Import trace" onClick={() => {
               askText({
-                title: "Import trace", label: "Voltage trace (one value per line, or CSV)",
+                title: "Import trace", label: "Voltage trace (one value per line, or CSV with time in ms)",
                 confirmLabel: "Import", multiline: true,
                 onSubmit: (csv) => { void s.importCSV(csv); },
               });
@@ -527,12 +533,14 @@ export default function App() {
             <Btn label="Share link" onClick={s.shareURL} ghost />
             <Btn label="Reset" onClick={s.resetDefaults} ghost
               title="Restore the model's default parameters and protocol" />
-            <Btn label="JSON" onClick={s.exportData} disabled={!s.result} ghost
-              title="Download the current run as JSON" />
-            <Btn label="CSV" onClick={s.exportCSV} disabled={!s.result} ghost
-              title="Download the current trace as CSV" />
-            <Btn label="SVG" onClick={s.exportSVG} disabled={!s.result} ghost
-              title="Download the current plot as SVG" />
+            <Btn label="JSON" onClick={s.exportData} disabled={!canExportData} ghost
+              title={frequencyView ? "Download the frequency response as JSON" : "Download the current run as JSON"} />
+            <Btn label="CSV" onClick={s.exportCSV} disabled={!canExportData} ghost
+              title={frequencyView ? "Download the frequency response as CSV" : "Download the current trace as CSV"} />
+            <Btn label="SVG" onClick={s.exportSVG} disabled={!canExportSvg} ghost
+              title={frequencyView ? "Download the frequency response as JSON or CSV"
+                : characterisationView ? "Download the characterisation plot as SVG"
+                  : "Download the time trace as SVG"} />
             <Btn label="Replay pack" onClick={() => { void s.exportReplayPack(); }}
               disabled={panelUnavailable("code") || (s.sourceMode === "model" && s.modelDetail?.name !== s.selectedModelName)}
               title="Download a sealed pack another installation can run and compare"

@@ -170,6 +170,14 @@ def test_the_mocked_default_run_ignores_every_live_spec() -> None:
     assert not selected, f"live specs the mocked default run selects: {selected}"
 
 
+def test_the_mocked_default_run_ignores_every_installed_spec() -> None:
+    """An installed spec belongs with real package profiles, outside the mocked run."""
+    installed = selected_specs("playwright.installed.config.ts")
+    assert "nir-installed.spec.ts" in installed
+    selected = sorted(installed & selected_specs(DEFAULT_CONFIG))
+    assert not selected, f"installed specs the mocked default run selects: {selected}"
+
+
 def test_every_live_spec_runs_in_a_hosted_workflow() -> None:
     """Each live spec runs in some workflow step under a configuration that starts its backend."""
     run = {spec for config, spec in run_specs() if config != DEFAULT_CONFIG}

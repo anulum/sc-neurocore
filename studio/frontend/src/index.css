@@ -753,6 +753,25 @@ body {
 .text-prompt-field textarea { width: 100%; font-size: var(--fs-ui); }
 .text-prompt-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 
+.keyboard-help {
+  margin: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 32px);
+}
+
+.keyboard-help::backdrop { background: rgba(0, 0, 0, 0.6); }
+.keyboard-help-panel {
+  min-width: min(260px, calc(100vw - 32px));
+  padding: 16px 24px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
 /* Present to assistive technology, absent from the screen. */
 .visually-hidden {
   position: absolute;

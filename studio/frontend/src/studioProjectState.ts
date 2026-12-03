@@ -6,6 +6,7 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Studio project state snapshot helpers
 import { readModelParameters, type ModelParameters } from "./modelInputs";
+import { readModelCompilerChoices, snapshotModelCompilerChoices, type SavedModelCompilerChoices } from "./modelCompilerPersistence";
 import { readSimulationSeed, type SimulationSeedInput } from "./simulationSeed";
 import { readEquationIrConfiguration, type EquationIrConfiguration } from "./equationIrConfig";
 import { saveStudioGraphWorkspace, restoreStudioGraphWorkspace, type StudioGraphWorkspaceInput, type StudioGraphWorkspaceRestoreState } from "./studioGraphWorkspace";
@@ -63,7 +64,7 @@ export interface StudioCandidateDraft {
 }
 
 /** Everything the store contributes to a snapshot. */
-export interface StudioProjectSnapshotInput extends StudioGraphWorkspaceInput {
+export interface StudioProjectSnapshotInput extends StudioGraphWorkspaceInput, SavedModelCompilerChoices {
   sourceMode: StudioSimulationSourceMode;
   equations: string[];
   threshold: string;
@@ -152,6 +153,7 @@ export function studioProjectSaveState(input: StudioProjectSnapshotInput): Studi
     equationIrConfig: readEquationIrConfiguration(input.equationIrConfig),
     selectedModelName: input.selectedModelName,
     modelParams: input.modelParams,
+    ...snapshotModelCompilerChoices(input),
     dt: input.dt,
     duration: input.duration,
     current: input.current,
@@ -326,7 +328,7 @@ export function studioProjectFailureState(
  * @param fallbackTrainingConfig - The training settings to fall back to, field
  *   by field, for anything the document does not carry.
  * @returns The patch.
- * @throws {Error} When an explicit simulation frequency, seed or trial is invalid.
+ * @throws {Error} When an explicit simulation frequency, seed, trial or compiler choice is invalid.
  */
 export function studioProjectStateFromLoadResponse(
   response: unknown,
@@ -343,6 +345,7 @@ export function studioProjectStateFromLoadResponse(
     equationIrConfig: readEquationIrConfiguration(state.equationIrConfig),
     selectedModelName: stringValue(state.selectedModelName, ""),
     modelParams: readModelParameters(state.modelParams),
+    ...readModelCompilerChoices(state),
     dt: positiveNumberValue(state.dt, 0.1),
     duration: positiveNumberValue(state.duration, 100),
     current: finiteNumberValue(state.current, 10),

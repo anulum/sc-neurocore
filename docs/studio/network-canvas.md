@@ -562,7 +562,7 @@ result returns `409 graph_job_result_unavailable`.
 
 **Export NIR** writes the canvas network as a real
 [NIR](https://neuroir.org/) graph: an HDF5 file, `network.nir`, written by the
-reference `nir` package (the `nir` extra). A population becomes an NIR neuron
+reference `nir` package included in the `studio` extra. A population becomes an NIR neuron
 primitive only where its model's dynamics are that primitive's:
 
 | Studio model | NIR primitive | Parameters |
@@ -627,6 +627,14 @@ whose constructor rejects the combined parameters receives
 `the model cannot accept these parameters`. Schema rules and unsupported
 NIR mappings still state their authored reason. The outer request-body
 validation retains FastAPI's structured `422` response.
+
+Every supported Studio installation includes the NIR runtime. An incomplete
+installation reports `studio.nir` as unavailable in the capability registry
+and disables NIR controls while keeping the Canvas available. Graph export,
+HDF5 import and `POST /api/nir/compile` answer HTTP 422 with
+`detail.code = "nir_dependency_unavailable"` and the same installation guidance,
+`pip install "sc-neurocore[studio]"`. Compilation refuses before creating a
+job. The legacy graph JSON envelope remains readable through the import route.
 
 ### Files other frameworks wrote
 

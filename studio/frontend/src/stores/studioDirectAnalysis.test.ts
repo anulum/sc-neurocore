@@ -258,6 +258,28 @@ it("keeps frequency analysis current across unrelated Q-format changes", async (
   expect(complete()).toBe(true);
 });
 
+it.each(["observed", "legacy", "no-result"] as const)(
+  "sets the sweep sampling limit with the current %s observation",
+  async (condition) => {
+    useStudioStore.setState({ dt: 1 });
+    const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(Response.json({
+      time: [5, 10], dt: 5, n_steps: 2, states: { v: [0, 1], w: [1, 0] },
+      current_trace: [1, 1], spikes: [], spike_count: 0, stats: { rate_hz: 0 },
+      ...(condition === "observed" ? { observation: { clock: "post-step", dt: 5 } } : {}),
+    }));
+    vi.stubGlobal("fetch", fetch);
+    await useStudioStore.getState().runSimulation();
+    if (condition === "no-result") useStudioStore.setState({ result: null });
+    fetch.mockReset().mockResolvedValue(Response.json(payload("runFreqResponse")));
+    await run("runFreqResponse");
+    const body = fetch.mock.calls[0]?.[1]?.body;
+    if (typeof body !== "string") throw new Error("Missing sweep request");
+    const request = JSON.parse(body) as { freq_max: number };
+    if (condition === "observed") expect(request.freq_max).toBeLessThan(100);
+    else expect(request.freq_max).toBe(200);
+  },
+);
+
 it("does not use an older frequency plot to qualify a mismatched precision profile", async () => {
   let finish = deferred("runFreqResponse");
   let pending = run("runFreqResponse");

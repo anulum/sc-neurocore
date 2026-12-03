@@ -6,6 +6,8 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - Studio platform contract tests
 
+"""Studio capability registry contracts: registration, health, the default inventory and its routes."""
+
 from __future__ import annotations
 
 import pytest
@@ -40,6 +42,7 @@ def _descriptor(capability_id: str) -> CapabilityDescriptor:
 
 
 def test_studio_capability_registry_rejects_duplicate_ids() -> None:
+    """A second registration of the same capability id is refused."""
     registry = CapabilityRegistry()
     registry.register(_descriptor("studio.capability_registry"))
 
@@ -48,6 +51,7 @@ def test_studio_capability_registry_rejects_duplicate_ids() -> None:
 
 
 def test_studio_capability_health_fails_closed_for_missing_requirement() -> None:
+    """An unavailable requirement makes the capability unavailable and unhealthy."""
     registry = CapabilityRegistry()
     registry.register(
         CapabilityDescriptor(
@@ -73,6 +77,7 @@ def test_studio_capability_health_fails_closed_for_missing_requirement() -> None
 
 
 def test_default_synthesis_capability_uses_path_free_executable_inventory() -> None:
+    """The synthesis capability reports Yosys availability without exposing the resolved path."""
     available = build_default_studio_capability_registry(
         executable_resolver=lambda name: f"/tool-bin/{name}",
     ).health("studio.synthesis_dashboard")
@@ -94,6 +99,7 @@ def test_default_synthesis_capability_uses_path_free_executable_inventory() -> N
 
 
 def test_studio_capabilities_endpoint_returns_safe_inventory() -> None:
+    """The capabilities route lists the registry and the API without secret or token text."""
     client = TestClient(create_app(), base_url="http://127.0.0.1")
 
     response = client.get("/api/studio/capabilities")
@@ -108,6 +114,7 @@ def test_studio_capabilities_endpoint_returns_safe_inventory() -> None:
 
 
 def test_default_studio_capability_registry_covers_stateful_panels() -> None:
+    """Every stateful Studio panel, NIR included, names its requirements, evidence, placement and docs."""
     client = TestClient(create_app(), base_url="http://127.0.0.1")
 
     response = client.get("/api/studio/capabilities")
@@ -122,6 +129,7 @@ def test_default_studio_capability_registry_covers_stateful_panels() -> None:
         "studio.synthesis_dashboard",
         "studio.training_monitor",
         "studio.network_canvas",
+        "studio.nir",
         "studio.project_workspace",
         "studio.export_tools",
     }
@@ -135,6 +143,7 @@ def test_default_studio_capability_registry_covers_stateful_panels() -> None:
 
 
 def test_studio_capability_detail_returns_404_for_unknown_id() -> None:
+    """An unknown capability id returns 404 with the id named in the detail."""
     client = TestClient(create_app(), base_url="http://127.0.0.1")
 
     response = client.get("/api/studio/capabilities/missing")

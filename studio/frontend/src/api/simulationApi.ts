@@ -12,6 +12,7 @@ import type {
   NetworkResult,
   CharacterizeResponse,
   ImportedTrace,
+  StudioTraceImportRequest,
 } from "./types";
 
 /**
@@ -64,7 +65,7 @@ export const fetchMultiSimulate = (configs: Record<string, unknown>[]) => post<S
 /**
  * Hand a recorded voltage trace to the server for overlay and comparison.
  *
- * @param data - The samples and the timestep they were recorded at.
+ * @param data - The samples, their optional timestamps and the fallback timestep.
  * @returns The trace as the server holds it, with its derived statistics.
  */
-export const importTrace = (data: { voltage: number[]; dt: number }) => post<ImportedTrace>("/import-trace", data);
+export const importTrace = (data: StudioTraceImportRequest) => post<ImportedTrace>("/import-trace", data);

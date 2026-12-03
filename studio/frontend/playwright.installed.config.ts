@@ -39,9 +39,14 @@ const path = `${dirname(python)}${delimiter}${process.env.PATH ?? ""}`;
 
 export default defineConfig({
   testDir: "./e2e",
-  testMatch: ["catalogue-to-silicon-live.spec.ts", "experiment-export-live.spec.ts", "equation-ir-live.spec.ts",
-    "candidate-authoring-live.spec.ts", "candidate-jobs-live.spec.ts"],
-  grep: /Poisson constructor controls run, replay, export and preserve observed state|a full-domain seed survives serialized project custody, editing, local sessions and independent replay|browser session writes report real quota failures and recover without losing the stored list|authored native compiler inputs survive graph replay|native compiler rejects stale responses|a candidate is imported, edited, checked, reviewed, exported and kept with the workspace|a catalogue model becomes an explicit candidate draft and survives review and workspace reopen|a completed job keeps its input identity across draft changes and browser reload|a long reference job is cancelled through the browser and retained after reload/,
+  testMatch: [
+    "catalogue-to-silicon-live.spec.ts", "experiment-export-live.spec.ts", "equation-ir-live.spec.ts",
+    "candidate-authoring-live.spec.ts", "candidate-jobs-live.spec.ts", "frequency-response-live.spec.ts",
+    "heatmap-live.spec.ts", "characterisation-live.spec.ts", "project-compiler-custody-live.spec.ts",
+    "notebook-export-live.spec.ts", "network-notebook-live.spec.ts", "trace-data-custody-live.spec.ts",
+    "workbench-accessibility-live.spec.ts", "nir-installed.spec.ts",
+  ],
+  grep: /Poisson constructor controls run, replay, export and preserve observed state|a full-domain seed survives serialized project custody, editing, local sessions and independent replay|browser session writes report real quota failures and recover without losing the stored list|authored native compiler inputs survive graph replay|native compiler rejects stale responses|a candidate is imported, edited, checked, reviewed, exported and kept with the workspace|a catalogue model becomes an explicit candidate draft and survives review and workspace reopen|a completed job keeps its input identity across draft changes and browser reload|a long reference job is cancelled through the browser and retained after reload|frequency response preserves signed phase|frequency response uses the installed run clock|heatmap keeps the measured coordinate|characterisation keeps|catalogue compiler settings|the Notebook button downloads a cited notebook carrying the sealed pack|the Notebook button downloads a tutorial sealed to the canvas run|downloaded CSV preserves every voltage and timestamp in the trace overlay|a long trace retains raw sample custody through reduction, pointer interaction and exports|keyboard help owns focus|keyboard help yields to the open|installed NIR profiles/,
   timeout: 900_000,
   expect: { timeout: 60_000 },
   fullyParallel: false,

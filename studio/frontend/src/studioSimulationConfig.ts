@@ -310,29 +310,38 @@ export const FREQUENCY_RESPONSE_MAX_HZ = 200;
  * Extend a run into a frequency-response sweep.
  *
  * The drive is `current · (1 + depth · sin 2πft)`: the run's current is the
- * operating point the sine modulates. The lowest frequency is the one that
- * fits two whole cycles in the run, since a frequency with less than one is
- * not measured at all.
+ * operating point and phase is relative to the signed drive's maximum.
+ * Stay strictly below half the sample rate and aim for two whole cycles
+ * at the lower end of the sweep.
  *
  * @param config - The run's request body.
  * @param current - The current the run is configured at.
+ * @param effectiveStepMs - Observed step from a run of this experiment when available.
  * @returns The sweep's request body.
- * @throws {Error} For a zero current, which leaves nothing to modulate.
+ * @throws {Error} For an invalid current or simulation step.
  */
 export function studioFrequencyResponseRequest(
   config: StudioSimulationRequest,
   current: number,
+  effectiveStepMs?: number,
 ): StudioSimulationRequest {
   if (!Number.isFinite(current) || current === 0) {
     throw new Error("The frequency response modulates the run's current: set a non-zero current first.");
   }
   const duration = typeof config.duration === "number" && config.duration > 0 ? config.duration : 200;
+  const stepMs = effectiveStepMs ?? (typeof config.dt === "number" ? config.dt : 0.1);
+  if (!Number.isFinite(stepMs) || stepMs <= 0) {
+    throw new Error("The frequency response requires a positive simulation step.");
+  }
+  const halfSampleRate = 500 / stepMs;
+  const maxFrequency = FREQUENCY_RESPONSE_MAX_HZ < halfSampleRate
+    ? FREQUENCY_RESPONSE_MAX_HZ : halfSampleRate * (1 - Number.EPSILON);
   return {
     ...config,
     bias: current,
     depth: FREQUENCY_RESPONSE_DEPTH,
-    freq_min: Math.min(Math.max(1, 2000 / duration), FREQUENCY_RESPONSE_MAX_HZ / 2),
-    freq_max: FREQUENCY_RESPONSE_MAX_HZ,
+    freq_min: Math.min(Math.max(1, 2000 / duration), maxFrequency / 2),
+    freq_max: maxFrequency,
     n_freqs: 20,
   };
 }

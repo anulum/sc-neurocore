@@ -6,6 +6,7 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — built federation artefact verifier
 
+import { createHash } from "node:crypto";
 import { access, readFile, readdir } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -59,5 +60,16 @@ assertContract(!builtText.includes("demo_studio"), "built remote still contains 
 const indexHtml = await readFile(join(distRoot, "index.html"), "utf8");
 assertContract(indexHtml.includes('/studios/sc-neurocore/'),
   "standalone index does not use the /studios/sc-neurocore/ asset base");
+
+const editorRoot = join(distRoot, "vs", "editor");
+const editorStyle = await readFile(join(editorRoot, "editor.main.css"), "utf8");
+const codicon = editorStyle.match(/@font-face\{font-family:codicon;[^{}]*?src:url\((["']?)\.\/(codicon-([a-f0-9]{64})\.ttf)\1\)/);
+assertContract(codicon && !editorStyle.includes("data:font/"),
+  "the packaged editor must load its icon font from a relative asset");
+const iconFont = await readFile(join(editorRoot, codicon[2]));
+assertContract(createHash("sha256").update(iconFont).digest("hex") === codicon[3],
+  "the packaged editor icon font does not match its filename digest");
+await access(join(distRoot, "vs", "LICENSE"));
+await access(join(distRoot, "vs", "ThirdPartyNotices.txt"));
 
 console.log(`verified sc_neurocore federation build (${files.length} files)`);

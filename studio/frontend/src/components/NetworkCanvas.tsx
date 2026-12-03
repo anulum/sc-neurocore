@@ -25,6 +25,7 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { useStudioStore } from "../stores/studio";
+import { capabilityById } from "../capabilityShell";
 import {
   buildPipelineEvidenceModel,
   pipelineCosimSummary,
@@ -202,9 +203,14 @@ export default function NetworkCanvas() {
     addProjection, removeProjection,
     undoGraphEdit, redoGraphEdit, graphHistory,
     simulateGraphAction, exportGraphNIR, exportGraphNotebook, importGraphNIR, loadGraphModels, runPipelineAction,
-    isSimulating, synthTarget,
+    isSimulating, synthTarget, capabilities,
   } = useStudioStore();
 
+  const nir = capabilityById(capabilities, "studio.nir");
+  const nirUnavailable = nir !== null && (!nir.healthy || nir.status === "unavailable");
+  const nirGuidance = nirUnavailable
+    ? (nir.requirements.find((requirement) => !requirement.available)?.detail ?? nir.message)
+    : null;
   const [tableView, setTableView] = useState(false);
   const nirFileInput = useRef<HTMLInputElement>(null);
   const editorPanel = useRef<HTMLDivElement>(null);
@@ -420,7 +426,8 @@ export default function NetworkCanvas() {
             padding: "2px 8px", fontSize: "var(--fs-body)", cursor: "pointer", borderRadius: 3,
           }}
         >Table view</button>
-        <button onClick={() => { void exportGraphNIR(); }} disabled={graphPopulations.length === 0} style={{
+        <button onClick={() => { void exportGraphNIR(); }}
+          disabled={nirUnavailable || graphPopulations.length === 0} title={nirGuidance ?? undefined} style={{
           background: "transparent", color: "var(--text-muted)", border: "1px solid var(--control-border)",
           padding: "2px 8px", fontSize: "var(--fs-body)", cursor: "pointer", borderRadius: 3,
         }}>Export NIR</button>
@@ -436,7 +443,8 @@ export default function NetworkCanvas() {
         >Notebook</button>
         <button
           onClick={() => { nirFileInput.current?.click(); }}
-          title="Replace the canvas with the network in a NIR file, or in a graph envelope saved as .json"
+          disabled={nirUnavailable}
+          title={nirGuidance ?? "Replace the canvas with the network in a NIR file, or in a graph envelope saved as .json"}
           style={{
             background: "transparent", color: "var(--text-muted)", border: "1px solid var(--control-border)",
             padding: "2px 8px", fontSize: "var(--fs-body)", cursor: "pointer", borderRadius: 3,
@@ -446,6 +454,7 @@ export default function NetworkCanvas() {
           ref={nirFileInput}
           accept=".nir,.h5,.hdf5,application/x-hdf5,.json,application/json"
           aria-label="Import NIR network file"
+          disabled={nirUnavailable}
           onChange={(event) => {
             const file = event.target.files?.[0];
             if (!file) return;
@@ -463,6 +472,7 @@ export default function NetworkCanvas() {
         </span>
       </div>
 
+      {nirGuidance !== null && <p className="panel-note" role="status">{nirGuidance}</p>}
       <GraphJobsPanel />
 
       {graphNotice !== null && (

@@ -21,6 +21,7 @@ import {
   studioShareStatusClearedState,
   studioShareStatusState,
 } from "../studioShareRuntime";
+import { restoreModelCompilerChoices, type SavedModelCompilerChoices } from "../modelCompilerPersistence";
 import { compilerConfigurationInvalidatedState } from "../compilerStoreState";
 import type { StudioState, StudioStoreActions } from "./studioTypes";
 
@@ -45,7 +46,7 @@ export type StudioSessionAndShareActions = Pick<StudioStoreActions,
 export function createStudioSessionAndShareActions(
   set: (partial: Partial<StudioState> | ((state: StudioState) => Partial<StudioState>)) => void,
   get: () => StudioState,
-  runRestoredExperiment: () => void,
+  runRestoredExperiment: (saved: SavedModelCompilerChoices) => void,
 ): StudioSessionAndShareActions {
   return {
   saveSession: (name) => {
@@ -62,9 +63,11 @@ export function createStudioSessionAndShareActions(
       const restored = studioSavedSessionRestoreState(session.state);
       set({
         ...restored,
+        ...restoreModelCompilerChoices(restored, null, restored.sourceMode),
+        modelDetail: null,
         ...compilerConfigurationInvalidatedState(),
       });
-      runRestoredExperiment();
+      runRestoredExperiment(restored);
     } catch (error) {
       set(studioProjectFailureState(error, "Failed to restore the saved session"));
     }

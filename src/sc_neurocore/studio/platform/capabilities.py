@@ -15,12 +15,20 @@ truth for capability, evidence, or requirement state.
 
 from __future__ import annotations
 
+import logging
 import shutil
 from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum
 
+from sc_neurocore.studio.nir_dependency import (
+    NIR_CAPABILITY_ID,
+    NIRDependencyUnavailable,
+    require_studio_nir,
+)
+
 ExecutableResolver = Callable[[str], str | None]
+logger = logging.getLogger(__name__)
 
 
 class CapabilityStatus(str, Enum):
@@ -168,6 +176,16 @@ def _executable_requirement(
     )
 
 
+def _nir_requirement() -> CapabilityRequirement:
+    """Probe the importable Studio NIR runtime and log the common startup remedy."""
+    try:
+        require_studio_nir()
+    except NIRDependencyUnavailable as exc:
+        logger.warning("%s", exc)
+        return CapabilityRequirement("nir", False, str(exc))
+    return CapabilityRequirement("nir", True, "NIR package importable")
+
+
 def build_default_studio_capability_registry(
     *,
     executable_resolver: ExecutableResolver = shutil.which,
@@ -202,15 +220,24 @@ def build_default_studio_capability_registry(
         CapabilityDescriptor(
             capability_id="studio.network_canvas",
             title="Network Canvas",
-            summary=(
-                "Graph validation, quick simulation, recoverable background jobs, "
-                "and NIR import/export surfaces."
-            ),
+            summary=("Graph validation, quick simulation, and recoverable background jobs."),
             status=CapabilityStatus.EXPERIMENTAL,
             requirements=(
                 CapabilityRequirement("sc_neurocore.studio.network_graph", True, "importable"),
                 CapabilityRequirement("sc_neurocore.studio.graph_job", True, "importable"),
             ),
+            evidence=(EvidenceClass.CONTRACT_TEST,),
+            ui_placement="Build",
+            docs_path="docs/studio/network-canvas.md",
+        )
+    )
+    registry.register(
+        CapabilityDescriptor(
+            capability_id=NIR_CAPABILITY_ID,
+            title="NIR Interchange",
+            summary="HDF5 graph import, export and compilation to SystemVerilog.",
+            status=CapabilityStatus.EXPERIMENTAL,
+            requirements=(_nir_requirement(),),
             evidence=(EvidenceClass.CONTRACT_TEST,),
             ui_placement="Build",
             docs_path="docs/studio/network-canvas.md",

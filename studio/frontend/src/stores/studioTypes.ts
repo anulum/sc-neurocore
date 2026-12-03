@@ -79,6 +79,7 @@ export interface StudioState {
   modelParams: ModelParameters;
   modelIntegrator: string;
   modelQFormat: string;
+  modelCompilerNotice: string | null;
   capabilities: StudioCapability[];
   capabilitiesLoading: boolean;
   capabilitiesError: string | null;

@@ -1,0 +1,128 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Commercial license available
+// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// ORCID: 0009-0009-3560-0851
+// Contact: www.anulum.li | protoscience@anulum.li
+// SC-NeuroCore — Signed frequency response in the installed workbench
+
+import { readFile } from "node:fs/promises";
+import { expect, test, type Page } from "@playwright/test";
+import type { FreqResponse } from "../src/api/types";
+
+/**
+ * Open an authored project via Studio's public store and wait for the real run.
+ *
+ * @param page - Installed Studio browser session.
+ * @param bias - Signed operating point.
+ * @param dt - Authored simulation step in milliseconds.
+ */
+async function openSquareDriveProject(page: Page, bias: number, dt: number): Promise<void> {
+  const name = `frequency-${String(bias)}-${String(dt)}-${String(Date.now())}`;
+  const saved = await page.request.post("/api/project/save", {
+    headers: { "Sec-Fetch-Site": "none" },
+    data: {
+      name,
+      state: {
+        sourceMode: "ode", equations: ["dv/dt = I * I"], threshold: "v > 70.123",
+        reset: "v = 0", odeInit: { v: 0 }, odeParams: {}, current: bias, dt, duration: 200,
+        protocol: "constant", frequencyHz: 10, trial: "replay",
+      },
+    },
+  });
+  expect(saved.ok(), await saved.text()).toBe(true);
+  await page.goto("./");
+  await page.getByRole("button", { name: "Refresh projects", exact: true }).click();
+  const simulated = page.waitForResponse((response) => {
+    if (new URL(response.url()).pathname !== "/api/simulate") return false;
+    const submitted = response.request().postDataJSON() as { current?: number; dt?: number } | null;
+    return submitted?.current === bias && submitted.dt === dt;
+  });
+  await page.getByRole("button", { name: `Open project ${name} revision 1`, exact: true }).click();
+  const run = await simulated;
+  expect(run.ok(), await run.text()).toBe(true);
+}
+
+/**
+ * Independently integrate the sampled square-current model and derive its signed phase.
+ *
+ * @param bias - Signed drive operating point.
+ * @returns Gain and signed lag at the first frequency, 10 Hz, on the 1 ms grid.
+ */
+function referenceAtTenHertz(bias: number): { gain: number; lag: number } {
+  let voltage = 0;
+  let real = 0;
+  let imag = 0;
+  for (let step = 0; step < 200; step += 1) {
+    const drive = bias * (1 + 0.5 * Math.sin(2 * Math.PI * step / 100));
+    voltage += drive * drive;
+    if (voltage > 70.123) {
+      const phase = 2 * Math.PI * (step + 1) / 100;
+      real += Math.cos(phase);
+      imag -= Math.sin(phase);
+      voltage = 0;
+    }
+  }
+  const peak = Math.sign(bias) * 90;
+  const lag = ((-Math.atan2(imag, real) * 180 / Math.PI - peak + 180) % 360 + 360) % 360 - 180;
+  return { gain: 2 * Math.hypot(real, imag) / (0.2 * Math.abs(0.5 * bias)), lag };
+}
+
+/**
+ * Measure through the workbench and return the actual HTTP payload and resolved range.
+ *
+ * @param page - Installed Studio browser session.
+ * @returns Public result and submitted high frequency.
+ */
+async function measure(page: Page): Promise<{ result: FreqResponse; requestedMax: number }> {
+  const completed = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/freq-response");
+  await page.getByRole("button", { name: "Measure frequency response", exact: true }).click();
+  const response = await completed;
+  expect(response.ok(), await response.text()).toBe(true);
+  const result = await response.json() as FreqResponse;
+  const { freq_max: requestedMax } = response.request().postDataJSON() as { freq_max: number };
+  await expect(page.getByRole("button", { name: "Data table", exact: true })).toBeVisible();
+  return { result, requestedMax };
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => { localStorage.setItem("sc-studio-onboarding-dismissed", "true"); });
+});
+
+test("frequency response preserves signed phase through the installed workbench and exports", async ({ page }) => {
+  for (const bias of [4, -4]) {
+    await openSquareDriveProject(page, bias, 1);
+    const { result } = await measure(page);
+    const reference = referenceAtTenHertz(bias);
+    expect(result.frequencies_hz[0]).toBe(10);
+    expect(result.gain[0]).toBeCloseTo(reference.gain, 10);
+    expect(result.phase_lag_deg[0]).toBeCloseTo(reference.lag, 10);
+    expect(result.phase_reference).toBe("signed-drive-maximum");
+  }
+
+  await page.getByRole("button", { name: "Data table", exact: true }).click();
+  const table = page.getByRole("table").last();
+  await expect(table).toContainText("signed drive maximum");
+  await expect(table).toContainText("Phase half-step (°)");
+  const exportGroup = page.getByRole("group", { name: "Import and export" });
+  await expect(exportGroup.getByRole("button", { name: "SVG", exact: true })).toBeDisabled();
+  for (const format of ["JSON", "CSV"]) {
+    const downloaded = page.waitForEvent("download");
+    await exportGroup.getByRole("button", { name: format, exact: true }).click();
+    const file = await downloaded;
+    expect(file.suggestedFilename()).toBe(`frequency-response.${format.toLowerCase()}`);
+    const text = await readFile(await file.path(), "utf8");
+    expect(text).toContain("signed-drive-maximum");
+    expect(text).toContain("phase_quantization_deg");
+    expect(text).toContain("samples_per_period");
+  }
+});
+
+test("frequency response uses the installed run clock to keep the requested sweep below Nyquist", async ({ page }) => {
+  await openSquareDriveProject(page, -4, 5);
+  const { result, requestedMax } = await measure(page);
+  expect(requestedMax).toBeLessThan(100);
+  expect(Math.max(...result.frequencies_hz)).toBe(requestedMax);
+  expect(result.point_status).not.toContain("insufficient_sampling");
+  expect((result.samples_per_period ?? []).every((samples) => samples !== null && samples > 2)).toBe(true);
+});

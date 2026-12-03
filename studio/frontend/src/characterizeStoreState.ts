@@ -6,6 +6,7 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Studio characterisation store state helpers
 import type { ModelParameters } from "./modelInputs";
+import type { SimulationSeedInput } from "./simulationSeed";
 
 /**
  * Characterisation's state, and the guards that decide what a result is.
@@ -16,7 +17,7 @@ import type { ModelParameters } from "./modelInputs";
  * store, because a partially-shaped response accepted here would surface as an
  * unreadable plot rather than as a failed request.
  */
-import type { CharacterizeResponse, ProgressMessage, SpikeStats } from "./api/client";
+import type { CharacterizeResponse, ProgressMessage, SpikeStats, StudioTrialMode } from "./api/client";
 
 /** What a characterisation is asked to run over. */
 export interface CharacterizeRequestInput {
@@ -25,6 +26,10 @@ export interface CharacterizeRequestInput {
   duration: number;
   modelParams: ModelParameters;
   selectedModelName: string;
+  protocol: string;
+  frequencyHz: number;
+  seed: SimulationSeedInput | null;
+  trial: StudioTrialMode;
 }
 
 /** A characterisation has begun. */
@@ -74,6 +79,10 @@ export function characterizeRequestConfig(
     duration: input.duration,
     name: input.selectedModelName,
     params: input.modelParams,
+    protocol: input.protocol,
+    frequency_hz: input.frequencyHz,
+    trial: input.trial,
+    ...(input.seed === null ? {} : { seed: input.seed }),
   };
 }
 
@@ -202,9 +211,12 @@ function isCharacterizeResponse(value: unknown): value is CharacterizeResponse {
   return isPattern(record.pattern)
     && isFICurve(record.fi_curve)
     && (record.threshold_current === null || finiteNumber(record.threshold_current))
-    && finiteNumber(record.max_rate)
+    && (record.max_rate === null || finiteNumber(record.max_rate))
     && isStateRanges(record.state_ranges)
     && isTopSensitivities(record.top_sensitivities)
+    && validThreshold(record.threshold)
+    && validCharacterisationContract(record.contract)
+    && validSensitivity(record.sensitivity)
     && finiteNumber(record.spike_count)
     && isSpikeStats(record.stats);
 }
@@ -228,7 +240,82 @@ function isPattern(value: unknown): boolean {
  */
 function isFICurve(value: unknown): boolean {
   const record = recordValue(value);
-  return numberArray(record.currents) && numberArray(record.rates);
+  const { currents, rates, statuses, reasons } = record;
+  if (!Array.isArray(currents) || !numberArray(currents) || !Array.isArray(rates)
+      || currents.length !== rates.length || !rates.every((rate) => rate === null || finiteNumber(rate))) return false;
+  if (statuses === undefined) return numberArray(rates);
+  return Array.isArray(statuses) && statuses.length === rates.length
+    && statuses.every((status, index) => validPointStatus(status) && ((status === "measured") === (rates[index] !== null)))
+    && Array.isArray(reasons) && reasons.length === rates.length
+    && reasons.every((reason) => reason === null || typeof reason === "string");
+}
+
+/**
+ * Whether an observation has a supported validity status.
+ *
+ * @param value - The response field.
+ * @returns Whether its shape is supported.
+ */
+function validPointStatus(value: unknown): boolean {
+  return value === "measured" || value === "refused" || value === "failed";
+}
+
+/**
+ * Validate bracket fields when the producer includes the sampled threshold contract.
+ *
+ * @param value - The response field.
+ * @returns Whether its shape is supported.
+ */
+function validThreshold(value: unknown): boolean {
+  if (value === undefined) return true;
+  const threshold = recordValue(value);
+  return ["bracketed", "partial", "unknown", "no_firing_observed"].some((status) => threshold.status === status)
+    && (threshold.lower === null || finiteNumber(threshold.lower))
+    && (threshold.upper === null || finiteNumber(threshold.upper))
+    && finiteNumber(threshold.grid_step);
+}
+
+/**
+ * Validate the metric fields used to display a characterisation.
+ *
+ * @param value - The optional contract.
+ * @returns Whether the contract supplies a current unit.
+ */
+function validCharacterisationContract(value: unknown): boolean {
+  if (value === undefined) return true;
+  return typeof recordValue(recordValue(value).units).current === "string";
+}
+
+/**
+ * Validate the measured or refused perturbations supplied by newer producers.
+ *
+ * @param value - The response field.
+ * @returns Whether its shape is supported.
+ */
+function validSensitivity(value: unknown): boolean {
+  if (value === undefined) return true;
+  return Array.isArray(value) && value.every((entry) => {
+    const row = recordValue(entry);
+    return typeof row.param === "string"
+      && (validPointStatus(row.status) || row.status === "not_perturbable")
+      && (row.rate_change === null || finiteNumber(row.rate_change))
+      && (row.reason === undefined || typeof row.reason === "string")
+      && validPerturbation(row.lower) && validPerturbation(row.upper);
+  });
+}
+
+/**
+ * Validate one attempted side of a perturbation, when supplied.
+ *
+ * @param value - The response field.
+ * @returns Whether its shape is supported.
+ */
+function validPerturbation(value: unknown): boolean {
+  if (value === undefined) return true;
+  const side = recordValue(value);
+  return finiteNumber(side.value) && validPointStatus(side.status)
+    && (side.rate_hz === null || finiteNumber(side.rate_hz))
+    && (side.reason === null || typeof side.reason === "string");
 }
 
 /**

@@ -102,6 +102,20 @@ function snapshot(): StudioProjectStateSnapshot {
 }
 
 describe("Studio project state helpers", () => {
+  it("stores both catalogue compiler choices and rejects damaged explicit values", () => {
+    const authored = {
+      ...snapshot(), sourceMode: "model" as const, selectedModelName: "AdExNeuron",
+      modelIntegrator: "rk4", modelQFormat: "Q16.16",
+    };
+    const saved = studioProjectSaveState(authored);
+    expect(saved).toMatchObject({ modelIntegrator: "rk4", modelQFormat: "Q16.16" });
+    const restored = studioProjectStateFromLoadResponse({ state: saved }, fallbackTrainingConfig);
+    expect(studioProjectRestoreState(restored)).toMatchObject({ modelIntegrator: "rk4", modelQFormat: "Q16.16" });
+    expect(() => studioProjectStateFromLoadResponse(
+      { state: { ...saved, modelQFormat: null } }, fallbackTrainingConfig,
+    )).toThrow("Saved RTL Q-format must be a non-empty option.");
+  });
+
   it.each(["model", "ode"] as const)("preserves the %s experiment identity through save and reopen", (sourceMode) => {
     for (const seed of [null, 0, 424242, 2 ** 63 - 1024]) {
       for (const trial of ["replay", "fresh"] as const) {

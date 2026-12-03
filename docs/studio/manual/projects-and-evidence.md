@@ -51,6 +51,13 @@ entry. A live project with the original name prevents restoration onto it;
 choose a deliberate resolution that preserves both copies.
 
 Trash is not independent backup. Operator purging removes the retained data.
+Server projects and browser sessions save the catalogue integrator and
+Q-format alongside the model inputs. Reopening a workspace restores these
+settings before RTL generation. For an older snapshot with missing settings,
+Studio displays the current defaults it applied for the restored model.
+An unavailable saved setting stays visible in **RTL Configuration**. Choose
+a supported value before generating new RTL.
+
 Browser **Sessions** have a different delete path and do not gain workspace
 trash or revision history.
 
@@ -74,7 +81,7 @@ session lists. Confirm the origin and configured project root first.
 | **CSV** | Numeric work in Python/R/MATLAB | Full-resolution trace samples where raw export is admitted; inspect clock and units |
 | **SVG** | A figure or presentation | Visual representation, potentially reduced; keep numeric data separately |
 | **Generate code** / **Code** view | Running the resolved experiment in Python | The generated standalone script checks the experiment digest before execution |
-| **Notebook** | Interactive replay/exploration | Read its recorded request, runner and comparison cells |
+| **Notebook** | Interactive replay or exploration in Jupyter | Open the downloaded notebook and run its recorded request and comparison cells |
 | **Replay pack** | Verifying a particular run in another runtime | Compares the recorded expectation under explicit replay rules |
 | Scoped project/compile/synthesis bundle | Reviewing the artifacts for that operation | Keep manifest, artifacts and receipts together |
 | Evidence cart export | Collecting selected simulation and analysis outcomes | Only queued items and their retained payloads are included |
@@ -87,6 +94,29 @@ file is offered; keep the error and retry the same export context.
 Changing an experiment withdraws dependent completion. Historical downloads
 remain historical; downloading an older synthesis artifact does not qualify the
 current design. Admin exports do not complete an experiment's evidence step.
+
+## Compare a CSV trace
+
+A Studio CSV contains the post-step time in milliseconds, the available scalar
+states in their simulation units, and the injected current in the model's
+units. State units and the sampling convention also appear in the corresponding
+JSON result. Numeric fields round-trip as binary64 values through readers
+configured for that precision. A state named `time` or `current` has a
+`state:` prefix in the header to distinguish it from the clock or drive.
+
+Paste a downloaded file into **Import trace**. For a named table, use one
+voltage column such as `v`, `vm`, `voltage`, or `voltage_mv`. Use
+`time_ms` or `time` for explicit timestamps, which must be strictly
+increasing. The original timestamps are used even when their spacing is
+irregular. A headerless two-column trace is interpreted as time in milliseconds
+followed by voltage. A single voltage column, or a table with a sample index
+in place of a clock, starts at zero with the editor's current timestep.
+
+The importer refuses ambiguous voltage columns, invalid samples and repeated
+or decreasing timestamps. Older Studio CSVs can be imported when their
+timestamps are strictly increasing. If rounding collapsed times or values in
+an older file, use the original JSON or re-export the original experiment to
+recover the full precision.
 
 ## Replay a run
 

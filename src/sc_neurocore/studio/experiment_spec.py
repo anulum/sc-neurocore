@@ -56,6 +56,7 @@ from sc_neurocore.studio.model_run_contract import (
     STUDIO_DEFAULT_DT_MS,
     SUPPORTED_PROTOCOLS,
     ModelRunInputs,
+    DriveTrace,
     resolve_drive_trace,
     resolve_model_run_inputs,
 )
@@ -400,6 +401,60 @@ def _model_randomness(
     }, None
 
 
+def _model_execution(
+    request: Mapping[str, Any], max_steps: int
+) -> tuple[ModelRunInputs, dict[str, Any], dict[str, Any], int]:
+    """Resolve constructor inputs and the randomness shared by model runs and analysis."""
+    name = request["name"]
+    params = dict(request.get("params") or {})
+    seed = request.get("seed")
+    trial: Trial = request.get("trial", "replay")
+    protocol = request.get("protocol", "constant")
+    current = float(request.get("current", 10.0))
+    frequency_hz = float(request.get("frequency_hz", 10.0))
+    duration = float(request.get("duration", 100.0))
+    inputs = resolve_model_run_inputs(name, params, request.get("dt"))
+    randomness, effective_seed = _model_randomness(inputs, seed=seed, trial=trial)
+    run_params = dict(params)
+    if effective_seed is not None:
+        run_params["seed"] = effective_seed
+        inputs = resolve_model_run_inputs(name, run_params, request.get("dt"))
+    run_kwargs = {
+        "name": name,
+        "param_overrides": run_params or None,
+        "dt": request.get("dt"),
+        "duration": duration,
+        "current": current,
+        "protocol": protocol,
+        "frequency_hz": frequency_hz,
+        "use_fast_path": False,
+        "max_steps": max_steps,
+    }
+    n_steps = _steps(duration, inputs.step_ms, max_steps=max_steps)
+    return inputs, randomness, run_kwargs, n_steps
+
+
+def _model_drive(inputs: ModelRunInputs, run_kwargs: dict[str, Any], n_steps: int) -> DriveTrace:
+    """Resolve the sampled drive with the validated step limit."""
+    return resolve_drive_trace(
+        inputs,
+        protocol=run_kwargs["protocol"],
+        current=run_kwargs["current"],
+        duration=run_kwargs["duration"],
+        frequency_hz=run_kwargs["frequency_hz"],
+        max_steps=n_steps,
+    )
+
+
+def run_model_analysis_sample(request: Mapping[str, Any]) -> dict[str, Any]:
+    """Execute a sweep point with the ordinary model and its validated randomness."""
+    from sc_neurocore.studio.model_simulate import simulate_resolved_model
+
+    inputs, _, run_kwargs, n_steps = _model_execution(request, MAX_STEPS)
+    trace = _model_drive(inputs, run_kwargs, n_steps)
+    return simulate_resolved_model(inputs, trace)
+
+
 def resolve_model_experiment(
     request: Mapping[str, Any], *, max_steps: int = MAX_STEPS
 ) -> ExperimentSpec:
@@ -422,29 +477,13 @@ def resolve_model_experiment(
         Seed on a deterministic model, seed given twice, no complete step or
         an oversized run.
     """
-    name = request["name"]
-    params = dict(request.get("params") or {})
-    seed = request.get("seed")
-    trial: Trial = request.get("trial", "replay")
-    protocol = request.get("protocol", "constant")
-    current = float(request.get("current", 10.0))
-    frequency_hz = float(request.get("frequency_hz", 10.0))
-    duration = float(request.get("duration", 100.0))
-    inputs = resolve_model_run_inputs(name, params, request.get("dt"))
-    randomness, effective_seed = _model_randomness(inputs, seed=seed, trial=trial)
-    run_params = dict(params)
-    if effective_seed is not None:
-        run_params["seed"] = effective_seed
-        inputs = resolve_model_run_inputs(name, run_params, request.get("dt"))
-    n_steps = _steps(duration, inputs.step_ms, max_steps=max_steps)
-    trace = resolve_drive_trace(
-        inputs,
-        protocol=protocol,
-        current=current,
-        duration=duration,
-        frequency_hz=frequency_hz,
-        max_steps=n_steps,
-    )
+    inputs, randomness, run_kwargs, n_steps = _model_execution(request, max_steps)
+    name = run_kwargs["name"]
+    duration = run_kwargs["duration"]
+    current = run_kwargs["current"]
+    protocol = run_kwargs["protocol"]
+    frequency_hz = run_kwargs["frequency_hz"]
+    trace = _model_drive(inputs, run_kwargs, n_steps)
     revision, numerical = _model_revision(inputs)
     _source, _stem, declared = declared_state(name)
     body: dict[str, Any] = {
@@ -473,17 +512,6 @@ def resolve_model_experiment(
             ],
         },
         "runtime": _runtime_block(),
-    }
-    run_kwargs = {
-        "name": name,
-        "param_overrides": run_params or None,
-        "dt": request.get("dt"),
-        "duration": duration,
-        "current": current,
-        "protocol": protocol,
-        "frequency_hz": frequency_hz,
-        "use_fast_path": False,
-        "max_steps": max_steps,
     }
     return _finish(
         source="model",
@@ -719,4 +747,5 @@ __all__ = [
     "resolve_model_experiment",
     "resolve_ode_experiment",
     "run_experiment",
+    "run_model_analysis_sample",
 ]

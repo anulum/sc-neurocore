@@ -17,12 +17,14 @@ import subprocess
 import sys
 import threading
 import time
+from collections.abc import Callable
 from typing import Any
 
 import pytest
 from fastapi import HTTPException, WebSocketDisconnect
 from starlette.testclient import TestClient
 
+from sc_neurocore.studio.analysis import HeatmapProgress, heatmap_2d
 from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.model_run_contract import ModelInputError, ModelSimulationFailure
 from sc_neurocore.studio.platform import StudioRuntimeSettings
@@ -55,6 +57,15 @@ def _sample_trace(rate_hz: float = 0.0) -> dict[str, Any]:
         "dt": 0.1,
         "n_steps": 2,
     }
+
+
+def _worker_heatmap(
+    simulate: Callable[..., dict[str, Any]], progress: HeatmapProgress
+) -> dict[str, Any]:
+    """Exercise the real sweep while injecting simulator and transport faults."""
+    return heatmap_2d(
+        simulate, {"params": {}}, "a", 1.0, 2.0, 2, "b", 1.0, 2.0, 2, progress=progress
+    )
 
 
 @pytest.mark.parametrize(
@@ -299,10 +310,8 @@ def test_workers_sanitise_internal_exceptions() -> None:
     assert secret not in msgs_char[-1]["msg"]
     assert msgs_char[-1]["msg"] == "Progress operation failed"
 
-    # Non-mapping base_config triggers the outer except Exception handler in _heatmap_with_progress
     q_hm: queue.Queue[dict[str, Any]] = queue.Queue()
-    bad_config: Any = "not-a-dict"
-    _heatmap_with_progress(failing_sim, bad_config, "a", [1.0], "b", [1.0], q_hm)
+    _heatmap_with_progress(lambda progress: _worker_heatmap(failing_sim, progress), q_hm)
     msgs_hm = []
     while not q_hm.empty():
         msgs_hm.append(q_hm.get_nowait())
@@ -358,7 +367,7 @@ def test_workers_cover_cancellation_backpressure_and_edge_branches() -> None:
 
     _characterize_with_progress(counting_sim, {"current": 10.0}, full_q, cancel_event=cancel)
     _heatmap_with_progress(
-        counting_sim, {"params": {}}, "a", [0.5, 1.0], "b", [0.5, 1.0], full_q, cancel_event=cancel
+        lambda progress: _worker_heatmap(counting_sim, progress), full_q, cancel_event=cancel
     )
     _scan_with_progress(full_q, cancel_event=cancel)
     assert calls == 0
@@ -398,7 +407,7 @@ def test_workers_cover_cancellation_backpressure_and_edge_branches() -> None:
     )
     assert q_fi_full.qsize() == 1
 
-    # _characterize_with_progress: FI step error, positive threshold_current, zero-param skip, sensitivity ValueError
+    # An unexpected failure during the sweep must terminate without a scientific result.
     step_counter = 0
 
     def mixed_char_sim(**kw: Any) -> dict[str, Any]:
@@ -406,10 +415,6 @@ def test_workers_cover_cancellation_backpressure_and_edge_branches() -> None:
         step_counter += 1
         if step_counter == 2:
             raise RuntimeError("transient FI step fault")
-        if step_counter == 3:
-            return _sample_trace(rate_hz=25.0)
-        if "params" in kw and kw["params"].get("bad_p", 1.0) != 1.0:
-            raise ValueError("perturbation out of domain")
         return _sample_trace(rate_hz=0.0)
 
     q_mixed: queue.Queue[dict[str, Any]] = queue.Queue()
@@ -421,8 +426,8 @@ def test_workers_cover_cancellation_backpressure_and_edge_branches() -> None:
     mixed_msgs = []
     while not q_mixed.empty():
         mixed_msgs.append(q_mixed.get_nowait())
-    assert mixed_msgs[-1]["type"] == "complete"
-    assert mixed_msgs[-1]["result"]["threshold_current"] is not None
+    assert mixed_msgs[-1] == {"type": "error", "msg": "Progress operation failed"}
+    assert step_counter == 2
 
     # _characterize_with_progress: cancel right before sensitivity loop (1 base + 12 FI = 13 calls)
     sens_cancel = threading.Event()
@@ -461,22 +466,12 @@ def test_workers_cover_cancellation_backpressure_and_edge_branches() -> None:
         return _sample_trace(rate_hz=5.0)
 
     _heatmap_with_progress(
-        cancel_on_first_cell,
-        {"params": {}},
-        "a",
-        [1.0, 2.0],
-        "b",
-        [1.0],
+        lambda progress: _worker_heatmap(cancel_on_first_cell, progress),
         queue.Queue(),
         cancel_event=hm_cancel,
     )
     _heatmap_with_progress(
-        lambda **kw: _sample_trace(),
-        {"params": {}},
-        "a",
-        [1.0],
-        "b",
-        [1.0],
+        lambda progress: _worker_heatmap(counting_sim, progress),
         full_q,
         put_timeout=0.005,
         max_wait=0.01,
@@ -641,7 +636,7 @@ def test_ws_enforces_concurrency_cap_and_releases_slot_on_disconnect() -> None:
         single_slot.release()
 
     with client.websocket_connect("/ws/progress") as ws:
-        ws.send_json({"op": "characterize", "config": {"name": "LIFNeuron", "duration": 100.0}})
+        ws.send_json({"op": "characterize", "config": {"name": "AdExNeuron", "duration": 100.0}})
         first = ws.receive_json()
         assert first["type"] in ("progress", "complete")
 
@@ -670,36 +665,42 @@ def test_ws_closes_idle_connection_after_receive_timeout() -> None:
 
 
 def test_ws_valid_heatmap_and_model_name_alias_succeed() -> None:
-    """Bounded heatmap sweeps and non-default model_name aliases succeed end-to-end."""
+    """The model_name alias selects a real model with a measured nonsquare grid."""
     _, client = _make_app_and_client()
     with client.websocket_connect("/ws/progress") as ws:
         ws.send_json(
             {
                 "op": "heatmap",
                 "config": {
-                    "model_name": "IzhikevichNeuron",
+                    "model_name": "Izhikevich2007Neuron",
                     "param_x": "a",
                     "x_min": 0.01,
-                    "x_max": 0.03,
-                    "x_steps": 2,
+                    "x_max": 0.08,
+                    "x_steps": 3,
                     "param_y": "b",
-                    "y_min": 0.15,
-                    "y_max": 0.25,
-                    "y_steps": 2,
-                    "duration": 20.0,
-                    "current": 10.0,
+                    "y_min": -8.0,
+                    "y_max": 4.0,
+                    "y_steps": 4,
+                    "duration": 80.0,
+                    "current": 500.0,
+                    "dt": 0.1,
                 },
             }
         )
-        msgs = []
-        for _ in range(50):
-            m = ws.receive_json()
-            msgs.append(m)
-            if m["type"] in ("complete", "error"):
+        frames = []
+        for _ in range(13):
+            frame = ws.receive_json()
+            frames.append(frame)
+            if frame["type"] in ("complete", "error"):
                 break
-    assert msgs[-1]["type"] == "complete"
-    assert len(msgs[-1]["result"]["rates"]) == 2
-    assert len(msgs[-1]["result"]["rates"][0]) == 2
+    assert frames[-1]["type"] == "complete", frames[-1]
+    assert frames[-1]["result"]["rates"] == [
+        [75.0, 125.0, 137.5],
+        [75.0, 112.5, 125.0],
+        [75.0, 87.5, 100.0],
+        [62.5, 75.0, 87.5],
+    ]
+    assert [frame["pct"] for frame in frames[:-1]] == [i * 100 // 12 for i in range(12)]
 
 
 def test_ws_characterize_sensitivity_cancel_and_backpressure_branches() -> None:

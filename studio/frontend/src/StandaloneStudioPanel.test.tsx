@@ -12,10 +12,12 @@ import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import SnnStudioPanel from "./SnnStudioPanel";
 import "./StandaloneStudioPanel";
+import { useStudioStore } from "./stores/studio";
 
 it("top-level entry retains the real workspace and API failures do not turn it into a hosted view", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("parent", window);
+  const initial = useStudioStore.getState();
   const requests: string[] = [];
   let restored = false;
   vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (input) => {
@@ -57,6 +59,10 @@ it("top-level entry retains the real workspace and API failures do not turn it i
     expect(host.querySelector('[aria-label="Load experiment Restored experiment"]')).not.toBeNull();
     expect(requests.filter((url) => url === "/api/models").length).toBeGreaterThan(2);
     expect(requests.filter((url) => url === "/api/presets").length).toBeGreaterThan(2);
+    await act(async () => { useStudioStore.setState({ activeTab: "freq", freqResult: null }); });
+    const exportGroup = host.querySelector('[aria-label="Import and export"]');
+    expect(exportGroup?.querySelector('[title="Download the frequency response as JSON"]')).not.toBeNull();
+    expect(exportGroup?.querySelector('[title="Download the frequency response as JSON or CSV"]')).toHaveProperty("disabled", true);
     expect(post.mock.calls.some((call) => {
       const data: unknown = call[0];
       return typeof data === "object" && data !== null
@@ -64,6 +70,7 @@ it("top-level entry retains the real workspace and API failures do not turn it i
     })).toBe(false);
   } finally {
     await act(async () => { root.unmount(); });
+    useStudioStore.setState(initial, true);
     document.body.replaceChildren();
     vi.restoreAllMocks(); vi.unstubAllGlobals();
   }

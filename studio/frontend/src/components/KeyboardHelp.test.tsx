@@ -37,8 +37,10 @@ afterEach(async () => {
  * @param target - Where focus is.
  * @returns Whether the key's default action was prevented.
  */
-async function press(key: string, target: Element = document.body): Promise<boolean> {
-  const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+async function press(
+  key: string, target: Element = document.activeElement ?? document.body, options: KeyboardEventInit = {},
+): Promise<boolean> {
+  const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...options });
   await act(async () => { target.dispatchEvent(event); await Promise.resolve(); });
   return event.defaultPrevented;
 }
@@ -59,8 +61,8 @@ function control(markup: string): Element {
 }
 
 /** The help dialog, or null while it is closed. */
-function help(): HTMLElement | null {
-  return document.querySelector<HTMLElement>('[role="dialog"][aria-labelledby="keyboard-help-title"]');
+function help(): HTMLDialogElement | null {
+  return document.querySelector<HTMLDialogElement>('dialog[open][aria-labelledby="keyboard-help-title"]');
 }
 
 describe("KeyboardHelp", () => {
@@ -79,8 +81,7 @@ describe("KeyboardHelp", () => {
 
   it("still opens with focus on a button or a link, which type no text", async () => {
     expect(await press("?", control("<button data-focus>Run</button>"))).toBe(true);
-    expect(help()).not.toBeNull();
-    await press("Escape");
+    expect(await press("?")).toBe(true);
     expect(await press("?", control('<a data-focus href="/docs">Manual</a>'))).toBe(true);
     expect(help()).not.toBeNull();
   });
@@ -108,15 +109,55 @@ describe("KeyboardHelp", () => {
     expect(help()).not.toBeNull();
   });
 
-  it("closes on Escape wherever focus is, inside the help or in a text control", async () => {
+  it("contains forward and reverse tabbing on its named close control", async () => {
     await press("?");
-    const panel = help();
-    if (panel === null) throw new Error("the help did not open");
-    await press("Escape", panel);
+    const close = help()?.querySelector<HTMLButtonElement>("button");
+    if (close === undefined || close === null) throw new Error("the close control is missing");
+    expect(close.textContent.trim()).toBe("Close keyboard shortcuts");
+    expect(document.activeElement).toBe(close);
+    expect(await press("Tab", close)).toBe(true);
+    expect(await press("Tab", close, { shiftKey: true })).toBe(true);
+    expect(document.activeElement).toBe(close);
+    close.blur();
+    expect(await press("Tab", document.body)).toBe(true);
+    expect(document.activeElement).toBe(close);
+    await act(async () => { close.click(); });
     expect(help()).toBeNull();
-    await press("?");
-    expect(await press("Escape", control('<div role="textbox" tabindex="0" data-focus></div>'))).toBe(false);
+  });
+
+  it.each(["Import trace", "Welcome to Studio", "Hardware catalogue"])(
+    "keeps help closed for both buttons of an open %s dialogue",
+    async (label) => {
+      const modal = document.createElement("dialog");
+      modal.setAttribute("aria-label", label);
+      modal.innerHTML = "<button>Cancel</button><button>OK</button>";
+      document.body.append(modal);
+      modal.showModal();
+      for (const button of modal.querySelectorAll("button")) {
+        button.focus();
+        expect(await press("?")).toBe(false);
+        expect(await press("/")).toBe(false);
+        expect(help()).toBeNull();
+      }
+      modal.close();
+      expect(await press("?", document.body)).toBe(true);
+      modal.showModal();
+      modal.querySelector("button")?.focus();
+      expect(await press("Tab")).toBe(false);
+      expect(help()).not.toBeNull();
+    },
+  );
+
+  it("opens only once for a held shortcut, and respects keys consumed by a host", async () => {
+    const blocked = control("<button data-focus>Host control</button>");
+    blocked.addEventListener("keydown", (event) => { event.preventDefault(); });
+    expect(await press("?", blocked)).toBe(true);
     expect(help()).toBeNull();
+    expect(await press("?", document.body, { repeat: true })).toBe(false);
+    expect(help()).toBeNull();
+    expect(await press("?", document.body)).toBe(true);
+    expect(await press("?", document.activeElement ?? document.body, { repeat: true })).toBe(true);
+    expect(help()).not.toBeNull();
   });
 
   it("is a labelled modal dialog that lists every shortcut", async () => {
@@ -130,11 +171,9 @@ describe("KeyboardHelp", () => {
 
   it("closes when the backdrop is clicked, and not when the panel is", async () => {
     await press("?");
-    await act(async () => { help()?.click(); await Promise.resolve(); });
+    await act(async () => { help()?.querySelector<HTMLElement>("h2")?.click(); });
     expect(help()).not.toBeNull();
-    const backdrop = help()?.parentElement;
-    if (!(backdrop instanceof HTMLElement)) throw new Error("the help has no backdrop");
-    await act(async () => { backdrop.click(); await Promise.resolve(); });
+    await act(async () => { help()?.click(); });
     expect(help()).toBeNull();
   });
 

@@ -18,9 +18,11 @@
   },
   "variant_a_only": {
     "compute": 271,
-    "application": 0,
-    "unclear": 67,
-    "application_modules": []
+    "application": 1,
+    "unclear": 66,
+    "application_modules": [
+      "src/sc_neurocore/studio/progress.py"
+    ]
   },
   "originals": [
     {
@@ -9741,9 +9743,10 @@
         "app": [],
         "numeric": [
           "numpy calls",
+          "pure numeric calls with multiplicative operators",
           "multiplicative operators"
         ],
-        "operators": 31,
+        "operators": 13,
         "basis": "a"
       },
       "stubs": [
@@ -9751,7 +9754,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/analysis.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "87/247",
+          "verbatim_line_share": "79/247",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -9776,9 +9779,10 @@
       "markers": {
         "app": [],
         "numeric": [
-          "numpy calls"
+          "numpy calls",
+          "pure numeric calls with multiplicative operators"
         ],
-        "operators": 2,
+        "operators": 7,
         "basis": "a"
       },
       "stubs": [
@@ -9786,7 +9790,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/characterize.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "40/55",
+          "verbatim_line_share": "10/55",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -9840,19 +9844,17 @@
           "fastapi"
         ],
         "numeric": [
-          "numpy calls",
-          "pure numeric calls with multiplicative operators",
-          "multiplicative operators"
+          "pure numeric calls with multiplicative operators"
         ],
-        "operators": 14,
-        "basis": "a"
+        "operators": 5,
+        "basis": "b"
       },
       "stubs": [
         {
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/progress.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "118/180",
+          "verbatim_line_share": "58/180",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"

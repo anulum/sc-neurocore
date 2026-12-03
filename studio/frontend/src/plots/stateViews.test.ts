@@ -81,7 +81,9 @@ describe("drawCharacterizeView", () => {
     const recording = mockPlotContext();
 
     drawCharacterizeView(recording.ctx, FRAME, {
-      fi_curve: { currents: [0, 1, 2], rates: [0, 5, 12] },
+      fi_curve: { currents: [0, 1, 2], rates: [0, null, 12],
+        statuses: ["measured", "refused", "measured"], reasons: [null, "Drive refused", null] },
+      threshold: { status: "partial", lower: 0, upper: 2, grid_step: 1 },
       max_rate: 12,
       pattern: { description: "regular firing", pattern: "tonic" },
       spike_count: 9,
@@ -92,7 +94,10 @@ describe("drawCharacterizeView", () => {
     } as unknown as CharacterizeResponse);
 
     const labels = recording.texts.map((t) => t.text);
-    expect(labels).toContain("f-I curve");
+    expect(labels).toContain("f-I curve, rate (Hz) · 2 of 3 currents measured, 1 refused");
+    expect(labels).toContain("Sampled onset: Partial, (0, 2] model units");
+    expect(recording.rects.filter(({ width, height }) => width === 4 && height === 4)).toHaveLength(2);
+    expect(recording.rects.filter(({ width, height }) => width === 2 && height === 5)).toHaveLength(1);
     // The panel writes the pattern's sentence, not its slug: the reader is
     // being told what the model does, not which enum it matched.
     expect(labels).toContain("Pattern: regular firing");
@@ -100,11 +105,23 @@ describe("drawCharacterizeView", () => {
     expect(drewNonFinite(recording)).toBe(false);
   });
 
-  it("draws finite geometry when no current elicited a spike", () => {
+  it("keeps numerical failures and legacy marks away from the measured rate axis", () => {
     const recording = mockPlotContext();
 
     drawCharacterizeView(recording.ctx, FRAME, {
-      fi_curve: { currents: [], rates: [] },
+      fi_curve: { currents: [0, 1], rates: [null, null],
+        statuses: ["failed", "failed"], reasons: ["Unstable", "Unstable"] },
+      max_rate: null,
+      pattern: { description: "no spikes", pattern: "silent" },
+      spike_count: 0,
+      state_ranges: {},
+      stats: { rate_hz: 0, isi_mean_ms: 5, isi_cv: 0.1 },
+      threshold_current: null,
+      sensitivity: [{ param: "a", status: "failed", rate_change: null }],
+      top_sensitivities: [],
+    } as unknown as CharacterizeResponse);
+    drawCharacterizeView(recording.ctx, FRAME, {
+      fi_curve: { currents: [0], rates: [0] },
       max_rate: 0,
       pattern: { description: "no spikes", pattern: "silent" },
       spike_count: 0,
@@ -114,6 +131,10 @@ describe("drawCharacterizeView", () => {
       top_sensitivities: [],
     } as unknown as CharacterizeResponse);
 
+    expect(recording.rects.filter(({ width, height }) => width === 4 && height === 4)).toHaveLength(0);
+    expect(recording.rects.filter(({ width, height }) => width === 2 && height === 7)).toHaveLength(2);
+    expect(recording.rects.filter(({ width, height }) => width === 6 && height === 2)).toHaveLength(3);
+    expect(recording.texts.map(({ text }) => text)).toContain("a: failed");
     expect(drewNonFinite(recording)).toBe(false);
   });
 });

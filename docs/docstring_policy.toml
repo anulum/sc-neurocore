@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5405
+expected_file_count = 5416
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -21647,3 +21647,47 @@ rationale = "Describe the Amari field's batch execution lanes (Python, Rust and 
 [[file]]
 path = "src/sc_neurocore/solvers/exact_lif_profile.py"
 rationale = "Describe the versioned, digest-bound exact-current LIF profile, session and receipts."
+
+[[file]]
+path = "src/sc_neurocore/studio/frequency_response.py"
+rationale = "Describe the frequency response to a signed current measured on the simulator's actual clock."
+
+[[file]]
+path = "src/sc_neurocore/studio/nir_dependency.py"
+rationale = "Describe the NIR prerequisite shared by Studio startup, routes and workers."
+
+[[file]]
+path = "src/sc_neurocore/studio/notebook_document.py"
+rationale = "Describe the deterministic Jupyter 4.5 documents built for Studio exports."
+
+[[file]]
+path = "src/sc_neurocore/studio/trace_import.py"
+rationale = "Describe how an imported voltage trace keeps its measured samples and explicit timestamps."
+
+[[file]]
+path = "studio/frontend/e2e/installed_nir_profiles.py"
+rationale = "Describe the installed-CLI qualification of complete and incomplete Studio NIR profiles."
+
+[[file]]
+path = "src/sc_neurocore/studio/analysis.py"
+rationale = "Describe the parameter sweeps and response curves computed over Studio simulation runs."
+
+[[file]]
+path = "src/sc_neurocore/studio/api/analysis_guards.py"
+rationale = "Describe how synchronous Studio analysis costs are projected and enforced."
+
+[[file]]
+path = "src/sc_neurocore/studio/characterize.py"
+rationale = "Describe one-click characterisation: a baseline, a sampled firing-rate curve and local perturbations."
+
+[[file]]
+path = "tests/test_studio_notebook_document.py"
+rationale = "Generated Studio notebooks keep every cell, including cells with identical source text."
+
+[[file]]
+path = "tests/test_studio_platform.py"
+rationale = "Studio capability registry contracts: registration, health, the default inventory and its routes."
+
+[[file]]
+path = "tests/test_studio_trace_import.py"
+rationale = "Trace import through the production Studio HTTP route keeps exact times and voltages."

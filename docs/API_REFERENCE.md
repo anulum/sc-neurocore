@@ -49624,6 +49624,14 @@ unpickling one would trade that guarantee for convenience.
 
 ## Module `studio.analysis`
 
+### Class `HeatmapRefused`
+Report an invalid grid or incomplete firing-rate map with bounded detail.
+
+- **__init__**(message, \*\*detail)
+  - Keep the authored message and only controlled structured fields.
+- **to_public_detail**()
+  - Return a transport-independent explanation without raw exception text.
+
 ### Function `fi_curve_sweep(simulate_fn, i_min, i_max, i_steps)`
 Sweep a constant current and report the firing rate at each level.
 
@@ -49702,12 +49710,12 @@ dict
     ``reason`` when undefined, ``rate_minus`` / ``rate_plus`` when
     computed.
 
-### Function `heatmap_2d(simulate_fn, base_config, param_x, x_min, x_max, x_steps, param_y, y_min, y_max, y_steps)`
-Sweep two parameters and compute the firing-rate map.
+### Function `heatmap_2d(simulate_fn, base_config, param_x, x_min, x_max, x_steps, param_y, y_min, y_max, y_steps, *, progress)`
+Measure rates indexed by y row and x column under the selected drive.
 
-The sweep fails closed: when any grid point fails the whole request is
-rejected with every failure listed, so a partial map is never returned
-with silent zeros.
+Progress receives the number of completed points and the grid size before
+each simulation. A caller can cancel by raising from that callback. A grid
+with any refused or failed observation is rejected without a rate matrix.
 
 ### Function `spike_triggered_average(time, voltage, spikes, dt, window_ms)`
 Average of the trace in a symmetric window around every complete spike.
@@ -49715,22 +49723,6 @@ Average of the trace in a symmetric window around every complete spike.
 Spikes whose window would leave the trace are excluded and counted
 against ``n_spikes``; the window half-width is ``window_ms / 2`` rounded
 down to whole steps (at least one step).
-
-### Function `frequency_response(simulate_fn, base_config, freq_min, freq_max, n_freqs, bias, depth)`
-Measure how the firing rate follows a sinusoidally modulated current.
-
-The drive is ``I(t) = bias · (1 + depth · sin(2π f t))``: the current
-stays about the operating point ``bias`` and, for ``depth < 1``, never
-changes sign. A mean-zero sine, which this analysis used before, drove
-the Studio's default model outside its safety bounds, and reported the
-mean rate alone.
-
-At each frequency the result gives the mean rate, the amplitude of the
-rate's first harmonic, the gain (that amplitude per unit of modulating
-current, ``modulation / (depth · |bias|)``), the phase by which the
-response lags the drive, and the vector strength. A frequency whose
-period is longer than the run is reported as not measured rather than
-estimated from a fraction of a cycle.
 
 ---
 
@@ -49875,6 +49867,13 @@ AnalysisSource
 
 ### Function `build_adaptive_precision_router(context)`
 Build the adaptive-precision router over shared Studio runtime state.
+
+---
+
+## Module `studio.api.analysis_guards`
+
+### Function `run_heatmap_analysis(request, progress)`
+Compute and bind the same scientific result for direct, streamed and job callers.
 
 ---
 
@@ -50889,7 +50888,9 @@ Request body for frequency-response analysis.
 
 The drive is ``bias · (1 + depth · sin(2π f t))``. ``amplitude`` named the
 mean-zero sine this analysis used before; a request that still sends it
-is refused with that reason rather than read under the new definition.
+is refused as obsolete. Phase is relative to the signed drive's maximum.
+The effective simulation step must give strictly more than two samples
+per drive period for a sweep point to be measured.
 
 
 ### Class `HeatmapRequest`
@@ -51887,18 +51888,21 @@ dict
 
 ## Module `studio.characterize`
 
-### Function `characterize_model(simulate_fn, base_config)`
-Run a full characterisation suite on a neuron model.
+### Class `RateObservation`
+A measured rate or the authored domain or numerical refusal.
 
-Returns a dict with:
-- trace: simulation result at default current
-- pattern: firing pattern classification
-- fi_curve: firing rate vs current (20 points)
-- threshold_current: estimated rheobase (lowest current that produces spikes)
-- max_rate: maximum firing rate in the f-I sweep
-- isi_stats: ISI statistics at default current
-- sensitivity: top 5 most sensitive parameters
-- state_var_ranges: min/max of each state variable
+- **at**(value)
+  - Attach the actual input value to a perturbation observation.
+
+### Function `characterize_model(simulate, base_config, *, integer_params, progress, simulate_baseline)`
+Characterise a simulation on one baseline protocol and sampled domain.
+
+Use nullable rates for uncomputed points and a measured onset interval
+instead of an exact rheobase. A callback may observe work or cancel it
+between individual simulations. Unexpected simulator failures propagate.
+
+### Function `characterize_catalogue(request, *, progress)`
+Give both Studio transports the same model run and evidence contract.
 
 ---
 
@@ -53419,6 +53423,9 @@ stochastic trial.
 - **to_public_dict**()
   - Return the path-free experiment specification.
 
+### Function `run_model_analysis_sample(request)`
+Execute a sweep point with the ordinary model and its validated randomness.
+
 ### Function `resolve_model_experiment(request, *, max_steps)`
 Resolve a catalogue-model request into its effective experiment.
 
@@ -53488,6 +53495,52 @@ dict
     Every pattern except ``silent`` also carries ``rate_hz``; every pattern
     with at least three spikes carries ``isi_cv``; a burst additionally
     carries ``burst_isi_ms`` and ``inter_burst_ms``.
+
+---
+
+## Module `studio.frequency_response`
+
+### Function `frequency_response(simulate_fn, base_config, freq_min, freq_max, n_freqs, bias, depth, *, effective_step_ms)`
+Measure how firing rate follows a sinusoidal modulation of a signed bias.
+
+The drive is ``bias · (1 + depth · sin(2π f t))``. Gain is the amplitude of
+the rate's first harmonic divided by the absolute modulating amplitude.
+Phase lags the signed drive's maximum and is omitted below a vector
+strength of 0.01. Report the half-step phase quantization bound where
+phase is measured. A sweep point needs a whole cycle and strictly more
+than two samples per period on the simulator's effective clock. When
+its resolved step is known before simulation, omit aliasing points
+before constructing the drive. Recheck measured points on the clock
+returned by the simulator.
+
+Parameters
+----------
+simulate_fn : callable
+    Runs the supplied sine drive and returns spike indices, the observed
+    step duration in milliseconds, and number of steps.
+base_config : dict
+    Common simulation inputs. The sweep sets the current modulation,
+    bias, protocol and frequency for each run.
+freq_min, freq_max : float
+    Positive frequency bounds in Hz, including a fixed-frequency sweep.
+n_freqs : int
+    Number of logarithmically spaced observations.
+bias, depth : float
+    Nonzero current operating point and fractional modulation depth in
+    the open interval from zero to one.
+effective_step_ms : float or None
+    Optional clock resolved from the request before entering the simulator.
+
+Returns
+-------
+dict
+    Sweep columns, the stated phase reference, and the metric contract.
+
+Raises
+------
+ValueError
+    The drive, frequency range, or effective sampling clock is invalid,
+    or the gain at the supplied modulation amplitude is not representable.
 
 ---
 
@@ -54496,6 +54549,9 @@ Raised when the Studio Rust batch-simulation path is unavailable.
 Raised when the Studio Rust batch-simulation path fails at runtime.
 
 
+### Function `simulate_resolved_model(inputs, trace)`
+Run the Python reference model step by step under the resolved contract.
+
 ### Function `simulate_model(name, param_overrides, dt, duration, current, protocol, frequency_hz, use_fast_path, max_steps, bias)`
 Simulate a named catalogue model under a fail-closed input contract.
 
@@ -55113,6 +55169,72 @@ Compile a standard ``.nir`` (HDF5) document supplied as raw bytes.
 Options are forwarded to :func:`compile_nir_graph`. The result also
 records ``nir_version``, the NIR version the document stores (``None``
 when it stores none).
+
+---
+
+## Module `studio.nir_dependency`
+
+### Class `NIRDependencyUnavailable`
+The Python NIR runtime could not be imported in this installation.
+
+- **__init__**()
+  - Report the remedy for an incomplete Studio installation.
+- **to_public_detail**()
+  - Return the stable refusal without import, runtime or filesystem details.
+
+### Function `require_studio_nir()`
+Import the NIR package that every supported Studio installation includes.
+
+Raises
+------
+NIRDependencyUnavailable
+    The NIR package or an import dependency is missing or unusable.
+
+---
+
+## Module `studio.notebook_document`
+
+### Function `markdown_cell(text)`
+Build a Markdown cell from its source text.
+
+Parameters
+----------
+text:
+    Source text as stored in the notebook.
+
+Returns
+-------
+dict
+    An unrendered Markdown notebook cell.
+
+### Function `code_cell(text)`
+Build an unexecuted Python cell from its source text.
+
+Parameters
+----------
+text:
+    Source text as stored in the notebook.
+
+Returns
+-------
+dict
+    An unexecuted code cell with an empty output list.
+
+### Function `python_notebook(cells, studio_metadata)`
+Assemble an nbformat 4.5 document with unique, deterministic cell IDs.
+
+Parameters
+----------
+cells:
+    Ordered cells of the generated document. The same order yields the
+    same IDs, including when cells contain identical text.
+studio_metadata:
+    Provenance carried in the notebook's SC-NeuroCore namespace.
+
+Returns
+-------
+dict
+    A Python notebook ready for JSON serialisation.
 
 ---
 
@@ -62467,7 +62589,7 @@ Return the route-facing catalogue of preset action identifiers.
 ## Module `studio.progress`
 
 ### Class `WsCharacterizeConfig`
-Fail-closed configuration for a streamed characterisation request.
+Use the HTTP simulation fields and preserve streamed-request defaults.
 
 
 ### Class `WsHeatmapConfig`
@@ -64035,6 +64157,33 @@ Return all curated Studio equation templates.
 
 ### Function `get_template(name)`
 Return one curated Studio equation template by name.
+
+---
+
+## Module `studio.trace_import`
+
+### Class `TraceImportError`
+An imported voltage trace cannot be interpreted without changing its meaning.
+
+
+### Function `import_voltage_trace(data)`
+Preserve an imported trace and derive its comparison statistics.
+
+Parameters
+----------
+data:
+    Voltage samples, optional millisecond timestamps, and the fallback
+    millisecond spacing for a trace without timestamps.
+
+Returns
+-------
+dict
+    Time, voltage, threshold crossings and descriptive statistics.
+
+Raises
+------
+TraceImportError
+    If the trace is empty, non-finite, mismatched, or unsorted.
 
 ---
 

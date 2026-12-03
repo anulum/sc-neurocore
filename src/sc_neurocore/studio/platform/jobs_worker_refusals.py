@@ -23,7 +23,11 @@ from sc_neurocore.studio.platform.jobs_failures import (
 )
 
 WORKER_FAILURE_SCHEMA = "studio.worker.failure.v1"
+HEATMAP_INCOMPLETE_MESSAGE = (
+    "The heatmap could not measure every requested point. Check both sweep parameters and ranges."
+)
 _MESSAGES = {
+    "heatmap_incomplete": HEATMAP_INCOMPLETE_MESSAGE,
     "graph_json_size": "Graph job JSON exceeds its byte limit.",
     "graph_json": "Graph job requires finite UTF-8 JSON.",
     "graph_portability": "Graph job request cannot be sealed portably.",

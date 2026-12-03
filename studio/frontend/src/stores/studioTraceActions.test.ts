@@ -9,7 +9,7 @@
 
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import { useStudioStore } from "./studio";
-import type { SimulateResponse } from "../api/types";
+import type { CharacterizeResponse, SimulateResponse } from "../api/types";
 
 const initial = useStudioStore.getState();
 const values = Array.from({ length: 30 }, (_, index) => index);
@@ -77,4 +77,77 @@ it("retains the existing empty-result and insufficient-spike no-op actions", () 
   expect(useStudioStore.getState().staResult).toBeNull();
   expect(useStudioStore.getState().activeTab).toBe("trace");
   expect(useStudioStore.getState().error).toBeNull();
+});
+
+it("exports frequency data with its phase reference and sampling information", async () => {
+  const urls = vi.spyOn(URL, "createObjectURL");
+  useStudioStore.setState({
+    activeTab: "freq",
+    result: trace,
+    freqResult: {
+      analysis_metadata: {
+        schema_version: "studio.analysis-result.v1", status: "completed",
+        source: "ode", analysis_type: "frequency_response", evidence_classification: "analysis",
+        input_sha256: "a".repeat(64), result_sha256: "b".repeat(64), output_keys: [],
+        contract: "frequency-response", domain: "partial",
+      },
+      frequencies_hz: [20, 500], cycles: [4, 0], bias: -4, depth: 0.5, amplitude: 2,
+      phase_reference: "signed-drive-maximum", phase_lag_deg: [-172, null],
+      phase_quantization_deg: [3.6, null], minimum_phase_vector_strength: 0.01,
+      samples_per_period: [50, 2], point_status: ["measured", "insufficient_sampling"],
+      gain: [90, null], rates: [220, null], modulation_hz: [180, null], vector_strength: [0.4, null],
+    },
+  });
+  const actions = useStudioStore.getState();
+  actions.exportData();
+  actions.exportCSV();
+  actions.exportSVG();
+  expect(urls).toHaveBeenCalledTimes(2);
+  expect(useStudioStore.getState().error).toContain("frequency response as JSON or CSV");
+  const json = urls.mock.calls[0]?.[0];
+  const csv = urls.mock.calls[1]?.[0];
+  if (!(json instanceof Blob) || !(csv instanceof Blob)) throw new Error("Expected two data files");
+  expect(await json.text()).toContain('"phase_reference": "signed-drive-maximum"');
+  const rows = (await csv.text()).trim().split("\n");
+  expect(rows[2]?.split(",").slice(0, 11)).toEqual([
+    "500", "0", "2", "insufficient_sampling", "", "", "", "", "", "", "signed-drive-maximum",
+  ]);
+  const frequency = useStudioStore.getState().freqResult;
+  if (frequency === null) throw new Error("Expected the frequency result");
+  useStudioStore.setState({ freqResult: { ...frequency, phase_reference: undefined } });
+  actions.exportCSV();
+  const legacy = urls.mock.calls[2]?.[0];
+  if (!(legacy instanceof Blob)) throw new Error("Expected a legacy CSV");
+  expect(await legacy.text()).toContain("positive-sine-peak");
+  useStudioStore.setState({ freqResult: null });
+  actions.exportData();
+  expect(urls).toHaveBeenCalledTimes(3);
+  expect(useStudioStore.getState().error).toContain("Measure a frequency response");
+});
+
+it("exports the completed characterisation and refuses to substitute a previous trace", async () => {
+  const urls = vi.spyOn(URL, "createObjectURL");
+  useStudioStore.setState({ activeTab: "characterize", result: trace });
+  useStudioStore.getState().exportSVG();
+  expect(useStudioStore.getState().error).toContain("No completed characterisation");
+  expect(urls).not.toHaveBeenCalled();
+
+  const charResult: CharacterizeResponse = {
+    pattern: { pattern: "silent", description: "No spikes" },
+    fi_curve: { currents: [0], rates: [0], statuses: ["measured"], reasons: [null] },
+    threshold: { status: "no_firing_observed", lower: null, upper: null, grid_step: 1 },
+    threshold_current: null, max_rate: 0, state_ranges: {}, top_sensitivities: [],
+    spike_count: 0, stats: { rate_hz: 0, isi_mean_ms: null, isi_cv: null, isi_histogram: null },
+  };
+  useStudioStore.setState({ charResult, isSimulating: true });
+  useStudioStore.getState().exportSVG();
+  expect(urls).not.toHaveBeenCalled();
+
+  useStudioStore.setState({ result: null, isSimulating: false });
+  useStudioStore.getState().exportSVG();
+  expect(urls).toHaveBeenCalledTimes(1);
+  const image = urls.mock.calls[0]?.[0];
+  if (!(image instanceof Blob)) throw new Error("Characterisation export must create an SVG Blob");
+  expect(image.type).toBe("image/svg+xml;charset=utf-8");
+  expect(await image.text()).toContain('data-sample-status="measured"');
 });

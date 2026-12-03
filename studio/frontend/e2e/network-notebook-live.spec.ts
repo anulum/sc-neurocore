@@ -44,10 +44,15 @@ test("the Notebook button downloads a tutorial sealed to the canvas run", async 
   expect(file.suggestedFilename()).toBe("network-tutorial.ipynb");
   const notebook = JSON.parse(readFileSync(await file.path(), "utf8")) as {
     nbformat: number;
+    nbformat_minor: number;
     metadata: { sc_neurocore: { kind: string; graph_sha256: string; n_spikes: number } };
-    cells: { cell_type: string; source: string }[];
+    cells: { id: string; cell_type: string; source: string }[];
   };
   expect(notebook.nbformat).toBe(4);
+  expect(notebook.nbformat_minor).toBe(5);
+  const ids = notebook.cells.map((cell) => cell.id);
+  expect(new Set(ids).size).toBe(notebook.cells.length);
+  for (const id of ids) expect(id).toMatch(/^[a-zA-Z0-9_-]{1,64}$/);
   const sealed = notebook.metadata.sc_neurocore;
   expect(sealed.kind).toBe("sc-neurocore.network-tutorial.v1");
   expect(sealed.graph_sha256).toBe(run.spec.graph_sha256);

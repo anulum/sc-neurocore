@@ -34,9 +34,14 @@ test("the Notebook button downloads a cited notebook carrying the sealed pack", 
   expect(file.suggestedFilename()).toMatch(/-replay\.ipynb$/);
   const notebook = JSON.parse(readFileSync(await file.path(), "utf8")) as {
     nbformat: number;
-    cells: { cell_type: string; source: string }[];
+    nbformat_minor: number;
+    cells: { id: string; cell_type: string; source: string }[];
   };
   expect(notebook.nbformat).toBe(4);
+  expect(notebook.nbformat_minor).toBe(5);
+  const ids = notebook.cells.map((cell) => cell.id);
+  expect(new Set(ids).size).toBe(notebook.cells.length);
+  for (const id of ids) expect(id).toMatch(/^[a-zA-Z0-9_-]{1,64}$/);
   const [intro, load, replay] = notebook.cells;
   expect(intro?.source).toContain("**Source.**");
   expect(intro?.source).toContain("establishes nothing about hardware");

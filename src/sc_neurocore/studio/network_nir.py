@@ -57,6 +57,7 @@ from sc_neurocore.studio.network_graph_spec import (
     ProjectionSpec,
     resolve_graph,
 )
+from sc_neurocore.studio.nir_dependency import NIRDependencyUnavailable, require_studio_nir
 
 STUDIO_NIR_EXPORT_SCHEMA_VERSION = "sc-neurocore.studio.nir-export.v1"
 STUDIO_METADATA_KEY = "sc_neurocore.studio"
@@ -165,14 +166,11 @@ def nir_file_to_graph(content_base64: object) -> dict[str, Any]:
 
 
 def _nir() -> Any:
-    """Import the NIR reference package, which the ``nir`` extra installs."""
+    """Resolve the Studio NIR runtime, preserving the mapping refusal for callers."""
     try:
-        import nir
-    except ImportError as exc:  # the optional extra is absent
-        raise NIRMappingRefused(
-            "NIR export and import need the nir package: install sc-neurocore[nir]"
-        ) from exc
-    return nir
+        return require_studio_nir()
+    except NIRDependencyUnavailable as exc:
+        raise NIRMappingRefused(str(exc)) from exc
 
 
 def _to_nir_graph(nir: Any, spec: GraphSpec, graph: Mapping[str, Any]) -> tuple[Any, list[str]]:

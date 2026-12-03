@@ -7,6 +7,7 @@
 // SC-NeuroCore — Studio experiment workspace actions
 
 import { fetchTemplates, fetchModels, fetchModelDetail, fetchPresets, fetchPreset } from "../api/client";
+import { restoreModelCompilerChoices, type SavedModelCompilerChoices } from "../modelCompilerPersistence";
 import { studioProjectFailureState } from "../studioProjectState";
 import { compilerConfigurationInvalidatedState, compilerCosimInvalidatedState } from "../compilerStoreState";
 import {
@@ -58,7 +59,7 @@ export interface StudioWorkspaceActionBinding {
    * Show a restored experiment: load the restored model's details without replacing the restored inputs, then run
    * the simulation. The project and saved-session actions call it after they restore a workspace.
    */
-  readonly runRestoredExperiment: () => void;
+  readonly runRestoredExperiment: (saved: SavedModelCompilerChoices) => void;
 }
 
 /**
@@ -81,18 +82,21 @@ export function createStudioWorkspaceActions(
   let modelsLoadVersion = 0;
   let presetsLoadVersion = 0;
 
-  /** Fetch restored model metadata without replacing saved inputs with catalogue defaults. */
-  const runRestoredExperiment = (): void => {
+  /**
+   * Fetch metadata for the restored model and bind its saved compiler options.
+   *
+   * @param saved - The restored workspace's explicit compiler settings.
+   */
+  const runRestoredExperiment = (saved: SavedModelCompilerChoices): void => {
     const version = ++modelSelectionVersion;
     const { sourceMode, selectedModelName } = get();
     if (sourceMode !== "model") {
       void get().runSimulation();
       return;
     }
-    set({ modelDetail: null });
     void fetchModelDetail(selectedModelName).then((detail) => {
       if (version !== modelSelectionVersion) return;
-      set({ modelDetail: detail });
+      set({ modelDetail: detail, ...restoreModelCompilerChoices(saved, detail, sourceMode) });
       void get().runSimulation();
     }).catch((error: unknown) => {
       if (version === modelSelectionVersion) {
@@ -149,11 +153,11 @@ export function createStudioWorkspaceActions(
     get().autoSimulate();
   },
   setModelIntegrator: (modelIntegrator) => { set({
-    modelIntegrator,
+    modelIntegrator, modelCompilerNotice: null,
     ...compilerConfigurationInvalidatedState(),
   }); },
   setModelQFormat: (modelQFormat) => { set({
-    modelQFormat,
+    modelQFormat, modelCompilerNotice: null,
     ...compilerConfigurationInvalidatedState(),
   }); },
   setDt: (dt) => {
@@ -229,7 +233,7 @@ export function createStudioWorkspaceActions(
     const detail = await fetchModelDetail(name);
     // An older request may finish after a newer model has been selected.
     if (version !== modelSelectionVersion) return;
-    set(modelDetailLoadedState(detail));
+    set({ ...modelDetailLoadedState(detail), modelCompilerNotice: null });
     void get().runSimulation();
   },
 

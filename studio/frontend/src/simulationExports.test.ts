@@ -62,9 +62,9 @@ describe("Studio simulation export builders", () => {
   it("builds deterministic CSV output from result traces", () => {
     expect(simulationCsvText(result)).toBe([
       "time,v<bad>&,u,current",
-      "0.0000,-65.000000,0.100000,10.0000",
-      "0.1000,-64.500000,0.200000,10.5000",
-      "0.2000,-64.000000,0.300000,11.0000",
+      "0,-65,0.1,10",
+      "0.1,-64.5,0.2,10.5",
+      "0.2,-64,0.3,11",
     ].join("\n"));
   });
 
@@ -105,10 +105,20 @@ describe("Studio simulation export builders", () => {
 
     expect(simulationCsvText(custody)).toBe([
       "time,v,current",
-      "0.1000,-65.000000,10.0000",
-      "0.2000,-64.500000,10.5000",
-      "0.3000,-64.000000,11.0000",
+      "0.1,-65,10",
+      "0.2,-64.5,10.5",
+      "0.30000000000000004,-64,11",
     ].join("\n"));
+  });
+
+  it("distinguishes clock and drive from authored state names in CSV", () => {
+    const values = [-Number.MIN_VALUE, -1.2e-16, Number.MAX_VALUE];
+    const csv = simulationCsvText({
+      ...result, states: { time: values, current: values, v: values, 'label, "quoted"': values },
+    });
+    const [header, ...rows] = csv.split("\n");
+    expect(header).toBe('time,state:time,state:current,v,"label, ""quoted""",current');
+    expect(rows.map((row) => Number(row.split(",")[3]))).toEqual(values);
   });
 
   it("escapes SVG text labels sourced from model and state names", () => {

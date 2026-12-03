@@ -18,6 +18,7 @@ import threading
 from pathlib import Path
 from typing import Any
 
+import h5py
 import numpy as np
 import pytest
 
@@ -116,35 +117,83 @@ def test_nir_compile_rejects_non_hdf5_and_oversized_payloads(tmp_path: Path) -> 
     assert bad_source.status_code == 422
 
 
-def test_nir_compile_reports_missing_nir_dependency(tmp_path: Path) -> None:
-    """Missing ``nir`` in a clean interpreter must surface an actionable ``RuntimeError``."""
+def test_nir_routes_refuse_a_missing_runtime_before_job_admission(tmp_path: Path) -> None:
+    """Exercise the actual routes in an isolated interpreter with no usable NIR import."""
     data_path = tmp_path / "net.nir"
     data_path.write_bytes(_two_layer_nir_bytes(tmp_path))
     src_root = str(Path(__file__).resolve().parents[1] / "src")
-    probe = (
-        "import pathlib, sys\n"
-        "class _BlockNir:\n"
-        "    def find_spec(self, name, path, target=None):\n"
-        "        if name == 'nir' or name.startswith('nir.'):\n"
-        "            raise ModuleNotFoundError(\"No module named 'nir'\", name='nir')\n"
-        "        return None\n"
-        "sys.meta_path.insert(0, _BlockNir())\n"
-        f"sys.path.insert(0, {src_root!r})\n"
-        "from sc_neurocore.studio.nir_compile import compile_nir_file_bytes\n"
-        f"raw = pathlib.Path({str(data_path)!r}).read_bytes()\n"
-        "try:\n"
-        "    compile_nir_file_bytes(raw)\n"
-        "    sys.exit(2)\n"
-        "except RuntimeError as exc:\n"
-        "    assert 'sc-neurocore[nir]' in str(exc), str(exc)\n"
-    )
+    probe = """
+import base64
+from pathlib import Path
+import sys
+
+class WithoutNIR:
+    def find_spec(self, name, path=None, target=None):
+        if name == "nir":
+            raise ModuleNotFoundError("No module named 'nir'", name="nir")
+        return None
+
+sys.meta_path.insert(0, WithoutNIR())
+sys.path.insert(0, sys.argv[1])
+from starlette.testclient import TestClient
+from sc_neurocore.studio.app import create_app
+from sc_neurocore.studio.platform import StudioRuntimeSettings
+from sc_neurocore.studio.nir_compile import compile_nir_file_bytes
+
+raw = Path(sys.argv[2]).read_bytes()
+root = Path(sys.argv[3])
+settings = StudioRuntimeSettings(job_root_path=str(root / "jobs"), audit_log_path=str(root / "audit"))
+reason = 'NIR support is unavailable. Install it with pip install "sc-neurocore[studio]".'
+detail = {"code": "nir_dependency_unavailable", "reason": reason}
+with TestClient(create_app(settings), base_url="http://127.0.0.1",
+                headers={"sec-fetch-site": "none"}) as client:
+    versions = client.get("/api/studio/capabilities/studio.nir").json()
+    assert versions["status"] == "unavailable" and not versions["healthy"], versions
+    assert versions["requirements"] == [{"name": "nir", "available": False, "detail": reason}]
+    assert client.get("/api/studio/capabilities/studio.network_canvas").json()["healthy"]
+    before = client.get("/api/studio/jobs")
+    assert before.status_code == 200, before.text
+    replies = [
+        client.post("/api/graph/export-nir", json={"populations": [], "projections": []}),
+        client.post("/api/graph/import-nir", json={"content_base64": base64.b64encode(raw).decode()}),
+        client.post("/api/nir/compile", content=raw, headers={"Content-Type": "application/octet-stream"}),
+    ]
+    for reply in replies:
+        assert reply.status_code == 422 and reply.json() == {"detail": detail}, reply.text
+    after = client.get("/api/studio/jobs")
+    assert after.status_code == 200 and after.json() == before.json(), after.text
+    assert client.get("/api/health").json() == {"status": "ok"}
+    assert not list((root / "jobs").rglob("compiler/nir-result.json"))
+    try:
+        compile_nir_file_bytes(raw)
+    except RuntimeError as exc:
+        assert str(exc) == reason, str(exc)
+    else:
+        raise AssertionError("The worker helper accepted a missing runtime")
+"""
     proc = subprocess.run(
-        [sys.executable, "-c", probe],
+        [sys.executable, "-I", "-c", probe, src_root, str(data_path), str(tmp_path)],
         capture_output=True,
         text=True,
         check=False,
+        timeout=45,
     )
     assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert 'pip install "sc-neurocore[studio]"' in proc.stderr
+
+
+def test_nir_worker_processing_failure_keeps_the_generic_http_500(tmp_path: Path) -> None:
+    """Keep failed HDF5 parsing in the compiler job failure contract."""
+    path = tmp_path / "non-nir.h5"
+    with h5py.File(path, "w") as handle:
+        handle.create_dataset("observed_voltage", data=[0.0, 1.0])
+    response = _client(tmp_path).post(
+        "/api/nir/compile",
+        content=path.read_bytes(),
+        headers={"Content-Type": "application/octet-stream"},
+    )
+    assert response.status_code == 500
+    assert response.json() == {"detail": "studio_job_failed"}
 
 
 def test_api_nir_compile_executes_in_isolated_worker_process(tmp_path: Path) -> None:

@@ -1394,7 +1394,7 @@
         "type": "object"
       },
       "FreqResponseRequest": {
-        "description": "Request body for frequency-response analysis.\n\nThe drive is ``bias \u00b7 (1 + depth \u00b7 sin(2\u03c0 f t))``. ``amplitude`` named the\nmean-zero sine this analysis used before; a request that still sends it\nis refused with that reason rather than read under the new definition.",
+        "description": "Request body for frequency-response analysis.\n\nThe drive is ``bias \u00b7 (1 + depth \u00b7 sin(2\u03c0 f t))``. ``amplitude`` named the\nmean-zero sine this analysis used before; a request that still sends it\nis refused as obsolete. Phase is relative to the signed drive's maximum.\nThe effective simulation step must give strictly more than two samples\nper drive period for a sweep point to be measured.",
         "properties": {
           "amplitude": {
             "anyOf": [
@@ -1421,11 +1421,13 @@
           },
           "dt": {
             "default": 0.1,
+            "exclusiveMinimum": 0.0,
             "title": "Dt",
             "type": "number"
           },
           "duration": {
             "default": 200.0,
+            "exclusiveMinimum": 0.0,
             "title": "Duration",
             "type": "number"
           },
@@ -1445,11 +1447,13 @@
           },
           "freq_max": {
             "default": 100.0,
+            "exclusiveMinimum": 0.0,
             "title": "Freq Max",
             "type": "number"
           },
           "freq_min": {
             "default": 1.0,
+            "exclusiveMinimum": 0.0,
             "title": "Freq Min",
             "type": "number"
           },
@@ -1749,7 +1753,14 @@
             "anyOf": [
               {
                 "additionalProperties": {
-                  "type": "number"
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
                 },
                 "type": "object"
               },
@@ -5060,6 +5071,7 @@
     },
     "/api/characterize": {
       "post": {
+        "description": "Return measured characterisation samples with their validity and threshold bounds.",
         "operationId": "api_characterize_api_characterize_post",
         "requestBody": {
           "content": {
@@ -5934,7 +5946,7 @@
     },
     "/api/graph/export-nir": {
       "post": {
-        "description": "Write the graph as NIR, returning only authored graph or mapping refusals.",
+        "description": "Write a graph as NIR when the installed Studio NIR runtime is available.",
         "operationId": "api_export_nir_api_graph_export_nir_post",
         "requestBody": {
           "content": {
@@ -6605,6 +6617,7 @@
     },
     "/api/heatmap": {
       "post": {
+        "description": "Measure a y-row, x-column firing-rate map or refuse the incomplete sweep.",
         "operationId": "api_heatmap_api_heatmap_post",
         "requestBody": {
           "content": {
@@ -6643,7 +6656,7 @@
     },
     "/api/import-trace": {
       "post": {
-        "description": "Accept a voltage trace as JSON array for overlay comparison.",
+        "description": "Import finite voltage samples with an optional explicit time axis.",
         "operationId": "api_import_trace_api_import_trace_post",
         "requestBody": {
           "content": {
@@ -7321,6 +7334,7 @@
     },
     "/api/nir/compile": {
       "post": {
+        "description": "Admit a valid NIR upload only after verifying the Studio NIR prerequisite.",
         "operationId": "api_nir_compile_api_nir_compile_post",
         "parameters": [
           {

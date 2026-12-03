@@ -89,6 +89,13 @@ message. They retain the queued evidence for retry and do not record a new
 successful export. A successful retry clears the error; handing bytes to the
 browser is not confirmation that the user saved them to disk.
 
+Heatmap rows correspond to Sweep Y and columns to Sweep X in all transports.
+Each cell measures the firing rate under the selected drive. A rate of 0 Hz
+means the simulation completed with no spikes. A refused or failed cell
+prevents the entire map from completing. HTTP and WebSocket show a bounded
+sample of failed coordinates. A failed background job reports that the
+parameter choices or ranges need checking.
+
 Clicking a heatmap cell changes both parameters together and invalidates prior
 compiled output before simulating. Only a heatmap produced for the current
 experiment is selectable; historical sweeps stay visible but cannot silently
@@ -275,6 +282,12 @@ preflight authority: promotion still uses `sc-neurocore studio-preflight`, while
 the browser shows the same gaps early enough for a local operator to act on
 them. The Admin Operator section renders the same readiness rows beside the raw
 operator metrics.
+
+Press `?` or `/` to open the keyboard shortcut guide while using the
+workbench. Focus moves to **Close keyboard shortcuts**. Use that button or
+press `Escape` to return to the control that had focus. An open dialogue
+keeps its keyboard controls, so workbench shortcuts such as Space and the
+number keys pause until the dialogue closes.
 
 ## Model Browser
 
@@ -537,6 +550,15 @@ runtime features:
   terminal status without host-local paths. Compile traceability validates that
   class and status through the shared Studio evidence-classification contract
   before returning public metadata.
+- The frequency response reports phase relative to the signed current's
+  maximum. It requires a whole drive cycle and strictly more than two samples
+  per period on the effective simulation clock. Each point identifies an
+  incomplete cycle, an undersampled drive, silence, unresolved phase, or a
+  measured phase. Gain uses the absolute modulation amplitude. A phase
+  measurement carries its half-step angular resolution, and the estimator
+  leaves phase empty below 0.01 vector strength. The frequency-response tab
+  exports these values and the phase reference as JSON or CSV. Older results
+  without a phase reference used the positive sine peak.
 - `/api/compare`, `/api/fi-curve`, `/api/bifurcation`, `/api/sensitivity`,
   `/api/heatmap`, `/api/freq-response`, `/api/precision`, `/api/nullclines`,
   and `/api/characterize` responses include `studio.analysis-result.v1`
@@ -883,7 +905,7 @@ cancel on average. The Rust engine and the NumPy fallback run the same model.
 
 | Format | Contents | Use Case |
 |--------|----------|----------|
-| SVG | Vector traces with axes, legend, spike markers | Paper figures, LaTeX, Inkscape |
+| SVG | Time trace or characterisation curve with measurement metadata | Paper figures, LaTeX, Inkscape |
 | CSV | Time column + state variables | External analysis (MATLAB, R, pandas) |
 | JSON | Full simulation result (time, states, spikes, params) | Reproducibility, archival |
 
@@ -891,6 +913,15 @@ The SVG export produces a dark-themed 800x400 plot with grid lines,
 axis labels, colour-coded state variables, spike markers, and a legend.
 Polylines are downsampled to 2000 points for file-size efficiency
 while preserving trace shape.
+
+In the Characterise view, SVG downloads the f-I plot for the selected drive
+protocol. A measured 0 Hz indicates silence over the specified duration. Refused
+or failed simulations appear as gaps with individual markers and have no
+reported rate. The data table gives the reason for each missing measurement and
+for each unavailable parameter perturbation. A sampled onset interval gives
+the observed silent and firing bounds at the resolution of the sweep. The SVG
+embeds those bounds, sample statuses, reasons, units, and the baseline drive
+protocol in its metadata.
 
 ### Network Canvas
 

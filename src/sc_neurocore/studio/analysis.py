@@ -22,17 +22,24 @@ The nullcline and precision analyses live in their own modules
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable, Sequence
 from typing import Any
 
 import numpy as np
 
+from sc_neurocore.refusals import AuthoredRefusal
 from sc_neurocore.studio.analysis_contract import (
     MODEL_DEFINED_UNIT,
-    DomainStatus,
     MetricContract,
     attach_contract,
 )
+from sc_neurocore.studio.frequency_response import (
+    FREQUENCY_RESPONSE_DEPTH,
+    FREQUENCY_RESPONSE_MIN_CYCLES,
+    frequency_response,
+)
+from sc_neurocore.studio.model_run_contract import ModelInputError, ModelSimulationFailure
 from sc_neurocore.studio.nullclines import nullclines_2d
 from sc_neurocore.studio.precision_compare import precision_compare
 from sc_neurocore.studio.trace_projection import full_state_traces
@@ -95,7 +102,7 @@ def fi_curve_sweep(
 
 
 def _drive_fields(base_config: dict[str, Any]) -> dict[str, Any]:
-    """The drive a sweep ran under, as reported in its result.
+    """Report the drive a sweep ran under, as its result states it.
 
     Returns ``protocol`` and, for a sine, its ``frequency_hz``, so a sweep's
     result states the stimulus behind every point rather than leaving it to
@@ -337,6 +344,23 @@ def sensitivity_analysis(
     )
 
 
+HeatmapProgress = Callable[[int, int], None]
+_HEATMAP_FAILURE_SAMPLE_LIMIT = 8
+
+
+class HeatmapRefused(AuthoredRefusal):
+    """Report an invalid grid or incomplete firing-rate map with bounded detail."""
+
+    def __init__(self, message: str, **detail: object) -> None:
+        """Keep the authored message and only controlled structured fields."""
+        super().__init__(message)
+        self.detail = detail
+
+    def to_public_detail(self) -> dict[str, object]:
+        """Return a transport-independent explanation without raw exception text."""
+        return {"error": "heatmap_refused", "reason": str(self), **self.detail}
+
+
 def heatmap_2d(
     simulate_fn: Callable[..., dict[str, Any]],
     base_config: dict[str, Any],
@@ -348,49 +372,65 @@ def heatmap_2d(
     y_min: float,
     y_max: float,
     y_steps: int,
+    *,
+    progress: HeatmapProgress | None = None,
 ) -> dict[str, Any]:
-    """Sweep two parameters and compute the firing-rate map.
+    """Measure rates indexed by y row and x column under the selected drive.
 
-    The sweep fails closed: when any grid point fails the whole request is
-    rejected with every failure listed, so a partial map is never returned
-    with silent zeros.
+    Progress receives the number of completed points and the grid size before
+    each simulation. A caller can cancel by raising from that callback. A grid
+    with any refused or failed observation is rejected without a rate matrix.
     """
-    x_vals = np.linspace(x_min, x_max, x_steps).tolist()
-    y_vals = np.linspace(y_min, y_max, y_steps).tolist()
-    rates = np.zeros((y_steps, x_steps))
-    failures: list[dict[str, Any]] = []
+    if not param_x or not param_y or param_x == param_y:
+        raise HeatmapRefused("Choose two distinct heatmap parameters.")
+    if x_steps < 1 or y_steps < 1:
+        raise HeatmapRefused("Each heatmap axis needs at least one point.")
+    with np.errstate(invalid="ignore", over="ignore"):
+        x_vals: list[float] = np.linspace(x_min, x_max, x_steps).tolist()
+        y_vals: list[float] = np.linspace(y_min, y_max, y_steps).tolist()
+    if not all(math.isfinite(value) for value in (x_min, x_max, y_min, y_max, *x_vals, *y_vals)):
+        raise HeatmapRefused("Heatmap axes must contain only finite values.")
 
+    params = base_config.get("params") or {}
+    rates: list[list[float]] = []
+    failures: list[dict[str, object]] = []
+    failed_count = 0
+    total = x_steps * y_steps
     for j, yv in enumerate(y_vals):
+        row: list[float] = []
         for i, xv in enumerate(x_vals):
-            cfg = dict(base_config)
-            params = dict(cfg.get("params") or {})
-            params[param_x] = xv
-            params[param_y] = yv
-            cfg["params"] = params
+            if progress is not None:
+                progress(j * x_steps + i, total)
             try:
-                result = simulate_fn(**cfg)
-                rates[j, i] = result["stats"]["rate_hz"]
-            except Exception as exc:
-                failures.append(
-                    {
-                        "grid_index": [j, i],
-                        "param_x_value": float(xv),
-                        "param_y_value": float(yv),
-                        "error_type": type(exc).__name__,
-                        "error_message": str(exc),
-                    }
+                result = simulate_fn(
+                    **{**base_config, "params": {**params, param_x: xv, param_y: yv}}
                 )
+                rate = float(result["stats"]["rate_hz"])
+                if not math.isfinite(rate) or rate < 0:
+                    raise RuntimeError("Simulator returned an invalid firing rate")
+                row.append(rate)
+            except (ModelInputError, ModelSimulationFailure) as exc:
+                failed_count += 1
+                if len(failures) < _HEATMAP_FAILURE_SAMPLE_LIMIT:
+                    failures.append(
+                        {
+                            "grid_index": [j, i],
+                            "param_x_value": xv,
+                            "param_y_value": yv,
+                            "reason": "Invalid simulation input"
+                            if isinstance(exc, ModelInputError)
+                            else "Simulation failed",
+                        }
+                    )
+        rates.append(row)
 
-    total_points = x_steps * y_steps
-    if failures:
-        raise ValueError(
-            f"heatmap sweep failed for {len(failures)}/{total_points} points",
-            {
-                "failed_points": len(failures),
-                "total_points": total_points,
-                "failure_rate": float(len(failures)) / float(max(total_points, 1)),
-                "failures": failures,
-            },
+    if failed_count:
+        raise HeatmapRefused(
+            f"Heatmap sweep failed for {failed_count}/{total} points.",
+            failed_points=failed_count,
+            total_points=total,
+            failure_rate=failed_count / total,
+            failures=failures,
         )
 
     payload: dict[str, Any] = {
@@ -398,14 +438,16 @@ def heatmap_2d(
         "x_values": x_vals,
         "param_y": param_y,
         "y_values": y_vals,
-        "rates": rates.tolist(),
-        "rate_min": float(np.min(rates)),
-        "rate_max": float(np.max(rates)),
+        "rates": rates,
+        "rate_min": min(map(min, rates)),
+        "rate_max": max(map(max, rates)),
         "failed_points": 0,
-        "total_points": total_points,
+        "total_points": total,
         "failure_rate": 0.0,
         **_drive_fields(base_config),
     }
+    if "current" in base_config:
+        payload["current"] = base_config["current"]
     return attach_contract(
         payload,
         MetricContract(
@@ -473,162 +515,6 @@ def _sta_contract(window_ms: float, domain: str, spikes: int, used: int) -> Metr
         limitations=("spikes near the trace edges are excluded, not padded",),
         domain=domain,  # type: ignore[arg-type]
         domain_detail={"spikes": spikes, "windows_used": used},
-    )
-
-
-#: Modulation depth of the frequency-response drive when none is given: the
-#: sine swings the current between half and one and a half times the bias.
-FREQUENCY_RESPONSE_DEPTH = 0.5
-
-#: Whole drive cycles a frequency needs within the run to be measured.
-FREQUENCY_RESPONSE_MIN_CYCLES = 1
-
-
-def _rate_modulation(
-    spike_indices: Sequence[int], step_ms: float, n_steps: int, freq_hz: float
-) -> dict[str, float | int | None]:
-    """Measure one frequency's response from the spike times of one run.
-
-    Over the largest whole number of drive cycles that fits the run, the
-    firing rate is ``r0 + r1 · cos(2π f t − ψ)`` to first order;
-    ``Z = Σ exp(−2πi f t_k)`` over the spikes in that window gives
-    ``r1 = 2|Z| / W`` and ``ψ = −arg Z``. The drive's own peak is at
-    ``2π f t = π/2``, so the response lags it by ``ψ − π/2``.
-    """
-    period_ms = 1000.0 / freq_hz
-    run_ms = n_steps * step_ms
-    # The tolerance keeps a log-spaced 39.999999… Hz from losing its
-    # sixteenth whole cycle in a 400 ms run.
-    cycles = int(np.floor(run_ms / period_ms + 1e-9))
-    if cycles < FREQUENCY_RESPONSE_MIN_CYCLES:
-        return {
-            "cycles": cycles,
-            "rate_hz": None,
-            "modulation_hz": None,
-            "phase_lag_deg": None,
-            "vector_strength": None,
-        }
-    window_ms = cycles * period_ms
-    # Post-step clock: a spike at step index k is recorded at (k + 1) · dt.
-    times = np.asarray([(int(k) + 1) * step_ms for k in spike_indices], dtype=np.float64)
-    times = times[times <= window_ms]
-    rate = 1000.0 * times.size / window_ms
-    if times.size == 0:
-        return {
-            "cycles": cycles,
-            "rate_hz": 0.0,
-            "modulation_hz": 0.0,
-            "phase_lag_deg": None,
-            "vector_strength": None,
-        }
-    z = complex(np.sum(np.exp(-2j * np.pi * freq_hz * times / 1000.0)))
-    lag = np.degrees(-np.angle(z) - np.pi / 2)
-    lag = float((lag + 180.0) % 360.0 - 180.0)
-    return {
-        "cycles": cycles,
-        "rate_hz": rate,
-        "modulation_hz": 1000.0 * 2.0 * abs(z) / window_ms,
-        "phase_lag_deg": lag,
-        "vector_strength": abs(z) / times.size,
-    }
-
-
-def frequency_response(
-    simulate_fn: Callable[..., dict[str, Any]],
-    base_config: dict[str, Any],
-    freq_min: float = 1.0,
-    freq_max: float = 100.0,
-    n_freqs: int = 20,
-    bias: float = 10.0,
-    depth: float = FREQUENCY_RESPONSE_DEPTH,
-) -> dict[str, Any]:
-    """Measure how the firing rate follows a sinusoidally modulated current.
-
-    The drive is ``I(t) = bias · (1 + depth · sin(2π f t))``: the current
-    stays about the operating point ``bias`` and, for ``depth < 1``, never
-    changes sign. A mean-zero sine, which this analysis used before, drove
-    the Studio's default model outside its safety bounds, and reported the
-    mean rate alone.
-
-    At each frequency the result gives the mean rate, the amplitude of the
-    rate's first harmonic, the gain (that amplitude per unit of modulating
-    current, ``modulation / (depth · |bias|)``), the phase by which the
-    response lags the drive, and the vector strength. A frequency whose
-    period is longer than the run is reported as not measured rather than
-    estimated from a fraction of a cycle.
-    """
-    if not np.isfinite(bias) or bias == 0.0:
-        raise ValueError("the frequency response needs a non-zero, finite bias current")
-    if not 0.0 < depth < 1.0:
-        raise ValueError(f"depth must lie in (0, 1), got {depth}")
-    freqs = np.logspace(np.log10(freq_min), np.log10(freq_max), n_freqs).tolist()
-    amplitude = depth * abs(bias)
-    points = []
-    for freq in freqs:
-        result = simulate_fn(
-            **{
-                **base_config,
-                "current": depth * bias,
-                "bias": bias,
-                "protocol": "sine",
-                "frequency_hz": freq,
-            }
-        )
-        step_ms = float(result["observation"]["dt"])
-        points.append(
-            _rate_modulation(result["spikes"], step_ms, int(result["n_steps"]), float(freq))
-        )
-
-    def column(key: str) -> list[Any]:
-        return [point[key] for point in points]
-
-    modulation = column("modulation_hz")
-    measured = sum(point["rate_hz"] is not None for point in points)
-    domain: DomainStatus = "complete" if measured == len(points) else "partial"
-    payload: dict[str, Any] = {
-        "frequencies_hz": freqs,
-        "rates": column("rate_hz"),
-        "modulation_hz": modulation,
-        "gain": [None if value is None else value / amplitude for value in modulation],
-        "phase_lag_deg": column("phase_lag_deg"),
-        "vector_strength": column("vector_strength"),
-        "cycles": column("cycles"),
-        "bias": bias,
-        "depth": depth,
-        "amplitude": amplitude,
-    }
-    return attach_contract(
-        payload,
-        MetricContract(
-            kind="frequency-response",
-            definition=(
-                "drive I(t) = bias · (1 + depth · sin(2π f t)) from phase 0; over the largest "
-                "whole number of drive cycles in the run, rate = spikes / window, "
-                "modulation = 2|Σ exp(−2πi f t_k)| / window (first harmonic of the rate), "
-                "gain = modulation / (depth · |bias|), phase lag = −arg Σ exp(−2πi f t_k) − 90°, "
-                "vector strength = |Σ exp(−2πi f t_k)| / spikes"
-            ),
-            units={
-                "frequencies_hz": "Hz",
-                "rates": "Hz",
-                "modulation_hz": "Hz",
-                "gain": f"Hz per {MODEL_DEFINED_UNIT}",
-                "phase_lag_deg": "degrees",
-                "vector_strength": "dimensionless",
-                "bias": MODEL_DEFINED_UNIT,
-                "amplitude": MODEL_DEFINED_UNIT,
-            },
-            applicability=(
-                "a frequency is measured only when at least one whole drive cycle fits the run",
-                "the window starts at the run's first step and so includes the onset transient",
-            ),
-            limitations=(
-                "first harmonic only: a response far from sinusoidal has more than the gain says",
-                "phase and vector strength are undefined for a frequency without spikes",
-            ),
-            domain=domain,
-            domain_detail={"frequencies": len(points), "measured": measured},
-        ),
     )
 
 

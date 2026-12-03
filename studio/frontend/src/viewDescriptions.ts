@@ -18,6 +18,11 @@
  * as such, never smoothed over.
  */
 
+import {
+  frequencyPhaseLabel,
+  frequencyPointLabel,
+  unmeasuredFrequencyExplanation,
+} from "./frequencyResponsePresentation";
 import type {
   BifurcationResponse,
   CharacterizeResponse,
@@ -31,6 +36,14 @@ import type {
   SensitivityResponse,
   SimulateResponse,
 } from "./api/types";
+import {
+  characterisationCurrentUnit,
+  characterisationDomain,
+  characterisationNumber,
+  characterisationSamples,
+  characterisationSensitivity,
+  characterisationThreshold,
+} from "./characterisationPresentation";
 import { saturatedPopulations, saturationWarning } from "./networkSaturation";
 import { formatReading, multiModelDescription, runName, traceDataRows, traceDescription } from "./plotAccessibility";
 import type { SpikeTriggeredAverage } from "./plots/analysisViews";
@@ -292,29 +305,32 @@ export function describeFrequency(freq: FreqResponse): ViewDescription {
     ` in ${count(n, "point")}, ${String(measured.length)} measured`;
   let sentence: string;
   if (measured.length === 0) {
-    sentence = `${drive}: no drive frequency fits a whole cycle in this run.`;
+    sentence = `${drive}. ${unmeasuredFrequencyExplanation(freq)}`;
   } else {
     const gainAt = (i: number) => freq.gain[i] ?? 0;
     const hi = measured.reduce((best, i) => (gainAt(i) > gainAt(best) ? i : best));
     const lo = measured.reduce((best, i) => (gainAt(i) < gainAt(best) ? i : best));
     const lags = extent(measured.map((i) => freq.phase_lag_deg[i]).filter((v): v is number => v !== null && v !== undefined));
     const rates = extent(measured.map((i) => freq.rates[i]).filter((v): v is number => v !== null && v !== undefined));
-    sentence = `${drive}: gain highest ${r(gainAt(hi))} Hz per unit at ${r(freq.frequencies_hz[hi] ?? null)} Hz, ` +
+    sentence = `${drive}. Gain highest ${r(gainAt(hi))} Hz per unit at ${r(freq.frequencies_hz[hi] ?? null)} Hz, ` +
       `lowest ${r(gainAt(lo))} at ${r(freq.frequencies_hz[lo] ?? null)} Hz` +
-      (lags === null ? "" : `; the rate lags the drive by ${r(lags.min)}° to ${r(lags.max)}°`) +
-      (rates === null ? "" : `; mean rate ${r(rates.min)} to ${r(rates.max)} Hz`) + ".";
+      (lags === null ? "" : `. Phase lag relative to the ${frequencyPhaseLabel(freq)} is ${r(lags.min)}° to ${r(lags.max)}°`) +
+      (rates === null ? "" : `. Mean rate ${r(rates.min)} to ${r(rates.max)} Hz`) + ".";
   }
   const cell = (value: number | null | undefined) => (value === null || value === undefined ? "—" : r(value));
   return {
     sentence,
     table: {
-      caption: "Response at each drive frequency (— where it was not measured)",
+      caption: `Response at each drive frequency. Phase reference is the ${frequencyPhaseLabel(freq)}.`,
       columns: ["Drive frequency (Hz)", "Whole cycles", "Mean rate (Hz)", "Modulation (Hz)",
-        "Gain (Hz per unit)", "Phase lag (°)", "Vector strength"],
+        "Gain (Hz per unit)", "Phase lag (°)", "Vector strength", "Samples per period",
+        "Phase half-step (°)", "Status"],
       rows: capped(Array.from({ length: n }, (_, i) => [
         r(freq.frequencies_hz[i] ?? null), String(freq.cycles[i] ?? 0), cell(freq.rates[i]),
         cell(freq.modulation_hz[i]), cell(freq.gain[i]), cell(freq.phase_lag_deg[i]), cell(freq.vector_strength[i]),
-      ]), 7),
+        cell(freq.samples_per_period?.[i]), cell(freq.phase_quantization_deg?.[i]),
+        frequencyPointLabel(freq.point_status?.[i]),
+      ]), 10),
     },
   };
 }
@@ -326,24 +342,31 @@ export function describeFrequency(freq: FreqResponse): ViewDescription {
  * @returns The description.
  */
 export function describeCharacterization(char: CharacterizeResponse): ViewDescription {
-  const threshold = char.threshold_current === null
-    ? "no firing threshold within the swept currents"
-    : `firing threshold near I = ${r(char.threshold_current)}`;
-  const sensitive = char.top_sensitivities[0];
+  const threshold = characterisationThreshold(char);
+  const samples = characterisationSamples(char);
+  const domain = characterisationDomain(samples);
+  const maxRate = char.max_rate === null ? "unavailable" : `${characterisationNumber(char.max_rate)} Hz`;
+  const driveUnit = characterisationCurrentUnit(char);
   const rows: string[][] = [
     ["Firing pattern", char.pattern.description],
-    ["Threshold current", char.threshold_current === null ? "none in range" : r(char.threshold_current)],
-    ["Highest rate (Hz)", r(char.max_rate)],
+    ["Sampled onset", threshold],
+    ["Sweep coverage", domain],
+    ["Highest recorded rate", maxRate],
     ["Spikes in the base run", String(char.spike_count)],
+    ...samples.map((sample) => [
+      `Current ${characterisationNumber(sample.current)} ${driveUnit}`,
+      sample.status === "measured"
+        ? `${characterisationNumber(sample.rate)} Hz · measured`
+        : [sample.status, sample.reason].filter(Boolean).join(" · "),
+    ]),
     ...Object.entries(char.state_ranges).map(([name, range]) => [
       `${name} range`, `${r(range.min)} to ${r(range.max)} (mean ${r(range.mean)})`,
     ]),
-    ...char.top_sensitivities.map((row) => [`Rate change for ${row.param}`, r(row.rate_change)]),
+    ...(char.sensitivity ?? []).map((row) => [`Rate change for ${row.param}`, characterisationSensitivity(row)]),
   ];
   return {
-    sentence: `${char.pattern.description}; ${threshold}; highest rate ${r(char.max_rate)} Hz; ` +
-      `${count(char.spike_count, "spike")} in the base run` +
-      (sensitive ? `; most rate-sensitive parameter ${sensitive.param}.` : "."),
+    sentence: `${char.pattern.description}; sampled onset: ${threshold}; ${domain}; ` +
+      `highest recorded rate ${maxRate}; ${count(char.spike_count, "spike")} in the base run.`,
     table: { caption: "Characterisation", columns: ["Quantity", "Value"], rows },
   };
 }

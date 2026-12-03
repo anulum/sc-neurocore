@@ -1315,6 +1315,41 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- Studio frequency-response results now measure phase relative to the signed
+  drive's maximum. Sweeps identify undersampled points, incomplete cycles,
+  silence and unresolved phase, and report the timing contribution to phase
+  resolution. The frequency-response tab exports these fields in JSON and CSV.
+
+- Studio heatmaps use the same y-row, x-column rate grid and selected
+  drive over HTTP, WebSocket and background jobs. A sweep with a refused
+  or failed point reports an incomplete analysis without a rate map.
+
+- Studio characterisation preserves the selected drive for streamed and HTTP
+  runs. The plot and data table distinguish measured silence from rejected or
+  failed samples, report sampled onset bounds, and expose unavailable parameter
+  perturbations. The characterisation view downloads its f-I plot and the
+  corresponding measurement metadata as SVG.
+
+- Studio projects and saved browser sessions retain the catalogue integrator
+  and Q-format used to generate RTL. Reopening a legacy workspace applies
+  the restored model's defaults and shows a notice. An explicit saved option
+  that the current catalogue cannot compile stays visible for correction.
+
+- Studio replay and network tutorial exports now include deterministic,
+  unique cell IDs required by the Jupyter notebook 4.5 schema.
+
+- Studio CSV exports preserve numeric precision. Trace import uses the
+  declared voltage column and original sample times, and reports ambiguous
+  columns or invalid samples before overlaying them.
+
+- Studio keyboard help takes focus, keeps Tab inside the guide, and restores
+  focus on close. The active dialogue owns Escape and prevents workbench
+  shortcuts from starting simulations or switching views in the background.
+
+- Studio returns the same typed HTTP 422 for NIR export, HDF5 import and
+  compilation when the NIR runtime is missing. The compiler refuses before
+  creating a job, and the Canvas disables NIR controls with installation guidance.
+
 - `autofit.extract_features` reported `ap_width` as 0.0 for every spike: the
   width count started at the sample before the threshold crossing and so
   stopped at once. It now counts the first spike's run above threshold, from

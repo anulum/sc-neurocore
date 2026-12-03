@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -97,6 +98,13 @@ def test_the_notebook_rebuilds_the_network_and_reproduces_every_spike(
     response = client.post("/api/graph/notebook", json=graph)
     assert response.status_code == 200, response.text
     notebook = response.json()
+    assert (notebook["nbformat"], notebook["nbformat_minor"]) == (4, 5)
+    ids = [cell["id"] for cell in notebook["cells"]]
+    assert len(set(ids)) == len(ids)
+    assert all(re.fullmatch(r"[a-zA-Z0-9_-]{1,64}", cell_id) for cell_id in ids)
+    second = client.post("/api/graph/notebook", json=graph)
+    assert second.status_code == 200, second.text
+    assert [cell["id"] for cell in second.json()["cells"]] == ids
     sealed = notebook["metadata"]["sc_neurocore"]
     assert sealed["kind"] == NETWORK_NOTEBOOK_KIND
 

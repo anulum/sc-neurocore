@@ -21,7 +21,7 @@ from sc_neurocore.studio.analysis import (
     bifurcation_sweep,
     fi_curve_sweep,
     frequency_response,
-    heatmap_2d,
+    HeatmapRefused,
     nullclines_2d,
     precision_compare,
     sensitivity_analysis,
@@ -34,6 +34,7 @@ from sc_neurocore.studio.api.analysis_guards import (
     _guard_multi_config_analysis_request,
     _guard_nullcline_grid_request,
     _make_simulate_fn,
+    run_heatmap_analysis,
 )
 from sc_neurocore.studio.api.analysis_jobs import (
     AnalysisJobValidationError,
@@ -43,7 +44,7 @@ from sc_neurocore.studio.api.common import _safe
 from sc_neurocore.studio.evidence_receipt import attach_evidence_receipt
 from sc_neurocore.studio.evidence_scope import simulation_scope
 from sc_neurocore.studio.bit_true_execution import NativeToolUnavailable
-from sc_neurocore.studio.model_run_contract import ModelInputError
+from sc_neurocore.studio.model_run_contract import ModelInputError, resolve_model_run_inputs
 from sc_neurocore.studio.api.runtime import StudioApiContext
 from sc_neurocore.studio.api.schemas import (
     MODEL_RUN_ERROR_RESPONSES,
@@ -62,7 +63,11 @@ from sc_neurocore.studio.api.schemas import (
     SensitivityRequest,
     SimulateRequest,
 )
-from sc_neurocore.studio.characterize import characterize_model
+from sc_neurocore.studio.characterize import (
+    CHARACTERIZE_MAX_PARAMS,
+    CHARACTERIZE_SAMPLES,
+    characterize_catalogue,
+)
 from sc_neurocore.studio.codegen import (
     generate_experiment_script,
     generate_oneliner,
@@ -79,6 +84,7 @@ from sc_neurocore.studio.network import simulate_ei_network
 from sc_neurocore.studio.replay_pack import build_replay_pack, pinned_request
 from sc_neurocore.studio.simulation import simulate
 from sc_neurocore.studio.simulation_manifest import build_simulation_run_manifest
+from sc_neurocore.studio.trace_import import TraceImportError, import_voltage_trace
 
 
 CACHE_RAW_ELEMENT_LIMIT = 200_000
@@ -452,10 +458,16 @@ def build_simulation_router(context: StudioApiContext) -> APIRouter:
             simulation_count=req.n_freqs,
             duration=req.duration,
             dt=req.dt,
+            model_name=req.model_name,
         )
 
         def fn() -> dict[str, Any]:
             sim_fn = _make_simulate_fn(req.model_dump())
+            step_ms = (
+                resolve_model_run_inputs(req.model_name, req.params, req.dt).step_ms
+                if req.model_name
+                else req.dt
+            )
             base_cfg = {
                 "params": req.params,
                 "init": req.init,
@@ -471,6 +483,7 @@ def build_simulation_router(context: StudioApiContext) -> APIRouter:
                 req.n_freqs,
                 bias=req.bias,
                 depth=req.depth,
+                effective_step_ms=step_ms,
             )
             return _attach_analysis_metadata("frequency_response", req.model_dump(), payload)
 
@@ -478,37 +491,20 @@ def build_simulation_router(context: StudioApiContext) -> APIRouter:
 
     @router.post("/api/heatmap")
     def api_heatmap(req: HeatmapRequest) -> Any:
+        """Measure a y-row, x-column firing-rate map or refuse the incomplete sweep."""
         _guard_analysis_request(
             analysis_budget,
             simulation_count=req.x_steps * req.y_steps,
             duration=req.duration,
             dt=req.dt,
+            model_name=req.model_name,
         )
 
         def fn() -> dict[str, Any]:
-            sim_fn = _make_simulate_fn(req.model_dump())
-            base_cfg = {
-                "params": req.params,
-                "init": req.init,
-                "dt": req.dt,
-                "duration": req.duration,
-                "current": req.current,
-                "protocol": req.protocol,
-                "frequency_hz": req.frequency_hz,
-            }
-            payload = heatmap_2d(
-                sim_fn,
-                base_cfg,
-                req.param_x,
-                req.x_min,
-                req.x_max,
-                req.x_steps,
-                req.param_y,
-                req.y_min,
-                req.y_max,
-                req.y_steps,
-            )
-            return _attach_analysis_metadata("heatmap", req.model_dump(), payload)
+            try:
+                return run_heatmap_analysis(req.model_dump())
+            except HeatmapRefused as refusal:
+                raise HTTPException(status_code=422, detail=refusal.to_public_detail()) from None
 
         return _safe(fn)
 
@@ -598,42 +594,22 @@ def build_simulation_router(context: StudioApiContext) -> APIRouter:
 
     @router.post("/api/characterize")
     def api_characterize(req: ModelSimulateRequest) -> Any:
-        # characterize_model drives: 1 trace + 20-point f-I curve + 2 sims per
-        # parameter for the top-15 quick-sensitivity sweep.
+        """Return measured characterisation samples with their validity and threshold bounds."""
         _guard_analysis_request(
             analysis_budget,
-            simulation_count=1 + 20 + 2 * min(15, len(req.params or {})),
+            simulation_count=1
+            + CHARACTERIZE_SAMPLES
+            + 2 * min(CHARACTERIZE_MAX_PARAMS, len(req.params or {})),
             duration=req.duration,
             dt=req.dt,
+            model_name=req.name,
         )
 
         def fn() -> dict[str, Any]:
-            sim_fn = _make_simulate_fn(
-                {
-                    "model_name": req.name,
-                    "params": req.params,
-                    "dt": req.dt,
-                    "duration": req.duration,
-                    "current": req.current,
-                    "protocol": "constant",
-                }
-            )
-            base_cfg = {
-                "params": req.params,
-                "dt": req.dt,
-                "duration": req.duration,
-                "current": req.current,
-                "protocol": "constant",
-            }
-            result = characterize_model(sim_fn, base_cfg)
-            # ModelSimulateRequest is always model-driven; its dump uses ``name``
-            # (not ``model_name``), so source is set explicitly rather than inferred.
-            return attach_analysis_result_manifest(
-                analysis_type="characterize",
-                source="model",
-                request_payload=req.model_dump(),
-                result_payload=result,
-            )
+            try:
+                return characterize_catalogue(req.model_dump())
+            except ExperimentRejected as exc:
+                raise HTTPException(status_code=422, detail=exc.to_public_detail()) from None
 
         return _safe(fn)
 
@@ -662,32 +638,11 @@ def build_simulation_router(context: StudioApiContext) -> APIRouter:
 
     @router.post("/api/import-trace")
     def api_import_trace(data: dict[str, Any]) -> Any:
-        """Accept a voltage trace as JSON array for overlay comparison."""
-        voltage = data.get("voltage", [])
-        dt = data.get("dt", 0.1)
-        if not voltage or not isinstance(voltage, list):
-            raise HTTPException(422, "Expected {voltage: [...], dt: float}")
-        import numpy as np
-
-        v = np.array(voltage, dtype=float)
-        time = (np.arange(len(v)) * dt).tolist()
-        # Detect spikes (threshold crossings)
-        threshold = np.mean(v) + 2 * np.std(v)
-        crossings = np.where(np.diff(np.sign(v - threshold)) > 0)[0]
-        return {
-            "time": time,
-            "voltage": v.tolist(),
-            "spikes": crossings.tolist(),
-            "spike_count": len(crossings),
-            "dt": dt,
-            "stats": {
-                "mean": round(float(np.mean(v)), 2),
-                "std": round(float(np.std(v)), 2),
-                "min": round(float(np.min(v)), 2),
-                "max": round(float(np.max(v)), 2),
-                "threshold_estimate": round(float(threshold), 2),
-            },
-        }
+        """Import finite voltage samples with an optional explicit time axis."""
+        try:
+            return import_voltage_trace(data)
+        except TraceImportError as exc:
+            raise HTTPException(422, str(exc)) from exc
 
     @router.post("/api/network/ei")
     def api_network_ei(req: NetworkRequest) -> Any:

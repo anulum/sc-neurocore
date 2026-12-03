@@ -8,21 +8,38 @@
 
 import { federation } from "@module-federation/vite";
 import react from "@vitejs/plugin-react";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import type { Plugin } from "vite";
 
-/** Preserve the editor publisher's license beside its emitted runtime assets. */
-const monacoLicense: Plugin = {
-  name: "studio-monaco-license",
-  /** Emit the installed editor's unchanged license in the deployable frontend. */
+const editorPackage = new URL("./node_modules/monaco-editor/", import.meta.url);
+const editorStyle = "vs/editor/editor.main.css";
+
+/** Package the editor's notices and serve its icon font from the application origin. */
+const monacoDistribution: Plugin = {
+  name: "studio-monaco-distribution",
+  /** Externalise the pinned distribution's codicon bytes without changing the font. */
   generateBundle() {
-    this.emitFile({
-      type: "asset",
-      fileName: "vs/LICENSE",
-      source: readFileSync(new URL("./node_modules/monaco-editor/LICENSE", import.meta.url)),
-    });
+    const stylesheet = readFileSync(new URL(`min/${editorStyle}`, editorPackage), "utf8");
+    const inlineFonts = [...stylesheet.matchAll(/@font-face\{font-family:codicon;[^{}]*?src:url\((["']?)(data:font\/ttf;base64,([A-Za-z0-9+/=]+))\1\)/g)];
+    const [, , url, encoded] = inlineFonts[0] ?? [];
+    if (inlineFonts.length !== 1 || url === undefined || encoded === undefined) {
+      this.error("Expected one embedded codicon TrueType font in the pinned Monaco stylesheet.");
+    }
+    const font = Buffer.from(encoded, "base64");
+    if (font.length < 12 || font.readUInt32BE() !== 0x00010000 || font.toString("base64") !== encoded) {
+      this.error("The embedded Monaco codicon asset is not a canonical TrueType font.");
+    }
+    const fontName = `codicon-${createHash("sha256").update(font).digest("hex")}.ttf`;
+    this.emitFile({ type: "asset", fileName: `vs/editor/${fontName}`, source: font });
+    this.emitFile({ type: "asset", fileName: editorStyle, source: stylesheet.replace(url, `./${fontName}`) });
+    for (const notice of ["LICENSE", "ThirdPartyNotices.txt"]) {
+      this.emitFile({
+        type: "asset", fileName: `vs/${notice}`, source: readFileSync(new URL(notice, editorPackage)),
+      });
+    }
   },
 };
 
@@ -52,9 +69,9 @@ export default defineConfig({
   base: "/studios/sc-neurocore/",
   // Vite serves and packages these existing dependency assets. Both entry
   // surfaces select them instead of relying on an editor CDN at runtime.
-  publicDir: fileURLToPath(new URL("./node_modules/monaco-editor/min", import.meta.url)),
+  publicDir: fileURLToPath(new URL("min", editorPackage)),
   plugins: [
-    monacoLicense,
+    monacoDistribution,
     react(),
     federation({
       name: "sc_neurocore",

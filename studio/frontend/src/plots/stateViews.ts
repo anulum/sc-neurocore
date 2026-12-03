@@ -22,6 +22,14 @@ import type {
   SimulateResponse,
 } from "../api/client";
 import {
+  characterisationCurrentUnit,
+  characterisationDomain,
+  characterisationSamples,
+  characterisationSegments,
+  characterisationSensitivity,
+  characterisationThreshold,
+} from "../characterisationPresentation";
+import {
   drawAxes,
   drawLine,
   PLOT_AXIS as AXIS,
@@ -140,8 +148,8 @@ export function drawCharacterizeView(ctx: CanvasRenderingContext2D, frame: PlotF
 
   ctx.font = "11px monospace"; ctx.fillStyle = "#e6edf3";
   ctx.fillText(`Pattern: ${charResult.pattern.description}`, col1, y); y += lineH;
-  ctx.fillText(`Threshold current: ${charResult.threshold_current ?? "N/A"} nA`, col1, y); y += lineH;
-  ctx.fillText(`Max firing rate: ${charResult.max_rate} Hz`, col1, y); y += lineH;
+  ctx.fillText(`Sampled onset: ${characterisationThreshold(charResult)}`, col1, y); y += lineH;
+  ctx.fillText(`Max recorded rate: ${charResult.max_rate === null ? "unavailable" : `${charResult.max_rate} Hz`}`, col1, y); y += lineH;
   ctx.fillText(`Spikes: ${charResult.spike_count}`, col1, y); y += lineH;
   if (charResult.stats.isi_mean_ms) {
     ctx.fillText(`ISI: ${charResult.stats.isi_mean_ms} ms (CV=${charResult.stats.isi_cv})`, col1, y); y += lineH;
@@ -157,23 +165,44 @@ export function drawCharacterizeView(ctx: CanvasRenderingContext2D, frame: PlotF
 
   y += 8;
   ctx.fillStyle = "#4fc3f7"; ctx.font = "bold 11px sans-serif";
-  ctx.fillText("Top Sensitive Parameters", col1, y); y += lineH;
+  ctx.fillText("Parameter sensitivity", col1, y); y += lineH;
   ctx.font = "11px monospace"; ctx.fillStyle = "#8b949e";
-  for (const s of charResult.top_sensitivities) {
-    ctx.fillText(`${s.param}: ±${s.rate_change} Hz`, col1, y); y += lineH - 2;
+  for (const row of (charResult.sensitivity ?? []).slice(0, 5)) {
+    ctx.fillText(`${row.param}: ${characterisationSensitivity(row)}`, col1, y, frame.plotWidth / 2 - 12);
+    y += lineH - 2;
   }
 
   // f-I curve in right half
   const fiX = col2, fiY = frame.top + 20, fiW = frame.plotWidth / 2 - 20, fiH = frame.height - frame.top - frame.bottom - 40;
+  const samples = characterisationSamples(charResult);
   const curs = charResult.fi_curve.currents;
-  const rts = charResult.fi_curve.rates;
-  const rMax = Math.max(...rts, 1);
+  const rMax = Math.max(charResult.max_rate ?? 0, 1) * 1.1;
   const curMin = curs[0] ?? 0;
   const curMax = curs[curs.length - 1] ?? curMin + 1;
-  drawAxes(ctx, fiX, fiY, fiW, fiH, curMin, curMax, 0, rMax * 1.1, "I (nA)");
-  drawLine(ctx, fiX, fiY, fiW, fiH, curs, rts, curMin, curMax, 0, rMax * 1.1, "#4fc3f7", 2);
+  drawAxes(ctx, fiX, fiY, fiW, fiH, curMin, curMax, 0, rMax, `I (${characterisationCurrentUnit(charResult)})`);
+  for (const segment of characterisationSegments(samples)) {
+    drawLine(ctx, fiX, fiY, fiW, fiH, segment.map(([x]) => x), segment.map(([, rate]) => rate),
+      curMin, curMax, 0, rMax, "#4fc3f7", 2);
+  }
+  for (const sample of samples) {
+    const x = fiX + ((sample.current - curMin) / (curMax - curMin || 1)) * fiW;
+    if (sample.status === "measured") {
+      ctx.fillStyle = "#4fc3f7";
+      ctx.fillRect(x - 2, fiY + fiH * (1 - sample.rate / rMax) - 2, 4, 4);
+    } else if (sample.status === "refused") {
+      ctx.fillStyle = "#ffb74d";
+      ctx.fillRect(x - 1, fiY, 2, 5);
+    } else if (sample.status === "failed") {
+      ctx.fillStyle = "#ff7b72";
+      ctx.fillRect(x - 1, fiY, 2, 7);
+      ctx.fillRect(x - 3, fiY + 3, 6, 2);
+    } else {
+      ctx.fillStyle = "#8b949e";
+      ctx.fillRect(x - 3, fiY + 2, 6, 2);
+    }
+  }
   ctx.fillStyle = "#4fc3f7"; ctx.font = "11px monospace"; ctx.textAlign = "left";
-  ctx.fillText("f-I curve", fiX + 4, fiY + 12);
+  ctx.fillText(`f-I curve, rate (Hz) · ${characterisationDomain(samples)}`, fiX + 4, fiY + 15, fiW - 8);
 }
 
 /**

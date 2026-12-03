@@ -85,6 +85,92 @@ test("the first-run tour keeps keys inside until Escape, then a keyboard export 
   await expect(page.getByRole("dialog", { name: "Welcome to SC-NeuroCore Studio", exact: true })).toHaveCount(0);
 });
 
+test("keyboard help owns focus and simulation shortcuts until the top dialogue closes", async ({ page }) => {
+  await openWorkbench(page);
+  const simulationRequests: string[] = [];
+  page.on("request", (request) => {
+    const path = new URL(request.url()).pathname;
+    if (request.method() === "POST" && path === "/api/models/simulate") simulationRequests.push(path);
+  });
+  const heading = page.locator("#studio-title");
+  const help = page.getByRole("dialog", { name: "Keyboard shortcuts", exact: true });
+  const close = help.getByRole("button", { name: "Close keyboard shortcuts", exact: true });
+  await heading.focus();
+  await page.keyboard.press("?");
+  await expect(close).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(close).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(close).toBeFocused();
+
+  // Exercise the global handler even when focus has been lost from a live modal.
+  await close.evaluate((button) => { (button as HTMLElement).blur(); });
+  await expect(page.locator("body")).toBeFocused();
+  await page.keyboard.press("Space");
+  const trace = page.getByRole("tab", { name: "Trace", exact: true, includeHidden: true });
+  for (const shortcut of ["1", "2", "3", "4", "5"]) {
+    await page.keyboard.press(shortcut);
+    await expect(trace).toHaveAttribute("aria-selected", "true");
+  }
+  expect(simulationRequests).toEqual([]);
+  await expect(help).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(close).toBeFocused();
+
+  // Request the real import dialogue programmatically while native inertness
+  // prevents physical access to the background launcher.
+  await page.getByRole("button", { name: "Import trace", exact: true, includeHidden: true })
+    .evaluate((button) => { (button as HTMLButtonElement).click(); });
+  const importPrompt = page.getByRole("dialog", { name: "Import trace", exact: true });
+  await expect(importPrompt.getByRole("textbox")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(importPrompt).not.toBeVisible();
+  await expect(close).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(help).not.toBeVisible();
+  await expect(heading).toBeFocused();
+
+  await page.keyboard.press("/");
+  await expect(close).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(help).not.toBeVisible();
+  await expect(heading).toBeFocused();
+  expect(simulationRequests).toEqual([]);
+  const manualRun = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api/models/simulate" && response.ok(),
+  );
+  await page.keyboard.press("Space");
+  await manualRun;
+  expect(simulationRequests).toHaveLength(1);
+  await page.keyboard.press("3");
+  await expect(page.getByRole("tab", { name: "f-I curve", exact: true })).toHaveAttribute("aria-selected", "true");
+});
+
+for (const surface of ["Import trace", "Hardware catalogue", "Welcome to SC-NeuroCore Studio"]) {
+  test(`keyboard help yields to the open ${surface} dialogue`, async ({ page }) => {
+    if (surface === "Welcome to SC-NeuroCore Studio") {
+      await page.goto("./");
+    } else {
+      await openWorkbench(page);
+      await page.getByRole("button", { name: surface, exact: true }).click();
+    }
+    const modal = page.getByRole("dialog", { name: surface, exact: true });
+    await expect(modal).toBeVisible();
+    if (surface === "Import trace") await modal.getByRole("textbox").fill("0\n1");
+    const seenButtons = surface === "Import trace" ? ["Cancel", "Import"]
+      : surface === "Hardware catalogue" ? ["Close hardware catalogue"] : ["Skip tour", "Next"];
+    for (const name of seenButtons) {
+      await modal.getByRole("button", { name, exact: true }).focus();
+      await page.keyboard.press("?");
+      await page.keyboard.press("/");
+      await expect(page.locator('dialog[open][aria-labelledby="keyboard-help-title"]')).toHaveCount(0);
+      await expect(modal).toBeVisible();
+    }
+    await page.keyboard.press("Escape");
+    await expect(modal).not.toBeVisible();
+  });
+}
+
 test("every slider is named and says its value", async ({ page }) => {
   await openWorkbench(page);
   const sliders = page.getByRole("slider");

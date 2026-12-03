@@ -134,7 +134,16 @@ reference-path tests:
 | `safety/l7_symbolic.rs` | `sc_neurocore.scpn.layers.l7_symbolic` | parameter validation, deterministic stepping, meridian/acupoint bounds, geometry metrics, bitstream emission | `tests/test_scpn_l7_symbolic_determinism.py`, `tests/test_scpn_l7_symbolic_l6_inputs.py`, `tests/test_scpn_l7_symbolic_step.py`, `tests/test_scpn_l7_symbolic_validation.py`, `tests/test_scpn_cross_layer.py`, `tests/test_advanced_layers.py` |
 | `safety/dna_mapper.rs` | `sc_neurocore.bridges.dna_mapper` | sequence constraints, nearest-neighbour thermodynamics, strand-displacement and enzymatic gate compilation, kinetics, GF(4), plate layout | `tests/test_bridges_dna_mapper.py`, `tests/test_bridges/test_dna_mapper.py` |
 | `safety/predictive_model.rs` | `sc_neurocore.world_model.predictive_model` | LGSSM shape checks, positive-definite covariance checks, Cholesky solve path, Joseph-form covariance update, log-likelihood | `tests/test_world_model/test_linear_gaussian_ssm_parameters.py`, `tests/test_world_model/test_linear_gaussian_filter_result.py`, `tests/test_world_model/test_linear_gaussian_smooth_result.py`, `tests/test_world_model/test_kalman_filter.py`, `tests/test_world_model/test_rts_smoother.py`, `tests/test_world_model/test_em_learner.py`, `tests/test_world_model/test_predictive_model_backends.py` |
-| `safety/analysis.rs` | `sc_neurocore.studio.analysis` | bifurcation sweeps, sensitivity ordering, nullcline contour extraction, heatmaps, STA, frequency response, fixed-point error reporting | `tests/test_studio_analysis.py` |
+| `safety/analysis.rs` and `safety/frequency_response.rs` | `sc_neurocore.studio.analysis` | bifurcation sweeps, sensitivity ordering, nullcline contour extraction, heatmaps, STA, signed frequency response, fixed-point error reporting | `tests/test_studio_analysis.py`, `tests/test_studio_endpoints_freq.py` |
+
+The standalone Rust safety crate exposes `analysis::signed_frequency_response`.
+It consumes the simulator's observed clock and spike indices, measures phase
+relative to the signed drive's maximum, and returns the sampling status and
+phase resolution for each point. The Rust and Studio HTTP tests share a
+square-current reference case. The Rust `analysis::frequency_response` function
+retains its legacy mean-zero sine and whole-run rate contract for callers.
+Studio serves the Python estimator through `/api/freq-response` and handles
+the result in TypeScript. This endpoint has no native Rust dispatch.
 
 `autonomous_learning` is not a safety mirror. Its authority is the compiled
 crate under `crates/autonomous_learning/`, reached through the maintained C ABI.

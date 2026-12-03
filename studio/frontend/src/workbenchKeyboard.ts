@@ -15,6 +15,18 @@ const INTERACTIVE = [
 ].join(",");
 
 /**
+ * Whether a Studio or host dialogue owns the document's keyboard.
+ *
+ * @param owner - The document that receives the keyboard event.
+ * @param except - A dialogue checking whether another one is open above it.
+ * @returns Whether a dialogue owns input even when focus is outside it.
+ */
+export function hasOpenModal(owner: Document, except?: Element): boolean {
+  return Array.from(owner.querySelectorAll('dialog[open], [role="dialog"][aria-modal="true"]'))
+    .some((dialog) => dialog !== except);
+}
+
+/**
  * Leave keys with their focused control or modal before applying workbench shortcuts.
  *
  * @param target - The real keyboard event target, including nested control content.

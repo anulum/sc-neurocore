@@ -6,6 +6,7 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Studio saved-session persistence helpers
 import { readModelParameters, type ModelParameters } from "./modelInputs";
+import { readModelCompilerChoices, snapshotModelCompilerChoices, type SavedModelCompilerChoices } from "./modelCompilerPersistence";
 import { readSimulationSeed, type SimulationSeedInput } from "./simulationSeed";
 import { readEquationIrConfiguration, type EquationIrConfiguration } from "./equationIrConfig";
 import { parseStudioJson, stringifyStudioJson } from "./studioJson";
@@ -41,7 +42,7 @@ export interface StudioSavedSession {
 export type StudioSavedSessionSourceMode = "model" | "ode";
 
 /** Everything a workspace remembers, as the panel holds it. */
-export interface StudioSavedSessionInput extends StudioGraphWorkspaceInput {
+export interface StudioSavedSessionInput extends StudioGraphWorkspaceInput, SavedModelCompilerChoices {
   sourceMode: StudioSavedSessionSourceMode;
   equations: string[];
   threshold: string;
@@ -247,6 +248,7 @@ export function studioSavedSessionState(input: StudioSavedSessionInput): Record<
     equationIrConfig: readEquationIrConfiguration(input.equationIrConfig),
     selectedModelName: input.selectedModelName,
     modelParams: input.modelParams,
+    ...snapshotModelCompilerChoices(input),
     dt: input.dt,
     duration: input.duration,
     current: input.current,
@@ -265,7 +267,7 @@ export function studioSavedSessionState(input: StudioSavedSessionInput): Record<
  *
  * @param state - The stored document.
  * @returns The workspace, complete whatever the document was missing.
- * @throws {Error} When an explicit seed cannot be restored without changing its value.
+ * @throws {Error} When an explicit seed or compiler choice is unreadable.
  */
 export function studioSavedSessionRestoreState(
   state: Record<string, unknown>,
@@ -282,6 +284,7 @@ export function studioSavedSessionRestoreState(
     equationIrConfig: readEquationIrConfiguration(state.equationIrConfig),
     selectedModelName: stringValue(state.selectedModelName, ""),
     modelParams: readModelParameters(state.modelParams),
+    ...readModelCompilerChoices(state),
     dt: nonZeroFiniteNumberValue(state.dt, 0.1),
     duration: nonZeroFiniteNumberValue(state.duration, 100),
     current: finiteNumberValue(state.current, 10),

@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5688
+    "test_files": 5690
   },
   "documentation": {
     "public_pages": [
@@ -8271,6 +8271,7 @@
       "tests/test_studio_nir_and_synth_security.py",
       "tests/test_studio_nir_compile.py",
       "tests/test_studio_nir_interop_corpus.py",
+      "tests/test_studio_notebook_document.py",
       "tests/test_studio_notebook_label_injection.py",
       "tests/test_studio_nullcline_budget.py",
       "tests/test_studio_nullclines.py",
@@ -8426,6 +8427,7 @@
       "tests/test_studio_templates_list_and_get.py",
       "tests/test_studio_templates_template_parsing.py",
       "tests/test_studio_templates_template_structure.py",
+      "tests/test_studio_trace_import.py",
       "tests/test_studio_trace_projection.py",
       "tests/test_studio_training_architecture.py",
       "tests/test_studio_training_attach_failures.py",

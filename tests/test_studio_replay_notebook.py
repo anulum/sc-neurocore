@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -62,6 +63,10 @@ def test_the_notebook_cites_the_model_and_says_what_it_does_not_establish(
 ) -> None:
     """Retain model provenance and the declared limits of notebook evidence."""
     assert notebook["nbformat"] == NOTEBOOK_FORMAT
+    assert notebook["nbformat_minor"] == 5
+    ids = [cell["id"] for cell in notebook["cells"]]
+    assert len(set(ids)) == len(ids)
+    assert all(re.fullmatch(r"[a-zA-Z0-9_-]{1,64}", cell_id) for cell_id in ids)
     assert notebook["metadata"]["kernelspec"]["language"] == "python"
     assert [cell["cell_type"] for cell in notebook["cells"]] == [
         "markdown",

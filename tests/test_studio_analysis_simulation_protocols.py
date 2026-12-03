@@ -13,6 +13,9 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+
+from sc_neurocore.studio.analysis import HeatmapRefused
+from sc_neurocore.studio.model_run_contract import ModelSimulationFailure
 from tests.studio_analysis_support import (
     _make_current_trace,
     _make_simulate_fn,
@@ -134,10 +137,16 @@ class TestSimulationProtocols:
             """Stand in for a simulation and return a synthetic rate."""
             params = cfg["params"]
             if params["ix"] == 2.0 and params["iy"] == 20.0:
-                raise RuntimeError("synthetic failure")
+                raise ModelSimulationFailure(
+                    model="Izhikevich2007Neuron",
+                    backend="python",
+                    step=1,
+                    time_ms=0.1,
+                    diagnostic="Non-finite state v",
+                )
             return {"stats": {"rate_hz": 1.0}}
 
-        with pytest.raises(ValueError) as exc_info:
+        with pytest.raises(HeatmapRefused) as exc_info:
             heatmap_2d(
                 fake_simulate,
                 base_config={"params": {}},
@@ -152,8 +161,8 @@ class TestSimulationProtocols:
             )
 
         err = exc_info.value
-        assert "heatmap sweep failed for 1/4 points" in str(err)
-        diagnostics = err.args[1]
+        assert "Heatmap sweep failed for 1/4 points" in str(err)
+        diagnostics = err.to_public_detail()
         assert diagnostics["failed_points"] == 1
         assert diagnostics["total_points"] == 4
         assert diagnostics["failure_rate"] == pytest.approx(0.25)
@@ -162,10 +171,29 @@ class TestSimulationProtocols:
                 "grid_index": [1, 1],
                 "param_x_value": 2.0,
                 "param_y_value": 20.0,
-                "error_type": "RuntimeError",
-                "error_message": "synthetic failure",
+                "reason": "Simulation failed",
             }
         ]
+
+    def test_heatmap_checks_numeric_grid_before_using_the_simulator(self) -> None:
+        """An empty axis has no measurements and cannot reach the simulator."""
+
+        def no_simulation(**_: Any) -> dict[str, Any]:
+            pytest.fail("An empty heatmap axis must be rejected before simulation")
+            return {}
+
+        with pytest.raises(HeatmapRefused, match="at least one point"):
+            heatmap_2d(no_simulation, {}, "a", 0.0, 1.0, 0, "b", 0.0, 1.0, 2)
+
+    @pytest.mark.parametrize("invalid_rate", [-1.0, float("nan")])
+    def test_invalid_rates_abort_heatmap_without_a_result(self, invalid_rate: float) -> None:
+        """A malformed numerical result is a terminal fault."""
+
+        def invalid_observation(**_: Any) -> dict[str, Any]:
+            return {"stats": {"rate_hz": invalid_rate}}
+
+        with pytest.raises(RuntimeError, match="invalid firing rate"):
+            heatmap_2d(invalid_observation, {}, "a", 0.0, 1.0, 2, "b", 0.0, 1.0, 2)
 
     def test_stats_have_isi_histogram(self) -> None:
         """Simulation statistics include an ISI histogram with counts."""

@@ -27,6 +27,7 @@ import {
   studioProjectSavedState,
   studioProjectStateFromLoadResponse,
 } from "../studioProjectState";
+import { restoreModelCompilerChoices, type SavedModelCompilerChoices } from "../modelCompilerPersistence";
 import { compilerConfigurationInvalidatedState } from "../compilerStoreState";
 import type { StudioState, StudioStoreActions } from "./studioTypes";
 
@@ -52,8 +53,9 @@ export type StudioProjectActions = Pick<StudioStoreActions,
 export function createStudioProjectActions(
   set: (partial: Partial<StudioState> | ((state: StudioState) => Partial<StudioState>)) => void,
   get: () => StudioState,
-  runRestoredExperiment: () => void,
+  runRestoredExperiment: (saved: SavedModelCompilerChoices) => void,
 ): StudioProjectActions {
+  let projectLoadVersion = 0;
   return {
   saveProjectToServer: async (name) => {
     const expected = studioProjectExpectedRevision(get().projectRevision, name);
@@ -86,16 +88,22 @@ export function createStudioProjectActions(
   },
 
   loadProjectFromServer: async (name, revision = null) => {
+    const version = ++projectLoadVersion;
     try {
       const data = await apiLoadProject(name, revision);
+      if (version !== projectLoadVersion) return;
       const projectState = studioProjectStateFromLoadResponse(data, get().trainingConfig);
       set({
         ...studioProjectRestoreState(projectState),
+        ...restoreModelCompilerChoices(projectState, null, projectState.sourceMode),
+        modelDetail: null,
         ...compilerConfigurationInvalidatedState(),
         projectRevision: studioProjectRevisionFromLoadResponse(data, name),
       });
-      runRestoredExperiment();
-    } catch (e) { set(studioProjectFailureState(e, "Project load failed")); }
+      runRestoredExperiment(projectState);
+    } catch (e) {
+      if (version === projectLoadVersion) set(studioProjectFailureState(e, "Project load failed"));
+    }
   },
 
   listServerProjects: async () => {

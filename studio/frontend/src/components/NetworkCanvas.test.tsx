@@ -104,6 +104,45 @@ describe("NetworkCanvas table view", () => {
     vi.unstubAllGlobals();
   });
 
+  it("disables just the NIR controls and shows the server's prerequisite", async () => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    const remedy = 'NIR support is unavailable. Install it with pip install "sc-neurocore[studio]".';
+    const capability = {
+      capability_id: "studio.nir", title: "NIR Interchange", summary: "",
+      message: "One or more capability requirements are unavailable.",
+      status: "unavailable" as const, healthy: false,
+      requirements: [{ name: "nir", available: false, detail: remedy }],
+      evidence: [], ui_placement: "Build", docs_path: null,
+    };
+    try {
+      useStudioStore.setState({ capabilities: [capability] });
+      await act(async () => { root.render(<NetworkCanvas />); });
+      const buttons = new Map([...container.querySelectorAll("button")].map(
+        (button) => [button.textContent.trim(), button],
+      ));
+      expect(buttons.get("Import NIR")?.disabled).toBe(true);
+      expect(buttons.get("Export NIR")?.disabled).toBe(true);
+      expect(buttons.get("Simulate")?.disabled).toBe(false);
+      expect(buttons.get("Notebook")?.disabled).toBe(false);
+      expect(container.querySelector<HTMLInputElement>('input[aria-label="Import NIR network file"]')
+        ?.disabled).toBe(true);
+      expect(container.querySelector('p[role="status"]')?.textContent).toBe(remedy);
+      await act(async () => {
+        useStudioStore.setState({
+          capabilities: [{ ...capability, healthy: true, status: "experimental", requirements: [] }],
+        });
+      });
+      expect(buttons.get("Import NIR")?.disabled).toBe(false);
+      expect(buttons.get("Export NIR")?.disabled).toBe(false);
+      expect(container.textContent).not.toContain(remedy);
+    } finally {
+      await act(async () => { root.unmount(); });
+      container.remove();
+    }
+  });
+
   it("shows the graph as a table when the toggle is pressed, and hides it again", async () => {
     const container = document.createElement("div");
     document.body.append(container);

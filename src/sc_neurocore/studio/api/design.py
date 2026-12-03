@@ -26,6 +26,7 @@ from sc_neurocore.studio.network_nir import (
     graph_to_nir_file,
     nir_file_to_graph,
 )
+from sc_neurocore.studio.nir_dependency import require_studio_nir
 from sc_neurocore.studio.network_graph import (
     GraphEnvelopeRefusal,
     GraphRejected,
@@ -428,9 +429,10 @@ def build_design_router(context: StudioApiContext) -> APIRouter:
 
     @router.post("/api/graph/export-nir")
     def api_export_nir(data: dict[str, Any]) -> Any:
-        """Write the graph as NIR, returning only authored graph or mapping refusals."""
+        """Write a graph as NIR when the installed Studio NIR runtime is available."""
 
         def run() -> dict[str, object]:
+            require_studio_nir()
             try:
                 return graph_to_nir_file(data).to_public_dict()
             except (GraphRejected, NIRMappingRefused) as exc:
@@ -449,6 +451,7 @@ def build_design_router(context: StudioApiContext) -> APIRouter:
         def run() -> dict[str, Any]:
             try:
                 if "content_base64" in data:
+                    require_studio_nir()
                     return nir_file_to_graph(data["content_base64"])
                 try:
                     renames: list[str] = []

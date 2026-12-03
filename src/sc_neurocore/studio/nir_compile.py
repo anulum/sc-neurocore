@@ -23,6 +23,7 @@ import tempfile
 from typing import Any, Literal, cast
 
 from sc_neurocore.nir_bridge import compile_network_to_fpga, from_nir, from_scnetwork
+from sc_neurocore.studio.nir_dependency import require_studio_nir
 
 MAX_NIR_UPLOAD_BYTES = 10 * 1024 * 1024
 _HDF5_SIGNATURE = b"\x89HDF\r\n\x1a\n"
@@ -124,12 +125,7 @@ def compile_nir_file_bytes(data: bytes, **options: Any) -> dict[str, Any]:
     module_name = options.get("module_name", "sc_nir_network")
     source_kind = options.get("source_kind", "lfsr")
     validate_nir_upload(data, module_name=module_name, source_kind=source_kind)
-    try:
-        import nir
-    except ImportError as exc:
-        raise RuntimeError(
-            "NIR compilation requires the 'nir' package: pip install 'sc-neurocore[nir]'"
-        ) from exc
+    nir = require_studio_nir()
     from sc_neurocore.nir_bridge.interchange_notes import read_nir_file_version
 
     handle, path = tempfile.mkstemp(suffix=".nir")
