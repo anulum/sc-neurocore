@@ -411,6 +411,9 @@ def test_resolve_ready_probe_host_handles_wildcards_ipv6_and_explicit_addresses(
     assert hil_server.resolve_ready_probe_host("0.0.0.0", source_env={}) == "127.0.0.1"
     assert hil_server.resolve_ready_probe_host("::", source_env={}) == "127.0.0.1"
     assert hil_server.resolve_ready_probe_host("[::]", source_env={}) == "127.0.0.1"
+    assert hil_server.resolve_ready_probe_host("0:0:0:0:0:0:0:0", source_env={}) == "127.0.0.1"
+    assert hil_server.resolve_ready_probe_host("[0::0]", source_env={}) == "127.0.0.1"
+    assert hil_server.resolve_ready_probe_host("hil.local", source_env={}) == "hil.local"
     assert hil_server.resolve_ready_probe_host("127.0.0.2", source_env={}) == "127.0.0.2"
     assert hil_server.resolve_ready_probe_host("[::1]", source_env={}) == "::1"
     assert (

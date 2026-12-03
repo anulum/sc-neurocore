@@ -19,6 +19,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 import http.client
+import ipaddress
 import os
 from pathlib import Path
 import subprocess
@@ -207,8 +208,9 @@ def resolve_ready_probe_host(
 ) -> str:
     """Return the host address that ``HILServerDaemon`` probes for ``/health``.
 
-    Wildcard bind addresses (``""``, ``"0.0.0.0"``, ``"::"``, ``"[::]"``) map
-    to ``"127.0.0.1"``; an explicit address (such as ``"127.0.0.2"``, ``"::1"``,
+    An empty host and every unspecified (wildcard) IP literal, in any spelling
+    (``"0.0.0.0"``, ``"::"``, ``"[::]"``, ``"0:0:0:0:0:0:0:0"``), map to
+    ``"127.0.0.1"``; an explicit address (such as ``"127.0.0.2"``, ``"::1"``,
     or a specific LAN address) is returned directly with optional IPv6 brackets
     removed.
 
@@ -231,9 +233,29 @@ def resolve_ready_probe_host(
     cleaned = raw.strip()
     if cleaned.startswith("[") and cleaned.endswith("]"):
         cleaned = cleaned[1:-1].strip()
-    if cleaned in {"", "0.0.0.0", "::"}:
+    if not cleaned or _is_unspecified_address(cleaned):
         return "127.0.0.1"
     return cleaned
+
+
+def _is_unspecified_address(host: str) -> bool:
+    """Return whether ``host`` is an IP literal that names every interface.
+
+    Parameters
+    ----------
+    host : str
+        Host text without IPv6 brackets.
+
+    Returns
+    -------
+    bool
+        True for ``0.0.0.0`` and ``::`` in any valid spelling; False for any
+        other address and for a host name.
+    """
+    try:
+        return ipaddress.ip_address(host).is_unspecified
+    except ValueError:
+        return False
 
 
 @dataclass

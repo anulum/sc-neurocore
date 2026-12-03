@@ -21947,8 +21947,9 @@ ValueError
 ### Function `resolve_ready_probe_host(host, *, source_env)`
 Return the host address that ``HILServerDaemon`` probes for ``/health``.
 
-Wildcard bind addresses (``""``, ``"0.0.0.0"``, ``"::"``, ``"&#91;::&#93;"``) map
-to ``"127.0.0.1"``; an explicit address (such as ``"127.0.0.2"``, ``"::1"``,
+An empty host and every unspecified (wildcard) IP literal, in any spelling
+(``"0.0.0.0"``, ``"::"``, ``"&#91;::&#93;"``, ``"0:0:0:0:0:0:0:0"``), map to
+``"127.0.0.1"``; an explicit address (such as ``"127.0.0.2"``, ``"::1"``,
 or a specific LAN address) is returned directly with optional IPv6 brackets
 removed.
 
