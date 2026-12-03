@@ -7409,7 +7409,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/studio/analysis.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "74/263",
+      "verbatim_line_share": "60/263",
       "transcription_candidates": []
     },
     {
@@ -7423,7 +7423,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/studio/characterize.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "26/55",
+      "verbatim_line_share": "9/55",
       "transcription_candidates": []
     },
     {

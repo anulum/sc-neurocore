@@ -9763,7 +9763,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/studio/analysis.jl",
           "rule": "header",
-          "verbatim_line_share": "74/263",
+          "verbatim_line_share": "60/263",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -9799,7 +9799,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/studio/characterize.jl",
           "rule": "header",
-          "verbatim_line_share": "26/55",
+          "verbatim_line_share": "9/55",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
