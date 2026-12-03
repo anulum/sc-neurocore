@@ -73,6 +73,13 @@ A graphical login and the system libraries required by
 [Qt on Linux](https://doc.qt.io/qt-6/linux-requirements.html) are necessary.
 A missing system library is separate from a missing Python package.
 
+On Ubuntu 24.04, install `libxcb-cursor0` before launching the native desktop.
+This system package provides `libxcb-cursor.so.0` for Qt's XCB platform plugin.
+
+```bash
+sudo apt install libxcb-cursor0
+```
+
 From the repository root, use a dedicated Python environment. Build the UI using
 the repository's locked frontend dependencies and qualified Node.js 26.12.1
 profile, then install the desktop extras:
@@ -159,8 +166,10 @@ A public desktop installer is not available yet. The first qualification target
 is Linux x86_64; testing on Ubuntu 24.04 does not establish compatibility with
 every distribution. The bundle includes Python, the built interface and its
 Python/Qt dependencies. It still needs the target system's graphics libraries
-and a graphical login. You do not need a source checkout, Node.js or a separately
-installed developer Python to use this delivery.
+and a graphical login. On Ubuntu 24.04, follow the
+[Ubuntu graphics prerequisites](#launch-a-native-linux-window-from-source)
+before starting the bundled desktop. You do not need a source checkout, Node.js
+or a separately installed developer Python to use this delivery.
 
 Run the following commands as your normal desktop user in a shell with GNU tar
 and GNU coreutils. Set `archive` to the complete archive you received. Set
