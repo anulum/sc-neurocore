@@ -195,7 +195,15 @@ test("omitted raw samples refuse CSV and STA, retain display documents, and reco
   await expect(page.getByRole("alert").filter({ hasText: "Spike-triggered average requires full-resolution traces." })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Trace", exact: true })).toHaveAttribute("aria-selected", "true");
   expect(parseStudioJson(await downloadText(page, "JSON"))).toEqual(result);
-  expect(await downloadText(page, "SVG")).toContain("<svg");
+  const svg = await downloadText(page, "SVG");
+  const markers = await page.evaluate(document => {
+    const plot = new DOMParser().parseFromString(document, "image/svg+xml");
+    return Array.from(plot.querySelectorAll('line[stroke="#ff5252"]'), line => line.getAttribute("x1"));
+  }, svg);
+  const expectedTimes = result.spikes.slice(0, 200).map(step => (step + 1) * result.dt);
+  expect(result.raw?.spike_times_ms.slice(0, 200)).toEqual(expectedTimes);
+  expect(markers).toEqual(expectedTimes.map(time =>
+    (60 + 720 * (time - result.dt) / ((result.n_steps - 1) * result.dt)).toFixed(1)));
   expect(downloads).toHaveLength(2);
   expect(downloads.some((filename) => filename.endsWith(".csv"))).toBe(false);
 

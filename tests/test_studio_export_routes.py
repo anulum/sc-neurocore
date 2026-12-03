@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any
 
@@ -18,7 +19,6 @@ from fastapi import WebSocket
 from starlette.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
-from sc_neurocore.studio import experiment_spec
 from sc_neurocore.studio.api.schemas import ModelSimulateRequest
 from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.platform import (
@@ -100,6 +100,31 @@ def test_svg_export_applies_every_sine_request_input(tmp_path: Path) -> None:
     assert rendered[0] != rendered[1]
 
 
+@pytest.mark.parametrize(("duration", "method"), [(400, "identity"), (1000, "bucket-extrema")])
+def test_svg_markers_follow_raw_spike_times(tmp_path: Path, duration: int, method: str) -> None:
+    """A spiking catalogue run places every exported marker on the raw experiment clock."""
+    client = _client(tmp_path)
+    request = {
+        "name": "AdExNeuron",
+        "duration": duration,
+        "current": 500,
+        "dt": 0.1,
+        "protocol": "constant",
+    }
+    simulated = client.post("/api/models/simulate", json=request)
+    exported = client.post("/api/export/svg", json=request)
+    assert simulated.status_code == exported.status_code == 200
+    result = simulated.json()
+    assert result["display"]["method"] == method
+    times = result["raw"]["spike_times_ms"][:200]
+    assert times == [(step + 1) * result["dt"] for step in result["spikes"][:200]]
+    assert times
+    start, stop = result["time"][0], result["time"][-1]
+    expected = [f"{60 + (time - start) * 720 / (stop - start):.1f}" for time in times]
+    markers = re.findall(r'<line x1="([^"]+)" [^>]*stroke="#ff5252"', exported.text)
+    assert markers == expected
+
+
 def test_svg_export_replays_seeds_and_respects_fresh_trial(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -116,7 +141,9 @@ def test_svg_export_replays_seeds_and_respects_fresh_trial(
     # Supply deterministic entropy at the draw boundary while exercising the
     # real experiment resolution, fixed-step model, HTTP route and renderer.
     draws = iter((next_seed, first_seed))
-    monkeypatch.setattr(experiment_spec.secrets, "randbelow", lambda _bound: next(draws))
+    monkeypatch.setattr(
+        "sc_neurocore.studio.experiment_spec.secrets.randbelow", lambda _bound: next(draws)
+    )
     fresh = {**inputs, "trial": "fresh"}
     for seed in (next_seed, first_seed):
         response = client.post("/api/export/svg", json=fresh)

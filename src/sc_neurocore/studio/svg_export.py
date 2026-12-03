@@ -43,11 +43,15 @@ def traces_to_svg(
     dt: float = 0.1,
     width: int = 800,
     height: int = 400,
+    *,
+    spike_times_ms: list[float] | None = None,
 ) -> str:
     """Generate publication-quality SVG from simulation traces.
 
     Returns a complete SVG string with axes, grid, legend, spike markers,
-    and colour-coded polylines. Traces are downsampled to <=2000 points.
+    and colour-coded polylines. Supply recorded event times in milliseconds for
+    a projected trace. The positional spike indices refer to the supplied time
+    series when recorded event times are absent.
     """
     pad_top, pad_right, pad_bottom, pad_left = 20, 20, 40, 60
     if (
@@ -116,14 +120,14 @@ def traces_to_svg(
         lines.append(f'<polyline points="{pts}" fill="none" stroke="{colour}" stroke-width="1.5"/>')
 
     # Spike markers (up to 200)
-    if spikes:
-        for idx in spikes[:200]:
-            t = time[idx] if idx < len(time) else idx * dt
-            x = to_x(t)
-            lines.append(
-                f'<line x1="{x:.1f}" y1="{pad_top}" x2="{x:.1f}" '
-                f'y2="{pad_top + 8}" stroke="#ff5252" stroke-width="1.5"/>'
-            )
+    if spike_times_ms is None:
+        spike_times_ms = [time[i] if i < len(time) else i * dt for i in (spikes or [])[:200]]
+    for t in spike_times_ms[:200]:
+        x = to_x(t)
+        lines.append(
+            f'<line x1="{x:.1f}" y1="{pad_top}" x2="{x:.1f}" '
+            f'y2="{pad_top + 8}" stroke="#ff5252" stroke-width="1.5"/>'
+        )
 
     # Axes
     lines.append(

@@ -250,8 +250,12 @@ export function simulationSvgText(result: SimulateResponse): string {
     }
     svg += `<polyline points="${points.join(" ")}" fill="none" stroke="${SVG_COLORS[variableIndex % SVG_COLORS.length]}" stroke-width="1.5"/>\n`;
   }
-  for (const spikeIndex of result.spikes.slice(0, 200)) {
-    const x = toX(result.time[spikeIndex] ?? spikeIndex * result.dt);
+  // Current runs retain event times even when their full state arrays are omitted.
+  // Older saved results carry the indices and times of their original series.
+  const spikeTimes = result.raw?.spike_times_ms.slice(0, 200)
+    ?? result.spikes.slice(0, 200).map(index => result.time[index] ?? index * result.dt);
+  for (const time of spikeTimes) {
+    const x = toX(time);
     svg += `<line x1="${x.toFixed(1)}" y1="${padding.top}" x2="${x.toFixed(1)}" y2="${padding.top + 8}" stroke="#ff5252" stroke-width="1.5"/>\n`;
   }
   svg += `<line x1="${padding.left}" y1="${padding.top}" x2="${padding.left}" y2="${padding.top + plotHeight}" stroke="${PLOT_AXIS}"/>\n`;

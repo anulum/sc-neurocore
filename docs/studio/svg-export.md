@@ -48,10 +48,11 @@ The generated SVG:
 
 ## Downsampling
 
-Traces with more than 2000 data points are stride-sampled to keep
-the SVG file size reasonable (~50–100 KB) while preserving the overall
-trace shape. A 100ms simulation at dt=0.01 (10,000 points) produces
-2000 SVG polyline vertices.
+The polylines use the display projection. Above 5,000 simulation steps the
+server reduces the trace for plotting. The SVG renderer can thin those points
+again, so individual peaks may be absent. Use the raw data in a JSON export
+for numerical measurements. The first 200 spike markers use the recorded
+event times, including when the server omits full-resolution state arrays.
 
 ## Backend API
 
@@ -72,9 +73,9 @@ Content-Type: application/json
 ```
 
 The route uses the same experiment resolution and synchronous limits as
-`POST /api/models/simulate`. It renders the admitted scalar trace at the
-effective time step and returns `image/svg+xml`. A scripted request must send
-an origin allowed by the Studio server. Save the response directly to a file.
+`POST /api/models/simulate`. It renders the bounded scalar display projection and
+returns `image/svg+xml`. A scripted request must send an origin allowed by
+the Studio server. Save the response directly to a file.
 
 ```bash
 curl -X POST http://localhost:8001/api/export/svg \

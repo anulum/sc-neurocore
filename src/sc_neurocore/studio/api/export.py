@@ -61,7 +61,7 @@ def build_export_router(context: StudioApiContext) -> APIRouter:
             lambda: traces_to_svg(
                 time=result["time"],
                 states=result["states"],
-                spikes=result["spikes"],
+                spike_times_ms=result["raw"]["spike_times_ms"],
                 model_name=result["model_name"],
                 dt=result["dt"],
             )

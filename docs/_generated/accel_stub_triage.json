@@ -9917,7 +9917,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/svg_export.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "80/101",
+          "verbatim_line_share": "77/101",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"

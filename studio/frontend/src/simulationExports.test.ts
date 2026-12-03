@@ -68,13 +68,15 @@ describe("Studio simulation export builders", () => {
     ].join("\n"));
   });
 
-  it("exports the full-resolution raw traces when the result carries them", () => {
+  describe("a simulation with a reduced display trace", () => {
     const custody: SimulateResponse = {
       ...result,
       time: [0.1, 0.3],
       states: { v: [-65, -64] },
       current_trace: [10, 11],
       n_steps: 3,
+      spikes: [1, 2],
+      spike_count: 2,
       raw: {
         schema_version: "studio.raw-trace.v1",
         included: true,
@@ -84,8 +86,8 @@ describe("Studio simulation export builders", () => {
         n_steps: 3,
         sample_time_ms: "(index + 1) * dt",
         drive_interval_ms: "[index * dt, (index + 1) * dt)",
-        spike_indices: [1],
-        spike_times_ms: [0.2],
+        spike_indices: [1, 2],
+        spike_times_ms: [0.2, 0.3],
         vector_snapshots_only: [],
         states: { v: [-65, -64.5, -64] },
         drive: [10, 10.5, 11],
@@ -103,12 +105,22 @@ describe("Studio simulation export builders", () => {
       },
     };
 
-    expect(simulationCsvText(custody)).toBe([
-      "time,v,current",
-      "0.1,-65,10",
-      "0.2,-64.5,10.5",
-      "0.30000000000000004,-64,11",
-    ].join("\n"));
+    it("exports the full-resolution raw traces in CSV", () => {
+      expect(simulationCsvText(custody)).toBe([
+        "time,v,current",
+        "0.1,-65,10",
+        "0.2,-64.5,10.5",
+        "0.30000000000000004,-64,11",
+      ].join("\n"));
+    });
+
+    it("places SVG spike markers at recorded event times on the reduced axis", () => {
+      const svg = simulationSvgText(custody);
+      const markers = Array.from(svg.matchAll(/<line x1="([^"]+)" [^>]*stroke="#ff5252"/g), match => match[1]);
+      // The display spans 0.1 to 0.3 ms over x=60..780. The two events
+      // fall at its midpoint and right edge, even though 0.2 ms was dropped.
+      expect(markers).toEqual(["420.0", "780.0"]);
+    });
   });
 
   it("distinguishes clock and drive from authored state names in CSV", () => {
