@@ -1370,6 +1370,13 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- The topology Julia loader (`sc_neurocore.math.topology`) reports the
+  Julia backend unavailable when JuliaCall was imported with
+  initialisation disabled, instead of raising `AttributeError` on the
+  missing `juliacall.Main`. Collecting the topology backend parity tests
+  without a Julia runtime, as the monthly test inventory audit does,
+  no longer stops with a collection error.
+
 - The public Python function `auto_tune_synapse_precisions` now raises
   `ValueError` when no plan meets the requested bound. Studio returns HTTP
   422 with the nearest achievable target. Both select the lowest-cost feasible

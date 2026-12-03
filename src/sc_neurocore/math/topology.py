@@ -64,7 +64,9 @@ def _ensure_julia_loaded() -> bool:
     """Lazy-load the Julia `TopologyAccel` module on first request.
 
     Julia startup latency is ~5 s — never paid unless ``backend='julia'``
-    is requested or selected by ``auto``.
+    is requested or selected by ``auto``. A bridge imported with
+    initialisation disabled (``PYTHON_JULIACALL_INIT=no``) has no Julia
+    runtime, so the backend is reported unavailable.
     """
     global _julia_module, _HAS_JULIA_TOPOLOGY
     if _julia_module is not None:
@@ -74,6 +76,8 @@ def _ensure_julia_loaded() -> bool:
     if importlib_util.find_spec("juliacall") is None:
         return False
     juliacall = _importlib.import_module("juliacall")
+    if getattr(juliacall, "CONFIG", {}).get("init") is False:
+        return False
     jl = juliacall.Main
     jl_path = _os.path.join(
         _os.path.dirname(__file__), "..", "accel", "julia", "math", "topology.jl"

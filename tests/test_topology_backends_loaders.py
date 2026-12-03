@@ -11,6 +11,11 @@
 from __future__ import annotations
 
 import os
+from pathlib import Path
+import subprocess
+import sys
+from types import SimpleNamespace
+
 import pytest
 from sc_neurocore.math import (
     topology,
@@ -29,9 +34,92 @@ def test_julia_loader_returns_false_without_juliacall(monkeypatch: pytest.Monkey
     assert topology._ensure_julia_loaded() is False
 
 
-def test_julia_loader_returns_false_without_module_file(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Without topology.jl the Julia loader fails softly."""
+def test_julia_loader_returns_false_for_an_uninitialised_bridge(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A bridge imported with initialisation disabled has no Julia runtime."""
+    import importlib.util as importlib_util
+
+    uninitialised_bridge = SimpleNamespace(CONFIG={"init": False})
     monkeypatch.setattr(topology, "_julia_module", None)
+    monkeypatch.setattr(topology, "_HAS_JULIA_TOPOLOGY", False)
+    monkeypatch.setitem(sys.modules, "juliacall", uninitialised_bridge)
+    monkeypatch.setattr(
+        importlib_util,
+        "find_spec",
+        lambda name: SimpleNamespace(name=name) if name == "juliacall" else None,
+    )
+    assert topology._ensure_julia_loaded() is False
+    assert topology._julia_module is None
+    assert topology._HAS_JULIA_TOPOLOGY is False
+
+
+def test_julia_loader_uses_an_initialised_bridge(monkeypatch: pytest.MonkeyPatch) -> None:
+    """An initialised bridge loads topology.jl through its Main namespace."""
+    import importlib.util as importlib_util
+
+    included: list[str] = []
+    accel = SimpleNamespace(name="TopologyAccel")
+    main = SimpleNamespace(include=included.append, TopologyAccel=accel)
+    initialised_bridge = SimpleNamespace(CONFIG={"init": True}, Main=main)
+    monkeypatch.setattr(topology, "_julia_module", None)
+    monkeypatch.setattr(topology, "_HAS_JULIA_TOPOLOGY", False)
+    monkeypatch.setitem(sys.modules, "juliacall", initialised_bridge)
+    monkeypatch.setattr(
+        importlib_util,
+        "find_spec",
+        lambda name: SimpleNamespace(name=name) if name == "juliacall" else None,
+    )
+    assert topology._ensure_julia_loaded() is True
+    assert topology._julia_module is accel
+    assert topology._HAS_JULIA_TOPOLOGY is True
+    assert len(included) == 1
+    assert included[0].endswith(os.path.join("accel", "julia", "math", "topology.jl"))
+
+
+def test_parity_module_collects_without_a_julia_runtime() -> None:
+    """Collecting the backend parity tests never needs an initialised bridge.
+
+    The run that collects every test without asking for Julia leaves JuliaCall
+    uninitialised; the parity module decides its Julia skip at collection time.
+    """
+    repo_root = Path(__file__).resolve().parents[1]
+    env = {key: value for key, value in os.environ.items() if key != "SC_NEUROCORE_REQUIRE_JULIA"}
+    env["PYTHON_JULIACALL_INIT"] = "no"
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            "--collect-only",
+            "-q",
+            "-p",
+            "no:cacheprovider",
+            "tests/test_topology_backends_backend_parity.py",
+        ],
+        cwd=repo_root,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=300,
+        check=False,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "test_julia_parity" in result.stdout
+
+
+def test_julia_loader_returns_false_without_module_file(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Without topology.jl the Julia loader fails softly, even with an initialised bridge."""
+    import importlib.util as importlib_util
+
+    monkeypatch.setattr(topology, "_julia_module", None)
+    initialised_bridge = SimpleNamespace(CONFIG={"init": True}, Main=SimpleNamespace())
+    monkeypatch.setitem(sys.modules, "juliacall", initialised_bridge)
+    monkeypatch.setattr(
+        importlib_util,
+        "find_spec",
+        lambda name: SimpleNamespace(name=name) if name == "juliacall" else None,
+    )
     real_isfile = os.path.isfile
     monkeypatch.setattr(
         os.path,
