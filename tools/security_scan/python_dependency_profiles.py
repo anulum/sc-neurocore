@@ -28,6 +28,7 @@ REQUIRED_PROFILES = tuple(
         "ci-mpi",
         "ci-optics",
         "ci-quantum",
+        "ci-studio-mnist",
         "ci-torch-cpu",
         "docs",
         "fuzz",
@@ -47,6 +48,10 @@ REQUIRED_PROFILES = tuple(
 )
 CONSTRAINT_INPUT = "requirements/semgrep-overrides.txt"
 CPU_INDEX = "https://download.pytorch.org/whl/cpu"
+_CPU_PROFILE_PACKAGES = {
+    "requirements/ci-studio-mnist.txt": "torchvision",
+    "requirements/ci-torch-cpu.txt": "torch",
+}
 _HASH = re.compile(r"--hash=sha256:([0-9a-f]{64})(?=\s|$)")
 
 
@@ -54,8 +59,8 @@ _HASH = re.compile(r"--hash=sha256:([0-9a-f]{64})(?=\s|$)")
 class PinnedDependency:
     """Retain a locked identity, its marker, hashes and advisory-query version.
 
-    The official Torch CPU profile queries upstream public-version advisories
-    conservatively; the CPU build identity and hashes are never rewritten.
+    The official Torch and TorchVision CPU profiles query upstream public-version
+    advisories conservatively while retaining the CPU build identity and hashes.
     Other local builds are refused. See PyPA's version-specifiers specification
     and https://docs.pytorch.org/get-started/previous-versions/.
     """
@@ -119,11 +124,12 @@ def read_dependency_profile(repo_root: Path, path: str) -> DependencyProfile:
     raw = (repo_root / path).read_bytes()
     lines = _logical_lines(raw.decode("utf-8"))
     cpu_origin = f"--extra-index-url {CPU_INDEX}" in lines
+    cpu_package = _CPU_PROFILE_PACKAGES.get(path)
     dependencies: list[PinnedDependency] = []
     for line in lines:
         if line == "--only-binary :all:":
             continue
-        if line == f"--extra-index-url {CPU_INDEX}" and path == "requirements/ci-torch-cpu.txt":
+        if line == f"--extra-index-url {CPU_INDEX}" and cpu_package is not None:
             continue
         hashes = tuple(_HASH.findall(line))
         requirement = Requirement(_HASH.sub("", line).strip())
@@ -136,12 +142,7 @@ def read_dependency_profile(repo_root: Path, path: str) -> DependencyProfile:
         name = canonicalize_name(requirement.name)
         audit_version = str(version)
         if version.local is not None:
-            if not (
-                path == "requirements/ci-torch-cpu.txt"
-                and cpu_origin
-                and name == "torch"
-                and version.local == "cpu"
-            ):
+            if not (cpu_origin and name == cpu_package and version.local == "cpu"):
                 raise ValueError("Local build has no reviewed advisory mapping.")
             audit_version = version.public
         dependencies.append(

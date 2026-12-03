@@ -162,6 +162,9 @@ def test_all_real_maintained_locks_and_additional_profiles_are_inventoried() -> 
     cpu = next(p for p in profiles if p.path == "requirements/ci-torch-cpu.txt")
     torch = next(d for d in cpu.dependencies if d.name == "torch")
     assert torch.version.endswith("+cpu") and "+" not in torch.audit_version
+    mnist = next(p for p in profiles if p.path == "requirements/ci-studio-mnist.txt")
+    torchvision = next(d for d in mnist.dependencies if d.name == "torchvision")
+    assert torchvision.version.endswith("+cpu") and "+" not in torchvision.audit_version
 
 
 def test_inactive_marker_and_different_versions_are_retained(tmp_path: Path) -> None:
@@ -232,14 +235,24 @@ def test_inventory_refuses_missing_profiles_or_unreviewed_constraints(
         discover_dependency_profiles(tmp_path)
 
 
-def test_cpu_mapping_requires_exact_profile_and_official_index(tmp_path: Path) -> None:
-    """An arbitrary local build cannot inherit the official CPU advisory mapping."""
-    raw = (REPO / "requirements/ci-torch-cpu.txt").read_text()
-    target = tmp_path / "requirements/ci-torch-cpu.txt"
+@pytest.mark.parametrize(
+    ("profile", "foreign_package"),
+    [("ci-torch-cpu", "torchvision"), ("ci-studio-mnist", "torch")],
+)
+def test_cpu_mapping_requires_exact_profile_and_official_index(
+    tmp_path: Path, profile: str, foreign_package: str
+) -> None:
+    """A local CPU build requires its own reviewed profile and official index."""
+    path = f"requirements/{profile}.txt"
+    raw = (REPO / path).read_text()
+    target = tmp_path / path
     target.parent.mkdir()
     target.write_text(raw.replace(CPU_INDEX, "https://example.invalid/cpu"))
     with pytest.raises(ValueError):
-        read_dependency_profile(tmp_path, "requirements/ci-torch-cpu.txt")
+        read_dependency_profile(tmp_path, path)
+    target.write_text(re.sub(r"(?m)^torch(?:vision)?(?===)", foreign_package, raw))
+    with pytest.raises(ValueError, match="Local build has no reviewed advisory mapping"):
+        read_dependency_profile(tmp_path, path)
     (tmp_path / "requirements/runtime.txt").write_text(raw)
     with pytest.raises(ValueError):
         read_dependency_profile(tmp_path, "requirements/runtime.txt")

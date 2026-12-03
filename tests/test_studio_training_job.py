@@ -18,6 +18,7 @@ import subprocess
 import sys
 import threading
 import time
+from importlib import import_module
 from pathlib import Path
 from typing import cast
 
@@ -29,13 +30,13 @@ from sc_neurocore.studio.platform.jobs_worker_refusals import (
     worker_job_error,
     worker_refusal_code,
 )
-from sc_neurocore.studio.training_refusals import TrainingRefusal
 from sc_neurocore.studio.platform.training_process import run_training_process_task
 from sc_neurocore.studio.platform.training_weights import (
     TRAINING_WEIGHT_ARTIFACT_PATH,
     TRAINING_WEIGHT_METADATA_ARTIFACT_PATH,
 )
 from sc_neurocore.studio.training import TRAINING_EVENT_LOG_ARTIFACT_PATH, TrainingJob
+from sc_neurocore.studio.training_refusals import TrainingRefusal
 
 _SOURCE_PATH = Path(__file__).resolve().parents[1] / "src/sc_neurocore/studio/_training_job.py"
 #: The seed now travels in the request rather than in ambient process state,
@@ -88,7 +89,7 @@ _EXPECTED_WEIGHT_STATE: dict[str, tuple[str, tuple[int, ...], float]] = {
 def _assert_weight_state(
     weights_payload: bytes, expected: dict[str, tuple[str, tuple[int, ...], float]]
 ) -> None:
-    torch = pytest.importorskip("torch")
+    torch = import_module("torch")
     checkpoint = torch.load(io.BytesIO(weights_payload), map_location="cpu", weights_only=True)
     state_dict = checkpoint["model_state_dict"]
     assert set(state_dict) == set(expected)
@@ -112,7 +113,7 @@ def test_seeded_synthetic_training_preserves_metrics_and_weight_artifact(
     tmp_path: Path,
 ) -> None:
     """A seeded real run pins the parent-compatible metrics and tensor state."""
-    pytest.importorskip("torch")
+    import_module("torch")
     context = _context(tmp_path, "sj_training_seeded")
 
     result = run_training_process_task(context, dict(_SYNTHETIC_CONFIG))
@@ -143,7 +144,7 @@ def test_seeded_synthetic_training_preserves_metrics_and_weight_artifact(
 
 def test_bounded_metric_queue_keeps_latest_event_with_empty_dataloaders() -> None:
     """A saturated metric queue evicts old events without blocking training."""
-    torch = pytest.importorskip("torch")
+    torch = import_module("torch")
     torch.manual_seed(7)
     job = TrainingJob(
         {
@@ -236,8 +237,8 @@ def test_mnist_adapter_trains_through_a_protocol_compatible_dataset(
     tmp_path: Path,
 ) -> None:
     """The MNIST route consumes the torchvision Dataset protocol end to end."""
-    torch = pytest.importorskip("torch")
-    torchvision = pytest.importorskip("torchvision")
+    torch = import_module("torch")
+    torchvision = import_module("torchvision")
 
     def local_mnist(
         _root: str,
@@ -287,7 +288,7 @@ def test_mnist_without_torchvision_fails_instead_of_training_on_other_data(
     interpreter itself records a module that failed to import: ``None`` in
     ``sys.modules``.
     """
-    pytest.importorskip("torch")
+    import_module("torch")
     context = _context(tmp_path, "sj_training_mnist_missing")
     job = TrainingJob(
         {
@@ -327,7 +328,7 @@ def test_initial_state_dict_loads_strictly_and_rejects_incompatible_state(
     tmp_path: Path,
 ) -> None:
     """Initial weights load through the real model and fail closed on mismatch."""
-    torch = pytest.importorskip("torch")
+    torch = import_module("torch")
     from sc_neurocore.training import SpikingNet
 
     model = SpikingNet(n_input=64, n_hidden=8, n_output=10, n_layers=1)
@@ -359,7 +360,7 @@ def test_initial_state_dict_loads_strictly_and_rejects_incompatible_state(
 
 def test_cancellation_is_honoured_at_epoch_and_batch_boundaries(tmp_path: Path) -> None:
     """Process and injected cancellation probes stop at their documented boundaries."""
-    pytest.importorskip("torch")
+    import_module("torch")
     cancelled_context = _context(tmp_path, "sj_training_cancelled", cancelled=True)
     with pytest.raises(StudioJobCancelled, match="stopped"):
         run_training_process_task(cancelled_context, dict(_SYNTHETIC_CONFIG))

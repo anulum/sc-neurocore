@@ -862,6 +862,7 @@ jobs:
           python -m pip install --require-hashes --only-binary :all: -r requirements/ci-torch-cpu.txt
           python tools/ci_install_dev.py
           python -m pip install --require-hashes --only-binary :all: -r requirements/ci-quantum.txt
+          python -m pip install --require-hashes --only-binary :all: --no-deps -r requirements/ci-studio-mnist.txt
           # The editable extras resolve the test toolchain from open ranges;
           # reinstall its hash-locked CI pins so every shard, the combined union
           # and the native Go statement gate run and measure with the same releases.
@@ -888,6 +889,7 @@ jobs:
           PY
           python -m pip install --require-hashes --no-deps -r "$RUNNER_TEMP/test-tool-pins.txt"
           python -c "import torch; assert torch.__version__ == '2.15.0+cpu'; assert torch.version.cuda is None"
+          python -c "import torchvision; assert torchvision.__version__ == '0.29.2+cpu'"
           python -c "import qiskit, qiskit_aer, pennylane; assert qiskit.__version__ == '2.6.2'; assert qiskit_aer.__version__ == '0.18.4'; assert pennylane.__version__ == '0.45.1'"
 
       - name: Check ECP5 build feasibility and stochastic sweep

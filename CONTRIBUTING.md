@@ -29,6 +29,16 @@ Thank you for your interest in SC-NeuroCore. Contributions are welcome under the
    make preflight
    ```
 
+On Linux x86-64, reproduce the hosted Studio training test environment with the
+locked CPU dependencies after setting up the development environment above.
+Use CPython 3.11 through 3.14.
+
+```bash
+python -m pip install --require-hashes --only-binary :all: -r requirements/ci-torch-cpu.txt
+python -m pip install -e '.[studio,training,research]'
+python -m pip install --require-hashes --only-binary :all: --no-deps -r requirements/ci-studio-mnist.txt
+```
+
 ## Preflight Gate
 
 Every push is guarded by `tools/preflight.py`. The push hook runs its default, the gates that guard what
