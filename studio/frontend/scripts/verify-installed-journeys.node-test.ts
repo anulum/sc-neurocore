@@ -34,7 +34,7 @@ const identities = [
   "compiler-settings-reopen", "compiler-unsupported-choice", "notebook-cited-export",
   "network-tutorial-export", "trace-reduction", "csv-overlay",
   "trace-omission-recovery", "keyboard-help-focus", "nir-runtime-profiles",
-  "characterisation-stream", "characterisation-fallback", "characterisation-integral",
+  "characterisation-stream", "characterisation-delivery", "characterisation-fallback", "characterisation-integral",
   "characterisation-sine", "keyboard-import-dialogue", "keyboard-catalogue-dialogue",
   "keyboard-welcome-dialogue", "refused-edit-recovery",
 ];
@@ -91,7 +91,7 @@ await test("requires a readable JSON report", () => {
 });
 
 await test("rejects a missing case or a missing seed variant even with matching green totals", () => {
-  for (const missing of ["job-cancel-reload", "seed-custody-ode", "seed-custody-model", "trace-omission-recovery"]) {
+  for (const missing of ["characterisation-delivery", "job-cancel-reload", "seed-custody-ode", "seed-custody-model", "trace-omission-recovery"]) {
     const specs = report().suites[0]?.suites[0]?.specs;
     assert.ok(specs);
     verify({ errors: [], suites: [{ specs: specs.filter(spec =>

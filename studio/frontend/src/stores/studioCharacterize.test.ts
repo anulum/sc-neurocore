@@ -90,7 +90,7 @@ it("uses only one HTTP fallback and ignores subsequent socket frames", async () 
   expect(useStudioStore.getState().analysisExperimentKey).not.toBeNull();
 });
 
-it("falls back after a socket closes without a terminal frame", async () => {
+it("falls back after a socket closes before submission", async () => {
   vi.stubGlobal("fetch", vi.fn<typeof globalThis.fetch>().mockResolvedValue(new Response(JSON.stringify(result))));
   useStudioStore.getState().runCharacterize();
   socket.onclose?.();
@@ -172,4 +172,53 @@ it("keeps the socket when it opens in time", () => {
   } finally {
     vi.useRealTimers();
   }
+});
+
+it.each(["onclose", "onerror"] as const)("requires an explicit rerun on %s after submission", (event) => {
+  const fetch = vi.fn<typeof globalThis.fetch>();
+  vi.stubGlobal("fetch", fetch);
+  useStudioStore.getState().runCharacterize();
+  socket.onopen?.();
+  const disconnected = socket[event];
+  disconnected?.();
+  disconnected?.();
+  expect(fetch).not.toHaveBeenCalled();
+  expect(useStudioStore.getState()).toMatchObject({
+    isSimulating: false, analysisExperimentKey: null, charResult: null,
+  });
+  expect(useStudioStore.getState().error).toMatch(/connection lost.*Characterize/);
+  useStudioStore.getState().runCharacterize();
+  socket.onopen?.();
+  expect(socket.send).toHaveBeenCalledOnce();
+  frame({ type: "complete", result });
+  disconnected?.();
+  expect(useStudioStore.getState()).toMatchObject({ error: null, charResult: result });
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+it("preserves a consumed result when a late disconnect arrives", () => {
+  const fetch = vi.fn<typeof globalThis.fetch>();
+  vi.stubGlobal("fetch", fetch);
+  useStudioStore.getState().runCharacterize();
+  socket.onopen?.();
+  const close = socket.onclose;
+  frame({ type: "complete", result });
+  const completed = useStudioStore.getState();
+  close?.();
+  expect(useStudioStore.getState()).toBe(completed);
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+it("uses one HTTP request when the socket send itself throws", async () => {
+  const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(new Response(JSON.stringify(result)));
+  vi.stubGlobal("fetch", fetch);
+  useStudioStore.getState().runCharacterize();
+  const close = socket.onclose;
+  socket.send.mockImplementationOnce(() => { throw new Error("socket closed before sending"); });
+  socket.onopen?.();
+  close?.();
+  await vi.waitFor(() => { expect(useStudioStore.getState().charResult).toEqual(result); });
+  const requests = fetch.mock.calls.filter(([url]) => url === "/api/characterize");
+  expect(requests).toHaveLength(1);
+  expect(requests[0]?.[1]?.method).toBe("POST");
 });

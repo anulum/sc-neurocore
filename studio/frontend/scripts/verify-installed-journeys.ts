@@ -20,7 +20,7 @@ const required = [
   "compiler-settings-reopen", "compiler-unsupported-choice", "notebook-cited-export",
   "network-tutorial-export", "trace-reduction", "csv-overlay",
   "trace-omission-recovery", "keyboard-help-focus", "nir-runtime-profiles",
-  "characterisation-stream", "characterisation-fallback", "characterisation-integral",
+  "characterisation-stream", "characterisation-delivery", "characterisation-fallback", "characterisation-integral",
   "characterisation-sine", "keyboard-import-dialogue", "keyboard-catalogue-dialogue",
   "keyboard-welcome-dialogue", "refused-edit-recovery",
 ];

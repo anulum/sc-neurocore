@@ -23,7 +23,7 @@ import type { StudioState } from "./studioTypes";
 export const PROGRESS_OPEN_TIMEOUT_MS = 5_000;
 
 /**
- * Characterise one captured experiment with at most one HTTP fallback.
+ * Characterise one captured experiment, using HTTP only before socket submission.
  *
  * Terminal or obsolete requests detach their socket; both transports validate
  * results identically and can publish only to the captured experiment.
@@ -92,21 +92,30 @@ export function runStoreCharacterize(
       socket = connectProgress("characterize", config, (message) => {
         if (!fallbackStarted) receive(message);
       });
-      socket.onerror = fallback;
-      socket.onclose = fallback;
+      let submitted = false;
+      const disconnected = (): void => {
+        if (submitted) {
+          receive({ type: "error", msg: "Progress connection lost after submission. The result is unknown. Select Characterize to start a new run." });
+        } else fallback();
+      };
+      socket.onerror = disconnected;
+      socket.onclose = disconnected;
       const sendConfig = socket.onopen;
-      let opened = false;
       socket.onopen = function (this: WebSocket, event: Event) {
-        opened = true;
+        if (fallbackStarted || !current()) return;
         if (openTimer !== undefined) {
           clearTimeout(openTimer);
           openTimer = undefined;
         }
-        sendConfig?.call(this, event);
+        if (!sendConfig) { fallback(); return; }
+        try {
+          sendConfig.call(this, event);
+          submitted = true;
+        } catch { fallback(); }
       };
       openTimer = setTimeout(() => {
         openTimer = undefined;
-        if (!opened) fallback();
+        if (!submitted) fallback();
       }, PROGRESS_OPEN_TIMEOUT_MS);
     } catch { fallback(); }
   } catch (error: unknown) {

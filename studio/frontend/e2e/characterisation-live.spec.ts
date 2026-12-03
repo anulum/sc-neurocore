@@ -19,6 +19,7 @@ interface CharacterisationCase {
   protocol: "constant" | "sine";
   params: Record<string, number>;
   fallback: boolean;
+  loseCompletion?: boolean;
   spikes: number;
   measured: number;
   zeros: number;
@@ -33,6 +34,7 @@ const integral = {
 
 const cases: [string, string, CharacterisationCase][] = [
   ["mixed streamed samples", "characterisation-stream", { ...integral, fallback: false }],
+  ["results after a deliberate retry", "characterisation-delivery", { ...integral, fallback: false, loseCompletion: true }],
   ["mixed HTTP fallback samples", "characterisation-fallback", { ...integral, fallback: true }],
   ["measured integral samples", "characterisation-integral", {
     ...integral, current: 19, spikes: 4, measured: 20, zeros: 3, fallback: false,
@@ -71,6 +73,22 @@ for (const [title, journey, experiment] of cases) {
         await socket.close({ code: 1011, reason: "Test forces the HTTP fallback" });
       });
     }
+    let submissions = 0;
+    let withheld = 0;
+    if (experiment.loseCompletion) {
+      await page.routeWebSocket("**/ws/progress", (socket) => {
+        const upstream = socket.connectToServer();
+        socket.onMessage((data) => { submissions++; upstream.send(data); });
+        upstream.onMessage((data) => {
+          const frame = JSON.parse(data.toString()) as { type: string };
+          if (frame.type === "complete" && withheld === 0) {
+            withheld++;
+            void socket.close({ code: 1011, reason: "Completed result lost in transit" });
+            void upstream.close();
+          } else socket.send(data);
+        });
+      });
+    }
     await page.addInitScript(() => {
       localStorage.setItem("sc-studio-onboarding-dismissed", "true");
     });
@@ -99,10 +117,20 @@ for (const [title, journey, experiment] of cases) {
     const svgButton = page.getByRole("group", { name: "Import and export" }).getByRole("button", { name: "SVG", exact: true });
     await page.getByRole("tab", { name: "Trace", exact: true }).click();
     const trace = await downloadSvg(page, svgButton);
-    await page.getByRole("banner").getByRole("button", { name: "Characterize", exact: true }).click();
+    const characterize = page.getByRole("banner").getByRole("button", { name: "Characterize", exact: true });
+    await characterize.click();
+    if (experiment.loseCompletion) {
+      await expect(page.getByRole("alert").filter({ hasText: "Progress connection lost after submission" })).toBeVisible();
+      expect(withheld).toBe(1);
+      expect(submissions).toBe(1);
+      expect(fallbackCount).toBe(0);
+      await expect(page.locator('canvas[aria-label*="currents measured"]')).toHaveCount(0);
+      await characterize.click();
+    }
     const canvas = page.locator('canvas[role="img"]');
     await expect(canvas).toHaveAttribute("aria-label", new RegExp(`${experiment.measured} of 20 currents measured`));
     expect(fallbackCount).toBe(experiment.fallback ? 1 : 0);
+    if (experiment.loseCompletion) expect(submissions).toBe(2);
     if (experiment.onset !== "") {
       expect(await canvas.getAttribute("aria-label")).toContain(experiment.onset);
     }

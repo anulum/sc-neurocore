@@ -236,8 +236,11 @@ format, while preserving the previous plot. Format-independent analyses and
 simulation results are unaffected by this setting.
 
 Characterisation applies the same rule to WebSocket progress and completion.
-A disconnected socket falls back to HTTP once; terminal sockets are detached
-and closed. Both transports validate the result shape before accepting success.
+If the socket cannot submit the experiment, Studio tries HTTP once. If the
+connection drops after submission, the run may already have executed. Studio
+reports the interruption. Select **Characterize** to start another run.
+A completed result remains available if the connection later closes.
+Both transports validate the result shape before accepting success.
 Obsolete progress, results and failures are discarded when the experiment changes.
 Starting a rerun withdraws completion without deleting the earlier plot.
 
