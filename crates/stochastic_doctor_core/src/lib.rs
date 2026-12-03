@@ -24,6 +24,12 @@
 
 use std::slice;
 
+/// Maximum byte count for a byte slice constructed across C-FFI.
+const MAX_FFI_BYTES: usize = isize::MAX as usize;
+
+/// Maximum `u64` / `f64` element count accepted across C-FFI without exceeding `isize::MAX` bytes.
+const MAX_FFI_WORDS: usize = (isize::MAX as usize) / std::mem::size_of::<u64>();
+
 #[inline]
 fn validated_len_matches(len: usize, validated_len: usize) -> bool {
     len == validated_len
@@ -80,10 +86,12 @@ pub unsafe extern "C" fn compute_scc_f64(
     if len == 0 {
         return 0.0;
     }
-    if a_ptr.is_null() || b_ptr.is_null() {
+    if len > MAX_FFI_BYTES || a_ptr.is_null() || b_ptr.is_null() {
         return f64::NAN;
     }
+    // SAFETY: `a_ptr` is non-null and valid for `len <= isize::MAX` readable bytes per contract.
     let a = unsafe { slice::from_raw_parts(a_ptr, len) };
+    // SAFETY: `b_ptr` is non-null and valid for `len <= isize::MAX` readable bytes per contract.
     let b = unsafe { slice::from_raw_parts(b_ptr, len) };
     scc_bytes(a, b)
 }
@@ -199,10 +207,18 @@ pub unsafe extern "C" fn compute_scc_packed(
     if bit_length == 0 {
         return 0.0;
     }
-    if a_ptr.is_null() || b_ptr.is_null() {
+    if word_count > MAX_FFI_WORDS
+        || used_words > MAX_FFI_WORDS
+        || a_ptr.is_null()
+        || b_ptr.is_null()
+        || !a_ptr.is_aligned()
+        || !b_ptr.is_aligned()
+    {
         return f64::NAN;
     }
+    // SAFETY: `a_ptr` is non-null, aligned to `u64`, and valid for `used_words <= MAX_FFI_WORDS` elements.
     let a = unsafe { slice::from_raw_parts(a_ptr, used_words) };
+    // SAFETY: `b_ptr` is non-null, aligned to `u64`, and valid for `used_words <= MAX_FFI_WORDS` elements.
     let b = unsafe { slice::from_raw_parts(b_ptr, used_words) };
     scc_packed(a, b, bit_length)
 }
@@ -242,10 +258,17 @@ pub unsafe extern "C" fn compute_scc_batch(
     if streams_len == 0 {
         return true;
     }
-    if streams_ptr.is_null() || out_ptr.is_null() {
+    if streams_len > MAX_FFI_BYTES
+        || out_len > MAX_FFI_WORDS
+        || streams_ptr.is_null()
+        || out_ptr.is_null()
+        || !out_ptr.is_aligned()
+    {
         return false;
     }
+    // SAFETY: `streams_ptr` is non-null and valid for `streams_len <= isize::MAX` readable bytes.
     let streams = unsafe { slice::from_raw_parts(streams_ptr, streams_len) };
+    // SAFETY: `out_ptr` is non-null, aligned to `f64`, and writable for `out_len <= MAX_FFI_WORDS` elements.
     let out = unsafe { slice::from_raw_parts_mut(out_ptr, out_len) };
 
     scc_batch_impl(streams, n, stream_len, out);
@@ -293,9 +316,10 @@ pub unsafe extern "C" fn compute_precision_f64(
     if len == 0 {
         return 0.0;
     }
-    if data_ptr.is_null() {
+    if len > MAX_FFI_BYTES || data_ptr.is_null() {
         return f64::NAN;
     }
+    // SAFETY: `data_ptr` is non-null and valid for `len <= isize::MAX` readable bytes per contract.
     let data = unsafe { slice::from_raw_parts(data_ptr, len) };
     popcount_bytes(data) as f64 / len as f64
 }
@@ -334,21 +358,32 @@ pub unsafe extern "C" fn compute_precision_packed(
     if !validated_len_matches(word_count, word_count_validated) || used_words > word_count {
         return false;
     }
-    if out_prob.is_null() || out_variance.is_null() {
+    if out_prob.is_null()
+        || out_variance.is_null()
+        || !out_prob.is_aligned()
+        || !out_variance.is_aligned()
+    {
         return false;
     }
     if bit_length == 0 {
+        // SAFETY: `out_prob` and `out_variance` are non-null, aligned to `f64`, and writable.
         unsafe {
             *out_prob = 0.0;
             *out_variance = 0.0;
         }
         return true;
     }
-    if data_ptr.is_null() {
+    if word_count > MAX_FFI_WORDS
+        || used_words > MAX_FFI_WORDS
+        || data_ptr.is_null()
+        || !data_ptr.is_aligned()
+    {
         return false;
     }
+    // SAFETY: `data_ptr` is non-null, aligned to `u64`, and valid for `used_words` readable elements.
     let data = unsafe { slice::from_raw_parts(data_ptr, used_words) };
     let (p, v) = precision_packed(data, bit_length);
+    // SAFETY: `out_prob` and `out_variance` remain non-null, aligned, and writable per contract.
     unsafe {
         *out_prob = p;
         *out_variance = v;
@@ -381,20 +416,23 @@ pub unsafe extern "C" fn histogram_u64(
     {
         return false;
     }
-    if out_ptr.is_null() {
+    if out_ptr.is_null() || !out_ptr.is_aligned() {
         return false;
     }
     if word_count == 0 {
+        // SAFETY: `out_ptr` is non-null, aligned to `u64`, and writable for 65 elements per contract.
         let out = unsafe { slice::from_raw_parts_mut(out_ptr, 65) };
         for bin in out.iter_mut() {
             *bin = 0;
         }
         return true;
     }
-    if data_ptr.is_null() {
+    if word_count > MAX_FFI_WORDS || data_ptr.is_null() || !data_ptr.is_aligned() {
         return false;
     }
+    // SAFETY: `data_ptr` is non-null, aligned to `u64`, and valid for `word_count <= MAX_FFI_WORDS` elements.
     let data = unsafe { slice::from_raw_parts(data_ptr, word_count) };
+    // SAFETY: `out_ptr` is non-null, aligned to `u64`, and writable for 65 elements per contract.
     let out = unsafe { slice::from_raw_parts_mut(out_ptr, 65) };
 
     for bin in out.iter_mut() {
@@ -581,7 +619,9 @@ pub fn sc_doctor_adapt(current_length: u32, current_ecc: bool, correlation: f64)
 
 #[no_mangle]
 /// # Safety
-/// Pure integer + float arithmetic on values; no pointer dereference.
+/// Non-null `out_new_length` and `out_ecc_enabled` pointers must be properly
+/// aligned to `u32` and writable for the duration of the call. Null or
+/// unaligned output pointers are skipped without writing.
 pub unsafe extern "C" fn sc_doctor_adapt_ffi(
     current_length: u32,
     current_ecc: u32,
@@ -590,11 +630,17 @@ pub unsafe extern "C" fn sc_doctor_adapt_ffi(
     out_ecc_enabled: *mut u32,
 ) {
     let result = sc_doctor_adapt(current_length, current_ecc != 0, correlation);
-    if !out_new_length.is_null() {
-        *out_new_length = result.new_length;
+    if !out_new_length.is_null() && out_new_length.is_aligned() {
+        // SAFETY: `out_new_length` is non-null, aligned to `u32`, and writable per caller contract.
+        unsafe {
+            *out_new_length = result.new_length;
+        }
     }
-    if !out_ecc_enabled.is_null() {
-        *out_ecc_enabled = u32::from(result.ecc_enabled);
+    if !out_ecc_enabled.is_null() && out_ecc_enabled.is_aligned() {
+        // SAFETY: `out_ecc_enabled` is non-null, aligned to `u32`, and writable per caller contract.
+        unsafe {
+            *out_ecc_enabled = u32::from(result.ecc_enabled);
+        }
     }
 }
 
@@ -814,21 +860,25 @@ mod tests {
     fn ffi_scc_f64() {
         let a: Vec<u8> = vec![1, 0, 1, 1, 0, 0, 1, 0];
         let b: Vec<u8> = vec![1, 0, 1, 1, 0, 0, 1, 0];
+        // SAFETY: Test passes valid aligned stack/Vec buffers or documented null/mismatch cases.
         let scc = unsafe { compute_scc_f64(a.as_ptr(), b.as_ptr(), a.len(), a.len()) };
         assert!((scc - 1.0).abs() < 1e-6);
     }
 
     #[test]
     fn ffi_precision() {
-        let data: Vec<u8> = vec![1, 1, 1, 0, 0, 0, 0, 0, 1, 1]; // 5/10 = 0.5
+        // 5/10 = 0.5
+        let data: Vec<u8> = vec![1, 1, 1, 0, 0, 0, 0, 0, 1, 1];
+        // SAFETY: Test passes valid aligned stack/Vec buffers or documented null/mismatch cases.
         let p = unsafe { compute_precision_f64(data.as_ptr(), data.len(), data.len()) };
         assert!((p - 0.5).abs() < 1e-6);
     }
 
     #[test]
     fn ffi_histogram() {
-        let data = vec![0u64, u64::MAX];
+        let data = [0u64, u64::MAX];
         let mut out = vec![0u64; 65];
+        // SAFETY: Test passes valid aligned stack/Vec buffers or documented null/mismatch cases.
         let ok = unsafe {
             histogram_u64(
                 data.as_ptr(),
@@ -849,6 +899,7 @@ mod tests {
         let stream_len = 4;
         let streams: Vec<u8> = vec![1, 0, 1, 0, 1, 0, 1, 0];
         let mut out = vec![0.0f64; 4];
+        // SAFETY: Test passes valid aligned stack/Vec buffers or documented null/mismatch cases.
         let ok = unsafe {
             compute_scc_batch(
                 streams.as_ptr(),
@@ -867,9 +918,10 @@ mod tests {
 
     #[test]
     fn ffi_precision_packed() {
-        let data = vec![0xAAAA_AAAA_AAAA_AAAAu64; 2];
+        let data = [0xAAAA_AAAA_AAAA_AAAAu64; 2];
         let mut prob = 0.0f64;
         let mut var = 0.0f64;
+        // SAFETY: Test passes valid aligned stack/Vec buffers or documented null/mismatch cases.
         let ok = unsafe { compute_precision_packed(data.as_ptr(), 2, 2, 128, &mut prob, &mut var) };
         assert!(ok);
         assert!((prob - 0.5).abs() < 0.01);
@@ -880,6 +932,7 @@ mod tests {
     fn ffi_scc_f64_len_mismatch_returns_nan() {
         let a: Vec<u8> = vec![1, 0, 1, 0];
         let b: Vec<u8> = vec![1, 0, 1, 0];
+        // SAFETY: Test passes valid aligned stack/Vec buffers or documented null/mismatch cases.
         let scc = unsafe { compute_scc_f64(a.as_ptr(), b.as_ptr(), a.len(), a.len() + 1) };
         assert!(scc.is_nan());
     }
@@ -887,6 +940,7 @@ mod tests {
     #[test]
     fn ffi_precision_f64_len_mismatch_returns_nan() {
         let data: Vec<u8> = vec![1, 0, 1, 0];
+        // SAFETY: Test passes valid aligned stack/Vec buffers or documented null/mismatch cases.
         let p = unsafe { compute_precision_f64(data.as_ptr(), data.len(), data.len() + 1) };
         assert!(p.is_nan());
     }
@@ -897,6 +951,7 @@ mod tests {
         let stream_len = 4;
         let streams: Vec<u8> = vec![1, 0, 1, 0, 1, 0, 1, 0];
         let mut out = vec![0.0f64; 4];
+        // SAFETY: Test passes valid aligned stack/Vec buffers or documented null/mismatch cases.
         let ok = unsafe {
             compute_scc_batch(
                 streams.as_ptr(),
@@ -940,9 +995,11 @@ mod tests {
     fn hamming_ffi_matches_safe_fn() {
         for word in 0u32..16 {
             let safe_enc = hamming74_encode(word);
+            // SAFETY: Test passes valid aligned stack/Vec buffers or documented null/mismatch cases.
             let ffi_enc = unsafe { hamming74_encode_ffi(word) };
             assert_eq!(safe_enc, ffi_enc);
             let safe_dec = hamming74_decode(safe_enc);
+            // SAFETY: Test passes valid aligned stack/Vec buffers or documented null/mismatch cases.
             let ffi_dec = unsafe { hamming74_decode_ffi(safe_enc) };
             assert_eq!(safe_dec, ffi_dec);
         }
@@ -985,6 +1042,112 @@ mod tests {
                 r.new_length, 1024,
                 "length must not change inside hysteresis band ({corr})",
             );
+        }
+    }
+
+    #[test]
+    fn ffi_rejects_unaligned_pointers_and_oversized_counts() {
+        #[repr(align(16))]
+        struct Aligned64([u8; 64]);
+        let raw = Aligned64([0xAAu8; 64]);
+        let mut raw_mut = Aligned64([0x55u8; 64]);
+        // SAFETY: Base is 16-byte aligned; adding 1 byte stays in bounds and guarantees misalignment.
+        let unaligned_u64_in = unsafe { raw.0.as_ptr().add(1) } as *const u64;
+        // SAFETY: Base is 16-byte aligned; adding 1 byte stays in bounds and guarantees misalignment.
+        let unaligned_u64_out = unsafe { raw_mut.0.as_mut_ptr().add(1) } as *mut u64;
+        // SAFETY: Base is 16-byte aligned; adding 1 byte stays in bounds and guarantees misalignment.
+        let unaligned_f64_out = unsafe { raw_mut.0.as_mut_ptr().add(1) } as *mut f64;
+        // SAFETY: Base is 16-byte aligned; adding 1 byte stays in bounds and guarantees misalignment.
+        let unaligned_u32_out = unsafe { raw_mut.0.as_mut_ptr().add(1) } as *mut u32;
+
+        let words = [0xFFFF_0000_FFFF_0000u64, 0xAAAA_5555_AAAA_5555u64];
+        let bytes = [1u8, 0, 1, 0];
+        let mut prob = -1.0_f64;
+        let mut var = -1.0_f64;
+        let mut hist = [7u64; 65];
+        let oversized_bytes = MAX_FFI_BYTES + 1;
+        let oversized_words = MAX_FFI_WORDS + 1;
+
+        // SAFETY: Every call hits alignment or `isize::MAX` bounds guards before dereferencing;
+        // aligned arrays are valid for their declared lengths.
+        unsafe {
+            assert!(compute_scc_f64(
+                bytes.as_ptr(),
+                bytes.as_ptr(),
+                oversized_bytes,
+                oversized_bytes
+            )
+            .is_nan());
+            assert!(
+                compute_precision_f64(bytes.as_ptr(), oversized_bytes, oversized_bytes).is_nan()
+            );
+
+            assert!(compute_scc_packed(unaligned_u64_in, words.as_ptr(), 2, 2, 128).is_nan());
+            assert!(compute_scc_packed(words.as_ptr(), unaligned_u64_in, 2, 2, 128).is_nan());
+            assert!(compute_scc_packed(
+                words.as_ptr(),
+                words.as_ptr(),
+                oversized_words,
+                oversized_words,
+                usize::MAX
+            )
+            .is_nan());
+
+            assert!(!compute_scc_batch(
+                bytes.as_ptr(),
+                2,
+                2,
+                4,
+                unaligned_f64_out,
+                4
+            ));
+
+            assert!(!compute_precision_packed(
+                words.as_ptr(),
+                2,
+                2,
+                128,
+                unaligned_f64_out,
+                &mut var
+            ));
+            assert!(!compute_precision_packed(
+                words.as_ptr(),
+                2,
+                2,
+                128,
+                &mut prob,
+                unaligned_f64_out
+            ));
+            assert!(!compute_precision_packed(
+                unaligned_u64_in,
+                2,
+                2,
+                128,
+                &mut prob,
+                &mut var
+            ));
+            assert_eq!(prob, -1.0);
+            assert_eq!(var, -1.0);
+
+            assert!(!histogram_u64(words.as_ptr(), 2, 2, unaligned_u64_out, 65));
+            assert!(!histogram_u64(
+                unaligned_u64_in,
+                2,
+                2,
+                hist.as_mut_ptr(),
+                65
+            ));
+            assert!(!histogram_u64(
+                words.as_ptr(),
+                oversized_words,
+                oversized_words,
+                hist.as_mut_ptr(),
+                65
+            ));
+            assert_eq!(hist[0], 7);
+
+            sc_doctor_adapt_ffi(1024, 0, 0.25, unaligned_u32_out, unaligned_u32_out);
+            assert_eq!(raw_mut.0, [0x55u8; 64]);
         }
     }
 }

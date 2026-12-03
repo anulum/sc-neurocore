@@ -42,6 +42,7 @@ fn packed_capacity_errors_return_nan() {
 fn ffi_capacity_errors_preserve_output_values() {
     let mut probability = 7.0;
     let mut variance = 11.0;
+    // SAFETY: Integration test passes valid aligned stack/Vec buffers with matching lengths.
     unsafe {
         assert!(compute_scc_packed(std::ptr::null(), std::ptr::null(), 0, 0, 1).is_nan());
         assert!(!compute_precision_packed(
@@ -61,6 +62,7 @@ fn ffi_statistics_use_only_declared_prefix_bits() {
     let data = [0xffff_ffff_ffff_fff5, u64::MAX];
     let mut probability = -1.0;
     let mut variance = -1.0;
+    // SAFETY: Integration test passes valid aligned stack/Vec buffers with matching lengths.
     unsafe {
         assert!(compute_precision_packed(
             data.as_ptr(),
@@ -84,11 +86,13 @@ fn nonbinary_bytes_are_boolean_observations() {
     let b = [1, 0, 255, 0];
     assert_eq!(scc_bytes(&a, &b), 1.0);
     assert_eq!(
+        // SAFETY: Integration test passes valid aligned stack/Vec buffers with matching lengths.
         unsafe { compute_scc_f64(a.as_ptr(), b.as_ptr(), 4, 4) },
         1.0
     );
     let observations = [255, 0, 2, 0];
     assert_eq!(
+        // SAFETY: Integration test passes valid aligned stack/Vec buffers with matching lengths.
         unsafe { compute_precision_f64(observations.as_ptr(), 4, 4) },
         0.5
     );
@@ -116,6 +120,7 @@ fn packed_boundaries_match_independent_bit_observations() {
         assert_eq!(scc_packed(&a, &b, bits), scc_bytes(&a_bytes, &b_bytes));
         let mut ffi_p = -1.0;
         let mut ffi_v = -1.0;
+        // SAFETY: Integration test passes valid aligned stack/Vec buffers with matching lengths.
         unsafe {
             assert!(compute_precision_packed(
                 a.as_ptr(),
@@ -136,6 +141,7 @@ fn ffi_invalid_capacity_or_tokens_do_not_write_outputs() {
     let mut p = 3.0;
     let mut v = 5.0;
     for (validated, bits) in [(2usize, 1usize), (1, 65), (1, usize::MAX)] {
+        // SAFETY: Integration test passes valid aligned stack/Vec buffers with matching lengths.
         unsafe {
             assert!(compute_scc_packed(data.as_ptr(), data.as_ptr(), 1, validated, bits).is_nan());
             assert!(!compute_precision_packed(
@@ -149,6 +155,7 @@ fn ffi_invalid_capacity_or_tokens_do_not_write_outputs() {
         }
         assert_eq!((p, v), (3.0, 5.0));
     }
+    // SAFETY: Integration test passes valid aligned stack/Vec buffers with matching lengths.
     unsafe {
         assert_eq!(
             compute_scc_packed(std::ptr::null(), std::ptr::null(), 0, 0, 0),
@@ -173,6 +180,7 @@ fn every_nonzero_byte_counts_once_regardless_of_alignment() {
         data.extend(0..=255);
         let observed = &data[offset..];
         let probability =
+            // SAFETY: Integration test passes valid aligned stack/Vec buffers with matching lengths.
             unsafe { compute_precision_f64(observed.as_ptr(), observed.len(), observed.len()) };
         assert_eq!(probability, 255.0 / 256.0);
     }

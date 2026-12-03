@@ -27,8 +27,8 @@ fn bench_scc_bytes(c: &mut Criterion) {
 
 fn bench_scc_packed(c: &mut Criterion) {
     let mut group = c.benchmark_group("scc_packed");
-    for &bit_length in &[256, 1024, 8192, 65536] {
-        let word_count = (bit_length + 63) / 64;
+    for &bit_length in &[256usize, 1024, 8192, 65536] {
+        let word_count = bit_length.div_ceil(64);
         let a: Vec<u64> = (0..word_count)
             .map(|i| 0xAAAA_AAAA_AAAA_AAAAu64.wrapping_add(i as u64))
             .collect();
@@ -70,8 +70,8 @@ fn bench_scc_batch(c: &mut Criterion) {
 
 fn bench_precision_packed(c: &mut Criterion) {
     let mut group = c.benchmark_group("precision_packed");
-    for &bit_length in &[256, 1024, 8192, 65536] {
-        let word_count = (bit_length + 63) / 64;
+    for &bit_length in &[256usize, 1024, 8192, 65536] {
+        let word_count = bit_length.div_ceil(64);
         let data: Vec<u64> = (0..word_count)
             .map(|i| 0xAAAA_AAAA_AAAA_AAAAu64.wrapping_add(i as u64))
             .collect();
