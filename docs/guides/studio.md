@@ -82,7 +82,7 @@ sc-neurocore studio --port 9000
 
 Server projects use `~/.sc-neurocore/studio/projects` by default. To select a
 different directory, set `SC_NEUROCORE_STUDIO_PROJECT_ROOT` before launching
-Studio. For example, on Linux:
+Studio. Choose a [local filesystem on the Studio host](../studio/workspaces.md#one-writer-at-a-time). For example, on Linux:
 
 ```bash
 export SC_NEUROCORE_STUDIO_PROJECT_ROOT="${XDG_DATA_HOME:-$HOME/.local/share}/sc-neurocore/studio/projects"

@@ -282,7 +282,8 @@ for a failed request.
 ## Where your projects are stored
 
 The browser launcher uses `~/.sc-neurocore/studio/projects` by default.
-To choose a directory, set an absolute path before launch:
+Choose a directory on the Studio host’s local filesystem and set its absolute path before launch.
+See [how Studio coordinates saves](../workspaces.md#one-writer-at-a-time).
 
 ```bash
 export SC_NEUROCORE_STUDIO_PROJECT_ROOT="$HOME/Research/studio-projects"

@@ -108,10 +108,11 @@ at; the next save numbers itself above the highest revision on disk rather than
 above the head, so that stored state is never written over. It stays readable
 through `GET /api/project/load/{name}?revision=N` and appears in the history.
 
-**Operator limitation, stated rather than implied.** This serialises writers
-that share a filesystem implementing SQLite's locking — one host, as for the
-job ledger. Two hosts over one network share are outside what it can promise.
-Deploy one host per project root.
+Keep the project root on a local filesystem on the machine running Studio.
+Processes on that host use SQLite file locks to coordinate saves. On network
+mounts such as NFS, SMB or SSHFS, locking behavior depends on the filesystem
+and mount configuration. Remote users should access the projects through the
+same Studio server. See [SQLite's network filesystem guidance](https://www.sqlite.org/useovernet.html).
 
 ## Saving against a revision
 
