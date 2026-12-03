@@ -125,7 +125,7 @@ for (const source of ["model", "ode"] as const) {
       expect(provisioned.ok()).toBe(true);
       await page.goto("./");
       await page.getByRole("button", { name: "Refresh projects", exact: true }).click();
-      await page.getByRole("button", { name: `Open project ${name}-input revision 1`, exact: true }).click();
+      await page.getByRole("button", { name: `Open project ${name}-input r1`, exact: true }).click();
     }
     await expect(page.getByTestId("slider-f (Hz)")).toHaveValue("37");
     await expect(page.getByRole("textbox", { name: "seed", exact: true })).toHaveValue(seed === null ? "" : String(seed));
@@ -157,7 +157,7 @@ for (const source of ["model", "ode"] as const) {
     await expect(page.getByRole("button", { name: "Run", exact: true })).toBeEnabled();
     const restoredRun = page.waitForResponse((response) =>
       experimentResponse(response, simulationPath, 37, seed, "replay"));
-    await page.getByRole("button", { name: `Open project ${name} revision 1`, exact: true }).click();
+    await page.getByRole("button", { name: `Open project ${name} r1`, exact: true }).click();
     const reopened = await (await restoredRun).json() as SimulateResponse;
     await expect(page.getByTestId("slider-f (Hz)")).toHaveValue("37");
     await expect(page.getByRole("textbox", { name: "seed", exact: true })).toHaveValue(seed === null ? "" : String(seed));
@@ -201,7 +201,7 @@ test("fresh and legacy project settings reopen explicitly and malformed revision
   await page.getByRole("button", { name: "Refresh projects", exact: true }).click();
   const freshRun = page.waitForResponse((response) =>
     new URL(response.url()).pathname === "/api/simulate" && response.ok());
-  await page.getByRole("button", { name: `Open project ${name} revision 1`, exact: true }).click();
+  await page.getByRole("button", { name: `Open project ${name} r1`, exact: true }).click();
   const fresh: unknown = await (await freshRun).json();
   expect(fresh).toMatchObject({ experiment: { randomness: { trial: "fresh", seed_source: "drawn" } } });
   await expect(page.getByRole("combobox", { name: "trial mode", exact: true })).toHaveValue("fresh");
@@ -221,7 +221,7 @@ test("fresh and legacy project settings reopen explicitly and malformed revision
   delete legacy.trial;
   expect((await request.post("/api/project/save", { headers: { "Sec-Fetch-Site": "none" }, data: { name: `${name}-legacy`, state: legacy } })).ok()).toBe(true);
   await page.getByRole("button", { name: "Refresh projects", exact: true }).click();
-  await page.getByRole("button", { name: `Open project ${name}-legacy revision 1`, exact: true }).click();
+  await page.getByRole("button", { name: `Open project ${name}-legacy r1`, exact: true }).click();
   await expect(page.getByTestId("slider-f (Hz)")).toHaveValue("10");
   await expect(page.getByRole("textbox", { name: "seed", exact: true })).toHaveValue("");
   await expect(page.getByRole("combobox", { name: "trial mode", exact: true })).toHaveValue("replay");
@@ -240,7 +240,7 @@ test("fresh and legacy project settings reopen explicitly and malformed revision
     await page.getByRole("button", { name: "Refresh projects", exact: true }).click();
     const invalidLoaded = page.waitForResponse((response) =>
       new URL(response.url()).pathname === `/api/project/load/${invalidName}` && response.ok());
-    await page.getByRole("button", { name: `Open project ${invalidName} revision 1`, exact: true }).click();
+    await page.getByRole("button", { name: `Open project ${invalidName} r1`, exact: true }).click();
     await invalidLoaded;
     await expect(page.getByRole("alert").filter({ hasText: message })).toBeVisible();
     await expect(page.getByTestId("slider-f (Hz)")).toHaveValue("10");
@@ -418,7 +418,7 @@ for (const source of ["ode", "model"] as const) {
     await page.goto("./");
     await page.getByRole("button", { name: "Refresh projects", exact: true }).click();
     const initial = page.waitForResponse((r) => exactSeedResponse(r, token));
-    await page.getByRole("button", { name: `Open project ${name}-input revision 1`, exact: true }).click();
+    await page.getByRole("button", { name: `Open project ${name}-input r1`, exact: true }).click();
     const first = await initial;
     expect(first.ok(), await first.text()).toBe(true);
     const original = await first.json() as SimulateResponse;
@@ -559,7 +559,7 @@ for (const source of ["ode", "model"] as const) {
       expect(savedMissing.ok(), await savedMissing.text()).toBe(true);
       await page.getByRole("button", { name: "Refresh projects", exact: true }).click();
       const refusedDetail = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/models/UnknownModelForSavedWorkspace");
-      await page.getByRole("button", { name: `Open project ${missing} revision 1`, exact: true }).click();
+      await page.getByRole("button", { name: `Open project ${missing} r1`, exact: true }).click();
       expect((await refusedDetail).status()).toBe(404);
       await expect(page.getByRole("alert").filter({ hasText: /404|not found|unknown model/i })).toBeVisible();
       await expect(page.getByRole("textbox", { name: "seed", exact: true })).toHaveValue("42");
@@ -581,7 +581,7 @@ test("browser session writes report real quota failures and recover without losi
   await page.coverage.startJSCoverage({ resetOnNavigation: false });
   await page.goto("./");
   await page.getByRole("button", { name: "Refresh projects", exact: true }).click();
-  await page.getByRole("button", { name: `Open project ${project} revision 1`, exact: true }).click();
+  await page.getByRole("button", { name: `Open project ${project} r1`, exact: true }).click();
   await expect(page.getByTestId("slider-f (Hz)")).toHaveValue("37");
 
   /**

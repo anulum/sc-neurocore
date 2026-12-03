@@ -256,7 +256,6 @@ function FilterChip({
     );
 }
 
-/** A model row's selecting button, drawn as the text it replaced. */
 /** The line holding a model's name and, when not available, its metadata state. */
 const MODEL_ROW_NAME = {
     display: "flex",
@@ -273,8 +272,8 @@ const MODEL_ROW_NAME_TEXT = {
 };
 
 const MODEL_ROW_BUTTON = {
-    flex: 1,
-    minWidth: 0,
+    display: "block",
+    width: "100%",
     padding: 0,
     border: 0,
     background: "transparent",
@@ -681,54 +680,52 @@ export default function ModelBrowser() {
                                             alignItems: "center",
                                         }}
                                     >
-                                        {/* A real button: a model is chosen by keyboard too. The
-                                            row's badges and DOI link sit beside it, because a
-                                            link cannot be nested inside a button. */}
-                                        <button
-                                            type="button"
-                                            className="model-row-select"
-                                            aria-current={selected ? "true" : undefined}
-                                            aria-labelledby={
-                                                showsState ? `${rowId}-name ${rowId}-state` : `${rowId}-name`
-                                            }
-                                            aria-describedby={`${rowId}-contract`}
-                                            style={MODEL_ROW_BUTTON}
-                                            title={m.description ? `${m.name}: ${m.description}` : m.name}
-                                            onClick={() => { void selectModel(m.name); }}
-                                        >
-                                            {/* Name and state on one line that ends in an ellipsis:
-                                                a long name ran on under the badges beside it. The
-                                                button is named by the label it shows and the state,
-                                                so speech input matches it, and the contract line
-                                                describes it; the full name is in its title. */}
-                                            <span style={MODEL_ROW_NAME}>
-                                            <span id={`${rowId}-name`} style={MODEL_ROW_NAME_TEXT}>{labels.get(m.name) ?? m.name}</span>
-                                            {showsState && (
-                                                <span
-                                                    id={`${rowId}-state`}
-                                                    data-testid={`model-metadata-state-${m.name}`}
-                                                    title={
-                                                        m.metadata_error ??
-                                                        "no committed descriptor; described by code introspection"
-                                                    }
-                                                    style={{
-                                                        marginLeft: 4,
-                                                        fontSize: "var(--fs-meta)",
-                                                        color:
-                                                            m.metadata_state === "invalid"
-                                                                ? "var(--error, #c0392b)"
-                                                                : "var(--text-muted)",
-                                                    }}
-                                                >
-                                                    [{m.metadata_state}]
+                                        <div style={{ flex: 1, minWidth: 0 }}>
+                                            <button
+                                                type="button"
+                                                className="model-row-select"
+                                                aria-current={selected ? "true" : undefined}
+                                                aria-labelledby={
+                                                    showsState ? `${rowId}-name ${rowId}-state` : `${rowId}-name`
+                                                }
+                                                aria-describedby={`${rowId}-contract`}
+                                                style={MODEL_ROW_BUTTON}
+                                                title={m.description ? `${m.name}: ${m.description}` : m.name}
+                                                id={rowId}
+                                                onClick={() => { void selectModel(m.name); }}
+                                            >
+                                                <span style={MODEL_ROW_NAME}>
+                                                    <span id={`${rowId}-name`} style={MODEL_ROW_NAME_TEXT}>{labels.get(m.name) ?? m.name}</span>
+                                                    {showsState && (
+                                                        <>
+                                                            {" "}
+                                                            <span
+                                                                id={`${rowId}-state`}
+                                                                data-testid={`model-metadata-state-${m.name}`}
+                                                                title={
+                                                                    m.metadata_error ??
+                                                                    "no committed descriptor; described by code introspection"
+                                                                }
+                                                                style={{
+                                                                    marginLeft: 4,
+                                                                    fontSize: "var(--fs-meta)",
+                                                                    color:
+                                                                        m.metadata_state === "invalid"
+                                                                            ? "var(--error, #c0392b)"
+                                                                            : "var(--text-muted)",
+                                                                }}
+                                                            >
+                                                                [{m.metadata_state}]
+                                                            </span>
+                                                        </>
+                                                    )}
                                                 </span>
-                                            )}
-                                            </span>
-                                            <span
-                                                id={`${rowId}-contract`}
-                                                data-testid={`model-contract-${m.name}`}
+                                            </button>
+                                            <label
+                                                htmlFor={rowId}
                                                 style={{
                                                     display: "block",
+                                                    cursor: "pointer",
                                                     maxWidth: 330,
                                                     overflow: "hidden",
                                                     textOverflow: "ellipsis",
@@ -738,13 +735,14 @@ export default function ModelBrowser() {
                                                 }}
                                                 title={`validation ${m.validation_metric}; integrator ${m.integration_method}; terminal ${m.terminal_silicon_tier || "none"}: ${m.terminal_reason || "no terminal silicon target declared"}`}
                                             >
-                                                validation {m.validation_metric} · integrator{" "}
-                                                {m.integration_method} · terminal{" "}
-                                                {m.terminal_silicon_tier || "none"}:{" "}
-                                                {m.terminal_reason ||
-                                                    "no terminal silicon target declared"}
-                                            </span>
-                                        </button>
+                                                <span id={`${rowId}-contract`} data-testid={`model-contract-${m.name}`}>
+                                                    validation {m.validation_metric} · integrator{" "}
+                                                    {m.integration_method} · terminal{" "}
+                                                    {m.terminal_silicon_tier || "none"}:{" "}
+                                                    {m.terminal_reason || "no terminal silicon target declared"}
+                                                </span>
+                                            </label>
+                                        </div>
                                         <span
                                             style={{
                                                 display: "flex",

@@ -80,7 +80,7 @@ async function openProject(page: Page, name: string, revision: number, equation:
   await page.getByRole("button", { name: "Refresh projects", exact: true }).click();
   const loaded = page.waitForResponse(r => new URL(r.url()).pathname === "/api/project/load/" + encodeURIComponent(name));
   const simulation = page.waitForResponse(r => simulates(r, equation));
-  await page.getByRole("button", { name: `Open project ${name} revision ${revision}`, exact: true }).click();
+  await page.getByRole("button", { name: `Open project ${name} r${revision}`, exact: true }).click();
   const project = await (await loaded).json() as { revision: number; state: ProjectState };
   expect(project.revision).toBe(revision);
   expect((await simulation).status()).toBe(200);

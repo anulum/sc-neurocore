@@ -237,7 +237,7 @@ describe("ModelBrowser", () => {
     expect(html).toMatch(/<button type="button" class="model-row-select" aria-current="true"[^>]*>(?:(?!<\/button>).)*LIF/s);
     // A row that is not chosen is not current; its name and description are its own spans.
     expect(html).toMatch(
-      /<button type="button" class="model-row-select" aria-labelledby="[^"]*ThetaNeuron-name[^"]*" aria-describedby="[^"]*ThetaNeuron-contract" style="[^"]*" title="ThetaNeuron: Theta">/,
+      /<button type="button" class="model-row-select" aria-labelledby="[^"]*ThetaNeuron-name[^"]*" aria-describedby="[^"]*ThetaNeuron-contract" style="[^"]*" title="ThetaNeuron: Theta" id="[^"]*ThetaNeuron">/,
     );
     // The DOI link says which model's source it is, not only "DOI".
     expect(html).toContain("aria-label=\"DOI 10.1000/lif (LIFNeuron source)\"");

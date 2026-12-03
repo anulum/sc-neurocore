@@ -740,23 +740,26 @@ export default function App() {
             </div>
             {s.serverProjects.length > 0 && (
               <div style={{ maxHeight: 60, overflowY: "auto" }}>
-                {s.serverProjects.map((p) => (
-                  <div key={p.name} style={{
-                    display: "flex", justifyContent: "space-between", fontSize: "var(--fs-body)",
-                    padding: "1px 4px", color: "var(--text-secondary)",
-                  }}>
-                    {/* Buttons, not clickable text: a project has to be opened and
-                        deleted by keyboard too, and each control names its project. */}
-                    <button type="button" style={projectListControl}
-                      aria-label={`Open project ${p.name}${p.revision === null ? "" : ` revision ${p.revision}`}`}
-                      onClick={() => { void s.loadProjectFromServer(p.name); }}>
-                      {p.name}{p.revision === null ? "" : ` r${p.revision}`}
-                    </button>
-                    <button type="button" style={{ ...projectListControl, color: "var(--text-muted)" }}
-                      aria-label={`Delete project ${p.name}`}
-                      onClick={() => { void s.deleteServerProject(p.name); }}>x</button>
-                  </div>
-                ))}
+                {s.serverProjects.map((p) => {
+                  const label = p.revision === null ? p.name : `${p.name} r${p.revision}`;
+                  return (
+                    <div key={p.name} style={{
+                      display: "flex", justifyContent: "space-between", fontSize: "var(--fs-body)",
+                      padding: "1px 4px", color: "var(--text-secondary)",
+                    }}>
+                      {/* Buttons, not clickable text: a project has to be opened and
+                          deleted by keyboard too, and each control names its project. */}
+                      <button type="button" style={projectListControl}
+                        aria-label={`Open project ${label}`}
+                        onClick={() => { void s.loadProjectFromServer(p.name); }}>
+                        {label}
+                      </button>
+                      <button type="button" style={{ ...projectListControl, color: "var(--text-muted)" }}
+                        aria-label={`Delete project ${p.name}`}
+                        onClick={() => { void s.deleteServerProject(p.name); }}>x</button>
+                    </div>
+                  );
+                })}
               </div>
             )}
             {s.deletedProjects.length > 0 && (

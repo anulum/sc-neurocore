@@ -56,7 +56,7 @@ async function saveFixture(
  */
 async function openProject(page: Page, name: string, revision = 1): Promise<void> {
   await page.getByRole("button", { name: "Refresh projects", exact: true }).click();
-  await page.getByRole("button", { name: `Open project ${name} revision ${revision}`, exact: true }).click();
+  await page.getByRole("button", { name: `Open project ${name} r${revision}`, exact: true }).click();
 }
 
 /**

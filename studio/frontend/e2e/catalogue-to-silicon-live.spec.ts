@@ -329,7 +329,7 @@ test("legacy parameter seeds migrate through the real seed control", async ({ pa
   expect(saved.ok(), await saved.text()).toBe(true);
   await page.getByRole("button", { name: "Refresh projects", exact: true }).click();
   const loaded = page.waitForResponse((r) => modelInputResponse(r, "PoissonNeuron", null, 1));
-  await page.getByRole("button", { name: `Open project ${name} revision 1`, exact: true }).click();
+  await page.getByRole("button", { name: `Open project ${name} r1`, exact: true }).click();
   expect((await loaded).ok()).toBe(true);
   await expect(page.getByRole("textbox", { name: "seed", exact: true })).toHaveValue("42");
   for (const seed of [123, null]) {
@@ -394,7 +394,7 @@ test("legacy large seed reaches the real progress socket exactly and preserves t
   await page.getByRole("button", { name: "Refresh projects", exact: true }).click();
   const refused = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/models/simulate"
     && (r.request().postData() ?? "").includes('"seed":9223372036854775807'));
-  await page.getByRole("button", { name: `Open project ${name} revision 1`, exact: true }).click();
+  await page.getByRole("button", { name: `Open project ${name} r1`, exact: true }).click();
   expect((await refused).status()).toBe(422);
   await expect(page.getByRole("textbox", { name: "seed", exact: true })).toHaveValue("9223372036854775807");
 

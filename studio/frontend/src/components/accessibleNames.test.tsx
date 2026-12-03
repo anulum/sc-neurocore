@@ -104,9 +104,12 @@ describe("model list rows", () => {
 
     expect(referencedText(adex.getAttribute("aria-labelledby"))).toBe("AdEx");
     expect(referencedText(theta.getAttribute("aria-labelledby"))).toBe("Theta [unavailable]");
-    expect(referencedText(adex.getAttribute("aria-describedby"))).toBe(
+    const description = document.getElementById(adex.getAttribute("aria-describedby") ?? "");
+    expect(description?.textContent).toBe(
       "validation parity · integrator euler · terminal H1: RTL parity target met.",
     );
+    expect(adex.contains(description)).toBe(false);
+    expect(description?.closest("label")?.control).toBe(adex);
   });
 
   it("keeps every row reference unique when two model lists share one page", async () => {

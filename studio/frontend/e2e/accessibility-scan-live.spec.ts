@@ -55,7 +55,9 @@ async function openExperiment(page: Page, sourceMode: SourceMode, name: string):
   const endpoint = sourceMode === "model" ? "/api/models/simulate" : "/api/simulate";
   const simulated = page.waitForResponse((response) =>
     new URL(response.url()).pathname === endpoint && response.request().method() === "POST");
-  await page.getByRole("button", { name: `Open project ${name} revision 1`, exact: true }).click();
+  const project = page.getByRole("button", { name: `Open project ${name} r1`, exact: true });
+  await expect(project).toHaveText(`${name} r1`);
+  await project.press("Enter");
   const result = await simulated;
   expect(result.ok(), await result.text()).toBe(true);
   const data = await result.json() as SimulateResponse;
@@ -133,6 +135,33 @@ test("the onboarding, keyboard help, hardware catalogue and text prompt are scan
     await expect(dialog).not.toBeVisible();
   }
   await checkFindings(scans, dialogs.map((name) => `dialog:${name}`), info);
+});
+
+test("a named catalogue row keeps its contract and activates from either line", async ({ page }) => {
+  await page.addInitScript(() => { localStorage.setItem("sc-studio-onboarding-dismissed", "true"); });
+  await page.goto("./");
+  await expect(page.getByRole("img", { name: /^Trace of / })).toBeVisible();
+
+  const search = page.getByPlaceholder("Search models...");
+  await search.fill("ChayNeuron");
+  const button = page.getByRole("button", { name: "Chay", exact: true });
+  const contract = page.getByTestId("model-contract-ChayNeuron");
+  await expect(button).toHaveAccessibleDescription(await contract.innerText());
+  await expect(button.getByTestId("model-contract-ChayNeuron")).toHaveCount(0);
+
+  const pointerSelection = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api/models/ChayNeuron" && response.ok());
+  await contract.click();
+  await pointerSelection;
+  await expect(button).toHaveAttribute("aria-current", "true");
+
+  await search.fill("AdExNeuron");
+  const adex = page.getByRole("button", { name: "AdEx", exact: true });
+  const keyboardSelection = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api/models/AdExNeuron" && response.ok());
+  await adex.press("Enter");
+  await keyboardSelection;
+  await expect(adex).toHaveAttribute("aria-current", "true");
 });
 
 test("the named ODE template selector runs the selected template", async ({ page }) => {

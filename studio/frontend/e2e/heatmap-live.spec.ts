@@ -28,7 +28,7 @@ test("heatmap keeps the measured coordinate when a cell is selected", { tag: "@i
   expect(saved.ok()).toBe(true);
   await page.goto("./");
   await page.getByRole("button", { name: "Refresh projects", exact: true }).click();
-  await page.getByRole("button", { name: `Open project ${project} revision 1`, exact: true }).click();
+  await page.getByRole("button", { name: `Open project ${project} r1`, exact: true }).click();
   await page.getByRole("tab", { name: "2-D sweep", exact: true }).click();
   const axes = page.getByRole("group", { name: "Sweep parameters", exact: true }).getByRole("combobox");
   await axes.nth(0).selectOption("a");

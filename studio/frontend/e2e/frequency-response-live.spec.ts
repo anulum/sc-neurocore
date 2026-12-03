@@ -38,7 +38,7 @@ async function openSquareDriveProject(page: Page, bias: number, dt: number): Pro
     const submitted = response.request().postDataJSON() as { current?: number; dt?: number } | null;
     return submitted?.current === bias && submitted.dt === dt;
   });
-  await page.getByRole("button", { name: `Open project ${name} revision 1`, exact: true }).click();
+  await page.getByRole("button", { name: `Open project ${name} r1`, exact: true }).click();
   const run = await simulated;
   expect(run.ok(), await run.text()).toBe(true);
 }

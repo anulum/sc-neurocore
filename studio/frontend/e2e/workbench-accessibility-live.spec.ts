@@ -246,7 +246,7 @@ test("no model name in the library runs under the badges beside it", async ({ pa
     const found: string[] = [];
     for (const button of document.querySelectorAll<HTMLElement>("button.model-row-select")) {
       const name = button.firstElementChild;
-      const badges = button.nextElementSibling;
+      const badges = button.parentElement?.nextElementSibling;
       if (!name || !badges) continue;
       const a = name.getBoundingClientRect();
       const b = badges.getBoundingClientRect();

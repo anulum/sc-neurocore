@@ -109,7 +109,7 @@ for (const [title, journey, experiment] of cases) {
         const sent = response.request().postDataJSON() as { name?: string; model_name?: string; current: number };
         return (sent.name ?? sent.model_name) === experiment.model && sent.current === experiment.current;
       }),
-      page.getByRole("button", { name: "Open project " + project + " revision 1", exact: true }).click(),
+      page.getByRole("button", { name: "Open project " + project + " r1", exact: true }).click(),
     ]);
     expect(baseline.ok()).toBe(true);
     expect((await baseline.json() as { spike_count: number }).spike_count).toBe(experiment.spikes);

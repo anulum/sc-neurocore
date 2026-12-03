@@ -174,7 +174,7 @@ test("omitted raw samples refuse CSV and STA, retain display documents, and reco
     const input = response.request().postDataJSON() as Record<string, unknown>;
     return input.duration === 1000 && input.dt === 0.01;
   });
-  await page.getByRole("button", { name: `Open project ${name} revision 1`, exact: true }).click();
+  await page.getByRole("button", { name: `Open project ${name} r1`, exact: true }).click();
   const result = parseStudioJson(await (await simulated).text()) as SimulateResponse;
   expect(result.n_steps).toBe(100_000);
   expect(Object.keys(result.states)).toHaveLength(20);
@@ -241,7 +241,7 @@ test("downloaded CSV preserves every voltage and timestamp in the trace overlay"
   await page.getByRole("button", { name: "Refresh projects", exact: true }).click();
   const simulated = page.waitForResponse((response) =>
     new URL(response.url()).pathname === "/api/simulate" && response.ok());
-  await page.getByRole("button", { name: `Open project ${name} revision 1`, exact: true }).click();
+  await page.getByRole("button", { name: `Open project ${name} r1`, exact: true }).click();
   const result = await (await simulated).json() as SimulateResponse;
   const voltage = result.raw?.states?.v;
   const second = result.raw?.states?.u;

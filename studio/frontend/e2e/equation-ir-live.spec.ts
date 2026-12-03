@@ -41,7 +41,7 @@ async function openEquationProject(page: Page, name: string, source: Partial<Equ
   await page.getByRole("button", { name: "Refresh projects", exact: true }).click();
   const simulated = page.waitForResponse((response) =>
     new URL(response.url()).pathname === "/api/simulate");
-  await page.getByRole("button", { name: `Open project ${name} revision 1`, exact: true }).click();
+  await page.getByRole("button", { name: `Open project ${name} r1`, exact: true }).click();
   const simulation = await simulated;
   expect(simulation.ok(), await simulation.text()).toBe(true);
   await page.getByRole("tab", { name: "IR", exact: true }).click();
@@ -210,7 +210,7 @@ test("authored native compiler inputs survive graph replay with partial initial 
   await page.reload();
   await page.getByRole("button", { name: "Refresh projects", exact: true }).click();
   const simulated = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/simulate");
-  await page.getByRole("button", { name: `Open project ${name} revision 1`, exact: true }).click();
+  await page.getByRole("button", { name: `Open project ${name} r1`, exact: true }).click();
   expect((await simulated).ok()).toBe(true);
   await page.getByRole("tab", { name: "IR", exact: true }).click();
   await page.getByText("Equation compiler settings", { exact: true }).click();

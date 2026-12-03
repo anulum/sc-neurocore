@@ -1373,6 +1373,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- The Studio's model and project choices use their visible labels for voice
+  control. Screen readers still receive model details as a description.
+
 - The Studio's ODE template selector now has an accessible name for
   screen-reader users.
 
