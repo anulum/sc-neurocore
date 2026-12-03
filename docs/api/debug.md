@@ -222,12 +222,31 @@ scope stack run entirely offline for CI. A hardware backend feeds the same
 ### 2.6 Server daemon as a Go child process
 
 The HIL WebSocket server is written in Go
-(`accel/go/services/hil_debugger/main.go`) because Go's goroutine model
-handles many concurrent WebSocket clients at lower per-connection
-overhead than asyncio. The Python :class:`HILServerDaemon` is a
-supervisor: `go build` on-demand, spawn, probe `/health`, SIGTERM +
-SIGKILL fallback on stop. Separating the Python lifecycle manager from
-the Go streaming daemon keeps each side idiomatic.
+(`accel/go/services/hil_debugger/main.go` and `access.go`) because Go's
+goroutine model handles many concurrent WebSocket clients at lower
+per-connection overhead than asyncio. The Go server binds the loopback address
+(`127.0.0.1:8081`) by default, checks the HTTP `Host` header against loopback
+on loopback binds to stop DNS rebinding, admits only non-browser clients,
+loopback `http`/`https` origins, or explicitly listed origins on `/ws`, caps
+incoming client frames at 1024 bytes, bounds plain HTTP requests with a
+5-second header timeout, 15-second read and write timeouts and a 60-second idle
+timeout (an upgraded WebSocket is not subject to them), and refuses any
+non-loopback `HIL_HOST` unless
+`HIL_TOKEN` is set (enforced via constant-time `Authorization: Bearer <token>`
+on `/ws`, `/metrics`, and `/history`). On a non-loopback bind, `Host` checking
+does not apply and `/health` answers unauthenticated requests without a token
+(returning status, events per second, buffer usage, and active client count).
+The server speaks cleartext HTTP and WebSocket only: use a non-loopback bind
+exclusively on a trusted network, or keep the loopback default behind a TLS
+reverse proxy or an SSH tunnel (for example, `ssh -L 8081:127.0.0.1:8081`).
+The Python :class:`HILServerDaemon` is a supervisor: `go build -o hil_debugger .`
+on demand with only the toolchain, cache and proxy variables listed in
+`HIL_BUILD_ENV_ALLOWLIST` (:func:`build_hil_build_env`), spawn with a minimal child
+environment built by :func:`build_hil_server_env` so ambient secrets are never
+passed to the server binary, probe `/health` on the configured bind host
+(:func:`resolve_ready_probe_host`), SIGTERM + SIGKILL fallback on stop.
+Separating the Python lifecycle manager from the Go streaming daemon keeps each
+side idiomatic.
 
 ---
 
@@ -382,6 +401,34 @@ ok = dbg.start()
 dbg.stop()
 ```
 
+By default the Go daemon binds `127.0.0.1:8081`, so a local GUI on
+`ws://localhost:8081` works without extra configuration. Access control is
+configured through explicit constructor options on :class:`HILServerDaemon` or
+the environment variables read by :func:`build_hil_server_env` and the Go
+binary:
+
+- `HIL_HOST` (default `127.0.0.1`): bind address. Non-loopback binds (for
+  example `0.0.0.0` or `::`) are refused at startup unless `HIL_TOKEN` is set.
+  Because the daemon speaks plain HTTP and WebSocket without TLS, both the
+  bearer token and telemetry cross the wire unencrypted on a non-loopback bind;
+  use a remote bind only on a trusted network, or keep the `127.0.0.1` loopback
+  default and place a TLS reverse proxy or SSH tunnel (such as
+  `ssh -L 8081:127.0.0.1:8081`) in front.
+- `HIL_PORT` (default `8081`): TCP listen port.
+- `HIL_TOKEN` (default unset): shared secret required as
+  `Authorization: Bearer <token>` on `/ws`, `/metrics`, and `/history` when
+  set. Because the browser WebSocket API cannot send an `Authorization` header,
+  browser viewers cannot connect directly when `HIL_TOKEN` is set (use loopback
+  without `HIL_TOKEN`, a non-browser client that sends the header, or a TLS
+  reverse proxy that injects it). `/health` requires no token; `Host` header
+  checking applies only on loopback binds, so on a non-loopback bind `/health`
+  answers any caller with status, events per second, buffer usage, and active
+  client count.
+- `HIL_ALLOWED_ORIGINS` (default unset): comma-separated browser `Origin`
+  values admitted in addition to loopback `http`/`https` origins and requests
+  without an `Origin` header (useful for local/reverse-proxied browser viewers
+  when `HIL_TOKEN` is unset or injected by a proxy).
+
 ---
 
 ## 6. API reference
@@ -433,10 +480,13 @@ dbg.stop()
 
 ### 6.5 HIL daemon
 
-| Symbol                       | Purpose                                                           |
-| ---------------------------- | ----------------------------------------------------------------- |
-| :class:`HILServerDaemon`     | low-level Go process supervisor                                   |
-| :class:`HILDebugger`         | thin convenience wrapper (start / stop / is_running)              |
+| Symbol                          | Purpose                                                               |
+| ------------------------------- | --------------------------------------------------------------------- |
+| :func:`build_hil_server_env`    | pure builder for the minimal child environment (`HIL_*` only)         |
+| :func:`build_hil_build_env`     | allowlisted environment for the `go build` step (toolchain, proxies)  |
+| :func:`resolve_ready_probe_host`| resolves the `/health` probe address from configured host or env      |
+| :class:`HILServerDaemon`        | low-level Go process supervisor                                       |
+| :class:`HILDebugger`            | thin convenience wrapper (start / stop / is_running)                  |
 
 The wire format is `vision2030.telemetry.HILFrame` — see `proto.md`
 for the exact protobuf schema.
@@ -580,11 +630,11 @@ Figures above are `time.perf_counter` deltas from
   - `src/sc_neurocore/debug/analyzer.py` (177 lines)
   - `src/sc_neurocore/debug/sc_doctor.py` (138 lines)
   - `src/sc_neurocore/debug/sc_scope.py` (899 lines)
-  - `src/sc_neurocore/debug/hil_server.py` (127 lines)
+  - `src/sc_neurocore/debug/hil_server.py` (283 lines)
   - `src/sc_neurocore/debug/hil_debugger.py` (34 lines)
   - `src/sc_neurocore/debug/hil_client.py` (531 lines)
 - Go daemon: `src/sc_neurocore/accel/go/services/hil_debugger/`
-  (`main.go` + `main_test.go`).
+  (`main.go` + `access.go` + `main_test.go` + `access_test.go`).
 - Tests: `tests/test_debug/*.py` (2 271 lines across 43 files).
 - Benchmark: `benchmarks/bench_debug.py`.
 - Wire protocol: [Protobuf Schemas](proto.md).

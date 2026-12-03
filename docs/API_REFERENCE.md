@@ -21835,15 +21835,120 @@ High-level wrapper for the HIL telemetry server.
 ## Module `debug.hil_server`
 
 ### Class `HILServerDaemon`
-Manages the background execution of the Go HIL Debugger service.
+Manage the background execution of the Go HIL debugger service.
+
+Attributes
+----------
+port : int
+    TCP port on which the HIL debugger listens (default ``8081``).
+host : str or None
+    Optional bind host override forwarded as ``HIL_HOST``. When ``None``,
+    the binary binds ``127.0.0.1`` unless ``HIL_HOST`` is set in the
+    environment.
+token : str or None
+    Optional bearer token forwarded as ``HIL_TOKEN`` (omitted from
+    ``repr``). Required by the Go binary whenever the bind host is not a
+    loopback address.
+allowed_origins : tuple of str or str or None
+    Optional extra browser origins forwarded as ``HIL_ALLOWED_ORIGINS``.
 
 - **__post_init__**()
+  - Locate the Go source directory or installed ``hil_debugger`` binary.
 - **start**(build)
-  - Compile and start the standalone HIL Debugger service.
+  - Compile (optionally) and start the standalone HIL debugger service.
 - **stop**()
   - Gracefully terminate the background HIL debugger process.
 - **is_running**()
-  - Returns True if the daemon process is running.
+  - Return ``True`` while the background daemon process is alive.
+
+### Function `build_hil_build_env(*, source_env, platform)`
+Build the allowlisted environment for the ``go build`` step.
+
+The Go toolchain needs its own settings, cache roots, the process basics
+and any configured proxies, but nothing else from the caller: unrelated
+variables, including credentials such as cloud keys or repository tokens,
+and the ``HIL_*`` access variables, are omitted. Proxy variables are
+forwarded as given because module downloads need them; they belong to the
+same operator who runs the build.
+
+Parameters
+----------
+source_env : mapping of str to str, optional
+    Source environment to select from. Defaults to ``os.environ``.
+platform : str, optional
+    Platform identifier (for example ``"linux"`` or ``"win32"``). Names
+    match case-insensitively on ``"win32"``, as Windows environment names
+    do, and exactly elsewhere. Defaults to ``sys.platform``.
+
+Returns
+-------
+dict of str to str
+    The allowlisted subset of ``source_env``, with names as given there.
+
+### Function `build_hil_server_env(port, *, host, token, allowed_origins, source_env, platform)`
+Build the minimal environment passed to the HIL debugger child binary.
+
+Only the explicit ``HIL_*`` access variables (and ``SYSTEMROOT`` on
+Windows, which Go's runtime requires for networking and system DLL lookup)
+are included. Unrelated ambient variables and secrets in ``source_env`` are
+omitted; ``PATH`` is omitted because the binary is executed by absolute
+path.
+
+Parameters
+----------
+port : int
+    TCP port written to ``HIL_PORT`` (must be in ``1..65535``).
+host : str, optional
+    Bind host override for ``HIL_HOST``. When omitted, a non-empty
+    ``HIL_HOST`` in ``source_env`` is forwarded; an empty string suppresses
+    it so the binary binds its loopback default.
+token : str, optional
+    Bearer token override for ``HIL_TOKEN``. When omitted, a non-empty
+    ``HIL_TOKEN`` in ``source_env`` is forwarded; an empty string
+    suppresses it.
+allowed_origins : sequence of str or str, optional
+    Browser origin allowlist for ``HIL_ALLOWED_ORIGINS``. Sequences are
+    trimmed and comma-joined; when omitted, a non-empty
+    ``HIL_ALLOWED_ORIGINS`` in ``source_env`` is forwarded.
+source_env : mapping of str to str, optional
+    Source environment used for optional ``HIL_*`` variables and Windows
+    ``SYSTEMROOT``. Defaults to ``os.environ``.
+platform : str, optional
+    Platform identifier (for example ``"linux"`` or ``"win32"``). Defaults
+    to ``sys.platform``.
+
+Returns
+-------
+dict of str to str
+    Minimal child environment containing ``HIL_PORT`` and any explicitly
+    selected ``HIL_*`` (and Windows ``SYSTEMROOT``) variables.
+
+Raises
+------
+ValueError
+    If ``port`` is a boolean or outside the TCP port range ``1..65535``.
+
+### Function `resolve_ready_probe_host(host, *, source_env)`
+Return the host address that ``HILServerDaemon`` probes for ``/health``.
+
+Wildcard bind addresses (``""``, ``"0.0.0.0"``, ``"::"``, ``"&#91;::&#93;"``) map
+to ``"127.0.0.1"``; an explicit address (such as ``"127.0.0.2"``, ``"::1"``,
+or a specific LAN address) is returned directly with optional IPv6 brackets
+removed.
+
+Parameters
+----------
+host : str, optional
+    Explicit bind host configured on :class:`HILServerDaemon`. When
+    ``None``, ``HIL_HOST`` from ``source_env`` is consulted.
+source_env : mapping of str to str, optional
+    Environment mapping consulted when ``host`` is ``None``. Defaults to
+    ``os.environ``.
+
+Returns
+-------
+str
+    Host string suitable for :class:`http.client.HTTPConnection`.
 
 ---
 

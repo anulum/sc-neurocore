@@ -14,6 +14,32 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Security
 
+- The hardware-in-the-loop debugger server now restricts network exposure,
+  WebSocket origins, frame size, request timeouts, and the environment of both
+  its build and its server process. `src/sc_neurocore/accel/go/services/hil_debugger/access.go`
+  and `main.go` bind `127.0.0.1:8081` by default (`HIL_HOST` / `HIL_PORT`),
+  refuse any non-loopback bind unless `HIL_TOKEN` is set, enforce constant-time
+  `Authorization: Bearer <token>` checks on `/ws`, `/metrics`, and `/history`
+  whenever `HIL_TOKEN` is configured, guard all routes (including `/health`)
+  against foreign `Host` headers on loopback binds (HTTP 421) to block DNS
+  rebinding, limit WebSocket origins to non-browser requests, `http`/`https`
+  loopback origins, or explicit `HIL_ALLOWED_ORIGINS` entries, and cap incoming
+  WebSocket client frames at 1024 bytes. Plain HTTP requests are bounded by a
+  5-second header timeout, 15-second read and write timeouts and a 60-second
+  idle timeout; an upgraded WebSocket is not subject to them. The server speaks
+  cleartext HTTP and WebSocket only — on a non-loopback bind, both the bearer
+  token and telemetry cross the network unencrypted (use remote binds only on a
+  trusted network, or keep the loopback default behind a TLS proxy or SSH
+  tunnel such as `ssh -L 8081:127.0.0.1:8081`), `/health` answers without a
+  token or `Host` check on non-loopback binds, and browser WebSocket clients
+  cannot send an `Authorization` header when `HIL_TOKEN` is enabled. In Python,
+  `src/sc_neurocore/debug/hil_server.py` replaces `os.environ.copy()` with
+  `build_hil_server_env` for the server process, gives `go build -o hil_debugger .`
+  only the toolchain, cache and proxy variables listed in
+  `HIL_BUILD_ENV_ALLOWLIST` (`build_hil_build_env`), omits `token` from
+  `HILServerDaemon` `repr`, and probes `/health` against the configured bind
+  address (`resolve_ready_probe_host`) instead of hardcoding `localhost`.
+
 - Studio project workspaces now confine names, recovery tokens, locks,
   and access control across the full project lifecycle. Leading-dot
   names (including `.locks` and `.trash`), drive colons, control

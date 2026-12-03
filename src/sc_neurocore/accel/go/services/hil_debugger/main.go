@@ -131,8 +131,9 @@ func (rb *RingBuffer) Cap() int {
 // WebSocket Hub — broadcast with backpressure
 // ---------------------------------------------------------------------------
 
+// upgrader admits only loopback or listed origins; main replaces the check with the configured one.
 var upgrader = websocket.Upgrader{
-	CheckOrigin: func(r *http.Request) bool { return true },
+	CheckOrigin: accessConfig{}.originAllowed,
 }
 
 // Hub manages WebSocket client connections and broadcasts SpikeEvents.
@@ -672,6 +673,7 @@ func serveWs(hub *Hub, w http.ResponseWriter, r *http.Request) {
 		log.Println("[ws] upgrade error:", err)
 		return
 	}
+	conn.SetReadLimit(maxClientMessageBytes)
 	hub.register <- conn
 
 	go func() {
@@ -698,10 +700,50 @@ func serveHistory(hub *Hub, w http.ResponseWriter, _ *http.Request) {
 }
 
 // ---------------------------------------------------------------------------
+// Server
+// ---------------------------------------------------------------------------
+
+// serverTimeouts bounds the HTTP phase of every request. A WebSocket leaves them behind at its upgrade,
+// because the upgrader clears the deadlines the server set on the hijacked connection.
+type serverTimeouts struct {
+	readHeader time.Duration
+	read       time.Duration
+	write      time.Duration
+	idle       time.Duration
+}
+
+// productionTimeouts are the deadlines of the running server: a slow or stalled HTTP client is cut
+// after these, while an upgraded WebSocket stays open.
+var productionTimeouts = serverTimeouts{
+	readHeader: 5 * time.Second,
+	read:       15 * time.Second,
+	write:      15 * time.Second,
+	idle:       60 * time.Second,
+}
+
+// newServer returns the HTTP server for addr with the given request timeouts.
+func newServer(addr string, handler http.Handler, timeouts serverTimeouts) *http.Server {
+	return &http.Server{
+		Addr:              addr,
+		Handler:           handler,
+		ReadHeaderTimeout: timeouts.readHeader,
+		ReadTimeout:       timeouts.read,
+		WriteTimeout:      timeouts.write,
+		IdleTimeout:       timeouts.idle,
+	}
+}
+
+// ---------------------------------------------------------------------------
 // Main
 // ---------------------------------------------------------------------------
 
 func main() {
+	access, err := loadAccessConfig(os.Getenv)
+	if err != nil {
+		log.Fatal(err)
+	}
+	upgrader.CheckOrigin = access.originAllowed
+
 	ring := NewRingBuffer(8192)
 	hub := NewHub(ring)
 	go hub.Run()
@@ -727,26 +769,23 @@ func main() {
 		}
 	}()
 
-	http.HandleFunc("/ws", func(w http.ResponseWriter, r *http.Request) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/ws", access.guard(func(w http.ResponseWriter, r *http.Request) {
 		serveWs(hub, w, r)
-	})
-	http.HandleFunc("/metrics", func(w http.ResponseWriter, r *http.Request) {
+	}))
+	mux.HandleFunc("/metrics", access.guard(func(w http.ResponseWriter, r *http.Request) {
 		serveMetrics(hub, w, r)
-	})
-	http.HandleFunc("/history", func(w http.ResponseWriter, r *http.Request) {
+	}))
+	mux.HandleFunc("/history", access.guard(func(w http.ResponseWriter, r *http.Request) {
 		serveHistory(hub, w, r)
-	})
-	http.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
+	}))
+	mux.HandleFunc("/health", access.hostGuard(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		h := CheckHealth(hub.GetMetrics())
 		json.NewEncoder(w).Encode(h)
-	})
+	}))
 
-	port := os.Getenv("HIL_PORT")
-	if port == "" {
-		port = "8081"
-	}
-
-	fmt.Printf("SC-NeuroCore HIL Debugger: active on :%s (/ws /metrics /history /health)\n", port)
-	log.Fatal(http.ListenAndServe(":"+port, nil))
+	srv := newServer(access.address, mux, productionTimeouts)
+	fmt.Printf("SC-NeuroCore HIL Debugger: active on %s (/ws /metrics /history /health)\n", access.address)
+	log.Fatal(srv.ListenAndServe())
 }
