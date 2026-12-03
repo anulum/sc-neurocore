@@ -35031,7 +35031,7 @@
               "__qualname__": "ScGraph.emit_sv_with_report",
               "__text_signature__": null,
               "kind": "function",
-              "signature": "(self, target: 'str', clock_mhz: 'int') -> 'tuple[str, Ice40ResourceReport | HeuristicResourceReport]'",
+              "signature": "(self, target: 'str', clock_mhz: 'int') -> 'tuple[str, Ice40ResourceReport | Ecp5ResourceReport | HeuristicResourceReport]'",
               "signature_error": null
             },
             "name": {
