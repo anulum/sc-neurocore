@@ -92,10 +92,16 @@ pub unsafe extern "C" fn sc_and_packed(
         || a_ptr.is_null()
         || b_ptr.is_null()
         || out_ptr.is_null()
+        || !a_ptr.is_aligned()
+        || !b_ptr.is_aligned()
+        || !out_ptr.is_aligned()
     {
         return;
     }
     for i in 0..word_count {
+        // SAFETY: All three pointers are non-null, aligned to `u64`, and valid for
+        // `word_count <= MAX_FFI_WORDS` elements per the FFI safety contract; raw
+        // elementwise reads/writes permit `out_ptr` to alias `a_ptr` or `b_ptr`.
         unsafe {
             let av = *a_ptr.add(i);
             let bv = *b_ptr.add(i);
@@ -124,10 +130,17 @@ pub unsafe extern "C" fn sc_mux_packed(
         || b_ptr.is_null()
         || sel_ptr.is_null()
         || out_ptr.is_null()
+        || !a_ptr.is_aligned()
+        || !b_ptr.is_aligned()
+        || !sel_ptr.is_aligned()
+        || !out_ptr.is_aligned()
     {
         return;
     }
     for i in 0..word_count {
+        // SAFETY: All four pointers are non-null, aligned to `u64`, and valid for
+        // `word_count <= MAX_FFI_WORDS` elements per the FFI safety contract; raw
+        // elementwise reads/writes permit `out_ptr` to alias any input pointer.
         unsafe {
             let av = *a_ptr.add(i);
             let bv = *b_ptr.add(i);
@@ -144,9 +157,12 @@ pub unsafe extern "C" fn sc_mux_packed(
 /// `word_count` elements. Returns `0` for null pointers or `word_count == 0`.
 #[no_mangle]
 pub unsafe extern "C" fn sc_popcount_packed(data_ptr: *const u64, word_count: usize) -> u64 {
-    if word_count == 0 || word_count > MAX_FFI_WORDS || data_ptr.is_null() {
+    if word_count == 0 || word_count > MAX_FFI_WORDS || data_ptr.is_null() || !data_ptr.is_aligned()
+    {
         return 0;
     }
+    // SAFETY: `data_ptr` is non-null, aligned to `u64`, and valid for `word_count`
+    // readable elements with total size <= `isize::MAX` per the FFI contract.
     let data = unsafe { slice::from_raw_parts(data_ptr, word_count) };
     data.iter().map(|w| w.count_ones() as u64).sum()
 }
@@ -173,11 +189,17 @@ pub unsafe extern "C" fn sc_scc_packed(
         || word_count > MAX_FFI_WORDS
         || a_ptr.is_null()
         || b_ptr.is_null()
+        || !a_ptr.is_aligned()
+        || !b_ptr.is_aligned()
         || bit_length > word_count.saturating_mul(64)
     {
         return f64::NAN;
     }
+    // SAFETY: `a_ptr` is non-null, aligned to `u64`, and valid for `word_count`
+    // readable elements with byte size <= `isize::MAX` per the FFI contract.
     let a_data = unsafe { slice::from_raw_parts(a_ptr, word_count) }.to_vec();
+    // SAFETY: `b_ptr` is non-null, aligned to `u64`, and valid for `word_count`
+    // readable elements with byte size <= `isize::MAX` per the FFI contract.
     let b_data = unsafe { slice::from_raw_parts(b_ptr, word_count) }.to_vec();
     let (Some(a), Some(b)) = (
         Bitstream::try_from_words(a_data, bit_length),
@@ -208,9 +230,11 @@ pub extern "C" fn lfsr_create(seed: u16) -> *mut Lfsr16 {
 /// `ptr` must have been returned by `lfsr_create` and not yet destroyed.
 #[no_mangle]
 pub unsafe extern "C" fn lfsr_step(ptr: *mut Lfsr16) -> u16 {
-    if ptr.is_null() {
+    if ptr.is_null() || !ptr.is_aligned() {
         return 0;
     }
+    // SAFETY: `ptr` is non-null, aligned to `Lfsr16`, and exclusively owned by the
+    // caller per `lfsr_create` / `lfsr_step` FFI safety contract.
     let lfsr = unsafe { &mut *ptr };
     lfsr.step()
 }
@@ -230,19 +254,28 @@ pub unsafe extern "C" fn lfsr_encode(
     out_ptr: *mut *mut u64,
     out_words: *mut usize,
 ) {
-    if out_ptr.is_null() || out_words.is_null() {
+    if out_ptr.is_null() || out_words.is_null() || !out_ptr.is_aligned() || !out_words.is_aligned()
+    {
         return;
     }
+    // SAFETY: `out_ptr` and `out_words` are non-null, properly aligned, and writable
+    // per the `lfsr_encode` FFI safety contract.
     unsafe {
         *out_ptr = std::ptr::null_mut();
         *out_words = 0;
     }
-    if lfsr_ptr.is_null() || length == 0 || length.div_ceil(64) > MAX_FFI_WORDS {
+    if lfsr_ptr.is_null()
+        || !lfsr_ptr.is_aligned()
+        || length == 0
+        || length.div_ceil(64) > MAX_FFI_WORDS
+    {
         return;
     }
+    // SAFETY: `lfsr_ptr` is non-null, aligned to `Lfsr16`, and live per caller contract.
     let lfsr = unsafe { &mut *lfsr_ptr };
     let bs = lfsr.encode(threshold, length);
     let (ptr, words) = boxed_slice_into_raw_parts(bs.data);
+    // SAFETY: `out_ptr` and `out_words` remain valid aligned writable output slots.
     unsafe {
         *out_ptr = ptr;
         *out_words = words;
@@ -256,7 +289,9 @@ pub unsafe extern "C" fn lfsr_encode(
 /// or `ptr` may be null / `word_count == 0` (no-op).
 #[no_mangle]
 pub unsafe extern "C" fn bitstream_free(ptr: *mut u64, word_count: usize) {
-    if !ptr.is_null() && word_count > 0 && word_count <= MAX_FFI_WORDS {
+    if !ptr.is_null() && ptr.is_aligned() && word_count > 0 && word_count <= MAX_FFI_WORDS {
+        // SAFETY: `ptr` is non-null, aligned to `u64`, and was allocated with `word_count`
+        // elements by `boxed_slice_into_raw_parts` in this library per caller contract.
         let _ = unsafe { Box::from_raw(std::ptr::slice_from_raw_parts_mut(ptr, word_count)) };
     }
 }
@@ -267,7 +302,9 @@ pub unsafe extern "C" fn bitstream_free(ptr: *mut u64, word_count: usize) {
 /// `ptr` must have been returned by `lfsr_create`.
 #[no_mangle]
 pub unsafe extern "C" fn lfsr_destroy(ptr: *mut Lfsr16) {
-    if !ptr.is_null() {
+    if !ptr.is_null() && ptr.is_aligned() {
+        // SAFETY: `ptr` is non-null, aligned to `Lfsr16`, and was allocated by
+        // `lfsr_create` in this library and not yet destroyed per caller contract.
         let _ = unsafe { Box::from_raw(ptr) };
     }
 }
@@ -293,9 +330,11 @@ pub unsafe extern "C" fn sc_cordiv_packed(
     out_ptr: *mut *mut u64,
     out_words: *mut usize,
 ) {
-    if out_ptr.is_null() || out_words.is_null() {
+    if out_ptr.is_null() || out_words.is_null() || !out_ptr.is_aligned() || !out_words.is_aligned()
+    {
         return;
     }
+    // SAFETY: `out_ptr` and `out_words` are non-null, aligned, and writable per contract.
     unsafe {
         *out_ptr = std::ptr::null_mut();
         *out_words = 0;
@@ -305,11 +344,15 @@ pub unsafe extern "C" fn sc_cordiv_packed(
         || word_count > MAX_FFI_WORDS
         || x_ptr.is_null()
         || y_ptr.is_null()
+        || !x_ptr.is_aligned()
+        || !y_ptr.is_aligned()
         || bit_length > word_count.saturating_mul(64)
     {
         return;
     }
+    // SAFETY: `x_ptr` is non-null, aligned to `u64`, and valid for `word_count` elements.
     let x_data = unsafe { slice::from_raw_parts(x_ptr, word_count) }.to_vec();
+    // SAFETY: `y_ptr` is non-null, aligned to `u64`, and valid for `word_count` elements.
     let y_data = unsafe { slice::from_raw_parts(y_ptr, word_count) }.to_vec();
     let (Some(x), Some(y)) = (
         Bitstream::try_from_words(x_data, bit_length),
@@ -319,6 +362,7 @@ pub unsafe extern "C" fn sc_cordiv_packed(
     };
     let result = bitstream::cordiv(&x, &y);
     let (ptr, words) = boxed_slice_into_raw_parts(result.data);
+    // SAFETY: `out_ptr` and `out_words` remain valid aligned writable output slots.
     unsafe {
         *out_ptr = ptr;
         *out_words = words;
@@ -356,6 +400,7 @@ mod tests {
         let a = [0xAAAA_AAAA_AAAA_AAAAu64];
         let b = [0x5555_5555_5555_5555u64];
         let mut out = [0u64];
+        // SAFETY: All three stack arrays are aligned and valid for 1 `u64` element.
         unsafe { sc_and_packed(a.as_ptr(), b.as_ptr(), out.as_mut_ptr(), 1) };
         assert_eq!(out[0], 0);
     }
@@ -363,6 +408,7 @@ mod tests {
     #[test]
     fn packed_popcount() {
         let data = [u64::MAX, u64::MAX];
+        // SAFETY: `data` is an aligned stack array of 2 `u64` elements.
         let count = unsafe { sc_popcount_packed(data.as_ptr(), 2) };
         assert_eq!(count, 128);
     }
@@ -371,20 +417,25 @@ mod tests {
     fn lfsr_lifecycle() {
         let ptr = lfsr_create(0xACE1);
         assert!(!ptr.is_null());
+        // SAFETY: `ptr` was allocated by `lfsr_create` and is live.
         let val = unsafe { lfsr_step(ptr) };
         assert_ne!(val, 0);
+        // SAFETY: `ptr` was allocated by `lfsr_create` and is destroyed once.
         unsafe { lfsr_destroy(ptr) };
     }
 
     #[test]
     fn ffi_lfsr_create_zero_returns_null_without_panicking() {
         assert!(lfsr_create(0).is_null());
+        // SAFETY: Passing null is explicitly permitted as a safe no-op.
         assert_eq!(unsafe { lfsr_step(std::ptr::null_mut()) }, 0);
+        // SAFETY: Passing null is explicitly permitted as a safe no-op.
         unsafe { lfsr_destroy(std::ptr::null_mut()) };
     }
 
     #[test]
     fn ffi_null_zero_and_aliasing_guards() {
+        // SAFETY: Null pointers are documented no-ops; stack buffers are valid and aligned.
         unsafe {
             sc_and_packed(std::ptr::null(), std::ptr::null(), std::ptr::null_mut(), 0);
             sc_and_packed(std::ptr::null(), std::ptr::null(), std::ptr::null_mut(), 4);
@@ -427,6 +478,7 @@ mod tests {
 
     #[test]
     fn ffi_lfsr_encode_null_and_zero_length_safety() {
+        // SAFETY: Valid `lfsr_create` handle and aligned stack output pointers.
         unsafe {
             let lfsr = lfsr_create(0xACE1);
             // Null output pointers are a safe no-op.
@@ -466,6 +518,7 @@ mod tests {
         let dirty = [0xFFFF_FFFF_FFFF_FF0Fu64];
         let x = [0xFFFF_FFFF_FFFF_FFB4u64];
         let y = [0xFFFF_FFFF_FFFF_FFD2u64];
+        // SAFETY: Valid aligned stack arrays and stack output slots; null inputs are safe no-ops.
         unsafe {
             assert_eq!(sc_scc_packed(std::ptr::null(), std::ptr::null(), 0, 0), 0.0);
             assert!(sc_scc_packed(std::ptr::null(), dirty.as_ptr(), 1, 8).is_nan());
@@ -495,6 +548,131 @@ mod tests {
             assert_eq!(out_words, 1);
             assert_eq!(*out_ptr, 0xBCu64);
             bitstream_free(out_ptr, out_words);
+        }
+    }
+
+    #[test]
+    fn ffi_rejects_unaligned_pointers_and_oversized_word_counts() {
+        // Plain `[u8; 64]` arrays have alignment 1, so `+ 1` on them could land on a boundary that the
+        // guards accept; `lfsr_destroy` and `bitstream_free` would then free stack bytes. 16-byte aligned
+        // buffers make every offset below congruent to 1 modulo 16, which no u64, Lfsr16, pointer or usize
+        // address can be.
+        #[repr(align(16))]
+        struct AlignedBytes([u8; 64]);
+        let raw = AlignedBytes([0xAAu8; 64]);
+        let mut raw_out = AlignedBytes([0x55u8; 64]);
+        let base_in = raw.0.as_ptr();
+        let base_out = raw_out.0.as_mut_ptr();
+        // SAFETY: Adding 1 byte stays strictly within the 64-byte stack arrays.
+        let unaligned_u64_in = unsafe { base_in.add(1) } as *const u64;
+        // SAFETY: Adding 1 byte stays strictly within the 64-byte stack array.
+        let unaligned_u64_out = unsafe { base_out.add(1) } as *mut u64;
+        // SAFETY: Adding 1 byte stays strictly within the 64-byte stack array.
+        let unaligned_lfsr = unsafe { base_out.add(1) } as *mut Lfsr16;
+        // SAFETY: Adding 1 byte stays strictly within the 64-byte stack array.
+        let unaligned_out_ptr = unsafe { base_out.add(1) } as *mut *mut u64;
+        // SAFETY: Adding 1 byte stays strictly within the 64-byte stack array.
+        let unaligned_out_words = unsafe { base_out.add(17) } as *mut usize;
+        assert!(!unaligned_u64_in.is_aligned());
+        assert!(!unaligned_u64_out.is_aligned());
+        assert!(!unaligned_lfsr.is_aligned());
+        assert!(!unaligned_out_ptr.is_aligned());
+        assert!(!unaligned_out_words.is_aligned());
+
+        let aligned_a = [0xFFFF_FFFF_FFFF_FFFFu64];
+        let aligned_b = [0x0F0F_0F0F_0F0F_0F0Fu64];
+        let mut aligned_out = [0xDEAD_BEEF_DEAD_BEEFu64];
+        let oversized = MAX_FFI_WORDS + 1;
+
+        // SAFETY: All calls exercise the FFI alignment and MAX_FFI_WORDS rejection paths
+        // before any dereference occurs; aligned arrays are valid for 1 word.
+        unsafe {
+            sc_and_packed(
+                unaligned_u64_in,
+                aligned_b.as_ptr(),
+                aligned_out.as_mut_ptr(),
+                1,
+            );
+            sc_and_packed(
+                aligned_a.as_ptr(),
+                unaligned_u64_in,
+                aligned_out.as_mut_ptr(),
+                1,
+            );
+            sc_and_packed(aligned_a.as_ptr(), aligned_b.as_ptr(), unaligned_u64_out, 1);
+            sc_and_packed(
+                aligned_a.as_ptr(),
+                aligned_b.as_ptr(),
+                aligned_out.as_mut_ptr(),
+                oversized,
+            );
+            assert_eq!(aligned_out[0], 0xDEAD_BEEF_DEAD_BEEFu64);
+
+            sc_mux_packed(
+                unaligned_u64_in,
+                aligned_b.as_ptr(),
+                aligned_a.as_ptr(),
+                aligned_out.as_mut_ptr(),
+                1,
+            );
+            sc_mux_packed(
+                aligned_a.as_ptr(),
+                aligned_b.as_ptr(),
+                aligned_a.as_ptr(),
+                unaligned_u64_out,
+                1,
+            );
+            sc_mux_packed(
+                aligned_a.as_ptr(),
+                aligned_b.as_ptr(),
+                aligned_a.as_ptr(),
+                aligned_out.as_mut_ptr(),
+                oversized,
+            );
+            assert_eq!(aligned_out[0], 0xDEAD_BEEF_DEAD_BEEFu64);
+
+            assert_eq!(sc_popcount_packed(unaligned_u64_in, 1), 0);
+            assert_eq!(sc_popcount_packed(aligned_a.as_ptr(), oversized), 0);
+
+            assert!(sc_scc_packed(unaligned_u64_in, aligned_b.as_ptr(), 1, 8).is_nan());
+            assert!(sc_scc_packed(aligned_a.as_ptr(), unaligned_u64_in, 1, 8).is_nan());
+            assert!(sc_scc_packed(aligned_a.as_ptr(), aligned_b.as_ptr(), oversized, 8).is_nan());
+
+            assert_eq!(lfsr_step(unaligned_lfsr), 0);
+            lfsr_destroy(unaligned_lfsr);
+            bitstream_free(unaligned_u64_out, 1);
+
+            let lfsr = lfsr_create(0xACE1);
+            assert!(!lfsr.is_null());
+            lfsr_encode(lfsr, 32768, 64, unaligned_out_ptr, unaligned_out_words);
+            let mut out_ptr: *mut u64 = std::ptr::dangling_mut::<u64>();
+            let mut out_words: usize = 9;
+            lfsr_encode(unaligned_lfsr, 32768, 64, &mut out_ptr, &mut out_words);
+            assert!(out_ptr.is_null());
+            assert_eq!(out_words, 0);
+            lfsr_destroy(lfsr);
+
+            sc_cordiv_packed(
+                aligned_a.as_ptr(),
+                aligned_b.as_ptr(),
+                1,
+                8,
+                unaligned_out_ptr,
+                unaligned_out_words,
+            );
+            out_ptr = std::ptr::dangling_mut::<u64>();
+            out_words = 9;
+            sc_cordiv_packed(
+                unaligned_u64_in,
+                aligned_b.as_ptr(),
+                1,
+                8,
+                &mut out_ptr,
+                &mut out_words,
+            );
+            assert!(out_ptr.is_null());
+            assert_eq!(out_words, 0);
+            assert_eq!(raw_out.0, [0x55u8; 64]);
         }
     }
 }
