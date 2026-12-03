@@ -113,9 +113,9 @@ shown in [Quick Start](#quick-start).
 | Workspace and research | **SC-NC-STUDIO**, **SC-NC-RESEARCH** and **SC-NC-BENCH**: visual workflows, experimental work and workload-specific benchmarks. |
 | Supporting tools and instrumentation | **LOOP-TIMING-WITNESS** and **25 tools**: timing measurements, data quality, numerical conformance, provenance, deployment and assurance evidence. |
 
-Future components may be open-source or proprietary products. Their boundaries
-and licensing remain under discussion with investors and IP partners, and will
-be announced per project. **Several supporting tools will remain public.** This
+Future components may be open-source or proprietary products. Their licensing
+and commercial boundaries are not yet decided; they will be set before any
+release and announced per project. **Several supporting tools will remain public.** This
 roadmap does not change the current repository's open-source license or its
 continuing public workbench role.
 

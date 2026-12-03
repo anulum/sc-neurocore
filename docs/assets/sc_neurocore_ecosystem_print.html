@@ -24,7 +24,7 @@ check and reproduce. It serves researchers, software and circuit engineers,
 measurement teams and collaborators assessing the work. SC-NeuroCore is the
 existing software workbench; the smaller components, general circuit platform
 and manufacturing integrations are at the stages shown below.</p>
-<p><em>Last reviewed: 2026-11-24. Status describes the documented delivery boundary,
+<p><em>Last reviewed: 2026-12-02. Status describes the documented delivery boundary,
 not blanket qualification of every model, backend or physical target.</em></p>
 <div class="grid cards">
 <ul>
@@ -43,14 +43,16 @@ a domain method, a design, a reference or a measurement capability.</p>
 <li>
 <p><strong>Understand the architecture</strong></p>
 <p>Follow the <a href="#programme-overview">project catalogue</a>,
-<a href="#processes-and-interfaces">processes</a> and
+<a href="#processes-and-interfaces">processes</a>,
+<a href="#where-the-programme-is-heading">target state</a> and
 <a href="#neuromorphic-transition-roadmap">transition roadmap</a>.</p>
 </li>
 <li>
 <p><strong>Read the evidence boundary</strong></p>
 <p><a href="#how-to-read-status">Architecture and delivery</a> are distinct.
-<a href="#what-exists-today">Current project status</a> separates the workbench,
-scaffolds and unfinished implementations.</p>
+<a href="#what-exists-today">Current project status</a> and
+<a href="#what-the-system-must-be-able-to-prove">testable target capabilities</a>
+separate landed workbench capabilities, staged work, scaffolds and open proofs.</p>
 </li>
 </ul>
 </div>
@@ -78,15 +80,15 @@ semantics, implementation status and evidence requirements.</p>
 <tbody>
 <tr>
 <td>Neuromorphic workbench and components</td>
-<td>The existing workbench brings simulation, learning, analysis, acceleration, compilation and experimental Studio workflows together. Thirteen SC-NC repositories, published as scaffolds, are the planned extractions that would give these responsibilities focused releases and versioned interfaces.</td>
+<td>The existing workbench (v4.2.0 released; v4.3.0 hardening active on <code>main</code>) brings simulation, learning, analysis, acceleration, compilation, neural codecs and experimental Studio workflows together. Thirteen SC-NC repositories, published as scaffolds, are the planned extractions that would give these responsibilities focused releases and versioned interfaces.</td>
 </tr>
 <tr>
 <td>Evidence and measurement</td>
-<td>LOOP-TIMING-WITNESS and 25 supporting tools, each a public repository, cover timing, data quality, numerical conformance, provenance, benchmarking, deployment and assurance. Shared records connect a claim to its actual source; they do not replace the domain or instrument checks.</td>
+<td>LOOP-TIMING-WITNESS (v0.4.0 in simulation) and 25 supporting tools, each a public repository, cover timing, data quality, numerical conformance, provenance, benchmarking, deployment and assurance. EVIDENCE-MANIFEST-TOOLKIT (<code>0.0.0.dev0</code>) provides an offline Python evidence runtime and 17 packaged schemas under development; SPIKE-LOG (<code>0.0.0.dev0</code>) adds admitted recording and slice commands to its versioned wire schema, and four data/divergence tools host versioned wire schemas and bounded offline validators. Shared records connect a claim to its actual source; they do not replace the domain or instrument checks.</td>
 </tr>
 <tr>
 <td>General circuit engineering</td>
-<td>Eighteen adopted destinations, each a public scaffold repository, describe a platform for analogue, digital and mixed-signal designs, with specialist physical domains and technologies. Neuromorphic designs would be one application; the platform would also serve non-neural circuits.</td>
+<td>Eighteen adopted destinations, each a public repository, describe a platform for analogue, digital and mixed-signal designs, with specialist physical domains and technologies. CIRCUIT-CORE (10 wire schemas), CIRCUIT-FLOW (3 wire schemas) and CIRCUIT-TECHNOLOGY (4 wire schemas) host offline-validated contract schemas bound to the shared manifest spine; the other 15 destinations remain scaffolds without domain runtimes. Neuromorphic designs would be one application; the platform would also serve non-neural circuits.</td>
 </tr>
 <tr>
 <td>Laboratory and production integration</td>
@@ -269,8 +271,7 @@ larger text for presenting the process and discipline entry points:</p>
 <p><a href="sc_neurocore_ecosystem_print.html">Open the print-friendly page</a> for a
 standalone reading and browser-print version with the same project summaries.</p>
 <h2 id="programme-overview">Programme overview</h2>
-<figure class="architecture-map"><img src="sc_neurocore_group_map.svg" alt="All 58 programme entries individually described: the SC-NEUROCORE workbench, 13 neuromorphic extraction destinations, 26 measurement and evidence projects and 18 general circuit destinations. Documented architecture and implementation status are separate. Intended integrations are not a package dependency graph or a declaration of qualified manufacturing."><figcaption>Programme map — the workbench and all 57 destinations, with responsibilities and delivery status. <a href="sc_neurocore_group_map.png">PNG fallback</a> · <a href="sc_neurocore_group_map.svg">Open full-size SVG</a></figcaption></figure>
-
+<figure class="architecture-map"><img src="sc_neurocore_group_map.svg" alt="All 58 programme entries individually described: the SC-NEUROCORE workbench, 13 neuromorphic extraction destinations, 26 measurement and evidence projects and 18 general circuit destinations. Documented architecture and implementation status are separate. Intended integrations are not a package dependency graph or a declaration of qualified manufacturing."></figure>
 <p><a href="sc_neurocore_group_map.svg">Open the full-size SVG</a>,
 <a href="sc_neurocore_group_map.png">download PNG</a>, or
 <a href="sc_neurocore_group_map.jpg">download JPG</a>.</p>
@@ -280,8 +281,7 @@ standalone reading and browser-print version with the same project summaries.</p
 <a href="#platform-repositories">general circuit destinations</a>.
 The companion views explain the process interfaces, circuit family and lifecycle.</p>
 <h2 id="processes-and-interfaces">Processes and interfaces</h2>
-<figure class="architecture-map"><img src="sc_neurocore_process_map.svg" alt="Intended process and artefact interfaces for all 58 programme entries. Neuromorphic development and general circuit engineering retain separate semantics, optional adapters and one traceable evidence chain. Feedback creates successor revisions. Arrows show architectural handoffs, not implemented dependencies or physical operating permission."><figcaption>Process and interface map — what passes between projects, where checks occur and how observations inform a new revision. <a href="sc_neurocore_process_map.png">PNG fallback</a> · <a href="sc_neurocore_process_map.svg">Open full-size SVG</a></figcaption></figure>
-
+<figure class="architecture-map"><img src="sc_neurocore_process_map.svg" alt="Intended process and artefact interfaces for all 58 programme entries. Neuromorphic development and general circuit engineering retain separate semantics, optional adapters and one traceable evidence chain. Feedback creates successor revisions. Arrows show architectural handoffs, not implemented dependencies or physical operating permission."></figure>
 <p><a href="sc_neurocore_process_map.svg">Open the process and interface SVG</a>,
 <a href="sc_neurocore_process_map.png">download PNG</a>, or
 <a href="sc_neurocore_process_map.jpg">download JPG</a>.
@@ -313,8 +313,7 @@ controllers and site authorities retain physical timing and protective control.<
 appears in the tables and full-size maps; physical control remains with the
 qualified local controller and site authority.</p>
 <h3 id="partner-entry-map">Partner entry map</h3>
-<figure class="architecture-map"><img src="sc_neurocore_partner_entry_map.svg" alt="Partner disciplines mapped to all 58 programme entries, with contribution and first-interface guidance. Participation may span lanes; architecture and delivery remain separate."><figcaption>Team entry map — the disciplines involved, the projects they touch and where collaboration starts. <a href="sc_neurocore_partner_entry_map.png">PNG fallback</a> · <a href="sc_neurocore_partner_entry_map.svg">Open full-size SVG</a></figcaption></figure>
-
+<figure class="architecture-map"><img src="sc_neurocore_partner_entry_map.svg" alt="Partner disciplines mapped to all 58 programme entries, with contribution and first-interface guidance. Participation may span lanes; architecture and delivery remain separate."></figure>
 <p><a href="sc_neurocore_partner_entry_map.svg">Open the partner entry SVG</a>,
 <a href="sc_neurocore_partner_entry_map.png">download PNG</a>, or
 <a href="sc_neurocore_partner_entry_map.jpg">download JPG</a>.
@@ -323,23 +322,124 @@ Use the <a href="#where-your-team-fits">discipline matrix</a> for direct project
 <h2 id="public-workbench-and-future-products">Public workbench and future products</h2>
 <p>SC-NeuroCore keeps its public workbench role and current open-source licence.
 Future specialised components may become open-source or proprietary products.
-Their licensing and commercial boundaries remain under discussion with investors
-and IP partners and will be announced individually. Several supporting tools
+Their licensing and commercial boundaries are not yet decided; they will be set
+before any release and announced individually. Several supporting tools
 will remain public, with their own documented licensing and release status.</p>
+<h2 id="where-the-programme-is-heading">Where the programme is heading</h2>
+<p>The target is one connected engineering system. A team should be able to take
+a neuron model or a circuit specification, implement it on a declared target,
+measure what the hardware actually does and trace every result back to the
+exact source, tools and conditions that produced it, without adopting another
+discipline's toolchain. The figure shows all 58 repositories in that target
+state. It is a target, not a delivery claim, and it carries no dates.</p>
+<figure class="architecture-map"><img src="sc_neurocore_target_state.svg" alt="Target state of all 58 programme repositories: the SC-NEUROCORE workbench integrating 13 versioned neuromorphic components, an 18-destination general circuit platform built in admitted layers and 25 measurement and evidence tools, all bound to the EVIDENCE-MANIFEST-TOOLKIT evidence spine. Admitted operations reach FPGA and ASIC targets, boards, instruments, production and deployed units under local authority; original observations return as evidence that informs new model and design revisions."></figure>
+<p><a href="sc_neurocore_target_state.svg">Open the target-state SVG</a>.</p>
+<div class="table-scroll" role="region" aria-label="Scrollable table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Programme line</th>
+<th>Today (2026-12-02)</th>
+<th>Target state</th>
+<th>What settles each move</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Integrating workbench</td>
+<td>SC-NeuroCore v4.2.0 released at beta maturity; v4.3.0 hardening active on <code>main</code>.</td>
+<td>The public workbench that installs and composes released components through versioned interfaces and keeps complete workflows in one place.</td>
+<td>The <a href="#neuromorphic-transition-roadmap">neuromorphic transition gates</a> and physical FPGA board qualification.</td>
+</tr>
+<tr>
+<td>Neuromorphic components</td>
+<td>Thirteen public scaffolds; the implementations live in the workbench.</td>
+<td>Thirteen independently released components in the split-map import order, each with its maintainers, compatibility checks and migration guide.</td>
+<td>A reviewed API, dependency boundary, packaging contract, compatibility checks and a migration guide for each component.</td>
+</tr>
+<tr>
+<td>Measurement and evidence</td>
+<td>LOOP-TIMING-WITNESS 0.4.0 released and verified in simulation; three runtimes or validation tooling in development; four repositories with versioned contracts; 18 scaffolds.</td>
+<td>Released evidence tools on one evidence spine; the hardware witnesses settle their claims with original physical observations.</td>
+<td>Instrument, calibration and uncertainty evidence; a PolarFire SoC Icicle Kit for the first board steps.</td>
+</tr>
+<tr>
+<td>General circuit platform</td>
+<td>17 versioned wire schemas with offline validators in CIRCUIT-CORE, CIRCUIT-FLOW and CIRCUIT-TECHNOLOGY; 15 scaffolds.</td>
+<td>A domain-neutral, model-optional platform for digital, analogue and mixed-signal design that reaches measured hardware and supervised production through admitted providers.</td>
+<td>The six <a href="#development-roadmap">circuit milestones</a>, each with its admission gate.</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="trajectory-of-every-repository">Trajectory of every repository</h3>
+<figure class="architecture-map"><img src="sc_neurocore_programme_trajectory.svg" alt="Programme trajectory of all 58 repositories: for each, the delivery tier measured on 2026-12-02 (2 released, 3 with a runtime or validation tooling in development, 7 with versioned contract schemas, 46 scaffolds) and the tier its responsibility ends at (39 released with versioned interfaces, 19 measured on physical hardware, equipment or deployed units)."></figure>
+<p><a href="sc_neurocore_programme_trajectory.svg">Open the trajectory SVG</a>.</p>
+<p>The filled marker is the delivery tier measured on 2026-12-02; the ring is the
+tier the repository's responsibility ends at. Thirty-nine repositories end at a
+versioned release. Nineteen end at claims settled by original observations of
+physical hardware, equipment or deployed units: the workbench's own board
+qualification, SC-NC-HARDWARE, LOOP-TIMING-WITNESS, PLASTICITY-WITNESS,
+AER-LINK-WITNESS, RELIABILITY-WITNESS, SIM-REAL-WITNESS, RANDOMNESS-WITNESS,
+DEPLOY-PACK, FIELD-OPS-WITNESS, FLIGHT-RECORDER and the prototyping, assembly,
+laboratory, manufacturing, automation, fields, photonics and devices circuit
+destinations. Tiers describe delivery, not quality; a repository moves to the
+next tier through its admission gate, never by a date.</p>
+<h3 id="one-repository-standard">One repository standard</h3>
+<figure class="architecture-map"><img src="sc_neurocore_repository_standard.svg" alt="The group's repository standard in three stages, S0 foundation, S1 package and S2 release, with what each stage adds, the path every repository follows and the rules for each transition; on 2026-12-02, 53 repositories are at S0, 4 at S1 and SC-NEUROCORE at S2."></figure>
+<p><a href="sc_neurocore_repository_standard.svg">Open the repository-standard SVG</a>.</p>
+<p>Every repository of the group is built to one standard, so a reader who knows
+one repository finds everything in the same place in all of them. The standard
+has three stages, read from each repository's tracked files:</p>
+<div class="table-scroll" role="region" aria-label="Scrollable table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>What the repository carries</th>
+<th>Repositories on 2026-12-02</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>S0 · Foundation</td>
+<td>README in the common section order with the programme header image and a stage-aware badge row; licence, notice, citation, changelog, governance, security and support files with REUSE metadata; pinned, read-only CI (lint, types, tests, CodeQL, Scorecard, documentation and workflow policy); owned wire schemas, architecture documents, and capability and claim inventories.</td>
+<td>53</td>
+</tr>
+<tr>
+<td>S1 · Package</td>
+<td>Everything in S0, plus a typed, installable package under <code>src/</code>, tests covering every new line and branch, examples, locked environments, and the stale workflow as a narrowly scoped exception.</td>
+<td>4: EVIDENCE-MANIFEST-TOOLKIT, LOOP-TIMING-WITNESS, SPIKE-FORMAT-BRIDGE and SPIKE-LOG</td>
+</tr>
+<tr>
+<td>S2 · Release</td>
+<td>Everything in S1, plus release and attested publishing, wheels, SBOM and security-audit workflows, a container image, benchmarks, fuzzing and a documentation site, with the publishing permissions as named exceptions in the workflow policy.</td>
+<td>1: SC-NEUROCORE</td>
+</tr>
+</tbody>
+</table></div>
+<p>A repository moves one stage at a time and never carries files of a stage it
+has not reached: a publishing workflow without a package would be an empty
+claim. Each transition updates the repository's own workflow policy,
+inventories, provenance records and changelog in the same reviewed commit. A
+released package can sit at S1 until its repository carries the S2 files, as
+LOOP-TIMING-WITNESS 0.4.0 does today. The next step for all 58 repositories is
+an identity pass: each README opens with a technical header drawn for its
+responsibility in its programme line's colours, a stage-aware badge row and
+the common section order.</p>
 <h2 id="what-exists-today">What exists today</h2>
+<figure class="architecture-map"><img src="sc_neurocore_delivery_status_2026.svg" alt="Visual delivery census across all 58 public programme repositories on 2026-12-02: 1 integrated beta workbench (SC-NEUROCORE v4.2.0 released with v4.3.0 hardening landing on main), 1 simulation-verified and place-and-route-closed hardware witness (LOOP-TIMING-WITNESS v0.4.0, board qualification blocked awaiting PolarFire SoC Icicle Kit), 3 architecture-stage runtime and validation repositories (EVIDENCE-MANIFEST-TOOLKIT, SPIKE-LOG, NEURO-EVIDENCE-BENCH), 7 wire-schema-seeded repositories hosting 22 offline-validated contract schemas, and 46 public scaffold repositories. Architecture documentation and physical delivery stay distinct."></figure>
+<p><a href="sc_neurocore_delivery_status_2026.svg">Open the 2026-12-02 delivery-reality SVG</a>.</p>
 <div class="table-scroll" role="region" aria-label="Scrollable table" tabindex="0"><table>
 <thead>
 <tr>
 <th>Repository</th>
 <th>Function</th>
-<th>Current status</th>
+<th>Current status (2026-12-02)</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td><a id="sc-neurocore"></a><a href="https://github.com/anulum/sc-neurocore">SC-NEUROCORE</a></td>
-<td>Integrated development workbench: simulation, learning, analysis, acceleration, compilation, hardware-oriented evidence and the experimental visual Studio (<code style="white-space: nowrap">sc-neurocore[studio]</code>).<br><strong>Interfaces:</strong> Model, data and workflow configuration → simulation, analysis and implementation artefacts with scoped evidence.</td>
-<td><strong>Existing</strong> · architecture documented — repository and Python package; package metadata remains at beta maturity. Individual capabilities have their own evidence boundaries.</td>
+<td>Integrated development workbench: simulation, learning, analysis, acceleration, compilation, neural codecs, hardware-oriented evidence and the experimental visual Studio (<code style="white-space: nowrap">sc-neurocore[studio]</code>).<br><strong>Interfaces:</strong> Model, data and workflow configuration → simulation, analysis and implementation artefacts with scoped evidence.</td>
+<td><strong>Existing</strong> · architecture documented — released v4.2.0 with v4.3.0 hardening landing on <code>main</code>; package metadata remains at beta maturity. <code>main</code> carries 176 Python model source modules, 183 lazy-loaded Python model classes, 208 Rust PyO3 model wrappers, 185 Studio catalogue models, 89 source-bound benchmark regression gates, the <a href="https://anulum.github.io/sc-neurocore/tutorials/21_formal_verification/">SymbiYosys formal verification suite</a>, 100 % measured statement and branch coverage across the covered Python scope, the standalone Studio recording codec workflow and lossless simulation spike recording export with bounded AER raster transport, bounded implicit Newton ODE solvers, Sobol-16/LFSR-16 RTL/Python/SC-NIR parameter parity, Dense-layer RTL emission (<code>sc_dense_matrix_layer</code>) and bounded iCE40 resource feedback, deterministic seeded stepping with fail-closed domain guards, zero star-imports and continuous multi-target fuzzing in CI, and responsibility-aligned architecture tests. Landed on <code>main</code> since 2026-11-28 from the reviewed v4.3.0 queue: wider iCE40 UP5K resource calibration, ECP5 route evidence and Vivado evidence for calibrated Zynq parts with those builds gated on routed results, Dense matrix measured-window k-induction, 32-bit AXI long-stream spike counting without wrap, hardened quantisation and plasticity numerics, and owned-input PyO3 batch execution detached from the Python interpreter; also verified compiler evidence packets (scalar arithmetic, typed words and registers, packed and temporal bitstreams, fixed graph aggregation, fixed Kuramoto and attention, composed Dense graphs and runtime checks), RTL proof transform history, and stochastic dot-product design sweeps qualified against an exact fixed-point baseline and labelled task accuracy. The remaining queue items, out-of-domain refusal with separated generic and iCE40 Dense primitives and Studio completion-only recording publication, are not yet claimed as landed. Physical FPGA board qualification remains open.</td>
 </tr>
 <tr>
 <td><a href="https://github.com/anulum/loop-timing-witness">LOOP-TIMING-WITNESS</a></td>
@@ -348,18 +448,98 @@ will remain public, with their own documented licensing and release status.</p>
 </tr>
 <tr>
 <td><a href="https://github.com/anulum/evidence-manifest-toolkit">EVIDENCE-MANIFEST-TOOLKIT</a></td>
-<td>Portable evidence-manifest contracts and validation infrastructure.</td>
-<td><strong>Architecture stage</strong> — public repository with local checks and a Python evidence runtime under development. No released signing, verification or domain runtime package.</td>
+<td>Portable evidence-manifest contracts, canonicalisation, sealing and offline verification infrastructure.</td>
+<td><strong>Architecture stage</strong> (<code>0.0.0.dev0</code>) — public repository with an active Python evidence runtime (150 Python source modules, 17 packaged JSON schemas, 202 test files) and four offline CLI grammars; its offline store, configuration and operation-bounds decoders and document acquisition are public API. Covers canonical bytes, manifests, signed statements, group certificates, root-signed successor/trust snapshots, native launch and method bindings, Studio mappings, target descriptors, fail-closed NTP/timesyncd clock qualification and unreadable-source refusal. No released package or operational qualification yet.</td>
+</tr>
+<tr>
+<td><a href="https://github.com/anulum/spike-log">SPIKE-LOG</a></td>
+<td>Event-stream containers, wire-schema integrity checks and logical replay.</td>
+<td><strong>Architecture stage</strong> (<code>0.0.0.dev0</code>) — public repository hosting the frozen <code>spike_log.container.v1</code> wire schema, hardened offline validator and digest checks (refusing JSON numbers that IEEE-754 binary64 rounding would alter), plus bounded process/child verification controls (70 test files). Its runtime package (35 Python modules) admits a bounded native writer and reader and typed recording and slice commands through the installed <code>spike-log</code> CLI, binding unsigned slices to their parent and verifying the complete slice claim. Evidence maturity stays <code>architecture_only</code>: no container writer, capture adapter, replay engine or physical measurement is qualified yet.</td>
 </tr>
 <tr>
 <td><a href="https://github.com/anulum/neuro-evidence-bench">NEURO-EVIDENCE-BENCH</a></td>
 <td>Auditable benchmark plans, evidence-backed results and independent reruns.</td>
-<td><strong>Architecture stage</strong> — public repository with validation tooling; benchmark execution, metric collection and comparison remain under implementation. No released benchmark runtime.</td>
+<td><strong>Architecture stage</strong> — public repository with repository validation tooling (21 test files); benchmark execution, metric collection and comparison remain under implementation. No released benchmark runtime.</td>
 </tr>
 <tr>
-<td>Public scaffold repositories</td>
-<td>The 13 SC-NC destinations, the 18 circuit destinations and the other 23 supporting tools (SPIKE-LOG among them, with its event payload codecs under development), each at <code>github.com/anulum/&lt;name&gt;</code> under its lower-case name and linked from its summary below.</td>
-<td><strong>Scaffold</strong> — repository validation tooling and documentation, with architecture-only evidence maturity and empty capability and claim inventories. No domain runtime, released package or moved SC-NeuroCore code.</td>
+<td>Wire-schema-seeded circuit destinations (<a href="#circuit-core">CIRCUIT-CORE</a>, <a href="#circuit-flow">CIRCUIT-FLOW</a>, <a href="#circuit-technology">CIRCUIT-TECHNOLOGY</a>)</td>
+<td>Core contract, orchestration and technology-profile wire schemas for the general circuit platform.</td>
+<td><strong>Scaffold</strong> (contract schemas &amp; offline validators committed; runtime planned) — <code>CIRCUIT-CORE</code> hosts 10 versioned wire schemas (<code>envelope</code>, <code>entity_reference</code>, <code>design_view</code>, <code>operation_profile</code>, <code>operation_request</code>, <code>admission_record</code>, <code>approval_record</code>, <code>data_handling_profile</code>, <code>design_loop_autonomy_envelope</code>, <code>system_architecture_and_budget_spec</code>), <code>CIRCUIT-FLOW</code> hosts 3 (<code>run_plan</code>, <code>run_observation</code>, <code>design_step_learning_record</code>) and <code>CIRCUIT-TECHNOLOGY</code> hosts 4 (<code>technology_profile</code>, <code>facility_readiness_record</code>, <code>leaf_cell_binding_map</code>, <code>prototyping_board_profile</code>), all bound to <code>evidence_manifest_toolkit.manifest.v1</code>, validated offline and refusing trailing newlines through exact end anchors. No execution runtime or tool adapter is released.</td>
+</tr>
+<tr>
+<td>Wire-schema-seeded supporting tools (<a href="#snn-divergence-harness">SNN-DIVERGENCE-HARNESS</a>, <a href="#spike-format-bridge">SPIKE-FORMAT-BRIDGE</a>, <a href="#spike-groundtruth">SPIKE-GROUNDTRUTH</a>, <a href="#spike-quality-gate">SPIKE-QUALITY-GATE</a>)</td>
+<td>Versioned wire schemas and bounded-read offline validators for divergence reports, format conversion, stimulus manifests and event-data quality reports.</td>
+<td><strong>Scaffold</strong> (wire schemas &amp; bounded offline validators committed; runtime planned) — each hosts its <code>.v1</code> wire schema with offline validation, bounded CLI file reads (witnessed against named pipes where applicable) and strict refusal of boolean bounds; <code>SPIKE-FORMAT-BRIDGE</code> also admits its typed Python package with a hash-locked runtime. No domain converter, generator or execution engine is released.</td>
+</tr>
+<tr>
+<td>Remaining 46 public scaffold repositories</td>
+<td>The 13 SC-NC destinations, the remaining 15 circuit destinations and the remaining 18 supporting tools (<code>EXPERIMENT-LEDGER</code> validation foundation among them), each at <code>github.com/anulum/&lt;name&gt;</code> under its lower-case name and linked from its summary below.</td>
+<td><strong>Scaffold</strong> — repository validation tooling, dependency-lock hygiene and architecture documentation, with architecture-only evidence maturity and empty capability and claim inventories. No domain runtime, released package or moved SC-NeuroCore code.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="improvements-and-engineering-moats-since-24-november-2026">Improvements and engineering moats since 24 November 2026</h2>
+<figure class="architecture-map"><img src="sc_neurocore_moats_pipeline.svg" alt="End-to-end engineering moats and evidence-bound verification pipeline spanning deterministic cross-backend core models, 64-bit quantisation and bit-exact neural recording codecs, multi-target FPGA calibration with explicit out-of-domain refusal, parameter-scoped SymbiYosys k-induction and 32-bit AXI long-stream RTL verification, and simulation-verified loop-timing witnesses with open physical board qualification, all anchored to a shared tamper-evident provenance, zero-trust wire-contract and model-optional bounded-autonomy spine."></figure>
+<p><a href="sc_neurocore_moats_pipeline.svg">Open the engineering-moats pipeline SVG</a>.</p>
+<p>Each entry below records a concrete architectural capability or engineering safeguard advanced since the 24 November map. Status labels are restricted to <strong>Built</strong> (committed on canonical <code>main</code> with automated checks), <strong>Specified</strong> (committed as versioned wire schemas/validators or independently reviewed in the active v4.3.0 integration queue, not yet on released <code>main</code>) and <strong>Planned</strong> (adopted in architecture, implementation open).</p>
+<div class="table-scroll" role="region" aria-label="Scrollable table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Capability or moat</th>
+<th>What changed since 24 November 2026</th>
+<th>Delivery mark</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Source-bound evidence and tamper-evident provenance spine</td>
+<td>Expanded <code>SC-NEUROCORE</code> to 89 source-bound benchmark regression gates and advanced <code>EVIDENCE-MANIFEST-TOOLKIT</code> across 150 Python modules and 17 packaged schemas (canonical bytes, signed statements, root-signed trust/successor snapshots, fail-closed NTP/timesyncd clock qualification and unreadable-source refusal).</td>
+<td><strong>Built</strong> (workbench gates on <code>main</code>; toolkit offline runtime in <code>0.0.0.dev0</code>; standalone release <strong>Planned</strong>)</td>
+</tr>
+<tr>
+<td>Cross-language deterministic numerical parity and fail-closed guards</td>
+<td>Aligned Python and Rust exact flows and coupled RK4 steps across biophysical, chip-integer, surrogate and astrocyte neuron families; enforced seed-domain and non-finite input refusal, atomic <code>EquationNeuron.step</code> fault rollback, separated autonomous-learning stochastic RNG streams, repository-wide star-import refusal, continuous multi-target fuzzing and Studio code-generation/notebook injection escaping.</td>
+<td><strong>Built</strong></td>
+</tr>
+<tr>
+<td>Whole-container neural codecs and standalone Studio recording workflow</td>
+<td>Landed the standalone Studio recording codec workflow and bit-exact Python/Rust whole-container waveform (<code>WFC2</code>/<code>WFCX</code>), ISI, AER, delta, predictive and lossless stream codecs on <code>main</code>; reviewed simulation spike-recording export (canonical hex clock, arbitrary-precision seed, lossless pre-decode header enforcement, bounded AER raster cells), waveform compression profile guides and completion-only Studio recording publication for v4.3.0.</td>
+<td><strong>Built</strong> (core codecs, lossless simulation spike exporter &amp; Studio workflow on <code>main</code>); <strong>Specified</strong> (completion-only Studio publication in v4.3.0 queue)</td>
+</tr>
+<tr>
+<td>Calibrated multi-target FPGA estimation, explicit refusal and formal induction</td>
+<td>Landed Dense matrix RTL emission (<code>sc_dense_matrix_layer</code>) and bounded iCE40 resource feedback on <code>main</code>; reviewed widened 872-graph 12 MHz iCE40 UP5K calibration, out-of-context ECP5 (<code>LFE5U-25F</code>) and Zynq (<code>xc7z020</code>/<code>xczu3eg</code>) calibrated bounds with explicit out-of-domain refusal and heuristic labelling, separated generic vs iCE40 Dense primitives, Dense matrix measured-window k-induction over symbolic positive 32-bit stream lengths (with parameter-scoping preventing lookup inheritance), 32-bit AXI long-stream counter sizing and signed 64-bit fixed-point quantisation with compiler-bound co-simulation receipts for v4.3.0.</td>
+<td><strong>Built</strong> (base compiler, Dense RTL, formal suite, wider iCE40 calibration, ECP5 and Zynq routed evidence, Dense measured-window k-induction, 32-bit AXI counting and quantisation hardening on <code>main</code>); <strong>Specified</strong> (out-of-domain refusal with separated generic and iCE40 Dense primitives in the v4.3.0 queue); <strong>Planned</strong> (physical board qualification)</td>
+</tr>
+<tr>
+<td>Typed cross-repository contract spine and zero-trust wire validators</td>
+<td>Committed 10 wire schemas in <code>CIRCUIT-CORE</code>, 3 in <code>CIRCUIT-FLOW</code>, 4 in <code>CIRCUIT-TECHNOLOGY</code>, <code>spike_log.container.v1</code> with IEEE-754 binary64 rounding refusal in <code>SPIKE-LOG</code>, and bounded-read wire schemas in <code>SNN-DIVERGENCE-HARNESS</code>, <code>SPIKE-FORMAT-BRIDGE</code>, <code>SPIKE-GROUNDTRUTH</code> and <code>SPIKE-QUALITY-GATE</code>, all anchored to <code>evidence_manifest_toolkit.manifest.v1</code>.</td>
+<td><strong>Specified</strong> (wire schemas &amp; offline validators committed on <code>main</code>; domain runtimes <strong>Planned</strong>)</td>
+</tr>
+<tr>
+<td>Model-optional, bounded closed-loop circuit design envelope</td>
+<td>Committed <code>design_loop_autonomy_envelope.v1</code>, <code>approval_record.v1</code> and <code>system_architecture_and_budget_spec.v1</code> in <code>CIRCUIT-CORE</code> alongside <code>design_step_learning_record.v1</code> in <code>CIRCUIT-FLOW</code>: any proposal model remains bounded, graded and reversible, never serves as sign-off verifier, and every operation keeps a deterministic no-model baseline.</td>
+<td><strong>Specified</strong> (contract schemas committed; <code>CIRCUIT-FLOW</code> dispatcher &amp; <code>CIRCUIT-LEARNING</code> grader runtime <strong>Planned</strong>)</td>
+</tr>
+<tr>
+<td>Simulation-verified loop-timing and hardware-in-the-loop witness family</td>
+<td>Maintained <code>LOOP-TIMING-WITNESS</code> v0.4.0 with bit-exact C/Rust/RTL timing and fault-injection simulation plus Libero SoC 2026.1 MPFS250T timing closure, paired with companion witness destinations (<code>AER-LINK-WITNESS</code>, <code>PLASTICITY-WITNESS</code>, <code>RELIABILITY-WITNESS</code>, <code>SIM-REAL-WITNESS</code>, <code>FIELD-OPS-WITNESS</code>, <code>FLIGHT-RECORDER</code>).</td>
+<td><strong>Built</strong> (<code>LOOP-TIMING-WITNESS</code> v0.4.0 in simulation); <strong>Planned</strong> (PolarFire SoC Icicle Kit board bring-up &amp; companion witness runtimes)</td>
+</tr>
+<tr>
+<td>Responsibility-based modularisation and split import governance</td>
+<td>Aligned all twelve <code>SC-NEUROCORE</code> architecture and modularisation test suites on explicit AST, DAG, facade-delegation and single-responsibility boundaries (replacing arbitrary line ceilings), alongside <code>tools/sc_nc_split_map.json</code> and the split import gate.</td>
+<td><strong>Built</strong></td>
+</tr>
+<tr>
+<td>Evidence packets for compiled designs and stochastic design sweeps</td>
+<td>Landed verification of compiler evidence packets for scalar arithmetic, typed words and registers, packed and temporal bitstreams, fixed graph aggregation, fixed Kuramoto and attention, composed Dense graphs and runtime checks, with RTL proof transform history and refusal of any operation without an independent IR reference; stochastic dot-product design sweeps with error evidence, qualified against an exact fixed-point baseline and labelled task accuracy.</td>
+<td><strong>Built</strong></td>
+</tr>
+<tr>
+<td>Admitted event-recording runtime and typed data-tool package</td>
+<td>Admitted the <code>SPIKE-LOG</code> recording and slice commands with a bounded native writer and reader, unsigned slices bound to their parent and the complete slice claim verified; admitted the typed <code>SPIKE-FORMAT-BRIDGE</code> package with a hash-locked runtime; hosted <code>prototyping_board_profile.v1</code> in <code>CIRCUIT-TECHNOLOGY</code>; tightened the end anchors of every circuit wire schema so trailing newlines are refused.</td>
+<td><strong>Built</strong> (<code>SPIKE-LOG</code> runtime in <code>0.0.0.dev0</code>; schemas and validators on <code>main</code>); <strong>Planned</strong> (releases, the conversion runtime and qualified capture)</td>
 </tr>
 </tbody>
 </table></div>
@@ -526,12 +706,16 @@ reports every current import that crosses it.</p>
 25 supporting tools. They serve the group through explicit data,
 measurement and evidence contracts. They complement the SC-NC components and
 have separate responsibilities. Every project below is a public repository.
-EVIDENCE-MANIFEST-TOOLKIT has the architecture-stage
-status described above. NEURO-EVIDENCE-BENCH also has architecture-stage
-validation tooling. SPIKE-LOG has its event payload codecs under development; its
-container writer, capture and replay are open. LOOP-TIMING-WITNESS is implemented and tested in
-simulation and released (0.4.0); its board qualification waits for a PolarFire SoC Icicle Kit.
-The other 22 tools below are public scaffolds whose implementations are planned.</p>
+LOOP-TIMING-WITNESS is implemented and tested in simulation and released (0.4.0);
+its board qualification waits for a PolarFire SoC Icicle Kit.
+EVIDENCE-MANIFEST-TOOLKIT (<code>0.0.0.dev0</code>) has an active offline Python evidence runtime
+and 17 packaged schemas under development. SPIKE-LOG (<code>0.0.0.dev0</code>) hosts the frozen
+<code>spike_log.container.v1</code> wire schema and hardened offline validator while its event
+payload codecs remain under development; container writer, capture and replay are open.
+NEURO-EVIDENCE-BENCH has architecture-stage validation tooling. Four further data and
+divergence tools (<code>SNN-DIVERGENCE-HARNESS</code>, <code>SPIKE-FORMAT-BRIDGE</code>, <code>SPIKE-GROUNDTRUTH</code>
+and <code>SPIKE-QUALITY-GATE</code>) now host versioned wire schemas and bounded offline validators.
+The other 18 tools below remain public scaffolds whose domain implementations are planned.</p>
 <h3 id="evidence-and-lineage">Evidence and lineage</h3>
 <div class="table-scroll" role="region" aria-label="Scrollable table" tabindex="0"><table>
 <thead>
@@ -545,7 +729,7 @@ The other 22 tools below are public scaffolds whose implementations are planned.
 <tr>
 <td><a id="evidence-manifest-toolkit"></a><a href="https://github.com/anulum/evidence-manifest-toolkit"><strong>EVIDENCE-MANIFEST-TOOLKIT</strong></a></td>
 <td>Shared evidence schemas, canonical bytes, hashing, sealing, signatures and validation.<br><strong>Interfaces:</strong> Artefacts, schema/profile identities and trust policy → canonical manifests, seals and scoped verification outcomes.</td>
-<td><strong>Architecture documented</strong> · public repository · evidence runtime under development; packaging and operational qualification open</td>
+<td><strong>Architecture stage</strong> (<code>0.0.0.dev0</code>) · architecture documented · 149 Python modules, 17 packaged schemas, 4 offline CLI grammars &amp; clock/trust verification under development; release packaging and operational qualification open</td>
 </tr>
 <tr>
 <td><a id="model-provenance-pack"></a><a href="https://github.com/anulum/model-provenance-pack"><strong>MODEL-PROVENANCE-PACK</strong></a></td>
@@ -560,7 +744,7 @@ The other 22 tools below are public scaffolds whose implementations are planned.
 <tr>
 <td><a id="spike-log"></a><a href="https://github.com/anulum/spike-log"><strong>SPIKE-LOG</strong></a></td>
 <td>Event-stream containers, integrity checks and replay.<br><strong>Interfaces:</strong> Captured events and declared timebase → integrity-checked containers, slices and logical replay.</td>
-<td><strong>Architecture documented</strong> · public repository · event payload codecs under development; container writer, capture and replay open</td>
+<td><strong>Architecture stage</strong> (<code>0.0.0.dev0</code>) · architecture documented · frozen <code>spike_log.container.v1</code> schema, offline validator &amp; binary64 digest-rounding refusal committed; event payload codecs under development; container writer, capture and replay open</td>
 </tr>
 </tbody>
 </table></div>
@@ -577,7 +761,7 @@ The other 22 tools below are public scaffolds whose implementations are planned.
 <tr>
 <td><a id="spike-format-bridge"></a><a href="https://github.com/anulum/spike-format-bridge"><strong>SPIKE-FORMAT-BRIDGE</strong></a></td>
 <td>Event-format conversion with round-trip and loss evidence.<br><strong>Interfaces:</strong> Source event files/streams and conversion settings → target formats, correspondence and loss reports.</td>
-<td><strong>Architecture documented</strong> · public scaffold · implementation planned</td>
+<td><strong>Architecture documented</strong> · public scaffold · <code>spike_format_bridge.conversion.v1</code> schema &amp; bounded-read offline validator committed; conversion runtime planned</td>
 </tr>
 <tr>
 <td><a id="spike-codec-bench"></a><a href="https://github.com/anulum/spike-codec-bench"><strong>SPIKE-CODEC-BENCH</strong></a></td>
@@ -592,12 +776,12 @@ The other 22 tools below are public scaffolds whose implementations are planned.
 <tr>
 <td><a id="spike-quality-gate"></a><a href="https://github.com/anulum/spike-quality-gate"><strong>SPIKE-QUALITY-GATE</strong></a></td>
 <td>Versioned event-data quality policies and reports.<br><strong>Interfaces:</strong> Event streams, conversion context and versioned policy → located quality measurements and policy verdicts.</td>
-<td><strong>Architecture documented</strong> · public scaffold · implementation planned</td>
+<td><strong>Architecture documented</strong> · public scaffold · <code>event_data_quality.report.v1</code> schema &amp; bounded offline validator committed; policy evaluation runtime planned</td>
 </tr>
 <tr>
 <td><a id="spike-groundtruth"></a><a href="https://github.com/anulum/spike-groundtruth"><strong>SPIKE-GROUNDTRUTH</strong></a></td>
 <td>Reproducible, labelled and sealed stimulus streams.<br><strong>Interfaces:</strong> Generator identity, parameters and seeds → reproducible stimulus streams, labels and provenance.</td>
-<td><strong>Architecture documented</strong> · public scaffold · implementation planned</td>
+<td><strong>Architecture documented</strong> · public scaffold · <code>groundtruth_stimulus.manifest.v1</code> schema &amp; bounded offline validator committed; stimulus generators planned</td>
 </tr>
 </tbody>
 </table></div>
@@ -614,7 +798,7 @@ The other 22 tools below are public scaffolds whose implementations are planned.
 <tr>
 <td><a id="snn-divergence-harness"></a><a href="https://github.com/anulum/snn-divergence-harness"><strong>SNN-DIVERGENCE-HARNESS</strong></a></td>
 <td>Cross-runtime SNN comparisons against declared numerical oracles.<br><strong>Interfaces:</strong> Network/input specification, backend adapters and declared oracle → comparison outcomes and reproducing counterexamples where found.</td>
-<td><strong>Architecture documented</strong> · public scaffold · implementation planned</td>
+<td><strong>Architecture documented</strong> · public scaffold · <code>oracle.v1</code> &amp; <code>report.v1</code> wire schemas and bounded-read validator committed; divergence runtime planned</td>
 </tr>
 <tr>
 <td><a id="sc-stream-prover"></a><a href="https://github.com/anulum/sc-stream-prover"><strong>SC-STREAM-PROVER</strong></a></td>
@@ -735,7 +919,10 @@ with explicit extension points for other physical domains and technologies.
 SC-NeuroCore would be one application of that platform; the general platform
 would be usable without neuron models or an SNN runtime.</p>
 <p>The eighteen names below are adopted destinations for the new family, each with a
-public scaffold repository. Actual
+public repository. Three foundation destinations (<code>CIRCUIT-CORE</code>, <code>CIRCUIT-FLOW</code>
+and <code>CIRCUIT-TECHNOLOGY</code>) now host versioned contract wire schemas and offline
+validators bound to <code>EVIDENCE-MANIFEST-TOOLKIT</code>; the remaining fifteen remain
+public scaffold repositories. Actual
 tool, process, device and manufacturing support is qualified per operation and
 published with its limitations. No tapeout or manufacturing schedule is announced.</p>
 <h3 id="coverage-and-separate-semantics">Coverage and separate semantics</h3>
@@ -798,17 +985,17 @@ research status.</p>
 <tr>
 <td><a id="circuit-core"></a><a href="https://github.com/anulum/circuit-core"><strong>CIRCUIT-CORE</strong></a></td>
 <td>Neutral design hierarchy, ports, units, parameters, view correspondence and operation contracts.<br><strong>Interfaces:</strong> Native design views, hierarchy, units and capability descriptions → typed identities, correspondence and operation contracts.</td>
-<td><strong>Architecture documented</strong> · public scaffold · implementation planned</td>
+<td><strong>Architecture documented</strong> · public scaffold · 10 <code>.v1</code> wire schemas (envelope, entity reference, design view, operation profile/request, admission, approval, data handling, autonomy envelope, architecture/budget spec) &amp; offline validators committed; runtime planned</td>
 </tr>
 <tr>
 <td><a id="circuit-technology"></a><a href="https://github.com/anulum/circuit-technology"><strong>CIRCUIT-TECHNOLOGY</strong></a></td>
 <td>Identified PDK, device, library, verification-deck and assembly profiles with tool compatibility and applicability.<br><strong>Interfaces:</strong> Identified PDKs, models, libraries, decks and access conditions → applicable technology/tool profiles.</td>
-<td><strong>Architecture documented</strong> · public scaffold · implementation planned</td>
+<td><strong>Architecture documented</strong> · public scaffold · 3 <code>.v1</code> wire schemas (<code>technology_profile</code>, <code>facility_readiness_record</code>, <code>leaf_cell_binding_map</code>) &amp; offline validators committed; PDK/facility adapters planned</td>
 </tr>
 <tr>
 <td><a id="circuit-flow"></a><a href="https://github.com/anulum/circuit-flow"><strong>CIRCUIT-FLOW</strong></a></td>
 <td>Reproducible circuit workflows, admitted tool dispatch, artefact propagation and recovery.<br><strong>Interfaces:</strong> Operation graph, admitted providers and input/profile identities → traceable execution, outputs and recovery state.</td>
-<td><strong>Architecture documented</strong> · public scaffold · implementation planned</td>
+<td><strong>Architecture documented</strong> · public scaffold · 3 <code>.v1</code> wire schemas (<code>run_plan</code>, <code>run_observation</code>, <code>design_step_learning_record</code>) bound to manifest spine &amp; offline validators committed; DAG dispatcher runtime planned</td>
 </tr>
 <tr>
 <td><a id="circuit-digital"></a><a href="https://github.com/anulum/circuit-digital"><strong>CIRCUIT-DIGITAL</strong></a></td>
@@ -899,8 +1086,7 @@ steps. It trains nothing itself and is never a sign-off verifier; every operatio
 keeps a no-model path, so the platform is complete without any model. CIRCUIT-ACCEPTANCE aggregates requirement
 results; SC-NC-VERIFY retains SNN fidelity and digital formal operations remain
 with their actual tool owners.</p>
-<figure class="architecture-map"><img src="sc_neurocore_circuit_platform_map.svg" alt="Eighteen circuit destinations grouped into shared foundations, domain operations, physical, prototyping and acceptance operations, workspace and production integration, model learning and three specialist destinations. All use explicit contracts; FLOW dispatches admitted providers."><figcaption>Circuit platform — shared foundations and separate owners for each design domain. <a href="sc_neurocore_circuit_platform_map.png">PNG fallback</a> · <a href="sc_neurocore_circuit_platform_map.svg">Open full-size SVG</a></figcaption></figure>
-
+<figure class="architecture-map"><img src="sc_neurocore_circuit_platform_map.svg" alt="Eighteen circuit destinations grouped into shared foundations, domain operations, physical, prototyping and acceptance operations, workspace and production integration, model learning and three specialist destinations. All use explicit contracts; FLOW dispatches admitted providers."></figure>
 <p><a href="sc_neurocore_circuit_platform_map.svg">Open the circuit-platform SVG</a>,
 <a href="sc_neurocore_circuit_platform_map.png">download PNG</a>, or
 <a href="sc_neurocore_circuit_platform_map.jpg">download JPG</a>.
@@ -910,8 +1096,7 @@ The destinations share design and technology contracts while retaining
 separate domain models and acceptance rules. Their grouping is navigation, and a public scaffold repository does not mean that
 its destination is implemented.</p>
 <h3 id="integration-model">Integration model</h3>
-<figure class="architecture-map"><img src="sc_neurocore_design_lifecycle.svg" alt="Intended circuit lifecycle from specifications through simulation, implementation and physical verification to planned assembly, manufacturing and laboratory measurements. Measured feedback creates a new design revision. General circuit stages remain planned; existing bounded SC-NeuroCore workflows are shown separately."><figcaption>Design lifecycle — the path from design to implementation, laboratory work and planned production integration. <a href="sc_neurocore_design_lifecycle.png">PNG fallback</a> · <a href="sc_neurocore_design_lifecycle.svg">Open full-size SVG</a></figcaption></figure>
-
+<figure class="architecture-map"><img src="sc_neurocore_design_lifecycle.svg" alt="Intended circuit lifecycle from specifications through simulation, implementation and physical verification to planned assembly, manufacturing and laboratory measurements. Measured feedback creates a new design revision. General circuit stages remain planned; existing bounded SC-NeuroCore workflows are shown separately."></figure>
 <p><a href="sc_neurocore_design_lifecycle.svg">Open the lifecycle SVG</a>,
 <a href="sc_neurocore_design_lifecycle.png">download PNG</a>, or
 <a href="sc_neurocore_design_lifecycle.jpg">download JPG</a>.
@@ -993,48 +1178,106 @@ reviewed extraction gates still apply. Open implementation, native-runtime,
 scientific and hardware obligations remain requirements of their actual
 components; an architecture document does not complete them.</p>
 <h3 id="development-roadmap">Development roadmap</h3>
+<figure class="architecture-map"><img src="sc_neurocore_roadmap_layers_gates.svg" alt="Two-track architecture and admission-gate roadmap showing the bottom-up six-layer general circuit platform on the left (Layer 0 evidence spine through Layer 5 laboratory, manufacturing and automation with explicit admission gates between layers) paired with the six-milestone neuromorphic workbench transition ladder on the right, separated by a strict zero-import isolation boundary."></figure>
+<p><a href="sc_neurocore_roadmap_layers_gates.svg">Open the architecture layers and admission-gates SVG</a>.</p>
+<p>The general circuit platform builds strictly bottom-up across six architectural layers. Each layer admits the next only when its contract and verification gate passes:</p>
 <div class="table-scroll" role="region" aria-label="Scrollable table" tabindex="0"><table>
 <thead>
 <tr>
-<th>Milestone</th>
-<th>Intended result</th>
-<th>Evidence required before claiming it</th>
+<th>Layer</th>
+<th>Repositories</th>
+<th>Role and dependency rule</th>
+<th>Current stage (2026-12-02)</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Architecture and interfaces</td>
-<td>Accepted ownership, design/view and technology contracts, tool boundaries and compatibility policy.</td>
-<td>Reviewed interfaces and actual consumers, with supported and unsupported cases explicit.</td>
+<td>Layer 0 — Evidence spine</td>
+<td><code>EVIDENCE-MANIFEST-TOOLKIT</code></td>
+<td>Canonical bytes, digests, signed statements, trust snapshots and clock-bound provenance consumed by all higher layers.</td>
+<td>Offline runtime &amp; 17 schemas under development (<code>0.0.0.dev0</code>).</td>
 </tr>
 <tr>
-<td>Qualified design operations</td>
-<td>Usable digital and analogue operations with selected real tools and technology profiles.</td>
-<td>Installed library/CLI workflows, actual simulation/implementation outputs and engineering checks, including failures and recovery.</td>
+<td>Layer 1 — Neutral contract &amp; technology kernel</td>
+<td><code>CIRCUIT-CORE</code>, <code>CIRCUIT-TECHNOLOGY</code></td>
+<td>Domain-free design views, operation profiles, admission/approval/autonomy envelopes, technology profiles, facility readiness and leaf-cell binding maps; zero neural dependency.</td>
+<td>14 <code>.v1</code> wire schemas &amp; offline validators committed; runtime planned.</td>
 </tr>
 <tr>
-<td>Integrated mixed-signal workflow</td>
-<td>Real continuous/discrete participants and a workbench over the same headless operations.</td>
-<td>Non-neural digital, analogue and mixed reference designs, cross-view correspondence, coupling/error checks and reproducibility.</td>
+<td>Layer 2 — Deterministic orchestration</td>
+<td><code>CIRCUIT-FLOW</code></td>
+<td>DAG dispatcher with deterministic no-model baseline, crash quarantine, branch re-verification and provenance-complete learning records.</td>
+<td>3 <code>.v1</code> wire schemas &amp; offline validators committed; dispatcher planned.</td>
 </tr>
 <tr>
-<td>Manufacturing preparation</td>
-<td>Consistent physical, die/package/board and test deliverables for a selected target.</td>
-<td>Applicable physical checks, testability, actual manufacturer review and accepted fabrication/assembly conditions.</td>
+<td>Layer 3 — Domain &amp; physical engines</td>
+<td><code>CIRCUIT-DIGITAL</code>, <code>CIRCUIT-ANALOG</code>, <code>CIRCUIT-MIXED-SIGNAL</code>, <code>CIRCUIT-PHYSICAL</code>, <code>CIRCUIT-PROTOTYPING</code>, <code>CIRCUIT-ASSEMBLY</code> (plus specialist <code>CIRCUIT-FIELDS</code>, <code>CIRCUIT-PHOTONICS</code>, <code>CIRCUIT-DEVICES</code>)</td>
+<td>Isolated execution of open-source and admitted EDA tools with separate domain error laws and recorded ASIC-to-FPGA substitutions.</td>
+<td>Public scaffolds; implementation opens per domain after Layer 1–2 gates pass.</td>
 </tr>
 <tr>
-<td>Measured hardware and extensions</td>
-<td>Characterised implementations and independently qualified specialist profiles.</td>
-<td>Original DUT/instrument/calibration identities, uncertainty, measured-versus-predicted results and compatibility evidence.</td>
+<td>Layer 4 — Acceptance, workspace &amp; bounded learning</td>
+<td><code>CIRCUIT-ACCEPTANCE</code>, <code>CIRCUIT-WORKBENCH</code>, <code>CIRCUIT-LEARNING</code></td>
+<td>Requirement aggregation, accessible headless UI and bounded proposal-model grading (never sign-off authority).</td>
+<td>Public scaffolds; consumes Layer 2–3 outputs.</td>
 </tr>
 <tr>
-<td>Qualified manufacturing operations</td>
-<td>Selected supplier, laboratory or cell integration with controlled material and process records.</td>
-<td>Real read-only provider round-trips, approved route/recipe identities, qualified local protection, supervised operation and inspection/recovery evidence before physical or unattended claims.</td>
+<td>Layer 5 — Laboratory, manufacturing &amp; automation</td>
+<td><code>CIRCUIT-LAB</code>, <code>CIRCUIT-MANUFACTURING</code>, <code>CIRCUIT-AUTOMATION</code></td>
+<td>Traceable hardware bring-up, supplier handoff, material genealogy and admitted local equipment adapters with local protective control.</td>
+<td>Public scaffolds; starts strictly read-only after Layer 3–4 gates pass.</td>
 </tr>
 </tbody>
 </table></div>
-<p>Architecture and interface review is the current stage. Implementation stages
+<div class="table-scroll" role="region" aria-label="Scrollable table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Milestone (in order)</th>
+<th>Intended result</th>
+<th>Admission gate (evidence required before advancing)</th>
+<th>Current status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. Architecture and contract schemas</td>
+<td>Accepted ownership, design/view, orchestration and technology wire schemas, tool boundaries and compatibility policy.</td>
+<td>Versioned <code>.v1</code> schemas bound to the manifest spine, offline validators passing in CI, and reviewed compatibility rules with unsupported cases explicit.</td>
+<td><strong>In progress</strong> (17 schemas committed across <code>CIRCUIT-CORE</code>, <code>CIRCUIT-FLOW</code>, <code>CIRCUIT-TECHNOLOGY</code>; remaining domain schemas open).</td>
+</tr>
+<tr>
+<td>2. Qualified design operations</td>
+<td>Usable Layer 2–3 digital and analogue operations with selected real open-source tools (<code>Yosys</code>/<code>OpenROAD</code>, <code>xschem</code>/<code>ngspice</code>, <code>KiCad</code>) and technology profiles.</td>
+<td>Installed library/CLI workflows, isolated execution of untrusted decks, real simulation/implementation outputs and failure/recovery checks on deterministic no-model paths.</td>
+<td><strong>Planned</strong> (gated on Milestone 1 runtime kernel).</td>
+</tr>
+<tr>
+<td>3. Integrated mixed-signal workflow</td>
+<td>Real continuous/discrete participants, <code>CIRCUIT-ACCEPTANCE</code> and <code>CIRCUIT-WORKBENCH</code> over the same headless operations.</td>
+<td>Non-neural digital, analogue and mixed-signal reference designs, cross-view correspondence, coupling/error checks and reproducible re-runs.</td>
+<td><strong>Planned</strong> (gated on Milestone 2).</td>
+</tr>
+<tr>
+<td>4. Manufacturing preparation</td>
+<td>Consistent physical, die/package/board, prototype-substitution and test deliverables for a selected target.</td>
+<td>Applicable physical checks (DRC/LVS/extraction), testability, actual manufacturer review and accepted fabrication/assembly conditions.</td>
+<td><strong>Planned</strong> (gated on Milestone 3).</td>
+</tr>
+<tr>
+<td>5. Measured hardware and extensions</td>
+<td>Characterised physical implementations and independently qualified specialist profiles (<code>CIRCUIT-FIELDS</code>, <code>CIRCUIT-PHOTONICS</code>, <code>CIRCUIT-DEVICES</code>).</td>
+<td>Original DUT/instrument/calibration identities, uncertainty budgets, measured-versus-predicted comparisons (<code>SIM-REAL-WITNESS</code>, <code>LOOP-TIMING-WITNESS</code>) and compatibility evidence.</td>
+<td><strong>Planned</strong> (gated on Milestone 4 and physical test hardware).</td>
+</tr>
+<tr>
+<td>6. Qualified manufacturing operations</td>
+<td>Selected supplier, laboratory or cell integration with controlled material and process records.</td>
+<td>Read-only provider round-trips, approved route/recipe identities, qualified local protective controllers, supervised operation and inspection/recovery evidence before any actuated or unattended claim.</td>
+<td><strong>Planned</strong> (gated on Milestone 5 and site authority).</td>
+</tr>
+</tbody>
+</table></div>
+<p>Milestone 1 (architecture, contract schemas and offline validators) is the current stage. Implementation stages
 depend on accepted boundaries, supplier contracts and actual engineering
 capacity. Publicly documented measured designs, such as the
 <a href="https://openfasoc.readthedocs.io/en/latest/tapeouts.html">OpenFASOC temperature-sensor tapeout</a>,
@@ -1046,44 +1289,125 @@ support that has not been demonstrated. The original workbench and component
 transition continues under its existing stability and migration requirements.</p>
 <h2 id="neuromorphic-transition-roadmap">Neuromorphic transition roadmap</h2>
 <p>The thirteen destinations follow the retained workbench's stability gates.
-Milestones describe the evidence needed for a transition; no extraction date is
+Milestones describe the exact admission gates required before advancing; no extraction date is
 announced and current users continue with the existing package.</p>
 <div class="table-scroll" role="region" aria-label="Scrollable table" tabindex="0"><table>
 <thead>
 <tr>
-<th>Milestone</th>
+<th>Milestone (in order)</th>
 <th>Intended result</th>
-<th>Evidence required before claiming it</th>
+<th>Admission gate (evidence required before advancing)</th>
+<th>Current status</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Retained workbench stability</td>
-<td>Complete the retained component, model-fidelity and Studio obligations before extraction.</td>
-<td>Reviewed behaviour, native and scientific evidence, reproducible workflows and the applicable stability gates for the complete retained programme.</td>
+<td>1. v4.3.0 workbench hardening &amp; compiler qualification</td>
+<td>Land the reviewed numerical, Studio, codec, security, quantisation, multi-target FPGA calibration, Dense formal induction and AXI stream-counter fixes onto <code>main</code>, clear all CI/security checks and tag v4.3.0.</td>
+<td>All local and remote CI workflows green, 100 % covered Python statement/branch coverage, all 89 source-bound benchmark gates passing, compiler-bound co-simulation receipts current, strict MkDocs and security scanners clean.</td>
+<td><strong>Active</strong> (v4.2.0 released; verified v4.3.0 queue landing sequentially on <code>main</code>).</td>
 </tr>
 <tr>
-<td>Component boundaries</td>
+<td>2. Retained workbench stability</td>
+<td>Complete the remaining retained component, model-fidelity, Studio and split-import obligations before any extraction.</td>
+<td>Reviewed behaviour, native and scientific evidence, reproducible workflows, zero unexcused cross-boundary imports in the split import gate, and applicable stability gates across the retained programme.</td>
+<td><strong>In progress</strong> (responsibility-aligned architecture tests &amp; split import gate active on <code>main</code>).</td>
+</tr>
+<tr>
+<td>3. Component boundaries</td>
 <td>Versioned public APIs, dependency and package boundaries for the thirteen destinations.</td>
-<td>Reviewed contracts, real consumers, compatibility checks and explicit optional dependencies.</td>
+<td>Reviewed contracts, real consumers, compatibility checks and explicit optional dependencies matching <code>tools/sc_nc_split_map.json</code>.</td>
+<td><strong>Specified</strong> (dependency order &amp; split map committed; public versioned extraction APIs open).</td>
 </tr>
 <tr>
-<td>First qualified extraction</td>
-<td>An independently installable component consumed by the workbench.</td>
+<td>4. First qualified extraction</td>
+<td>An independently installable component (following the import order starting from <code>SC-NC-CORE</code>) consumed by the workbench.</td>
 <td>Installed producer and separate consumer workflows, matching numerical/artefact behaviour, release ownership and migration guidance.</td>
+<td><strong>Planned</strong> (gated on Milestones 2–3).</td>
 </tr>
 <tr>
-<td>Progressive migration</td>
-<td>Extract further components only when each accepted boundary is qualified.</td>
+<td>5. Progressive migration</td>
+<td>Extract further components only when each accepted boundary is qualified, and move <code>asic_flow</code>, <code>chiplet</code> and <code>optics</code> to their circuit-platform destinations without importing SC-NeuroCore code.</td>
 <td>Per-component packaging, compatibility, documentation, parity and benchmark evidence where applicable; supported workbench workflows preserved.</td>
+<td><strong>Planned</strong> (gated on Milestone 4).</td>
 </tr>
 <tr>
-<td>Integrated component ecosystem</td>
-<td>Workbench and specialised consumers use maintained versioned interfaces.</td>
-<td>End-to-end cross-component workflows, maintained releases and published migration/support contracts.</td>
+<td>6. Integrated component ecosystem</td>
+<td>Workbench and specialised consumers use maintained versioned interfaces alongside qualified witness and evidence tools.</td>
+<td>End-to-end cross-component workflows, maintained releases, signed evidence provenance and published migration/support contracts.</td>
+<td><strong>Planned</strong> (gated on Milestone 5).</td>
 </tr>
 </tbody>
 </table></div>
+<h2 id="what-the-system-must-be-able-to-prove">What the system must be able to prove</h2>
+<figure class="architecture-map"><img src="sc_neurocore_capability_proof_matrix.svg" alt="Visual readiness scorecard mapping all ten falsifiable target-capability claims to their settling evidence anchors and honest 2026-11-28 status across canonical main or simulation, reviewed v4.3.0 staging or committed version-1 wire schemas, and open physical hardware or planned runtimes."></figure>
+<p><a href="sc_neurocore_capability_proof_matrix.svg">Open the testable-capabilities scorecard SVG</a>.</p>
+<p>The programme treats architectural claims and delivered capabilities as falsifiable engineering obligations. Every target capability below is stated as a testable claim, paired with the concrete evidence required to settle it and its honest status on 2026-11-28.</p>
+<div class="table-scroll" role="region" aria-label="Scrollable table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Target capability (testable claim)</th>
+<th>Evidence required to settle the claim</th>
+<th>Status today (2026-11-28)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>1. Cross-backend numerical fidelity:</strong> For every admitted neuron, synapse and codec contract, Python and Rust (plus declared polyglot lanes) reproduce bit-identical or declared-tolerance outputs under fixed seeds and fail closed on non-finite or out-of-domain inputs.</td>
+<td>Deterministic cross-backend parity suites, 100 % statement and branch coverage on covered modules, and passing source-bound multi-backend benchmark regression gates.</td>
+<td><strong>Met for admitted workbench models and codecs on <code>main</code></strong> (89 source-bound gates passing; Lapicque CI source-gate and remaining solver/numerics hardenings reviewed in the active v4.3.0 queue; research-only models remain explicitly scoped).</td>
+</tr>
+<tr>
+<td><strong>2. Overflow-free quantisation and compiler-bound readiness:</strong> Fixed-point quantisation preserves the full signed 64-bit integer range without wrap-around and invalidates stale co-simulation readiness receipts automatically whenever compiler sources change.</td>
+<td>100 % statement and branch quantisation suites, fresh compiler-bound Icarus co-simulation receipts, and passing profile-ledger, evidence-ledger and Studio seal checks.</td>
+<td><strong>Verified in reviewed v4.3.0 staging; awaiting canonical <code>main</code> commit</strong> (baseline quantisation and automated ledger/seal checks are live on <code>main</code>).</td>
+</tr>
+<tr>
+<td><strong>3. Calibrated FPGA resource bounds and explicit out-of-domain refusal:</strong> For admitted graphs on calibrated FPGA targets (iCE40 UP5K, ECP5, Zynq-7000/UltraScale+), emitted RTL carries tool-calibrated resource bounds and explicitly refuses calibrated estimates (or labels uncalibrated heuristics) outside the measured domain.</td>
+<td>Committed Yosys/nextpnr/Vivado calibration tables, paired native/Icarus/CIRCT simulation observations, separated generic vs iCE40 primitives, and automated fit/violation/refusal tests.</td>
+<td><strong>Partially met on <code>main</code> (base iCE40 resource feedback); widened 872-graph iCE40 and ECP5/Zynq calibration and refusal verified in reviewed v4.3.0 staging</strong> (synthesis and place-and-route tool estimates only; physical board measurements open).</td>
+</tr>
+<tr>
+<td><strong>4. Parameter-scoped formal hardware invariants:</strong> Core stochastic hardware blocks satisfy bounded model checking and k-induction invariants over arbitrary fixed positive 32-bit stream lengths, and guarantee summaries never propagate proofs across changed RTL parameters.</td>
+<td>Committed SymbiYosys <code>.sby</code> proofs with non-vacuous assertion and cover reachability, plus automated guarantee-summary and evidence-packet scope checks.</td>
+<td><strong>Met for the committed RTL formal suite on <code>main</code>; Dense arbitrary-32-bit-window k-induction and iCE40 lookup non-inheritance guard verified in reviewed v4.3.0 staging.</strong></td>
+</tr>
+<tr>
+<td><strong>5. Long-stream hardware spike counting without wrap:</strong> The top-level AXI firing-rate bank counts spikes accurately across and beyond 65,536-clock streams without 16-bit counter rollover.</td>
+<td>Native RTL lifecycle simulation past 65,536 clocks reading actual AXI registers, formal top-level BMC/cover, and same-tool 10-module synthesis comparison.</td>
+<td><strong>Verified in reviewed v4.3.0 staging; awaiting canonical <code>main</code> commit</strong> (simulation, bounded formal and synthesis evidence; physical board open).</td>
+</tr>
+<tr>
+<td><strong>6. Integrity-checked neural recording and cross-backend codec parity:</strong> Neural waveform (<code>WFC2</code>/<code>WFCX</code>) and spike-raster codecs round-trip bit-identically between Python and Rust within bounded memory, reject malformed or lossy-substituted payloads, and publish Studio recording artefacts strictly upon job completion.</td>
+<td>Cross-backend bit-exact encoding/decoding matrices across optional compression profiles (<code>zstandard</code>, <code>PyWavelets</code>, <code>zlib</code>), malformed-frame refusal suites, installed-wheel tests and Studio browser E2E checks.</td>
+<td><strong>Met for core codecs, lossless simulation spike recording export, bounded AER raster transport and standalone Studio recording on <code>main</code>; completion-only Studio publication verified in reviewed v4.3.0 staging.</strong></td>
+</tr>
+<tr>
+<td><strong>7. Tamper-evident provenance and fail-closed offline verification:</strong> Any benchmark, simulation or hardware claim binds cryptographically to exact source, schema, environment and time-source digests, refusing altered, incomplete or uncalibrated inputs offline.</td>
+<td>Canonical-byte digest tests, signed-statement and root-signed successor-snapshot suites, NTP/timesyncd qualification refusal tests, and <code>benchmark_evidence_gate</code> checks.</td>
+<td><strong>Met for <code>SC-NEUROCORE</code> committed benchmark gates on <code>main</code> and <code>EVIDENCE-MANIFEST-TOOLKIT</code> offline runtime under development (<code>0.0.0.dev0</code>); standalone released signing/verification package and cross-repo production adoption open.</strong></td>
+</tr>
+<tr>
+<td><strong>8. Deterministic, uncertainty-bounded hardware loop timing:</strong> Real-time control/accelerator latency, jitter, deadline misses and fault responses are measured with fabric timestamps and calibrated confidence bounds cross-checked against external reference pulses.</td>
+<td>Bit-exact C/Rust/RTL simulation with 100 % coverage, FPGA place-and-route timing closure, and calibrated PolarFire SoC Icicle Kit board captures.</td>
+<td><strong>Met in simulation and Libero SoC 2026.1 MPFS250T place-and-route (<code>LOOP-TIMING-WITNESS</code> v0.4.0); physical board qualification blocked awaiting PolarFire SoC Icicle Kit hardware.</strong></td>
+</tr>
+<tr>
+<td><strong>9. Domain-neutral, model-optional general circuit execution:</strong> Non-neural digital, analogue and mixed-signal reference designs run reproducibly through <code>CIRCUIT-CORE</code>, <code>CIRCUIT-TECHNOLOGY</code> and <code>CIRCUIT-FLOW</code> with untrusted-deck isolation, preserved original artefacts and a deterministic no-model baseline.</td>
+<td>Versioned <code>.v1</code> wire schemas validated offline, installed open-source tool adapters (<code>Yosys</code>/<code>OpenROAD</code>, <code>xschem</code>/<code>ngspice</code>, <code>KiCad</code>), and reproducible multi-domain reference runs.</td>
+<td><strong>Contract schemas and offline validators committed (<code>CIRCUIT-CORE</code> 10, <code>CIRCUIT-FLOW</code> 3, <code>CIRCUIT-TECHNOLOGY</code> 3); execution dispatcher and tool adapters planned.</strong></td>
+</tr>
+<tr>
+<td><strong>10. Traceable hardware bring-up, laboratory and manufacturing integration:</strong> Physical DUT measurements, supplier handoffs and admitted equipment operations preserve original instrument calibrations, material genealogy and local protective control without blind physical replay.</td>
+<td>Read-only instrument/MES round-trips, matched simulation-versus-hardware divergence reports (<code>SIM-REAL-WITNESS</code>), facility-readiness records and site-authority qualification evidence.</td>
+<td><strong>Architecture and <code>facility_readiness_record.v1</code> schema specified (<code>CIRCUIT-TECHNOLOGY</code>); laboratory, physical bring-up and manufacturing integration open.</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>Since this review, three of the staged items have landed on <code>main</code>: the 32-bit AXI long-stream counter
+fix (claim 5), the quantisation and plasticity numerics hardening (claim 2) and the Dense
+measured-window induction (claim 4); <code>CIRCUIT-TECHNOLOGY</code> has added a fourth wire schema (claim 9).
+The next review of the scorecard restates every status.</p>
 <h2 id="how-the-transition-will-work">How the transition will work</h2>
 <p>The retained programme must reach its evidenced stability gates before
 extraction. Each component then needs a reviewed API, dependency boundary,
@@ -1124,14 +1448,14 @@ and the <a href="#processes-and-interfaces">process map</a>.</p>
 <li>
 <p><strong>Partner or investor</strong></p>
 <p><a href="https://anulum.github.io/sc-neurocore/product_overview/">Product overview</a> → <a href="#where-your-team-fits">where your team fits</a>
-→ <a href="#what-exists-today">current status</a>, <a href="#public-workbench-and-future-products">licensing</a>,
+→ <a href="#where-the-programme-is-heading">target state</a>, <a href="#what-exists-today">current status</a>, <a href="#public-workbench-and-future-products">licensing</a>,
 <a href="#neuromorphic-transition-roadmap">neuromorphic transition</a> and
 <a href="#development-roadmap">circuit milestones</a>.</p>
 </li>
 </ul>
 </div>
 <h2 id="abbreviations">Abbreviations</h2>
-<details open class="info">
+<details class="info">
 <summary>Engineering and technology terms used on this page</summary>
 <div class="table-scroll" role="region" aria-label="Scrollable table" tabindex="0"><table>
 <thead>
@@ -1154,12 +1478,40 @@ and the <a href="#processes-and-interfaces">process map</a>.</p>
 <td>Application-specific integrated circuit.</td>
 </tr>
 <tr>
+<td>AXI</td>
+<td>Advanced eXtensible Interface: on-chip bus protocol used for register and stream transport.</td>
+</tr>
+<tr>
+<td>BMC</td>
+<td>Bounded model checking: formal verification up to a declared step depth.</td>
+</tr>
+<tr>
 <td>BiCMOS</td>
 <td>Bipolar and complementary metal-oxide-semiconductor devices in one process.</td>
 </tr>
 <tr>
+<td>CIRCT</td>
+<td>Circuit IR Compilers and Tools: LLVM-based hardware compiler infrastructure.</td>
+</tr>
+<tr>
 <td>CMOS</td>
 <td>Complementary metal-oxide-semiconductor technology.</td>
+</tr>
+<tr>
+<td>CRC</td>
+<td>Cyclic redundancy check: integrity checksum (not cryptographic authentication).</td>
+</tr>
+<tr>
+<td>DAG</td>
+<td>Directed acyclic graph.</td>
+</tr>
+<tr>
+<td>DRC / LVS</td>
+<td>Design rule check / layout versus schematic physical verification.</td>
+</tr>
+<tr>
+<td>DSP</td>
+<td>Digital signal processing hardware block.</td>
 </tr>
 <tr>
 <td>DUT</td>
@@ -1206,6 +1558,22 @@ and the <a href="#processes-and-interfaces">process map</a>.</p>
 <td>Intermediate representation used between design or compiler stages.</td>
 </tr>
 <tr>
+<td>ISI</td>
+<td>Inter-spike interval: time delta between consecutive spikes.</td>
+</tr>
+<tr>
+<td>LFSR</td>
+<td>Linear-feedback shift register.</td>
+</tr>
+<tr>
+<td>LFP</td>
+<td>Local field potential.</td>
+</tr>
+<tr>
+<td>LUT</td>
+<td>Look-up table logic element in an FPGA.</td>
+</tr>
+<tr>
 <td>MEMS</td>
 <td>Microelectromechanical systems.</td>
 </tr>
@@ -1216,6 +1584,10 @@ and the <a href="#processes-and-interfaces">process map</a>.</p>
 <tr>
 <td>NIR</td>
 <td>Neuromorphic Intermediate Representation for exchanging neural graphs.</td>
+</tr>
+<tr>
+<td>NTP</td>
+<td>Network Time Protocol.</td>
 </tr>
 <tr>
 <td>PCB</td>
@@ -1230,12 +1602,24 @@ and the <a href="#processes-and-interfaces">process map</a>.</p>
 <td>Rust bindings for Python interfaces and extension modules.</td>
 </tr>
 <tr>
+<td>QAT</td>
+<td>Quantisation-aware training.</td>
+</tr>
+<tr>
 <td>RF</td>
 <td>Radio frequency.</td>
 </tr>
 <tr>
+<td>RNG</td>
+<td>Random-number generator.</td>
+</tr>
+<tr>
 <td>RTL</td>
 <td>Register-transfer level, a digital hardware representation.</td>
+</tr>
+<tr>
+<td>SBOM</td>
+<td>Software bill of materials: the inventory of a release's components.</td>
 </tr>
 <tr>
 <td>SC</td>
@@ -1264,6 +1648,10 @@ and the <a href="#processes-and-interfaces">process map</a>.</p>
 <tr>
 <td>UI / CLI</td>
 <td>User interface / command-line interface.</td>
+</tr>
+<tr>
+<td>WFC2 / WFCX</td>
+<td>Version 2 and legacy waveform container wire formats.</td>
 </tr>
 </tbody>
 </table></div>

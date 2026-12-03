@@ -854,6 +854,23 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- The group and project map (`docs/ecosystem.md`) shows where the programme
+  is heading: a target-state figure of all 58 repositories as one connected
+  engineering system, each repository's delivery tier today against the tier
+  its responsibility ends at, and the group's repository standard (S0
+  foundation, S1 package, S2 release) with the stage of every repository read
+  from its tracked files. Status is restated on 2026-12-02: the v4.3.0 queue
+  items that have landed on `main`, the SPIKE-LOG recording and slice runtime,
+  the typed SPIKE-FORMAT-BRIDGE package and CIRCUIT-TECHNOLOGY's fourth wire
+  schema, with the delivery, moats and roadmap figures following. The print
+  page, last rendered on 2026-11-24, is rendered again from the Markdown page.
+  The README, the documentation home page and the map now state that the
+  licensing and commercial boundaries of future components are not yet
+  decided and will be set before any release; they no longer describe them
+  as under discussion with investors or IP partners. New tests bind the
+  target-state and trajectory figures to the page's repositories and pin
+  the licensing wording on all four public pages.
+
 - The exact-current LIF profile is now v2
   (`sc-neurocore.exact-current-lif-profile.v2`,
   `sc_exact_current_hard_reset_lif_v2`) and binds the corrected solver

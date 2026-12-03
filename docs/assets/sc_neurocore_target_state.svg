@@ -1,0 +1,233 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Commercial license available -->
+<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- ORCID: 0009-0009-3560-0851 -->
+<!-- Contact: www.anulum.li | protoscience@anulum.li -->
+<!-- SC-NeuroCore — Programme target-state diagram -->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:cc="http://creativecommons.org/ns#" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:x="adobe:ns:meta/" xmlns:xmpRights="http://ns.adobe.com/xap/1.0/rights/" width="1600" height="1200" viewBox="0 0 1600 1200" role="img" aria-labelledby="title desc" xml:lang="en">
+<title id="title">SC Neuromorphic Computing Systems — Target State of the Programme</title>
+<desc id="desc">Target architecture of all 58 programme repositories once their admission gates pass: the SC-NEUROCORE workbench integrating 13 versioned neuromorphic components, an 18-destination general circuit platform built in layers, 25 measurement and evidence tools, all bound to one evidence spine (EVIDENCE-MANIFEST-TOOLKIT), with admitted operations reaching FPGA and ASIC targets, boards, instruments and production under local authority and original observations returning as evidence that informs new model and design revisions. A target, not a delivery claim; no dates are announced.</desc>
+<metadata id="project-metadata"><x:xmpmeta><rdf:RDF><rdf:Description rdf:about=""><dc:title><rdf:Alt><rdf:li xml:lang="x-default">SC Neuromorphic Computing Systems — Target State of the Programme</rdf:li></rdf:Alt></dc:title><dc:description><rdf:Alt><rdf:li xml:lang="x-default">Target architecture of all 58 programme repositories once their admission gates pass: the SC-NEUROCORE workbench integrating 13 versioned neuromorphic components, an 18-destination general circuit platform built in layers, 25 measurement and evidence tools, all bound to one evidence spine (EVIDENCE-MANIFEST-TOOLKIT), with admitted operations reaching FPGA and ASIC targets, boards, instruments and production under local authority and original observations returning as evidence that informs new model and design revisions. A target, not a delivery claim; no dates are announced.</rdf:li></rdf:Alt></dc:description><dc:rights><rdf:Alt><rdf:li xml:lang="x-default">© Concepts 1996–2026 Miroslav Šotek. All rights reserved. © Code 2020–2026 Miroslav Šotek. All rights reserved.</rdf:li></rdf:Alt></dc:rights><dc:creator><rdf:Seq><rdf:li>Miroslav Šotek</rdf:li></rdf:Seq></dc:creator><dc:publisher><rdf:Bag><rdf:li>ANULUM / Fortis Studio</rdf:li></rdf:Bag></dc:publisher><dc:subject><rdf:Bag><rdf:li>SC-NeuroCore</rdf:li><rdf:li>SC Neuromorphic Computing Systems</rdf:li><rdf:li>Architecture</rdf:li></rdf:Bag></dc:subject><dc:source>https://github.com/anulum/sc-neurocore/blob/main/docs/ecosystem.md</dc:source><dc:relation>https://orcid.org/0009-0009-3560-0851</dc:relation><dc:format>image/svg+xml</dc:format><dc:identifier>https://github.com/anulum/sc-neurocore/blob/main/docs/assets/sc_neurocore_target_state.svg</dc:identifier><xmpRights:Marked>True</xmpRights:Marked><xmpRights:UsageTerms><rdf:Alt><rdf:li xml:lang="x-default">AGPL-3.0-or-later; commercial licensing available</rdf:li></rdf:Alt></xmpRights:UsageTerms><xmpRights:WebStatement>https://spdx.org/licenses/AGPL-3.0-or-later.html</xmpRights:WebStatement><cc:license rdf:resource="https://spdx.org/licenses/AGPL-3.0-or-later.html" /></rdf:Description></rdf:RDF></x:xmpmeta></metadata>
+<style>
+  text { font-family: DejaVu Sans, Arial, sans-serif; fill: #172c46; }
+  .banner-title { font-size: 30px; font-weight: 700; fill: #ffffff; }
+  .banner-sub { font-size: 18px; font-weight: 400; fill: #d5e4f4; }
+  .banner-badge { font-size: 13.5px; font-weight: 700; fill: #f0f6fd; letter-spacing: 0.4px; }
+  .section-hdr { font-size: 20px; font-weight: 700; fill: #172c46; }
+  .card-title { font-size: 17.5px; font-weight: 700; fill: #172c46; }
+  .card-sub { font-size: 13.5px; font-weight: 700; letter-spacing: 0.4px; }
+  .body { font-size: 14.5px; fill: #172c46; }
+  .muted { font-size: 13.5px; fill: #40566e; }
+  .tiny { font-size: 12.5px; fill: #40566e; }
+  .chip-name { font-size: 12.5px; font-weight: 700; fill: #172c46; }
+  .chip-role { font-size: 11px; fill: #40566e; }
+  .chip-name-s { font-size: 10.9px; font-weight: 700; fill: #172c46; }
+  .row-name { font-size: 13px; font-weight: 700; fill: #172c46; }
+  .col-hdr { font-size: 13px; font-weight: 700; fill: #172c46; letter-spacing: 0.3px; }
+  .grp-hdr { font-size: 14.5px; font-weight: 700; fill: #ffffff; letter-spacing: 0.3px; }
+  .pill-text { font-size: 12.5px; font-weight: 700; }
+  .num-big { font-size: 30px; font-weight: 700; }
+  .built { fill: #e6f4eb; stroke: #126b68; stroke-width: 2; }
+  .spec { fill: #edf2ff; stroke: #365ab1; stroke-width: 2; }
+  .staged { fill: #fff6e6; stroke: #855025; stroke-width: 2; }
+  .planned { fill: #ffffff; stroke: #b5c5d8; stroke-width: 2; stroke-dasharray: 8 5; }
+  .note { fill: #e9eef5; stroke: #b5c5d8; stroke-width: 1.5; }
+  .panel { fill: #ffffff; stroke: #c8d6e5; stroke-width: 1.5; }
+  .chip { fill: #f8fafd; stroke: #c8d6e5; stroke-width: 1.2; }
+  .t-built { fill: #0e5a57; }
+  .t-spec { fill: #294894; }
+  .t-staged { fill: #855025; }
+  .t-planned { fill: #40566e; }
+  .t-navy { fill: #172c46; }
+</style>
+<rect x="0" y="0" width="1600" height="1200" rx="16" fill="#f5f8fc" />
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#40566e" /></marker><marker id="ahb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#294894" /></marker></defs>
+<rect x="0" y="0" width="1600" height="106" rx="16" fill="#122c45" />
+<rect x="0" y="90" width="1600" height="16" fill="#122c45" />
+<text x="44" y="47" class="banner-title">Target State — One Connected Engineering System</text>
+<text x="44" y="81" class="banner-sub">Where the 58 repositories are heading once each admission gate passes</text>
+<rect x="1226" y="30" width="330" height="44" rx="22" fill="#1f4468" stroke="#6c96be" stroke-width="1.5" />
+<text x="1391.0" y="57" text-anchor="middle" class="banner-badge">TARGET · NOT A DELIVERY CLAIM</text>
+<rect x="44" y="124" width="1512" height="78" rx="12" class="built" />
+<text x="64" y="154" class="card-title">SC-NEUROCORE — the public, open-source integrating workbench</text>
+<text x="64" y="180" class="muted">Composes the released components through versioned interfaces and keeps complete workflows in one place; current users stay on the existing package until migration guides exist.</text>
+<text x="1536" y="154" text-anchor="end" class="card-sub t-built">WORKBENCH · 1</text>
+<rect x="44" y="222" width="470" height="586" rx="12" class="panel" />
+<text x="62" y="252" class="card-title">Neuromorphic components · 13</text>
+<text x="62" y="274" class="tiny">versioned releases in import order</text>
+<rect x="534" y="222" width="540" height="586" rx="12" class="panel" />
+<text x="552" y="252" class="card-title">General circuit platform · 18</text>
+<text x="552" y="274" class="tiny">built bottom-up in admitted layers</text>
+<rect x="1094" y="222" width="462" height="586" rx="12" class="panel" />
+<text x="1112" y="252" class="card-title">Measurement and evidence · 25 + spine</text>
+<text x="1112" y="274" class="tiny">witnesses, data, conformance, assurance</text>
+<rect x="62" y="294" width="212" height="52" rx="8" class="chip" />
+<text x="72" y="312" class="chip-name">SC-NC-CORE</text>
+<text x="72" y="328" class="chip-role">populations, graphs, events</text>
+<rect x="62" y="358" width="212" height="52" rx="8" class="chip" />
+<text x="72" y="376" class="chip-name">SC-NC-CATALOGUE</text>
+<text x="72" y="392" class="chip-role">model identities, equations</text>
+<rect x="62" y="422" width="212" height="52" rx="8" class="chip" />
+<text x="72" y="440" class="chip-name">SC-NC-ENGINE</text>
+<text x="72" y="456" class="chip-role">execution and native runtimes</text>
+<rect x="62" y="486" width="212" height="52" rx="8" class="chip" />
+<text x="72" y="504" class="chip-name">SC-NC-DATA</text>
+<text x="72" y="520" class="chip-role">datasets, encodings, codecs</text>
+<rect x="62" y="550" width="212" height="52" rx="8" class="chip" />
+<text x="72" y="568" class="chip-name">SC-NC-ANALYSIS</text>
+<text x="72" y="584" class="chip-role">observables, statistics, fits</text>
+<rect x="62" y="614" width="212" height="52" rx="8" class="chip" />
+<text x="72" y="632" class="chip-name">SC-NC-COMPILER</text>
+<text x="72" y="648" class="chip-role">IR lowered to RTL bundles</text>
+<rect x="62" y="678" width="212" height="52" rx="8" class="chip" />
+<text x="72" y="696" class="chip-name">SC-NC-HARDWARE</text>
+<text x="72" y="712" class="chip-role">device bindings, calibration</text>
+<rect x="282" y="294" width="212" height="52" rx="8" class="chip" />
+<text x="292" y="312" class="chip-name">SC-NC-LEARN</text>
+<text x="292" y="328" class="chip-role">training and learning rules</text>
+<rect x="282" y="358" width="212" height="52" rx="8" class="chip" />
+<text x="292" y="376" class="chip-name">SC-NC-BRIDGES</text>
+<text x="292" y="392" class="chip-role">interchange, declared losses</text>
+<rect x="282" y="422" width="212" height="52" rx="8" class="chip" />
+<text x="292" y="440" class="chip-name">SC-NC-VERIFY</text>
+<text x="292" y="456" class="chip-role">equivalence, formal, faults</text>
+<rect x="282" y="486" width="212" height="52" rx="8" class="chip" />
+<text x="292" y="504" class="chip-name">SC-NC-BENCH</text>
+<text x="292" y="520" class="chip-role">workloads, profiling, energy</text>
+<rect x="282" y="550" width="212" height="52" rx="8" class="chip" />
+<text x="292" y="568" class="chip-name">SC-NC-RESEARCH</text>
+<text x="292" y="584" class="chip-role">hypotheses, experiments</text>
+<rect x="282" y="614" width="212" height="52" rx="8" class="chip" />
+<text x="292" y="632" class="chip-name">SC-NC-STUDIO</text>
+<text x="292" y="648" class="chip-role">visual IDE and evidence views</text>
+<text x="282" y="708" class="chip-role">import order: left column, then right</text>
+<text x="552" y="296" class="tiny">L1 · contract and technology kernel</text>
+<rect x="552" y="304" width="164" height="28" rx="7" class="chip" />
+<text x="560" y="322" class="chip-name-s">CIRCUIT-CORE</text>
+<rect x="722" y="304" width="164" height="28" rx="7" class="chip" />
+<text x="730" y="322" class="chip-name-s">CIRCUIT-TECHNOLOGY</text>
+<text x="552" y="368" class="tiny">L2 · deterministic orchestration</text>
+<rect x="552" y="376" width="164" height="28" rx="7" class="chip" />
+<text x="560" y="394" class="chip-name-s">CIRCUIT-FLOW</text>
+<text x="552" y="440" class="tiny">L3 · domain and physical engines</text>
+<rect x="552" y="448" width="164" height="28" rx="7" class="chip" />
+<text x="560" y="466" class="chip-name-s">CIRCUIT-DIGITAL</text>
+<rect x="722" y="448" width="164" height="28" rx="7" class="chip" />
+<text x="730" y="466" class="chip-name-s">CIRCUIT-ANALOG</text>
+<rect x="892" y="448" width="164" height="28" rx="7" class="chip" />
+<text x="900" y="466" class="chip-name-s">CIRCUIT-MIXED-SIGNAL</text>
+<rect x="552" y="482" width="164" height="28" rx="7" class="chip" />
+<text x="560" y="500" class="chip-name-s">CIRCUIT-PHYSICAL</text>
+<rect x="722" y="482" width="164" height="28" rx="7" class="chip" />
+<text x="730" y="500" class="chip-name-s">CIRCUIT-PROTOTYPING</text>
+<rect x="892" y="482" width="164" height="28" rx="7" class="chip" />
+<text x="900" y="500" class="chip-name-s">CIRCUIT-ASSEMBLY</text>
+<text x="552" y="546" class="tiny">L3 · specialist domains</text>
+<rect x="552" y="554" width="164" height="28" rx="7" class="chip" />
+<text x="560" y="572" class="chip-name-s">CIRCUIT-FIELDS</text>
+<rect x="722" y="554" width="164" height="28" rx="7" class="chip" />
+<text x="730" y="572" class="chip-name-s">CIRCUIT-PHOTONICS</text>
+<rect x="892" y="554" width="164" height="28" rx="7" class="chip" />
+<text x="900" y="572" class="chip-name-s">CIRCUIT-DEVICES</text>
+<text x="552" y="618" class="tiny">L4 · acceptance, workspace, bounded learning</text>
+<rect x="552" y="626" width="164" height="28" rx="7" class="chip" />
+<text x="560" y="644" class="chip-name-s">CIRCUIT-ACCEPTANCE</text>
+<rect x="722" y="626" width="164" height="28" rx="7" class="chip" />
+<text x="730" y="644" class="chip-name-s">CIRCUIT-WORKBENCH</text>
+<rect x="892" y="626" width="164" height="28" rx="7" class="chip" />
+<text x="900" y="644" class="chip-name-s">CIRCUIT-LEARNING</text>
+<text x="552" y="690" class="tiny">L5 · laboratory, manufacturing, automation</text>
+<rect x="552" y="698" width="164" height="28" rx="7" class="chip" />
+<text x="560" y="716" class="chip-name-s">CIRCUIT-LAB</text>
+<rect x="722" y="698" width="164" height="28" rx="7" class="chip" />
+<text x="730" y="716" class="chip-name-s">CIRCUIT-MANUFACTURING</text>
+<rect x="892" y="698" width="164" height="28" rx="7" class="chip" />
+<text x="900" y="716" class="chip-name-s">CIRCUIT-AUTOMATION</text>
+<text x="1112" y="296" class="tiny">Evidence and lineage</text>
+<rect x="1112" y="302" width="211" height="24" rx="7" class="chip" />
+<text x="1120" y="318" class="chip-name-s">MODEL-PROVENANCE-PACK</text>
+<rect x="1327" y="302" width="211" height="24" rx="7" class="chip" />
+<text x="1335" y="318" class="chip-name-s">EXPERIMENT-LEDGER</text>
+<rect x="1112" y="330" width="211" height="24" rx="7" class="chip" />
+<text x="1120" y="346" class="chip-name-s">SPIKE-LOG</text>
+<text x="1112" y="382" class="tiny">Data and encoders</text>
+<rect x="1112" y="388" width="211" height="24" rx="7" class="chip" />
+<text x="1120" y="404" class="chip-name-s">SPIKE-FORMAT-BRIDGE</text>
+<rect x="1327" y="388" width="211" height="24" rx="7" class="chip" />
+<text x="1335" y="404" class="chip-name-s">SPIKE-CODEC-BENCH</text>
+<rect x="1112" y="416" width="211" height="24" rx="7" class="chip" />
+<text x="1120" y="432" class="chip-name-s">SPIKE-ENCODER-CHARACTERISER</text>
+<rect x="1327" y="416" width="211" height="24" rx="7" class="chip" />
+<text x="1335" y="432" class="chip-name-s">SPIKE-QUALITY-GATE</text>
+<rect x="1112" y="444" width="211" height="24" rx="7" class="chip" />
+<text x="1120" y="460" class="chip-name-s">SPIKE-GROUNDTRUTH</text>
+<text x="1112" y="496" class="tiny">Numerical behaviour and conformance</text>
+<rect x="1112" y="502" width="211" height="24" rx="7" class="chip" />
+<text x="1120" y="518" class="chip-name-s">SNN-DIVERGENCE-HARNESS</text>
+<rect x="1327" y="502" width="211" height="24" rx="7" class="chip" />
+<text x="1335" y="518" class="chip-name-s">SC-STREAM-PROVER</text>
+<rect x="1112" y="530" width="211" height="24" rx="7" class="chip" />
+<text x="1120" y="546" class="chip-name-s">RANDOMNESS-WITNESS</text>
+<rect x="1327" y="530" width="211" height="24" rx="7" class="chip" />
+<text x="1335" y="546" class="chip-name-s">MUTATION-SNN</text>
+<rect x="1112" y="558" width="211" height="24" rx="7" class="chip" />
+<text x="1120" y="574" class="chip-name-s">NIR-CONFORMANCE</text>
+<rect x="1327" y="558" width="211" height="24" rx="7" class="chip" />
+<text x="1335" y="574" class="chip-name-s">NEURO-EVIDENCE-BENCH</text>
+<rect x="1112" y="586" width="211" height="24" rx="7" class="chip" />
+<text x="1120" y="602" class="chip-name-s">SPIKE-CALIBRATOR</text>
+<text x="1112" y="638" class="tiny">Hardware measurements</text>
+<rect x="1112" y="644" width="211" height="24" rx="7" class="chip" />
+<text x="1120" y="660" class="chip-name-s">LOOP-TIMING-WITNESS</text>
+<rect x="1327" y="644" width="211" height="24" rx="7" class="chip" />
+<text x="1335" y="660" class="chip-name-s">BITSTREAM-EVIDENCE-CI</text>
+<rect x="1112" y="672" width="211" height="24" rx="7" class="chip" />
+<text x="1120" y="688" class="chip-name-s">PLASTICITY-WITNESS</text>
+<rect x="1327" y="672" width="211" height="24" rx="7" class="chip" />
+<text x="1335" y="688" class="chip-name-s">AER-LINK-WITNESS</text>
+<rect x="1112" y="700" width="211" height="24" rx="7" class="chip" />
+<text x="1120" y="716" class="chip-name-s">RELIABILITY-WITNESS</text>
+<rect x="1327" y="700" width="211" height="24" rx="7" class="chip" />
+<text x="1335" y="716" class="chip-name-s">SIM-REAL-WITNESS</text>
+<text x="1112" y="752" class="tiny">Deployment and assurance</text>
+<rect x="1112" y="758" width="211" height="24" rx="7" class="chip" />
+<text x="1120" y="774" class="chip-name-s">DEPLOY-PACK</text>
+<rect x="1327" y="758" width="211" height="24" rx="7" class="chip" />
+<text x="1335" y="774" class="chip-name-s">FIELD-OPS-WITNESS</text>
+<rect x="1112" y="786" width="211" height="24" rx="7" class="chip" />
+<text x="1120" y="802" class="chip-name-s">FLIGHT-RECORDER</text>
+<rect x="1327" y="786" width="211" height="24" rx="7" class="chip" />
+<text x="1335" y="802" class="chip-name-s">NEURO-SAFETY-CASE</text>
+<line x1="516" y1="470" x2="530" y2="470" stroke="#294894" stroke-width="2.5" marker-end="url(#ahb)" />
+<line x1="1076" y1="450" x2="1090" y2="450" stroke="#294894" stroke-width="2.5" marker-end="url(#ahb)" />
+<line x1="1090" y1="520" x2="1078" y2="520" stroke="#40566e" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#ah)" />
+<rect x="44" y="826" width="1512" height="86" rx="12" class="staged" />
+<text x="64" y="856" class="card-title">Evidence spine — EVIDENCE-MANIFEST-TOOLKIT</text>
+<text x="64" y="882" class="muted">Canonical bytes, digests, signed statements and trust snapshots: every simulation, build, benchmark and measurement above binds to its exact source, schema, environment and time source.</text>
+<text x="64" y="902" class="muted">Results stay attributable offline; a comparison never overwrites an original result.</text>
+<line x1="279" y1="810" x2="279" y2="824" stroke="#855025" stroke-width="2.5" marker-end="url(#ah)" />
+<line x1="804" y1="810" x2="804" y2="824" stroke="#855025" stroke-width="2.5" marker-end="url(#ah)" />
+<line x1="1325" y1="810" x2="1325" y2="824" stroke="#855025" stroke-width="2.5" marker-end="url(#ah)" />
+<rect x="44" y="936" width="1512" height="96" rx="12" class="planned" />
+<text x="64" y="966" class="card-title">Physical world under local authority</text>
+<rect x="64" y="980" width="284" height="36" rx="8" class="chip" />
+<text x="206" y="1003" text-anchor="middle" class="chip-name">FPGA and ASIC targets</text>
+<rect x="360" y="980" width="284" height="36" rx="8" class="chip" />
+<text x="502" y="1003" text-anchor="middle" class="chip-name">boards and test fixtures</text>
+<rect x="656" y="980" width="284" height="36" rx="8" class="chip" />
+<text x="798" y="1003" text-anchor="middle" class="chip-name">instruments and laboratories</text>
+<rect x="952" y="980" width="284" height="36" rx="8" class="chip" />
+<text x="1094" y="1003" text-anchor="middle" class="chip-name">suppliers and production lines</text>
+<rect x="1248" y="980" width="284" height="36" rx="8" class="chip" />
+<text x="1390" y="1003" text-anchor="middle" class="chip-name">deployed units in the field</text>
+<line x1="560" y1="934" x2="560" y2="914" stroke="#294894" stroke-width="2.5" marker-end="url(#ahb)" />
+<text x="572" y="928" class="tiny">original observations</text>
+<line x1="1040" y1="914" x2="1040" y2="934" stroke="#40566e" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#ah)" />
+<text x="1052" y="928" class="tiny">admitted operations only</text>
+<rect x="44" y="1052" width="1512" height="120" rx="12" class="note" />
+<text x="64" y="1080" class="card-sub t-navy">HOW TO READ THIS TARGET</text>
+<text x="64" y="1106" class="muted">Solid blue arrows: optional design and target adapters, results flowing into evidence. Dashed arrows: comparison that informs a new model or design revision.</text>
+<text x="64" y="1130" class="muted">Each component moves only when its admission gate passes; no release dates are announced. Physical timing, interlocks and protective control stay</text>
+<text x="64" y="1154" class="muted">with the qualified local controller and site authority. The general circuit platform never imports SC-NeuroCore code.</text>
+</svg>

@@ -180,7 +180,7 @@
 <rect x="84" y="702" width="260" height="24" rx="12" class="built" />
 <text x="214.0" y="718.1" text-anchor="middle" class="pill-text t-built">BUILT (GATES) · DEV0 (TOOLKIT)</text>
 
-<text x="84" y="746" class="tiny">• EVIDENCE-MANIFEST-TOOLKIT (149 modules, 17 schemas):</text>
+<text x="84" y="746" class="tiny">• EVIDENCE-MANIFEST-TOOLKIT (150 modules, 17 schemas):</text>
 <text x="84" y="763" class="tiny">  canonical bytes, manifests, signed statements, root-signed</text>
 <text x="84" y="780" class="tiny">  successor/trust snapshots &amp; 4 offline CLI grammars.</text>
 <text x="84" y="797" class="tiny">• Fail-closed NTP/timesyncd clock qualification &amp; refusal</text>
@@ -195,7 +195,7 @@
 <text x="580" y="763" class="tiny">  numbers altered by IEEE-754 binary64 rounding.</text>
 <text x="580" y="780" class="tiny">• 4 spike/divergence tools: bounded CLI reads (named-pipe</text>
 <text x="580" y="797" class="tiny">  safe) &amp; strict boolean-bound refusal.</text>
-<text x="580" y="814" class="tiny">• CIRCUIT-CORE (10), FLOW (3), TECHNOLOGY (3) bound to</text>
+<text x="580" y="814" class="tiny">• CIRCUIT-CORE (10), FLOW (3), TECHNOLOGY (4) bound to</text>
 <text x="580" y="831" class="tiny">  evidence_manifest_toolkit.manifest.v1 (offline validated).</text>
 
 <rect x="1060" y="666" width="472" height="170" rx="12" fill="#ffffff" stroke="#8fa6da" stroke-width="1.5" />

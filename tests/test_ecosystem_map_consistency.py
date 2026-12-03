@@ -151,6 +151,9 @@ def test_embedded_ecosystem_svgs_exist_parse_and_match_split_map() -> None:
         "assets/sc_neurocore_delivery_status_2026.svg",
         "assets/sc_neurocore_moats_pipeline.svg",
         "assets/sc_neurocore_roadmap_layers_gates.svg",
+        "assets/sc_neurocore_programme_trajectory.svg",
+        "assets/sc_neurocore_repository_standard.svg",
+        "assets/sc_neurocore_target_state.svg",
     }
     assert required_new.issubset(set(embedded)), required_new - set(embedded)
 
@@ -182,3 +185,43 @@ def test_embedded_ecosystem_svgs_exist_parse_and_match_split_map() -> None:
         if tok.strip()
     ]
     assert listed_tokens == expected_suffixes, (listed_tokens, expected_suffixes)
+
+
+def test_the_target_and_trajectory_figures_name_every_programme_repository() -> None:
+    """The target-state and trajectory figures name exactly the page's repositories, the trajectory each once."""
+    text = _page()
+    names = {"SC-NEUROCORE"} | {row["name"] for row in _rows(text)}
+    token = re.compile(r"(?<![A-Za-z0-9-])[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+(?![A-Za-z0-9-])")
+    for rel, each_once in (
+        ("assets/sc_neurocore_target_state.svg", False),
+        ("assets/sc_neurocore_programme_trajectory.svg", True),
+    ):
+        assert f"]({rel})" in text, rel
+        raw = (ROOT / "docs" / rel).read_text(encoding="utf-8")
+        nodes = re.findall(r"<text[^>]*>([^<]*)</text>", raw)
+        shown = [name for node in nodes for name in token.findall(node)]
+        assert set(shown) == names, (rel, sorted(set(shown) ^ names))
+        if each_once:
+            assert len(shown) == len(names), rel
+
+
+def test_future_licensing_wording_makes_no_unverified_investor_claim() -> None:
+    """Pin the owner licensing boundary across public overview and ecosystem pages.
+
+    Future component licensing and commercial boundaries are undecided and set
+    before release rather than described as under discussion with investors or
+    IP partners.
+    """
+    forbidden = ("under discussion", "investors", "ip partners")
+    targets = (
+        ROOT / "README.md",
+        ROOT / "docs" / "index.md",
+        ROOT / "docs" / "ecosystem.md",
+        ROOT / "docs" / "assets" / "sc_neurocore_ecosystem_print.html",
+    )
+    for path in targets:
+        text = path.read_text(encoding="utf-8")
+        lowered = text.lower()
+        for phrase in forbidden:
+            assert phrase not in lowered, f"unexpected phrase {phrase!r} in {path.name}"
+        assert "not yet decided" in lowered, f"missing undecided licensing statement in {path.name}"

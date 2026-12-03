@@ -59,7 +59,7 @@
 <text x="44" y="47" class="banner-title">Architecture Layers &amp; Dual-Track Admission-Gate Roadmap</text>
 <text x="44" y="81" class="banner-sub">Bottom-up circuit-platform strata (left) paired with the neuromorphic workbench extraction gates (right)</text>
 <rect x="1256" y="30" width="300" height="44" rx="22" fill="#1f4468" stroke="#6c96be" stroke-width="1.5" />
-<text x="1406.0" y="57" text-anchor="middle" class="banner-badge">GATED PROGRESSION · 2026-11-28</text>
+<text x="1406.0" y="57" text-anchor="middle" class="banner-badge">GATED PROGRESSION · 2026-12-02</text>
 
 <rect x="44" y="128" width="816" height="874" rx="16" class="panel" />
 <text x="68" y="162" class="section-hdr">Track A — General Circuit-Design Platform (Bottom-Up Layers 0 → 5)</text>
@@ -113,9 +113,9 @@
 <rect x="68" y="732" width="768" height="104" rx="12" class="spec" />
 <text x="86" y="761" font-size="16" font-weight="700" class="t-navy">Layer 1 · Neutral Contract &amp; Technology Kernel</text>
 <rect x="590" y="742" width="232" height="26" rx="13" class="spec" />
-<text x="706.0" y="759.4" text-anchor="middle" class="pill-text t-spec">13 .v1 SCHEMAS · PLANNED</text>
+<text x="706.0" y="759.4" text-anchor="middle" class="pill-text t-spec">14 .v1 SCHEMAS · PLANNED</text>
 
-<text x="86" y="788" font-size="12.0" font-weight="700" class="t-spec">CIRCUIT-CORE (10 .v1 schemas) · CIRCUIT-TECHNOLOGY (3 .v1 schemas, incl. leaf_cell_binding_map)</text>
+<text x="86" y="788" font-size="12.0" font-weight="700" class="t-spec">CIRCUIT-CORE (10 .v1 schemas) · CIRCUIT-TECHNOLOGY (4 .v1 schemas, incl. prototyping_board_profile)</text>
 <text x="86" y="814" class="tiny">Domain-free views, operation profiles, admission/approval/autonomy envelopes &amp; PDK readiness; zero neural deps.</text>
 <line x1="358" y1="862" x2="358" y2="839" stroke="#40566e" stroke-width="2.2" marker-end="url(#arrow)" />
 <rect x="372" y="840" width="420" height="20" rx="6" fill="#f5f8fc" stroke="#cfdbe8" stroke-width="1" />
@@ -125,7 +125,7 @@
 <rect x="590" y="874" width="232" height="26" rx="13" class="built" />
 <text x="706.0" y="891.4" text-anchor="middle" class="pill-text t-built">ACTIVE DEV0 · 17 SCHEMAS</text>
 
-<text x="86" y="920" font-size="12.5" font-weight="700" class="t-built">EVIDENCE-MANIFEST-TOOLKIT (149 Python modules · 200 test files · 4 offline CLI grammars)</text>
+<text x="86" y="920" font-size="12.5" font-weight="700" class="t-built">EVIDENCE-MANIFEST-TOOLKIT (150 Python modules · 202 test files · 4 offline CLI grammars)</text>
 <text x="86" y="946" class="tiny">Canonical bytes, digests, signed statements, root-signed trust snapshots &amp; fail-closed clock qualification.</text>
 <rect x="930" y="204" width="602" height="104" rx="12" class="built" />
 <text x="946" y="233" font-size="15.5" font-weight="700" class="t-navy">M1 · v4.3.0 Workbench Hardening</text>
