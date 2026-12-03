@@ -168,6 +168,8 @@ it("requires legacy geometry and keeps codec and action choices specific to the 
   expect(button("Inspect").disabled).toBe(true);
   await change("Channels", "2");
   expect(button("Inspect").disabled).toBe(false);
+  await change("Sample rate", "0");
+  await change("Samples per frame", "0");
   await click("Compress");
   expect(api.submitRecording).toHaveBeenLastCalledWith("encode", staged,
     { channels: 2, rows: 4, codec: "spikes", variant: "standard", backend: "cpu" }, expect.any(AbortSignal));
