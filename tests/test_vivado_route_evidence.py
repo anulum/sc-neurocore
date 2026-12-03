@@ -71,7 +71,9 @@ def _ran_bytes(root: Path, name: str, entry: dict[str, Any]) -> bytes:
     """
     assert entry["normalised"] == HEADED, name
     lines = (root / name).read_bytes().split(b"\n")
+    # REUSE-IgnoreStart
     assert lines[0].endswith(b" SPDX-License-Identifier: AGPL-3.0-or-later"), name
+    # REUSE-IgnoreEnd
     assert lines[4].endswith(b" ORCID: 0009-0009-3560-0851"), name
     assert lines[6].endswith(b"the bytes Vivado ran follow this header"), name
     return b"\n".join(lines[7:])
