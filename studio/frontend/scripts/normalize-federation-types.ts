@@ -6,7 +6,7 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Reproducible federation declaration archive
 
-/** Remove build-clock timestamps from the producer's complete type archive. */
+/** Give generated declarations a stable ZIP representation across independent builds. */
 import AdmZip from "adm-zip";
 import { resolve } from "node:path";
 
@@ -16,9 +16,14 @@ if (!archiveName) {
 }
 const archivePath = resolve(archiveName);
 const archive = new AdmZip(archivePath);
-for (const entry of archive.getEntries()) {
-  // ZIP stores local calendar fields: local midnight encodes the same DOS
-  // date in every timezone. Preserve each entry's body, attributes and comment.
-  entry.header.time = new Date(1980, 0, 1);
+// The library's default ordering folds case. Use the full UTF-8 name so files
+// such as Panel.d.ts and panel.d.ts keep a deterministic order.
+const output = new AdmZip({ noSort: true });
+output.addZipComment(archive.getZipComment());
+const entries = archive.getEntries().sort((left, right) => left.rawEntryName.compare(right.rawEntryName));
+for (const entry of entries) {
+  const stored = output.addFile(entry.entryName, entry.getData(), entry.comment, entry.isDirectory ? 0o755 : 0o644);
+  // ZIP uses local calendar fields, so local midnight yields the same DOS date.
+  stored.header.time = new Date(1980, 0, 1);
 }
-archive.writeZip(archivePath);
+output.writeZip(archivePath);

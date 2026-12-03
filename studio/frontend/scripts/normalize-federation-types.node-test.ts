@@ -37,29 +37,34 @@ function directory(): string {
 }
 
 /**
- * Produce real declaration entries with distinct source dates and metadata.
+ * Write declarations with controlled order, source time and POSIX permissions.
  *
  * @param path - Destination ZIP filename.
- * @param year - Source declaration date used by the real producer library.
+ * @param privateBuild - Use owner-only modes and reversed producer order.
  */
-function producer(path: string, year: number): void {
-  const zip = new AdmZip();
-  zip.addFile("compiled-types/", Buffer.alloc(0));
-  zip.addFile("compiled-types/panel.d.ts", Buffer.from("export interface Panel { ready: boolean; }\n"), "panel API", 0o100644);
-  zip.addFile("compiled-types/neurón.d.ts", Buffer.from("export type Spike = 0 | 1;\n"), "Unicode name", 0o100444);
+function producer(path: string, privateBuild: boolean): void {
+  const zip = new AdmZip({ noSort: true });
+  const names = ["compiled-types/", "compiled-types/panel.d.ts", "compiled-types/Panel.d.ts", "compiled-types/neurón.d.ts"];
+  for (const name of privateBuild ? names.slice().reverse() : names) {
+    const directoryEntry = name.endsWith("/");
+    const body = directoryEntry ? Buffer.alloc(0) : Buffer.from(`// ${name}\nexport interface Panel { ready: boolean; }\n`);
+    const mode = directoryEntry ? (privateBuild ? 0o700 : 0o755) : (privateBuild ? 0o600 : 0o644);
+    const entry = zip.addFile(name, body, name, mode);
+    entry.header.time = new Date(privateBuild ? 2024 : 2026, 5, 7, 8, 9, 10);
+  }
   zip.addZipComment("sc_neurocore complete declaration contract");
-  for (const entry of zip.getEntries()) entry.header.time = new Date(year, 5, 7, 8, 9, 10);
   zip.writeZip(path);
 }
 
-/** Check date/timezone independence, payload metadata and idempotence through the CLI. */
+/** Check source-order, mode and timezone independence, payload custody and idempotence. */
 function reproducibility(): void {
   const root = directory();
   const first = join(root, "first.zip");
   const second = join(root, "second.zip");
-  producer(first, 2024);
-  producer(second, 2026);
-  assert.notDeepEqual(readFileSync(first), readFileSync(second));
+  producer(first, true);
+  producer(second, false);
+  const inputNames = (path: string) => new AdmZip(path).getEntries().map(entry => entry.entryName);
+  assert.notDeepEqual(inputNames(first), inputNames(second));
   const original = new AdmZip(first);
   execFileSync(process.execPath, [command, first], { env: { ...process.env, TZ: "Pacific/Honolulu" } });
   execFileSync(process.execPath, [command, second], { env: { ...process.env, TZ: "Europe/Zurich" } });
@@ -67,18 +72,20 @@ function reproducibility(): void {
   assert.deepEqual(normalized, readFileSync(second));
   const actual = new AdmZip(first);
   assert.equal(actual.getZipComment(), original.getZipComment());
-  assert.equal(actual.getEntries().length, original.getEntries().length);
+  assert.deepEqual(actual.getEntries().map(entry => entry.entryName), [
+    "compiled-types/", "compiled-types/Panel.d.ts", "compiled-types/neurón.d.ts", "compiled-types/panel.d.ts",
+  ]);
   for (const entry of original.getEntries()) {
     const retained = actual.getEntry(entry.entryName);
     assert.ok(retained);
     assert.deepEqual(retained.getData(), entry.getData());
     assert.equal(retained.comment, entry.comment);
-    assert.equal(retained.attr, entry.attr);
+    assert.equal(retained.attr >>> 16, entry.isDirectory ? 0o40755 : 0o100644);
   }
   execFileSync(process.execPath, [command, first], { env: { ...process.env, TZ: "UTC" } });
   assert.deepEqual(readFileSync(first), normalized);
 }
-await test("normalizes real archives across source dates and timezones while preserving declarations", reproducibility);
+await test("normalizes order, modes and dates while preserving declarations and comments", reproducibility);
 
 /**
  * Refuse invalid inputs without replacing archives or unrelated output.

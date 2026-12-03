@@ -330,13 +330,13 @@ through a trusted channel. A checksum alone does not authenticate its publisher.
 Public desktop release, signing, a declared minimum Linux baseline and complete
 compiler acceptance remain separate requirements.
 
-When building the frontend from source, `npm run build` also normalizes the ZIP
-entry timestamps in the generated federation declarations. It retains the type
-names, declaration contents, permissions and comments; a different build time or
-host timezone therefore does not change that archive. The frontend's
-`npm run test:build` command checks the real archive command, preservation and
-refusals with complete coverage of the normalizer. Dependency versions, the
-Node.js toolchain and all other source inputs still need their own provenance.
+The frontend build packages its federation type declarations in UTF-8 filename
+order. It gives files mode `0644`, directories mode `0755`, and every entry
+the same ZIP timestamp. The archive retains declaration contents, names and
+comments. Builder umask, source traversal order, build time and timezone can
+therefore vary without changing those bytes. Run `npm run test:build` to
+check this behaviour and invalid-input handling. Record the toolchain,
+dependency versions and final distribution digest when qualifying a release.
 
 ### Configure a lab instance
 
