@@ -1,0 +1,145 @@
+{
+  "artifact": {
+    "id": "6147be5d0a890bcc",
+    "metadataType": "conda-metadata-entry",
+    "name": "python",
+    "purl": "",
+    "type": "conda",
+    "version": "3.15.2",
+    "metadata": {
+      "build": "h6e52b48_100_cp315",
+      "build_number": 100,
+      "channel": "https://conda.anaconda.org/conda-forge/",
+      "fn": "python-3.15.2-h6e52b48_100_cp315.conda",
+      "md5": "38c3edc23439db3ca383be02ae2b702e",
+      "name": "python",
+      "sha256": "dd6fdef748df5636029673a834ca3632ce44c86d71e4986d70bcdb2ae5607a25",
+      "size": 29327137,
+      "subdir": "linux-64",
+      "version": "3.15.2"
+    }
+  },
+  "match": {
+    "vulnerability": {
+      "id": "CVE-2026-107784",
+      "dataSource": "https://nvd.nist.gov/vuln/detail/CVE-2026-107784",
+      "namespace": "nvd:cpe",
+      "severity": "Medium",
+      "urls": [
+        "https://github.com/python/cpython/issues/161323",
+        "https://github.com/python/cpython/pull/161334",
+        "https://mail.python.org/archives/list/security-announce@python.org/thread/ANUOLPP6MFFJ45RT6XG2BRGZPFHMGDAS/",
+        "http://www.openwall.com/lists/oss-security/2026/11/23/18"
+      ],
+      "description": "On Windows, the tarfile \"tar\" and \"data\" extraction filters did not reject member names or link targets that have a drive but no root, such as \"C:foo\". When extracting to a relative destination, such a member was written to the current working directory of that drive instead of the destination, and a symbolic link with such a target pointed outside the destination. The filters now refuse these member names and link targets with AbsolutePathError and AbsoluteLinkError.",
+      "cvss": [
+        {
+          "source": "cna@python.org",
+          "type": "Secondary",
+          "version": "4.0",
+          "vector": "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:N/VI:L/VA:N/SC:N/SI:N/SA:N/E:X/CR:X/IR:X/AR:X/MAV:X/MAC:X/MAT:X/MPR:X/MUI:X/MVC:X/MVI:X/MVA:X/MSC:X/MSI:X/MSA:X/S:X/AU:X/R:X/V:X/RE:X/U:X",
+          "metrics": {
+            "baseScore": 6.3
+          },
+          "vendorMetadata": {}
+        }
+      ],
+      "epss": [
+        {
+          "cve": "CVE-2026-107784",
+          "epss": 0.01198,
+          "percentile": 0.68995,
+          "date": "2026-12-01"
+        }
+      ],
+      "cwes": [
+        {
+          "cve": "CVE-2026-107784",
+          "cwe": "CWE-22",
+          "source": "cna@python.org",
+          "type": "Secondary"
+        },
+        {
+          "cve": "CVE-2026-107784",
+          "cwe": "CWE-59",
+          "source": "cna@python.org",
+          "type": "Secondary"
+        }
+      ],
+      "fix": {
+        "versions": [
+          "3.16.0"
+        ],
+        "state": "fixed",
+        "available": [
+          {
+            "version": "3.16.0",
+            "date": "2026-12-01",
+            "kind": "first-observed"
+          }
+        ]
+      },
+      "advisories": [],
+      "risk": 0.6768699999999999
+    },
+    "relatedVulnerabilities": [],
+    "matchDetails": [
+      {
+        "type": "cpe-match",
+        "matcher": "stock-matcher",
+        "searchedBy": {
+          "namespace": "nvd:cpe",
+          "cpes": [
+            "cpe:2.3:a:python:python:3.15.2:*:*:*:*:*:*:*"
+          ],
+          "package": {
+            "name": "python",
+            "version": "3.15.2"
+          }
+        },
+        "found": {
+          "vulnerabilityID": "CVE-2026-107784",
+          "versionConstraint": "< 3.16.0 (unknown)",
+          "cpes": [
+            "cpe:2.3:a:python:python:*:*:*:*:*:*:*:*"
+          ]
+        },
+        "fix": {
+          "suggestedVersion": "3.16.0"
+        }
+      }
+    ],
+    "artifact": {
+      "id": "6147be5d0a890bcc",
+      "name": "python",
+      "version": "3.15.2",
+      "type": "conda",
+      "locations": [
+        {
+          "path": "/conda-meta/python-3.15.2-h6e52b48_100_cp315.json",
+          "accessPath": "/conda-meta/python-3.15.2-h6e52b48_100_cp315.json"
+        }
+      ],
+      "language": "",
+      "licenses": [
+        "Python-2.0"
+      ],
+      "cpes": [
+        "cpe:2.3:a:python:python:3.15.2:*:*:*:*:*:*:*"
+      ],
+      "purl": "",
+      "upstreams": []
+    }
+  },
+  "provenance": {
+    "artifact": "msi-native-pixi-audit",
+    "artifact_trimmed_to": "id, name, version, type, purl, metadataType and the package identity fields of metadata; the installed file list is omitted",
+    "description": "Verbatim Grype match and matched Syft artifact from the native pixi lock audit of canonical tree 1b3e2bbe659259f22676b8a6736e0b61d77f644c (commit d4ac5386c8e90e6daa55f143d03f8497541b82a8; Mojo environment with conda-forge python 3.15.2) on a Linux x86-64 host with CI's pinned Pixi 0.84.2, Syft 1.57.0 and Grype 0.121.2 and the Grype database built 2026-12-02T06:27:14Z, kept so the unreleased-vendor-fix exception path is exercised on real scanner output for CVE-2026-107784. No hosted run of this tree exists yet.",
+    "grype_report": "lock-1/grype/stdout.json",
+    "grype_report_sha256": "8bd7dffab5d7dc4188eb20cf769df9f26d150cdeaec4cf9ad604fc22e2b34eeb",
+    "grype_version": "0.121.2",
+    "syft_report": "lock-1/syft/stdout.json",
+    "syft_report_sha256": "8852c94acd3b0f5ca0617af84d2bd44fdd27a94e69d859dd5a7f6bb039b40846",
+    "syft_version": "1.57.0"
+  }
+}

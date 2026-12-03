@@ -205,11 +205,11 @@ the origin behind it fails or does not answer in time. Any other status
 fails at once, and the last failure stops the audit; a partial body is never
 compared or parsed.
 
-The current records cover seven advisories for conda-forge Python 3.15.2 in the
+The current records cover eight advisories for conda-forge Python 3.15.2 in the
 Mojo lock. CPython fixed each on its main branch, which will become 3.16; some
 fixes are merged into the 3.15 branch as well. No 3.15 release carries any of
 them, and conda-forge lists nothing newer than 3.15.2. A proof file may be at
-most 128 KiB; the largest, `http/cookiejar.py`, is 78,303 bytes.
+most 128 KiB; the largest, `tarfile.py`, is 122,539 bytes.
 
 - CVE-2026-103995 (Low, CVSS 4.0 base score 2.0): `http.client` accepted signed,
   underscored, padded and `0x`-prefixed Content-Length and chunk-size values
@@ -248,6 +248,13 @@ most 128 KiB; the largest, `http/cookiejar.py`, is 78,303 bytes.
   restriction (gh-161707). The 3.15 backport is still open. The installed
   `http/cookies.py` equals the CPython 3.15.2 release file, and the Mojo
   environment sets or parses no HTTP cookie.
+- CVE-2026-107784 (Medium, CVSS 4.0 base score 6.3): on Windows, the `tarfile`
+  `tar` and `data` extraction filters did not refuse member names or link
+  targets with a drive but no root, such as `C:foo` (gh-161323). The 3.15
+  backport is merged, but no 3.15 release carries it. The flaw is Windows-only,
+  the Mojo lock resolves linux-64 packages only, the installed `tarfile.py`
+  equals the CPython 3.15.2 release file, and the Mojo environment extracts no
+  tar archive.
 
 Each record lapses on its review date, when Grype stops reporting the finding,
 or as soon as conda-forge lists a newer final release.

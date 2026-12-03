@@ -14,6 +14,14 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Security
 
+- The dependency lock audit records CVE-2026-107784 (tarfile extraction
+  filters on Windows) for the Mojo build environment's locked Python 3.15.2
+  as a reviewed exception until a 3.15 release carries the fix. The flaw is
+  Windows-only, the Mojo lock resolves linux-64 packages only, the
+  environment extracts no tar archive, the installed `tarfile.py` must equal
+  the CPython 3.15.2 release file, and the exception lapses on 2026-12-15 or
+  with a newer release.
+
 - The hardware-in-the-loop debugger server now restricts network exposure,
   WebSocket origins, frame size, request timeouts, and the environment of both
   its build and its server process. `src/sc_neurocore/accel/go/services/hil_debugger/access.go`
