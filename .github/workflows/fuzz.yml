@@ -28,6 +28,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # pinned action
         with:
@@ -53,22 +55,39 @@ jobs:
         # engine/rust-toolchain.toml pins the stable channel, which would otherwise
         # override the nightly installed above; cargo-fuzz needs nightly for the
         # -Z sanitizer flags, so select it explicitly with `+nightly`.
-        # The dispatch input reaches the script through env and must be whole seconds.
+        # The dispatch input reaches the script through env and must be positive whole seconds.
         env:
           MAX_TOTAL_TIME: ${{ github.event.inputs.max_total_time || '300' }}
-        # Every target runs even when an earlier one finds a crash; the step fails at the end
-        # and names each crashing target, and the reproducers are uploaded below.
+        # Every target runs even when an earlier one finds a crash; each target writes a
+        # structured JSON execution receipt, the step fails at the end naming each crashing
+        # target, and both receipts and crash reproducers are uploaded below.
         run: |
-          [[ "${MAX_TOTAL_TIME}" =~ ^[0-9]+$ ]]
+          [[ "${MAX_TOTAL_TIME}" =~ ^[1-9][0-9]*$ ]]
+          mkdir -p fuzz/receipts
           failed=()
           for target in parse_ir roundtrip_ir bitstream csr_matrix; do
             echo "::group::fuzz $target"
-            if ! cargo +nightly-2026-11-13 fuzz run "$target" -- \
+            started_utc="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            start_seconds="$SECONDS"
+            rc=0
+            cargo +nightly-2026-11-13 fuzz run "$target" -- \
               -max_total_time="${MAX_TOTAL_TIME}" \
-              -max_len=8192; then
+              -max_len=8192 || rc=$?
+            finished_utc="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            elapsed_seconds=$((SECONDS - start_seconds))
+            artifact_count=0
+            if [[ -d "fuzz/artifacts/$target" ]]; then
+              artifact_count="$(find "fuzz/artifacts/$target" -maxdepth 1 -type f | wc -l | tr -d '[:space:]')"
+            fi
+            status="passed"
+            if (( rc != 0 )); then
+              status="failed"
               failed+=("$target")
               echo "::error::fuzz target $target found a crash"
             fi
+            printf '{\n  "schema_version": 1,\n  "target": "%s",\n  "toolchain": "nightly-2026-11-13",\n  "max_total_time_seconds": %s,\n  "max_len_bytes": 8192,\n  "started_utc": "%s",\n  "finished_utc": "%s",\n  "elapsed_seconds": %s,\n  "exit_code": %s,\n  "status": "%s",\n  "artifact_count": %s\n}\n' \
+              "$target" "${MAX_TOTAL_TIME}" "$started_utc" "$finished_utc" "$elapsed_seconds" "$rc" "$status" "$artifact_count" \
+              > "fuzz/receipts/${target}.json"
             echo "::endgroup::"
           done
           if (( ${#failed[@]} )); then
@@ -90,3 +109,12 @@ jobs:
           name: fuzz-crash-reproducers
           path: engine/fuzz/artifacts/
           if-no-files-found: warn
+
+      - name: Upload fuzz run receipts
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: fuzz-run-receipts
+          path: engine/fuzz/receipts/
+          if-no-files-found: warn
+          retention-days: 90
