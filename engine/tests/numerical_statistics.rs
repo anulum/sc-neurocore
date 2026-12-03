@@ -13,7 +13,8 @@ use sc_neurocore_engine::fault::*;
 
 #[test]
 fn nonfinite_byte_fault_parameters_leave_stream_unchanged() {
-    let injectors: [fn(&mut [u8], f64, u64) -> u64; 5] = [
+    type ByteFaultInjector = fn(&mut [u8], f64, u64) -> u64;
+    let injectors: [ByteFaultInjector; 5] = [
         inject_bitflip_u8,
         inject_stuck_at_0_u8,
         inject_stuck_at_1_u8,
@@ -61,10 +62,10 @@ fn entropy_accepts_exact_embedding_span() {
 fn entropy_large_orders_match_independent_log_gamma_reference() {
     // Constants evaluated independently with libm lgamma, not the implementation's sum.
     for (order, expected) in [
-        (16usize, 0.022598798317501761f64),
-        (17usize, 0.020687827519360751f64),
-        (32usize, 0.0084988293623618205f64),
-        (171usize, 0.00097391153425775451f64),
+        (16usize, 0.022_598_798_317_501_76_f64),
+        (17usize, 0.020_687_827_519_360_75_f64),
+        (32usize, 0.008_498_829_362_361_82_f64),
+        (171usize, 0.000_973_911_534_257_754_5_f64),
     ] {
         let mut train: Vec<i32> = (0..order as i32).collect();
         train.push(-1);
@@ -93,11 +94,11 @@ fn binary_ordinal_patterns_remain_distinct_at_large_orders() {
         let mut train = vec![0i32; order + 1];
         train[order / 2] = 1;
         let expected = match order {
-            16 => 0.022598798317501761f64,
-            17 => 0.020687827519360751f64,
-            32 => 0.0084988293623618205f64,
+            16 => 0.022_598_798_317_501_76_f64,
+            17 => 0.020_687_827_519_360_75_f64,
+            32 => 0.008_498_829_362_361_82_f64,
             64 => 0.0033784338036197017f64,
-            171 => 0.00097391153425775451f64,
+            171 => 0.000_973_911_534_257_754_5_f64,
             _ => unreachable!(),
         };
         assert!((permutation_entropy(&train, order, 1) - expected).abs() < 1e-13);
