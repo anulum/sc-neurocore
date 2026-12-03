@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5422
+expected_file_count = 5423
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -21715,3 +21715,7 @@ rationale = "Document the model-documentation evidence auditor, descriptor resol
 [[file]]
 path = "tests/test_tools/test_audit_model_docs.py"
 rationale = "Verify model-documentation identity, descriptor, re-export, classification, and CLI contracts."
+
+[[file]]
+path = "tests/test_studio_action_evidence.py"
+rationale = "Verify the public worker evidence payload, type annotations, and cold imports."

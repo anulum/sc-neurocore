@@ -15,7 +15,7 @@ import json
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import TYPE_CHECKING, cast
+from typing import cast
 
 from sc_neurocore.studio.evidence_receipt import attach_evidence_receipt
 from sc_neurocore.studio.evidence_scope import action_scope
@@ -27,10 +27,8 @@ from sc_neurocore.studio.evidence_classification import (
     validate_studio_evidence_classification,
     validate_studio_evidence_status,
 )
+from sc_neurocore.studio.project_manifest import JsonValue
 from sc_neurocore.studio.platform.jobs import StudioJobArtifact, StudioJobContext
-
-if TYPE_CHECKING:
-    from sc_neurocore.studio.platform.evidence_bundle import JsonValue
 
 STUDIO_ACTION_EVIDENCE_SCHEMA_VERSION = "studio.action-evidence.v1"
 UTC = timezone.utc
