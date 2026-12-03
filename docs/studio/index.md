@@ -1056,13 +1056,16 @@ as a classified `project_workspace` entry before adding it to bundle summaries.
 
 ## API Reference
 
-The Studio exposes 40+ REST endpoints. See the per-block documentation
-for complete API details with request/response examples.
+The table groups commonly used routes by function. The
+[Studio OpenAPI reference](../api/studio_openapi.md) lists the HTTP methods,
+request bodies and response schemas.
 
-| Prefix | Block | Endpoints |
-|--------|-------|-----------|
-| `/api/simulate`, `/api/models/*` | Phase 1 | ODE/model simulation with path-free run metadata, templates, presets |
-| `/api/fi-curve`, `/api/bifurcation`, `/api/heatmap`, ... | Phase 1 | Analysis views with path-free result metadata |
+| Route or prefix | Studio area | Operations |
+|-----------------|-------------|------------|
+| `/api/simulate`, `/api/models`, `/api/models/*` | Simulation and model catalogue | Simulate an ODE, browse registered models and run model simulations with path-free run metadata |
+| `/api/templates`, `/api/templates/{name}` | Equation templates | Browse templates and load their equations and simulation settings |
+| `/api/presets`, `/api/presets/*` | Experiment presets | Resolve and execute preset actions, then plan, run, attest or verify a default flow |
+| `/api/fi-curve`, `/api/bifurcation`, `/api/heatmap` | Analysis | Compute firing-rate curves, numerical extrema sweeps and heatmaps with path-free result metadata |
 | `/api/ir/*` | Compiler Inspector | IR build, verify, emit SV, co-sim, direct-SV traceability |
 | `/api/compile`, `/api/synth/*` | Compiler/Synthesis | Worker-backed compile traceability, Yosys synthesis, target provenance, multi-target, estimate |
 | `/api/training/*` | Training Monitor | Start/stop, SSE stream, surrogates |

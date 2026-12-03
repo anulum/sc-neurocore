@@ -27,7 +27,7 @@ import { canonicalSealText, sealSha256 } from "./evidenceSeal";
 /** The schema every cart and every export declares. */
 export const EVIDENCE_CART_SCHEMA_VERSION = "studio.evidence-cart.v1" as const;
 
-/** Artefact kinds that the cart accepts for Phase 0 operator workflows. */
+/** Artefact kinds that operators can add to the evidence cart. */
 export type EvidenceCartItemKind =
   | "simulation"
   | "analysis"

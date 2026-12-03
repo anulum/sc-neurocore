@@ -4,7 +4,7 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Tests for Studio Synthesis Dashboard (Block 3)
+# SC-NeuroCore — Tests for Studio Synthesis Dashboard
 
 """Provide real Studio HTTP fixtures for synthesis and bounded upload contracts."""
 
@@ -21,14 +21,13 @@ from starlette.testclient import TestClient
 from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.platform import StudioRuntimeSettings
 from sc_neurocore.studio.synthesis import (
-    _DEVICE_CAPACITY,
-    _TARGETS,
     _parse_yosys_json,
     check_tools,
     estimate_resources,
     multi_target_synthesis,
     run_synthesis,
 )
+from sc_neurocore.studio.synthesis_profiles import _DEVICE_CAPACITY, _TARGETS
 
 
 @pytest.fixture(scope="module")

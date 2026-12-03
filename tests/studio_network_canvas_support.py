@@ -4,7 +4,7 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Tests for Studio Network Canvas (Block 5)
+# SC-NeuroCore — Tests for Studio Network Canvas
 
 """Provide real Studio HTTP fixtures for graph authoring and simulation."""
 
