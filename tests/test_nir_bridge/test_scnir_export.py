@@ -33,6 +33,7 @@ from tests.test_nir_bridge.scnir_delay_graphs import (
 
 
 def test_scnir_export_from_neuron_graph_records_population_and_weight_streams() -> None:
+    """Exported SC-NIR documents record population, weight, precision and correlation streams."""
     config = SCNIRConversionConfig(
         bitstream_length=2048,
         data_width=18,
@@ -78,11 +79,13 @@ def test_scnir_export_from_neuron_graph_records_population_and_weight_streams() 
 
 
 def test_scnir_conversion_rejects_invalid_precision_config() -> None:
+    """Conversion configuration rejects a fractional bit width equal to the total data width."""
     with pytest.raises(ValueError, match="fraction"):
         SCNIRConversionConfig(bitstream_length=1024, data_width=8, fraction=8)
 
 
 def test_scnir_conversion_is_deterministic() -> None:
+    """Repeated SC-NIR conversion of the same graph and seed yields identical dictionaries."""
     graph = _neuron_graph()
     config = SCNIRConversionConfig(bitstream_length=512, base_seed=7)
 
@@ -93,6 +96,7 @@ def test_scnir_conversion_is_deterministic() -> None:
 
 
 def test_scnir_export_preserves_delayed_recurrent_weight_stream() -> None:
+    """Recurrent LIF connections export a weight stream that preserves the one-step delay."""
     network = from_nir(_build_recurrent_lif_graph(), dt=1.0)
     neuron_graph = from_scnetwork(network, dt=1.0)
 
@@ -119,6 +123,7 @@ def test_scnir_export_preserves_delayed_recurrent_weight_stream() -> None:
 
 
 def test_scnir_export_preserves_explicit_nir_delay_weight_stream() -> None:
+    """Explicit scalar NIR delays export matching delay_steps on the weight stream."""
     network = from_nir(_build_explicit_delay_lif_graph(), dt=1.0)
     neuron_graph = from_scnetwork(network, dt=1.0)
 
@@ -143,6 +148,7 @@ def test_scnir_export_preserves_explicit_nir_delay_weight_stream() -> None:
 
 
 def test_scnir_export_preserves_heterogeneous_explicit_nir_delay_vector() -> None:
+    """Heterogeneous per-synapse NIR delays export as a matching delay_steps list."""
     network = from_nir(_build_heterogeneous_delay_lif_graph(), dt=1.0)
 
     neuron_graph = from_scnetwork(network, dt=1.0)
@@ -167,6 +173,7 @@ def test_scnir_export_preserves_heterogeneous_explicit_nir_delay_vector() -> Non
 
 
 def test_scnir_export_marks_mixed_analogue_state_and_spike_streams() -> None:
+    """Mixed LI and LIF graphs export analogue_state, spike and correlated weight streams."""
     network = from_nir(_build_mixed_li_lif_graph(), dt=1.0)
     neuron_graph = from_scnetwork(network, dt=1.0)
 
@@ -195,6 +202,7 @@ def test_scnir_export_marks_mixed_analogue_state_and_spike_streams() -> None:
 
 
 def test_scnir_export_preserves_online_learning_annotation_on_weight_stream() -> None:
+    """Online-learning annotations attach only to the configured SC-NIR weight stream."""
     network = from_nir(_build_mixed_li_lif_graph(), dt=1.0)
     neuron_graph = from_scnetwork(network, dt=1.0)
     annotation = OnlineO1Config(weight_bits=9, trace_bits=5).to_scnir_annotation(

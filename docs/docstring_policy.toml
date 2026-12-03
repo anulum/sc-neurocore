@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5417
+expected_file_count = 5419
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -21695,3 +21695,11 @@ rationale = "Trace import through the production Studio HTTP route keeps exact t
 [[file]]
 path = "src/sc_neurocore/studio/platform/action_evidence.py"
 rationale = "Describe the normalised evidence manifests written for Studio worker-backed actions."
+
+[[file]]
+path = "tests/test_nir_bridge/test_scnir_export.py"
+rationale = "Document the SC-NIR export, delay, signal-kind and online-learning contract tests."
+
+[[file]]
+path = "tests/test_identity_decoder_contracts.py"
+rationale = "Document the identity-substrate state-decoder contract tests."

@@ -17,6 +17,7 @@ from sc_neurocore.identity.substrate import IdentitySubstrate
 
 
 def test_decoder_handles_empty_spike_history_for_dominant_patterns() -> None:
+    """Dominant-pattern extraction returns a valid array when spike history is empty."""
     substrate = IdentitySubstrate(n_cortical=8)
     decoder = StateDecoder(substrate)
 
@@ -26,6 +27,7 @@ def test_decoder_handles_empty_spike_history_for_dominant_patterns() -> None:
 
 
 def test_decoder_extracts_attractor_state_list_after_drive() -> None:
+    """Attractor extraction returns a list of ensembles after driving the substrate."""
     substrate = IdentitySubstrate(n_cortical=8)
     rng = np.random.default_rng(42)
     for _ in range(100):
@@ -38,6 +40,7 @@ def test_decoder_extracts_attractor_state_list_after_drive() -> None:
 
 
 def test_decoder_connectivity_signature_is_array_like() -> None:
+    """Connectivity-signature extraction returns a non-negative-length array representation."""
     substrate = IdentitySubstrate(n_cortical=8)
     decoder = StateDecoder(substrate)
 
@@ -47,6 +50,7 @@ def test_decoder_connectivity_signature_is_array_like() -> None:
 
 
 def test_decoder_groups_correlated_neurons_into_attractors() -> None:
+    """A permissive correlation threshold merges correlated neurons into a multi-neuron attractor."""
     # A permissive threshold makes the first neuron absorb its correlated
     # partners into one ensemble, so the rest are skipped as already-visited.
     substrate = IdentitySubstrate(n_cortical=8)
