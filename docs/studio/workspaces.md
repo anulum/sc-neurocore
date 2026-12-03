@@ -110,7 +110,7 @@ through `GET /api/project/load/{name}?revision=N` and appears in the history.
 
 Keep the project root on a local filesystem on the machine running Studio.
 Processes on that host use SQLite file locks to coordinate saves. On network
-mounts such as NFS, SMB or SSHFS, locking behavior depends on the filesystem
+mounts such as NFS, SMB or SSHFS, locking behaviour depends on the filesystem
 and mount configuration. Remote users should access the projects through the
 same Studio server. See [SQLite's network filesystem guidance](https://www.sqlite.org/useovernet.html).
 
