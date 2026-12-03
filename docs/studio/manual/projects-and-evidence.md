@@ -33,9 +33,10 @@ historical job artifact. A browser session is not a server project.
 
 A save is based on the revision you opened. If another editor saved first,
 Studio refuses the stale save with a conflict instead of overwriting that
-work. Preserve your draft, compare the latest revision, and deliberately merge
-or fork using the [workspace recovery procedure](../workspaces.md#keeping-the-edit-that-was-refused).
-Do not blindly retry a stale revision or invent a new expected revision number.
+work. While your draft is still open, choose **Save project**, enter an
+unused **Project name** and choose **Save**. Wait for confirmation before
+opening either project to compare the changes. See the
+[workspace recovery procedure](../workspaces.md#keeping-the-edit-that-was-refused).
 
 Settings saved with a fresh trial still request a new random draw when run.
 Preserve the original JSON and explicitly pin its effective seed with replay

@@ -145,14 +145,25 @@ The conflict is translated once, in the Studio API error boundary, because
 The Studio frontend carries the revision it loaded or last wrote and sends it
 with every save. It does **not** adopt the revision a conflict reports —
 saving again with the state it still holds is exactly the lost update the
-conflict prevents. Reload, reapply, save.
+conflict prevents. Save your draft before opening the latest revision.
 
 ## Keeping the edit that was refused
 
-Refusing the save protects the other editor's work, and on its own it leaves
-the refused edit in one browser and nowhere else: "reapply your change" means
-retype it, and a closed tab loses it. That is a second way to lose an update,
-slower than the first.
+A conflict leaves your draft open in the editor. Save a copy **before** you
+edit further, open another project, reload the page or close the tab.
+
+1. Open **Save project** again. Under **Project name**, enter an unused name
+   and choose **Save**. If that name is already taken, choose another.
+2. Wait for the save confirmation. The copy starts at revision 1 and contains
+   the workspace as it appeared in the editor when you saved the copy.
+3. Refresh the project list. You can now open the original to compare the
+   other editor's revision with your saved copy. If you want the original to
+   include both changes, open its latest revision, apply the changes you want
+   to keep and save a new revision.
+
+Saving under a new name creates a separate project with its own history.
+For an API client that retained the state of the refused request, the branch
+endpoint checks that the source revision exists before creating the branch.
 
 `POST /api/project/{name}/branch-refused-edit` stores the refused state as the
 first revision of its own workspace, named for what it diverged from —
