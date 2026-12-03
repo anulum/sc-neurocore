@@ -52184,8 +52184,8 @@ size_bytes : int
     Complete compressed archive length in bytes.
 
 
-### Function `create_bundle_archive(root, destination)`
-Publish a reproducible gzip/tar archive of an already sealed real bundle.
+### Function `create_bundle_archive(root, destination, *, prepare_release)`
+Write a reproducible gzip/tar archive from a verified desktop bundle.
 
 Parameters
 ----------
@@ -52194,11 +52194,14 @@ root : pathlib.Path
 destination : pathlib.Path
     New archive path in an existing directory outside the input bundle.
     Existing files and symlinks are never replaced.
+prepare_release : bool, optional
+    Seal the Linux distribution permissions and required Qt locale directory
+    into the output. The default exports the source seal exactly.
 
 Returns
 -------
 BundleArchive
-    Exact compressed byte identity and the unchanged input build identity.
+    Exact compressed byte identity and the build identity of the archive.
 
 Raises
 ------
@@ -52212,8 +52215,9 @@ Notes
 -----
 Member order, timestamps, owner names/IDs, gzip filename and compression
 level are fixed. Byte reproducibility assumes the same Python/zlib toolchain.
-Ordinary modes, internal symlinks and all sealed bytes are retained. This
-exports accepted inputs; it does not assemble or qualify a scientific runtime.
+Both modes preserve regular file bodies, internal symlink targets and the
+declared compatibility key. Release preparation operates on archive metadata
+and leaves the source and any hard-linked caches untouched.
 
 ### Function `main()`
 Export a complete sealed payload through the operator's module command.

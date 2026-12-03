@@ -158,9 +158,27 @@ path with the original prefix unavailable, then exercise its real generated
 entry points and core/native/SDK/Qt imports. Verify the installed records again
 after movement. Successful archive integrity alone does not prove relocation.
 
-After actual runtime qualification, create and verify the enclosing bundle with
-`sc_neurocore.studio.desktop.bundle`, then create its delivery archive with
-`sc_neurocore.studio.desktop.archive`. Final acceptance uses those exact bytes:
+After runtime qualification, create and verify the source manifest with
+`sc_neurocore.studio.desktop.bundle`. Prepare the Linux delivery from this
+verified bundle and write it to a new file outside the source directory.
+
+```bash
+python -m sc_neurocore.studio.desktop.archive --prepare-release \
+  "/path/to/verified-bundle" "/path/to/output/SNN-Studio-linux-x86_64.tar.gz"
+```
+
+Use the printed archive checksum and output build identity for acceptance. The
+producer removes group and other write permission from ordinary archive entries
+and includes the private Qt WebEngine `resources/locales` directory in the
+output manifest. The locale directory uses mode `0700` because each desktop
+user owns a separate installation. Qt can then open its window without adding
+that directory to the installed payload. All original files, including locale
+data, retain their contents and executable bits. Preparation preserves link
+targets, the version and the declared compatibility key, and leaves source
+permissions and wheel caches intact. The export command without
+`--prepare-release` reproduces the source layout and its original seal.
+
+Final acceptance uses the prepared archive:
 application launch, compilation, save/restart/reopen, export, update and
 data-preserving rollback. SDK and federation-host acceptance remain separate
 requirements. Runtime assembly does not change the Studio interface or its

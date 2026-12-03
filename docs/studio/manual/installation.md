@@ -352,6 +352,11 @@ file, a changed input or a failed write. A failed export leaves no partial outpu
 at the requested filename. Extracted contents are the bundle itself, with
 `install.sh` at the extraction root.
 
+For a new Linux distribution, follow the producer's
+[release preparation procedure](../../development/studio_desktop_assembly.md#qualify-the-resulting-runtime).
+It writes the Qt runtime layout and distribution permissions into the delivery
+manifest and reports the build identity to qualify.
+
 Two exports of the same sealed input with the same Python/zlib toolchain produce
 identical archive bytes, independent of output filename or export time. This
 does not rebuild dependencies or qualify their origin. Retain the actual runtime,

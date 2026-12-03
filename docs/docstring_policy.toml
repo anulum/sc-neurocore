@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5423
+expected_file_count = 5424
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -21719,3 +21719,6 @@ rationale = "Verify model-documentation identity, descriptor, re-export, classif
 [[file]]
 path = "tests/test_studio_action_evidence.py"
 rationale = "Verify the public worker evidence payload, type annotations, and cold imports."
+[[file]]
+path = "studio/desktop/tests/test_release_archive.py"
+rationale = "Exercise the Linux release layout, verify all extracted modes and contents, preserve the original runtime and refuse ambiguous Qt directories."

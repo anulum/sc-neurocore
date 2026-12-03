@@ -239,11 +239,22 @@ def test_menu_entry_launches_owned_backend_and_closes_normally(
             assert screen.grabWindow(0).save(str(tmp_path / "after-quit.png"))
             assert supervisor_is_alive(identity) is False
             assert supervisor_is_alive(backend_identity) is False
+            reinstall = subprocess.run(
+                [str(installation.registration.paths[1]), "install", str(desktop_bundles[0])],
+                env=installation_environment,
+                capture_output=True,
+                text=True,
+                timeout=180,
+            )
+            assert reinstall.returncode == 0, reinstall.stdout + reinstall.stderr
+            assert first.build_id in reinstall.stdout
+            assert (installation.root / "current").resolve().name == first.build_id
             observations.update(
                 origin=origin,
                 launcher_identity=identity,
                 backend_identity=backend_identity,
                 native_window=windows[0],
+                reinstalled_after_native_quit=first.build_id,
             )
         finally:
             if identity is not None and supervisor_is_alive(identity):

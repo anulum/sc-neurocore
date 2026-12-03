@@ -14,15 +14,25 @@ import argparse
 import gzip
 import hashlib
 import io
+import json
 import os
 import sys
 import tarfile
 import tempfile
-from dataclasses import dataclass
-from pathlib import Path
+from dataclasses import dataclass, replace
+from pathlib import Path, PurePosixPath
 
 from sc_neurocore.studio.desktop import DesktopStartRefused
-from sc_neurocore.studio.desktop.bundle import verify_bundle
+from sc_neurocore.studio.desktop.bundle import (
+    _MAX_MANIFEST_BYTES,
+    _encoded,
+    BundleEntry,
+    BundleManifest,
+    verify_bundle,
+)
+
+_QT_RESOURCES = "runtime/lib/python3.12/site-packages/PySide6/Qt/resources"
+_QT_LOCALES = _QT_RESOURCES + "/locales"
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,8 +65,54 @@ class _HashingReader(io.BufferedReader):
         return data
 
 
-def create_bundle_archive(root: Path, destination: Path) -> BundleArchive:
-    """Publish a reproducible gzip/tar archive of an already sealed real bundle.
+def _release_seal(source: BundleManifest) -> tuple[BundleManifest, bytes]:
+    """Describe the distribution layout using the verified source inventory.
+
+    Parameters
+    ----------
+    source : BundleManifest
+        Verified input containing the bundled Qt WebEngine resources.
+
+    Returns
+    -------
+    tuple[BundleManifest, bytes]
+        Output inventory in the disk verifier's path order and its manifest document.
+
+    Raises
+    ------
+    DesktopStartRefused
+        The Qt resource layout or resulting manifest exceeds the reader's contract.
+    """
+    kinds = {entry.path: entry.kind for entry in source.entries}
+    if (
+        kinds.get(_QT_RESOURCES) != "directory"
+        or kinds.get(_QT_LOCALES, "directory") != "directory"
+    ):
+        raise DesktopStartRefused(
+            "The bundled Qt resources and locales must be ordinary directories."
+        )
+    entries = [
+        entry if entry.kind == "symlink" else replace(entry, mode=entry.mode & ~0o022)
+        for entry in source.entries
+        if entry.path != _QT_LOCALES
+    ]
+    entries.append(BundleEntry(_QT_LOCALES, "directory", 0o700, ""))
+    entries.sort(key=lambda entry: PurePosixPath(entry.path))
+    manifest = replace(source, entries=tuple(entries))
+    document = json.loads(_encoded(manifest))
+    document["build_id"] = manifest.build_id
+    seal = (json.dumps(document, sort_keys=True, indent=2) + "\n").encode("utf-8")
+    if len(seal) > _MAX_MANIFEST_BYTES:
+        seal = json.dumps(document, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        if len(seal) > _MAX_MANIFEST_BYTES:
+            raise DesktopStartRefused("The prepared desktop manifest exceeds its size limit.")
+    return manifest, seal
+
+
+def create_bundle_archive(
+    root: Path, destination: Path, *, prepare_release: bool = False
+) -> BundleArchive:
+    """Write a reproducible gzip/tar archive from a verified desktop bundle.
 
     Parameters
     ----------
@@ -65,11 +121,14 @@ def create_bundle_archive(root: Path, destination: Path) -> BundleArchive:
     destination : pathlib.Path
         New archive path in an existing directory outside the input bundle.
         Existing files and symlinks are never replaced.
+    prepare_release : bool, optional
+        Seal the Linux distribution permissions and required Qt locale directory
+        into the output. The default exports the source seal exactly.
 
     Returns
     -------
     BundleArchive
-        Exact compressed byte identity and the unchanged input build identity.
+        Exact compressed byte identity and the build identity of the archive.
 
     Raises
     ------
@@ -83,8 +142,9 @@ def create_bundle_archive(root: Path, destination: Path) -> BundleArchive:
     -----
     Member order, timestamps, owner names/IDs, gzip filename and compression
     level are fixed. Byte reproducibility assumes the same Python/zlib toolchain.
-    Ordinary modes, internal symlinks and all sealed bytes are retained. This
-    exports accepted inputs; it does not assemble or qualify a scientific runtime.
+    Both modes preserve regular file bodies, internal symlink targets and the
+    declared compatibility key. Release preparation operates on archive metadata
+    and leaves the source and any hard-linked caches untouched.
     """
     root = root.resolve()
     destination = destination.parent.resolve() / destination.name
@@ -92,8 +152,9 @@ def create_bundle_archive(root: Path, destination: Path) -> BundleArchive:
         raise DesktopStartRefused("The archive must be outside its input bundle.")
     if destination.exists() or destination.is_symlink():
         raise DesktopStartRefused("The archive destination already exists.")
-    manifest = verify_bundle(root)
-    manifest_bytes = (root / "bundle.json").read_bytes()
+    source = verify_bundle(root)
+    source_bytes = (root / "bundle.json").read_bytes()
+    manifest, manifest_bytes = _release_seal(source) if prepare_release else (source, source_bytes)
     descriptor, name = tempfile.mkstemp(prefix=".snn-studio-archive-", dir=destination.parent)
     temporary = Path(name)
     try:
@@ -126,7 +187,7 @@ def create_bundle_archive(root: Path, destination: Path) -> BundleArchive:
                                 )
             output.flush()
             os.fsync(output.fileno())
-        if verify_bundle(root) != manifest or (root / "bundle.json").read_bytes() != manifest_bytes:
+        if verify_bundle(root) != source or (root / "bundle.json").read_bytes() != source_bytes:
             raise DesktopStartRefused("The desktop bundle changed during archive creation.")
         with temporary.open("rb") as stream:
             digest = hashlib.sha256()
@@ -149,11 +210,18 @@ def main() -> int:
         Invalid arguments use argparse's normal exit status.
     """
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--prepare-release",
+        action="store_true",
+        help="Prepare distribution permissions and the Qt runtime layout before sealing the archive.",
+    )
     parser.add_argument("bundle", type=Path)
     parser.add_argument("archive", type=Path)
     args = parser.parse_args()
     try:
-        result = create_bundle_archive(args.bundle, args.archive)
+        result = create_bundle_archive(
+            args.bundle, args.archive, prepare_release=args.prepare_release
+        )
     except DesktopStartRefused as exc:
         print(str(exc), file=sys.stderr)
         return 1
