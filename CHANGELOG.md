@@ -1362,6 +1362,11 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- The public Python function `auto_tune_synapse_precisions` now raises
+  `ValueError` when no plan meets the requested bound. Studio returns HTTP
+  422 with the nearest achievable target. Both select the lowest-cost feasible
+  plan. The default target changed from 0.1% to 6%, including the FPGA preset.
+
 - `tools/audit_model_docs.py` now uses a live UTC timestamp by default,
   resolves canonical TOML model descriptors (`documentation.slug`,
   semicolon-delimited `validation.evidence`, and `reproducibility.benchmark`;

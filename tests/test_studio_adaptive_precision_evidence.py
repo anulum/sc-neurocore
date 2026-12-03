@@ -74,7 +74,7 @@ def test_studio_adaptive_precision_formal_bundle_route_returns_controlled_eviden
         json={
             "layer_weights": [[[0.2, 0.3], [0.4, 0.6]]],
             "layer_names": ["dense0"],
-            "target_error_percent": 0.1,
+            "target_error_percent": 6.0,
             "module_name": "precision_plan_demo",
         },
     )

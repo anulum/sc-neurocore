@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5692
+    "test_files": 5693
   },
   "documentation": {
     "public_pages": [
@@ -8292,6 +8292,7 @@
       "tests/test_studio_policy_gateway.py",
       "tests/test_studio_policy_routes.py",
       "tests/test_studio_precision_compare.py",
+      "tests/test_studio_precision_feasibility.py",
       "tests/test_studio_preflight.py",
       "tests/test_studio_preset_routes.py",
       "tests/test_studio_process_worker_result.py",

@@ -80,7 +80,7 @@ def test_studio_evidence_bundle_route_exports_selected_state(
     assert analysis_response.status_code == 200
     default_flow_run_response = client.post(
         "/api/presets/fpga_precision/default-flow/run",
-        json={"action_overrides": {"auto_tune_adaptive_precision": {"target_error_percent": 0.05}}},
+        json={"action_overrides": {"auto_tune_adaptive_precision": {"target_error_percent": 7.0}}},
     )
     assert default_flow_run_response.status_code == 200
     default_flow_attestation_response = client.post(
@@ -196,6 +196,22 @@ def test_studio_evidence_bundle_route_exports_selected_state(
     assert str(tmp_path) not in encoded_body
     assert "bearer_token" not in encoded_body
     assert "token_sha256" not in encoded_body
+
+
+def test_unreachable_preset_cannot_produce_a_completed_run_for_export(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An unattainable historical target must return a refusal before attestation or export."""
+    _, client = _client_with_evidence_state(tmp_path, monkeypatch)
+    refused = client.post(
+        "/api/presets/fpga_precision/default-flow/run",
+        json={"action_overrides": {"auto_tune_adaptive_precision": {"target_error_percent": 0.05}}},
+    )
+    assert refused.status_code == 422
+    detail = refused.json()["detail"]
+    assert detail["code"] == "precision_target_unreachable"
+    assert detail["nearest_achievable_target_percent"] > detail["target_error_percent"]
+    assert "reproducibility_manifest" not in refused.json()
 
 
 def test_studio_evidence_bundle_route_rejects_unknown_inputs(

@@ -120,15 +120,15 @@ PRESETS: list[dict[str, Any]] = [
         "studio_actions": [
             {
                 "id": "auto_tune_adaptive_precision",
-                "label": "Auto-Tune <0.1% Error",
+                "label": "Auto-Tune for a 6% Error Bound",
                 "method": "POST",
                 "endpoint": "/api/adaptive-precision/auto-tune",
                 "objective": "minimal_luts_under_error_target",
-                "target_error_percent": 0.1,
+                "target_error_percent": 6.0,
                 "payload_template": {
                     "layer_weights": [[[0.2, 0.4], [0.6, 0.8]], [0.3, 0.7]],
                     "layer_names": ["input", "readout"],
-                    "target_error_percent": 0.1,
+                    "target_error_percent": 6.0,
                     "min_bits": 4,
                     "max_bits": 16,
                     "min_length": 32,
@@ -147,7 +147,7 @@ PRESETS: list[dict[str, Any]] = [
                 "payload_template": {
                     "layer_weights": [[[0.2, 0.4], [0.6, 0.8]], [0.3, 0.7]],
                     "layer_names": ["input", "readout"],
-                    "target_error_percent": 0.1,
+                    "target_error_percent": 6.0,
                     "module_name": "adaptive_precision_plan",
                 },
             },

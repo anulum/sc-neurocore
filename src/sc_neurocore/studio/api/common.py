@@ -21,6 +21,7 @@ from fastapi.exceptions import RequestValidationError
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
+from sc_neurocore.compiler.precision_search import PrecisionTargetUnreachable
 from sc_neurocore.studio.benchmark_databank import BenchmarkDatabankCapacityError
 from sc_neurocore.studio.model_run_contract import ModelInputError, ModelSimulationFailure
 from sc_neurocore.studio.nir_dependency import NIRDependencyUnavailable
@@ -71,7 +72,7 @@ def _safe(fn: Callable[..., Any]) -> Any:
         raise HTTPException(status_code=503, detail=exc.to_public_detail()) from None
     except TrainingConfigError as exc:
         raise HTTPException(status_code=422, detail=exc.to_public_detail()) from None
-    except (ReplayRejected, NIRDependencyUnavailable) as exc:
+    except (ReplayRejected, NIRDependencyUnavailable, PrecisionTargetUnreachable) as exc:
         raise HTTPException(status_code=422, detail=exc.to_public_detail()) from None
     except (ModelInputError, ModelSimulationFailure) as exc:
         raise HTTPException(status_code=422, detail=exc.to_public_detail()) from None

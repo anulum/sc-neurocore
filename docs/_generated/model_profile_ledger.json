@@ -673,7 +673,7 @@
           "facet": "cosim",
           "declared": true,
           "status": "bound",
-          "receipt": "AdaptiveThresholdIFNeuron__cosim__20261201T210952Z__adaptive_threshold_if.json",
+          "receipt": "AdaptiveThresholdIFNeuron__cosim__20261203T064816Z__adaptive_threshold_if.json",
           "validators": [
             {
               "facet": "cosim",
@@ -2313,7 +2313,7 @@
           "facet": "cosim",
           "declared": true,
           "status": "bound",
-          "receipt": "BrunelWangNeuron__cosim__20261201T211006Z__brunel_wang.json",
+          "receipt": "BrunelWangNeuron__cosim__20261203T064827Z__brunel_wang.json",
           "validators": [
             {
               "facet": "cosim",
@@ -9464,7 +9464,7 @@
           "facet": "cosim",
           "declared": true,
           "status": "bound",
-          "receipt": "LapicqueNeuron__cosim__20261201T211022Z__lapicque.json",
+          "receipt": "LapicqueNeuron__cosim__20261203T064838Z__lapicque.json",
           "validators": [
             {
               "facet": "cosim",
@@ -14074,7 +14074,7 @@
           "facet": "cosim",
           "declared": true,
           "status": "bound",
-          "receipt": "ResonateAndFireNeuron__cosim__20261201T211035Z__resonate_fire.json",
+          "receipt": "ResonateAndFireNeuron__cosim__20261203T064849Z__resonate_fire.json",
           "validators": [
             {
               "facet": "cosim",

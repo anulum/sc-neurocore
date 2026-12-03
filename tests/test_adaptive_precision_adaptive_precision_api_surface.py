@@ -39,7 +39,7 @@ class TestAdaptivePrecisionAPISurface:
         """Auto-tuning binds percent targets into the public manifest."""
         manifest = auto_tune_synapse_precisions(
             [np.array([[0.2, 0.8]])],
-            target_error_percent=0.1,
+            target_error_percent=10.0,
             min_bits=2,
             max_bits=8,
             min_length=16,
@@ -48,8 +48,8 @@ class TestAdaptivePrecisionAPISurface:
 
         assert manifest["schema"] == "sc-neurocore.adaptive_precision_plan.v1"
         assert manifest["api_surface"]["action_id"] == "auto_tune_adaptive_precision"
-        assert manifest["api_surface"]["target_error_percent"] == 0.1
-        assert manifest["api_surface"]["target_error_fraction"] == 0.001
+        assert manifest["api_surface"]["target_error_percent"] == 10.0
+        assert manifest["api_surface"]["target_error_fraction"] == 0.1
         assert manifest["api_surface"]["objective"] == "minimal_luts_under_error_target"
         assert manifest["api_surface"]["cost_metric"] == "sum(bit_width * log2(bitstream_length))"
         assert manifest["api_surface"]["estimated_lut_cost"] > 0.0

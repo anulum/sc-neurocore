@@ -101,6 +101,7 @@ can change without a deprecation window.
 | `precision_config` | direct public module | Precision configuration types are direct mixed-precision surfaces. |
 | `precision_pairs` | internal build tool | Preset/configuration helper behind precision planning. |
 | `precision_presets` | internal build tool | Preset registry behind mixed-precision facade. |
+| `precision_search` | internal build tool | Feasible width and stream-length candidates and error bounds for the synapse planner. |
 | `precision_solver` | direct public module | Constraint solver has direct tests and documented usage. |
 | `proof_transforms` | public facade | Package-level exports provide the opt-in formal-proof transform registry. |
 | `q_format` | direct public module | Q-format types are direct quantization surfaces. |

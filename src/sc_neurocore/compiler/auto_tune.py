@@ -38,7 +38,7 @@ def auto_tune_synapse_precisions(
     layer_weights: list[np.ndarray[Any, Any]],
     *,
     layer_names: list[str] | None = None,
-    target_error_percent: float = 0.1,
+    target_error_percent: float = 6.0,
     min_bits: int = 4,
     max_bits: int = 16,
     min_length: int = 32,
@@ -58,6 +58,7 @@ def auto_tune_synapse_precisions(
         min_length=min_length,
         max_length=max_length,
         confidence=confidence,
+        require_feasible=True,
     )
     manifest = precision_plan_manifest(assignments)
     manifest["api_surface"] = {

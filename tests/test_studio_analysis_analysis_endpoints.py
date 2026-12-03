@@ -132,18 +132,18 @@ class TestAnalysisEndpoints:
                     [0.3, 0.7],
                 ],
                 "layer_names": ["input", "readout"],
-                "target_error_percent": 0.1,
+                "target_error_percent": 6.0,
                 "min_bits": 4,
                 "max_bits": 8,
                 "min_length": 32,
-                "max_length": 256,
+                "max_length": 4096,
             },
         )
         assert response.status_code == 200
         payload = response.json()
         assert payload["schema"] == "sc-neurocore.adaptive_precision_plan.v1"
         assert payload["api_surface"]["action_id"] == "auto_tune_adaptive_precision"
-        assert payload["api_surface"]["target_error_percent"] == pytest.approx(0.1)
+        assert payload["api_surface"]["target_error_percent"] == pytest.approx(6.0)
         assert payload["api_surface"]["estimated_lut_cost"] > 0.0
         assert (
             payload["api_surface"]["uniform_length_reference_cost"]
@@ -170,7 +170,7 @@ class TestAnalysisEndpoints:
             json={
                 "layer_weights": [[[0.2, 0.3], [0.4, 0.6]]],
                 "layer_names": ["dense0"],
-                "target_error_percent": 0.1,
+                "target_error_percent": 6.0,
                 "module_name": "precision_plan_demo",
             },
         )

@@ -39,6 +39,28 @@ non-finite weight layers, and non-finite or negative sensitivity maps. One
 dimensional layer and sensitivity vectors remain supported and are serialized as
 single-output rows.
 
+### Studio error targets and resource cost
+
+Studio auto-tune and formal-bundle requests use one fixed objective,
+`minimal_luts_under_error_target`. It minimises the estimated cost
+`sum(bit_width * log2(bitstream_length))`. Each synapse receives the requested
+error fraction divided by the square root of the number of synapses. Both its
+quantisation and stochastic terms must fit that local budget together. Ties
+prefer the smaller calculated error, then the smaller width and shorter stream.
+The calculation estimates resources and bounds error under the specified
+confidence assumption. Hardware use and achieved physical error require measurements.
+
+The default target and the FPGA precision preset request 6%. An explicit 0.1%
+request keeps its original meaning. An unattainable request receives HTTP 422
+with the requested and nearest achievable percentages. If this floor exceeds
+the HTTP limit of 10%, increasing the permitted stream length (`max_length`)
+or word width (`max_bits`) can reduce it. A supported request
+can specify the fixed objective or omit it. A different objective is rejected.
+The preset validates its overrides against the same request limits. Whole-number
+percentages such as 7 and 7.0 resolve to the same action and fingerprint.
+The formal bundle uses the same selection. Generating its RTL and assertions
+leaves proof execution and hardware measurement as separate evidence steps.
+
 The polyglot adaptive-precision mirrors are validated with the Python row
 contract:
 
@@ -64,7 +86,7 @@ The 2026-06-27 planner validation slice did not change numeric planner
 objectives or add a new backend benchmark. It added fail-closed validation and a
 dedicated coverage gate:
 `tests/.coveragerc_adaptive_precision_planners`, covering
-`length_planner.py` and `synapse_planner.py` at 100% with the adaptive precision
+`length_planner.py`, `precision_search.py` and `synapse_planner.py` at 100% with the adaptive precision
 planner tests.
 
 ## 2026-04-30 per-synapse precision plan

@@ -30,6 +30,12 @@ from sc_neurocore.studio.api.schemas import (
 )
 
 
+_PRECISION_REQUEST_MODELS = {
+    "/api/adaptive-precision/auto-tune": AdaptivePrecisionAutoTuneRequest,
+    "/api/adaptive-precision/formal-bundle": AdaptivePrecisionFormalBundleRequest,
+}
+
+
 def _parse_layer_weight_arrays(
     layer_weights: list[list[list[float]] | list[float]],
 ) -> list[np.ndarray[Any, Any]]:
@@ -49,7 +55,7 @@ def _run_adaptive_precision_auto_tune_payload(payload: dict[str, Any]) -> dict[s
     return auto_tune_synapse_precisions(
         layer_arrays,
         layer_names=payload.get("layer_names"),
-        target_error_percent=float(payload.get("target_error_percent", 0.1)),
+        target_error_percent=float(payload.get("target_error_percent", 6.0)),
         min_bits=int(payload.get("min_bits", 4)),
         max_bits=int(payload.get("max_bits", 16)),
         min_length=int(payload.get("min_length", 32)),
@@ -63,12 +69,13 @@ def _run_adaptive_precision_formal_bundle_payload(payload: dict[str, Any]) -> di
     assignments = assign_synapse_precisions(
         layer_arrays,
         layer_names=payload.get("layer_names"),
-        target_error=float(payload.get("target_error_percent", 0.1)) / 100.0,
+        target_error=float(payload.get("target_error_percent", 6.0)) / 100.0,
         min_bits=int(payload.get("min_bits", 4)),
         max_bits=int(payload.get("max_bits", 16)),
         min_length=int(payload.get("min_length", 32)),
         max_length=int(payload.get("max_length", 4096)),
         confidence=float(payload.get("confidence", 0.95)),
+        require_feasible=True,
     )
     module_name = str(payload.get("module_name", "adaptive_precision_plan"))
     with tempfile.TemporaryDirectory(prefix="scnc_precision_bundle_") as tmp_dir:
@@ -102,10 +109,7 @@ def _execute_resolved_preset_action(resolved: dict[str, Any]) -> dict[str, Any]:
 
 
 def _is_executable_preset_action_endpoint(endpoint: Any) -> bool:
-    return endpoint in {
-        "/api/adaptive-precision/auto-tune",
-        "/api/adaptive-precision/formal-bundle",
-    }
+    return endpoint in _PRECISION_REQUEST_MODELS
 
 
 def build_adaptive_precision_router(context: StudioApiContext) -> APIRouter:

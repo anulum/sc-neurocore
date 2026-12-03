@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5428
+expected_file_count = 5433
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -21738,3 +21738,23 @@ rationale = "Describe how scratch cleanup waits for local admissions and worker 
 [[file]]
 path = "src/sc_neurocore/studio/platform/jobs_manager_state.py"
 rationale = "Keep the shared job manager state and its worker-lifetime contract documented."
+
+[[file]]
+path = "src/sc_neurocore/compiler/auto_tune.py"
+rationale = "Document the fixed optimisation objective and how the resulting plan is serialised."
+
+[[file]]
+path = "src/sc_neurocore/compiler/precision_search.py"
+rationale = "Describe the feasible width and length search and the achievable error reported on refusal."
+
+[[file]]
+path = "src/sc_neurocore/studio/api/adaptive_precision.py"
+rationale = "Describe precision planning and formal bundle generation through the Studio routes."
+
+[[file]]
+path = "tests/test_studio_precision_feasibility.py"
+rationale = "Describe the exhaustive feasibility, attainable error and tie-breaking regression cases."
+
+[[file]]
+path = "src/sc_neurocore/studio/api/preset_flows.py"
+rationale = "Keep documented preset resolution, plan fingerprints and execution aligned with the endpoint contracts."

@@ -17169,6 +17169,18 @@ resolution instead of later scalar encoding.
 
 ---
 
+## Module `compiler.precision_search`
+
+### Class `PrecisionTargetUnreachable`
+Report the smallest achievable aggregate target under the stated row budget.
+
+- **__init__**(target, nearest)
+  - Record error bounds as fractions for both Python and HTTP consumers.
+- **to_public_detail**()
+  - Expose the requested and achievable targets in the API's percentage units.
+
+---
+
 ## Module `compiler.precision_solver`
 
 ### Function `solve_precision(bounds, *, min_resolution, max_total_bits, signed, align_to)`
@@ -17975,7 +17987,7 @@ str
 
 ## Module `compiler.synapse_planner`
 
-### Function `assign_synapse_precisions(layer_weights, layer_names, sensitivity_maps, target_error, min_bits, max_bits, min_length, max_length, confidence)`
+### Function `assign_synapse_precisions(layer_weights, layer_names, sensitivity_maps, target_error, min_bits, max_bits, min_length, max_length, confidence, *, require_feasible)`
 Assign per-synapse bit widths and SC lengths with error bounds.
 
 Parameters
@@ -18001,6 +18013,10 @@ max_length:
     Maximum stochastic bitstream length assigned to any synapse.
 confidence:
     Hoeffding confidence in the open interval `(0, 1)`.
+require_feasible:
+    Minimise the declared cost subject to the per-synapse share of the target.
+    Raise PrecisionTargetUnreachable with the nearest attainable target if needed.
+    The default preserves the original best-effort assignment for direct callers.
 
 Returns
 -------
@@ -50890,7 +50906,7 @@ Request body for adaptive synapse-precision auto-tuning.
 
 
 ### Class `AdaptivePrecisionFormalBundleRequest`
-Request body for adaptive-precision formal evidence bundles.
+Request a formal bundle for the same feasible plan as the auto-tuner.
 
 
 ### Class `PresetActionResolveRequest`

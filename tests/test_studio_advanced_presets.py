@@ -73,27 +73,27 @@ class TestPresets:
         """Resolving the auto-tune action gives its endpoint and default payload."""
         response = client.post(
             "/api/presets/fpga_precision/actions/auto_tune_adaptive_precision/resolve",
-            json={"overrides": {"target_error_percent": 0.05, "max_bits": 12}},
+            json={"overrides": {"target_error_percent": 7.0, "max_bits": 12}},
         )
         assert response.status_code == 200
         payload = response.json()
         assert payload["preset_id"] == "fpga_precision"
         assert payload["action_id"] == "auto_tune_adaptive_precision"
         assert payload["endpoint"] == "/api/adaptive-precision/auto-tune"
-        assert payload["payload"]["target_error_percent"] == 0.05
+        assert payload["payload"]["target_error_percent"] == 7.0
         assert payload["payload"]["max_bits"] == 12
 
     def test_fpga_precision_action_execute_endpoint(self, client: TestClient) -> None:
         """Executing the auto-tune action returns an adaptive-precision plan."""
         response = client.post(
             "/api/presets/fpga_precision/actions/auto_tune_adaptive_precision/execute",
-            json={"overrides": {"target_error_percent": 0.05, "max_bits": 12}},
+            json={"overrides": {"target_error_percent": 7.0, "max_bits": 12}},
         )
         assert response.status_code == 200
         payload = response.json()
         assert payload["resolved_action"]["action_id"] == "auto_tune_adaptive_precision"
         assert payload["result"]["schema"] == "sc-neurocore.adaptive_precision_plan.v1"
-        assert payload["result"]["api_surface"]["target_error_percent"] == 0.05
+        assert payload["result"]["api_surface"]["target_error_percent"] == 7.0
 
     def test_fpga_precision_execute_all_actions_endpoint(self, client: TestClient) -> None:
         """Executing all actions runs the auto-tune and formal-bundle actions."""
@@ -101,7 +101,7 @@ class TestPresets:
             "/api/presets/fpga_precision/actions/execute-all",
             json={
                 "action_overrides": {
-                    "auto_tune_adaptive_precision": {"target_error_percent": 0.05},
+                    "auto_tune_adaptive_precision": {"target_error_percent": 7.0},
                     "generate_adaptive_precision_formal_bundle": {
                         "module_name": "precision_plan_batch"
                     },
@@ -121,7 +121,7 @@ class TestPresets:
         response = client.post(
             "/api/presets/fpga_precision/default-flow/run",
             json={
-                "action_overrides": {"auto_tune_adaptive_precision": {"target_error_percent": 0.05}}
+                "action_overrides": {"auto_tune_adaptive_precision": {"target_error_percent": 7.0}}
             },
         )
         assert response.status_code == 200
@@ -199,9 +199,7 @@ class TestPresets:
                 "action_order": plan_payload["action_order"],
                 "template_fingerprints": fingerprints,
                 "plan_fingerprint_sha256": plan_payload["plan_fingerprint_sha256"],
-                "action_overrides": {
-                    "auto_tune_adaptive_precision": {"target_error_percent": 0.05}
-                },
+                "action_overrides": {"auto_tune_adaptive_precision": {"target_error_percent": 7.0}},
             },
         )
         assert response.status_code == 200
@@ -220,9 +218,7 @@ class TestPresets:
             "/api/presets/fpga_precision/default-flow/run-from-contract",
             json={
                 "contract": contract_payload,
-                "action_overrides": {
-                    "auto_tune_adaptive_precision": {"target_error_percent": 0.05}
-                },
+                "action_overrides": {"auto_tune_adaptive_precision": {"target_error_percent": 7.0}},
             },
         )
         assert response.status_code == 200
@@ -235,7 +231,7 @@ class TestPresets:
         run = client.post(
             "/api/presets/fpga_precision/default-flow/run",
             json={
-                "action_overrides": {"auto_tune_adaptive_precision": {"target_error_percent": 0.05}}
+                "action_overrides": {"auto_tune_adaptive_precision": {"target_error_percent": 7.0}}
             },
         )
         assert run.status_code == 200
@@ -257,7 +253,7 @@ class TestPresets:
         run = client.post(
             "/api/presets/fpga_precision/default-flow/run",
             json={
-                "action_overrides": {"auto_tune_adaptive_precision": {"target_error_percent": 0.05}}
+                "action_overrides": {"auto_tune_adaptive_precision": {"target_error_percent": 7.0}}
             },
         )
         assert run.status_code == 200

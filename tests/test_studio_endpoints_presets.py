@@ -108,7 +108,7 @@ class TestPresetsEndpoint:
     ) -> None:
         """Two default-flow runs of the same input give the same fingerprint."""
         payload = {
-            "action_overrides": {"auto_tune_adaptive_precision": {"target_error_percent": 0.05}}
+            "action_overrides": {"auto_tune_adaptive_precision": {"target_error_percent": 7.0}}
         }
         first = client.post("/api/presets/fpga_precision/default-flow/run", json=payload)
         second = client.post("/api/presets/fpga_precision/default-flow/run", json=payload)
@@ -255,7 +255,7 @@ class TestPresetsEndpoint:
         run = client.post(
             "/api/presets/fpga_precision/default-flow/run",
             json={
-                "action_overrides": {"auto_tune_adaptive_precision": {"target_error_percent": 0.05}}
+                "action_overrides": {"auto_tune_adaptive_precision": {"target_error_percent": 7.0}}
             },
         )
         assert run.status_code == 200

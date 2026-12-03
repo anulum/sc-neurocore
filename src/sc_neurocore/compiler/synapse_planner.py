@@ -10,12 +10,19 @@
 
 from __future__ import annotations
 
+from math import inf, nextafter, sqrt
 from typing import Any
 
 import numpy as np
 
 from sc_neurocore.utils.bitstreams import adaptive_length
 
+from .precision_search import (
+    PrecisionTargetUnreachable,
+    _hoeffding_radius,
+    _precision_choices,
+    _quantization_error_bound,
+)
 from .synapse_precision import SynapsePrecision
 
 
@@ -25,22 +32,6 @@ def _select_bit_width(sensitivity: float, target: float, min_bits: int, max_bits
         if _quantization_error_bound(sensitivity, bits) <= target:
             return bits
     return max_bits
-
-
-def _quantization_error_bound(sensitivity: float, bits: int) -> float:
-    """Return a conservative fixed-point quantization error bound."""
-    levels: int = max(1, 2**bits - 1)
-    return float(sensitivity) * 0.5 / levels
-
-
-def _hoeffding_radius(length: int, confidence: float) -> float:
-    """Return the Hoeffding radius for a stochastic bitstream length."""
-    if length < 1:
-        raise ValueError("length must be positive")
-    if confidence <= 0.0 or confidence >= 1.0:
-        raise ValueError("confidence must satisfy 0.0 < confidence < 1.0")
-    delta = 1.0 - confidence
-    return float(np.sqrt(-np.log(delta / 2.0) / (2.0 * length)))
 
 
 def _precision_cost_summary(assignments: list[SynapsePrecision]) -> dict[str, float]:
@@ -81,6 +72,8 @@ def assign_synapse_precisions(
     min_length: int = 32,
     max_length: int = 4096,
     confidence: float = 0.95,
+    *,
+    require_feasible: bool = False,
 ) -> list[SynapsePrecision]:
     """Assign per-synapse bit widths and SC lengths with error bounds.
 
@@ -107,6 +100,10 @@ def assign_synapse_precisions(
         Maximum stochastic bitstream length assigned to any synapse.
     confidence:
         Hoeffding confidence in the open interval `(0, 1)`.
+    require_feasible:
+        Minimise the declared cost subject to the per-synapse share of the target.
+        Raise PrecisionTargetUnreachable with the nearest attainable target if needed.
+        The default preserves the original best-effort assignment for direct callers.
 
     Returns
     -------
@@ -125,11 +122,13 @@ def assign_synapse_precisions(
         raise ValueError("bit-width bounds must satisfy 1 <= min_bits <= max_bits")
     if min_length < 1 or max_length < min_length:
         raise ValueError("length bounds must satisfy 1 <= min_length <= max_length")
-    if confidence <= 0.0 or confidence >= 1.0:
+    if not 0.0 < confidence < 1.0:
         raise ValueError("confidence must satisfy 0.0 < confidence < 1.0")
 
     validated_weights = [_as_weight_array(weights) for weights in layer_weights]
     n_layers = len(validated_weights)
+    if require_feasible and not n_layers:
+        raise ValueError("a precision target requires at least one layer")
     if layer_names is None:
         layer_names = [f"layer_{i}" for i in range(n_layers)]
     if len(layer_names) != n_layers:
@@ -139,6 +138,12 @@ def assign_synapse_precisions(
 
     total_synapses = sum(int(w.size) for w in validated_weights)
     local_target = target_error / max(1.0, float(np.sqrt(total_synapses)))
+    choices = (
+        _precision_choices(min_bits, max_bits, min_length, max_length, confidence)
+        if require_feasible
+        else []
+    )
+    nearest = 0.0
     assignments: list[SynapsePrecision] = []
 
     for layer_index, (w, name) in enumerate(zip(validated_weights, layer_names)):
@@ -160,22 +165,40 @@ def assign_synapse_precisions(
         for output_index in range(matrix.shape[0]):
             for input_index in range(matrix.shape[1]):
                 sens = float(sensitivity[output_index, input_index])
-                bit_width = _select_bit_width(sens, local_target, min_bits, max_bits)
-                quant_bound = _quantization_error_bound(sens, bit_width)
-                remaining = max(local_target - quant_bound, local_target * 0.25)
-                if sens <= 0:
-                    length = min_length
-                    stochastic_bound = 0.0
-                else:
-                    epsilon = max(remaining / sens, 1e-12)
-                    length = adaptive_length(
-                        p=0.5,
-                        epsilon=epsilon,
-                        confidence=confidence,
-                        min_length=min_length,
-                        max_length=max_length,
+                if choices and sens > 0:
+                    best = next(
+                        (
+                            p
+                            for p in choices
+                            if sens * p.quantization + sens * p.stochastic <= local_target
+                        ),
+                        None,
                     )
-                    stochastic_bound = sens * _hoeffding_radius(length, confidence)
+                    if best is None:
+                        floor = sens * _quantization_error_bound(
+                            1.0, max_bits
+                        ) + sens * _hoeffding_radius(max_length, confidence)
+                        nearest = max(nearest, floor)
+                        continue
+                    bit_width, length = best.width, best.length
+                    quant_bound, stochastic_bound = sens * best.quantization, sens * best.stochastic
+                else:
+                    bit_width = _select_bit_width(sens, local_target, min_bits, max_bits)
+                    quant_bound = _quantization_error_bound(sens, bit_width)
+                    remaining = max(local_target - quant_bound, local_target * 0.25)
+                    if sens <= 0:
+                        length = min_length
+                        stochastic_bound = 0.0
+                    else:
+                        epsilon = max(remaining / sens, 1e-12)
+                        length = adaptive_length(
+                            p=0.5,
+                            epsilon=epsilon,
+                            confidence=confidence,
+                            min_length=min_length,
+                            max_length=max_length,
+                        )
+                        stochastic_bound = sens * _hoeffding_radius(length, confidence)
 
                 assignments.append(
                     SynapsePrecision(
@@ -192,6 +215,12 @@ def assign_synapse_precisions(
                     )
                 )
 
+    if nearest:
+        scale = sqrt(total_synapses)
+        aggregate = nearest * scale
+        if aggregate / scale < nearest:
+            aggregate = nextafter(aggregate, inf)
+        raise PrecisionTargetUnreachable(target_error, aggregate)
     return assignments
 
 

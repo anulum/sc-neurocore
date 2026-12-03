@@ -16,6 +16,7 @@ import time
 from typing import Any
 
 from sc_neurocore.studio.api.adaptive_precision import (
+    _PRECISION_REQUEST_MODELS,
     _execute_resolved_preset_action,
     _is_executable_preset_action_endpoint,
 )
@@ -34,12 +35,17 @@ def _resolve_action_payload(
         bad = ", ".join(sorted(unknown))
         raise ValueError(f"unknown override keys: {bad}")
 
-    resolved = dict(payload_template)
+    resolved = {**payload_template, **overrides}
+    schema = _PRECISION_REQUEST_MODELS.get(action.get("endpoint", ""))
+    validated = schema.model_validate(resolved, strict=True) if schema is not None else None
     for key, value in overrides.items():
         template_value = payload_template[key]
-        if template_value is not None and not isinstance(value, type(template_value)):
+        # JSON serialisers can represent 7.0 as 7. Preserve the template's numeric
+        # representation so equivalent targets also have the same flow fingerprint.
+        if validated is not None and isinstance(template_value, float) and type(value) is int:
+            resolved[key] = getattr(validated, key)
+        elif template_value is not None and not isinstance(value, type(template_value)):
             raise ValueError(f"override type mismatch for key '{key}'")
-        resolved[key] = value
 
     return {
         "preset_id": preset_id,

@@ -388,9 +388,14 @@ class PrecisionRequest(BaseModel):
 class AdaptivePrecisionAutoTuneRequest(BaseModel):
     """Request body for adaptive synapse-precision auto-tuning."""
 
+    model_config = ConfigDict(extra="forbid")
+    objective: Literal["minimal_luts_under_error_target"] = Field(
+        default="minimal_luts_under_error_target",
+        description="Minimise sum(width × log2(length)) subject to each synapse's error budget.",
+    )
     layer_weights: list[list[list[float]] | list[float]]
     layer_names: list[str] | None = None
-    target_error_percent: float = Field(default=0.1, gt=0.0, le=10.0)
+    target_error_percent: float = Field(default=6.0, gt=0.0, le=10.0)
     min_bits: int = Field(default=4, ge=1, le=32)
     max_bits: int = Field(default=16, ge=1, le=32)
     min_length: int = Field(default=32, ge=1, le=65536)
@@ -398,17 +403,9 @@ class AdaptivePrecisionAutoTuneRequest(BaseModel):
     confidence: float = Field(default=0.95, gt=0.0, lt=1.0)
 
 
-class AdaptivePrecisionFormalBundleRequest(BaseModel):
-    """Request body for adaptive-precision formal evidence bundles."""
+class AdaptivePrecisionFormalBundleRequest(AdaptivePrecisionAutoTuneRequest):
+    """Request a formal bundle for the same feasible plan as the auto-tuner."""
 
-    layer_weights: list[list[list[float]] | list[float]]
-    layer_names: list[str] | None = None
-    target_error_percent: float = Field(default=0.1, gt=0.0, le=10.0)
-    min_bits: int = Field(default=4, ge=1, le=32)
-    max_bits: int = Field(default=16, ge=1, le=32)
-    min_length: int = Field(default=32, ge=1, le=65536)
-    max_length: int = Field(default=4096, ge=1, le=262144)
-    confidence: float = Field(default=0.95, gt=0.0, lt=1.0)
     module_name: str = Field(
         default="adaptive_precision_plan",
         min_length=1,
