@@ -162,15 +162,42 @@ Python/Qt dependencies. It still needs the target system's graphics libraries
 and a graphical login. You do not need a source checkout, Node.js or a separately
 installed developer Python to use this delivery.
 
-Extract the complete supplied archive into an ordinary directory outside your
-Studio application or project directories. Keep its `runtime`, `share`,
-`bundle.json` and `install.sh` together. From that extracted directory, run:
+Run the following commands as your normal desktop user in a shell with GNU tar
+and GNU coreutils. Set `archive` to the complete archive you received. Set
+`expected_sha256` to the 64 lowercase hexadecimal digits supplied through the
+operator through a trusted channel separate from the archive download. Keep the
+archive in a directory you control and leave it in place, unmodified, until
+installation finishes. The check covers the compressed file. Extraction preserves the modes recorded in the bundle, which the installer verifies.
 
 ```bash
-./install.sh
+archive="/absolute/path/to/SNN Studio.tar.gz"
+expected_sha256="replace with the operator's SHA-256"
+(
+    set -eu
+    actual=$(sha256sum < "$archive")
+    if [ "${actual%% *}" != "$expected_sha256" ]; then
+        echo "Archive checksum mismatch" >&2
+        exit 1
+    fi
+    payload=$(mktemp -d -- "$HOME/.snn-studio-install.XXXXXXXX")
+    trap 'rm -rf -- "$payload"' 0
+    trap 'exit 1' HUP INT TERM
+    tar --extract --gzip --file="$archive" --directory="$payload" \
+        --same-permissions --no-same-owner
+    (cd "$payload" && ./install.sh)
+)
 ```
 
-Run this as your normal desktop user. The installer copies the complete bundle
+The installer runs from a new private directory under your home directory.
+The first installation needs space for two unpacked copies at once, one in
+your home directory and one in the application data directory under
+`XDG_DATA_HOME` (by default `~/.local/share`). Both locations must allow
+program execution. The shell removes the temporary copy when the command finishes.
+After a power loss, a hidden directory named `.snn-studio-install.` followed by
+eight random characters may remain in your home directory. Once installation has
+stopped, inspect that directory before removing the leftover extraction.
+
+The installer copies the complete bundle
 into your user application directory, verifies it, registers **SNN Studio** in
 the application menu and selects the installed version. It prints a version and
 a full build identity; keep that output with your experiment notes. Installation
@@ -184,24 +211,26 @@ Open **SNN Studio** from the desktop's application menu, or use:
 
 The menu entry and command open the native window described above. If your shell
 already includes `~/.local/bin` in `PATH`, you can also use `snn-studio` directly.
-The installed application runs from its own copy; the extracted preview directory
-does not need to remain open. Keep the supplied archive separately if you need
-to reproduce or repair that exact build.
+The installed application runs from its own copy. Keep the supplied archive and
+its trusted checksum if you need to reproduce or repair that exact build.
 
 ### Update and return to a retained version
 
-Save your work and quit Studio before changing the application. Extract the new
-complete bundle into a separate directory. Run its `./install.sh`, or give its
-absolute directory to the installed manager:
+Save your work and quit Studio before changing the application. For a new archive,
+repeat the [bundled installation steps](#install-a-bundled-linux-desktop-preview)
+with the new archive path and its own trusted checksum. If your operator supplied
+an already extracted, verified bundle directory, you can pass its absolute path
+to the installed manager:
 
 ```bash
 "$HOME/.local/bin/snn-studio-manage" install "/absolute/path/to/new-bundle"
 ```
 
-The manager verifies the new copy before changing the selected version. It
-retains earlier installed versions. Reinstalling the identical bundle is safe
-and does not create another version. Keep the same HOME/XDG configuration for
-installation, launch and management commands so they address the same profile.
+The manager verifies the new copy before changing the selected version and
+retains earlier installed versions. When the installed files still match the
+sealed bundle, reinstalling the same build reuses its existing version.
+Keep the same HOME/XDG configuration for installation, launch and management
+commands so they address the same profile.
 
 To inspect retained identities and the selected version:
 
@@ -256,7 +285,8 @@ can be elsewhere. Include it when following [backup and restore](projects-and-ev
 | Message or condition | What to do |
 |---|---|
 | Close Studio or finish another installation | Quit through the native window, wait for shutdown and retry when the other operation finishes |
-| Bundle contents changed, missing runtime or invalid identity | Use a fresh complete copy of the exact supplied bundle; do not combine files from different builds |
+| Permission denied when starting the installer or the installed runtime | Check whether the home or application data filesystem is mounted with `noexec`. Ask your operator for supported, executable locations for this profile |
+| Bundle contents changed, missing runtime or invalid identity | Repeat the verified extraction above. If the refusal persists after a previous launch, retain the archive and installer output for your operator and preserve the existing installation and profile |
 | An existing launch file or symlink would be replaced | Preserve the reported file and ask the operator to resolve its ownership before retrying |
 | A version needs a data migration or a newer configuration schema | Keep the profile intact and use its compatible application; arrange a qualified migration before switching families |
 | Unowned files, an invalid selector or changed installed payload | Preserve the directory and research backup for inspection; do not delete ownership records to make the check pass |
