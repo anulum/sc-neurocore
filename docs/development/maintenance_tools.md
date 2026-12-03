@@ -103,19 +103,24 @@ PYTHONPATH=src:. python tools/snn_memory_discipline_audit.py \
 
 ### Model documentation audit
 
-`tools/audit_model_docs.py` inventories source model modules, documentation
-pages, matching tests, and benchmark artifacts. It is a triage tool, not a
-scientific approval gate: it can prove that required evidence exists, but model
-equations, references, biological interpretation, and numerical fidelity still
-need human review before a page is promoted to verified status.
+`tools/audit_model_docs.py` inventories primary neuron model modules, canonical
+model descriptors (`src/sc_neurocore/neurons/model_descriptors/*.toml`),
+documentation pages, recursive AST-verified tests, and benchmark artefacts.
+Classless re-export and compatibility-alias modules are reported separately
+under `reexport_modules` rather than inflating `source_models`, and
+non-primary model documentation pages (retained SC companions, re-export alias
+pages, secondary model pages, and Rust-native engine models) are classified
+separately from genuinely unmapped `orphan_doc_pages`. It is a triage tool, not
+a scientific approval gate: model equations, references, biological
+interpretation, and numerical fidelity still require human review before
+promotion.
 
-Run the current audit:
+Run the current audit (omitting `--timestamp` uses the current UTC clock):
 
 ```bash
 python tools/audit_model_docs.py \
   --repo . \
-  --out-dir docs/internal \
-  --timestamp "$(date -u +%Y-%m-%dT%H%M%SZ)"
+  --out-dir docs/internal
 ```
 
 Use `--check` only when the repository is expected to have every source model

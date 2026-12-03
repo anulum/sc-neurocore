@@ -1336,6 +1336,19 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- `tools/audit_model_docs.py` now uses a live UTC timestamp by default,
+  resolves canonical TOML model descriptors (`documentation.slug`,
+  semicolon-delimited `validation.evidence`, and `reproducibility.benchmark`;
+  a `validation.evidence` reference counts as a test only when it names a
+  real `tests/**/test_*.py` file and any `::` selector names a test that
+  pytest collects from the file's final bindings),
+  indexes recursive `tests/**/test_*.py` imports with word-boundary alias
+  matching, separates classless re-export and compatibility-alias modules
+  from `source_models`, and classifies retained SC companion, secondary,
+  re-export alias, and Rust-native engine model pages separately from
+  unmapped `orphan_doc_pages` while keeping genuinely absent evidence
+  fail-closed.
+
 - `sc_neurocore_engine::simd::bernoulli_compare_batch_1024` and its AVX2 and
   AVX-512 kernels now validate `buf.len() >= 1024` and `out.len() >= 16`
   before mutating the output slice, making short-slice refusal atomic, and

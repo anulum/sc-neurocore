@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5420
+expected_file_count = 5422
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -21707,3 +21707,11 @@ rationale = "Document the identity-substrate state-decoder contract tests."
 [[file]]
 path = "tests/test_tools/test_workflow_checkout_credentials.py"
 rationale = "Read-only workflows must not persist the checkout credentials in any checkout step."
+
+[[file]]
+path = "tools/audit_model_docs.py"
+rationale = "Document the model-documentation evidence auditor, descriptor resolution, and CLI."
+
+[[file]]
+path = "tests/test_tools/test_audit_model_docs.py"
+rationale = "Verify model-documentation identity, descriptor, re-export, classification, and CLI contracts."
