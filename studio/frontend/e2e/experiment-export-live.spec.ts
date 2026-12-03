@@ -399,7 +399,7 @@ function exactSeedResponse(response: Response, token: string): boolean {
 }
 
 for (const source of ["ode", "model"] as const) {
-  test(`a full-domain seed survives serialized project custody, editing, local sessions and independent replay (${source})`, async ({ page, request }, testInfo) => {
+  test(`a full-domain seed survives serialized project custody, editing, local sessions and independent replay (${source})`, { tag: `@installed-journey:seed-custody-${source}` }, async ({ page, request }, testInfo) => {
     const token = "9223372036854775807";
     const alternate = "9007199254740993";
     const name = `exact-seed-${source}-${Date.now()}`;
@@ -568,7 +568,7 @@ for (const source of ["ode", "model"] as const) {
   });
 }
 
-test("browser session writes report real quota failures and recover without losing the stored list", async ({ page, request }, testInfo) => {
+test("browser session writes report real quota failures and recover without losing the stored list", { tag: "@installed-journey:session-quota-recovery" }, async ({ page, request }, testInfo) => {
   const project = `session-quota-${Date.now()}`;
   const baseline = "durable";
   const unsaved = `unsaved-${"x".repeat(60)}`;

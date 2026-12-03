@@ -236,7 +236,7 @@ function modelInputResponse(response: Response, model: string, seed: number | nu
   return body.model_name === model && (body.seed ?? null) === seed && body.dt === dt;
 }
 
-test("Poisson constructor controls run, replay, export and preserve observed state", async ({ page }, testInfo) => {
+test("Poisson constructor controls run, replay, export and preserve observed state", { tag: "@installed-journey:poisson-replay" }, async ({ page }, testInfo) => {
   await openLiveStudio(page);
   const initial = page.waitForResponse((r) => modelInputResponse(r, "PoissonNeuron", null, 1));
   await selectCatalogueModel(page, "PoissonNeuron");

@@ -85,7 +85,7 @@ test("the first-run tour keeps keys inside until Escape, then a keyboard export 
   await expect(page.getByRole("dialog", { name: "Welcome to SC-NeuroCore Studio", exact: true })).toHaveCount(0);
 });
 
-test("keyboard help owns focus and simulation shortcuts until the top dialogue closes", async ({ page }) => {
+test("keyboard help owns focus and simulation shortcuts until the top dialogue closes", { tag: "@installed-journey:keyboard-help-focus" }, async ({ page }) => {
   await openWorkbench(page);
   const simulationRequests: string[] = [];
   page.on("request", (request) => {
@@ -146,8 +146,12 @@ test("keyboard help owns focus and simulation shortcuts until the top dialogue c
   await expect(page.getByRole("tab", { name: "f-I curve", exact: true })).toHaveAttribute("aria-selected", "true");
 });
 
-for (const surface of ["Import trace", "Hardware catalogue", "Welcome to SC-NeuroCore Studio"]) {
-  test(`keyboard help yields to the open ${surface} dialogue`, async ({ page }) => {
+for (const [surface, journey] of [
+  ["Import trace", "keyboard-import-dialogue"],
+  ["Hardware catalogue", "keyboard-catalogue-dialogue"],
+  ["Welcome to SC-NeuroCore Studio", "keyboard-welcome-dialogue"],
+] as const) {
+  test(`keyboard help yields to the open ${surface} dialogue`, { tag: `@installed-journey:${journey}` }, async ({ page }) => {
     if (surface === "Welcome to SC-NeuroCore Studio") {
       await page.goto("./");
     } else {

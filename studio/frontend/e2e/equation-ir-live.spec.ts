@@ -70,7 +70,7 @@ async function build(page: Page): Promise<IRBuildResponse> {
   return body;
 }
 
-test("authored native compiler inputs survive graph replay, RTL export and project/session custody", async ({ page }, info) => {
+test("authored native compiler inputs survive graph replay, RTL export and project/session custody", { tag: "@installed-journey:compiler-project-replay" }, async ({ page }, info) => {
   const name = `native-equation-${Date.now()}`;
   await openEquationProject(page, name);
   await page.getByLabel("Total scalar bits", { exact: true }).fill("32");
@@ -170,7 +170,7 @@ test("authored native compiler inputs survive graph replay, RTL export and proje
   expect(reopened.source_graph_sha256).toBe(first.source_graph_sha256);
 });
 
-test("authored native compiler inputs survive graph replay with partial initial and held state", async ({ page }, info) => {
+test("authored native compiler inputs survive graph replay with partial initial and held state", { tag: "@installed-journey:compiler-partial-state" }, async ({ page }, info) => {
   const configuration = defaultEquationIrConfiguration();
   configuration.model.method = "map";
   configuration.model.rng_seed = "18446744073709551615";
@@ -219,7 +219,7 @@ test("authored native compiler inputs survive graph replay with partial initial 
   expect(reopened.source_graph_sha256).toBe(first.source_graph_sha256);
 });
 
-test("native compiler rejects stale responses and displays actual unsupported-profile refusals", async ({ page }) => {
+test("native compiler rejects stale responses and displays actual unsupported-profile refusals", { tag: "@installed-journey:compiler-refusal" }, async ({ page }) => {
   await openEquationProject(page, `native-owner-${Date.now()}`);
   let release = (): void => undefined;
   const released = new Promise<void>((resolve) => { release = resolve; });

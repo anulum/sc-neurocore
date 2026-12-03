@@ -96,7 +96,7 @@ async function saveProject(page: Page, project: string): Promise<number> {
   return (await save.json() as { revision: number }).revision;
 }
 
-test("catalogue compiler settings survive project and session reopen", async ({ page, browser, baseURL }, testInfo) => {
+test("catalogue compiler settings survive project and session reopen", { tag: "@installed-journey:compiler-settings-reopen" }, async ({ page, browser, baseURL }, testInfo) => {
   test.setTimeout(240_000);
   const origin = new URL(baseURL ?? "").origin;
   const project = `compiler-custody-${Date.now()}`;
@@ -176,7 +176,7 @@ test("catalogue compiler settings survive project and session reopen", async ({ 
   });
 });
 
-test("catalogue compiler settings retain an unsupported saved choice", async ({ page, baseURL }) => {
+test("catalogue compiler settings retain an unsupported saved choice", { tag: "@installed-journey:compiler-unsupported-choice" }, async ({ page, baseURL }) => {
   const origin = new URL(baseURL ?? "").origin;
   const name = `compiler-unavailable-${Date.now()}`;
   await saveFixture(page, origin, name, { modelIntegrator: "historic", modelQFormat: "Q8.8" });

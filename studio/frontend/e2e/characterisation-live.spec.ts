@@ -31,14 +31,14 @@ const integral = {
   onset: "Partial, (0, 100] model units",
 } as const;
 
-const cases: [string, CharacterisationCase][] = [
-  ["mixed streamed samples", { ...integral, fallback: false }],
-  ["mixed HTTP fallback samples", { ...integral, fallback: true }],
-  ["measured integral samples", {
+const cases: [string, string, CharacterisationCase][] = [
+  ["mixed streamed samples", "characterisation-stream", { ...integral, fallback: false }],
+  ["mixed HTTP fallback samples", "characterisation-fallback", { ...integral, fallback: true }],
+  ["measured integral samples", "characterisation-integral", {
     ...integral, current: 19, spikes: 4, measured: 20, zeros: 3, fallback: false,
     onset: "(6, 9] model units, grid step 3",
   }],
-  ["selected sine drive over HTTP", {
+  ["selected sine drive over HTTP", "characterisation-sine", {
     model: "Izhikevich2007Neuron", current: 500, dt: 0.1, duration: 80,
     protocol: "sine", params: {}, spikes: 3, fallback: true,
     measured: 20, zeros: 2, onset: "",
@@ -58,8 +58,8 @@ async function downloadSvg(page: Page, trigger: Locator): Promise<{ name: string
   return { name: download.suggestedFilename(), text: await readFile(path, "utf-8") };
 }
 
-for (const [title, experiment] of cases) {
-  test("characterisation keeps " + title, async ({ page, baseURL }, testInfo) => {
+for (const [title, journey, experiment] of cases) {
+  test("characterisation keeps " + title, { tag: `@installed-journey:${journey}` }, async ({ page, baseURL }, testInfo) => {
     const origin = new URL(baseURL ?? "").origin;
     const project = `characterisation-${testInfo.title.replaceAll(" ", "-")}-${Date.now()}`;
     let fallbackCount = 0;

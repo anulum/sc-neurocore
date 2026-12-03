@@ -9,7 +9,7 @@
 import { expect, test } from "@playwright/test";
 import type { HeatmapResponse, SimulateResponse } from "../src/api/types";
 
-test("heatmap keeps the measured coordinate when a cell is selected", async ({ page, baseURL }) => {
+test("heatmap keeps the measured coordinate when a cell is selected", { tag: "@installed-journey:heatmap-coordinate" }, async ({ page, baseURL }) => {
   test.setTimeout(180_000);
   page.setDefaultTimeout(30_000);
   const origin = new URL(baseURL ?? "").origin;

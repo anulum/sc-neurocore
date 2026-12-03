@@ -22,7 +22,7 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test("the Notebook button downloads a tutorial sealed to the canvas run", async ({ page }) => {
+test("the Notebook button downloads a tutorial sealed to the canvas run", { tag: "@installed-journey:network-tutorial-export" }, async ({ page }) => {
   await page.goto("./");
   const models = page.waitForResponse(
     (response) => new URL(response.url()).pathname === "/api/graph/models" && response.ok(),

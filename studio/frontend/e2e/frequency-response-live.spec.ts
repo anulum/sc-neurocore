@@ -89,7 +89,7 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => { localStorage.setItem("sc-studio-onboarding-dismissed", "true"); });
 });
 
-test("frequency response preserves signed phase through the installed workbench and exports", async ({ page }) => {
+test("frequency response preserves signed phase through the installed workbench and exports", { tag: "@installed-journey:frequency-signed-phase" }, async ({ page }) => {
   for (const bias of [4, -4]) {
     await openSquareDriveProject(page, bias, 1);
     const { result } = await measure(page);
@@ -118,7 +118,7 @@ test("frequency response preserves signed phase through the installed workbench 
   }
 });
 
-test("frequency response uses the installed run clock to keep the requested sweep below Nyquist", async ({ page }) => {
+test("frequency response uses the installed run clock to keep the requested sweep below Nyquist", { tag: "@installed-journey:frequency-clock" }, async ({ page }) => {
   await openSquareDriveProject(page, -4, 5);
   const { result, requestedMax } = await measure(page);
   expect(requestedMax).toBeLessThan(100);

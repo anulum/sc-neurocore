@@ -21,7 +21,7 @@ async function openCandidate(page: Page): Promise<void> {
   await page.getByRole("tab", { name: "Candidate model" }).click();
 }
 
-test("a completed job keeps its input identity across draft changes and browser reload", async ({ page }) => {
+test("a completed job keeps its input identity across draft changes and browser reload", { tag: "@installed-journey:job-input-identity" }, async ({ page }) => {
   await openCandidate(page);
   const draft = page.getByLabel("Candidate package (JSON)", { exact: true });
   await draft.fill(JSON.stringify(fixture));
@@ -52,7 +52,7 @@ test("a completed job keeps its input identity across draft changes and browser 
   expect(request).toEqual({ candidate: fixture, current: 0, steps: 20 });
 });
 
-test("a long reference job is cancelled through the browser and retained after reload", async ({ page }) => {
+test("a long reference job is cancelled through the browser and retained after reload", { tag: "@installed-journey:job-cancel-reload" }, async ({ page }) => {
   await openCandidate(page);
   const candidate = structuredClone(fixture);
   const reference = candidate.reference_tests[0];

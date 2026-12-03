@@ -40,7 +40,7 @@ async function downloadedText(download: Download): Promise<string> {
   return readFileSync(path, "utf8");
 }
 
-test("a catalogue model becomes an explicit candidate draft and survives review and workspace reopen", async ({ page }) => {
+test("a catalogue model becomes an explicit candidate draft and survives review and workspace reopen", { tag: "@installed-journey:catalogue-draft-reopen" }, async ({ page }) => {
   await page.goto("./#model=AdExNeuron");
   await page.getByRole("tab", { name: "Candidate model" }).click();
   const panel = page.getByRole("region", { name: "Candidate model", exact: true });
@@ -108,7 +108,7 @@ test("a catalogue model becomes an explicit candidate draft and survives review 
   expect(catalogueAfter.ok()).toBe(true); expect(await catalogueAfter.json()).toEqual(models);
 });
 
-test("a candidate is imported, edited, checked, reviewed, exported and kept with the workspace", async ({
+test("a candidate is imported, edited, checked, reviewed, exported and kept with the workspace", { tag: "@installed-journey:candidate-import-export" }, async ({
   page,
 }) => {
   await openCandidate(page);

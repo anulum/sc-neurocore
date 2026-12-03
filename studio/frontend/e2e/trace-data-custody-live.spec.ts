@@ -28,7 +28,7 @@ async function downloadText(page: Page, name: "JSON" | "CSV" | "SVG"): Promise<s
   return readFileSync(await file.path(), "utf8");
 }
 
-test("a long trace retains raw sample custody through reduction, pointer interaction and exports", async ({ page }) => {
+test("a long trace retains raw sample custody through reduction, pointer interaction and exports", { tag: "@installed-journey:trace-reduction" }, async ({ page }) => {
   await page.addInitScript(() => {
     window.localStorage.setItem("sc-studio-onboarding-dismissed", "true");
   });
@@ -148,7 +148,7 @@ test("a long trace retains raw sample custody through reduction, pointer interac
   expect(numeric.map((row) => row.at(-1))).toEqual(drive);
 });
 
-test("omitted raw samples refuse CSV and STA, retain display documents, and recover after a shorter run", async ({ page }) => {
+test("omitted raw samples refuse CSV and STA, retain display documents, and recover after a shorter run", { tag: "@installed-journey:trace-omission-recovery" }, async ({ page }) => {
   await page.addInitScript(() => {
     window.localStorage.setItem("sc-studio-onboarding-dismissed", "true");
   });
@@ -225,7 +225,7 @@ test("omitted raw samples refuse CSV and STA, retain display documents, and reco
   await expect(page.getByRole("tab", { name: "STA", exact: true })).toHaveAttribute("aria-selected", "true");
 });
 
-test("downloaded CSV preserves every voltage and timestamp in the trace overlay", async ({ page }) => {
+test("downloaded CSV preserves every voltage and timestamp in the trace overlay", { tag: "@installed-journey:csv-overlay" }, async ({ page }) => {
   await page.addInitScript(() => { localStorage.setItem("sc-studio-onboarding-dismissed", "true"); });
   const name = `fine-trace-${String(Date.now())}`;
   const saved = await page.request.post("/api/project/save", {

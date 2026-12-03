@@ -21,7 +21,7 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test("the Notebook button downloads a cited notebook carrying the sealed pack", async ({ page }) => {
+test("the Notebook button downloads a cited notebook carrying the sealed pack", { tag: "@installed-journey:notebook-cited-export" }, async ({ page }) => {
   const simulated = page.waitForResponse(
     (response) => new URL(response.url()).pathname === "/api/models/simulate" && response.ok(),
   );

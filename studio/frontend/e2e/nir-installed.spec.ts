@@ -11,7 +11,7 @@ import { resolve } from "node:path";
 import { promisify } from "node:util";
 import { expect, test } from "@playwright/test";
 
-test("installed NIR profiles preserve HDF5 compilation and refuse missing runtime", async ({ page }, testInfo) => {
+test("installed NIR profiles preserve HDF5 compilation and refuse missing runtime", { tag: "@installed-journey:nir-runtime-profiles" }, async ({ page }, testInfo) => {
   const python = process.env.SC_NEUROCORE_STUDIO_INSTALLED_PYTHON;
   if (python === undefined) throw new Error("The installed Studio interpreter must be configured.");
   const args = ["-I", resolve("e2e", "installed_nir_profiles.py"), testInfo.outputPath("nir-profiles")];

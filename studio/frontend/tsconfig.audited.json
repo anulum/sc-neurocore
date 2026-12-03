@@ -59,6 +59,8 @@
     "e2e/nir-installed.spec.ts",
     "scripts/normalize-federation-types.ts",
     "scripts/normalize-federation-types.node-test.ts",
+    "scripts/verify-installed-journeys.ts",
+    "scripts/verify-installed-journeys.node-test.ts",
     "scripts/coverage-ledger.ts",
     "scripts/coverage-ledger.node-test.ts",
     "e2e/renderTimingReport.ts",

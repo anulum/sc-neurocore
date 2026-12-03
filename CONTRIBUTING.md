@@ -389,6 +389,19 @@ interpreter also runs the downloaded pack's independent replay.
 The test root holds jobs, audit output, browser evidence and an isolated project
 store. CI runs with a disposable user filesystem; shared-machine checks retain
 the same explicit project-store namespace.
+Each required case carries a descriptive `@installed-journey:` tag. Give each
+parameter variant its own identity. When adding a release requirement, add its
+identity to `studio/frontend/scripts/verify-installed-journeys.ts` as well.
+From `studio/frontend`, run the same two checks used by the release workflows:
+
+```sh
+npx playwright test --config playwright.installed.config.ts
+node scripts/verify-installed-journeys.ts "$SC_NEUROCORE_STUDIO_INSTALLED_TEST_ROOT/report.json"
+```
+
+The verifier requires every listed journey to pass on its first and only attempt.
+Both workflows retain the JSON report with interpreter provenance, the wheel
+checksum, and any browser traces produced by the run.
 An existing browser may be selected explicitly with
 `SC_NEUROCORE_STUDIO_BROWSER_EXECUTABLE`; CI uses Playwright's locked Chromium.
 These checks do not attest federation-host adoption or hardware execution.
