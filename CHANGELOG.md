@@ -14,6 +14,11 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Security
 
+- The workstation and optics CI locks take python-semver 3.1.3, which fixes
+  GHSA-3qgw-g8j9-rcg4: a super-quadratic regular expression in version
+  parsing that an attacker-controlled version string could exploit. Both
+  locks pinned 3.1.1, through juliapkg and kfactory.
+
 - The dependency lock audit records CVE-2026-107784 (tarfile extraction
   filters on Windows) for the Mojo build environment's locked Python 3.15.2
   as a reviewed exception until a 3.15 release carries the fix. The flaw is
