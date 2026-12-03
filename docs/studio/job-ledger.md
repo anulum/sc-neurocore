@@ -110,8 +110,9 @@ scratch. At normal exit its creator stops accepting jobs, signals its local
 workers to stop and waits up to 20 seconds for admissions and worker threads
 to finish. Studio removes the directory after that work settles. If a worker
 is still running or was recorded as unreaped, Studio retains the directory
-and logs its path. A
-process killed outright also leaves its scratch directory. For a scratch root,
+and logs its path. If deletion itself fails while the directory still exists,
+Python reports the cleanup error at exit. A process killed outright also
+leaves its scratch directory. For a scratch root,
 `GET /api/studio/jobs/status` reports `configured: false`. One
 fixed shared path would otherwise hand every Studio on the host the same
 ledger — a second process reporting a first one's jobs as its own, and on a

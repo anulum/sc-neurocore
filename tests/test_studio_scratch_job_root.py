@@ -26,6 +26,7 @@ from pathlib import Path
 import pytest
 
 from sc_neurocore.studio.platform.jobs_activity import JobActivity
+from sc_neurocore.studio.platform.jobs_manager import StudioJobManager
 from sc_neurocore.studio.platform.jobs_models import StudioJobRefused
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -241,3 +242,55 @@ def test_nested_removal_error_is_visible_while_scratch_still_exists(
     with pytest.raises(FileNotFoundError):
         JobActivity().remove_scratch(tmp_path, os.getpid(), set())
     assert tmp_path.is_dir()
+
+
+def test_scratch_survives_while_the_worker_registration_closes_its_ledger(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Even a completed process job needs its root until its registration thread exits."""
+    manager = StudioJobManager(
+        root=None, allowed_kinds=frozenset({"analysis"}), default_timeout_seconds=30
+    )
+    closing = threading.Event()
+    release = threading.Event()
+    registration: list[threading.Thread] = []
+    real_close = manager._ledger.close
+
+    def hold_registration_close() -> None:
+        thread = threading.current_thread()
+        if thread.name.startswith("studio-register-"):
+            registration.append(thread)
+            closing.set()
+            release.wait()
+        real_close()
+
+    monkeypatch.setattr(manager._ledger, "close", hold_registration_close)
+    try:
+        job = manager.submit_process_task(
+            kind="analysis",
+            owner="operator",
+            request_id=None,
+            task_path="tests.studio_job_tasks:process_echo_task",
+            payload={"value": 7},
+        )
+        assert closing.wait(10)
+        assert manager.wait(job.job_id, 15).status == "completed"
+        assert manager.status().unreaped_workers == ()
+        manager._activity.remove_scratch(
+            manager.root, os.getpid(), manager._unreaped_workers, timeout=0.5
+        )
+        assert registration[0].is_alive()
+        assert manager.root.is_dir()
+        # Read from a fresh connection while registration still holds its own.
+        manager._ledger.close()
+        assert manager.record(job.job_id).status == "completed"
+    finally:
+        release.set()
+        for thread in registration:
+            thread.join(10)
+        manager.close()
+        manager._activity.remove_scratch(
+            manager.root, os.getpid(), manager._unreaped_workers, timeout=5
+        )
+    assert not registration[0].is_alive()
+    assert not manager.root.exists()
