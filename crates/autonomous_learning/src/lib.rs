@@ -762,6 +762,13 @@ pub extern "C" fn create_learner(
     Box::into_raw(Box::new(state))
 }
 
+/// Maximum element count for a `f32` slice constructed across C-FFI without
+/// exceeding `isize::MAX` bytes.
+const MAX_FFI_F32_ELEMENTS: usize = (isize::MAX as usize) / std::mem::size_of::<f32>();
+
+/// Maximum byte length accepted by byte-slice FFI entrypoints.
+const MAX_FFI_BYTES: usize = isize::MAX as usize;
+
 /// Step a rule through one timestep.
 ///
 /// # Safety
@@ -774,9 +781,10 @@ pub unsafe extern "C" fn step_rule(
     reward: f32,
     dt: f32,
 ) {
-    if ptr.is_null() || !reward.is_finite() || !dt.is_finite() || dt <= 0.0 {
+    if ptr.is_null() || !ptr.is_aligned() || !reward.is_finite() || !dt.is_finite() || dt <= 0.0 {
         return;
     }
+    // SAFETY: `ptr` is non-null, aligned to `RuleHandle`, and live per caller contract.
     let handle = unsafe { &mut *ptr };
     handle.as_rule().step(pre_spike, post_spike, reward, dt);
 }
@@ -787,9 +795,10 @@ pub unsafe extern "C" fn step_rule(
 /// `ptr` must have been returned by `create_rule`.
 #[no_mangle]
 pub unsafe extern "C" fn get_rule_weight(ptr: *const RuleHandle) -> f32 {
-    if ptr.is_null() {
+    if ptr.is_null() || !ptr.is_aligned() {
         return 0.0;
     }
+    // SAFETY: `ptr` is non-null, aligned to `RuleHandle`, and live per caller contract.
     let handle = unsafe { &*ptr };
     handle.as_rule_ref().weight()
 }
@@ -800,9 +809,10 @@ pub unsafe extern "C" fn get_rule_weight(ptr: *const RuleHandle) -> f32 {
 /// `ptr` must have been returned by `create_rule`.
 #[no_mangle]
 pub unsafe extern "C" fn reset_rule(ptr: *mut RuleHandle) {
-    if ptr.is_null() {
+    if ptr.is_null() || !ptr.is_aligned() {
         return;
     }
+    // SAFETY: `ptr` is non-null, aligned to `RuleHandle`, and live per caller contract.
     let handle = unsafe { &mut *ptr };
     handle.as_rule().reset();
 }
@@ -813,7 +823,8 @@ pub unsafe extern "C" fn reset_rule(ptr: *mut RuleHandle) {
 /// `ptr` must have been returned by `create_rule`.
 #[no_mangle]
 pub unsafe extern "C" fn destroy_rule(ptr: *mut RuleHandle) {
-    if !ptr.is_null() {
+    if !ptr.is_null() && ptr.is_aligned() {
+        // SAFETY: `ptr` is non-null, aligned, and was allocated by `create_rule`.
         let _ = unsafe { Box::from_raw(ptr) };
     }
 }
@@ -854,9 +865,10 @@ pub unsafe extern "C" fn step_online_o1_synapse(
     post_spike: bool,
     reward: i32,
 ) -> OnlineO1Snapshot {
-    if ptr.is_null() {
+    if ptr.is_null() || !ptr.is_aligned() {
         return OnlineO1Snapshot::default();
     }
+    // SAFETY: `ptr` is non-null, aligned to `OnlineO1Synapse`, and live per caller contract.
     unsafe { &mut *ptr }.step(pre_spike, post_spike, reward)
 }
 
@@ -867,9 +879,10 @@ pub unsafe extern "C" fn step_online_o1_synapse(
 /// `ptr` must be null or a live pointer returned by
 /// [`create_online_o1_synapse`].
 pub unsafe extern "C" fn online_o1_per_synapse_state_bits(ptr: *const OnlineO1Synapse) -> u32 {
-    if ptr.is_null() {
+    if ptr.is_null() || !ptr.is_aligned() {
         return 0;
     }
+    // SAFETY: `ptr` is non-null, aligned to `OnlineO1Synapse`, and live per caller contract.
     unsafe { &*ptr }.per_synapse_state_bits()
 }
 
@@ -880,7 +893,8 @@ pub unsafe extern "C" fn online_o1_per_synapse_state_bits(ptr: *const OnlineO1Sy
 /// A non-null `ptr` must have been returned by [`create_online_o1_synapse`]
 /// and must not have been released previously.
 pub unsafe extern "C" fn destroy_online_o1_synapse(ptr: *mut OnlineO1Synapse) {
-    if !ptr.is_null() {
+    if !ptr.is_null() && ptr.is_aligned() {
+        // SAFETY: `ptr` is non-null, aligned, and was allocated by `create_online_o1_synapse`.
         let _ = unsafe { Box::from_raw(ptr) };
     }
 }
@@ -897,9 +911,15 @@ pub unsafe extern "C" fn step_learner(
     global_reward: f32,
     dt: f32,
 ) {
-    if ptr.is_null() || !global_reward.is_finite() || !dt.is_finite() || dt <= 0.0 {
+    if ptr.is_null()
+        || !ptr.is_aligned()
+        || !global_reward.is_finite()
+        || !dt.is_finite()
+        || dt <= 0.0
+    {
         return;
     }
+    // SAFETY: `ptr` is non-null, aligned to `EligentRule`, and live per caller contract.
     let state = unsafe { &mut *ptr };
     state.step(pre_spike, fired, global_reward, dt);
 }
@@ -911,7 +931,8 @@ pub unsafe extern "C" fn step_learner(
 /// have been released previously.
 #[no_mangle]
 pub unsafe extern "C" fn destroy_learner(ptr: *mut EligentRule) {
-    if !ptr.is_null() {
+    if !ptr.is_null() && ptr.is_aligned() {
+        // SAFETY: `ptr` is non-null, aligned, and was allocated by `create_learner`.
         unsafe {
             let _ = Box::from_raw(ptr);
         }
@@ -936,19 +957,27 @@ pub unsafe extern "C" fn step_rule_batched(
     count: usize,
     dt: f32,
 ) {
-    if ptr.is_null()
+    if count == 0
+        || count > MAX_FFI_F32_ELEMENTS
+        || ptr.is_null()
+        || !ptr.is_aligned()
         || pre_spikes.is_null()
         || post_spikes.is_null()
         || rewards.is_null()
+        || !rewards.is_aligned()
         || !dt.is_finite()
         || dt <= 0.0
     {
         return;
     }
+    // SAFETY: `ptr` is non-null, aligned to `RuleHandle`, and live per caller contract.
     let handle = unsafe { &mut *ptr };
-    let pre_slice = std::slice::from_raw_parts(pre_spikes, count);
-    let post_slice = std::slice::from_raw_parts(post_spikes, count);
-    let rew_slice = std::slice::from_raw_parts(rewards, count);
+    // SAFETY: `pre_spikes` is non-null and valid for `count` readable `bool` elements per contract.
+    let pre_slice = unsafe { std::slice::from_raw_parts(pre_spikes, count) };
+    // SAFETY: `post_spikes` is non-null and valid for `count` readable `bool` elements per contract.
+    let post_slice = unsafe { std::slice::from_raw_parts(post_spikes, count) };
+    // SAFETY: `rewards` is non-null, aligned to `f32`, and valid for `count <= MAX_FFI_F32_ELEMENTS` elements.
+    let rew_slice = unsafe { std::slice::from_raw_parts(rewards, count) };
     if rew_slice.iter().any(|reward| !reward.is_finite()) {
         return;
     }
@@ -973,19 +1002,27 @@ pub unsafe extern "C" fn step_learner_batched(
     count: usize,
     dt: f32,
 ) {
-    if ptr.is_null()
+    if count == 0
+        || count > MAX_FFI_F32_ELEMENTS
+        || ptr.is_null()
+        || !ptr.is_aligned()
         || fired.is_null()
         || pre_spikes.is_null()
         || rewards.is_null()
+        || !rewards.is_aligned()
         || !dt.is_finite()
         || dt <= 0.0
     {
         return;
     }
+    // SAFETY: `ptr` is non-null, aligned to `EligentRule`, and live per caller contract.
     let state = unsafe { &mut *ptr };
-    let fired_slice = std::slice::from_raw_parts(fired, count);
-    let pre_slice = std::slice::from_raw_parts(pre_spikes, count);
-    let rew_slice = std::slice::from_raw_parts(rewards, count);
+    // SAFETY: `fired` is non-null and valid for `count` readable `bool` elements per contract.
+    let fired_slice = unsafe { std::slice::from_raw_parts(fired, count) };
+    // SAFETY: `pre_spikes` is non-null and valid for `count` readable `bool` elements per contract.
+    let pre_slice = unsafe { std::slice::from_raw_parts(pre_spikes, count) };
+    // SAFETY: `rewards` is non-null, aligned to `f32`, and valid for `count <= MAX_FFI_F32_ELEMENTS` elements.
+    let rew_slice = unsafe { std::slice::from_raw_parts(rewards, count) };
     if rew_slice.iter().any(|reward| !reward.is_finite()) {
         return;
     }
@@ -1103,15 +1140,31 @@ pub unsafe extern "C" fn step_wgpu_layer(
     rewards: *const f32,
     dt: f32,
 ) {
-    if mgr.is_null() || pre_probs.is_null() || post_probs.is_null() || !dt.is_finite() || dt <= 0.0
+    if mgr.is_null()
+        || !mgr.is_aligned()
+        || pre_probs.is_null()
+        || !pre_probs.is_aligned()
+        || post_probs.is_null()
+        || !post_probs.is_aligned()
+        || (!rewards.is_null() && !rewards.is_aligned())
+        || !dt.is_finite()
+        || dt <= 0.0
     {
         return;
     }
+    // SAFETY: `mgr` is non-null, aligned to `WgpuRuleLayer`, and live per caller contract.
     let layer = unsafe { &mut *mgr };
-    let pre_slice = unsafe { std::slice::from_raw_parts(pre_probs, layer.count as usize) };
-    let post_slice = unsafe { std::slice::from_raw_parts(post_probs, layer.count as usize) };
+    let count = layer.count as usize;
+    if count > MAX_FFI_F32_ELEMENTS {
+        return;
+    }
+    // SAFETY: `pre_probs` is non-null, aligned to `f32`, and valid for `count` readable values.
+    let pre_slice = unsafe { std::slice::from_raw_parts(pre_probs, count) };
+    // SAFETY: `post_probs` is non-null, aligned to `f32`, and valid for `count` readable values.
+    let post_slice = unsafe { std::slice::from_raw_parts(post_probs, count) };
     let reward_slice = if !rewards.is_null() {
-        unsafe { std::slice::from_raw_parts(rewards, layer.count as usize) }
+        // SAFETY: `rewards` is non-null, aligned to `f32`, and valid for `count` readable values.
+        unsafe { std::slice::from_raw_parts(rewards, count) }
     } else {
         &[]
     };
@@ -1126,14 +1179,24 @@ pub unsafe extern "C" fn step_wgpu_layer(
 /// writable `f32` values.
 #[no_mangle]
 pub unsafe extern "C" fn get_wgpu_weights(mgr: *mut WgpuRuleLayer, out_weights: *mut f32) {
-    if mgr.is_null() || out_weights.is_null() {
+    if mgr.is_null() || !mgr.is_aligned() || out_weights.is_null() || !out_weights.is_aligned() {
         return;
     }
-    let layer = &*mgr;
+    // SAFETY: `mgr` is non-null, aligned to `WgpuRuleLayer`, and live per caller contract.
+    let layer = unsafe { &*mgr };
     let Some(weights) = layer.get_weights() else {
         return;
     };
-    std::ptr::copy_nonoverlapping(weights.as_ptr(), out_weights, layer.count as usize);
+    let expected = layer.count as usize;
+    if weights.len() < expected || expected > MAX_FFI_F32_ELEMENTS {
+        return;
+    }
+    // SAFETY: `weights` has at least `expected` elements, `out_weights` is non-null,
+    // aligned to `f32`, and writable for `expected` elements per caller contract, and
+    // the freshly allocated readback `Vec<f32>` cannot overlap `out_weights`.
+    unsafe {
+        std::ptr::copy_nonoverlapping(weights.as_ptr(), out_weights, expected);
+    }
 }
 
 /// Replace every WGPU weight through a length-aware buffer boundary.
@@ -1146,13 +1209,20 @@ pub unsafe extern "C" fn set_wgpu_weights(
     weights: *const f32,
     count: usize,
 ) -> bool {
-    if mgr.is_null() || weights.is_null() {
+    if mgr.is_null()
+        || !mgr.is_aligned()
+        || weights.is_null()
+        || !weights.is_aligned()
+        || count > MAX_FFI_F32_ELEMENTS
+    {
         return false;
     }
+    // SAFETY: `mgr` is non-null, aligned to `WgpuRuleLayer`, and live per caller contract.
     let layer = unsafe { &mut *mgr };
     if count != layer.count as usize {
         return false;
     }
+    // SAFETY: `weights` is non-null, aligned to `f32`, and valid for `count` readable values.
     let input = unsafe { std::slice::from_raw_parts(weights, count) };
     layer.set_weights(input)
 }
@@ -1163,10 +1233,11 @@ pub unsafe extern "C" fn set_wgpu_weights(
 /// `mgr` must be null or a live pointer returned by a WGPU layer constructor.
 #[no_mangle]
 pub unsafe extern "C" fn set_wgpu_layer_seed(mgr: *mut WgpuRuleLayer, seed: u32) {
-    if mgr.is_null() {
+    if mgr.is_null() || !mgr.is_aligned() {
         return;
     }
-    let layer = &mut *mgr;
+    // SAFETY: `mgr` is non-null, aligned to `WgpuRuleLayer`, and live per caller contract.
+    let layer = unsafe { &mut *mgr };
     layer.set_deterministic_mode(seed);
 }
 
@@ -1176,9 +1247,10 @@ pub unsafe extern "C" fn set_wgpu_layer_seed(mgr: *mut WgpuRuleLayer, seed: u32)
 /// `mgr` must have been returned by `create_wgpu_layer`.
 #[no_mangle]
 pub unsafe extern "C" fn reset_wgpu_layer(mgr: *mut WgpuRuleLayer) {
-    if mgr.is_null() {
+    if mgr.is_null() || !mgr.is_aligned() {
         return;
     }
+    // SAFETY: `mgr` is non-null, aligned to `WgpuRuleLayer`, and live per caller contract.
     let layer = unsafe { &mut *mgr };
     layer.reset();
 }
@@ -1190,8 +1262,11 @@ pub unsafe extern "C" fn reset_wgpu_layer(mgr: *mut WgpuRuleLayer) {
 /// must not have been released previously.
 #[no_mangle]
 pub unsafe extern "C" fn free_wgpu_layer(mgr: *mut WgpuRuleLayer) {
-    if !mgr.is_null() {
-        drop(Box::from_raw(mgr));
+    if !mgr.is_null() && mgr.is_aligned() {
+        // SAFETY: `mgr` is non-null, aligned, and was allocated by `create_wgpu_layer_impl`.
+        unsafe {
+            drop(Box::from_raw(mgr));
+        }
     }
 }
 
@@ -1223,7 +1298,13 @@ pub extern "C" fn create_rule_layer(
     {
         return std::ptr::null_mut();
     }
-    let mut rules = Vec::with_capacity(count);
+    if count > MAX_FFI_F32_ELEMENTS {
+        return std::ptr::null_mut();
+    }
+    let mut rules = Vec::new();
+    if rules.try_reserve_exact(count).is_err() {
+        return std::ptr::null_mut();
+    }
     for _ in 0..count {
         let rule: Box<dyn PlasticityRule> = match rule_type {
             0 => Box::new(EligentRule {
@@ -1280,20 +1361,29 @@ pub unsafe extern "C" fn step_rule_layer(
     dt: f32,
 ) {
     if layer_ptr.is_null()
+        || !layer_ptr.is_aligned()
         || pre_spikes.is_null()
         || post_spikes.is_null()
         || rewards.is_null()
+        || !rewards.is_aligned()
         || !dt.is_finite()
         || dt <= 0.0
     {
         return;
     }
+    // SAFETY: `layer_ptr` is non-null, aligned to `RuleLayerHandle`, and live per contract.
     let layer = unsafe { &mut *layer_ptr };
     let count = layer.rules.len();
+    if count > MAX_FFI_F32_ELEMENTS {
+        return;
+    }
 
-    let pre_slice = std::slice::from_raw_parts(pre_spikes, count);
-    let post_slice = std::slice::from_raw_parts(post_spikes, count);
-    let rew_slice = std::slice::from_raw_parts(rewards, count);
+    // SAFETY: `pre_spikes` is non-null and valid for `count` readable `bool` values per contract.
+    let pre_slice = unsafe { std::slice::from_raw_parts(pre_spikes, count) };
+    // SAFETY: `post_spikes` is non-null and valid for `count` readable `bool` values per contract.
+    let post_slice = unsafe { std::slice::from_raw_parts(post_spikes, count) };
+    // SAFETY: `rewards` is non-null, aligned to `f32`, and valid for `count` readable values.
+    let rew_slice = unsafe { std::slice::from_raw_parts(rewards, count) };
     if rew_slice.iter().any(|reward| !reward.is_finite()) {
         return;
     }
@@ -1324,20 +1414,31 @@ pub unsafe extern "C" fn step_rule_layer_analog(
     dt: f32,
 ) {
     if layer_ptr.is_null()
+        || !layer_ptr.is_aligned()
         || pre_probs.is_null()
+        || !pre_probs.is_aligned()
         || post_probs.is_null()
+        || !post_probs.is_aligned()
         || rewards.is_null()
+        || !rewards.is_aligned()
         || !dt.is_finite()
         || dt <= 0.0
     {
         return;
     }
+    // SAFETY: `layer_ptr` is non-null, aligned to `RuleLayerHandle`, and live per contract.
     let layer = unsafe { &mut *layer_ptr };
     let count = layer.rules.len();
+    if count > MAX_FFI_F32_ELEMENTS {
+        return;
+    }
 
-    let pre_slice = std::slice::from_raw_parts(pre_probs, count);
-    let post_slice = std::slice::from_raw_parts(post_probs, count);
-    let rew_slice = std::slice::from_raw_parts(rewards, count);
+    // SAFETY: `pre_probs` is non-null, aligned to `f32`, and valid for `count` readable values.
+    let pre_slice = unsafe { std::slice::from_raw_parts(pre_probs, count) };
+    // SAFETY: `post_probs` is non-null, aligned to `f32`, and valid for `count` readable values.
+    let post_slice = unsafe { std::slice::from_raw_parts(post_probs, count) };
+    // SAFETY: `rewards` is non-null, aligned to `f32`, and valid for `count` readable values.
+    let rew_slice = unsafe { std::slice::from_raw_parts(rewards, count) };
     let invalid_probability = |value: &f32| !value.is_finite() || !(0.0..=1.0).contains(value);
     if pre_slice.iter().any(invalid_probability)
         || post_slice.iter().any(invalid_probability)
@@ -1390,12 +1491,21 @@ pub unsafe extern "C" fn get_rule_layer_weights(
     layer_ptr: *const RuleLayerHandle,
     out_weights: *mut f32,
 ) {
-    if layer_ptr.is_null() || out_weights.is_null() {
+    if layer_ptr.is_null()
+        || !layer_ptr.is_aligned()
+        || out_weights.is_null()
+        || !out_weights.is_aligned()
+    {
         return;
     }
+    // SAFETY: `layer_ptr` is non-null, aligned to `RuleLayerHandle`, and live per contract.
     let layer = unsafe { &*layer_ptr };
     let count = layer.rules.len();
-    let out_slice = std::slice::from_raw_parts_mut(out_weights, count);
+    if count > MAX_FFI_F32_ELEMENTS {
+        return;
+    }
+    // SAFETY: `out_weights` is non-null, aligned to `f32`, and writable for `count` values.
+    let out_slice = unsafe { std::slice::from_raw_parts_mut(out_weights, count) };
 
     layer
         .rules
@@ -1416,18 +1526,24 @@ pub unsafe extern "C" fn save_rule_layer_batched(
     layer_ptr: *const RuleLayerHandle,
     filepath: *const std::os::raw::c_char,
 ) -> bool {
-    if layer_ptr.is_null() || filepath.is_null() {
+    if layer_ptr.is_null() || !layer_ptr.is_aligned() || filepath.is_null() {
         return false;
     }
-    let c_str = std::ffi::CStr::from_ptr(filepath);
+    // SAFETY: `filepath` is non-null and references a NUL-terminated C string per contract.
+    let c_str = unsafe { std::ffi::CStr::from_ptr(filepath) };
     let path = match c_str.to_str() {
         Ok(s) => s,
         Err(_) => return false,
     };
 
-    let size = get_rule_layer_state_size(layer_ptr);
+    // SAFETY: `layer_ptr` is non-null, aligned, and live per caller contract.
+    let size = unsafe { get_rule_layer_state_size(layer_ptr) };
+    if size == 0 {
+        return false;
+    }
     let mut buffer = vec![0u8; size];
-    if !get_rule_layer_state_mem(layer_ptr, buffer.as_mut_ptr()) {
+    // SAFETY: `layer_ptr` is live and `buffer` has `size` writable bytes.
+    if !unsafe { get_rule_layer_state_mem(layer_ptr, buffer.as_mut_ptr()) } {
         return false;
     }
 
@@ -1449,23 +1565,36 @@ pub unsafe extern "C" fn load_rule_layer_batched(
     layer_ptr: *mut RuleLayerHandle,
     filepath: *const std::os::raw::c_char,
 ) -> bool {
-    if layer_ptr.is_null() || filepath.is_null() {
+    if layer_ptr.is_null() || !layer_ptr.is_aligned() || filepath.is_null() {
         return false;
     }
-    let c_str = std::ffi::CStr::from_ptr(filepath);
+    // SAFETY: `filepath` is non-null and references a NUL-terminated C string per contract.
+    let c_str = unsafe { std::ffi::CStr::from_ptr(filepath) };
     let path = match c_str.to_str() {
         Ok(s) => s,
         Err(_) => return false,
     };
 
-    if let Ok(mut file) = std::fs::File::open(path) {
+    // SAFETY: `layer_ptr` is non-null, aligned, and live per caller contract.
+    let max_size = unsafe { get_rule_layer_state_size(layer_ptr) };
+    if max_size == 0 {
+        return false;
+    }
+
+    if let Ok(file) = std::fs::File::open(path) {
         let mut byte_buffer = Vec::new();
         use std::io::Read;
-        if file.read_to_end(&mut byte_buffer).is_err() {
+        // Current v2 encoding is strictly >= legacy v1 length for the same layer;
+        // reading at most `max_size + 1` bytes prevents unbounded allocation on corrupt files.
+        let mut bounded = file.take((max_size as u64).saturating_add(1));
+        if bounded.read_to_end(&mut byte_buffer).is_err() || byte_buffer.len() > max_size {
             return false;
         }
 
-        set_rule_layer_state_mem_checked(layer_ptr, byte_buffer.as_ptr(), byte_buffer.len())
+        // SAFETY: `layer_ptr` is live and `byte_buffer` owns `byte_buffer.len()` readable bytes.
+        unsafe {
+            set_rule_layer_state_mem_checked(layer_ptr, byte_buffer.as_ptr(), byte_buffer.len())
+        }
     } else {
         false
     }
@@ -1478,7 +1607,8 @@ pub unsafe extern "C" fn load_rule_layer_batched(
 /// must not have been released previously.
 #[no_mangle]
 pub unsafe extern "C" fn destroy_rule_layer(layer_ptr: *mut RuleLayerHandle) {
-    if !layer_ptr.is_null() {
+    if !layer_ptr.is_null() && layer_ptr.is_aligned() {
+        // SAFETY: `layer_ptr` is non-null, aligned, and was allocated by `create_rule_layer`.
         let _ = unsafe { Box::from_raw(layer_ptr) };
     }
 }
@@ -1493,9 +1623,10 @@ pub unsafe extern "C" fn destroy_rule_layer(layer_ptr: *mut RuleLayerHandle) {
 /// `layer_ptr` must have been returned by `create_rule_layer`.
 #[no_mangle]
 pub unsafe extern "C" fn reset_rule_layer(layer_ptr: *mut RuleLayerHandle) {
-    if layer_ptr.is_null() {
+    if layer_ptr.is_null() || !layer_ptr.is_aligned() {
         return;
     }
+    // SAFETY: `layer_ptr` is non-null, aligned to `RuleLayerHandle`, and live per contract.
     let layer = unsafe { &mut *layer_ptr };
     layer.rules.par_iter_mut().for_each(|rule| rule.reset());
 }
@@ -1507,9 +1638,10 @@ pub unsafe extern "C" fn reset_rule_layer(layer_ptr: *mut RuleLayerHandle) {
 /// [`create_rule_layer`].
 #[no_mangle]
 pub unsafe extern "C" fn get_rule_layer_state_size(layer_ptr: *const RuleLayerHandle) -> usize {
-    if layer_ptr.is_null() {
+    if layer_ptr.is_null() || !layer_ptr.is_aligned() {
         return 0;
     }
+    // SAFETY: `layer_ptr` is non-null, aligned to `RuleLayerHandle`, and live per contract.
     let layer = unsafe { &*layer_ptr };
     encode_rule_layer(layer).map_or(0, |buffer| buffer.len())
 }
@@ -1524,13 +1656,16 @@ pub unsafe extern "C" fn get_rule_layer_state_mem(
     layer_ptr: *const RuleLayerHandle,
     out_buffer: *mut u8,
 ) -> bool {
-    if layer_ptr.is_null() || out_buffer.is_null() {
+    if layer_ptr.is_null() || !layer_ptr.is_aligned() || out_buffer.is_null() {
         return false;
     }
+    // SAFETY: `layer_ptr` is non-null, aligned to `RuleLayerHandle`, and live per contract.
     let layer = unsafe { &*layer_ptr };
     let Some(encoded) = encode_rule_layer(layer) else {
         return false;
     };
+    // SAFETY: `out_buffer` is non-null and writable for `encoded.len()` bytes per contract,
+    // and the newly allocated `encoded` buffer cannot overlap `out_buffer`.
     unsafe { std::ptr::copy_nonoverlapping(encoded.as_ptr(), out_buffer, encoded.len()) };
     true
 }
@@ -1546,14 +1681,16 @@ pub unsafe extern "C" fn set_rule_layer_state_mem(
     layer_ptr: *mut RuleLayerHandle,
     in_buffer: *const u8,
 ) -> bool {
-    if layer_ptr.is_null() || in_buffer.is_null() {
+    if layer_ptr.is_null() || !layer_ptr.is_aligned() || in_buffer.is_null() {
         return false;
     }
-    let expected_len = get_rule_layer_state_size(layer_ptr);
+    // SAFETY: `layer_ptr` is non-null, aligned, and live per caller contract.
+    let expected_len = unsafe { get_rule_layer_state_size(layer_ptr) };
     if expected_len == 0 {
         return false;
     }
-    set_rule_layer_state_mem_checked(layer_ptr, in_buffer, expected_len)
+    // SAFETY: Caller contract guarantees `in_buffer` holds `expected_len` readable bytes.
+    unsafe { set_rule_layer_state_mem_checked(layer_ptr, in_buffer, expected_len) }
 }
 
 /// Restore a rule layer from an allocation whose byte length is explicit.
@@ -1570,9 +1707,15 @@ pub unsafe extern "C" fn set_rule_layer_state_mem_checked(
     in_buffer: *const u8,
     in_buffer_len: usize,
 ) -> bool {
-    if layer_ptr.is_null() || in_buffer.is_null() || in_buffer_len == 0 {
+    if layer_ptr.is_null()
+        || !layer_ptr.is_aligned()
+        || in_buffer.is_null()
+        || in_buffer_len == 0
+        || in_buffer_len > MAX_FFI_BYTES
+    {
         return false;
     }
+    // SAFETY: `layer_ptr` is non-null, aligned to `RuleLayerHandle`, and live per contract.
     let layer = unsafe { &mut *layer_ptr };
     let expected: Vec<state_codec::ExpectedRuleLayout> = layer
         .rules
@@ -1583,6 +1726,7 @@ pub unsafe extern "C" fn set_rule_layer_state_mem_checked(
             legacy_v1_len: rule.legacy_v1_state_len(),
         })
         .collect();
+    // SAFETY: `in_buffer` is non-null and valid for `in_buffer_len <= isize::MAX` bytes per contract.
     let input = unsafe { std::slice::from_raw_parts(in_buffer, in_buffer_len) };
     let Some(records) = state_codec::decode(input, &expected) else {
         return false;
@@ -1618,6 +1762,7 @@ mod tests {
         let zero = vec![0.0; 64];
         let mut diagonal = std::collections::HashSet::new();
         for index in 0..64 {
+            // SAFETY: Test passes valid handles/buffers allocated in this test.
             unsafe {
                 let layer = create_rule_layer(64, 1, 0.5, 0.01, 0.012);
                 // These are batch seeds produced by the wrapper's counter
@@ -1648,6 +1793,7 @@ mod tests {
         let count = 512;
         let probabilities = vec![0.5; count];
         let rewards = vec![0.0; count];
+        // SAFETY: Test passes valid handles/buffers allocated in this test.
         unsafe {
             let left = create_rule_layer(count, 1, 0.5, 0.01, 0.012);
             let right = create_rule_layer(count, 1, 0.5, 0.01, 0.012);
@@ -1807,6 +1953,7 @@ mod tests {
                 !ptr.is_null(),
                 "Rule type {rule_type} should create successfully"
             );
+            // SAFETY: Test passes valid handles/buffers allocated in this test.
             unsafe {
                 step_rule(ptr, true, false, 0.0, 1.0);
                 step_rule(ptr, false, true, 1.0, 1.0);
@@ -1831,6 +1978,7 @@ mod tests {
     fn backward_compat_eligent_ffi() {
         let ptr = create_learner(1.0, 0.1, 0.5);
         assert!(!ptr.is_null());
+        // SAFETY: Test passes valid handles/buffers allocated in this test.
         unsafe {
             step_learner(ptr, true, true, 1.0, 1.0);
             destroy_learner(ptr);
@@ -1852,12 +2000,16 @@ mod tests {
     fn ffi_rule_rejects_non_finite_events() {
         let ptr = create_rule(1, 0.5, 0.1, 0.2);
         assert!(!ptr.is_null());
+        // SAFETY: Test passes valid handles/buffers allocated in this test.
         let before = unsafe { get_rule_weight(ptr) };
+        // SAFETY: Test passes valid handles/buffers allocated in this test.
         unsafe {
             step_rule(ptr, true, true, f32::NAN, 1.0);
             step_rule(ptr, true, true, 1.0, 0.0);
         }
+        // SAFETY: Test passes valid handles/buffers allocated in this test.
         assert_eq!(unsafe { get_rule_weight(ptr) }, before);
+        // SAFETY: Test passes valid handles/buffers allocated in this test.
         unsafe { destroy_rule(ptr) };
     }
 
@@ -1865,19 +2017,25 @@ mod tests {
     fn checked_rule_layer_state_is_length_aware() {
         let layer = create_rule_layer(2, 1, 0.5, 0.1, 0.2);
         assert!(!layer.is_null());
+        // SAFETY: Test passes valid handles/buffers allocated in this test.
         let size = unsafe { get_rule_layer_state_size(layer) };
         let mut encoded = vec![0_u8; size];
+        // SAFETY: Test passes valid handles/buffers allocated in this test.
         assert!(unsafe { get_rule_layer_state_mem(layer, encoded.as_mut_ptr()) });
+        // SAFETY: Test passes valid handles/buffers allocated in this test.
         assert!(unsafe {
             set_rule_layer_state_mem_checked(layer, encoded.as_ptr(), encoded.len())
         });
+        // SAFETY: Test passes valid handles/buffers allocated in this test.
         assert!(!unsafe {
             set_rule_layer_state_mem_checked(layer, encoded.as_ptr(), encoded.len() - 1)
         });
         encoded.push(0);
+        // SAFETY: Test passes valid handles/buffers allocated in this test.
         assert!(!unsafe {
             set_rule_layer_state_mem_checked(layer, encoded.as_ptr(), encoded.len())
         });
+        // SAFETY: Test passes valid handles/buffers allocated in this test.
         unsafe { destroy_rule_layer(layer) };
     }
 
@@ -2074,6 +2232,7 @@ mod tests {
     #[test]
     fn eligent_and_bcm_checkpoints_preserve_full_state_trajectory() {
         // 1. BCM checkpoint must retain activity_avg so subsequent theta_m matches uninterrupted run.
+        // SAFETY: Test passes valid handles/buffers allocated in this test.
         unsafe {
             let uninterrupted = create_rule_layer(4, 3, 0.5, 0.05, 5.0);
             let restored = create_rule_layer(4, 3, 0.5, 0.05, 5.0);
@@ -2127,6 +2286,7 @@ mod tests {
         }
 
         // 2. ELIGENT checkpoint must retain sum_weights so subsequent exhaustion matches.
+        // SAFETY: Test passes valid handles/buffers allocated in this test.
         unsafe {
             let uninterrupted = create_rule_layer(2, 0, 0.4, 0.1, 1.0);
             let restored = create_rule_layer(2, 0, 0.4, 0.1, 1.0);
@@ -2187,6 +2347,7 @@ mod tests {
 
         // 1. Legacy v1 ELIGENT (3 floats/record, 52 bytes for 2 synapses) migrates cleanly
         //    with deterministic sum_weights = max(weight, 0.0) and re-encodes as v2 (60 bytes).
+        // SAFETY: Test passes valid handles/buffers allocated in this test.
         unsafe {
             let layer = create_rule_layer(2, 0, 0.5, 0.1, 1.0);
             assert!(!layer.is_null());
@@ -2225,6 +2386,7 @@ mod tests {
 
         // 2. Legacy v1 BCM (2 floats/record, 44 bytes for 2 synapses) migrates cleanly
         //    with deterministic activity_avg = 0.0 (clearing any prior live activity_avg).
+        // SAFETY: Test passes valid handles/buffers allocated in this test.
         unsafe {
             let layer = create_rule_layer(2, 3, 0.5, 0.05, 5.0);
             assert!(!layer.is_null());
@@ -2250,6 +2412,165 @@ mod tests {
             ));
             assert_eq!((&(*layer).rules)[0].get_state(), vec![0.37_f32, 0.52, 0.0]);
             destroy_rule_layer(layer);
+        }
+    }
+
+    #[test]
+    fn ffi_rejects_unaligned_pointers_oversized_counts_and_oom_rule_layer() {
+        // Unbounded allocation request must return null cleanly without aborting across FFI.
+        assert!(create_rule_layer(usize::MAX, 1, 0.5, 0.1, 0.2).is_null());
+        assert!(create_rule_layer(MAX_FFI_F32_ELEMENTS + 1, 1, 0.5, 0.1, 0.2).is_null());
+
+        // Plain `[u8; 64]` arrays have alignment 1, so `+ 1` on them could land on a boundary that the
+        // guards accept, and the `destroy_*`/`free_*` calls below would then free stack bytes. 16-byte
+        // aligned buffers make `+ 1` congruent to 1 modulo 16, which no `f32`, `RuleHandle`,
+        // `EligentRule`, `OnlineO1Synapse`, `WgpuRuleLayer` or `RuleLayerHandle` address can be.
+        #[repr(align(16))]
+        struct AlignedBytes([u8; 64]);
+        let raw = AlignedBytes([0xAAu8; 64]);
+        let mut raw_mut = AlignedBytes([0x55u8; 64]);
+        // SAFETY: Adding 1 byte stays strictly inside the 64-byte buffers.
+        let unaligned_f32_in = unsafe { raw.0.as_ptr().add(1) } as *const f32;
+        // SAFETY: Offset by 1 byte inside 64-byte stack array.
+        let unaligned_f32_out = unsafe { raw_mut.0.as_mut_ptr().add(1) } as *mut f32;
+        // SAFETY: Offset by 1 byte inside 64-byte stack array.
+        let unaligned_rule = unsafe { raw_mut.0.as_mut_ptr().add(1) } as *mut RuleHandle;
+        // SAFETY: Offset by 1 byte inside 64-byte stack array.
+        let unaligned_eligent = unsafe { raw_mut.0.as_mut_ptr().add(1) } as *mut EligentRule;
+        // SAFETY: Offset by 1 byte inside 64-byte stack array.
+        let unaligned_o1 = unsafe { raw_mut.0.as_mut_ptr().add(1) } as *mut OnlineO1Synapse;
+        // SAFETY: Offset by 1 byte inside 64-byte stack array.
+        let unaligned_wgpu = unsafe { raw_mut.0.as_mut_ptr().add(1) } as *mut WgpuRuleLayer;
+        // SAFETY: Offset by 1 byte inside 64-byte stack array.
+        let unaligned_layer = unsafe { raw_mut.0.as_mut_ptr().add(1) } as *mut RuleLayerHandle;
+        assert!(!unaligned_f32_in.is_aligned());
+        assert!(!unaligned_f32_out.is_aligned());
+        assert!(!unaligned_rule.is_aligned());
+        assert!(!unaligned_eligent.is_aligned());
+        assert!(!unaligned_o1.is_aligned());
+        assert!(!unaligned_wgpu.is_aligned());
+        assert!(!unaligned_layer.is_aligned());
+
+        let spikes = [true, false];
+        let probs = [0.5_f32, 0.5];
+        let rewards = [0.1_f32, 0.1];
+        let mut weights_out = [0.25_f32, 0.25];
+        let valid_rule = create_rule(1, 0.5, 0.1, 0.2);
+        let valid_layer = create_rule_layer(2, 1, 0.5, 0.1, 0.2);
+        assert!(!valid_rule.is_null() && !valid_layer.is_null());
+
+        // SAFETY: Every call exercises null/alignment/bounds guards before dereferencing;
+        // valid handles are allocated above and destroyed at the end of the block.
+        unsafe {
+            step_rule(unaligned_rule, true, true, 1.0, 1.0);
+            assert_eq!(get_rule_weight(unaligned_rule), 0.0);
+            reset_rule(unaligned_rule);
+            destroy_rule(unaligned_rule);
+
+            assert_eq!(
+                step_online_o1_synapse(unaligned_o1, true, true, 1).weight,
+                OnlineO1Snapshot::default().weight
+            );
+            assert_eq!(online_o1_per_synapse_state_bits(unaligned_o1), 0);
+            destroy_online_o1_synapse(unaligned_o1);
+
+            step_learner(unaligned_eligent, true, true, 1.0, 1.0);
+            destroy_learner(unaligned_eligent);
+
+            step_rule_batched(
+                valid_rule,
+                spikes.as_ptr(),
+                spikes.as_ptr(),
+                unaligned_f32_in,
+                2,
+                1.0,
+            );
+            step_rule_batched(
+                valid_rule,
+                spikes.as_ptr(),
+                spikes.as_ptr(),
+                rewards.as_ptr(),
+                MAX_FFI_F32_ELEMENTS + 1,
+                1.0,
+            );
+            step_learner_batched(
+                unaligned_eligent,
+                spikes.as_ptr(),
+                spikes.as_ptr(),
+                rewards.as_ptr(),
+                2,
+                1.0,
+            );
+
+            step_wgpu_layer(
+                unaligned_wgpu,
+                probs.as_ptr(),
+                probs.as_ptr(),
+                rewards.as_ptr(),
+                1.0,
+            );
+            get_wgpu_weights(unaligned_wgpu, weights_out.as_mut_ptr());
+            assert!(!set_wgpu_weights(unaligned_wgpu, probs.as_ptr(), 2));
+            set_wgpu_layer_seed(unaligned_wgpu, 7);
+            reset_wgpu_layer(unaligned_wgpu);
+            free_wgpu_layer(unaligned_wgpu);
+
+            step_rule_layer(
+                unaligned_layer,
+                spikes.as_ptr(),
+                spikes.as_ptr(),
+                rewards.as_ptr(),
+                1.0,
+            );
+            step_rule_layer(
+                valid_layer,
+                spikes.as_ptr(),
+                spikes.as_ptr(),
+                unaligned_f32_in,
+                1.0,
+            );
+            step_rule_layer_analog(
+                valid_layer,
+                unaligned_f32_in,
+                probs.as_ptr(),
+                rewards.as_ptr(),
+                1,
+                1.0,
+            );
+            get_rule_layer_weights(unaligned_layer, weights_out.as_mut_ptr());
+            get_rule_layer_weights(valid_layer, unaligned_f32_out);
+            assert_eq!(weights_out, [0.25_f32, 0.25]);
+            assert_eq!(get_rule_layer_state_size(unaligned_layer), 0);
+            assert!(!get_rule_layer_state_mem(
+                unaligned_layer,
+                raw_mut.0.as_mut_ptr()
+            ));
+            assert!(!set_rule_layer_state_mem_checked(
+                valid_layer,
+                raw.0.as_ptr(),
+                MAX_FFI_BYTES + 1,
+            ));
+            assert!(!set_rule_layer_state_mem_checked(
+                unaligned_layer,
+                raw.0.as_ptr(),
+                16,
+            ));
+            destroy_rule_layer(unaligned_layer);
+
+            // Oversized checkpoint file must be refused by load_rule_layer_batched without reading unbounded bytes.
+            let oversized_path = std::env::temp_dir().join(format!(
+                "scn_autolearn_oversized_{}.bin",
+                std::process::id()
+            ));
+            let expected_size = get_rule_layer_state_size(valid_layer);
+            std::fs::write(&oversized_path, vec![0xABu8; expected_size + 64]).unwrap();
+            let c_path = std::ffi::CString::new(oversized_path.to_str().unwrap()).unwrap();
+            assert!(!load_rule_layer_batched(valid_layer, c_path.as_ptr()));
+            let _ = std::fs::remove_file(&oversized_path);
+
+            assert_eq!(raw_mut.0, [0x55u8; 64]);
+            destroy_rule(valid_rule);
+            destroy_rule_layer(valid_layer);
         }
     }
 }
