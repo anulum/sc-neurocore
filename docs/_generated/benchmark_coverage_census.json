@@ -3064,6 +3064,7 @@
     {
       "changed": [
         "Cargo.lock",
+        "engine/Cargo.toml",
         "src/sc_neurocore/compiler/_ir_equivalence_models.py",
         "src/sc_neurocore/compiler/_ir_equivalence_reference.py",
         "src/sc_neurocore/compiler/auto_tune.py",
@@ -3079,6 +3080,7 @@
     {
       "changed": [
         "Cargo.lock",
+        "engine/Cargo.toml",
         "src/sc_neurocore/compiler/_ir_equivalence_models.py",
         "src/sc_neurocore/compiler/_ir_equivalence_reference.py",
         "src/sc_neurocore/compiler/auto_tune.py",
