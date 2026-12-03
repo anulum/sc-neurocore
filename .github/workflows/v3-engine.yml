@@ -15,6 +15,7 @@ on:
   push:
     paths:
       - "engine/**"
+      - "crates/**"
       - "bridge/**"
       - "src/**"
       - "tests/**"
@@ -22,6 +23,7 @@ on:
   pull_request:
     paths:
       - "engine/**"
+      - "crates/**"
       - "bridge/**"
       - "src/**"
       - "tests/**"
@@ -41,6 +43,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # 1.98.1
         with:
@@ -65,6 +69,19 @@ jobs:
 
       - name: Safety crate public API and neuron tests
         run: cargo test --locked --manifest-path src/sc_neurocore/accel/rust/Cargo.toml --jobs 1
+
+      - name: Standalone Rust crates unit tests
+        run: |
+          for manifest in \
+            crates/autonomous_learning/Cargo.toml \
+            crates/core_engine/Cargo.toml \
+            crates/evo_substrate_core/Cargo.toml \
+            crates/neuro_symbolic/Cargo.toml \
+            crates/spike_stats_core/Cargo.toml \
+            crates/stochastic_doctor_core/Cargo.toml \
+            crates/tinysc_riscv/Cargo.toml; do
+            cargo test --locked --manifest-path "$manifest" --jobs 1
+          done
 
       - name: Engine builds without optional Z3 (feature-gate guard)
         run: cargo check --manifest-path engine/Cargo.toml --no-default-features
@@ -93,6 +110,8 @@ jobs:
         os: [ubuntu-24.04, windows-2025-vs2026, macos-26]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # 1.98.1
         with:

@@ -226,6 +226,7 @@ def test_nir_canary_uses_hash_locked_base_and_isolated_nir_upgrade() -> None:
         "codeql.yml",
         "docker.yml",
         "nir-canary.yml",
+        "v3-engine.yml",
     ],
 )
 def test_hardened_workflows_disable_checkout_credential_persistence(workflow_name: str) -> None:
@@ -237,6 +238,29 @@ def test_hardened_workflows_disable_checkout_credential_persistence(workflow_nam
         assert step.get("with", {}).get("persist-credentials") is False, (
             f"{workflow_name} job {job_name!r} checkout omits persist-credentials: false"
         )
+
+
+def test_v3_engine_workflow_triggers_on_and_tests_all_standalone_crates() -> None:
+    """Require v3-engine workflow to trigger on ``crates/**`` and test all standalone crates."""
+    workflow = _load_workflow("v3-engine.yml")
+    events = _workflow_events(workflow)
+
+    assert "crates/**" in set(events["push"].get("paths", []))
+    assert "crates/**" in set(events["pull_request"].get("paths", []))
+
+    rust_lint_steps = cast(list[dict[str, Any]], workflow["jobs"]["rust-lint"]["steps"])
+    run_text = "\n".join(
+        step["run"]
+        for step in rust_lint_steps
+        if isinstance(step, dict) and isinstance(step.get("run"), str)
+    )
+    crate_manifests = sorted(
+        p.relative_to(REPO_ROOT).as_posix() for p in (REPO_ROOT / "crates").glob("*/Cargo.toml")
+    )
+    assert crate_manifests
+    for manifest in crate_manifests:
+        assert manifest in run_text, f"v3-engine.yml rust-lint omits standalone crate {manifest}"
+    assert "cargo test --locked --manifest-path" in run_text
 
 
 def test_bandit_policy_enforces_b307_eval_check() -> None:
