@@ -364,6 +364,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Added
 
+- A four-tick complete-state receipt for the exact-current LIF profile v2,
+  `exact_current_lif_multitick_v2.json`, produced by the commit that
+  introduced the profile; its test replays it on the current solver.
+
 - Stochastic sweeps can qualify a common serial measurement interface and
   trigger window for the fixed-point and stochastic score cores.
 

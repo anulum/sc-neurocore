@@ -35,6 +35,7 @@ _DATA = _ROOT / "src/sc_neurocore/neurons/reference_trace_data"
 _PROFILE_RECEIPT_V1 = _DATA / "exact_current_lif_profile_v1.json"
 _PACKET_RECEIPT_V1 = _DATA / "exact_current_lif_multitick_v1.json"
 _PROFILE_RECEIPT_V2 = _DATA / "exact_current_lif_profile_v2.json"
+_PACKET_RECEIPT_V2 = _DATA / "exact_current_lif_multitick_v2.json"
 
 
 def _source_at(commit: str, path: str) -> bytes:
@@ -757,3 +758,23 @@ def test_a_steady_state_that_overflows_is_refused() -> None:
         solver.next_spike_time(-65.0, 1.0e300)
     with pytest.raises(ValueError, match=r"^v_rest \+ r_m \* current must be finite$"):
         solver.evolve_to_time(-65.0, 1.0, 1.0e300)
+
+
+def test_the_v2_multitick_receipt_replays_on_the_current_solver() -> None:
+    """The v2 receipt, produced by the commit that introduced profile v2, replays exactly.
+
+    Its four ticks are the v1 receipt's, and so are its events: the fix left the normal path
+    bit-identical.
+    """
+    producer = "d4ac5386c8e90e6daa55f143d03f8497541b82a8"
+    profile = ExactCurrentLIFProfile.from_json(_PROFILE_RECEIPT_V2.read_text(encoding="utf-8"))
+    packet = ExactLIFExecutionPacket.from_json(
+        _PACKET_RECEIPT_V2.read_text(encoding="utf-8"),
+        profile=profile,
+        expected_producer_commit=producer,
+    )
+    v1 = json.loads(_PACKET_RECEIPT_V1.read_text(encoding="utf-8"))
+    assert [tick.to_payload() for tick in packet.ticks] == v1["ticks"]
+    assert [event.to_payload() for event in packet.events] == v1["events"]
+    assert packet.final_state.voltage == v1["final_state"]["voltage"]
+    assert packet.final_state.shot_id == "mif-reference-v2"
