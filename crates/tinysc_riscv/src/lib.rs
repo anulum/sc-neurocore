@@ -79,22 +79,59 @@ impl<const N: usize> LegacyNetworkRunner<N> {
     }
 
     pub fn process_layer(&mut self, inputs: &[i32]) -> [bool; N] {
+        let acc = inputs.iter().copied().fold(0i32, i32::saturating_add);
         let mut outputs = [false; N];
-        for (i, output) in outputs.iter_mut().enumerate() {
-            let mut acc = 0;
-            for &val in inputs {
-                acc += val;
-            }
-            *output = self.neurons[i].step(acc);
+        for (neuron, output) in self.neurons.iter_mut().zip(outputs.iter_mut()) {
+            *output = neuron.step(acc);
         }
         outputs
     }
 }
 
-/// C-FFI entry point for firmware.
+/// Q16.16 fixed-point representation of `1.0` used as the unit firing threshold.
+pub const TINYSC_Q16_UNIT_THRESHOLD: i32 = 1 << 16;
+
+/// C-FFI entry point for single-step stateless Q16.16 LIF evaluation.
+///
+/// Evaluates up to the first 32 Q16.16 input currents against a unit-threshold
+/// (`65536` = `1.0` in Q16.16) [`TinyLIF`] neuron and returns a 32-bit spike
+/// bitmask where bit `i` is set iff channel `i` fires. Returns `0` without
+/// dereferencing memory when `input_ptr` is null, unaligned for `i32`,
+/// `n_inputs == 0`, or `n_inputs` exceeds `isize::MAX / size_of::<i32>()`.
+///
+/// # Safety
+///
+/// When `input_ptr` is non-null, aligned for `i32`, and `n_inputs` is in
+/// `1..=(isize::MAX as usize) / core::mem::size_of::<i32>()`, the caller must
+/// guarantee that `input_ptr` points to at least `n_inputs.min(32)` readable,
+/// initialised, contiguous `i32` values for the duration of the call.
 #[no_mangle]
-pub extern "C" fn tinysc_process_step(_input_ptr: *const i32, _n_inputs: usize) -> u32 {
-    0
+pub unsafe extern "C" fn tinysc_process_step(input_ptr: *const i32, n_inputs: usize) -> u32 {
+    if input_ptr.is_null()
+        || n_inputs == 0
+        || !(input_ptr as usize).is_multiple_of(core::mem::align_of::<i32>())
+        || n_inputs > (isize::MAX as usize) / core::mem::size_of::<i32>()
+    {
+        return 0;
+    }
+
+    let count = n_inputs.min(u32::BITS as usize);
+    // SAFETY: `input_ptr` is non-null and aligned for `i32`, `count <= 32`
+    // fits within `isize::MAX` bytes, and the caller upholds the documented
+    // `# Safety` precondition that `count` contiguous `i32` values are readable.
+    let inputs = unsafe { core::slice::from_raw_parts(input_ptr, count) };
+    let mut spike_mask = 0u32;
+    for (idx, &current) in inputs.iter().enumerate() {
+        let mut neuron = TinyLIF {
+            v: 0,
+            threshold: TINYSC_Q16_UNIT_THRESHOLD,
+            leak: TINYSC_Q16_UNIT_THRESHOLD,
+        };
+        if neuron.step(current) {
+            spike_mask |= 1u32 << idx;
+        }
+    }
+    spike_mask
 }
 
 #[cfg(test)]
@@ -192,5 +229,55 @@ mod tests {
         let inputs = [16384i32];
         let out = runner.process_layer(&inputs);
         assert_eq!(out, [false, false]);
+    }
+
+    #[test]
+    fn test_legacy_network_runner_process_layer_saturates_overflow() {
+        let mut pos_runner: LegacyNetworkRunner<2> = LegacyNetworkRunner::new(i32::MAX, 65536);
+        let pos_out = pos_runner.process_layer(&[i32::MAX, 1024]);
+        assert_eq!(pos_out, [true, true]);
+
+        let mut neg_runner: LegacyNetworkRunner<2> = LegacyNetworkRunner::new(65536, 65536);
+        let neg_out = neg_runner.process_layer(&[i32::MIN, -1024]);
+        assert_eq!(neg_out, [false, false]);
+        assert_eq!(neg_runner.neurons[0].v, i32::MIN);
+        assert_eq!(neg_runner.neurons[1].v, i32::MIN);
+    }
+
+    #[test]
+    fn test_tinysc_process_step_guards_invalid_inputs() {
+        let sample = [TINYSC_Q16_UNIT_THRESHOLD; 4];
+        // SAFETY: null pointer, zero length, misaligned pointer, and overflowing
+        // count are all guarded before any slice construction or memory read.
+        unsafe {
+            assert_eq!(tinysc_process_step(core::ptr::null(), 4), 0);
+            assert_eq!(tinysc_process_step(sample.as_ptr(), 0), 0);
+            let unaligned = (sample.as_ptr() as *const u8).add(1) as *const i32;
+            assert_eq!(tinysc_process_step(unaligned, 1), 0);
+            assert_eq!(tinysc_process_step(sample.as_ptr(), usize::MAX), 0);
+        }
+    }
+
+    #[test]
+    fn test_tinysc_process_step_computes_q16_spike_bitmask() {
+        let inputs = [
+            TINYSC_Q16_UNIT_THRESHOLD,
+            0,
+            TINYSC_Q16_UNIT_THRESHOLD + 4096,
+            -TINYSC_Q16_UNIT_THRESHOLD,
+            TINYSC_Q16_UNIT_THRESHOLD - 1,
+            i32::MAX,
+        ];
+        // SAFETY: `inputs` is aligned and valid for `inputs.len()` reads.
+        let mask = unsafe { tinysc_process_step(inputs.as_ptr(), inputs.len()) };
+        assert_eq!(mask, 0b10_0101);
+    }
+
+    #[test]
+    fn test_tinysc_process_step_clamps_to_32_channels() {
+        let all_fire = [TINYSC_Q16_UNIT_THRESHOLD; 40];
+        // SAFETY: `all_fire` is aligned and valid for 40 contiguous `i32` reads.
+        let mask = unsafe { tinysc_process_step(all_fire.as_ptr(), all_fire.len()) };
+        assert_eq!(mask, u32::MAX);
     }
 }
