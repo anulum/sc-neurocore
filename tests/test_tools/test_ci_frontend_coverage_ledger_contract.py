@@ -82,12 +82,22 @@ def test_vitest_writes_the_summary_the_checker_reads() -> None:
     config = (FRONTEND / "vitest.config.ts").read_text(encoding="utf-8")
     for fragment in (
         'provider: "v8"',
-        'include: ["src/**/*.{ts,tsx}"]',
-        '"src/**/*.test.{ts,tsx}"',
+        'import { frontendCoverageScope } from "./scripts/coverage-scope.ts"',
+        "...frontendCoverageScope,",
         'reporter: ["text", "json-summary"]',
         'reportsDirectory: "coverage/ledger"',
     ):
         assert fragment in config, fragment
+    scope = (FRONTEND / "scripts" / "coverage-scope.ts").read_text(encoding="utf-8")
+    for fragment in (
+        'include: ["src/**/*.{ts,tsx}"]',
+        '"src/**/*.test.{ts,tsx}"',
+        '"src/**/*.d.ts"',
+        '"src/candidateTestServer.ts"',
+        '"src/equationIrTestSupport.ts"',
+        '"src/plots/mockPlotContext.ts"',
+    ):
+        assert fragment in scope, fragment
 
 
 def test_the_committed_ledger_is_sorted_and_licensed() -> None:

@@ -14,14 +14,17 @@
  * the ledger does not know is below 100 %, or when the ledger names a file the
  * run no longer measured. `accept` writes the ledger again from a run and
  * refuses, writing nothing, whenever `check` would report a fall or a new file
- * below 100 %; it raises improved values and drops files no longer measured.
+ * below 100 %; it raises improved values and retires files removed from disk.
+ * Both modes require the summary to match the current source inventory.
  * Without a ledger, `accept` writes the first one from the run as it is.
  *
  * Usage: `node scripts/coverage-ledger.ts <check|accept> <summary.json> <ledger.json>`,
  * run in the frontend folder; summary paths are made relative to it.
  */
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, globSync, lstatSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
+
+import { frontendCoverageScope } from "./coverage-scope.ts";
 
 export const LEDGER_SCHEMA = "sc-neurocore.studio-frontend-coverage-ledger.v1";
 
@@ -104,6 +107,24 @@ export function readSummary(summary: unknown, root: string): Coverage {
 }
 
 /**
+ * Reject reports whose file list differs from the current sources.
+ *
+ * @param run - The source files in the V8 summary.
+ * @param root - The frontend directory containing the production sources.
+ */
+function requireCompleteSummary(run: Coverage, root: string): void {
+  const paths = globSync(frontendCoverageScope.include, { cwd: root, exclude: frontendCoverageScope.exclude });
+  const sources = new Set(paths
+    .filter((path) => statSync(resolve(root, path)).isFile())
+    .map((path) => path.split(sep).join("/")));
+  const problems = [
+    ...[...sources].filter((file) => !run.has(file)).map((file) => `${file}: source not measured by this run`),
+    ...[...run.keys()].filter((file) => !sources.has(file)).map((file) => `${file}: measured file outside the current source inventory`),
+  ];
+  if (problems.length > 0) throw new LedgerInputError(problems.sort().join("\n"));
+}
+
+/**
  * Read a ledger file's parsed content.
  *
  * @param ledger - The parsed ledger.
@@ -168,7 +189,7 @@ export function compare(run: Coverage, ledger: Coverage): string[] {
   }
   for (const file of ledger.keys()) {
     if (!run.has(file)) {
-      failures.push(`${file}: in the ledger but not measured by this run; accept the run to drop it`);
+      failures.push(`${file}: in the ledger but not measured by this run`);
     }
   }
   return failures.sort();
@@ -220,6 +241,7 @@ export function main(argv: readonly string[], root: string, log: (line: string) 
   }
   try {
     const run = readSummary(readJson(summaryPath, "summary"), root);
+    requireCompleteSummary(run, root);
     if (!existsSync(ledgerPath)) {
       if (mode === "check") {
         log(`no ledger at ${ledgerPath}; write the first one with accept`);
@@ -229,8 +251,11 @@ export function main(argv: readonly string[], root: string, log: (line: string) 
       log(`first ledger written: ${run.size} files, as measured`);
       return 0;
     }
-    const failures = compare(run, readLedger(readJson(ledgerPath, "ledger")));
-    const falls = failures.filter((failure) => !failure.endsWith("accept the run to drop it"));
+    const ledger = readLedger(readJson(ledgerPath, "ledger"));
+    const retained = mode === "accept"
+      ? new Map([...ledger].filter(([file]) => lstatSync(resolve(root, file), { throwIfNoEntry: false }) !== undefined))
+      : ledger;
+    const failures = compare(run, retained);
     if (mode === "check") {
       for (const failure of failures) log(failure);
       log(
@@ -240,8 +265,8 @@ export function main(argv: readonly string[], root: string, log: (line: string) 
       );
       return failures.length === 0 ? 0 : 1;
     }
-    if (falls.length > 0) {
-      for (const failure of falls) log(failure);
+    if (failures.length > 0) {
+      for (const failure of failures) log(failure);
       log("accept refused: the ledger only rises; nothing was written");
       return 1;
     }

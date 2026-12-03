@@ -221,6 +221,10 @@ npm run test:coverage-ledger      # the checker's own tests, the suite with v8 c
 node scripts/coverage-ledger.ts accept coverage/ledger/coverage-summary.json coverage-ledger.json
 ```
 
+Both commands compare the measured paths with the current source tree before
+using the percentages. A report with missing or obsolete paths names them and
+leaves the ledger untouched, including when creating the first ledger.
+
 The check fails and names the file and the measure that fell, a new file below
 100%, or a ledger entry the run no longer measured. After a file improves, or
 after a file is removed or renamed, `accept` writes the ledger again from the

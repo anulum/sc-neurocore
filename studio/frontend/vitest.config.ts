@@ -8,6 +8,8 @@
 
 import { configDefaults, defineConfig } from "vitest/config";
 
+import { frontendCoverageScope } from "./scripts/coverage-scope.ts";
+
 export default defineConfig({
   test: {
     // These HTTP cases use a real Python server and run in the native candidate
@@ -25,14 +27,7 @@ export default defineConfig({
     // turns it on. Test files and the three test-support modules are not source.
     coverage: {
       provider: "v8",
-      include: ["src/**/*.{ts,tsx}"],
-      exclude: [
-        "src/**/*.test.{ts,tsx}",
-        "src/**/*.d.ts",
-        "src/candidateTestServer.ts",
-        "src/equationIrTestSupport.ts",
-        "src/plots/mockPlotContext.ts",
-      ],
+      ...frontendCoverageScope,
       reporter: ["text", "json-summary"],
       reportsDirectory: "coverage/ledger",
     },

@@ -9,7 +9,7 @@
 /** Exercise the coverage ledger on fixture summaries and through its command, with native Node coverage. */
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, test } from "node:test";
@@ -43,6 +43,9 @@ afterEach(cleanup);
 function folder(): string {
   const path = mkdtempSync(join(tmpdir(), "studio-coverage-ledger-"));
   temporary.push(path);
+  mkdirSync(join(path, "src"));
+  writeFileSync(join(path, "src/a.ts"), "export const a = 1;");
+  writeFileSync(join(path, "src/b.tsx"), "export const b = 2;");
   return path;
 }
 
@@ -194,13 +197,71 @@ await test("a file the run no longer measures fails the check and is dropped by 
   const ledger = render(readSummary(summary(root, base()), root));
   const shrunk = base();
   delete shrunk["src/b.tsx"];
+  rmSync(join(root, "src/b.tsx"));
   const { summaryPath, ledgerPath } = inputs(root, summary(root, shrunk), ledger);
   const checked = run(["check", summaryPath, ledgerPath], root);
   assert.equal(checked.status, 1);
-  assert.equal(first(checked.lines), "src/b.tsx: in the ledger but not measured by this run; accept the run to drop it");
+  assert.equal(first(checked.lines), "src/b.tsx: in the ledger but not measured by this run");
   const accepted = run(["accept", summaryPath, ledgerPath], root);
   assert.equal(accepted.status, 0);
   assert.deepEqual([...readLedger(JSON.parse(readFileSync(ledgerPath, "utf-8"))).keys()], ["src/a.ts"]);
+});
+
+await test("a partial measurement cannot remove a live source or initialise the ledger", () => {
+  const root = folder();
+  const ledger = render(readSummary(summary(root, base()), root));
+  const partial = base();
+  delete partial["src/b.tsx"];
+  const { summaryPath, ledgerPath } = inputs(root, summary(root, partial), ledger);
+  for (const mode of ["check", "accept"]) {
+    const result = run([mode, summaryPath, ledgerPath], root);
+    assert.notEqual(result.status, 0);
+    assert.match(first(result.lines), /src\/b\.tsx/);
+    assert.equal(readFileSync(ledgerPath, "utf-8"), ledger);
+  }
+  rmSync(ledgerPath);
+  assert.notEqual(run(["accept", summaryPath, ledgerPath], root).status, 0);
+  assert.equal(existsSync(ledgerPath), false);
+});
+
+await test("a new unmeasured source is reported even when absent from both inputs", () => {
+  const root = folder();
+  const ledger = render(readSummary(summary(root, base()), root));
+  const { summaryPath, ledgerPath } = inputs(root, summary(root, base()), ledger);
+  mkdirSync(join(root, "src/components"));
+  writeFileSync(join(root, "src/components/new.tsx"), "export const added = true;");
+  for (const mode of ["check", "accept"]) {
+    const result = run([mode, summaryPath, ledgerPath], root);
+    assert.notEqual(result.status, 0);
+    assert.match(first(result.lines), /src\/components\/new\.tsx/);
+    assert.equal(readFileSync(ledgerPath, "utf-8"), ledger);
+  }
+});
+
+await test("a stale measurement for a deleted source is rejected", () => {
+  const root = folder();
+  const ledger = render(readSummary(summary(root, base()), root));
+  const { summaryPath, ledgerPath } = inputs(root, summary(root, base()), ledger);
+  rmSync(join(root, "src/b.tsx"));
+  for (const mode of ["check", "accept"]) {
+    const result = run([mode, summaryPath, ledgerPath], root);
+    assert.notEqual(result.status, 0);
+    assert.match(first(result.lines), /src\/b\.tsx/);
+    assert.equal(readFileSync(ledgerPath, "utf-8"), ledger);
+  }
+});
+
+await test("accept preserves a still-present ledger entry even if the scope excludes it", () => {
+  const root = folder();
+  const path = "src/candidateTestServer.ts";
+  const previous = { ...base(), [path]: [[1, 1], [0, 0]] as [[number, number], [number, number]] };
+  writeFileSync(join(root, path), "export const server = true;");
+  const ledger = render(readSummary(summary(root, previous), root));
+  const { summaryPath, ledgerPath } = inputs(root, summary(root, base()), ledger);
+  const result = run(["accept", summaryPath, ledgerPath], root);
+  assert.notEqual(result.status, 0);
+  assert.match(first(result.lines), /candidateTestServer/);
+  assert.equal(readFileSync(ledgerPath, "utf-8"), ledger);
 });
 
 await test("accept refuses a fall and writes nothing", () => {
@@ -221,6 +282,7 @@ await test("accept refuses a fall and writes nothing", () => {
 await test("accept refuses a new file below 100 %", () => {
   const root = folder();
   const ledger = render(readSummary(summary(root, base()), root));
+  writeFileSync(join(root, "src/c.ts"), "export const c = 3;");
   const grown = { ...base(), "src/c.ts": [[1, 2], [0, 0]] as [[number, number], [number, number]] };
   const { summaryPath, ledgerPath } = inputs(root, summary(root, grown), ledger);
   assert.equal(run(["accept", summaryPath, ledgerPath], root).status, 1);
@@ -232,6 +294,7 @@ await test("accept raises an improved file and writes sorted, stable JSON", () =
   const ledger = render(readSummary(summary(root, base()), root));
   const better = base();
   better["src/a.ts"] = [[10, 10], [4, 4]];
+  writeFileSync(join(root, "src/z.ts"), "export const z = 4;");
   const grown = { "src/z.ts": [[1, 1], [0, 0]] as [[number, number], [number, number]], ...better };
   const { summaryPath, ledgerPath } = inputs(root, summary(root, grown), ledger);
   assert.equal(run(["accept", summaryPath, ledgerPath], root).status, 0);
