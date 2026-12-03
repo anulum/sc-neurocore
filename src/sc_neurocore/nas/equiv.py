@@ -29,7 +29,11 @@ HDL_DIR = Path(__file__).resolve().parent.parent.parent.parent / "hdl"
 EQUIV_DIR = HDL_DIR / "equiv"
 ENGINE = "smtbmc z3"
 EQUIV_STATUSES = ("PROVED", "REFUTED", "NOT_RUN", "TOOL_MISSING", "TIMEOUT", "ERROR")
-_VERDICT_STATUS = {"PASS": "PROVED", "FAIL": "REFUTED", "TIMEOUT": "TIMEOUT"}
+# SymbiYosys's own verdict words, as its status line prints them.
+_SBY_HOLDS = "PASS"
+_SBY_REFUTED = "FAIL"
+_SBY_TIMEOUT = "TIMEOUT"
+_VERDICT_STATUS = {_SBY_HOLDS: "PROVED", _SBY_REFUTED: "REFUTED", _SBY_TIMEOUT: "TIMEOUT"}
 _IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 # SymbiYosys enforces ``timeout_s`` itself and stops its solvers; the process limit
 # only catches a run that outlives its own timeout.
