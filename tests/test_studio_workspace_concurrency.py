@@ -359,6 +359,7 @@ class TestTheLockItself:
             holder.wait(timeout=30)
 
         assert refused.value.name == "demo"
+        assert refused.value.to_public_detail()["timeout_seconds"] == 0.3
 
     def test_a_lock_file_that_is_not_a_database_refuses_the_write(self, tmp_path: Path) -> None:
         """Refuse an invalid lock database and recover after its replacement."""

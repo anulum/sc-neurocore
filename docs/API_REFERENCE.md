@@ -64911,7 +64911,7 @@ Attributes
 name : str
     The workspace that was busy.
 timeout : float
-    The wait that elapsed, in seconds.
+    The configured wait for the complete lock acquisition, in seconds.
 
 - **__init__**(\*, name, timeout)
 - **to_public_detail**()

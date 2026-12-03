@@ -67,7 +67,7 @@ class WorkspaceLockTimeout(TimeoutError):
     name : str
         The workspace that was busy.
     timeout : float
-        The wait that elapsed, in seconds.
+        The configured wait for the complete lock acquisition, in seconds.
     """
 
     def __init__(self, *, name: str, timeout: float) -> None:
@@ -163,10 +163,11 @@ def _release_holding(key: str, holding: _Holding) -> None:
             _REGISTRY.pop(key, None)
 
 
-def _connect(path: Path, name: str, timeout: float) -> sqlite3.Connection:
-    """Open the lock database and take its write lock, or refuse in time."""
+def _connect(path: Path, name: str, *, timeout: float, started: float) -> sqlite3.Connection:
+    """Give SQLite the remaining wait and report the configured timeout on refusal."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    connection = sqlite3.connect(path, timeout=max(timeout, 0.0), isolation_level=None)
+    remaining = timeout - (time.monotonic() - started)
+    connection = sqlite3.connect(path, timeout=max(remaining, 0.0), isolation_level=None)
     try:
         connection.execute("BEGIN IMMEDIATE")
     except sqlite3.OperationalError as exc:
@@ -215,8 +216,7 @@ def workspace_lock(
         opened: sqlite3.Connection | None = None
         try:
             if holding.depth == 0:
-                remaining = timeout - (time.monotonic() - started)
-                opened = _connect(path, name, remaining)
+                opened = _connect(path, name, timeout=timeout, started=started)
             holding.depth += 1
         except BaseException:
             holding.guard.release()
