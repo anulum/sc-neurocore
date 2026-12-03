@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5690
+    "test_files": 5691
   },
   "documentation": {
     "public_pages": [
@@ -8752,6 +8752,7 @@
       "tests/test_tools/test_validate_mnist_sc_checkpoint.py",
       "tests/test_tools/test_verify_formal_network_evidence.py",
       "tests/test_tools/test_vivado_ci_contract.py",
+      "tests/test_tools/test_workflow_checkout_credentials.py",
       "tests/test_tools/test_yosys_synth.py",
       "tests/test_tools_documentation_debt.py",
       "tests/test_tools_generate_evidence_seal_vectors.py",

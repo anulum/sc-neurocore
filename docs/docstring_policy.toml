@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5419
+expected_file_count = 5420
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -21703,3 +21703,7 @@ rationale = "Document the SC-NIR export, delay, signal-kind and online-learning 
 [[file]]
 path = "tests/test_identity_decoder_contracts.py"
 rationale = "Document the identity-substrate state-decoder contract tests."
+
+[[file]]
+path = "tests/test_tools/test_workflow_checkout_credentials.py"
+rationale = "Read-only workflows must not persist the checkout credentials in any checkout step."
