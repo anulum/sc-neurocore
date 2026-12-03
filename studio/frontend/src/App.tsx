@@ -707,7 +707,7 @@ export default function App() {
               <h2 className="panel-header">Experiments ({s.presets.length})</h2>
               <div style={{ maxHeight: 100, overflowY: "auto" }}>
                 {s.presets.map((p) => (
-                  <button type="button" key={p.id} onClick={() => { void s.loadPreset(p.id); }} style={{
+                  <button type="button" className="pointer-target-row" key={p.id} onClick={() => { void s.loadPreset(p.id); }} style={{
                     ...projectListControl, display: "block", width: "100%",
                     padding: "2px 6px", borderRadius: 3,
                   }} title={p.description} aria-label={`Load experiment ${p.title}`}>

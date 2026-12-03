@@ -81,7 +81,7 @@ export default function MultiModelPicker() {
         {choices.map((name) => {
           const checked = selected.includes(name);
           return (
-            <label key={name} style={{
+            <label className="pointer-target-row" key={name} style={{
               display: "flex", alignItems: "center", gap: 6,
               fontSize: "var(--fs-body)", fontFamily: "var(--font-mono)",
               padding: "1px 4px", cursor: !checked && full ? "not-allowed" : "pointer",

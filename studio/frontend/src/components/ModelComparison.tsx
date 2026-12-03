@@ -61,7 +61,7 @@ export default function ModelComparison() {
         {models.map((m) => {
           const checked = picked.includes(m.name);
           return (
-            <label key={m.name} style={{
+            <label className="pointer-target-row" key={m.name} style={{
               display: "flex", alignItems: "center", gap: 6, fontSize: "var(--fs-body)",
               fontFamily: "var(--font-mono)", padding: "0 4px",
               cursor: !checked && full ? "not-allowed" : "pointer",

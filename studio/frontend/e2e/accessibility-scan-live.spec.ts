@@ -6,7 +6,7 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Live accessibility checks for the Studio workbench views and dialogues
 
-import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { compareAccessibilityFindings, parseAccessibilityBaseline } from "./accessibilityBaseline";
 import { scanAccessibility, type AccessibilityScan } from "./accessibilityScan";
@@ -190,6 +190,88 @@ test("the named ODE template selector runs the selected template", async ({ page
   const result = await response.json() as SimulateResponse;
   expect(result.n_steps).toBe(2000);
   expect(result.spike_count).toBeGreaterThan(0);
+});
+
+/**
+ * Find the rectangle that a pointer can use after scrolling it into view.
+ *
+ * @param target - The element that receives or forwards pointer activation.
+ * @returns Its tested viewport rectangle.
+ */
+async function minimumPointerBox(target: Locator) {
+  await target.scrollIntoViewIfNeeded();
+  const box = await target.boundingBox();
+  if (box === null) throw new Error("Pointer target has no browser geometry");
+  expect(box.width).toBeGreaterThanOrEqual(24);
+  expect(box.height).toBeGreaterThanOrEqual(24);
+  return box;
+}
+
+test("tour dots have room for a pointer at a narrow viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 540 });
+  await page.goto("./");
+
+  const tour = page.getByRole("dialog");
+  await expect(tour).toHaveAccessibleName("Welcome to SC-NeuroCore Studio");
+  const dots = tour.getByRole("button", { name: /^Go to step / });
+  await expect(dots).toHaveCount(8);
+  for (const dot of await dots.all()) {
+    const box = await minimumPointerBox(dot);
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(320);
+  }
+  await dots.nth(1).click({ position: { x: 3, y: 20 } });
+  await expect(tour).toHaveAccessibleName("Model Browser");
+  await expect(dots.nth(1)).toHaveAttribute("aria-current", "step");
+  await expect(dots.first()).not.toHaveAttribute("aria-current", "step");
+
+  const spaced = await scanAccessibility(page, "narrow-tour");
+  expect(spaced.findings.map(([, rule]) => rule)).not.toContain("target-size");
+  await page.addStyleTag({ content: ".tour-step { inline-size: 8px; block-size: 8px; }" });
+  const crowded = await scanAccessibility(page, "narrow-tour");
+  expect(crowded.findings.map(([, rule]) => rule)).toContain("target-size");
+});
+
+test("workbench preset, model and delay controls respond through their pointer targets", async ({ page }) => {
+  await page.addInitScript(() => { localStorage.setItem("sc-studio-onboarding-dismissed", "true"); });
+  await page.goto("./");
+  await expect(page.getByRole("img", { name: /^Trace of / })).toBeVisible();
+
+  for (const name of ["Models to overlay", "Models to compare side by side"]) {
+    const group = page.getByRole("group", { name, exact: true });
+    const checkbox = group.getByRole("checkbox").first();
+    const row = group.locator("label").first();
+    await expect(checkbox).not.toBeChecked();
+    await minimumPointerBox(row);
+    await row.click({ position: { x: 6, y: 21 } });
+    await expect(checkbox).toBeChecked();
+    await row.click({ position: { x: 6, y: 21 } });
+    await expect(checkbox).not.toBeChecked();
+  }
+
+  await page.getByRole("tab", { name: /delays/i }).click();
+  await expect(page.getByText(/^output = /)).toBeVisible();
+  const centre = page.getByRole("slider", { name: /^centre \(delay\)/ });
+  const box = await minimumPointerBox(centre);
+  await minimumPointerBox(page.getByRole("slider", { name: /^sigma \(half-width\)/ }));
+  await minimumPointerBox(page.getByRole("slider", { name: /^delay taps/ }));
+  const changed = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api/dcls/evaluate"
+      && response.request().method() === "POST");
+  await centre.click({ position: { x: box.width * 0.65, y: 20 } });
+  const evaluation = await changed;
+  expect(evaluation.ok(), await evaluation.text()).toBe(true);
+  const kernel: unknown = evaluation.request().postDataJSON();
+  expect(kernel).toMatchObject({ centre_q88: expect.any(Number) });
+  expect(kernel).not.toMatchObject({ centre_q88: 768 });
+
+  const preset = page.getByRole("button", { name: "Load experiment Threshold Behavior", exact: true });
+  await minimumPointerBox(preset);
+  const loaded = page.waitForResponse((response) =>
+    new URL(response.url()).pathname.startsWith("/api/presets/") && response.ok());
+  await preset.click({ position: { x: 10, y: 21 } });
+  const selection: unknown = await (await loaded).json();
+  expect(selection).toMatchObject({ title: "Threshold Behavior" });
 });
 
 test("the scanner catches an unnamed control", async ({ page }) => {

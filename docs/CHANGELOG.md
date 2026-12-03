@@ -1373,6 +1373,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- Studio experiment rows, model selection rows, tour steps and delay sliders
+  give pointer users larger activation areas or more separation between controls.
+
 - The Studio's model and project choices use their visible labels for voice
   control. Screen readers still receive model details as a description.
 

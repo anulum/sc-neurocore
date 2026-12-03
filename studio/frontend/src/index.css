@@ -35,6 +35,7 @@
   --font-mono: "JetBrains Mono", "Fira Code", "Cascadia Code", monospace;
   --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
   --radius: 6px;
+  --minimum-pointer-target: 24px;
   /* Type scale. Nothing on the Studio is set below --fs-meta: at 8-10px the
      dense metadata the workbench is built from could not be read at a normal
      viewing distance (measured 2026-09-29: most text nodes were 8-10px). */
@@ -679,6 +680,39 @@ body {
 .btn-simulate.btn--ghost:hover:not(:disabled) { background: var(--bg-tertiary); border-color: var(--accent); opacity: 1; }
 .btn-simulate.btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
+/* The scrollable list rows keep the native checkbox as their indicator. */
+.pointer-target-row { min-block-size: var(--minimum-pointer-target); }
+
+.tour-progress {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.tour-step {
+  display: grid;
+  place-items: center;
+  inline-size: var(--minimum-pointer-target);
+  block-size: var(--minimum-pointer-target);
+  flex: none;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.tour-step::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--bg-tertiary);
+}
+
+.tour-step[aria-current="step"]::before { background: var(--accent); }
+
 /* View switcher: grouped tabs, the selected one underlined in the accent. */
 /* Full-bleed divider: the negative margin follows the header's own padding,
    so the switcher never overhangs the page when that padding shrinks. */
@@ -1239,6 +1273,12 @@ input[type="range"] {
   outline: none;
 }
 
+/* Keep the delay track at its original weight inside the taller input. */
+input[type="range"].dcls-range {
+  block-size: var(--minimum-pointer-target);
+  background: linear-gradient(var(--bg-tertiary), var(--bg-tertiary)) center / 100% 4px no-repeat;
+}
+
 input[type="range"]::-webkit-slider-thumb {
   -webkit-appearance: none;
   width: 14px;
@@ -1464,6 +1504,10 @@ input[type="range"]::-moz-range-thumb {
  * outline outright with the same specificity, and only a later rule wins.
  */
 @media (forced-colors: active) {
+  .tour-step::before { background: ButtonText; }
+  .tour-step[aria-current="step"]::before { background: Highlight; }
+  input[type="range"].dcls-range { appearance: auto; }
+
   input:focus-visible,
   textarea:focus-visible,
   select:focus-visible,

@@ -262,8 +262,8 @@ function Slider({ label, value, min, max, step, onChange }: {
   return (
     <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "var(--fs-body)" }}>
       <span style={{ width: 110, color: "var(--text-secondary)" }}>{label}</span>
-      <input type="range" min={min} max={max} step={step} value={value}
-        onChange={(e) => { onChange(parseFloat(e.target.value)); }} style={{ flex: 1 }} />
+      <input className="dcls-range" type="range" min={min} max={max} step={step} value={value}
+        onChange={(e) => { onChange(parseFloat(e.target.value)); }} />
       <span style={{ width: 38, textAlign: "right", fontFamily: "var(--font-mono)" }}>
         {value.toFixed(2)}
       </span>
