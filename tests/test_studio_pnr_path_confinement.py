@@ -16,6 +16,8 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
+import sys
 import threading
 from pathlib import Path
 
@@ -383,3 +385,29 @@ def test_pnr_validators_and_edge_cases_cover_all_confinement_branches(tmp_path: 
     )
     assert "success" in out_res
     assert str(out_dir) not in json.dumps(out_res)
+
+
+def test_synthesis_process_import_avoids_catalogue_and_nir_cold_start_overhead() -> None:
+    """Verify isolated synthesis/PnR worker import avoids eager catalogue or NIR imports."""
+    src_dir = Path(__file__).resolve().parents[1] / "src"
+    probe = (
+        "import sys; "
+        "import sc_neurocore.studio.platform.synthesis_process; "
+        "heavy = [m for m in ('sc_neurocore.studio.platform.evidence_bundle', "
+        "'sc_neurocore.studio.model_catalogue', 'nir', 'h5py') if m in sys.modules]; "
+        "assert not heavy, f'unexpected eager imports: {heavy}'"
+    )
+    env = {
+        **os.environ,
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "PYTHONPATH": str(src_dir),
+    }
+    result = subprocess.run(
+        [sys.executable, "-c", probe],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr

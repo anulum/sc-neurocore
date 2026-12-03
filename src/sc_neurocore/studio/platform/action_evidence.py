@@ -15,11 +15,10 @@ import json
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
 from sc_neurocore.studio.evidence_receipt import attach_evidence_receipt
 from sc_neurocore.studio.evidence_scope import action_scope
-from sc_neurocore.studio.platform.evidence_bundle import JsonValue
 from sc_neurocore.studio.evidence_classification import (
     STUDIO_EVIDENCE_CLASSIFICATIONS,
     STUDIO_EVIDENCE_TERMINAL_STATUSES,
@@ -29,6 +28,9 @@ from sc_neurocore.studio.evidence_classification import (
     validate_studio_evidence_status,
 )
 from sc_neurocore.studio.platform.jobs import StudioJobArtifact, StudioJobContext
+
+if TYPE_CHECKING:
+    from sc_neurocore.studio.platform.evidence_bundle import JsonValue
 
 STUDIO_ACTION_EVIDENCE_SCHEMA_VERSION = "studio.action-evidence.v1"
 UTC = timezone.utc
@@ -48,7 +50,6 @@ class StudioActionEvidence:
 
     def to_public_dict(self) -> dict[str, JsonValue]:
         """Return the path-free evidence payload."""
-
         return dict(self.payload)
 
 
@@ -103,7 +104,6 @@ def write_studio_action_evidence_manifest(
     ValueError
         If any controlled field is invalid or ``result`` is not portable JSON.
     """
-
     _validate_manifest_fields(
         action_kind=action_kind,
         evidence_classification=evidence_classification,
@@ -132,7 +132,7 @@ def write_studio_action_evidence_manifest(
     if error_message is not None:
         payload["error_message"] = error_message
     sealed = cast(
-        dict[str, JsonValue],
+        "dict[str, JsonValue]",
         attach_evidence_receipt(
             payload,
             lane=evidence_classification,

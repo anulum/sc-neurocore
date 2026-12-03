@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5416
+expected_file_count = 5417
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -21691,3 +21691,7 @@ rationale = "Studio capability registry contracts: registration, health, the def
 [[file]]
 path = "tests/test_studio_trace_import.py"
 rationale = "Trace import through the production Studio HTTP route keeps exact times and voltages."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/action_evidence.py"
+rationale = "Describe the normalised evidence manifests written for Studio worker-backed actions."
