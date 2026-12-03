@@ -80,7 +80,7 @@ describe("a library failure that is not an Error", () => {
     const { store } = workspaceStore();
     vi.mocked(fetchModels).mockRejectedValue("connection reset");
     await store.getState().loadModels();
-    expect(store.getState().modelsError).toBe("Model library initialization failed");
+    expect(store.getState().modelsError).toBe("Model library initialisation failed");
   });
 
   it("names the preset library's failure in words of its own", async () => {

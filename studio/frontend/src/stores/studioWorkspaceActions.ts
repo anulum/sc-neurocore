@@ -199,7 +199,7 @@ export function createStudioWorkspaceActions(
     } catch (error: unknown) {
       if (selectionVersion === null
         ? version === modelsLoadVersion : selectionVersion === modelSelectionVersion) {
-        set({ modelsError: error instanceof Error ? error.message : "Model library initialization failed" });
+        set({ modelsError: error instanceof Error ? error.message : "Model library initialisation failed" });
       }
     }
   },
