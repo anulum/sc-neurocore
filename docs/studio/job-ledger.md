@@ -106,12 +106,21 @@ waiting; `None` waits for a terminal outcome. Non-finite timeouts are rejected.
 Durability is a property of a **configured** job root
 (`SC_NEUROCORE_STUDIO_JOB_ROOT`). Without one, Studio creates a private
 directory for the process and its records go with it: an unconfigured root is
-scratch, removed when the process that made it exits normally (a process
-killed outright, as by SIGKILL, leaves it), and
+scratch. At normal exit its creator stops accepting jobs, signals its local
+workers to stop and waits up to 20 seconds for admissions and worker threads
+to finish. Studio removes the directory after that work settles. If a worker
+is still running or was recorded as unreaped, Studio retains the directory
+and logs its path. A
+process killed outright also leaves its scratch directory. For a scratch root,
 `GET /api/studio/jobs/status` reports `configured: false`. One
 fixed shared path would otherwise hand every Studio on the host the same
 ledger — a second process reporting a first one's jobs as its own, and on a
 multi-user machine a directory owned by whichever user created it first.
+
+When storage is temporarily unavailable, a reader renewing its SQLite
+connection reports the storage error. After access returns, the same worker
+can retry against the existing ledger. An active transaction keeps its
+connection until commit or rollback.
 
 ## What a job carries
 

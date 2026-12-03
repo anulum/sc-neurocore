@@ -17,6 +17,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Protocol
 
+from sc_neurocore.studio.platform.jobs_activity import JobActivity
 from sc_neurocore.studio.platform.jobs_shared_admission import SharedJobAdmission
 from sc_neurocore.studio.platform.jobs_ledger import StudioJobLedger
 from sc_neurocore.studio.platform.jobs_ledger_recovery import StudioJobReconciliation
@@ -32,6 +33,7 @@ from sc_neurocore.studio.platform.jobs_worker_limits import StudioWorkerLimits
 class _StudioJobManagerState(Protocol):
     """Private structural interface implemented by ``StudioJobManager``."""
 
+    _activity: JobActivity
     _root: Path
     _allowed_kinds: frozenset[str]
     _default_timeout_seconds: float

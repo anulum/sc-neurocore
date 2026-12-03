@@ -16,6 +16,7 @@ from collections.abc import Callable, Mapping
 from datetime import datetime
 from pathlib import Path
 
+from sc_neurocore.studio.platform.jobs_activity import JobActivity
 from sc_neurocore.studio.platform.jobs_admission import (
     DEFAULT_MAX_CONCURRENT_JOBS,
     DEFAULT_MAX_QUEUED_JOBS,
@@ -62,7 +63,7 @@ class StudioJobManager(StudioJobCustody, StudioJobSupervision):
     def __init__(
         self,
         *,
-        root: Path,
+        root: Path | None,
         allowed_kinds: frozenset[str],
         default_timeout_seconds: float,
         max_artifact_bytes: int = DEFAULT_STUDIO_JOB_MAX_ARTIFACT_BYTES,
@@ -78,8 +79,10 @@ class StudioJobManager(StudioJobCustody, StudioJobSupervision):
     ) -> None:
         """Configure bounded execution over the durable job ledger.
 
-        The ledger lives in ``root`` beside the sandboxes it describes, so a
-        restart and a second process see the same jobs; unless ``reconcile`` is
+        When ``root`` is None, the process owns a temporary job directory and
+        stops its local work before removing it at normal exit.
+        A configured directory retains its ledger and job sandboxes across
+        restarts and makes them visible to a second process. Unless ``reconcile`` is
         disabled, construction resolves the jobs an earlier supervisor left
         alive. ``max_concurrent_jobs`` and ``max_queued_jobs`` bound what runs.
         Execution timeouts are finite positive seconds; invalid defaults raise
@@ -95,12 +98,18 @@ class StudioJobManager(StudioJobCustody, StudioJobSupervision):
             raise ValueError("Studio job timeout must be finite and positive.")
         if max_artifact_bytes <= 0:
             raise ValueError("Studio job artifact size limit must be positive.")
-        self._root = root.resolve()
+        self._activity = JobActivity()
+        self._unreaped_workers: set[str] = set()
+        self._root = (
+            root.resolve()
+            if root is not None
+            else self._activity.scratch_root(self._unreaped_workers)
+        )
         self._allowed_kinds = frozenset(sorted(allowed_kinds))
         self._default_timeout_seconds = default_timeout_seconds
         self._max_artifact_bytes = max_artifact_bytes
         self._worker_limits = worker_limits or StudioWorkerLimits.for_host()
-        self._configured = configured
+        self._configured = configured and root is not None
         self._clock = clock or self._utc_now
         self._lock = threading.Lock()
         self._default_workspace = workspace
@@ -116,9 +125,6 @@ class StudioJobManager(StudioJobCustody, StudioJobSupervision):
         self._done_events: dict[str, threading.Event] = {}
         self._cancel_events: dict[str, threading.Event] = {}
         self._reconciliation: tuple[StudioJobReconciliation, ...] = ()
-        # Jobs whose worker was still running after its terminal record. A
-        # thread cannot be killed, so this is reported rather than fixed.
-        self._unreaped_workers: set[str] = set()
         if reconcile:
             self.reconcile()
 
@@ -165,18 +171,19 @@ class StudioJobManager(StudioJobCustody, StudioJobSupervision):
         An explicit timeout must be finite positive seconds; invalid values
         raise ``StudioJobRejected`` before admission or worker startup.
         """
-        return _submit_thread_job(
-            self,
-            kind=kind,
-            owner=owner,
-            request_id=request_id,
-            task=task,
-            timeout_seconds=timeout_seconds,
-            workspace=workspace,
-            idempotency_key=idempotency_key,
-            experiment_sha256=experiment_sha256,
-            admission=admission,
-        )
+        with self._activity.submission():
+            return _submit_thread_job(
+                self,
+                kind=kind,
+                owner=owner,
+                request_id=request_id,
+                task=task,
+                timeout_seconds=timeout_seconds,
+                workspace=workspace,
+                idempotency_key=idempotency_key,
+                experiment_sha256=experiment_sha256,
+                admission=admission,
+            )
 
     def submit_process_task(
         self,
@@ -201,22 +208,23 @@ class StudioJobManager(StudioJobCustody, StudioJobSupervision):
         An explicit timeout must be finite positive seconds; invalid values
         raise ``StudioJobRejected`` before admission or worker startup.
         """
-        return _submit_process_job(
-            self,
-            kind=kind,
-            owner=owner,
-            request_id=request_id,
-            task_path=task_path,
-            payload=payload,
-            timeout_seconds=timeout_seconds,
-            seed_inputs=seed_inputs,
-            workspace=workspace,
-            idempotency_key=idempotency_key,
-            experiment_sha256=experiment_sha256,
-            admission=admission,
-            training_config=training_config,
-            recordings=self._recordings,
-        )
+        with self._activity.submission():
+            return _submit_process_job(
+                self,
+                kind=kind,
+                owner=owner,
+                request_id=request_id,
+                task_path=task_path,
+                payload=payload,
+                timeout_seconds=timeout_seconds,
+                seed_inputs=seed_inputs,
+                workspace=workspace,
+                idempotency_key=idempotency_key,
+                experiment_sha256=experiment_sha256,
+                admission=admission,
+                training_config=training_config,
+                recordings=self._recordings,
+            )
 
     def send_control_command(
         self,

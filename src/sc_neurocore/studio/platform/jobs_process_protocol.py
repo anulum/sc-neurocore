@@ -153,7 +153,10 @@ def _run_process_supervised(
             start_new_session=True,
             stdin=subprocess.PIPE,
         )
-        start_worker_registration(manager._ledger, job_id, process, manager._ledger.supervisor)
+        registration = start_worker_registration(
+            manager._ledger, job_id, process, manager._ledger.supervisor
+        )
+        manager._activity.track(registration)
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
         cleanup = ""
         if process is not None:

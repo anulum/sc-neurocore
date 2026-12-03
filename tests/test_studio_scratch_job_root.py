@@ -15,10 +15,18 @@ a private temporary directory and look at that directory after the child has exi
 
 from __future__ import annotations
 
+import json
 import os
+import shutil
 import subprocess
 import sys
+import threading
 from pathlib import Path
+
+import pytest
+
+from sc_neurocore.studio.platform.jobs_activity import JobActivity
+from sc_neurocore.studio.platform.jobs_models import StudioJobRefused
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRATCH_PREFIX = "sc-neurocore-studio-jobs-"
@@ -104,12 +112,132 @@ def test_a_configured_root_is_kept_when_its_process_exits(tmp_path: Path) -> Non
 
 def test_only_the_process_that_made_a_scratch_root_removes_it(tmp_path: Path) -> None:
     """A forked child inherits the exit handler; the guard makes it leave the root alone."""
-    from sc_neurocore.studio.api.runtime import _remove_scratch_job_root
+    activity = JobActivity()
 
     root = tmp_path / f"{SCRATCH_PREFIX}guarded"
     root.mkdir()
     (root / "ledger").write_text("records", encoding="utf-8")
-    _remove_scratch_job_root(root, owner_pid=os.getpid() + 1)
+    activity.remove_scratch(root, os.getpid() + 1, set())
     assert (root / "ledger").is_file()
-    _remove_scratch_job_root(root, owner_pid=os.getpid())
+    activity.remove_scratch(root, os.getpid(), set())
     assert not root.exists()
+
+
+def test_normal_exit_reaps_supervised_work_before_removing_scratch(tmp_path: Path) -> None:
+    """An active worker and guard exit during scratch cleanup without a late ledger error."""
+    temporary = tmp_path / "tmp"
+    temporary.mkdir()
+    task_file = tmp_path / "exit_observation.py"
+    task_file.write_text(
+        "import os, time\n"
+        "from pathlib import Path\n"
+        "def run(context, payload):\n"
+        "    marker = Path(payload['observed'])\n"
+        "    temporary = marker.with_suffix('.tmp')\n"
+        "    temporary.write_text(str(os.getpid()))\n"
+        "    temporary.replace(marker)\n"
+        "    time.sleep(60)\n"
+        "    return {}\n",
+        encoding="utf-8",
+    )
+    # Register before importing the app, so this observation runs after its normal exit handlers.
+    child = """
+import atexit, json, sys, time
+from pathlib import Path
+def observe_shutdown():
+    print(json.dumps({"members_before": members, "group_stopped": group_is_gone(worker_pid),
+                      "stopped_before_removal": stopped_before_removal,
+                      "scratch_exists": manager.root.exists()}), flush=True)
+atexit.register(observe_shutdown)
+from sc_neurocore.studio.app import create_app
+from sc_neurocore.studio.platform.jobs_process_state import group_is_gone, group_survivors
+manager = create_app().state.studio_job_manager
+marker = Path(sys.argv[1])
+job = manager.submit_process_task(kind="analysis", owner="operator", request_id=None,
+      task_path="exit_observation:run", payload={"observed": str(marker)}, timeout_seconds=90)
+deadline = time.monotonic() + 30
+while not marker.exists() and time.monotonic() < deadline:
+    time.sleep(0.02)
+worker_pid = int(marker.read_text())
+members = group_survivors(worker_pid)
+assert worker_pid in members and len(members) >= 2
+assert manager.record(job.job_id).status == "running"
+stopped_before_removal = []
+def observe_removal(event, args):
+    if event == "shutil.rmtree" and Path(args[0]) == manager.root:
+        stopped_before_removal.append(group_is_gone(worker_pid))
+sys.addaudithook(observe_removal)
+"""
+    env = {k: v for k, v in os.environ.items() if k != "SC_NEUROCORE_STUDIO_JOB_ROOT"}
+    env["TMPDIR"] = str(temporary)
+    env["PYTHONPATH"] = os.pathsep.join(
+        filter(None, [str(tmp_path), str(ROOT / "src"), env.get("PYTHONPATH")])
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", child, str(tmp_path / "worker-pid")],
+        env=env,
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=90,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert "Exception in thread" not in result.stderr, result.stderr
+    assert "Traceback" not in result.stderr, result.stderr
+    observed = json.loads(result.stdout.splitlines()[-1])
+    assert observed["stopped_before_removal"] == [True]
+    assert observed["group_stopped"]
+    assert not observed["scratch_exists"]
+    assert _scratch_roots(temporary) == []
+
+
+def test_cleanup_waits_for_admission_and_signals_a_late_worker(tmp_path: Path) -> None:
+    """An admitted job may still register its worker after shutdown closes admissions."""
+    root = tmp_path / "scratch"
+    root.mkdir()
+    activity = JobActivity()
+    stop = threading.Event()
+    release = threading.Event()
+    touched = root / "worker-finished"
+
+    def finish_work() -> None:
+        if release.wait(10) and stop.is_set():
+            touched.write_text("finished", encoding="utf-8")
+
+    worker = threading.Thread(target=finish_work)
+    with activity.submission():
+        activity.remove_scratch(root, os.getpid(), set(), timeout=0)
+        assert root.is_dir()
+        with pytest.raises(StudioJobRefused), activity.submission():
+            pytest.fail("Shutdown admitted another job")
+        activity.track(worker, stop)
+        worker.start()
+    try:
+        activity.remove_scratch(root, os.getpid(), set(), timeout=0.01)
+        assert root.is_dir()
+        assert stop.is_set()
+    finally:
+        release.set()
+        worker.join(10)
+    assert touched.read_text(encoding="utf-8") == "finished"
+    activity.remove_scratch(root, os.getpid(), {"uncertain-job"}, timeout=0)
+    assert root.is_dir()
+    activity.remove_scratch(root, os.getpid(), set(), timeout=0)
+    assert not root.exists()
+    activity.remove_scratch(root, os.getpid(), set(), timeout=0)
+
+
+def test_nested_removal_error_is_visible_while_scratch_still_exists(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A missing child path during removal must not be mistaken for a deleted job root."""
+    remove_tree = shutil.rmtree
+
+    def missing_child(root: Path) -> None:
+        remove_tree(root / "unavailable")
+
+    monkeypatch.setattr(shutil, "rmtree", missing_child)
+    with pytest.raises(FileNotFoundError):
+        JobActivity().remove_scratch(tmp_path, os.getpid(), set())
+    assert tmp_path.is_dir()

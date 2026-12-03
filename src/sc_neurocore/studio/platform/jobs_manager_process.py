@@ -148,6 +148,7 @@ def _submit_process_job(
                 ),
                 daemon=True,
             )
+            manager._activity.track(supervisor, cancel_event)
             supervisor.start()
         except Exception as exc:
             # ``Thread.start`` raises an ``Exception`` only before a thread exists,

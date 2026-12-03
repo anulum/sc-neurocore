@@ -93,6 +93,7 @@ def _submit_thread_job(
             args=(job_id, work_dir, cancel_event, done_event, task, timeout),
             daemon=True,
         )
+        manager._activity.track(supervisor, cancel_event)
         supervisor.start()
     except Exception as exc:
         # ``Thread.start`` raises an ``Exception`` only before a thread exists,
@@ -143,6 +144,7 @@ def _run_thread_supervised(
 
     worker = threading.Thread(target=target, daemon=True)
     try:
+        manager._activity.track(worker, cancel_event)
         worker.start()
     except Exception as exc:
         if worker.ident is not None:

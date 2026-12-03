@@ -18,6 +18,7 @@ run then.
 from __future__ import annotations
 
 import atexit
+from contextlib import ExitStack
 import sqlite3
 import threading
 import weakref
@@ -78,8 +79,15 @@ class LedgerConnectionRegistry:
         inside a transaction it is kept, because closing it would abort that
         transaction. It is replaced on the first use after the transaction ends.
         """
-        if entry is not None and (entry[0] == self._generation or entry[1].in_transaction):
-            return entry
+        if entry is not None:
+            try:
+                active_transaction = entry[1].in_transaction
+            except sqlite3.ProgrammingError:
+                # The thread can close the handle returned by ledger.connection().
+                pass
+            else:
+                if entry[0] == self._generation or active_transaction:
+                    return entry
         retired = None if entry is None else entry[1]
         return self._generation, self.open(path, busy_timeout_ms, retired)
 
@@ -91,28 +99,42 @@ class LedgerConnectionRegistry:
         The connection runs in autocommit mode (transactions are explicit), in
         WAL journal mode with full synchronous writes, and waits up to
         ``busy_timeout_ms`` for a lock. ``retired`` is the caller's own
-        connection from an earlier generation; it is closed first, as are the
-        connections of threads that have ended.
+        connection from an earlier generation. Keep it retryable until the
+        replacement is configured. Also close connections of threads that ended.
         """
-        if retired is not None:
-            self.forget(retired)
         connection = sqlite3.connect(
             path,
             timeout=busy_timeout_ms / 1000.0,
             isolation_level=None,
             check_same_thread=False,
         )
-        connection.row_factory = sqlite3.Row
-        connection.execute("PRAGMA journal_mode=WAL")
-        connection.execute("PRAGMA synchronous=FULL")
-        connection.execute(f"PRAGMA busy_timeout={busy_timeout_ms}")
-        with self._lock:
-            stale = [c for t, c in self._connections if not t.is_alive()]
-            self._connections = [(t, c) for t, c in self._connections if t.is_alive()]
-            self._connections.append((threading.current_thread(), connection))
+        with ExitStack() as unregistered:
+            unregistered.callback(connection.close)
+            connection.row_factory = sqlite3.Row
+            connection.execute("PRAGMA journal_mode=WAL")
+            connection.execute("PRAGMA synchronous=FULL")
+            connection.execute(f"PRAGMA busy_timeout={busy_timeout_ms}")
+            with self._lock:
+                stale = self._take_closable()
+                self._connections.append((threading.current_thread(), connection))
+            unregistered.pop_all()
+        if retired is not None:
+            self.forget(retired)
         for old in stale:
             old.close()
         return connection
+
+    def _take_closable(self, caller: threading.Thread | None = None) -> list[sqlite3.Connection]:
+        """Partition connections under the registry lock using one liveness check per owner."""
+        closing = []
+        retained = []
+        for owner, connection in self._connections:
+            if owner is caller or not owner.is_alive():
+                closing.append(connection)
+            else:
+                retained.append((owner, connection))
+        self._connections = retained
+        return closing
 
     def forget(self, connection: sqlite3.Connection) -> None:
         """Close ``connection`` and stop tracking it."""
@@ -130,10 +152,7 @@ class LedgerConnectionRegistry:
         me = threading.current_thread()
         with self._lock:
             self._generation += 1
-            closable = [c for t, c in self._connections if t is me or not t.is_alive()]
-            self._connections = [
-                (t, c) for t, c in self._connections if t is not me and t.is_alive()
-            ]
+            closable = self._take_closable(me)
         for connection in closable:
             connection.close()
 

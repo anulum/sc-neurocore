@@ -56846,6 +56846,24 @@ An identity mutation conflicts with an existing persistent identity.
 
 ---
 
+## Module `studio.platform.jobs_activity`
+
+### Class `JobActivity`
+Track admissions and live threads that may access a manager's job root.
+
+- **__init__**()
+  - Keep weak thread handles so finished jobs do not accumulate.
+- **submission**()
+  - Hold the root from the start of admission until its supervisor is registered.
+- **track**(thread, stop)
+  - Register a child before its submitting call or supervising thread can finish.
+- **scratch_root**(unreaped)
+  - Create a process-private root and register its owner-checked exit handler.
+- **remove_scratch**(root, owner_pid, unreaped, \*, timeout)
+  - Stop local jobs before removing scratch. Preserve it if a user may still be live.
+
+---
+
 ## Module `studio.platform.jobs_admission`
 
 ### Class `StudioJobQueueFull`
