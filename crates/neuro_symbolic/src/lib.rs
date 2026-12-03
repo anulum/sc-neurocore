@@ -131,7 +131,7 @@ impl Hypervector {
     /// Matches `BitStreamTensor::rotate_right` semantics. Used for sequence
     /// encoding: bind(permute(A, 1), B) encodes ordered pair (A, B).
     pub fn permute(&mut self, shift: usize) {
-        if self.length == 0 || shift % self.length == 0 {
+        if self.length == 0 || shift.is_multiple_of(self.length) {
             return;
         }
         let effective = shift % self.length;
@@ -172,14 +172,14 @@ impl Hypervector {
 
         if vectors.len() == 3 {
             // Optimized 3-way majority: (a&b) | (b&c) | (a&c)
-            for i in 0..words {
+            for (i, slot) in data.iter_mut().enumerate().take(words) {
                 let a = vectors[0].data[i];
                 let b = vectors[1].data[i];
                 let c = vectors[2].data[i];
-                data[i] = (a & b) | (b & c) | (a & c);
+                *slot = (a & b) | (b & c) | (a & c);
             }
         } else {
-            for i in 0..words {
+            for (i, slot) in data.iter_mut().enumerate().take(words) {
                 for bit in 0..64 {
                     let idx = i * 64 + bit;
                     if idx >= length {
@@ -192,7 +192,7 @@ impl Hypervector {
                         }
                     }
                     if count > threshold {
-                        data[i] |= 1u64 << bit;
+                        *slot |= 1u64 << bit;
                     }
                 }
             }
@@ -452,9 +452,10 @@ pub extern "C" fn hv_create_zeros() -> *mut Hypervector {
 /// Both pointers must be valid `Hypervector` instances.
 #[no_mangle]
 pub unsafe extern "C" fn hv_bind(a: *const Hypervector, b: *const Hypervector) -> *mut Hypervector {
-    if a.is_null() || b.is_null() {
+    if a.is_null() || b.is_null() || !a.is_aligned() || !b.is_aligned() {
         return std::ptr::null_mut();
     }
+    // SAFETY: `a` and `b` are non-null, aligned to `Hypervector`, and live per caller contract.
     let (a, b) = unsafe { (&*a, &*b) };
     Box::into_raw(Box::new(a.bind(b)))
 }
@@ -465,9 +466,10 @@ pub unsafe extern "C" fn hv_bind(a: *const Hypervector, b: *const Hypervector) -
 /// `ptr` must be a valid `Hypervector`.
 #[no_mangle]
 pub unsafe extern "C" fn hv_permute(ptr: *mut Hypervector, shift: usize) {
-    if ptr.is_null() {
+    if ptr.is_null() || !ptr.is_aligned() {
         return;
     }
+    // SAFETY: `ptr` is non-null, aligned to `Hypervector`, and exclusively owned per contract.
     let hv = unsafe { &mut *ptr };
     hv.permute(shift);
 }
@@ -478,9 +480,10 @@ pub unsafe extern "C" fn hv_permute(ptr: *mut Hypervector, shift: usize) {
 /// Both pointers must be valid.
 #[no_mangle]
 pub unsafe extern "C" fn hv_hamming(a: *const Hypervector, b: *const Hypervector) -> f64 {
-    if a.is_null() || b.is_null() {
+    if a.is_null() || b.is_null() || !a.is_aligned() || !b.is_aligned() {
         return 1.0;
     }
+    // SAFETY: `a` and `b` are non-null, aligned to `Hypervector`, and live per caller contract.
     let (a, b) = unsafe { (&*a, &*b) };
     a.hamming_distance(b)
 }
@@ -491,9 +494,10 @@ pub unsafe extern "C" fn hv_hamming(a: *const Hypervector, b: *const Hypervector
 /// Both pointers must be valid.
 #[no_mangle]
 pub unsafe extern "C" fn hv_similarity(a: *const Hypervector, b: *const Hypervector) -> f64 {
-    if a.is_null() || b.is_null() {
+    if a.is_null() || b.is_null() || !a.is_aligned() || !b.is_aligned() {
         return 0.0;
     }
+    // SAFETY: `a` and `b` are non-null, aligned to `Hypervector`, and live per caller contract.
     let (a, b) = unsafe { (&*a, &*b) };
     a.similarity(b)
 }
@@ -504,7 +508,8 @@ pub unsafe extern "C" fn hv_similarity(a: *const Hypervector, b: *const Hypervec
 /// `ptr` must have been returned by `hv_create_*` or `hv_bind`.
 #[no_mangle]
 pub unsafe extern "C" fn hv_destroy(ptr: *mut Hypervector) {
-    if !ptr.is_null() {
+    if !ptr.is_null() && ptr.is_aligned() {
+        // SAFETY: `ptr` is non-null, aligned, and was allocated by `hv_create_*` or `hv_bind`.
         let _ = unsafe { Box::from_raw(ptr) };
     }
 }
@@ -809,6 +814,7 @@ mod tests {
         assert!(!a.is_null());
         assert!(!b.is_null());
 
+        // SAFETY: Test passes valid FFI handles or documented null pointers.
         unsafe {
             let c = hv_bind(a, b);
             assert!(!c.is_null());
@@ -829,6 +835,7 @@ mod tests {
 
     #[test]
     fn ffi_null_safety() {
+        // SAFETY: Test passes valid FFI handles or documented null pointers.
         unsafe {
             let result = hv_bind(std::ptr::null(), std::ptr::null());
             assert!(result.is_null());
@@ -863,5 +870,35 @@ mod tests {
         // Query with blue_square → should get blue_square
         let (label, _) = mem.query(&blue_square).unwrap();
         assert_eq!(label, "blue_square");
+    }
+
+    #[test]
+    fn ffi_rejects_unaligned_hypervector_pointers() {
+        // A plain `[u8; 64]` has alignment 1, so `+ 1` on it could land on an 8-byte boundary and let the
+        // guards pass on stack bytes (and `hv_destroy` free them). A 16-byte aligned buffer makes `+ 1`
+        // congruent to 1 modulo 16, which no `Hypervector` (alignment 8) address can be.
+        #[repr(align(16))]
+        struct AlignedBytes([u8; 64]);
+        let mut raw = AlignedBytes([0x55u8; 64]);
+        // SAFETY: `raw.0` is 64 bytes long, so adding 1 byte stays strictly inside it.
+        let unaligned = unsafe { raw.0.as_mut_ptr().add(1) } as *mut Hypervector;
+        assert!(!unaligned.is_aligned());
+        let valid = hv_create_random(42);
+        assert!(!valid.is_null());
+
+        // SAFETY: Every call checks pointer alignment before dereferencing; `valid` is live
+        // and destroyed once at the end of the block.
+        unsafe {
+            assert!(hv_bind(unaligned, valid).is_null());
+            assert!(hv_bind(valid, unaligned).is_null());
+            hv_permute(unaligned, 3);
+            assert_eq!(hv_hamming(unaligned, valid), 1.0);
+            assert_eq!(hv_hamming(valid, unaligned), 1.0);
+            assert_eq!(hv_similarity(unaligned, valid), 0.0);
+            assert_eq!(hv_similarity(valid, unaligned), 0.0);
+            hv_destroy(unaligned);
+            hv_destroy(valid);
+        }
+        assert_eq!(raw.0, [0x55u8; 64]);
     }
 }

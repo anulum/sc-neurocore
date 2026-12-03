@@ -8,7 +8,7 @@
 // Authored by Anulum Fortis & Arcane Sapience (protoscience@anulum.li)
 
 use criterion::{black_box, criterion_group, criterion_main, BenchmarkId, Criterion};
-use neuro_symbolic::{AssociativeMemory, Hypervector, SymbolEncoder, HYPERVECTOR_DIM};
+use neuro_symbolic::{AssociativeMemory, Hypervector, SymbolEncoder};
 
 fn bench_bind(c: &mut Criterion) {
     let a = Hypervector::random(1);
