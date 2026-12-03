@@ -11,6 +11,10 @@
 from __future__ import annotations
 
 import importlib.metadata
+import os
+import subprocess
+import sys
+from pathlib import Path
 from unittest import mock
 
 import pytest
@@ -151,3 +155,38 @@ def test_info_ignores_loaded_dependency_without_version(
     with mock.patch.dict("sys.modules", {"numpy": fake_numpy}):
         assert run_cli("info") == 0
     assert "NumPy:" not in capsys.readouterr().out
+
+
+def test_info_cold_start_succeeds_when_numpy_is_blocked() -> None:
+    """Verify parser registration and ``info`` dispatch do not import NumPy on cold start."""
+    src_dir = Path(__file__).resolve().parents[1] / "src"
+    probe = (
+        "import sys\n"
+        "class _BlockNumpy:\n"
+        "    def find_spec(self, fullname, path=None, target=None):\n"
+        "        if fullname == 'numpy' or fullname.startswith('numpy.'):\n"
+        "            raise ModuleNotFoundError(\"No module named 'numpy'\", name=fullname)\n"
+        "        return None\n"
+        "sys.meta_path.insert(0, _BlockNumpy())\n"
+        "from sc_neurocore.cli.parser import main\n"
+        "rc = main(['info'])\n"
+        "assert 'numpy' not in sys.modules\n"
+        "assert 'sc_neurocore.spike_codec' not in sys.modules\n"
+        "raise SystemExit(rc)\n"
+    )
+    env = {
+        **os.environ,
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "PYTHONPATH": str(src_dir),
+    }
+    result = subprocess.run(
+        [sys.executable, "-c", probe],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert "sc-neurocore " in result.stdout
+    assert "Python " in result.stdout

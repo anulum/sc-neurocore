@@ -13,9 +13,6 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from sc_neurocore.compiler.guarantee_summary import write_guarantee_summary
-from sc_neurocore.compiler.proof_transforms import RtlArtifact
-
 
 def add_compile_ir_command(
     subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
@@ -64,6 +61,8 @@ def run_compile_ir(args: argparse.Namespace) -> int:
     int
         Zero when compilation and any requested proof pass; one otherwise.
     """
+    from sc_neurocore.compiler.guarantee_summary import write_guarantee_summary
+    from sc_neurocore.compiler.proof_transforms import RtlArtifact
     from sc_neurocore_engine import parse_ir
 
     source = Path(args.graph)

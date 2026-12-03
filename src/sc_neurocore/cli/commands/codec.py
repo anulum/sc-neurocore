@@ -21,22 +21,17 @@ from collections.abc import Callable
 from dataclasses import asdict
 from pathlib import Path
 from time import perf_counter_ns
+from typing import TYPE_CHECKING
 
-from sc_neurocore.spike_codec import describe_codec, list_codec_descriptors, probe_codec
-
-from ..codec.file import read_codec_header
-from ..codec.recording import (
-    RecordingOptions,
-    decode_recording,
-    encode_recording,
-    open_recording_source,
-    recording_header,
-)
+if TYPE_CHECKING:
+    from ..codec.recording import RecordingOptions
 
 _BACKENDS = ("auto", "python", "rust")
 
 
 def _source_options(args: argparse.Namespace) -> RecordingOptions:
+    from ..codec.recording import RecordingOptions
+
     options: dict[str, str | int] = {}
     for item in args.option:
         name, equals, value = item.partition("=")
@@ -56,16 +51,22 @@ def _source_options(args: argparse.Namespace) -> RecordingOptions:
 
 
 def _discover(args: argparse.Namespace) -> dict[str, object]:
+    from sc_neurocore.spike_codec import list_codec_descriptors
+
     return {"codecs": [asdict(item) for item in list_codec_descriptors()]}
 
 
 def _inspect(args: argparse.Namespace) -> dict[str, object]:
     if args.file:
+        from ..codec.file import read_codec_header
+
         if args.variant is not None:
             raise ValueError("--variant is only valid when inspecting a catalogue codec")
         with args.file.open("rb") as stream:
             header, _ = read_codec_header(stream)
         return {"file": asdict(header), "verified": False}
+    from sc_neurocore.spike_codec import describe_codec, probe_codec
+
     return {
         "codec": asdict(describe_codec(args.codec)),
         "availability": asdict(probe_codec(args.codec, args.variant)),
@@ -73,6 +74,8 @@ def _inspect(args: argparse.Namespace) -> dict[str, object]:
 
 
 def _encode(args: argparse.Namespace) -> dict[str, object]:
+    from ..codec.recording import encode_recording
+
     result = encode_recording(
         args.input, args.output, _source_options(args), backend=args.backend, overwrite=args.force
     )
@@ -86,6 +89,8 @@ def _encode(args: argparse.Namespace) -> dict[str, object]:
 
 
 def _read(args: argparse.Namespace) -> dict[str, object]:
+    from ..codec.recording import decode_recording
+
     output: Path | None = args.output
     if output is None:
         result = decode_recording(args.input, backend=args.backend)
@@ -103,6 +108,7 @@ def _read(args: argparse.Namespace) -> dict[str, object]:
 
 
 def _measure(args: argparse.Namespace, backend: str) -> dict[str, object]:
+    from ..codec.recording import open_recording_source, recording_header
     from ..codec.routes import make_file_decoder, make_file_encoder
 
     options = _source_options(args)

@@ -29,7 +29,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from sc_neurocore.compiler._sby_runner import run_sby_task
 from sc_neurocore.hdl.resources import baseline_primitive_text
 from sc_neurocore.safety_cert._vivado_route_evidence import (
     ZYNQ_TARGETS,
@@ -268,6 +267,8 @@ def run_formal_job(
             copy.write_bytes(data)
         workdir = root / directory.relative_to(repository)
         argument = job.relative_to(directory).as_posix()
+        from sc_neurocore.compiler._sby_runner import run_sby_task
+
         try:
             run = run_sby_task(workdir, argument, timeout_s=timeout_s)
         except RuntimeError as error:
