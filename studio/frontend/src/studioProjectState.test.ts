@@ -405,8 +405,7 @@ describe("a refused save", () => {
     expect(studioProjectSaveFailureState(busy)).toEqual({
       error:
         "another writer held workspace 'demo' for longer than 10.0 seconds; "
-        + "nothing was written, so the same save can be retried. "
-        + "Nothing was written; save again.",
+        + "nothing was written, so the same save can be retried.",
     });
   });
 

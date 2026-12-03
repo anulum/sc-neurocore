@@ -58,7 +58,7 @@ describe("saving against a revision", () => {
     store.setState({ projectRevision: { name: "alpha", revision: 3 } });
     vi.mocked(saveProject).mockRejectedValue(new StudioRequestError("Project alpha changed after revision 3.", 409, null));
     await store.getState().saveProjectToServer("alpha");
-    expect(store.getState().error).toBe(
+    expect(store.getState().projectSaveNotice?.message).toBe(
       "Project alpha changed after revision 3. Nothing was overwritten; this edit can be kept as its own branch.",
     );
     expect(store.getState().refusedEdit).toEqual({ name: "alpha", baseRevision: 3 });
@@ -70,6 +70,87 @@ describe("saving against a revision", () => {
     expect(store.getState().error).toBe('Kept as "alpha-branch-1". Reload alpha to see the other edit.');
     expect(store.getState().refusedEdit).toBeNull();
     expect(listProjects).toHaveBeenCalledOnce();
+  });
+
+  it("preserves another project's conflict and independent errors on a successful save", async () => {
+    const { store } = projectStore();
+    const save = store.getState().saveProjectToServer;
+    const busy = new StudioRequestError("Retry alpha.", 503, { error: "workspace_busy" });
+    vi.mocked(saveProject).mockRejectedValueOnce(busy);
+    await save("alpha");
+    const retry = store.getState().projectSaveNotice;
+    expect(retry?.name).toBe("alpha");
+
+    store.setState({ projectRevision: { name: "beta", revision: 3 } });
+    vi.mocked(saveProject).mockRejectedValueOnce(new StudioRequestError("Beta changed.", 409, null));
+    await save("beta");
+    const conflict = store.getState().projectSaveNotice;
+    expect(conflict?.name).toBe("beta");
+    store.setState({ error: "An unrelated simulation failed." });
+    vi.mocked(saveProject).mockResolvedValueOnce({ name: "alpha", revision: 2 } as ProjectSaveResponse);
+    await save("alpha");
+    expect(store.getState().error).toBe("An unrelated simulation failed.");
+    expect(store.getState().projectSaveNotice).toBe(conflict);
+    expect(store.getState().refusedEdit).toEqual({ name: "beta", baseRevision: 3 });
+  });
+
+  it("keeps an existing conflict when claiming a different project name also fails", async () => {
+    const { store } = projectStore();
+    store.setState({ projectRevision: { name: "alpha", revision: 1 } });
+    vi.mocked(saveProject).mockRejectedValue(new StudioRequestError("Project already changed.", 409, null));
+    await store.getState().saveProjectToServer("alpha");
+    const pending = store.getState().refusedEdit;
+    expect(pending).toEqual({ name: "alpha", baseRevision: 1 });
+    await store.getState().saveProjectToServer("beta");
+    expect(store.getState().projectSaveNotice?.name).toBe("beta");
+    expect(store.getState().refusedEdit).toBe(pending);
+  });
+
+  it("replaces obsolete busy advice if the retry instead reports a storage error", async () => {
+    const { store } = projectStore();
+    const save = store.getState().saveProjectToServer;
+    vi.mocked(saveProject).mockRejectedValueOnce(new StudioRequestError("Retry alpha.", 503, null));
+    await save("alpha");
+    vi.mocked(saveProject).mockRejectedValueOnce(new Error("Disk full."));
+    await save("alpha");
+    expect(store.getState().projectSaveNotice).toBeNull();
+    expect(store.getState().error).toBe("Disk full.");
+  });
+
+  it.each([409, 503])("clears its own %i refusal when a retried save succeeds", async status => {
+    const { store } = projectStore();
+    const save = store.getState().saveProjectToServer;
+    store.setState({ projectRevision: { name: "alpha", revision: 1 }, error: "A job failed." });
+    vi.mocked(saveProject).mockRejectedValueOnce(new StudioRequestError("Save refused.", status, null));
+    await save("alpha");
+    expect(store.getState().projectSaveNotice?.name).toBe("alpha");
+    vi.mocked(saveProject).mockResolvedValueOnce({ name: "alpha", revision: 2 } as ProjectSaveResponse);
+    await save("alpha");
+    expect(store.getState().projectSaveNotice).toBeNull();
+    expect(store.getState().refusedEdit).toBeNull();
+    expect(store.getState().error).toBe("A job failed.");
+  });
+
+  it.each([409, 503])("keeps a later %i refusal when an older save succeeds", async status => {
+    const revision = { name: "alpha", revision: 1 };
+    const { store } = projectStore();
+    const save = store.getState().saveProjectToServer;
+    store.setState({ projectRevision: revision });
+    const failure = new StudioRequestError("Save refused.", status, null);
+    vi.mocked(saveProject).mockRejectedValueOnce(failure);
+    await save("alpha");
+    let finish!: (value: ProjectSaveResponse) => void;
+    vi.mocked(saveProject).mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    const older = save("alpha");
+    vi.mocked(saveProject).mockRejectedValueOnce(failure);
+    await save("alpha");
+    const latest = store.getState().projectSaveNotice;
+    expect(latest?.name).toBe("alpha");
+    const refusedEdit = store.getState().refusedEdit;
+    finish({ name: "alpha", revision: 2 } as ProjectSaveResponse);
+    await older;
+    expect(store.getState().projectSaveNotice).toBe(latest);
+    expect(store.getState().refusedEdit).toBe(refusedEdit);
   });
 
   it("branches nothing when no edit was refused", async () => {

@@ -257,9 +257,6 @@ export function studioProjectSaveFailureState(
       refusedEdit: baseRevision === null ? null : { name, baseRevision },
     };
   }
-  if (error instanceof StudioRequestError && error.status === 503) {
-    return { error: `${error.message} Nothing was written; save again.` };
-  }
   return studioProjectFailureState(error, "Project save failed");
 }
 

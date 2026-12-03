@@ -274,6 +274,8 @@ export interface StudioState {
   error: string | null;
   /** The latest failed attempt at a workflow stage, with the experiment it failed under. */
   stageFailure: StudioStageFailure | null;
+  /** Feedback belonging to a specific server project save. */
+  projectSaveNotice: { name: string; message: string } | null;
   /**
    * Where a refused edit diverged from, set only by a save conflict.
    * `null` means there is nothing waiting to be kept.
