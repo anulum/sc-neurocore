@@ -1373,6 +1373,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- The Studio's ODE template selector now has an accessible name for
+  screen-reader users.
+
 - The topology Julia loader (`sc_neurocore.math.topology`) reports the
   Julia backend unavailable when JuliaCall was imported with
   initialisation disabled, instead of raising `AttributeError` on the

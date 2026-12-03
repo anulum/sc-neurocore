@@ -135,6 +135,34 @@ test("the onboarding, keyboard help, hardware catalogue and text prompt are scan
   await checkFindings(scans, dialogs.map((name) => `dialog:${name}`), info);
 });
 
+test("the named ODE template selector runs the selected template", async ({ page }) => {
+  await page.addInitScript(() => { localStorage.setItem("sc-studio-onboarding-dismissed", "true"); });
+  await page.goto("./");
+  await page.getByRole("button", { name: "ODE", exact: true }).click();
+  const templates = page.getByRole("combobox", { name: "ODE templates", exact: true });
+  await expect(templates.getByRole("option", { name: "Izhikevich (regular spiking)", exact: true })).toHaveCount(1);
+  await templates.focus();
+  await expect(templates).toBeFocused();
+
+  const run = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api/simulate"
+      && response.request().method() === "POST"
+      && response.request().postData()?.includes("140 - u + I") === true);
+  await templates.selectOption("izhikevich");
+  await expect(templates).toHaveValue("izhikevich");
+  const response = await run;
+  expect(response.ok(), await response.text()).toBe(true);
+  expect(response.request().postDataJSON()).toMatchObject({
+    equations: ["dv/dt = 0.04 * v**2 + 5 * v + 140 - u + I", "du/dt = a * (b * v - u)"],
+    dt: 0.1,
+    duration: 200,
+    current: 10,
+  });
+  const result = await response.json() as SimulateResponse;
+  expect(result.n_steps).toBe(2000);
+  expect(result.spike_count).toBeGreaterThan(0);
+});
+
 test("the scanner catches an unnamed control", async ({ page }) => {
   await page.setContent('<!doctype html><html lang="en"><head><title>Scanner control</title></head><body><button id="unnamed" type="button"></button></body></html>');
   expect((await scanAccessibility(page, "control")).findings).toContainEqual(["control", "button-name", '["#unnamed"]']);

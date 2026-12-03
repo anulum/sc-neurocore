@@ -73,6 +73,11 @@ describe("TemplateLibrary", () => {
     expect(store.loadTemplates).toHaveBeenCalledTimes(1);
   });
 
+  it("names the selector for assistive technology", async () => {
+    const select = await mount();
+    expect(select.getAttribute("aria-label")).toBe("ODE templates");
+  });
+
   it("offers each template by its description, after a placeholder that cannot be chosen", async () => {
     const select = await mount();
     const options = [...select.options];

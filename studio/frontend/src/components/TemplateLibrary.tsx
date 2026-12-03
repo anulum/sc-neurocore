@@ -21,6 +21,7 @@ export default function TemplateLibrary() {
 
   return (
     <select
+      aria-label="ODE templates"
       defaultValue=""
       onChange={(e) => { if (e.target.value) selectTemplate(e.target.value); }}
     >
