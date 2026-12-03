@@ -11,9 +11,8 @@
 from __future__ import annotations
 
 import threading
-from typing import Any
-
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+from fastapi.responses import Response
 
 from sc_neurocore.studio.api.common import _safe
 from sc_neurocore.studio.api.runtime import StudioApiContext
@@ -23,8 +22,9 @@ from sc_neurocore.studio.api.security import (
     _studio_request_id,
     _studio_websocket_accept_subprotocol,
 )
-from sc_neurocore.studio.models import simulate_model
+from sc_neurocore.studio.api.simulation import run_catalogue_simulation
 from sc_neurocore.studio.platform import AuditSinkError
+from sc_neurocore.studio.svg_export import traces_to_svg
 
 
 def build_export_router(context: StudioApiContext) -> APIRouter:
@@ -46,42 +46,27 @@ def build_export_router(context: StudioApiContext) -> APIRouter:
         DEFAULT_WS_PROGRESS_RECEIVE_TIMEOUT_SECONDS
     )
 
-    @router.post("/api/export/svg", responses=MODEL_RUN_ERROR_RESPONSES)
-    def export_svg(req: ModelSimulateRequest) -> Any:
-        """Render one catalogue model run as SVG under the fail-closed run contract.
-
-        The time base comes from the run, never from the request. `dt` is part
-        of the run contract -- a model with a fixed step accepts only its own,
-        so the effective step need not be the requested one -- and the axis
-        drawn under a trace has to be the axis the trace was produced on. The
-        fallback that used to stand here read the requested step, or 0.1 ms,
-        when the result carried none; it could not fire against the real
-        runner, which always reports `dt`, and it existed because a test's mock
-        omitted the field.
-        """
-        from fastapi.responses import Response
-        from sc_neurocore.studio.svg_export import traces_to_svg
-
-        def fn() -> Any:
-            result = simulate_model(
-                name=req.name,
-                param_overrides=req.params,
-                dt=req.dt,
-                duration=req.duration,
-                current=req.current,
-                protocol=req.protocol,
-                use_fast_path=False,
-            )
-            svg = traces_to_svg(
+    @router.post(
+        "/api/export/svg",
+        response_class=Response,
+        responses={
+            200: {"content": {"image/svg+xml": {"schema": {"type": "string"}}}},
+            **MODEL_RUN_ERROR_RESPONSES,
+        },
+    )
+    def export_svg(req: ModelSimulateRequest) -> Response:
+        """Render the bounded scalar trace of the admitted catalogue experiment."""
+        result = run_catalogue_simulation(req, context.analysis_budget)
+        svg = _safe(
+            lambda: traces_to_svg(
                 time=result["time"],
                 states=result["states"],
-                spikes=result.get("spikes", []),
-                model_name=result.get("model_name", req.name),
-                dt=float(result["dt"]),
+                spikes=result["spikes"],
+                model_name=result["model_name"],
+                dt=result["dt"],
             )
-            return Response(content=svg, media_type="image/svg+xml")
-
-        return _safe(fn)
+        )
+        return Response(content=svg, media_type="image/svg+xml")
 
     @router.websocket("/ws/progress")
     async def ws_progress(websocket: WebSocket) -> None:

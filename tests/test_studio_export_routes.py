@@ -18,18 +18,26 @@ from fastapi import WebSocket
 from starlette.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
-from sc_neurocore.studio.api import export as export_routes
+from sc_neurocore.studio import experiment_spec
+from sc_neurocore.studio.api.schemas import ModelSimulateRequest
 from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.platform import (
+    DEFAULT_STUDIO_MAX_SYNC_ANALYSIS_STEPS_PER_SIMULATION,
     AuditSinkError,
     PolicyGateway,
     StudioRuntimeSettings,
 )
+from sc_neurocore.studio.svg_export import traces_to_svg
 
 _ORIGIN = "http://127.0.0.1:8001"
 
 
-def _client(tmp_path: Path, *, enforce_route_policies: bool = False) -> TestClient:
+def _client(
+    tmp_path: Path,
+    *,
+    enforce_route_policies: bool = False,
+    max_sync_steps: int = DEFAULT_STUDIO_MAX_SYNC_ANALYSIS_STEPS_PER_SIMULATION,
+) -> TestClient:
     """Return an isolated client that admits the canonical local origin."""
     application = create_app(
         StudioRuntimeSettings(
@@ -37,40 +45,104 @@ def _client(tmp_path: Path, *, enforce_route_policies: bool = False) -> TestClie
             audit_log_path=str(tmp_path / "audit" / "studio.jsonl"),
             enforce_route_policies=enforce_route_policies,
             job_root_path=str(tmp_path / "jobs"),
+            max_sync_analysis_steps_per_simulation=max_sync_steps,
             websocket_allowed_origins=(_ORIGIN,),
         )
     )
     return TestClient(application, headers={"sec-fetch-site": "none"})
 
 
-def test_svg_export_returns_rendered_vector_response(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The HTTP adapter simulates once and returns SVG media."""
-
-    def _simulate_model(**_kwargs: object) -> dict[str, Any]:
-        # The custody result shape, including `dt`: the route draws the time
-        # axis from the run rather than from the request, and a mock that
-        # omits the field is the reason a fallback used to stand there.
-        return {
-            "dt": 0.1,
-            "model_name": "LIFNeuron",
-            "spikes": [1],
-            "states": {"v": [-65.0, -50.0, -65.0]},
-            "time": [0.0, 0.1, 0.2],
-        }
-
-    monkeypatch.setattr(export_routes, "simulate_model", _simulate_model)
-    response = _client(tmp_path).post(
-        "/api/export/svg",
-        json={"current": 1.0, "dt": 0.1, "duration": 0.3, "name": "LIFNeuron"},
+def _svg_oracle(client: TestClient, request: dict[str, Any]) -> str:
+    """Render the scalar samples and effective clock of the ordinary model response."""
+    response = client.post("/api/models/simulate", json=request)
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["display"]["method"] == "identity"
+    assert result["raw"]["states"] == result["states"]
+    return traces_to_svg(
+        time=result["time"],
+        states=result["raw"]["states"],
+        spikes=result["raw"]["spike_indices"],
+        model_name=result["model_name"],
+        dt=result["dt"],
     )
 
-    assert response.status_code == 200
-    assert response.headers["content-type"] == "image/svg+xml"
-    assert response.text.startswith("<svg")
-    assert "LIFNeuron" in response.text
+
+def test_svg_export_applies_every_sine_request_input(tmp_path: Path) -> None:
+    """The public SVG matches each normal trajectory, including a non-default frequency."""
+    client = _client(tmp_path)
+    inputs = {
+        "name": "AdExNeuron",
+        "params": {"c_m": 220.0},
+        "dt": 0.1,
+        "duration": 100.0,
+        "current": 0.5,
+        "protocol": "sine",
+    }
+    assert ModelSimulateRequest.model_fields.keys() == inputs.keys() | {
+        "frequency_hz",
+        "seed",
+        "trial",
+    }
+    document = client.get("/openapi.json")
+    assert document.status_code == 200
+    content = document.json()["paths"]["/api/export/svg"]["post"]["responses"]["200"]["content"]
+    assert content == {"image/svg+xml": {"schema": {"type": "string"}}}
+
+    rendered = []
+    for frequency in (10.0, 40.0):
+        request = {**inputs, "frequency_hz": frequency}
+        exported = client.post("/api/export/svg", json=request)
+        assert exported.status_code == 200, exported.text
+        assert exported.headers["content-type"] == "image/svg+xml"
+        assert exported.text == _svg_oracle(client, request)
+        rendered.append(exported.text)
+    assert rendered[0] != rendered[1]
+
+
+def test_svg_export_replays_seeds_and_respects_fresh_trial(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Real stochastic traces follow their requested seed or fresh entropy draw."""
+    client = _client(tmp_path)
+    inputs = {"model_name": "PoissonNeuron", "params": {"rate_hz": 100.0}, "duration": 60.0}
+    first_seed, next_seed = 43, 79
+    replay = {**inputs, "seed": first_seed, "trial": "replay"}
+    first = client.post("/api/export/svg", json=replay)
+    repeat = client.post("/api/export/svg", json=replay)
+    assert first.status_code == repeat.status_code == 200
+    assert first.text == repeat.text == _svg_oracle(client, replay)
+
+    # Supply deterministic entropy at the draw boundary while exercising the
+    # real experiment resolution, fixed-step model, HTTP route and renderer.
+    draws = iter((next_seed, first_seed))
+    monkeypatch.setattr(experiment_spec.secrets, "randbelow", lambda _bound: next(draws))
+    fresh = {**inputs, "trial": "fresh"}
+    for seed in (next_seed, first_seed):
+        response = client.post("/api/export/svg", json=fresh)
+        assert response.status_code == 200, response.text
+        expected = _svg_oracle(client, {**inputs, "seed": seed})
+        assert response.text == expected
+        assert (response.text == first.text) is (seed == first_seed)
+
+
+@pytest.mark.parametrize(
+    ("inputs", "expected_mode"),
+    [
+        ({"name": "AdExNeuron", "seed": 71, "duration": 23.7}, "refused"),
+        ({"name": "AdExNeuron", "dt": 0.1, "duration": 23.7}, "job_required"),
+    ],
+)
+def test_svg_export_uses_model_resolution_and_admission_refusals(
+    tmp_path: Path, inputs: dict[str, Any], expected_mode: str
+) -> None:
+    """The ordinary and SVG endpoints agree on refusals before a model runs."""
+    client = _client(tmp_path, max_sync_steps=3)
+    simulated = client.post("/api/models/simulate", json=inputs)
+    exported = client.post("/api/export/svg", json=inputs)
+    assert simulated.status_code == exported.status_code == 422
+    assert exported.json() == simulated.json()
+    assert exported.json()["detail"]["execution_mode"] == expected_mode
 
 
 def test_progress_websocket_closes_when_policy_audit_fails(

@@ -71,10 +71,14 @@ Content-Type: application/json
 }
 ```
 
-Returns `image/svg+xml` response body. Save directly to file:
+The route uses the same experiment resolution and synchronous limits as
+`POST /api/models/simulate`. It renders the admitted scalar trace at the
+effective time step and returns `image/svg+xml`. A scripted request must send
+an origin allowed by the Studio server. Save the response directly to a file.
 
 ```bash
 curl -X POST http://localhost:8001/api/export/svg \
+  -H "Origin: http://localhost:8001" \
   -H "Content-Type: application/json" \
   -d '{"name":"AdExNeuron","dt":0.025,"duration":100,"current":0.5,"protocol":"step"}' \
   -o adex_trace.svg

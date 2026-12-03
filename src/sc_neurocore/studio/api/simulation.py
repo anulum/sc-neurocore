@@ -13,7 +13,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections import OrderedDict
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 from fastapi import APIRouter, HTTPException, Request
 
@@ -81,6 +81,7 @@ from sc_neurocore.studio.experiment_spec import (
     run_experiment,
 )
 from sc_neurocore.studio.network import simulate_ei_network
+from sc_neurocore.studio.platform import AnalysisBudget
 from sc_neurocore.studio.replay_pack import build_replay_pack, pinned_request
 from sc_neurocore.studio.simulation import simulate
 from sc_neurocore.studio.simulation_manifest import build_simulation_run_manifest
@@ -223,6 +224,32 @@ def _sealed_simulation(result: dict[str, Any]) -> dict[str, Any]:
     )
 
 
+def run_catalogue_simulation(
+    request: ModelSimulateRequest, analysis_budget: AnalysisBudget
+) -> dict[str, Any]:
+    """Resolve and run the same catalogue experiment for JSON and SVG consumers.
+
+    A replay can reuse the sealed result. A fresh run uses the synchronous
+    admission budget and the simulator's structured HTTP refusal contract.
+    """
+    payload = request.model_dump()
+    spec = _resolve_or_422_model(payload)
+    cached = _cached_replay(spec)
+    if cached is not None:
+        return cached
+    _guard_analysis_request(
+        analysis_budget,
+        simulation_count=1,
+        duration=spec.duration_ms,
+        dt=spec.dt,
+        model_name=request.name,
+    )
+    return cast(
+        "dict[str, Any]",
+        _safe(lambda: _run_and_record(spec, source="model", request_payload=payload)),
+    )
+
+
 def build_simulation_router(context: StudioApiContext) -> APIRouter:
     """Build the simulation and analysis router over shared Studio runtime state."""
     router = APIRouter()
@@ -285,20 +312,7 @@ def build_simulation_router(context: StudioApiContext) -> APIRouter:
         executes on the Python custody backend so every declared variable is
         observed.
         """
-        spec = _resolve_or_422_model(req.model_dump())
-        cached = _cached_replay(spec)
-        if cached is not None:
-            return cached
-        _guard_analysis_request(
-            analysis_budget,
-            simulation_count=1,
-            duration=spec.duration_ms,
-            dt=spec.dt,
-            model_name=req.name,
-        )
-        return _safe(
-            lambda: _run_and_record(spec, source="model", request_payload=req.model_dump())
-        )
+        return run_catalogue_simulation(req, analysis_budget)
 
     @router.get("/api/cache/stats")
     def api_cache_stats() -> dict[str, int]:

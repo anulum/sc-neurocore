@@ -50969,6 +50969,12 @@ context:
 
 ## Module `studio.api.simulation`
 
+### Function `run_catalogue_simulation(request, analysis_budget)`
+Resolve and run the same catalogue experiment for JSON and SVG consumers.
+
+A replay can reuse the sealed result. A fresh run uses the synchronous
+admission budget and the simulator's structured HTTP refusal contract.
+
 ### Function `build_simulation_router(context)`
 Build the simulation and analysis router over shared Studio runtime state.
 

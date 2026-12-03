@@ -5583,7 +5583,7 @@
     },
     "/api/export/svg": {
       "post": {
-        "description": "Render one catalogue model run as SVG under the fail-closed run contract.\n\nThe time base comes from the run, never from the request. `dt` is part\nof the run contract -- a model with a fixed step accepts only its own,\nso the effective step need not be the requested one -- and the axis\ndrawn under a trace has to be the axis the trace was produced on. The\nfallback that used to stand here read the requested step, or 0.1 ms,\nwhen the result carried none; it could not fire against the real\nrunner, which always reports `dt`, and it existed because a test's mock\nomitted the field.",
+        "description": "Render the bounded scalar trace of the admitted catalogue experiment.",
         "operationId": "export_svg_api_export_svg_post",
         "requestBody": {
           "content": {
@@ -5598,9 +5598,9 @@
         "responses": {
           "200": {
             "content": {
-              "application/json": {
+              "image/svg+xml": {
                 "schema": {
-                  "title": "Response Export Svg Api Export Svg Post"
+                  "type": "string"
                 }
               }
             },

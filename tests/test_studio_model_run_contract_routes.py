@@ -141,14 +141,9 @@ def test_existing_model_rule_arrives_verbatim(
             detail["reason"] == "the timestep is set through the dt field, not a parameter override"
         )
     else:
-        if route == "/api/export/svg":
-            assert detail["field"] == "constructor"
-            assert detail["reason"] == "model constructor rejected the supplied parameters"
-        else:
-            assert detail["field"] == "seed"
-            assert (
-                detail["reason"] == f"PoissonNeuron accepts a seed in [0, 65535]; received {seed}"
-            )
+        assert detail["error"] == "experiment_rejected"
+        assert detail["field"] == "seed"
+        assert detail["reason"] == f"PoissonNeuron accepts a seed in [0, 65535]; received {seed}"
 
 
 def test_invalid_model_signature_metadata_has_an_authored_http_reason(
