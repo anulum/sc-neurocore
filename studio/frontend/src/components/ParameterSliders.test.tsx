@@ -19,6 +19,8 @@ import { MacroStepRow, sliderBounds } from "./ParameterSliders";
 
 const editorInputs = vi.hoisted<{ sourceMode: "model" | "ode"; modelParams: Record<string, number | bigint> }>(() => ({ sourceMode: "model", modelParams: {} }));
 
+const compileChoices = vi.hoisted(() => ({ modelIntegrator: "rk4", modelQFormat: "Q16.16", modelCompilerNotice: "" }));
+
 const seedInput = vi.hoisted(() => ({ value: null as SimulationSeedInput | null }));
 
 const inputHandlers = vi.hoisted(() => ({
@@ -56,7 +58,7 @@ vi.mock("../stores/studio", () => ({
         numeric_contracts: {},
       },
     },
-    modelParams: editorInputs.modelParams, modelIntegrator: "rk4", modelQFormat: "Q16.16",
+    modelParams: editorInputs.modelParams, ...compileChoices,
     setModelParam: inputHandlers.setModelParam, setSeed: inputHandlers.setSeed, setModelIntegrator: () => undefined,
     setModelQFormat: () => undefined, odeParams: {}, odeInit: {},
     setOdeParam: () => undefined, setOdeInit: () => undefined,
@@ -68,6 +70,7 @@ vi.mock("../stores/studio", () => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  Object.assign(compileChoices, { modelIntegrator: "rk4", modelQFormat: "Q16.16", modelCompilerNotice: "" });
   seedInput.value = null;
   editorInputs.sourceMode = "model";
   editorInputs.modelParams = {};
@@ -257,4 +260,20 @@ it("renders writable state without inventing a missing unit or description", asy
   const control = container.querySelector('[data-testid="slider-v₀"]');
   expect(control).not.toBeNull();
   expect(control?.getAttribute("title")).toBeNull();
+});
+
+it("keeps unavailable restored compiler choices visible with the recovery notice", async () => {
+  Object.assign(compileChoices, {
+    modelIntegrator: "heun", modelQFormat: "Q12.4", modelCompilerNotice: "Choose a supported compiler setting.",
+  });
+  const { default: ParameterSliders } = await import("./ParameterSliders");
+  const panel = document.createElement("div");
+  panel.innerHTML = renderToStaticMarkup(<ParameterSliders />);
+  for (const [name, value] of [["Integrator", "heun"], ["Q-format", "Q12.4"]]) {
+    const option = panel.querySelector<HTMLOptionElement>(`select[aria-label="${name}"] option[selected]`);
+    expect(option?.value).toBe(value);
+    expect(option?.disabled).toBe(true);
+    expect(option?.textContent).toContain("(unavailable)");
+  }
+  expect(panel.querySelector('[role="status"]')?.textContent).toBe("Choose a supported compiler setting.");
 });

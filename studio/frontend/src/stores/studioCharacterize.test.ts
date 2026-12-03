@@ -222,3 +222,45 @@ it("uses one HTTP request when the socket send itself throws", async () => {
   expect(requests).toHaveLength(1);
   expect(requests[0]?.[1]?.method).toBe("POST");
 });
+
+it("drops a delayed open after the selected experiment changes", () => {
+  const fetch = vi.fn<typeof globalThis.fetch>();
+  vi.stubGlobal("fetch", fetch);
+  useStudioStore.getState().runCharacterize();
+  const connecting = socket;
+  useStudioStore.getState().setSourceMode("ode");
+  connecting.onopen?.();
+  expect(connecting.send).not.toHaveBeenCalled();
+  expect(connecting.close).toHaveBeenCalledOnce();
+  expect(fetch.mock.calls.filter(([url]) => url === "/api/characterize")).toHaveLength(0);
+});
+
+it("drops a delayed open already queued when HTTP fallback takes over", async () => {
+  vi.useFakeTimers();
+  try {
+    const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(new Response(JSON.stringify(result)));
+    vi.stubGlobal("fetch", fetch);
+    useStudioStore.getState().runCharacterize();
+    const connecting = socket;
+    const queuedOpen = connecting.onopen;
+    vi.advanceTimersByTime(PROGRESS_OPEN_TIMEOUT_MS);
+    expect(fetch).toHaveBeenCalledOnce();
+    queuedOpen?.();
+    expect(connecting.send).not.toHaveBeenCalled();
+    await vi.waitFor(() => { expect(useStudioStore.getState().charResult).toEqual(result); });
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("characterises over HTTP when the runtime has no WebSocket constructor", async () => {
+  vi.stubGlobal("WebSocket", undefined);
+  const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(Response.json(result));
+  vi.stubGlobal("fetch", fetch);
+  useStudioStore.getState().runCharacterize();
+  await vi.waitFor(() => { expect(useStudioStore.getState().charResult).toEqual(result); });
+  expect(fetch).toHaveBeenCalledOnce();
+  expect(fetch.mock.calls[0]?.[0]).toBe("/api/characterize");
+  expect(fetch.mock.calls[0]?.[1]?.method).toBe("POST");
+  expect(useStudioStore.getState().analysisExperimentKey).not.toBeNull();
+});

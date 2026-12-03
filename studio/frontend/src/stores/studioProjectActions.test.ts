@@ -227,3 +227,41 @@ describe("loading a project", () => {
     expect(runRestoredExperiment).not.toHaveBeenCalled();
   });
 });
+
+it.each(["success", "conflict"] as const)("keeps the newer refused edit when an older branch returns %s", async outcome => {
+  const { store } = projectStore();
+  store.setState({ refusedEdit: { name: "alpha", state: {}, baseRevision: 1 } });
+  let finish!: () => void;
+  vi.mocked(branchRefusedEdit).mockImplementationOnce(() => new Promise((resolve, reject) => {
+    finish = () => {
+      if (outcome === "success") resolve({ branched: "copy" } as ProjectBranchResponse);
+      else reject(new StudioRequestError("Branch already exists", 409, null));
+    };
+  }));
+  const request = store.getState().keepRefusedEdit("copy");
+  store.setState({ projectRevision: { name: "alpha", revision: 2 } });
+  vi.mocked(saveProject).mockRejectedValueOnce(new StudioRequestError("Moved again", 409, null));
+  await store.getState().saveProjectToServer("alpha");
+  const newer = store.getState().refusedEdit;
+  expect(newer?.baseRevision).toBe(2);
+  finish();
+  await request;
+  expect(store.getState().refusedEdit).toBe(newer);
+  expect(store.getState().projectBranchMessage).toBeNull();
+  expect(store.getState().keepingRefusedEdit).toBe(false);
+});
+
+it("retains the newer open project when an older load fails later", async () => {
+  const { store, runRestoredExperiment } = projectStore();
+  let rejectEarlier!: (error: Error) => void;
+  vi.mocked(loadProject).mockImplementationOnce(() => new Promise((_, reject) => { rejectEarlier = reject; }))
+    .mockResolvedValueOnce({ state: { duration: 375 }, revision: 7 });
+  const older = store.getState().loadProjectFromServer("older");
+  await store.getState().loadProjectFromServer("newer");
+  rejectEarlier(new Error("Older load failed"));
+  await older;
+  expect(store.getState().projectRevision).toEqual({ name: "newer", revision: 7 });
+  expect(store.getState().duration).toBe(375);
+  expect(store.getState().error).toBeNull();
+  expect(runRestoredExperiment).toHaveBeenCalledOnce();
+});

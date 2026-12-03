@@ -10,6 +10,7 @@
 import { act, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { assert, expect, it, vi } from "vitest";
+import RefusedProjectEdit from "./components/RefusedProjectEdit";
 import SnnStudioPanel from "./SnnStudioPanel";
 import "./StandaloneStudioPanel";
 import { useStudioStore } from "./stores/studio";
@@ -182,6 +183,39 @@ it("keeps the refused workspace through the standalone recovery form", async () 
   } finally {
     await act(async () => { root.unmount(); });
     useStudioStore.setState(before, true);
+    host.remove();
+    vi.unstubAllGlobals();
+  }
+});
+
+it.each(["blank", "absent"])("requests a server-assigned branch name when the optional entry is %s", async mode => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(Response.json({ branched: "server-copy" }))
+    .mockResolvedValueOnce(Response.json({ projects: [] }));
+  vi.stubGlobal("fetch", fetch);
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const initial = useStudioStore.getState();
+  try {
+    useStudioStore.setState({ refusedEdit: { name: "shared", baseRevision: 3, state: { duration: 42 } } });
+    await act(async () => { root.render(<RefusedProjectEdit />); });
+    const name = host.querySelector("input");
+    const keep = host.querySelector("button");
+    assert.isNotNull(name);
+    assert.isNotNull(keep);
+    name.value = "   ";
+    name.disabled = mode === "absent";
+    await act(async () => { keep.click(); });
+    const body = fetch.mock.calls[0]?.[1]?.body;
+    if (typeof body !== "string") throw new Error("Expected a JSON branch request");
+    expect(JSON.parse(body)).toEqual({
+      base_revision: 3, state: { duration: 42 },
+    });
+    expect(host.querySelector('[role="status"]')?.textContent).toContain('Kept as "server-copy".');
+  } finally {
+    await act(async () => { root.unmount(); });
+    useStudioStore.setState(initial, true);
     host.remove();
     vi.unstubAllGlobals();
   }
