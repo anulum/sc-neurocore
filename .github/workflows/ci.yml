@@ -1250,11 +1250,36 @@ jobs:
           export SC_NEUROCORE_STUDIO_LIVE_JOB_ROOT="$namespace/jobs"
           export SC_NEUROCORE_STUDIO_LIVE_AUDIT_LOG_PATH="$namespace/audit.jsonl"
           export SC_NEUROCORE_STUDIO_PROJECT_ROOT="$namespace/projects"
+          export PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/studio-native-browsers"
           npx playwright install --with-deps chromium
           npx playwright test --config playwright.live.config.ts equation-ir-live.spec.ts \
             hardware-catalogue-live.spec.ts catalogue-to-silicon-live.spec.ts \
             candidate-authoring-live.spec.ts candidate-jobs-live.spec.ts \
             training-preregistration-live.spec.ts training-conversion-live.spec.ts \
+            --output="$namespace/playwright"
+
+      - name: Native workbench accessibility scan
+        if: matrix.primary
+        working-directory: studio/frontend
+        shell: bash
+        env:
+          SC_NEUROCORE_STUDIO_LIVE_BUILT: "1"
+          SC_NEUROCORE_STUDIO_LIVE_API_PORT: "24020"
+          SC_NEUROCORE_STUDIO_LIVE_UI_PORT: "24021"
+          OPENBLAS_NUM_THREADS: "1"
+          OMP_NUM_THREADS: "1"
+        run: |
+          namespace="$RUNNER_TEMP/studio-accessibility"
+          mkdir -p "$namespace"/{tmp,config,data,state,cache}
+          export TMPDIR="$namespace/tmp"
+          export XDG_CONFIG_HOME="$namespace/config" XDG_DATA_HOME="$namespace/data"
+          export XDG_STATE_HOME="$namespace/state" XDG_CACHE_HOME="$namespace/cache"
+          export SC_NEUROCORE_STUDIO_LIVE_JOB_ROOT="$namespace/jobs"
+          export SC_NEUROCORE_STUDIO_LIVE_AUDIT_LOG_PATH="$namespace/audit.jsonl"
+          export SC_NEUROCORE_STUDIO_PROJECT_ROOT="$namespace/projects"
+          export PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/studio-native-browsers"
+          export PLAYWRIGHT_JSON_OUTPUT_FILE="$namespace/scan.json"
+          npm run test:e2e:live -- accessibility-scan-live.spec.ts --reporter=github,json \
             --output="$namespace/playwright"
 
       - name: Event training browser acceptance
@@ -1292,6 +1317,7 @@ jobs:
             ${{ runner.temp }}/studio-event-browser
             ${{ runner.temp }}/studio-equation-coverage
             ${{ runner.temp }}/studio-candidate-coverage
+            ${{ runner.temp }}/studio-accessibility/scan.json
           include-hidden-files: true
           retention-days: 7
 

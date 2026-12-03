@@ -287,6 +287,34 @@ they pass. It fails when a live spec runs under no configuration that starts
 its backend, when the mocked default run selects one, and when the event suite
 runs without those two settings.
 
+### Studio accessibility scan
+
+The native Studio browser job checks the production frontend against a real
+FastAPI backend. It visits each workbench view after a simulation in both
+source modes and scans the onboarding, keyboard help, hardware catalogue
+and import dialogues. It runs the axe WCAG 2.0, 2.1 and 2.2 A and AA rule
+tags. Manual keyboard, screen-reader and visual checks still matter for
+conformance.
+
+From `studio/frontend`, after installing the Studio Python dependencies
+and the locked frontend dependencies, run these commands.
+
+```sh
+npm run build
+npx playwright install chromium
+SC_NEUROCORE_STUDIO_LIVE_BUILT=1 npm run test:e2e:live -- accessibility-scan-live.spec.ts
+npm run test:accessibility-baseline
+```
+
+The built-browser configuration uses an isolated project store. When supplying
+`SC_NEUROCORE_STUDIO_PROJECT_ROOT`, use a fresh directory for the scan.
+
+Each baseline entry identifies one existing finding by view or dialogue,
+axe rule and rendered target. A new finding fails the check. A resolved
+finding also fails until its stale baseline entry is removed. Inspect the
+attached scan output and reproduce any difference before updating the
+baseline. Keep the negative control for an unnamed button enabled.
+
 ### Candidate dimensional admission coverage
 
 Candidate dimensional admission has a separate branch-coverage gate over its

@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "lint": "eslint . --max-warnings=0",
-    "test": "vitest run && npm run test:build && npm run test:render-timing-report && npm run test:installed-journeys",
+    "test": "vitest run && npm run test:accessibility-baseline && npm run test:build && npm run test:render-timing-report && npm run test:installed-journeys",
+    "test:accessibility-baseline": "node --test --experimental-test-coverage --test-coverage-include=**/e2e/accessibilityBaseline.ts --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 e2e/accessibilityBaseline.node-test.ts",
     "test:compiler-coverage": "vitest run --config vitest.compiler.config.ts",
     "test:e2e": "playwright test && npm run test:federation",
     "test:e2e:live": "playwright test --config playwright.live.config.ts",
@@ -38,6 +39,7 @@
     "ws": "8.23.1"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@eslint/js": "10.0.1",
     "@module-federation/runtime": "2.9.3",
     "@module-federation/vite": "1.24.0",

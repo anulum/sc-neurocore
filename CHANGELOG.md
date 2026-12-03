@@ -398,6 +398,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Added
 
+- The Studio browser tests now scan the built workbench views and dialogues
+  for accessibility regressions against a recorded baseline.
+
 - A four-tick complete-state receipt for the exact-current LIF profile v2,
   `exact_current_lif_multitick_v2.json`, produced by the commit that
   introduced the profile; its test replays it on the current solver.

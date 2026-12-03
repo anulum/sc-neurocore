@@ -1,0 +1,141 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Commercial license available
+// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// ORCID: 0009-0009-3560-0851
+// Contact: www.anulum.li | protoscience@anulum.li
+// SC-NeuroCore — Live accessibility checks for the Studio workbench views and dialogues
+
+import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { compareAccessibilityFindings, parseAccessibilityBaseline } from "./accessibilityBaseline";
+import { scanAccessibility, type AccessibilityScan } from "./accessibilityScan";
+import type { SimulateResponse } from "../src/api/types";
+import { VIEW_PANEL_ID, viewTabGroups, viewTabId } from "../src/viewTabs";
+
+const baseline = parseAccessibilityBaseline(JSON.parse(readFileSync(new URL("../accessibility-baseline.json", import.meta.url), "utf8")));
+const dialogs = ["Welcome to SC-NeuroCore Studio", "Keyboard shortcuts", "Hardware catalogue", "Import trace"] as const;
+
+const sourceModes = ["model", "ode"] as const;
+type SourceMode = typeof sourceModes[number];
+
+test.beforeAll(() => {
+  const surfaces = new Set([
+    ...sourceModes.flatMap((sourceMode) =>
+      viewTabGroups({ sourceMode, hasPhase: true, hasIsi: true }).flatMap((group) =>
+        group.views.map(({ view }) => `${sourceMode}:${view}`))),
+    ...dialogs.map((name) => `dialog:${name}`),
+  ]);
+  expect(baseline.filter(([surface]) => !surfaces.has(surface))).toEqual([]);
+});
+
+/**
+ * Reopen a saved experiment and await its real simulation.
+ *
+ * @param page - The live workbench session.
+ * @param sourceMode - A catalogue model or authored equations.
+ * @param name - The fixed project fixture in the isolated workspace.
+ */
+async function openExperiment(page: Page, sourceMode: SourceMode, name: string): Promise<void> {
+  await page.addInitScript(() => { localStorage.setItem("sc-studio-onboarding-dismissed", "true"); });
+  const projects = await page.request.get("/api/project/list", { headers: { "Sec-Fetch-Site": "none" } });
+  expect(projects.ok(), await projects.text()).toBe(true);
+  expect(await projects.json(), "Use a fresh project workspace for accessibility scans").toEqual([]);
+  const saved = await page.request.post("/api/project/save", {
+    headers: { "Sec-Fetch-Site": "none" },
+    data: { name, state: { sourceMode, selectedModelName: "AdExNeuron", modelParams: {},
+      equations: ["dv/dt = I", "dw/dt = -w"], threshold: "v > 8", reset: "v = 0",
+      odeInit: { v: 0, w: 1 }, odeParams: {}, dt: 0.25, duration: 250,
+      current: sourceMode === "model" ? 350 : 3, protocol: "constant", seed: null, trial: "replay" } },
+  });
+  expect(saved.ok(), await saved.text()).toBe(true);
+  await page.goto("./");
+  await expect(page.getByRole("img", { name: /^Trace of / })).toBeVisible();
+  await page.getByRole("button", { name: "Refresh projects", exact: true }).click();
+  const endpoint = sourceMode === "model" ? "/api/models/simulate" : "/api/simulate";
+  const simulated = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === endpoint && response.request().method() === "POST");
+  await page.getByRole("button", { name: `Open project ${name} revision 1`, exact: true }).click();
+  const result = await simulated;
+  expect(result.ok(), await result.text()).toBe(true);
+  const data = await result.json() as SimulateResponse;
+  expect(Object.keys(data.states).length).toBeGreaterThanOrEqual(2);
+  expect(data.stats.isi_histogram).not.toBeNull();
+  await expect(page.getByRole("img", { name: /^Trace of / })).toBeVisible();
+}
+
+/**
+ * Attach observed selectors before checking both directions of the baseline.
+ *
+ * @param scans - Receipts for the completed scans.
+ * @param surfaces - Every surface the test is expected to scan.
+ * @param info - The Playwright result that receives the structured receipt.
+ */
+async function checkFindings(scans: AccessibilityScan[], surfaces: readonly string[], info: TestInfo): Promise<void> {
+  const scanned = scans.map(({ surface }) => surface);
+  const findings = scans.flatMap((scan) => scan.findings);
+  await info.attach("accessibility", { body: JSON.stringify({ surfaces: scanned, findings }), contentType: "application/json" });
+  expect(scanned).toEqual(surfaces);
+  const expected = baseline.filter(([surface]) => surfaces.includes(surface));
+  const changes = compareAccessibilityFindings(findings, expected);
+  expect(changes.added.length + changes.resolved.length,
+    `Accessibility baseline changed: ${changes.added.length} added, ${changes.resolved.length} resolved. `
+      + `Examples: ${JSON.stringify({ added: changes.added.slice(0, 3), resolved: changes.resolved.slice(0, 3) })}`)
+    .toBe(0);
+}
+
+for (const sourceMode of sourceModes) {
+  test(`the ${sourceMode} workbench scans every declared view after a real simulation`, async ({ page }, info) => {
+    // A full catalogue remains visible while the scanner visits every panel.
+    test.setTimeout(480_000);
+    const name = `accessibility-${sourceMode}`;
+    await openExperiment(page, sourceMode, name);
+    try {
+      const views = viewTabGroups({ sourceMode, hasPhase: true, hasIsi: true }).flatMap((group) => group.views);
+      const tabs = page.getByRole("tablist", { name: "Workbench views" }).getByRole("tab");
+      await expect(tabs).toHaveCount(views.length);
+      const scans: AccessibilityScan[] = [];
+      for (const [index, view] of views.entries()) {
+        const tab = tabs.nth(index);
+        await expect(tab).toHaveAccessibleName(view.label);
+        await expect(tab).toHaveAttribute("id", viewTabId(view.view));
+        await tab.click();
+        await expect(tab).toHaveAttribute("aria-selected", "true");
+        await expect(page.locator(`#${VIEW_PANEL_ID}`)).toHaveAccessibleName(view.label);
+        if (view.view === "train") await expect(page.getByRole("button", { name: "Refresh runs", exact: true })).toBeEnabled();
+        const surface = `${sourceMode}:${view.view}`;
+        scans.push(await scanAccessibility(page, surface));
+      }
+      await checkFindings(scans, views.map((view) => `${sourceMode}:${view.view}`), info);
+    } finally {
+      const deleted = await page.request.delete(`/api/project/${name}`, { headers: { "Sec-Fetch-Site": "none" } });
+      expect(deleted.ok(), await deleted.text()).toBe(true);
+    }
+  });
+}
+
+test("the onboarding, keyboard help, hardware catalogue and text prompt are scanned", async ({ page }, info) => {
+  const simulated = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api/models/simulate" && response.ok());
+  await page.goto("./");
+  await simulated;
+  const scans: AccessibilityScan[] = [];
+  for (const name of dialogs) {
+    if (name === "Keyboard shortcuts") await page.keyboard.press("?");
+    if (name === "Hardware catalogue" || name === "Import trace") {
+      await page.getByRole("button", { name, exact: true }).click();
+    }
+    const dialog = page.getByRole("dialog", { name, exact: true });
+    await expect(dialog).toBeVisible();
+    const surface = `dialog:${name}`;
+    scans.push(await scanAccessibility(page, surface));
+    await page.keyboard.press("Escape");
+    await expect(dialog).not.toBeVisible();
+  }
+  await checkFindings(scans, dialogs.map((name) => `dialog:${name}`), info);
+});
+
+test("the scanner catches an unnamed control", async ({ page }) => {
+  await page.setContent('<!doctype html><html lang="en"><head><title>Scanner control</title></head><body><button id="unnamed" type="button"></button></body></html>');
+  expect((await scanAccessibility(page, "control")).findings).toContainEqual(["control", "button-name", '["#unnamed"]']);
+});

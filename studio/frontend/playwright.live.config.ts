@@ -31,12 +31,16 @@ function configuredPort(name: string, fallback: number): number {
   return port;
 }
 
+const built = process.env.SC_NEUROCORE_STUDIO_LIVE_BUILT === "1";
+
 const apiPort = configuredPort("SC_NEUROCORE_STUDIO_LIVE_API_PORT", 18_001);
 const uiPort = configuredPort("SC_NEUROCORE_STUDIO_LIVE_UI_PORT", 15_174);
 const apiOrigin = `http://127.0.0.1:${apiPort}`;
 const uiOrigin = `http://127.0.0.1:${uiPort}`;
 const jobRoot = process.env.SC_NEUROCORE_STUDIO_LIVE_JOB_ROOT
   ?? join(tmpdir(), `sc-neurocore-studio-live-e2e-${process.pid}`);
+const projectRoot = process.env.SC_NEUROCORE_STUDIO_PROJECT_ROOT
+  ?? join(tmpdir(), `sc-neurocore-studio-live-projects-${process.pid}`);
 const auditLogPath = process.env.SC_NEUROCORE_STUDIO_LIVE_AUDIT_LOG_PATH
   ?? join(tmpdir(), `sc-neurocore-studio-live-e2e-audit-${process.pid}.jsonl`);
 
@@ -50,6 +54,7 @@ export default defineConfig({
     "equation-ir-live.spec.ts",
     "training-preregistration-live.spec.ts",
     "training-conversion-live.spec.ts",
+    ...(built ? ["accessibility-scan-live.spec.ts"] : []),
   ],
   timeout: 240_000,
   expect: {
@@ -60,7 +65,8 @@ export default defineConfig({
   reporter: process.env.CI ? "github" : "list",
   use: {
     baseURL: `${uiOrigin}/studios/sc-neurocore/`,
-    trace: "retain-on-failure",
+    // Repeated axe injection produces large traces. The scan attaches its own receipt.
+    trace: built ? "off" : "retain-on-failure",
   },
   projects: [
     {
@@ -76,13 +82,14 @@ export default defineConfig({
         SC_NEUROCORE_STUDIO_WEBSOCKET_ALLOWED_ORIGINS: [apiOrigin, uiOrigin].join(","),
         SC_NEUROCORE_STUDIO_AUDIT_LOG_PATH: auditLogPath,
         SC_NEUROCORE_STUDIO_JOB_ROOT: jobRoot,
+        ...(built ? { SC_NEUROCORE_STUDIO_PROJECT_ROOT: projectRoot } : {}),
       },
       reuseExistingServer: false,
       timeout: 120_000,
       url: `${apiOrigin}/api/health`,
     },
     {
-      command: `npm run dev -- --host 127.0.0.1 --port ${uiPort} --strictPort`,
+      command: `npm run ${built ? "preview" : "dev"} -- --host 127.0.0.1 --port ${uiPort} --strictPort`,
       env: {
         SC_NEUROCORE_STUDIO_API_ORIGIN: apiOrigin,
       },
