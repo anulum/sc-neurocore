@@ -115,12 +115,14 @@ pub fn fused_and_popcount_dispatch(a: &[u64], b: &[u64]) -> u64 {
     {
         #[cfg(target_feature = "sve")]
         {
+            // SAFETY: SVE target feature is compile-time guaranteed on this build.
             return unsafe { sve::fused_and_popcount_sve(a, b) };
         }
     }
 
     #[cfg(all(target_arch = "riscv64", target_feature = "v"))]
     {
+        // SAFETY: RVV target feature is compile-time guaranteed on this build.
         return unsafe { rvv::fused_and_popcount_rvv(a, b) };
     }
 
@@ -179,12 +181,14 @@ pub fn fused_xor_popcount_dispatch(a: &[u64], b: &[u64]) -> u64 {
     {
         #[cfg(target_feature = "sve")]
         {
+            // SAFETY: SVE target feature is compile-time guaranteed on this build.
             return unsafe { sve::fused_xor_popcount_sve(a, b) };
         }
     }
 
     #[cfg(all(target_arch = "riscv64", target_feature = "v"))]
     {
+        // SAFETY: RVV target feature is compile-time guaranteed on this build.
         return unsafe { rvv::fused_xor_popcount_rvv(a, b) };
     }
 
@@ -212,12 +216,15 @@ pub fn dot_f64_dispatch(a: &[f64], b: &[f64]) -> f64 {
     #[cfg(target_arch = "x86_64")]
     {
         if is_x86_feature_detected!("avx512f") {
+            // SAFETY: AVX-512F is verified by runtime CPU feature detection.
             return unsafe { avx512::dot_f64_avx512(a, b) };
         }
         if is_x86_feature_detected!("avx2") && is_x86_feature_detected!("fma") {
+            // SAFETY: Both AVX2 and FMA are verified by runtime CPU feature detection.
             return unsafe { avx2::dot_f64_avx2(a, b) };
         }
         if is_x86_feature_detected!("avx") {
+            // SAFETY: AVX is verified by runtime CPU feature detection.
             return unsafe { avx2::dot_f64_avx(a, b) };
         }
         if is_x86_feature_detected!("sse2") {
@@ -239,6 +246,7 @@ pub fn dot_f64_dispatch(a: &[f64], b: &[f64]) -> f64 {
 
     #[cfg(target_arch = "aarch64")]
     {
+        // SAFETY: NEON is baseline on all aarch64 targets.
         return unsafe { neon::dot_f64_neon(a, b) };
     }
 
@@ -251,12 +259,15 @@ pub fn max_f64_dispatch(a: &[f64]) -> f64 {
     #[cfg(target_arch = "x86_64")]
     {
         if is_x86_feature_detected!("avx512f") {
+            // SAFETY: AVX-512F is verified by runtime CPU feature detection.
             return unsafe { avx512::max_f64_avx512(a) };
         }
         if is_x86_feature_detected!("avx2") {
+            // SAFETY: AVX2 is verified by runtime CPU feature detection.
             return unsafe { avx2::max_f64_avx2(a) };
         }
         if is_x86_feature_detected!("avx") {
+            // SAFETY: AVX is verified by runtime CPU feature detection.
             return unsafe { avx2::max_f64_avx(a) };
         }
         if is_x86_feature_detected!("sse2") {
@@ -274,6 +285,7 @@ pub fn max_f64_dispatch(a: &[f64]) -> f64 {
 
     #[cfg(target_arch = "aarch64")]
     {
+        // SAFETY: NEON is baseline on all aarch64 targets.
         return unsafe { neon::max_f64_neon(a) };
     }
 
@@ -285,12 +297,15 @@ pub fn sum_f64_dispatch(a: &[f64]) -> f64 {
     #[cfg(target_arch = "x86_64")]
     {
         if is_x86_feature_detected!("avx512f") {
+            // SAFETY: AVX-512F is verified by runtime CPU feature detection.
             return unsafe { avx512::sum_f64_avx512(a) };
         }
         if is_x86_feature_detected!("avx2") {
+            // SAFETY: AVX2 is verified by runtime CPU feature detection.
             return unsafe { avx2::sum_f64_avx2(a) };
         }
         if is_x86_feature_detected!("avx") {
+            // SAFETY: AVX is verified by runtime CPU feature detection.
             return unsafe { avx2::sum_f64_avx(a) };
         }
         if is_x86_feature_detected!("sse2") {
@@ -306,6 +321,7 @@ pub fn sum_f64_dispatch(a: &[f64]) -> f64 {
 
     #[cfg(target_arch = "aarch64")]
     {
+        // SAFETY: NEON is baseline on all aarch64 targets.
         return unsafe { neon::sum_f64_neon(a) };
     }
 
@@ -317,14 +333,17 @@ pub fn scale_f64_dispatch(alpha: f64, y: &mut [f64]) {
     #[cfg(target_arch = "x86_64")]
     {
         if is_x86_feature_detected!("avx512f") {
+            // SAFETY: AVX-512F is verified by runtime CPU feature detection.
             unsafe { avx512::scale_f64_avx512(alpha, y) };
             return;
         }
         if is_x86_feature_detected!("avx2") {
+            // SAFETY: AVX2 is verified by runtime CPU feature detection.
             unsafe { avx2::scale_f64_avx2(alpha, y) };
             return;
         }
         if is_x86_feature_detected!("avx") {
+            // SAFETY: AVX is verified by runtime CPU feature detection.
             unsafe { avx2::scale_f64_avx(alpha, y) };
             return;
         }
@@ -345,6 +364,7 @@ pub fn scale_f64_dispatch(alpha: f64, y: &mut [f64]) {
 
     #[cfg(target_arch = "aarch64")]
     {
+        // SAFETY: NEON is baseline on all aarch64 targets.
         unsafe { neon::scale_f64_neon(alpha, y) };
         return;
     }
@@ -371,6 +391,7 @@ pub fn softmax_inplace_f64_dispatch(scores: &mut [f64]) {
     #[cfg(target_arch = "x86_64")]
     {
         if is_x86_feature_detected!("avx2") {
+            // SAFETY: AVX2 is verified by runtime CPU feature detection.
             unsafe { avx2::softmax_inplace_f64_avx2(scores) };
             return;
         }
@@ -408,13 +429,22 @@ pub fn encode_and_popcount_dispatch<R: Rng + ?Sized>(
 }
 
 /// Batch compare 1024 bytes against threshold using best SIMD.
+///
+/// Panics atomically before mutating `out` if `buf.len() < 1024` or `out.len() < 16`.
 pub fn bernoulli_compare_batch_1024(buf: &[u8], threshold: u8, out: &mut [u64]) {
+    assert!(buf.len() >= 1024, "buffer must contain at least 1024 bytes");
+    assert!(out.len() >= 16, "output must contain at least 16 u64 words");
+
     #[cfg(target_arch = "x86_64")]
     {
         if is_x86_feature_detected!("avx512bw") {
+            // SAFETY: AVX-512BW is verified by runtime detection and both
+            // slice lengths (`>= 1024` bytes, `>= 16` words) are checked above.
             return unsafe { avx512::bernoulli_compare_batch_avx512(buf, threshold, out) };
         }
         if is_x86_feature_detected!("avx2") {
+            // SAFETY: AVX2 is verified by runtime detection and both slice
+            // lengths (`>= 1024` bytes, `>= 16` words) are checked above.
             return unsafe { avx2::bernoulli_compare_batch_avx2(buf, threshold, out) };
         }
     }
@@ -423,6 +453,9 @@ pub fn bernoulli_compare_batch_1024(buf: &[u8], threshold: u8, out: &mut [u64]) 
     {
         // SSE2 fallback (available on all x86_64)
         use core::arch::x86_64::*;
+        // SAFETY: SSE2 is baseline on x86_64. Each `chunk` has exact length 64,
+        // so `chunk.as_ptr().add(j * 16)` for `j in 0..4` stays in bounds for an
+        // unaligned 16-byte `_mm_loadu_si128` load, and `out.len() >= 16`.
         unsafe {
             let v_thresh = _mm_set1_epi8(threshold as i8);
             let bias = _mm_set1_epi8(i8::MIN);

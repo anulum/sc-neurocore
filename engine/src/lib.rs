@@ -12,6 +12,7 @@
     clippy::too_many_arguments,
     deprecated
 )]
+#![deny(clippy::undocumented_unsafe_blocks, clippy::missing_safety_doc)]
 use pyo3::prelude::*;
 
 pub mod adc_to_spike;

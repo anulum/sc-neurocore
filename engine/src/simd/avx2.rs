@@ -12,7 +12,11 @@ use core::arch::x86_64::*;
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx2")]
 #[inline]
-// Nibble lookup: Mula, Kurz and Lemire, doi:10.1093/comjnl/bxx046.
+/// Compute per-byte popcounts via nibble lookup (Mula, Kurz and Lemire,
+/// doi:10.1093/comjnl/bxx046).
+///
+/// # Safety
+/// Caller must ensure the current CPU supports `avx2`.
 unsafe fn byte_popcounts(value: __m256i, lookup: __m256i, mask: __m256i) -> __m256i {
     let lower = _mm256_and_si256(value, mask);
     let upper = _mm256_and_si256(_mm256_srli_epi16::<4>(value), mask);
@@ -25,6 +29,10 @@ unsafe fn byte_popcounts(value: __m256i, lookup: __m256i, mask: __m256i) -> __m2
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx2")]
 #[inline]
+/// Horizontally sum four 64-bit accumulator lanes into a scalar `u64`.
+///
+/// # Safety
+/// Caller must ensure the current CPU supports `avx2`.
 unsafe fn sum_popcount_lanes(total: __m256i) -> u64 {
     let halves = _mm_add_epi64(
         _mm256_castsi256_si128(total),
@@ -37,6 +45,12 @@ unsafe fn sum_popcount_lanes(total: __m256i) -> u64 {
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx2")]
 #[inline]
+/// Load four `u64` words at `offset`, combine per `OP`, and return byte popcounts.
+///
+/// # Safety
+/// Caller must ensure the current CPU supports `avx2`, that `a.add(offset)` is
+/// valid for reads of at least 4 `u64` elements (32 bytes), and when `OP != 0`
+/// that `b.add(offset)` is likewise valid for reads of at least 4 `u64` elements.
 unsafe fn load_popcounts<const OP: u8>(
     a: *const u64,
     b: *const u64,
@@ -58,6 +72,11 @@ unsafe fn load_popcounts<const OP: u8>(
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx2")]
 #[inline]
+/// Accumulate the final `length & 3` scalar words after 4-word AVX2 chunks.
+///
+/// # Safety
+/// Caller must ensure `a` is valid for reads of `length` `u64` elements, and
+/// when `OP != 0` that `b` is likewise valid for reads of `length` `u64` elements.
 unsafe fn tail_popcount<const OP: u8>(a: *const u64, b: *const u64, length: usize) -> u64 {
     let rest = length & 3;
     let start = length - rest;
@@ -102,6 +121,12 @@ unsafe fn tail_popcount<const OP: u8>(a: *const u64, b: *const u64, length: usiz
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx2")]
 #[inline]
+/// AVX2 popcount fast path for inputs of at most 16 `u64` words.
+///
+/// # Safety
+/// Caller must ensure the current CPU supports `avx2`, `length <= 16`, `a` is
+/// valid for reads of `length` `u64` elements, and when `OP != 0` that `b` is
+/// likewise valid for reads of `length` `u64` elements.
 unsafe fn short_popcount<const OP: u8>(a: *const u64, b: *const u64, length: usize) -> u64 {
     let lookup = _mm256_setr_epi8(
         0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4, 0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3,
@@ -140,6 +165,11 @@ unsafe fn short_popcount<const OP: u8>(a: *const u64, b: *const u64, length: usi
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx2")]
 #[inline(never)]
+/// AVX2 batched popcount over inputs longer than 16 `u64` words.
+///
+/// # Safety
+/// Caller must ensure the current CPU supports `avx2`. All raw pointer loads
+/// remain strictly within `0..a.len().min(b.len())`.
 unsafe fn long_popcount<const OP: u8>(a: &[u64], b: &[u64]) -> u64 {
     let lookup = _mm256_setr_epi8(
         0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4, 0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3,
@@ -510,22 +540,38 @@ pub unsafe fn scale_f64_avx2(alpha: f64, y: &mut [f64]) {
 }
 
 #[cfg(not(target_arch = "x86_64"))]
+/// Fallback dot product when AVX2 is unavailable on this architecture.
+///
+/// # Safety
+/// Marked unsafe for API parity with the x86_64 AVX2 variant; uses safe slice access only.
 pub unsafe fn dot_f64_avx2(a: &[f64], b: &[f64]) -> f64 {
     let len = a.len().min(b.len());
     a[..len].iter().zip(&b[..len]).map(|(&x, &y)| x * y).sum()
 }
 
 #[cfg(not(target_arch = "x86_64"))]
+/// Fallback maximum reduction when AVX2 is unavailable on this architecture.
+///
+/// # Safety
+/// Marked unsafe for API parity with the x86_64 AVX2 variant; uses safe slice access only.
 pub unsafe fn max_f64_avx2(a: &[f64]) -> f64 {
     a.iter().copied().fold(f64::NEG_INFINITY, f64::max)
 }
 
 #[cfg(not(target_arch = "x86_64"))]
+/// Fallback sum reduction when AVX2 is unavailable on this architecture.
+///
+/// # Safety
+/// Marked unsafe for API parity with the x86_64 AVX2 variant; uses safe slice access only.
 pub unsafe fn sum_f64_avx2(a: &[f64]) -> f64 {
     a.iter().sum()
 }
 
 #[cfg(not(target_arch = "x86_64"))]
+/// Fallback in-place scaling when AVX2 is unavailable on this architecture.
+///
+/// # Safety
+/// Marked unsafe for API parity with the x86_64 AVX2 variant; uses safe slice access only.
 pub unsafe fn scale_f64_avx2(alpha: f64, y: &mut [f64]) {
     for v in y.iter_mut() {
         *v *= alpha;
@@ -572,6 +618,10 @@ pub unsafe fn softmax_inplace_f64_avx2(scores: &mut [f64]) {
 }
 
 #[cfg(not(target_arch = "x86_64"))]
+/// Fallback in-place softmax when AVX2 is unavailable on this architecture.
+///
+/// # Safety
+/// Marked unsafe for API parity with the x86_64 AVX2 variant; uses safe slice access only.
 pub unsafe fn softmax_inplace_f64_avx2(scores: &mut [f64]) {
     if scores.is_empty() {
         return;
@@ -680,11 +730,15 @@ pub unsafe fn sum_f64_avx(a: &[f64]) -> f64 {
 
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx2")]
-/// Compare 1024 random bytes against a threshold and return 16 u64 words.
+/// Compare 1024 random bytes against a threshold and write 16 u64 words.
+///
+/// Panics atomically before mutating `out` if `buf.len() < 1024` or `out.len() < 16`.
 ///
 /// # Safety
 /// Caller must ensure AVX2 is available on the current CPU.
 pub unsafe fn bernoulli_compare_batch_avx2(buf: &[u8], threshold: u8, out: &mut [u64]) {
+    assert!(buf.len() >= 1024, "buffer must contain at least 1024 bytes");
+    assert!(out.len() >= 16, "output must contain at least 16 u64 words");
     let v_thresh = _mm256_set1_epi8(threshold as i8);
     // Note: epi8 comparison is signed. Using the xor 0x80 trick for unsigned.
     let bias = _mm256_set1_epi8(i8::MIN);
@@ -830,6 +884,7 @@ mod tests {
         let a: Vec<f64> = (0..67).map(|i| i as f64 * 0.1).collect();
         let b: Vec<f64> = (0..67).map(|i| (i as f64 * 0.3) - 5.0).collect();
         let expected: f64 = a.iter().zip(&b).map(|(x, y)| x * y).sum();
+        // SAFETY: Runtime-guarded by AVX2+FMA feature detection in this test.
         let got = unsafe { super::dot_f64_avx2(&a, &b) };
         assert!(
             (got - expected).abs() < 1e-9,
@@ -844,6 +899,7 @@ mod tests {
         }
         let a: Vec<f64> = (0..67).map(|i| (i as f64 * 7.3).sin()).collect();
         let expected = a.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        // SAFETY: Runtime-guarded by AVX2 feature detection in this test.
         let got = unsafe { super::max_f64_avx2(&a) };
         assert!(
             (got - expected).abs() < 1e-12,
@@ -858,6 +914,7 @@ mod tests {
         }
         let a: Vec<f64> = (0..67).map(|i| i as f64 * 0.01).collect();
         let expected: f64 = a.iter().sum();
+        // SAFETY: Runtime-guarded by AVX2 feature detection in this test.
         let got = unsafe { super::sum_f64_avx2(&a) };
         assert!(
             (got - expected).abs() < 1e-9,
@@ -871,6 +928,7 @@ mod tests {
             return;
         }
         let mut scores: Vec<f64> = (0..67).map(|i| (i as f64 * 0.3) - 10.0).collect();
+        // SAFETY: Runtime-guarded by AVX2 feature detection in this test.
         unsafe { super::softmax_inplace_f64_avx2(&mut scores) };
         let sum: f64 = scores.iter().sum();
         assert!(
@@ -911,6 +969,7 @@ mod tests {
         let a: Vec<f64> = (0..67).map(|i| i as f64 * 0.1).collect();
         let b: Vec<f64> = (0..67).map(|i| (i as f64 * 0.3) - 5.0).collect();
         let expected: f64 = a.iter().zip(&b).map(|(x, y)| x * y).sum();
+        // SAFETY: Runtime-guarded by AVX feature detection in this test.
         let got = unsafe { super::dot_f64_avx(&a, &b) };
         assert!(
             (got - expected).abs() < 1e-9,

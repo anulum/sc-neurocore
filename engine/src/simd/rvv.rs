@@ -167,6 +167,7 @@ mod tests {
     fn rvv_popcount_matches_portable() {
         let data: Vec<u64> = vec![0xFFFF_FFFF_FFFF_FFFF, 0x0, 0xAAAA_AAAA_AAAA_AAAA];
         let expected = 64 + 32;
+        // SAFETY: Portable RVV fallback has no target-feature requirements.
         let got = unsafe { popcount_rvv(&data) };
         assert_eq!(got, expected);
     }
@@ -174,6 +175,7 @@ mod tests {
     #[test]
     fn rvv_softmax_sums_to_one() {
         let mut scores: Vec<f64> = (0..20).map(|i| (i as f64 * 0.5) - 5.0).collect();
+        // SAFETY: Portable RVV fallback has no target-feature requirements.
         unsafe { super::softmax_inplace_f64_rvv(&mut scores) };
         let sum: f64 = scores.iter().sum();
         assert!((sum - 1.0).abs() < 1e-10);
@@ -185,6 +187,7 @@ mod tests {
         let a = vec![0xFFu64, 0x00];
         let b = vec![0x0Fu64, 0x00];
         let expected = (0xFFu64 ^ 0x0F).count_ones() as u64;
+        // SAFETY: Portable RVV fallback has no target-feature requirements.
         let got = unsafe { super::hamming_distance_rvv(&a, &b) };
         assert_eq!(got, expected);
     }
@@ -194,6 +197,7 @@ mod tests {
         let a = vec![0xFFu64, 0xF0];
         let b = vec![0x0Fu64, 0xFF];
         let expected = (0xFFu64 & 0x0F).count_ones() as u64 + (0xF0u64 & 0xFF).count_ones() as u64;
+        // SAFETY: Portable RVV fallback has no target-feature requirements.
         let got = unsafe { fused_and_popcount_rvv(&a, &b) };
         assert_eq!(got, expected);
     }

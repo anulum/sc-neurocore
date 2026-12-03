@@ -339,22 +339,38 @@ pub unsafe fn scale_f64_avx512(alpha: f64, y: &mut [f64]) {
 }
 
 #[cfg(not(target_arch = "x86_64"))]
+/// Fallback dot product when AVX-512 is unavailable on this architecture.
+///
+/// # Safety
+/// Marked unsafe for API parity with the x86_64 AVX-512 variant; uses safe slice access only.
 pub unsafe fn dot_f64_avx512(a: &[f64], b: &[f64]) -> f64 {
     let len = a.len().min(b.len());
     a[..len].iter().zip(&b[..len]).map(|(&x, &y)| x * y).sum()
 }
 
 #[cfg(not(target_arch = "x86_64"))]
+/// Fallback maximum reduction when AVX-512 is unavailable on this architecture.
+///
+/// # Safety
+/// Marked unsafe for API parity with the x86_64 AVX-512 variant; uses safe slice access only.
 pub unsafe fn max_f64_avx512(a: &[f64]) -> f64 {
     a.iter().copied().fold(f64::NEG_INFINITY, f64::max)
 }
 
 #[cfg(not(target_arch = "x86_64"))]
+/// Fallback sum reduction when AVX-512 is unavailable on this architecture.
+///
+/// # Safety
+/// Marked unsafe for API parity with the x86_64 AVX-512 variant; uses safe slice access only.
 pub unsafe fn sum_f64_avx512(a: &[f64]) -> f64 {
     a.iter().sum()
 }
 
 #[cfg(not(target_arch = "x86_64"))]
+/// Fallback in-place scaling when AVX-512 is unavailable on this architecture.
+///
+/// # Safety
+/// Marked unsafe for API parity with the x86_64 AVX-512 variant; uses safe slice access only.
 pub unsafe fn scale_f64_avx512(alpha: f64, y: &mut [f64]) {
     for v in y.iter_mut() {
         *v *= alpha;
@@ -363,11 +379,15 @@ pub unsafe fn scale_f64_avx512(alpha: f64, y: &mut [f64]) {
 
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx512bw")]
-/// Compare 1024 random bytes against a threshold and return 16 u64 words.
+/// Compare 1024 random bytes against a threshold and write 16 u64 words.
+///
+/// Panics atomically before mutating `out` if `buf.len() < 1024` or `out.len() < 16`.
 ///
 /// # Safety
 /// Caller must ensure AVX-512 BW is available on the current CPU.
 pub unsafe fn bernoulli_compare_batch_avx512(buf: &[u8], threshold: u8, out: &mut [u64]) {
+    assert!(buf.len() >= 1024, "buffer must contain at least 1024 bytes");
+    assert!(out.len() >= 16, "output must contain at least 16 u64 words");
     let v_thresh = _mm512_set1_epi8(threshold as i8);
     for i in 0..16 {
         let chunk = &buf[i * 64..(i + 1) * 64];

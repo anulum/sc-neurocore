@@ -1315,6 +1315,12 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- `sc_neurocore_engine::simd::bernoulli_compare_batch_1024` and its AVX2 and
+  AVX-512 kernels now validate `buf.len() >= 1024` and `out.len() >= 16`
+  before mutating the output slice, making short-slice refusal atomic, and
+  every `unsafe` function and block in the engine library crate carries
+  enforced `# Safety` and `// SAFETY:` contracts.
+
 - Studio frequency-response results now measure phase relative to the signed
   drive's maximum. Sweeps identify undersampled points, incomplete cycles,
   silence and unresolved phase, and report the timing contribution to phase
