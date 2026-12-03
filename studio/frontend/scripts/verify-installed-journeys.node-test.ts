@@ -36,7 +36,7 @@ const identities = [
   "trace-omission-recovery", "keyboard-help-focus", "nir-runtime-profiles",
   "characterisation-stream", "characterisation-fallback", "characterisation-integral",
   "characterisation-sine", "keyboard-import-dialogue", "keyboard-catalogue-dialogue",
-  "keyboard-welcome-dialogue",
+  "keyboard-welcome-dialogue", "refused-edit-recovery",
 ];
 
 const result = { status: "passed", retry: 0, errors: [] };

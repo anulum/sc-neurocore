@@ -32,7 +32,7 @@ export default defineConfig({
     "network-notebook-live.spec.ts",
     "nir-installed.spec.ts",
     "notebook-export-live.spec.ts",
-    "project-compiler-custody-live.spec.ts",
+    "project-compiler-custody-live.spec.ts", "refused-edit-live.spec.ts",
     "render-timing-live.spec.ts",
     "review-live.spec.ts",
     "training-conversion-live.spec.ts",

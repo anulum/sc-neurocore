@@ -74,9 +74,10 @@ export function createStudioProjectActions(
   saveProjectToServer: async (name) => {
     const { projectRevision, projectSaveNotice, refusedEdit } = get();
     const expected = studioProjectExpectedRevision(projectRevision, name);
+    let submitted: ReturnType<typeof studioProjectSaveState> | undefined;
     try {
-      const state = studioProjectSaveState(get());
-      const projectSaveResult = await apiSaveProject(name, state, expected);
+      submitted = structuredClone(studioProjectSaveState(get()));
+      const projectSaveResult = await apiSaveProject(name, submitted, expected);
       set(current => ({
         ...studioProjectSavedState(projectSaveResult),
         projectSaveNotice: remainingFeedback(name, projectSaveNotice, current.projectSaveNotice),
@@ -86,11 +87,15 @@ export function createStudioProjectActions(
     } catch (e) {
       const { error, ...conflict } = studioProjectSaveFailureState(e, name, expected);
       if (e instanceof StudioRequestError && (e.status === 409 || e.status === 503)) {
+        const rejected = conflict.refusedEdit && submitted
+          ? { ...conflict.refusedEdit, state: submitted }
+          : null;
         set(current => ({
+          ...(rejected && { projectBranchMessage: null }),
           projectSaveNotice: { name, message: error },
           refusedEdit: conflict.refusedEdit === null
             ? remainingFeedback(name, refusedEdit, current.refusedEdit)
-            : conflict.refusedEdit ?? current.refusedEdit,
+            : rejected ?? current.refusedEdit,
         }));
       } else {
         set(current => ({
@@ -101,25 +106,28 @@ export function createStudioProjectActions(
     }
   },
 
-  keepRefusedEdit: async () => {
-    // Only reachable after a save conflict, which is the only thing that sets
-    // `refusedEdit`. The state sent is the one still held here — the edit that
-    // was refused — not a reload of what won.
-    const { refusedEdit: pending, projectSaveNotice } = get();
-    if (!pending) return;
+  keepRefusedEdit: async (branchName) => {
+    const { refusedEdit: pending, projectSaveNotice, keepingRefusedEdit } = get();
+    if (!pending || keepingRefusedEdit) return;
+    set({ keepingRefusedEdit: true, projectBranchMessage: null });
     try {
-      const branch = await apiBranchRefusedEdit(
-        pending.name,
-        studioProjectSaveState(get()),
-        pending.baseRevision,
-      );
+      const branch = await apiBranchRefusedEdit(pending.name, pending.state, pending.baseRevision, branchName);
       set(current => ({
-        error: current.error ?? `Kept as "${branch.branched}". Reload ${pending.name} to see the other edit.`,
+        ...(current.refusedEdit === pending && { projectBranchMessage: `Kept as "${branch.branched}".` }),
         refusedEdit: remainingFeedback(pending.name, pending, current.refusedEdit),
         projectSaveNotice: remainingFeedback(pending.name, projectSaveNotice, current.projectSaveNotice),
       }));
       await get().listServerProjects();
-    } catch (e) { set(studioProjectFailureState(e, "Keeping the refused edit failed")); }
+    } catch (e) {
+      if (get().refusedEdit === pending) {
+        const message = e instanceof StudioRequestError && e.status === 409
+          ? "That branch name is already in use. Enter an unused name and try again."
+          : studioProjectFailureState(e, "Keeping the refused edit failed").error;
+        set({ projectBranchMessage: message });
+      }
+    } finally {
+      set({ keepingRefusedEdit: false });
+    }
   },
 
   loadProjectFromServer: async (name, revision = null) => {

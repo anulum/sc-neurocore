@@ -121,3 +121,55 @@ it("dismisses a refused project save while leaving an independent error visible"
     vi.unstubAllGlobals();
   }
 });
+
+it("keeps the refused workspace through the standalone recovery form", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("parent", window);
+  const branches: unknown[] = [];
+  vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (input, init) => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    if (url.endsWith("/api/project/save")) return Response.json({ detail: "Revision changed" }, { status: 409 });
+    if (url.endsWith("/branch-refused-edit")) {
+      if (typeof init?.body !== "string") throw new Error("Expected a JSON branch request");
+      branches.push(JSON.parse(init.body) as unknown);
+      return Response.json({ branched: "Recovered copy" });
+    }
+    return Response.json({ detail: "Service unavailable" }, { status: 503 });
+  }));
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const before = useStudioStore.getState();
+  try {
+    await act(async () => { root.render(<SnnStudioPanel />); });
+    await act(async () => {
+      useStudioStore.setState({ projectRevision: { name: "Shared", revision: 1 }, duration: 220 });
+      await useStudioStore.getState().saveProjectToServer("Shared");
+      useStudioStore.setState({ duration: 530 });
+    });
+    const form = host.querySelector<HTMLFormElement>('form[aria-label="Keep refused edit"]');
+    assert.isNotNull(form);
+    const name = form.querySelector("input");
+    assert.isNotNull(name);
+    name.value = "Recovered copy";
+    await act(async () => { form.requestSubmit(); });
+    expect(branches).toMatchObject([{
+      branch_name: "Recovered copy", base_revision: 1, state: { duration: 220 },
+    }]);
+    expect(host.contains(form)).toBe(false);
+    const status = Array.from(host.querySelectorAll('[role="status"]')).find(
+      node => node.textContent.includes('Kept as "Recovered copy".'),
+    );
+    assert.isDefined(status);
+    const dismiss = status.querySelector("button");
+    assert.isNotNull(dismiss);
+    await act(async () => { dismiss.click(); });
+    expect(host.contains(status)).toBe(false);
+    expect(useStudioStore.getState().duration).toBe(530);
+  } finally {
+    await act(async () => { root.unmount(); });
+    useStudioStore.setState(before, true);
+    host.remove();
+    vi.unstubAllGlobals();
+  }
+});

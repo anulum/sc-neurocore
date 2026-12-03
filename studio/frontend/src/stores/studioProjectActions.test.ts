@@ -7,7 +7,7 @@
 // SC-NeuroCore — Studio server project revisions, refused edits and loading against a mocked server
 
 import { createStore } from "zustand/vanilla";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, assert, describe, expect, it, vi } from "vitest";
 
 import { branchRefusedEdit, listProjects, loadProject, saveProject, StudioRequestError } from "../api/client";
 import type { ProjectBranchResponse, ProjectSaveResponse } from "../api/types";
@@ -59,17 +59,51 @@ describe("saving against a revision", () => {
     vi.mocked(saveProject).mockRejectedValue(new StudioRequestError("Project alpha changed after revision 3.", 409, null));
     await store.getState().saveProjectToServer("alpha");
     expect(store.getState().projectSaveNotice?.message).toBe(
-      "Project alpha changed after revision 3. Nothing was overwritten; this edit can be kept as its own branch.",
+      "Project alpha changed after revision 3. Use Keep refused edit to save the submitted version. To save later edits, use Save project with a new name.",
     );
-    expect(store.getState().refusedEdit).toEqual({ name: "alpha", baseRevision: 3 });
+    expect(store.getState().refusedEdit).toMatchObject({ name: "alpha", baseRevision: 3 });
     vi.mocked(branchRefusedEdit).mockResolvedValue({ branched: "alpha-branch-1" } as ProjectBranchResponse);
     vi.mocked(listProjects).mockClear();
     await store.getState().keepRefusedEdit();
     const [name, , baseRevision] = vi.mocked(branchRefusedEdit).mock.calls[0] ?? [];
     expect([name, baseRevision]).toEqual(["alpha", 3]);
-    expect(store.getState().error).toBe('Kept as "alpha-branch-1". Reload alpha to see the other edit.');
+    expect(store.getState().projectBranchMessage).toBe('Kept as "alpha-branch-1".');
     expect(store.getState().refusedEdit).toBeNull();
     expect(listProjects).toHaveBeenCalledOnce();
+  });
+
+  it("branches the submitted state through in-flight edits, a project switch and a name collision", async () => {
+    const { store } = projectStore();
+    const equations = ["dv/dt = 0.75 + I"];
+    store.setState({ projectRevision: { name: "alpha", revision: 3 }, equations });
+    let rejectSaving!: (reason: Error) => void;
+    vi.mocked(saveProject).mockReturnValueOnce(new Promise((_, reject) => { rejectSaving = reject; }));
+    const request = store.getState().saveProjectToServer("alpha");
+    const [call] = vi.mocked(saveProject).mock.calls;
+    assert.isDefined(call);
+    const original = structuredClone(call[1]);
+    equations[0] = "dv/dt = 0.99 + I";
+    rejectSaving(new StudioRequestError("Moved", 409, null));
+    await request;
+    vi.mocked(loadProject).mockResolvedValue({ state: { duration: 250 }, revision: 2 });
+    await store.getState().loadProjectFromServer("beta");
+    let rejectFirst!: (reason: Error) => void;
+    vi.mocked(branchRefusedEdit).mockReturnValueOnce(new Promise((_, reject) => { rejectFirst = reject; }));
+    const keep = store.getState().keepRefusedEdit;
+    const pending = keep();
+    await keep();
+    expect(branchRefusedEdit).toHaveBeenCalledTimes(1);
+    rejectFirst(new StudioRequestError("Name occupied", 409, null));
+    await pending;
+    expect(store.getState().refusedEdit?.state).toEqual(original);
+    expect(store.getState().projectBranchMessage).toContain("unused name");
+    vi.mocked(branchRefusedEdit).mockResolvedValue({ branched: "alternate" } as ProjectBranchResponse);
+    await keep("alternate");
+    expect(vi.mocked(branchRefusedEdit).mock.calls).toEqual([
+      ["alpha", original, 3, undefined], ["alpha", original, 3, "alternate"],
+    ]);
+    expect(store.getState().refusedEdit).toBeNull();
+    expect(store.getState().projectRevision).toEqual({ name: "beta", revision: 2 });
   });
 
   it("preserves another project's conflict and independent errors on a successful save", async () => {
@@ -91,7 +125,7 @@ describe("saving against a revision", () => {
     await save("alpha");
     expect(store.getState().error).toBe("An unrelated simulation failed.");
     expect(store.getState().projectSaveNotice).toBe(conflict);
-    expect(store.getState().refusedEdit).toEqual({ name: "beta", baseRevision: 3 });
+    expect(store.getState().refusedEdit).toMatchObject({ name: "beta", baseRevision: 3 });
   });
 
   it("keeps an existing conflict when claiming a different project name also fails", async () => {
@@ -100,7 +134,7 @@ describe("saving against a revision", () => {
     vi.mocked(saveProject).mockRejectedValue(new StudioRequestError("Project already changed.", 409, null));
     await store.getState().saveProjectToServer("alpha");
     const pending = store.getState().refusedEdit;
-    expect(pending).toEqual({ name: "alpha", baseRevision: 1 });
+    expect(pending).toMatchObject({ name: "alpha", baseRevision: 1 });
     await store.getState().saveProjectToServer("beta");
     expect(store.getState().projectSaveNotice?.name).toBe("beta");
     expect(store.getState().refusedEdit).toBe(pending);
@@ -161,11 +195,11 @@ describe("saving against a revision", () => {
 
   it("reports a branch the server refuses, and keeps the refused edit", async () => {
     const { store } = projectStore();
-    store.setState({ refusedEdit: { name: "alpha", baseRevision: 3 } });
+    store.setState({ refusedEdit: { name: "alpha", baseRevision: 3, state: {} } });
     vi.mocked(branchRefusedEdit).mockRejectedValue(new Error(""));
     await store.getState().keepRefusedEdit();
-    expect(store.getState().error).toBe("Keeping the refused edit failed");
-    expect(store.getState().refusedEdit).toEqual({ name: "alpha", baseRevision: 3 });
+    expect(store.getState().projectBranchMessage).toBe("Keeping the refused edit failed");
+    expect(store.getState().refusedEdit).toMatchObject({ name: "alpha", baseRevision: 3 });
   });
 });
 

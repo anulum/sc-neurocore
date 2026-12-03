@@ -77,7 +77,7 @@ while resolving a build mismatch so the same profile can reopen its sessions.
 | Project missing | Project-root configuration, list refresh, deleted list | Check **Refresh** and **Deleted (restorable)** before creating another copy |
 | Sessions missing | Browser profile, host, scheme, port or desktop profile | Return to the original origin; server projects are separate |
 | Session storage warning | Browser persistence failed | Save a server project/export while the page retains the edit |
-| Save conflict / HTTP 409 | Another revision became current | [Save the open draft under an unused name](../workspaces.md#keeping-the-edit-that-was-refused) before opening the latest revision |
+| Save conflict / HTTP 409 | Another revision became current | [Keep the refused edit](../workspaces.md#keeping-the-edit-that-was-refused) and enter an unused branch name if prompted |
 | `workspace_busy` / HTTP 503 | Another writer holds the workspace | Retry after it finishes; do not delete lock files |
 | Restore refused | The original name is already in use | Preserve both live and trashed workspaces and resolve the name deliberately |
 | Download says success but no file found | Browser save destination, permission or cancellation | Check Downloads and retry; the UI cannot certify disk persistence |

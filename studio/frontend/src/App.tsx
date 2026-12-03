@@ -6,6 +6,7 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Source/config provenance header
 
+import RefusedProjectEdit from "./components/RefusedProjectEdit";
 import { useEffect, useState } from "react";
 import { studioBundleIsCurrent } from "./studioBundleContext";
 import { applyStudioPanelAnalysisPatch } from "./studioPanelAnalysisPatch";
@@ -611,6 +612,8 @@ export default function App() {
           </div>
         );
       })}
+
+      <RefusedProjectEdit />
 
       {s.isSimulating && s.progressMsg && (
         <div style={{

@@ -253,7 +253,9 @@ export function studioProjectSaveFailureState(
     // which still exists only here — so say that it can be kept, and carry what
     // keeping it needs.
     return {
-      error: `${error.message} Nothing was overwritten; this edit can be kept as its own branch.`,
+      error: baseRevision === null
+        ? `${error.message} Choose an unused project name to save this draft.`
+        : `${error.message} Use Keep refused edit to save the submitted version. To save later edits, use Save project with a new name.`,
       refusedEdit: baseRevision === null ? null : { name, baseRevision },
     };
   }
@@ -306,7 +308,7 @@ export function studioProjectRestoreState(
 export function studioProjectFailureState(
   error: unknown,
   fallbackMessage: string,
-): StudioProjectFailureStatePatch {
+): { error: string } {
   return {
     error: error instanceof Error && error.message.length > 0
       ? error.message

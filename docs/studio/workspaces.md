@@ -145,12 +145,22 @@ The conflict is translated once, in the Studio API error boundary, because
 The Studio frontend carries the revision it loaded or last wrote and sends it
 with every save. It does **not** adopt the revision a conflict reports —
 saving again with the state it still holds is exactly the lost update the
-conflict prevents. Save your draft before opening the latest revision.
+conflict prevents. Keep the refused edit before reloading the page.
 
 ## Keeping the edit that was refused
 
-A conflict leaves your draft open in the editor. Save a copy **before** you
-edit further, open another project, reload the page or close the tab.
+When another writer saves first, **Keep refused edit** saves the exact workspace
+you submitted, even if you have since edited the equation or opened another
+project in the same tab. The form identifies the original project and base
+revision. Leave **Branch name (optional)** empty to let Studio name the branch,
+or enter an unused name. If the name is taken, enter another and try again.
+The form keeps one refused submission in this tab. Recover it before another
+conflicting save. Wait for **Kept as** before reloading or closing the tab.
+Refresh the project
+list to reopen the recovered edit at revision 1 and compare it with the original.
+
+If you want the changes currently visible in the editor, or your installation
+only offers **Save project**, save a copy before changing the editor again.
 
 1. Open **Save project** again. Under **Project name**, enter an unused name
    and choose **Save**. If that name is already taken, choose another.

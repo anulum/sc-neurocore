@@ -104,8 +104,8 @@ protocol, randomness, backend) rather than to the experiment as a whole.
 ## When both edited the same thing
 
 A save that arrives second is refused with the revision that is current
-([Workspaces](workspaces.md#keeping-the-edit-that-was-refused)). Keep the
-refused edit with `POST /api/project/{name}/branch-refused-edit`. It becomes
+([Workspaces](workspaces.md#keeping-the-edit-that-was-refused)). Choose **Keep refused edit** in the workbench. API clients can submit the
+refused state to `POST /api/project/{name}/branch-refused-edit`. It becomes
 revision 1 of its own workspace, named for the revision it diverged from, and
 both edits stay loadable, exportable and comparable. The Studio does not merge
 them, because combining two experiment states is a scientific decision. Decide

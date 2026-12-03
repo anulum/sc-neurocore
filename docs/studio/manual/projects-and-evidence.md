@@ -33,7 +33,8 @@ historical job artifact. A browser session is not a server project.
 
 A save is based on the revision you opened. If another editor saved first,
 Studio refuses the stale save with a conflict instead of overwriting that
-work. While your draft is still open, choose **Save project**, enter an
+work. Choose **Keep refused edit** to save the submission that was refused.
+To save the current contents of the editor instead, choose **Save project**, enter an
 unused **Project name** and choose **Save**. Wait for confirmation before
 opening either project to compare the changes. See the
 [workspace recovery procedure](../workspaces.md#keeping-the-edit-that-was-refused).

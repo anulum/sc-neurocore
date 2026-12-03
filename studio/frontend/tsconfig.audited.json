@@ -37,7 +37,7 @@
     "e2e/network-canvas-live.spec.ts",
     "e2e/network-notebook-live.spec.ts",
     "e2e/notebook-export-live.spec.ts",
-    "e2e/project-compiler-custody-live.spec.ts",
+    "e2e/project-compiler-custody-live.spec.ts", "e2e/refused-edit-live.spec.ts",
     "e2e/review-live.spec.ts",
     "e2e/workbench-accessibility-live.spec.ts",
     "e2e/trace-data-custody-live.spec.ts",

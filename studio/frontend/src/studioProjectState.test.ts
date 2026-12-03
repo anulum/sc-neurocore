@@ -367,8 +367,7 @@ describe("a refused save", () => {
     expect(studioProjectSaveFailureState(conflict)).toEqual({
       error:
         "the workspace moved to revision 5 while you were editing revision 3; "
-        + "reload and reapply your change. Nothing was overwritten; this edit can be "
-        + "kept as its own branch.",
+        + "reload and reapply your change. Choose an unused project name to save this draft.",
       // No workspace or revision was supplied, so there is nothing to keep it
       // from — the field says so rather than guessing a divergence point.
       refusedEdit: null,

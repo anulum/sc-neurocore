@@ -280,7 +280,11 @@ export interface StudioState {
    * Where a refused edit diverged from, set only by a save conflict.
    * `null` means there is nothing waiting to be kept.
    */
-  refusedEdit: { name: string; baseRevision: number } | null;
+  refusedEdit: { name: string; baseRevision: number; state: Record<string, unknown> } | null;
+  /** Whether a request to keep a refused edit is in flight. */
+  keepingRefusedEdit: boolean;
+  /** Outcome of the last attempt to save a refused edit as a separate project. */
+  projectBranchMessage: string | null;
   /**
    * Why a share or model link could not be applied. Kept apart from `error`,
    * which every run clears on starting: the startup simulation wiped the
@@ -410,7 +414,7 @@ export interface StudioState {
    * A no-op unless a conflict has set `refusedEdit`, which is the only
    * thing that can: there is nothing to keep otherwise.
    */
-  keepRefusedEdit: () => Promise<void>;
+  keepRefusedEdit: (branchName?: string) => Promise<void>;
   /**
    * Apply the workspace a share link was opened with.
    *

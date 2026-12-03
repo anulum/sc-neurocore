@@ -46,16 +46,19 @@ export const saveProject = (
  * @param name - The workspace whose save was refused.
  * @param state - The refused workspace state, exactly as held here.
  * @param baseRevision - The revision this edit started from.
+ * @param branchName - Optional unused name for the recovered project.
  * @returns The branch that now holds the edit.
  */
 export const branchRefusedEdit = (
   name: string,
   state: Record<string, unknown>,
   baseRevision: number,
+  branchName?: string,
 ) =>
   post<ProjectBranchResponse>(`/project/${encodeURIComponent(name)}/branch-refused-edit`, {
     state,
     base_revision: baseRevision,
+    branch_name: branchName,
   });
 
 /**
