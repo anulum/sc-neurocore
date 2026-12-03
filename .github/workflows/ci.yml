@@ -756,6 +756,11 @@ jobs:
           # per-artifact digest — accepted + tracked (ci_supply_chain_residuals).
           pixi-version: v0.84.2
           manifest-path: src/sc_neurocore/accel/mojo/pixi.toml
+          # setup-pixi caches the in-tree .pixi directory. Keep the locked
+          # toolchain outside src so source audits see only package files.
+          cache: false
+          configuration: |
+            detached-environments = "${{ runner.temp }}/sc-neurocore-pixi"
 
       - name: Expose mojo without shadowing the CI Python
         run: |
