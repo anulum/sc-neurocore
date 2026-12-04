@@ -56,6 +56,7 @@ nul
 # Separate interpreter for lava-nc 0.10 (needs Python < 3.11 and numpy < 2).
 .venv-lava/
 venv/
+.pixi/
 
 # Python packaging
 *.egg-info/

@@ -767,7 +767,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/sc-neurocore-mojo-bin"
           cat > "$RUNNER_TEMP/sc-neurocore-mojo-bin/mojo" <<SH
           #!/usr/bin/env bash
-          exec pixi run --manifest-path "$GITHUB_WORKSPACE/src/sc_neurocore/accel/mojo/pixi.toml" mojo "\$@"
+          exec pixi run --locked --manifest-path "$GITHUB_WORKSPACE/src/sc_neurocore/accel/mojo/pixi.toml" mojo "\$@"
           SH
           chmod +x "$RUNNER_TEMP/sc-neurocore-mojo-bin/mojo"
           echo "$RUNNER_TEMP/sc-neurocore-mojo-bin" >> "$GITHUB_PATH"
