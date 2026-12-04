@@ -40,13 +40,30 @@ def _step_index(steps: list[dict[str, Any]], name: str) -> int:
 
 
 def test_the_frontend_job_checks_the_ledger_after_installing_and_testing() -> None:
-    """The ledger step runs in the frontend folder, after the install and the Vitest suite."""
+    """Measure frontend coverage after the normal suite and locked backend setup."""
     steps = _frontend_steps()
     ledger = _step_index(steps, "Frontend coverage ledger")
     assert _step_index(steps, "Install frontend dependencies") < ledger
     assert _step_index(steps, "Vitest") < ledger
+    install = _step_index(steps, "Install live Studio backend dependencies")
+    assert install < ledger
+    assert steps[install]["run"].splitlines() == [
+        "python -m pip install --require-hashes -r requirements/runtime.txt -r requirements/hub.txt",
+        "python tools/ci_install_editable_only.py",
+    ]
     assert steps[ledger]["working-directory"] == "studio/frontend"
-    assert steps[ledger]["run"] == "npm run test:coverage-ledger"
+    assert steps[ledger]["shell"] == "bash"
+    commands = steps[ledger]["run"].splitlines()
+    assert commands == [
+        'namespace="$RUNNER_TEMP/studio-frontend-graph-runtime"',
+        'mkdir -p "$namespace"/{tmp,config,data,state,cache}',
+        'export TMPDIR="$namespace/tmp"',
+        'export XDG_CONFIG_HOME="$namespace/config" XDG_DATA_HOME="$namespace/data"',
+        'export XDG_STATE_HOME="$namespace/state" XDG_CACHE_HOME="$namespace/cache"',
+        'SC_NEUROCORE_STUDIO_CANDIDATE_PYTHON="$(command -v python)"',
+        "export SC_NEUROCORE_STUDIO_CANDIDATE_PYTHON",
+        "npm run test:coverage-ledger",
+    ]
     assert "if" not in steps[ledger] and "continue-on-error" not in steps[ledger]
 
 
@@ -72,7 +89,7 @@ def test_the_package_script_tests_the_checker_then_measures_then_checks() -> Non
     assert parts[0].endswith("scripts/coverage-ledger.node-test.ts")
     assert parts[1:] == [
         "npm run test:coverage-ratchet",
-        "vitest run --coverage",
+        "vitest run --config scripts/vitest.coverage.config.ts --coverage",
         "node scripts/coverage-ledger.ts check coverage/ledger/coverage-summary.json "
         "coverage-ledger.json",
     ]
@@ -89,6 +106,18 @@ def test_vitest_writes_the_summary_the_checker_reads() -> None:
         'reportsDirectory: "coverage/ledger"',
     ):
         assert fragment in config, fragment
+    graph = (FRONTEND / "scripts" / "vitest.coverage.config.ts").read_text(encoding="utf-8")
+    assert "coverage: { ...base.test?.coverage }" in graph
+    assert 'extends: "./vitest.config.ts", test: { name: "frontend" }' in graph
+    assert "include: nativeGraphTests" in graph
+    native = (FRONTEND / "vitest.candidates.config.ts").read_text(encoding="utf-8")
+    for case in (
+        "e2e/graph-jobs-live.test.ts",
+        "e2e/graph-workspace-jobs-live.test.tsx",
+        "e2e/graph-job-races-live.test.tsx",
+        "src/components/GraphJobsPanel.test.tsx",
+    ):
+        assert f'"{case}"' in native
     scope = (FRONTEND / "scripts" / "coverage-scope.ts").read_text(encoding="utf-8")
     for fragment in (
         'const executableSource = "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}";',

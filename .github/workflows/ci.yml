@@ -293,12 +293,34 @@ jobs:
         working-directory: studio/frontend
         run: npm test
 
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12.16"
+          cache: pip
+
+      - name: Install live Studio backend dependencies
+        run: |
+          python -m pip install --require-hashes -r requirements/runtime.txt -r requirements/hub.txt
+          python tools/ci_install_editable_only.py
+
       # No source file's statement or branch coverage may fall below its value in
       # coverage-ledger.json; a new file must be at 100 %. The checker's own tests
       # run first, at 100 % of its lines, branches and functions.
       - name: Frontend coverage ledger
         working-directory: studio/frontend
-        run: npm run test:coverage-ledger
+        shell: bash
+        env:
+          OPENBLAS_NUM_THREADS: "1"
+          OMP_NUM_THREADS: "1"
+        run: |
+          namespace="$RUNNER_TEMP/studio-frontend-graph-runtime"
+          mkdir -p "$namespace"/{tmp,config,data,state,cache}
+          export TMPDIR="$namespace/tmp"
+          export XDG_CONFIG_HOME="$namespace/config" XDG_DATA_HOME="$namespace/data"
+          export XDG_STATE_HOME="$namespace/state" XDG_CACHE_HOME="$namespace/cache"
+          SC_NEUROCORE_STUDIO_CANDIDATE_PYTHON="$(command -v python)"
+          export SC_NEUROCORE_STUDIO_CANDIDATE_PYTHON
+          npm run test:coverage-ledger
 
       - name: Preserve the frontend coverage summary
         if: always()
@@ -356,16 +378,6 @@ jobs:
       - name: Playwright browser tests
         working-directory: studio/frontend
         run: npm run test:e2e
-
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.12.16"
-          cache: pip
-
-      - name: Install live Studio backend dependencies
-        run: |
-          python -m pip install --require-hashes -r requirements/runtime.txt -r requirements/hub.txt
-          python tools/ci_install_editable_only.py
 
       # These configurations own real backend servers and use the built bundle.
       # An editable backend verifies source integration, not wheel installation.

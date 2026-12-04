@@ -220,10 +220,23 @@ include executable JavaScript and TypeScript throughout the frontend
 directory. Named test, support, tooling and configuration paths are measured
 by their own checks or excluded as declared in the accepted policy. It is a
 ratchet, not a claim: a file may not fall below its recorded value, and a file
-the ledger does not know must be at 100%. From `studio/frontend`:
+the ledger does not know must be at 100%. The coverage command runs the
+frontend suite and the native graph lifecycle tests in the same V8 run. The
+graph tests start the actual Studio backend, so install the Studio Python
+dependencies alongside the frontend tools. The frontend CI job
+installs the same locked dependencies used by the live browser tests:
 
 ```bash
-npm run test:coverage-ledger      # the checker's own tests, the suite with v8 coverage, then the check
+python -m pip install --require-hashes -r requirements/runtime.txt -r requirements/hub.txt
+python tools/ci_install_editable_only.py
+```
+
+Run the coverage commands from `studio/frontend`. Set
+`SC_NEUROCORE_STUDIO_CANDIDATE_PYTHON` to the Studio environment's interpreter
+when it differs from `python` on PATH.
+
+```bash
+npm run test:coverage-ledger
 node scripts/coverage-ledger.ts accept coverage/ledger/coverage-summary.json coverage-ledger.json
 ```
 

@@ -134,10 +134,8 @@
       "todo": "Save and compile a valid graph, then confirm validation and version conflicts surface to the editor without losing unsaved edits."
     },
     "src/api/graphJobsApi.ts": {
-      "statements": 0,
-      "branches": 0,
-      "reason": "The default frontend cohort leaves 32 statements and 16 branches unexercised. The focused candidate cohort covers both measures in full.",
-      "todo": "Run and recover actual graph jobs through the installed service and verify status, expiry and download from the job list."
+      "statements": 100,
+      "branches": 100
     },
     "src/api/hardwareApi.ts": {
       "statements": 100,
@@ -374,10 +372,8 @@
       "todo": "Complete, cancel and resume fits through the built browser using real data, and verify parameter and result retention across view changes."
     },
     "src/components/GraphJobsPanel.tsx": {
-      "statements": 44.44,
-      "branches": 38.23,
-      "reason": "The default frontend cohort leaves 5 statements and 21 branches unexercised. The focused candidate cohort covers both measures in full.",
-      "todo": "Open real queued, running and finished graph jobs, then verify what users can recover, cancel and download."
+      "statements": 100,
+      "branches": 100
     },
     "src/components/GuidedFlowPanel.tsx": {
       "statements": 52.63,
@@ -1202,10 +1198,8 @@
       "todo": "Change projects while the evidence cart is open and verify that downloads and retained items remain tied to the correct project."
     },
     "src/useGraphJobs.ts": {
-      "statements": 23.92,
-      "branches": 8.62,
-      "reason": "The default frontend cohort leaves 194 statements and 180 branches unexercised. The focused candidate cohort covers both measures in full.",
-      "todo": "Recover running and terminal graph jobs in the actual workbench and verify selection and terminal artifacts after reconnecting."
+      "statements": 100,
+      "branches": 100
     },
     "src/useLaboratoryJob.ts": {
       "statements": 0,

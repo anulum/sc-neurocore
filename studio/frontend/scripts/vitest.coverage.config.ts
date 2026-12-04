@@ -1,0 +1,32 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Commercial license available
+// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// ORCID: 0009-0009-3560-0851
+// Contact: www.anulum.li | protoscience@anulum.li
+// SC-NeuroCore — Frontend ledger coverage including the native graph runtime
+
+import { configDefaults, defineConfig } from "vitest/config";
+import base from "../vitest.config.ts";
+import { nativeGraphTests } from "../vitest.candidates.config.ts";
+
+export default defineConfig({
+  ...base,
+  test: {
+    coverage: { ...base.test?.coverage },
+    projects: [
+      { extends: "./vitest.config.ts", test: { name: "frontend" } },
+      {
+        test: {
+          name: "graph-jobs",
+          exclude: configDefaults.exclude,
+          include: nativeGraphTests,
+          execArgv: ["--no-experimental-webstorage"],
+          fileParallelism: false,
+          maxWorkers: 1,
+          sequence: { groupOrder: 1 },
+        },
+      },
+    ],
+  },
+});

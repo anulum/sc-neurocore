@@ -66,6 +66,7 @@
     "scripts/verify-installed-journeys.ts",
     "scripts/verify-installed-journeys.node-test.ts",
     "scripts/coverage-scope.ts",
+    "scripts/vitest.coverage.config.ts",
     "scripts/coverage-ledger.ts",
     "scripts/coverage-ledger.node-test.ts",
     "scripts/coverage-ranges.ts",

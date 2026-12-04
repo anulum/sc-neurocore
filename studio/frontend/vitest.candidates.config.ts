@@ -10,6 +10,14 @@ import { configDefaults, defineConfig } from "vitest/config";
 import base from "./vitest.config.ts";
 import { supplementalCoverageSources } from "./scripts/coverage-scope.ts";
 
+/** Native graph cases shared by the focused and frontend ledger checks. */
+export const nativeGraphTests = [
+  "e2e/graph-jobs-live.test.ts",
+  "e2e/graph-workspace-jobs-live.test.tsx",
+  "e2e/graph-job-races-live.test.tsx",
+  "src/components/GraphJobsPanel.test.tsx",
+];
+
 export default defineConfig({
   ...base,
   test: {
@@ -17,12 +25,10 @@ export default defineConfig({
     include: ["src/candidateJobs.test.ts", "src/candidateWorkbench.test.ts", "src/candidateCatalogue.test.ts",
       "src/components/CandidateCatalogueStart.test.tsx",
       "src/components/CandidateJobHistory.test.tsx", "src/components/CandidatePanel.test.tsx",
-      "e2e/candidate-jobs-live.test.tsx", "e2e/graph-jobs-live.test.ts",
+      "e2e/candidate-jobs-live.test.tsx", ...nativeGraphTests,
       "src/graphJobs.test.ts", "src/graphJobRequest.test.ts", "src/graphJobResult.test.ts",
       "src/graphJobResultTransport.test.ts", "src/graphJobSavedInput.test.ts", "src/graphJobRecovery.test.ts",
       "src/studioGraphWorkspace.test.ts", "src/studioProjectState.test.ts", "src/studioSavedSessions.test.ts",
-      "e2e/graph-workspace-jobs-live.test.tsx", "e2e/graph-job-races-live.test.tsx",
-      "src/components/GraphJobsPanel.test.tsx",
       "src/components/NetworkCanvas.test.tsx", "src/stores/studioBundle.test.ts"],
     exclude: configDefaults.exclude,
     maxWorkers: 1,
