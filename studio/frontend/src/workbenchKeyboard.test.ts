@@ -8,7 +8,9 @@
 // @vitest-environment happy-dom
 
 import { expect, it } from "vitest";
-import { hasOpenModal, isTextEntryTarget, isWorkbenchShortcutTarget } from "./workbenchKeyboard";
+import {
+  allowsCharacterShortcut, consumeSimulationShortcut, hasOpenModal, isTextEntryTarget, isWorkbenchShortcutTarget,
+} from "./workbenchKeyboard";
 
 it.each([
   ["<dialog open>Hardware catalogue</dialog>", true],
@@ -50,6 +52,28 @@ it("retains body shortcuts and distinguishes explicitly non-editable content", (
   expect(isWorkbenchShortcutTarget(document.body)).toBe(true);
   expect(isWorkbenchShortcutTarget(window)).toBe(true);
   expect(isWorkbenchShortcutTarget(null)).toBe(true);
+});
+
+it.each([
+  ["Space", false, false, true, true],
+  ["Space", true, false, false, true],
+  ["Digit1", false, false, false, false],
+  ["Space", false, true, false, false],
+])("handles simulation key %s with repeat=%s and shift=%s", (code, repeat, shiftKey, startsRun, consumed) => {
+  const event = new KeyboardEvent("keydown", { code, repeat, shiftKey, cancelable: true });
+  expect(consumeSimulationShortcut(event)).toBe(startsRun);
+  expect(event.defaultPrevented).toBe(consumed);
+});
+
+it.each([
+  [{}, true],
+  [{ shiftKey: true }, true],
+  [{ ctrlKey: true }, false],
+  [{ altKey: true }, false],
+  [{ metaKey: true }, false],
+  [{ isComposing: true }, false],
+] satisfies [KeyboardEventInit, boolean][])("checks character shortcut ownership with %o", (options, expected) => {
+  expect(allowsCharacterShortcut(new KeyboardEvent("keydown", options))).toBe(expected);
 });
 
 it.each([

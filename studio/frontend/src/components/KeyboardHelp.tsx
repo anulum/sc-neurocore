@@ -8,7 +8,7 @@
 
 import { useEffect, useRef } from "react";
 
-import { hasOpenModal, isTextEntryTarget } from "../workbenchKeyboard";
+import { allowsCharacterShortcut, hasOpenModal, isTextEntryTarget } from "../workbenchKeyboard";
 
 const SHORTCUTS = [
   ["Space", "Run simulation"],
@@ -37,7 +37,7 @@ export default function KeyboardHelp() {
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
       const panel = dialog.current;
-      if (panel === null || event.defaultPrevented) return;
+      if (panel === null || event.defaultPrevented || !allowsCharacterShortcut(event)) return;
       if (event.key === "Tab" && panel.open && !hasOpenModal(panel.ownerDocument, panel)) {
         event.preventDefault();
         closeButton.current?.focus();
@@ -60,7 +60,7 @@ export default function KeyboardHelp() {
         if (event.target === event.currentTarget) event.currentTarget.close();
       }}
       onKeyDown={(event) => {
-        if (event.key === "?" || event.key === "/") {
+        if ((event.key === "?" || event.key === "/") && allowsCharacterShortcut(event.nativeEvent)) {
           event.preventDefault();
           if (!event.repeat) event.currentTarget.close();
         }

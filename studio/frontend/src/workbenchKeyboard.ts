@@ -38,6 +38,28 @@ export function isWorkbenchShortcutTarget(target: EventTarget | null): boolean {
   return !isEditableRegion(target);
 }
 
+/**
+ * Allow ordinary character shortcuts while leaving commands and composition to their owners.
+ *
+ * @param event - The browser keyboard event.
+ * @returns Whether a single-character shortcut may handle the event.
+ */
+export function allowsCharacterShortcut(event: KeyboardEvent): boolean {
+  return !event.isComposing && !event.altKey && !event.ctrlKey && !event.metaKey;
+}
+
+/**
+ * Consume Space without scrolling, and start a simulation only for a fresh press.
+ *
+ * @param event - A keyboard event already owned by the workbench.
+ * @returns Whether this event asks to start a simulation.
+ */
+export function consumeSimulationShortcut(event: KeyboardEvent): boolean {
+  if (event.code !== "Space" || event.shiftKey) return false;
+  event.preventDefault();
+  return !event.repeat;
+}
+
 /** Controls that take typed characters, by element or by role. */
 const TEXT_ENTRY = [
   "input", "textarea", "select",

@@ -70,7 +70,9 @@ import { Btn, CapabilityUnavailable } from "./appChrome";
 import ViewTabs from "./components/ViewTabs";
 import TextPromptDialog from "./components/TextPromptDialog";
 import HardwareCatalogueDialog from "./components/HardwareCatalogueDialog";
-import { hasOpenModal, isWorkbenchShortcutTarget } from "./workbenchKeyboard";
+import {
+  allowsCharacterShortcut, consumeSimulationShortcut, hasOpenModal, isWorkbenchShortcutTarget,
+} from "./workbenchKeyboard";
 import SessionStorageStatus from "./components/SessionStorageStatus";
 import type { TextPromptRequest } from "./components/TextPromptDialog";
 import { viewTabGroups, viewTabId, VIEW_PANEL_ID } from "./viewTabs";
@@ -382,8 +384,8 @@ export default function App() {
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (e.defaultPrevented || hasOpenModal(document) || !isWorkbenchShortcutTarget(e.target)) return;
-      if (e.code === "Space") {
-        e.preventDefault();
+      if (!allowsCharacterShortcut(e)) return;
+      if (consumeSimulationShortcut(e)) {
         if (!panelUnavailable("trace")) void s.runSimulation();
       }
       if (e.key === "1") activatePanel("trace");

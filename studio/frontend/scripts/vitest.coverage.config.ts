@@ -29,8 +29,8 @@ export default defineConfig({
       },
       {
         test: {
-          name: "operator-session",
-          include: ["e2e/operator-session-live.test.ts"],
+          name: "workbench",
+          include: ["e2e/operator-session-live.test.ts", "e2e/workbench-keyboard-live.test.tsx"],
           fileParallelism: false,
           maxWorkers: 1,
           sequence: { groupOrder: 2 },

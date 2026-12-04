@@ -2,10 +2,10 @@
   "schema": "sc-neurocore.studio-frontend-coverage-ledger.v2",
   "files": {
     "src/App.tsx": {
-      "statements": 52.6,
-      "branches": 63.56,
-      "reason": "The default frontend cohort leaves 100 statements and 94 branches unexercised.",
-      "todo": "Exercise signed-in operator recovery and workbench keyboard shortcuts through the running Studio."
+      "statements": 57.54,
+      "branches": 68.84,
+      "reason": "The default frontend cohort leaves 90 statements and 81 branches unexercised.",
+      "todo": "Verify phase-plane, bifurcation and sensitivity shortcuts and the unavailable-simulation state in the running workbench."
     },
     "src/HostedExecutionPanel.tsx": {
       "statements": 100,

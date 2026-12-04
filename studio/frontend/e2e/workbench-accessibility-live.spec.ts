@@ -12,7 +12,7 @@
  */
 
 import { readFileSync } from "node:fs";
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page, type Request } from "@playwright/test";
 import { parseStudioJson } from "../src/studioJson";
 
 test.describe.configure({ mode: "serial" });
@@ -144,6 +144,80 @@ test("keyboard help owns focus and simulation shortcuts until the top dialogue c
   expect(simulationRequests).toHaveLength(1);
   await page.keyboard.press("3");
   await expect(page.getByRole("tab", { name: "f-I curve", exact: true })).toHaveAttribute("aria-selected", "true");
+});
+
+test("holding the simulation shortcut runs once until Space is released", async ({ page }) => {
+  await openWorkbench(page);
+  const isSimulation = (request: Request) =>
+    request.method() === "POST" && new URL(request.url()).pathname === "/api/models/simulate";
+  let submitted = 0;
+  page.on("request", (request) => { if (isSimulation(request)) submitted += 1; });
+  await page.getByRole("heading", { level: 1, name: "SC-NeuroCore Studio" }).focus();
+
+  const run = page.getByRole("group", { name: "Simulate", exact: true }).getByRole("button", { name: "Run", exact: true });
+  const first = page.waitForResponse((response) => isSimulation(response.request()) && response.ok());
+  await page.keyboard.down("Space");
+  await first;
+  await expect(run).toBeEnabled();
+  expect(submitted).toBe(1);
+
+  await page.keyboard.down("Space");
+  await page.keyboard.up("Space");
+  await expect(run).toBeEnabled();
+
+  const next = page.waitForResponse((response) => isSimulation(response.request()) && response.ok());
+  await page.keyboard.press("Space");
+  await next;
+  await expect(run).toBeEnabled();
+  expect(submitted).toBe(2);
+});
+
+test("workbench keys preserve browser shortcuts and text composition", async ({ page }) => {
+  await openWorkbench(page);
+  const simulationPath = "/api/models/simulate";
+  let submissions = 0;
+  page.on("request", (request) => {
+    if (request.method() === "POST" && new URL(request.url()).pathname === simulationPath) {
+      submissions += 1;
+    }
+  });
+  const heading = page.getByRole("heading", { level: 1, name: "SC-NeuroCore Studio" });
+  const run = page.getByRole("group", { name: "Simulate", exact: true })
+    .getByRole("button", { name: "Run", exact: true });
+  await heading.focus();
+
+  await page.keyboard.press("Control+Space");
+  await expect(run).toBeEnabled();
+  await page.keyboard.press("Shift+Space");
+  await expect(run).toBeEnabled();
+  await heading.dispatchEvent("keydown", {
+    key: " ", code: "Space", bubbles: true, cancelable: true, isComposing: true,
+  });
+  await expect(run).toBeEnabled();
+  expect(submissions).toBe(0);
+
+  const trace = page.getByRole("tab", { name: "Trace", exact: true });
+  await page.keyboard.press("Control+Digit3");
+  await expect(trace).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("3");
+  await expect(page.getByRole("tab", { name: "f-I curve", exact: true })).toHaveAttribute("aria-selected", "true");
+
+  const help = page.getByRole("dialog", { name: "Keyboard shortcuts", exact: true });
+  await page.keyboard.press("Control+Slash");
+  await expect(help).toHaveCount(0);
+  await page.keyboard.press("?");
+  await expect(help.getByRole("button", { name: "Close keyboard shortcuts" })).toBeFocused();
+  await page.keyboard.press("Control+Slash");
+  await expect(help).toBeVisible();
+  await page.keyboard.press("?");
+  await expect(help).toHaveCount(0);
+  await expect(heading).toBeFocused();
+
+  const completed = page.waitForResponse((reply) => new URL(reply.url()).pathname === simulationPath && reply.ok());
+  await page.keyboard.press("Space");
+  await completed;
+  await expect(run).toBeEnabled();
+  expect(submissions).toBe(1);
 });
 
 for (const [surface, journey] of [

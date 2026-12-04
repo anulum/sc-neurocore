@@ -302,6 +302,9 @@ workbench. Focus moves to **Close keyboard shortcuts**. Use that button or
 press `Escape` to return to the control that had focus. An open dialogue
 keeps its keyboard controls, so workbench shortcuts such as Space and the
 number keys pause until the dialogue closes.
+Space starts one simulation per press. The workbench leaves Shift+Space,
+Control, Alt and Command combinations, and text composition available to the
+browser or focused control.
 
 ## Model Browser
 

@@ -79,6 +79,18 @@ describe("KeyboardHelp", () => {
     expect(help()).not.toBeNull();
   });
 
+  it("keeps commands and composed input available with the help open or closed", async () => {
+    expect(await press("/", document.body, { ctrlKey: true })).toBe(false);
+    expect(await press("?", document.body, { isComposing: true })).toBe(false);
+    expect(help()).toBeNull();
+    expect(await press("?", document.body, { shiftKey: true })).toBe(true);
+    expect(await press("/", document.activeElement ?? document.body, { metaKey: true })).toBe(false);
+    expect(await press("?", document.activeElement ?? document.body, { isComposing: true })).toBe(false);
+    expect(help()).not.toBeNull();
+    expect(await press("?", document.activeElement ?? document.body, { shiftKey: true })).toBe(true);
+    expect(help()).toBeNull();
+  });
+
   it("still opens with focus on a button or a link, which type no text", async () => {
     expect(await press("?", control("<button data-focus>Run</button>"))).toBe(true);
     expect(await press("?")).toBe(true);

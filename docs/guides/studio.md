@@ -255,7 +255,9 @@ Five injection protocols for all simulations:
 
 - **Auto-simulate**: simulation reruns 250ms after any slider change
 - **Keyboard shortcuts**: Space=run, 1-5=switch between the first analysis
-  views, arrow keys/Home/End=move within the view switcher, ?=help overlay
+  views, arrow keys/Home/End=move within the view switcher, ?=help overlay.
+  Space runs once per press. Browser commands and text composition retain
+  their keyboard input.
 - **Session save/load**: save named sessions to localStorage
 - **Shareable URLs**: state encoded in URL hash (click **Share link**)
 - **10 preset experiments**: threshold exploration, adaptation, bursting, chaos,
