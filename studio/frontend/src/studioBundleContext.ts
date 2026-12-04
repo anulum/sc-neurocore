@@ -19,7 +19,7 @@ export interface StudioBundleContext { key: string; bundleId: string; jobId: str
 
 /** Explicit inputs shared by export acceptance and completion projections. */
 export type StudioBundleContextSource = StudioSimulationConfigSource & StudioProjectSnapshotInput & Pick<StudioState,
-  "projectRevision" | "resultExperimentKey" | "analysisExperimentKey" | "trainingExperimentKey"
+  "projectRevision"
   | "verilogSrc" | "svSource" | "compileTraceability" | "compiledRtlReplay" | "cosimResult" | "latestSynthesisJobId"
   | "irText" | "irRequestKey" | "irResult"
   | "latestMultiTargetSynthesisJobId" | "bundleContexts" | "projectEvidenceBundle"
@@ -34,11 +34,10 @@ export type StudioBundleContextSource = StudioSimulationConfigSource & StudioPro
  */
 export function studioBundleContextKey(surface: EvidenceBundleSurface, state: StudioBundleContextSource): string {
   if (surface === "admin") return "admin";
+  // This slot exports the saved workspace. Its request excludes live results.
   if (surface === "project") return canonicalSealText({
     project: studioProjectSaveState(state), revision: state.projectRevision,
     experiment: studioExperimentKey(studioSimulationConfigInput(state)),
-    simulation: state.resultExperimentKey, analysis: state.analysisExperimentKey,
-    training: state.trainingExperimentKey,
   });
   return canonicalSealText({ source: state.sourceMode, rtl: state.verilogSrc, sv: state.svSource,
     trace: state.compileTraceability, rtlReplay: state.compiledRtlReplay,

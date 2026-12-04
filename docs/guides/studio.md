@@ -1300,7 +1300,9 @@ classification, project name, state digest, project digest, and schema version
 as the operator-visible confirmation for the persisted workspace. The same
 strip can export a project evidence bundle through the bounded evidence worker,
 using the saved project name and project SHA-256 as replay metadata while
-refreshing the worker queue after export. When the bundle is available, the
+refreshing the worker queue after export. Project bundles capture the saved
+workspace. A background simulation can finish during export while the bundle
+remains current for that revision. When the bundle is available, the
 Projects strip lists the path-confined artifacts with size and SHA-256 labels
 and downloads each file through the authenticated Studio job-artifact endpoint.
 The frontend keeps Admin, Projects, Compiler, and Synthesis evidence-bundle

@@ -718,6 +718,35 @@ async function exportWorkbenchProject(page: Page): Promise<StudioEvidenceBundleR
   return await response.json() as StudioEvidenceBundleResponse;
 }
 
+/**
+ * Delay delivery of a real response until the test has observed the relevant ordering.
+ *
+ * @param page - The live Studio.
+ * @param path - The API path for the next request.
+ * @returns The upstream status and a way to deliver the original response.
+ */
+async function holdApiResponse(page: Page, path: string): Promise<{
+  status: () => number | undefined;
+  release: () => void;
+}> {
+  let status: number | undefined;
+  let held = false;
+  let release!: () => void;
+  const delivery = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(`**${path}`, async (route) => {
+    if (held) {
+      await route.fallback();
+      return;
+    }
+    held = true;
+    const response = await route.fetch();
+    status = response.status();
+    await delivery;
+    await route.fulfill({ response });
+  });
+  return { status: () => status, release };
+}
+
 test("the workbench exports the new saved revision after a previous project bundle", async ({ page }) => {
   const name = `workbench-evidence-${Date.now()}`;
   await openStudioWithTheModel(page);
@@ -725,16 +754,55 @@ test("the workbench exports the new saved revision after a previous project bund
   const original = await saveEvidenceProject(page, name);
   const previousBundle = await exportWorkbenchProject(page);
 
-  await page.getByTestId("slider-I").fill("17");
-  await expect(page.getByRole("button", { name: "Run", exact: true })).toBeEnabled();
-  const saved = await saveEvidenceProject(page, name);
-  expect(saved.parent_revision).toBe(original.revision);
-  expect(saved.project_sha256).not.toBe(original.project_sha256);
   const downloadArtifact = page.getByRole("button", {
     name: "Download project evidence artifact evidence/project.json", exact: true,
   });
-  await expect(downloadArtifact).toHaveCount(0);
-  const bundle = await exportWorkbenchProject(page);
+  const simulationPath = "/api/models/simulate";
+  const exportPath = "/api/studio/evidence/bundle";
+  const simulation = await holdApiResponse(page, simulationPath);
+  const exported = await holdApiResponse(page, exportPath);
+  const action = page.locator('[data-card="export"]').getByRole("button");
+  const run = page.getByRole("button", { name: "Run", exact: true });
+  let saved: ProjectSaveResponse;
+  let bundle: StudioEvidenceBundleResponse;
+  try {
+    await page.getByTestId("slider-I").fill("17");
+    await expect.poll(simulation.status, { timeout: 20_000 }).toBe(200);
+    await expect(page.getByRole("button", { name: "Running…", exact: true })).toBeDisabled();
+    saved = await saveEvidenceProject(page, name);
+    expect(saved.parent_revision).toBe(original.revision);
+    expect(saved.project_sha256).not.toBe(original.project_sha256);
+    await expect(downloadArtifact).toHaveCount(0);
+    await expect(action).toHaveText("Export project bundle");
+    await action.click();
+    await expect.poll(exported.status, { timeout: 20_000 }).toBe(200);
+
+    const simulated = page.waitForResponse((reply) => new URL(reply.url()).pathname === simulationPath);
+    simulation.release();
+    expect((await simulated).ok()).toBe(true);
+    await expect(run).toBeEnabled();
+
+    const received = page.waitForResponse((reply) => new URL(reply.url()).pathname === exportPath);
+    const refreshes = ["/api/studio/operator/status", "/api/studio/jobs"].map((path) =>
+      page.waitForResponse((reply) => new URL(reply.url()).pathname === path));
+    exported.release();
+    const reply = await received;
+    expect(reply.ok()).toBe(true);
+    expect(reply.request().postDataJSON()).toMatchObject({
+      project_name: name, command_replay: { request_sha256: saved.project_sha256 },
+    });
+    bundle = await reply.json() as StudioEvidenceBundleResponse;
+    expect((await Promise.all(refreshes)).map((refresh) => refresh.status())).toEqual([200, 200]);
+  } finally {
+    simulation.release();
+    exported.release();
+  }
+  const refusal = page.getByText("The workspace changed during export. Export again for the current workspace.", {
+    exact: true,
+  });
+  await expect.poll(async () => ({
+    action: await action.textContent(), refusal: await refusal.count(),
+  })).toEqual({ action: "Open project bundle", refusal: 0 });
   expect(bundle.bundle_id).not.toBe(previousBundle.bundle_id);
 
   const projectArtifact = bundle.artifacts.find(({ relative_path }) => relative_path === "evidence/project.json");
@@ -748,6 +816,8 @@ test("the workbench exports the new saved revision after a previous project bund
   expect(JSON.parse(content.toString("utf8")) as unknown).toMatchObject({
     name, revision: saved.revision, state: { current: 17 },
   });
+  await page.getByTestId("slider-I").fill("19");
+  await expect(downloadArtifact).toHaveCount(0);
 });
 
 /** Export through the given control and read its digest-checked browser download. */
