@@ -1,6 +1,7 @@
 {
   "reviewed": "2026-12-04",
-  "public_source_target": "canonical main",
+  "source_basis": "refs/heads/main",
+  "mirror_checked_at": "2026-12-04T20:04:47+00:00",
   "families": {
     "Workbench": [
       {
@@ -8,7 +9,6 @@
         "anchor": "sc-neurocore",
         "responsibility": "v4.2.0 is released. Main carries fixed-point quantisation hardening, dense-matrix RTL induction, a long-stream 32-bit AXI counter, and scoped ECP5 and Zynq routed evidence. Experimental Studio includes scoped recording, project export, replay and compiler-evidence workflows. The changelog records landed changes and hardware profiles define the physical evidence boundary.",
         "source": "https://github.com/anulum/sc-neurocore",
-        "availability": "public",
         "delivery": "Released",
         "target": "Release and physical evidence",
         "publication": {
@@ -16,7 +16,9 @@
           "pypi": "https://pypi.org/project/sc-neurocore/4.2.0/",
           "doi": "https://doi.org/10.5281/zenodo.18881374",
           "openssf_project": "https://www.bestpractices.dev/projects/12175"
-        }
+        },
+        "canonical_revision": "5a38fbcdb16b4d7aa8305cc8339510077be30d66",
+        "mirror_status": "behind"
       }
     ],
     "Neuromorphic components": [
@@ -25,117 +27,130 @@
         "anchor": "sc-nc-core",
         "responsibility": "Neutral population, graph, state, event, seed and numerical protocols, and the protocol by which a computational backend is dispatched. Concrete model selection stays with the catalogue or compatibility facade.",
         "source": "https://github.com/anulum/sc-nc-core",
-        "availability": "public",
         "delivery": "Scaffold",
-        "target": "Versioned release"
+        "target": "Versioned release",
+        "canonical_revision": "c5302f49feb35973d396aea78105d61f5f8bb579",
+        "mirror_status": "synchronised"
       },
       {
         "name": "SC-NC-CATALOGUE",
         "anchor": "sc-nc-catalogue",
         "responsibility": "Canonical model identities, authored equations and profiles, declarations and model factories, with provenance and compatibility preserved.",
         "source": "https://github.com/anulum/sc-nc-catalogue",
-        "availability": "public",
         "delivery": "Scaffold",
-        "target": "Versioned release"
+        "target": "Versioned release",
+        "canonical_revision": "1b747dbb9284ce2c3374d0848e5ca4e3eef0dfb5",
+        "mirror_status": "synchronised"
       },
       {
         "name": "SC-NC-ENGINE",
         "anchor": "sc-nc-engine",
         "responsibility": "Execution, scheduling and native-runtime boundaries, including supported state, update and restore contracts; model semantics remain catalogue-owned.",
         "source": "https://github.com/anulum/sc-nc-engine",
-        "availability": "public",
         "delivery": "Scaffold",
-        "target": "Versioned release"
+        "target": "Versioned release",
+        "canonical_revision": "40459cb5e2b11c3eee8931ac7a4a7a90850710d0",
+        "mirror_status": "synchronised"
       },
       {
         "name": "SC-NC-BRIDGES",
         "anchor": "sc-nc-bridges",
         "responsibility": "Directional interchange and external-provider adapters with declared transformation assumptions and losses; model equations and lowering retain their owners.",
         "source": "https://github.com/anulum/sc-nc-bridges",
-        "availability": "public",
         "delivery": "Scaffold",
-        "target": "Versioned release"
+        "target": "Versioned release",
+        "canonical_revision": "0f94c5ab80c3b87e9727dc7a101a91471b95e50b",
+        "mirror_status": "synchronised"
       },
       {
         "name": "SC-NC-LEARN",
         "anchor": "sc-nc-learn",
         "responsibility": "Training orchestration, learning rules and optimiser state, quantisation-aware objectives, distillation and conversion from other networks through explicit model/runtime contracts.",
         "source": "https://github.com/anulum/sc-nc-learn",
-        "availability": "public",
         "delivery": "Scaffold",
-        "target": "Versioned release"
+        "target": "Versioned release",
+        "canonical_revision": "c513390121b01b7662357b4582e886f149bd826c",
+        "mirror_status": "synchronised"
       },
       {
         "name": "SC-NC-DATA",
         "anchor": "sc-nc-data",
         "responsibility": "Dataset manifests, event and spike encodings, lossless spike codecs, and the event datasets and sensor sources they draw on.",
         "source": "https://github.com/anulum/sc-nc-data",
-        "availability": "public",
         "delivery": "Scaffold",
-        "target": "Versioned release"
+        "target": "Versioned release",
+        "canonical_revision": "df99cb6d3ed3533d6fd1097f83d56b868e105d25",
+        "mirror_status": "synchronised"
       },
       {
         "name": "SC-NC-ANALYSIS",
         "anchor": "sc-nc-analysis",
         "responsibility": "Derived observables, statistical summaries, fits and cohorts over identified traces; runtime collection stays with the producer, and views with SC-NC-STUDIO.",
         "source": "https://github.com/anulum/sc-nc-analysis",
-        "availability": "public",
         "delivery": "Scaffold",
-        "target": "Versioned release"
+        "target": "Versioned release",
+        "canonical_revision": "f4c9be567f870c840d0a634f5439117d4ab7503b",
+        "mirror_status": "synchronised"
       },
       {
         "name": "SC-NC-COMPILER",
         "anchor": "sc-nc-compiler",
         "responsibility": "Intermediate representations lowered to RTL/Verilog bundles, co-simulation, compression, energy models, the photonic hand-off and export to the circuit platform. Equivalence proofs belong to SC-NC-VERIFY.",
         "source": "https://github.com/anulum/sc-nc-compiler",
-        "availability": "public",
         "delivery": "Scaffold",
-        "target": "Versioned release"
+        "target": "Versioned release",
+        "canonical_revision": "ffbdfdb17f26c876972ddc698487296b50503791",
+        "mirror_status": "synchronised"
       },
       {
         "name": "SC-NC-HARDWARE",
         "anchor": "sc-nc-hardware",
         "responsibility": "Runtime bindings that connect a compiled network to a device, calibration trim tables and acquisition frames, through drivers, edge, analogue, memristive and spintronic paths.",
         "source": "https://github.com/anulum/sc-nc-hardware",
-        "availability": "public",
         "delivery": "Scaffold",
-        "target": "Release and physical evidence"
+        "target": "Release and physical evidence",
+        "canonical_revision": "1216424619c3a7709a4a4becb392b8122b77a117",
+        "mirror_status": "synchronised"
       },
       {
         "name": "SC-NC-VERIFY",
         "anchor": "sc-nc-verify",
         "responsibility": "Equivalence proofs between a network and its compiled form, formal checks, fault-injection and resilience campaigns, and the evidence packets that carry results to safety cases and acceptance.",
         "source": "https://github.com/anulum/sc-nc-verify",
-        "availability": "public",
         "delivery": "Scaffold",
-        "target": "Versioned release"
+        "target": "Versioned release",
+        "canonical_revision": "30642725ff759fdbefbd67ae9cf670ee736fabae",
+        "mirror_status": "synchronised"
       },
       {
         "name": "SC-NC-STUDIO",
         "anchor": "sc-nc-studio",
         "responsibility": "Visual IDE, review sessions, dashboards and views, integration workflows and evidence presentation.",
         "source": "https://github.com/anulum/sc-nc-studio",
-        "availability": "public",
         "delivery": "Scaffold",
-        "target": "Versioned release"
+        "target": "Versioned release",
+        "canonical_revision": "abafcf937696e362912de2af5a037a139bbfc710",
+        "mirror_status": "synchronised"
       },
       {
         "name": "SC-NC-RESEARCH",
         "anchor": "sc-nc-research",
         "responsibility": "Named hypotheses, contextual experiments and research workloads with explicit source, purpose, uncertainty and disposition.",
         "source": "https://github.com/anulum/sc-nc-research",
-        "availability": "public",
         "delivery": "Scaffold",
-        "target": "Versioned release"
+        "target": "Versioned release",
+        "canonical_revision": "92fa236c43458faa4535cd9f65d5069346713395",
+        "mirror_status": "synchronised"
       },
       {
         "name": "SC-NC-BENCH",
         "anchor": "sc-nc-bench",
         "responsibility": "Versioned neuromorphic workloads, public-runtime comparison adapters, profiling, and energy accounting that keeps measured and estimated figures apart; shared evidence execution protocols remain separately owned.",
         "source": "https://github.com/anulum/sc-nc-bench",
-        "availability": "public",
         "delivery": "Scaffold",
-        "target": "Versioned release"
+        "target": "Versioned release",
+        "canonical_revision": "95cff4a623bfec12032ecd3fc6560a5daa413534",
+        "mirror_status": "synchronised"
       }
     ],
     "Measurement and evidence": [
@@ -144,239 +159,265 @@
         "anchor": "evidence-manifest-toolkit",
         "responsibility": "Shared evidence schemas, canonical bytes, hashing, sealing, signatures and validation.",
         "source": "https://github.com/anulum/evidence-manifest-toolkit",
-        "availability": "public",
         "delivery": "Runtime or validation",
-        "target": "Versioned release"
+        "target": "Versioned release",
+        "canonical_revision": "8d76a8395514ac966607073b5c4e350ec5b013a5",
+        "mirror_status": "behind"
       },
       {
         "name": "MODEL-PROVENANCE-PACK",
         "anchor": "model-provenance-pack",
         "responsibility": "Training, conversion and quantisation provenance tied to evidence.",
         "source": "https://github.com/anulum/model-provenance-pack",
-        "availability": "public",
         "delivery": "Scaffold",
-        "target": "Versioned release"
+        "target": "Versioned release",
+        "canonical_revision": "3c31a3fe68239afdf2477060408935554c5b2eb0",
+        "mirror_status": "synchronised"
       },
       {
         "name": "EXPERIMENT-LEDGER",
         "anchor": "experiment-ledger",
         "responsibility": "Queryable experiment configurations and evidence lineage.",
         "source": "https://github.com/anulum/experiment-ledger",
-        "availability": "public",
         "delivery": "Scaffold",
-        "target": "Versioned release"
+        "target": "Versioned release",
+        "canonical_revision": "e2cbed8ce9d8646af7b7b62cc671555fc6e3da95",
+        "mirror_status": "synchronised"
       },
       {
         "name": "SPIKE-LOG",
         "anchor": "spike-log",
         "responsibility": "Event-stream containers, integrity checks and replay.",
         "source": "https://github.com/anulum/spike-log",
-        "availability": "public",
         "delivery": "Runtime or validation",
-        "target": "Versioned release"
+        "target": "Versioned release",
+        "canonical_revision": "27d73fb1b562c62e9c669ef40a12daaa229fa15d",
+        "mirror_status": "behind"
       },
       {
         "name": "SPIKE-FORMAT-BRIDGE",
         "anchor": "spike-format-bridge",
         "responsibility": "Event-format conversion with round-trip and loss evidence.",
         "source": "https://github.com/anulum/spike-format-bridge",
-        "availability": "public",
         "delivery": "Package foundation",
-        "target": "Versioned release"
+        "target": "Versioned release",
+        "canonical_revision": "dfb081af3bbe0c949b380cca295adbd6301f33ba",
+        "mirror_status": "synchronised"
       },
       {
         "name": "SPIKE-CODEC-BENCH",
         "anchor": "spike-codec-bench",
         "responsibility": "Compression ratio, distortion and computational cost measurements.",
         "source": "https://github.com/anulum/spike-codec-bench",
-        "availability": "public",
         "delivery": "Scaffold",
-        "target": "Versioned release"
+        "target": "Versioned release",
+        "canonical_revision": "b52b95067b536c5b7a81d0cc5aac6524b011a0ee",
+        "mirror_status": "synchronised"
       },
       {
         "name": "SPIKE-ENCODER-CHARACTERISER",
         "anchor": "spike-encoder-characteriser",
         "responsibility": "Sensor-to-spike quality, rate and latency characterisation.",
         "source": "https://github.com/anulum/spike-encoder-characteriser",
-        "availability": "public",
         "delivery": "Scaffold",
-        "target": "Versioned release"
+        "target": "Versioned release",
+        "canonical_revision": "291f9b0436acad2dc95de544e23f829fc776e6ce",
+        "mirror_status": "synchronised"
       },
       {
         "name": "SPIKE-QUALITY-GATE",
         "anchor": "spike-quality-gate",
         "responsibility": "Versioned event-data quality policies and reports.",
         "source": "https://github.com/anulum/spike-quality-gate",
-        "availability": "public",
         "delivery": "Hosted contracts",
-        "target": "Versioned release"
+        "target": "Versioned release",
+        "canonical_revision": "4c1b5661ed40ed62bfa995db8f97b3f5a7fe98a0",
+        "mirror_status": "synchronised"
       },
       {
         "name": "SPIKE-GROUNDTRUTH",
         "anchor": "spike-groundtruth",
         "responsibility": "Reproducible, labelled and sealed stimulus streams.",
         "source": "https://github.com/anulum/spike-groundtruth",
-        "availability": "public",
         "delivery": "Hosted contracts",
-        "target": "Versioned release"
+        "target": "Versioned release",
+        "canonical_revision": "a2bfbc01035f756056e01c05024b74ae73298ee2",
+        "mirror_status": "synchronised"
       },
       {
         "name": "SNN-DIVERGENCE-HARNESS",
         "anchor": "snn-divergence-harness",
         "responsibility": "Cross-runtime SNN comparisons against declared numerical oracles.",
         "source": "https://github.com/anulum/snn-divergence-harness",
-        "availability": "public",
         "delivery": "Hosted contracts",
-        "target": "Versioned release"
+        "target": "Versioned release",
+        "canonical_revision": "bd409e1e0d13f8e3880eef87eb31049fd14565e1",
+        "mirror_status": "synchronised"
       },
       {
         "name": "SC-STREAM-PROVER",
         "anchor": "sc-stream-prover",
         "responsibility": "Realised stochastic arithmetic errors compared with declared bounds.",
         "source": "https://github.com/anulum/sc-stream-prover",
-        "availability": "public",
         "delivery": "Scaffold",
-        "target": "Versioned release"
+        "target": "Versioned release",
+        "canonical_revision": "35ccc4195fc12a985743a69362e6b6419db4edbb",
+        "mirror_status": "synchronised"
       },
       {
         "name": "RANDOMNESS-WITNESS",
         "anchor": "randomness-witness",
         "responsibility": "Random and low-discrepancy source qualification for a declared use.",
         "source": "https://github.com/anulum/randomness-witness",
-        "availability": "public",
         "delivery": "Scaffold",
-        "target": "Release and physical evidence"
+        "target": "Release and physical evidence",
+        "canonical_revision": "4bc2239918ee4503c9178a7810a92426eeff511c",
+        "mirror_status": "synchronised"
       },
       {
         "name": "MUTATION-SNN",
         "anchor": "mutation-snn",
         "responsibility": "SNN-specific mutation testing to assess test-suite adequacy.",
         "source": "https://github.com/anulum/mutation-snn",
-        "availability": "public",
         "delivery": "Scaffold",
-        "target": "Versioned release"
+        "target": "Versioned release",
+        "canonical_revision": "4cd96ea45f9dd0a58b52664e6855f9fe8862b5bf",
+        "mirror_status": "synchronised"
       },
       {
         "name": "NIR-CONFORMANCE",
         "anchor": "nir-conformance",
         "responsibility": "Independent checks of versioned NIR import/export semantics.",
         "source": "https://github.com/anulum/nir-conformance",
-        "availability": "public",
         "delivery": "Scaffold",
-        "target": "Versioned release"
+        "target": "Versioned release",
+        "canonical_revision": "6a14a08ec3a065c6833f3bfa3b0c83e47f12b1b0",
+        "mirror_status": "synchronised"
       },
       {
         "name": "NEURO-EVIDENCE-BENCH",
         "anchor": "neuro-evidence-bench",
         "responsibility": "Shared benchmark-plan execution and verifiable result contracts.",
         "source": "https://github.com/anulum/neuro-evidence-bench",
-        "availability": "public",
         "delivery": "Runtime or validation",
-        "target": "Versioned release"
+        "target": "Versioned release",
+        "canonical_revision": "b42ad364ef3703018518d94d0fc345fb01fe03af",
+        "mirror_status": "synchronised"
       },
       {
         "name": "SPIKE-CALIBRATOR",
         "anchor": "spike-calibrator",
         "responsibility": "Classifier-confidence calibration and deployment-placement drift.",
         "source": "https://github.com/anulum/spike-calibrator",
-        "availability": "public",
         "delivery": "Scaffold",
-        "target": "Versioned release"
+        "target": "Versioned release",
+        "canonical_revision": "96c7f400fb9680638345354771c998f1754174f1",
+        "mirror_status": "synchronised"
       },
       {
         "name": "LOOP-TIMING-WITNESS",
         "anchor": "loop-timing-witness",
         "responsibility": "Timing instrument for loop and accelerator latency, jitter, deadlines, fault response and energy measurements.",
         "source": "https://github.com/anulum/loop-timing-witness",
-        "availability": "public",
         "delivery": "Released",
         "target": "Release and physical evidence",
         "publication": {
           "release": "https://github.com/anulum/loop-timing-witness/releases",
           "pypi": "https://pypi.org/project/loop-timing-witness/0.4.0/",
           "doi": "https://doi.org/10.5281/zenodo.24405489"
-        }
+        },
+        "canonical_revision": "275bf80e63a5e792ed0b10e23434f6faade0b37c",
+        "mirror_status": "synchronised"
       },
       {
         "name": "BITSTREAM-EVIDENCE-CI",
         "anchor": "bitstream-evidence-ci",
         "responsibility": "Reproducible FPGA build inputs, toolchain and bitstream evidence.",
         "source": "https://github.com/anulum/bitstream-evidence-ci",
-        "availability": "public",
         "delivery": "Scaffold",
-        "target": "Versioned release"
+        "target": "Versioned release",
+        "canonical_revision": "be31de607c985f3b8026377e2de6a8d7d21c4655",
+        "mirror_status": "synchronised"
       },
       {
         "name": "PLASTICITY-WITNESS",
         "anchor": "plasticity-witness",
         "responsibility": "Measured physical learning-rule updates compared with fixed-point oracles.",
         "source": "https://github.com/anulum/plasticity-witness",
-        "availability": "public",
         "delivery": "Scaffold",
-        "target": "Release and physical evidence"
+        "target": "Release and physical evidence",
+        "canonical_revision": "7ff33f6afb1b557119cf8fee24962e71a5235107",
+        "mirror_status": "synchronised"
       },
       {
         "name": "AER-LINK-WITNESS",
         "anchor": "aer-link-witness",
         "responsibility": "Address-event link throughput, loss, reordering and starvation.",
         "source": "https://github.com/anulum/aer-link-witness",
-        "availability": "public",
         "delivery": "Scaffold",
-        "target": "Release and physical evidence"
+        "target": "Release and physical evidence",
+        "canonical_revision": "21f21fc14dee4fe5e421a37c3164a39278bcca0c",
+        "mirror_status": "synchronised"
       },
       {
         "name": "RELIABILITY-WITNESS",
         "anchor": "reliability-witness",
         "responsibility": "Observed fabric errors and drift within declared exposure limits.",
         "source": "https://github.com/anulum/reliability-witness",
-        "availability": "public",
         "delivery": "Scaffold",
-        "target": "Release and physical evidence"
+        "target": "Release and physical evidence",
+        "canonical_revision": "a73587fa2d4d7965cbf5868b8835e458ee4ec581",
+        "mirror_status": "synchronised"
       },
       {
         "name": "SIM-REAL-WITNESS",
         "anchor": "sim-real-witness",
         "responsibility": "Simulation-to-fabric divergence for a declared implementation pair.",
         "source": "https://github.com/anulum/sim-real-witness",
-        "availability": "public",
         "delivery": "Scaffold",
-        "target": "Release and physical evidence"
+        "target": "Release and physical evidence",
+        "canonical_revision": "706fb6a85b6606cbeec43158a7ad3e2006b697b4",
+        "mirror_status": "synchronised"
       },
       {
         "name": "DEPLOY-PACK",
         "anchor": "deploy-pack",
         "responsibility": "Installable deployment units bound to their supporting evidence.",
         "source": "https://github.com/anulum/deploy-pack",
-        "availability": "public",
         "delivery": "Scaffold",
-        "target": "Release and physical evidence"
+        "target": "Release and physical evidence",
+        "canonical_revision": "dc2e903f5049618b01bc5a5f7f83d4ac32a05afb",
+        "mirror_status": "synchronised"
       },
       {
         "name": "FIELD-OPS-WITNESS",
         "anchor": "field-ops-witness",
         "responsibility": "Deployment health, drift, timing and coverage against baselines.",
         "source": "https://github.com/anulum/field-ops-witness",
-        "availability": "public",
         "delivery": "Scaffold",
-        "target": "Release and physical evidence"
+        "target": "Release and physical evidence",
+        "canonical_revision": "928942a452008306eb328806e2bf0a2006c41b73",
+        "mirror_status": "synchronised"
       },
       {
         "name": "FLIGHT-RECORDER",
         "anchor": "flight-recorder",
         "responsibility": "Bounded on-unit event and state histories for incident investigation.",
         "source": "https://github.com/anulum/flight-recorder",
-        "availability": "public",
         "delivery": "Scaffold",
-        "target": "Release and physical evidence"
+        "target": "Release and physical evidence",
+        "canonical_revision": "8e91020df594a08ff9e46a5fc9e80730caf252da",
+        "mirror_status": "synchronised"
       },
       {
         "name": "NEURO-SAFETY-CASE",
         "anchor": "neuro-safety-case",
         "responsibility": "Scoped assurance arguments and explicit evidence gaps for human assessment.",
         "source": "https://github.com/anulum/neuro-safety-case",
-        "availability": "public",
         "delivery": "Scaffold",
-        "target": "Versioned release"
+        "target": "Versioned release",
+        "canonical_revision": "168b77a16f69cb92c71140a2d2ef41d7c5d11ab8",
+        "mirror_status": "synchronised"
       }
     ],
     "Circuit platform": [
@@ -385,198 +426,220 @@
         "anchor": "circuit-core",
         "responsibility": "Neutral design hierarchy, ports, units, parameters, view correspondence and operation contracts.",
         "source": "https://github.com/anulum/circuit-core",
-        "availability": "public",
         "delivery": "Hosted contracts",
-        "target": "Versioned release"
+        "target": "Versioned release",
+        "canonical_revision": "548d5d5c9d7d13bd92c52d028dbfd4529bc5c892",
+        "mirror_status": "synchronised"
       },
       {
         "name": "CIRCUIT-TECHNOLOGY",
         "anchor": "circuit-technology",
         "responsibility": "Identified PDK, device, library, verification-deck and assembly profiles with tool compatibility and applicability.",
         "source": "https://github.com/anulum/circuit-technology",
-        "availability": "public",
         "delivery": "Hosted contracts",
-        "target": "Versioned release"
+        "target": "Versioned release",
+        "canonical_revision": "c071aaa40477b0d5c4ec9ecdb0e44615e4539ba7",
+        "mirror_status": "synchronised"
       },
       {
         "name": "CIRCUIT-FLOW",
         "anchor": "circuit-flow",
         "responsibility": "Reproducible circuit workflows, admitted tool dispatch, artefact propagation and recovery.",
         "source": "https://github.com/anulum/circuit-flow",
-        "availability": "public",
         "delivery": "Hosted contracts",
-        "target": "Versioned release"
+        "target": "Versioned release",
+        "canonical_revision": "ee50e072e21a1357d32f20824ed8f488cc72e394",
+        "mirror_status": "synchronised"
       },
       {
         "name": "CIRCUIT-DIGITAL",
         "anchor": "circuit-digital",
         "responsibility": "Digital simulation, formal/synthesis and implementation adapters, timing and testability intent.",
         "source": "https://github.com/anulum/circuit-digital",
-        "availability": "public",
         "delivery": "Scaffold",
-        "target": "Versioned release"
+        "target": "Versioned release",
+        "canonical_revision": "7c56421a8e221953264d7be68197054ade42aa90",
+        "mirror_status": "synchronised"
       },
       {
         "name": "CIRCUIT-ANALOG",
         "anchor": "circuit-analog",
         "responsibility": "Circuit/schematic and device-model integration, analogue simulation, sizing and layout constraints.",
         "source": "https://github.com/anulum/circuit-analog",
-        "availability": "public",
         "delivery": "Scaffold",
-        "target": "Versioned release"
+        "target": "Versioned release",
+        "canonical_revision": "219cba439acda5aa9e854c6eb8d16b36ee0d2729",
+        "mirror_status": "synchronised"
       },
       {
         "name": "CIRCUIT-MIXED-SIGNAL",
         "anchor": "circuit-mixed-signal",
         "responsibility": "Boundary models and co-simulation integration for continuous and discrete participants.",
         "source": "https://github.com/anulum/circuit-mixed-signal",
-        "availability": "public",
         "delivery": "Scaffold",
-        "target": "Versioned release"
+        "target": "Versioned release",
+        "canonical_revision": "0ee6adb6af0e43299d8867d0558b25d5d91ec4f7",
+        "mirror_status": "synchronised"
       },
       {
         "name": "CIRCUIT-PHYSICAL",
         "anchor": "circuit-physical",
         "responsibility": "Layout implementation and interchange, extraction and technology-specific physical-check integration.",
         "source": "https://github.com/anulum/circuit-physical",
-        "availability": "public",
         "delivery": "Scaffold",
-        "target": "Versioned release"
+        "target": "Versioned release",
+        "canonical_revision": "07fc50c86ea31602070598a89ef19988961b35d8",
+        "mirror_status": "synchronised"
       },
       {
         "name": "CIRCUIT-PROTOTYPING",
         "anchor": "circuit-prototyping",
         "responsibility": "FPGA emulation and prototype runs of one pinned chip design: design intake, ASIC-to-FPGA conversion with every substitution recorded, partition, inter-FPGA links, runs, debug captures and the host side of a hybrid run.",
         "source": "https://github.com/anulum/circuit-prototyping",
-        "availability": "public",
         "delivery": "Scaffold",
-        "target": "Release and physical evidence"
+        "target": "Release and physical evidence",
+        "canonical_revision": "7b0ea2c5212daa84409e44b7a0ad82924b4dad50",
+        "mirror_status": "synchronised"
       },
       {
         "name": "CIRCUIT-ASSEMBLY",
         "anchor": "circuit-assembly",
         "responsibility": "Die, package, interposer, board and test-fixture integration.",
         "source": "https://github.com/anulum/circuit-assembly",
-        "availability": "public",
         "delivery": "Scaffold",
-        "target": "Release and physical evidence"
+        "target": "Release and physical evidence",
+        "canonical_revision": "58df0148c2ce1719d6a869f1b54587510e75ec41",
+        "mirror_status": "synchronised"
       },
       {
         "name": "CIRCUIT-ACCEPTANCE",
         "anchor": "circuit-acceptance",
         "responsibility": "Requirement-specific checks, comparison laws, coverage and scoped acceptance.",
         "source": "https://github.com/anulum/circuit-acceptance",
-        "availability": "public",
         "delivery": "Scaffold",
-        "target": "Versioned release"
+        "target": "Versioned release",
+        "canonical_revision": "c81eb4ca4b0f91c83a890d0923ece11460819166",
+        "mirror_status": "synchronised"
       },
       {
         "name": "CIRCUIT-LAB",
         "anchor": "circuit-lab",
         "responsibility": "Hardware bring-up, instrument integration and traceable characterisation.",
         "source": "https://github.com/anulum/circuit-lab",
-        "availability": "public",
         "delivery": "Scaffold",
-        "target": "Release and physical evidence"
+        "target": "Release and physical evidence",
+        "canonical_revision": "40bf51894f80757e80cefdaf774d604da6425002",
+        "mirror_status": "synchronised"
       },
       {
         "name": "CIRCUIT-WORKBENCH",
         "anchor": "circuit-workbench",
         "responsibility": "General design and review workspace using the same headless operations as the library and command-line clients.",
         "source": "https://github.com/anulum/circuit-workbench",
-        "availability": "public",
         "delivery": "Scaffold",
-        "target": "Versioned release"
+        "target": "Versioned release",
+        "canonical_revision": "1d58798c558311547166fa455ee7414028915135",
+        "mirror_status": "synchronised"
       },
       {
         "name": "CIRCUIT-MANUFACTURING",
         "anchor": "circuit-manufacturing",
         "responsibility": "Versioned routes and recipes, material genealogy, work-order and inspection integration, and controlled supplier handoff.",
         "source": "https://github.com/anulum/circuit-manufacturing",
-        "availability": "public",
         "delivery": "Scaffold",
-        "target": "Release and physical evidence"
+        "target": "Release and physical evidence",
+        "canonical_revision": "f2403d94e0cee40ddb1f2b0ed8ca318fb27f0a6f",
+        "mirror_status": "synchronised"
       },
       {
         "name": "CIRCUIT-AUTOMATION",
         "anchor": "circuit-automation",
         "responsibility": "Admitted equipment capabilities and local execution-provider adapters for instruments, cells and robot tasks.",
         "source": "https://github.com/anulum/circuit-automation",
-        "availability": "public",
         "delivery": "Scaffold",
-        "target": "Release and physical evidence"
+        "target": "Release and physical evidence",
+        "canonical_revision": "0a12d011f0e8373e2755100c12a322ca101648bb",
+        "mirror_status": "synchronised"
       },
       {
         "name": "CIRCUIT-LEARNING",
         "anchor": "circuit-learning",
         "responsibility": "The learning application of the circuit design process, built on DIRECTOR-AI: the process-model inventory, grader bundles, study templates and the circuit-graph exchange contract. It trains nothing itself and is never a sign-off verifier.",
         "source": "https://github.com/anulum/circuit-learning",
-        "availability": "public",
         "delivery": "Scaffold",
-        "target": "Versioned release"
+        "target": "Versioned release",
+        "canonical_revision": "1fb94f6947730e8efa9f308f74c963321356cec2",
+        "mirror_status": "synchronised"
       },
       {
         "name": "CIRCUIT-FIELDS",
         "anchor": "circuit-fields",
         "responsibility": "Electromagnetic and coupled-field operations, with specialised geometry, meshes and boundary conditions.",
         "source": "https://github.com/anulum/circuit-fields",
-        "availability": "public",
         "delivery": "Scaffold",
-        "target": "Release and physical evidence"
+        "target": "Release and physical evidence",
+        "canonical_revision": "244022db90155a65d48a706915d9b768093ee7c3",
+        "mirror_status": "synchronised"
       },
       {
         "name": "CIRCUIT-PHOTONICS",
         "anchor": "circuit-photonics",
         "responsibility": "Optical design semantics, including wavelength, mode, polarisation, loss and electrical coupling.",
         "source": "https://github.com/anulum/circuit-photonics",
-        "availability": "public",
         "delivery": "Scaffold",
-        "target": "Release and physical evidence"
+        "target": "Release and physical evidence",
+        "canonical_revision": "203fb321145508a35dd7db2f0b5752f40505f612",
+        "mirror_status": "synchronised"
       },
       {
         "name": "CIRCUIT-DEVICES",
         "anchor": "circuit-devices",
         "responsibility": "Device/TCAD and compact-model work, with process-specific validation.",
         "source": "https://github.com/anulum/circuit-devices",
-        "availability": "public",
         "delivery": "Scaffold",
-        "target": "Release and physical evidence"
+        "target": "Release and physical evidence",
+        "canonical_revision": "73ca47eb157b005d0efebc0036f025b8bf98bf42",
+        "mirror_status": "synchronised"
       },
       {
         "name": "CIRCUIT-COMPONENTS",
         "anchor": "circuit-components",
         "responsibility": "Qualified part identity, approved sources, schematic symbols, footprints, 3D bodies, derating and validity of behavioural models.",
         "source": null,
-        "availability": "publication pending",
         "delivery": "Scaffold",
-        "target": "Versioned release"
+        "target": "Versioned release",
+        "canonical_revision": "ba11c26ac54e633dbc04fe491371e13ce9f41407",
+        "mirror_status": "queued"
       },
       {
         "name": "CIRCUIT-SCHEMATICS",
         "anchor": "circuit-schematics",
         "responsibility": "Hierarchical sheets, canonical connectivity, electrical rules, power and isolation. The simulation deck is an output of the canonical schematic.",
         "source": null,
-        "availability": "publication pending",
         "delivery": "Scaffold",
-        "target": "Versioned release"
+        "target": "Versioned release",
+        "canonical_revision": "ac759e3db9345345d23e9875fbcbb749081a7f0e",
+        "mirror_status": "queued"
       },
       {
         "name": "CIRCUIT-PCB",
         "anchor": "circuit-pcb",
         "responsibility": "Board stackup, layout, design rules, panel and test points, board integrity and references to field models. Consumes the canonical netlist.",
         "source": null,
-        "availability": "publication pending",
         "delivery": "Scaffold",
-        "target": "Release and physical evidence"
+        "target": "Release and physical evidence",
+        "canonical_revision": "20339d976095ec95b0f04cb1599b3363714a60b3",
+        "mirror_status": "queued"
       },
       {
         "name": "CIRCUIT-POWER-AND-INTERLOCKS",
         "anchor": "circuit-power-and-interlocks",
         "responsibility": "Power and hardwired protection specifications, fault analysis and observation interfaces for local safety authority.",
         "source": null,
-        "availability": "publication pending",
         "delivery": "Scaffold",
-        "target": "Release and physical evidence"
+        "target": "Release and physical evidence",
+        "canonical_revision": "6845237c848c8da0ee8c564c4e40fc5d4c96514f",
+        "mirror_status": "queued"
       }
     ]
   }

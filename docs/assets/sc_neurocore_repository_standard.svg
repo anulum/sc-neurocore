@@ -4,15 +4,13 @@
 <!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
 <!-- ORCID: 0009-0009-3560-0851 -->
 <!-- Contact: www.anulum.li | protoscience@anulum.li -->
-<!-- SC-NeuroCore — Programme documentation figure -->
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:cc="http://creativecommons.org/ns#" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:x="adobe:ns:meta/" xmlns:xmpRights="http://ns.adobe.com/xap/1.0/rights/" width="1440" height="492" viewBox="0 0 1440 492" role="img" aria-labelledby="title desc" xml:lang="en">
-<title id="title">Repository standard</title>
-<desc id="desc">Repository standard. Source, package, release and qualification have distinct evidence.</desc>
-<metadata id="project-metadata"><x:xmpmeta><rdf:RDF><rdf:Description rdf:about=""><dc:title><rdf:Alt><rdf:li xml:lang="x-default">Repository standard</rdf:li></rdf:Alt></dc:title><dc:description><rdf:Alt><rdf:li xml:lang="x-default">Repository standard. Source, package, release and qualification have distinct evidence.</rdf:li></rdf:Alt></dc:description><dc:rights><rdf:Alt><rdf:li xml:lang="x-default">© Concepts 1996–2026 Miroslav Šotek. All rights reserved. © Code 2020–2026 Miroslav Šotek. All rights reserved.</rdf:li></rdf:Alt></dc:rights><dc:creator><rdf:Seq><rdf:li>Miroslav Šotek</rdf:li></rdf:Seq></dc:creator><dc:publisher><rdf:Bag><rdf:li>ANULUM / Fortis Studio</rdf:li></rdf:Bag></dc:publisher><dc:subject><rdf:Bag><rdf:li>SC-NeuroCore</rdf:li><rdf:li>SC Neuromorphic Computing Systems</rdf:li><rdf:li>Architecture</rdf:li></rdf:Bag></dc:subject><dc:source>https://github.com/anulum/sc-neurocore/blob/main/docs/ecosystem.md</dc:source><dc:relation>https://orcid.org/0009-0009-3560-0851</dc:relation><dc:format>image/svg+xml</dc:format><dc:identifier>https://github.com/anulum/sc-neurocore/blob/main/docs/assets/sc_neurocore_repository_standard.svg</dc:identifier><xmpRights:Marked>True</xmpRights:Marked><xmpRights:UsageTerms><rdf:Alt><rdf:li xml:lang="x-default">AGPL-3.0-or-later; commercial licensing available</rdf:li></rdf:Alt></xmpRights:UsageTerms><xmpRights:WebStatement>https://spdx.org/licenses/AGPL-3.0-or-later.html</xmpRights:WebStatement><cc:license rdf:resource="https://spdx.org/licenses/AGPL-3.0-or-later.html" /></rdf:Description></rdf:RDF></x:xmpmeta></metadata>
+<!-- SC-NeuroCore — Repository standard diagram -->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:cc="http://creativecommons.org/ns#" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:x="adobe:ns:meta/" xmlns:xmpRights="http://ns.adobe.com/xap/1.0/rights/" width="1600" height="1080" viewBox="0 0 1600 1080" role="img" aria-labelledby="title desc" xml:lang="en">
+<title id="title">SC Neuromorphic Computing Systems — Repository Standard and Stage Distribution</title>
+<desc id="desc">The group's common repository standard in three stages — S0 foundation, S1 package and S2 release — with what each stage adds, the path every repository follows and the rules for each transition, and the stage of all 62 repositories read from their tracked files on 2026-12-04: 57 at S0, 4 at S1 (EVIDENCE-MANIFEST-TOOLKIT, LOOP-TIMING-WITNESS, SPIKE-FORMAT-BRIDGE, SPIKE-LOG) and 1 at S2 (SC-NEUROCORE). Every repository carries a README header in its programme line's colours.</desc>
+<metadata id="project-metadata"><x:xmpmeta><rdf:RDF><rdf:Description rdf:about=""><dc:title><rdf:Alt><rdf:li xml:lang="x-default">SC Neuromorphic Computing Systems — Repository Standard and Stage Distribution</rdf:li></rdf:Alt></dc:title><dc:description><rdf:Alt><rdf:li xml:lang="x-default">The group's common repository standard in three stages — S0 foundation, S1 package and S2 release — with what each stage adds, the path every repository follows and the rules for each transition, and the stage of all 62 repositories read from their tracked files on 2026-12-04: 57 at S0, 4 at S1 (EVIDENCE-MANIFEST-TOOLKIT, LOOP-TIMING-WITNESS, SPIKE-FORMAT-BRIDGE, SPIKE-LOG) and 1 at S2 (SC-NEUROCORE). Every repository carries a README header in its programme line's colours.</rdf:li></rdf:Alt></dc:description><dc:rights><rdf:Alt><rdf:li xml:lang="x-default">© Concepts 1996–2026 Miroslav Šotek. All rights reserved. © Code 2020–2026 Miroslav Šotek. All rights reserved.</rdf:li></rdf:Alt></dc:rights><dc:creator><rdf:Seq><rdf:li>Miroslav Šotek</rdf:li></rdf:Seq></dc:creator><dc:publisher><rdf:Bag><rdf:li>ANULUM / Fortis Studio</rdf:li></rdf:Bag></dc:publisher><dc:subject><rdf:Bag><rdf:li>SC-NeuroCore</rdf:li><rdf:li>SC Neuromorphic Computing Systems</rdf:li><rdf:li>Architecture</rdf:li></rdf:Bag></dc:subject><dc:source>https://github.com/anulum/sc-neurocore/blob/main/docs/ecosystem.md</dc:source><dc:relation>https://orcid.org/0009-0009-3560-0851</dc:relation><dc:format>image/svg+xml</dc:format><dc:identifier>https://github.com/anulum/sc-neurocore/blob/main/docs/assets/sc_neurocore_repository_standard.svg</dc:identifier><xmpRights:Marked>True</xmpRights:Marked><xmpRights:UsageTerms><rdf:Alt><rdf:li xml:lang="x-default">AGPL-3.0-or-later; commercial licensing available</rdf:li></rdf:Alt></xmpRights:UsageTerms><xmpRights:WebStatement>https://spdx.org/licenses/AGPL-3.0-or-later.html</xmpRights:WebStatement><cc:license rdf:resource="https://spdx.org/licenses/AGPL-3.0-or-later.html" /></rdf:Description></rdf:RDF></x:xmpmeta></metadata>
 <style>
   text { font-family: DejaVu Sans, Arial, sans-serif; fill: #172c46; }
-  .slide-title { font-size: 23px; font-weight: 700; }
-  .slide-text { font-size: 20px; }
   .banner-title { font-size: 30px; font-weight: 700; fill: #ffffff; }
   .banner-sub { font-size: 18px; font-weight: 400; fill: #d5e4f4; }
   .banner-badge { font-size: 13.5px; font-weight: 700; fill: #f0f6fd; letter-spacing: 0.4px; }
@@ -43,41 +41,89 @@
   .t-planned { fill: #40566e; }
   .t-navy { fill: #172c46; }
 </style>
-<rect x="0" y="0" width="1440" height="492" rx="16" fill="#f5f8fc" />
-<rect x="0" y="0" width="1440" height="106" rx="16" fill="#122c45" />
-<rect x="0" y="90" width="1440" height="16" fill="#122c45" />
-<text x="44" y="47" class="banner-title">Repository standard</text>
-<text x="44" y="81" class="banner-sub">Source, package, release and qualification have distinct evidence</text>
-<rect x="1216" y="30" width="180" height="44" rx="22" fill="#1f4468" stroke="#6c96be" stroke-width="1.5" />
-<text x="1306.0" y="57" text-anchor="middle" class="banner-badge">2026-12-04</text>
-<text x="38" y="155" class="section-hdr">Engineering stages</text>
-<rect x="38" y="173" width="444" height="100" rx="12" class="panel" />
-<text x="55" y="203" class="card-title">S0 · Foundation</text>
-<text x="55" y="232" class="body">Owned scope, source identity, licence, workflows,</text>
-<text x="55" y="253" class="body">dependency policy, architecture and validation.</text>
-<text x="490" y="223" text-anchor="middle" class="card-title">›</text>
-<rect x="498" y="173" width="444" height="100" rx="12" class="panel" />
-<text x="515" y="203" class="card-title">S1 · Package</text>
-<text x="515" y="232" class="body">Typed installable entry points, lockfiles, examples,</text>
-<text x="515" y="253" class="body">documentation and installed tests.</text>
-<text x="950" y="223" text-anchor="middle" class="card-title">›</text>
-<rect x="958" y="173" width="444" height="100" rx="12" class="panel" />
-<text x="975" y="203" class="card-title">S2 · Release</text>
-<text x="975" y="232" class="body">Release provenance, distribution, docs, SBOM,</text>
-<text x="975" y="253" class="body">security reporting and reproducible checks.</text>
-<text x="38" y="316" class="section-hdr">Public milestones</text>
-<rect x="38" y="334" width="444" height="100" rx="12" class="planned" />
-<text x="55" y="364" class="card-title">Canonical main</text>
-<text x="55" y="393" class="body">The public branch mirrors the canonical source</text>
-<text x="55" y="414" class="body">commit.</text>
-<text x="490" y="384" text-anchor="middle" class="card-title">›</text>
-<rect x="498" y="334" width="444" height="100" rx="12" class="planned" />
-<text x="515" y="364" class="card-title">Package and citation</text>
-<text x="515" y="393" class="body">Verified PyPI artefacts and a resolvable version DOI</text>
-<text x="515" y="414" class="body">with matching provenance.</text>
-<text x="950" y="384" text-anchor="middle" class="card-title">›</text>
-<rect x="958" y="334" width="444" height="100" rx="12" class="planned" />
-<text x="975" y="364" class="card-title">OpenSSF Best Practices</text>
-<text x="975" y="393" class="body">Project record and achieved level are linked where</text>
-<text x="975" y="414" class="body">verified.</text>
+<rect x="0" y="0" width="1600" height="1080" rx="16" fill="#f5f8fc" />
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#40566e" /></marker><marker id="ahb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#294894" /></marker></defs>
+<rect x="0" y="0" width="1600" height="106" rx="16" fill="#122c45" />
+<rect x="0" y="90" width="1600" height="16" fill="#122c45" />
+<text x="44" y="47" class="banner-title">One Repository Standard — Three Stages</text>
+<text x="44" y="81" class="banner-sub">Every repository grows by the same handwriting: one stage at a time, controls updated with it</text>
+<rect x="1286" y="30" width="270" height="44" rx="22" fill="#1f4468" stroke="#6c96be" stroke-width="1.5" />
+<text x="1421.0" y="57" text-anchor="middle" class="banner-badge">MEASURED · 2026-12-04</text>
+<rect x="44" y="126" width="488" height="300" rx="14" class="planned" />
+<text x="66" y="160" class="card-title">S0 · Foundation</text>
+<text x="510" y="166" text-anchor="end" class="num-big t-planned">53</text>
+<text x="510" y="186" text-anchor="end" class="tiny">repositories</text>
+<text x="66" y="214" class="body">• README in the canonical order with the programme</text>
+<text x="80" y="237" class="body">header image and a stage-aware badge row</text>
+<text x="66" y="266" class="body">• Licence, notice, citation, changelog, governance,</text>
+<text x="80" y="289" class="body">security and support files; REUSE metadata</text>
+<text x="66" y="318" class="body">• Pinned, read-only CI: lint, types, tests, CodeQL,</text>
+<text x="80" y="341" class="body">Scorecard, documentation, workflow policy</text>
+<text x="66" y="370" class="body">• Owned wire schemas, architecture documents,</text>
+<text x="80" y="393" class="body">capability and claim inventories</text>
+<line x1="534" y1="276" x2="554" y2="276" stroke="#294894" stroke-width="3" marker-end="url(#ahb)" />
+<rect x="556" y="126" width="488" height="300" rx="14" class="spec" />
+<text x="578" y="160" class="card-title">S1 · Package</text>
+<text x="1022" y="166" text-anchor="end" class="num-big t-spec">4</text>
+<text x="1022" y="186" text-anchor="end" class="tiny">repositories</text>
+<text x="578" y="214" class="body">• Typed, installable package under src/</text>
+<text x="578" y="243" class="body">• Tests covering every new line and branch</text>
+<text x="578" y="272" class="body">• Examples and locked environments (requirements/)</text>
+<text x="578" y="301" class="body">• Typos configuration, git hooks, conftest</text>
+<text x="578" y="330" class="body">• Stale workflow as a narrowly scoped exception</text>
+<text x="578" y="359" class="body">• Project card for the programme catalogue</text>
+<line x1="1046" y1="276" x2="1066" y2="276" stroke="#294894" stroke-width="3" marker-end="url(#ahb)" />
+<rect x="1068" y="126" width="488" height="300" rx="14" class="built" />
+<text x="1090" y="160" class="card-title">S2 · Release</text>
+<text x="1534" y="166" text-anchor="end" class="num-big t-built">1</text>
+<text x="1534" y="186" text-anchor="end" class="tiny">repositories</text>
+<text x="1090" y="214" class="body">• Release and publishing with attestations; wheels</text>
+<text x="1090" y="243" class="body">• SBOM and security audit workflows</text>
+<text x="1090" y="272" class="body">• Container image, benchmarks and fuzzing</text>
+<text x="1090" y="301" class="body">• Documentation site</text>
+<text x="1090" y="330" class="body">• Publishing permissions as named exceptions</text>
+<text x="1104" y="353" class="body">in the workflow policy</text>
+<rect x="44" y="446" width="1512" height="84" rx="12" class="note" />
+<text x="64" y="474" class="card-sub t-navy">THE PATH FOR EVERY REPOSITORY</text>
+<text x="64" y="506" class="body">1 · Identity pass for all 62: header image, badge row, README order</text>
+<line x1="666" y1="501" x2="688" y2="501" stroke="#294894" stroke-width="2.5" marker-end="url(#ahb)" />
+<text x="700" y="506" class="body">2 · S0 → S1 when its package exists</text>
+<line x1="1046" y1="501" x2="1068" y2="501" stroke="#294894" stroke-width="2.5" marker-end="url(#ahb)" />
+<text x="1080" y="506" class="body">3 · S1 → S2 with release infrastructure</text>
+<text x="44" y="576" class="section-hdr">Stage of all 62 repositories, read from tracked files on 2026-12-04</text>
+<rect x="44" y="616" width="1390.06" height="40" fill="#ffffff" stroke="#b5c5d8" stroke-width="2" />
+<text x="739.03" y="642" text-anchor="middle" class="pill-text t-planned">57 · S0</text>
+<rect x="1434.06" y="616" width="97.55" height="40" fill="#edf2ff" stroke="#365ab1" stroke-width="2" />
+<line x1="1482.84" y1="614" x2="1482.84" y2="606" stroke="#365ab1" stroke-width="1.5" />
+<text x="1476.84" y="602" text-anchor="end" class="pill-text t-spec">4 · S1</text>
+<rect x="1531.61" y="616" width="24.39" height="40" fill="#e6f4eb" stroke="#126b68" stroke-width="2" />
+<line x1="1543.81" y1="614" x2="1543.81" y2="606" stroke="#126b68" stroke-width="1.5" />
+<text x="1547.81" y="602" text-anchor="end" class="pill-text t-built">1 · S2</text>
+<text x="44" y="682" class="muted">S1: EVIDENCE-MANIFEST-TOOLKIT, LOOP-TIMING-WITNESS, SPIKE-FORMAT-BRIDGE, SPIKE-LOG   ·   S2: SC-NEUROCORE</text>
+<text x="44" y="704" class="muted">A released package can sit at S1 until its repository carries the S2 files (LOOP-TIMING-WITNESS 0.4.0 today).</text>
+<rect x="44" y="742" width="740" height="308" rx="12" class="note" />
+<text x="64" y="772" class="card-sub t-navy">RULES FOR EVERY TRANSITION</text>
+<text x="64" y="806" class="body">• One stage at a time; never files of a stage not reached</text>
+<text x="78" y="831" class="body">(a publishing workflow without a package is an empty claim)</text>
+<text x="64" y="866" class="body">• The same commit updates the repository's own controls:</text>
+<text x="78" y="891" class="body">workflow policy, inventories, provenance records, changelog</text>
+<text x="64" y="926" class="body">• One atomic, reviewed commit per transition</text>
+<text x="64" y="961" class="body">• Landed through review; history is never rewritten</text>
+<rect x="816" y="742" width="740" height="308" rx="12" class="note" />
+<text x="836" y="772" class="card-sub t-navy">PROGRAMME IDENTITY IN EVERY README</text>
+<text x="836" y="800" class="muted">Each repository opens with a technical header drawn for its responsibility,</text>
+<text x="836" y="822" class="muted">in the colours of its programme line:</text>
+<rect x="836" y="846" width="120" height="38" rx="6" fill="#05080D" />
+<rect x="848" y="862" width="44" height="6" fill="#18B3B3" />
+<rect x="900" y="862" width="44" height="6" fill="#B0249E" />
+<text x="972" y="870" class="body">Workbench and neuromorphic components</text>
+<rect x="836" y="900" width="120" height="38" rx="6" fill="#05080D" />
+<rect x="848" y="916" width="44" height="6" fill="#22C3E6" />
+<rect x="900" y="916" width="44" height="6" fill="#E0A526" />
+<text x="972" y="924" class="body">Measurement and evidence</text>
+<rect x="836" y="954" width="120" height="38" rx="6" fill="#05080D" />
+<rect x="848" y="970" width="44" height="6" fill="#3DD68C" />
+<rect x="900" y="970" width="44" height="6" fill="#4A7FD6" />
+<text x="972" y="978" class="body">General circuit platform</text>
+<text x="836" y="1030" class="tiny">Headers carry only project metadata and a REUSE licence record.</text>
 </svg>

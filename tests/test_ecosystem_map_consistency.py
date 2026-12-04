@@ -93,13 +93,30 @@ def test_the_stated_entry_counts_match_the_listed_rows() -> None:
 
 
 def test_the_catalogue_matches_the_public_map() -> None:
-    """Check catalogue identity, grouped ownership, and verified links."""
+    """Bind identity and delivery to the canonical inventory and mirror links independently."""
     page = _page()
     entries = _entries()
+    assert _catalogue()["source_basis"] == "refs/heads/main"
     rows = _rows(page)
     assert len(entries) == len(rows) + 1
     assert entries["SC-NEUROCORE"]["source"] == "https://github.com/anulum/sc-neurocore"
     assert len({row["anchor"] for row in rows}) == len(rows)
+    for entry in entries.values():
+        assert re.fullmatch(r"[0-9a-f]{40}", entry["canonical_revision"])
+        assert entry["mirror_status"] in {
+            "synchronised",
+            "behind",
+            "queued",
+            "different",
+            "unverified",
+        }
+        assert entry["delivery"] in {
+            "Released",
+            "Runtime or validation",
+            "Hosted contracts",
+            "Package foundation",
+            "Scaffold",
+        }
     for row in rows:
         name = row["name"] or row["planned"]
         entry = entries[name]
@@ -108,10 +125,9 @@ def test_the_catalogue_matches_the_public_map() -> None:
         assert row["link"] == entry["source"]
         if row["link"]:
             assert row["link"] == url
-            assert entry["availability"] == "public"
+            assert entry["mirror_status"] in {"synchronised", "behind", "different"}
         else:
-            assert entry["availability"] == "publication pending"
-            assert "local foundation" in row["rest"]
+            assert entry["mirror_status"] in {"queued", "unverified"}
             assert url not in page
     for family, section in [
         ("Neuromorphic components", "Specialised repositories"),
@@ -120,6 +136,13 @@ def test_the_catalogue_matches_the_public_map() -> None:
     ]:
         names = {row["name"] or row["planned"] for row in _rows(_section(page, section))}
         assert {entry["name"] for entry in _catalogue()["families"][family]} == names
+
+    circuit = _section(page, "General circuit-design platform")
+    circuit_rows = _rows(circuit)
+    assert all(
+        circuit[first.end() : second.start()] == "\n"
+        for first, second in zip(circuit_rows, circuit_rows[1:])
+    ), "the circuit catalogue must render as one table"
 
 
 def test_the_specialised_rows_are_the_split_map_destinations() -> None:
@@ -203,10 +226,10 @@ def test_embedded_ecosystem_svgs_exist_parse_and_match_split_map() -> None:
     )
     assert _catalogue()["reviewed"] in delivery_svg
     entries = list(_entries().values())
-    public = sum(row["availability"] == "public" for row in entries)
-    assert f"{public} destinations with public source at review." in delivery_svg
-    pending = len(entries) - public
-    assert f"{pending} additional foundations awaiting public" in delivery_svg
+    assert f"Total = {len(entries)} repositories" in delivery_svg
+    scaffolds = sum(entry["delivery"] == "Scaffold" for entry in entries)
+    assert f"{scaffolds} · Scaffolds" in delivery_svg
+    assert "Public Scaffolds" not in delivery_svg
 
 
 def test_the_target_and_trajectory_figures_name_every_programme_repository() -> None:
@@ -216,13 +239,23 @@ def test_the_target_and_trajectory_figures_name_every_programme_repository() -> 
     token = re.compile(r"(?<![A-Za-z0-9-])[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+(?![A-Za-z0-9-])")
     for rel, each_once in (
         ("assets/sc_neurocore_group_map.svg", False),
+        ("assets/sc_neurocore_process_map.svg", False),
+        ("assets/sc_neurocore_partner_entry_map.svg", False),
         ("assets/sc_neurocore_target_state.svg", False),
         ("assets/sc_neurocore_programme_trajectory.svg", True),
     ):
         assert f"]({rel})" in text, rel
         raw = (ROOT / "docs" / rel).read_text(encoding="utf-8")
-        nodes = re.findall(r'<text[^>]*class="card-title"[^>]*>([^<]*)</text>', raw)
-        shown = [name for node in nodes for name in token.findall(node)]
+        import xml.etree.ElementTree as ET
+
+        svg = ET.fromstring(raw)
+        shown = [
+            name
+            for node in svg.iter()
+            if node.tag.endswith("}text") and (not each_once or node.get("class") == "row-name")
+            for name in token.findall("".join(node.itertext()))
+            if name in names
+        ]
         assert set(shown) == names, (rel, sorted(set(shown) ^ names))
         if each_once:
             assert len(shown) == len(names), rel

@@ -24,9 +24,9 @@ check and reproduce. It serves researchers, software and circuit engineers,
 measurement teams and collaborators assessing the work. SC-NeuroCore is the
 existing software workbench; the smaller components, general circuit platform
 and manufacturing integrations are at the stages shown below.</p>
-<p><em>Last reviewed: 2026-12-04. The catalogue covers the full programme.
-Availability, package release, architecture, and physical qualification
-each have their own evidence.</em></p>
+<p><em>Last reviewed: 2026-12-04 against each repository's canonical local main.
+Repository mirroring, package release and physical qualification have their
+own evidence.</em></p>
 <div class="grid cards">
 <ul>
 <li>
@@ -115,7 +115,7 @@ accompany the workbench transition.</p>
 </tr>
 <tr>
 <td><strong>Scaffold</strong></td>
-<td>A public repository with its validation infrastructure exists; an installed domain runtime or released service is not established.</td>
+<td>The canonical repository contains its foundation and validation infrastructure. Installed domain runtimes and services require separate evidence.</td>
 </tr>
 <tr>
 <td><strong>Architecture stage</strong></td>
@@ -414,10 +414,11 @@ equipment or deployed unit. Delivery dates follow the evidence.</p>
 </tbody>
 </table></div>
 <h3 id="publication-and-citation">Publication and citation</h3>
-<p>The programme will publish all 62 canonical repositories, with each
-public main branch pointing to its canonical main commit. At this review,
-58 repositories were public and four documented foundations awaited publication. A public repository, a package on
-<a href="https://docs.pypi.org/">PyPI</a>, a <a href="https://zenodo.org/">Zenodo</a> release DOI
+<p>Project descriptions and technical status on this page and in the programme's
+public profiles follow each repository's canonical local main. The catalogue
+records the revisions reviewed. GitHub is a publication mirror and may lag
+during the group's publishing queue.</p>
+<p>A public source mirror, a package on <a href="https://docs.pypi.org/">PyPI</a>, a <a href="https://zenodo.org/">Zenodo</a> release DOI
 and an <a href="https://www.bestpractices.dev/en">OpenSSF Best Practices record</a> denote
 different milestones. Each destination will link its verified artefacts and
 applicable attestations as they become available. Use the immutable version
@@ -425,6 +426,9 @@ DOI and repository citation metadata when reproducing a released result.
 Use the repository's own licence for source and hardware design files.
 The four electronics foundations use AGPL-3.0-or-later for software and
 CERN-OHL-S-2.0 for hardware design files under their respective notices.</p>
+<p>At the mirror check on 2026-12-04 20:04 UTC, 55 mirrors matched the reviewed canonical
+revisions, 3 mirrored earlier revisions and 4 first publications
+were queued. The reviewed canonical snapshots include all 62 repositories.</p>
 <div class="table-scroll" role="region" aria-label="Scrollable table" tabindex="0"><table>
 <thead>
 <tr>
@@ -459,7 +463,7 @@ CERN-OHL-S-2.0 for hardware design files under their respective notices.</p>
 <thead>
 <tr>
 <th>Repository or family</th>
-<th>Implemented or evidenced boundary</th>
+<th>Implemented or evidenced boundary on canonical main</th>
 </tr>
 </thead>
 <tbody>
@@ -473,11 +477,11 @@ CERN-OHL-S-2.0 for hardware design files under their respective notices.</p>
 </tr>
 <tr>
 <td><a href="#evidence-manifest-toolkit">EVIDENCE-MANIFEST-TOOLKIT</a></td>
-<td>The public evidence runtime provides offline canonicalisation, inspection, sealing and verification. The next canonical revision defines evidence-core v2 and exact-number conformance vectors. Operational and cross-tool qualification have separate evidence requirements.</td>
+<td>Canonical main includes the offline evidence runtime and the evidence-core v2 exact-number contract and conformance vectors (development version 0.0.0.dev1). Operational and cross-tool qualification have separate evidence requirements.</td>
 </tr>
 <tr>
 <td><a href="#spike-log">SPIKE-LOG</a></td>
-<td>The published source provides the versioned container schema and bounded payload codecs. Canonical development adds bounded recording and slicing, parent and slice claim verification, and safe integral-number canonicalisation.</td>
+<td>Canonical main contains the versioned container schema, bounded payload codecs, recording and slice commands, linked slice verification and safe integral-number canonicalisation. Live capture and replay scheduling remain open.</td>
 </tr>
 <tr>
 <td><a href="#spike-format-bridge">SPIKE-FORMAT-BRIDGE</a></td>
@@ -493,7 +497,7 @@ CERN-OHL-S-2.0 for hardware design files under their respective notices.</p>
 </tr>
 <tr>
 <td>Other destinations</td>
-<td>The repository cards describe each project's schema or scaffold boundary. Four additional circuit destinations have documented local foundations awaiting publication at the review date.</td>
+<td>The repository cards describe each project's canonical schema or scaffold boundary. The four electronics destinations have established repositories with validation tooling and documented architecture.</td>
 </tr>
 </tbody>
 </table></div>
@@ -544,7 +548,7 @@ own their implementations and public interfaces; shared functionality should
 be consumed through those interfaces rather than copied between repositories.</p>
 <p><a id="specialized-repositories"></a></p>
 <h2 id="specialised-repositories">Specialised repositories</h2>
-<p>All 13 repositories in this section are public scaffold repositories and planned
+<p>All 13 repositories in this section are scaffold repositories and planned
 extraction destinations.
 Their summaries describe documented ownership and intended interfaces. The
 current implementations remain in the workbench until the transition gates pass.</p>
@@ -573,25 +577,25 @@ reports every current import that crosses it.</p>
 <tr>
 <td><a id="sc-nc-core"></a><a href="https://github.com/anulum/sc-nc-core"><strong>SC-NC-CORE</strong></a></td>
 <td>Neutral population, graph, state, event, seed and numerical protocols, and the protocol by which a computational backend is dispatched. Concrete model selection stays with the catalogue or compatibility facade.<br><strong>Interfaces:</strong> Resolved model factories and numerical/state contracts → neutral populations, graphs, state and events.</td>
-<td><strong>Architecture documented</strong> · public scaffold · extraction planned</td>
+<td><strong>Architecture documented</strong> · scaffold · extraction planned</td>
 <td><a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/core">core</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/identity">identity</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/math">math</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/utils">utils</a>; <a href="https://github.com/anulum/sc-neurocore/blob/main/src/sc_neurocore/_host_identity.py"><code>_host_identity.py</code></a>; <a href="https://github.com/anulum/sc-neurocore/blob/main/src/sc_neurocore/_source_checkout.py"><code>_source_checkout.py</code></a>; <a href="https://github.com/anulum/sc-neurocore/blob/main/src/sc_neurocore/_version.py"><code>_version.py</code></a>; <a href="https://github.com/anulum/sc-neurocore/blob/main/src/sc_neurocore/constants.py"><code>constants.py</code></a>; <a href="https://github.com/anulum/sc-neurocore/blob/main/src/sc_neurocore/exceptions.py"><code>exceptions.py</code></a>; <a href="https://github.com/anulum/sc-neurocore/blob/main/src/sc_neurocore/refusals.py"><code>refusals.py</code></a>. <a href="https://anulum.github.io/sc-neurocore/api/core/">Core modules</a>.</td>
 </tr>
 <tr>
 <td><a id="sc-nc-catalogue"></a><a href="https://github.com/anulum/sc-nc-catalogue"><strong>SC-NC-CATALOGUE</strong></a></td>
 <td>Canonical model identities, authored equations and profiles, declarations and model factories, with provenance and compatibility preserved.<br><strong>Interfaces:</strong> Authored equations, profiles and provenance → identified models, declarations and resolved factories.</td>
-<td><strong>Architecture documented</strong> · public scaffold · extraction planned</td>
+<td><strong>Architecture documented</strong> · scaffold · extraction planned</td>
 <td><a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/model_zoo">model_zoo</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/models">models</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/neurons">neurons</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/residual">residual</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/spike_gnn">spike_gnn</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/synapses">synapses</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/temporal_hierarchy">temporal_hierarchy</a>. <a href="https://anulum.github.io/sc-neurocore/api/neurons/">Neuron APIs</a>; <a href="https://anulum.github.io/sc-neurocore/api/model_zoo/">model zoo</a>.</td>
 </tr>
 <tr>
 <td><a id="sc-nc-engine"></a><a href="https://github.com/anulum/sc-nc-engine"><strong>SC-NC-ENGINE</strong></a></td>
 <td>Execution, scheduling and native-runtime boundaries, including supported state, update and restore contracts; model semantics remain catalogue-owned.<br><strong>Interfaces:</strong> Admitted model/runtime contracts and commands → execution state, events, checkpoints, trace summaries and attributable observations.</td>
-<td><strong>Architecture documented</strong> · public scaffold · extraction planned</td>
+<td><strong>Architecture documented</strong> · scaffold · extraction planned</td>
 <td><a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/_native">_native</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/accel">accel</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/event_driven">event_driven</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/layers">layers</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/network">network</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/recorders">recorders</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/serve">serve</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/solvers">solvers</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/spike_ode">spike_ode</a>; <a href="https://github.com/anulum/sc-neurocore/blob/main/src/sc_neurocore/runtime_lanes.py"><code>runtime_lanes.py</code></a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/engine/src">Rust engine</a>. <a href="https://anulum.github.io/sc-neurocore/api/accel/">Acceleration boundaries</a>.</td>
 </tr>
 <tr>
 <td><a id="sc-nc-bridges"></a><a href="https://github.com/anulum/sc-nc-bridges"><strong>SC-NC-BRIDGES</strong></a></td>
 <td>Directional interchange and external-provider adapters with declared transformation assumptions and losses; model equations and lowering retain their owners.<br><strong>Interfaces:</strong> External models, formats or provider requests → typed representations or results with explicit changes and losses.</td>
-<td><strong>Architecture documented</strong> · public scaffold · extraction planned</td>
+<td><strong>Architecture documented</strong> · scaffold · extraction planned</td>
 <td><a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/adapters">adapters</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/bridges">bridges</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/integrations">integrations</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/interfaces">interfaces</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/nir_bridge">nir_bridge</a>. <a href="https://anulum.github.io/sc-neurocore/guides/nir_integration/">NIR integration</a>.</td>
 </tr>
 </tbody>
@@ -610,19 +614,19 @@ reports every current import that crosses it.</p>
 <tr>
 <td><a id="sc-nc-learn"></a><a href="https://github.com/anulum/sc-nc-learn"><strong>SC-NC-LEARN</strong></a></td>
 <td>Training orchestration, learning rules and optimiser state, quantisation-aware objectives, distillation and conversion from other networks through explicit model/runtime contracts.<br><strong>Interfaces:</strong> Model, data, learning rule and optimiser configuration → learned parameters, learning state and provenance.</td>
-<td><strong>Architecture documented</strong> · public scaffold · extraction planned</td>
+<td><strong>Architecture documented</strong> · scaffold · extraction planned</td>
 <td><a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/continual">continual</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/contrastive">contrastive</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/conversion">conversion</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/digital_twin">digital_twin</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/distillation">distillation</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/federated">federated</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/few_shot">few_shot</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/homeostasis">homeostasis</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/learning">learning</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/meta_plasticity">meta_plasticity</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/nas">nas</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/online_learning">online_learning</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/privacy">privacy</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/qat">qat</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/spike_norm">spike_norm</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/training">training</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/transfer">transfer</a>; <a href="https://github.com/anulum/sc-neurocore/blob/main/src/sc_neurocore/plasticity.py"><code>plasticity.py</code></a>. <a href="https://anulum.github.io/sc-neurocore/api/learning/">Learning APIs</a>.</td>
 </tr>
 <tr>
 <td><a id="sc-nc-data"></a><a href="https://github.com/anulum/sc-nc-data"><strong>SC-NC-DATA</strong></a></td>
 <td>Dataset manifests, event and spike encodings, lossless spike codecs, and the event datasets and sensor sources they draw on.<br><strong>Interfaces:</strong> Signals, samples and datasets → dataset manifests, typed spike streams, encodings and codec streams.</td>
-<td><strong>Architecture documented</strong> · public scaffold · extraction planned</td>
+<td><strong>Architecture documented</strong> · scaffold · extraction planned</td>
 <td><a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/audio">audio</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/augmentation">augmentation</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/datasets">datasets</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/encoding">encoding</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/fusion">fusion</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/sensors">sensors</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/sources">sources</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/spike_codec">spike_codec</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/spike_dsp">spike_dsp</a>. <a href="https://anulum.github.io/sc-neurocore/api/datasets/">Dataset contracts</a>.</td>
 </tr>
 <tr>
 <td><a id="sc-nc-analysis"></a><a href="https://github.com/anulum/sc-nc-analysis"><strong>SC-NC-ANALYSIS</strong></a></td>
 <td>Derived observables, statistical summaries, fits and cohorts over identified traces; runtime collection stays with the producer, and views with SC-NC-STUDIO.<br><strong>Interfaces:</strong> Identified traces, events and comparison results → derived observables, statistical summaries and fits with validity information.</td>
-<td><strong>Architecture documented</strong> · public scaffold · extraction planned</td>
+<td><strong>Architecture documented</strong> · scaffold · extraction planned</td>
 <td><a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/analysis">analysis</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/autofit">autofit</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/debug">debug</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/explain">explain</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/explainability">explainability</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/fitting">fitting</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/spike_train_statistics">spike_train_statistics</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/stochastic_doctor">stochastic_doctor</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/topology">topology</a>. <a href="https://anulum.github.io/sc-neurocore/api/analysis/">Analysis reference</a>. Source-only areas excluded from the base wheel.</td>
 </tr>
 </tbody>
@@ -641,19 +645,19 @@ reports every current import that crosses it.</p>
 <tr>
 <td><a id="sc-nc-compiler"></a><a href="https://github.com/anulum/sc-nc-compiler"><strong>SC-NC-COMPILER</strong></a></td>
 <td>Intermediate representations lowered to RTL/Verilog bundles, co-simulation, compression, energy models, the photonic hand-off and export to the circuit platform. Equivalence proofs belong to SC-NC-VERIFY.<br><strong>Interfaces:</strong> Model/profile, typed intermediate representation and target constraints → generated source and bound artefact bundles.</td>
-<td><strong>Architecture documented</strong> · public scaffold · extraction planned</td>
+<td><strong>Architecture documented</strong> · scaffold · extraction planned</td>
 <td><a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/chip_compiler">chip_compiler</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/compiler">compiler</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/compression">compression</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/energy">energy</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/export">export</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/hdl">hdl</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/hdl_gen">hdl_gen</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/ir">ir</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/optimizer">optimizer</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/snn_optimizer">snn_optimizer</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/uvm_gen">uvm_gen</a>; <a href="https://github.com/anulum/sc-neurocore/blob/main/src/sc_neurocore/compiler_service.py"><code>compiler_service.py</code></a>. <a href="https://anulum.github.io/sc-neurocore/api/compiler/">Compiler APIs</a>.</td>
 </tr>
 <tr>
 <td><a id="sc-nc-hardware"></a><a href="https://github.com/anulum/sc-nc-hardware"><strong>SC-NC-HARDWARE</strong></a></td>
 <td>Runtime bindings that connect a compiled network to a device, calibration trim tables and acquisition frames, through drivers, edge, analogue, memristive and spintronic paths.<br><strong>Interfaces:</strong> Compiled artefacts, device facts and admitted commands → runtime bindings, calibration and original acquisition frames.</td>
-<td><strong>Architecture documented</strong> · public scaffold · extraction planned</td>
+<td><strong>Architecture documented</strong> · scaffold · extraction planned</td>
 <td><a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/analog_bridge">analog_bridge</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/comm">comm</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/drivers">drivers (source-only)</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/edge">edge</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/hardware">hardware</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/hypervisor">hypervisor</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/memristor">memristor</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/spintronic">spintronic</a>. <a href="https://anulum.github.io/sc-neurocore/api/hardware/">Hardware abstraction</a>.</td>
 </tr>
 <tr>
 <td><a id="sc-nc-verify"></a><a href="https://github.com/anulum/sc-nc-verify"><strong>SC-NC-VERIFY</strong></a></td>
 <td>Equivalence proofs between a network and its compiled form, formal checks, fault-injection and resilience campaigns, and the evidence packets that carry results to safety cases and acceptance.<br><strong>Interfaces:</strong> Bound subject, comparison law and independent reference → scoped findings, conformance or inconclusive results.</td>
-<td><strong>Architecture documented</strong> · public scaffold · extraction planned</td>
+<td><strong>Architecture documented</strong> · scaffold · extraction planned</td>
 <td><a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/fault_injection">fault_injection</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/formal">formal</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/resilience">resilience</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/safety_cert">safety_cert</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/verification">verification</a>. <a href="https://anulum.github.io/sc-neurocore/api/verification/">Verification contracts</a>.</td>
 </tr>
 </tbody>
@@ -672,38 +676,38 @@ reports every current import that crosses it.</p>
 <tr>
 <td><a id="sc-nc-studio"></a><a href="https://github.com/anulum/sc-nc-studio"><strong>SC-NC-STUDIO</strong></a></td>
 <td>Visual IDE, review sessions, dashboards and views, integration workflows and evidence presentation.<br><strong>Interfaces:</strong> User projects and public operation requests → observed jobs, design views, replay and evidence presentation.</td>
-<td><strong>Architecture documented</strong> · public scaffold · extraction planned</td>
+<td><strong>Architecture documented</strong> · scaffold · extraction planned</td>
 <td><a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/bci_studio">bci_studio</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/dashboard">dashboard</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/federation">federation</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/studio">studio</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/viz">viz</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/studio/frontend">frontend</a>. <a href="https://anulum.github.io/sc-neurocore/studio/">Studio preview</a>.</td>
 </tr>
 <tr>
 <td><a id="sc-nc-research"></a><a href="https://github.com/anulum/sc-nc-research"><strong>SC-NC-RESEARCH</strong></a></td>
 <td>Named hypotheses, contextual experiments and research workloads with explicit source, purpose, uncertainty and disposition.<br><strong>Interfaces:</strong> Named hypotheses, source models and experimental context → attributable experiments and explicit limitations.</td>
-<td><strong>Architecture documented</strong> · public scaffold · extraction planned</td>
+<td><strong>Architecture documented</strong> · scaffold · extraction planned</td>
 <td>Not yet consolidated. <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/bio">bio</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/bioware">bioware</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/chaos">chaos</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/control">control</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/ensembles">ensembles</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/evo_substrate">evo_substrate</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/experimental">experimental (opt-in)</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/experiments">experiments</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/generative">generative</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/graphs">graphs</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/hdc">hdc</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/neuro_symbolic">neuro_symbolic</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/physics">physics</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/quantum">quantum</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/quantum_cognition">quantum_cognition</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/reservoir">reservoir</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/robotics">robotics</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/scpn">scpn</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/security">security</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/sleep">sleep</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/spatial">spatial</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/swarm">swarm</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/symbolic">symbolic</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/transformers">transformers</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/world_model">world_model</a>; <a href="https://github.com/anulum/sc-neurocore/blob/main/src/sc_neurocore/arcane_zenith.py"><code>arcane_zenith.py</code></a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/research">source-only research</a>. <a href="https://anulum.github.io/sc-neurocore/api/research-speculative/">Research boundaries</a>.</td>
 </tr>
 <tr>
 <td><a id="sc-nc-bench"></a><a href="https://github.com/anulum/sc-nc-bench"><strong>SC-NC-BENCH</strong></a></td>
 <td>Versioned neuromorphic workloads, public-runtime comparison adapters, profiling, and energy accounting that keeps measured and estimated figures apart; shared evidence execution protocols remain separately owned.<br><strong>Interfaces:</strong> Versioned workloads, public runtime adapters and comparison conditions → benchmark observations and reproducibility records.</td>
-<td><strong>Architecture documented</strong> · public scaffold · extraction planned</td>
+<td><strong>Architecture documented</strong> · scaffold · extraction planned</td>
 <td><a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/benchmarks">benchmarks</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/energy_accounting">energy_accounting</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/profiler">profiler</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/src/sc_neurocore/profiling">profiling</a>; <a href="https://github.com/anulum/sc-neurocore/tree/main/benchmarks">workloads and results</a>. <a href="https://anulum.github.io/sc-neurocore/api/benchmarks/">Benchmark evidence</a>.</td>
 </tr>
 </tbody>
 </table></div>
 <h2 id="supporting-tools">Supporting tools</h2>
 <p>These 26 measurement and evidence projects comprise LOOP-TIMING-WITNESS and
-25 supporting tools. They serve the group through explicit data,
-measurement and evidence contracts. They complement the SC-NC components and
-have separate responsibilities. Every project below is a public repository.
-LOOP-TIMING-WITNESS is implemented and tested in simulation and released (0.4.0);
-its board qualification waits for a PolarFire SoC Icicle Kit.
-EVIDENCE-MANIFEST-TOOLKIT (<code>0.0.0.dev0</code>) has an active offline Python evidence runtime
-and 17 packaged schemas under development. SPIKE-LOG (<code>0.0.0.dev0</code>) hosts the frozen
-<code>spike_log.container.v1</code> wire schema and hardened offline validator while its event
-payload codecs remain under development; container writer, capture and replay are open.
-NEURO-EVIDENCE-BENCH has architecture-stage validation tooling. Four further data and
-divergence tools (<code>SNN-DIVERGENCE-HARNESS</code>, <code>SPIKE-FORMAT-BRIDGE</code>, <code>SPIKE-GROUNDTRUTH</code>
-and <code>SPIKE-QUALITY-GATE</code>) now host versioned wire schemas and bounded offline validators.
-The other 18 tools below remain public scaffolds whose domain implementations are planned.</p>
+25 supporting tools. They serve the group through explicit data, measurement
+and evidence contracts and complement the SC-NC components.</p>
+<p>LOOP-TIMING-WITNESS 0.4.0 is released and tested in simulation. Qualification
+on the PolarFire SoC Icicle Kit remains open. Canonical
+EVIDENCE-MANIFEST-TOOLKIT includes the offline runtime and evidence-core v2
+conformance vectors in development version 0.0.0.dev1. Canonical SPIKE-LOG
+contains its versioned schema, bounded recording and slicing, and slice claim
+verification. Capture and replay scheduling remain open.</p>
+<p>NEURO-EVIDENCE-BENCH contains validation tooling. SNN-DIVERGENCE-HARNESS,
+SPIKE-FORMAT-BRIDGE, SPIKE-GROUNDTRUTH and SPIKE-QUALITY-GATE carry hosted
+wire schemas and bounded offline validators. SPIKE-FORMAT-BRIDGE also
+contains a typed package foundation. Eighteen further supporting projects
+carry repository foundations.</p>
 <h3 id="evidence-and-lineage">Evidence and lineage</h3>
 <div class="table-scroll" role="region" aria-label="Scrollable table" tabindex="0"><table>
 <thead>
@@ -717,22 +721,22 @@ The other 18 tools below remain public scaffolds whose domain implementations ar
 <tr>
 <td><a id="evidence-manifest-toolkit"></a><a href="https://github.com/anulum/evidence-manifest-toolkit"><strong>EVIDENCE-MANIFEST-TOOLKIT</strong></a></td>
 <td>Shared evidence schemas, canonical bytes, hashing, sealing, signatures and validation.<br><strong>Interfaces:</strong> Artefacts, schema/profile identities and trust policy → canonical manifests, seals and scoped verification outcomes.</td>
-<td><strong>Architecture stage</strong> (<code>0.0.0.dev0</code>) · architecture documented · 149 Python modules, 17 packaged schemas, 4 offline CLI grammars &amp; clock/trust verification under development; release packaging and operational qualification open</td>
+<td><strong>Architecture stage</strong> · offline runtime, canonical evidence-core v2 and exact-number conformance vectors. Development version 0.0.0.dev1. Operational qualification remains open.</td>
 </tr>
 <tr>
 <td><a id="model-provenance-pack"></a><a href="https://github.com/anulum/model-provenance-pack"><strong>MODEL-PROVENANCE-PACK</strong></a></td>
 <td>Training, conversion and quantisation provenance tied to evidence.<br><strong>Interfaces:</strong> Model, training and conversion lineage plus evidence references → policy-checkable provenance packs.</td>
-<td><strong>Architecture documented</strong> · public scaffold · implementation planned</td>
+<td><strong>Architecture documented</strong> · scaffold · implementation planned</td>
 </tr>
 <tr>
 <td><a id="experiment-ledger"></a><a href="https://github.com/anulum/experiment-ledger"><strong>EXPERIMENT-LEDGER</strong></a></td>
 <td>Queryable experiment configurations and evidence lineage.<br><strong>Interfaces:</strong> Versioned configurations and artefact references → queryable experiment history and lineage reports.</td>
-<td><strong>Architecture documented</strong> · public scaffold · implementation planned</td>
+<td><strong>Architecture documented</strong> · scaffold · implementation planned</td>
 </tr>
 <tr>
 <td><a id="spike-log"></a><a href="https://github.com/anulum/spike-log"><strong>SPIKE-LOG</strong></a></td>
 <td>Event-stream containers, integrity checks and replay.<br><strong>Interfaces:</strong> Captured events and declared timebase → integrity-checked containers, slices and logical replay.</td>
-<td><strong>Architecture stage</strong> · public bounded payload codecs and container schema. Recording and slicing are in canonical development.</td>
+<td><strong>Architecture stage</strong> · bounded payload codecs, versioned container schema, recording and slicing, and linked slice verification. Live capture and replay scheduling remain open.</td>
 </tr>
 </tbody>
 </table></div>
@@ -754,22 +758,22 @@ The other 18 tools below remain public scaffolds whose domain implementations ar
 <tr>
 <td><a id="spike-codec-bench"></a><a href="https://github.com/anulum/spike-codec-bench"><strong>SPIKE-CODEC-BENCH</strong></a></td>
 <td>Compression ratio, distortion and computational cost measurements.<br><strong>Interfaces:</strong> Identified datasets, codec adapters and declared metrics → compression, distortion, runtime and memory results.</td>
-<td><strong>Architecture documented</strong> · public scaffold · implementation planned</td>
+<td><strong>Architecture documented</strong> · scaffold · implementation planned</td>
 </tr>
 <tr>
 <td><a id="spike-encoder-characteriser"></a><a href="https://github.com/anulum/spike-encoder-characteriser"><strong>SPIKE-ENCODER-CHARACTERISER</strong></a></td>
 <td>Sensor-to-spike quality, rate and latency characterisation.<br><strong>Interfaces:</strong> Continuous-valued stimuli and encoder settings → spikes and measured quality/rate/latency trade-offs.</td>
-<td><strong>Architecture documented</strong> · public scaffold · implementation planned</td>
+<td><strong>Architecture documented</strong> · scaffold · implementation planned</td>
 </tr>
 <tr>
 <td><a id="spike-quality-gate"></a><a href="https://github.com/anulum/spike-quality-gate"><strong>SPIKE-QUALITY-GATE</strong></a></td>
 <td>Versioned event-data quality policies and reports.<br><strong>Interfaces:</strong> Event streams, conversion context and versioned policy → located quality measurements and policy verdicts.</td>
-<td><strong>Architecture documented</strong> · public scaffold · <code>event_data_quality.report.v1</code> schema &amp; bounded offline validator committed; policy evaluation runtime planned</td>
+<td><strong>Architecture documented</strong> · scaffold · <code>event_data_quality.report.v1</code> schema &amp; bounded offline validator committed; policy evaluation runtime planned</td>
 </tr>
 <tr>
 <td><a id="spike-groundtruth"></a><a href="https://github.com/anulum/spike-groundtruth"><strong>SPIKE-GROUNDTRUTH</strong></a></td>
 <td>Reproducible, labelled and sealed stimulus streams.<br><strong>Interfaces:</strong> Generator identity, parameters and seeds → reproducible stimulus streams, labels and provenance.</td>
-<td><strong>Architecture documented</strong> · public scaffold · <code>groundtruth_stimulus.manifest.v1</code> schema &amp; bounded offline validator committed; stimulus generators planned</td>
+<td><strong>Architecture documented</strong> · scaffold · <code>groundtruth_stimulus.manifest.v1</code> schema &amp; bounded offline validator committed; stimulus generators planned</td>
 </tr>
 </tbody>
 </table></div>
@@ -786,37 +790,37 @@ The other 18 tools below remain public scaffolds whose domain implementations ar
 <tr>
 <td><a id="snn-divergence-harness"></a><a href="https://github.com/anulum/snn-divergence-harness"><strong>SNN-DIVERGENCE-HARNESS</strong></a></td>
 <td>Cross-runtime SNN comparisons against declared numerical oracles.<br><strong>Interfaces:</strong> Network/input specification, backend adapters and declared oracle → comparison outcomes and reproducing counterexamples where found.</td>
-<td><strong>Architecture documented</strong> · public scaffold · <code>oracle.v1</code> &amp; <code>report.v1</code> wire schemas and bounded-read validator committed; divergence runtime planned</td>
+<td><strong>Architecture documented</strong> · scaffold · <code>oracle.v1</code> &amp; <code>report.v1</code> wire schemas and bounded-read validator committed; divergence runtime planned</td>
 </tr>
 <tr>
 <td><a id="sc-stream-prover"></a><a href="https://github.com/anulum/sc-stream-prover"><strong>SC-STREAM-PROVER</strong></a></td>
 <td>Realised stochastic arithmetic errors compared with declared bounds.<br><strong>Interfaces:</strong> Arithmetic experiment, stream sources and error budget → realised error, bound comparisons and stream-length results.</td>
-<td><strong>Architecture documented</strong> · public scaffold · implementation planned</td>
+<td><strong>Architecture documented</strong> · scaffold · implementation planned</td>
 </tr>
 <tr>
 <td><a id="randomness-witness"></a><a href="https://github.com/anulum/randomness-witness"><strong>RANDOMNESS-WITNESS</strong></a></td>
 <td>Random and low-discrepancy source qualification for a declared use.<br><strong>Interfaces:</strong> Source identity, captured streams and intended use → source/capture-specific statistical qualification reports.</td>
-<td><strong>Architecture documented</strong> · public scaffold · implementation planned</td>
+<td><strong>Architecture documented</strong> · scaffold · implementation planned</td>
 </tr>
 <tr>
 <td><a id="mutation-snn"></a><a href="https://github.com/anulum/mutation-snn"><strong>MUTATION-SNN</strong></a></td>
 <td>SNN-specific mutation testing to assess test-suite adequacy.<br><strong>Interfaces:</strong> Model, passing baseline suite and mutation operators → classified mutant outcomes and test-adequacy findings.</td>
-<td><strong>Architecture documented</strong> · public scaffold · implementation planned</td>
+<td><strong>Architecture documented</strong> · scaffold · implementation planned</td>
 </tr>
 <tr>
 <td><a id="nir-conformance"></a><a href="https://github.com/anulum/nir-conformance"><strong>NIR-CONFORMANCE</strong></a></td>
 <td>Independent checks of versioned NIR import/export semantics.<br><strong>Interfaces:</strong> Versioned NIR semantics, reference graphs and import/export adapters → per-primitive conformance outcomes.</td>
-<td><strong>Architecture documented</strong> · public scaffold · implementation planned</td>
+<td><strong>Architecture documented</strong> · scaffold · implementation planned</td>
 </tr>
 <tr>
 <td><a id="neuro-evidence-bench"></a><a href="https://github.com/anulum/neuro-evidence-bench"><strong>NEURO-EVIDENCE-BENCH</strong></a></td>
 <td>Shared benchmark-plan execution and verifiable result contracts.<br><strong>Interfaces:</strong> Sealed benchmark plan and admitted execution/instrument providers → evidence-bound results and comparisons.</td>
-<td><strong>Architecture documented</strong> · public repository · validation tooling; runtime in development</td>
+<td><strong>Architecture stage</strong> · repository validation tooling; runtime in development</td>
 </tr>
 <tr>
 <td><a id="spike-calibrator"></a><a href="https://github.com/anulum/spike-calibrator"><strong>SPIKE-CALIBRATOR</strong></a></td>
 <td>Classifier-confidence calibration and deployment-placement drift.<br><strong>Interfaces:</strong> Model, datasets, confidence definition and shift protocol → classifier-calibration and placement-drift reports.</td>
-<td><strong>Architecture documented</strong> · public scaffold · implementation planned</td>
+<td><strong>Architecture documented</strong> · scaffold · implementation planned</td>
 </tr>
 </tbody>
 </table></div>
@@ -838,27 +842,27 @@ The other 18 tools below remain public scaffolds whose domain implementations ar
 <tr>
 <td><a id="bitstream-evidence-ci"></a><a href="https://github.com/anulum/bitstream-evidence-ci"><strong>BITSTREAM-EVIDENCE-CI</strong></a></td>
 <td>Reproducible FPGA build inputs, toolchain and bitstream evidence.<br><strong>Interfaces:</strong> Pinned HDL, constraints, tools and build conditions → original build outputs and reproducibility evidence.</td>
-<td><strong>Architecture documented</strong> · public scaffold · implementation planned</td>
+<td><strong>Architecture documented</strong> · scaffold · implementation planned</td>
 </tr>
 <tr>
 <td><a id="plasticity-witness"></a><a href="https://github.com/anulum/plasticity-witness"><strong>PLASTICITY-WITNESS</strong></a></td>
 <td>Measured physical learning-rule updates compared with fixed-point oracles.<br><strong>Interfaces:</strong> Learning-rule protocol, physical update captures and independent oracle → update-level or declared distributional comparisons.</td>
-<td><strong>Architecture documented</strong> · public scaffold · implementation planned</td>
+<td><strong>Architecture documented</strong> · scaffold · implementation planned</td>
 </tr>
 <tr>
 <td><a id="aer-link-witness"></a><a href="https://github.com/anulum/aer-link-witness"><strong>AER-LINK-WITNESS</strong></a></td>
 <td>Address-event link throughput, loss, reordering and starvation.<br><strong>Interfaces:</strong> Traffic patterns, link/router under test and original event captures → throughput, loss, ordering and service-delay results.</td>
-<td><strong>Architecture documented</strong> · public scaffold · implementation planned</td>
+<td><strong>Architecture documented</strong> · scaffold · implementation planned</td>
 </tr>
 <tr>
 <td><a id="reliability-witness"></a><a href="https://github.com/anulum/reliability-witness"><strong>RELIABILITY-WITNESS</strong></a></td>
 <td>Observed fabric errors and drift within declared exposure limits.<br><strong>Interfaces:</strong> Identified workloads, valid exposure and observed conditions/events → error-rate bounds and drift reports.</td>
-<td><strong>Architecture documented</strong> · public scaffold · implementation planned</td>
+<td><strong>Architecture documented</strong> · scaffold · implementation planned</td>
 </tr>
 <tr>
 <td><a id="sim-real-witness"></a><a href="https://github.com/anulum/sim-real-witness"><strong>SIM-REAL-WITNESS</strong></a></td>
 <td>Simulation-to-fabric divergence for a declared implementation pair.<br><strong>Interfaces:</strong> Matched network/input identities and simulation/fabric observations → scoped divergence and budget comparisons.</td>
-<td><strong>Architecture documented</strong> · public scaffold · implementation planned</td>
+<td><strong>Architecture documented</strong> · scaffold · implementation planned</td>
 </tr>
 </tbody>
 </table></div>
@@ -875,22 +879,22 @@ The other 18 tools below remain public scaffolds whose domain implementations ar
 <tr>
 <td><a id="deploy-pack"></a><a href="https://github.com/anulum/deploy-pack"><strong>DEPLOY-PACK</strong></a></td>
 <td>Installable deployment units bound to their supporting evidence.<br><strong>Interfaces:</strong> Target artefacts, provenance and policy-required evidence → verifiable deployment units and installation/update records.</td>
-<td><strong>Architecture documented</strong> · public scaffold · implementation planned</td>
+<td><strong>Architecture documented</strong> · scaffold · implementation planned</td>
 </tr>
 <tr>
 <td><a id="field-ops-witness"></a><a href="https://github.com/anulum/field-ops-witness"><strong>FIELD-OPS-WITNESS</strong></a></td>
 <td>Deployment health, drift, timing and coverage against baselines.<br><strong>Interfaces:</strong> Unit identity, deployment envelope and observed telemetry → health/drift findings with coverage and gaps explicit.</td>
-<td><strong>Architecture documented</strong> · public scaffold · implementation planned</td>
+<td><strong>Architecture documented</strong> · scaffold · implementation planned</td>
 </tr>
 <tr>
 <td><a id="flight-recorder"></a><a href="https://github.com/anulum/flight-recorder"><strong>FLIGHT-RECORDER</strong></a></td>
 <td>Bounded on-unit event and state histories for incident investigation.<br><strong>Interfaces:</strong> Declared on-unit capture scope and event/state observations → bounded histories and gap-aware incident reconstruction.</td>
-<td><strong>Architecture documented</strong> · public scaffold · implementation planned</td>
+<td><strong>Architecture documented</strong> · scaffold · implementation planned</td>
 </tr>
 <tr>
 <td><a id="neuro-safety-case"></a><a href="https://github.com/anulum/neuro-safety-case"><strong>NEURO-SAFETY-CASE</strong></a></td>
 <td>Scoped assurance arguments and explicit evidence gaps for human assessment.<br><strong>Interfaces:</strong> Claim structure and evidence bindings → visible assurance gaps and assessor-oriented exports for human review.</td>
-<td><strong>Architecture documented</strong> · public scaffold · implementation planned</td>
+<td><strong>Architecture documented</strong> · scaffold · implementation planned</td>
 </tr>
 </tbody>
 </table></div>
@@ -907,11 +911,10 @@ with explicit extension points for other physical domains and technologies.
 SC-NeuroCore would be one application of that platform; the general platform
 would be usable without neuron models or an SNN runtime.</p>
 <p>The table lists the 22 adopted circuit destinations. CIRCUIT-CORE,
-CIRCUIT-FLOW and CIRCUIT-TECHNOLOGY host versioned wire schemas and offline
-validators bound to EVIDENCE-MANIFEST-TOOLKIT. Fifteen destinations have
-public scaffold repositories and four have local electronic-design
-foundations awaiting publication as of the review date. Qualified tool,
-process and manufacturing support is recorded per operation and scope.</p>
+CIRCUIT-FLOW and CIRCUIT-TECHNOLOGY carry 17 versioned wire schemas and
+offline validators bound to EVIDENCE-MANIFEST-TOOLKIT. Nineteen other
+destinations carry repository foundations. Qualified tools, processes and
+manufacturing support are recorded per operation and scope.</p>
 <h3 id="coverage-and-separate-semantics">Coverage and separate semantics</h3>
 <div class="table-scroll" role="region" aria-label="Scrollable table" tabindex="0"><table>
 <thead>
@@ -972,99 +975,115 @@ research status.</p>
 <tr>
 <td><a id="circuit-core"></a><a href="https://github.com/anulum/circuit-core"><strong>CIRCUIT-CORE</strong></a></td>
 <td>Neutral design hierarchy, ports, units, parameters, view correspondence and operation contracts.<br><strong>Interfaces:</strong> Native design views, hierarchy, units and capability descriptions → typed identities, correspondence and operation contracts.</td>
-<td><strong>Architecture documented</strong> · public scaffold · 10 <code>.v1</code> wire schemas (envelope, entity reference, design view, operation profile/request, admission, approval, data handling, autonomy envelope, architecture/budget spec) &amp; offline validators committed; runtime planned</td>
+<td><strong>Architecture documented</strong> · scaffold · 10 <code>.v1</code> wire schemas (envelope, entity reference, design view, operation profile/request, admission, approval, data handling, autonomy envelope, architecture/budget spec) &amp; offline validators committed; runtime planned</td>
 </tr>
 <tr>
 <td><a id="circuit-technology"></a><a href="https://github.com/anulum/circuit-technology"><strong>CIRCUIT-TECHNOLOGY</strong></a></td>
 <td>Identified PDK, device, library, verification-deck and assembly profiles with tool compatibility and applicability.<br><strong>Interfaces:</strong> Identified PDKs, models, libraries, decks and access conditions → applicable technology/tool profiles.</td>
-<td><strong>Architecture documented</strong> · public scaffold · four hosted wire schemas for technology profiles, facility readiness, leaf-cell binding and a prototyping-board profile.</td>
+<td><strong>Architecture documented</strong> · scaffold · four hosted wire schemas for technology profiles, facility readiness, leaf-cell binding and a prototyping-board profile.</td>
 </tr>
 <tr>
 <td><a id="circuit-flow"></a><a href="https://github.com/anulum/circuit-flow"><strong>CIRCUIT-FLOW</strong></a></td>
 <td>Reproducible circuit workflows, admitted tool dispatch, artefact propagation and recovery.<br><strong>Interfaces:</strong> Operation graph, admitted providers and input/profile identities → traceable execution, outputs and recovery state.</td>
-<td><strong>Architecture documented</strong> · public scaffold · 3 <code>.v1</code> wire schemas (<code>run_plan</code>, <code>run_observation</code>, <code>design_step_learning_record</code>) bound to manifest spine &amp; offline validators committed; DAG dispatcher runtime planned</td>
+<td><strong>Architecture documented</strong> · scaffold · 3 <code>.v1</code> wire schemas (<code>run_plan</code>, <code>run_observation</code>, <code>design_step_learning_record</code>) bound to manifest spine &amp; offline validators committed; DAG dispatcher runtime planned</td>
 </tr>
 <tr>
 <td><a id="circuit-digital"></a><a href="https://github.com/anulum/circuit-digital"><strong>CIRCUIT-DIGITAL</strong></a></td>
 <td>Digital simulation, formal/synthesis and implementation adapters, timing and testability intent.<br><strong>Interfaces:</strong> HDL, elaboration/stimulus parameters and clock/reset constraints → digital simulation, formal or synthesis artefacts.</td>
-<td><strong>Architecture documented</strong> · public scaffold · implementation planned</td>
+<td><strong>Architecture documented</strong> · scaffold · implementation planned</td>
 </tr>
 <tr>
 <td><a id="circuit-analog"></a><a href="https://github.com/anulum/circuit-analog"><strong>CIRCUIT-ANALOG</strong></a></td>
 <td>Circuit/schematic and device-model integration, analogue simulation, sizing and layout constraints.<br><strong>Interfaces:</strong> Schematic/netlist, compact models and operating/study conditions → raw circuit results, convergence and specification comparisons.</td>
-<td><strong>Architecture documented</strong> · public scaffold · implementation planned</td>
+<td><strong>Architecture documented</strong> · scaffold · implementation planned</td>
 </tr>
 <tr>
 <td><a id="circuit-mixed-signal"></a><a href="https://github.com/anulum/circuit-mixed-signal"><strong>CIRCUIT-MIXED-SIGNAL</strong></a></td>
 <td>Boundary models and co-simulation integration for continuous and discrete participants.<br><strong>Interfaces:</strong> Continuous/discrete participant views and explicit coupling laws → coordinated results and cross-domain discrepancy evidence.</td>
-<td><strong>Architecture documented</strong> · public scaffold · implementation planned</td>
+<td><strong>Architecture documented</strong> · scaffold · implementation planned</td>
 </tr>
 <tr>
 <td><a id="circuit-physical"></a><a href="https://github.com/anulum/circuit-physical"><strong>CIRCUIT-PHYSICAL</strong></a></td>
 <td>Layout implementation and interchange, extraction and technology-specific physical-check integration.<br><strong>Interfaces:</strong> Design/layout correspondence, technology decks and constraints → layout, extraction and physical-check results.</td>
-<td><strong>Architecture documented</strong> · public scaffold · implementation planned</td>
+<td><strong>Architecture documented</strong> · scaffold · implementation planned</td>
 </tr>
 <tr>
 <td><a id="circuit-prototyping"></a><a href="https://github.com/anulum/circuit-prototyping"><strong>CIRCUIT-PROTOTYPING</strong></a></td>
 <td>FPGA emulation and prototype runs of one pinned chip design: design intake, ASIC-to-FPGA conversion with every substitution recorded, partition, inter-FPGA links, runs, debug captures and the host side of a hybrid run.<br><strong>Interfaces:</strong> Pinned RTL and synthesis results, board and toolchain profiles and run plans → prototype run records that name each phase as virtual, built or physical.</td>
-<td><strong>Architecture documented</strong> · public scaffold · implementation planned</td>
+<td><strong>Architecture documented</strong> · scaffold · implementation planned</td>
 </tr>
 <tr>
 <td><a id="circuit-assembly"></a><a href="https://github.com/anulum/circuit-assembly"><strong>CIRCUIT-ASSEMBLY</strong></a></td>
 <td>Die, package, interposer, board and test-fixture integration.<br><strong>Interfaces:</strong> Die/package/board views, pin/net correspondence and constraints → assembly, manufacturing and test-fixture deliverables.</td>
-<td><strong>Architecture documented</strong> · public scaffold · implementation planned</td>
+<td><strong>Architecture documented</strong> · scaffold · implementation planned</td>
 </tr>
 <tr>
 <td><a id="circuit-acceptance"></a><a href="https://github.com/anulum/circuit-acceptance"><strong>CIRCUIT-ACCEPTANCE</strong></a></td>
 <td>Requirement-specific checks, comparison laws, coverage and scoped acceptance.<br><strong>Interfaces:</strong> Requirements, declared laws and actual domain results → scoped coverage and acceptance reports.</td>
-<td><strong>Architecture documented</strong> · public scaffold · implementation planned</td>
+<td><strong>Architecture documented</strong> · scaffold · implementation planned</td>
 </tr>
 <tr>
 <td><a id="circuit-lab"></a><a href="https://github.com/anulum/circuit-lab"><strong>CIRCUIT-LAB</strong></a></td>
 <td>Hardware bring-up, instrument integration and traceable characterisation.<br><strong>Interfaces:</strong> DUT, fixture, method, instrument/calibration and authority → original measurement captures with conditions and uncertainty.</td>
-<td><strong>Architecture documented</strong> · public scaffold · implementation planned</td>
+<td><strong>Architecture documented</strong> · scaffold · implementation planned</td>
 </tr>
 <tr>
 <td><a id="circuit-workbench"></a><a href="https://github.com/anulum/circuit-workbench"><strong>CIRCUIT-WORKBENCH</strong></a></td>
 <td>General design and review workspace using the same headless operations as the library and command-line clients.<br><strong>Interfaces:</strong> Projects, design views and authorised user actions → headless operation requests and accessible engineering review.</td>
-<td><strong>Architecture documented</strong> · public scaffold · implementation planned</td>
+<td><strong>Architecture documented</strong> · scaffold · implementation planned</td>
 </tr>
 <tr>
 <td><a id="circuit-manufacturing"></a><a href="https://github.com/anulum/circuit-manufacturing"><strong>CIRCUIT-MANUFACTURING</strong></a></td>
 <td>Versioned routes and recipes, material genealogy, work-order and inspection integration, and controlled supplier handoff.<br><strong>Interfaces:</strong> Accepted packages, approved routes/recipes and material identities → work-order, genealogy, inspection and supplier-handoff records.</td>
-<td><strong>Architecture documented</strong> · public scaffold · implementation planned</td>
+<td><strong>Architecture documented</strong> · scaffold · implementation planned</td>
 </tr>
 <tr>
 <td><a id="circuit-automation"></a><a href="https://github.com/anulum/circuit-automation"><strong>CIRCUIT-AUTOMATION</strong></a></td>
 <td>Admitted equipment capabilities and local execution-provider adapters for instruments, cells and robot tasks.<br><strong>Interfaces:</strong> Equipment capabilities, local authority and bounded admitted requests → native execution observations and reconciled outcomes.</td>
-<td><strong>Architecture documented</strong> · public scaffold · implementation planned</td>
+<td><strong>Architecture documented</strong> · scaffold · implementation planned</td>
 </tr>
 <tr>
 <td><a id="circuit-learning"></a><a href="https://github.com/anulum/circuit-learning"><strong>CIRCUIT-LEARNING</strong></a></td>
 <td>The learning application of the circuit design process, built on <a href="https://github.com/anulum/director-ai">DIRECTOR-AI</a>: the process-model inventory, grader bundles, study templates and the circuit-graph exchange contract. It trains nothing itself and is never a sign-off verifier.<br><strong>Interfaces:</strong> Operation profiles, prototype records and sealed grader bundles → study, promotion and rollback records for models that only propose; every operation keeps a no-model path.</td>
-<td><strong>Architecture documented</strong> · public scaffold · implementation planned</td>
+<td><strong>Architecture documented</strong> · scaffold · implementation planned</td>
 </tr>
 <tr>
 <td><a id="circuit-fields"></a><a href="https://github.com/anulum/circuit-fields"><strong>CIRCUIT-FIELDS</strong></a></td>
 <td>Electromagnetic and coupled-field operations, with specialised geometry, meshes and boundary conditions.<br><strong>Interfaces:</strong> Geometry, materials, mesh, boundaries and excitation → field/port results and declared reduced-model validity.</td>
-<td><strong>Architecture documented</strong> · public scaffold · implementation planned</td>
+<td><strong>Architecture documented</strong> · scaffold · implementation planned</td>
 </tr>
 <tr>
 <td><a id="circuit-photonics"></a><a href="https://github.com/anulum/circuit-photonics"><strong>CIRCUIT-PHOTONICS</strong></a></td>
 <td>Optical design semantics, including wavelength, mode, polarisation, loss and electrical coupling.<br><strong>Interfaces:</strong> Optical views, technology and wavelength/mode conventions → optical results and electrical/layout correspondence.</td>
-<td><strong>Architecture documented</strong> · public scaffold · implementation planned</td>
+<td><strong>Architecture documented</strong> · scaffold · implementation planned</td>
 </tr>
 <tr>
 <td><a id="circuit-devices"></a><a href="https://github.com/anulum/circuit-devices"><strong>CIRCUIT-DEVICES</strong></a></td>
 <td>Device/TCAD and compact-model work, with process-specific validation.<br><strong>Interfaces:</strong> Device geometry, material laws, solver controls and reference data → device studies and validated compact-model candidates.</td>
-<td><strong>Architecture documented</strong> · public scaffold · implementation planned</td>
+<td><strong>Architecture documented</strong> · scaffold · implementation planned</td>
+</tr>
+<tr>
+<td><a id="circuit-components"></a><strong>CIRCUIT-COMPONENTS</strong></td>
+<td>Qualified part identity, approved sources, schematic symbols, footprints, 3D bodies, derating and validity of behavioural models.</td>
+<td><strong>Architecture documented</strong> · scaffold · integration and runtime planned</td>
+</tr>
+<tr>
+<td><a id="circuit-schematics"></a><strong>CIRCUIT-SCHEMATICS</strong></td>
+<td>Hierarchical sheets, canonical connectivity, electrical rules, power and isolation. The simulation deck is an output of the canonical schematic.</td>
+<td><strong>Architecture documented</strong> · scaffold · integration and runtime planned</td>
+</tr>
+<tr>
+<td><a id="circuit-pcb"></a><strong>CIRCUIT-PCB</strong></td>
+<td>Board stackup, layout, design rules, panel and test points, board integrity and references to field models. Consumes the canonical netlist.</td>
+<td><strong>Architecture documented</strong> · scaffold · integration and runtime planned</td>
+</tr>
+<tr>
+<td><a id="circuit-power-and-interlocks"></a><strong>CIRCUIT-POWER-AND-INTERLOCKS</strong></td>
+<td>Power and hardwired protection specifications, fault analysis and observation interfaces for local safety authority.</td>
+<td><strong>Architecture documented</strong> · scaffold · integration and runtime planned</td>
 </tr>
 </tbody>
 </table></div>
-<p>| <a id="circuit-components"></a><strong>CIRCUIT-COMPONENTS</strong> | Qualified part identity, approved sources, schematic symbols, footprints, 3D bodies, derating and validity of behavioural models. | <strong>Architecture documented</strong> · local foundation · publication and runtime planned |
-| <a id="circuit-schematics"></a><strong>CIRCUIT-SCHEMATICS</strong> | Hierarchical sheets, canonical connectivity, electrical rules, power and isolation. The simulation deck is an output of the canonical schematic. | <strong>Architecture documented</strong> · local foundation · publication and runtime planned |
-| <a id="circuit-pcb"></a><strong>CIRCUIT-PCB</strong> | Board stackup, layout, design rules, panel and test points, board integrity and references to field models. Consumes the canonical netlist. | <strong>Architecture documented</strong> · local foundation · publication and runtime planned |
-| <a id="circuit-power-and-interlocks"></a><strong>CIRCUIT-POWER-AND-INTERLOCKS</strong> | Power and hardwired protection specifications, fault analysis and observation interfaces for local safety authority. | <strong>Architecture documented</strong> · local foundation · publication and runtime planned |</p>
 <p>The three specialist destinations have scaffold repositories. Their implementation
 starts only when actual supported use cases, maintainers and release ownership justify it. A distinct material, node or adapter does not automatically require
 another repository. Every destination follows a module-first implementation
@@ -1084,7 +1103,7 @@ with their actual tool owners.</p>
 Browse <a href="#platform-repositories">all circuit destinations</a> and their
 <a href="#coverage-and-separate-semantics">separate design semantics</a>.
 The destinations share design and technology contracts while retaining
-separate domain models and acceptance rules. Their grouping is navigation, and a public scaffold repository does not mean that
+separate domain models and acceptance rules. Their grouping is navigation, and a scaffold repository does not mean that
 its destination is implemented.</p>
 <h3 id="integration-model">Integration model</h3>
 <figure class="architecture-map"><img src="sc_neurocore_design_lifecycle.svg" alt="Intended circuit lifecycle from specifications through simulation, implementation and physical verification to planned assembly, manufacturing and laboratory measurements. Measured feedback creates a new design revision. General circuit stages remain planned; existing bounded SC-NeuroCore workflows are shown separately."></figure>
@@ -1276,7 +1295,7 @@ components; an architecture document does not complete them.</p>
 <td>Layer 0 — Evidence spine</td>
 <td><code>EVIDENCE-MANIFEST-TOOLKIT</code></td>
 <td>Canonical bytes, digests, signed statements, trust snapshots and clock-bound provenance consumed by all higher layers.</td>
-<td>Offline runtime &amp; 17 schemas under development (<code>0.0.0.dev0</code>).</td>
+<td>Offline runtime and evidence-core v2 in development version 0.0.0.dev1.</td>
 </tr>
 <tr>
 <td>Layer 1 — Neutral contract &amp; technology kernel</td>
@@ -1294,19 +1313,19 @@ components; an architecture document does not complete them.</p>
 <td>Layer 3 — Domain &amp; physical engines</td>
 <td><code>CIRCUIT-DIGITAL</code>, <code>CIRCUIT-ANALOG</code>, <code>CIRCUIT-MIXED-SIGNAL</code>, <code>CIRCUIT-PHYSICAL</code>, <code>CIRCUIT-PROTOTYPING</code>, <code>CIRCUIT-ASSEMBLY</code>, <code>CIRCUIT-COMPONENTS</code>, <code>CIRCUIT-SCHEMATICS</code>, <code>CIRCUIT-PCB</code>, <code>CIRCUIT-POWER-AND-INTERLOCKS</code> (plus specialist <code>CIRCUIT-FIELDS</code>, <code>CIRCUIT-PHOTONICS</code>, <code>CIRCUIT-DEVICES</code>)</td>
 <td>Isolated execution of open-source and admitted EDA tools with separate domain error laws and recorded ASIC-to-FPGA substitutions.</td>
-<td>Public scaffolds; implementation opens per domain after Layer 1–2 gates pass.</td>
+<td>Scaffolds; implementation opens per domain after Layer 1–2 gates pass.</td>
 </tr>
 <tr>
 <td>Layer 4 — Acceptance, workspace &amp; bounded learning</td>
 <td><code>CIRCUIT-ACCEPTANCE</code>, <code>CIRCUIT-WORKBENCH</code>, <code>CIRCUIT-LEARNING</code></td>
 <td>Requirement aggregation, accessible headless UI and bounded proposal-model grading (never sign-off authority).</td>
-<td>Public scaffolds; consumes Layer 2–3 outputs.</td>
+<td>Scaffolds; consumes Layer 2–3 outputs.</td>
 </tr>
 <tr>
 <td>Layer 5 — Laboratory, manufacturing &amp; automation</td>
 <td><code>CIRCUIT-LAB</code>, <code>CIRCUIT-MANUFACTURING</code>, <code>CIRCUIT-AUTOMATION</code></td>
 <td>Traceable hardware bring-up, supplier handoff, material genealogy and admitted local equipment adapters with local protective control.</td>
-<td>Public scaffolds; starts strictly read-only after Layer 3–4 gates pass.</td>
+<td>Scaffolds; starts strictly read-only after Layer 3–4 gates pass.</td>
 </tr>
 </tbody>
 </table></div>
