@@ -24,9 +24,11 @@ ROOT = Path(__file__).resolve().parents[1]
 PAGE = ROOT / "docs" / "ecosystem.md"
 SPLIT_MAP = ROOT / "tools" / "sc_nc_split_map.json"
 SOURCE = "https://github.com/anulum/sc-neurocore/"
+CATALOGUE = ROOT / "docs/assets/sc_neurocore_programme_catalogue.json"
 ROW = re.compile(
-    r'^\| <a id="(?P<anchor>[A-Za-z0-9-]+)"></a>\[\*\*(?P<name>[A-Z0-9-]+)\*\*\]'
-    r"\((?P<link>https://github\.com/anulum/[A-Za-z0-9-]+)\)(?P<rest>.*)$",
+    r'^\| <a id="(?P<anchor>[a-z0-9-]+)"></a>'
+    r"(?:\[\*\*(?P<name>[A-Z0-9-]+)\*\*\]\((?P<link>https://github\.com/anulum/[a-z0-9-]+)\)"
+    r"|\*\*(?P<planned>[A-Z0-9-]+)\*\*)(?P<rest>.*)$",
     re.MULTILINE,
 )
 ENTRY = re.compile(r"/(?:tree|blob)/main/src/sc_neurocore/(?P<name>[A-Za-z0-9_]+?)(?:\.py)?\)")
@@ -39,6 +41,18 @@ def _page() -> str:
 def _split() -> dict[str, Any]:
     loaded: dict[str, Any] = json.loads(SPLIT_MAP.read_text(encoding="utf-8"))
     return loaded
+
+
+def _catalogue() -> dict[str, Any]:
+    result: dict[str, Any] = json.loads(CATALOGUE.read_text(encoding="utf-8"))
+    return result
+
+
+def _entries() -> dict[str, dict[str, Any]]:
+    entries = [item for family in _catalogue()["families"].values() for item in family]
+    indexed = {item["name"]: item for item in entries}
+    assert len(indexed) == len(entries)
+    return indexed
 
 
 def _section(text: str, title: str) -> str:
@@ -78,15 +92,34 @@ def test_the_stated_entry_counts_match_the_listed_rows() -> None:
     assert total == 1 + neuromorphic + evidence + circuit
 
 
-def test_every_listed_repository_links_its_lower_case_name() -> None:
-    """Each anchored row links github.com/anulum/<name in lower case> under that same anchor."""
-    rows = _rows(_page())
-    assert rows
+def test_the_catalogue_matches_the_public_map() -> None:
+    """Check catalogue identity, grouped ownership, and verified links."""
+    page = _page()
+    entries = _entries()
+    rows = _rows(page)
+    assert len(entries) == len(rows) + 1
+    assert entries["SC-NEUROCORE"]["source"] == "https://github.com/anulum/sc-neurocore"
+    assert len({row["anchor"] for row in rows}) == len(rows)
     for row in rows:
-        assert row["anchor"] == row["name"].lower(), row["name"]
-        assert row["link"] == f"https://github.com/anulum/{row['name'].lower()}", row["name"]
-    names = [row["name"] for row in rows]
-    assert len(names) == len(set(names)), "a repository is listed twice"
+        name = row["name"] or row["planned"]
+        entry = entries[name]
+        url = f"https://github.com/anulum/{name.lower()}"
+        assert row["anchor"] == entry["anchor"] == name.lower()
+        assert row["link"] == entry["source"]
+        if row["link"]:
+            assert row["link"] == url
+            assert entry["availability"] == "public"
+        else:
+            assert entry["availability"] == "publication pending"
+            assert "local foundation" in row["rest"]
+            assert url not in page
+    for family, section in [
+        ("Neuromorphic components", "Specialised repositories"),
+        ("Measurement and evidence", "Supporting tools"),
+        ("Circuit platform", "General circuit-design platform"),
+    ]:
+        names = {row["name"] or row["planned"] for row in _rows(_section(page, section))}
+        assert {entry["name"] for entry in _catalogue()["families"][family]} == names
 
 
 def test_the_specialised_rows_are_the_split_map_destinations() -> None:
@@ -168,41 +201,44 @@ def test_embedded_ecosystem_svgs_exist_parse_and_match_split_map() -> None:
     delivery_svg = (ROOT / "docs/assets/sc_neurocore_delivery_status_2026.svg").read_text(
         encoding="utf-8"
     )
-    order = _split()["order"]
-    expected_suffixes = [name.removeprefix("SC-NC-") for name in order]
-    line_match = re.search(
-        r"13 Neuromorphic Extraction Destinations</text>\s*"
-        r"<text[^>]*>SC-NC-([^<]+)</text>\s*"
-        r"<text[^>]*>([^<]+)</text>",
-        delivery_svg,
-    )
-    assert line_match is not None, (
-        "Delivery SVG missing 13 Neuromorphic Extraction Destinations panel"
-    )
-    listed_tokens = [
-        tok.strip().rstrip(".")
-        for tok in (line_match.group(1) + " " + line_match.group(2)).split(",")
-        if tok.strip()
-    ]
-    assert listed_tokens == expected_suffixes, (listed_tokens, expected_suffixes)
+    assert _catalogue()["reviewed"] in delivery_svg
+    entries = list(_entries().values())
+    public = sum(row["availability"] == "public" for row in entries)
+    assert f"{public} destinations with public source at review." in delivery_svg
+    pending = len(entries) - public
+    assert f"{pending} additional foundations awaiting public" in delivery_svg
 
 
 def test_the_target_and_trajectory_figures_name_every_programme_repository() -> None:
     """The target-state and trajectory figures name exactly the page's repositories, the trajectory each once."""
     text = _page()
-    names = {"SC-NEUROCORE"} | {row["name"] for row in _rows(text)}
+    names = set(_entries())
     token = re.compile(r"(?<![A-Za-z0-9-])[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+(?![A-Za-z0-9-])")
     for rel, each_once in (
+        ("assets/sc_neurocore_group_map.svg", False),
         ("assets/sc_neurocore_target_state.svg", False),
         ("assets/sc_neurocore_programme_trajectory.svg", True),
     ):
         assert f"]({rel})" in text, rel
         raw = (ROOT / "docs" / rel).read_text(encoding="utf-8")
-        nodes = re.findall(r"<text[^>]*>([^<]*)</text>", raw)
+        nodes = re.findall(r'<text[^>]*class="card-title"[^>]*>([^<]*)</text>', raw)
         shown = [name for node in nodes for name in token.findall(node)]
         assert set(shown) == names, (rel, sorted(set(shown) ^ names))
         if each_once:
             assert len(shown) == len(names), rel
+
+
+def test_print_map_matches_current_catalogue_and_citations() -> None:
+    """Check the actual print page for all linked destinations and verified identifiers."""
+    printable = (ROOT / "docs/assets/sc_neurocore_ecosystem_print.html").read_text(encoding="utf-8")
+    page = _page()
+    for item in _entries().values():
+        assert f'id="{item["anchor"]}"' in printable
+        for address in item.get("publication", {}).values():
+            assert f'href="{address}"' in printable
+            assert address in page
+    assert 'id="from-chip-design-to-fabrication-and-test"' in printable
+    assert 'id="board-enclosure-and-additive-manufacturing"' in printable
 
 
 def test_future_licensing_wording_makes_no_unverified_investor_claim() -> None:

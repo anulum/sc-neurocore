@@ -4,201 +4,80 @@
 <!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
 <!-- ORCID: 0009-0009-3560-0851 -->
 <!-- Contact: www.anulum.li | protoscience@anulum.li -->
-<!-- SC-NeuroCore — Programme architecture and delivery diagram -->
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:cc="http://creativecommons.org/ns#" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:x="adobe:ns:meta/" xmlns:xmpRights="http://ns.adobe.com/xap/1.0/rights/" width="1600" height="1030" viewBox="0 0 1600 1030" role="img" aria-labelledby="title desc" xml:lang="en">
-<title id="title">SC Neuromorphic Computing Systems — Ten Falsifiable Target Capabilities and Evidence Status</title>
-<desc id="desc">Visual readiness scorecard mapping all ten testable target-capability claims to their required settling evidence and honest 2026-11-28 delivery status: core cross-backend parity, codecs, formal suite and benchmark provenance met on main; quantisation readiness, widened multi-target FPGA calibration, Dense 32-bit k-induction, 32-bit AXI and recording exporter verified in reviewed v4.3.0 staging; loop timing verified in simulation and Libero SoC 2026.1 place-and-route awaiting PolarFire SoC Icicle Kit; circuit execution schemas committed with runtimes and physical laboratory/manufacturing integration planned.</desc>
-<metadata id="project-metadata"><x:xmpmeta><rdf:RDF><rdf:Description rdf:about=""><dc:title><rdf:Alt><rdf:li xml:lang="x-default">SC Neuromorphic Computing Systems — Ten Falsifiable Target Capabilities and Evidence Status</rdf:li></rdf:Alt></dc:title><dc:description><rdf:Alt><rdf:li xml:lang="x-default">Visual readiness scorecard mapping all ten testable target-capability claims to their required settling evidence and honest 2026-11-28 delivery status: core cross-backend parity, codecs, formal suite and benchmark provenance met on main; quantisation readiness, widened multi-target FPGA calibration, Dense 32-bit k-induction, 32-bit AXI and recording exporter verified in reviewed v4.3.0 staging; loop timing verified in simulation and Libero SoC 2026.1 place-and-route awaiting PolarFire SoC Icicle Kit; circuit execution schemas committed with runtimes and physical laboratory/manufacturing integration planned.</rdf:li></rdf:Alt></dc:description><dc:rights><rdf:Alt><rdf:li xml:lang="x-default">© Concepts 1996–2026 Miroslav Šotek. All rights reserved. © Code 2020–2026 Miroslav Šotek. All rights reserved.</rdf:li></rdf:Alt></dc:rights><dc:creator><rdf:Seq><rdf:li>Miroslav Šotek</rdf:li></rdf:Seq></dc:creator><dc:publisher><rdf:Bag><rdf:li>ANULUM / Fortis Studio</rdf:li></rdf:Bag></dc:publisher><dc:subject><rdf:Bag><rdf:li>SC-NeuroCore</rdf:li><rdf:li>SC Neuromorphic Computing Systems</rdf:li><rdf:li>Architecture</rdf:li></rdf:Bag></dc:subject><dc:source>https://github.com/anulum/sc-neurocore/blob/main/docs/ecosystem.md</dc:source><dc:relation>https://orcid.org/0009-0009-3560-0851</dc:relation><dc:format>image/svg+xml</dc:format><dc:identifier>https://github.com/anulum/sc-neurocore/blob/main/docs/assets/sc_neurocore_capability_proof_matrix.svg</dc:identifier><xmpRights:Marked>True</xmpRights:Marked><xmpRights:UsageTerms><rdf:Alt><rdf:li xml:lang="x-default">AGPL-3.0-or-later; commercial licensing available</rdf:li></rdf:Alt></xmpRights:UsageTerms><xmpRights:WebStatement>https://spdx.org/licenses/AGPL-3.0-or-later.html</xmpRights:WebStatement><cc:license rdf:resource="https://spdx.org/licenses/AGPL-3.0-or-later.html" /></rdf:Description></rdf:RDF></x:xmpmeta></metadata>
-<defs>
-  <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#40566e" /></marker>
-  <marker id="arrow-teal" markerWidth="10" markerHeight="10" refX="8" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#126b68" /></marker>
-  <marker id="arrow-blue" markerWidth="10" markerHeight="10" refX="8" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#365ab1" /></marker>
-  <marker id="arrow-amber" markerWidth="10" markerHeight="10" refX="8" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#855025" /></marker>
-
-</defs>
+<!-- SC-NeuroCore — Programme documentation figure -->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:cc="http://creativecommons.org/ns#" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:x="adobe:ns:meta/" xmlns:xmpRights="http://ns.adobe.com/xap/1.0/rights/" width="1440" height="534" viewBox="0 0 1440 534" role="img" aria-labelledby="title desc" xml:lang="en">
+<title id="title">Capability evidence matrix</title>
+<desc id="desc">Capability evidence matrix. Read a claim at the scope of the observations that settle it.</desc>
+<metadata id="project-metadata"><x:xmpmeta><rdf:RDF><rdf:Description rdf:about=""><dc:title><rdf:Alt><rdf:li xml:lang="x-default">Capability evidence matrix</rdf:li></rdf:Alt></dc:title><dc:description><rdf:Alt><rdf:li xml:lang="x-default">Capability evidence matrix. Read a claim at the scope of the observations that settle it.</rdf:li></rdf:Alt></dc:description><dc:rights><rdf:Alt><rdf:li xml:lang="x-default">© Concepts 1996–2026 Miroslav Šotek. All rights reserved. © Code 2020–2026 Miroslav Šotek. All rights reserved.</rdf:li></rdf:Alt></dc:rights><dc:creator><rdf:Seq><rdf:li>Miroslav Šotek</rdf:li></rdf:Seq></dc:creator><dc:publisher><rdf:Bag><rdf:li>ANULUM / Fortis Studio</rdf:li></rdf:Bag></dc:publisher><dc:subject><rdf:Bag><rdf:li>SC-NeuroCore</rdf:li><rdf:li>SC Neuromorphic Computing Systems</rdf:li><rdf:li>Architecture</rdf:li></rdf:Bag></dc:subject><dc:source>https://github.com/anulum/sc-neurocore/blob/main/docs/ecosystem.md</dc:source><dc:relation>https://orcid.org/0009-0009-3560-0851</dc:relation><dc:format>image/svg+xml</dc:format><dc:identifier>https://github.com/anulum/sc-neurocore/blob/main/docs/assets/sc_neurocore_capability_proof_matrix.svg</dc:identifier><xmpRights:Marked>True</xmpRights:Marked><xmpRights:UsageTerms><rdf:Alt><rdf:li xml:lang="x-default">AGPL-3.0-or-later; commercial licensing available</rdf:li></rdf:Alt></xmpRights:UsageTerms><xmpRights:WebStatement>https://spdx.org/licenses/AGPL-3.0-or-later.html</xmpRights:WebStatement><cc:license rdf:resource="https://spdx.org/licenses/AGPL-3.0-or-later.html" /></rdf:Description></rdf:RDF></x:xmpmeta></metadata>
 <style>
   text { font-family: DejaVu Sans, Arial, sans-serif; fill: #172c46; }
+  .slide-title { font-size: 23px; font-weight: 700; }
+  .slide-text { font-size: 20px; }
   .banner-title { font-size: 30px; font-weight: 700; fill: #ffffff; }
   .banner-sub { font-size: 18px; font-weight: 400; fill: #d5e4f4; }
   .banner-badge { font-size: 13.5px; font-weight: 700; fill: #f0f6fd; letter-spacing: 0.4px; }
-  .hdr-white { font-size: 13.5px; font-weight: 700; fill: #ffffff; letter-spacing: 0.3px; }
-  .bar-top-w { font-size: 14px; font-weight: 700; fill: #ffffff; }
-  .bar-bot-w { font-size: 12px; font-weight: 400; fill: #ebf3fc; }
-  .bar-top-d { font-size: 14px; font-weight: 700; fill: #172c46; }
-  .bar-bot-d { font-size: 12px; font-weight: 400; fill: #40566e; }
   .section-hdr { font-size: 20px; font-weight: 700; fill: #172c46; }
   .card-title { font-size: 17.5px; font-weight: 700; fill: #172c46; }
   .card-sub { font-size: 13.5px; font-weight: 700; letter-spacing: 0.4px; }
   .body { font-size: 14.5px; fill: #172c46; }
   .muted { font-size: 13.5px; fill: #40566e; }
   .tiny { font-size: 12.5px; fill: #40566e; }
-  .kpi-lbl { font-size: 10.8px; fill: #40566e; }
+  .chip-name { font-size: 12.5px; font-weight: 700; fill: #172c46; }
+  .chip-role { font-size: 11px; fill: #40566e; }
+  .chip-name-s { font-size: 10.9px; font-weight: 700; fill: #172c46; }
+  .row-name { font-size: 13px; font-weight: 700; fill: #172c46; }
+  .col-hdr { font-size: 13px; font-weight: 700; fill: #172c46; letter-spacing: 0.3px; }
+  .grp-hdr { font-size: 14.5px; font-weight: 700; fill: #ffffff; letter-spacing: 0.3px; }
   .pill-text { font-size: 12.5px; font-weight: 700; }
-  .num-big { font-size: 28px; font-weight: 700; }
+  .num-big { font-size: 30px; font-weight: 700; }
   .built { fill: #e6f4eb; stroke: #126b68; stroke-width: 2; }
   .spec { fill: #edf2ff; stroke: #365ab1; stroke-width: 2; }
   .staged { fill: #fff6e6; stroke: #855025; stroke-width: 2; }
   .planned { fill: #ffffff; stroke: #b5c5d8; stroke-width: 2; stroke-dasharray: 8 5; }
   .note { fill: #e9eef5; stroke: #b5c5d8; stroke-width: 1.5; }
   .panel { fill: #ffffff; stroke: #c8d6e5; stroke-width: 1.5; }
+  .chip { fill: #f8fafd; stroke: #c8d6e5; stroke-width: 1.2; }
   .t-built { fill: #0e5a57; }
   .t-spec { fill: #294894; }
   .t-staged { fill: #855025; }
   .t-planned { fill: #40566e; }
   .t-navy { fill: #172c46; }
-  .sub-blue { font-size: 13.5px; font-weight: 700; fill: #294894; }
-  .sub-navy { font-size: 13.5px; font-weight: 700; fill: #172c46; }
-  .gate-lbl { font-size: 11.5px; font-weight: 700; fill: #40566e; }
-  .barrier-lbl { font-size: 12.5px; font-weight: 700; fill: #855025; }
-
 </style>
-<rect x="0" y="0" width="1600" height="1030" rx="16" fill="#f5f8fc" />
-
-<rect x="0" y="0" width="1600" height="106" rx="16" fill="#122c45" />
-<rect x="0" y="90" width="1600" height="16" fill="#122c45" />
-<text x="44" y="47" class="banner-title">What the System Must Prove — Ten Falsifiable Capability Claims</text>
-<text x="44" y="81" class="banner-sub">Testable engineering obligations paired with settling evidence and honest 2026-11-28 delivery status</text>
-<rect x="1270" y="30" width="286" height="44" rx="22" fill="#1f4468" stroke="#6c96be" stroke-width="1.5" />
-<text x="1413.0" y="57" text-anchor="middle" class="banner-badge">10 CLAIMS · HONEST BOUNDARY</text>
-
-<rect x="44" y="126" width="1512" height="46" rx="10" fill="#172c46" />
-<text x="60" y="154" class="hdr-white">CAPABILITY CLAIM (TESTABLE OBLIGATION)</text>
-<text x="548" y="154" class="hdr-white">SETTLING EVIDENCE ANCHOR</text>
-<text x="1118" y="154" text-anchor="middle" class="hdr-white">MAIN / SIM</text>
-<text x="1294" y="154" text-anchor="middle" class="hdr-white">v4.3.0 / SCHEMA</text>
-<text x="1469" y="154" text-anchor="middle" class="hdr-white">PHYSICAL / OPEN</text>
-<rect x="44" y="180" width="1512" height="70" rx="8" fill="#ffffff" stroke="#d4e0ec" stroke-width="1.2" />
-<text x="60" y="208" font-size="15.5" font-weight="700" class="t-navy">1. Cross-backend numerical fidelity</text>
-<text x="60" y="231" class="tiny">Deterministic Python/Rust/polyglot parity &amp; fail-closed guards</text>
-<text x="548" y="220" font-size="13.5" class="t-navy">89 source-bound gates · 100 % covered Python stmt/branch</text>
-<rect x="1042" y="199" width="152" height="32" rx="16" class="built" />
-<text x="1118.0" y="220.4" text-anchor="middle" class="pill-text t-built">MET ON MAIN</text>
-
-<rect x="1206" y="199" width="176" height="32" rx="16" class="spec" />
-<text x="1294.0" y="220.4" text-anchor="middle" class="pill-text t-spec">LAPICQUE STAGED</text>
-
-<rect x="1396" y="199" width="146" height="32" rx="16" class="planned" />
-<text x="1469.0" y="220.4" text-anchor="middle" class="pill-text t-planned">Research scoped</text>
-
-<rect x="44" y="254" width="1512" height="70" rx="8" fill="#f2f6fb" stroke="#d4e0ec" stroke-width="1.2" />
-<text x="60" y="282" font-size="15.5" font-weight="700" class="t-navy">2. Overflow-free 64-bit quantisation</text>
-<text x="60" y="305" class="tiny">Full int64 range preservation &amp; auto-stale co-sim invalidation</text>
-<text x="548" y="294" font-size="13.5" class="t-navy">100 % quantisation cov. · 4 Icarus receipts · Studio seal</text>
-<rect x="1042" y="273" width="152" height="32" rx="16" class="built" />
-<text x="1118.0" y="294.4" text-anchor="middle" class="pill-text t-built">BASE ON MAIN</text>
-
-<rect x="1206" y="273" width="176" height="32" rx="16" class="spec" />
-<text x="1294.0" y="294.4" text-anchor="middle" class="pill-text t-spec">VERIFIED STAGED</text>
-
-<rect x="1396" y="273" width="146" height="32" rx="16" class="staged" />
-<text x="1469.0" y="294.4" text-anchor="middle" class="pill-text t-staged">Awaiting commit</text>
-
-<rect x="44" y="328" width="1512" height="70" rx="8" fill="#ffffff" stroke="#d4e0ec" stroke-width="1.2" />
-<text x="60" y="356" font-size="15.5" font-weight="700" class="t-navy">3. Calibrated FPGA bounds &amp; refusal</text>
-<text x="60" y="379" class="tiny">Tool-calibrated iCE40/ECP5/Zynq estimates + out-of-domain refusal</text>
-<text x="548" y="368" font-size="13.5" class="t-navy">872 iCE40 + ECP5/Zynq tables · separated Dense primitives</text>
-<rect x="1042" y="347" width="152" height="32" rx="16" class="built" />
-<text x="1118.0" y="368.4" text-anchor="middle" class="pill-text t-built">BASE iCE40</text>
-
-<rect x="1206" y="347" width="176" height="32" rx="16" class="spec" />
-<text x="1294.0" y="368.4" text-anchor="middle" class="pill-text t-spec">VERIFIED STAGED</text>
-
-<rect x="1396" y="347" width="146" height="32" rx="16" class="planned" />
-<text x="1469.0" y="368.4" text-anchor="middle" class="pill-text t-planned">Board open</text>
-
-<rect x="44" y="402" width="1512" height="70" rx="8" fill="#f2f6fb" stroke="#d4e0ec" stroke-width="1.2" />
-<text x="60" y="430" font-size="15.5" font-weight="700" class="t-navy">4. Parameter-scoped formal invariants</text>
-<text x="60" y="453" class="tiny">Arbitrary positive 32-bit Dense k-induction; no lookup bleed</text>
-<text x="548" y="442" font-size="13.5" class="t-navy">SymbiYosys prove/cover non-vacuity · guarantee scope tests</text>
-<rect x="1042" y="421" width="152" height="32" rx="16" class="built" />
-<text x="1118.0" y="442.4" text-anchor="middle" class="pill-text t-built">SUITE ON MAIN</text>
-
-<rect x="1206" y="421" width="176" height="32" rx="16" class="spec" />
-<text x="1294.0" y="442.4" text-anchor="middle" class="pill-text t-spec">DENSE k-IND STAGED</text>
-
-<rect x="1396" y="421" width="146" height="32" rx="16" class="planned" />
-<text x="1469.0" y="442.4" text-anchor="middle" class="pill-text t-planned">Tool-verified</text>
-
-<rect x="44" y="476" width="1512" height="70" rx="8" fill="#ffffff" stroke="#d4e0ec" stroke-width="1.2" />
-<text x="60" y="504" font-size="15.5" font-weight="700" class="t-navy">5. Long-stream AXI spike counting</text>
-<text x="60" y="527" class="tiny">Zero 16-bit rollover across &amp; beyond 65,536-clock streams</text>
-<text x="548" y="516" font-size="13.5" class="t-navy">65,536+ clk native AXI RTL sim · top BMC/cover · 10-mod synth</text>
-<rect x="1042" y="495" width="152" height="32" rx="16" class="planned" />
-<text x="1118.0" y="516.4" text-anchor="middle" class="pill-text t-planned">PRE-FIX MAIN</text>
-
-<rect x="1206" y="495" width="176" height="32" rx="16" class="spec" />
-<text x="1294.0" y="516.4" text-anchor="middle" class="pill-text t-spec">VERIFIED STAGED</text>
-
-<rect x="1396" y="495" width="146" height="32" rx="16" class="planned" />
-<text x="1469.0" y="516.4" text-anchor="middle" class="pill-text t-planned">Board open</text>
-
-<rect x="44" y="550" width="1512" height="70" rx="8" fill="#f2f6fb" stroke="#d4e0ec" stroke-width="1.2" />
-<text x="60" y="578" font-size="15.5" font-weight="700" class="t-navy">6. Integrity-checked neural codecs</text>
-<text x="60" y="601" class="tiny">Bit-exact WFC2/WFCX/AER round-trips &amp; lossless spike export</text>
-<text x="548" y="590" font-size="13.5" class="t-navy">20/20 encode matrix · malformed refusal · Chromium E2E</text>
-<rect x="1042" y="569" width="152" height="32" rx="16" class="built" />
-<text x="1118.0" y="590.4" text-anchor="middle" class="pill-text t-built">CODECS ON MAIN</text>
-
-<rect x="1206" y="569" width="176" height="32" rx="16" class="built" />
-<text x="1294.0" y="590.4" text-anchor="middle" class="pill-text t-built">EXPORT ON MAIN</text>
-
-<rect x="1396" y="569" width="146" height="32" rx="16" class="planned" />
-<text x="1469.0" y="590.4" text-anchor="middle" class="pill-text t-planned">Win E2E open</text>
-
-<rect x="44" y="624" width="1512" height="70" rx="8" fill="#ffffff" stroke="#d4e0ec" stroke-width="1.2" />
-<text x="60" y="652" font-size="15.5" font-weight="700" class="t-navy">7. Tamper-evident provenance spine</text>
-<text x="60" y="675" class="tiny">Cryptographic source/schema/clock binding &amp; offline refusal</text>
-<text x="548" y="664" font-size="13.5" class="t-navy">Canonical digest, root-signed snapshots &amp; NTP/timesyncd checks</text>
-<rect x="1042" y="643" width="152" height="32" rx="16" class="built" />
-<text x="1118.0" y="664.4" text-anchor="middle" class="pill-text t-built">GATES + DEV0</text>
-
-<rect x="1206" y="643" width="176" height="32" rx="16" class="spec" />
-<text x="1294.0" y="664.4" text-anchor="middle" class="pill-text t-spec">17 EMT SCHEMAS</text>
-
-<rect x="1396" y="643" width="146" height="32" rx="16" class="planned" />
-<text x="1469.0" y="664.4" text-anchor="middle" class="pill-text t-planned">Standalone pkg</text>
-
-<rect x="44" y="698" width="1512" height="70" rx="8" fill="#f2f6fb" stroke="#d4e0ec" stroke-width="1.2" />
-<text x="60" y="726" font-size="15.5" font-weight="700" class="t-navy">8. Uncertainty-bounded loop timing</text>
-<text x="60" y="749" class="tiny">Fabric timestamps, fault response &amp; calibrated tail intervals</text>
-<text x="548" y="738" font-size="13.5" class="t-navy">100 % C/Rust/RTL sim · Libero SoC 2026.1 MPFS250T timing met</text>
-<rect x="1042" y="717" width="152" height="32" rx="16" class="built" />
-<text x="1118.0" y="738.4" text-anchor="middle" class="pill-text t-built">SIM + P&amp;R MET</text>
-
-<rect x="1206" y="717" width="176" height="32" rx="16" class="built" />
-<text x="1294.0" y="738.4" text-anchor="middle" class="pill-text t-built">v0.4.0 RELEASED</text>
-
-<rect x="1396" y="717" width="146" height="32" rx="16" class="staged" />
-<text x="1469.0" y="738.4" text-anchor="middle" class="pill-text t-staged">Icicle Kit open</text>
-
-<rect x="44" y="772" width="1512" height="70" rx="8" fill="#ffffff" stroke="#d4e0ec" stroke-width="1.2" />
-<text x="60" y="800" font-size="15.5" font-weight="700" class="t-navy">9. Model-optional circuit execution</text>
-<text x="60" y="823" class="tiny">Domain-neutral digital/analogue/mixed runs; no-model baseline</text>
-<text x="548" y="812" font-size="13.5" class="t-navy">16 circuit .v1 schemas + offline validators; open EDA adapters</text>
-<rect x="1042" y="791" width="152" height="32" rx="16" class="planned" />
-<text x="1118.0" y="812.4" text-anchor="middle" class="pill-text t-planned">ARCH ONLY</text>
-
-<rect x="1206" y="791" width="176" height="32" rx="16" class="spec" />
-<text x="1294.0" y="812.4" text-anchor="middle" class="pill-text t-spec">16 .v1 SCHEMAS</text>
-
-<rect x="1396" y="791" width="146" height="32" rx="16" class="planned" />
-<text x="1469.0" y="812.4" text-anchor="middle" class="pill-text t-planned">Flow runtime</text>
-
-<rect x="44" y="846" width="1512" height="70" rx="8" fill="#f2f6fb" stroke="#d4e0ec" stroke-width="1.2" />
-<text x="60" y="874" font-size="15.5" font-weight="700" class="t-navy">10. Traceable lab &amp; manufacturing</text>
-<text x="60" y="897" class="tiny">Original calibration, genealogy &amp; local protective control</text>
-<text x="548" y="886" font-size="13.5" class="t-navy">facility_readiness_record.v1 · read-only round-trips · SIM-REAL</text>
-<rect x="1042" y="865" width="152" height="32" rx="16" class="planned" />
-<text x="1118.0" y="886.4" text-anchor="middle" class="pill-text t-planned">ARCH ONLY</text>
-
-<rect x="1206" y="865" width="176" height="32" rx="16" class="spec" />
-<text x="1294.0" y="886.4" text-anchor="middle" class="pill-text t-spec">READINESS SCHEMA</text>
-
-<rect x="1396" y="865" width="146" height="32" rx="16" class="planned" />
-<text x="1469.0" y="886.4" text-anchor="middle" class="pill-text t-planned">Site/lab open</text>
-
-<rect x="44" y="932" width="1512" height="76" rx="12" class="note" />
-<text x="64" y="957" class="card-sub t-navy">READING THIS SCORECARD</text>
-<text x="64" y="978" class="tiny">Green pills denote capabilities verified on canonical main or in bit-exact simulation and place-and-route; blue pills denote reviewed v4.3.0 staging</text>
-<text x="64" y="996" class="tiny">or committed .v1 wire schemas; amber and dashed pills explicitly mark open physical hardware qualification or planned runtimes.</text>
+<rect x="0" y="0" width="1440" height="534" rx="16" fill="#f5f8fc" />
+<rect x="0" y="0" width="1440" height="106" rx="16" fill="#122c45" />
+<rect x="0" y="90" width="1440" height="16" fill="#122c45" />
+<text x="44" y="47" class="banner-title">Capability evidence matrix</text>
+<text x="44" y="81" class="banner-sub">Read a claim at the scope of the observations that settle it</text>
+<rect x="1216" y="30" width="180" height="44" rx="22" fill="#1f4468" stroke="#6c96be" stroke-width="1.5" />
+<text x="1306.0" y="57" text-anchor="middle" class="banner-badge">2026-12-04</text>
+<text x="38" y="155" class="section-hdr">Workbench scoped evidence</text>
+<rect x="38" y="173" width="444" height="121" rx="12" class="built" />
+<text x="55" y="203" class="card-title">Numerical fidelity and fixed point</text>
+<text x="55" y="232" class="body">Admitted Python and Rust parity. Quantisation</text>
+<text x="55" y="253" class="body">hardening and compiler-bound evidence on main.</text>
+<rect x="498" y="173" width="444" height="121" rx="12" class="built" />
+<text x="515" y="203" class="card-title">FPGA and proof boundaries</text>
+<text x="515" y="232" class="body">Calibrated tool reports, dense induction and 32-bit</text>
+<text x="515" y="253" class="body">AXI counting evidence. Board qualification remains</text>
+<text x="515" y="274" class="body">open.</text>
+<rect x="958" y="173" width="444" height="121" rx="12" class="built" />
+<text x="975" y="203" class="card-title">Recording and replay</text>
+<text x="975" y="232" class="body">Scoped codecs and recording exports. Test Studio</text>
+<text x="975" y="253" class="body">publication and storage behaviour separately.</text>
+<text x="38" y="337" class="section-hdr">Shared records and physical claims</text>
+<rect x="38" y="355" width="444" height="121" rx="12" class="panel" />
+<text x="55" y="385" class="card-title">Portable provenance</text>
+<text x="55" y="414" class="body">Offline canonicalisation and manifests. Cross-tool</text>
+<text x="55" y="435" class="body">and operational qualification requires its own</text>
+<text x="55" y="456" class="body">evidence.</text>
+<rect x="498" y="355" width="444" height="121" rx="12" class="panel" />
+<text x="515" y="385" class="card-title">Timing and conformance</text>
+<text x="515" y="414" class="body">Timing witness released with simulation and routed</text>
+<text x="515" y="435" class="body">evidence. Original calibrated board captures remain</text>
+<text x="515" y="456" class="body">open.</text>
+<rect x="958" y="355" width="444" height="121" rx="12" class="planned" />
+<text x="975" y="385" class="card-title">Circuit execution and fabrication</text>
+<text x="975" y="414" class="body">Hosted circuit contracts. Installed adapters,</text>
+<text x="975" y="435" class="body">foundry acceptance and calibrated physical</text>
+<text x="975" y="456" class="body">measurements remain open.</text>
 </svg>

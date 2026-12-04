@@ -4,100 +4,181 @@
 <!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
 <!-- ORCID: 0009-0009-3560-0851 -->
 <!-- Contact: www.anulum.li | protoscience@anulum.li -->
-<!-- SC-NeuroCore — Programme architecture map -->
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:cc="http://creativecommons.org/ns#" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:x="adobe:ns:meta/" xmlns:xmpRights="http://ns.adobe.com/xap/1.0/rights/" width="1600" height="1630" viewBox="0 0 1600 1630" role="img" aria-labelledby="title desc">
-<title id="title">General circuit-design platform</title><desc id="desc">All eighteen circuit destinations, each a public scaffold repository: fifteen platform destinations and three specialist destinations. CORE owns neutral design contracts, TECHNOLOGY owns qualified process and model profiles, FLOW dispatches admitted operations. Domain and physical views retain separate semantics. LAB, manufacturing and automation are planned integrations. PROTOTYPING records FPGA emulation of a pinned design; LEARNING studies models that only propose, and every operation keeps a no-model path. Every destination is module-first.</desc>
-<metadata id="project-metadata"><x:xmpmeta><rdf:RDF><rdf:Description rdf:about=""><dc:title><rdf:Alt><rdf:li xml:lang="x-default">General circuit-design platform</rdf:li></rdf:Alt></dc:title><dc:description><rdf:Alt><rdf:li xml:lang="x-default">All eighteen circuit destinations, each a public scaffold repository: fifteen platform destinations and three specialist destinations. CORE owns neutral design contracts, TECHNOLOGY owns qualified process and model profiles, FLOW dispatches admitted operations. Domain and physical views retain separate semantics. LAB, manufacturing and automation are planned integrations. PROTOTYPING records FPGA emulation of a pinned design; LEARNING studies models that only propose, and every operation keeps a no-model path. Every destination is module-first.</rdf:li></rdf:Alt></dc:description><dc:rights><rdf:Alt><rdf:li xml:lang="x-default">© Concepts 1996–2026 Miroslav Šotek. All rights reserved. © Code 2020–2026 Miroslav Šotek. All rights reserved.</rdf:li></rdf:Alt></dc:rights><dc:creator><rdf:Seq><rdf:li>Miroslav Šotek</rdf:li></rdf:Seq></dc:creator><dc:publisher><rdf:Bag><rdf:li>ANULUM / Fortis Studio</rdf:li></rdf:Bag></dc:publisher><dc:subject><rdf:Bag><rdf:li>SC-NeuroCore</rdf:li><rdf:li>SC Neuromorphic Computing Systems</rdf:li><rdf:li>Architecture</rdf:li></rdf:Bag></dc:subject><dc:source>https://github.com/anulum/sc-neurocore/blob/main/docs/ecosystem.md</dc:source><dc:relation>https://orcid.org/0009-0009-3560-0851</dc:relation><dc:format>image/svg+xml</dc:format><dc:identifier>https://github.com/anulum/sc-neurocore/blob/main/docs/assets/sc_neurocore_circuit_platform_map.svg</dc:identifier><xmpRights:Marked>True</xmpRights:Marked><xmpRights:UsageTerms><rdf:Alt><rdf:li xml:lang="x-default">AGPL-3.0-or-later; commercial licensing available</rdf:li></rdf:Alt></xmpRights:UsageTerms><xmpRights:WebStatement>https://spdx.org/licenses/AGPL-3.0-or-later.html</xmpRights:WebStatement><cc:license rdf:resource="https://spdx.org/licenses/AGPL-3.0-or-later.html" /></rdf:Description></rdf:RDF></x:xmpmeta></metadata>
-<defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#40566e" /></marker></defs>
-<style>text{font-family:DejaVu Sans,Arial,sans-serif;fill:#172c46}.title{font-size:34px;font-weight:700}.sub{font-size:20px;fill:#40566e}.heading{font-size:23px;font-weight:700}.name{font-size:19px;font-weight:700}.body{font-size:18px}.small{font-size:16px;fill:#40566e}.tag{font-size:14px;font-weight:700;letter-spacing:1px}.exists{fill:#e6f4eb;stroke:#126b68;stroke-width:2}.architecture{fill:#edf2ff;stroke:#365ab1;stroke-width:2}.planned{fill:#fff;stroke:#b5c5d8;stroke-width:2;stroke-dasharray:8 5}.note{fill:#e9eef5;stroke:#b5c5d8;stroke-width:1.5}.link{fill:none;stroke:#40566e;stroke-width:2.5}</style>
-<rect width="1600" height="1630" fill="#f5f8fc" />
-<text x="56" y="66" class="title">General circuit-design platform</text>
-<text x="56" y="103" class="sub">18 adopted destinations, each a public scaffold repository · module-first implementation · explicit contracts</text>
-<rect x="56" y="132" width="210" height="38" rx="14" class="exists" />
-<text x="71" y="157" class="small">Existing software</text>
-<rect x="290" y="132" width="225" height="38" rx="14" class="architecture" />
-<text x="305" y="157" class="small">Architecture stage</text>
-<rect x="539" y="132" width="300" height="38" rx="14" class="planned" />
-<text x="554" y="157" class="small">Planned implementation</text>
-<text x="56" y="219" class="heading">Shared foundation</text>
-<rect x="56" y="240" width="480" height="145" rx="14" class="planned" />
-<text x="74" y="273" class="name">CIRCUIT-CORE</text>
-<text x="74" y="307" class="small">Neutral views, hierarchy, ports and units</text>
-<text x="74" y="332" class="small">Correspondence and operation contracts</text>
-<rect x="560" y="240" width="480" height="145" rx="14" class="planned" />
-<text x="578" y="273" class="name">CIRCUIT-TECHNOLOGY</text>
-<text x="578" y="307" class="small">PDKs, devices, libraries and process profiles</text>
-<text x="578" y="332" class="small">Applicability and tool compatibility</text>
-<rect x="1064" y="240" width="480" height="145" rx="14" class="planned" />
-<text x="1082" y="273" class="name">CIRCUIT-FLOW</text>
-<text x="1082" y="307" class="small">Sole circuit-workflow dispatch</text>
-<text x="1082" y="332" class="small">Artefacts, resources and recovery</text>
-<text x="56" y="419" class="small">Operations consume shared design and technology contracts; FLOW dispatches admitted providers.</text>
-<rect x="56" y="448" width="480" height="145" rx="14" class="planned" />
-<text x="74" y="481" class="name">CIRCUIT-DIGITAL</text>
-<text x="74" y="515" class="small">Digital simulation, formal and synthesis</text>
-<text x="74" y="540" class="small">Timing and testability intent</text>
-<rect x="560" y="448" width="480" height="145" rx="14" class="planned" />
-<text x="578" y="481" class="name">CIRCUIT-ANALOG</text>
-<text x="578" y="515" class="small">Schematics, device models and simulation</text>
-<text x="578" y="540" class="small">Sizing and analogue layout constraints</text>
-<rect x="1064" y="448" width="480" height="145" rx="14" class="planned" />
-<text x="1082" y="481" class="name">CIRCUIT-MIXED-SIGNAL</text>
-<text x="1082" y="515" class="small">Continuous/discrete boundary models</text>
-<text x="1082" y="540" class="small">Coupling and co-simulation</text>
-<rect x="56" y="621" width="354" height="145" rx="14" class="planned" />
-<text x="74" y="654" class="name">CIRCUIT-PHYSICAL</text>
-<text x="74" y="688" class="small">Layout, extraction and physical checks</text>
-<text x="74" y="713" class="small">Target-specific implementation views</text>
-<rect x="434" y="621" width="354" height="145" rx="14" class="planned" />
-<text x="452" y="654" class="name">CIRCUIT-PROTOTYPING</text>
-<text x="452" y="688" class="small">FPGA emulation of a pinned design</text>
-<text x="452" y="713" class="small">Substitutions, partitions and runs</text>
-<rect x="812" y="621" width="354" height="145" rx="14" class="planned" />
-<text x="830" y="654" class="name">CIRCUIT-ASSEMBLY</text>
-<text x="830" y="688" class="small">Die, package, interposer and board</text>
-<text x="830" y="713" class="small">Chiplets, fixtures and interfaces</text>
-<rect x="1190" y="621" width="354" height="145" rx="14" class="planned" />
-<text x="1208" y="654" class="name">CIRCUIT-ACCEPTANCE</text>
-<text x="1208" y="688" class="small">Requirements, comparison, coverage</text>
-<text x="1208" y="713" class="small">Scoped acceptance across evidence</text>
-<rect x="56" y="794" width="354" height="145" rx="14" class="planned" />
-<text x="74" y="827" class="name">CIRCUIT-LAB</text>
-<text x="74" y="861" class="small">Bring-up and instruments</text>
-<text x="74" y="886" class="small">Traceable characterisation</text>
-<rect x="434" y="794" width="354" height="145" rx="14" class="planned" />
-<text x="452" y="827" class="name">CIRCUIT-WORKBENCH</text>
-<text x="452" y="861" class="small">General design and review UI</text>
-<text x="452" y="886" class="small">The same headless operations</text>
-<rect x="812" y="794" width="354" height="145" rx="14" class="planned" />
-<text x="830" y="827" class="name">CIRCUIT-MANUFACTURING</text>
-<text x="830" y="861" class="small">Routes, recipes and genealogy</text>
-<text x="830" y="886" class="small">Work orders and supplier handoff</text>
-<rect x="1190" y="794" width="354" height="145" rx="14" class="planned" />
-<text x="1208" y="827" class="name">CIRCUIT-AUTOMATION</text>
-<text x="1208" y="861" class="small">Equipment capabilities</text>
-<text x="1208" y="886" class="small">Qualified local-provider adapters</text>
-<rect x="56" y="967" width="1488" height="120" rx="14" class="planned" />
-<text x="74" y="1000" class="name">CIRCUIT-LEARNING</text>
-<text x="74" y="1034" class="small">Studies, grades, promotes and rolls back models that propose design steps, built on DIRECTOR-AI.</text>
-<text x="74" y="1059" class="small">It trains nothing itself and never signs off; every operation keeps a no-model path, so the platform is complete without a model.</text>
-<text x="56" y="1142" class="heading">3 specialist destinations — implementation depends on actual consumers and maintainers</text>
-<rect x="56" y="1170" width="480" height="145" rx="14" class="planned" />
-<text x="74" y="1203" class="name">CIRCUIT-FIELDS</text>
-<text x="74" y="1237" class="small">Electromagnetic and coupled-field models</text>
-<text x="74" y="1262" class="small">Geometry, meshes and boundary conditions</text>
-<rect x="560" y="1170" width="480" height="145" rx="14" class="planned" />
-<text x="578" y="1203" class="name">CIRCUIT-PHOTONICS</text>
-<text x="578" y="1237" class="small">Optical circuits and optoelectronic coupling</text>
-<text x="578" y="1262" class="small">Modes, wavelength, polarisation and loss</text>
-<rect x="1064" y="1170" width="480" height="145" rx="14" class="planned" />
-<text x="1082" y="1203" class="name">CIRCUIT-DEVICES</text>
-<text x="1082" y="1237" class="small">Device physics, TCAD and compact models</text>
-<text x="1082" y="1262" class="small">Process-specific model extraction</text>
-<rect x="56" y="1361" width="1488" height="154" rx="14" class="architecture" />
-<text x="78" y="1397" class="heading">Integration boundary</text>
-<text x="78" y="1434" class="body">SC-NC-COMPILER and SC-NC-HARDWARE may consume supported operations through optional adapters.</text>
-<text x="78" y="1470" class="small">The general platform has no production dependency on SC-NeuroCore or an SNN runtime.</text>
-<text x="56" y="1560" class="small">Every material, process and physical domain keeps its own model, applicability and acceptance semantics.</text>
-<text x="56" y="1592" class="small">Grouping is architectural navigation, not a package-dependency graph or an extraction order.</text>
+<!-- SC-NeuroCore — Programme documentation figure -->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:cc="http://creativecommons.org/ns#" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:x="adobe:ns:meta/" xmlns:xmpRights="http://ns.adobe.com/xap/1.0/rights/" width="1440" height="1698" viewBox="0 0 1440 1698" role="img" aria-labelledby="title desc" xml:lang="en">
+<title id="title">General circuit engineering</title>
+<desc id="desc">General circuit engineering. 22 destinations with explicit ownership and evidence interfaces.</desc>
+<metadata id="project-metadata"><x:xmpmeta><rdf:RDF><rdf:Description rdf:about=""><dc:title><rdf:Alt><rdf:li xml:lang="x-default">General circuit engineering</rdf:li></rdf:Alt></dc:title><dc:description><rdf:Alt><rdf:li xml:lang="x-default">General circuit engineering. 22 destinations with explicit ownership and evidence interfaces.</rdf:li></rdf:Alt></dc:description><dc:rights><rdf:Alt><rdf:li xml:lang="x-default">© Concepts 1996–2026 Miroslav Šotek. All rights reserved. © Code 2020–2026 Miroslav Šotek. All rights reserved.</rdf:li></rdf:Alt></dc:rights><dc:creator><rdf:Seq><rdf:li>Miroslav Šotek</rdf:li></rdf:Seq></dc:creator><dc:publisher><rdf:Bag><rdf:li>ANULUM / Fortis Studio</rdf:li></rdf:Bag></dc:publisher><dc:subject><rdf:Bag><rdf:li>SC-NeuroCore</rdf:li><rdf:li>SC Neuromorphic Computing Systems</rdf:li><rdf:li>Architecture</rdf:li></rdf:Bag></dc:subject><dc:source>https://github.com/anulum/sc-neurocore/blob/main/docs/ecosystem.md</dc:source><dc:relation>https://orcid.org/0009-0009-3560-0851</dc:relation><dc:format>image/svg+xml</dc:format><dc:identifier>https://github.com/anulum/sc-neurocore/blob/main/docs/assets/sc_neurocore_circuit_platform_map.svg</dc:identifier><xmpRights:Marked>True</xmpRights:Marked><xmpRights:UsageTerms><rdf:Alt><rdf:li xml:lang="x-default">AGPL-3.0-or-later; commercial licensing available</rdf:li></rdf:Alt></xmpRights:UsageTerms><xmpRights:WebStatement>https://spdx.org/licenses/AGPL-3.0-or-later.html</xmpRights:WebStatement><cc:license rdf:resource="https://spdx.org/licenses/AGPL-3.0-or-later.html" /></rdf:Description></rdf:RDF></x:xmpmeta></metadata>
+<style>
+  text { font-family: DejaVu Sans, Arial, sans-serif; fill: #172c46; }
+  .slide-title { font-size: 23px; font-weight: 700; }
+  .slide-text { font-size: 20px; }
+  .banner-title { font-size: 30px; font-weight: 700; fill: #ffffff; }
+  .banner-sub { font-size: 18px; font-weight: 400; fill: #d5e4f4; }
+  .banner-badge { font-size: 13.5px; font-weight: 700; fill: #f0f6fd; letter-spacing: 0.4px; }
+  .section-hdr { font-size: 20px; font-weight: 700; fill: #172c46; }
+  .card-title { font-size: 17.5px; font-weight: 700; fill: #172c46; }
+  .card-sub { font-size: 13.5px; font-weight: 700; letter-spacing: 0.4px; }
+  .body { font-size: 14.5px; fill: #172c46; }
+  .muted { font-size: 13.5px; fill: #40566e; }
+  .tiny { font-size: 12.5px; fill: #40566e; }
+  .chip-name { font-size: 12.5px; font-weight: 700; fill: #172c46; }
+  .chip-role { font-size: 11px; fill: #40566e; }
+  .chip-name-s { font-size: 10.9px; font-weight: 700; fill: #172c46; }
+  .row-name { font-size: 13px; font-weight: 700; fill: #172c46; }
+  .col-hdr { font-size: 13px; font-weight: 700; fill: #172c46; letter-spacing: 0.3px; }
+  .grp-hdr { font-size: 14.5px; font-weight: 700; fill: #ffffff; letter-spacing: 0.3px; }
+  .pill-text { font-size: 12.5px; font-weight: 700; }
+  .num-big { font-size: 30px; font-weight: 700; }
+  .built { fill: #e6f4eb; stroke: #126b68; stroke-width: 2; }
+  .spec { fill: #edf2ff; stroke: #365ab1; stroke-width: 2; }
+  .staged { fill: #fff6e6; stroke: #855025; stroke-width: 2; }
+  .planned { fill: #ffffff; stroke: #b5c5d8; stroke-width: 2; stroke-dasharray: 8 5; }
+  .note { fill: #e9eef5; stroke: #b5c5d8; stroke-width: 1.5; }
+  .panel { fill: #ffffff; stroke: #c8d6e5; stroke-width: 1.5; }
+  .chip { fill: #f8fafd; stroke: #c8d6e5; stroke-width: 1.2; }
+  .t-built { fill: #0e5a57; }
+  .t-spec { fill: #294894; }
+  .t-staged { fill: #855025; }
+  .t-planned { fill: #40566e; }
+  .t-navy { fill: #172c46; }
+</style>
+<rect x="0" y="0" width="1440" height="1698" rx="16" fill="#f5f8fc" />
+<rect x="0" y="0" width="1440" height="106" rx="16" fill="#122c45" />
+<rect x="0" y="90" width="1440" height="16" fill="#122c45" />
+<text x="44" y="47" class="banner-title">General circuit engineering</text>
+<text x="44" y="81" class="banner-sub">22 destinations with explicit ownership and evidence interfaces</text>
+<rect x="1216" y="30" width="180" height="44" rx="22" fill="#1f4468" stroke="#6c96be" stroke-width="1.5" />
+<text x="1306.0" y="57" text-anchor="middle" class="banner-badge">2026-12-04</text>
+<text x="38" y="155" class="section-hdr">Shared contracts and orchestration</text>
+<rect x="38" y="173" width="444" height="142" rx="12" class="panel" />
+<text x="55" y="203" class="card-title">CIRCUIT-CORE</text>
+<text x="55" y="232" class="body">Hosted contracts</text>
+<text x="55" y="253" class="body">Neutral design hierarchy, ports, units, parameters,</text>
+<text x="55" y="274" class="body">view correspondence and operation contracts.</text>
+<rect x="498" y="173" width="444" height="142" rx="12" class="panel" />
+<text x="515" y="203" class="card-title">CIRCUIT-TECHNOLOGY</text>
+<text x="515" y="232" class="body">Hosted contracts</text>
+<text x="515" y="253" class="body">Identified PDK, device, library, verification-deck</text>
+<text x="515" y="274" class="body">and assembly profiles with tool compatibility and</text>
+<text x="515" y="295" class="body">applicability.</text>
+<rect x="958" y="173" width="444" height="142" rx="12" class="panel" />
+<text x="975" y="203" class="card-title">CIRCUIT-FLOW</text>
+<text x="975" y="232" class="body">Hosted contracts</text>
+<text x="975" y="253" class="body">Reproducible circuit workflows, admitted tool</text>
+<text x="975" y="274" class="body">dispatch, artefact propagation and recovery.</text>
+<text x="38" y="358" class="section-hdr">Circuit, chip and specialist domains</text>
+<rect x="38" y="376" width="444" height="142" rx="12" class="panel" />
+<text x="55" y="406" class="card-title">CIRCUIT-DIGITAL</text>
+<text x="55" y="435" class="body">Scaffold</text>
+<text x="55" y="456" class="body">Digital simulation, formal/synthesis and</text>
+<text x="55" y="477" class="body">implementation adapters, timing and testability</text>
+<text x="55" y="498" class="body">intent.</text>
+<rect x="498" y="376" width="444" height="142" rx="12" class="panel" />
+<text x="515" y="406" class="card-title">CIRCUIT-ANALOG</text>
+<text x="515" y="435" class="body">Scaffold</text>
+<text x="515" y="456" class="body">Circuit/schematic and device-model integration,</text>
+<text x="515" y="477" class="body">analogue simulation, sizing and layout constraints.</text>
+<rect x="958" y="376" width="444" height="142" rx="12" class="panel" />
+<text x="975" y="406" class="card-title">CIRCUIT-MIXED-SIGNAL</text>
+<text x="975" y="435" class="body">Scaffold</text>
+<text x="975" y="456" class="body">Boundary models and co-simulation integration for</text>
+<text x="975" y="477" class="body">continuous and discrete participants.</text>
+<rect x="38" y="534" width="444" height="184" rx="12" class="panel" />
+<text x="55" y="564" class="card-title">CIRCUIT-PHYSICAL</text>
+<text x="55" y="593" class="body">Scaffold</text>
+<text x="55" y="614" class="body">Layout implementation and interchange, extraction</text>
+<text x="55" y="635" class="body">and technology-specific physical-check integration.</text>
+<rect x="498" y="534" width="444" height="184" rx="12" class="panel" />
+<text x="515" y="564" class="card-title">CIRCUIT-PROTOTYPING</text>
+<text x="515" y="593" class="body">Scaffold</text>
+<text x="515" y="614" class="body">FPGA emulation and prototype runs of one pinned chip</text>
+<text x="515" y="635" class="body">design: design intake, ASIC-to-FPGA conversion with</text>
+<text x="515" y="656" class="body">every substitution recorded, partition, inter-FPGA</text>
+<text x="515" y="677" class="body">links, runs, debug captures and the host side of a</text>
+<text x="515" y="698" class="body">hybrid run.</text>
+<rect x="958" y="534" width="444" height="184" rx="12" class="panel" />
+<text x="975" y="564" class="card-title">CIRCUIT-FIELDS</text>
+<text x="975" y="593" class="body">Scaffold</text>
+<text x="975" y="614" class="body">Electromagnetic and coupled-field operations, with</text>
+<text x="975" y="635" class="body">specialised geometry, meshes and boundary</text>
+<text x="975" y="656" class="body">conditions.</text>
+<rect x="38" y="734" width="444" height="121" rx="12" class="panel" />
+<text x="55" y="764" class="card-title">CIRCUIT-PHOTONICS</text>
+<text x="55" y="793" class="body">Scaffold</text>
+<text x="55" y="814" class="body">Optical design semantics, including wavelength,</text>
+<text x="55" y="835" class="body">mode, polarisation, loss and electrical coupling.</text>
+<rect x="498" y="734" width="444" height="121" rx="12" class="panel" />
+<text x="515" y="764" class="card-title">CIRCUIT-DEVICES</text>
+<text x="515" y="793" class="body">Scaffold</text>
+<text x="515" y="814" class="body">Device/TCAD and compact-model work, with</text>
+<text x="515" y="835" class="body">process-specific validation.</text>
+<text x="38" y="898" class="section-hdr">Part to board, enclosure and equipment</text>
+<rect x="38" y="916" width="444" height="163" rx="12" class="planned" />
+<text x="55" y="946" class="card-title">CIRCUIT-COMPONENTS</text>
+<text x="55" y="975" class="body">Scaffold · publication pending</text>
+<text x="55" y="996" class="body">Qualified part identity, approved sources, schematic</text>
+<text x="55" y="1017" class="body">symbols, footprints, 3D bodies, derating and</text>
+<text x="55" y="1038" class="body">validity of behavioural models.</text>
+<rect x="498" y="916" width="444" height="163" rx="12" class="planned" />
+<text x="515" y="946" class="card-title">CIRCUIT-SCHEMATICS</text>
+<text x="515" y="975" class="body">Scaffold · publication pending</text>
+<text x="515" y="996" class="body">Hierarchical sheets, canonical connectivity,</text>
+<text x="515" y="1017" class="body">electrical rules, power and isolation. The</text>
+<text x="515" y="1038" class="body">simulation deck is an output of the canonical</text>
+<text x="515" y="1059" class="body">schematic.</text>
+<rect x="958" y="916" width="444" height="163" rx="12" class="planned" />
+<text x="975" y="946" class="card-title">CIRCUIT-PCB</text>
+<text x="975" y="975" class="body">Scaffold · publication pending</text>
+<text x="975" y="996" class="body">Board stackup, layout, design rules, panel and test</text>
+<text x="975" y="1017" class="body">points, board integrity and references to field</text>
+<text x="975" y="1038" class="body">models. Consumes the canonical netlist.</text>
+<rect x="38" y="1095" width="444" height="142" rx="12" class="planned" />
+<text x="55" y="1125" class="card-title">CIRCUIT-POWER-AND-INTERLOCKS</text>
+<text x="55" y="1154" class="body">Scaffold · publication pending</text>
+<text x="55" y="1175" class="body">Power and hardwired protection specifications, fault</text>
+<text x="55" y="1196" class="body">analysis and observation interfaces for local safety</text>
+<text x="55" y="1217" class="body">authority.</text>
+<rect x="498" y="1095" width="444" height="142" rx="12" class="panel" />
+<text x="515" y="1125" class="card-title">CIRCUIT-ASSEMBLY</text>
+<text x="515" y="1154" class="body">Scaffold</text>
+<text x="515" y="1175" class="body">Die, package, interposer, board and test-fixture</text>
+<text x="515" y="1196" class="body">integration.</text>
+<text x="38" y="1280" class="section-hdr">Acceptance, laboratory and production</text>
+<rect x="38" y="1298" width="444" height="184" rx="12" class="panel" />
+<text x="55" y="1328" class="card-title">CIRCUIT-ACCEPTANCE</text>
+<text x="55" y="1357" class="body">Scaffold</text>
+<text x="55" y="1378" class="body">Requirement-specific checks, comparison laws,</text>
+<text x="55" y="1399" class="body">coverage and scoped acceptance.</text>
+<rect x="498" y="1298" width="444" height="184" rx="12" class="panel" />
+<text x="515" y="1328" class="card-title">CIRCUIT-WORKBENCH</text>
+<text x="515" y="1357" class="body">Scaffold</text>
+<text x="515" y="1378" class="body">General design and review workspace using the same</text>
+<text x="515" y="1399" class="body">headless operations as the library and command-line</text>
+<text x="515" y="1420" class="body">clients.</text>
+<rect x="958" y="1298" width="444" height="184" rx="12" class="panel" />
+<text x="975" y="1328" class="card-title">CIRCUIT-LEARNING</text>
+<text x="975" y="1357" class="body">Scaffold</text>
+<text x="975" y="1378" class="body">The learning application of the circuit design</text>
+<text x="975" y="1399" class="body">process, built on DIRECTOR-AI: the process-model</text>
+<text x="975" y="1420" class="body">inventory, grader bundles, study templates and the</text>
+<text x="975" y="1441" class="body">circuit-graph exchange contract. It trains nothing</text>
+<text x="975" y="1462" class="body">itself and is never a sign-off verifier.</text>
+<rect x="38" y="1498" width="444" height="142" rx="12" class="panel" />
+<text x="55" y="1528" class="card-title">CIRCUIT-LAB</text>
+<text x="55" y="1557" class="body">Scaffold</text>
+<text x="55" y="1578" class="body">Hardware bring-up, instrument integration and</text>
+<text x="55" y="1599" class="body">traceable characterisation.</text>
+<rect x="498" y="1498" width="444" height="142" rx="12" class="panel" />
+<text x="515" y="1528" class="card-title">CIRCUIT-MANUFACTURING</text>
+<text x="515" y="1557" class="body">Scaffold</text>
+<text x="515" y="1578" class="body">Versioned routes and recipes, material genealogy,</text>
+<text x="515" y="1599" class="body">work-order and inspection integration, and</text>
+<text x="515" y="1620" class="body">controlled supplier handoff.</text>
+<rect x="958" y="1498" width="444" height="142" rx="12" class="panel" />
+<text x="975" y="1528" class="card-title">CIRCUIT-AUTOMATION</text>
+<text x="975" y="1557" class="body">Scaffold</text>
+<text x="975" y="1578" class="body">Admitted equipment capabilities and local</text>
+<text x="975" y="1599" class="body">execution-provider adapters for instruments, cells</text>
+<text x="975" y="1620" class="body">and robot tasks.</text>
 </svg>
