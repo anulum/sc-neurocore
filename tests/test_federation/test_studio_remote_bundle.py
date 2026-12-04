@@ -6,17 +6,15 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Studio remote archive and producer CLI contracts
 
-"""Exercise the real archive writer, CLI and Node verifier on transport artefacts.
-
-The small ESM container tests archive custody, not production panel rendering.
-Production UI build and host/browser acceptance remain distinct checks.
-"""
+"""Exercise the archive writer, CLI and Node verifier on the built Studio frontend."""
 
 from __future__ import annotations
 
 import hashlib
 import json
 import os
+import re
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -37,20 +35,12 @@ def federation_sdk() -> None:
 
 @pytest.fixture
 def frontend(tmp_path: Path) -> Path:
-    """Write a real ESM container and binary payload for archive transport checks."""
-    root = tmp_path / "frontend"
-    (root / "assets").mkdir(parents=True)
-    (root / "index.html").write_text('<script src="/studios/sc-neurocore/remoteEntry.js"></script>')
-    (root / "remoteEntry.js").write_text(
-        'import{get as g,init as i}from"./assets/container.js";export{g as get,i as init};'
+    """Copy the production build so archive tests can mutate their own inputs."""
+    build = Path(__file__).resolve().parents[2] / "studio" / "frontend" / "dist"
+    assert (build / "remoteEntry.js").is_file(), (
+        "Run npm run build in studio/frontend before testing the deployment archive."
     )
-    (root / "assets/container.js").write_text(
-        'const sc_neurocore={"./SnnStudioPanel":()=>({default:()=>null})};'
-        "export async function get(name){return sc_neurocore[name];}"
-        "export function init(scope){return scope;}"
-    )
-    (root / "assets/trace.bin").write_bytes(bytes(range(256)))
-    return root
+    return shutil.copytree(build, tmp_path / "frontend")
 
 
 @pytest.mark.parametrize("local_host", [False, True])
@@ -144,7 +134,9 @@ def test_bundle_is_reproducible_across_locations_and_source_metadata(
 def test_asset_change_changes_the_deploy_digest(frontend: Path, tmp_path: Path) -> None:
     """An unchanged capability declaration cannot hide changed UI bytes from deployment."""
     first = json.loads(build_bundle(frontend, tmp_path / "first").read_bytes())
-    (frontend / "assets/trace.bin").write_bytes(b"changed trace payload")
+    stylesheet = min((frontend / "assets").glob("*.css"))
+    with stylesheet.open("ab") as stream:
+        stream.write(b"\n")
     second = json.loads(build_bundle(frontend, tmp_path / "second").read_bytes())
     assert first["bundle_sha256"] != second["bundle_sha256"]
     assert first["files"]["manifest.json"] == second["files"]["manifest.json"]
@@ -230,7 +222,23 @@ def test_missing_build_and_existing_release_are_preserved(frontend: Path, tmp_pa
 
 def test_missing_import_is_rejected_by_real_node_verifier(frontend: Path, tmp_path: Path) -> None:
     """The deployed entry must resolve its own runtime, not just exist by filename."""
-    (frontend / "assets/container.js").unlink()
+    source = (frontend / "remoteEntry.js").read_text(encoding="utf-8")
+    imported = re.search(r"""from["']\./([^"']+)["']""", source)
+    assert imported is not None
+    linked = frontend / imported[1]
+    assert linked.resolve().is_relative_to(frontend.resolve())
+    linked.unlink()
+    with pytest.raises(StudioBundleRefusal, match="federation verification failed"):
+        build_bundle(frontend, tmp_path / "release")
+    assert not (tmp_path / "release").exists()
+    assert not list(tmp_path.glob(".studio-remote-*"))
+
+
+def test_changed_editor_icon_font_is_rejected(frontend: Path, tmp_path: Path) -> None:
+    """A change to the packaged icon font invalidates its digest-addressed filename."""
+    (font,) = (frontend / "vs" / "editor").glob("codicon-*.ttf")
+    with font.open("ab") as stream:
+        stream.write(b"\0")
     with pytest.raises(StudioBundleRefusal, match="federation verification failed"):
         build_bundle(frontend, tmp_path / "release")
     assert not (tmp_path / "release").exists()

@@ -110,6 +110,10 @@ and must not create duplicate scientific provenance.
 - All new Python APIs must have pytest coverage in `tests/`.
 - SIMD paths must include portable fallback — never assume AVX-512 or AVX2 availability.
 
+The federation archive tests use the production Studio frontend build. Run
+`npm ci` and `npm run build` in `studio/frontend` before running
+`tests/test_federation/test_studio_remote_bundle.py` with pytest.
+
 Benchmark records bind the digests of the sources they were measured on, and
 the benchmark coverage census says which records still describe the sources in
 the tree. A commit that changes a bound source writes the census again with
