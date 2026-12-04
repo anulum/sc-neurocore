@@ -52,7 +52,11 @@ if case == 'constant':
 elif case == 'varying':
     mutable = np.full(20_000_000, 3, dtype=np.int16)
     operation = lambda: engine.batch_lif_run_varying(0, 256, mutable)
-    if mode == 'snapshot': reference = digest(engine.batch_lif_run(len(mutable),0,256,3))
+    if mode == 'snapshot':
+        reference = digest(engine.batch_lif_run(len(mutable), 0, 256, 3))
+        # Initialise the NumPy borrow API before arming the writer. Its first
+        # call can release the GIL before the varying-input snapshot is taken.
+        engine.batch_lif_run_varying(0, 256, mutable[:1])
 elif case == 'encode':
     mutable = np.full(8192, .3, dtype=np.float64)
     operation = lambda: engine.batch_encode_numpy(mutable,length=262144,seed=91)
@@ -73,14 +77,14 @@ elif case == 'simulate':
 else: raise AssertionError(case)
 ready, go, stop = threading.Event(), threading.Event(), threading.Event()
 ticks = []
-mutated = []
+mutation_times = []
 receiver_refused = []
 def heartbeat():
     ready.set()
     go.wait()
     if mode == 'snapshot' and not stop.is_set():
         mutable.fill(0)
-        mutated.append(True)
+        mutation_times.append(time.monotonic())
     if mode == 'receiver' and not stop.is_set():
         try:
             if case == 'runner': runner.add_population('Lapicque',1)
@@ -107,7 +111,8 @@ points = [start] + [t for t in ticks if start <= t <= finish] + [finish]
 max_gap = max(b-a for a,b in zip(points,points[1:]))
 observed = digest(output)
 print(json.dumps({'case':case,'mode':mode,'elapsed':elapsed,'interior_ticks':len(inside),
-                 'max_gap':max_gap,'tick_offsets':inside,'mutated':bool(mutated),
+                 'max_gap':max_gap,'tick_offsets':inside,
+                 'mutated':any(start < timestamp < finish for timestamp in mutation_times),
                  'snapshot_parity':None if reference is None else observed==reference,
                  'receiver_refused':bool(receiver_refused),
                  'result':observed,'origins':expected_origins}))
@@ -146,7 +151,7 @@ def test_python_heartbeat_runs_during_rust_compute(case: str, tmp_path: Path) ->
 
 @pytest.mark.parametrize("case", ["varying", "encode", "dense_batch", "simulate"])
 def test_detached_compute_uses_an_owned_input_snapshot(case: str, tmp_path: Path) -> None:
-    """A Python writer changes the original buffer while output remains equal to its entry snapshot."""
+    """The original buffer changes during the call and output matches the pre-detach snapshot."""
     observation = _observe(case, "snapshot", tmp_path)
     assert observation["mutated"] is True, observation
     assert observation["snapshot_parity"] is True, observation
