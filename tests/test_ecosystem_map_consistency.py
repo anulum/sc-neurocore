@@ -117,6 +117,10 @@ def test_the_catalogue_matches_the_public_map() -> None:
             "Package foundation",
             "Scaffold",
         }
+        if entry["mirror_status"] == "synchronised":
+            assert entry["mirror_revision"] == entry["canonical_revision"]
+        if entry["mirror_revision"] is not None:
+            assert re.fullmatch(r"[0-9a-f]{40}", entry["mirror_revision"])
     for row in rows:
         name = row["name"] or row["planned"]
         entry = entries[name]
@@ -143,6 +147,67 @@ def test_the_catalogue_matches_the_public_map() -> None:
         circuit[first.end() : second.start()] == "\n"
         for first, second in zip(circuit_rows, circuit_rows[1:])
     ), "the circuit catalogue must render as one table"
+
+
+def test_planning_scope_table_counts_the_repository_inventory() -> None:
+    """Bind the published planning summary to the 62 sourced catalogue rows."""
+    from collections import Counter
+
+    catalogue = _catalogue()
+    snapshot = catalogue["planning_snapshot"]
+    assert re.fullmatch(r"[a-f0-9]{64}", snapshot["source_sha256"])
+    entries = _entries()
+    observed = Counter(entry["plan_scope"] for entry in entries.values())
+    assert all(entry["plan_scope_source"] == "#/planning_snapshot" for entry in entries.values())
+    expected = {snapshot["scopes"][scope]: count for scope, count in observed.items()}
+    block = _page().split("| Plan scope at the review | Repositories |", 1)[1]
+    table = block.split("\n\n", 1)[0]
+    stated = {
+        label: int(count) for label, count in re.findall(r"^\| ([^|]+) \| (\d+) \|$", table, re.M)
+    }
+    assert stated == expected
+    assert len(stated) == len(snapshot["scopes"])
+
+
+def test_circuit_status_and_schema_counts_use_the_pinned_descriptors() -> None:
+    """Check the 22 delivered rows using their declared planned and qualified schema IDs."""
+    circuit = _section(_page(), "General circuit-design platform")
+    entries = _entries()
+    table = _rows(circuit)
+    assert len(table) == 22
+    qualified_total = 0
+    for row in table:
+        name = row["name"] or row["planned"]
+        entry = entries[name]
+        inventory = entry["schema_inventory"]
+        assert inventory["source"] == "repository-domain.json"
+        planned = set(inventory["planned"])
+        qualified = set(inventory["qualified"])
+        assert planned.isdisjoint(qualified)
+        delivery, planned_text, qualified_text = (
+            row["rest"].removesuffix(" |").rsplit(" | ", 3)[-3:]
+        )
+        assert len(planned) == int(planned_text)
+        assert len(qualified) == int(qualified_text)
+        assert delivery.startswith(f"**{entry['delivery']}**")
+        qualified_total += len(qualified)
+    assert qualified_total == 17
+
+
+def test_board_protection_handoff_keeps_both_records_in_print() -> None:
+    """Keep the revisioned return path visible to readers of either edition."""
+    import xml.etree.ElementTree as ET
+
+    file = "sc_neurocore_board_protection_records.svg"
+    page = _page()
+    print_path = PAGE.parent / "assets/sc_neurocore_ecosystem_print.html"
+    printed = print_path.read_text(encoding="utf-8")
+    assert "#### Board-level record handoffs" in page
+    assert f"](assets/{file})" in page
+    assert f'src="{file}"' in printed
+    svg = ET.parse(PAGE.parent / "assets" / file)
+    assert svg.find(".//*[@id='protection-specification-handoff']") is not None
+    assert svg.find(".//*[@id='compiled-netlist-return']") is not None
 
 
 def test_the_specialised_rows_are_the_split_map_destinations() -> None:

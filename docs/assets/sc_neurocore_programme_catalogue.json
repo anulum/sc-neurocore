@@ -1,7 +1,7 @@
 {
   "reviewed": "2026-12-04",
   "source_basis": "refs/heads/main",
-  "mirror_checked_at": "2026-12-04T20:04:47+00:00",
+  "mirror_checked_at": "2026-12-04T21:18:16+00:00",
   "families": {
     "Workbench": [
       {
@@ -17,8 +17,8 @@
           "doi": "https://doi.org/10.5281/zenodo.18881374",
           "openssf_project": "https://www.bestpractices.dev/projects/12175"
         },
-        "canonical_revision": "2ad58c9ad0f8cc4601367cc61c7e4cbdf42ba9d7",
-        "mirror_status": "behind",
+        "canonical_revision": "29bf830ac8efa8bab440c2c9feedc0091d0d9800",
+        "mirror_status": "synchronised",
         "embedded_components": [
           {
             "name": "SNN Studio",
@@ -27,7 +27,10 @@
             "target": "Studio 1.0 acceptance",
             "planned_extraction": "SC-NC-STUDIO"
           }
-        ]
+        ],
+        "plan_scope": "implementation_acceptance_open",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "29bf830ac8efa8bab440c2c9feedc0091d0d9800"
       }
     ],
     "Neuromorphic components": [
@@ -39,7 +42,10 @@
         "delivery": "Scaffold",
         "target": "Versioned release",
         "canonical_revision": "c5302f49feb35973d396aea78105d61f5f8bb579",
-        "mirror_status": "synchronised"
+        "mirror_status": "synchronised",
+        "plan_scope": "extraction_acceptance_open",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "c5302f49feb35973d396aea78105d61f5f8bb579"
       },
       {
         "name": "SC-NC-CATALOGUE",
@@ -49,7 +55,10 @@
         "delivery": "Scaffold",
         "target": "Versioned release",
         "canonical_revision": "1b747dbb9284ce2c3374d0848e5ca4e3eef0dfb5",
-        "mirror_status": "synchronised"
+        "mirror_status": "synchronised",
+        "plan_scope": "extraction_acceptance_open",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "1b747dbb9284ce2c3374d0848e5ca4e3eef0dfb5"
       },
       {
         "name": "SC-NC-ENGINE",
@@ -59,7 +68,10 @@
         "delivery": "Scaffold",
         "target": "Versioned release",
         "canonical_revision": "40459cb5e2b11c3eee8931ac7a4a7a90850710d0",
-        "mirror_status": "synchronised"
+        "mirror_status": "synchronised",
+        "plan_scope": "extraction_acceptance_open",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "40459cb5e2b11c3eee8931ac7a4a7a90850710d0"
       },
       {
         "name": "SC-NC-BRIDGES",
@@ -69,7 +81,10 @@
         "delivery": "Scaffold",
         "target": "Versioned release",
         "canonical_revision": "0f94c5ab80c3b87e9727dc7a101a91471b95e50b",
-        "mirror_status": "synchronised"
+        "mirror_status": "synchronised",
+        "plan_scope": "extraction_acceptance_open",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "0f94c5ab80c3b87e9727dc7a101a91471b95e50b"
       },
       {
         "name": "SC-NC-LEARN",
@@ -79,7 +94,10 @@
         "delivery": "Scaffold",
         "target": "Versioned release",
         "canonical_revision": "c513390121b01b7662357b4582e886f149bd826c",
-        "mirror_status": "synchronised"
+        "mirror_status": "synchronised",
+        "plan_scope": "extraction_acceptance_open",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "c513390121b01b7662357b4582e886f149bd826c"
       },
       {
         "name": "SC-NC-DATA",
@@ -89,7 +107,10 @@
         "delivery": "Scaffold",
         "target": "Versioned release",
         "canonical_revision": "df99cb6d3ed3533d6fd1097f83d56b868e105d25",
-        "mirror_status": "synchronised"
+        "mirror_status": "synchronised",
+        "plan_scope": "extraction_acceptance_open",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "df99cb6d3ed3533d6fd1097f83d56b868e105d25"
       },
       {
         "name": "SC-NC-ANALYSIS",
@@ -99,7 +120,10 @@
         "delivery": "Scaffold",
         "target": "Versioned release",
         "canonical_revision": "f4c9be567f870c840d0a634f5439117d4ab7503b",
-        "mirror_status": "synchronised"
+        "mirror_status": "synchronised",
+        "plan_scope": "extraction_acceptance_open",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "f4c9be567f870c840d0a634f5439117d4ab7503b"
       },
       {
         "name": "SC-NC-COMPILER",
@@ -109,7 +133,10 @@
         "delivery": "Scaffold",
         "target": "Versioned release",
         "canonical_revision": "ffbdfdb17f26c876972ddc698487296b50503791",
-        "mirror_status": "synchronised"
+        "mirror_status": "synchronised",
+        "plan_scope": "extraction_acceptance_open",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "ffbdfdb17f26c876972ddc698487296b50503791"
       },
       {
         "name": "SC-NC-HARDWARE",
@@ -119,7 +146,10 @@
         "delivery": "Scaffold",
         "target": "Release and physical evidence",
         "canonical_revision": "1216424619c3a7709a4a4becb392b8122b77a117",
-        "mirror_status": "synchronised"
+        "mirror_status": "synchronised",
+        "plan_scope": "extraction_acceptance_open",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "1216424619c3a7709a4a4becb392b8122b77a117"
       },
       {
         "name": "SC-NC-VERIFY",
@@ -129,7 +159,10 @@
         "delivery": "Scaffold",
         "target": "Versioned release",
         "canonical_revision": "30642725ff759fdbefbd67ae9cf670ee736fabae",
-        "mirror_status": "synchronised"
+        "mirror_status": "synchronised",
+        "plan_scope": "extraction_acceptance_open",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "30642725ff759fdbefbd67ae9cf670ee736fabae"
       },
       {
         "name": "SC-NC-STUDIO",
@@ -139,7 +172,10 @@
         "delivery": "Scaffold",
         "target": "Versioned release",
         "canonical_revision": "abafcf937696e362912de2af5a037a139bbfc710",
-        "mirror_status": "synchronised"
+        "mirror_status": "synchronised",
+        "plan_scope": "extraction_acceptance_open",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "abafcf937696e362912de2af5a037a139bbfc710"
       },
       {
         "name": "SC-NC-RESEARCH",
@@ -149,7 +185,10 @@
         "delivery": "Scaffold",
         "target": "Versioned release",
         "canonical_revision": "92fa236c43458faa4535cd9f65d5069346713395",
-        "mirror_status": "synchronised"
+        "mirror_status": "synchronised",
+        "plan_scope": "extraction_acceptance_open",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "92fa236c43458faa4535cd9f65d5069346713395"
       },
       {
         "name": "SC-NC-BENCH",
@@ -159,7 +198,10 @@
         "delivery": "Scaffold",
         "target": "Versioned release",
         "canonical_revision": "95cff4a623bfec12032ecd3fc6560a5daa413534",
-        "mirror_status": "synchronised"
+        "mirror_status": "synchronised",
+        "plan_scope": "extraction_acceptance_open",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "95cff4a623bfec12032ecd3fc6560a5daa413534"
       }
     ],
     "Measurement and evidence": [
@@ -171,7 +213,10 @@
         "delivery": "Runtime or validation",
         "target": "Versioned release",
         "canonical_revision": "8d76a8395514ac966607073b5c4e350ec5b013a5",
-        "mirror_status": "behind"
+        "mirror_status": "behind",
+        "plan_scope": "implementation_acceptance_open",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "734dae8c10025883ce16a29859982de1f78e6e03"
       },
       {
         "name": "MODEL-PROVENANCE-PACK",
@@ -181,7 +226,10 @@
         "delivery": "Scaffold",
         "target": "Versioned release",
         "canonical_revision": "3c31a3fe68239afdf2477060408935554c5b2eb0",
-        "mirror_status": "synchronised"
+        "mirror_status": "synchronised",
+        "plan_scope": "implementation_acceptance_open",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "3c31a3fe68239afdf2477060408935554c5b2eb0"
       },
       {
         "name": "EXPERIMENT-LEDGER",
@@ -191,7 +239,10 @@
         "delivery": "Scaffold",
         "target": "Versioned release",
         "canonical_revision": "e2cbed8ce9d8646af7b7b62cc671555fc6e3da95",
-        "mirror_status": "synchronised"
+        "mirror_status": "synchronised",
+        "plan_scope": "implementation_acceptance_open",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "e2cbed8ce9d8646af7b7b62cc671555fc6e3da95"
       },
       {
         "name": "SPIKE-LOG",
@@ -201,7 +252,10 @@
         "delivery": "Runtime or validation",
         "target": "Versioned release",
         "canonical_revision": "27d73fb1b562c62e9c669ef40a12daaa229fa15d",
-        "mirror_status": "behind"
+        "mirror_status": "behind",
+        "plan_scope": "implementation_acceptance_open",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "8cee3e4e95f564944c8b9bca0cc88cb932b310ae"
       },
       {
         "name": "SPIKE-FORMAT-BRIDGE",
@@ -211,7 +265,10 @@
         "delivery": "Package foundation",
         "target": "Versioned release",
         "canonical_revision": "dfb081af3bbe0c949b380cca295adbd6301f33ba",
-        "mirror_status": "synchronised"
+        "mirror_status": "synchronised",
+        "plan_scope": "implementation_acceptance_open",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "dfb081af3bbe0c949b380cca295adbd6301f33ba"
       },
       {
         "name": "SPIKE-CODEC-BENCH",
@@ -221,7 +278,10 @@
         "delivery": "Scaffold",
         "target": "Versioned release",
         "canonical_revision": "b52b95067b536c5b7a81d0cc5aac6524b011a0ee",
-        "mirror_status": "synchronised"
+        "mirror_status": "synchronised",
+        "plan_scope": "implementation_acceptance_open",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "b52b95067b536c5b7a81d0cc5aac6524b011a0ee"
       },
       {
         "name": "SPIKE-ENCODER-CHARACTERISER",
@@ -231,7 +291,10 @@
         "delivery": "Scaffold",
         "target": "Versioned release",
         "canonical_revision": "291f9b0436acad2dc95de544e23f829fc776e6ce",
-        "mirror_status": "synchronised"
+        "mirror_status": "synchronised",
+        "plan_scope": "implementation_acceptance_open",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "291f9b0436acad2dc95de544e23f829fc776e6ce"
       },
       {
         "name": "SPIKE-QUALITY-GATE",
@@ -241,7 +304,10 @@
         "delivery": "Hosted contracts",
         "target": "Versioned release",
         "canonical_revision": "4c1b5661ed40ed62bfa995db8f97b3f5a7fe98a0",
-        "mirror_status": "synchronised"
+        "mirror_status": "synchronised",
+        "plan_scope": "implementation_acceptance_open",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "4c1b5661ed40ed62bfa995db8f97b3f5a7fe98a0"
       },
       {
         "name": "SPIKE-GROUNDTRUTH",
@@ -251,7 +317,10 @@
         "delivery": "Hosted contracts",
         "target": "Versioned release",
         "canonical_revision": "a2bfbc01035f756056e01c05024b74ae73298ee2",
-        "mirror_status": "synchronised"
+        "mirror_status": "synchronised",
+        "plan_scope": "implementation_acceptance_open",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "a2bfbc01035f756056e01c05024b74ae73298ee2"
       },
       {
         "name": "SNN-DIVERGENCE-HARNESS",
@@ -261,7 +330,10 @@
         "delivery": "Hosted contracts",
         "target": "Versioned release",
         "canonical_revision": "bd409e1e0d13f8e3880eef87eb31049fd14565e1",
-        "mirror_status": "synchronised"
+        "mirror_status": "synchronised",
+        "plan_scope": "implementation_acceptance_open",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "bd409e1e0d13f8e3880eef87eb31049fd14565e1"
       },
       {
         "name": "SC-STREAM-PROVER",
@@ -271,7 +343,10 @@
         "delivery": "Scaffold",
         "target": "Versioned release",
         "canonical_revision": "35ccc4195fc12a985743a69362e6b6419db4edbb",
-        "mirror_status": "synchronised"
+        "mirror_status": "synchronised",
+        "plan_scope": "implementation_acceptance_open",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "35ccc4195fc12a985743a69362e6b6419db4edbb"
       },
       {
         "name": "RANDOMNESS-WITNESS",
@@ -281,7 +356,10 @@
         "delivery": "Scaffold",
         "target": "Release and physical evidence",
         "canonical_revision": "4bc2239918ee4503c9178a7810a92426eeff511c",
-        "mirror_status": "synchronised"
+        "mirror_status": "synchronised",
+        "plan_scope": "implementation_acceptance_open",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "4bc2239918ee4503c9178a7810a92426eeff511c"
       },
       {
         "name": "MUTATION-SNN",
@@ -291,7 +369,10 @@
         "delivery": "Scaffold",
         "target": "Versioned release",
         "canonical_revision": "4cd96ea45f9dd0a58b52664e6855f9fe8862b5bf",
-        "mirror_status": "synchronised"
+        "mirror_status": "synchronised",
+        "plan_scope": "implementation_acceptance_open",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "4cd96ea45f9dd0a58b52664e6855f9fe8862b5bf"
       },
       {
         "name": "NIR-CONFORMANCE",
@@ -301,7 +382,10 @@
         "delivery": "Scaffold",
         "target": "Versioned release",
         "canonical_revision": "6a14a08ec3a065c6833f3bfa3b0c83e47f12b1b0",
-        "mirror_status": "synchronised"
+        "mirror_status": "synchronised",
+        "plan_scope": "implementation_acceptance_open",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "6a14a08ec3a065c6833f3bfa3b0c83e47f12b1b0"
       },
       {
         "name": "NEURO-EVIDENCE-BENCH",
@@ -311,7 +395,10 @@
         "delivery": "Runtime or validation",
         "target": "Versioned release",
         "canonical_revision": "b42ad364ef3703018518d94d0fc345fb01fe03af",
-        "mirror_status": "synchronised"
+        "mirror_status": "synchronised",
+        "plan_scope": "implementation_acceptance_open",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "b42ad364ef3703018518d94d0fc345fb01fe03af"
       },
       {
         "name": "SPIKE-CALIBRATOR",
@@ -321,7 +408,10 @@
         "delivery": "Scaffold",
         "target": "Versioned release",
         "canonical_revision": "96c7f400fb9680638345354771c998f1754174f1",
-        "mirror_status": "synchronised"
+        "mirror_status": "synchronised",
+        "plan_scope": "implementation_acceptance_open",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "96c7f400fb9680638345354771c998f1754174f1"
       },
       {
         "name": "LOOP-TIMING-WITNESS",
@@ -336,7 +426,10 @@
           "doi": "https://doi.org/10.5281/zenodo.24405489"
         },
         "canonical_revision": "275bf80e63a5e792ed0b10e23434f6faade0b37c",
-        "mirror_status": "synchronised"
+        "mirror_status": "synchronised",
+        "plan_scope": "implementation_acceptance_open",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "275bf80e63a5e792ed0b10e23434f6faade0b37c"
       },
       {
         "name": "BITSTREAM-EVIDENCE-CI",
@@ -346,7 +439,10 @@
         "delivery": "Scaffold",
         "target": "Versioned release",
         "canonical_revision": "be31de607c985f3b8026377e2de6a8d7d21c4655",
-        "mirror_status": "synchronised"
+        "mirror_status": "synchronised",
+        "plan_scope": "implementation_acceptance_open",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "be31de607c985f3b8026377e2de6a8d7d21c4655"
       },
       {
         "name": "PLASTICITY-WITNESS",
@@ -356,7 +452,10 @@
         "delivery": "Scaffold",
         "target": "Release and physical evidence",
         "canonical_revision": "7ff33f6afb1b557119cf8fee24962e71a5235107",
-        "mirror_status": "synchronised"
+        "mirror_status": "synchronised",
+        "plan_scope": "implementation_acceptance_open",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "7ff33f6afb1b557119cf8fee24962e71a5235107"
       },
       {
         "name": "AER-LINK-WITNESS",
@@ -366,7 +465,10 @@
         "delivery": "Scaffold",
         "target": "Release and physical evidence",
         "canonical_revision": "21f21fc14dee4fe5e421a37c3164a39278bcca0c",
-        "mirror_status": "synchronised"
+        "mirror_status": "synchronised",
+        "plan_scope": "implementation_acceptance_open",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "21f21fc14dee4fe5e421a37c3164a39278bcca0c"
       },
       {
         "name": "RELIABILITY-WITNESS",
@@ -376,7 +478,10 @@
         "delivery": "Scaffold",
         "target": "Release and physical evidence",
         "canonical_revision": "a73587fa2d4d7965cbf5868b8835e458ee4ec581",
-        "mirror_status": "synchronised"
+        "mirror_status": "synchronised",
+        "plan_scope": "implementation_acceptance_open",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "a73587fa2d4d7965cbf5868b8835e458ee4ec581"
       },
       {
         "name": "SIM-REAL-WITNESS",
@@ -386,7 +491,10 @@
         "delivery": "Scaffold",
         "target": "Release and physical evidence",
         "canonical_revision": "706fb6a85b6606cbeec43158a7ad3e2006b697b4",
-        "mirror_status": "synchronised"
+        "mirror_status": "synchronised",
+        "plan_scope": "implementation_acceptance_open",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "706fb6a85b6606cbeec43158a7ad3e2006b697b4"
       },
       {
         "name": "DEPLOY-PACK",
@@ -396,7 +504,10 @@
         "delivery": "Scaffold",
         "target": "Release and physical evidence",
         "canonical_revision": "dc2e903f5049618b01bc5a5f7f83d4ac32a05afb",
-        "mirror_status": "synchronised"
+        "mirror_status": "synchronised",
+        "plan_scope": "implementation_acceptance_open",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "dc2e903f5049618b01bc5a5f7f83d4ac32a05afb"
       },
       {
         "name": "FIELD-OPS-WITNESS",
@@ -406,7 +517,10 @@
         "delivery": "Scaffold",
         "target": "Release and physical evidence",
         "canonical_revision": "928942a452008306eb328806e2bf0a2006c41b73",
-        "mirror_status": "synchronised"
+        "mirror_status": "synchronised",
+        "plan_scope": "implementation_acceptance_open",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "928942a452008306eb328806e2bf0a2006c41b73"
       },
       {
         "name": "FLIGHT-RECORDER",
@@ -416,7 +530,10 @@
         "delivery": "Scaffold",
         "target": "Release and physical evidence",
         "canonical_revision": "8e91020df594a08ff9e46a5fc9e80730caf252da",
-        "mirror_status": "synchronised"
+        "mirror_status": "synchronised",
+        "plan_scope": "implementation_acceptance_open",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "8e91020df594a08ff9e46a5fc9e80730caf252da"
       },
       {
         "name": "NEURO-SAFETY-CASE",
@@ -426,7 +543,10 @@
         "delivery": "Scaffold",
         "target": "Versioned release",
         "canonical_revision": "168b77a16f69cb92c71140a2d2ef41d7c5d11ab8",
-        "mirror_status": "synchronised"
+        "mirror_status": "synchronised",
+        "plan_scope": "implementation_acceptance_open",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "168b77a16f69cb92c71140a2d2ef41d7c5d11ab8"
       }
     ],
     "Circuit platform": [
@@ -438,7 +558,26 @@
         "delivery": "Hosted contracts",
         "target": "Versioned release",
         "canonical_revision": "548d5d5c9d7d13bd92c52d028dbfd4529bc5c892",
-        "mirror_status": "synchronised"
+        "mirror_status": "synchronised",
+        "plan_scope": "original_circuit_scope_approved",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "548d5d5c9d7d13bd92c52d028dbfd4529bc5c892",
+        "schema_inventory": {
+          "source": "repository-domain.json",
+          "planned": [],
+          "qualified": [
+            "circuit_core.envelope.v1",
+            "circuit_core.entity_reference.v1",
+            "circuit_core.operation_request.v1",
+            "circuit_core.admission_record.v1",
+            "circuit_core.data_handling_profile.v1",
+            "circuit_core.design_view.v1",
+            "circuit_core.operation_profile.v1",
+            "circuit_core.approval_record.v1",
+            "circuit_core.design_loop_autonomy_envelope.v1",
+            "circuit_core.system_architecture_and_budget_spec.v1"
+          ]
+        }
       },
       {
         "name": "CIRCUIT-TECHNOLOGY",
@@ -448,7 +587,20 @@
         "delivery": "Hosted contracts",
         "target": "Versioned release",
         "canonical_revision": "c071aaa40477b0d5c4ec9ecdb0e44615e4539ba7",
-        "mirror_status": "synchronised"
+        "mirror_status": "synchronised",
+        "plan_scope": "circuit_foundation_extensions_open",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "c071aaa40477b0d5c4ec9ecdb0e44615e4539ba7",
+        "schema_inventory": {
+          "source": "repository-domain.json",
+          "planned": [],
+          "qualified": [
+            "circuit_technology.technology_profile.v1",
+            "circuit_technology.facility_readiness_record.v1",
+            "circuit_technology.leaf_cell_binding_map.v1",
+            "circuit_technology.prototyping_board_profile.v1"
+          ]
+        }
       },
       {
         "name": "CIRCUIT-FLOW",
@@ -458,7 +610,19 @@
         "delivery": "Hosted contracts",
         "target": "Versioned release",
         "canonical_revision": "ee50e072e21a1357d32f20824ed8f488cc72e394",
-        "mirror_status": "synchronised"
+        "mirror_status": "synchronised",
+        "plan_scope": "original_circuit_scope_approved",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "ee50e072e21a1357d32f20824ed8f488cc72e394",
+        "schema_inventory": {
+          "source": "repository-domain.json",
+          "planned": [],
+          "qualified": [
+            "circuit_flow.run_plan.v1",
+            "circuit_flow.run_observation.v1",
+            "circuit_flow.design_step_learning_record.v1"
+          ]
+        }
       },
       {
         "name": "CIRCUIT-DIGITAL",
@@ -468,7 +632,21 @@
         "delivery": "Scaffold",
         "target": "Versioned release",
         "canonical_revision": "7c56421a8e221953264d7be68197054ade42aa90",
-        "mirror_status": "synchronised"
+        "mirror_status": "synchronised",
+        "plan_scope": "original_circuit_scope_approved",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "7c56421a8e221953264d7be68197054ade42aa90",
+        "schema_inventory": {
+          "source": "repository-domain.json",
+          "planned": [
+            "circuit_digital.digital_operation.v1",
+            "circuit_digital.digital_result.v1",
+            "circuit_digital.scan_and_jtag_dft_manifest.v1",
+            "circuit_digital.io_vector_trace.v1",
+            "circuit_digital.firmware_and_boot_rom_binding.v1"
+          ],
+          "qualified": []
+        }
       },
       {
         "name": "CIRCUIT-ANALOG",
@@ -478,7 +656,18 @@
         "delivery": "Scaffold",
         "target": "Versioned release",
         "canonical_revision": "219cba439acda5aa9e854c6eb8d16b36ee0d2729",
-        "mirror_status": "synchronised"
+        "mirror_status": "synchronised",
+        "plan_scope": "original_circuit_scope_approved",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "219cba439acda5aa9e854c6eb8d16b36ee0d2729",
+        "schema_inventory": {
+          "source": "repository-domain.json",
+          "planned": [
+            "circuit_analog.analogue_study.v1",
+            "circuit_analog.analogue_result.v1"
+          ],
+          "qualified": []
+        }
       },
       {
         "name": "CIRCUIT-MIXED-SIGNAL",
@@ -488,7 +677,18 @@
         "delivery": "Scaffold",
         "target": "Versioned release",
         "canonical_revision": "0ee6adb6af0e43299d8867d0558b25d5d91ec4f7",
-        "mirror_status": "synchronised"
+        "mirror_status": "synchronised",
+        "plan_scope": "original_circuit_scope_approved",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "0ee6adb6af0e43299d8867d0558b25d5d91ec4f7",
+        "schema_inventory": {
+          "source": "repository-domain.json",
+          "planned": [
+            "circuit_mixed_signal.coupled_operation.v1",
+            "circuit_mixed_signal.coupled_result.v1"
+          ],
+          "qualified": []
+        }
       },
       {
         "name": "CIRCUIT-PHYSICAL",
@@ -498,7 +698,19 @@
         "delivery": "Scaffold",
         "target": "Versioned release",
         "canonical_revision": "07fc50c86ea31602070598a89ef19988961b35d8",
-        "mirror_status": "synchronised"
+        "mirror_status": "synchronised",
+        "plan_scope": "circuit_foundation_extensions_open",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "07fc50c86ea31602070598a89ef19988961b35d8",
+        "schema_inventory": {
+          "source": "repository-domain.json",
+          "planned": [
+            "circuit_physical.physical_operation.v1",
+            "circuit_physical.physical_result.v1",
+            "circuit_physical.shuttle_top_harness_spec.v1"
+          ],
+          "qualified": []
+        }
       },
       {
         "name": "CIRCUIT-PROTOTYPING",
@@ -508,7 +720,23 @@
         "delivery": "Scaffold",
         "target": "Release and physical evidence",
         "canonical_revision": "7b0ea2c5212daa84409e44b7a0ad82924b4dad50",
-        "mirror_status": "synchronised"
+        "mirror_status": "synchronised",
+        "plan_scope": "original_circuit_scope_approved",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "7b0ea2c5212daa84409e44b7a0ad82924b4dad50",
+        "schema_inventory": {
+          "source": "repository-domain.json",
+          "planned": [
+            "circuit_prototyping.design_intake_record.v1",
+            "circuit_prototyping.conversion_manifest.v1",
+            "circuit_prototyping.partition_manifest.v1",
+            "circuit_prototyping.interconnect_plan.v1",
+            "circuit_prototyping.prototype_run_record.v1",
+            "circuit_prototyping.debug_capture_record.v1",
+            "circuit_prototyping.host_coemulation_binding.v1"
+          ],
+          "qualified": []
+        }
       },
       {
         "name": "CIRCUIT-ASSEMBLY",
@@ -518,7 +746,19 @@
         "delivery": "Scaffold",
         "target": "Release and physical evidence",
         "canonical_revision": "58df0148c2ce1719d6a869f1b54587510e75ec41",
-        "mirror_status": "synchronised"
+        "mirror_status": "synchronised",
+        "plan_scope": "circuit_foundation_extensions_open",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "58df0148c2ce1719d6a869f1b54587510e75ec41",
+        "schema_inventory": {
+          "source": "repository-domain.json",
+          "planned": [
+            "circuit_assembly.assembly_view.v1",
+            "circuit_assembly.assembly_package.v1",
+            "circuit_assembly.chiplet_and_3d_stack_spec.v1"
+          ],
+          "qualified": []
+        }
       },
       {
         "name": "CIRCUIT-ACCEPTANCE",
@@ -528,7 +768,19 @@
         "delivery": "Scaffold",
         "target": "Versioned release",
         "canonical_revision": "c81eb4ca4b0f91c83a890d0923ece11460819166",
-        "mirror_status": "synchronised"
+        "mirror_status": "synchronised",
+        "plan_scope": "circuit_foundation_extensions_open",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "c81eb4ca4b0f91c83a890d0923ece11460819166",
+        "schema_inventory": {
+          "source": "repository-domain.json",
+          "planned": [
+            "circuit_acceptance.qualification_record.v1",
+            "circuit_acceptance.acceptance_plan.v1",
+            "circuit_acceptance.acceptance_report.v1"
+          ],
+          "qualified": []
+        }
       },
       {
         "name": "CIRCUIT-LAB",
@@ -538,7 +790,21 @@
         "delivery": "Scaffold",
         "target": "Release and physical evidence",
         "canonical_revision": "40bf51894f80757e80cefdaf774d604da6425002",
-        "mirror_status": "synchronised"
+        "mirror_status": "synchronised",
+        "plan_scope": "circuit_foundation_extensions_open",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "40bf51894f80757e80cefdaf774d604da6425002",
+        "schema_inventory": {
+          "source": "repository-domain.json",
+          "planned": [
+            "circuit_lab.measurement_association.v1",
+            "circuit_lab.timebase_association.v1",
+            "circuit_lab.measurement_request.v1",
+            "circuit_lab.measurement_capture.v1",
+            "circuit_lab.calibration_certificate.v1"
+          ],
+          "qualified": []
+        }
       },
       {
         "name": "CIRCUIT-WORKBENCH",
@@ -548,7 +814,18 @@
         "delivery": "Scaffold",
         "target": "Versioned release",
         "canonical_revision": "1d58798c558311547166fa455ee7414028915135",
-        "mirror_status": "synchronised"
+        "mirror_status": "synchronised",
+        "plan_scope": "original_circuit_scope_approved",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "1d58798c558311547166fa455ee7414028915135",
+        "schema_inventory": {
+          "source": "repository-domain.json",
+          "planned": [
+            "circuit_workbench.workspace_session.v1",
+            "circuit_workbench.review_view.v1"
+          ],
+          "qualified": []
+        }
       },
       {
         "name": "CIRCUIT-MANUFACTURING",
@@ -558,7 +835,29 @@
         "delivery": "Scaffold",
         "target": "Release and physical evidence",
         "canonical_revision": "f2403d94e0cee40ddb1f2b0ed8ca318fb27f0a6f",
-        "mirror_status": "synchronised"
+        "mirror_status": "synchronised",
+        "plan_scope": "circuit_foundation_extensions_open",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "f2403d94e0cee40ddb1f2b0ed8ca318fb27f0a6f",
+        "schema_inventory": {
+          "source": "repository-domain.json",
+          "planned": [
+            "circuit_manufacturing.manufacturing_package.v1",
+            "circuit_manufacturing.process_route.v1",
+            "circuit_manufacturing.recipe_release.v1",
+            "circuit_manufacturing.material_state.v1",
+            "circuit_manufacturing.genealogy_event.v1",
+            "circuit_manufacturing.work_order.v1",
+            "circuit_manufacturing.material_disposition.v1",
+            "circuit_manufacturing.change_proposal.v1",
+            "circuit_manufacturing.supplier_handoff.v1",
+            "circuit_manufacturing.wafer_sort_and_test_feed_record.v1",
+            "circuit_manufacturing.unit_serial_genealogy.v1",
+            "circuit_manufacturing.hardware_bom_and_provenance_record.v1",
+            "circuit_manufacturing.corrective_action_and_rma_record.v1"
+          ],
+          "qualified": []
+        }
       },
       {
         "name": "CIRCUIT-AUTOMATION",
@@ -568,7 +867,25 @@
         "delivery": "Scaffold",
         "target": "Release and physical evidence",
         "canonical_revision": "0a12d011f0e8373e2755100c12a322ca101648bb",
-        "mirror_status": "synchronised"
+        "mirror_status": "synchronised",
+        "plan_scope": "circuit_foundation_extensions_open",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "0a12d011f0e8373e2755100c12a322ca101648bb",
+        "schema_inventory": {
+          "source": "repository-domain.json",
+          "planned": [
+            "circuit_automation.equipment_profile.v1",
+            "circuit_automation.cell_profile.v1",
+            "circuit_automation.robot_task.v1",
+            "circuit_automation.command_event.v1",
+            "circuit_automation.state_observation.v1",
+            "circuit_automation.reconciliation_record.v1",
+            "circuit_automation.autonomy_envelope.v1",
+            "circuit_automation.recovery_plan.v1",
+            "circuit_automation.resource_reservation.v1"
+          ],
+          "qualified": []
+        }
       },
       {
         "name": "CIRCUIT-LEARNING",
@@ -578,7 +895,19 @@
         "delivery": "Scaffold",
         "target": "Versioned release",
         "canonical_revision": "1fb94f6947730e8efa9f308f74c963321356cec2",
-        "mirror_status": "synchronised"
+        "mirror_status": "synchronised",
+        "plan_scope": "original_circuit_scope_approved",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "1fb94f6947730e8efa9f308f74c963321356cec2",
+        "schema_inventory": {
+          "source": "repository-domain.json",
+          "planned": [
+            "circuit_learning.process_model_inventory.v1",
+            "circuit_learning.circuit_grader_bundle_spec.v1",
+            "circuit_learning.learning_study_template.v1"
+          ],
+          "qualified": []
+        }
       },
       {
         "name": "CIRCUIT-FIELDS",
@@ -588,7 +917,18 @@
         "delivery": "Scaffold",
         "target": "Release and physical evidence",
         "canonical_revision": "244022db90155a65d48a706915d9b768093ee7c3",
-        "mirror_status": "synchronised"
+        "mirror_status": "synchronised",
+        "plan_scope": "circuit_foundation_extensions_open",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "244022db90155a65d48a706915d9b768093ee7c3",
+        "schema_inventory": {
+          "source": "repository-domain.json",
+          "planned": [
+            "circuit_fields.field_study.v1",
+            "circuit_fields.field_result.v1"
+          ],
+          "qualified": []
+        }
       },
       {
         "name": "CIRCUIT-PHOTONICS",
@@ -598,7 +938,18 @@
         "delivery": "Scaffold",
         "target": "Release and physical evidence",
         "canonical_revision": "203fb321145508a35dd7db2f0b5752f40505f612",
-        "mirror_status": "synchronised"
+        "mirror_status": "synchronised",
+        "plan_scope": "original_circuit_scope_approved",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "203fb321145508a35dd7db2f0b5752f40505f612",
+        "schema_inventory": {
+          "source": "repository-domain.json",
+          "planned": [
+            "circuit_photonics.photonic_view.v1",
+            "circuit_photonics.photonic_result.v1"
+          ],
+          "qualified": []
+        }
       },
       {
         "name": "CIRCUIT-DEVICES",
@@ -608,7 +959,18 @@
         "delivery": "Scaffold",
         "target": "Release and physical evidence",
         "canonical_revision": "73ca47eb157b005d0efebc0036f025b8bf98bf42",
-        "mirror_status": "synchronised"
+        "mirror_status": "synchronised",
+        "plan_scope": "original_circuit_scope_approved",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": "73ca47eb157b005d0efebc0036f025b8bf98bf42",
+        "schema_inventory": {
+          "source": "repository-domain.json",
+          "planned": [
+            "circuit_devices.device_study.v1",
+            "circuit_devices.compact_model_candidate.v1"
+          ],
+          "qualified": []
+        }
       },
       {
         "name": "CIRCUIT-COMPONENTS",
@@ -617,8 +979,22 @@
         "source": null,
         "delivery": "Scaffold",
         "target": "Versioned release",
-        "canonical_revision": "ba11c26ac54e633dbc04fe491371e13ce9f41407",
-        "mirror_status": "queued"
+        "canonical_revision": "d92bdcf91b450931171cfe3fccc53b0883d0d4b7",
+        "mirror_status": "queued",
+        "plan_scope": "electronics_foundation_interfaces_draft",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": null,
+        "schema_inventory": {
+          "source": "repository-domain.json",
+          "planned": [
+            "circuit_components.part_record.v1",
+            "circuit_components.symbol_ir.v1",
+            "circuit_components.footprint_ipc7351.v1",
+            "circuit_components.derating_profile.v1",
+            "circuit_components.behavioural_model_binding.v1"
+          ],
+          "qualified": []
+        }
       },
       {
         "name": "CIRCUIT-SCHEMATICS",
@@ -628,7 +1004,23 @@
         "delivery": "Scaffold",
         "target": "Versioned release",
         "canonical_revision": "ac759e3db9345345d23e9875fbcbb749081a7f0e",
-        "mirror_status": "queued"
+        "mirror_status": "queued",
+        "plan_scope": "electronics_foundation_interfaces_draft",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": null,
+        "schema_inventory": {
+          "source": "repository-domain.json",
+          "planned": [
+            "circuit_schematics.sheet_graph.v1",
+            "circuit_schematics.compiled_netlist.v1",
+            "circuit_schematics.power_tree_budget.v1",
+            "circuit_schematics.diagnostic_and_isolation_binding.v1",
+            "circuit_schematics.erc_report.v1",
+            "circuit_schematics.eda_interchange_bundle.v1",
+            "circuit_schematics.simulation_projection.v1"
+          ],
+          "qualified": []
+        }
       },
       {
         "name": "CIRCUIT-PCB",
@@ -637,8 +1029,26 @@
         "source": null,
         "delivery": "Scaffold",
         "target": "Release and physical evidence",
-        "canonical_revision": "20339d976095ec95b0f04cb1599b3363714a60b3",
-        "mirror_status": "queued"
+        "canonical_revision": "9609f7fbb2902436f43de790d0476ae98b63d39b",
+        "mirror_status": "queued",
+        "plan_scope": "electronics_foundation_interfaces_draft",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": null,
+        "schema_inventory": {
+          "source": "repository-domain.json",
+          "planned": [
+            "circuit_pcb.stackup_spec.v1",
+            "circuit_pcb.layout_ir.v1",
+            "circuit_pcb.drc_report.v1",
+            "circuit_pcb.panel_and_testpoint_plan.v1",
+            "circuit_pcb.eda_layout_interchange.v1",
+            "circuit_pcb.pdn_impedance_report.v1",
+            "circuit_pcb.dc_ir_thermal_report.v1",
+            "circuit_pcb.channel_sparam_witness.v1",
+            "circuit_pcb.emc_precompliance_report.v1"
+          ],
+          "qualified": []
+        }
       },
       {
         "name": "CIRCUIT-POWER-AND-INTERLOCKS",
@@ -647,9 +1057,43 @@
         "source": null,
         "delivery": "Scaffold",
         "target": "Release and physical evidence",
-        "canonical_revision": "6845237c848c8da0ee8c564c4e40fc5d4c96514f",
-        "mirror_status": "queued"
+        "canonical_revision": "8b51c28ff3d33468f19be61d43b9e509cb457db5",
+        "mirror_status": "queued",
+        "plan_scope": "electronics_foundation_interfaces_draft",
+        "plan_scope_source": "#/planning_snapshot",
+        "mirror_revision": null,
+        "schema_inventory": {
+          "source": "repository-domain.json",
+          "planned": [
+            "circuit_power_and_interlocks.hardwired_veto_spec.v1",
+            "circuit_power_and_interlocks.fmeda_single_fault_proof.v1",
+            "circuit_power_and_interlocks.hv_pulsed_power_driver_spec.v1",
+            "circuit_power_and_interlocks.cryo_rf_chain_spec.v1",
+            "circuit_power_and_interlocks.bio_afe_isolation_spec.v1",
+            "circuit_power_and_interlocks.interlock_state.v1"
+          ],
+          "qualified": []
+        }
       }
     ]
+  },
+  "planning_snapshot": {
+    "date": "2026-12-04",
+    "title": "SC Neuromorphic Computing Systems repository planning inventory",
+    "source_sha256": "16dc2640e059c49511e9d8a07cee9b55a0af9c408231e1a78ad9f92c08376f43",
+    "scopes": {
+      "original_circuit_scope_approved": "Original circuit plan approved for its reviewed scope",
+      "circuit_foundation_extensions_open": "Circuit foundation approved, extensions open",
+      "implementation_acceptance_open": "Implementation plan documented, full-scope acceptance open",
+      "extraction_acceptance_open": "Extraction plan documented, independent scope acceptance open",
+      "electronics_foundation_interfaces_draft": "Electronics foundation approved, record interfaces in draft"
+    },
+    "scope_updates": {
+      "electronics_foundation_interfaces_draft": {
+        "date": "2026-12-04",
+        "title": "CIRCUIT architecture review of the electronics foundation scope",
+        "source_sha256": "534dad8209603ce42eeb8ea3d57fc82b9d0dd7d289b8ec9eb74fdd1ef6274eef"
+      }
+    }
   }
 }

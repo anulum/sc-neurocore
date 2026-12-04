@@ -55,10 +55,10 @@
 <text x="208.2" y="153" text-anchor="middle" class="pill-text t-built">2 · Released</text>
 <rect x="280.4" y="133" width="231.2" height="30" rx="15" class="spec" />
 <text x="396" y="153" text-anchor="middle" class="pill-text t-spec">3 · Runtime in development</text>
-<rect x="525.6" y="133" width="124.6" height="30" rx="15" class="spec" />
-<text x="587.9" y="153" text-anchor="middle" class="pill-text t-spec">7 · Wire schemas</text>
-<rect x="664.2" y="133" width="124.6" height="30" rx="15" class="planned" />
-<text x="726.5" y="153" text-anchor="middle" class="pill-text t-planned">50 · Scaffold</text>
+<rect id="wire-schema-pill" x="525.6" y="133" width="146.6" height="30" rx="15" class="spec" />
+<text id="wire-schema-pill-label" x="598.9" y="153" text-anchor="middle" class="pill-text t-spec">7 · Wire schemas</text>
+<rect x="686.2" y="133" width="124.6" height="30" rx="15" class="planned" />
+<text x="748.5" y="153" text-anchor="middle" class="pill-text t-planned">50 · Scaffold</text>
 <rect x="150" y="186" width="124.6" height="30" rx="15" class="built" />
 <text x="212.3" y="206" text-anchor="middle" class="pill-text t-built">41 · Released</text>
 <rect x="288.6" y="186" width="223" height="30" rx="15" class="built" />

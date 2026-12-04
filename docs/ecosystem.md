@@ -282,14 +282,14 @@ The trajectory shows **repository delivery**. **Scaffold** means the current
 repository contains its foundation, documentation and validation tooling.
 It can already have a detailed implementation sequence and draft schemas.
 All 50 scaffold repositories have an architecture document in canonical main.
-The 4 December source check found no project-specific wire schema in their
-canonical schema directories. The **Wire schemas** tier groups hosted
+The 4 December source check found only each repository's domain declaration
+in those schema directories. The **Wire schemas** tier groups hosted
 contracts with the typed conversion package that also carries a schema.
 An accepted plan, a hosted schema, an installed runtime
 and an end-to-end qualification each supply different evidence.
 
 The 4 December 2026 planning inventory records milestones and a construction
-order for all 62 repositories. Each repository still has open work. Approval
+order for all 62 repositories. Each repository still has open work. The [machine-readable planning snapshot](assets/sc_neurocore_programme_catalogue.json) records the scope for each repository. Approval
 applies to a specific scope, and build readiness depends on the relevant
 prerequisites, accepted interfaces and verification for the work being started.
 
@@ -299,7 +299,7 @@ prerequisites, accepted interfaces and verification for the work being started.
 | Circuit foundation approved, extensions open | 8 |
 | Implementation plan documented, full-scope acceptance open | 27 |
 | Extraction plan documented, independent scope acceptance open | 13 |
-| Electronics roadmap with interfaces in draft | 4 |
+| Electronics foundation approved, record interfaces in draft | 4 |
 
 For example, [CIRCUIT-DIGITAL](#circuit-digital) has an approved original plan
 and currently delivers a scaffold. [SC-NC-STUDIO](#sc-nc-studio) documents an
@@ -335,9 +335,7 @@ Use the repository's own licence for source and hardware design files.
 The four electronics foundations use AGPL-3.0-or-later for software and
 CERN-OHL-S-2.0 for hardware design files under their respective notices.
 
-At the mirror check on 2026-12-04 20:04 UTC, 55 mirrors matched the reviewed canonical
-revisions, 3 mirrored earlier revisions and 4 first publications
-were queued. The reviewed canonical snapshots include all 62 repositories.
+At the mirror check on 2026-12-04 21:18:16 UTC, 56 matched canonical main, 2 mirrored earlier revisions, 4 were queued for first publication. The catalogue pins all 62 reviewed canonical revisions.
 
 | Verified release | Source | Package | Citation | Best Practices project |
 | --- | --- | --- | --- | --- |
@@ -631,30 +629,32 @@ research status.
 
 ### Platform repositories
 
-| Destination | Responsibility | Status |
-| --- | --- | --- |
-| <a id="circuit-core"></a>[**CIRCUIT-CORE**](https://github.com/anulum/circuit-core) | Neutral design hierarchy, ports, units, parameters, view correspondence and operation contracts.<br>**Interfaces:** Native design views, hierarchy, units and capability descriptions → typed identities, correspondence and operation contracts. | **Architecture documented** · scaffold · 10 `.v1` wire schemas (envelope, entity reference, design view, operation profile/request, admission, approval, data handling, autonomy envelope, architecture/budget spec) & offline validators committed; runtime planned |
-| <a id="circuit-technology"></a>[**CIRCUIT-TECHNOLOGY**](https://github.com/anulum/circuit-technology) | Identified PDK, device, library, verification-deck and assembly profiles with tool compatibility and applicability.<br>**Interfaces:** Identified PDKs, models, libraries, decks and access conditions → applicable technology/tool profiles. | **Architecture documented** · scaffold · four hosted wire schemas for technology profiles, facility readiness, leaf-cell binding and a prototyping-board profile. |
-| <a id="circuit-flow"></a>[**CIRCUIT-FLOW**](https://github.com/anulum/circuit-flow) | Reproducible circuit workflows, admitted tool dispatch, artefact propagation and recovery.<br>**Interfaces:** Operation graph, admitted providers and input/profile identities → traceable execution, outputs and recovery state. | **Architecture documented** · scaffold · 3 `.v1` wire schemas (`run_plan`, `run_observation`, `design_step_learning_record`) bound to manifest spine & offline validators committed; DAG dispatcher runtime planned |
-| <a id="circuit-digital"></a>[**CIRCUIT-DIGITAL**](https://github.com/anulum/circuit-digital) | Digital simulation, formal/synthesis and implementation adapters, timing and testability intent.<br>**Interfaces:** HDL, elaboration/stimulus parameters and clock/reset constraints → digital simulation, formal or synthesis artefacts. | **Architecture documented** · scaffold · implementation planned |
-| <a id="circuit-analog"></a>[**CIRCUIT-ANALOG**](https://github.com/anulum/circuit-analog) | Circuit/schematic and device-model integration, analogue simulation, sizing and layout constraints.<br>**Interfaces:** Schematic/netlist, compact models and operating/study conditions → raw circuit results, convergence and specification comparisons. | **Architecture documented** · scaffold · implementation planned |
-| <a id="circuit-mixed-signal"></a>[**CIRCUIT-MIXED-SIGNAL**](https://github.com/anulum/circuit-mixed-signal) | Boundary models and co-simulation integration for continuous and discrete participants.<br>**Interfaces:** Continuous/discrete participant views and explicit coupling laws → coordinated results and cross-domain discrepancy evidence. | **Architecture documented** · scaffold · implementation planned |
-| <a id="circuit-physical"></a>[**CIRCUIT-PHYSICAL**](https://github.com/anulum/circuit-physical) | Layout implementation and interchange, extraction and technology-specific physical-check integration.<br>**Interfaces:** Design/layout correspondence, technology decks and constraints → layout, extraction and physical-check results. | **Architecture documented** · scaffold · implementation planned |
-| <a id="circuit-prototyping"></a>[**CIRCUIT-PROTOTYPING**](https://github.com/anulum/circuit-prototyping) | FPGA emulation and prototype runs of one pinned chip design: design intake, ASIC-to-FPGA conversion with every substitution recorded, partition, inter-FPGA links, runs, debug captures and the host side of a hybrid run.<br>**Interfaces:** Pinned RTL and synthesis results, board and toolchain profiles and run plans → prototype run records that name each phase as virtual, built or physical. | **Architecture documented** · scaffold · implementation planned |
-| <a id="circuit-assembly"></a>[**CIRCUIT-ASSEMBLY**](https://github.com/anulum/circuit-assembly) | Die, package, interposer, board and test-fixture integration.<br>**Interfaces:** Die/package/board views, pin/net correspondence and constraints → assembly, manufacturing and test-fixture deliverables. | **Architecture documented** · scaffold · implementation planned |
-| <a id="circuit-acceptance"></a>[**CIRCUIT-ACCEPTANCE**](https://github.com/anulum/circuit-acceptance) | Requirement-specific checks, comparison laws, coverage and scoped acceptance.<br>**Interfaces:** Requirements, declared laws and actual domain results → scoped coverage and acceptance reports. | **Architecture documented** · scaffold · implementation planned |
-| <a id="circuit-lab"></a>[**CIRCUIT-LAB**](https://github.com/anulum/circuit-lab) | Hardware bring-up, instrument integration and traceable characterisation.<br>**Interfaces:** DUT, fixture, method, instrument/calibration and authority → original measurement captures with conditions and uncertainty. | **Architecture documented** · scaffold · implementation planned |
-| <a id="circuit-workbench"></a>[**CIRCUIT-WORKBENCH**](https://github.com/anulum/circuit-workbench) | General design and review workspace using the same headless operations as the library and command-line clients.<br>**Interfaces:** Projects, design views and authorised user actions → headless operation requests and accessible engineering review. | **Architecture documented** · scaffold · implementation planned |
-| <a id="circuit-manufacturing"></a>[**CIRCUIT-MANUFACTURING**](https://github.com/anulum/circuit-manufacturing) | Versioned routes and recipes, material genealogy, work-order and inspection integration, and controlled supplier handoff.<br>**Interfaces:** Accepted packages, approved routes/recipes and material identities → work-order, genealogy, inspection and supplier-handoff records. | **Architecture documented** · scaffold · implementation planned |
-| <a id="circuit-automation"></a>[**CIRCUIT-AUTOMATION**](https://github.com/anulum/circuit-automation) | Admitted equipment capabilities and local execution-provider adapters for instruments, cells and robot tasks.<br>**Interfaces:** Equipment capabilities, local authority and bounded admitted requests → native execution observations and reconciled outcomes. | **Architecture documented** · scaffold · implementation planned |
-| <a id="circuit-learning"></a>[**CIRCUIT-LEARNING**](https://github.com/anulum/circuit-learning) | The learning application of the circuit design process, built on [DIRECTOR-AI](https://github.com/anulum/director-ai): the process-model inventory, grader bundles, study templates and the circuit-graph exchange contract. It trains nothing itself and is never a sign-off verifier.<br>**Interfaces:** Operation profiles, prototype records and sealed grader bundles → study, promotion and rollback records for models that only propose; every operation keeps a no-model path. | **Architecture documented** · scaffold · implementation planned |
-| <a id="circuit-fields"></a>[**CIRCUIT-FIELDS**](https://github.com/anulum/circuit-fields) | Electromagnetic and coupled-field operations, with specialised geometry, meshes and boundary conditions.<br>**Interfaces:** Geometry, materials, mesh, boundaries and excitation → field/port results and declared reduced-model validity. | **Architecture documented** · scaffold · implementation planned |
-| <a id="circuit-photonics"></a>[**CIRCUIT-PHOTONICS**](https://github.com/anulum/circuit-photonics) | Optical design semantics, including wavelength, mode, polarisation, loss and electrical coupling.<br>**Interfaces:** Optical views, technology and wavelength/mode conventions → optical results and electrical/layout correspondence. | **Architecture documented** · scaffold · implementation planned |
-| <a id="circuit-devices"></a>[**CIRCUIT-DEVICES**](https://github.com/anulum/circuit-devices) | Device/TCAD and compact-model work, with process-specific validation.<br>**Interfaces:** Device geometry, material laws, solver controls and reference data → device studies and validated compact-model candidates. | **Architecture documented** · scaffold · implementation planned |
-| <a id="circuit-components"></a>**CIRCUIT-COMPONENTS** | Qualified part identity, approved sources, schematic symbols, footprints, 3D bodies, derating and validity of behavioural models. | **Architecture documented** · scaffold · integration and runtime planned |
-| <a id="circuit-schematics"></a>**CIRCUIT-SCHEMATICS** | Hierarchical sheets, canonical connectivity, electrical rules, power and isolation. The simulation deck is an output of the canonical schematic. | **Architecture documented** · scaffold · integration and runtime planned |
-| <a id="circuit-pcb"></a>**CIRCUIT-PCB** | Board stackup, layout, design rules, panel and test points, board integrity and references to field models. Consumes the canonical netlist. | **Architecture documented** · scaffold · integration and runtime planned |
-| <a id="circuit-power-and-interlocks"></a>**CIRCUIT-POWER-AND-INTERLOCKS** | Power and hardwired protection specifications, fault analysis and observation interfaces for local safety authority. | **Architecture documented** · scaffold · integration and runtime planned |
+Planned and qualified wire schemas come from each pinned repository descriptor. Qualified here denotes hosted schema and validation scope for a record type. Tool dispatch, runtime integration and physical qualification have their own evidence.
+
+| Destination | Responsibility | Delivery | Planned wire schemas | Qualified wire schemas |
+| --- | --- | --- | ---: | ---: |
+| <a id="circuit-core"></a>[**CIRCUIT-CORE**](https://github.com/anulum/circuit-core) | Neutral design hierarchy, ports, units, parameters, view correspondence and operation contracts.<br>**Interfaces:** Native design views, hierarchy, units and capability descriptions → typed identities, correspondence and operation contracts. | **Hosted contracts** · offline validation | 0 | 10 |
+| <a id="circuit-technology"></a>[**CIRCUIT-TECHNOLOGY**](https://github.com/anulum/circuit-technology) | Identified PDK, device, library, verification-deck and assembly profiles with tool compatibility and applicability.<br>**Interfaces:** Identified PDKs, models, libraries, decks and access conditions → applicable technology/tool profiles. | **Hosted contracts** · offline validation | 0 | 4 |
+| <a id="circuit-flow"></a>[**CIRCUIT-FLOW**](https://github.com/anulum/circuit-flow) | Reproducible circuit workflows, admitted tool dispatch, artefact propagation and recovery.<br>**Interfaces:** Operation graph, admitted providers and input/profile identities → traceable execution, outputs and recovery state. | **Hosted contracts** · offline validation | 0 | 3 |
+| <a id="circuit-digital"></a>[**CIRCUIT-DIGITAL**](https://github.com/anulum/circuit-digital) | Digital simulation, formal/synthesis and implementation adapters, timing and testability intent.<br>**Interfaces:** HDL, elaboration/stimulus parameters and clock/reset constraints → digital simulation, formal or synthesis artefacts. | **Scaffold** · implementation planned | 5 | 0 |
+| <a id="circuit-analog"></a>[**CIRCUIT-ANALOG**](https://github.com/anulum/circuit-analog) | Circuit/schematic and device-model integration, analogue simulation, sizing and layout constraints.<br>**Interfaces:** Schematic/netlist, compact models and operating/study conditions → raw circuit results, convergence and specification comparisons. | **Scaffold** · implementation planned | 2 | 0 |
+| <a id="circuit-mixed-signal"></a>[**CIRCUIT-MIXED-SIGNAL**](https://github.com/anulum/circuit-mixed-signal) | Boundary models and co-simulation integration for continuous and discrete participants.<br>**Interfaces:** Continuous/discrete participant views and explicit coupling laws → coordinated results and cross-domain discrepancy evidence. | **Scaffold** · implementation planned | 2 | 0 |
+| <a id="circuit-physical"></a>[**CIRCUIT-PHYSICAL**](https://github.com/anulum/circuit-physical) | Layout implementation and interchange, extraction and technology-specific physical-check integration.<br>**Interfaces:** Design/layout correspondence, technology decks and constraints → layout, extraction and physical-check results. | **Scaffold** · implementation planned | 3 | 0 |
+| <a id="circuit-prototyping"></a>[**CIRCUIT-PROTOTYPING**](https://github.com/anulum/circuit-prototyping) | FPGA emulation and prototype runs of one pinned chip design: design intake, ASIC-to-FPGA conversion with every substitution recorded, partition, inter-FPGA links, runs, debug captures and the host side of a hybrid run.<br>**Interfaces:** Pinned RTL and synthesis results, board and toolchain profiles and run plans → prototype run records that name each phase as virtual, built or physical. | **Scaffold** · implementation planned | 7 | 0 |
+| <a id="circuit-assembly"></a>[**CIRCUIT-ASSEMBLY**](https://github.com/anulum/circuit-assembly) | Die, package, interposer, board and test-fixture integration.<br>**Interfaces:** Die/package/board views, pin/net correspondence and constraints → assembly, manufacturing and test-fixture deliverables. | **Scaffold** · implementation planned | 3 | 0 |
+| <a id="circuit-acceptance"></a>[**CIRCUIT-ACCEPTANCE**](https://github.com/anulum/circuit-acceptance) | Requirement-specific checks, comparison laws, coverage and scoped acceptance.<br>**Interfaces:** Requirements, declared laws and actual domain results → scoped coverage and acceptance reports. | **Scaffold** · implementation planned | 3 | 0 |
+| <a id="circuit-lab"></a>[**CIRCUIT-LAB**](https://github.com/anulum/circuit-lab) | Hardware bring-up, instrument integration and traceable characterisation.<br>**Interfaces:** DUT, fixture, method, instrument/calibration and authority → original measurement captures with conditions and uncertainty. | **Scaffold** · implementation planned | 5 | 0 |
+| <a id="circuit-workbench"></a>[**CIRCUIT-WORKBENCH**](https://github.com/anulum/circuit-workbench) | General design and review workspace using the same headless operations as the library and command-line clients.<br>**Interfaces:** Projects, design views and authorised user actions → headless operation requests and accessible engineering review. | **Scaffold** · implementation planned | 2 | 0 |
+| <a id="circuit-manufacturing"></a>[**CIRCUIT-MANUFACTURING**](https://github.com/anulum/circuit-manufacturing) | Versioned routes and recipes, material genealogy, work-order and inspection integration, and controlled supplier handoff.<br>**Interfaces:** Accepted packages, approved routes/recipes and material identities → work-order, genealogy, inspection and supplier-handoff records. | **Scaffold** · implementation planned | 13 | 0 |
+| <a id="circuit-automation"></a>[**CIRCUIT-AUTOMATION**](https://github.com/anulum/circuit-automation) | Admitted equipment capabilities and local execution-provider adapters for instruments, cells and robot tasks.<br>**Interfaces:** Equipment capabilities, local authority and bounded admitted requests → native execution observations and reconciled outcomes. | **Scaffold** · implementation planned | 9 | 0 |
+| <a id="circuit-learning"></a>[**CIRCUIT-LEARNING**](https://github.com/anulum/circuit-learning) | The learning application of the circuit design process, built on [DIRECTOR-AI](https://github.com/anulum/director-ai): the process-model inventory, grader bundles, study templates and the circuit-graph exchange contract. It trains nothing itself and is never a sign-off verifier.<br>**Interfaces:** Operation profiles, prototype records and sealed grader bundles → study, promotion and rollback records for models that only propose; every operation keeps a no-model path. | **Scaffold** · implementation planned | 3 | 0 |
+| <a id="circuit-fields"></a>[**CIRCUIT-FIELDS**](https://github.com/anulum/circuit-fields) | Electromagnetic and coupled-field operations, with specialised geometry, meshes and boundary conditions.<br>**Interfaces:** Geometry, materials, mesh, boundaries and excitation → field/port results and declared reduced-model validity. | **Scaffold** · implementation planned | 2 | 0 |
+| <a id="circuit-photonics"></a>[**CIRCUIT-PHOTONICS**](https://github.com/anulum/circuit-photonics) | Optical design semantics, including wavelength, mode, polarisation, loss and electrical coupling.<br>**Interfaces:** Optical views, technology and wavelength/mode conventions → optical results and electrical/layout correspondence. | **Scaffold** · implementation planned | 2 | 0 |
+| <a id="circuit-devices"></a>[**CIRCUIT-DEVICES**](https://github.com/anulum/circuit-devices) | Device/TCAD and compact-model work, with process-specific validation.<br>**Interfaces:** Device geometry, material laws, solver controls and reference data → device studies and validated compact-model candidates. | **Scaffold** · implementation planned | 2 | 0 |
+| <a id="circuit-components"></a>**CIRCUIT-COMPONENTS** | Qualified part identity, approved sources, schematic symbols, footprints, 3D bodies, derating and validity of behavioural models. | **Scaffold** · implementation planned | 5 | 0 |
+| <a id="circuit-schematics"></a>**CIRCUIT-SCHEMATICS** | Hierarchical sheets, canonical connectivity, electrical rules, power and isolation. The simulation deck is an output of the canonical schematic. | **Scaffold** · implementation planned | 7 | 0 |
+| <a id="circuit-pcb"></a>**CIRCUIT-PCB** | Board stackup, layout, design rules, panel and test points, board integrity and references to field models. Consumes the canonical netlist. | **Scaffold** · implementation planned | 9 | 0 |
+| <a id="circuit-power-and-interlocks"></a>**CIRCUIT-POWER-AND-INTERLOCKS** | Power and hardwired protection specifications, fault analysis and observation interfaces for local safety authority. | **Scaffold** · implementation planned | 6 | 0 |
 
 The three specialist destinations have scaffold repositories. Their implementation
 starts only when actual supported use cases, maintainers and release ownership justify it. A distinct material, node or adapter does not automatically require
@@ -744,6 +744,27 @@ diagnostic boundaries. Board design consumes that netlist and its stackup and
 returns layout, panelisation and fabrication-test data. CIRCUIT-FIELDS provides
 field predictions for signal and power integrity, electromagnetic compatibility
 and coupled physical effects. CIRCUIT-LAB owns calibrated observations.
+
+#### Board-level record handoffs
+
+The table identifies the planned producers and consumers of the board records.
+Acceptance follows the exact revision and the recipient's validation evidence.
+
+| Handoff | Record owner | Recipient and evidence |
+| --- | --- | --- |
+| Part to schematic and protection | [CIRCUIT-COMPONENTS](#circuit-components) | [CIRCUIT-SCHEMATICS](#circuit-schematics) consumes part records and symbols. [CIRCUIT-POWER-AND-INTERLOCKS](#circuit-power-and-interlocks) consumes part and derating records. |
+| Schematic to board | [CIRCUIT-SCHEMATICS](#circuit-schematics) | [CIRCUIT-PCB](#circuit-pcb) consumes the compiled netlist, isolation domains and power-tree budget. |
+| Protection to schematic and board | [CIRCUIT-POWER-AND-INTERLOCKS](#circuit-power-and-interlocks) | [CIRCUIT-SCHEMATICS](#circuit-schematics) instantiates protection specifications. [CIRCUIT-PCB](#circuit-pcb) consumes clearance, creepage and separation requirements. |
+| Board and field analysis | [CIRCUIT-PCB](#circuit-pcb) and [CIRCUIT-FIELDS](#circuit-fields) | PCB owns the board revision and study request. FIELDS supplies the electromagnetic or thermal result for that revision. |
+| Footprint to layout | [CIRCUIT-COMPONENTS](#circuit-components) | [CIRCUIT-PCB](#circuit-pcb) consumes footprints, 3D bodies and referenced models. |
+| Measured protection | [CIRCUIT-LAB](#circuit-lab) | [CIRCUIT-POWER-AND-INTERLOCKS](#circuit-power-and-interlocks) consumes proof-test and trip-time observations bound to the test configuration. |
+
+![Two distinct board-level protection records. Power and Interlocks supplies the protection specification to Schematics, which returns a compiled netlist tied to that specification for single-fault review.](assets/sc_neurocore_board_protection_records.svg)
+
+The **protection specification** goes forward into the schematic. The **compiled
+netlist** comes back for single-fault review with the identities of the schematic
+revision and the protection requirements it implements. These are separate
+handoffs in the design history. Lab measurements attach to a tested configuration.
 
 CIRCUIT-ASSEMBLY owns the editable parametric chassis or enclosure, feature
 identities, tolerances, fit and clearances. Board and enclosure reviews bind
