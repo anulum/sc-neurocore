@@ -56,7 +56,7 @@ and the push base are both read against the merge base of `HEAD` with the branch
 | **ruff check** | Code quality and import hygiene |
 | **bandit** | Security static analysis |
 | **spdx-guard** | SPDX license headers on all source files |
-| **frontend** | For a change under `studio/frontend/`: `npm run lint`, `npx tsc -b`, then `npx vitest related --run` over the touched files; fails when `npm` or `npx` is missing |
+| **frontend** | For a change under `studio/frontend/`, check the accepted coverage floors against Git history, run lint and TypeScript, then run Vitest over related tests. Missing Node, npm or npx fails the gate. |
 | **pytest** | The whole suite with the coverage floor, only with `--full-suite` (`make preflight-full`); the current test count is in the generated [capability snapshot](docs/_generated/capability_snapshot.md) |
 | **docstring-scope-range** | Every Python file changed since the push base is enrolled in the docstring policy, as the hosted push check requires |
 | **pre-commit-range** | The pre-commit hooks over the files changed since the push base, or over all files when a hook configuration changed; the hooks that compare with a baseline, such as the Go and Rust documentation ratchets, compare with the push base. Both range gates refuse a checkout with uncommitted or untracked changes, because the hooks read the working tree and a push sends only commits |
@@ -214,9 +214,11 @@ The producer and federation test host use matching React singleton versions.
 
 ### Frontend coverage ledger
 
-`studio/frontend/coverage-ledger.json` records, for every source file under
-`studio/frontend/src`, the statement and branch coverage the Vitest suite
-reaches (test files and the three test-support modules excluded). It is a
+`studio/frontend/coverage-ledger.json` records the statement and branch
+coverage Vitest reaches for maintained frontend source. The admitted paths
+include executable JavaScript and TypeScript throughout the frontend
+directory. Named test, support, tooling and configuration paths are measured
+by their own checks or excluded as declared in the accepted policy. It is a
 ratchet, not a claim: a file may not fall below its recorded value, and a file
 the ledger does not know must be at 100%. From `studio/frontend`:
 
@@ -229,13 +231,23 @@ Both commands compare the measured paths with the current source tree before
 using the percentages. A report with missing or obsolete paths names them and
 leaves the ledger untouched, including when creating the first ledger.
 
-The check fails and names the file and the measure that fell, a new file below
-100%, or a ledger entry the run no longer measured. After a file improves, or
-after a file is removed or renamed, `accept` writes the ledger again from the
-run: it refuses, writing nothing, when any file fell or a new file is below
-100%, so the ledger only rises. The CI frontend job runs the script after
-Vitest and keeps the measured summary as the `frontend-coverage-summary`
-artefact.
+The check names lower or unmeasured files and requires 100% for new source.
+After an improvement or a source retirement, `accept` writes the ledger from
+the full run. It refuses to lower the surviving per-file floors.
+
+The pre-push gate and hosted frontend job load the checker from accepted Git
+history. Pull requests use their target base and pushes to the default branch
+use the preceding accepted tip. Other pushes compare with the merge base of
+the default branch. The first adoption uses the independently reviewed
+bootstrap candidate. Keep retained source entries and increase the per-file
+and aggregate floors only after measuring the improvement.
+
+Hosted CI records executable ranges from default, compiler, candidate and
+hardware cohorts for the exact same commit. It checks changed production
+statements and branch decisions against those ranges. A focused cohort can
+qualify a source it independently covers at 100%. The default cohort keeps
+its own denominator and floors. Browser journeys still exercise production
+behavior and do not contribute coverage percentages to those V8 reports.
 
 ### Hardware catalogue coverage
 

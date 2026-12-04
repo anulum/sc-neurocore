@@ -28,7 +28,7 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       ...frontendCoverageScope,
-      reporter: ["text", "json-summary"],
+      reporter: ["text", "json-summary", "json"],
       reportsDirectory: "coverage/ledger",
     },
   },

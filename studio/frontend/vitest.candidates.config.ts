@@ -8,6 +8,7 @@
 
 import { configDefaults, defineConfig } from "vitest/config";
 import base from "./vitest.config.ts";
+import { supplementalCoverageSources } from "./scripts/coverage-scope.ts";
 
 export default defineConfig({
   ...base,
@@ -30,14 +31,7 @@ export default defineConfig({
     coverage: {
       enabled: true,
       provider: "v8",
-      include: ["src/candidateJobs.ts", "src/useCandidateJobs.ts", "src/api/candidatesApi.ts",
-        "src/candidateCatalogue.ts", "src/components/CandidateCatalogueStart.tsx",
-        "src/components/CandidateJobHistory.tsx", "src/components/CandidatePanel.tsx",
-        "src/graphJobs.ts", "src/graphJobRequest.ts", "src/api/graphJobsApi.ts",
-        "src/graphJobResult.ts", "src/graphJobResultTransport.ts", "src/graphJobSavedInput.ts",
-        "src/graphJobRecovery.ts", "src/studioGraphWorkspace.ts", "src/useGraphJobs.ts",
-        "src/components/GraphJobsPanel.tsx", "src/studioProjectState.ts", "src/studioSavedSessions.ts",
-        "src/stores/studioInitialState.ts", "src/studioGraphAccountStore.ts", "src/stores/studioBundle.ts"],
+      include: [...supplementalCoverageSources.candidates],
       reporter: ["text", "json", "json-summary"],
       reportsDirectory: process.env.SC_NEUROCORE_STUDIO_CANDIDATE_COVERAGE_DIR ?? "coverage/candidates",
       thresholds: { perFile: true, statements: 100, branches: 100, functions: 100, lines: 100 },

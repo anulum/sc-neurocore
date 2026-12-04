@@ -1,0 +1,63 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — Load the accepted Studio coverage checker before using candidate data
+
+name: Load accepted Studio coverage policy
+description: Select an event's accepted Git baseline and materialize its trusted checker
+inputs:
+  coverage-base:
+    description: Exact base already selected by the frontend job, when reusing its report
+    required: false
+    default: ""
+outputs:
+  base:
+    description: Accepted comparison revision
+    value: ${{ steps.policy.outputs.base }}
+  checker:
+    description: Path to the isolated accepted Node checker
+    value: ${{ steps.policy.outputs.checker }}
+  revision:
+    description: Accepted revision of the checker that was loaded
+    value: ${{ steps.policy.outputs.revision }}
+runs:
+  using: composite
+  steps:
+    - id: policy
+      env:
+        APPROVED_BASE: ${{ inputs.coverage-base }}
+        DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        PR_BASE: ${{ github.event.pull_request.base.sha }}
+        PUSH_BEFORE: ${{ github.event.before }}
+      shell: bash
+      run: |
+        if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == "refs/heads/$DEFAULT_BRANCH" ]]; then
+          if [[ "$PUSH_BEFORE" =~ ^0*$ ]]; then
+            protected="$(git rev-parse --verify HEAD^)"
+          else
+            protected="$(git rev-parse --verify "${PUSH_BEFORE}^{commit}")"
+          fi
+        else
+          protected="$(git rev-parse --verify "refs/remotes/origin/${DEFAULT_BRANCH}^{commit}")"
+        fi
+        work="$(mktemp -d "$RUNNER_TEMP/studio-coverage-policy.XXXXXXXX")"
+        launcher=tools/studio_coverage_policy.sh
+        launcher_rev="$protected"
+        if ! git cat-file -e "$protected:$launcher" 2>/dev/null; then
+          launcher_rev=HEAD
+        fi
+        git show "$launcher_rev:$launcher" > "$work/launcher.sh"
+        base="$APPROVED_BASE"
+        if [[ -z "$base" ]]; then
+          event_context=("$GITHUB_EVENT_NAME" "$GITHUB_REF" "$DEFAULT_BRANCH" "$protected" "$PR_BASE" "$PUSH_BEFORE")
+          base="$(bash "$work/launcher.sh" resolve "${event_context[@]}")"
+        fi
+        revision="$(bash "$work/launcher.sh" materialize "$base" "$protected" "$work/checker")"
+        {
+          echo "base=$base"
+          echo "checker=$work/checker/coverage-ratchet.ts"
+          echo "revision=$revision"
+        } >> "$GITHUB_OUTPUT"

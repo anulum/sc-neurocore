@@ -12,11 +12,12 @@ The external tools a gate starts (``python``, ``cargo``, ``npm`` and ``npx``) ar
 replaced, on the search path of the run, by stand-ins that only record their
 command line and exit with 0, or with 1 when the test names them. They observe
 which commands the preflight selects; they do not stand for what the tools would
-report. Git and ``env`` are the real programs.
+report. Git, Node and ``env`` are the real programs.
 """
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import subprocess
@@ -42,6 +43,7 @@ _BASE_FILES = (
     "engine/src/lib.rs",
     "src/sc_neurocore/model.py",
     "studio/frontend/src/view.ts",
+    "studio/frontend/src/retained.ts",
     "studio/frontend/src/view.test.ts",
 )
 _RULE = "The whole test suite is not run"
@@ -98,14 +100,41 @@ def _clone_with_origin(tmp_path: Path) -> Path:
     for relative in _BASE_FILES:
         _write(seed, relative)
     (seed / "tools").mkdir()
-    for name in ("preflight.py", "spdx_header_audit.py"):
+    for name in ("preflight.py", "spdx_header_audit.py", "studio_coverage_policy.sh"):
         shutil.copy(REPO_ROOT / "tools" / name, seed / "tools" / name)
+    frontend = "studio/frontend"
+    _write(seed, f"{frontend}/package.json", '{"type":"module"}')
+    _coverage_ledger(seed, 75)
+    for name in (
+        "coverage-ledger.ts",
+        "coverage-scope.ts",
+        "coverage-ranges.ts",
+        "coverage-ratchet-base.ts",
+        "coverage-ratchet.ts",
+    ):
+        path = f"{frontend}/scripts/{name}"
+        _write(seed, path, (REPO_ROOT / path).read_text(encoding="utf-8"))
     _commit_all(seed, "Base")
     origin = tmp_path / "origin.git"
     _git(tmp_path, "clone", "--quiet", "--bare", str(seed), str(origin))
     clone = tmp_path / "clone"
     _git(tmp_path, "clone", "--quiet", str(origin), str(clone))
     return clone
+
+
+def _coverage_ledger(root: Path, floor: int) -> None:
+    """Write committed frontend floors understood by the actual Node ratchet."""
+    files = {"src/retained.ts": {"statements": floor, "branches": floor}}
+    _write(
+        root,
+        "studio/frontend/coverage-ledger.json",
+        json.dumps(
+            {
+                "schema": "sc-neurocore.studio-frontend-coverage-ledger.v1",
+                "files": files,
+            }
+        ),
+    )
 
 
 def _lone_repository(tmp_path: Path) -> Path:
@@ -120,7 +149,7 @@ def _lone_repository(tmp_path: Path) -> Path:
 
 
 def _search_path(tmp_path: Path, stand_ins: tuple[str, ...]) -> str:
-    """Return a search path of recording stand-ins plus the real Git and env, and nothing else."""
+    """Return the recording tools plus the real Git, Node and env."""
     stand_in_folder = tmp_path / ("stand-ins-" + "-".join(stand_ins))
     stand_in_folder.mkdir(exist_ok=True)
     for name in stand_ins:
@@ -129,7 +158,7 @@ def _search_path(tmp_path: Path, stand_ins: tuple[str, ...]) -> str:
         path.chmod(0o755)
     real_folder = tmp_path / "real-tools"
     real_folder.mkdir(exist_ok=True)
-    for name in ("git", "env"):
+    for name in ("git", "env", "node", "bash", "mkdir"):
         found = shutil.which(name)
         assert found is not None, f"the real {name} is needed to build the fixture"
         link = real_folder / name
@@ -319,12 +348,136 @@ def test_a_frontend_change_that_only_deletes_runs_lint_and_type_check(
     assert "no touched frontend file remains" in run.output
 
 
-def test_an_unknown_change_runs_the_whole_frontend_test_suite(
+def test_a_lower_frontend_floor_stops_preflight_before_npm(
     tmp_path: Path, preflight: Preflight
 ) -> None:
-    """When the touched set cannot be determined, the frontend gate runs all its tests."""
+    """The real ratchet rejects a lowered committed floor before lint can mask it."""
+    clone = _clone_with_origin(tmp_path)
+    _coverage_ledger(clone, 74)
+    _commit_all(clone, "Lower the recorded coverage floor")
+    run = preflight(clone)
+    assert run.frontend() == []
+    assert "FAIL: frontend" in run.output
+
+
+def test_frontend_floor_check_loads_the_accepted_checker(
+    tmp_path: Path, preflight: Preflight
+) -> None:
+    """Candidate checker edits take no part in judging the candidate's ledger."""
+    clone = _clone_with_origin(tmp_path)
+    path = "studio/frontend/scripts/coverage-ratchet-base.ts"
+    _write(clone, path, 'throw new Error("candidate checker should not be read");\n')
+    _coverage_ledger(clone, 74)
+    _commit_all(clone, "Propose a new checker and lower a floor")
+    run = preflight(clone)
+    assert run.frontend() == []
+    assert "FAIL: frontend" in run.output
+    work = tmp_path / "copy-of-accepted-policy"
+    base = _git(clone, "rev-parse", "origin/main")
+    launch = subprocess.run(
+        ["bash", "tools/studio_coverage_policy.sh", "materialize", base, base, str(work)],
+        cwd=clone,
+        check=True,
+        text=True,
+        capture_output=True,
+    )
+    assert launch.stdout.strip() == base
+    receipt = subprocess.run(
+        ["node", str(work / "coverage-ratchet.ts"), "floors", base],
+        cwd=clone / "studio/frontend",
+        check=False,
+        text=True,
+        capture_output=True,
+    )
+    assert receipt.returncode == 1
+    assert "floor fell from 75 % to 74 %" in receipt.stdout
+    assert "candidate checker should not be read" not in receipt.stdout
+
+
+def test_coverage_baseline_uses_the_default_branch_for_repeated_feature_pushes(
+    tmp_path: Path,
+) -> None:
+    """A prior proposed push cannot become the accepted comparison revision."""
+    clone = _clone_with_origin(tmp_path)
+    approved = _git(clone, "rev-parse", "origin/main")
+    _git(clone, "switch", "-c", "studio-edit")
+    _coverage_ledger(clone, 74)
+    _commit_all(clone, "Propose a lower floor")
+    preceding = _git(clone, "rev-parse", "HEAD")
+    _change(clone, "README.md")
+    for event, ref, pr_base, before, expected in (
+        ("push", "refs/heads/studio-edit", "", preceding, approved),
+        ("push", "refs/heads/main", "", preceding, preceding),
+        ("push", "refs/heads/main", "", "0" * 40, preceding),
+        ("pull_request", "refs/pull/2/merge", approved, "", approved),
+    ):
+        result = subprocess.run(
+            [
+                "bash",
+                "tools/studio_coverage_policy.sh",
+                "resolve",
+                event,
+                ref,
+                "main",
+                approved,
+                pr_base,
+                before,
+            ],
+            cwd=clone,
+            check=True,
+            text=True,
+            capture_output=True,
+        )
+        assert result.stdout.strip() == expected
+
+
+def test_first_coverage_bootstrap_is_explicit_and_rejects_an_incomplete_accepted_policy(
+    tmp_path: Path,
+) -> None:
+    """Only a baseline predating the launcher may use the reviewed first checker."""
+    clone = _clone_with_origin(tmp_path)
+    _git(clone, "switch", "--orphan", "previous-release")
+    _write(clone, "README.md", "An accepted checkout before the ratchet.\n")
+    _commit_all(clone, "First accepted release")
+    predecessor = _git(clone, "rev-parse", "HEAD")
+    source = REPO_ROOT / "tools/studio_coverage_policy.sh"
+    _write(clone, "tools/studio_coverage_policy.sh", source.read_text(encoding="utf-8"))
+    _commit_all(clone, "Install only the launcher")
+    incomplete = _git(clone, "rev-parse", "HEAD")
+    _git(clone, "switch", "main")
+    _git(clone, "merge", "--quiet", "--allow-unrelated-histories", "-s", "ours", "previous-release")
+    head = _git(clone, "rev-parse", "HEAD")
+    for baseline, expected in ((predecessor, 0), (incomplete, 2)):
+        result = subprocess.run(
+            [
+                "bash",
+                "tools/studio_coverage_policy.sh",
+                "materialize",
+                baseline,
+                baseline,
+                str(tmp_path / "loaded-checker"),
+            ],
+            cwd=clone,
+            check=False,
+            text=True,
+            capture_output=True,
+        )
+        assert result.returncode == expected
+        if expected == 0:
+            assert result.stdout.strip() == head
+            assert "requires independent approval" in result.stderr
+        else:
+            assert "accepted revision lost its Studio coverage verifier" in result.stderr
+
+
+def test_an_unknown_change_runs_the_whole_frontend_test_suite_but_cannot_pass_the_ratchet(
+    tmp_path: Path, preflight: Preflight
+) -> None:
+    """An unavailable push base preserves full local checks and refuses admission."""
     run = preflight(_lone_repository(tmp_path))
     assert run.frontend() == ["npm run lint", "npx tsc -b", "npx vitest run"]
+    assert "cannot determine the frontend coverage base" in run.output
+    assert "FAIL: frontend" in run.output
 
 
 # --- Gates that know what they guard (amendment, points e to g) ---
@@ -582,9 +735,6 @@ def _push_through_the_stored_hook(tmp_path: Path, fail: str) -> tuple[int, str, 
     )
     _change(clone, "README.md")
     search_path = _search_path(tmp_path, ("python",))
-    bash = shutil.which("bash")
-    assert bash is not None, "the real bash is needed to run the hook"
-    (tmp_path / "real-tools" / "bash").symlink_to(bash)
     record = tmp_path / "push.log"
     pushed = subprocess.run(
         [

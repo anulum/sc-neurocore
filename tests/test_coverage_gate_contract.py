@@ -245,10 +245,12 @@ def test_sharded_coverage_is_gated_once_on_the_complete_union() -> None:
         "WINDOWS_RESULT": "${{ needs.shd-non-linux-refusal.result }}",
         "RECORDER_RESULT": "${{ needs.recorder-coverage.result }}",
         "GPU_REFUSAL_RESULT": "${{ needs.gpu-software-adapter-refusal.result }}",
+        "FRONTEND_COVERAGE_RESULT": "${{ needs.frontend-coverage-ratchet.result }}",
     }
     assert readiness["run"] == (
         'test "$TEST_RESULT" = success && test "$WINDOWS_RESULT" = success '
-        '&& test "$RECORDER_RESULT" = success && test "$GPU_REFUSAL_RESULT" = success'
+        '&& test "$RECORDER_RESULT" = success && test "$GPU_REFUSAL_RESULT" = success '
+        '&& test "$FRONTEND_COVERAGE_RESULT" = success'
     )
     compatibility = ci_job("compatibility-union")
     assert compatibility["name"] == "test (${{ matrix.python-minor }})"
@@ -930,19 +932,21 @@ def test_every_recorder_importing_test_feeds_the_linux_recorder_data() -> None:
     )
 
 
-@pytest.mark.parametrize("variable", ["RECORDER_RESULT", "GPU_REFUSAL_RESULT"])
-@pytest.mark.parametrize("result", ["success", "failure", "cancelled", "skipped"])
-def test_recorder_result_controls_the_actual_primary_union_shell(
-    variable: str, result: str
+@pytest.mark.parametrize(
+    "variable", ["RECORDER_RESULT", "GPU_REFUSAL_RESULT", "FRONTEND_COVERAGE_RESULT"]
+)
+@pytest.mark.parametrize("result", ["success", "failure", "cancelled", "skipped", None])
+def test_evidence_result_controls_the_actual_primary_union_shell(
+    variable: str, result: str | None
 ) -> None:
-    """Execute the real union guard for each recorder and GPU refusal terminal result.
+    """Execute the real union guard with every terminal result and with missing evidence.
 
     Parameters
     ----------
     variable : str
         The guard's variable that carries the job result under test.
-    result : str
-        That job's result; only success may admit the primary union.
+    result : str | None
+        The job result, or None when its evidence is missing. Only success admits the union.
     """
     import os
     import subprocess
@@ -954,8 +958,12 @@ def test_recorder_result_controls_the_actual_primary_union_shell(
         WINDOWS_RESULT="success",
         RECORDER_RESULT="success",
         GPU_REFUSAL_RESULT="success",
+        FRONTEND_COVERAGE_RESULT="success",
     )
-    environment[variable] = result
+    if result is None:
+        del environment[variable]
+    else:
+        environment[variable] = result
     completed = subprocess.run(
         ["bash", "-euo", "pipefail", "-c", guard["run"]],
         env=environment,

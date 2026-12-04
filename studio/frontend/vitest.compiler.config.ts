@@ -8,6 +8,7 @@
 
 import { configDefaults, defineConfig } from "vitest/config";
 import base from "./vitest.config.ts";
+import { supplementalCoverageSources } from "./scripts/coverage-scope.ts";
 
 export default defineConfig({
   ...base,
@@ -41,13 +42,7 @@ export default defineConfig({
     coverage: {
       enabled: true,
       provider: "v8",
-      include: [
-        "src/equationIrConfig.ts", "src/compilerStoreState.ts",
-        "src/components/EquationIrOptions.tsx", "src/components/CompilerInspector.tsx",
-        "src/stores/studioEquationIrActions.ts", "src/stores/studioCompile.ts",
-        "src/api/compilerApi.ts", "src/studioBundleContext.ts",
-        "src/studioProjectState.ts", "src/studioSavedSessions.ts",
-      ],
+      include: [...supplementalCoverageSources.compiler],
       reporter: ["text", "json", "json-summary"],
       reportsDirectory: process.env.SC_NEUROCORE_STUDIO_COMPILER_COVERAGE_DIR ?? "coverage/compiler",
       thresholds: { perFile: true, statements: 100, branches: 100, functions: 100, lines: 100 },

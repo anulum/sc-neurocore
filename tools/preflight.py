@@ -378,7 +378,7 @@ def frontend_test_command(files: Sequence[str] | None) -> list[str] | None:
 
 
 def run_frontend(files: Sequence[str] | None) -> bool:
-    """Run the frontend's lint, type check and tests in its folder, stopping at a failure.
+    """Guard the committed coverage floors before frontend lint, types and tests.
 
     Parameters
     ----------
@@ -388,20 +388,70 @@ def run_frontend(files: Sequence[str] | None) -> bool:
     Returns
     -------
     bool
-        Whether every step passed. Without ``npm`` or ``npx`` on the search path
-        the gate fails and says which: a frontend change cannot pass unchecked.
+        Whether every step passed. Missing tools or a missing Git baseline
+        fail the gate so a frontend push cannot pass unchecked.
     """
-    for tool in ("npm", "npx"):
+    for tool in ("node", "npm", "npx", "bash"):
         if shutil.which(tool) is None:
             print(f"  {tool} is not on the search path; a frontend change cannot pass unchecked")
             return False
+    protected = _git("rev-parse", "--verify", f"{DEFAULT_PUSH_TARGET}^{{commit}}")
+    base = _git("merge-base", "HEAD", protected) if protected is not None else None
     commands = [list(command) for command in FRONTEND_CHECKS]
+    if base is None or protected is None:
+        print("  cannot determine the frontend coverage base for this push")
+    elif not check_frontend_floors(base, protected):
+        return False
     tests = frontend_test_command(files)
     if tests is None:
         print("  no touched frontend file remains, so no related test runs")
     else:
         commands.append(tests)
-    return all(subprocess.run(command, cwd=FRONTEND_DIR).returncode == 0 for command in commands)
+    passed = all(subprocess.run(command, cwd=FRONTEND_DIR).returncode == 0 for command in commands)
+    return passed and base is not None
+
+
+def check_frontend_floors(base: str, protected: str) -> bool:
+    """Run the accepted checker in the proposed frontend working directory.
+
+    Parameters
+    ----------
+    base : str
+        The merge base with the accepted default branch.
+    protected : str
+        The accepted tip of the repository's default branch.
+
+    Returns
+    -------
+    bool
+        Whether the accepted checker could be loaded and passed.
+    """
+    launcher_path = "tools/studio_coverage_policy.sh"
+    launcher = _git("show", f"{protected}:{launcher_path}")
+    if launcher is None:
+        launcher = _git("show", f"HEAD:{launcher_path}")
+    if launcher is None:
+        print("  cannot load the Studio coverage policy launcher")
+        return False
+    with tempfile.TemporaryDirectory(prefix="studio-coverage-policy-") as scratch:
+        root = pathlib.Path(scratch).resolve()
+        runner = root / "launcher.sh"
+        checker = root / "checker"
+        runner.write_text(f"{launcher}\n", encoding="utf-8")
+        materialized = subprocess.run(
+            ["bash", str(runner), "materialize", base, protected, str(checker)],
+            check=False,
+        )
+        if materialized.returncode != 0:
+            return False
+        return (
+            subprocess.run(
+                ["node", str(checker / "coverage-ratchet.ts"), "floors", base],
+                cwd=FRONTEND_DIR,
+                check=False,
+            ).returncode
+            == 0
+        )
 
 
 def range_gates(base: str, changed: list[str]) -> list[tuple[str, list[str]]]:

@@ -70,11 +70,12 @@ def test_the_package_script_tests_the_checker_then_measures_then_checks() -> Non
     for threshold in ("lines", "branches", "functions"):
         assert f"--test-coverage-{threshold}=100" in parts[0]
     assert parts[0].endswith("scripts/coverage-ledger.node-test.ts")
-    assert parts[1] == "vitest run --coverage"
-    assert parts[2] == (
+    assert parts[1:] == [
+        "npm run test:coverage-ratchet",
+        "vitest run --coverage",
         "node scripts/coverage-ledger.ts check coverage/ledger/coverage-summary.json "
-        "coverage-ledger.json"
-    )
+        "coverage-ledger.json",
+    ]
 
 
 def test_vitest_writes_the_summary_the_checker_reads() -> None:
@@ -84,15 +85,16 @@ def test_vitest_writes_the_summary_the_checker_reads() -> None:
         'provider: "v8"',
         'import { frontendCoverageScope } from "./scripts/coverage-scope.ts"',
         "...frontendCoverageScope,",
-        'reporter: ["text", "json-summary"]',
+        'reporter: ["text", "json-summary", "json"]',
         'reportsDirectory: "coverage/ledger"',
     ):
         assert fragment in config, fragment
     scope = (FRONTEND / "scripts" / "coverage-scope.ts").read_text(encoding="utf-8")
     for fragment in (
-        'include: ["src/**/*.{ts,tsx}"]',
-        '"src/**/*.test.{ts,tsx}"',
-        '"src/**/*.d.ts"',
+        'const executableSource = "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}";',
+        "include: [executableSource]",
+        '"**/*.{test,spec,node-test}.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"',
+        '"**/*.d.{ts,mts,cts}"',
         '"src/candidateTestServer.ts"',
         '"src/equationIrTestSupport.ts"',
         '"src/plots/mockPlotContext.ts"',

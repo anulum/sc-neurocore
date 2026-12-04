@@ -244,8 +244,13 @@ jobs:
 
   frontend:
     runs-on: ubuntu-24.04
+    outputs:
+      coverage-base: ${{ steps.coverage-policy.outputs.base }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -259,6 +264,16 @@ jobs:
       - name: Install frontend dependencies
         working-directory: studio/frontend
         run: npm ci
+
+      - uses: ./.github/actions/studio-coverage-policy
+        id: coverage-policy
+
+      - name: Protect the accepted frontend coverage floors
+        working-directory: studio/frontend
+        env:
+          COVERAGE_BASE: ${{ steps.coverage-policy.outputs.base }}
+          COVERAGE_CHECKER: ${{ steps.coverage-policy.outputs.checker }}
+        run: node "$COVERAGE_CHECKER" floors "$COVERAGE_BASE"
 
       # The whole package at strictTypeChecked, stylisticTypeChecked and the
       # jsdoc error preset; a warning fails it too. Before this step only the
@@ -308,6 +323,27 @@ jobs:
           --coverage.thresholds.perFile=true
           --coverage.thresholds.lines=100 --coverage.thresholds.branches=100
           --coverage.thresholds.functions=100 --coverage.thresholds.statements=100
+          --coverage.reporter=text --coverage.reporter=json
+          --coverage.reportsDirectory=coverage/hardware
+
+      - name: Record default and hardware frontend coverage
+        working-directory: studio/frontend
+        env:
+          COVERAGE_CHECKER: ${{ steps.coverage-policy.outputs.checker }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/studio-frontend-coverage"
+          node "$COVERAGE_CHECKER" record default coverage/ledger/coverage-final.json \
+            "$RUNNER_TEMP/studio-frontend-coverage/default.json"
+          node "$COVERAGE_CHECKER" record hardware coverage/hardware/coverage-final.json \
+            "$RUNNER_TEMP/studio-frontend-coverage/hardware.json"
+
+      - name: Preserve default and hardware coverage receipts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: studio-frontend-coverage-default
+          path: ${{ runner.temp }}/studio-frontend-coverage
+          if-no-files-found: error
+          retention-days: 7
 
       - name: TypeScript and Vite build
         working-directory: studio/frontend
@@ -1291,6 +1327,33 @@ jobs:
           export SC_NEUROCORE_STUDIO_CANDIDATE_COVERAGE_DIR="$namespace/reports"
           npx vitest run --config vitest.candidates.config.ts
 
+      - uses: ./.github/actions/studio-coverage-policy
+        if: matrix.primary
+        id: coverage-policy
+
+      - name: Record compiler and candidate frontend coverage
+        if: matrix.primary
+        working-directory: studio/frontend
+        env:
+          COVERAGE_CHECKER: ${{ steps.coverage-policy.outputs.checker }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/studio-frontend-coverage"
+          node "$COVERAGE_CHECKER" record compiler \
+            "$RUNNER_TEMP/studio-equation-coverage/reports/coverage-final.json" \
+            "$RUNNER_TEMP/studio-frontend-coverage/compiler.json"
+          node "$COVERAGE_CHECKER" record candidates \
+            "$RUNNER_TEMP/studio-candidate-coverage/reports/coverage-final.json" \
+            "$RUNNER_TEMP/studio-frontend-coverage/candidates.json"
+
+      - name: Preserve compiler and candidate coverage receipts
+        if: matrix.primary
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: studio-frontend-coverage-native
+          path: ${{ runner.temp }}/studio-frontend-coverage
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Native equation compiler browser workflow
         if: matrix.primary
         working-directory: studio/frontend
@@ -1999,6 +2062,35 @@ jobs:
           retention-days: 7
 
 
+  frontend-coverage-ratchet:
+    runs-on: ubuntu-24.04
+    needs: [frontend, test]
+    if: ${{ !cancelled() }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "26.13.1"
+      - uses: ./.github/actions/studio-coverage-policy
+        id: coverage-policy
+        with:
+          coverage-base: ${{ needs.frontend.outputs.coverage-base }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: studio-frontend-coverage-*
+          path: ${{ runner.temp }}/studio-frontend-coverage
+          merge-multiple: true
+      - name: Require full coverage of changed frontend code
+        working-directory: studio/frontend
+        env:
+          COVERAGE_BASE: ${{ steps.coverage-policy.outputs.base }}
+          COVERAGE_CHECKER: ${{ steps.coverage-policy.outputs.checker }}
+        run: node "$COVERAGE_CHECKER" verify "$COVERAGE_BASE" "$RUNNER_TEMP/studio-frontend-coverage"
+
   test-timings:
     runs-on: ubuntu-24.04
     needs: [test]
@@ -2147,22 +2239,24 @@ jobs:
     # Windows refusal leg.
     name: test (3.12)
     runs-on: ubuntu-24.04
-    needs: [test, shd-non-linux-refusal, native-go-windows-refusal, recorder-coverage, gpu-software-adapter-refusal]
+    needs: [test, shd-non-linux-refusal, native-go-windows-refusal, recorder-coverage, gpu-software-adapter-refusal, frontend-coverage-ratchet]
     # A skipped job would report success to branch protection, so this job
     # runs after failed legs too and requires every test shard to pass.
     if: ${{ !cancelled() }}
     timeout-minutes: 30
     steps:
-      - name: Require successful test shards and native Windows refusal
+      - name: Require successful test shards, native refusal and frontend coverage
         env:
           TEST_RESULT: ${{ needs.test.result }}
           WINDOWS_RESULT: ${{ needs.shd-non-linux-refusal.result }}
           RECORDER_RESULT: ${{ needs.recorder-coverage.result }}
           GPU_REFUSAL_RESULT: ${{ needs.gpu-software-adapter-refusal.result }}
+          FRONTEND_COVERAGE_RESULT: ${{ needs.frontend-coverage-ratchet.result }}
         shell: bash
         run: >-
           test "$TEST_RESULT" = success && test "$WINDOWS_RESULT" = success
           && test "$RECORDER_RESULT" = success && test "$GPU_REFUSAL_RESULT" = success
+          && test "$FRONTEND_COVERAGE_RESULT" = success
 
       - name: Require successful native Go Windows refusal
         env:

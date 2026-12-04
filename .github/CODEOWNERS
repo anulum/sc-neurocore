@@ -10,3 +10,14 @@
 
 # CI/CD
 /.github/ @anulum/maintainers
+
+# Studio coverage policy and the presubmit entry point
+/.github/CODEOWNERS @anulum/maintainers
+/.github/workflows/ci.yml @anulum/maintainers
+/.github/actions/studio-coverage-policy/ @anulum/maintainers
+/.githooks/pre-push @anulum/maintainers
+/tools/preflight.py @anulum/maintainers
+/tools/studio_coverage_policy.sh @anulum/maintainers
+/studio/frontend/scripts/coverage-* @anulum/maintainers
+/studio/frontend/vitest*.config.ts @anulum/maintainers
+/studio/frontend/coverage-*.json @anulum/maintainers
