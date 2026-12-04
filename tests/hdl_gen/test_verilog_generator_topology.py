@@ -16,6 +16,11 @@ import re
 import shutil
 import subprocess
 
+import pytest
+
+from sc_neurocore.edge.sobol import SobolGenerator
+from sc_neurocore.hdl_gen.sobol16_emitter import Sobol16Emitter
+
 from sc_neurocore.hdl_gen.verilog_generator import VerilogGenerator
 
 
@@ -402,3 +407,79 @@ fn main() {{
     py_aer.add_layer("Dense", "dense0", {"n_neurons": 4})
     py_aer.add_layer("Dense", "dense1", {"n_neurons": 2})
     assert aer_out.read_text(encoding="utf-8") == py_aer.generate("async_aer")
+
+
+@pytest.mark.parametrize("seed", [0, 0x0042, 0xFFFF])
+def test_rust_sobol_source_matches_software_across_index_rollover(
+    seed: int, tmp_path: Path
+) -> None:
+    """The public Rust emitter preserves Sobol samples beyond the 16-bit output index.
+
+    Parameters
+    ----------
+    seed : int
+        Digital shift shared by the software and both RTL emitters.
+    tmp_path : Path
+        Isolated Rust driver, emitted RTL and Icarus simulation outputs.
+    """
+    rust_src = _REPO_ROOT / "src/sc_neurocore/accel/rust/safety/verilog_generator.rs"
+    driver = tmp_path / "driver.rs"
+    executable = tmp_path / "driver"
+    source = tmp_path / "source.v"
+    driver.write_text(
+        f"""#[path = {json.dumps(str(rust_src))}]
+mod verilog_generator;
+fn main() {{
+    let generator = verilog_generator::VerilogGenerator::new();
+    let source = generator.emit_sobol16_source("rust_sobol", {seed}).unwrap();
+    std::fs::write({json.dumps(str(source))}, source).unwrap();
+}}
+"""
+    )
+    subprocess.run(
+        ["rustc", "--edition=2021", str(driver), "-o", str(executable)],
+        check=True,
+        capture_output=True,
+        timeout=30,
+    )
+    subprocess.run([str(executable)], check=True, capture_output=True, timeout=30)
+    bench = tmp_path / "bench.v"
+    simulation = tmp_path / "simulation"
+    count = 65540
+    bench.write_text(f"""module tb;
+reg clk=0; reg rst_n=1; wire [15:0] value; wire [15:0] index; wire bit_out;
+rust_sobol dut(.clk(clk), .rst_n(rst_n), .threshold(16'd23456),
+    .value(value), .index(index), .bit_out(bit_out));
+integer i;
+initial begin
+#1; rst_n=0; #1; rst_n=1; #1;
+for(i=0;i<{count};i=i+1) begin
+$display("sample %d %d %d", value, index, bit_out); #1; clk=1; #1; clk=0;
+end
+rst_n=0; #1; rst_n=1; #1;
+$display("reset %d %d %d", value, index, bit_out);
+$finish;
+end
+endmodule
+""")
+    subprocess.run(
+        ["iverilog", "-g2001", "-s", "tb", "-o", str(simulation), str(source), str(bench)],
+        check=True,
+        capture_output=True,
+        timeout=30,
+    )
+    result = subprocess.run(
+        ["vvp", str(simulation)], check=True, capture_output=True, text=True, timeout=30
+    )
+    samples = [
+        line.split()[1:] for line in result.stdout.splitlines() if line.startswith("sample ")
+    ]
+    assert len(samples) == count
+    generator = SobolGenerator(seed=seed)
+    expected = [generator.step() for _ in range(count)]
+    assert [int(row[0]) for row in samples] == expected
+    assert [int(row[1]) for row in samples] == [(i + 1) & 0xFFFF for i in range(count)]
+    assert [int(row[2]) for row in samples] == [int(value < 23456) for value in expected]
+    reset = [line.split()[1:] for line in result.stdout.splitlines() if line.startswith("reset ")]
+    assert reset == [[str(expected[0]), "1", str(int(expected[0] < 23456))]]
+    assert source.read_text() == Sobol16Emitter(module_name="rust_sobol", seed=seed).generate()

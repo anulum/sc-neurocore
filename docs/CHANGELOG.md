@@ -1378,6 +1378,11 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- The standalone Rust Sobol RTL emitter now matches the Python emitter byte
+  for byte, including its 32-bit sample counter and direction selection after
+  the 16-bit output index wraps. Real Icarus traces across 65,536 samples and
+  reset match the software sequence for zero, nonzero and full-width seeds.
+
 - Studio experiment rows, model selection rows, tour steps and delay sliders
   give pointer users larger activation areas or more separation between controls.
 
