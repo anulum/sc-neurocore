@@ -1390,6 +1390,11 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- The `studio` and `full` extras bound `opentelemetry-api` below 1.46. FastAPI 0.165.1
+  passes its OpenTelemetry logger arguments positionally, and opentelemetry-api 1.46.0
+  made them keyword-only, so every Studio HTTP request failed with a `TypeError` in
+  FastAPI's telemetry middleware.
+
 - The standalone Rust Sobol RTL emitter now matches the Python emitter byte
   for byte, including its 32-bit sample counter and direction selection after
   the 16-bit output index wraps. Real Icarus traces across 65,536 samples and

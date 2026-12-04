@@ -105,6 +105,10 @@ full = [
   # keep the upper bound fail-closed until the next NIR schema line is validated.
   "nir>=1.0,<1.0.9",
   "fastapi>=0.100",
+  # FastAPI 0.165.1 passes its OpenTelemetry logger arguments positionally; opentelemetry-api
+  # 1.46.0 made them keyword-only, so every Studio request fails. Keep the bound until FastAPI
+  # calls get_logger with keywords.
+  "opentelemetry-api>=1.44,<1.46",
   "uvicorn[standard]>=0.20",
   "httpx>=0.27",
   "httpx2>=2.5,<3",
@@ -139,7 +143,7 @@ interop-sinabs = ["nir==1.0.4", "sinabs==3.1.3", "nirtorch==2.0.2", "torch>=2.0"
 neuroml = ["libNeuroML>=0.6.7,<0.7"]  # write and schema-validate NeuroML 2 documents
 sonata = ["libsonata>=0.2.2,<0.3"]  # read SONATA circuits through the reference library
 mpi = ["mpi4py>=3.0"]
-studio = ["fastapi>=0.100", "uvicorn[standard]>=0.20", "httpx>=0.27", "httpx2>=2.5,<3", "nir>=1.0,<1.0.9", "pint>=0.23", "sympy>=1.12"]  # nir: the canvas exports and imports NIR files; pint and sympy: candidate units and equation diffs
+studio = ["fastapi>=0.100", "opentelemetry-api>=1.44,<1.46", "uvicorn[standard]>=0.20", "httpx>=0.27", "httpx2>=2.5,<3", "nir>=1.0,<1.0.9", "pint>=0.23", "sympy>=1.12"]  # nir: the canvas exports and imports NIR files; pint and sympy: candidate units and equation diffs
 desktop = ["PySide6-WebEngine==6.12.0.140"]
 federation = ["scpn-studio-platform>=0.11.3,<0.12"]  # Hub federation vertical (sc_neurocore.federation)
 docs = [
