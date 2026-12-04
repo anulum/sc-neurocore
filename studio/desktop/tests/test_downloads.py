@@ -228,7 +228,7 @@ def test_real_simulation_export_obeys_the_native_save_decision(
             )
             is True
         )
-        selector = "Array.from(document.querySelectorAll('button')).find(button => button.getAttribute('aria-label')?.startsWith('Open project native-download-input revision'))"
+        selector = """document.querySelector('button[aria-label="Open project native-download-input r1"]')"""
         _wait(lambda: _script(window, "Boolean(" + selector + ")") is True)
         assert _script(window, "(() => { (" + selector + ").click(); return true; })()") is True
         _wait(lambda: _script(window, "Boolean(window.__nativeExportObservation)") is True)
