@@ -652,16 +652,16 @@ def test_ws_enforces_concurrency_cap_and_releases_slot_on_disconnect() -> None:
 
 
 def test_ws_closes_idle_connection_after_receive_timeout() -> None:
-    """An idle client that never sends its opening frame times out and closes cleanly."""
+    """An accepted idle connection gets a timely refusal and policy close."""
     app, client = _make_app_and_client()
     app.state.studio_progress_receive_timeout_seconds = 0.05
-    start = time.monotonic()
     with client.websocket_connect("/ws/progress") as ws:
-        msg = ws.receive_json()
-    elapsed = time.monotonic() - start
-    assert elapsed < 1.0
-    assert msg["type"] == "error"
-    assert "timed out" in msg["msg"].lower()
+        start = time.monotonic()
+        assert ws.receive_json() == {"type": "error", "msg": "Request timed out"}
+        with pytest.raises(WebSocketDisconnect) as disconnect:
+            ws.receive_json()
+        assert time.monotonic() - start < 1.0
+    assert disconnect.value.code == 1008
 
 
 def test_ws_valid_heatmap_and_model_name_alias_succeed() -> None:
