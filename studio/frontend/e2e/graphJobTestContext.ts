@@ -62,7 +62,16 @@ export async function responseGate(method: string, matches: (path: string) => bo
   let pending: { send: () => void; disconnect: () => void } | null = null;
   let intercepted = false;
   const proxy = createServer((incoming, outgoing) => {
-    const target = new URL(incoming.url ?? "/", server.origin);
+    // Forward only a path on the backend's own origin; an absolute or scheme-relative target is refused.
+    const requested = new URL(incoming.url ?? "/", "http://request.invalid");
+    if (requested.origin !== "http://request.invalid") {
+      outgoing.writeHead(400);
+      outgoing.end();
+      return;
+    }
+    const target = new URL(server.origin);
+    target.pathname = requested.pathname;
+    target.search = requested.search;
     const request = forward(target, { method: incoming.method,
       headers: { ...incoming.headers, host: target.host, origin: server.origin, connection: "close" } }, (response) => {
       const chunks: Buffer[] = [];

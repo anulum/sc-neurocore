@@ -37,7 +37,7 @@ function declaredDocsPaths(): string[] {
 describe("documentation links", () => {
   it("points at the site mkdocs.yml publishes", () => {
     const mkdocs = readFileSync(join(REPO, "mkdocs.yml"), "utf8");
-    expect(mkdocs).toMatch(new RegExp(`^site_url: ${DOCS_SITE.replace(/[.]/g, "\\.")}$`, "m"));
+    expect(mkdocs.split(/\r?\n/)).toContain(`site_url: ${DOCS_SITE}`);
   });
 
   it("maps a page to its MkDocs directory URL", () => {
