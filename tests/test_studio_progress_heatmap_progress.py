@@ -10,15 +10,19 @@
 
 from __future__ import annotations
 
+import sys
+import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
-from typing import Any
+from types import FrameType
+from typing import Any, Literal
 
 import pytest
 from starlette.testclient import TestClient
 
 from sc_neurocore.studio.app import create_app
+from sc_neurocore.studio.models import simulate_model
 from sc_neurocore.studio.platform import StudioRuntimeSettings
 
 GRID = {
@@ -48,16 +52,29 @@ def client(tmp_path: Path) -> Iterator[TestClient]:
         yield app
 
 
-def _stream(client: TestClient, body: dict[str, Any]) -> tuple[list[int], dict[str, Any]]:
+def _stream(
+    client: TestClient,
+    body: dict[str, Any],
+    *,
+    on_heartbeat: Callable[[int], None] | None = None,
+) -> tuple[list[int], dict[str, Any]]:
     """Read progress and the single terminal frame from the real WebSocket."""
     frames: list[int] = []
     with client.websocket_connect(
         "ws://127.0.0.1:8001/ws/progress", headers={"origin": "http://127.0.0.1:8001"}
     ) as socket:
         socket.send_json({"op": "heatmap", "config": body})
-        while (message := socket.receive_json())["type"] == "progress":
-            frames.append(message["pct"])
-    return frames, dict(message)
+        while True:
+            message = socket.receive_json()
+            kind = message["type"]
+            if kind == "heartbeat":
+                if on_heartbeat is not None:
+                    on_heartbeat(len(frames))
+            elif kind == "progress":
+                frames.append(message["pct"])
+            else:
+                assert kind in ("complete", "error"), message
+                return frames, dict(message)
 
 
 def _scientific_payload(payload: dict[str, Any]) -> dict[str, Any]:
@@ -80,6 +97,56 @@ def _job(client: TestClient, body: dict[str, Any]) -> dict[str, Any]:
             return result
         time.sleep(0.05)
     pytest.fail("The admitted heatmap process did not reach a terminal state")
+
+
+def test_heatmap_progress_continues_after_a_heartbeat(client: TestClient) -> None:
+    """Require all real cell updates and the result after a quiet interval."""
+    http = client.post("/api/heatmap", json=GRID)
+    assert http.status_code == 200, http.text
+    expected = _scientific_payload(http.json())
+    paused_cell = 8
+    waiting = threading.Event()
+    release = threading.Event()
+    heartbeats: list[int] = []
+    sampled = 0
+    previous = threading.getprofile()
+
+    def observe_cell(
+        frame: FrameType,
+        event: Literal["call", "return", "c_call", "c_return", "c_exception"],
+        arg: object,
+    ) -> None:
+        """Pause the real worker before it runs the eighth cell."""
+        nonlocal sampled
+        if previous is not None:
+            previous(frame, event, arg)
+        if event != "call" or frame.f_code is not simulate_model.__code__:
+            return
+        sampled += 1
+        if sampled == paused_cell:
+            sys.setprofile(previous)
+            waiting.set()
+            assert release.wait(15.0), "No WebSocket heartbeat reached the client"
+
+    def receive_heartbeat(progress_count: int) -> None:
+        """Resume the worker when the server reports that it is still running."""
+        if progress_count == paused_cell and waiting.is_set() and not release.is_set():
+            heartbeats.append(progress_count)
+            release.set()
+
+    threading.setprofile(observe_cell)
+    try:
+        progress, frame = _stream(client, GRID, on_heartbeat=receive_heartbeat)
+    finally:
+        threading.setprofile(previous)
+        release.set()
+
+    assert (frame["type"], progress, heartbeats) == (
+        "complete",
+        [i * 100 // 12 for i in range(12)],
+        [paused_cell],
+    )
+    assert _scientific_payload(frame["result"]) == expected
 
 
 @pytest.mark.parametrize(
