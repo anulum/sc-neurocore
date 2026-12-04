@@ -17,11 +17,12 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import subprocess
 import sys
 import threading
 from pathlib import Path
+from types import FrameType
+from typing import Literal
 
 import pytest
 
@@ -229,24 +230,55 @@ def test_cleanup_waits_for_admission_and_signals_a_late_worker(tmp_path: Path) -
     activity.remove_scratch(root, os.getpid(), set(), timeout=0)
 
 
-def test_nested_removal_error_is_visible_while_scratch_still_exists(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A missing child path during removal must not be mistaken for a deleted job root."""
-    remove_tree = shutil.rmtree
+def test_scratch_cleanup_handles_a_concurrently_removed_child(tmp_path: Path) -> None:
+    """Observe filesystem removal when another action moves a child out of scratch."""
+    root = tmp_path / "scratch"
+    root.mkdir()
+    child_file = root / "worker-output"
+    child_file.write_text("result", encoding="utf-8")
+    moved = tmp_path / child_file.name
+    child = """
+import json, os, sys
+from pathlib import Path
+from sc_neurocore.studio.platform.jobs_activity import JobActivity
 
-    def missing_child(root: Path) -> None:
-        remove_tree(root / "unavailable")
+path, moved = map(Path, sys.argv[1:])
 
-    monkeypatch.setattr(shutil, "rmtree", missing_child)
-    with pytest.raises(FileNotFoundError):
-        JobActivity().remove_scratch(tmp_path, os.getpid(), set())
-    assert tmp_path.is_dir()
+def move_before_unlink(event, args):
+    if event == "os.remove" and Path(os.fsdecode(args[0])).name == path.name:
+        path.rename(moved)
+
+sys.addaudithook(move_before_unlink)
+try:
+    JobActivity().remove_scratch(path.parent, os.getpid(), set())
+except FileNotFoundError:
+    refused = True
+else:
+    refused = False
+print(json.dumps({"refused": refused, "root_exists": path.parent.is_dir()}))
+"""
+    result = subprocess.run(
+        [sys.executable, "-c", child, str(child_file), str(moved)],
+        cwd=ROOT,
+        env={
+            **os.environ,
+            "PYTHONPATH": os.pathsep.join(
+                filter(None, [str(ROOT / "src"), os.environ.get("PYTHONPATH")])
+            ),
+        },
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert moved.read_text(encoding="utf-8") == "result"
+    # Python 3.13 and later continue when a child vanishes during rmtree.
+    propagates = sys.version_info < (3, 13)
+    assert json.loads(result.stdout) == {"refused": propagates, "root_exists": propagates}
 
 
-def test_scratch_survives_while_the_worker_registration_closes_its_ledger(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_scratch_survives_while_the_worker_registration_closes_its_ledger() -> None:
     """Even a completed process job needs its root until its registration thread exits."""
     manager = StudioJobManager(
         root=None, allowed_kinds=frozenset({"analysis"}), default_timeout_seconds=30
@@ -254,17 +286,31 @@ def test_scratch_survives_while_the_worker_registration_closes_its_ledger(
     closing = threading.Event()
     release = threading.Event()
     registration: list[threading.Thread] = []
-    real_close = manager._ledger.close
+    ledger = manager._ledger
+    close_code = type(ledger).close.__code__
+    previous_profile = threading.getprofile()
 
-    def hold_registration_close() -> None:
+    def observe_close(
+        frame: FrameType,
+        event: Literal["call", "return", "c_call", "c_return", "c_exception"],
+        arg: object,
+    ) -> None:
+        """Hold the registration thread at entry to the real ledger close."""
+        if previous_profile is not None:
+            previous_profile(frame, event, arg)
+        if (
+            event != "call"
+            or frame.f_code is not close_code
+            or frame.f_locals.get("self") is not ledger
+        ):
+            return
         thread = threading.current_thread()
         if thread.name.startswith("studio-register-"):
             registration.append(thread)
             closing.set()
-            release.wait()
-        real_close()
+            release.wait(30)
 
-    monkeypatch.setattr(manager._ledger, "close", hold_registration_close)
+    threading.setprofile(observe_close)
     try:
         job = manager.submit_process_task(
             kind="analysis",
@@ -285,6 +331,7 @@ def test_scratch_survives_while_the_worker_registration_closes_its_ledger(
         manager._ledger.close()
         assert manager.record(job.job_id).status == "completed"
     finally:
+        threading.setprofile(previous_profile)
         release.set()
         for thread in registration:
             thread.join(10)
