@@ -26,6 +26,7 @@
     "e2e/graphJobTestContext.ts",
     "e2e/catalogue-to-silicon-live.spec.ts",
     "e2e/experiment-export-live.spec.ts",
+    "e2e/share-link-live.spec.ts",
     "e2e/equation-ir-live.spec.ts",
     "e2e/compiler-inspector-live.test.tsx",
     "e2e/federation-host/main.tsx",

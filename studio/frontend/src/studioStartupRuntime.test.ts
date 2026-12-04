@@ -12,7 +12,7 @@ import { readStudioModelLink, readStudioStartupHashState } from "./studioStartup
 
 describe("Studio startup hash browser runtime", () => {
   it("returns null when no browser runtime is available", () => {
-    expect(readStudioStartupHashState(null)).toBeNull();
+    expect(readStudioStartupHashState()).toBeNull();
   });
 
   it("returns null for empty or malformed startup hashes", () => {

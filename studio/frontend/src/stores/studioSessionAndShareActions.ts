@@ -81,13 +81,6 @@ export function createStudioSessionAndShareActions(
   },
 
   applyShareLink: async () => {
-    // The Share button has always produced a link. Nothing ever read one back:
-    // `readStudioStartupHashState` had no caller outside its own test, so a
-    // colleague opening the link got the default Studio and no indication that
-    // the link had carried anything. A link handed out that does nothing is
-    // worse than no link, because the button promises otherwise.
-    //
-    // The judgement lives in `studioShareLinkDecision`; this only carries it out.
     const knownModels = get().models.map((model) => model.name);
     // A model link opens one model and leaves the run settings alone.
     const modelLink = studioModelLinkDecision(readStudioModelLink(), knownModels);

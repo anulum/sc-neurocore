@@ -37,4 +37,22 @@ describe("applyShareLink refusal", () => {
     );
     expect(state.error).toBeNull();
   });
+
+  it("refuses a retired experiment link without changing the active settings", async () => {
+    const settings = { current: 12, duration: 180, protocol: "burst" as const };
+    window.location.hash = window.btoa(JSON.stringify({
+      m: "model", mn: "RetiredNotebookNeuron", c: 17, d: 120, pr: "step",
+    }));
+    useStudioStore.setState({
+      ...settings,
+      models: [{ name: "LIFNeuron" } as ModelSummary],
+    });
+
+    await useStudioStore.getState().applyShareLink();
+
+    expect(useStudioStore.getState()).toMatchObject(settings);
+    expect(useStudioStore.getState().linkNotice).toContain(
+      'This link opens "RetiredNotebookNeuron", which this catalogue does not hold.',
+    );
+  });
 });

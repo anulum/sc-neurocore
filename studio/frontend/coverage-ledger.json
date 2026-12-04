@@ -838,10 +838,8 @@
       "branches": 100
     },
     "src/stores/studio.ts": {
-      "statements": 77.77,
-      "branches": 50,
-      "reason": "The default frontend cohort leaves 2 statements and 1 branch unexercised.",
-      "todo": "Change between real project sessions while simulation and training results arrive and verify store ownership through the rendered application."
+      "statements": 100,
+      "branches": 100
     },
     "src/stores/studioAdminActions.ts": {
       "statements": 100,

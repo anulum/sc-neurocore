@@ -36,6 +36,7 @@ export default defineConfig({
     "project-compiler-custody-live.spec.ts", "refused-edit-live.spec.ts",
     "render-timing-live.spec.ts",
     "review-live.spec.ts",
+    "share-link-live.spec.ts",
     "training-conversion-live.spec.ts",
     "training-preregistration-live.spec.ts",
     "trace-data-custody-live.spec.ts",
