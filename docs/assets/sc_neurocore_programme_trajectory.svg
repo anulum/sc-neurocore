@@ -5,7 +5,7 @@
 <!-- ORCID: 0009-0009-3560-0851 -->
 <!-- Contact: www.anulum.li | protoscience@anulum.li -->
 <!-- SC-NeuroCore — Programme trajectory diagram -->
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:cc="http://creativecommons.org/ns#" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:x="adobe:ns:meta/" xmlns:xmpRights="http://ns.adobe.com/xap/1.0/rights/" width="1600" height="1912" viewBox="0 0 1600 1912" role="img" aria-labelledby="title desc" xml:lang="en">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:cc="http://creativecommons.org/ns#" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:x="adobe:ns:meta/" xmlns:xmpRights="http://ns.adobe.com/xap/1.0/rights/" width="1600" height="1962" viewBox="0 0 1600 1962" role="img" aria-labelledby="title desc" xml:lang="en">
 <title id="title">SC Neuromorphic Computing Systems — Programme Trajectory of All 62 Repositories</title>
 <desc id="desc">For each of the 62 programme repositories, its delivery tier measured on 2026-12-04 (filled marker) and the tier its responsibility ends at (ring). Today: 2 released, 3 with a runtime or validation tooling in development, 7 hosting versioned contract schemas and 50 scaffolds. Target: 41 released with versioned interfaces and 21 measured on physical hardware, equipment or deployed units. Tiers are delivery, not quality; no dates are announced. SNN Studio appears under SC-NeuroCore as a development preview with Studio 1.0 acceptance as its target.</desc>
 <metadata id="project-metadata"><x:xmpmeta><rdf:RDF><rdf:Description rdf:about=""><dc:title><rdf:Alt><rdf:li xml:lang="x-default">SC Neuromorphic Computing Systems — Programme Trajectory of All 62 Repositories</rdf:li></rdf:Alt></dc:title><dc:description><rdf:Alt><rdf:li xml:lang="x-default">For each of the 62 programme repositories, its delivery tier measured on 2026-12-04 (filled marker) and the tier its responsibility ends at (ring). Today: 2 released, 3 with a runtime or validation tooling in development, 7 hosting versioned contract schemas and 50 scaffolds. Target: 41 released with versioned interfaces and 21 measured on physical hardware, equipment or deployed units. Tiers are delivery, not quality; no dates are announced. SNN Studio appears under SC-NeuroCore as a development preview with Studio 1.0 acceptance as its target.</rdf:li></rdf:Alt></dc:description><dc:rights><rdf:Alt><rdf:li xml:lang="x-default">© Concepts 1996–2026 Miroslav Šotek. All rights reserved. © Code 2020–2026 Miroslav Šotek. All rights reserved.</rdf:li></rdf:Alt></dc:rights><dc:creator><rdf:Seq><rdf:li>Miroslav Šotek</rdf:li></rdf:Seq></dc:creator><dc:publisher><rdf:Bag><rdf:li>ANULUM / Fortis Studio</rdf:li></rdf:Bag></dc:publisher><dc:subject><rdf:Bag><rdf:li>SC-NeuroCore</rdf:li><rdf:li>SC Neuromorphic Computing Systems</rdf:li><rdf:li>Architecture</rdf:li></rdf:Bag></dc:subject><dc:source>https://github.com/anulum/sc-neurocore/blob/main/docs/ecosystem.md</dc:source><dc:relation>https://orcid.org/0009-0009-3560-0851</dc:relation><dc:format>image/svg+xml</dc:format><dc:identifier>https://github.com/anulum/sc-neurocore/blob/main/docs/assets/sc_neurocore_programme_trajectory.svg</dc:identifier><xmpRights:Marked>True</xmpRights:Marked><xmpRights:UsageTerms><rdf:Alt><rdf:li xml:lang="x-default">AGPL-3.0-or-later; commercial licensing available</rdf:li></rdf:Alt></xmpRights:UsageTerms><xmpRights:WebStatement>https://spdx.org/licenses/AGPL-3.0-or-later.html</xmpRights:WebStatement><cc:license rdf:resource="https://spdx.org/licenses/AGPL-3.0-or-later.html" /></rdf:Description></rdf:RDF></x:xmpmeta></metadata>
@@ -45,7 +45,7 @@
 <rect x="0" y="0" width="1600" height="106" rx="16" fill="#122c45" />
 <rect x="0" y="90" width="1600" height="16" fill="#122c45" />
 <text x="44" y="47" class="banner-title">Programme Trajectory — Today and Target, Per Repository</text>
-<text x="44" y="81" class="banner-sub">Canonical delivery tier reviewed on 2026-12-04 and the tier each responsibility ends at</text>
+<text x="44" y="81" class="banner-sub">Delivery status reviewed on 2026-12-04 · Plan approval and build readiness are tracked separately</text>
 <rect x="1286" y="30" width="270" height="44" rx="22" fill="#1f4468" stroke="#6c96be" stroke-width="1.5" />
 <text x="1421.0" y="57" text-anchor="middle" class="banner-badge">CANONICAL · 2026-12-04</text>
 <rect x="44" y="124" width="1512" height="96" rx="12" class="note" />
@@ -56,7 +56,7 @@
 <rect x="280.4" y="133" width="231.2" height="30" rx="15" class="spec" />
 <text x="396" y="153" text-anchor="middle" class="pill-text t-spec">3 · Runtime in development</text>
 <rect x="525.6" y="133" width="124.6" height="30" rx="15" class="spec" />
-<text x="587.9" y="153" text-anchor="middle" class="pill-text t-spec">7 · Contracts</text>
+<text x="587.9" y="153" text-anchor="middle" class="pill-text t-spec">7 · Wire schemas</text>
 <rect x="664.2" y="133" width="124.6" height="30" rx="15" class="planned" />
 <text x="726.5" y="153" text-anchor="middle" class="pill-text t-planned">50 · Scaffold</text>
 <rect x="150" y="186" width="124.6" height="30" rx="15" class="built" />
@@ -67,7 +67,7 @@
 <text x="1536" y="206" text-anchor="end" class="tiny">ring = target tier</text>
 <text x="44" y="262" class="col-hdr">Repository</text>
 <text x="578.6" y="262" text-anchor="middle" class="col-hdr">1 · Scaffold</text>
-<text x="795.8" y="262" text-anchor="middle" class="col-hdr">2 · Contracts</text>
+<text x="795.8" y="262" text-anchor="middle" class="col-hdr">2 · Wire schemas</text>
 <text x="1013" y="262" text-anchor="middle" class="col-hdr">3 · Runtime in development</text>
 <text x="1230.2" y="262" text-anchor="middle" class="col-hdr">4 · Released</text>
 <text x="1447.4" y="262" text-anchor="middle" class="col-hdr">5 · Measured on hardware</text>
@@ -86,7 +86,7 @@
 <circle cx="1447.4" cy="322.5" r="8" fill="#ffffff" stroke="#172c46" stroke-width="2" />
 <circle cx="1230.2" cy="322.5" r="7" fill="#126b68" stroke="#126b68" stroke-width="2" />
 <g id="snn-studio-trajectory" aria-label="SNN Studio, SC-NeuroCore component. Development preview, with Studio 1.0 acceptance as the target.">
-<text x="72" y="352" class="row-name">SNN STUDIO</text>
+<text x="52" y="352" class="row-name">SNN STUDIO</text>
 <text x="345" y="352" class="chip-role">Development preview</text>
 <line x1="1013" y1="347.5" x2="1221.2" y2="347.5" stroke="#9fb3c8" stroke-width="2.2" stroke-dasharray="5 4" />
 <circle cx="1230.2" cy="347.5" r="8" fill="#ffffff" stroke="#172c46" stroke-width="2" />
@@ -416,8 +416,13 @@
 <circle cx="1447.4" cy="1747.5" r="8" fill="#ffffff" stroke="#172c46" stroke-width="2" />
 <circle cx="578.6" cy="1747.5" r="7" fill="#b5c5d8" stroke="#8094aa" stroke-width="2" />
 <rect x="44" y="1782" width="1512" height="106" rx="12" class="note" />
-<text x="64" y="1810" class="card-sub t-navy">HOW THE TIERS ARE READ</text>
-<text x="64" y="1834" class="muted">Scaffold: validation tooling and documentation. Contracts: versioned wire schemas with offline validators. Runtime in development: an architecture-stage package</text>
+<text x="64" y="1810" class="card-sub t-navy">HOW TO READ DELIVERY STATUS</text>
+<text x="64" y="1834" class="muted">Scaffold: repository foundation, documentation and validation tooling. Wire schemas: hosted contracts and the typed package foundation that carries one. Runtime in development: an architecture-stage package</text>
 <text x="64" y="1856" class="muted">or validation tooling. Released: a versioned public release. Measured on hardware: claims settled by original physical observations. S0/S1/S2 is the repository</text>
-<text x="64" y="1878" class="muted">standard stage read from tracked files. Target tiers follow each responsibility; moving between tiers needs the admission gate, never a date.</text>
+<text x="64" y="1878" class="muted">standard stage. A scaffold may have a detailed plan and draft schemas. Scope approval, runtime delivery and hardware qualification each need their own evidence.</text>
+<rect x="0" y="1912" width="1600" height="50" fill="#f5f8fc" />
+<g id="figure-rights" font-family="DejaVu Sans,Arial,sans-serif" font-size="14" fill="#40566e" aria-label="Copyright, contact and rights reservation">
+<text style="fill:#40566e" x="44" y="1930">© Concepts 1996–2026 · Code 2020–2026 · Miroslav Šotek / ANULUM · All rights reserved · ORCID 0009-0009-3560-0851 · AGPL-3.0-or-later · Commercial licence available</text>
+<text style="fill:#40566e" x="44" y="1949"><a href="https://www.anulum.li" fill="#40566e">anulum.li</a> · <a href="https://protoscience.eu" fill="#40566e">protoscience.eu</a> · <a href="mailto:protoscience@anulum.li" fill="#40566e">protoscience@anulum.li</a> · <a href="https://github.com/anulum/sc-neurocore/blob/main/NOTICE.md#text-and-data-mining-reservation" fill="#40566e">Text and data mining and AI training reserved. Prior permission required beyond the licence.</a></text>
+</g>
 </svg>

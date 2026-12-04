@@ -5,7 +5,7 @@
 <!-- ORCID: 0009-0009-3560-0851 -->
 <!-- Contact: www.anulum.li | protoscience@anulum.li -->
 <!-- SC-NeuroCore — SNN Studio programme maps -->
-<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="820.8pt" height="399.6pt" viewBox="0 0 820.8 399.6" xmlns="http://www.w3.org/2000/svg" version="1.1" role="img" aria-labelledby="title desc">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="820.8pt" height="436.6pt" viewBox="0 0 820.8 436.6" xmlns="http://www.w3.org/2000/svg" version="1.1" role="img" aria-labelledby="title desc">
 <title id="title">SNN Studio numerical example</title>
 <desc id="desc">Rendered from two runs of the Studio model simulation API. The driven trace rises to threshold and resets after a single spike at 35.9 ms. The zero-input trace stays at rest.</desc>
  <title>SNN Studio numerical example</title>
@@ -43,6 +43,20 @@ L 0 0
 z
 " style="fill: #f5f8fc"/>
   </g>
+<g id="studio-heading" transform="scale(0.513)">
+<style>
+#studio-heading text { font-family: DejaVu Sans, Arial, sans-serif; }
+#studio-heading .banner-title { font-size: 30px; font-weight: 700; fill: #ffffff; }
+#studio-heading .banner-sub { font-size: 18px; font-weight: 400; fill: #d5e4f4; }
+#studio-heading .banner-badge { font-size: 13.5px; font-weight: 700; fill: #f0f6fd; letter-spacing: 0.4px; }
+</style>
+<rect x="0" y="0" width="1600" height="106" rx="16" fill="#122c45" />
+<rect x="0" y="90" width="1600" height="16" fill="#122c45" />
+<text x="44" y="47" class="banner-title">SNN Studio first experiment</text>
+<text x="44" y="81" class="banner-sub">SCLapicqueLIFNeuron · constant input · 50 ms · 0.1 ms timestep</text>
+<rect x="1286" y="30" width="270" height="44" rx="22" fill="#1f4468" stroke="#6c96be" stroke-width="1.5" />
+<text x="1421.0" y="57" text-anchor="middle" class="banner-badge">NUMERICAL EXAMPLE</text>
+</g>
   <g id="axes_1">
    <g id="patch_2">
     <path d="M 98.496 262.198918
@@ -441,11 +455,9 @@ L 791.2512 339.66
    </g>
   </g>
   <g id="text_20">
-   <text style="font-weight: 700; font-size: 23px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #172c46" x="98.496" y="28.7712" transform="rotate(-0 98.496 28.7712)">SNN Studio first experiment</text>
-  </g>
+     </g>
   <g id="text_21">
-   <text style="font-size: 13px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #40566e" x="98.496" y="54.3456" transform="rotate(-0 98.496 54.3456)">SCLapicqueLIFNeuron · constant input · 50 ms · 0.1 ms timestep</text>
-  </g>
+     </g>
   <g id="text_22">
    <text style="font-size: 10px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #40566e" x="98.496" y="385.2144" transform="rotate(-0 98.496 385.2144)">Simulated spikes: 1 at input 1.2 and 0 at input 0. Input and state follow the model's own units.</text>
   </g>
@@ -458,4 +470,9 @@ L 791.2512 339.66
    <rect x="98.496" y="290.701361" width="692.7552" height="48.958639"/>
   </clipPath>
  </defs>
+<rect x="0" y="399.6" width="820.8" height="37" fill="#f5f8fc" />
+<g id="figure-rights" font-family="DejaVu Sans,Arial,sans-serif" font-size="8.85" fill="#40566e" aria-label="Copyright, contact and rights reservation">
+<text style="fill:#40566e" x="32" y="412.6">© Concepts 1996–2026 · Code 2020–2026 · Miroslav Šotek / ANULUM · All rights reserved · ORCID 0009-0009-3560-0851 · AGPL-3.0-or-later · Commercial licence available</text>
+<text style="fill:#40566e" x="32" y="426.6"><a href="https://www.anulum.li" fill="#40566e">anulum.li</a> · <a href="https://protoscience.eu" fill="#40566e">protoscience.eu</a> · <a href="mailto:protoscience@anulum.li" fill="#40566e">protoscience@anulum.li</a> · <a href="https://github.com/anulum/sc-neurocore/blob/main/NOTICE.md#text-and-data-mining-reservation" fill="#40566e">Text and data mining and AI training reserved. Prior permission required beyond the licence.</a></text>
+</g>
 </svg>

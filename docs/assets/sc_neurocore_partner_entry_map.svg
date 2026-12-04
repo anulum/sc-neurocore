@@ -324,7 +324,9 @@
 <text x="2418" y="2724" font-size="20" fill="#40566e">Power and hardwired interlock specifications.</text>
 <text x="2418" y="2749" font-size="20" fill="#40566e">Fault analysis and local safety authority.</text>
 <text x="70" y="2840" font-size="23" fill="#172c46" font-weight="400">Teams can span lanes. Each implementation, driver, model and evidence operation retains one responsibility owner.</text>
-<text x="70" y="2890" font-size="21" fill="#172c46" font-weight="400">© Concepts 1996–2026 Miroslav Šotek. All rights reserved.  © Code 2020–2026 Miroslav Šotek. All rights reserved.</text>
-<text x="70" y="2922" font-size="21" fill="#172c46" font-weight="400">AGPL-3.0-or-later · Commercial licence available · ORCID 0009-0009-3560-0851 · www.anulum.li · protoscience@anulum.li</text>
+<g id="figure-rights" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" fill="#40566e" aria-label="Copyright, contact and rights reservation">
+<text style="fill:#40566e" x="70" y="2890">© Concepts 1996–2026 · Code 2020–2026 · Miroslav Šotek / ANULUM · All rights reserved · ORCID 0009-0009-3560-0851 · AGPL-3.0-or-later · Commercial licence available</text>
+<text style="fill:#40566e" x="70" y="2922"><a href="https://www.anulum.li" fill="#40566e">anulum.li</a> · <a href="https://protoscience.eu" fill="#40566e">protoscience.eu</a> · <a href="mailto:protoscience@anulum.li" fill="#40566e">protoscience@anulum.li</a> · <a href="https://github.com/anulum/sc-neurocore/blob/main/NOTICE.md#text-and-data-mining-reservation" fill="#40566e">Text and data mining and AI training reserved. Prior permission required beyond the licence.</a></text>
+</g>
 <text x="70" y="2960" font-size="21" fill="#40566e" font-weight="400">Source: github.com/anulum/sc-neurocore · docs/ecosystem.md#where-your-team-fits</text>
 </svg>

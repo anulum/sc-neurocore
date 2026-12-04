@@ -228,7 +228,7 @@ def test_embedded_ecosystem_svgs_exist_parse_and_match_split_map() -> None:
     entries = list(_entries().values())
     assert f"Total = {len(entries)} repositories" in delivery_svg
     scaffolds = sum(entry["delivery"] == "Scaffold" for entry in entries)
-    assert f"{scaffolds} · Scaffolds" in delivery_svg
+    assert f"{scaffolds} · Scaffold delivery" in delivery_svg
     assert "Public Scaffolds" not in delivery_svg
 
 
@@ -280,6 +280,14 @@ def test_studio_preview_is_a_workbench_component_in_the_map_and_print() -> None:
     assert component["status"] in text
     assert component["target"] in text
 
+    ns = {"svg": "http://www.w3.org/2000/svg"}
+    labels = {
+        node.text: node.get("x")
+        for node in svg.iterfind(".//svg:text", ns)
+        if node.get("class") == "row-name"
+    }
+    assert labels["SNN STUDIO"] == labels["SC-NEUROCORE"]
+
     section = _section(_page(), "SNN Studio")
     printed = (assets / "sc_neurocore_ecosystem_print.html").read_text(encoding="utf-8")
     assert '<h2 id="snn-studio">SNN Studio</h2>' in printed
@@ -287,6 +295,49 @@ def test_studio_preview_is_a_workbench_component_in_the_map_and_print() -> None:
         name = f"sc_neurocore_studio_{stem}.svg"
         assert f"](assets/{name})" in section
         assert printed.count(f'src="{name}"') == 1
+        heading = ET.parse(assets / name).find(".//*[@id='studio-heading']")
+        assert heading is not None, name
+        banner = heading.find("svg:rect", ns)
+        assert banner is not None, name
+        assert banner.attrib == {
+            "x": "0",
+            "y": "0",
+            "width": "1600",
+            "height": "106",
+            "rx": "16",
+            "fill": "#122c45",
+        }
+        for cls, x, y in (("banner-title", "44", "47"), ("banner-sub", "44", "81")):
+            label = heading.find(f"svg:text[@class='{cls}']", ns)
+            assert label is not None, (name, cls)
+            assert (label.get("x"), label.get("y")) == (x, y)
+
+
+def test_ecosystem_figures_carry_the_rights_notice() -> None:
+    """Keep attribution and the reservation in every standalone map figure."""
+    import xml.etree.ElementTree as ET
+
+    page = _page()
+    assets = PAGE.parent / "assets"
+    printed = (assets / "sc_neurocore_ecosystem_print.html").read_text(encoding="utf-8")
+    names = set(re.findall(r"assets/(sc_neurocore_[^)]+[.]svg)", page))
+    names.update(re.findall(r'src="(sc_neurocore_[^"]+[.]svg)"', printed))
+
+    for name in names:
+        svg = ET.parse(assets / name)
+        footer = svg.find(".//*[@id='figure-rights']")
+        assert footer is not None, name
+        text = " ".join(" ".join(footer.itertext()).split())
+        for phrase in (
+            "Miroslav Šotek / ANULUM",
+            "0009-0009-3560-0851",
+            "anulum.li",
+            "protoscience.eu",
+            "protoscience@anulum.li",
+            "Text and data mining and AI training reserved",
+            "Prior permission required beyond the licence",
+        ):
+            assert phrase in text, (name, phrase)
 
 
 def test_print_map_matches_current_catalogue_and_citations() -> None:

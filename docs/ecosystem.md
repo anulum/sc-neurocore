@@ -222,6 +222,8 @@ flowchart LR
     E -. "comparison informs a<br/>new design revision" .-> C
 ```
 
+<small>© Concepts 1996–2026 · Code 2020–2026 · Miroslav Šotek / ANULUM · <a href="https://orcid.org/0009-0009-3560-0851">ORCID 0009-0009-3560-0851</a> · <a href="https://www.anulum.li">anulum.li</a> · <a href="https://protoscience.eu">protoscience.eu</a> · <a href="mailto:protoscience@anulum.li">protoscience@anulum.li</a><br><a href="https://github.com/anulum/sc-neurocore/blob/main/NOTICE.md#text-and-data-mining-reservation">Text and data mining and AI training reserved. Prior permission required beyond the licence.</a></small>
+
 The diagram summarises the four programme lines. Detailed project ownership
 appears in the tables and full-size maps; physical control remains with the
 qualified local controller and site authority.
@@ -273,6 +275,37 @@ SC-NeuroCore. It belongs to the single integrating workbench entry.
 Release is the shared engineering target. Repositories that make physical
 claims also require scoped observations from the actual board, instrument,
 equipment or deployed unit. Delivery dates follow the evidence.
+
+#### Delivery status and plan readiness
+
+The trajectory shows **repository delivery**. **Scaffold** means the current
+repository contains its foundation, documentation and validation tooling.
+It can already have a detailed implementation sequence and draft schemas.
+All 50 scaffold repositories have an architecture document in canonical main.
+The 4 December source check found no project-specific wire schema in their
+canonical schema directories. The **Wire schemas** tier groups hosted
+contracts with the typed conversion package that also carries a schema.
+An accepted plan, a hosted schema, an installed runtime
+and an end-to-end qualification each supply different evidence.
+
+The 4 December 2026 planning inventory records milestones and a construction
+order for all 62 repositories. Each repository still has open work. Approval
+applies to a specific scope, and build readiness depends on the relevant
+prerequisites, accepted interfaces and verification for the work being started.
+
+| Plan scope at the review | Repositories |
+| --- | ---: |
+| Original circuit plan approved for its reviewed scope | 10 |
+| Circuit foundation approved, extensions open | 8 |
+| Implementation plan documented, full-scope acceptance open | 27 |
+| Extraction plan documented, independent scope acceptance open | 13 |
+| Electronics roadmap with interfaces in draft | 4 |
+
+For example, [CIRCUIT-DIGITAL](#circuit-digital) has an approved original plan
+and currently delivers a scaffold. [SC-NC-STUDIO](#sc-nc-studio) documents an
+extraction path while the maintained Studio remains in SC-NeuroCore.
+[SPIKE-QUALITY-GATE](#spike-quality-gate) hosts a versioned report schema and
+offline validator. Its policy evaluation runtime remains planned.
 
 ### One repository standard
 

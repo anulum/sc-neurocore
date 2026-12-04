@@ -388,6 +388,55 @@ add independently reviewable contracts as their validation gates pass.</p>
 Release is the shared engineering target. Repositories that make physical
 claims also require scoped observations from the actual board, instrument,
 equipment or deployed unit. Delivery dates follow the evidence.</p>
+<h4 id="delivery-status-and-plan-readiness">Delivery status and plan readiness</h4>
+<p>The trajectory shows <strong>repository delivery</strong>. <strong>Scaffold</strong> means the current
+repository contains its foundation, documentation and validation tooling.
+It can already have a detailed implementation sequence and draft schemas.
+All 50 scaffold repositories have an architecture document in canonical main.
+The 4 December source check found no project-specific wire schema in their
+canonical schema directories. The <strong>Wire schemas</strong> tier groups hosted
+contracts with the typed conversion package that also carries a schema.
+An accepted plan, a hosted schema, an installed runtime
+and an end-to-end qualification each supply different evidence.</p>
+<p>The 4 December 2026 planning inventory records milestones and a construction
+order for all 62 repositories. Each repository still has open work. Approval
+applies to a specific scope, and build readiness depends on the relevant
+prerequisites, accepted interfaces and verification for the work being started.</p>
+<table>
+<thead>
+<tr>
+<th>Plan scope at the review</th>
+<th style="text-align: right;">Repositories</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Original circuit plan approved for its reviewed scope</td>
+<td style="text-align: right;">10</td>
+</tr>
+<tr>
+<td>Circuit foundation approved, extensions open</td>
+<td style="text-align: right;">8</td>
+</tr>
+<tr>
+<td>Implementation plan documented, full-scope acceptance open</td>
+<td style="text-align: right;">27</td>
+</tr>
+<tr>
+<td>Extraction plan documented, independent scope acceptance open</td>
+<td style="text-align: right;">13</td>
+</tr>
+<tr>
+<td>Electronics roadmap with interfaces in draft</td>
+<td style="text-align: right;">4</td>
+</tr>
+</tbody>
+</table>
+<p>For example, <a href="#circuit-digital">CIRCUIT-DIGITAL</a> has an approved original plan
+and currently delivers a scaffold. <a href="#sc-nc-studio">SC-NC-STUDIO</a> documents an
+extraction path while the maintained Studio remains in SC-NeuroCore.
+<a href="#spike-quality-gate">SPIKE-QUALITY-GATE</a> hosts a versioned report schema and
+offline validator. Its policy evaluation runtime remains planned.</p>
 <h3 id="one-repository-standard">One repository standard</h3>
 <figure class="architecture-map"><img src="sc_neurocore_repository_standard.svg" alt="Repository standard with foundation, package and release stages and their expected evidence."></figure>
 <p><a href="sc_neurocore_repository_standard.svg">Open the repository-standard SVG</a>.</p>

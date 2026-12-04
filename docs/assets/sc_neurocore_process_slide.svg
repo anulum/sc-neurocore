@@ -60,6 +60,8 @@
 <path d="M1770 841 L1770 903 L165 903" stroke="#40566e" stroke-width="3" fill="none" marker-end="url(#arrow)" stroke-dasharray="12 8"/>
 <text x="75" y="955" font-size="27" fill="#855025" font-weight="700">COMPARISON INFORMS A NEW MODEL OR DESIGN REVISION</text>
 <text x="75" y="996" font-size="25" fill="#40566e" font-weight="400">Keep the original inputs, results, failures and measurement conditions. Technical terms: page glossary.</text>
-<text x="50" y="1040" font-size="12" fill="#172c46" font-weight="400">© Concepts 1996–2026 Miroslav Šotek. All rights reserved.  © Code 2020–2026 Miroslav Šotek. All rights reserved.</text>
-<text x="50" y="1057" font-size="12" fill="#172c46" font-weight="400">AGPL-3.0-or-later · Commercial licence available · ORCID 0009-0009-3560-0851 · www.anulum.li · protoscience@anulum.li</text>
+<g id="figure-rights" font-family="DejaVu Sans,Arial,sans-serif" font-size="12" fill="#40566e" aria-label="Copyright, contact and rights reservation">
+<text style="fill:#40566e" x="50" y="1040">© Concepts 1996–2026 · Code 2020–2026 · Miroslav Šotek / ANULUM · All rights reserved · ORCID 0009-0009-3560-0851 · AGPL-3.0-or-later · Commercial licence available</text>
+<text style="fill:#40566e" x="50" y="1057"><a href="https://www.anulum.li" fill="#40566e">anulum.li</a> · <a href="https://protoscience.eu" fill="#40566e">protoscience.eu</a> · <a href="mailto:protoscience@anulum.li" fill="#40566e">protoscience@anulum.li</a> · <a href="https://github.com/anulum/sc-neurocore/blob/main/NOTICE.md#text-and-data-mining-reservation" fill="#40566e">Text and data mining and AI training reserved. Prior permission required beyond the licence.</a></text>
+</g>
 </svg>

@@ -5,7 +5,7 @@
 <!-- ORCID: 0009-0009-3560-0851 -->
 <!-- Contact: www.anulum.li | protoscience@anulum.li -->
 <!-- SC-NeuroCore — SNN Studio programme maps -->
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:cc="http://creativecommons.org/ns#" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:x="adobe:ns:meta/" xmlns:xmpRights="http://ns.adobe.com/xap/1.0/rights/" width="1240" height="720" viewBox="0 0 1240 720" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:cc="http://creativecommons.org/ns#" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:x="adobe:ns:meta/" xmlns:xmpRights="http://ns.adobe.com/xap/1.0/rights/" width="1240" height="770" viewBox="0 0 1240 770" role="img" aria-labelledby="title desc">
 <title id="title">SNN Studio experiment workflow</title>
 <desc id="desc">Three project inputs feed a Studio experiment: catalogue model, custom equations or a network graph. The workbench runs the applicable simulation or optional training and offers analysis. Outputs branch to a replay package and, for eligible models, a hardware evidence handoff.</desc>
 <metadata id="project-metadata"><x:xmpmeta><rdf:RDF><rdf:Description rdf:about=""><dc:title><rdf:Alt><rdf:li xml:lang="x-default">SNN Studio experiment workflow</rdf:li></rdf:Alt></dc:title><dc:description><rdf:Alt><rdf:li xml:lang="x-default">Three project inputs feed a Studio experiment: catalogue model, custom equations or a network graph. The workbench runs the applicable simulation or optional training and offers analysis. Outputs branch to a replay package and, for eligible models, a hardware evidence handoff.</rdf:li></rdf:Alt></dc:description><dc:rights><rdf:Alt><rdf:li xml:lang="x-default">© Concepts 1996–2026 Miroslav Šotek. All rights reserved. © Code 2020–2026 Miroslav Šotek. All rights reserved.</rdf:li></rdf:Alt></dc:rights><dc:creator><rdf:Seq><rdf:li>Miroslav Šotek</rdf:li></rdf:Seq></dc:creator><dc:publisher><rdf:Bag><rdf:li>ANULUM / Fortis Studio</rdf:li></rdf:Bag></dc:publisher><dc:subject><rdf:Bag><rdf:li>SC-NeuroCore</rdf:li><rdf:li>SC Neuromorphic Computing Systems</rdf:li><rdf:li>Architecture</rdf:li></rdf:Bag></dc:subject><dc:source>https://github.com/anulum/sc-neurocore/blob/main/docs/ecosystem.md</dc:source><dc:relation>https://orcid.org/0009-0009-3560-0851</dc:relation><dc:format>image/svg+xml</dc:format><dc:identifier>https://github.com/anulum/sc-neurocore/blob/main/docs/assets/sc_neurocore_studio_workflow.svg</dc:identifier><xmpRights:Marked>True</xmpRights:Marked><xmpRights:UsageTerms><rdf:Alt><rdf:li xml:lang="x-default">AGPL-3.0-or-later; commercial licensing available</rdf:li></rdf:Alt></xmpRights:UsageTerms><xmpRights:WebStatement>https://spdx.org/licenses/AGPL-3.0-or-later.html</xmpRights:WebStatement><cc:license rdf:resource="https://spdx.org/licenses/AGPL-3.0-or-later.html" /></rdf:Description></rdf:RDF></x:xmpmeta></metadata>
@@ -16,8 +16,6 @@
 </defs>
 <style>
 text{font-family:DejaVu Sans,Arial,sans-serif;fill:#172c46}
-.title{fill:#fff;font-size:36px;font-weight:700}
-.sub{fill:#dae5f1;font-size:21px}
 .heading{font-size:23px;font-weight:700}
 .name{font-size:22px;font-weight:700}
 .body{font-size:18px;fill:#40566e}
@@ -30,10 +28,20 @@ text{font-family:DejaVu Sans,Arial,sans-serif;fill:#172c46}
 .data{fill:none;stroke:#126b68;stroke-width:2.25;stroke-linecap:round;stroke-linejoin:round}
 </style>
 <rect width="1240" height="720" rx="16" fill="#f5f8fc" />
-<rect width="1240" height="112" rx="16" fill="#122c45" />
-<rect y="94" width="1240" height="18" fill="#122c45" />
-<text x="46" y="55" class="title">SNN Studio experiment workflow</text>
-<text x="46" y="87" class="sub">Development preview within SC-NeuroCore · actions depend on the model, runtime and deployment</text>
+<g id="studio-heading" transform="scale(0.775)">
+<style>
+#studio-heading text { font-family: DejaVu Sans, Arial, sans-serif; }
+#studio-heading .banner-title { font-size: 30px; font-weight: 700; fill: #ffffff; }
+#studio-heading .banner-sub { font-size: 18px; font-weight: 400; fill: #d5e4f4; }
+#studio-heading .banner-badge { font-size: 13.5px; font-weight: 700; fill: #f0f6fd; letter-spacing: 0.4px; }
+</style>
+<rect x="0" y="0" width="1600" height="106" rx="16" fill="#122c45" />
+<rect x="0" y="90" width="1600" height="16" fill="#122c45" />
+<text x="44" y="47" class="banner-title">SNN Studio experiment workflow</text>
+<text x="44" y="81" class="banner-sub">Development preview within SC-NeuroCore · actions depend on the model, runtime and deployment</text>
+<rect x="1286" y="30" width="270" height="44" rx="22" fill="#1f4468" stroke="#6c96be" stroke-width="1.5" />
+<text x="1421.0" y="57" text-anchor="middle" class="banner-badge">DEVELOPMENT PREVIEW</text>
+</g>
 <text x="46" y="151" class="heading">Choose a source</text>
 <rect x="46" y="170" width="358" height="116" rx="14" class="input" />
 <text x="68" y="206" class="name">Catalogue model</text>
@@ -68,4 +76,9 @@ text{font-family:DejaVu Sans,Arial,sans-serif;fill:#172c46}
 <text x="668" y="582" class="body">numeric constraints and the scoped evidence.</text>
 <rect x="46" y="633" width="1148" height="53" rx="14" class="note" />
 <text x="66" y="665" class="small">Changing the source, settings or target withdraws affected completion states. Prior results keep their original scope.</text>
+<rect x="0" y="720" width="1240" height="50" fill="#f5f8fc" />
+<g id="figure-rights" font-family="DejaVu Sans,Arial,sans-serif" font-size="12.5" fill="#40566e" aria-label="Copyright, contact and rights reservation">
+<text style="fill:#40566e" x="44" y="738">© Concepts 1996–2026 · Code 2020–2026 · Miroslav Šotek / ANULUM · All rights reserved · ORCID 0009-0009-3560-0851 · AGPL-3.0-or-later · Commercial licence available</text>
+<text style="fill:#40566e" x="44" y="757"><a href="https://www.anulum.li" fill="#40566e">anulum.li</a> · <a href="https://protoscience.eu" fill="#40566e">protoscience.eu</a> · <a href="mailto:protoscience@anulum.li" fill="#40566e">protoscience@anulum.li</a> · <a href="https://github.com/anulum/sc-neurocore/blob/main/NOTICE.md#text-and-data-mining-reservation" fill="#40566e">Text and data mining and AI training reserved. Prior permission required beyond the licence.</a></text>
+</g>
 </svg>

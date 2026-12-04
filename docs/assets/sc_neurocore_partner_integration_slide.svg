@@ -126,6 +126,8 @@
 <text x="540" y="962" font-size="24" fill="#172c46" font-weight="700">FLIGHT-RECORDER</text>
 </a>
 <text x="540" y="1018" font-size="19" fill="#40566e" font-weight="400">Technical interface: Project/job interfaces, deployment unit identity, health observations and bounded histories.</text>
-<text x="50" y="1055" font-size="12" fill="#172c46" font-weight="400">© Concepts 1996–2026 Miroslav Šotek. All rights reserved.  © Code 2020–2026 Miroslav Šotek. All rights reserved.</text>
-<text x="50" y="1072" font-size="12" fill="#172c46" font-weight="400">AGPL-3.0-or-later · Commercial licence available · ORCID 0009-0009-3560-0851 · www.anulum.li · protoscience@anulum.li</text>
+<g id="figure-rights" font-family="DejaVu Sans,Arial,sans-serif" font-size="12" fill="#40566e" aria-label="Copyright, contact and rights reservation">
+<text style="fill:#40566e" x="50" y="1055">© Concepts 1996–2026 · Code 2020–2026 · Miroslav Šotek / ANULUM · All rights reserved · ORCID 0009-0009-3560-0851 · AGPL-3.0-or-later · Commercial licence available</text>
+<text style="fill:#40566e" x="50" y="1072"><a href="https://www.anulum.li" fill="#40566e">anulum.li</a> · <a href="https://protoscience.eu" fill="#40566e">protoscience.eu</a> · <a href="mailto:protoscience@anulum.li" fill="#40566e">protoscience@anulum.li</a> · <a href="https://github.com/anulum/sc-neurocore/blob/main/NOTICE.md#text-and-data-mining-reservation" fill="#40566e">Text and data mining and AI training reserved. Prior permission required beyond the licence.</a></text>
+</g>
 </svg>

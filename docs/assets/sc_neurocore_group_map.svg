@@ -532,7 +532,9 @@
 <text x="70" y="4864" font-size="20" fill="#855025" font-weight="700">TECHNOLOGY PROFILES</text>
 <text x="70" y="4899" font-size="25" fill="#172c46" font-weight="400">Analogue · digital · mixed-signal · RF / fields · photonics · device physics / MEMS · die / package / board</text>
 <text x="70" y="4933" font-size="23" fill="#172c46" font-weight="400">CMOS / SOI · SiGe / BiCMOS · GaAs / InP · GaN / SiC · optical and specialist functional materials — support is qualified per operation.</text>
-<text x="70" y="4992" font-size="21" fill="#172c46" font-weight="400">© Concepts 1996–2026 Miroslav Šotek. All rights reserved.  © Code 2020–2026 Miroslav Šotek. All rights reserved.</text>
-<text x="70" y="5025" font-size="21" fill="#172c46" font-weight="400">AGPL-3.0-or-later · Commercial licence available · ORCID 0009-0009-3560-0851 · www.anulum.li · protoscience@anulum.li</text>
+<g id="figure-rights" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" fill="#40566e" aria-label="Copyright, contact and rights reservation">
+<text style="fill:#40566e" x="70" y="4992">© Concepts 1996–2026 · Code 2020–2026 · Miroslav Šotek / ANULUM · All rights reserved · ORCID 0009-0009-3560-0851 · AGPL-3.0-or-later · Commercial licence available</text>
+<text style="fill:#40566e" x="70" y="5025"><a href="https://www.anulum.li" fill="#40566e">anulum.li</a> · <a href="https://protoscience.eu" fill="#40566e">protoscience.eu</a> · <a href="mailto:protoscience@anulum.li" fill="#40566e">protoscience@anulum.li</a> · <a href="https://github.com/anulum/sc-neurocore/blob/main/NOTICE.md#text-and-data-mining-reservation" fill="#40566e">Text and data mining and AI training reserved. Prior permission required beyond the licence.</a></text>
+</g>
 <text x="70" y="5058" font-size="21" fill="#40566e" font-weight="400">Source: github.com/anulum/sc-neurocore · docs/ecosystem.md · SC-NeuroCore programme architecture</text>
 </svg>
