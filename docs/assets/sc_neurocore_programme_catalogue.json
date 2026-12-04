@@ -1,7 +1,7 @@
 {
   "reviewed": "2026-12-04",
   "source_basis": "refs/heads/main",
-  "mirror_checked_at": "2026-12-04T21:18:16+00:00",
+  "mirror_checked_at": "2026-12-04T21:41:41+00:00",
   "families": {
     "Workbench": [
       {
@@ -976,14 +976,14 @@
         "name": "CIRCUIT-COMPONENTS",
         "anchor": "circuit-components",
         "responsibility": "Qualified part identity, approved sources, schematic symbols, footprints, 3D bodies, derating and validity of behavioural models.",
-        "source": null,
+        "source": "https://github.com/anulum/circuit-components",
         "delivery": "Scaffold",
         "target": "Versioned release",
-        "canonical_revision": "d92bdcf91b450931171cfe3fccc53b0883d0d4b7",
-        "mirror_status": "queued",
+        "canonical_revision": "0df0b74b20f597cc7308e69c38a5b75ec2b989a4",
+        "mirror_status": "synchronised",
         "plan_scope": "electronics_foundation_interfaces_draft",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": null,
+        "mirror_revision": "0df0b74b20f597cc7308e69c38a5b75ec2b989a4",
         "schema_inventory": {
           "source": "repository-domain.json",
           "planned": [
@@ -1000,14 +1000,14 @@
         "name": "CIRCUIT-SCHEMATICS",
         "anchor": "circuit-schematics",
         "responsibility": "Hierarchical sheets, canonical connectivity, electrical rules, power and isolation. The simulation deck is an output of the canonical schematic.",
-        "source": null,
+        "source": "https://github.com/anulum/circuit-schematics",
         "delivery": "Scaffold",
         "target": "Versioned release",
-        "canonical_revision": "ac759e3db9345345d23e9875fbcbb749081a7f0e",
-        "mirror_status": "queued",
+        "canonical_revision": "22376da93989aa3b083060e6c8d319522f430aa1",
+        "mirror_status": "synchronised",
         "plan_scope": "electronics_foundation_interfaces_draft",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": null,
+        "mirror_revision": "22376da93989aa3b083060e6c8d319522f430aa1",
         "schema_inventory": {
           "source": "repository-domain.json",
           "planned": [
@@ -1026,14 +1026,14 @@
         "name": "CIRCUIT-PCB",
         "anchor": "circuit-pcb",
         "responsibility": "Board stackup, layout, design rules, panel and test points, board integrity and references to field models. Consumes the canonical netlist.",
-        "source": null,
+        "source": "https://github.com/anulum/circuit-pcb",
         "delivery": "Scaffold",
         "target": "Release and physical evidence",
-        "canonical_revision": "9609f7fbb2902436f43de790d0476ae98b63d39b",
-        "mirror_status": "queued",
+        "canonical_revision": "2bef13514d3bb14aed7e0c5115dc2fcf75735e0e",
+        "mirror_status": "synchronised",
         "plan_scope": "electronics_foundation_interfaces_draft",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": null,
+        "mirror_revision": "2bef13514d3bb14aed7e0c5115dc2fcf75735e0e",
         "schema_inventory": {
           "source": "repository-domain.json",
           "planned": [
@@ -1054,14 +1054,14 @@
         "name": "CIRCUIT-POWER-AND-INTERLOCKS",
         "anchor": "circuit-power-and-interlocks",
         "responsibility": "Power and hardwired protection specifications, fault analysis and observation interfaces for local safety authority.",
-        "source": null,
+        "source": "https://github.com/anulum/circuit-power-and-interlocks",
         "delivery": "Scaffold",
         "target": "Release and physical evidence",
-        "canonical_revision": "8b51c28ff3d33468f19be61d43b9e509cb457db5",
-        "mirror_status": "queued",
+        "canonical_revision": "aad0a2d8ad2e6ffe3d6aca08398a3188dca05a07",
+        "mirror_status": "synchronised",
         "plan_scope": "electronics_foundation_interfaces_draft",
         "plan_scope_source": "#/planning_snapshot",
-        "mirror_revision": null,
+        "mirror_revision": "aad0a2d8ad2e6ffe3d6aca08398a3188dca05a07",
         "schema_inventory": {
           "source": "repository-domain.json",
           "planned": [

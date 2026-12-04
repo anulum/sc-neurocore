@@ -335,7 +335,7 @@ Use the repository's own licence for source and hardware design files.
 The four electronics foundations use AGPL-3.0-or-later for software and
 CERN-OHL-S-2.0 for hardware design files under their respective notices.
 
-At the mirror check on 2026-12-04 21:18:16 UTC, 56 matched canonical main, 2 mirrored earlier revisions, 4 were queued for first publication. The catalogue pins all 62 reviewed canonical revisions.
+At the mirror check on 2026-12-04 21:41:41 UTC, 60 matched canonical main, 2 mirrored earlier revisions. The catalogue pins all 62 reviewed canonical revisions.
 
 | Verified release | Source | Package | Citation | Best Practices project |
 | --- | --- | --- | --- | --- |
@@ -651,10 +651,10 @@ Planned and qualified wire schemas come from each pinned repository descriptor. 
 | <a id="circuit-fields"></a>[**CIRCUIT-FIELDS**](https://github.com/anulum/circuit-fields) | Electromagnetic and coupled-field operations, with specialised geometry, meshes and boundary conditions.<br>**Interfaces:** Geometry, materials, mesh, boundaries and excitation → field/port results and declared reduced-model validity. | **Scaffold** · implementation planned | 2 | 0 |
 | <a id="circuit-photonics"></a>[**CIRCUIT-PHOTONICS**](https://github.com/anulum/circuit-photonics) | Optical design semantics, including wavelength, mode, polarisation, loss and electrical coupling.<br>**Interfaces:** Optical views, technology and wavelength/mode conventions → optical results and electrical/layout correspondence. | **Scaffold** · implementation planned | 2 | 0 |
 | <a id="circuit-devices"></a>[**CIRCUIT-DEVICES**](https://github.com/anulum/circuit-devices) | Device/TCAD and compact-model work, with process-specific validation.<br>**Interfaces:** Device geometry, material laws, solver controls and reference data → device studies and validated compact-model candidates. | **Scaffold** · implementation planned | 2 | 0 |
-| <a id="circuit-components"></a>**CIRCUIT-COMPONENTS** | Qualified part identity, approved sources, schematic symbols, footprints, 3D bodies, derating and validity of behavioural models. | **Scaffold** · implementation planned | 5 | 0 |
-| <a id="circuit-schematics"></a>**CIRCUIT-SCHEMATICS** | Hierarchical sheets, canonical connectivity, electrical rules, power and isolation. The simulation deck is an output of the canonical schematic. | **Scaffold** · implementation planned | 7 | 0 |
-| <a id="circuit-pcb"></a>**CIRCUIT-PCB** | Board stackup, layout, design rules, panel and test points, board integrity and references to field models. Consumes the canonical netlist. | **Scaffold** · implementation planned | 9 | 0 |
-| <a id="circuit-power-and-interlocks"></a>**CIRCUIT-POWER-AND-INTERLOCKS** | Power and hardwired protection specifications, fault analysis and observation interfaces for local safety authority. | **Scaffold** · implementation planned | 6 | 0 |
+| <a id="circuit-components"></a>[**CIRCUIT-COMPONENTS**](https://github.com/anulum/circuit-components) | Qualified part identity, approved sources, schematic symbols, footprints, 3D bodies, derating and validity of behavioural models. | **Scaffold** · implementation planned | 5 | 0 |
+| <a id="circuit-schematics"></a>[**CIRCUIT-SCHEMATICS**](https://github.com/anulum/circuit-schematics) | Hierarchical sheets, canonical connectivity, electrical rules, power and isolation. The simulation deck is an output of the canonical schematic. | **Scaffold** · implementation planned | 7 | 0 |
+| <a id="circuit-pcb"></a>[**CIRCUIT-PCB**](https://github.com/anulum/circuit-pcb) | Board stackup, layout, design rules, panel and test points, board integrity and references to field models. Consumes the canonical netlist. | **Scaffold** · implementation planned | 9 | 0 |
+| <a id="circuit-power-and-interlocks"></a>[**CIRCUIT-POWER-AND-INTERLOCKS**](https://github.com/anulum/circuit-power-and-interlocks) | Power and hardwired protection specifications, fault analysis and observation interfaces for local safety authority. | **Scaffold** · implementation planned | 6 | 0 |
 
 The three specialist destinations have scaffold repositories. Their implementation
 starts only when actual supported use cases, maintainers and release ownership justify it. A distinct material, node or adapter does not automatically require
