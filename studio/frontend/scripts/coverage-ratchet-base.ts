@@ -8,7 +8,7 @@
 
 import { execFileSync } from "node:child_process";
 
-import { LedgerInputError, readLedger, type Coverage, type FileCoverage } from "./coverage-ledger.ts";
+import { CLASSIFIED_LEDGER_SCHEMA, LedgerInputError, readLedger, type FileCoverage, type Ledger } from "./coverage-ledger.ts";
 import { productionCoveragePath } from "./coverage-scope.ts";
 
 const frontend = "studio/frontend/";
@@ -22,7 +22,7 @@ export interface CoverageRevision {
   readonly sha: string;
   readonly tracked: ReadonlySet<string>;
   readonly sources: ReadonlyMap<string, string>;
-  readonly ledger: Coverage;
+  readonly ledger: Ledger;
   readonly aggregate: FileCoverage | undefined;
 }
 
@@ -127,9 +127,12 @@ export function revisionPair(root: string, base: string): { base: CoverageRevisi
  */
 export function floorFailures(root: string, base: CoverageRevision, head: CoverageRevision): string[] {
   const failures: string[] = [];
-  for (const [file, previous] of base.ledger) {
+  if (base.ledger.schema === CLASSIFIED_LEDGER_SCHEMA && head.ledger.schema !== CLASSIFIED_LEDGER_SCHEMA) {
+    failures.push("the proposed revision removed frontend coverage debt classification");
+  }
+  for (const [file, previous] of base.ledger.files) {
     if (!head.tracked.has(file)) continue;
-    const next = head.ledger.get(file);
+    const next = head.ledger.files.get(file);
     if (next === undefined) {
       failures.push(`${file}: a retained source lost its coverage ledger entry`);
       continue;
@@ -140,9 +143,9 @@ export function floorFailures(root: string, base: CoverageRevision, head: Covera
       }
     }
   }
-  for (const [file, entry] of head.ledger) {
+  for (const [file, entry] of head.ledger.files) {
     if (!head.sources.has(file)) failures.push(`${file}: coverage ledger entry has no tracked production source`);
-    if (!base.ledger.has(file) && (entry.statements < 100 || entry.branches < 100)) {
+    if (!base.ledger.files.has(file) && (entry.statements < 100 || entry.branches < 100)) {
       failures.push(`${file}: a new coverage ledger entry requires 100 % statements and branches`);
     }
   }

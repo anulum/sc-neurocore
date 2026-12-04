@@ -14,7 +14,7 @@ import { dirname, join } from "node:path";
 import { afterEach, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { LEDGER_SCHEMA } from "./coverage-ledger.ts";
+import { CLASSIFIED_LEDGER_SCHEMA, LEDGER_SCHEMA } from "./coverage-ledger.ts";
 import { main } from "./coverage-ratchet.ts";
 import { supplementalCoverageSources } from "./coverage-scope.ts";
 import type { CoverageCohort } from "./coverage-scope.ts";
@@ -159,6 +159,30 @@ await test("the pre-push command rejects the lower floor even when the candidate
   assert.match(command.stdout, /branches floor fell from 50 % to 49 %/);
   assert.match(command.stdout, /statements floor fell from 50 % to 49 %/);
   assert.equal(run(root, "floors", head).status, 0);
+});
+
+await test("the published ledger may be classified without resetting floors or restoring an unclassified format", () => {
+  const { root, base } = fixture();
+  const classified = {
+    schema: CLASSIFIED_LEDGER_SCHEMA,
+    files: {
+      "src/example.ts": {
+        statements: 50,
+        branches: 50,
+        reason: "The accepted report leaves one conditional path unexercised.",
+        todo: "Check the saved state after the conditional operation runs.",
+      },
+    },
+  };
+  write(join(root, "coverage-ledger.json"), JSON.stringify(classified));
+  const classifiedRevision = commit(root);
+  assert.equal(run(root, "floors", base).status, 0);
+
+  ledger(root, 50);
+  commit(root);
+  const result = run(root, "floors", classifiedRevision);
+  assert.equal(result.status, 1);
+  assert.match(result.text, /removed frontend coverage debt classification/);
 });
 
 await test("the floors reject retirement of a retained source and a low new entry", () => {

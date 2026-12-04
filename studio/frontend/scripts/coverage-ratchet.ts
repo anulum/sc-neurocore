@@ -159,7 +159,7 @@ function verify(root: string, baseline: string, directory: string, log: (line: s
     statements: percent(result.statements.filter(({ hits }) => hits > 0).length, result.statements.length),
     branches: percent(result.branches.filter(({ hits }) => hits > 0).length, result.branches.length),
   }]));
-  failures.push(...compare(current, head.ledger));
+  failures.push(...compare(current, head.ledger.files));
   for (const measure of measures) {
     const ranges = [...defaultFiles.values()].flatMap((file) => file[measure]);
     const covered = ranges.filter(({ hits }) => hits > 0).length;

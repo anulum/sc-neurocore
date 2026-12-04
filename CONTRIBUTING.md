@@ -235,6 +235,14 @@ The check names lower or unmeasured files and requires 100% for new source.
 After an improvement or a source retirement, `accept` writes the ledger from
 the full run. It refuses to lower the surviving per-file floors.
 
+Version 2 requires a `reason` and `todo` on every entry below 100% in either
+measure. Describe the measured gap and the behaviour to verify through the
+application. Name any focused cohort that already measures the file in full.
+`accept` keeps the debt record through partial improvements and removes it
+when both measures reach 100%. The protected check retains historical
+version 1 baselines for comparison and rejects a return to that format once
+the version 2 ledger is accepted.
+
 The pre-push gate and hosted frontend job load the checker from accepted Git
 history. Pull requests use their target base and pushes to the default branch
 use the preceding accepted tip. Other pushes compare with the merge base of

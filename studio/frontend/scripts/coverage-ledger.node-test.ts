@@ -16,6 +16,7 @@ import { afterEach, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import {
+  CLASSIFIED_LEDGER_SCHEMA,
   LEDGER_SCHEMA,
   LedgerInputError,
   compare,
@@ -204,7 +205,7 @@ await test("a file the run no longer measures fails the check and is dropped by 
   assert.equal(first(checked.lines), "src/b.tsx: in the ledger but not measured by this run");
   const accepted = run(["accept", summaryPath, ledgerPath], root);
   assert.equal(accepted.status, 0);
-  assert.deepEqual([...readLedger(JSON.parse(readFileSync(ledgerPath, "utf-8"))).keys()], ["src/a.ts"]);
+  assert.deepEqual([...readLedger(JSON.parse(readFileSync(ledgerPath, "utf-8"))).files.keys()], ["src/a.ts"]);
 });
 
 await test("a partial measurement cannot remove a live source or initialise the ledger", () => {
@@ -318,6 +319,60 @@ await test("accept raises an improved file and writes sorted, stable JSON", () =
   assert.equal(readFileSync(ledgerPath, "utf-8"), written);
 });
 
+await test("accept retains classified debt across partial improvements and clears it at full coverage", () => {
+  const root = folder();
+  const debt = {
+    reason: "The default cohort misses one statement and one branch.",
+    todo: "Exercise the saved result through the application.",
+  };
+  const ledger = JSON.stringify({
+    schema: CLASSIFIED_LEDGER_SCHEMA,
+    files: {
+      "src/a.ts": { statements: 90, branches: 75, ...debt },
+      "src/b.tsx": { statements: 100, branches: 100 },
+    },
+  });
+  const partial = base();
+  partial["src/a.ts"] = [[10, 10], [3, 4]];
+  const { summaryPath, ledgerPath } = inputs(root, summary(root, partial), ledger);
+  assert.equal(run(["accept", summaryPath, ledgerPath], root).status, 0);
+  const retained = readLedger(JSON.parse(readFileSync(ledgerPath, "utf-8")));
+  assert.equal(retained.schema, CLASSIFIED_LEDGER_SCHEMA);
+  assert.deepEqual(retained.files.get("src/a.ts"), { statements: 100, branches: 75, ...debt });
+  partial["src/a.ts"] = [[10, 10], [4, 4]];
+  inputs(root, summary(root, partial));
+  assert.equal(run(["accept", summaryPath, ledgerPath], root).status, 0);
+  const closed = readLedger(JSON.parse(readFileSync(ledgerPath, "utf-8")));
+  assert.equal(closed.schema, CLASSIFIED_LEDGER_SCHEMA);
+  assert.deepEqual(closed.files.get("src/a.ts"), { statements: 100, branches: 100 });
+});
+
+await test("classified ledgers refuse absent, empty and stale debt fields", () => {
+  const root = folder();
+  const floor = { statements: 90, branches: 75 };
+  const complete = { statements: 100, branches: 100 };
+  const cases = [
+    [{ ...floor, reason: 42, todo: "Exercise the result." }, /requires a non-empty reason and todo/],
+    [{ ...floor, reason: "A branch remains unexercised.", todo: "  " }, /requires a non-empty reason and todo/],
+    [{ ...floor, reason: "A branch remains unexercised." }, /requires a non-empty reason and todo/],
+    [{ ...complete, reason: "A former gap." }, /remove the debt record/],
+    [{ ...complete, todo: "A former follow-up." }, /remove the debt record/],
+  ] as const;
+  for (const [invalid, message] of cases) {
+    const ledger = JSON.stringify({
+      schema: CLASSIFIED_LEDGER_SCHEMA,
+      files: { "src/a.ts": invalid, "src/b.tsx": complete },
+    });
+    const { summaryPath, ledgerPath } = inputs(root, summary(root, base()), ledger);
+    for (const mode of ["check", "accept"]) {
+      const result = run([mode, summaryPath, ledgerPath], root);
+      assert.equal(result.status, 2);
+      assert.match(first(result.lines), message);
+      assert.equal(readFileSync(ledgerPath, "utf-8"), ledger);
+    }
+  }
+});
+
 await test("without a ledger, check refuses and accept writes the first one as measured", () => {
   const root = folder();
   const { summaryPath, ledgerPath } = inputs(root, summary(root, base()));
@@ -326,7 +381,7 @@ await test("without a ledger, check refuses and accept writes the first one as m
   assert.match(first(checked.lines), /^no ledger at .*; write the first one with accept$/);
   const accepted = run(["accept", summaryPath, ledgerPath], root);
   assert.deepEqual(accepted, { status: 0, lines: ["first ledger written: 2 files, as measured"] });
-  assert.deepEqual(readLedger(JSON.parse(readFileSync(ledgerPath, "utf-8"))).get("src/a.ts"), {
+  assert.deepEqual(readLedger(JSON.parse(readFileSync(ledgerPath, "utf-8"))).files.get("src/a.ts"), {
     statements: 90,
     branches: 75,
   });

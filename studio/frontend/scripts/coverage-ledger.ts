@@ -17,6 +17,8 @@
  * below 100 %; it raises improved values and retires files removed from disk.
  * Both modes require the summary to match the current source inventory.
  * Without a ledger, `accept` writes the first one from the run as it is.
+ * On a version 2 ledger, `accept` carries existing debt records until both
+ * measures reach 100 %. Historical ledgers retain their original format.
  *
  * Usage: `node scripts/coverage-ledger.ts <check|accept> <summary.json> <ledger.json>`,
  * run in the frontend folder; summary paths are made relative to it.
@@ -27,6 +29,7 @@ import { isAbsolute, relative, resolve, sep } from "node:path";
 import { frontendCoverageScope } from "./coverage-scope.ts";
 
 export const LEDGER_SCHEMA = "sc-neurocore.studio-frontend-coverage-ledger.v1";
+export const CLASSIFIED_LEDGER_SCHEMA = "sc-neurocore.studio-frontend-coverage-ledger.v2";
 
 /** The two measures the ledger keeps for one source file, in percent. */
 export interface FileCoverage {
@@ -36,6 +39,21 @@ export interface FileCoverage {
 
 /** One source file's measures, keyed by its path relative to the frontend folder. */
 export type Coverage = ReadonlyMap<string, FileCoverage>;
+
+/** The measured gap and the behaviour a real test must verify to close it. */
+interface CoverageDebt {
+  readonly reason: string;
+  readonly todo: string;
+}
+
+/** A numerical floor with its debt record when the format requires it. */
+type LedgerEntry = FileCoverage & Partial<CoverageDebt>;
+
+/** The verified ledger and its declared format. */
+export interface Ledger {
+  readonly schema: typeof LEDGER_SCHEMA | typeof CLASSIFIED_LEDGER_SCHEMA;
+  readonly files: ReadonlyMap<string, LedgerEntry>;
+}
 
 /** A summary or ledger that cannot be read as one. */
 export class LedgerInputError extends Error {}
@@ -128,27 +146,68 @@ function requireCompleteSummary(run: Coverage, root: string): void {
  * Read a ledger file's parsed content.
  *
  * @param ledger - The parsed ledger.
- * @returns Its coverage per file.
+ * @returns The declared format and verified per-file floors and debt records.
  */
-export function readLedger(ledger: unknown): Coverage {
+export function readLedger(ledger: unknown): Ledger {
   const record = ledger as { schema?: unknown; files?: unknown } | null;
-  if (record?.schema !== LEDGER_SCHEMA) {
-    throw new LedgerInputError(`the ledger's schema is not ${LEDGER_SCHEMA}`);
+  if (record?.schema !== LEDGER_SCHEMA && record?.schema !== CLASSIFIED_LEDGER_SCHEMA) {
+    throw new LedgerInputError("the ledger's schema is not a supported frontend coverage ledger");
   }
   if (record.files === null || typeof record.files !== "object" || Array.isArray(record.files)) {
     throw new LedgerInputError("the ledger's files are not an object");
   }
-  const files = new Map<string, FileCoverage>();
+  const files = new Map<string, LedgerEntry>();
   for (const [path, entry] of Object.entries(record.files)) {
-    const value = entry as { statements?: unknown; branches?: unknown } | null;
-    const statements = value?.statements;
-    const branches = value?.branches;
-    if (!isPercent(statements) || !isPercent(branches)) {
+    const value = entry as { statements?: unknown; branches?: unknown; reason?: unknown; todo?: unknown } | null;
+    if (!value || !isPercent(value.statements) || !isPercent(value.branches)) {
       throw new LedgerInputError(`the ledger's entry for ${path} is not two percentages`);
     }
-    files.set(path, { statements, branches });
+    const floor = { statements: value.statements, branches: value.branches };
+    files.set(path, record.schema === CLASSIFIED_LEDGER_SCHEMA ? readDebt(path, floor, value) : floor);
   }
-  return files;
+  return { schema: record.schema, files };
+}
+
+/**
+ * Validate the debt fields required for a version 2 entry.
+ *
+ * @param path - Source path for diagnostics.
+ * @param floor - Verified statement and branch floors.
+ * @param value - Raw debt fields.
+ * @returns The floor and its debt record, when required.
+ */
+function readDebt(path: string, floor: FileCoverage, value: { reason?: unknown; todo?: unknown }): LedgerEntry {
+  const { reason, todo } = value;
+  if (fullCoverage(floor)) {
+    if (reason !== undefined || todo !== undefined) {
+      throw new LedgerInputError(`${path}: remove the debt record after reaching 100 % in both measures`);
+    }
+    return floor;
+  }
+  if (!isDescription(reason) || !isDescription(todo)) {
+    throw new LedgerInputError(`${path}: a partial coverage floor requires a non-empty reason and todo`);
+  }
+  return { ...floor, reason, todo };
+}
+
+/**
+ * Check that a debt field contains non-whitespace text.
+ *
+ * @param value - Raw ledger field.
+ * @returns Whether the field has a description.
+ */
+function isDescription(value: unknown): value is string {
+  return typeof value === "string" && value.trim() !== "";
+}
+
+/**
+ * Check both measures against the full coverage requirement.
+ *
+ * @param coverage - Coverage for the source.
+ * @returns Whether every statement and branch is covered.
+ */
+function fullCoverage(coverage: FileCoverage): boolean {
+  return coverage.statements === 100 && coverage.branches === 100;
 }
 
 /**
@@ -196,18 +255,23 @@ export function compare(run: Coverage, ledger: Coverage): string[] {
 }
 
 /**
- * Render coverage as a ledger: sorted files, each with its two measures in a fixed order.
+ * Render coverage in source path order, retaining debt until both measures are full.
  *
  * @param coverage - The coverage to record.
+ * @param accepted - The verified ledger this measurement replaces, if any.
  * @returns The ledger's text, with a final newline.
  */
-export function render(coverage: Coverage): string {
-  const files: Record<string, FileCoverage> = {};
+export function render(coverage: Coverage, accepted?: Ledger): string {
+  const schema = accepted?.schema ?? LEDGER_SCHEMA;
+  const files: Record<string, LedgerEntry> = {};
   const sorted = [...coverage.entries()].sort(([left], [right]) => (left < right ? -1 : 1));
   for (const [file, { statements, branches }] of sorted) {
-    files[file] = { statements, branches };
+    const floor = { statements, branches };
+    files[file] = schema === CLASSIFIED_LEDGER_SCHEMA && !fullCoverage(floor)
+      ? { ...accepted?.files.get(file), ...floor }
+      : floor;
   }
-  return `${JSON.stringify({ schema: LEDGER_SCHEMA, files }, null, 2)}\n`;
+  return `${JSON.stringify({ schema, files }, null, 2)}\n`;
 }
 
 /**
@@ -253,8 +317,8 @@ export function main(argv: readonly string[], root: string, log: (line: string) 
     }
     const ledger = readLedger(readJson(ledgerPath, "ledger"));
     const retained = mode === "accept"
-      ? new Map([...ledger].filter(([file]) => lstatSync(resolve(root, file), { throwIfNoEntry: false }) !== undefined))
-      : ledger;
+      ? new Map([...ledger.files].filter(([file]) => lstatSync(resolve(root, file), { throwIfNoEntry: false }) !== undefined))
+      : ledger.files;
     const failures = compare(run, retained);
     if (mode === "check") {
       for (const failure of failures) log(failure);
@@ -270,7 +334,7 @@ export function main(argv: readonly string[], root: string, log: (line: string) 
       log("accept refused: the ledger only rises; nothing was written");
       return 1;
     }
-    writeFileSync(ledgerPath, render(run));
+    writeFileSync(ledgerPath, render(run, ledger));
     log(`ledger accepted: ${run.size} files`);
     return 0;
   } catch (error) {
