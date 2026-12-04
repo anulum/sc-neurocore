@@ -9438,7 +9438,7 @@
     },
     {
       "python": "src/sc_neurocore/math/topology.py",
-      "line": 79,
+      "line": 83,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/math/topology.jl"
     },
