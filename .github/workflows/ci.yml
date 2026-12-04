@@ -244,7 +244,7 @@ jobs:
 
   frontend:
     runs-on: ubuntu-24.04
-    needs: hdl-toolchain
+    needs: [hdl-toolchain, test-engine-wheels]
     outputs:
       coverage-base: ${{ steps.coverage-policy.outputs.base }}
     steps:
@@ -319,6 +319,25 @@ jobs:
           tar -xzf scn-hdl.tar.gz -C "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/scn-hdl/bin" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/scn-hdl/bin/yosys" -V
+
+      # The compiler-evidence cohort of the coverage ledger runs the real Studio
+      # backend, whose compiler actions import the native engine (sc_neurocore_engine.ir);
+      # without it every action refuses with "A required compiler dependency is
+      # unavailable". Install this run's ABI-matching engine wheel, as the test job does.
+      - name: Retrieve this run's ABI-matching engine for live compiler evidence
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: test-engine-wheel-py3.12.16
+          path: ${{ runner.temp }}/engine-wheel
+
+      - name: Install the matching engine for live compiler evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          wheels=("$RUNNER_TEMP"/engine-wheel/sc_neurocore_engine-*.whl)
+          test "${#wheels[@]}" -eq 1
+          python -m pip install --no-deps --force-reinstall "${wheels[0]}"
+          python -c "import sc_neurocore_engine.ir"
 
       # No source file's statement or branch coverage may fall below its value in
       # coverage-ledger.json; a new file must be at 100 %. The checker's own tests
