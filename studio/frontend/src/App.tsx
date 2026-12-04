@@ -8,7 +8,7 @@
 
 import RefusedProjectEdit from "./components/RefusedProjectEdit";
 import { useEffect, useState } from "react";
-import { studioBundleIsCurrent } from "./studioBundleContext";
+import { currentStudioBundle, studioBundleIsCurrent } from "./studioBundleContext";
 import { applyStudioPanelAnalysisPatch } from "./studioPanelAnalysisPatch";
 import { useStudioStore } from "./stores/studio";
 import type { ViewTab } from "./stores/studio";
@@ -169,8 +169,12 @@ export default function App() {
     guidedCapabilityMessages,
   );
   const studioReadiness = buildStudioReadinessModel(s.operatorStatus);
+  const compileBundleExported = studioBundleIsCurrent("compile", s);
+  const projectEvidenceBundle = currentStudioBundle("project", s);
+  const projectBundleExported = projectEvidenceBundle !== null;
+  const synthesisBundleExported = studioBundleIsCurrent("synthesis", s);
   const operatorWorkbench = buildOperatorWorkbenchState({
-    compileBundleExported: studioBundleIsCurrent("compile", s),
+    compileBundleExported,
     compileComplete: s.compileTraceability !== null,
     guidedFlow,
     isSimulating: s.isSimulating,
@@ -178,14 +182,14 @@ export default function App() {
     modelCount: s.models.length,
     operatorStatus: s.operatorStatus,
     progressMessage: s.progressMsg,
-    projectBundleExported: studioBundleIsCurrent("project", s),
+    projectBundleExported,
     projectName: s.projectSaveResult?.name ?? null,
     savedSessionCount: s.savedSessions.length,
     selectedModelName: s.selectedModelName,
     serverProjectCount: s.serverProjects.length,
     simulationResult: s.result,
     sourceMode: s.sourceMode,
-    synthesisBundleExported: studioBundleIsCurrent("synthesis", s),
+    synthesisBundleExported,
     synthesisComplete,
   });
   const activatePanel = (panelKey: ViewTab) => {
@@ -266,21 +270,21 @@ export default function App() {
   const operateWorkbenchEvidenceBundle = (target: OperatorWorkbenchEvidenceTarget) => {
     switch (target) {
       case "compile":
-        if (s.compileEvidenceBundle !== null) {
+        if (compileBundleExported) {
           activatePanel("verilog");
           return;
         }
         exportCompileEvidenceBundle();
         return;
       case "project":
-        if (s.projectEvidenceBundle !== null) {
+        if (projectBundleExported) {
           activatePanel(s.sourceMode === "model" ? "trace" : "ir");
           return;
         }
         exportProjectEvidenceBundle();
         return;
       case "synthesis":
-        if (s.synthesisEvidenceBundle !== null) {
+        if (synthesisBundleExported) {
           activatePanel("synth");
           return;
         }
@@ -780,11 +784,11 @@ export default function App() {
             )}
             {s.projectSaveResult && (
               <ProjectEvidenceStrip
-                artifacts={s.projectEvidenceBundle?.artifacts ?? []}
+                artifacts={projectEvidenceBundle?.artifacts ?? []}
                 evidence={buildProjectEvidenceModel(s.projectSaveResult)}
-                exportBundleId={s.projectEvidenceBundle?.bundle_id ?? null}
+                exportBundleId={projectEvidenceBundle?.bundle_id ?? null}
                 exportError={s.projectEvidenceBundleError}
-                exportJobId={s.projectEvidenceBundle?.job_id ?? null}
+                exportJobId={projectEvidenceBundle?.job_id ?? null}
                 loading={s.projectEvidenceBundleLoading}
                 onDownloadArtifact={(relativePath) => void s.downloadEvidenceBundleArtifactForSurface("project", relativePath)}
                 onExportBundle={exportProjectEvidenceBundle}

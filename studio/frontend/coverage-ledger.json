@@ -2,8 +2,8 @@
   "schema": "sc-neurocore.studio-frontend-coverage-ledger.v2",
   "files": {
     "src/App.tsx": {
-      "statements": 32.65,
-      "branches": 29.69,
+      "statements": 36.15,
+      "branches": 34.37,
       "reason": "The default frontend cohort leaves 136 statements and 168 branches unexercised.",
       "todo": "Open the installed workbench as a signed-out user and as an operator, then verify project reopening and recovery from a failed startup request."
     },
@@ -984,7 +984,7 @@
       "branches": 100
     },
     "src/studioBundleContext.ts": {
-      "statements": 91.66,
+      "statements": 92.3,
       "branches": 100,
       "reason": "The default frontend cohort leaves 1 statement unexercised. The focused compiler cohort covers both measures in full.",
       "todo": "Open projects with and without bundle context in the installed workbench and verify preservation of compiler and project provenance."

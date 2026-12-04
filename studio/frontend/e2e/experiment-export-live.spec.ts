@@ -7,11 +7,14 @@
 // SC-NeuroCore — live browser-to-server-to-replay export contract
 
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 
 import { expect, test, type Page, type Response } from "@playwright/test";
 
-import type { CodegenResponse, ReplayPack, SimulateResponse } from "../src/api/types";
+import type {
+  CodegenResponse, ProjectSaveResponse, ReplayPack, SimulateResponse, StudioEvidenceBundleResponse,
+} from "../src/api/types";
 
 /** The installed acceptance replays with the same interpreter that serves the wheel. */
 const REPLAY_PYTHON = process.env.SC_NEUROCORE_STUDIO_INSTALLED_PYTHON ?? "python";
@@ -674,4 +677,74 @@ test("browser session writes report real quota failures and recover without losi
   const coveragePath = testInfo.outputPath("session-browser-v8.json");
   writeFileSync(coveragePath, JSON.stringify(await page.coverage.stopJSCoverage()));
   await testInfo.attach("session-browser-v8", { path: coveragePath, contentType: "application/json" });
+});
+
+/**
+ * Save the workbench through its regular project dialog.
+ *
+ * @param page - The live workbench.
+ * @param name - Project name entered into the dialog.
+ * @returns The receipt for the revision the server accepted.
+ */
+async function saveEvidenceProject(page: Page, name: string): Promise<ProjectSaveResponse> {
+  await page.getByLabel("Save project", { exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Save project" });
+  await dialog.getByLabel("Project name").fill(name);
+  const [response] = await Promise.all([
+    page.waitForResponse((value) => new URL(value.url()).pathname === "/api/project/save"),
+    dialog.getByRole("button", { name: "Save", exact: true }).click(),
+  ]);
+  expect(response.ok(), await response.text()).toBe(true);
+  return await response.json() as ProjectSaveResponse;
+}
+
+/**
+ * Request the current project bundle from the workbench card.
+ *
+ * @param page - The live workbench.
+ * @returns The bundle accepted by the evidence service.
+ */
+async function exportWorkbenchProject(page: Page): Promise<StudioEvidenceBundleResponse> {
+  const action = page.locator('[data-card="export"]').getByRole("button");
+  await expect(action).toHaveText("Export project bundle");
+  const [response] = await Promise.all([
+    page.waitForResponse((value) => new URL(value.url()).pathname === "/api/studio/evidence/bundle",
+      { timeout: 20_000 }),
+    action.click(),
+  ]);
+  expect(response.ok(), await response.text()).toBe(true);
+  await expect(action).toHaveText("Open project bundle");
+  return await response.json() as StudioEvidenceBundleResponse;
+}
+
+test("the workbench exports the new saved revision after a previous project bundle", async ({ page }) => {
+  const name = `workbench-evidence-${Date.now()}`;
+  await openStudioWithTheModel(page);
+  await expect(page.getByRole("img", { name: /^Trace of / })).toBeVisible();
+  const original = await saveEvidenceProject(page, name);
+  const previousBundle = await exportWorkbenchProject(page);
+
+  await page.getByTestId("slider-I").fill("17");
+  await expect(page.getByRole("button", { name: "Run", exact: true })).toBeEnabled();
+  const saved = await saveEvidenceProject(page, name);
+  expect(saved.parent_revision).toBe(original.revision);
+  expect(saved.project_sha256).not.toBe(original.project_sha256);
+  const downloadArtifact = page.getByRole("button", {
+    name: "Download project evidence artifact evidence/project.json", exact: true,
+  });
+  await expect(downloadArtifact).toHaveCount(0);
+  const bundle = await exportWorkbenchProject(page);
+  expect(bundle.bundle_id).not.toBe(previousBundle.bundle_id);
+
+  const projectArtifact = bundle.artifacts.find(({ relative_path }) => relative_path === "evidence/project.json");
+  expect(projectArtifact).toBeDefined();
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    downloadArtifact.click(),
+  ]);
+  const content = readFileSync(await download.path());
+  expect(createHash("sha256").update(content).digest("hex")).toBe(projectArtifact?.sha256);
+  expect(JSON.parse(content.toString("utf8")) as unknown).toMatchObject({
+    name, revision: saved.revision, state: { current: 17 },
+  });
 });

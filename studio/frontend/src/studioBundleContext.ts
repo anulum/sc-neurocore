@@ -49,17 +49,30 @@ export function studioBundleContextKey(surface: EvidenceBundleSurface, state: St
 }
 
 /**
- * Qualify a scoped export only for its captured context and exact receipt IDs.
+ * Select a scoped export for its captured context and exact receipt IDs.
  *
  * @param surface - Project, compile or synthesis export slot.
  * @param state - Live inputs, receipt and captured context.
- * @returns False for stale, missing or invalid context; history stays untouched.
+ * @returns The current bundle, or null for a stale, missing or invalid context.
  */
-export function studioBundleIsCurrent(surface: Exclude<EvidenceBundleSurface, "admin">, state: StudioBundleContextSource): boolean {
+export function currentStudioBundle(surface: Exclude<EvidenceBundleSurface, "admin">,
+  state: StudioBundleContextSource): StudioBundleContextSource["projectEvidenceBundle"] {
   const bundle = state[evidenceBundleSurfaceKeys(surface).bundle];
   const context = state.bundleContexts[surface];
   if (!bundle || !context?.bundleId || !context.jobId
-    || context.bundleId !== bundle.bundle_id || context.jobId !== bundle.job_id) return false;
-  try { return context.key === studioBundleContextKey(surface, state); }
-  catch { return false; }
+    || context.bundleId !== bundle.bundle_id || context.jobId !== bundle.job_id) return null;
+  try { return context.key === studioBundleContextKey(surface, state) ? bundle : null; }
+  catch { return null; }
+}
+
+/**
+ * Determine whether a scoped export belongs to the current workspace.
+ *
+ * @param surface - Project, compile or synthesis export slot.
+ * @param state - Live inputs, receipt and captured context.
+ * @returns Whether the recorded bundle still qualifies.
+ */
+export function studioBundleIsCurrent(surface: Exclude<EvidenceBundleSurface, "admin">,
+  state: StudioBundleContextSource): boolean {
+  return currentStudioBundle(surface, state) !== null;
 }
