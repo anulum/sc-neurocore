@@ -49,7 +49,8 @@ are unchanged.
 
 **Share link** copies a link carrying the selected model, the current, the duration
 and the protocol. Opening it applies them: the Studio waits for the catalogue,
-then selects the model the link names.
+then selects the model the link names. The workbench displays the clipboard
+outcome alongside any simulation messages.
 
 A link can outlive the name it carries — the corpus renames identities and holds
 an alias of another model — so a link naming a model this catalogue does not

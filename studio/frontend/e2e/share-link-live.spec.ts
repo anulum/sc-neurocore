@@ -91,3 +91,43 @@ test("a link naming a retired model explains its refusal and leaves the default 
   });
   await expect(page.getByRole("img", { name: /^Trace of / })).toBeVisible();
 });
+
+test("copy confirmation and a real simulation refusal keep their own lifetimes", async ({ page }) => {
+  const modelName = "PoissonNeuron";
+  await page.clock.install();
+  await openWorkbench(page, `./#model=${modelName}`, modelName);
+  await expect(page.getByRole("img", { name: /^Trace of / })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Run", exact: true })).toBeEnabled();
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1_000)));
+
+  const origin = new URL(page.url()).origin;
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin });
+  const share = page.getByRole("button", { name: "Share link", exact: true });
+  const confirmation = page.getByRole("alert").filter({ hasText: "URL copied to clipboard" });
+  await share.click();
+  await expect(confirmation).toBeVisible();
+  await page.clock.runFor(1_250);
+  await share.click();
+  await expect(confirmation).toBeVisible();
+
+  const invalidSeed = 65_536;
+  const refused = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api/models/simulate" && response.status() === 422);
+  await page.getByRole("textbox", { name: "seed", exact: true }).fill(String(invalidSeed));
+  await page.clock.runFor(300);
+  const response = await refused;
+  const reason = `${modelName} accepts a seed in [0, 65535]; received ${invalidSeed}`;
+  expect(await response.json()).toMatchObject({ detail: { field: "seed", reason } });
+  const rejection = page.getByRole("alert").filter({ hasText: reason });
+  await expect(rejection).toBeVisible();
+  await expect(confirmation).toBeVisible({ timeout: 5_000 });
+
+  // Cross the first copy's deadline. The second confirmation and the refusal still belong here.
+  await page.clock.runFor(451);
+  await expect(confirmation).toBeVisible();
+  await expect(rejection).toBeVisible();
+
+  await page.clock.runFor(1_300);
+  await expect(confirmation).not.toBeVisible();
+  await expect(rejection).toBeVisible();
+});

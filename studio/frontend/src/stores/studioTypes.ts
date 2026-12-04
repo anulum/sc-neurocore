@@ -291,6 +291,8 @@ export interface StudioState {
    * message a moment after it appeared.
    */
   linkNotice: string | null;
+  /** Feedback for the most recent attempt to copy a share link. */
+  shareNotice: string | null;
   /** One run at a time: set by every simulation, analysis, compile, synthesis and graph run. */
   isSimulating: boolean;
   /**

@@ -42,12 +42,12 @@ export type StudioShareRuntimeResult =
 
 /** The patch that puts the copy status on screen. */
 export interface StudioShareStatusStatePatch {
-  error: string;
+  shareNotice: string;
 }
 
 /** The patch that takes it off again. */
 export interface StudioShareStatusClearedStatePatch {
-  error: null;
+  shareNotice: null;
 }
 
 /** The handle a scheduled clear returns, so a caller can cancel it. */
@@ -120,7 +120,7 @@ export function browserStudioShareStatusClearScheduler(): StudioShareStatusClear
 export function studioShareStatusState(
   result: StudioShareRuntimeResult,
 ): StudioShareStatusStatePatch {
-  return { error: result.ok ? "URL copied to clipboard" : result.message };
+  return { shareNotice: result.ok ? "URL copied to clipboard" : result.message };
 }
 
 /**
@@ -129,7 +129,7 @@ export function studioShareStatusState(
  * @returns The patch.
  */
 export function studioShareStatusClearedState(): StudioShareStatusClearedStatePatch {
-  return { error: null };
+  return { shareNotice: null };
 }
 
 /**

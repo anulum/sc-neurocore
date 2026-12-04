@@ -604,8 +604,8 @@ export default function App() {
           </button>
         </div>
       )}
-      {(["projectSaveNotice", "error"] as const).map(field => {
-        const message = field === "error" ? s.error : s.projectSaveNotice?.message;
+      {(["projectSaveNotice", "error", "shareNotice"] as const).map(field => {
+        const message = field === "projectSaveNotice" ? s.projectSaveNotice?.message : s[field];
         return message && (
           <div className="error-banner" role="alert" key={field}>
             {message}{" "}

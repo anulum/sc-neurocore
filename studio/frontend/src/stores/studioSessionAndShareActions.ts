@@ -48,6 +48,7 @@ export function createStudioSessionAndShareActions(
   get: () => StudioState,
   runRestoredExperiment: (saved: SavedModelCompilerChoices) => void,
 ): StudioSessionAndShareActions {
+  let copySequence = 0;
   return {
   saveSession: (name) => {
     const s = get();
@@ -108,6 +109,8 @@ export function createStudioSessionAndShareActions(
 
   shareURL: () => {
     const s = get();
+    const sequence = ++copySequence;
+    set(studioShareStatusClearedState());
     void copyStudioShareUrlInRuntime({
       sourceMode: s.sourceMode,
       selectedModelName: s.selectedModelName,
@@ -122,8 +125,11 @@ export function createStudioSessionAndShareActions(
       current: s.current,
       protocol: s.protocol,
     }).then((result) => {
+      if (sequence !== copySequence) return;
       set(studioShareStatusState(result));
-      scheduleStudioShareStatusClear(() => { set(studioShareStatusClearedState()); });
+      scheduleStudioShareStatusClear(() => {
+        if (sequence === copySequence) set(studioShareStatusClearedState());
+      });
     });
   },
   };

@@ -110,16 +110,16 @@ describe("Studio share URL browser runtime", () => {
 
   it("builds the success status patch for store consumers", () => {
     expect(studioShareStatusState({ ok: true, url: "https://studio.example/workbench#state" }))
-      .toEqual({ error: "URL copied to clipboard" });
+      .toEqual({ shareNotice: "URL copied to clipboard" });
   });
 
   it("builds the failure status patch for store consumers", () => {
     expect(studioShareStatusState({ ok: false, message: "Clipboard access is unavailable." }))
-      .toEqual({ error: "Clipboard access is unavailable." });
+      .toEqual({ shareNotice: "Clipboard access is unavailable." });
   });
 
   it("builds the cleared status patch for store consumers", () => {
-    expect(studioShareStatusClearedState()).toEqual({ error: null });
+    expect(studioShareStatusClearedState()).toEqual({ shareNotice: null });
   });
 
   it("schedules share status clearing with the canonical delay", () => {

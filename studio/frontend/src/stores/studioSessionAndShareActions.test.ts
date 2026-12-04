@@ -11,7 +11,9 @@ import { createStore } from "zustand/vanilla";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { STUDIO_SAVED_SESSIONS_KEY } from "../studioSavedSessions";
-import { copyStudioShareUrlInRuntime, scheduleStudioShareStatusClear } from "../studioShareRuntime";
+import {
+  copyStudioShareUrlInRuntime, scheduleStudioShareStatusClear, type StudioShareRuntimeResult,
+} from "../studioShareRuntime";
 import { createStudioSessionAndShareActions } from "./studioSessionAndShareActions";
 import { studioInitialData } from "./studioInitialState";
 import { createStudioEquationIrActions } from "./studioEquationIrActions";
@@ -109,21 +111,59 @@ describe("share URLs", () => {
       reset: "v = 0", modelParams: { tau_m: 7 }, odeParams: { tau: 20 }, odeInit: { v: 0.25 }, dt: 0.05,
       duration: 250, current: 4, protocol: "constant",
     } satisfies Partial<StudioState>;
-    store.setState(settings);
-    vi.mocked(copyStudioShareUrlInRuntime).mockResolvedValue({ ok: true } as Awaited<ReturnType<typeof copyStudioShareUrlInRuntime>>);
+    store.setState({ ...settings, error: "The simulation failed." });
+    vi.mocked(copyStudioShareUrlInRuntime).mockResolvedValue({ ok: true, url: "https://studio.example/#link" });
     store.getState().shareURL();
-    await vi.waitFor(() => { expect(store.getState().error).toBe("URL copied to clipboard"); });
+    await vi.waitFor(() => { expect(store.getState().shareNotice).toBe("URL copied to clipboard"); });
+    expect(store.getState().error).toBe("The simulation failed.");
     expect(vi.mocked(copyStudioShareUrlInRuntime).mock.calls[0]?.[0]).toStrictEqual(settings);
     const clear = vi.mocked(scheduleStudioShareStatusClear).mock.calls[0]?.[0];
     expect(clear).toBeTypeOf("function");
     clear?.();
-    expect(store.getState().error).toBeNull();
+    expect(store.getState().shareNotice).toBeNull();
+    expect(store.getState().error).toBe("The simulation failed.");
   });
 
   it("shows why a URL could not be copied", async () => {
     const { store } = sessionStore();
     vi.mocked(copyStudioShareUrlInRuntime).mockResolvedValue({ ok: false, message: "Clipboard access was denied." });
     store.getState().shareURL();
-    await vi.waitFor(() => { expect(store.getState().error).toBe("Clipboard access was denied."); });
+    await vi.waitFor(() => { expect(store.getState().shareNotice).toBe("Clipboard access was denied."); });
+  });
+
+  it("ignores a late copy when a newer request has announced its result", async () => {
+    const { store } = sessionStore();
+    let finishFirst: (value: StudioShareRuntimeResult) => void = () => {
+      throw new Error("The first clipboard request has no resolver.");
+    };
+    const first = new Promise<StudioShareRuntimeResult>((resolve) => { finishFirst = resolve; });
+    vi.mocked(copyStudioShareUrlInRuntime)
+      .mockReturnValueOnce(first)
+      .mockResolvedValueOnce({ ok: true, url: "https://studio.example/#newer" });
+
+    store.getState().shareURL();
+    store.getState().shareURL();
+    await vi.waitFor(() => { expect(store.getState().shareNotice).toBe("URL copied to clipboard"); });
+    finishFirst({ ok: false, message: "The earlier copy was refused." });
+    await first;
+    expect(store.getState().shareNotice).toBe("URL copied to clipboard");
+    expect(scheduleStudioShareStatusClear).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the newer announcement when an older deadline fires", async () => {
+    const { store } = sessionStore();
+    vi.mocked(copyStudioShareUrlInRuntime)
+      .mockResolvedValueOnce({ ok: true, url: "https://studio.example/#first" })
+      .mockResolvedValueOnce({ ok: false, message: "The second copy was refused." });
+
+    store.getState().shareURL();
+    await vi.waitFor(() => { expect(store.getState().shareNotice).toBe("URL copied to clipboard"); });
+    store.getState().shareURL();
+    await vi.waitFor(() => { expect(store.getState().shareNotice).toBe("The second copy was refused."); });
+    const [first, second] = vi.mocked(scheduleStudioShareStatusClear).mock.calls;
+    first?.[0]();
+    expect(store.getState().shareNotice).toBe("The second copy was refused.");
+    second?.[0]();
+    expect(store.getState().shareNotice).toBeNull();
   });
 });
