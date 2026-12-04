@@ -10,32 +10,11 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter
+from typing import TYPE_CHECKING
 
-from sc_neurocore.studio.api.adaptive_precision import build_adaptive_precision_router
-from sc_neurocore.studio.api.audit import build_audit_router
-from sc_neurocore.studio.api.candidates import build_candidates_router
-from sc_neurocore.studio.api.candidate_jobs import build_candidate_jobs_router
-from sc_neurocore.studio.api.catalogue import build_catalogue_router
-from sc_neurocore.studio.api.fits import build_fits_router
-from sc_neurocore.studio.api.compiler import build_compiler_router
-from sc_neurocore.studio.api.cosim import build_cosim_router
-from sc_neurocore.studio.api.deploy import build_deploy_router
-from sc_neurocore.studio.api.design import build_design_router
-from sc_neurocore.studio.api.graph_jobs import build_graph_jobs_router
-from sc_neurocore.studio.api.export import build_export_router
-from sc_neurocore.studio.api.identity import build_identity_router
-from sc_neurocore.studio.api.host_jobs import build_host_jobs_router
-from sc_neurocore.studio.api.hardware import build_hardware_router
-from sc_neurocore.studio.api.jobs import build_jobs_router
-from sc_neurocore.studio.api.presets import build_presets_router
-from sc_neurocore.studio.api.recordings import build_recordings_router
-from sc_neurocore.studio.api.runtime import StudioApiContext
-from sc_neurocore.studio.api.simulation import build_simulation_router
-from sc_neurocore.studio.api.synthesis import build_synthesis_router
-from sc_neurocore.studio.api.system import build_system_router
-from sc_neurocore.studio.api.training import build_training_router
-from sc_neurocore.studio.api.training_weights import build_training_weights_router
+if TYPE_CHECKING:
+    from fastapi import APIRouter
+    from sc_neurocore.studio.api.runtime import StudioApiContext
 
 
 def build_studio_routers(context: StudioApiContext) -> tuple[APIRouter, ...]:
@@ -51,6 +30,30 @@ def build_studio_routers(context: StudioApiContext) -> tuple[APIRouter, ...]:
     tuple[APIRouter, ...]
         Routers ready for application inclusion.
     """
+    from sc_neurocore.studio.api.adaptive_precision import build_adaptive_precision_router
+    from sc_neurocore.studio.api.audit import build_audit_router
+    from sc_neurocore.studio.api.candidates import build_candidates_router
+    from sc_neurocore.studio.api.candidate_jobs import build_candidate_jobs_router
+    from sc_neurocore.studio.api.catalogue import build_catalogue_router
+    from sc_neurocore.studio.api.fits import build_fits_router
+    from sc_neurocore.studio.api.compiler import build_compiler_router
+    from sc_neurocore.studio.api.cosim import build_cosim_router
+    from sc_neurocore.studio.api.deploy import build_deploy_router
+    from sc_neurocore.studio.api.design import build_design_router
+    from sc_neurocore.studio.api.graph_jobs import build_graph_jobs_router
+    from sc_neurocore.studio.api.export import build_export_router
+    from sc_neurocore.studio.api.identity import build_identity_router
+    from sc_neurocore.studio.api.host_jobs import build_host_jobs_router
+    from sc_neurocore.studio.api.hardware import build_hardware_router
+    from sc_neurocore.studio.api.jobs import build_jobs_router
+    from sc_neurocore.studio.api.presets import build_presets_router
+    from sc_neurocore.studio.api.recordings import build_recordings_router
+    from sc_neurocore.studio.api.simulation import build_simulation_router
+    from sc_neurocore.studio.api.synthesis import build_synthesis_router
+    from sc_neurocore.studio.api.system import build_system_router
+    from sc_neurocore.studio.api.training import build_training_router
+    from sc_neurocore.studio.api.training_weights import build_training_weights_router
+
     return (
         build_system_router(context),
         build_jobs_router(context),

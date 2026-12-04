@@ -103,8 +103,10 @@ def _submit_training_source(
     return completed.job_id
 
 
-def test_weight_restore_materializes_completed_training_job(tmp_path: Path) -> None:
-    """Endpoint materializes verified weights and emits training evidence."""
+def test_weight_restore_materializes_completed_training_job(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]
+) -> None:
+    """Restore verified weights without loading web routers in the worker."""
     pytest.importorskip("torch")
     client = _build_client(tmp_path)
     manager = _job_manager(client)
@@ -115,12 +117,27 @@ def test_weight_restore_materializes_completed_training_job(tmp_path: Path) -> N
         config=_CONFIG,
     )
 
-    response = client.post(
-        "/api/studio/training/weight-restore",
-        json={"source_job_id": source_job_id},
-    )
+    with monkeypatch.context() as worker_environment:
+        worker_environment.setenv("PYTHONPROFILEIMPORTTIME", "1")
+        response = client.post(
+            "/api/studio/training/weight-restore",
+            json={"source_job_id": source_job_id},
+        )
 
     assert response.status_code == 200, response.text
+
+    imported = {
+        line.rsplit("|", 1)[-1].strip()
+        for line in capfd.readouterr().err.splitlines()
+        if line.startswith("import time:") and "|" in line
+    }
+    router_imports = imported - {"sc_neurocore.studio.api.training_weight_jobs"}
+    assert not {
+        name
+        for name in router_imports
+        if name.startswith(("fastapi.", "sc_neurocore.studio.api.")) or name == "fastapi"
+    }
+    assert "sc_neurocore.studio.platform.training_weight_loader" in imported
     body = response.json()
     record = manager.record(body["job_id"])
     assert record.execution_model == "process"
