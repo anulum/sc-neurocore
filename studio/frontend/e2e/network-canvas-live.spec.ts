@@ -113,6 +113,44 @@ test("the canvas builds a graph the live server validates and runs", async ({ pa
   expect(body.spec?.graph_sha256).toMatch(/^[0-9a-f]{64}$/);
 });
 
+test("network history yields to the active dialogue and the native text editor", async ({ page }) => {
+  await openCanvas(page);
+  await addTwoConnectedPopulations(page);
+  await openTableView(page);
+  const table = page.getByRole("table", { name: /^Network topology: /, includeHidden: true });
+  const rows = table.getByRole("rowheader", { includeHidden: true });
+  await expect(rows).toHaveCount(2);
+
+  await page.keyboard.press("?");
+  const help = page.getByRole("dialog", { name: "Keyboard shortcuts", exact: true });
+  await expect(help.getByRole("button", { name: "Close keyboard shortcuts" })).toBeFocused();
+  await page.keyboard.press("Control+z");
+  await expect(rows).toHaveCount(2, { timeout: 5_000 });
+  await page.keyboard.press("Escape");
+  await expect(help).toHaveCount(0);
+
+  const search = page.getByPlaceholder("Search models...");
+  await search.focus();
+  await page.keyboard.insertText("temporary filter");
+  await expect(search).toHaveValue("temporary filter");
+  await page.keyboard.press("Control+z");
+  await expect(search).toHaveValue("");
+  await expect(rows).toHaveCount(2);
+
+  const canvasTab = page.getByRole("tab", { name: "Network canvas", exact: true });
+  await canvasTab.focus();
+  await page.keyboard.press("Control+z");
+  await expect(rows).toHaveCount(1);
+  await page.keyboard.press("?");
+  await expect(help.getByRole("button", { name: "Close keyboard shortcuts" })).toBeFocused();
+  await page.keyboard.press("Meta+Shift+z");
+  await expect(rows).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(help).toHaveCount(0);
+  await page.keyboard.press("Meta+Shift+z");
+  await expect(rows).toHaveCount(2);
+});
+
 test("projections are drawn, can be dragged, and the default network does not run away", async ({
   page,
 }) => {

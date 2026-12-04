@@ -93,3 +93,18 @@ export function isTextEntryTarget(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) return false;
   return target.closest(TEXT_ENTRY) !== null || isEditableRegion(target);
 }
+
+/**
+ * Consume an undo or redo key owned by the network canvas.
+ *
+ * @param event - The keyboard event as received by the workbench.
+ * @param owner - The document that contains the workbench and its dialogues.
+ * @returns The graph edit action, or null while input belongs to another control.
+ */
+export function consumeGraphHistoryShortcut(event: KeyboardEvent, owner: Document): "undo" | "redo" | null {
+  if (event.defaultPrevented || event.isComposing || event.altKey
+    || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "z"
+    || hasOpenModal(owner) || isTextEntryTarget(event.target)) return null;
+  event.preventDefault();
+  return event.shiftKey ? "redo" : "undo";
+}

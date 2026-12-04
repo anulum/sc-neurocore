@@ -434,9 +434,9 @@
       "todo": "Add, replace and remove models in the comparison picker and verify what happens at the allowed selection boundary."
     },
     "src/components/NetworkCanvas.tsx": {
-      "statements": 54.7,
-      "branches": 46.39,
-      "reason": "The default frontend cohort leaves 53 statements and 53 branches unexercised.",
+      "statements": 62.93,
+      "branches": 61.76,
+      "reason": "The default frontend cohort leaves 43 statements and 39 branches unexercised.",
       "todo": "Edit and save a network in the browser, then verify canvas selection, removal and restored topology after reopening."
     },
     "src/components/NetworkControls.tsx": {

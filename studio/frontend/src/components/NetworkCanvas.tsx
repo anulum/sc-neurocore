@@ -41,6 +41,7 @@ import {
 import type { GraphSimResult } from "../api/client";
 import { saturatedPopulations, saturationWarning } from "../networkSaturation";
 import { markRender } from "../renderTiming";
+import { consumeGraphHistoryShortcut } from "../workbenchKeyboard";
 import EvidenceSummaryStrip from "./EvidenceSummaryStrip";
 import NetworkGraphConnect from "./NetworkGraphConnect";
 import NetworkGraphTable from "./NetworkGraphTable";
@@ -220,24 +221,11 @@ export default function NetworkCanvas() {
 
   useEffect(() => { void loadGraphModels(); }, [loadGraphModels]);
 
-  // Ctrl/Cmd+Z steps back through graph edits, Ctrl/Cmd+Shift+Z forward. A key
-  // pressed inside a field belongs to that field, not to the graph.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "z") {
-        return;
-      }
-      const target = event.target as HTMLElement | null;
-      const tag = target?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target?.isContentEditable) {
-        return;
-      }
-      event.preventDefault();
-      if (event.shiftKey) {
-        redoGraphEdit();
-      } else {
-        undoGraphEdit();
-      }
+      const action = consumeGraphHistoryShortcut(event, document);
+      if (action === "undo") undoGraphEdit();
+      if (action === "redo") redoGraphEdit();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => { window.removeEventListener("keydown", onKeyDown); };

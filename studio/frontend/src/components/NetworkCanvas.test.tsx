@@ -210,6 +210,51 @@ describe("NetworkCanvas table view", () => {
     }
   });
 
+  it("restores and reapplies a population deletion through the canvas history keys", async () => {
+    const container = document.createElement("div");
+    const editor = document.createElement("input");
+    document.body.append(container, editor);
+    const root = createRoot(container);
+    try {
+      await act(async () => { root.render(<NetworkCanvas />); });
+      const toggle = container.querySelector<HTMLButtonElement>("button[aria-pressed]");
+      if (toggle === null) throw new Error("The canvas table toggle is missing.");
+      await act(async () => { toggle.click(); });
+      const remove = container.querySelector<HTMLButtonElement>(
+        'button[aria-label="Delete population Output and its 1 projection"]',
+      );
+      if (remove === null) throw new Error("The graph table delete control is missing.");
+      await act(async () => { remove.click(); });
+      expect(useStudioStore.getState().graphPopulations).toHaveLength(1);
+      expect(useStudioStore.getState().graphProjections).toHaveLength(0);
+
+      // A mounted editor delivers its native key to the same window listener.
+      editor.focus();
+      const nativeUndo = new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true, cancelable: true });
+      await act(async () => { editor.dispatchEvent(nativeUndo); });
+      expect(nativeUndo.defaultPrevented).toBe(false);
+      expect(useStudioStore.getState().graphPopulations).toHaveLength(1);
+
+      toggle.focus();
+      const undo = new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true, cancelable: true });
+      await act(async () => { toggle.dispatchEvent(undo); });
+      expect(undo.defaultPrevented).toBe(true);
+      expect(useStudioStore.getState().graphPopulations).toEqual(POPULATIONS);
+      expect(useStudioStore.getState().graphProjections).toEqual(PROJECTIONS);
+
+      const redo = new KeyboardEvent("keydown", { key: "Z", metaKey: true, shiftKey: true,
+        bubbles: true, cancelable: true });
+      await act(async () => { toggle.dispatchEvent(redo); });
+      expect(redo.defaultPrevented).toBe(true);
+      expect(useStudioStore.getState().graphPopulations).toHaveLength(1);
+      expect(useStudioStore.getState().graphProjections).toHaveLength(0);
+    } finally {
+      await act(async () => { root.unmount(); });
+      container.remove();
+      editor.remove();
+    }
+  });
+
   it("deletes through the table the same way the canvas does", async () => {
     const container = document.createElement("div");
     document.body.append(container);

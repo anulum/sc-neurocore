@@ -9,7 +9,8 @@
 
 import { expect, it } from "vitest";
 import {
-  allowsCharacterShortcut, consumeSimulationShortcut, hasOpenModal, isTextEntryTarget, isWorkbenchShortcutTarget,
+  allowsCharacterShortcut, consumeGraphHistoryShortcut, consumeSimulationShortcut, hasOpenModal,
+  isTextEntryTarget, isWorkbenchShortcutTarget,
 } from "./workbenchKeyboard";
 
 it.each([
@@ -101,4 +102,47 @@ it("treats a target that is not an element as taking no characters", () => {
   expect(isTextEntryTarget(null)).toBe(false);
   expect(isTextEntryTarget(window)).toBe(false);
   expect(isTextEntryTarget(document)).toBe(false);
+});
+
+it.each([
+  [{ key: "z", ctrlKey: true }, "undo"],
+  [{ key: "Z", metaKey: true, shiftKey: true }, "redo"],
+  [{ key: "z" }, null],
+  [{ key: "c", ctrlKey: true }, null],
+  [{ key: "z", ctrlKey: true, altKey: true }, null],
+  [{ key: "z", ctrlKey: true, isComposing: true }, null],
+] satisfies [KeyboardEventInit, "undo" | "redo" | null][])("recognizes a canvas history command from %o", (keys, action) => {
+  const owner = document.implementation.createHTMLDocument();
+  const event = new KeyboardEvent("keydown", { ...keys, cancelable: true });
+  expect(consumeGraphHistoryShortcut(event, owner)).toBe(action);
+  expect(event.defaultPrevented).toBe(action !== null);
+});
+
+it("leaves a history command with the dialogue, role-based editor or listener that owns it", () => {
+  const owner = document.implementation.createHTMLDocument();
+  owner.body.innerHTML = '<dialog open><button>Close</button></dialog><span role="textbox">Label</span><button>Canvas</button>';
+  const modal = owner.querySelector("dialog");
+  const editor = owner.querySelector('[role="textbox"]');
+  const canvas = owner.querySelector("body > button");
+  if (modal === null || editor === null || canvas === null) throw new Error("Keyboard focus fixtures are missing.");
+  let action: ReturnType<typeof consumeGraphHistoryShortcut> | undefined;
+  owner.addEventListener("keydown", (event) => { action = consumeGraphHistoryShortcut(event, owner); });
+
+  const inModal = new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true, cancelable: true });
+  canvas.dispatchEvent(inModal);
+  expect(action).toBeNull();
+  expect(inModal.defaultPrevented).toBe(false);
+  modal.remove();
+
+  const inEditor = new KeyboardEvent("keydown", { key: "Z", metaKey: true, shiftKey: true,
+    bubbles: true, cancelable: true });
+  editor.dispatchEvent(inEditor);
+  expect(action).toBeNull();
+  expect(inEditor.defaultPrevented).toBe(false);
+
+  const handledByWidget = new KeyboardEvent("keydown", { key: "z", ctrlKey: true,
+    bubbles: true, cancelable: true });
+  canvas.addEventListener("keydown", (event) => { event.preventDefault(); }, { once: true });
+  canvas.dispatchEvent(handledByWidget);
+  expect(action).toBeNull();
 });

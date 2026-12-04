@@ -48,13 +48,13 @@ under layout noise.
 
 | Key | Where | What it does |
 |-----|-------|--------------|
-| `Ctrl+Z` / `Cmd+Z` | anywhere outside a text field | undo the last graph edit |
-| `Ctrl+Shift+Z` / `Cmd+Shift+Z` | anywhere outside a text field | redo the last undone edit |
+| `Ctrl+Z` / `Cmd+Z` | active canvas, outside a text editor or modal dialogue | undo the last graph edit |
+| `Ctrl+Shift+Z` / `Cmd+Shift+Z` | active canvas, outside a text editor or modal dialogue | redo the last undone edit |
 | `Backspace` | canvas, with a node or projection selected | delete the selection; a population takes its projections with it |
 | `Tab`, `Enter` | toolbar, table view, editors | reach and activate every control; the table view is the keyboard path for connecting, editing and deleting |
 
-A key pressed inside a field belongs to that field, so `Ctrl+Z` in a number
-input undoes typing, not a graph edit.
+A focused text editor keeps its own keyboard history. An open modal
+dialogue keeps these keys until it closes.
 
 The history holds the last 50 edits and lives for the session; it is not saved
 with the workspace, so a reopened workspace starts with an empty history and
