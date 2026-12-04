@@ -27,8 +27,8 @@ own evidence._
 - **Use the workbench today**
 
     Start with [installation profiles](guides/install_profiles.md) and
-    [getting started](guides/getting-started.md). The experimental visual
-    interface has its own [Studio manual](studio/manual/index.md).
+    [getting started](guides/getting-started.md). For the visual workbench,
+    see [SNN Studio](#snn-studio) and its [manual](studio/manual/index.md).
 
 - **Find your team's entry point**
 
@@ -265,9 +265,11 @@ add independently reviewable contracts as their validation gates pass.
 
 ### Trajectory of every repository
 
-![The 62 destinations with their current development boundary and intended release or measurement responsibility.](assets/sc_neurocore_programme_trajectory.svg)
+![The 62 repository destinations with current and intended stages. SNN Studio appears as a development-preview component of SC-NeuroCore.](assets/sc_neurocore_programme_trajectory.svg)
 
 [Open the trajectory SVG](assets/sc_neurocore_programme_trajectory.svg).
+[SNN Studio](#snn-studio) has its own development-preview row under
+SC-NeuroCore. It belongs to the single integrating workbench entry.
 Release is the shared engineering target. Repositories that make physical
 claims also require scoped observations from the actual board, instrument,
 equipment or deployed unit. Delivery dates follow the evidence.
@@ -317,7 +319,7 @@ were queued. The reviewed canonical snapshots include all 62 repositories.
 
 | Repository or family | Implemented or evidenced boundary on canonical main |
 | --- | --- |
-| <a id="sc-neurocore"></a>[SC-NEUROCORE](https://github.com/anulum/sc-neurocore) | v4.2.0 is released. Main carries fixed-point quantisation hardening, dense-matrix RTL induction, a long-stream 32-bit AXI counter, and scoped ECP5 and Zynq routed evidence. Experimental Studio includes scoped recording, project export, replay and compiler-evidence workflows. The [changelog](CHANGELOG.md) records landed changes and [hardware profiles](guides/hardware_profiles.md) define the physical evidence boundary. |
+| <a id="sc-neurocore"></a>[SC-NEUROCORE](https://github.com/anulum/sc-neurocore) | v4.2.0 is released. Main carries fixed-point quantisation hardening, dense-matrix RTL induction, a long-stream 32-bit AXI counter, and scoped ECP5 and Zynq routed evidence. [SNN Studio](#snn-studio) is a development preview with scoped recording, project export, replay and compiler-evidence workflows. The [changelog](CHANGELOG.md) records landed changes and [hardware profiles](guides/hardware_profiles.md) define the physical evidence boundary. |
 | [LOOP-TIMING-WITNESS](#loop-timing-witness) | v0.4.0 is released with bit-exact timing simulation and timing closure for the scoped PolarFire tool flow. Original observations from a qualified board remain open. |
 | [EVIDENCE-MANIFEST-TOOLKIT](#evidence-manifest-toolkit) | Canonical main includes the offline evidence runtime and the evidence-core v2 exact-number contract and conformance vectors (development version 0.0.0.dev1). Operational and cross-tool qualification have separate evidence requirements. |
 | [SPIKE-LOG](#spike-log) | Canonical main contains the versioned container schema, bounded payload codecs, recording and slice commands, linked slice verification and safe integral-number canonicalisation. Live capture and replay scheduling remain open. |
@@ -327,6 +329,76 @@ were queued. The reviewed canonical snapshots include all 62 repositories.
 | Other destinations | The repository cards describe each project's canonical schema or scaffold boundary. The four electronics destinations have established repositories with validation tooling and documented architecture. |
 
 <a id="improvements-and-engineering-moats-since-24-november-2026"></a>
+
+## SNN Studio
+
+**Development preview within SC-NeuroCore.** SNN Studio is the visual
+workbench for spiking neural networks. It brings model authoring, numerical
+experiments, network training, hardware inspection and reproducibility into
+one project. The installed browser interface uses SC-NeuroCore's optional
+Studio dependencies and bundled UI assets. A source-based Linux desktop and
+integration with admitted federated hosts have their own requirements. The
+bundled Linux desktop remains a preview and its public release is pending.
+See [installation and deployment modes](studio/manual/installation.md).
+
+The maintained implementation lives in [SC-NeuroCore](#sc-neurocore).
+[SC-NC-STUDIO](#sc-nc-studio) is the planned extraction home for the visual
+interface, review sessions and evidence presentation. Independent delivery
+depends on the [workbench stability and extraction gates](#neuromorphic-transition-roadmap).
+CIRCUIT-WORKBENCH has a separate remit for general circuit engineering.
+
+### From an experiment to a result someone else can check
+
+![SNN Studio workflow. Choose a catalogue neuron, equations or a network graph. Run the applicable simulation or training path, inspect the result and save a replayable result or a scoped hardware handoff.](assets/sc_neurocore_studio_workflow.svg)
+
+| Starting point | What Studio can do today | What to keep |
+| --- | --- | --- |
+| **Catalogue model** | Explore traces, firing statistics and parameter sweeps. Available analyses follow the model's capabilities and the data returned by the run. | Model and parameter identity, method, timestep, initial state and the result. [Experiment guide](studio/manual/experiments.md). |
+| **Authored equations** | Run a numerical experiment, inspect precision and, for supported inputs, generate RTL or lower the model through the native IR inspector. | Equations and units, solver settings, rounding and overflow policy, source digest and generated artefacts. [Compiler inspector](studio/compiler-inspector.md). |
+| **Network canvas or event data** | Build populations and projections, simulate the graph and train supported architectures on admitted data. The canvas can import and export supported NIR graphs. The hardware pipeline admits a narrower set of models, drives and numeric configurations. | Graph revision, realised connectivity, input recording or stimulus, seed, training configuration and job result. [Networks and training](studio/manual/networks-and-training.md). |
+| **Saved project or completed job** | Restore a workspace, inspect a prior result or export the applicable replay, data and evidence. Stored jobs retain their own scopes. | Workspace revision, original job receipt, artifact digests and replay prerequisites. [Projects and evidence](studio/manual/projects-and-evidence.md). |
+
+Studio binds run results to their inputs. Editing a model, graph, numeric
+profile or target withdraws affected completion states. A restored job
+retains its original identity and artifacts. The [evidence verifier](studio/evidence-verification.md)
+reports integrity and completeness separately, so reviewers can see which
+links in a chain have supporting receipts.
+
+### A reproducible first experiment
+
+![Simulated model state and spike times for constant inputs of 1.2 and 0. The driven model spikes once at 35.9 ms. The zero-input model stays at rest.](assets/sc_neurocore_studio_first_experiment.svg)
+
+These curves come from the Studio model simulation API using the
+[first-experiment settings](studio/manual/first-experiment.md). Each run uses
+the default `SCLapicqueLIFNeuron`, a 50 ms duration and a 0.1 ms timestep.
+The input of 1.2 produces one spike at 35.9 ms. The control at zero stays at rest
+and produces zero spikes. The values follow the model's units. This example
+demonstrates reproducible numerical behaviour for these inputs.
+
+### Hardware evidence and handoffs
+
+![Evidence path from numerical simulation through fixed-point comparison, RTL co-simulation, synthesis and routing to physical measurement. Each stage shows the question its result answers.](assets/sc_neurocore_studio_evidence.svg)
+
+For a supported model and compatible tools, Studio can compare numerical
+precision, inspect generated source, exercise bounded co-simulation and
+produce a synthesis report. The Studio synthesis catalogue exposes iCE40,
+ECP5, Gowin and Xilinx profiles. Its iCE40 and ECP5 profiles offer routing in
+the admitted flow. Board execution, timing, power and fault-response claims
+each require a measured result tied to the actual device, image, stimuli,
+instrumentation and conditions. The [hardware guide](studio/manual/hardware.md)
+shows the tool and target limits.
+
+| Handoff across the programme | Minimum evidence passed forward | Where acceptance belongs |
+| --- | --- | --- |
+| Studio experiment → numerical review | Source or graph identity, inputs, environment, precision and outputs or replay package. | The [workbench](#sc-neurocore) owns the current run. The planned [SC-NC-ANALYSIS](#sc-nc-analysis) and [SC-NC-VERIFY](#sc-nc-verify) boundaries own derived analysis and numerical checks after extraction. |
+| Studio compile → digital or prototype review | Generated RTL digest, compile configuration, parity result and the selected target or tool profile. | Studio displays the evidence. [CIRCUIT-DIGITAL](#circuit-digital) and [CIRCUIT-PROTOTYPING](#circuit-prototyping) define downstream circuit and emulation responsibilities as their integrations mature. |
+| Routed prototype → laboratory measurement | Exact implementation image, board and fixture identity, workload and measurement conditions. | [LOOP-TIMING-WITNESS](#loop-timing-witness) records independent timing evidence. [CIRCUIT-LAB](#circuit-lab) defines the planned lab integration. The instrument-bound result supplies the physical claim. |
+| Approved engineering revision → production | Accepted design baseline, manufacturing artifacts, supplier or site qualification and inspection criteria. | [CIRCUIT-ACCEPTANCE](#circuit-acceptance) and [CIRCUIT-MANUFACTURING](#circuit-manufacturing) define the downstream approval scopes. Studio results remain traceable inputs to that decision. |
+
+Start with the [SNN Studio manual](studio/manual/index.md), run a
+[first experiment](studio/manual/first-experiment.md), then follow the
+[replay and export guide](studio/replay-and-export.md) or the
+[hardware path](studio/manual/hardware.md) for the evidence you need.
 
 ## Engineering safeguards
 

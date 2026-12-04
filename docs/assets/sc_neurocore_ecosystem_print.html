@@ -13,7 +13,7 @@ SC-NeuroCore — Group and project map
 <meta name="author" content="Miroslav Šotek">
 <meta name="copyright" content="Concepts 1996–2026; Code 2020–2026 Miroslav Šotek. All rights reserved.">
 <meta name="license" content="AGPL-3.0-or-later; commercial licensing available">
-<meta name="description" content="Print-friendly architecture and partner guide with all 58 project summaries, interfaces, delivery status and discipline entry points.">
+<meta name="description" content="Print-friendly architecture and partner guide with all 62 repository summaries, SNN Studio, delivery status and discipline entry points.">
 <link rel="canonical" href="https://anulum.github.io/sc-neurocore/ecosystem/">
 <link rel="icon" type="image/jpeg" href="anulum_logo_company.jpg">
 <style>body{font-family:DejaVu Sans,Arial,sans-serif;color:#172c46;background:white;line-height:1.5;max-width:1450px;margin:30px auto;padding:0 25px}h1,h2,h3{line-height:1.2;color:#122c45}h2{margin-top:2em;border-bottom:2px solid #b5c5d8;padding-bottom:.3em}a{color:#365ab1}.table-scroll{max-width:100%;overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:.92em;margin:1em 0}th,td{border:1px solid #b5c5d8;padding:8px;vertical-align:top;overflow-wrap:break-word;word-break:normal;hyphens:manual}th{background:#edf2ff;text-align:left}thead{display:table-header-group}img{display:block;width:100%;height:auto;max-height:170mm;object-fit:contain;margin:1em auto}.architecture-map{margin:2em 0}.architecture-map img{max-height:none}.architecture-map figcaption{font-size:.9em;margin-top:.6em}pre{white-space:pre-wrap;border:1px solid #b5c5d8;padding:12px}code{font-family:DejaVu Sans Mono,monospace;font-size:.9em}.grid.cards>ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));list-style:none;padding:0;gap:14px}.grid.cards>ul>li{padding:15px;border:1px solid #b5c5d8;border-radius:12px}.admonition{border-left:5px solid #126b68;background:#e6f4f1;padding:12px 18px}.admonition-title,summary{font-weight:700}details{margin:1em 0}footer{margin-top:3em;font-size:.8em;border-top:1px solid #b5c5d8;padding-top:15px}@media(prefers-color-scheme:dark){body{background:#12202e;color:#e4edf5}h1,h2,h3{color:#eef5fb}a{color:#adc5ff}th{background:#213850}.admonition{background:#183936}img{background:#f5f8fc}}@media print{.table-scroll{overflow:visible;max-width:none}@page{size:A4 landscape;margin:12mm}body{font-size:10pt;max-width:none;margin:0;padding:0;color:#172c46;background:white}h1,h2,h3{color:#122c45}a{color:#172c46;text-decoration:none}table{font-size:8.5pt}.architecture-map{break-before:page;break-after:page}.architecture-map img{max-height:160mm}tr,img,.admonition,.grid.cards>ul>li{break-inside:avoid}th{background:#f1f3f6}.admonition{background:white}h2,h3{break-after:avoid}details>*{display:block!important}.grid.cards>ul{display:grid}footer{font-size:8pt}}</style></head><body><main><h1 id="group-and-project-map">Group and Project Map</h1>
@@ -32,8 +32,7 @@ own evidence.</em></p>
 <li>
 <p><strong>Use the workbench today</strong></p>
 <p>Start with <a href="https://anulum.github.io/sc-neurocore/guides/install_profiles/">installation profiles</a> and
-<a href="https://anulum.github.io/sc-neurocore/guides/getting-started/">getting started</a>. The experimental visual
-interface has its own <a href="https://anulum.github.io/sc-neurocore/studio/manual/">Studio manual</a>.</p>
+<a href="https://anulum.github.io/sc-neurocore/guides/getting-started/">getting started</a>. For the visual workbench, see <a href="#snn-studio">SNN Studio</a> and its <a href="https://anulum.github.io/sc-neurocore/studio/manual/">manual</a>.</p>
 </li>
 <li>
 <p><strong>Find your team's entry point</strong></p>
@@ -383,8 +382,9 @@ add independently reviewable contracts as their validation gates pass.</p>
 </tbody>
 </table></div>
 <h3 id="trajectory-of-every-repository">Trajectory of every repository</h3>
-<figure class="architecture-map"><img src="sc_neurocore_programme_trajectory.svg" alt="The 62 destinations with their current development boundary and intended release or measurement responsibility."></figure>
+<figure class="architecture-map"><img src="sc_neurocore_programme_trajectory.svg" alt="The 62 repository destinations with current and intended stages. SNN Studio appears as a development-preview component of SC-NeuroCore."></figure>
 <p><a href="sc_neurocore_programme_trajectory.svg">Open the trajectory SVG</a>.
+<a href="#snn-studio">SNN Studio</a> has its own development-preview row under SC-NeuroCore. It belongs to the single integrating workbench entry.
 Release is the shared engineering target. Repositories that make physical
 claims also require scoped observations from the actual board, instrument,
 equipment or deployed unit. Delivery dates follow the evidence.</p>
@@ -469,7 +469,7 @@ were queued. The reviewed canonical snapshots include all 62 repositories.</p>
 <tbody>
 <tr>
 <td><a id="sc-neurocore"></a><a href="https://github.com/anulum/sc-neurocore">SC-NEUROCORE</a></td>
-<td>v4.2.0 is released. Main carries fixed-point quantisation hardening, dense-matrix RTL induction, a long-stream 32-bit AXI counter, and scoped ECP5 and Zynq routed evidence. Experimental Studio includes scoped recording, project export, replay and compiler-evidence workflows. The <a href="https://anulum.github.io/sc-neurocore/CHANGELOG/">changelog</a> records landed changes and <a href="https://anulum.github.io/sc-neurocore/guides/hardware_profiles/">hardware profiles</a> define the physical evidence boundary.</td>
+<td>v4.2.0 is released. Main carries fixed-point quantisation hardening, dense-matrix RTL induction, a long-stream 32-bit AXI counter, and scoped ECP5 and Zynq routed evidence. <a href="#snn-studio">SNN Studio</a> is a development preview with scoped recording, project export, replay and compiler-evidence workflows. The <a href="https://anulum.github.io/sc-neurocore/CHANGELOG/">changelog</a> records landed changes and <a href="https://anulum.github.io/sc-neurocore/guides/hardware_profiles/">hardware profiles</a> define the physical evidence boundary.</td>
 </tr>
 <tr>
 <td><a href="#loop-timing-witness">LOOP-TIMING-WITNESS</a></td>
@@ -502,6 +502,111 @@ were queued. The reviewed canonical snapshots include all 62 repositories.</p>
 </tbody>
 </table></div>
 <p><a id="improvements-and-engineering-moats-since-24-november-2026"></a></p>
+<h2 id="snn-studio">SNN Studio</h2>
+<p><strong>Development preview within SC-NeuroCore.</strong> SNN Studio is the visual
+workbench for spiking neural networks. It brings model authoring, numerical
+experiments, network training, hardware inspection and reproducibility into
+one project. The installed browser interface uses SC-NeuroCore's optional
+Studio dependencies and bundled UI assets. A source-based Linux desktop and
+integration with admitted federated hosts have their own requirements. The
+bundled Linux desktop remains a preview and its public release is pending.
+See <a href="https://anulum.github.io/sc-neurocore/studio/manual/installation/">installation and deployment modes</a>.</p>
+<p>The maintained implementation lives in <a href="#sc-neurocore">SC-NeuroCore</a>.
+<a href="#sc-nc-studio">SC-NC-STUDIO</a> is the planned extraction home for the visual
+interface, review sessions and evidence presentation. Independent delivery
+depends on the <a href="#neuromorphic-transition-roadmap">workbench stability and extraction gates</a>.
+CIRCUIT-WORKBENCH has a separate remit for general circuit engineering.</p>
+<h3 id="from-an-experiment-to-a-result-someone-else-can-check">From an experiment to a result someone else can check</h3>
+<p><img alt="SNN Studio workflow. Choose a catalogue neuron, equations or a network graph. Run the applicable simulation or training path, inspect the result and save a replayable result or a scoped hardware handoff." src="sc_neurocore_studio_workflow.svg" /></p>
+<table>
+<thead>
+<tr>
+<th>Starting point</th>
+<th>What Studio can do today</th>
+<th>What to keep</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Catalogue model</strong></td>
+<td>Explore traces, firing statistics and parameter sweeps. Available analyses follow the model's capabilities and the data returned by the run.</td>
+<td>Model and parameter identity, method, timestep, initial state and the result. <a href="https://anulum.github.io/sc-neurocore/studio/manual/experiments/">Experiment guide</a>.</td>
+</tr>
+<tr>
+<td><strong>Authored equations</strong></td>
+<td>Run a numerical experiment, inspect precision and, for supported inputs, generate RTL or lower the model through the native IR inspector.</td>
+<td>Equations and units, solver settings, rounding and overflow policy, source digest and generated artefacts. <a href="https://anulum.github.io/sc-neurocore/studio/compiler-inspector/">Compiler inspector</a>.</td>
+</tr>
+<tr>
+<td><strong>Network canvas or event data</strong></td>
+<td>Build populations and projections, simulate the graph and train supported architectures on admitted data. The canvas can import and export supported NIR graphs. The hardware pipeline admits a narrower set of models, drives and numeric configurations.</td>
+<td>Graph revision, realised connectivity, input recording or stimulus, seed, training configuration and job result. <a href="https://anulum.github.io/sc-neurocore/studio/manual/networks-and-training/">Networks and training</a>.</td>
+</tr>
+<tr>
+<td><strong>Saved project or completed job</strong></td>
+<td>Restore a workspace, inspect a prior result or export the applicable replay, data and evidence. Stored jobs retain their own scopes.</td>
+<td>Workspace revision, original job receipt, artifact digests and replay prerequisites. <a href="https://anulum.github.io/sc-neurocore/studio/manual/projects-and-evidence/">Projects and evidence</a>.</td>
+</tr>
+</tbody>
+</table>
+<p>Studio binds run results to their inputs. Editing a model, graph, numeric
+profile or target withdraws affected completion states. A restored job
+retains its original identity and artifacts. The <a href="https://anulum.github.io/sc-neurocore/studio/evidence-verification/">evidence verifier</a>
+reports integrity and completeness separately, so reviewers can see which
+links in a chain have supporting receipts.</p>
+<h3 id="a-reproducible-first-experiment">A reproducible first experiment</h3>
+<p><img alt="Simulated model state and spike times for constant inputs of 1.2 and 0. The driven model spikes once at 35.9 ms. The zero-input model stays at rest." src="sc_neurocore_studio_first_experiment.svg" /></p>
+<p>These curves come from the Studio model simulation API using the
+<a href="https://anulum.github.io/sc-neurocore/studio/manual/first-experiment/">first-experiment settings</a>. Each run uses
+the default <code>SCLapicqueLIFNeuron</code>, a 50 ms duration and a 0.1 ms timestep.
+The input of 1.2 produces one spike at 35.9 ms. The control at zero stays at rest
+and produces zero spikes. The values follow the model's units. This example
+demonstrates reproducible numerical behaviour for these inputs.</p>
+<h3 id="hardware-evidence-and-handoffs">Hardware evidence and handoffs</h3>
+<p><img alt="Evidence path from numerical simulation through fixed-point comparison, RTL co-simulation, synthesis and routing to physical measurement. Each stage shows the question its result answers." src="sc_neurocore_studio_evidence.svg" /></p>
+<p>For a supported model and compatible tools, Studio can compare numerical
+precision, inspect generated source, exercise bounded co-simulation and
+produce a synthesis report. The Studio synthesis catalogue exposes iCE40,
+ECP5, Gowin and Xilinx profiles. Its iCE40 and ECP5 profiles offer routing in
+the admitted flow. Board execution, timing, power and fault-response claims
+each require a measured result tied to the actual device, image, stimuli,
+instrumentation and conditions. The <a href="https://anulum.github.io/sc-neurocore/studio/manual/hardware/">hardware guide</a>
+shows the tool and target limits.</p>
+<table>
+<thead>
+<tr>
+<th>Handoff across the programme</th>
+<th>Minimum evidence passed forward</th>
+<th>Where acceptance belongs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Studio experiment → numerical review</td>
+<td>Source or graph identity, inputs, environment, precision and outputs or replay package.</td>
+<td>The <a href="#sc-neurocore">workbench</a> owns the current run. The planned <a href="#sc-nc-analysis">SC-NC-ANALYSIS</a> and <a href="#sc-nc-verify">SC-NC-VERIFY</a> boundaries own derived analysis and numerical checks after extraction.</td>
+</tr>
+<tr>
+<td>Studio compile → digital or prototype review</td>
+<td>Generated RTL digest, compile configuration, parity result and the selected target or tool profile.</td>
+<td>Studio displays the evidence. <a href="#circuit-digital">CIRCUIT-DIGITAL</a> and <a href="#circuit-prototyping">CIRCUIT-PROTOTYPING</a> define downstream circuit and emulation responsibilities as their integrations mature.</td>
+</tr>
+<tr>
+<td>Routed prototype → laboratory measurement</td>
+<td>Exact implementation image, board and fixture identity, workload and measurement conditions.</td>
+<td><a href="#loop-timing-witness">LOOP-TIMING-WITNESS</a> records independent timing evidence. <a href="#circuit-lab">CIRCUIT-LAB</a> defines the planned lab integration. The instrument-bound result supplies the physical claim.</td>
+</tr>
+<tr>
+<td>Approved engineering revision → production</td>
+<td>Accepted design baseline, manufacturing artifacts, supplier or site qualification and inspection criteria.</td>
+<td><a href="#circuit-acceptance">CIRCUIT-ACCEPTANCE</a> and <a href="#circuit-manufacturing">CIRCUIT-MANUFACTURING</a> define the downstream approval scopes. Studio results remain traceable inputs to that decision.</td>
+</tr>
+</tbody>
+</table>
+<p>Start with the <a href="https://anulum.github.io/sc-neurocore/studio/manual/">SNN Studio manual</a>, run a
+<a href="https://anulum.github.io/sc-neurocore/studio/manual/first-experiment/">first experiment</a>, then follow the
+<a href="https://anulum.github.io/sc-neurocore/studio/replay-and-export/">replay and export guide</a> or the
+<a href="https://anulum.github.io/sc-neurocore/studio/manual/hardware/">hardware path</a> for the evidence you need.</p>
 <h2 id="engineering-safeguards">Engineering safeguards</h2>
 <figure class="architecture-map"><img src="sc_neurocore_moats_pipeline.svg" alt="Versioned design and evidence connected to independent checks, qualified operation and successor revisions."></figure>
 <p><a href="sc_neurocore_moats_pipeline.svg">Open the engineering safeguards SVG</a>.</p>

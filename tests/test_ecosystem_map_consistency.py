@@ -261,6 +261,34 @@ def test_the_target_and_trajectory_figures_name_every_programme_repository() -> 
             assert len(shown) == len(names), rel
 
 
+def test_studio_preview_is_a_workbench_component_in_the_map_and_print() -> None:
+    """The preview has its own trajectory and print figures inside the workbench."""
+    import xml.etree.ElementTree as ET
+
+    (component,) = _entries()["SC-NEUROCORE"]["embedded_components"]
+    assert component["name"] == "SNN Studio"
+    assert component["status"] == "Development preview"
+    assert component["planned_extraction"] == "SC-NC-STUDIO"
+    assert component["name"] not in _entries()
+
+    assets = PAGE.parent / "assets"
+    svg = ET.parse(assets / "sc_neurocore_programme_trajectory.svg")
+    studio = svg.find(".//*[@id='snn-studio-trajectory']")
+    assert studio is not None
+    text = " ".join(" ".join(studio.itertext()).split())
+    assert component["name"].upper() in text
+    assert component["status"] in text
+    assert component["target"] in text
+
+    section = _section(_page(), "SNN Studio")
+    printed = (assets / "sc_neurocore_ecosystem_print.html").read_text(encoding="utf-8")
+    assert '<h2 id="snn-studio">SNN Studio</h2>' in printed
+    for stem in ("workflow", "first_experiment", "evidence"):
+        name = f"sc_neurocore_studio_{stem}.svg"
+        assert f"](assets/{name})" in section
+        assert printed.count(f'src="{name}"') == 1
+
+
 def test_print_map_matches_current_catalogue_and_citations() -> None:
     """Check the actual print page for all linked destinations and verified identifiers."""
     printable = (ROOT / "docs/assets/sc_neurocore_ecosystem_print.html").read_text(encoding="utf-8")

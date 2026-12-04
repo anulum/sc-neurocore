@@ -1,0 +1,71 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Commercial license available -->
+<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- ORCID: 0009-0009-3560-0851 -->
+<!-- Contact: www.anulum.li | protoscience@anulum.li -->
+<!-- SC-NeuroCore — SNN Studio programme maps -->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:cc="http://creativecommons.org/ns#" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:x="adobe:ns:meta/" xmlns:xmpRights="http://ns.adobe.com/xap/1.0/rights/" width="1240" height="720" viewBox="0 0 1240 720" role="img" aria-labelledby="title desc">
+<title id="title">SNN Studio experiment workflow</title>
+<desc id="desc">Three project inputs feed a Studio experiment: catalogue model, custom equations or a network graph. The workbench runs the applicable simulation or optional training and offers analysis. Outputs branch to a replay package and, for eligible models, a hardware evidence handoff.</desc>
+<metadata id="project-metadata"><x:xmpmeta><rdf:RDF><rdf:Description rdf:about=""><dc:title><rdf:Alt><rdf:li xml:lang="x-default">SNN Studio experiment workflow</rdf:li></rdf:Alt></dc:title><dc:description><rdf:Alt><rdf:li xml:lang="x-default">Three project inputs feed a Studio experiment: catalogue model, custom equations or a network graph. The workbench runs the applicable simulation or optional training and offers analysis. Outputs branch to a replay package and, for eligible models, a hardware evidence handoff.</rdf:li></rdf:Alt></dc:description><dc:rights><rdf:Alt><rdf:li xml:lang="x-default">© Concepts 1996–2026 Miroslav Šotek. All rights reserved. © Code 2020–2026 Miroslav Šotek. All rights reserved.</rdf:li></rdf:Alt></dc:rights><dc:creator><rdf:Seq><rdf:li>Miroslav Šotek</rdf:li></rdf:Seq></dc:creator><dc:publisher><rdf:Bag><rdf:li>ANULUM / Fortis Studio</rdf:li></rdf:Bag></dc:publisher><dc:subject><rdf:Bag><rdf:li>SC-NeuroCore</rdf:li><rdf:li>SC Neuromorphic Computing Systems</rdf:li><rdf:li>Architecture</rdf:li></rdf:Bag></dc:subject><dc:source>https://github.com/anulum/sc-neurocore/blob/main/docs/ecosystem.md</dc:source><dc:relation>https://orcid.org/0009-0009-3560-0851</dc:relation><dc:format>image/svg+xml</dc:format><dc:identifier>https://github.com/anulum/sc-neurocore/blob/main/docs/assets/sc_neurocore_studio_workflow.svg</dc:identifier><xmpRights:Marked>True</xmpRights:Marked><xmpRights:UsageTerms><rdf:Alt><rdf:li xml:lang="x-default">AGPL-3.0-or-later; commercial licensing available</rdf:li></rdf:Alt></xmpRights:UsageTerms><xmpRights:WebStatement>https://spdx.org/licenses/AGPL-3.0-or-later.html</xmpRights:WebStatement><cc:license rdf:resource="https://spdx.org/licenses/AGPL-3.0-or-later.html" /></rdf:Description></rdf:RDF></x:xmpmeta></metadata>
+<defs>
+<marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="4" orient="auto">
+<path d="M0 0L8 4L0 8Z" fill="#40566e" />
+</marker>
+</defs>
+<style>
+text{font-family:DejaVu Sans,Arial,sans-serif;fill:#172c46}
+.title{fill:#fff;font-size:36px;font-weight:700}
+.sub{fill:#dae5f1;font-size:21px}
+.heading{font-size:23px;font-weight:700}
+.name{font-size:22px;font-weight:700}
+.body{font-size:18px;fill:#40566e}
+.small{font-size:16px;fill:#40566e}
+.input{fill:#edf2ff;stroke:#365ab1;stroke-width:2}
+.exists{fill:#e6f4eb;stroke:#126b68;stroke-width:2}
+.gated{fill:#fff;stroke:#8094aa;stroke-width:2;stroke-dasharray:8 5}
+.note{fill:#e9eef5;stroke:#b5c5d8;stroke-width:1.5}
+.link{fill:none;stroke:#40566e;stroke-width:2.5}
+.data{fill:none;stroke:#126b68;stroke-width:2.25;stroke-linecap:round;stroke-linejoin:round}
+</style>
+<rect width="1240" height="720" rx="16" fill="#f5f8fc" />
+<rect width="1240" height="112" rx="16" fill="#122c45" />
+<rect y="94" width="1240" height="18" fill="#122c45" />
+<text x="46" y="55" class="title">SNN Studio experiment workflow</text>
+<text x="46" y="87" class="sub">Development preview within SC-NeuroCore · actions depend on the model, runtime and deployment</text>
+<text x="46" y="151" class="heading">Choose a source</text>
+<rect x="46" y="170" width="358" height="116" rx="14" class="input" />
+<text x="68" y="206" class="name">Catalogue model</text>
+<text x="68" y="238" class="body">Model identity, parameters</text>
+<text x="68" y="263" class="body">and initial state</text>
+<path class="data" transform="translate(340 194)" d="M0 24H9L13 5L19 32L25 16L30 24H40" />
+<rect x="441" y="170" width="358" height="116" rx="14" class="input" />
+<text x="463" y="206" class="name">Custom equations</text>
+<text x="463" y="238" class="body">Equations, units and</text>
+<text x="463" y="263" class="body">numerical settings</text>
+<path class="data" transform="translate(735 194)" d="M3 29C8 9 15 7 22 18C28 31 34 26 39 5" />
+<rect x="836" y="170" width="358" height="116" rx="14" class="input" />
+<text x="858" y="206" class="name">Network graph</text>
+<text x="858" y="238" class="body">Populations, projections</text>
+<text x="858" y="263" class="body">and input data</text>
+<path class="data" transform="translate(1130 194)" d="M5 8a3 3 0 1 0 0.01 0M5 24a3 3 0 1 0 0.01 0M34 16a3 3 0 1 0 0.01 0M8 9L30 15M8 23L30 17" />
+<path d="M225 286V309H1015V286" class="link" />
+<path d="M620 286V326" class="link" marker-end="url(#arrow)" />
+<rect x="46" y="328" width="1148" height="119" rx="14" class="exists" />
+<text x="68" y="364" class="name">Run and inspect</text>
+<text x="68" y="396" class="body">Simulate the selected source. Train supported networks when the experiment calls for it.</text>
+<text x="68" y="421" class="body">Inspect traces, spike statistics and the current job result. Save the settings with the output.</text>
+<path d="M620 447V471H320V487" class="link" marker-end="url(#arrow)" />
+<path d="M620 471H920V487" class="link" marker-end="url(#arrow)" />
+<rect x="46" y="489" width="548" height="120" rx="14" class="exists" />
+<text x="68" y="525" class="name">Replay and review</text>
+<text x="68" y="557" class="body">Project revision, result digest and replay pack</text>
+<text x="68" y="582" class="body">keep the experiment available for another run.</text>
+<rect x="646" y="489" width="548" height="120" rx="14" class="gated" />
+<text x="668" y="525" class="name">Hardware evidence handoff</text>
+<text x="668" y="557" class="body">Eligible models can export generated source,</text>
+<text x="668" y="582" class="body">numeric constraints and the scoped evidence.</text>
+<rect x="46" y="633" width="1148" height="53" rx="14" class="note" />
+<text x="66" y="665" class="small">Changing the source, settings or target withdraws affected completion states. Prior results keep their original scope.</text>
+</svg>

@@ -17,8 +17,17 @@
           "doi": "https://doi.org/10.5281/zenodo.18881374",
           "openssf_project": "https://www.bestpractices.dev/projects/12175"
         },
-        "canonical_revision": "5a38fbcdb16b4d7aa8305cc8339510077be30d66",
-        "mirror_status": "behind"
+        "canonical_revision": "2ad58c9ad0f8cc4601367cc61c7e4cbdf42ba9d7",
+        "mirror_status": "behind",
+        "embedded_components": [
+          {
+            "name": "SNN Studio",
+            "anchor": "snn-studio",
+            "status": "Development preview",
+            "target": "Studio 1.0 acceptance",
+            "planned_extraction": "SC-NC-STUDIO"
+          }
+        ]
       }
     ],
     "Neuromorphic components": [
