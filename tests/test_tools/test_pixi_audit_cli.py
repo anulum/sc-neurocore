@@ -64,7 +64,8 @@ def test_pixi_native_cli_and_complete_lock_gate(native_pixi_audit: NativeCondaPa
     native_pixi_audit : tuple
         Actual complete-lock audit reports and installed environment.
     """
-    syft, grype, decision, _, packet = native_pixi_audit
+    syft, grype, decision, prefix, packet = native_pixi_audit
+    assert prefix.is_relative_to(packet.parent) and not prefix.exists()
     count = pixi_package_count((ROOT / LOCK).read_bytes())
     assert decision["passed"] is True and decision["package_inventory_complete"] is True
     assert decision["package_count"] == len(syft["artifacts"]) == count > 0

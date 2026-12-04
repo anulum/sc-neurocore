@@ -14,6 +14,8 @@ import hashlib
 import json
 import os
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from typing import Any
 
 from tools.security_scan.advisory_exceptions import conda_lock_decision
 from tools.security_scan.conda_dependency_reports import (
@@ -65,7 +67,31 @@ def run_conda_audit(repo_root: Path, relative: str, directory: Path) -> bool:
     raw = lock.read_bytes()
     pixi_package_count(raw)
     conda_lock_artifacts(raw)
+    manifest = lock.with_suffix(".toml")
+    manifest_raw = manifest.read_bytes()
     directory.mkdir(parents=True, exist_ok=False)
+    with TemporaryDirectory(prefix="conda-audit-project-", dir=directory.parent.resolve()) as work:
+        project = Path(work)
+        audit_lock = project / lock.name
+        audit_manifest = project / manifest.name
+        audit_lock.write_bytes(raw)
+        audit_manifest.write_bytes(manifest_raw)
+        decision = _scan_conda_project(repo_root, relative, directory, audit_manifest, raw)
+        if (
+            lock.read_bytes() != raw
+            or audit_lock.read_bytes() != raw
+            or manifest.read_bytes() != manifest_raw
+            or audit_manifest.read_bytes() != manifest_raw
+        ):
+            raise ValueError("Conda project inputs changed during their audit.")
+    (directory / "summary.json").write_text(json.dumps(decision, indent=2) + "\n")
+    return decision["passed"] is True
+
+
+def _scan_conda_project(
+    repo_root: Path, relative: str, directory: Path, audit_manifest: Path, raw: bytes
+) -> dict[str, Any]:
+    """Install and scan the audit-owned copy of the locked Conda project."""
     rc, _ = execute_command(
         [
             "pixi",
@@ -73,7 +99,7 @@ def run_conda_audit(repo_root: Path, relative: str, directory: Path) -> bool:
             "--no-config",
             "--locked",
             "--manifest-path",
-            str(lock.with_suffix(".toml")),
+            str(audit_manifest),
         ],
         repo_root,
         directory / "install",
@@ -88,7 +114,7 @@ def run_conda_audit(repo_root: Path, relative: str, directory: Path) -> bool:
             "--no-config",
             "--json",
             "--manifest-path",
-            str(lock.with_suffix(".toml")),
+            str(audit_manifest),
         ],
         repo_root,
         directory / "environment",
@@ -106,8 +132,12 @@ def run_conda_audit(repo_root: Path, relative: str, directory: Path) -> bool:
     ):
         raise ValueError("Native Pixi environment identity is unavailable.")
     prefix = Path(environments[0]["prefix"])
-    if not prefix.is_absolute() or not prefix.is_dir():
-        raise ValueError("Native Pixi environment directory is unavailable.")
+    if (
+        not prefix.is_absolute()
+        or not prefix.is_dir()
+        or not prefix.resolve().is_relative_to(audit_manifest.parent)
+    ):
+        raise ValueError("The native Pixi environment is outside the audit project.")
     before = _metadata(prefix)
     syft_config = directory / "syft-config.json"
     syft_config.write_text(json.dumps({"check-for-app-update": False, "parallelism": 1}) + "\n")
@@ -173,8 +203,8 @@ def run_conda_audit(repo_root: Path, relative: str, directory: Path) -> bool:
         raise ValueError("Native Grype audit failed.")
     matches = grype_matches(report, artifacts, prefix)
     decision = conda_lock_decision(repo_root, relative, matches, artifacts, prefix)
-    if _metadata(prefix) != before or lock.read_bytes() != raw:
-        raise ValueError("Conda environment or lock changed during its audit.")
+    if _metadata(prefix) != before:
+        raise ValueError("Conda environment changed during its audit.")
     decision.update(
         {
             "package_inventory_complete": True,
@@ -184,5 +214,4 @@ def run_conda_audit(repo_root: Path, relative: str, directory: Path) -> bool:
             "metadata_inputs": before,
         }
     )
-    (directory / "summary.json").write_text(json.dumps(decision, indent=2) + "\n")
-    return decision["passed"] is True
+    return decision
