@@ -58,16 +58,33 @@ export type StudioAdminActions = Pick<StudioStoreActions,
  *
  * The operator's administration of the Studio server. The audit log and its quarantine archives are read, exported, validated, restored and purged; evidence bundles are built and downloaded; the job and operator status are read; and the identity service's accounts are listed, created, updated and given new passwords. Every action asks the server and writes the answer, or the refusal, into the store.
  *
- * @param set - Writes a patch into the store.
+ * @param commit - Writes a patch into the store.
  * @param get - Reads the store as it stands.
  * @returns The actions.
  */
 export function createStudioAdminActions(
-  set: (partial: Partial<StudioState> | ((state: StudioState) => Partial<StudioState>)) => void,
+  commit: (patch: Partial<StudioState>) => void,
   get: () => StudioState,
 ): StudioAdminActions {
+  /**
+   * Accept a pending administrative response only in the browser session that started it.
+   *
+   * @param work - The action with a session-bound writer.
+   * @returns The original action signature, bound to the current session when called.
+   */
+  function sessionAction<Args extends unknown[]>(
+    work: (set: typeof commit, ...args: Args) => Promise<void>,
+  ): (...args: Args) => Promise<void> {
+    return (...args) => {
+      const owner = get().authSession;
+      return work((patch) => {
+        if (get().authSession === owner) commit(patch);
+      }, ...args);
+    };
+  }
+
   return {
-  loadAuditStatus: async () => {
+  loadAuditStatus: sessionAction(async (set) => {
     set(auditLoadingState());
     try {
       const auditStatus = await fetchStudioAuditStatus();
@@ -75,8 +92,8 @@ export function createStudioAdminActions(
     } catch (error: unknown) {
       set(auditFailureState(error, "Audit status check failed"));
     }
-  },
-  loadAuditExport: async () => {
+  }),
+  loadAuditExport: sessionAction(async (set) => {
     set(auditLoadingState());
     try {
       const auditExport = await fetchStudioAuditExport(100);
@@ -84,8 +101,8 @@ export function createStudioAdminActions(
     } catch (error: unknown) {
       set(auditFailureState(error, "Audit export failed"));
     }
-  },
-  createAuditQuarantineArchive: async (limit) => {
+  }),
+  createAuditQuarantineArchive: sessionAction(async (set, limit) => {
     set(auditLoadingState());
     try {
       const auditArchive = await createStudioAuditQuarantineArchive(limit);
@@ -98,8 +115,8 @@ export function createStudioAdminActions(
     } catch (error: unknown) {
       set(auditFailureState(error, "Audit archive creation failed"));
     }
-  },
-  loadAuditQuarantineArchiveRetention: async (retainLatest) => {
+  }),
+  loadAuditQuarantineArchiveRetention: sessionAction(async (set, retainLatest) => {
     set(auditLoadingState());
     try {
       const auditArchiveRetention = await fetchStudioAuditQuarantineArchiveRetention(retainLatest);
@@ -107,8 +124,8 @@ export function createStudioAdminActions(
     } catch (error: unknown) {
       set(auditFailureState(error, "Audit archive retention check failed"));
     }
-  },
-  validateAuditQuarantineArchive: async (archive, manifest) => {
+  }),
+  validateAuditQuarantineArchive: sessionAction(async (set, archive, manifest) => {
     set(auditLoadingState());
     try {
       const auditArchiveValidation = await validateStudioAuditQuarantineArchive(archive, manifest);
@@ -116,8 +133,8 @@ export function createStudioAdminActions(
     } catch (error: unknown) {
       set(auditFailureState(error, "Audit archive validation failed"));
     }
-  },
-  restoreAuditQuarantineArchive: async (archive, manifest) => {
+  }),
+  restoreAuditQuarantineArchive: sessionAction(async (set, archive, manifest) => {
     set(auditLoadingState());
     try {
       const auditArchiveRestore = await restoreStudioAuditQuarantineArchive(archive, manifest);
@@ -129,8 +146,8 @@ export function createStudioAdminActions(
     } catch (error: unknown) {
       set(auditFailureState(error, "Audit archive restore failed"));
     }
-  },
-  purgeAuditQuarantineArchiveRetention: async (retainLatest) => {
+  }),
+  purgeAuditQuarantineArchiveRetention: sessionAction(async (set, retainLatest) => {
     set(auditLoadingState());
     try {
       const auditArchivePurge = await purgeStudioAuditQuarantineArchiveRetention(retainLatest);
@@ -148,18 +165,18 @@ export function createStudioAdminActions(
     } catch (error: unknown) {
       set(auditFailureState(error, "Audit archive retention purge failed"));
     }
-  },
-  createEvidenceBundle: (request) => runStoreBundle("admin", request, get, set),
-  createEvidenceBundleForSurface: (surface, request) => runStoreBundle(surface, request, get, set),
-  exportCompileEvidenceBundle: async () => {
+  }),
+  createEvidenceBundle: sessionAction((set, request) => runStoreBundle("admin", request, get, set)),
+  createEvidenceBundleForSurface: sessionAction((set, surface, request) => runStoreBundle(surface, request, get, set)),
+  exportCompileEvidenceBundle: sessionAction(async (set) => {
     const request = compileEvidenceRequest(get());
     if (request !== null) await runStoreBundle("compile", request, get, set);
-  },
+  }),
   downloadEvidenceBundleArtifact: async (relativePath) => {
     await get().downloadEvidenceBundleArtifactForSurface("admin", relativePath);
   },
-  downloadEvidenceBundleArtifactForSurface: createStoreArtifactDownloader(get, set),
-  loadJobStatus: async () => {
+  downloadEvidenceBundleArtifactForSurface: createStoreArtifactDownloader(get, commit),
+  loadJobStatus: sessionAction(async (set) => {
     set(adminBusyState());
     try {
       const [jobStatus, jobList] = await Promise.all([
@@ -170,8 +187,8 @@ export function createStudioAdminActions(
     } catch (error: unknown) {
       set(adminFailureState(error, "Job status check failed"));
     }
-  },
-  loadIdentityServiceAccounts: async () => {
+  }),
+  loadIdentityServiceAccounts: sessionAction(async (set) => {
     set(adminBusyState());
     try {
       const [accountsResponse, usersResponse] = await Promise.all([
@@ -182,8 +199,8 @@ export function createStudioAdminActions(
     } catch (error: unknown) {
       set(adminFailureState(error, "Identity account check failed"));
     }
-  },
-  createIdentityBrowserUser: async (create) => {
+  }),
+  createIdentityBrowserUser: sessionAction(async (set, create) => {
     set(adminBusyState());
     try {
       await createStudioIdentityBrowserUser(create);
@@ -196,8 +213,8 @@ export function createStudioAdminActions(
     } catch (error: unknown) {
       set(adminFailureState(error, "Browser user creation failed"));
     }
-  },
-  updateIdentityServiceAccount: async (principalId, update) => {
+  }),
+  updateIdentityServiceAccount: sessionAction(async (set, principalId, update) => {
     set(adminBusyState());
     try {
       await updateStudioIdentityServiceAccount(principalId, update);
@@ -210,8 +227,8 @@ export function createStudioAdminActions(
     } catch (error: unknown) {
       set(adminFailureState(error, "Identity account update failed"));
     }
-  },
-  updateIdentityBrowserUser: async (username, update) => {
+  }),
+  updateIdentityBrowserUser: sessionAction(async (set, username, update) => {
     set(adminBusyState());
     try {
       await updateStudioIdentityBrowserUser(username, update);
@@ -224,8 +241,8 @@ export function createStudioAdminActions(
     } catch (error: unknown) {
       set(adminFailureState(error, "Browser user update failed"));
     }
-  },
-  rotateIdentityBrowserUserPassword: async (username, password) => {
+  }),
+  rotateIdentityBrowserUserPassword: sessionAction(async (set, username, password) => {
     set(adminBusyState());
     try {
       await rotateStudioIdentityBrowserUserPassword(username, { password });
@@ -238,8 +255,8 @@ export function createStudioAdminActions(
     } catch (error: unknown) {
       set(adminFailureState(error, "Browser user secret rotation failed"));
     }
-  },
-  loadOperatorStatus: async () => {
+  }),
+  loadOperatorStatus: sessionAction(async (set) => {
     set(adminBusyState());
     try {
       const [operatorStatus, jobList] = await Promise.all([
@@ -248,8 +265,8 @@ export function createStudioAdminActions(
       ]);
       set(operatorStatusLoadedState(operatorStatus, jobList));
     } catch (error: unknown) {
-      set(adminFailureState(error, "Operator status check failed"));
+      set({ operatorStatus: null, ...adminFailureState(error, "Operator status check failed") });
     }
-  },
+  }),
   };
 }

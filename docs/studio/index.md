@@ -67,6 +67,9 @@ model browser, ODE mode, analysis views, FPGA pipeline, network canvas,
 training monitor, and keyboard shortcuts. The tour is dismissable and
 won't appear again (stored in localStorage).
 
+The readiness panel refreshes after Studio restores a signed-in session.
+Signing out clears the previous session's readiness and evidence links.
+
 ## Guided Flow
 
 Studio enables **Run next guided step** once the current workspace operation

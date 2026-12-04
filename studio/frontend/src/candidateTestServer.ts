@@ -63,9 +63,12 @@ async function waitReady(origin: string): Promise<void> {
  * and call stop; an outer test deadline additionally owns the process group.
  *
  * @param browserPassword - Optional ephemeral password for two actual test accounts.
+ * @param firstAccountRoles - The roles of the first account. The second remains a viewer.
  * @returns The ready origin and its deterministic cleanup action.
  */
-export async function startCandidateTestServer(browserPassword?: string): Promise<CandidateTestServer> {
+export async function startCandidateTestServer(
+  browserPassword?: string, firstAccountRoles: readonly string[] = ["viewer"],
+): Promise<CandidateTestServer> {
   const repo = resolve(import.meta.dirname, "../../..");
   const root = await mkdtemp(join(tmpdir(), "candidate-ui-"));
   const code = [
@@ -78,14 +81,16 @@ export async function startCandidateTestServer(browserPassword?: string): Promis
     "if sys.argv[2] == 'users':",
     "    password=sys.stdin.read(); identities=Path(sys.argv[1])/'identity.json'",
     "    identities.write_text(json.dumps({'schema_version':'sc-neurocore.studio.identity.v1','service_accounts':[],'browser_users':[]})); identities.chmod(0o600)",
-    "    for user in ('alice', 'bob'): add_studio_browser_user_record(identities, username=user, principal_id=user, roles=['viewer'], password=password)",
+    "    for user, roles in (('alice', json.loads(sys.argv[3])), ('bob', ['viewer'])): add_studio_browser_user_record(identities, username=user, principal_id=user, roles=roles, password=password)",
     "    auth=dict(identity_file_path=str(identities), enforce_route_policies=True, allow_header_principal=False)",
     "sock=socket.socket(); sock.bind(('127.0.0.1',0)); sock.listen(128)",
     "origin='http://127.0.0.1:'+str(sock.getsockname()[1])",
     "print(json.dumps({'port':sock.getsockname()[1]}),flush=True)",
     "uvicorn.run(create_app(StudioRuntimeSettings(job_root_path=sys.argv[1]+'/jobs', audit_log_path=sys.argv[1]+'/audit.jsonl', cors_allowed_origins=(origin,), **auth)), fd=sock.fileno(), log_level='warning')",
   ].join("\n");
-  const child = spawn(process.env.SC_NEUROCORE_STUDIO_CANDIDATE_PYTHON ?? "python", ["-u", "-c", code, root, browserPassword === undefined ? "local" : "users"], {
+  const child = spawn(process.env.SC_NEUROCORE_STUDIO_CANDIDATE_PYTHON ?? "python", [
+    "-u", "-c", code, root, browserPassword === undefined ? "local" : "users", JSON.stringify(firstAccountRoles),
+  ], {
     cwd: repo, env: { ...process.env, PYTHONPATH: `${repo}/src:${repo}/bridge:${repo}`,
       SC_NEUROCORE_STUDIO_PROJECT_ROOT: join(root, "projects"), PYTHONDONTWRITEBYTECODE: "1" },
     stdio: ["pipe", "pipe", "pipe"],

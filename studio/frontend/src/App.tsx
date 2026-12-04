@@ -363,9 +363,10 @@ export default function App() {
 
   useEffect(() => {
     void loadCapabilities();
-    void loadAuthSession();
-    void loadAuditStatus();
-    void loadOperatorStatus();
+    void loadAuthSession().then(() => {
+      void loadAuditStatus();
+      void loadOperatorStatus();
+    });
     void loadPresets();
   }, [loadAuditStatus, loadAuthSession, loadCapabilities, loadOperatorStatus, loadPresets]);
 

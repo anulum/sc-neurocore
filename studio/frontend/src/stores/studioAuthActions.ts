@@ -23,6 +23,7 @@ import {
   storeStudioAuthToken,
   syncStoredStudioAuthToken,
 } from "../studioAuthSession";
+import { studioAdminSessionState } from "../adminStoreState";
 import type { StudioTrainingActionBinding } from "./studioTrainingActions";
 import type { StudioState, StudioStoreActions } from "./studioTypes";
 
@@ -53,17 +54,17 @@ export function createStudioAuthActions(
   loadAuthSession: async () => {
     const currentToken = syncStoredStudioAuthToken(setStudioAuthToken);
     if (currentToken === null) {
-      set(studioAuthUnauthenticatedState());
+      set({ ...studioAdminSessionState, ...studioAuthUnauthenticatedState() });
       return;
     }
     set(studioAuthLoadingState());
     try {
       const authSession = await fetchStudioAuthSession();
-      set(studioAuthSessionLoadedState(authSession));
+      set({ ...studioAdminSessionState, ...studioAuthSessionLoadedState(authSession) });
     } catch (error: unknown) {
       clearStoredStudioAuthToken();
       syncStoredStudioAuthToken(setStudioAuthToken);
-      set(studioAuthFailureState(error, "Session check failed"));
+      set({ ...studioAdminSessionState, ...studioAuthFailureState(error, "Session check failed") });
     }
   },
   loginBrowserUser: async (username, password) => {
@@ -73,12 +74,12 @@ export function createStudioAuthActions(
       storeStudioAuthToken(login.access_token);
       syncStoredStudioAuthToken(setStudioAuthToken);
       const authSession = await fetchStudioAuthSession();
-      set(studioAuthSessionLoadedState(authSession));
+      set({ ...studioAdminSessionState, ...studioAuthSessionLoadedState(authSession) });
       await get().loadOperatorStatus();
     } catch (error: unknown) {
       clearStoredStudioAuthToken();
       syncStoredStudioAuthToken(setStudioAuthToken);
-      set(studioAuthFailureState(error, "Login failed"));
+      set({ ...studioAdminSessionState, ...studioAuthFailureState(error, "Login failed") });
     }
   },
   logoutBrowserUser: async () => {
@@ -91,7 +92,7 @@ export function createStudioAuthActions(
     } finally {
       clearStoredStudioAuthToken();
       syncStoredStudioAuthToken(setStudioAuthToken);
-      set(studioAuthLogoutCompleteState());
+      set({ ...studioAdminSessionState, ...studioAuthLogoutCompleteState() });
       set({
         trainingJobs: [], trainingJobsError: null, trainingJobsLoading: false,
         trainingJobId: null, trainingStatus: "idle", trainingEpochs: [],

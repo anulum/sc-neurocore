@@ -64,6 +64,9 @@ left-panel section is a readiness panel derived from
 `/api/studio/operator/status`; it turns route-policy, identity, audit, job
 root, runtime-limit, and capability gaps into `ready`, `warning`, and
 `blocked` rows before the operator opens Admin or runs release preflight.
+In a deployment that requires sign-in, Studio reloads this status after
+restoring your session. Signing out clears the previous session's operator
+status and evidence links. Sign in and use **Refresh** to read the current status.
 
 If the model or experiment library cannot load, Studio shows a separate alert
 with a **Retry** button for that library. Previously loaded entries remain

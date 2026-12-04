@@ -25,6 +25,8 @@
     "e2e/graph-job-races-live.test.tsx",
     "e2e/graphJobTestContext.ts",
     "e2e/catalogue-to-silicon-live.spec.ts",
+    "e2e/operator-readiness-live.spec.ts",
+    "e2e/operator-session-live.test.ts",
     "e2e/experiment-export-live.spec.ts",
     "e2e/share-link-live.spec.ts",
     "e2e/equation-ir-live.spec.ts",

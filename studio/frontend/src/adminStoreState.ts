@@ -31,6 +31,21 @@ import type {
   StudioOperatorStatus,
 } from "./api/client";
 
+/** Administration, readiness and evidence results belonging to one browser session. */
+export const studioAdminSessionState = {
+  auditStatus: null, auditExport: null,
+  auditArchive: null, auditArchiveRetention: null, auditArchivePurge: null,
+  auditArchiveRestore: null, auditArchiveValidation: null,
+  evidenceBundle: null, evidenceBundleError: null, evidenceBundleLoading: false,
+  bundleContexts: {},
+  projectEvidenceBundle: null, projectEvidenceBundleError: null, projectEvidenceBundleLoading: false,
+  compileEvidenceBundle: null, compileEvidenceBundleError: null, compileEvidenceBundleLoading: false,
+  synthesisEvidenceBundle: null, synthesisEvidenceBundleError: null, synthesisEvidenceBundleLoading: false,
+  jobStatus: null, jobRecords: [],
+  identityBrowserUsers: [], identityServiceAccounts: [], operatorStatus: null,
+  auditLoading: false, auditError: null,
+};
+
 /** A panel request has started. */
 export interface AdminBusyStatePatch {
   auditError: null;

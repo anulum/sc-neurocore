@@ -29,6 +29,15 @@ export default defineConfig({
       },
       {
         test: {
+          name: "operator-session",
+          include: ["e2e/operator-session-live.test.ts"],
+          fileParallelism: false,
+          maxWorkers: 1,
+          sequence: { groupOrder: 2 },
+        },
+      },
+      {
+        test: {
           name: "graph-jobs",
           exclude: configDefaults.exclude,
           include: nativeGraphTests,

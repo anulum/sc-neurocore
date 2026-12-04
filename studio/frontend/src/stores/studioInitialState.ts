@@ -12,6 +12,7 @@ import type { StudioStateData } from "./studioTypes";
 import { readStoredStudioSessions } from "../studioSavedSessions";
 import { defaultEquationIrConfiguration } from "../equationIrConfig";
 import { initialGraphWorkspaceId } from "../graphJobRecovery";
+import { studioAdminSessionState } from "../adminStoreState";
 
 /**
  * What every Studio field holds before anything has happened.
@@ -39,17 +40,7 @@ export const studioInitialData = {
   modelIntegrator: "", modelQFormat: "Q8.8", modelCompilerNotice: null,
   capabilities: [], capabilitiesLoading: false, capabilitiesError: null,
   authSession: null, authLoading: false, authError: null,
-  auditStatus: null, auditExport: null,
-  auditArchive: null, auditArchiveRetention: null, auditArchivePurge: null,
-  auditArchiveRestore: null, auditArchiveValidation: null,
-  evidenceBundle: null, evidenceBundleError: null, evidenceBundleLoading: false,
-  bundleContexts: {},
-  projectEvidenceBundle: null, projectEvidenceBundleError: null, projectEvidenceBundleLoading: false,
-  compileEvidenceBundle: null, compileEvidenceBundleError: null, compileEvidenceBundleLoading: false,
-  synthesisEvidenceBundle: null, synthesisEvidenceBundleError: null, synthesisEvidenceBundleLoading: false,
-  jobStatus: null, jobRecords: [],
-  identityBrowserUsers: [], identityServiceAccounts: [], operatorStatus: null,
-  auditLoading: false, auditError: null,
+  ...studioAdminSessionState,
   templates: [], presets: [],
   dt: 0.1, duration: 100, current: 10, protocol: "constant",
   frequencyHz: 10, seed: null, trial: "replay",
