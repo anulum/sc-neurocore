@@ -69,6 +69,10 @@ won't appear again (stored in localStorage).
 
 ## Guided Flow
 
+Studio enables **Run next guided step** once the current workspace operation
+finishes and the next step is ready. This includes simulations that start
+automatically after a project opens.
+
 Simulation entries in the evidence cart retain the complete returned response:
 run metadata, resolved experiment, raw scalar/vector traces, display projection,
 and initial/final snapshots when supplied. Raw-data omission markers and reasons

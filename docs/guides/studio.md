@@ -122,7 +122,8 @@ canonical schema fail closed: Studio does not infer a fuzzy schema match or
 silently substitute an ODE.
 
 For `euler` and `map` configurations, **Run RTL co-sim** advances the guided
-workflow through a real bit-exact parity gate before synthesis. The isolated
+workflow through a real bit-exact parity gate before synthesis. The guided
+action becomes available when the workspace is idle. The isolated
 job generates the maintained bit-true C reference and the same configured RTL,
 compiles them with GCC and Icarus Verilog, executes the RTL with VVP, and
 compares `spike_out` plus every state output as signed integers on every cycle.

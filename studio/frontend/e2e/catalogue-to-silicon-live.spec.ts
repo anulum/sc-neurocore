@@ -8,6 +8,7 @@
 
 import { expect, test, type Page, type Response } from "@playwright/test";
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 
 /** A scientific class and its real catalogue representative. */
 interface ClassRepresentative {
@@ -21,7 +22,9 @@ interface ModelContract {
   validation_metric: string;
 }
 
-import type { SimulateResponse, ReplayPack } from "../src/api/client";
+import type {
+  CompileResponse, ModelCosimReport, ReplayPack, SiliconTerminalResult, SimulateResponse,
+} from "../src/api/client";
 
 /** The installed acceptance replays with the same interpreter that serves the wheel. */
 const REPLAY_PYTHON = process.env.SC_NEUROCORE_STUDIO_INSTALLED_PYTHON ?? "python";
@@ -179,6 +182,117 @@ for (const representative of TERMINAL_REPRESENTATIVES) {
     }
   });
 }
+
+test("guided hardware recovery binds a real co-simulation retry to its routed RTL", async ({ page }, info) => {
+  const responses: { route: string; status: number }[] = [];
+  page.on("response", (response) => {
+    const route = new URL(response.url()).pathname;
+    if (route.startsWith("/api/")) responses.push({ route, status: response.status() });
+  });
+  const modelName = "PerfectIntegratorNeuron";
+  const projectName = `guided-hardware-recovery-${Date.now()}`;
+  // A saved experiment can carry a physically finite input beyond the narrower editor slider.
+  const saved = await page.request.post("/api/project/save", { headers: { "Sec-Fetch-Site": "none" },
+    data: { name: projectName, state: { sourceMode: "model", selectedModelName: modelName,
+      modelParams: {}, dt: 0.1, duration: 20, current: 128, protocol: "constant", modelQFormat: "Q8.8" } },
+  });
+  expect(saved.ok(), await saved.text()).toBe(true);
+  await openLiveStudio(page);
+  let releaseSimulation!: () => void;
+  const simulationDelivery = new Promise<void>((resolve) => { releaseSimulation = resolve; });
+  let restoredStatus: number | null = null;
+  await page.route("**/api/models/simulate", async (route) => {
+    const body = route.request().postDataJSON() as { current?: number } | null;
+    if (body?.current !== 128 || restoredStatus !== null) {
+      await route.continue();
+      return;
+    }
+    const response = await route.fetch();
+    restoredStatus = response.status();
+    await simulationDelivery;
+    await route.fulfill({ response });
+  });
+  await page.getByRole("button", { name: "Refresh projects", exact: true }).click();
+  await page.getByRole("button", { name: `Open project ${projectName} r1`, exact: true }).click();
+  const next = page.getByRole("button", { name: "Run next guided step" });
+  try {
+    await expect.poll(() => restoredStatus, { timeout: 20_000 }).toBe(200);
+    await expect(next).toBeDisabled({ timeout: 2_000 });
+  } finally {
+    releaseSimulation();
+  }
+  await expect(page.getByTestId("model-integration-method")).toBeVisible();
+  await expect(page.getByRole("img", { name: /^Trace of / })).toBeVisible();
+
+  /**
+   * Run the expected guided action once the workspace can accept it.
+   *
+   * @param label - The visible label of the next workflow action.
+   */
+  async function runNext(label: string): Promise<void> {
+    await expect(next).toContainText(label);
+    await expect(page.getByRole("button", { name: "Run", exact: true })).toBeEnabled();
+    await next.click();
+  }
+
+  await runNext("Run f-I analysis");
+  await runNext("Skip training");
+  const compiledResponse = page.waitForResponse((reply) => new URL(reply.url()).pathname === "/api/models/compile"
+    && reply.request().method() === "POST");
+  await runNext("Compile RTL");
+  const compiled = await compiledResponse;
+  expect(compiled.ok(), await compiled.text()).toBe(true);
+  const trace = (await compiled.json() as CompileResponse).compile_traceability;
+
+  const failedResponse = page.waitForResponse((reply) => new URL(reply.url()).pathname === "/api/models/cosim"
+    && reply.request().method() === "POST");
+  await runNext("Run RTL co-sim");
+  const failed = await failedResponse;
+  expect(failed.status()).toBe(422);
+  expect(await failed.text()).toContain("input word would wrap");
+  await expect(next).toContainText("Retry: Run RTL co-sim");
+
+  await page.getByTestId("slider-I").fill("10");
+  await runNext("Run f-I analysis");
+  const parityResponse = page.waitForResponse((reply) => new URL(reply.url()).pathname === "/api/models/cosim"
+    && reply.request().method() === "POST");
+  await runNext("Run RTL co-sim");
+  const compared = await parityResponse;
+  expect(compared.ok(), await compared.text()).toBe(true);
+  const parity = await compared.json() as ModelCosimReport;
+  expect(parity).toMatchObject({
+    bit_exact: true, stimulus: { current: 10 }, rtl: { source_sha256: trace.output.rtl_sha256 },
+  });
+
+  const terminalResponse = page.waitForResponse((reply) => new URL(reply.url()).pathname === "/api/synth/terminal"
+    && reply.request().method() === "POST");
+  await runNext("Run synthesis");
+  const routed = await terminalResponse;
+  expect(routed.ok(), await routed.text()).toBe(true);
+  const terminal = await routed.json() as SiliconTerminalResult;
+  expect(terminal).toMatchObject({
+    status: "completed", success: true,
+    source_chain: {
+      compile_input_sha256: trace.input_sha256, compile_traceability_sha256: trace.traceability_sha256,
+      cosim_reference_trace_sha256: parity.reference.trace_sha256, cosim_rtl_trace_sha256: parity.rtl.trace_sha256,
+      model_name: modelName, rtl_sha256: trace.output.rtl_sha256,
+    },
+  });
+  await expect(next).toContainText("Export evidence");
+  await expect(page.locator('[data-step="synthesise"]')).toHaveAttribute("data-status", "completed");
+  const job = terminal.studio_job_receipt?.job_id;
+  expect(job).toMatch(/^sj_/);
+  const artifact = await page.request.get(`/api/studio/jobs/${String(job)}/artifacts/synthesis/terminal-result.json`);
+  expect(artifact.ok(), await artifact.text()).toBe(true);
+  const bytes = await artifact.body();
+  expect(JSON.parse(bytes.toString("utf8")) as unknown).toMatchObject({
+    source_chain: terminal.source_chain, status: "completed", success: true,
+  });
+  const seal = terminal.studio_job_receipt?.artifacts.find(
+    (entry) => entry.relative_path === "synthesis/terminal-result.json");
+  expect(createHash("sha256").update(bytes).digest("hex")).toBe(seal?.sha256);
+  await info.attach("guided-hardware-responses", { body: JSON.stringify(responses), contentType: "application/json" });
+});
 
 test("proven-readiness filters and a model link reach the live catalogue", async ({ page }) => {
   await openLiveStudio(page);

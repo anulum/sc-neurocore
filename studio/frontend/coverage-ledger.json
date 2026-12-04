@@ -383,7 +383,7 @@
     },
     "src/components/GuidedFlowPanel.tsx": {
       "statements": 52.63,
-      "branches": 77.27,
+      "branches": 79.16,
       "reason": "The default frontend cohort leaves 9 statements and 10 branches unexercised.",
       "todo": "Advance and backtrack in guided creation and verify blocked steps are explained without discarding valid inputs."
     },

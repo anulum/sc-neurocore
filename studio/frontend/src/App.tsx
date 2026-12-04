@@ -666,7 +666,7 @@ export default function App() {
             />
           </div>
           <div className="panel-section">
-            <GuidedFlowPanel controller={guidedRun} state={guidedFlow} />
+            <GuidedFlowPanel controller={guidedRun} state={guidedFlow} workspaceBusy={s.isSimulating} />
           </div>
           {s.sourceMode === "model" ? (
             <>

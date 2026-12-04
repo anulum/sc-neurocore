@@ -14,6 +14,7 @@ import type { GuidedFlowState, GuidedFlowStepStatus } from "../guidedFlowState";
 export interface GuidedFlowPanelProps {
   controller?: GuidedRunController;
   state: GuidedFlowState;
+  workspaceBusy?: boolean;
 }
 
 const STATUS_LABEL: Record<GuidedFlowStepStatus, string> = {
@@ -55,11 +56,12 @@ function statusText(status: GuidedFlowStepStatus, reason: string | null): string
  * @param props - The controller and the current state.
  * @returns The panel.
  */
-export default function GuidedFlowPanel({ controller, state }: GuidedFlowPanelProps) {
+export default function GuidedFlowPanel({ controller, state, workspaceBusy = false }: GuidedFlowPanelProps) {
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionRunning, setActionRunning] = useState(false);
   const actionDisabled = controller === undefined
     || actionRunning
+    || workspaceBusy
     || controller.nextActionKey === "blocked"
     || controller.nextActionKey === "complete";
   const completedEvidence = controller?.completedEvidence ?? [];
@@ -100,6 +102,7 @@ export default function GuidedFlowPanel({ controller, state }: GuidedFlowPanelPr
         <div className="guided-run-controller" style={{ marginBottom: 8 }}>
           <button
             aria-label="Run next guided step"
+            aria-busy={actionRunning || workspaceBusy}
             disabled={actionDisabled}
             onClick={() => { void runNextStep(); }}
             style={{
