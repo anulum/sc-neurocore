@@ -32,6 +32,7 @@ from pydantic import (
     field_validator,
 )
 
+from sc_neurocore.neurons.seed_domain import SeedOutOfDomain
 from sc_neurocore.studio.analysis import HeatmapProgress, HeatmapRefused
 from sc_neurocore.studio.api.analysis_guards import (
     _analysis_budget_from_settings,
@@ -207,6 +208,10 @@ def _emit_progress(
 
 def _public_progress_error(exc: Exception) -> str:
     """Translate a worker exception into a secret-free, path-free error message."""
+    cause = exc.__cause__
+    if isinstance(exc, ExperimentRejected) and isinstance(cause, SeedOutOfDomain):
+        low, high = cause.domain
+        return f"seed: the model accepts integers in [{low}, {high}]"
     if isinstance(exc, (ModelInputError, ExperimentRejected)):
         return "Invalid simulation input"
     if isinstance(exc, ModelSimulationFailure):

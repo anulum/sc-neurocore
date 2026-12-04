@@ -54,6 +54,9 @@ never requires tokens in query strings.
 | `error` | msg, optional detail | Operation failed |
 | `heartbeat` | — | Connection alive, worker still running |
 
+A catalogue seed outside its declared range returns a terminal error with the
+accepted integer bounds in `msg`. The message uses the model's declaration.
+
 ## Frontend Integration
 
 The progress bar appears below the header when `isSimulating` is true

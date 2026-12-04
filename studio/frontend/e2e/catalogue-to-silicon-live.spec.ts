@@ -395,7 +395,15 @@ test("legacy large seed reaches the real progress socket exactly and preserves t
   const refused = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/models/simulate"
     && (r.request().postData() ?? "").includes('"seed":9223372036854775807'));
   await page.getByRole("button", { name: `Open project ${name} r1`, exact: true }).click();
-  expect((await refused).status()).toBe(422);
+  const rejection = await refused;
+  expect(rejection.status()).toBe(422);
+  expect(await rejection.json()).toMatchObject({
+    detail: {
+      error: "experiment_rejected",
+      field: "seed",
+      reason: "PoissonNeuron accepts a seed in [0, 65535]; received 9223372036854775807",
+    },
+  });
   await expect(page.getByRole("textbox", { name: "seed", exact: true })).toHaveValue("9223372036854775807");
 
   const characterize = page.getByRole("banner").getByRole("button", { name: "Characterize", exact: true });
@@ -410,7 +418,7 @@ test("legacy large seed reaches the real progress socket exactly and preserves t
   expect(String(sentFrame.payload)).toContain('"seed":9223372036854775807');
   const failure = JSON.parse(String(receivedFrame.payload)) as { type: string; msg: string };
   expect(failure.type).toBe("error");
-  expect(failure.msg).toBe("constructor: model constructor rejected the supplied parameters");
+  expect(failure.msg).toBe("seed: the model accepts integers in [0, 65535]");
   await expect(page.getByRole("alert").filter({ hasText: failure.msg })).toBeVisible();
   await expect(characterize).toBeEnabled();
 });

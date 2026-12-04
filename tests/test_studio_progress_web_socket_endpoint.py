@@ -64,6 +64,65 @@ class TestWebSocketEndpoint:
                 progress_count = types.count("progress")
                 assert progress_count > 0
 
+    @pytest.mark.parametrize(
+        "seed_fields",
+        [
+            {"params": {"seed": 9_223_372_036_854_775_807, "rate_hz": 100}},
+            {"seed": 9_223_372_036_854_775_807, "params": {"rate_hz": 100}},
+        ],
+        ids=["saved-model-parameter", "experiment-seed"],
+    )
+    def test_ws_characterize_reports_declared_seed_range(
+        self, client: TestClient, seed_fields: dict[str, object]
+    ) -> None:
+        """HTTP and progress report the declared range for either source of a model seed."""
+        config = {
+            "name": "PoissonNeuron",
+            "dt": 1,
+            "duration": 20,
+            "current": 100,
+            "protocol": "constant",
+            **seed_fields,
+        }
+        response = client.post("/api/models/simulate", json=config)
+        assert response.status_code == 422
+        detail = response.json()["detail"]
+        assert detail["field"] == "seed"
+        assert detail["reason"] == (
+            "PoissonNeuron accepts a seed in [0, 65535]; received 9223372036854775807"
+        )
+
+        with client.websocket_connect("/ws/progress") as ws:
+            ws.send_json({"op": "characterize", "config": config})
+            for _ in range(12):
+                frame = ws.receive_json()
+                if frame["type"] in ("complete", "error"):
+                    break
+            assert frame == {
+                "type": "error",
+                "msg": "seed: the model accepts integers in [0, 65535]",
+            }
+
+    def test_ws_characterize_keeps_other_seed_rejections_generic(self, client: TestClient) -> None:
+        """Supplying two valid seeds is a request error without a declared-range explanation."""
+        with client.websocket_connect("/ws/progress") as ws:
+            ws.send_json(
+                {
+                    "op": "characterize",
+                    "config": {
+                        "name": "PoissonNeuron",
+                        "params": {"seed": 42, "rate_hz": 100},
+                        "seed": 43,
+                        "duration": 20,
+                    },
+                }
+            )
+            for _ in range(12):
+                frame = ws.receive_json()
+                if frame["type"] in ("complete", "error"):
+                    break
+            assert frame == {"type": "error", "msg": "Invalid simulation input"}
+
     def test_ws_rejects_unconfigured_origin(self) -> None:
         """An unconfigured origin is closed with 1008."""
         app = create_app(
