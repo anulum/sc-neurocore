@@ -24,7 +24,7 @@ from tools.ci_workflow_inventory import ci_job
 ROOT = Path(__file__).resolve().parents[2]
 FRONTEND = ROOT / "studio" / "frontend"
 UPLOAD_ARTIFACT = "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9"
-LEDGER_SCHEMA = "sc-neurocore.studio-frontend-coverage-ledger.v1"
+LEDGER_SCHEMA = "sc-neurocore.studio-frontend-coverage-ledger.v2"
 
 
 def _frontend_steps() -> list[dict[str, Any]]:
@@ -103,7 +103,7 @@ def test_vitest_writes_the_summary_the_checker_reads() -> None:
 
 
 def test_the_committed_ledger_is_sorted_and_licensed() -> None:
-    """The ledger exists with its schema, sorted files and two percentages each, beside its licence."""
+    """The licensed ledger records sorted measurements and descriptions of unfinished coverage."""
     path = FRONTEND / "coverage-ledger.json"
     ledger = json.loads(path.read_text(encoding="utf-8"))
     assert ledger["schema"] == LEDGER_SCHEMA
@@ -112,8 +112,15 @@ def test_the_committed_ledger_is_sorted_and_licensed() -> None:
     assert files, "the ledger names no file"
     for name, entry in files.items():
         assert name.startswith("src/"), name
-        assert list(entry) == ["statements", "branches"], name
-        assert all(0 <= value <= 100 for value in entry.values()), name
+        measures = ("statements", "branches")
+        percentages = [entry[measure] for measure in measures]
+        assert all(type(value) in (int, float) and 0 <= value <= 100 for value in percentages), name
+        if any(value < 100 for value in percentages):
+            assert list(entry) == [*measures, "reason", "todo"], name
+            for field in ("reason", "todo"):
+                assert isinstance(entry[field], str) and entry[field].strip(), (name, field)
+        else:
+            assert list(entry) == list(measures), name
     assert (FRONTEND / "coverage-ledger.json.license").is_file()
 
 
