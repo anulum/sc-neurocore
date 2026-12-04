@@ -24,6 +24,8 @@ import numpy as np
 
 
 class FaultModel(Enum):
+    """Fault models that :class:`FaultInjector` applies to a bitstream."""
+
     BIT_FLIP = "bit_flip"
     STUCK_AT_0 = "stuck_at_0"
     STUCK_AT_1 = "stuck_at_1"
@@ -40,6 +42,13 @@ class RadiationProfile:
     description: str = ""
 
     def __post_init__(self) -> None:
+        """Reject an empty name, a non-string description or a BER outside [0, 1].
+
+        Raises
+        ------
+        ValueError
+            If a field has the wrong type or range.
+        """
         if not isinstance(self.name, str) or not self.name.strip():
             raise ValueError("name must be a non-empty string")
         if isinstance(self.ber, bool) or not isinstance(self.ber, int | float):
@@ -51,29 +60,66 @@ class RadiationProfile:
 
     @classmethod
     def leo(cls) -> RadiationProfile:
+        """Return the low Earth orbit preset (BER 1e-7).
+
+        Returns
+        -------
+        RadiationProfile
+            The preset.
+        """
         return cls("LEO", 1e-7, "Low Earth Orbit — moderate radiation belt exposure")
 
     @classmethod
     def geo(cls) -> RadiationProfile:
+        """Return the geostationary orbit preset (BER 5e-6).
+
+        Returns
+        -------
+        RadiationProfile
+            The preset.
+        """
         return cls("GEO", 5e-6, "Geostationary — prolonged Van Allen belt exposure")
 
     @classmethod
     def deep_space(cls) -> RadiationProfile:
+        """Return the interplanetary preset (BER 1e-4).
+
+        Returns
+        -------
+        RadiationProfile
+            The preset.
+        """
         return cls("Deep Space", 1e-4, "Interplanetary — galactic cosmic rays")
 
     @classmethod
     def terrestrial(cls) -> RadiationProfile:
+        """Return the sea-level preset (BER 1e-10).
+
+        Returns
+        -------
+        RadiationProfile
+            The preset.
+        """
         return cls("Terrestrial", 1e-10, "Sea-level — thermal neutron background")
 
 
 @dataclass
 class FaultInjectionResult:
+    """Popcounts of one bitstream before and after injection, with the number of bits affected."""
+
     original_popcount: int
     corrupted_popcount: int
     bits_flipped: int
     bitstream_length: int
 
     def __post_init__(self) -> None:
+        """Reject a negative or non-integer count, or a count above the bitstream length.
+
+        Raises
+        ------
+        ValueError
+            If a field has the wrong type or range.
+        """
         for field_name in (
             "original_popcount",
             "corrupted_popcount",
@@ -94,19 +140,42 @@ class FaultInjectionResult:
 
     @property
     def probability_original(self) -> float:
+        """Return the probability that the original bitstream encodes.
+
+        Returns
+        -------
+        float
+            Its popcount over its length, or 0.0 for an empty bitstream.
+        """
         return self.original_popcount / self.bitstream_length if self.bitstream_length > 0 else 0.0
 
     @property
     def probability_corrupted(self) -> float:
+        """Return the probability that the corrupted bitstream encodes.
+
+        Returns
+        -------
+        float
+            Its popcount over its length, or 0.0 for an empty bitstream.
+        """
         return self.corrupted_popcount / self.bitstream_length if self.bitstream_length > 0 else 0.0
 
     @property
     def absolute_error(self) -> float:
+        """Return the absolute difference between the two encoded probabilities.
+
+        Returns
+        -------
+        float
+            A value in [0, 1].
+        """
         return abs(self.probability_original - self.probability_corrupted)
 
 
 @dataclass
 class ResilienceReport:
+    """Error statistics of a Monte-Carlo fault-injection run at one fault model and BER."""
+
     fault_model: str
     ber: float
     bitstream_length: int
@@ -120,6 +189,13 @@ class ResilienceReport:
     wall_time_ms: float
 
     def __post_init__(self) -> None:
+        """Reject an unknown fault model, a non-finite or out-of-range field, or unordered error percentiles.
+
+        Raises
+        ------
+        ValueError
+            If a field has the wrong type or range, or the mean, P95, P99 and maximum errors are not ordered.
+        """
         if not isinstance(self.fault_model, str) or not self.fault_model.strip():
             raise ValueError("fault_model must be a non-empty string")
         valid_fault_models = {member.value for member in FaultModel}
@@ -162,6 +238,13 @@ class ResilienceReport:
             raise ValueError("max_error must be >= p99_error")
 
     def summary(self) -> str:
+        """Return a human-readable multi-line summary of the report.
+
+        Returns
+        -------
+        str
+            Fault model, BER, length, trials, error statistics, mean bits flipped and wall time.
+        """
         return (
             f"Fault: {self.fault_model}, BER: {self.ber:.2e}, "
             f"N={self.bitstream_length}, Trials={self.num_trials}\n"
@@ -419,24 +502,3 @@ class ResilienceBenchmark:
             )
             for ber in ber_range
         ]
-
-
-if __name__ == "__main__":
-    bench = ResilienceBenchmark(seed=0)
-
-    print("=== SC Resilience Benchmark ===\n")
-    for profile in [
-        RadiationProfile.terrestrial(),
-        RadiationProfile.leo(),
-        RadiationProfile.geo(),
-        RadiationProfile.deep_space(),
-    ]:
-        report = bench.run(
-            fault_model=FaultModel.BIT_FLIP,
-            ber=profile.ber,
-            bitstream_length=1024,
-            num_trials=1000,
-        )
-        print(f"[{profile.name}] {profile.description}")
-        print(report.summary())
-        print()

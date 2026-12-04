@@ -5343,6 +5343,7 @@ ValueError
 Configuration for the deterministic closed-loop primitive.
 
 - **__post_init__**()
+  - Reject a configuration outside its documented ranges.
 
 ### Class `BCIFrame`
 One raw neural signal frame.
@@ -5355,30 +5356,37 @@ Packet layout is 24 bytes: `&#91;schema:u16, command:u8, flags:u8,
 channel:u16, reserved:u16, amplitude:f32, timestamp_us:u64, score:f32&#93;`.
 
 - **to_packet**()
+  - Pack the command into its 24-byte little-endian schema-1 packet.
 - **from_packet**(packet)
+  - Decode a command from the first 24 bytes of a schema-1 packet.
 
 ### Class `BCIClosedLoopTrace`
 Audit trace for one processed frame.
 
 - **as_dict**()
+  - Return the trace as a JSON-ready mapping.
 
 ### Class `BCIPrimitiveResult`
 Result from one closed-loop primitive step.
 
 - **as_legacy_dict**()
+  - Return the result in the mapping that the legacy engine returned.
 
 ### Class `BCIClosedLoopPrimitive`
 Deterministic raw-signal to feedback primitive with audit trace.
 
 - **__init__**(config, \*, initial_weights)
 - **process_frame**(frame)
+  - Detect spikes, score the frame, build the feedback command and adapt the weights.
 
 ### Class `BCIClosedLoopEngine`
 Backward-compatible wrapper around :class:`BCIClosedLoopPrimitive`.
 
 - **__init__**(channels)
 - **weights**()
+  - Return the wrapped primitive's current per-channel weights.
 - **process_bci_frame**(raw_ephys, reward)
+  - Process one frame and return the legacy result mapping.
 
 ---
 
@@ -25480,25 +25488,42 @@ Lowers SC-NeuroCore IR to TVM Relay IR text representation.
 ## Module `fault_injection.fault_injection`
 
 ### Class `FaultModel`
+Fault models that :class:`FaultInjector` applies to a bitstream.
+
 
 ### Class `RadiationProfile`
 Preset radiation environments with typical BER (bit error rate).
 
 - **__post_init__**()
+  - Reject an empty name, a non-string description or a BER outside &#91;0, 1&#93;.
 - **leo**()
+  - Return the low Earth orbit preset (BER 1e-7).
 - **geo**()
+  - Return the geostationary orbit preset (BER 5e-6).
 - **deep_space**()
+  - Return the interplanetary preset (BER 1e-4).
 - **terrestrial**()
+  - Return the sea-level preset (BER 1e-10).
 
 ### Class `FaultInjectionResult`
+Popcounts of one bitstream before and after injection, with the number of bits affected.
+
 - **__post_init__**()
+  - Reject a negative or non-integer count, or a count above the bitstream length.
 - **probability_original**()
+  - Return the probability that the original bitstream encodes.
 - **probability_corrupted**()
+  - Return the probability that the corrupted bitstream encodes.
 - **absolute_error**()
+  - Return the absolute difference between the two encoded probabilities.
 
 ### Class `ResilienceReport`
+Error statistics of a Monte-Carlo fault-injection run at one fault model and BER.
+
 - **__post_init__**()
+  - Reject an unknown fault model, a non-finite or out-of-range field, or unordered error percentiles.
 - **summary**()
+  - Return a human-readable multi-line summary of the report.
 
 ### Class `FaultInjector`
 Applies configurable faults to SC bitstreams.

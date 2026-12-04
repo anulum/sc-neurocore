@@ -59,6 +59,13 @@ class BCIPrimitiveConfig:
     enable_native_learning: bool = True
 
     def __post_init__(self) -> None:
+        """Reject a configuration outside its documented ranges.
+
+        Raises
+        ------
+        ValueError
+            If a count, rate, threshold, weight bound, amplitude or latency budget is out of range.
+        """
         if self.channels <= 0:
             raise ValueError("channels must be positive")
         if self.sampling_rate_hz <= 0:
@@ -115,6 +122,13 @@ class BCIFeedbackCommand:
     safety_limited: bool = False
 
     def to_packet(self) -> bytes:
+        """Pack the command into its 24-byte little-endian schema-1 packet.
+
+        Returns
+        -------
+        bytes
+            The packet; the flags byte carries ``safety_limited`` in bit 0.
+        """
         flags = 1 if self.safety_limited else 0
         return struct.pack(
             "<HBBHHfQf",
@@ -130,6 +144,23 @@ class BCIFeedbackCommand:
 
     @classmethod
     def from_packet(cls, packet: bytes) -> "BCIFeedbackCommand":
+        """Decode a command from the first 24 bytes of a schema-1 packet.
+
+        Parameters
+        ----------
+        packet : bytes
+            At least 24 bytes; any further bytes are ignored.
+
+        Returns
+        -------
+        BCIFeedbackCommand
+            The decoded command.
+
+        Raises
+        ------
+        ValueError
+            If the packet is shorter than 24 bytes or its schema is not 1.
+        """
         if len(packet) < 24:
             raise ValueError("BCI feedback packet must be at least 24 bytes")
         schema, command, flags, channel, _reserved, amplitude, timestamp_us, score = struct.unpack(
@@ -166,6 +197,13 @@ class BCIClosedLoopTrace:
     notes: tuple[str, ...] = ()
 
     def as_dict(self) -> dict[str, Any]:
+        """Return the trace as a JSON-ready mapping.
+
+        Returns
+        -------
+        dict
+            Every field, with the input shape and the notes as lists.
+        """
         return {
             "schema_version": self.schema_version,
             "frame_id": self.frame_id,
@@ -196,6 +234,13 @@ class BCIPrimitiveResult:
     trace: BCIClosedLoopTrace
 
     def as_legacy_dict(self) -> dict[str, Any]:
+        """Return the result in the mapping that the legacy engine returned.
+
+        Returns
+        -------
+        dict
+            Command code, latency, total spikes, active channels, score, packet length, budget flag and the trace.
+        """
         return {
             "command": self.command.command,
             "latency_ms": self.latency_ms,
@@ -243,6 +288,23 @@ class BCIClosedLoopPrimitive:
             self.layer = None
 
     def process_frame(self, frame: BCIFrame) -> BCIPrimitiveResult:
+        """Detect spikes, score the frame, build the feedback command and adapt the weights.
+
+        Parameters
+        ----------
+        frame : BCIFrame
+            Samples of shape ``(channels,)`` or ``(samples, channels)``, with the reward for adaptation.
+
+        Returns
+        -------
+        BCIPrimitiveResult
+            The command, its packet, the spikes, per-channel counts, score, latency and audit trace.
+
+        Raises
+        ------
+        ValueError
+            If the samples are non-finite, empty or of the wrong shape.
+        """
         start_time = time.perf_counter()
         samples, notes = self._validate_samples(frame.samples)
         spikes, channel_counts = self._extract_spikes(samples)
@@ -400,19 +462,29 @@ class BCIClosedLoopEngine:
 
     @property
     def weights(self) -> np.ndarray[Any, Any]:
+        """Return the wrapped primitive's current per-channel weights.
+
+        Returns
+        -------
+        numpy.ndarray
+            The weight vector, one entry per channel.
+        """
         return self.primitive.weights
 
     def process_bci_frame(self, raw_ephys: np.ndarray[Any, Any], reward: float) -> dict[str, Any]:
+        """Process one frame and return the legacy result mapping.
+
+        Parameters
+        ----------
+        raw_ephys : numpy.ndarray
+            Samples of shape ``(channels,)`` or ``(samples, channels)``.
+        reward : float
+            Reward used for weight adaptation.
+
+        Returns
+        -------
+        dict
+            The mapping of :meth:`BCIPrimitiveResult.as_legacy_dict`.
+        """
         result = self.primitive.process_frame(BCIFrame(samples=raw_ephys, reward=reward))
         return result.as_legacy_dict()
-
-
-if __name__ == "__main__":
-    engine = BCIClosedLoopEngine()
-    data = np.random.default_rng(42).normal(size=1024).astype(np.float32)
-    result = engine.process_bci_frame(data, reward=1.0)
-    print(
-        f"BCI frame: command={result['command']}, "
-        f"latency={result['latency_ms']:.4f} ms, "
-        f"budget_met={result['latency_budget_met']}"
-    )

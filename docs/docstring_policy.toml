@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5434
+expected_file_count = 5436
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -21762,3 +21762,11 @@ rationale = "Keep documented preset resolution, plan fingerprints and execution 
 [[file]]
 path = "tests/test_verify_hardware_link.py"
 rationale = "Exercise the hardware link diagnostic, including its documented python -m entry point."
+
+[[file]]
+path = "src/sc_neurocore/bci_studio/bci_primitives.py"
+rationale = "Describe the closed-loop primitive's validation, scoring, packet layout and legacy result mapping."
+
+[[file]]
+path = "src/sc_neurocore/fault_injection/fault_injection.py"
+rationale = "Describe the fault models, radiation presets, injection results and resilience report invariants."
