@@ -120,6 +120,9 @@ job. The response includes
 configuration used, including the canonical schema digest. Models without a
 canonical schema fail closed: Studio does not infer a fuzzy schema match or
 silently substitute an ODE.
+If a fixed-point configuration is refused, the guided compile step shows the
+reason. Choose a representable Q-format or adjust the model parameters before
+compiling again.
 
 For `euler` and `map` configurations, **Run RTL co-sim** advances the guided
 workflow through a real bit-exact parity gate before synthesis. The guided

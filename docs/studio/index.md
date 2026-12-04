@@ -72,6 +72,9 @@ won't appear again (stored in localStorage).
 Studio enables **Run next guided step** once the current workspace operation
 finishes and the next step is ready. This includes simulations that start
 automatically after a project opens.
+When RTL compilation is refused, the compile step shows the compiler's reason
+and offers a retry. Changing the catalogue integrator or Q-format makes the
+guided step reflect the new configuration.
 
 Simulation entries in the evidence cart retain the complete returned response:
 run metadata, resolved experiment, raw scalar/vector traces, display projection,

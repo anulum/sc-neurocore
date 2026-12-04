@@ -53,6 +53,7 @@ import {
 } from "./studioExperimentKey";
 import { studioSimulationConfigInput } from "./studioSimulationConfigInput";
 import type { StudioGuidedFlowSource } from "./studioGuidedFlowSource";
+import { currentStudioStageFailure } from "./stores/studioStageFailure";
 
 /**
  * What the reader has decided, which no result can tell us.
@@ -129,8 +130,8 @@ export function studioGuidedFlowFailures(
   currentExperimentKey: string,
 ): Partial<Record<GuidedFlowStepKey, string>> {
   const failures: Partial<Record<GuidedFlowStepKey, string>> = {};
-  const recorded = state.stageFailure;
-  if (recorded !== null && recorded.experimentKey === currentExperimentKey) {
+  const recorded = currentStudioStageFailure(state, currentExperimentKey);
+  if (recorded !== null) {
     failures[recorded.stage] = recorded.message;
   }
   if ((state.trainingStatus === "failed" || state.trainingStatus === "interrupted")

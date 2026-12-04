@@ -2,9 +2,9 @@
   "schema": "sc-neurocore.studio-frontend-coverage-ledger.v2",
   "files": {
     "src/App.tsx": {
-      "statements": 49.03,
-      "branches": 60.15,
-      "reason": "The default frontend cohort leaves 106 statements and 102 branches unexercised.",
+      "statements": 52.6,
+      "branches": 63.56,
+      "reason": "The default frontend cohort leaves 100 statements and 94 branches unexercised.",
       "todo": "Exercise signed-in operator recovery and workbench keyboard shortcuts through the running Studio."
     },
     "src/HostedExecutionPanel.tsx": {
@@ -382,9 +382,9 @@
       "branches": 100
     },
     "src/components/GuidedFlowPanel.tsx": {
-      "statements": 52.63,
-      "branches": 79.16,
-      "reason": "The default frontend cohort leaves 9 statements and 10 branches unexercised.",
+      "statements": 93.75,
+      "branches": 97.61,
+      "reason": "The default frontend cohort leaves 1 statements and 1 branches unexercised.",
       "todo": "Advance and backtrack in guided creation and verify blocked steps are explained without discarding valid inputs."
     },
     "src/components/HardwareCatalogue.tsx": {

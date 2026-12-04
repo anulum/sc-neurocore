@@ -19,6 +19,7 @@
  */
 
 import type { GuidedFlowStepKey } from "../guidedFlowState";
+import { canonicalSealText } from "../evidenceSeal";
 import { studioExperimentKey } from "../studioExperimentKey";
 import {
   studioSimulationConfigInput,
@@ -30,12 +31,14 @@ import type { StudioState } from "./studioTypes";
 export interface StudioStageFailure {
   stage: GuidedFlowStepKey;
   message: string;
-  /** The experiment it failed under, or `null` when its inputs had no identity. */
+  /** The stage's input identity, or null when its inputs had no identity. */
   experimentKey: string | null;
 }
 
 /** What the stage-failure helpers read from the store. */
 export interface StudioStageFailureSource extends StudioSimulationConfigSource {
+  modelIntegrator: string;
+  modelQFormat: string;
   stageFailure: StudioStageFailure | null;
 }
 
@@ -55,6 +58,36 @@ export function studioStageExperimentKey(state: StudioSimulationConfigSource): s
 }
 
 /**
+ * Identify compile-specific inputs in addition to the experiment being compiled.
+ *
+ * @param stage - The operation that produced the outcome.
+ * @param state - The current source and compiler settings.
+ * @param experimentKey - The experiment identity, if one could be resolved.
+ * @returns The inputs the recorded outcome belongs to.
+ */
+function stageInputKey(
+  stage: GuidedFlowStepKey, state: StudioStageFailureSource, experimentKey: string | null,
+): string | null {
+  if (experimentKey === null || stage !== "compile" || state.sourceMode !== "model") return experimentKey;
+  return canonicalSealText({ experimentKey, integrator: state.modelIntegrator, qFormat: state.modelQFormat });
+}
+
+/**
+ * Read a failed stage only while it still describes its original inputs.
+ *
+ * @param state - The live workspace and its last recorded failure.
+ * @param experimentKey - The current experiment key when already available.
+ * @returns The current failure, if any.
+ */
+export function currentStudioStageFailure(
+  state: StudioStageFailureSource, experimentKey = studioStageExperimentKey(state),
+): StudioStageFailure | null {
+  const failure = state.stageFailure;
+  return failure !== null && experimentKey !== null
+    && failure.experimentKey === stageInputKey(failure.stage, state, experimentKey) ? failure : null;
+}
+
+/**
  * Record how an attempt at a stage ended.
  *
  * @param stage - The stage that ran.
@@ -70,7 +103,9 @@ export function studioStageOutcomeState(
 ): Pick<StudioState, "stageFailure"> {
   if (failure !== null) {
     return {
-      stageFailure: { stage, message: failure, experimentKey: studioStageExperimentKey(state) },
+      stageFailure: {
+        stage, message: failure, experimentKey: stageInputKey(stage, state, studioStageExperimentKey(state)),
+      },
     };
   }
   return { stageFailure: state.stageFailure?.stage === stage ? null : state.stageFailure };

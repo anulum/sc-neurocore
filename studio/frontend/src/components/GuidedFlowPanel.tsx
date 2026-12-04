@@ -57,7 +57,6 @@ function statusText(status: GuidedFlowStepStatus, reason: string | null): string
  * @returns The panel.
  */
 export default function GuidedFlowPanel({ controller, state, workspaceBusy = false }: GuidedFlowPanelProps) {
-  const [actionError, setActionError] = useState<string | null>(null);
   const [actionRunning, setActionRunning] = useState(false);
   const actionDisabled = controller === undefined
     || actionRunning
@@ -68,11 +67,10 @@ export default function GuidedFlowPanel({ controller, state, workspaceBusy = fal
   const runNextStep = async () => {
     if (controller === undefined || actionDisabled) return;
     setActionRunning(true);
-    setActionError(null);
-    const result = await controller.runNextStep();
-    setActionRunning(false);
-    if (!result.ok) {
-      setActionError(result.error ?? "Guided run action failed");
+    try {
+      await controller.runNextStep();
+    } finally {
+      setActionRunning(false);
     }
   };
 
@@ -130,7 +128,6 @@ export default function GuidedFlowPanel({ controller, state, workspaceBusy = fal
           {controller.blockerReason !== null && (
             <div style={{ color: "#c98a8a" }}>{controller.blockerReason}</div>
           )}
-          {actionError !== null && <div style={{ color: "#c98a8a" }}>{actionError}</div>}
         </div>
       )}
       <ol style={{ listStyle: "none", margin: 0, padding: 0 }}>

@@ -294,6 +294,77 @@ test("guided hardware recovery binds a real co-simulation retry to its routed RT
   await info.attach("guided-hardware-responses", { body: JSON.stringify(responses), contentType: "application/json" });
 });
 
+test("guided compilation retains its refusal and retries the current fixed-point configuration", async ({ page }) => {
+  const name = `guided-compiler-refusal-${Date.now()}`;
+  const project = await page.request.post("/api/project/save", { headers: { "Sec-Fetch-Site": "none" },
+    data: { name, state: { sourceMode: "model", selectedModelName: "PerfectIntegratorNeuron",
+      modelParams: { v_threshold: 128 }, dt: 0.1, duration: 20, current: 10,
+      protocol: "constant", modelQFormat: "Q8.8" } },
+  });
+  expect(project.ok(), await project.text()).toBe(true);
+  await openLiveStudio(page);
+  await page.getByRole("button", { name: "Refresh projects", exact: true }).click();
+  await page.getByRole("button", { name: `Open project ${name} r1`, exact: true }).click();
+  await expect(page.getByTestId("model-integration-method")).toBeVisible();
+  await expect(page.getByRole("img", { name: /^Trace of / })).toBeVisible();
+  const flow = page.locator('[aria-label="Guided flow"]');
+  const step = flow.getByRole("button", { name: "Run next guided step" });
+  await expect(page.getByRole("button", { name: "Run", exact: true })).toBeEnabled();
+  await step.filter({ hasText: "Run f-I analysis" }).click();
+  await step.filter({ hasText: "Skip training" }).click();
+  await expect(step).toContainText("Compile RTL");
+
+  const isCompile = (reply: Response) => new URL(reply.url()).pathname === "/api/models/compile"
+    && reply.request().method() === "POST";
+  const rejected = page.waitForResponse(isCompile);
+  await step.click();
+  const first = await rejected;
+  expect(first.status()).toBe(422);
+  expect(await first.text()).toContain("Q8.8 cannot hold this neuron");
+  await expect(flow.locator('[data-step="compile"]')).toHaveAttribute("data-status", "failed");
+  await expect(step).toContainText("Retry: Compile RTL");
+  await expect(flow.getByText(/Q8\.8 cannot hold this neuron/).first()).toBeVisible();
+
+  const format = page.getByRole("combobox", { name: "Q-format", exact: true });
+  await format.selectOption("Q16.16");
+  await expect(step).toHaveText("Run next step: Compile RTL");
+  await expect(flow.getByText(/Q8\.8 cannot hold this neuron/)).toHaveCount(0);
+  await format.selectOption("Q8.8");
+  await expect(step).toContainText("Retry: Compile RTL");
+
+  let release!: () => void;
+  const delivery = new Promise<void>((resolve) => { release = resolve; });
+  let pendingStatus: number | null = null;
+  await page.route("**/api/models/compile", async (route) => {
+    const response = await route.fetch();
+    pendingStatus = response.status();
+    await delivery;
+    await route.fulfill({ response });
+  }, { times: 1 });
+  await step.click();
+  const previousFormatResponse = page.waitForResponse(isCompile);
+  try {
+    await expect.poll(() => pendingStatus, { timeout: 20_000 }).toBe(422);
+    await format.selectOption("Q16.16");
+  } finally {
+    release();
+  }
+  await previousFormatResponse;
+  await expect(step).toBeEnabled();
+  await expect(step).toHaveText("Run next step: Compile RTL");
+  await expect(flow.getByText(/Q8\.8 cannot hold this neuron/)).toHaveCount(0);
+
+  const accepted = page.waitForResponse(isCompile);
+  await step.click();
+  const current = await accepted;
+  expect(current.ok(), await current.text()).toBe(true);
+  const { compile_traceability: trace, verilog } = await current.json() as CompileResponse;
+  expect(trace.source_payload).toMatchObject({ q_format: "Q16.16", params: { v_threshold: 128 } });
+  expect(trace.output.rtl_sha256).toBe(createHash("sha256").update(verilog).digest("hex"));
+  await expect(flow.locator('[data-step="compile"]')).toHaveAttribute("data-status", "completed");
+  await expect(step).toContainText("Run RTL co-sim");
+});
+
 test("proven-readiness filters and a model link reach the live catalogue", async ({ page }) => {
   await openLiveStudio(page);
 

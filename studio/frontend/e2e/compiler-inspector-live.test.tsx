@@ -260,6 +260,49 @@ async function openWorkbench(): Promise<void> {
   await act(async () => { root.render(<StandaloneStudioPanel />); });
 }
 
+it("keeps a real guided compile refusal with the configuration it failed under", async () => {
+  const detail = await fetchModelDetail("PerfectIntegratorNeuron");
+  const state = useStudioStore.getState();
+  await act(async () => {
+    useStudioStore.setState({ sourceMode: "model", selectedModelName: detail.name, modelDetail: detail,
+      modelParams: { v_threshold: 128 }, modelIntegrator: "map", modelQFormat: "Q8.8", dt: detail.dt });
+    await state.runSimulation();
+    await state.runFICurve();
+  });
+  expect(useStudioStore.getState().result?.model_name).toBe(detail.name);
+  expect(useStudioStore.getState().fiResult).not.toBeNull();
+  await openWorkbench();
+  await act(async () => {
+    await expect.poll(() => useStudioStore.getState().capabilities.length, { timeout: 20_000 })
+      .toBeGreaterThan(0);
+  });
+  const action = container.querySelector<HTMLButtonElement>('button[aria-label="Run next guided step"]');
+  expect(action).not.toBeNull();
+  expect(action?.textContent).toContain("Skip training");
+  await act(async () => { action?.click(); });
+  expect(action?.textContent).toContain("Compile RTL");
+  await act(async () => {
+    action?.click();
+    await expect.poll(() => useStudioStore.getState().stageFailure?.message, { timeout: 20_000 })
+      .toContain("Q8.8 cannot hold this neuron");
+  });
+  expect(action?.textContent).toContain("Retry: Compile RTL");
+  const format = container.querySelector<HTMLSelectElement>('select[aria-label="Q-format"]');
+  if (format === null) throw new Error("Compiler Q-format choice absent");
+  await act(async () => {
+    format.value = "Q16.16";
+    format.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  expect(action?.textContent).toBe("Run next step: Compile RTL");
+  expect(container.querySelector('[data-step="compile"]')?.getAttribute("data-status")).toBe("current");
+  await act(async () => {
+    action?.click();
+    await expect.poll(() => useStudioStore.getState().compileTraceability, { timeout: 20_000 })
+      .toMatchObject({ source_payload: { q_format: "Q16.16", params: { v_threshold: 128 } } });
+  });
+  expect(action?.textContent).toContain("Run RTL co-sim");
+}, 90_000);
+
 it.each(["native", "ode", "model"] as const)("opens the live workbench's %s compiler export and downloads its replay", async (compiler) => {
   const state = useStudioStore.getState();
   await state.exportCompileEvidenceBundle();
