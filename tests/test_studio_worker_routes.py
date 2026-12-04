@@ -29,13 +29,16 @@ from sc_neurocore.studio.platform.jobs import (
     StudioJobRecord,
     StudioJobStatus,
 )
+from sc_neurocore.studio.platform.settings import DEFAULT_STUDIO_JOB_TIMEOUT_SECONDS
 
 
-def _client_with_job_root(tmp_path: Path) -> tuple[FastAPI, TestClient]:
-    """Create a Studio app whose worker artifacts stay under ``tmp_path``."""
+def _client_with_job_root(
+    tmp_path: Path, *, job_timeout_seconds: float = 10.0
+) -> tuple[FastAPI, TestClient]:
+    """Create a Studio app with test-owned artifacts and a configured job deadline."""
     settings = StudioRuntimeSettings(
         job_root_path=str(tmp_path / "jobs"),
-        job_default_timeout_seconds=10.0,
+        job_default_timeout_seconds=job_timeout_seconds,
     )
     app = create_app(settings)
     return app, TestClient(app, base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"})
@@ -222,8 +225,10 @@ def test_synthesis_route_records_bounded_worker_job(tmp_path: Path) -> None:
 
 
 def test_multi_target_synthesis_route_records_bounded_worker_job(tmp_path: Path) -> None:
-    """Multi-target synthesis remains synchronous while using the job sandbox."""
-    app, client = _client_with_job_root(tmp_path)
+    """Real comparison completes within the shipped deadline and seals its artifacts."""
+    app, client = _client_with_job_root(
+        tmp_path, job_timeout_seconds=DEFAULT_STUDIO_JOB_TIMEOUT_SECONDS
+    )
 
     response = client.post(
         "/api/synth/multi-target",
@@ -242,6 +247,9 @@ def test_multi_target_synthesis_route_records_bounded_worker_job(tmp_path: Path)
         data["target_provenance_matrix"]["schema_version"]
         == "studio.synthesis-target-provenance-matrix.v1"
     )
+    assert set(data["supported"]) == {"ice40", "ecp5", "gowin", "xilinx"}
+    assert set(data["targets"]) == set(data["supported"])
+    assert set(data["target_provenance_matrix"]["targets"]) == set(data["supported"])
     record = _single_job(app, owner="studio-synthesis", kind="synthesis")
     assert record.execution_model == "process"
     assert [artifact.relative_path for artifact in record.artifacts] == [
@@ -262,6 +270,33 @@ def test_multi_target_synthesis_route_records_bounded_worker_job(tmp_path: Path)
         result_path="synthesis/multi-target-result.json",
         replay_route="POST /api/synth/multi-target",
     )
+
+
+def test_multi_target_synthesis_timeout_seals_no_result(tmp_path: Path) -> None:
+    """An expired comparison releases its worker without publishing partial evidence."""
+    app, client = _client_with_job_root(tmp_path, job_timeout_seconds=0.01)
+
+    response = client.post(
+        "/api/synth/multi-target",
+        json={"verilog": "module test(); endmodule"},
+    )
+
+    assert response.status_code == 504, response.text
+    assert response.json() == {"detail": "studio_job_timed_out"}
+    manager = _job_manager(app)
+    (record,) = manager.list_records()
+    assert (record.kind, record.owner, record.execution_model) == (
+        "synthesis",
+        "studio-synthesis",
+        "process",
+    )
+    assert record.status == "timed_out"
+    assert record.result is None
+    assert record.artifacts == ()
+    health = manager.status()
+    assert health.timed_out_count == 1
+    assert health.active_count == 0
+    assert health.unreaped_workers == ()
 
 
 def test_pnr_route_records_bounded_worker_job(tmp_path: Path) -> None:
