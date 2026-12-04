@@ -9,6 +9,7 @@
 import { configDefaults, defineConfig } from "vitest/config";
 import base from "../vitest.config.ts";
 import { nativeGraphTests } from "../vitest.candidates.config.ts";
+import compiler from "../vitest.compiler.config.ts";
 
 export default defineConfig({
   ...base,
@@ -16,6 +17,16 @@ export default defineConfig({
     coverage: { ...base.test?.coverage },
     projects: [
       { extends: "./vitest.config.ts", test: { name: "frontend" } },
+      {
+        test: {
+          name: "compiler-evidence",
+          include: ["e2e/compiler-inspector-live.test.tsx"],
+          environmentOptions: compiler.test?.environmentOptions,
+          fileParallelism: false,
+          maxWorkers: 1,
+          sequence: { groupOrder: 2 },
+        },
+      },
       {
         test: {
           name: "graph-jobs",

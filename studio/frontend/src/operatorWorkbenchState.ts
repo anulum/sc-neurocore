@@ -47,6 +47,7 @@ export interface OperatorWorkbenchInputs {
   operatorStatus: StudioOperatorStatus | null;
   guidedFlow: GuidedFlowState;
   compileComplete: boolean;
+  compileEvidenceAvailable: boolean;
   compileBundleExported: boolean;
   synthesisComplete: boolean;
   synthesisBundleExported: boolean;
@@ -340,7 +341,7 @@ function selectedEvidenceTarget(
   if (inputs.synthesisComplete) {
     return "synthesis";
   }
-  if (inputs.compileComplete) {
+  if (inputs.compileEvidenceAvailable) {
     return "compile";
   }
   if (inputs.projectName !== null) {
@@ -400,7 +401,7 @@ function evidenceTargetDetail(
 ): string {
   switch (target) {
     case "compile":
-      return "Bundle compile traceability, audit excerpt, and RTL provenance";
+      return "Bundle compiler replay information and an audit excerpt";
     case "project":
       return stepDetail(exportStep);
     case "synthesis":

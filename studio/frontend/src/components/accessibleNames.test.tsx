@@ -132,6 +132,8 @@ describe("RTL panel", () => {
   beforeEach(() => {
     mockStore.current = {
       cosimResult: null, compileTraceability: null, isSimulating: false,
+      compileEvidenceBundle: null, compileEvidenceBundleError: null, compileEvidenceBundleLoading: false,
+      compiledRtlReplay: null, irResult: null,
       modelDetail: { compile_configuration: { cosim_integrators: ["map"] } }, modelIntegrator: "map",
       runCosim: vi.fn(), sourceMode: "model", verilogSrc: "module sc_model; endmodule",
     };

@@ -156,9 +156,14 @@ describe("compiler store state helpers", () => {
 
   it("builds Verilog compile result patches", () => {
     const response = compileResponse();
+    const replay = { route: "/api/compile" as const, body: {
+      equations: ["dv/dt = -(v - E_L) / tau_m + I / C"], init: { v: -65 },
+      params: { C: 1, E_L: -65, tau_m: 10 }, threshold: "v > -50", reset: "v = -65",
+    } };
 
-    expect(compilerVerilogLoadedState(response)).toEqual({
+    expect(compilerVerilogLoadedState(response, replay)).toEqual({
       compileTraceability: response.compile_traceability,
+      compiledRtlReplay: replay,
       isSimulating: false,
       verilogSrc: "module lif_neuron; endmodule",
     });
@@ -183,6 +188,7 @@ describe("compiler store state helpers", () => {
       compileEvidenceBundle: null,
       compileEvidenceBundleError: null,
       compileTraceability: null,
+      compiledRtlReplay: null,
       cosimResult: null,
       latestMultiTargetSynthesisJobId: null,
       latestSynthesisJobId: null,
@@ -217,6 +223,7 @@ describe("compiler store state helpers", () => {
     expect(compilerSVDirectLoadedState(response)).toEqual({
       irResult: null, irRequestKey: null,
       compileTraceability: response.compile_traceability,
+      compiledRtlReplay: null,
       irText: "%0 = input current\n%1 = lif %0",
       isSimulating: false,
       svSource: "module lif_neuron; endmodule",

@@ -1117,12 +1117,12 @@ The manifest records the source equation payload, emitted RTL module metadata,
 source and RTL SHA-256 digests, and `evidence_classification: "compile"`
 without exposing host-local paths. The Compiler Inspector displays shortened
 source, RTL, and manifest digests beside direct equation-to-Verilog output.
-The same strip can export a compile evidence bundle with replay metadata for
-`/api/ir/emit-sv-direct`, using the compile input digest as the replay request
-fingerprint and the traceability digest as the operator note. After export, it
-lists the compile bundle's path-confined artifacts with size and SHA-256 labels
-and downloads each file through the compile-scoped authenticated job-artifact
-route.
+The workbench, Compiler Inspector and RTL panel use the same compile evidence
+export. Its command file records the request body, compiler route and expected
+RTL or native graph digest. For a source-bound native graph, the bundle also
+retains the originating job. **Open compile bundle** brings up the evidence
+controls for the current source. Downloads show the file size and SHA-256
+digest and use the authenticated job-artifact route.
 
 Synthesis results include path-free `studio.synthesis-target-provenance.v1`
 metadata for the selected target. Multi-target runs include the

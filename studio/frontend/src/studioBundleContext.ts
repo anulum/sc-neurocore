@@ -20,7 +20,7 @@ export interface StudioBundleContext { key: string; bundleId: string; jobId: str
 /** Explicit inputs shared by export acceptance and completion projections. */
 export type StudioBundleContextSource = StudioSimulationConfigSource & StudioProjectSnapshotInput & Pick<StudioState,
   "projectRevision" | "resultExperimentKey" | "analysisExperimentKey" | "trainingExperimentKey"
-  | "verilogSrc" | "svSource" | "compileTraceability" | "cosimResult" | "latestSynthesisJobId"
+  | "verilogSrc" | "svSource" | "compileTraceability" | "compiledRtlReplay" | "cosimResult" | "latestSynthesisJobId"
   | "irText" | "irRequestKey" | "irResult"
   | "latestMultiTargetSynthesisJobId" | "bundleContexts" | "projectEvidenceBundle"
   | "compileEvidenceBundle" | "synthesisEvidenceBundle">;
@@ -41,7 +41,7 @@ export function studioBundleContextKey(surface: EvidenceBundleSurface, state: St
     training: state.trainingExperimentKey,
   });
   return canonicalSealText({ source: state.sourceMode, rtl: state.verilogSrc, sv: state.svSource,
-    trace: state.compileTraceability,
+    trace: state.compileTraceability, rtlReplay: state.compiledRtlReplay,
     ir: state.irText, irRequest: state.irRequestKey, irResult: state.irResult,
     ...(surface === "synthesis" ? { target: state.synthTarget, parity: state.cosimResult,
       single: state.latestSynthesisJobId, multi: state.latestMultiTargetSynthesisJobId } : {}),

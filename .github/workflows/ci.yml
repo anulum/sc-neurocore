@@ -244,6 +244,7 @@ jobs:
 
   frontend:
     runs-on: ubuntu-24.04
+    needs: hdl-toolchain
     outputs:
       coverage-base: ${{ steps.coverage-policy.outputs.base }}
     steps:
@@ -302,6 +303,22 @@ jobs:
         run: |
           python -m pip install --require-hashes -r requirements/runtime.txt -r requirements/hub.txt
           python tools/ci_install_editable_only.py
+
+      - name: Retrieve the verified toolchain for live synthesis evidence
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: stable-hdl-sdk
+          path: ${{ runner.temp }}/hdl-download
+
+      - name: Enable real synthesis in the frontend evidence checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/hdl-download"
+          sha256sum --check --status scn-hdl.tar.gz.sha256
+          tar -xzf scn-hdl.tar.gz -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/scn-hdl/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/scn-hdl/bin/yosys" -V
 
       # No source file's statement or branch coverage may fall below its value in
       # coverage-ledger.json; a new file must be at 100 %. The checker's own tests

@@ -10,10 +10,11 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 
-import { expect, test, type Page, type Response } from "@playwright/test";
+import { expect, test, type Locator, type Page, type Response } from "@playwright/test";
 
 import type {
-  CodegenResponse, ProjectSaveResponse, ReplayPack, SimulateResponse, StudioEvidenceBundleResponse,
+  CodegenResponse, CompileResponse, IRBuildResponse, IRReplayResponse, ProjectSaveResponse,
+  ReplayPack, SimulateResponse, StudioEvidenceBundleResponse,
 } from "../src/api/types";
 
 /** The installed acceptance replays with the same interpreter that serves the wheel. */
@@ -746,5 +747,110 @@ test("the workbench exports the new saved revision after a previous project bund
   expect(createHash("sha256").update(content).digest("hex")).toBe(projectArtifact?.sha256);
   expect(JSON.parse(content.toString("utf8")) as unknown).toMatchObject({
     name, revision: saved.revision, state: { current: 17 },
+  });
+});
+
+/** Export through the given control and read its digest-checked browser download. */
+async function readCompileReplay(page: Page, action: Locator, openBundle?: Locator) {
+  const [response] = await Promise.all([
+    page.waitForResponse((value) => new URL(value.url()).pathname === "/api/studio/evidence/bundle"),
+    action.click(),
+  ]);
+  expect(response.ok(), await response.text()).toBe(true);
+  const bundle = await response.json() as StudioEvidenceBundleResponse;
+  const path = "evidence/command-replay.json";
+  const artifact = bundle.artifacts.find(({ relative_path }) => relative_path === path);
+  expect(artifact).toBeDefined();
+  await openBundle?.click();
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: `Download compile evidence artifact ${path}`, exact: true }).click(),
+  ]);
+  const content = readFileSync(await download.path());
+  expect(createHash("sha256").update(content).digest("hex")).toBe(artifact?.sha256);
+  return {
+    bundle,
+    command: JSON.parse(content.toString("utf8")) as { method: string; route: string; body: unknown },
+  };
+}
+
+test("both compile exports replay the catalogue model to the same RTL", async ({ page }) => {
+  await openStudioWithTheModel(page);
+  await expect(page.getByRole("img", { name: /^Trace of / })).toBeVisible();
+  const route = "/api/models/compile";
+  const [original] = await Promise.all([
+    page.waitForResponse((value) => new URL(value.url()).pathname === route),
+    page.getByRole("button", { name: "Generate RTL", exact: true }).click(),
+  ]);
+  expect(original.ok(), await original.text()).toBe(true);
+  const compiled = await original.json() as CompileResponse;
+
+  const card = page.locator('[data-card="export"]');
+  const workbench = await readCompileReplay(page,
+    card.getByRole("button", { name: "Export compile bundle", exact: true }),
+    card.getByRole("button", { name: "Open compile bundle", exact: true }));
+  const inspector = await readCompileReplay(page,
+    page.getByRole("button", { name: "Export compile evidence bundle", exact: true }));
+  expect(workbench.command).toMatchObject({
+    method: "POST", route, body: { model_name: MODEL_NAME },
+    source_payload_sha256: compiled.compile_traceability.input_sha256,
+    expected_rtl_sha256: compiled.compile_traceability.output.rtl_sha256,
+  });
+  expect(workbench.command.body).toEqual(original.request().postDataJSON());
+  expect(workbench.command).toEqual(inspector.command);
+  const replay = await page.request.post(route, {
+    headers: { "Sec-Fetch-Site": "none" }, data: workbench.command.body,
+  });
+  expect(replay.ok(), await replay.text()).toBe(true);
+  const reproduced = await replay.json() as CompileResponse;
+  const rtlSha = createHash("sha256").update(reproduced.verilog, "utf8").digest("hex");
+  expect(rtlSha).toBe(compiled.compile_traceability.output.rtl_sha256);
+  expect(reproduced.compile_traceability.input_sha256).toBe(compiled.compile_traceability.input_sha256);
+});
+
+test("the workbench exports native graph replay with the originating job", async ({ page }) => {
+  const name = `native-compile-evidence-${Date.now()}`;
+  const saved = await page.request.post("/api/project/save", {
+    headers: { "Sec-Fetch-Site": "none" },
+    data: { name, state: { ...DIFFUSION_WORKSPACE, equations: ["dv/dt = I"], odeInit: { v: 7 } } },
+  });
+  expect(saved.ok(), await saved.text()).toBe(true);
+  await page.goto("./");
+  await page.getByRole("button", { name: "Refresh projects", exact: true }).click();
+  await page.getByRole("button", { name: `Open project ${name} r1`, exact: true }).click();
+  await page.getByRole("tab", { name: "IR", exact: true }).click();
+  await page.getByText("Equation compiler settings", { exact: true }).click();
+  await page.getByLabel("Compiler random key", { exact: true }).fill("6547");
+  await expect(page.getByRole("button", { name: "Run", exact: true })).toBeEnabled();
+  const [original] = await Promise.all([
+    page.waitForResponse((value) => new URL(value.url()).pathname === "/api/ir/build"),
+    page.getByRole("tabpanel", { name: "IR" }).getByRole("button", { name: "Build IR", exact: true }).click(),
+  ]);
+  expect(original.ok(), await original.text()).toBe(true);
+  const built = await original.json() as IRBuildResponse;
+  expect(built.valid).toBe(true);
+  expect(built.source_graph_sha256).toMatch(/^[0-9a-f]{64}$/);
+  const exportCard = page.locator('[data-card="export"]');
+  const workbench = await readCompileReplay(page,
+    exportCard.getByRole("button", { name: "Export compile bundle", exact: true }),
+    exportCard.getByRole("button", { name: "Open compile bundle", exact: true }));
+  const inspector = await readCompileReplay(page,
+    page.getByRole("button", { name: "Export compile evidence bundle", exact: true }));
+  const route = "/api/ir/replay";
+  expect(workbench.command).toEqual(inspector.command);
+  expect(workbench.command).toMatchObject({
+    method: "POST", route, body: { ir_text: built.ir_text },
+    expected_source_graph_sha256: built.source_graph_sha256,
+  });
+  const jobRecord = `evidence/jobs/${built.studio_job_receipt.job_id}/record.json`;
+  expect(workbench.bundle.artifact_paths).toContain(jobRecord);
+  expect(inspector.bundle.artifact_paths).toContain(jobRecord);
+  const replay = await page.request.post(route, {
+    headers: { "Sec-Fetch-Site": "none" }, data: workbench.command.body,
+  });
+  expect(replay.ok(), await replay.text()).toBe(true);
+  const reproduced = await replay.json() as IRReplayResponse;
+  expect(reproduced).toMatchObject({
+    valid: true, source_replay: "passed", source_graph_sha256: built.source_graph_sha256,
   });
 });

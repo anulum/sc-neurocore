@@ -150,6 +150,7 @@ function inputs(overrides: Partial<OperatorWorkbenchInputs> = {}): OperatorWorkb
   return {
     compileBundleExported: false,
     compileComplete: false,
+    compileEvidenceAvailable: false,
     busyWith: "",
     guidedFlow: computeGuidedFlowState(guidedInputs()),
     isSimulating: false,
@@ -245,9 +246,9 @@ describe("buildOperatorWorkbenchState", () => {
     });
   });
 
-  it("prefers compile evidence once compile traceability exists", () => {
+  it("prefers compile evidence for an authored graph before RTL is generated", () => {
     const state = buildOperatorWorkbenchState(inputs({
-      compileComplete: true,
+      compileEvidenceAvailable: true,
       projectBundleExported: true,
       projectName: "bench-project",
     }));
@@ -256,10 +257,11 @@ describe("buildOperatorWorkbenchState", () => {
     expect(state.evidenceExportTarget).toBe("compile");
     expect(state.cards.find((card) => card.key === "export")).toMatchObject({
       action: "Export compile bundle",
-      detail: "Bundle compile traceability, audit excerpt, and RTL provenance",
+      detail: "Bundle compiler replay information and an audit excerpt",
       status: "ready",
       value: "compile scope",
     });
+    expect(state.cards.find((card) => card.key === "compile")?.action).toBe("Open compiler");
   });
 
   it("prefers synthesis evidence and opens it when the bundle already exists", () => {

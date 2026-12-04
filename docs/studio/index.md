@@ -974,8 +974,9 @@ See [Compiler Inspector](compiler-inspector.md) for settings, cadence, port
 widths and request/evidence exports. Emitted RTL still needs tool qualification.
 The separate direct Python equation-to-Verilog output includes a source-to-RTL traceability strip with
 source, RTL, and manifest digests plus controlled terminal status for evidence
-review. The strip can export a compile evidence bundle with replay metadata for
-the direct SystemVerilog emit route. Adaptive-precision formal-bundle manifests
+review. The workbench, Compiler Inspector and RTL panel export the same replay
+request and expected output digest. Source-bound native graph exports also
+retain the originating compiler job. Adaptive-precision formal-bundle manifests
 also carry the controlled Studio compile evidence class and terminal generation
 status while keeping external proof and hardware claims fail-closed.
 

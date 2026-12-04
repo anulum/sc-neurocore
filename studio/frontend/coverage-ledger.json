@@ -2,10 +2,10 @@
   "schema": "sc-neurocore.studio-frontend-coverage-ledger.v2",
   "files": {
     "src/App.tsx": {
-      "statements": 36.15,
-      "branches": 34.37,
-      "reason": "The default frontend cohort leaves 136 statements and 168 branches unexercised.",
-      "todo": "Open the installed workbench as a signed-out user and as an operator, then verify project reopening and recovery from a failed startup request."
+      "statements": 49.03,
+      "branches": 60.15,
+      "reason": "The default frontend cohort leaves 106 statements and 102 branches unexercised.",
+      "todo": "Exercise signed-in operator recovery and workbench keyboard shortcuts through the running Studio."
     },
     "src/HostedExecutionPanel.tsx": {
       "statements": 100,
@@ -243,6 +243,10 @@
       "reason": "The default frontend cohort leaves 3 branches unexercised.",
       "todo": "Export citations for saved simulation and analysis evidence and verify that the downloaded metadata corresponds to the selected run."
     },
+    "src/compileEvidenceRequest.ts": {
+      "statements": 100,
+      "branches": 100
+    },
     "src/compilerStoreState.ts": {
       "statements": 100,
       "branches": 100
@@ -321,11 +325,13 @@
       "reason": "The default frontend cohort leaves 1 statement and 1 branch unexercised.",
       "todo": "Compare two real simulation outputs and verify that incompatible series produce visible guidance without replacing the selection."
     },
+    "src/components/CompileEvidenceBundle.tsx": {
+      "statements": 100,
+      "branches": 100
+    },
     "src/components/CompilerInspector.tsx": {
-      "statements": 57.14,
-      "branches": 79.22,
-      "reason": "The default frontend cohort leaves 12 statements and 16 branches unexercised. The focused compiler cohort covers both measures in full.",
-      "todo": "Compile a real graph and verify the inspector updates provenance, warnings and the selected artifact."
+      "statements": 100,
+      "branches": 100
     },
     "src/components/DclsPanel.tsx": {
       "statements": 26.08,
@@ -559,8 +565,8 @@
     },
     "src/components/VerilogPreview.tsx": {
       "statements": 85.71,
-      "branches": 72.41,
-      "reason": "The default frontend cohort leaves 1 statement and 8 branches unexercised.",
+      "branches": 75.86,
+      "reason": "The default frontend cohort leaves 1 statements and 7 branches unexercised.",
       "todo": "Generate Verilog from a real circuit, then verify preview, download and missing-output feedback in the workbench."
     },
     "src/components/ViewTabs.tsx": {
@@ -748,9 +754,9 @@
       "todo": "Enter equations across the supported grammar in the editor and verify compilation result and diagnostics for incomplete expressions."
     },
     "src/operatorWorkbenchState.ts": {
-      "statements": 94.73,
-      "branches": 90.12,
-      "reason": "The default frontend cohort leaves 4 statements and 8 branches unexercised.",
+      "statements": 97.36,
+      "branches": 92.59,
+      "reason": "The default frontend cohort leaves 2 statements and 6 branches unexercised.",
       "todo": "Reconnect an operator session with a real running job and verify the selected project and recovery action after remount."
     },
     "src/paletteContrast.ts": {
@@ -984,10 +990,8 @@
       "branches": 100
     },
     "src/studioBundleContext.ts": {
-      "statements": 92.3,
-      "branches": 100,
-      "reason": "The default frontend cohort leaves 1 statement unexercised. The focused compiler cohort covers both measures in full.",
-      "todo": "Open projects with and without bundle context in the installed workbench and verify preservation of compiler and project provenance."
+      "statements": 100,
+      "branches": 100
     },
     "src/studioDocs.ts": {
       "statements": 100,

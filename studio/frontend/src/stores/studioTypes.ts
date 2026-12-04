@@ -9,6 +9,7 @@ import type { ModelParameters } from "../modelInputs";
 import type { SimulationSeedInput } from "../simulationSeed";
 import type { EquationIrConfiguration } from "../equationIrConfig";
 import type { EquationIRResult } from "../api/equationIrTypes";
+import type { CompiledRtlReplay } from "../compilerStoreState";
 // Studio store state shape and view-mode types.
 
 import type { StudioGraphHistory } from "../studioGraphHistory";
@@ -164,6 +165,7 @@ export interface StudioState {
   svSource: string;
   irErrors: string[];
   compileTraceability: CompileTraceability | null;
+  compiledRtlReplay: CompiledRtlReplay | null;
   cosimResult: ModelCosimReport | null;
   synthTarget: string;
   synthResult: SynthResult | null;
@@ -355,6 +357,7 @@ export interface StudioState {
     surface: EvidenceBundleSurface,
     request: StudioEvidenceBundleRequest,
   ) => Promise<void>;
+  exportCompileEvidenceBundle: () => Promise<void>;
   downloadEvidenceBundleArtifact: (relativePath: string) => Promise<void>;
   downloadEvidenceBundleArtifactForSurface: (
     surface: EvidenceBundleSurface,

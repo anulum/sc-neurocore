@@ -69,12 +69,14 @@ function plan(state: StudioState, operation: Operation): CompilePlan {
   if (state.sourceMode === "model") {
     const request = modelCompileRequest(input);
     return { key: canonicalSealText({ operation, source: "model", request }),
-      execute: async () => compilerVerilogLoadedState(await compileModelVerilog(request)) };
+      execute: async () => compilerVerilogLoadedState(await compileModelVerilog(request),
+        { route: "/api/models/compile", body: request }) };
   }
   const request = { equations: state.equations, threshold: state.threshold,
     reset: state.reset, params: state.odeParams, init: state.odeInit };
   return { key: canonicalSealText({ operation, source: "ode", request }),
-    execute: async () => compilerVerilogLoadedState(await compileVerilog(request)) };
+    execute: async () => compilerVerilogLoadedState(await compileVerilog(request),
+      { route: "/api/compile", body: request }) };
 }
 
 /**

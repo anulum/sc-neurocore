@@ -22,7 +22,12 @@ describe("VerilogPreview", () => {
   beforeEach(() => {
     mockStore.current = {
       cosimResult: null,
+      compileEvidenceBundle: null,
+      compileEvidenceBundleError: null,
+      compileEvidenceBundleLoading: false,
       compileTraceability: null,
+      compiledRtlReplay: null,
+      irResult: null,
       isSimulating: false,
       modelDetail: null,
       modelIntegrator: "",
@@ -42,6 +47,7 @@ describe("VerilogPreview", () => {
 
   it("renders the consumed bit-exact real-tool parity report", async () => {
     mockStore.current = {
+      ...mockStore.current,
       cosimResult: {
         bit_exact: true,
         configuration: { integrator: "map", q_format: "Q8.8" },
@@ -51,7 +57,14 @@ describe("VerilogPreview", () => {
         signals: ["spike_out", "v_out"],
         tools: { gcc: "gcc 13", iverilog: "Icarus 12", vvp: "VVP 12" },
       },
-      compileTraceability: { output: { rtl_sha256: "b".repeat(64) } },
+      compileTraceability: {
+        input_sha256: "c".repeat(64),
+        output: { module_name: "sc_model", rtl_sha256: "b".repeat(64) },
+        source_payload: {
+          model_name: "AdaptiveThresholdIFNeuron", params: {}, dt: 0.1, integrator: "map", q_format: "Q8.8",
+        },
+        traceability_sha256: "d".repeat(64),
+      },
       isSimulating: false,
       modelDetail: { compile_configuration: { cosim_integrators: ["map"] } },
       modelIntegrator: "map",
@@ -68,5 +81,6 @@ describe("VerilogPreview", () => {
     expect(html).toContain("GCC + Icarus/VVP");
     expect(html).toContain("aaaaaaaaaaaa");
     expect(html).toContain("compiled RTL match");
+    expect(html).toContain("Export compile evidence bundle");
   });
 });

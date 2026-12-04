@@ -13,9 +13,12 @@ import { createWriteStream, mkdtempSync } from "node:fs";
 import { get as httpGet } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { loader } from "@monaco-editor/react";
+import * as monaco from "monaco-editor";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import StandaloneStudioPanel from "../src/StandaloneStudioPanel";
 import CompilerInspector from "../src/components/CompilerInspector";
 import { emitSVDirect, fetchCosimDetail, fetchModelDetail, fetchStudioJobArtifact } from "../src/api/client";
 import { defaultEquationIrConfiguration } from "../src/equationIrConfig";
@@ -208,11 +211,12 @@ it("compiles, checks, replays and exports the authored source through Inspector 
 }, 180_000);
 
 it.each(["ode", "model"] as const)("retains a reproducible %s compile export alongside native equation authoring", async (sourceMode) => {
+  const hardwareSeed = 6547;
   if (sourceMode === "model") {
-    const detail = await fetchModelDetail("AdaptiveThresholdIFNeuron");
+    const detail = await fetchModelDetail("PoissonNeuron");
     act(() => { useStudioStore.setState({ sourceMode, selectedModelName: detail.name,
-      modelDetail: detail, modelParams: {}, modelIntegrator: "map", dt: detail.dt,
-      modelQFormat: "Q8.8" }); });
+      modelDetail: detail, modelParams: { seed: hardwareSeed }, modelIntegrator: "", dt: detail.dt,
+      modelQFormat: "" }); });
   }
   await act(async () => { await useStudioStore.getState().runCompile(); });
   const compiled = useStudioStore.getState();
@@ -230,8 +234,11 @@ it.each(["ode", "model"] as const)("retains a reproducible %s compile export alo
   const trace = compiled.compileTraceability;
   if (trace === null) throw new Error("Compile source trace absent");
   expect(replay).toMatchObject({ method: "POST", route: sourceMode === "ode" ? "/api/compile" : "/api/models/compile",
-    body: { module_name: trace.output.module_name },
-    source_payload_sha256: trace.input_sha256 });
+    source_payload_sha256: trace.input_sha256, expected_rtl_sha256: trace.output.rtl_sha256 });
+  if (sourceMode === "model") {
+    expect(trace.source_payload).toMatchObject({ rng_seed: hardwareSeed });
+    expect(replay).toMatchObject({ body: { params: { seed: hardwareSeed } } });
+  }
   if (typeof replay !== "object" || replay === null || !("route" in replay)
     || typeof replay.route !== "string" || !("body" in replay)) throw new Error("Replay request absent");
   const reproduced = await fetch(replay.route, { method: "POST", headers: { "Content-Type": "application/json" },
@@ -240,8 +247,112 @@ it.each(["ode", "model"] as const)("retains a reproducible %s compile export alo
   expect(reproduced.ok, reproducedText).toBe(true);
   const reproducedResult: unknown = JSON.parse(reproducedText);
   expect(reproducedResult).toMatchObject({ verilog: compiled.verilogSrc,
-    compile_traceability: { input_sha256: trace.input_sha256 } });
+    compile_traceability: { input_sha256: trace.input_sha256, output: { module_name: trace.output.module_name } } });
 }, 120_000);
+
+/** Mount the actual standalone workbench in the supported DOM environment. */
+async function openWorkbench(): Promise<void> {
+  localStorage.setItem("sc-studio-onboarding-dismissed", "true");
+  // The DOM harness has neither a canvas renderer nor browser clipboard permissions.
+  monaco.editor.EditorOptions.overviewRulerLanes.defaultValue = 0;
+  Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });
+  loader.config({ monaco });
+  await act(async () => { root.render(<StandaloneStudioPanel />); });
+}
+
+it.each(["native", "ode", "model"] as const)("opens the live workbench's %s compiler export and downloads its replay", async (compiler) => {
+  const state = useStudioStore.getState();
+  await state.exportCompileEvidenceBundle();
+  expect(useStudioStore.getState().compileEvidenceBundleLoading).toBe(false);
+  expect(useStudioStore.getState().compileEvidenceBundle).toBeNull();
+  await act(async () => {
+    if (compiler === "model") {
+      const detail = await fetchModelDetail("AdaptiveThresholdIFNeuron");
+      useStudioStore.setState({ sourceMode: "model", selectedModelName: detail.name,
+        modelDetail: detail, modelParams: {}, modelIntegrator: "map", dt: detail.dt,
+        modelQFormat: "Q8.8" });
+    }
+    if (compiler === "native") {
+      await state.runBuildIR();
+    } else {
+      await state.runCompile();
+    }
+  });
+  expect(useStudioStore.getState().error).toBeNull();
+  await openWorkbench();
+  const action = container.querySelector<HTMLButtonElement>('[data-card="export"] button');
+  expect(action).not.toBeNull();
+  expect(action?.textContent).toBe("Export compile bundle");
+  await act(async () => {
+    action?.click();
+    await expect.poll(() => useStudioStore.getState().compileEvidenceBundleLoading, { timeout: 60_000 }).toBe(false);
+  });
+  expect(useStudioStore.getState().compileEvidenceBundleError).toBeNull();
+  expect(action?.textContent).toBe("Open compile bundle");
+  await act(async () => { action?.click(); });
+  expect(useStudioStore.getState().activeTab).toBe(compiler === "native" ? "ir" : "verilog");
+
+  const urls = vi.spyOn(URL, "createObjectURL");
+  const path = "evidence/command-replay.json";
+  const artifact = container.querySelector<HTMLButtonElement>(`[aria-label="Download compile evidence artifact ${path}"]`);
+  if (artifact === null) throw new Error("The workbench did not open the compile evidence controls");
+  await act(async () => {
+    artifact.click();
+    await expect.poll(() => urls.mock.calls.length, { timeout: 10_000 }).toBe(1);
+  });
+  const downloaded = urls.mock.calls[0]?.[0];
+  if (!(downloaded instanceof Blob)) throw new Error("Replay download absent");
+  const bytes = Buffer.from(await downloaded.arrayBuffer());
+  const bundle = useStudioStore.getState().compileEvidenceBundle;
+  expect(bundle?.artifacts.find(({ relative_path }) => relative_path === path)?.sha256)
+    .toBe(createHash("sha256").update(bytes).digest("hex"));
+  expect(JSON.parse(bytes.toString("utf8")) as unknown).toMatchObject({
+    method: "POST",
+    route: { native: "/api/ir/replay", ode: "/api/compile", model: "/api/models/compile" }[compiler],
+  });
+}, 120_000);
+
+it("keeps project and hardware evidence reachable before and after compilation", async () => {
+  const state = useStudioStore.getState();
+  await act(async () => { await state.saveProjectToServer("workbench-compiler-evidence"); });
+  const saved = useStudioStore.getState().projectSaveResult;
+  expect(saved?.name).toBe("workbench-compiler-evidence");
+  await openWorkbench();
+
+  const clickWorkbenchExport = async (label: string) => {
+    const action = container.querySelector<HTMLButtonElement>('[data-card="export"] button');
+    expect(action?.textContent).toBe(label);
+    await act(async () => { action?.click(); });
+  };
+  await clickWorkbenchExport("Export project bundle");
+  await act(async () => {
+    await expect.poll(() => useStudioStore.getState().projectEvidenceBundleLoading, { timeout: 60_000 }).toBe(false);
+  });
+  const projectBundle = useStudioStore.getState().projectEvidenceBundle;
+  if (projectBundle === null) throw new Error("Workbench project evidence absent");
+  const project = await fetchStudioJobArtifact(projectBundle.job_id, "evidence/project.json");
+  expect(JSON.parse(await project.text()) as unknown).toMatchObject({
+    name: saved?.name, revision: saved?.revision,
+  });
+  await clickWorkbenchExport("Open project bundle");
+  expect(useStudioStore.getState().activeTab).toBe("ir");
+
+  await act(async () => { await state.runCompile(); });
+  await act(async () => { await state.runSynthesis(); });
+  const synthesized = useStudioStore.getState();
+  expect(synthesized.error).toBeNull();
+  expect(synthesized.synthResult?.success).toBe(true);
+  const job = synthesized.latestSynthesisJobId;
+  expect(job).toMatch(/^sj_/);
+  await clickWorkbenchExport("Export synthesis bundle");
+  await act(async () => {
+    await expect.poll(() => useStudioStore.getState().synthesisEvidenceBundleLoading, { timeout: 60_000 }).toBe(false);
+  });
+  expect(useStudioStore.getState().synthesisEvidenceBundle?.artifact_paths)
+    .toContain(`evidence/jobs/${String(job)}/record.json`);
+  await clickWorkbenchExport("Open synthesis bundle");
+  expect(useStudioStore.getState().activeTab).toBe("synth");
+}, 180_000);
 
 it("keeps direct equation RTL and actual fixed-point comparison available", async () => {
   const request = { equations: ["dv/dt = I"], init: { v: 7 }, params: {},

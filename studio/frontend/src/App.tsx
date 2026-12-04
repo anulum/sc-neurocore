@@ -9,6 +9,7 @@
 import RefusedProjectEdit from "./components/RefusedProjectEdit";
 import { useEffect, useState } from "react";
 import { currentStudioBundle, studioBundleIsCurrent } from "./studioBundleContext";
+import { compileEvidenceRequest } from "./compileEvidenceRequest";
 import { applyStudioPanelAnalysisPatch } from "./studioPanelAnalysisPatch";
 import { useStudioStore } from "./stores/studio";
 import type { ViewTab } from "./stores/studio";
@@ -176,6 +177,7 @@ export default function App() {
   const operatorWorkbench = buildOperatorWorkbenchState({
     compileBundleExported,
     compileComplete: s.compileTraceability !== null,
+    compileEvidenceAvailable: compileEvidenceRequest(s) !== null,
     guidedFlow,
     isSimulating: s.isSimulating,
     busyWith: s.busyWith,
@@ -221,30 +223,6 @@ export default function App() {
       weight_restore_attach_results: [],
     });
   };
-  const exportCompileEvidenceBundle = () => {
-    if (s.compileTraceability === null) {
-      return;
-    }
-    void s.createEvidenceBundleForSurface("compile", {
-      audit_limit: 100,
-      analysis_results: [],
-      command_replay: {
-        method: "POST",
-        note: `compile trace ${s.compileTraceability.traceability_sha256}`,
-        request_sha256: s.compileTraceability.input_sha256,
-        route: "/api/ir/emit-sv-direct",
-      },
-      default_flow_attestations: [],
-      default_flow_runs: [],
-      include_audit: true,
-      job_ids: [],
-      model_scan_results: [],
-      project_name: null,
-      simulation_results: [],
-      weight_restore_results: [],
-      weight_restore_attach_results: [],
-    });
-  };
   const exportSynthesisEvidenceBundle = () => {
     const activeJobId = s.multiTargetResult === null
       ? s.latestSynthesisJobId
@@ -271,10 +249,10 @@ export default function App() {
     switch (target) {
       case "compile":
         if (compileBundleExported) {
-          activatePanel("verilog");
-          return;
+          activatePanel(s.irResult === null ? "verilog" : "ir");
+        } else {
+          void s.exportCompileEvidenceBundle();
         }
-        exportCompileEvidenceBundle();
         return;
       case "project":
         if (projectBundleExported) {

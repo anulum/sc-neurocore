@@ -45,10 +45,12 @@ import {
   operatorStatusLoadedState,
 } from "../adminStoreState";
 import { runStoreBundle } from "./studioBundle";
+import { compileEvidenceRequest } from "../compileEvidenceRequest";
 import type { StudioState, StudioStoreActions } from "./studioTypes";
 
 /** The operator's administration of the Studio server. */
 export type StudioAdminActions = Pick<StudioStoreActions,
+  "exportCompileEvidenceBundle" |
   "loadAuditStatus" | "loadAuditExport" | "createAuditQuarantineArchive" | "loadAuditQuarantineArchiveRetention" | "validateAuditQuarantineArchive" | "restoreAuditQuarantineArchive" | "purgeAuditQuarantineArchiveRetention" | "createEvidenceBundle" | "createEvidenceBundleForSurface" | "downloadEvidenceBundleArtifact" | "downloadEvidenceBundleArtifactForSurface" | "loadJobStatus" | "loadIdentityServiceAccounts" | "createIdentityBrowserUser" | "updateIdentityServiceAccount" | "updateIdentityBrowserUser" | "rotateIdentityBrowserUserPassword" | "loadOperatorStatus">;
 
 /**
@@ -149,6 +151,10 @@ export function createStudioAdminActions(
   },
   createEvidenceBundle: (request) => runStoreBundle("admin", request, get, set),
   createEvidenceBundleForSurface: (surface, request) => runStoreBundle(surface, request, get, set),
+  exportCompileEvidenceBundle: async () => {
+    const request = compileEvidenceRequest(get());
+    if (request !== null) await runStoreBundle("compile", request, get, set);
+  },
   downloadEvidenceBundleArtifact: async (relativePath) => {
     await get().downloadEvidenceBundleArtifactForSurface("admin", relativePath);
   },

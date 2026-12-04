@@ -9,6 +9,7 @@
 import Editor from "@monaco-editor/react";
 import { useStudioStore } from "../stores/studio";
 import { cosimVerdict } from "../cosimVerdict";
+import CompileEvidenceBundle from "./CompileEvidenceBundle";
 
 /**
  * The generated RTL, as text.
@@ -50,6 +51,9 @@ export default function VerilogPreview() {
   return (
     <div style={{ flex: 1, padding: 8, display: "flex", flexDirection: "column", overflow: "hidden" }}>
       <h2 className="panel-header" style={{ margin: "0 0 6px" }}>RTL</h2>
+      <div role="group" aria-label="Compiler evidence">
+        <CompileEvidenceBundle />
+      </div>
       {sourceMode === "model" && (
         <div
           aria-label="Selected model RTL co-simulation"

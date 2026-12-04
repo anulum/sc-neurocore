@@ -53,6 +53,7 @@ function source(overrides: Partial<StudioGuidedFlowSource> = {}): StudioGuidedFl
     compareResult: null,
     compileEvidenceBundle: null,
     compileTraceability: null,
+    compiledRtlReplay: null,
     cosimResult: null,
     current: 10,
     dt: 0.1,

@@ -17,12 +17,19 @@
  */
 import type {
   CompileResponse,
+  CompileSourcePayload,
   CompileTraceability,
   EquationIRResult,
   SVDirectResponse,
   SVEmitResponse,
   ModelCosimReport,
+  ModelCompileRequest,
 } from "./api/client";
+
+/** The exact input submitted to the compiler that produced the current RTL. */
+export type CompiledRtlReplay =
+  | { route: "/api/compile"; body: CompileSourcePayload }
+  | { route: "/api/models/compile"; body: ModelCompileRequest };
 
 /** A message to show without claiming the compile ended. */
 export interface CompilerErrorStatePatch {
@@ -46,6 +53,7 @@ export interface CompilerFailureStatePatch {
 /** Generated RTL arrived, with its traceability. */
 export interface CompilerVerilogLoadedStatePatch {
   compileTraceability: CompileTraceability;
+  compiledRtlReplay: CompiledRtlReplay;
   isSimulating: false;
   verilogSrc: string;
 }
@@ -66,6 +74,7 @@ export interface CompilerConfigurationInvalidatedStatePatch {
   compileEvidenceBundle: null;
   compileEvidenceBundleError: null;
   compileTraceability: null;
+  compiledRtlReplay: null;
   cosimResult: null;
   latestMultiTargetSynthesisJobId: null;
   latestSynthesisJobId: null;
@@ -105,6 +114,7 @@ export interface CompilerSVDirectLoadedStatePatch {
   irResult: null;
   irRequestKey: null;
   compileTraceability: CompileTraceability;
+  compiledRtlReplay: null;
   irText: string;
   isSimulating: false;
   svSource: string;
@@ -149,13 +159,16 @@ export function compilerFailureState(error: unknown): CompilerFailureStatePatch 
  * Take generated RTL into the store.
  *
  * @param response - The compile response.
+ * @param replay - The request the compiler received.
  * @returns The patch.
  */
 export function compilerVerilogLoadedState(
   response: CompileResponse,
+  replay: CompiledRtlReplay,
 ): CompilerVerilogLoadedStatePatch {
   return {
     compileTraceability: response.compile_traceability,
+    compiledRtlReplay: replay,
     isSimulating: false,
     verilogSrc: response.verilog,
   };
@@ -188,6 +201,7 @@ export function compilerConfigurationInvalidatedState(): CompilerConfigurationIn
     compileEvidenceBundle: null,
     compileEvidenceBundleError: null,
     compileTraceability: null,
+    compiledRtlReplay: null,
     cosimResult: null,
     latestMultiTargetSynthesisJobId: null,
     latestSynthesisJobId: null,
@@ -260,6 +274,7 @@ export function compilerSVDirectLoadedState(
     irResult: null,
     irRequestKey: null,
     compileTraceability: response.compile_traceability,
+    compiledRtlReplay: null,
     irText: response.ir_repr,
     isSimulating: false,
     svSource: response.verilog,
