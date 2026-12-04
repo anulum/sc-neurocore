@@ -403,6 +403,18 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Added
 
+- A coverage exclusion ratchet (`tools/coverage_exclusion_ratchet.py`) runs in the
+  CI test job against a trusted base: the pull request base, the previous main
+  commit for a push to main, or the merge base with main for other refs. It runs as
+  the base records it, so a candidate cannot weaken its own check. It fails when the
+  candidate excludes code the base did not: an entry added to the recorded inventory
+  (`tests/fixtures/coverage_exclusions.json`), an added `src` statement that
+  coverage's own parser excludes (a new pragma, a new pattern match, or new code in a
+  block an existing pattern excludes), an added line in an omitted file, or a file
+  that a widened omit glob newly excludes. Removing an exclusion always passes, so
+  exclusions only shrink on the way to full coverage with real tests. The tool has
+  its own exact branch coverage gate.
+
 - The Studio browser tests now scan the built workbench views and dialogues
   for accessibility regressions against a recorded baseline.
 

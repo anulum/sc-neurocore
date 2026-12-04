@@ -1105,6 +1105,60 @@ jobs:
           python -m coverage combine --keep "${{ runner.temp }}"
           python -m coverage report --show-missing
 
+      - name: Coverage exclusion ratchet
+        # Tier 0: a coverage exclusion (pragma, pattern match, omitted file or inventory
+        # entry) may only be removed. The base is the pull request base, the previous main
+        # commit for a push to main, or the merge base with main for any other ref, and the
+        # ratchet runs as that base records it, so a candidate cannot weaken its own check.
+        if: matrix.primary
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          BEFORE: ${{ github.event.before }}
+          REF: ${{ github.ref }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            base="$PR_BASE"
+          elif [ "$EVENT" = push ] && [ "$REF" = "refs/heads/$DEFAULT_BRANCH" ]; then
+            base="$BEFORE"
+          else
+            git fetch --no-tags origin "$DEFAULT_BRANCH"
+            base=$(git merge-base HEAD FETCH_HEAD)
+          fi
+          checker="$RUNNER_TEMP/coverage_exclusion_ratchet.py"
+          if [ -n "${base//0/}" ] && git cat-file -e "$base:tools/coverage_exclusion_ratchet.py" 2>/dev/null; then
+            git show "$base:tools/coverage_exclusion_ratchet.py" > "$checker"
+          else
+            # Bootstrap only: the base predates the ratchet.
+            cp tools/coverage_exclusion_ratchet.py "$checker"
+          fi
+          python "$checker" check --base "$base" --root "$GITHUB_WORKSPACE"
+
+      - name: Coverage exclusion ratchet exact branch coverage
+        if: matrix.primary
+        shell: bash
+        env:
+          COVERAGE_RCFILE: ${{ runner.temp }}/coverage-exclusion-ratchet.ini
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+
+          configuration = Path(os.environ["COVERAGE_RCFILE"])
+          configuration.write_text(
+              "[run]\nbranch = True\nparallel = True\npatch = subprocess\n"
+              f"data_file = {configuration.parent / '.coverage-exclusion-ratchet'}\n"
+              "include =\n    */tools/coverage_exclusion_ratchet.py\n"
+              "[report]\nfail_under = 100\nshow_missing = True\nexclude_lines =\n"
+          )
+          PY
+          python -m coverage run -m pytest --no-cov -q \
+            tests/test_tools/test_coverage_exclusion_ratchet.py
+          python -m coverage combine --keep "${{ runner.temp }}"
+          python -m coverage report --show-missing
+
       - name: Native formal evidence quality and exact coverage
         if: matrix.primary
         shell: bash
