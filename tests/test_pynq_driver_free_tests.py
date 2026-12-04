@@ -13,6 +13,7 @@ from __future__ import annotations
 import os
 import numpy as np
 import pytest
+import subprocess
 import sys
 import types
 from sc_neurocore.drivers.sc_neurocore_driver import (
@@ -97,6 +98,20 @@ def test_driver_hardware_mode_fails_without_fpga() -> None:
     """Verify hardware mode fails gracefully without FPGA."""
     with pytest.raises(RealityHardwareError):
         driver = SC_NeuroCore_Driver(mode="HARDWARE")
+
+
+def test_module_entry_point_runs_the_strict_reality_check() -> None:
+    """``python -m sc_neurocore.drivers.sc_neurocore_driver`` refuses HARDWARE mode on a host without the FPGA."""
+    run = subprocess.run(
+        [sys.executable, "-m", "sc_neurocore.drivers.sc_neurocore_driver"],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+    assert run.returncode == 0, run.stderr
+    assert "[STRICT CHECK PASSED]: Driver correctly failed on non-FPGA host." in run.stdout
+    assert "Hardware connected." not in run.stdout
 
 
 def test_driver_hardware_mode_uses_install_fallback_bitstream(

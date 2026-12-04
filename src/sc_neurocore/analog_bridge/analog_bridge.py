@@ -198,30 +198,3 @@ class CalibrationRoutine:
         if max_err == 0 or full_range == 0:
             return float(self.bridge.dac_res)
         return float(np.log2(full_range / max_err))
-
-
-if __name__ == "__main__":
-    # Demo with BrainScaleS-3 profile
-    profile = AnalogSubstrateProfile.brainscales3()
-    bridge = AnalogBridge(profile=profile)
-
-    class MockNode:
-        """Minimal node descriptor for the command-line demonstration."""
-
-        def __init__(self, t: str, i: str, prob: float = 0.0, th: float = 0.0) -> None:
-            self.type, self.id, self.probability, self.threshold = t, i, prob, th
-
-    nodes: List[MockNode] = [
-        MockNode("SC_WEIGHT", "s1", prob=0.33),
-        MockNode("LIF_MEMBRANE", "n1", th=0.55),
-    ]
-    config = bridge.emit_analog_config(nodes)
-    import json
-
-    print(f"--- {profile.name} Analog Configuration ---")
-    print(json.dumps(config, indent=2))
-
-    # Calibration
-    cal = CalibrationRoutine(bridge)
-    print(f"\nMax Quantization Error: {cal.max_quantization_error():.4f} nS")
-    print(f"Effective Resolution: {cal.effective_resolution_bits():.2f} bits")

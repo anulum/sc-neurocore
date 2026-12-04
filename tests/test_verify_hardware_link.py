@@ -9,6 +9,8 @@
 """Tests for verify_hardware_link diagnostic tool."""
 
 import importlib
+import subprocess
+import sys
 from pathlib import Path
 
 from sc_neurocore.drivers import verify_hardware_link
@@ -16,6 +18,7 @@ from sc_neurocore.drivers.verify_hardware_link import verify_link
 
 
 def test_import():
+    """The diagnostic entry function is importable from the drivers package."""
     assert verify_link is not None
 
 
@@ -65,11 +68,21 @@ def test_no_sys_path_mutation():
 
 
 def test_module_level_logger_exists():
+    """The module keeps a logger so callers can route the diagnostic's log records."""
     assert hasattr(verify_hardware_link, "logger")
 
 
-def test_main_guard():
-    """Module defines an if __name__ == '__main__' guard."""
-    source = importlib.util.find_spec("sc_neurocore.drivers.verify_hardware_link")
-    content = Path(source.origin).read_text(encoding="utf-8")
-    assert '__name__ == "__main__"' in content or "__name__ == '__main__'" in content
+def test_module_entry_point_prints_the_diagnostic():
+    """``python -m sc_neurocore.drivers.verify_hardware_link`` runs the documented diagnostic table."""
+    run = subprocess.run(
+        [sys.executable, "-m", "sc_neurocore.drivers.verify_hardware_link"],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+    assert run.returncode == 0, run.stderr
+    assert "SCPN HARDWARE LINK DIAGNOSTIC TOOL" in run.stdout
+    assert "Checking FPGA" in run.stdout
+    assert run.stdout.rstrip().endswith("=" * 60)
+    assert "DIAGNOSTIC COMPLETE" in run.stdout

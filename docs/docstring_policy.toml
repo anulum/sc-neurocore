@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5433
+expected_file_count = 5434
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -21758,3 +21758,7 @@ rationale = "Describe the exhaustive feasibility, attainable error and tie-break
 [[file]]
 path = "src/sc_neurocore/studio/api/preset_flows.py"
 rationale = "Keep documented preset resolution, plan fingerprints and execution aligned with the endpoint contracts."
+
+[[file]]
+path = "tests/test_verify_hardware_link.py"
+rationale = "Exercise the hardware link diagnostic, including its documented python -m entry point."

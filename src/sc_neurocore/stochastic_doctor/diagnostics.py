@@ -456,13 +456,3 @@ class StochasticDoctor:
 # ---------------------------------------------------------------------------
 # CLI entry point
 # ---------------------------------------------------------------------------
-
-if __name__ == "__main__":
-    doc = StochasticDoctor()
-
-    s1 = np.zeros(2048, dtype=np.uint8)
-    s1[:1024] = 1
-    s2 = 1 - s1
-
-    report = doc.audit_layer("V1_Cortex", np.stack([s1, s2]))
-    print(report.to_json())

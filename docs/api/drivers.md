@@ -91,10 +91,10 @@ breakdown.
 
 ### 2.3 Module-level test entry point
 
-`if __name__ == "__main__"` at `sc_neurocore_driver.py:115-123` runs
-a strict reality-check: instantiate in HARDWARE mode, expect
-`RealityHardwareError` on x86. Used as a quick `python -m
-sc_neurocore.drivers.sc_neurocore_driver` smoke test.
+The module's `if __name__ == "__main__"` block runs a strict reality-check:
+instantiate in HARDWARE mode, expect `RealityHardwareError` on x86. Used as a
+quick `python -m sc_neurocore.drivers.sc_neurocore_driver` smoke test;
+`test_module_entry_point_runs_the_strict_reality_check` runs that command.
 
 ---
 
@@ -187,9 +187,10 @@ is True, `verify_link` does not mutate `sys.path`.
 
 ### 4.2 Module-level test entry point
 
-`if __name__ == "__main__"` at line 71-72 runs `verify_link()`, so
+The module's `if __name__ == "__main__"` block runs `verify_link()`, so
 `python -m sc_neurocore.drivers.verify_hardware_link` produces the
-diagnostic table as a console output.
+diagnostic table as a console output;
+`test_module_entry_point_prints_the_diagnostic` runs that command.
 
 ---
 
@@ -223,7 +224,7 @@ EMULATION cleanly.
 | `run_step` EMULATION return | per-instance `numpy.random.default_rng(seed)` | `test_driver_run_step`, `TestRunStepDeterminism` |
 | `RealityHardwareError` propagation | raised on PYNQ import / file / IP failures | `test_driver_hardware_mode_fails_without_fpga` |
 | `PhysicalTwinBridge` EMULATION/TCP boundary | deterministic local backend plus JSON-line TCP exchange | `TestPhysicalTwinBridge` |
-| `verify_link` CLI | `if __name__ == "__main__"` invokes it | `TestVerifyHardwareLink` covers callable behaviour |
+| `verify_link` CLI | `if __name__ == "__main__"` invokes it | `TestVerifyHardwareLink` covers callable behaviour; `test_module_entry_point_prints_the_diagnostic` runs the module |
 
 ---
 
