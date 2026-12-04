@@ -70,6 +70,16 @@ describe("OnboardingOverlay", () => {
     await act(async () => { first.click(); });
     expect(container.querySelector("h2")?.textContent).toBe("Welcome to SC-NeuroCore Studio");
     expect(back.disabled).toBe(true);
+    expect(first.getAttribute("aria-current")).toBe("step");
+    const next = [...container.querySelectorAll("button")].find((button) => button.textContent === "Next");
+    if (next === undefined) throw new Error("The tour has no Next action");
+    await act(async () => { next.click(); });
+    expect(container.querySelector("h2")?.textContent).toBe("Model Browser");
+    expect(back.disabled).toBe(false);
+    await act(async () => { back.click(); });
+    expect(container.querySelector("h2")?.textContent).toBe("Welcome to SC-NeuroCore Studio");
+    expect(first.getAttribute("aria-current")).toBe("step");
+    expect(back.disabled).toBe(true);
   });
 
   it("opens a named native modal and keeps its keys out of the workbench", async () => {

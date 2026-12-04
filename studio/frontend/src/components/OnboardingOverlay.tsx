@@ -44,7 +44,7 @@ const steps = [
     title: "Keyboard Shortcuts",
     text: "Press ? for the shortcut overlay. Space = run simulation, 1-5 = switch tabs. Press ? again to dismiss.",
   },
-];
+] as const;
 
 /**
  * The id of the Studio's title, which takes the keyboard when the tour ends.
@@ -70,7 +70,7 @@ export const STUDIO_TITLE_ID = "studio-title";
  */
 export default function OnboardingOverlay({ modelCount }: { modelCount: number }) {
   const [visible, setVisible] = useState(false);
-  const [step, setStep] = useState(0);
+  const [current, setCurrent] = useState<(typeof steps)[number]>(steps[0]);
   const open = useCallback((dialog: HTMLDialogElement | null) => {
     if (dialog !== null) dialog.showModal();
   }, []);
@@ -101,17 +101,6 @@ export default function OnboardingOverlay({ modelCount }: { modelCount: number }
     setVisible(false);
   }
 
-  /** Advance one step, ending the tour after the last. */
-  function next() {
-    if (step < steps.length - 1) setStep(step + 1);
-    else dismiss();
-  }
-
-  /** Step back, stopping at the first. */
-  function prev() {
-    if (step > 0) setStep(step - 1);
-  }
-
   /**
    * Keep shortcuts local and wrap Tab at the tour's enabled button boundaries.
    *
@@ -132,11 +121,9 @@ export default function OnboardingOverlay({ modelCount }: { modelCount: number }
     }
   }
 
-  const current = steps[step];
-  // `step` only ever moves inside the tour's own bounds, so this cannot miss;
-  // rendering nothing rather than asserting keeps a future off-by-one from
-  // putting a blank modal over the whole Studio with no way out.
-  if (current === undefined) return null;
+  const step = steps.indexOf(current);
+  const previous = steps[step - 1];
+  const next = steps[step + 1];
 
   return (
     <dialog ref={open} className="text-prompt" aria-labelledby="onboarding-title"
@@ -164,27 +151,28 @@ export default function OnboardingOverlay({ modelCount }: { modelCount: number }
         </p>
 
         <div className="tour-progress">
-          {steps.map((_, i) => (
+          {steps.map((destination, i) => (
             <button type="button" key={i} className="tour-step"
               aria-label={`Go to step ${String(i + 1)} of ${String(steps.length)}`}
               aria-current={i === step ? "step" : undefined}
-              onClick={() => { setStep(i); }} />
+              onClick={() => { setCurrent(destination); }} />
           ))}
         </div>
 
         <div style={{ display: "flex", justifyContent: "space-between" }}>
-          <button onClick={prev} disabled={step === 0} style={{
+          <button onClick={previous === undefined ? undefined : () => { setCurrent(previous); }}
+            disabled={previous === undefined} style={{
             background: "var(--bg-tertiary)", color: "var(--text-secondary)",
             border: "1px solid var(--control-border)", borderRadius: 6,
             padding: "6px 16px", fontSize: 12, cursor: "pointer",
-            opacity: step === 0 ? 0.3 : 1,
+            opacity: previous === undefined ? 0.3 : 1,
           }}>Back</button>
-          <button onClick={next} style={{
+          <button onClick={next === undefined ? dismiss : () => { setCurrent(next); }} style={{
             background: "var(--accent)", color: "var(--bg-primary)",
             border: "none", borderRadius: 6,
             padding: "6px 20px", fontSize: 12, fontWeight: 600, cursor: "pointer",
           }}>
-            {step < steps.length - 1 ? "Next" : "Get Started"}
+            {next === undefined ? "Get Started" : "Next"}
           </button>
         </div>
     </dialog>

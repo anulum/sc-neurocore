@@ -346,8 +346,8 @@
       "branches": 100
     },
     "src/components/OnboardingOverlay.tsx": {
-      "statements": 97.82,
-      "branches": 95
+      "statements": 100,
+      "branches": 100
     },
     "src/components/OperatorWorkbenchPanel.tsx": {
       "statements": 66.66,
