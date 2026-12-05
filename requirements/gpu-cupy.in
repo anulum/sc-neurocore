@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — GPU container CuPy dependency input
+
+# CuPy for deploy/Dockerfile.gpu, resolved against the hash-locked runtime
+# profile so the image keeps the runtime's NumPy. CuPy 13.6.0 is the newest
+# 13.x release and admits NumPy below 2.6; 13.4.1 required NumPy below 2.3.
+# Regenerate with:
+#   uv pip compile --universal --python-version 3.12 --generate-hashes \
+#     --output-file requirements/gpu-cupy.txt requirements/gpu-cupy.in
+-c runtime.txt
+cupy-cuda12x==13.6.0

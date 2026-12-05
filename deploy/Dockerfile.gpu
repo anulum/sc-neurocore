@@ -12,7 +12,9 @@
 ARG CUDA_VERSION=12.4.1
 ARG PYTHON_VERSION=3.12
 ARG RUST_VERSION=1.98.1
-ARG CUPY_VERSION=13.4.1
+# CuPy comes from the hash-locked requirements/gpu-cupy.txt; the build refuses a lock
+# whose CuPy differs from this version.
+ARG CUPY_VERSION=13.6.0
 
 # ── Stage 1: Rust engine build ───────────────────────────────────
 FROM nvidia/cuda:${CUDA_VERSION}-devel-ubuntu22.04@sha256:da6791294b0b04d7e65d87b7451d6f2390b4d36225ab0701ee7dfec5769829f5 AS rust-builder
@@ -68,6 +70,7 @@ ENV PATH="/opt/venv/bin:${PATH}"
 WORKDIR /build
 COPY requirements/build.txt ./requirements/build.txt
 COPY requirements/runtime.txt ./requirements/runtime.txt
+COPY requirements/gpu-cupy.txt ./requirements/gpu-cupy.txt
 COPY pyproject.toml README.md LICENSE ./
 COPY src/ ./src/
 # src/build_support.py packages these into the wheel and refuses to build without them.
@@ -76,7 +79,8 @@ COPY benchmarks/bench_ann_to_snn_replay.py benchmarks/_ann_to_snn_replay_profile
 
 RUN pip install --no-cache-dir --require-hashes -r requirements/build.txt \
     && pip install --no-cache-dir --require-hashes -r requirements/runtime.txt \
-    && pip install --no-cache-dir --only-binary=:all: "cupy-cuda12x==${CUPY_VERSION}"
+    && pip install --no-cache-dir --require-hashes --only-binary=:all: -r requirements/gpu-cupy.txt \
+    && python -c "import importlib.metadata as m, sys; v = m.version('cupy-cuda12x'); sys.exit(None if v == '${CUPY_VERSION}' else f'cupy-cuda12x {v} is not ${CUPY_VERSION}')"
 RUN python -m build --wheel --no-isolation --outdir /tmp/sc-neurocore-wheel \
     && python -m installer /tmp/sc-neurocore-wheel/*.whl
 

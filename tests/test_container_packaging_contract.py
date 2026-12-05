@@ -142,6 +142,57 @@ def test_gpu_dockerfile_copies_required_build_inputs_and_pins_toolchains() -> No
     assert re.search(r"ARG CUPY_VERSION=\d+\.\d+\.\d+", dockerfile_gpu) is not None
 
 
+def _locked_pins(path: Path) -> dict[str, str]:
+    """Return each ``name==version`` pin of a hash-locked requirements file.
+
+    Parameters
+    ----------
+    path : Path
+        A requirements file written by ``uv pip compile`` or ``pip-compile``.
+
+    Returns
+    -------
+    dict[str, str]
+        The pinned version by lower-case distribution name.
+    """
+    pins: dict[str, str] = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        match = re.match(r"^([A-Za-z0-9_.-]+)==([^\s\\;]+)", line)
+        if match is not None:
+            pins[match.group(1).lower()] = match.group(2)
+    return pins
+
+
+def test_gpu_dockerfile_installs_cupy_only_from_its_hash_lock() -> None:
+    """``deploy/Dockerfile.gpu`` takes CuPy from ``requirements/gpu-cupy.txt`` by hash.
+
+    The lock's CuPy is the Dockerfile's ``CUPY_VERSION`` and its NumPy is the runtime
+    lock's, so installing CuPy cannot move the runtime's NumPy, and every pin carries
+    a hash.
+    """
+    dockerfile_gpu = (REPO_ROOT / "deploy" / "Dockerfile.gpu").read_text(encoding="utf-8")
+    lock_path = REPO_ROOT / "requirements" / "gpu-cupy.txt"
+    install = "--require-hashes --only-binary=:all: -r requirements/gpu-cupy.txt"
+
+    assert install in dockerfile_gpu
+    assert '"cupy-cuda12x==${CUPY_VERSION}"' not in dockerfile_gpu
+    copy_at = dockerfile_gpu.index("COPY requirements/gpu-cupy.txt ./requirements/gpu-cupy.txt")
+    assert copy_at < dockerfile_gpu.index(install)
+    assert dockerfile_gpu.index(install) < dockerfile_gpu.index("m.version('cupy-cuda12x')")
+
+    version = re.search(r"ARG CUPY_VERSION=(\d+\.\d+\.\d+)", dockerfile_gpu)
+    assert version is not None
+    lock = _locked_pins(lock_path)
+    runtime = _locked_pins(REPO_ROOT / "requirements" / "runtime.txt")
+    assert lock["cupy-cuda12x"] == version.group(1)
+    assert lock["numpy"] == runtime["numpy"]
+
+    blocks = re.split(r"\n(?=[A-Za-z0-9_.-]+==)", lock_path.read_text(encoding="utf-8"))
+    pinned = [block for block in blocks if re.match(r"^[A-Za-z0-9_.-]+==", block)]
+    assert len(pinned) == len(lock)
+    assert all("--hash=sha256:" in block for block in pinned)
+
+
 @pytest.mark.parametrize(
     "kwargs",
     [

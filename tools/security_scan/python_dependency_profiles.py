@@ -32,6 +32,7 @@ REQUIRED_PROFILES = tuple(
         "ci-torch-cpu",
         "docs",
         "fuzz",
+        "gpu-cupy",
         "hdl",
         "hub",
         "lint",

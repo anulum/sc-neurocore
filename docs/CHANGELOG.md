@@ -14,6 +14,17 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Security
 
+- The GPU container installs CuPy from a hash-locked profile,
+  `requirements/gpu-cupy.txt`, with `--require-hashes`. It ran
+  `pip install cupy-cuda12x==13.4.1` without hashes, which OpenSSF Scorecard
+  reported as an unpinned dependency, and CuPy 13.4.1 requires NumPy below
+  2.3, so that install replaced the runtime lock's NumPy 2.5.4 with an
+  unlocked older NumPy. The profile pins CuPy 13.6.0, the newest 13.x
+  release, which admits NumPy below 2.6, resolved against the runtime lock
+  so NumPy stays 2.5.4, with fastrlock 0.8.4. The build refuses a lock
+  whose CuPy differs from `CUPY_VERSION`, the dependency lock audit reads
+  the new profile, and a contract test holds the lock to both versions.
+
 - The workstation and optics CI locks take python-semver 3.1.3, which fixes
   GHSA-3qgw-g8j9-rcg4: a super-quadratic regular expression in version
   parsing that an attacker-controlled version string could exploit. Both
