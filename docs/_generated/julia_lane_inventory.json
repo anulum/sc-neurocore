@@ -1674,7 +1674,7 @@
     },
     {
       "path": "src/sc_neurocore/accel/julia/datasets/dvs_cli.jl",
-      "sha256": "6ac3f684a89aad7f70591ab97128c53af4b5d61633785591cc895db5be8def59",
+      "sha256": "8ee85b8f83d0aa2b72836d33c63b45dc19af58def0f0449ccca551d1c70fc8b8",
       "parses": true,
       "authoritative": false,
       "loaded": true,
@@ -9126,7 +9126,7 @@
     },
     {
       "python": "src/sc_neurocore/accel/dvs_native.py",
-      "line": 90,
+      "line": 93,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/datasets/dvs_cli.jl"
     },
