@@ -932,6 +932,20 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- The README header is new: the SC NeuroCore emblem, the name, the line
+  "Stochastic computing & neuromorphic engine" and the SC Neuromorphic
+  Computing Systems logo under "Foundation of the", over a faint spike
+  raster. A wide logo joins it in `docs/assets/brand`: the emblem beside
+  the name and that line, which spans the foot of the name, with both
+  lines centred on the emblem's horizontal axis, in a light version for
+  light backgrounds and a dark version for dark ones, on a transparent
+  background. `scripts/generate_header.py` writes both artworks in both
+  themes from the brand masters in `docs/assets/brand`, as SVG with the
+  text in outlines and as PNG; the README shows the light header. Each
+  image carries the owner's title, description, rights and licence (XMP in
+  the SVG, text chunks in the PNG) and no trace of the tools that rendered
+  it. The earlier header, which still named version 3.7, is removed.
+
 - The group and project map (`docs/ecosystem.md`) shows where the programme
   is heading: a target-state figure of all 58 repositories as one connected
   engineering system, each repository's delivery tier today against the tier
