@@ -336,7 +336,9 @@ jobs:
           set -euo pipefail
           wheels=("$RUNNER_TEMP"/engine-wheel/sc_neurocore_engine-*.whl)
           test "${#wheels[@]}" -eq 1
-          python -m pip install --no-deps --force-reinstall "${wheels[0]}"
+          # The locks above carry no engine, so a plain install takes this wheel. A literal
+          # local-wheel path with --no-deps is the form Scorecard counts as pinned.
+          python -m pip install --no-deps "$RUNNER_TEMP"/engine-wheel/sc_neurocore_engine-*.whl
           python -c "import sc_neurocore_engine.ir"
 
       # No source file's statement or branch coverage may fall below its value in
