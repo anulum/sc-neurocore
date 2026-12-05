@@ -344,18 +344,12 @@ test("direct compiler evidence and synthesis dashboard retain operator provenanc
       method: "POST",
       source_payload_sha256: "1".repeat(64),
       route: "/api/compile",
-      body: {
-        equations: ["dv/dt = -(v - E_L) / tau_m + I / C"],
-        init: { v: -65 },
-        params: { C: 10, E_L: -65, tau_m: 20 },
-        reset: "v = -65",
-        threshold: "v > -50",
-        module_name: "test",
-      },
     },
     include_audit: true,
     project_name: null,
   });
+  // The replay carries the exact request the compiler accepted, not one rebuilt from its result.
+  expect(evidenceBodies[0]).toHaveProperty("command_replay.body", api.bodies("/api/compile")[0]);
   await page
     .getByRole("button", { name: "Download compile evidence artifact evidence/replay.json" })
     .click();
