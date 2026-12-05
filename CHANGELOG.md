@@ -14,6 +14,15 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Security
 
+- Every hash-locked profile that pinned filelock 4.2.10 takes filelock
+  4.3.0, for the 30 filelock advisories GitHub reported on 2026-12-05 against
+  the pinned release (fixed in 4.2.12 or 4.3.0). Thirteen locks move (the CI, workstation, security-scanner,
+  pre-commit, wheel-test and Studio assembly tool profiles among them), each
+  with the 4.3.0 wheel and, where the lock already held one, the sdist hash
+  from PyPI; requirements/wheels-test.in pins 4.3.0, and no other locked
+  package moves. The Studio frontend's development tools take minimatch
+  11.0.10 (override and lock entry), for the advisory against 11.0.6 to 11.0.9.
+
 - The GPU container installs CuPy from a hash-locked profile,
   `requirements/gpu-cupy.txt`, with `--require-hashes`. It ran
   `pip install cupy-cuda12x==13.4.1` without hashes, which OpenSSF Scorecard
