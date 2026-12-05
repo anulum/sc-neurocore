@@ -477,7 +477,8 @@ def test_embedded_graph_owner_cancels_a_real_running_worker(
             resource.RLIMIT_NOFILE: (4096, 4096),
             resource.RLIMIT_FSIZE: (8 * 1024**3, 8 * 1024**3),
             resource.RLIMIT_CORE: (0, 0),
-        }
+        },
+        lambda: client.get(receipt["status_route"]).text,
     )
     assert client.get(receipt["status_route"]).json()["status"] == "running"
     cancelled = client.post(receipt["status_route"] + "/cancel")
@@ -486,6 +487,10 @@ def test_embedded_graph_owner_cancels_a_real_running_worker(
     assert record["status"] == "cancelled", record
     assert record["result"] is None and record["artifacts"] == []
     assert client.get(receipt["status_route"] + "/result").status_code == 409
+    health = client.get("/api/studio/jobs/status")
+    assert health.status_code == 200, health.text
+    assert health.json()["active_count"] == 0
+    assert health.json()["unreaped_workers"] == []
 
 
 @pytest.mark.parametrize(

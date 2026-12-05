@@ -316,7 +316,8 @@ def test_running_graph_cancellation_is_authority_owned(
             resource.RLIMIT_NOFILE: (256, 256),
             resource.RLIMIT_FSIZE: (64 << 20, 64 << 20),
             resource.RLIMIT_CORE: (0, 0),
-        }
+        },
+        lambda: graph_client.get(receipt["status_route"]).text,
     )
     assert graph_client.get(receipt["status_route"]).json()["status"] == "running"
     assert (
@@ -339,7 +340,12 @@ def test_running_graph_cancellation_is_authority_owned(
     record = terminal_record(graph_client, receipt["status_route"])
     assert record["status"] == "cancelled", record
     assert record["result"] is None and record["artifacts"] == []
+    assert graph_client.get(receipt["status_route"] + "/result").status_code == 409
     assert ledger.record(record["job_id"]).status == "cancelled"
+    reservation = ledger.connection().execute(
+        "SELECT COUNT(*) FROM admission_reservations WHERE job_id = ?", (record["job_id"],)
+    )
+    assert reservation.fetchone()[0] == 0
     assert graph_manager.generation_failures == {}
 
 
