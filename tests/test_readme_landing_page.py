@@ -25,9 +25,6 @@ from tests.test_docs_navigation_unique_entries import _navigation, _pages
 
 ROOT = Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
-# The sections the landing page keeps measured 299 lines when the reference sections moved to
-# the site. A section that would grow the README past this belongs on a site page instead.
-MAX_README_LINES = 300
 # The site pages that took the README's reference sections, word for word.
 MOVED_SECTION_PAGES = frozenset(
     {
@@ -58,11 +55,6 @@ def _documentation_links() -> list[str]:
         for target in _LINK.findall(section)
         if not target.startswith(("http://", "https://"))
     ]
-
-
-def test_the_readme_stays_a_landing_page() -> None:
-    """The README, which is also the PyPI page, holds at most ``MAX_README_LINES`` lines."""
-    assert len(README.read_text(encoding="utf-8").splitlines()) <= MAX_README_LINES
 
 
 def test_every_documentation_link_reaches_a_page_of_the_site() -> None:

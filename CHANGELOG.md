@@ -2758,6 +2758,12 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Repository hygiene
 
+- The README no longer has a line limit. The owner lifted the 300-line
+  ceiling that `tests/test_readme_landing_page.py` held since the README
+  became a landing page; the test still requires every local
+  Documentation link to reach a file and a page of the site navigation,
+  and every page that took a moved section to be linked.
+
 - The Izhikevich 2007 RK4 benchmark is measured again, on all five
   backends, from the current sources. The recorded result bound
   `engine/src/rk4_neurons.rs` by its SHA-256, and the file has changed
