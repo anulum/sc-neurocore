@@ -186,6 +186,37 @@ def test_post_json_with_httpx_returns_decoded_object() -> None:
     assert data == {"valid": True, "status": "active"}
 
 
+def test_post_json_with_httpx_opens_the_installed_client_without_a_factory(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Without a factory the transport opens ``httpx.Client`` itself, refusing redirects.
+
+    Parameters
+    ----------
+    monkeypatch : pytest.MonkeyPatch
+        Replaces ``httpx.Client`` with a recording wrapper around a mock transport.
+    """
+    import httpx
+
+    from sc_neurocore.license import _post_json_with_httpx
+
+    real_client = httpx.Client
+    transport = httpx.MockTransport(
+        lambda request: httpx.Response(200, json={"valid": True, "status": "active"})
+    )
+    opened: list[dict[str, Any]] = []
+
+    def installed_client(*args: Any, **kwargs: Any) -> httpx.Client:
+        opened.append(dict(kwargs))
+        return real_client(*args, transport=transport, **kwargs)
+
+    monkeypatch.setattr(httpx, "Client", installed_client)
+    data = _post_json_with_httpx("https://example.test", {"key": "scn"}, timeout=2.0)
+
+    assert data == {"valid": True, "status": "active"}
+    assert opened == [{"follow_redirects": False, "timeout": 2.0}]
+
+
 def test_post_json_with_httpx_rejects_non_object_response() -> None:
     """A JSON response that is not an object is rejected."""
     import httpx

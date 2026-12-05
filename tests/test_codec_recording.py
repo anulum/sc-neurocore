@@ -8,14 +8,15 @@
 
 """Exercise recording service callbacks, file interoperability and cancellation."""
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from pathlib import Path
+from typing import Any, BinaryIO
 
 import numpy as np
 import pytest
 
 from sc_neurocore.cli import main
-from sc_neurocore.cli.codec.file import CodecFileHeader
+from sc_neurocore.cli.codec.file import CodecFileHeader, write_codec_file
 from sc_neurocore.cli.codec.recording import (
     RecordingOptions,
     decode_recording,
@@ -132,6 +133,72 @@ def test_sample_window_writer_checks_geometry_and_byte_budget(tmp_path: Path) ->
             max_output_bytes=initial.size_bytes - 1,
         )
     assert target.read_bytes() == original
+
+
+@pytest.mark.parametrize("limit", [0, -1, True, 1.5, "64"])
+def test_sample_window_writer_refuses_a_limit_that_is_not_a_positive_integer(
+    limit: Any, tmp_path: Path
+) -> None:
+    """Refuse a byte budget that is not a positive ``int`` before any output exists.
+
+    Parameters
+    ----------
+    limit : Any
+        A zero, negative, boolean, fractional or textual byte budget.
+    tmp_path : Path
+        Stays empty, because the refusal comes before staging.
+    """
+    header = CodecFileHeader("streaming", "lossless", 4, 2, 4, 1000, {})
+    samples = np.array([[1, 0], [0, 1], [1, 1], [0, 0]], dtype=np.int8)
+    with pytest.raises(ValueError, match="recording output limit must be a positive integer"):
+        encode_recording_windows(
+            tmp_path / "recording.sc-codec",
+            header,
+            [samples],
+            backend="python",
+            max_output_bytes=limit,
+        )
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_sample_window_writer_checks_the_finished_file_against_its_byte_budget(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Refuse to publish a file that outgrew its budget after the last packet was admitted.
+
+    Each packet reserves its length prefix and the closing digest, so only a writer
+    that adds bytes beyond that framing can reach the final check; a writer that
+    appends one byte stands in for it.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Owns the exactly fitting recording and the refused destination.
+    monkeypatch : pytest.MonkeyPatch
+        Replaces the recording module's file writer with the padding writer.
+    """
+    header = CodecFileHeader("streaming", "lossless", 4, 2, 4, 1000, {})
+    samples = np.array([[1, 0], [0, 1], [1, 1], [0, 0]], dtype=np.int8)
+    exact = encode_recording_windows(
+        tmp_path / "exact.sc-codec", header, [samples], backend="python"
+    )
+
+    def padding_writer(stream: BinaryIO, written: CodecFileHeader, packets: Iterable[bytes]) -> str:
+        digest = write_codec_file(stream, written, packets)
+        stream.write(b"\0")
+        return digest
+
+    monkeypatch.setattr("sc_neurocore.cli.codec.recording.write_codec_file", padding_writer)
+    target = tmp_path / "recording.sc-codec"
+    with pytest.raises(ValueError, match="encoded recording exceeds its configured size limit"):
+        encode_recording_windows(
+            target,
+            header,
+            [samples],
+            backend="python",
+            max_output_bytes=exact.size_bytes,
+        )
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["exact.sc-codec"]
 
 
 def test_recording_rejects_a_hard_link_to_the_source(tmp_path: Path) -> None:
