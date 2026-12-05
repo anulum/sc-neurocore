@@ -35,6 +35,7 @@ from sc_neurocore.studio.platform.storage_admission_protocol import decode_named
 from sc_neurocore.studio.platform.storage_named_admit import named_process_admission
 from sc_neurocore.studio.platform.storage_artifact_protocol import StorageArtifactResponse
 from sc_neurocore.studio.platform.storage_finish_protocol import (
+    StorageFinishResponse,
     decode_finish_request,
     decode_finish_response,
 )
@@ -89,6 +90,8 @@ class Authority:
         self.lose: dict[str, int] = {}
         #: One-shot corruption of a real acted-on response at the transport boundary.
         self.alter: dict[str, Callable[[bytes], bytes]] = {}
+        #: Observe the final finish reply after forwarding it or before dropping it.
+        self.observe_finish_reply: Callable[[StorageFinishResponse], None] | None = None
         self.seen: list[str] = []
         #: Runs on each serving thread before its handler, e.g. to schedule a
         #: competing writer through that thread's SQLite trace hook.
@@ -128,24 +131,34 @@ class Authority:
                 name = operation if operation == "finish" else json.loads(frame)["operation"]
                 losing = self._losing(name)
                 alter = self.alter.pop(name, None)
-                if not losing and alter is None:
+                observe_finish = self.observe_finish_reply if operation == "finish" else None
+                if not losing and alter is None and observe_finish is None:
                     self._handle(channel, frame)
                     return
-                self._relay_losing_reply(channel, frame, operation, alter=alter)
+                self._relay_reply(
+                    channel,
+                    frame,
+                    operation,
+                    losing=losing,
+                    alter=alter,
+                    observe_finish=observe_finish,
+                )
         except BaseException as exc:
             self.failures.append(exc)
         finally:
             self.ledger.close()
 
-    def _relay_losing_reply(
+    def _relay_reply(
         self,
         client: socket.socket,
         frame: bytes,
         operation: str,
         *,
-        alter: Callable[[bytes], bytes] | None = None,
+        losing: bool,
+        alter: Callable[[bytes], bytes] | None,
+        observe_finish: Callable[[StorageFinishResponse], None] | None,
     ) -> None:
-        """Let the real handler act before dropping or damaging its response bytes."""
+        """Forward the real reply, or apply the requested transport fault."""
         relay, service = socket.socketpair()
         handler = threading.Thread(target=self._serve_inner, args=(service, frame), daemon=True)
         handler.start()
@@ -166,21 +179,31 @@ class Authority:
                     for offset in range(0, response.artifact.size_bytes, FRAME):
                         payload = read_frame(relay, max_bytes=FRAME, deadline=_deadline())
                         assert len(payload) == min(FRAME, response.artifact.size_bytes - offset)
+            finish_reply = None
             if operation == "finish":
                 request = decode_finish_request(frame, max_bytes=FRAME)
-                decoded = decode_finish_response(reply, request=request, max_bytes=FRAME)
-                if decoded.reply == "ready":
+                finish_reply = decode_finish_response(reply, request=request, max_bytes=FRAME)
+                if finish_reply.reply == "ready":
                     write_frame(client, reply, max_bytes=FRAME, deadline=_deadline())
                     for artifact in request.artifacts:
                         for offset in range(0, artifact.size_bytes, FRAME):
                             payload = read_frame(client, max_bytes=FRAME, deadline=_deadline())
                             assert len(payload) == min(FRAME, artifact.size_bytes - offset)
                             write_frame(relay, payload, max_bytes=FRAME, deadline=_deadline())
-                    read_frame(relay, max_bytes=FRAME, deadline=_deadline())
+                    reply = read_frame(relay, max_bytes=FRAME, deadline=_deadline())
+                    finish_reply = decode_finish_response(reply, request=request, max_bytes=FRAME)
             handler.join(timeout=_WIRE)
-            assert not handler.is_alive(), "The real response must finish before it is lost"
-            if alter is not None:
-                write_frame(client, alter(reply), max_bytes=FRAME, deadline=_deadline())
+            assert not handler.is_alive(), "The real response must finish before it is observed"
+            if not losing or alter is not None:
+                write_frame(
+                    client,
+                    reply if alter is None else alter(reply),
+                    max_bytes=FRAME,
+                    deadline=_deadline(),
+                )
+            if observe_finish is not None:
+                assert finish_reply is not None
+                observe_finish(finish_reply)
 
     def _serve_inner(self, channel: socket.socket, frame: bytes) -> None:
         try:

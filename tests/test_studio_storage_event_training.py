@@ -11,12 +11,14 @@
 from collections.abc import Iterator
 import json
 import hashlib
+import threading
 from pathlib import Path
 
 import pytest
 
 from sc_neurocore.studio.event_training_data import DATASET_ROOT_ENV
 from sc_neurocore.studio.platform.jobs_ledger import StudioJobLedger
+from sc_neurocore.studio.platform.storage_finish_protocol import StorageFinishResponse
 from sc_neurocore.studio.platform.storage_isolated_jobs import IsolatedJobManager
 from sc_neurocore.studio.platform.training_process import TRAINING_PROCESS_TASK
 from tests.studio_storage_generation_runs import authority as authority
@@ -73,21 +75,46 @@ def test_operator_event_root_trains_and_preserves_large_contract(
 ) -> None:
     """Worker uses the trusted root and budget, retaining full input in read views."""
     assert len(json.dumps(event_config).encode()) > 4096
+    sealed = threading.Event()
+    release_reply = threading.Event()
+    retry_received = threading.Event()
+    finish_replies: list[StorageFinishResponse] = []
+
+    def observe_finish(reply: StorageFinishResponse) -> None:
+        """Hold the dropped reply until the test reads the sealed job."""
+        finish_replies.append(reply)
+        if reply.reply == "sealed":
+            sealed.set()
+            if lost_finish:
+                assert release_reply.wait(10.0), "The sealed record was not observed"
+        elif reply.reply == "already_sealed":
+            retry_received.set()
+
+    authority.observe_finish_reply = observe_finish
     if lost_finish:
         authority.lose["finish"] = 1
-    with request_on("/api/training/start"):
-        submitted = manager.submit_process_task(
-            kind="training",
-            owner="studio-training",
-            request_id="event-training",
-            idempotency_key="event-training-replay",
-            task_path=TRAINING_PROCESS_TASK,
-            payload=event_config,
-            training_config=event_config,
-        )
-        completed = manager.wait(submitted.job_id, timeout_seconds=120.0)
-    assert completed.status == "completed", completed.error
-    assert authority.seen.count("finish") == (2 if lost_finish else 1)
+    try:
+        with request_on("/api/training/start"):
+            submitted = manager.submit_process_task(
+                kind="training",
+                owner="studio-training",
+                request_id="event-training",
+                idempotency_key="event-training-replay",
+                task_path=TRAINING_PROCESS_TASK,
+                payload=event_config,
+                training_config=event_config,
+            )
+            completed = manager.wait(submitted.job_id, timeout_seconds=120.0)
+        assert completed.status == "completed", completed.error
+        assert sealed.wait(10.0), finish_replies
+        assert authority.seen.count("finish") == 1
+    finally:
+        release_reply.set()
+    if lost_finish:
+        assert retry_received.wait(10.0), finish_replies
+    expected_replies = ["sealed", "already_sealed"] if lost_finish else ["sealed"]
+    assert [reply.reply for reply in finish_replies] == expected_replies
+    assert authority.seen.count("finish") == len(expected_replies)
     assert completed.training_config == event_config
     assert ledger.record(submitted.job_id) == completed
     assert any(item.relative_path == "training/model_state.pt" for item in completed.artifacts)

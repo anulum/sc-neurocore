@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5438
+expected_file_count = 5439
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -8456,6 +8456,10 @@ rationale = "The homeostatic LIF's reset restores the threshold and the rate tra
 [[file]]
 path = "tests/test_studio_storage_event_stop.py"
 rationale = "Event-stop helper and tests; the finishes are counted only after the repeat of a lost finish reply arrives."
+
+[[file]]
+path = "tests/test_studio_storage_event_training.py"
+rationale = "Event training stores and recovers one result when the authority loses the first finish reply."
 
 [[file]]
 path = "benchmarks/bench_photonic_crosstalk.py"
