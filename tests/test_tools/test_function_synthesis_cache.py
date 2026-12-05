@@ -13,6 +13,8 @@ from __future__ import annotations
 import ast
 import hashlib
 import json
+import os
+import selectors
 import shutil
 import subprocess
 import sys
@@ -291,11 +293,14 @@ def test_real_source_change_during_mapping_cannot_publish_success(
         shutil.copyfile(root / name, destination)
     script = tmp_path / "source-change.py"
     script.write_text(
-        """from pathlib import Path
+        """import os
+from pathlib import Path
+import signal
 import sys
 import threading
 import time
 
+signal.signal(signal.SIGTERM, signal.default_int_handler)
 root = Path(sys.argv[1])
 sys.path[:0] = [str(root / "src"), str(root)]
 from tools.function_synthesis_cache import FunctionSynthesisCache
@@ -320,6 +325,20 @@ def change_source() -> None:
 
 worker = threading.Thread(target=change_source, daemon=True)
 worker.start()
+ready_fd = int(sys.argv[3])
+
+def announce_native_stage(event: str, arguments: tuple[object, ...]) -> None:
+    \"\"\"Signal Yosys launches that separate setup, mapping and proof.\"\"\"
+    if event == "subprocess.Popen":
+        command = arguments[1]
+        if isinstance(command, list):
+            if command[-2:] == ["-s", "flow.ys"]:
+                os.write(ready_fd, b"M")
+            elif command[-2:] == ["-s", "export.ys"]:
+                os.write(ready_fd, b"P")
+                os.close(ready_fd)
+
+sys.addaudithook(announce_native_stage)
 try:
     cache.measure(SynthesisCase("floor", 8, 0))
 except ValueError as error:
@@ -336,16 +355,37 @@ print("Real source change refused after actual successful native proof")
 """,
         encoding="utf-8",
     )
-    result = subprocess.run(
-        [sys.executable, str(script), str(checkout), changed],
-        cwd=tmp_path,
-        capture_output=True,
-        text=True,
-        timeout=60,
-        check=False,
-    )
-    assert result.returncode == 0, result.stdout + result.stderr
-    assert "source change refused after actual successful native proof" in result.stdout
+    transcript = tmp_path / "source-change.log"
+    reader_fd, writer_fd = os.pipe()
+    with (
+        os.fdopen(reader_fd, "rb", buffering=0) as ready,
+        os.fdopen(writer_fd, "wb") as signal_ready,
+        transcript.open("wb") as output,
+        subprocess.Popen(
+            [sys.executable, str(script), str(checkout), changed, str(writer_fd)],
+            cwd=tmp_path,
+            stdout=output,
+            stderr=subprocess.STDOUT,
+            pass_fds=(writer_fd,),
+        ) as runner,
+    ):
+        signal_ready.close()
+        try:
+            with selectors.DefaultSelector() as selector:
+                selector.register(ready, selectors.EVENT_READ)
+                for stage, marker in (("mapping", b"M"), ("proof", b"P")):
+                    assert selector.select(timeout=60), f"Native {stage} did not start in time"
+                    assert ready.read(1) == marker, transcript.read_text()
+            assert runner.wait(timeout=60) == 0, transcript.read_text()
+        finally:
+            if runner.poll() is None:
+                runner.terminate()
+                try:
+                    runner.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    runner.kill()
+                    runner.wait(timeout=5)
+    assert "source change refused after actual successful native proof" in transcript.read_text()
     changed_source = Path(changed)
     assert ast.dump(ast.parse((checkout / changed_source).read_text())) == ast.dump(
         ast.parse((root / changed_source).read_text())
