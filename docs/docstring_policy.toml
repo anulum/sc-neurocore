@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5442
+expected_file_count = 5443
 
 [[file]]
 path = "src/sc_neurocore/accel/dvs_native.py"
@@ -21746,6 +21746,10 @@ rationale = "Verify the public worker evidence payload, type annotations, and co
 [[file]]
 path = "studio/desktop/tests/test_release_archive.py"
 rationale = "Exercise the Linux release layout, verify all extracted modes and contents, preserve the original runtime and refuse ambiguous Qt directories."
+
+[[file]]
+path = "studio/hosted/test_host_jobs_python_only.py"
+rationale = "Verify real Studio job execution and measure separate API and worker traces without the optional native engine."
 
 [[file]]
 path = "src/sc_neurocore/debug/hil_server.py"

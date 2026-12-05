@@ -420,6 +420,17 @@ installed parent schema must fail the review job without leaking its contents. T
 checks establish software result and artifact custody, not independent
 scientific acceptance or OS isolation.
 
+### Hosted Studio job coverage
+
+The Python 3.12 coverage workflow runs the real hosted job API, worker and
+request schema tests with the native engine installed. A separate interpreter
+reuses the installed dependencies without the engine wheel. The actual Studio
+ASGI application advertises only analysis, executes a simulation and serves
+the recorded result over loopback HTTP. The test requires separate traces
+from the API and the analysis worker before their data enters the union.
+`tests/studio_host_jobs.coveragerc` requires 100% across all three modules.
+The workflow retains the case timings, process traces and JSON coverage report.
+
 ### Equation compiler frontend coverage
 
 From `studio/frontend`, `npm run test:compiler-coverage` checks the compiler

@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — Hosted Studio job exact branch coverage
+
+[run]
+branch = True
+source_dirs =
+    src/sc_neurocore/studio/api
+parallel = True
+relative_files = True
+patch =
+    subprocess
+    _exit
+
+[report]
+include =
+    src/sc_neurocore/studio/api/host_jobs.py
+    src/sc_neurocore/studio/api/host_jobs_schema.py
+    src/sc_neurocore/studio/api/host_job_tasks.py
+exclude_lines =
+fail_under = 100
+show_missing = True

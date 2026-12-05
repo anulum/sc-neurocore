@@ -1516,6 +1516,59 @@ jobs:
               --timings="$RUNNER_TEMP/pytest-timings/pytest-durations.json"
           fi
 
+      - name: Studio hosted job API and worker exact coverage
+        # Shard 7 finished fastest among the successful 3.12 coverage jobs.
+        if: matrix.coverage && matrix.shard-index == 7
+        shell: bash
+        env:
+          COVERAGE_RCFILE: ${{ github.workspace }}/tests/studio_host_jobs.coveragerc
+          OPENBLAS_NUM_THREADS: "1"
+          OMP_NUM_THREADS: "1"
+        run: |
+          namespace="$RUNNER_TEMP/studio-hosted-jobs"
+          mkdir -p "$namespace/native"
+          export TMPDIR="$RUNNER_TEMP"
+          python -m coverage --version > "$namespace/toolchain.txt"
+          native_status=0
+          COVERAGE_FILE="$namespace/native/.coverage" \
+            timeout --kill-after=15 420 python -m coverage run -m pytest --no-cov -q \
+            --junitxml="$namespace/native.xml" \
+            tests/test_studio_host_jobs.py \
+            tests/test_studio_host_job_tasks.py \
+            tests/test_studio_host_jobs_schema.py || native_status=$?
+          python_status=0
+          timeout --kill-after=15 120 python -m pytest --no-cov -q \
+            --basetemp="$namespace/python-only" --junitxml="$namespace/python-only.xml" \
+            studio/hosted/test_host_jobs_python_only.py || python_status=$?
+          printf 'native=%s\npython-only=%s\n' "$native_status" "$python_status" > "$namespace/test-exits.txt"
+          if (( native_status != 0 )); then exit "$native_status"; fi
+          if (( python_status != 0 )); then exit "$python_status"; fi
+          mapfile -d '' -t python_traces < <(
+            find "$namespace/python-only" -maxdepth 2 -type f -name '.coverage.*' -print0
+          )
+          (( ${#python_traces[@]} > 0 ))
+          export COVERAGE_FILE="$namespace/.coverage"
+          python -m coverage combine --keep "$namespace/native" "${python_traces[@]}"
+          python -m coverage json -o "$namespace/coverage.json"
+          python -m coverage report --show-missing
+
+      - name: Preserve Studio hosted job diagnostics
+        if: always() && matrix.coverage && matrix.shard-index == 7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: studio-hosted-job-diagnostics
+          path: |
+            ${{ runner.temp }}/studio-hosted-jobs/*.txt
+            ${{ runner.temp }}/studio-hosted-jobs/*.xml
+            ${{ runner.temp }}/studio-hosted-jobs/coverage.json
+            ${{ runner.temp }}/studio-hosted-jobs/.coverage
+            ${{ runner.temp }}/studio-hosted-jobs/native/.coverage.*
+            ${{ runner.temp }}/studio-hosted-jobs/python-only/test_*/backend.log
+            ${{ runner.temp }}/studio-hosted-jobs/python-only/test_*/process-coverage.txt
+            ${{ runner.temp }}/studio-hosted-jobs/python-only/test_*/.coverage.*
+          include-hidden-files: true
+          retention-days: 7
+
       - name: NIR graph exact coverage
         if: matrix.primary
         shell: bash
