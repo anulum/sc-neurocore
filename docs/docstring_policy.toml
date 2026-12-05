@@ -14,7 +14,12 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5439
+expected_file_count = 5441
+
+[[file]]
+path = "src/sc_neurocore/accel/dvs_native.py"
+rationale = "Describe native DVS decoder selection, owned output, and subprocess cancellation and deadline behavior."
+
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
@@ -27,6 +32,11 @@ rationale = "Describe how the registry assembles Studio route policy catalogues.
 [[file]]
 path = "src/sc_neurocore/studio/platform/policy_routes_recordings.py"
 rationale = "Describe the authenticated catalogue for Studio recording uploads, jobs, and artifacts."
+
+[[file]]
+path = "tests/test_accel_julia_dvs_backends.py"
+rationale = "Check native Julia DVS reader selection, failure boundaries and complete chunked output."
+
 
 [[file]]
 path = "tests/test_studio_policy_architecture.py"

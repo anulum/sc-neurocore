@@ -80,6 +80,15 @@ HDF5. A missing, unreadable or incompatible selected native library fails the
 read; training does not silently replace it. This native wiring alone does
 not establish target accuracy, conversion fidelity or physical measurements.
 
+## Optional native DVS execution
+
+For isolated Julia DVS training on Linux, declare
+`event_input.dvs_julia_executable` in the operator launcher configuration.
+The [dataset reader](../api/datasets.md) uses a fresh,
+single-threaded Julia process for each recording with a lower compiler
+optimization level. The 30-second native read deadline and the job's execution
+deadline both apply.
+
 ## Declare the input
 
 For SHD, prepare a request using the public Python interfaces:

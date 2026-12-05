@@ -23,8 +23,15 @@ end
 function main(args::Vector{String})
     events = DVSRecordings.read_dvs_recording(args[1];maximum_bytes=parse(Int,args[2]))
     write(stdout,codeunits("DVS1"));write(stdout,htol(UInt64(length(events))))
-    for row in axes(events,1), column in axes(events,2)
-        write(stdout,htol(reinterpret(UInt64,events[row,column])))
+    chunk_rows = 1024
+    rows = size(events, 1)
+    words = Vector{UInt64}(undef, 4 * min(rows, chunk_rows))
+    for first in 1:chunk_rows:rows
+        count = min(chunk_rows, rows - first + 1)
+        for offset in 0:(count - 1), column in 1:4
+            words[4 * offset + column] = htol(reinterpret(UInt64, events[first + offset, column]))
+        end
+        write(stdout, view(words, 1:(4 * count)))
     end
     flush(stdout)
     return nothing

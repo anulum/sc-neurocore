@@ -397,13 +397,16 @@ The direct command is:
 julia --startup-file=no --check-bounds=yes --depwarn=error src/sc_neurocore/accel/julia/datasets/dvs_cli.jl PATH BYTE_BUDGET [EXPECTED_PARENT]
 ```
 
-It emits the same row-major little-endian DVS1 frame and arms Linux parent-death
+It emits the same row-major little-endian DVS1 frame in bounded output blocks
+and arms Linux parent-death
 termination and a 30-second input/output alarm before loading and compiling
 the recording reader. Julia
 runtime startup is additional time; callers must bound the complete process
 lifetime and reap it. Python selects the explicitly declared installed Julia
 runtime and supplies the packaged script, `--startup-file=no`,
-`--check-bounds=yes`, `--depwarn=error` and `--threads=1`. Its 30-second
+`--check-bounds=yes`, `--depwarn=error`, `--threads=1`, and `--optimize=0`.
+Each read starts a fresh process, so the lower optimization level reduces
+compilation time for individual recordings. Its 30-second
 communication deadline includes runtime startup; timeout and interruption kill
 and reap the child. No JuliaCall project or package installation is involved.
 

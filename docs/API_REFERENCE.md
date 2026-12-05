@@ -931,6 +931,8 @@ and has its own 30-second guard before loading the recording reader. The parent
 bounds startup and communicate together to 30 seconds, kills
 and reaps on interruption. Input/native buffers and pipe copies consume
 additional memory; the result budget is not an aggregate memory limit.
+Julia uses optimization level zero because each recording pays the
+full startup and compilation cost in a fresh process.
 
 ### Function `go_executable()`
 Validate the explicitly declared Go DVS command for existing callers.

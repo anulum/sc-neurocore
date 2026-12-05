@@ -84,6 +84,19 @@ def test_declared_native_recording_refusal_never_falls_back(
         )
 
 
+def test_julia_native_output_keeps_a_partial_final_block(
+    tmp_path: Path, julia_dvs_executable: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Return all event bits when a complete output block has a one-row tail."""
+    path = tmp_path / "events.npy"
+    values = np.arange(1025 * 4, dtype=np.float64).reshape(1025, 4)
+    values[-1, 2] = -0.0
+    np.save(path, np.asfortranarray(values.astype(">f8")))
+    monkeypatch.setenv("SC_NEUROCORE_DVS_JULIA_EXE", str(julia_dvs_executable))
+    result = read_dvs_recording(path, backend="julia")
+    np.testing.assert_array_equal(result.view(np.uint64), values.view(np.uint64))
+
+
 @pytest.mark.parametrize("declared", ["", "relative-go", "/absent-dvs-go", "/"])
 def test_invalid_native_declaration_refuses_even_with_valid_recording(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, declared: str

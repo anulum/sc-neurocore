@@ -77,6 +77,8 @@ def read_native_recording(
     bounds startup and communicate together to 30 seconds, kills
     and reaps on interruption. Input/native buffers and pipe copies consume
     additional memory; the result budget is not an aggregate memory limit.
+    Julia uses optimization level zero because each recording pays the
+    full startup and compilation cost in a fresh process.
     """
     label = {"go": "Go", "rust": "Rust", "julia": "Julia", "mojo": "Mojo"}[backend]
     command = [str(executable)]
@@ -87,6 +89,7 @@ def read_native_recording(
                 "--check-bounds=yes",
                 "--depwarn=error",
                 "--threads=1",
+                "--optimize=0",
                 str(Path(__file__).parent / "julia/datasets/dvs_cli.jl"),
             ]
         )
