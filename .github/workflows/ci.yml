@@ -1534,6 +1534,7 @@ jobs:
             timeout --kill-after=15 420 python -m coverage run -m pytest --no-cov -q \
             --junitxml="$namespace/native.xml" \
             tests/test_studio_host_jobs.py \
+            tests/test_studio_host_jobs_admission.py \
             tests/test_studio_host_job_tasks.py \
             tests/test_studio_host_jobs_schema.py || native_status=$?
           python_status=0

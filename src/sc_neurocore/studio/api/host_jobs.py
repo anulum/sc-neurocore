@@ -11,8 +11,10 @@
 from __future__ import annotations
 
 import importlib
+from functools import partial
 from typing import Annotated
 
+from anyio import CapacityLimiter, to_thread
 from fastapi import APIRouter, Body, HTTPException, Request
 
 from sc_neurocore.studio.api.host_job_tasks import HOST_ANALYSIS_TASK, HOST_COMPILER_TASK
@@ -26,6 +28,10 @@ from sc_neurocore.studio.api.host_jobs_schema import (
     parse_host_job,
 )
 from sc_neurocore.studio.api.runtime import StudioApiContext
+from sc_neurocore.studio.platform.jobs_admission import (
+    DEFAULT_MAX_CONCURRENT_JOBS,
+    DEFAULT_MAX_QUEUED_JOBS,
+)
 from sc_neurocore.studio.platform.jobs_models import StudioJobRejected
 from sc_neurocore.studio.platform.policy_models import Principal
 
@@ -45,6 +51,7 @@ def build_host_jobs_router(context: StudioApiContext) -> APIRouter:
     """
     router = APIRouter()
     manager = context.studio_job_manager
+    admission_workers: CapacityLimiter | None = None
 
     def require_local_profile() -> None:
         """Refuse the hosted local-first contract in the production profile."""
@@ -70,6 +77,7 @@ def build_host_jobs_router(context: StudioApiContext) -> APIRouter:
         _validated: Annotated[HostJobRequest, Body(discriminator="operation")],
     ) -> dict[str, object]:
         """Validate before admission and preserve the complete original JSON text."""
+        nonlocal admission_workers
         require_local_profile()
         try:
             text = (await request.body()).decode("utf-8")
@@ -77,13 +85,22 @@ def build_host_jobs_router(context: StudioApiContext) -> APIRouter:
         except (ValueError, RecursionError) as exc:
             raise HTTPException(422, "invalid_hosted_job_request") from exc
         analysis = isinstance(body, HostAnalysisRequest)
+        if admission_workers is None:
+            # Construct on the serving loop and allow one attempt beyond the ledger capacity.
+            admission_workers = CapacityLimiter(
+                DEFAULT_MAX_CONCURRENT_JOBS + DEFAULT_MAX_QUEUED_JOBS + 1
+            )
         try:
-            record = manager.submit_process_task(
-                kind="analysis" if analysis else "compiler",
-                owner="studio-host-analysis" if analysis else "studio-host-compiler",
-                request_id=getattr(request.state, "studio_request_id", None),
-                task_path=HOST_ANALYSIS_TASK if analysis else HOST_COMPILER_TASK,
-                payload={"envelope_json": text},
+            record = await to_thread.run_sync(
+                partial(
+                    manager.submit_process_task,
+                    kind="analysis" if analysis else "compiler",
+                    owner="studio-host-analysis" if analysis else "studio-host-compiler",
+                    request_id=getattr(request.state, "studio_request_id", None),
+                    task_path=HOST_ANALYSIS_TASK if analysis else HOST_COMPILER_TASK,
+                    payload={"envelope_json": text},
+                ),
+                limiter=admission_workers,
             )
         except StudioJobRejected as exc:
             raise HTTPException(409, "hosted_job_admission_refused") from exc

@@ -354,6 +354,12 @@ capacity. Queued callers recheck that key before promotion, so two waiting
 copies do not execute twice. Distinct queued requests advance by reservation
 ticket order. Submission waits synchronously for admission; the job execution
 timeout starts after admission and does not bound time spent in this queue.
+The hosted HTTP API waits for admission in a separate bounded pool so operators
+can still read status and reach job controls. Job status uses a committed
+read snapshot of the admission counters during a separate writer's transaction.
+Unkeyed queued submissions check for capacity through a read snapshot until
+they can advance or reach their admission deadline. Promotion still checks the
+slot and ticket order inside the write transaction.
 
 Running counts include capacity retained for unreaped workers. A terminal
 record alone is not permission to release its slot. Reservation release is

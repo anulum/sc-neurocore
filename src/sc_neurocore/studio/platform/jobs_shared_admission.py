@@ -57,6 +57,22 @@ class SharedJobAdmission:
             "queued", 0
         )
 
+    @staticmethod
+    def _first_queued(connection: sqlite3.Connection) -> str | None:
+        """Return the identifier of the oldest reservation waiting for capacity."""
+        row = connection.execute(
+            "SELECT job_id FROM admission_reservations WHERE state='queued' ORDER BY ticket LIMIT 1"
+        ).fetchone()
+        return str(row[0]) if row is not None else None
+
+    def _waiting_for_capacity(self, job_id: str) -> bool:
+        """Check whether an existing reservation still needs to wait without a write lock."""
+        with self._ledger.transaction(write=False) as connection:
+            first = self._first_queued(connection)
+            if first is not None and first != job_id:
+                return True
+            return self._counts(connection)[0] >= self._max_concurrent
+
     def admit(
         self,
         *,
@@ -102,6 +118,15 @@ class SharedJobAdmission:
             while True:
                 if supervisor is not None and supervisor_is_alive(owner) is not True:
                     raise StudioJobRefused("Delegated Studio supervisor exited during admission.")
+                if (
+                    queued
+                    and idempotency_key is None
+                    and replay is None
+                    and (deadline is None or time.monotonic() < deadline)
+                    and self._waiting_for_capacity(job_id)
+                ):
+                    time.sleep(0.05)
+                    continue
                 refusal: StudioJobQueueFull | None = None
                 with self._ledger.transaction() as connection:
                     if replay is not None:
@@ -154,12 +179,8 @@ class SharedJobAdmission:
                     ).fetchone()
                     if existing is not None and not queued:
                         raise StudioJobRefused("Studio reservation identifier is already occupied.")
-                    first = connection.execute(
-                        "SELECT job_id FROM admission_reservations WHERE state='queued' ORDER BY ticket LIMIT 1"
-                    ).fetchone()
-                    can_run = running < self._max_concurrent and (
-                        first is None or first[0] == job_id
-                    )
+                    first = self._first_queued(connection)
+                    can_run = running < self._max_concurrent and (first is None or first == job_id)
                     if can_run:
                         if queued:
                             connection.execute(
@@ -218,6 +239,7 @@ class SharedJobAdmission:
                         )
                         queued = True
                 if refusal is not None:
+                    queued = False
                     raise refusal
                 time.sleep(0.05)
         except BaseException:
@@ -249,7 +271,7 @@ class SharedJobAdmission:
 
     def snapshot(self) -> AdmissionSnapshot:
         """Read one consistent root-wide occupancy and cumulative counter snapshot."""
-        with self._ledger.transaction() as connection:
+        with self._ledger.transaction(write=False) as connection:
             running, queued = self._counts(connection)
             config = connection.execute(
                 "SELECT * FROM admission_config WHERE singleton=1"

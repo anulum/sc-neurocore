@@ -57165,8 +57165,8 @@ lease_seconds : float
   - Close every connection no live thread can be using; others close on their next use.
 - **connection**()
   - Return this thread's connection, opening it on first use.
-- **transaction**()
-  - Commit one unit of work; roll back on any failure, even one right after BEGIN.
+- **transaction**(\*, write)
+  - Hold a write transaction by default, or a stable read snapshot with ``write=False``.
 - **now**()
   - Return the ledger clock, truncated to whole seconds in UTC.
 - **timestamp**()

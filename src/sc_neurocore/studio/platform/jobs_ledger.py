@@ -152,11 +152,11 @@ class StudioJobLedger:
         return entry[1]
 
     @contextmanager
-    def transaction(self) -> Iterator[sqlite3.Connection]:
-        """Commit one unit of work; roll back on any failure, even one right after BEGIN."""
+    def transaction(self, *, write: bool = True) -> Iterator[sqlite3.Connection]:
+        """Hold a write transaction by default, or a stable read snapshot with ``write=False``."""
         connection = self._connect()
         try:
-            connection.execute("BEGIN IMMEDIATE")
+            connection.execute("BEGIN IMMEDIATE" if write else "BEGIN")
             yield connection
             # No body ends its own transaction, so one is always open here.
             connection.execute("COMMIT")
