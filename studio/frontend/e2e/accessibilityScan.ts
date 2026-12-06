@@ -17,14 +17,25 @@ export interface AccessibilityScan {
 }
 
 /**
- * Scan the rendered page with WCAG A and AA rules without excluding any nodes.
+ * Scan the rendered page with WCAG A and AA rules after its finite motion settles.
  *
  * @param page - The browser page displaying the current workbench surface.
  * @param surface - A stable name for that view or dialogue.
  * @returns A scan receipt with each rule and selector-path identity.
  */
 export async function scanAccessibility(page: Page, surface: string): Promise<AccessibilityScan> {
-  await page.evaluate(async () => { await document.fonts.ready; });
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    const runningFiniteAnimations = () => document.getAnimations().filter((animation) =>
+      animation.playState === "running"
+      && animation.playbackRate !== 0
+      && Number.isFinite(animation.effect?.getComputedTiming().endTime),
+    );
+    // A cancelled transition can be replaced before the next scan.
+    for (let running = runningFiniteAnimations(); running.length > 0; running = runningFiniteAnimations()) {
+      await Promise.allSettled(running.map((animation) => animation.finished));
+    }
+  });
   const results = await new AxeBuilder({ page })
     .options({
       runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"] },

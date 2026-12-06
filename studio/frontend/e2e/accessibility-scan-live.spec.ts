@@ -116,6 +116,52 @@ for (const sourceMode of sourceModes) {
   });
 }
 
+test("accessibility scans measure settled contrast on the live analysis submit control", async ({ page }, info) => {
+  const name = "accessibility-analysis-motion";
+  await openExperiment(page, "ode", name);
+  try {
+    await page.getByRole("tab", { name: "Sensitivity", exact: true }).click();
+    const submit = page.getByTestId("analysis-job-control-submit");
+    await expect(submit).toBeEnabled();
+    const animations = await submit.evaluateHandle((button) => {
+      const finite = button.animate([{ opacity: 0.45 }, { opacity: 0.45 }], 4_000);
+      const outline = [{ outlineOffset: "0px" }, { outlineOffset: "1px" }];
+      const interrupted = button.animate(outline, 30_000);
+      const continuous = button.animate(outline, { duration: 200, iterations: Infinity });
+      const paused = button.animate(outline, 30_000);
+      paused.pause();
+      const stationary = button.animate(outline, 30_000);
+      stationary.playbackRate = 0;
+      void finite.finished.then(
+        () => { interrupted.cancel(); },
+        () => { interrupted.cancel(); },
+      );
+      return { finite, interrupted, continuous, paused, stationary };
+    });
+    try {
+      expect(await animations.evaluate(({ finite }) => finite.playState)).toBe("running");
+      const scan = await scanAccessibility(page, "ode:sensitivity");
+      const states = await animations.evaluate((active) => Object.fromEntries(
+        Object.entries(active).map(([name, animation]) => [name, animation.playState]),
+      ));
+      await info.attach("analysis-motion", { body: JSON.stringify(states), contentType: "application/json" });
+      await checkFindings([scan], ["ode:sensitivity"], info);
+      expect(states).toEqual({
+        finite: "finished", interrupted: "idle", continuous: "running",
+        paused: "paused", stationary: "running",
+      });
+    } finally {
+      await animations.evaluate((active) => {
+        for (const animation of Object.values(active)) animation.cancel();
+      });
+      await animations.dispose();
+    }
+  } finally {
+    const deleted = await page.request.delete(`/api/project/${name}`, { headers: { "Sec-Fetch-Site": "none" } });
+    expect(deleted.ok(), await deleted.text()).toBe(true);
+  }
+});
+
 test("the onboarding, keyboard help, hardware catalogue and text prompt are scanned", async ({ page }, info) => {
   const simulated = page.waitForResponse((response) =>
     new URL(response.url()).pathname === "/api/models/simulate" && response.ok());
