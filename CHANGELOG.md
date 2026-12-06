@@ -12,6 +12,18 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ## [Unreleased]
 
+### Changed
+
+- The CI and release toolchains move to the newest stable releases: Rust
+  1.100.1 (from 1.98.1, in every workflow, `engine/rust-toolchain.toml` and
+  both Dockerfiles), Rust nightly-2026-12-06 (from nightly-2026-11-13, for
+  rustdoc, fuzzing and publishing), Node 26.14.0 LTS (from 26.13.1), npm
+  12.2.3 (from 12.2.2, with the registry archive's SHA-256), pixi 0.86.0
+  (from 0.84.2) and Playwright 1.65.2 (from 1.65.1). Python and uv keep
+  their CI pins. The toolchain manifest records the same versions. Recorded
+  benchmark and host-performance measurements keep the compiler they were
+  measured with.
+
 ### Security
 
 - Every hash-locked profile that pinned filelock 4.2.10 takes filelock

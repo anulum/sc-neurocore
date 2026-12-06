@@ -163,9 +163,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # 1.98.1
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # 1.100.1
         with:
-          toolchain: "1.98.1"
+          toolchain: "1.100.1"
           components: rustfmt, clippy
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -177,8 +177,8 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: target/rust-documentation
-          key: ${{ runner.os }}-${{ github.repository }}-rustdoc-1.98.1-${{ hashFiles('**/Cargo.lock') }}-${{ hashFiles('engine/src/**', 'tools/rustdoc_symbols/src/**') }}
-          restore-keys: ${{ runner.os }}-${{ github.repository }}-rustdoc-1.98.1-${{ hashFiles('**/Cargo.lock') }}-
+          key: ${{ runner.os }}-${{ github.repository }}-rustdoc-1.100.1-${{ hashFiles('**/Cargo.lock') }}-${{ hashFiles('engine/src/**', 'tools/rustdoc_symbols/src/**') }}
+          restore-keys: ${{ runner.os }}-${{ github.repository }}-rustdoc-1.100.1-${{ hashFiles('**/Cargo.lock') }}-
       - name: Rust syntax producer strict gates
         run: |
           cargo fmt --check --manifest-path tools/rustdoc_symbols/Cargo.toml
@@ -231,9 +231,9 @@ jobs:
       CARGO_BUILD_JOBS: "2"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # 1.98.1
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # 1.100.1
         with:
-          toolchain: "1.98.1"
+          toolchain: "1.100.1"
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12.16"
@@ -255,7 +255,7 @@ jobs:
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: "26.13.1"
+          node-version: "26.14.0"
           cache: npm
           cache-dependency-path: studio/frontend/package-lock.json
 
@@ -550,11 +550,11 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/engine-wheel
-          key: ubuntu24-x64-engine-v1-release-z3default-cmake3.5-py${{ matrix.python-version }}-rust1.98.1-${{ hashFiles('engine/src/**', 'engine/Cargo.*', 'engine/rust-toolchain.toml', 'engine/vendor/**', 'engine/.cargo/**', 'bridge/**/*.py', 'bridge/pyproject.toml', 'bridge/.cargo/**', 'bridge/vendor/**', 'bridge/rayon_source_patch.toml', '.cargo/**', 'rust-toolchain.*', 'Cargo.toml', 'Cargo.lock', 'requirements/maturin.txt') }}
-      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # 1.98.1
+          key: ubuntu24-x64-engine-v1-release-z3default-cmake3.5-py${{ matrix.python-version }}-rust1.100.1-${{ hashFiles('engine/src/**', 'engine/Cargo.*', 'engine/rust-toolchain.toml', 'engine/vendor/**', 'engine/.cargo/**', 'bridge/**/*.py', 'bridge/pyproject.toml', 'bridge/.cargo/**', 'bridge/vendor/**', 'bridge/rayon_source_patch.toml', '.cargo/**', 'rust-toolchain.*', 'Cargo.toml', 'Cargo.lock', 'requirements/maturin.txt') }}
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # 1.100.1
         if: steps.engine-wheel.outputs.cache-hit != 'true'
         with:
-          toolchain: "1.98.1"
+          toolchain: "1.100.1"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         if: steps.engine-wheel.outputs.cache-hit != 'true'
         with:
@@ -606,11 +606,11 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/engine-wheel-gpu
-          key: ubuntu24-x64-engine-v1-release-gpu-py3.12.16-rust1.98.1-${{ hashFiles('engine/src/**', 'engine/Cargo.*', 'engine/rust-toolchain.toml', 'engine/vendor/**', 'engine/.cargo/**', 'bridge/**/*.py', 'bridge/pyproject.toml', 'bridge/.cargo/**', 'bridge/vendor/**', 'bridge/rayon_source_patch.toml', '.cargo/**', 'rust-toolchain.*', 'Cargo.toml', 'Cargo.lock', 'requirements/maturin.txt') }}
-      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # 1.98.1
+          key: ubuntu24-x64-engine-v1-release-gpu-py3.12.16-rust1.100.1-${{ hashFiles('engine/src/**', 'engine/Cargo.*', 'engine/rust-toolchain.toml', 'engine/vendor/**', 'engine/.cargo/**', 'bridge/**/*.py', 'bridge/pyproject.toml', 'bridge/.cargo/**', 'bridge/vendor/**', 'bridge/rayon_source_patch.toml', '.cargo/**', 'rust-toolchain.*', 'Cargo.toml', 'Cargo.lock', 'requirements/maturin.txt') }}
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # 1.100.1
         if: steps.gpu-engine-wheel.outputs.cache-hit != 'true'
         with:
-          toolchain: "1.98.1"
+          toolchain: "1.100.1"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         if: steps.gpu-engine-wheel.outputs.cache-hit != 'true'
         with:
@@ -763,9 +763,9 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # 1.98.1
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # 1.100.1
         with:
-          toolchain: "1.98.1"
+          toolchain: "1.100.1"
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
@@ -840,7 +840,7 @@ jobs:
           # downloads/executes a moving target). Residual: the pinned release is
           # still fetched from the official prefix-dev endpoint without a
           # per-artifact digest — accepted + tracked (ci_supply_chain_residuals).
-          pixi-version: v0.84.2
+          pixi-version: v0.86.0
           manifest-path: src/sc_neurocore/accel/mojo/pixi.toml
           # setup-pixi caches the in-tree .pixi directory. Keep the locked
           # toolchain outside src so source audits see only package files.
@@ -919,7 +919,7 @@ jobs:
       # own locked ESLint; they refuse to run without that installation.
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: "26.13.1"
+          node-version: "26.14.0"
           cache: npm
           cache-dependency-path: studio/frontend/package-lock.json
 
@@ -2197,7 +2197,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: "26.13.1"
+          node-version: "26.14.0"
       - uses: ./.github/actions/studio-coverage-policy
         id: coverage-policy
         with:
@@ -2613,9 +2613,9 @@ jobs:
           python-version: "3.12.16"
           cache: pip
 
-      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # 1.98.1
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # 1.100.1
         with:
-          toolchain: "1.98.1"
+          toolchain: "1.100.1"
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
@@ -2878,9 +2878,9 @@ jobs:
           PYCODE
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # 1.98.1
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # 1.100.1
         with:
-          toolchain: "1.98.1"
+          toolchain: "1.100.1"
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:

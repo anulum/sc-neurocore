@@ -135,13 +135,13 @@ def test_the_scan_finds_every_kind_of_declaration() -> None:
         ),
         (
             ".github/workflows/fuzz.yml",
-            "toolchain: nightly-2026-11-13",
+            "toolchain: nightly-2026-12-06",
             "toolchain: nightly",
             "'nightly'",
         ),
         (
             ".github/workflows/fuzz.yml",
-            "cargo +nightly-2026-11-13 fuzz",
+            "cargo +nightly-2026-12-06 fuzz",
             "cargo +nightly fuzz",
             "'nightly'",
         ),
@@ -179,13 +179,13 @@ def test_the_scan_finds_every_kind_of_declaration() -> None:
         ),
         (
             ".github/actions/setup-npm/action.yml",
-            "npm/-/npm-12.2.2.tgz",
+            "npm/-/npm-12.2.3.tgz",
             "npm/-/npm-12.2.0.tgz",
             "npm '12.2.0'",
         ),
         (
             "engine/rust-toolchain.toml",
-            'channel = "1.98.1"',
+            'channel = "1.100.1"',
             'channel = "1.99.1"',
             "rust-stable '1.99.1'",
         ),
@@ -434,7 +434,7 @@ def test_a_go_module_cache_below_src_is_not_a_declaration(repo: Path) -> None:
 
 def test_an_unreadable_rust_toolchain_file_is_reported(repo: Path) -> None:
     """Two toolchain files in one directory are a problem, not a crash."""
-    (repo / "engine" / "rust-toolchain").write_text("1.98.1\n", encoding="utf-8")
+    (repo / "engine" / "rust-toolchain").write_text("1.100.1\n", encoding="utf-8")
     assert any("rust-stable 'unreadable" in p for p in _problems(repo))
 
 
@@ -442,10 +442,10 @@ def test_an_unreadable_rust_toolchain_file_is_reported(repo: Path) -> None:
     ("old", "new", "refusal"),
     [
         ('schema = "sc-neurocore.toolchain-manifest.v1"', 'schema = "other"', "is not of schema"),
-        ('nightly = "nightly-2026-11-13"', 'nightly = "nightly"', "dated nightly"),
+        ('nightly = "nightly-2026-12-06"', 'nightly = "nightly"', "dated nightly"),
         ('main = "3.12.16"', 'main = "3.12.15"', "python.main"),
         (
-            '[node]\nversion = "26.13.1"',
+            '[node]\nversion = "26.14.0"',
             '[node]\nversion = ""',
             "version must be a non-empty string",
         ),
@@ -566,10 +566,10 @@ def test_the_host_check_runs_each_tool_and_compares_its_line(tmp_path: Path) -> 
     tools.mkdir()
     answers = {
         "python": "echo 'Python 3.12.16'",
-        "rustc": "echo 'rustc 1.98.1 (48a229cea 2026-09-01)'",
+        "rustc": "echo 'rustc 1.100.1 (20ddd0171 2026-11-25)'",
         "go": "echo 'go version go1.27.4 linux/amd64'",
-        "node": "echo v26.13.1",
-        "npm": "echo 12.2.2",
+        "node": "echo v26.14.0",
+        "npm": "echo 12.2.3",
         "julia": "echo 'julia version 1.13.4'",
         "mojo": "echo 'Mojo 1.0.0 (ed45d567)'",
     }

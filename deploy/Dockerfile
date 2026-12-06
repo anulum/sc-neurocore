@@ -8,7 +8,7 @@
 # syntax=docker/dockerfile:1
 
 ARG PYTHON_VERSION=3.12.16
-ARG RUST_VERSION=1.98.1
+ARG RUST_VERSION=1.100.1
 
 # ── Stage 1: Rust engine build ───────────────────────────────────
 FROM python:${PYTHON_VERSION}-slim@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b AS rust-builder

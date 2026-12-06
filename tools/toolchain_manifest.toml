@@ -45,24 +45,24 @@ wheel_jobs = [
 ]
 
 [rust]
-stable = "1.98.1"
+stable = "1.100.1"
 # The nightly the docs and cargo-fuzz runs installed on 2026-11-13
 # (rustc 1.102.0-nightly 8eb778d04 2026-11-12).
-nightly = "nightly-2026-11-13"
+nightly = "nightly-2026-12-06"
 
 [go]
 version = "1.27.4"
 
 [node]
-version = "26.13.1"
+version = "26.14.0"
 
 [npm]
 # Installed by .github/actions/setup-npm from the registry archive, by digest.
-version = "12.2.2"
-sha256 = "07fecbf753e2c3bc10ebeb3e9ed8738f6a0cc1292998b79e2e9f1dd2a5525e0c"
+version = "12.2.3"
+sha256 = "fa0711dd513fa1386bbad3962a292cb813461cb57dedf07d6eb7efe76dffe897"
 
 [pixi]
-version = "v0.84.2"
+version = "v0.86.0"
 
 [julia]
 # 1.11.9 is the runtime juliacall accepts; 1.13.4 is the release the

@@ -148,7 +148,7 @@ def test_every_target_passing_makes_the_step_pass(tmp_path: Path) -> None:
     for target, receipt in receipts.items():
         assert receipt["schema_version"] == 1
         assert receipt["target"] == target
-        assert receipt["toolchain"] == "nightly-2026-11-13"
+        assert receipt["toolchain"] == "nightly-2026-12-06"
         assert receipt["max_total_time_seconds"] == 1
         assert receipt["max_len_bytes"] == 8192
         assert _ISO_UTC.match(cast(str, receipt["started_utc"]))

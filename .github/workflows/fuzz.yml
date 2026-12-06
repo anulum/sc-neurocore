@@ -33,7 +33,7 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # pinned action
         with:
-          toolchain: nightly-2026-11-13
+          toolchain: nightly-2026-12-06
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
@@ -70,7 +70,7 @@ jobs:
             started_utc="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
             start_seconds="$SECONDS"
             rc=0
-            cargo +nightly-2026-11-13 fuzz run "$target" -- \
+            cargo +nightly-2026-12-06 fuzz run "$target" -- \
               -max_total_time="${MAX_TOTAL_TIME}" \
               -max_len=8192 || rc=$?
             finished_utc="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -85,7 +85,7 @@ jobs:
               failed+=("$target")
               echo "::error::fuzz target $target found a crash"
             fi
-            printf '{\n  "schema_version": 1,\n  "target": "%s",\n  "toolchain": "nightly-2026-11-13",\n  "max_total_time_seconds": %s,\n  "max_len_bytes": 8192,\n  "started_utc": "%s",\n  "finished_utc": "%s",\n  "elapsed_seconds": %s,\n  "exit_code": %s,\n  "status": "%s",\n  "artifact_count": %s\n}\n' \
+            printf '{\n  "schema_version": 1,\n  "target": "%s",\n  "toolchain": "nightly-2026-12-06",\n  "max_total_time_seconds": %s,\n  "max_len_bytes": 8192,\n  "started_utc": "%s",\n  "finished_utc": "%s",\n  "elapsed_seconds": %s,\n  "exit_code": %s,\n  "status": "%s",\n  "artifact_count": %s\n}\n' \
               "$target" "${MAX_TOTAL_TIME}" "$started_utc" "$finished_utc" "$elapsed_seconds" "$rc" "$status" "$artifact_count" \
               > "fuzz/receipts/${target}.json"
             echo "::endgroup::"

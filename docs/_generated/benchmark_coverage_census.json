@@ -2442,7 +2442,8 @@
     {
       "changed": [
         "Cargo.lock",
-        "engine/Cargo.toml"
+        "engine/Cargo.toml",
+        "engine/rust-toolchain.toml"
       ],
       "currency": "outdated",
       "name": "address_event_backends.json"
@@ -2628,6 +2629,7 @@
         "Cargo.lock",
         "benchmarks/bench_isi_codec.py",
         "engine/Cargo.toml",
+        "engine/rust-toolchain.toml",
         "engine/src/codecs/isi/huffman.rs",
         "engine/src/codecs/mod.rs",
         "src/sc_neurocore/spike_codec/codec.py",
@@ -3263,7 +3265,8 @@
       "changed": [
         "Cargo.lock",
         "benchmarks/bench_isi_codec.py",
-        "engine/Cargo.toml"
+        "engine/Cargo.toml",
+        "engine/rust-toolchain.toml"
       ],
       "currency": "outdated",
       "name": "raster_stream_backends.json"
@@ -3295,6 +3298,7 @@
         "Cargo.lock",
         "benchmarks/bench_isi_codec.py",
         "engine/Cargo.toml",
+        "engine/rust-toolchain.toml",
         "src/sc_neurocore/spike_codec/waveform_stream.py"
       ],
       "currency": "outdated",

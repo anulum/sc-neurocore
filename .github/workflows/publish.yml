@@ -43,10 +43,10 @@ jobs:
           go-version: "1.27.4"
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # stable
         with:
-          toolchain: "1.98.1"
+          toolchain: "1.100.1"
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # nightly
         with:
-          toolchain: nightly-2026-11-13
+          toolchain: nightly-2026-12-06
       - name: Install publish security sweep tools
         run: |
           sudo apt-get update -qq
@@ -98,7 +98,7 @@ jobs:
           python-version: "3.12.16"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: "26.13.1"
+          node-version: "26.14.0"
           cache: npm
           cache-dependency-path: studio/frontend/package-lock.json
 
@@ -194,7 +194,7 @@ jobs:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # stable
         with:
-          toolchain: "1.98.1"
+          toolchain: "1.100.1"
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
@@ -230,7 +230,7 @@ jobs:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # stable
         with:
-          toolchain: "1.98.1"
+          toolchain: "1.100.1"
           targets: aarch64-unknown-linux-gnu
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -346,7 +346,7 @@ jobs:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # stable
         with:
-          toolchain: "1.98.1"
+          toolchain: "1.100.1"
       - name: Query crates.io for this engine release as the publish job does
         run: python3 tools/crates_io_release_status.py engine/Cargo.toml
       - name: Verify the crate as crates.io would build it
@@ -365,7 +365,7 @@ jobs:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # stable
         with:
-          toolchain: "1.98.1"
+          toolchain: "1.100.1"
       - name: Publish to crates.io
         run: |
           STATUS="$(python3 tools/crates_io_release_status.py engine/Cargo.toml)"
