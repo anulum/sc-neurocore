@@ -193,6 +193,8 @@ jobs:
           files=(
             tools/rust_doc_ratchet.py tools/rust_doc_measurement.py tools/rust_toolchain_pin.py
             tools/rust_doc_symbols.py tools/rust_doc_history.py tools/documentation_debt.py
+            tools/install_baseline_rust_toolchain.py
+            tests/test_tools/test_install_baseline_rust_toolchain.py
             tests/test_tools/test_rustdoc_symbols_native.py
             tests/test_tools/test_rust_doc_measurement_native.py
             tests/test_tools/test_rust_doc_history_native.py
@@ -217,6 +219,11 @@ jobs:
             tests/test_tools/test_rust_doc_history_native.py \
             tests/test_tools/test_rust_doc_ratchet_native.py \
             tests/test_tools/test_rust_doc_toolchain_native.py
+      # The ratchet measures its baseline revision with the compiler that revision pins and never
+      # installs one (RUSTUP_AUTO_INSTALL=0); a change that moves engine/rust-toolchain.toml
+      # needs the previous pin beside the one installed above.
+      - name: Install the Rust toolchain the documentation baseline pins
+        run: python -m tools.install_baseline_rust_toolchain
       - name: Original engine Rust documentation debt
         run: python -m tools.rust_doc_ratchet
 

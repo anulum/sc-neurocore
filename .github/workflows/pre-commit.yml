@@ -52,5 +52,11 @@ jobs:
             -r requirements/pre-commit.txt \
             -r requirements/runtime.txt
 
+      # The rust-doc-ratchet hook measures its baseline revision with the compiler that revision
+      # pins and never installs one; a change that moves engine/rust-toolchain.toml needs the
+      # previous pin beside the one installed above.
+      - name: Install the Rust toolchain the documentation baseline pins
+        run: python -m tools.install_baseline_rust_toolchain
+
       - name: Run all hooks
         run: pre-commit run --show-diff-on-failure --color=always --all-files

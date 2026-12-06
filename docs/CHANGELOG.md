@@ -1434,6 +1434,16 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- Moving the Rust pin no longer breaks the documentation ratchet. The ratchet
+  measures its baseline revision with the compiler that revision pins and never
+  installs one, so after the move to Rust 1.100.1 a CI job that had only 1.100.1
+  could not measure a 1.98.1 baseline. The `rust-documentation` CI job and the
+  pre-commit workflow now run `python -m tools.install_baseline_rust_toolchain`
+  first, which installs the baseline's pinned toolchain with rustup when it
+  differs from the checkout's. `engine/missing_docs_ceiling.json` is re-measured
+  under 1.100.1, still 389 undocumented items, and names that compiler as its
+  producer.
+
 - The hosted pre-commit job installs coverage 7.17.3, with the version and
   hashes of the CI test lock, from `requirements/pre-commit.txt`. The
   coverage scope hook matches omission patterns with Coverage.py's own
