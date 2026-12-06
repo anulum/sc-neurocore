@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import sqlite3
+import time
 from pathlib import Path
 
 import pytest
@@ -20,6 +21,15 @@ from sc_neurocore.studio.platform.jobs_ledger import StudioJobLedger
 from sc_neurocore.studio.platform.jobs_ledger_creation import create_job
 from sc_neurocore.studio.platform.jobs_models import StudioJobRejected
 from sc_neurocore.studio.platform.jobs_shared_admission import SharedJobAdmission
+
+
+def _wait_for_released_capacity(manager: StudioJobManager, job_id: str) -> None:
+    """Require both job completion and slot release within the observation budget."""
+    deadline = time.monotonic() + 2.0
+    assert manager.wait(job_id, 2.0).status == "completed"
+    while manager.status().admission["running"]:
+        assert time.monotonic() < deadline, "Completed job still holds admission capacity"
+        time.sleep(0.01)
 
 
 def test_observer_cannot_replace_established_root_limits(tmp_path: Path) -> None:
@@ -38,7 +48,7 @@ def test_observer_cannot_replace_established_root_limits(tmp_path: Path) -> None
         task=lambda context: {},
         idempotency_key="existing",
     )
-    assert owner.wait(initial.job_id, 2.0).status == "completed"
+    _wait_for_released_capacity(owner, initial.job_id)
     before = owner._admission.snapshot()
     observer = StudioJobManager(
         root=tmp_path,
@@ -84,7 +94,7 @@ def test_transition_insert_failure_rolls_back_job_slot_and_counter(
 
     if established:
         initial = manager.submit(kind="analysis", owner="owner", request_id=None, task=task)
-        assert manager.wait(initial.job_id, 2.0).status == "completed"
+        _wait_for_released_capacity(manager, initial.job_id)
     ledger = manager._ledger
     tables = ("jobs", "job_transitions", "admission_reservations", "admission_config")
     before = {

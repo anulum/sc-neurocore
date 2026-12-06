@@ -1552,6 +1552,25 @@ jobs:
           python -m coverage combine --keep "$namespace/native" "${python_traces[@]}"
           python -m coverage json -o "$namespace/coverage.json"
           python -m coverage report --show-missing
+          # The aggregate collects statements. Carry over observed lines from
+          # the verified branch profile, including Python-only route discovery.
+          python - "$namespace/.coverage" "$namespace/.coverage-host-jobs-statements" <<'PY'
+          import sys
+          from coverage import CoverageData
+
+          source = "src/sc_neurocore/studio/api/host_jobs.py"
+          branch_trace = CoverageData(basename=sys.argv[1])
+          branch_trace.read()
+          lines = branch_trace.lines(source)
+          if not branch_trace.has_arcs() or not lines:
+              raise SystemExit(f"Missing verified Studio branch trace for {source}")
+          statement_trace = CoverageData(basename=sys.argv[2])
+          statement_trace.add_lines({source: lines})
+          statement_trace.write()
+          PY
+          test -s "$GITHUB_WORKSPACE/.coverage"
+          COVERAGE_RCFILE=pyproject.toml COVERAGE_FILE="$GITHUB_WORKSPACE/.coverage" \
+            python -m coverage combine --append --keep "$namespace/.coverage-host-jobs-statements"
 
       - name: Preserve Studio hosted job diagnostics
         if: always() && matrix.coverage && matrix.shard-index == 7
@@ -2439,6 +2458,14 @@ jobs:
         run: |
           bash tools/run_full_cov.sh --combine-from="$RUNNER_TEMP/coverage-shards" \
             --expect-shards="$SCN_CI_SHARD_COUNT" --html --cov-fail-under=100
+          # Require each re-admitted module to be measured without the
+          # aggregate's inherited exception-line filters.
+          profile="$RUNNER_TEMP/studio-aggregate-statements.ini"
+          printf '[run]\nrelative_files = True\n\n[report]\nexclude_lines =\n' > "$profile"
+          for module in api/host_jobs.py platform/jobs_ledger.py platform/jobs_shared_admission.py; do
+            python -m coverage report --rcfile="$profile" \
+              --include="src/sc_neurocore/studio/$module" --fail-under=100 --show-missing
+          done
 
       - name: Retrieve native Go gate Linux Python counters
         if: ${{ !cancelled() && steps.native_counter_tools.outcome == 'success' && needs.test.result == 'success' && needs.native-go-windows-refusal.result == 'success' }}

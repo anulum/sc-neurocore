@@ -15,6 +15,7 @@ import subprocess
 import sys
 
 import pytest
+from coverage.files import GlobMatcher
 
 from tools.coverage_scope import BEGIN, END, main, read_scope, render, replace_block, source_files
 
@@ -154,7 +155,7 @@ def test_a_document_without_one_ordered_block_is_refused(tmp_path: Path) -> None
 
 
 def test_the_committed_validation_document_states_the_current_scope() -> None:
-    """The repository's own document is current, and names its largest omissions."""
+    """Record retained omission groups and measure all three hosted job modules."""
     completed = subprocess.run(
         [sys.executable, "-m", "tools.coverage_scope", "--repo", str(ROOT), "--check"],
         cwd=ROOT,
@@ -169,12 +170,26 @@ def test_the_committed_validation_document_states_the_current_scope() -> None:
     for pattern in (
         "*/neurons/models/hindmarsh_rose.py",
         "*/training/*",
-        "*/studio/*",
+        "*/src/sc_neurocore/studio/*.py",
         "*/conversion/*",
     ):
         assert f"| `{pattern}` |" in block
-    for stale in ("drivers/", "ccw_bridge", "sleep/", "| `*/neurons/models/*` |"):
+    for stale in (
+        "drivers/",
+        "ccw_bridge",
+        "sleep/",
+        "| `*/neurons/models/*` |",
+        "| `*/studio/*` |",
+    ):
         assert stale not in block
+    scope = read_scope(ROOT)
+    matcher = GlobMatcher([row.pattern for row in scope.omissions], "omit")
+    for source in (
+        "api/host_jobs.py",
+        "platform/jobs_ledger.py",
+        "platform/jobs_shared_admission.py",
+    ):
+        assert not matcher.match(str(ROOT / "src/sc_neurocore/studio" / source))
 
 
 def test_in_a_work_tree_only_tracked_files_are_counted(tmp_path: Path) -> None:

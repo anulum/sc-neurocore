@@ -692,7 +692,18 @@
   "*/experiments/*",
   "*/quantum_cognition/fs_watcher.py",
   "*/viz/plots.py",
-  "*/studio/*",
+  "*/src/sc_neurocore/accel/julia/studio/__init__.py",
+  "*/src/sc_neurocore/studio/*.py",
+  "*/src/sc_neurocore/studio/api/[_acdefgijmprst]*.py",
+  "*/src/sc_neurocore/studio/api/ha*.py",
+  "*/src/sc_neurocore/studio/api/host_job_*.py",
+  "*/src/sc_neurocore/studio/api/host_jobs_*.py",
+  "*/src/sc_neurocore/studio/desktop/*",
+  "*/src/sc_neurocore/studio/platform/[_abcdeimnoprst]*.py",
+  "*/src/sc_neurocore/studio/platform/jobs.py",
+  "*/src/sc_neurocore/studio/platform/jobs_[acfmprw]*.py",
+  "*/src/sc_neurocore/studio/platform/jobs_ledger_*.py",
+  "*/src/sc_neurocore/studio/platform/jobs_sn*.py",
   "*/federation/*"
  ]
 }

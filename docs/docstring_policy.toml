@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5444
+expected_file_count = 5445
 
 [[file]]
 path = "src/sc_neurocore/accel/dvs_native.py"
@@ -6462,6 +6462,10 @@ rationale = "HTTP-to-process scientific jobs, actual native round trip, artifact
 [[file]]
 path = "tests/test_studio_host_jobs_admission.py"
 rationale = "Verify real hosted job responses and capacity recovery while the job ledger has concurrent participants."
+
+[[file]]
+path = "tests/test_studio_jobs_admission_transactions.py"
+rationale = "Verify durable admission rollback after an existing job has completed and released its capacity."
 
 [[file]]
 path = "tests/test_studio_storage_host_jobs.py"

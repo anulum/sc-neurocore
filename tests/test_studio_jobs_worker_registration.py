@@ -15,6 +15,7 @@ import os
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -95,6 +96,7 @@ def test_managed_worker_registers_before_task_import(tmp_path: Path, case: str) 
     environment = _process_worker_environment()
     environment["PYTHONPATH"] = str(tmp_path) + os.pathsep + environment["PYTHONPATH"]
     entrypoint = ["-m", "sc_neurocore.studio.platform.process_worker"]
+    grant_wait = tmp_path / "grant-wait"
     if case == "no-worker-db":
         # The real entry point runs unchanged; an audit hook only records any
         # database connection the worker opens and reports it on stderr.
@@ -108,6 +110,23 @@ def test_managed_worker_registers_before_task_import(tmp_path: Path, case: str) 
             "code = main()\n"
             "print(f'sqlite3.connect events: {len(opened)}', file=sys.stderr)\n"
             "raise SystemExit(code)\n",
+        ]
+    elif case == "grant-silent":
+        # Observe the real grant wait after interpreter and coverage startup.
+        entrypoint = [
+            "-c",
+            "import sys\n"
+            "from pathlib import Path\n"
+            "from sc_neurocore.studio.platform import jobs_worker_registration as registration\n"
+            "from sc_neurocore.studio.platform.process_worker import main\n"
+            "marker = Path(sys.argv.pop(1))\n"
+            "receive = registration.await_worker_registration\n"
+            "def observe_wait(descriptor):\n"
+            "    marker.touch()\n"
+            "    receive(descriptor)\n"
+            "registration.await_worker_registration = observe_wait\n"
+            "raise SystemExit(main())\n",
+            str(grant_wait),
         ]
     elif case == "early-guard-exit":
         # Keep real registration and guard readiness, then stop the guard
@@ -154,6 +173,11 @@ def test_managed_worker_registers_before_task_import(tmp_path: Path, case: str) 
         if case.startswith("grant-"):
             assert child.stdin is not None
             if case == "grant-silent":
+                deadline = time.monotonic() + 5.0
+                while not grant_wait.is_file():
+                    assert child.poll() is None, "Worker exited before waiting for its grant"
+                    assert time.monotonic() < deadline, "Worker did not start its grant wait"
+                    time.sleep(0.01)
                 child.wait(timeout=5.0)
             elif case != "grant-eof":
                 token = {"grant-partial": b"rea", "grant-trailing": b"ready\nx"}.get(case, b"bad")
@@ -173,6 +197,8 @@ def test_managed_worker_registers_before_task_import(tmp_path: Path, case: str) 
             assert b"sqlite3.connect events: 0" in stderr
         evidence = json.loads(result.read_text())
         assert evidence["status"] == ("completed" if valid else "failed")
+        if case == "grant-silent":
+            assert evidence["error"] == "Worker registration timed out."
         if case in {"early-guard-exit", "partial-limits"}:
             # The result file is private custody and keeps the fault's own text.
             assert evidence["error"] == (

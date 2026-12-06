@@ -417,8 +417,19 @@ omit = [
     # sleep/report_generator.py + sleep/sleep_optimizer.py are now covered
     # (tests/test_sleep_optimizer.py, 100%); no longer omitted.
     "*/viz/plots.py",
-    # --- Studio web UI (requires fastapi, tested separately) ---
-    "*/studio/*",
+    # --- Retained Studio omissions (source-rooted path groups) ---
+    "*/src/sc_neurocore/accel/julia/studio/__init__.py",
+    "*/src/sc_neurocore/studio/*.py",
+    "*/src/sc_neurocore/studio/api/[_acdefgijmprst]*.py",
+    "*/src/sc_neurocore/studio/api/ha*.py",
+    "*/src/sc_neurocore/studio/api/host_job_*.py",
+    "*/src/sc_neurocore/studio/api/host_jobs_*.py",
+    "*/src/sc_neurocore/studio/desktop/*",
+    "*/src/sc_neurocore/studio/platform/[_abcdeimnoprst]*.py",
+    "*/src/sc_neurocore/studio/platform/jobs.py",
+    "*/src/sc_neurocore/studio/platform/jobs_[acfmprw]*.py",
+    "*/src/sc_neurocore/studio/platform/jobs_ledger_*.py",
+    "*/src/sc_neurocore/studio/platform/jobs_sn*.py",
     # --- Hub federation vertical (requires the scpn-studio-platform SDK) ---
     "*/federation/*",
 ]
