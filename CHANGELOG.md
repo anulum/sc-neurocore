@@ -12,18 +12,6 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ## [Unreleased]
 
-### Changed
-
-- The CI and release toolchains move to the newest stable releases: Rust
-  1.100.1 (from 1.98.1, in every workflow, `engine/rust-toolchain.toml` and
-  both Dockerfiles), Rust nightly-2026-12-06 (from nightly-2026-11-13, for
-  rustdoc, fuzzing and publishing), Node 26.14.0 LTS (from 26.13.1), npm
-  12.2.3 (from 12.2.2, with the registry archive's SHA-256), pixi 0.86.0
-  (from 0.84.2) and Playwright 1.65.2 (from 1.65.1). Python and uv keep
-  their CI pins. The toolchain manifest records the same versions. Recorded
-  benchmark and host-performance measurements keep the compiler they were
-  measured with.
-
 ### Security
 
 - Every hash-locked profile that pinned filelock 4.2.10 takes filelock
@@ -944,6 +932,16 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- The CI and release toolchains move to the newest stable releases: Rust
+  1.100.1 (from 1.98.1, in every workflow, `engine/rust-toolchain.toml` and
+  both Dockerfiles), Rust nightly-2026-12-06 (from nightly-2026-11-13, for
+  rustdoc, fuzzing and publishing), Node 26.14.0 LTS (from 26.13.1), npm
+  12.2.3 (from 12.2.2, with the registry archive's SHA-256), pixi 0.86.0
+  (from 0.84.2) and Playwright 1.65.2 (from 1.65.1). Python and uv keep
+  their CI pins. The toolchain manifest records the same versions. Recorded
+  benchmark and host-performance measurements keep the compiler they were
+  measured with.
+
 - The README header is new: the SC NeuroCore emblem, the name, the line
   "Stochastic computing & neuromorphic engine" and the SC Neuromorphic
   Computing Systems logo under "Foundation of the", over a faint spike
@@ -1435,6 +1433,15 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   steps, the arrays it returns and its errors.
 
 ### Fixed
+
+- The hosted pre-commit job installs coverage 7.17.3, with the version and
+  hashes of the CI test lock, from `requirements/pre-commit.txt`. The
+  coverage scope hook matches omission patterns with Coverage.py's own
+  matcher since the exclusion ratchet change, and the job, which installs
+  only the pre-commit and runtime locks, failed that hook with
+  `ModuleNotFoundError`. A contract test follows each local Python hook's
+  module-level imports through the repository and requires every outside
+  package to be pinned in the locks the job installs.
 
 - The `studio` and `full` extras bound `opentelemetry-api` below 1.46. FastAPI 0.165.1
   passes its OpenTelemetry logger arguments positionally, and opentelemetry-api 1.46.0

@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5445
+expected_file_count = 5446
 
 [[file]]
 path = "src/sc_neurocore/accel/dvs_native.py"
@@ -21810,3 +21810,7 @@ rationale = "Describe the fault models, radiation presets, injection results and
 [[file]]
 path = "scripts/generate_header.py"
 rationale = "Describe how the README header and wide logo are composed, measured and given their rights metadata."
+
+[[file]]
+path = "tests/test_tools/test_pre_commit_hook_dependencies.py"
+rationale = "The hosted pre-commit job installs only its named locks, so every module-level import of a local Python hook must be pinned there."
