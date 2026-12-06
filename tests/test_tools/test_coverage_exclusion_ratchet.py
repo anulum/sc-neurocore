@@ -128,6 +128,21 @@ def _edited(**changes: list[Any]) -> dict[str, Any]:
     return inventory
 
 
+@pytest.fixture
+def two_legacy_files(repo: Path) -> Path:
+    """Commit two files covered by the same historical omission."""
+    _put(repo, "src/pkg/legacy/kept.py", LEGACY)
+    _commit_all(repo, "record retained legacy source")
+    return repo
+
+
+def _replace_omits(root: Path, *paths: str) -> None:
+    """Pin the supplied source paths in the run configuration and inventory."""
+    rules = [f"*/{path}" for path in paths]
+    _put(root, ratchet.PYPROJECT, PYPROJECT.replace('["*/legacy/*"]', json.dumps(rules), 1))
+    _inventory(root, _edited(omit=rules))
+
+
 def test_an_unchanged_tree_passes_and_reports_the_counts(
     repo: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -284,6 +299,193 @@ def test_a_widened_omit_glob_names_every_newly_omitted_file(
     out = capsys.readouterr().out
     assert "inventory: added omit entry */pkg/*" in out
     assert "omit: src/pkg/mod.py is omitted by the candidate's globs, not by base" in out
+
+
+def test_frozen_literal_rule_readmits_a_live_source_file(two_legacy_files: Path) -> None:
+    """Allow a real contraction that brings the corrected file into measurement."""
+    root = two_legacy_files
+    _replace_omits(root, "src/pkg/legacy/kept.py")
+    _put(root, "src/pkg/legacy/old.py", LEGACY.replace("return 1", "return 2"))
+    assert _check(root) == 0
+
+
+def test_a_retained_literal_rule_still_refuses_changed_code(
+    two_legacy_files: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Verify the retained file remains under the added-code check."""
+    root = two_legacy_files
+    _replace_omits(root, "src/pkg/legacy/kept.py")
+    _put(root, "src/pkg/legacy/kept.py", LEGACY.replace("return 1", "return 2"))
+    assert _check(root) == 1
+    assert (
+        "src/pkg/legacy/kept.py has 1 added line(s) in an omitted file" in capsys.readouterr().out
+    )
+
+
+def test_rooted_group_readmits_a_file_and_refuses_future_matches(
+    two_legacy_files: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Accept a compact contraction and refuse a later new member immediately."""
+    root = two_legacy_files
+    _put(root, "src/pkg/legacy/retained.py", LEGACY)
+    _commit_all(root, "record the other retained legacy file")
+    _replace_omits(root, "src/pkg/legacy/[kr]*.py")
+    _put(root, "src/pkg/legacy/old.py", LEGACY.replace("return 1", "return 2"))
+    assert _check(root) == 0
+    _commit_all(root, "contract the omitted source set")
+    path = "src/pkg/legacy/k_future.py"
+    _put(root, path, "")
+    _git(root, "add", path)
+    assert _check(root) == 1
+    assert (
+        f"omit: {path} is omitted by the candidate's globs, not by base" in capsys.readouterr().out
+    )
+
+
+def test_rooted_group_cannot_cover_previously_measured_sources(
+    two_legacy_files: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Refuse a portable compact rule that omits already measured package code."""
+    root = two_legacy_files
+    _replace_omits(root, "src/pkg/[m]*.py")
+    assert _check(root) == 1
+    assert "inventory: added omit entry */src/pkg/[m]*.py" in capsys.readouterr().out
+
+
+def test_replacing_a_glob_without_readmitting_source_is_refused(
+    two_legacy_files: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Keep the inventory ratchet strict when the live omitted set is unchanged."""
+    root = two_legacy_files
+    _replace_omits(root, "src/pkg/legacy/old.py", "src/pkg/legacy/kept.py")
+    assert _check(root) == 1
+    assert "inventory: added omit entry */src/pkg/legacy/old.py" in capsys.readouterr().out
+
+
+def test_literal_replacement_cannot_remove_a_previously_measured_source(
+    two_legacy_files: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Refuse a smaller omitted set when it drops a formerly measured module."""
+    root = two_legacy_files
+    _replace_omits(root, "src/pkg/mod.py")
+    assert _check(root) == 1
+    assert "omit: src/pkg/mod.py is omitted by the candidate's globs, not by base" in (
+        capsys.readouterr().out
+    )
+
+
+def test_literal_replacement_cannot_omit_a_new_source(
+    two_legacy_files: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Require a retained literal to name source present in the trusted commit."""
+    root = two_legacy_files
+    path = "src/pkg/legacy/fresh.py"
+    _put(root, path, LEGACY)
+    _git(root, "add", path)
+    _replace_omits(root, path)
+    assert _check(root) == 1
+    assert f"inventory: added omit entry */{path}" in capsys.readouterr().out
+
+
+def test_literal_replacement_cannot_pre_omit_an_absent_source(
+    two_legacy_files: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Refuse a literal entry for a path absent from the trusted and proposed trees."""
+    root = two_legacy_files
+    path = "src/pkg/legacy/absent.py"
+    _replace_omits(root, "src/pkg/legacy/kept.py", path)
+    assert _check(root) == 1
+    assert f"inventory: added omit entry */{path}" in capsys.readouterr().out
+
+
+def test_a_replacement_glob_is_refused_even_when_it_matches_a_git_filename(
+    two_legacy_files: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Membership in the Git tree cannot make a wildcard an exact path."""
+    root = two_legacy_files
+    path = "src/pkg/legacy/ol[d].py"
+    _put(root, path, LEGACY)
+    _commit_all(root, "record filenames containing coverage glob syntax")
+    _replace_omits(root, path)
+    assert _check(root) == 1
+    assert f"inventory: added omit entry */{path}" in capsys.readouterr().out
+
+
+def test_a_retained_literal_cannot_resolve_to_a_different_file(
+    two_legacy_files: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Refuse a literal that resolves to another omitted file even when scope shrinks."""
+    root = two_legacy_files
+    path = "src/pkg/legacy/kept.py"
+    (root / path).unlink()
+    (root / path).symlink_to("old.py")
+    _put(root, "src/pkg/legacy/released.py", LEGACY)
+    _commit_all(root, "record a historical file alias and another omitted source")
+    _replace_omits(root, path)
+    assert _check(root) == 1
+    assert f"inventory: added omit entry */{path}" in capsys.readouterr().out
+
+
+def test_an_unrecorded_run_glob_is_refused_even_without_current_matches(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Reject a new run rule when the recorded inventory omits it."""
+    rule = "*/future-package/*"
+    _put(repo, ratchet.PYPROJECT, PYPROJECT.replace('["*/legacy/*"]', json.dumps([rule]), 1))
+    assert _check(repo) == 1
+    assert f"inventory: added omit entry {rule}" in capsys.readouterr().out
+
+
+def test_a_stale_base_inventory_cannot_authorize_new_literal_rules(
+    two_legacy_files: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Require both the trusted and candidate records to describe their actual rules."""
+    root = two_legacy_files
+    _inventory(root, _edited(omit=[]))
+    _commit_all(root, "record a stale base inventory")
+    _replace_omits(root, "src/pkg/legacy/kept.py")
+    assert _check(root) == 1
+    assert "inventory: added omit entry */src/pkg/legacy/kept.py" in capsys.readouterr().out
+
+
+def test_an_ambiguous_checkout_prefix_is_refused(
+    two_legacy_files: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Reject a pin that would match two distinct live source files."""
+    root = two_legacy_files
+    _put(root, "src/pkg/archive/src/pkg/legacy/kept.py", LEGACY)
+    _commit_all(root, "record both source files in the trusted tree")
+    _replace_omits(root, "src/pkg/legacy/kept.py")
+    assert _check(root) == 1
+    assert "inventory: added omit entry */src/pkg/legacy/kept.py" in capsys.readouterr().out
+
+
+def test_a_pin_must_use_the_canonical_checkout_locator(
+    two_legacy_files: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Refuse a noncanonical separator even when the coverage match is equivalent."""
+    root = two_legacy_files
+    alias = r"*\src/pkg/legacy/kept.py"
+    _put(root, ratchet.PYPROJECT, PYPROJECT.replace('["*/legacy/*"]', json.dumps([alias]), 1))
+    _inventory(root, _edited(omit=[alias]))
+    assert _check(root) == 1
+    assert f"inventory: added omit entry {alias}" in capsys.readouterr().out
+
+
+def test_a_previously_accepted_pin_cannot_omit_a_new_file(
+    two_legacy_files: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Refuse a new matched file immediately, even before it has executable code."""
+    root = two_legacy_files
+    _replace_omits(root, "src/pkg/legacy/kept.py")
+    _commit_all(root, "record the pinned existing path")
+    path = "src/pkg/archive/src/pkg/legacy/kept.py"
+    _put(root, path, "")
+    _git(root, "add", path)
+    assert _check(root) == 1
+    assert (
+        f"omit: {path} is omitted by the candidate's globs, not by base" in capsys.readouterr().out
+    )
 
 
 def test_changes_outside_python_sources_and_pure_deletions_pass(repo: Path) -> None:

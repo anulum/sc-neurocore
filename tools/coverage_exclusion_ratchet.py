@@ -13,8 +13,11 @@ Coverage excludes code in three ways: an inline pragma, a line matching an
 matching a run ``omit`` glob. The ratchet compares the working tree with a trusted base
 revision and fails when the candidate excludes anything the base did not:
 
-* the recorded inventory ``tests/fixtures/coverage_exclusions.json`` (inline pragmas,
-  licensed pragmas, ``exclude_lines`` and ``omit``) gains an entry;
+* the recorded inventory gains a pragma, licensed pragma, or ``exclude_lines`` entry;
+* the configured or recorded ``omit`` list gains a rule. A glob may be replaced by
+  pinned repository source paths when the measured scope grows and the inventory
+  and configuration agree. Each pinned rule locates one exact ``src/...`` path
+  through the checkout prefix in any working directory;
 * an added line of a tracked ``src`` Python file is an executable statement that
   coverage would exclude: a new pragma, a new pattern match, or new code inside a block
   an existing pattern already excludes;
@@ -53,7 +56,7 @@ from pathlib import Path
 from typing import Any
 
 from coverage.exceptions import NotPython
-from coverage.files import GlobMatcher
+from coverage.files import GlobMatcher, abs_file
 from coverage.misc import join_regex
 from coverage.parser import PythonParser
 
@@ -62,13 +65,18 @@ PYPROJECT = "pyproject.toml"
 SOURCE = "src"
 
 #: The inventory lists the ratchet compares, in report order.
-KINDS = ("pragmas", "licensed", "exclude_lines", "omit")
+LINE_EXCLUSIONS = ("pragmas", "licensed", "exclude_lines")
+KINDS = (*LINE_EXCLUSIONS, "omit")
 
 #: The object name GitHub sends as ``github.event.before`` for a branch's first push.
 NULL_REVISION = "0" * 40
 
 #: A unified-diff hunk header; group 1 is the first new line, group 2 the new count.
 HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
+ROOTED_SOURCE_RULE = re.compile(
+    r"\*/src/(?:[A-Za-z0-9_.-]+/)*(?:[A-Za-z0-9_.-]+\.py|"
+    r"[A-Za-z0-9_.-]*(?:\[[A-Za-z0-9_]+\])?\*\.py|\*)"
+)
 
 _GIT_TIMEOUT_SECONDS = 120
 
@@ -239,7 +247,7 @@ def _coverage_settings(text: str, origin: str) -> tuple[list[str], list[str]]:
 def added_inventory_entries(
     base: dict[str, list[str]], candidate: dict[str, list[str]]
 ) -> list[str]:
-    """Return a finding for every inventory entry the candidate records and the base does not.
+    """Return a finding for each new pragma or line exclusion in the inventory.
 
     Parameters
     ----------
@@ -254,7 +262,7 @@ def added_inventory_entries(
         One message per added entry, in inventory order.
     """
     findings: list[str] = []
-    for kind in KINDS:
+    for kind in LINE_EXCLUSIONS:
         known = set(base[kind])
         findings.extend(
             f"inventory: added {kind} entry {entry}"
@@ -316,6 +324,66 @@ def tracked_sources(root: Path) -> list[str]:
     return sorted(path for path in listed.split("\0") if path.endswith(".py"))
 
 
+def _baseline_sources(root: Path, commit: str) -> set[str]:
+    """Read Python source paths present in the trusted Git tree."""
+    listing = _git(root, "ls-tree", "-r", "-z", "--name-only", commit, "--", SOURCE)
+    return {path for path in listing.split("\0") if path.endswith(".py")}
+
+
+def _omit_matcher(root: Path, patterns: Sequence[str]) -> GlobMatcher:
+    """Match Coverage.py patterns while retaining each rooted path's lexical name."""
+    anchored = [str(root / pattern) for pattern in patterns if not pattern.startswith(("*", "?"))]
+    return GlobMatcher([*patterns, *anchored, *(abs_file(path) for path in anchored)], "omit")
+
+
+def _narrows_omitted_sources(
+    root: Path, commit: str, base_omit: list[str], omit: list[str], added: set[str]
+) -> bool:
+    """Prove each new rule matches only old omitted paths and the set shrinks."""
+    anchor = root.resolve()
+    paths = set(tracked_sources(root))
+    retained = paths & _baseline_sources(root, commit)
+    previous = _omit_matcher(anchor, base_omit)
+    candidate = _omit_matcher(anchor, omit)
+    formerly_omitted = {
+        str(anchor / path) for path in retained if previous.match(str(anchor / path))
+    }
+    absolute_paths = {str(anchor / path) for path in paths}
+    still_omitted = {path for path in absolute_paths if candidate.match(path)}
+    for rule in sorted(added):
+        if not ROOTED_SOURCE_RULE.fullmatch(rule):
+            return False
+        portable = GlobMatcher([rule], "omit")
+        rooted = GlobMatcher([str(anchor / rule[2:])], "omit")
+        matches = {path for path in absolute_paths if portable.match(path)}
+        if not matches or not matches <= formerly_omitted:
+            return False
+        if any(not rooted.match(path) or abs_file(path) != path for path in matches):
+            return False
+    return still_omitted < formerly_omitted
+
+
+def _omit_inventory_findings(
+    root: Path,
+    commit: str,
+    base_inventory: list[str],
+    inventory: list[str],
+    base_omit: list[str],
+    omit: list[str],
+) -> list[str]:
+    """Reject new omit rules except a verified contraction with matching records."""
+    added = (set(inventory) - set(base_inventory)) | (set(omit) - set(base_omit))
+    if not added:
+        return []
+    if (
+        set(base_inventory) == set(base_omit)
+        and set(inventory) == set(omit)
+        and _narrows_omitted_sources(root, commit, base_omit, omit, added)
+    ):
+        return []
+    return [f"inventory: added omit entry {entry}" for entry in sorted(added)]
+
+
 def excluded_code(
     root: Path,
     commit: str,
@@ -353,12 +421,15 @@ def excluded_code(
         If a changed file is not Python that coverage parses.
     """
     anchor = root.resolve()
-    candidate_glob = GlobMatcher(omit, "omit")
-    base_glob = GlobMatcher(base_omit, "omit")
+    candidate_glob = _omit_matcher(anchor, omit)
+    base_glob = _omit_matcher(anchor, base_omit)
+    baseline_sources = _baseline_sources(root, commit)
     findings: list[str] = []
     for path in tracked_sources(root):
         absolute = str(anchor / path)
-        if candidate_glob.match(absolute) and not base_glob.match(absolute):
+        if candidate_glob.match(absolute) and (
+            path not in baseline_sources or not base_glob.match(absolute)
+        ):
             findings.append(
                 f"omit: {path} is omitted by the candidate's globs, not by base {commit[:12]}"
             )
@@ -417,6 +488,9 @@ def main(argv: Sequence[str] | None = None, root: Path | None = None) -> int:
             _candidate_file(tree, PYPROJECT), f"candidate {PYPROJECT}"
         )
         findings = added_inventory_entries(base, candidate)
+        findings += _omit_inventory_findings(
+            tree, commit, base["omit"], candidate["omit"], base_omit, omit
+        )
         findings += excluded_code(tree, commit, added_lines(tree, commit), exclude, omit, base_omit)
     except RatchetInputError as exc:
         print(f"coverage exclusion ratchet: {exc}", file=sys.stderr)

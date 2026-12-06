@@ -86,6 +86,29 @@ def test_the_tool_writes_the_block_and_then_finds_it_current(tmp_path: Path) -> 
     assert main(["--repo", str(root), "--check"]) == 1
 
 
+def test_checkout_prefix_counts_a_pinned_repository_source(tmp_path: Path) -> None:
+    """Count the same pinned path even when the checkout prefix is absent from the name."""
+    configuration = (
+        '[tool.coverage.run]\nsource_dirs = ["src/pkg"]\nomit = ["*/src/pkg/heavy/small.py"]\n'
+    )
+    scope = read_scope(_tree(tmp_path, configuration))
+    assert (scope.omitted_files, scope.omitted_lines) == (1, 2)
+    assert "| `*/src/pkg/heavy/small.py` | 1 | 2 |" in render(scope)
+
+
+def test_grouped_scope_uses_coverage_path_segments(tmp_path: Path) -> None:
+    """Count direct matches without extending the source rule into subdirectories."""
+    configuration = (
+        '[tool.coverage.run]\nsource_dirs = ["src/pkg"]\n'
+        'omit = ["*/src/pkg/[c]*.py", "src/pkg/heavy/small.py"]\n'
+    )
+    root = _tree(tmp_path, configuration)
+    (root / "src/pkg/heavy/core.py").write_text("other = 1\n", encoding="utf-8")
+    scope = read_scope(root)
+    assert (scope.files, scope.omitted_files, scope.omitted_lines) == (5, 3, 6)
+    assert [entry.files for entry in scope.omissions] == [2, 1]
+
+
 @pytest.mark.parametrize(
     "configuration",
     [

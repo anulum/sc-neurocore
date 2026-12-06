@@ -24,10 +24,11 @@ from __future__ import annotations
 import argparse
 from collections.abc import Sequence
 from dataclasses import dataclass
-from fnmatch import fnmatchcase
 from pathlib import Path
 import subprocess
 import sys
+
+from coverage.files import GlobMatcher
 
 if sys.version_info >= (3, 11):
     import tomllib
@@ -97,8 +98,11 @@ def read_scope(root: Path) -> Scope:
     }
     omitted: set[str] = set()
     rows: list[Omission] = []
+    anchor = root.resolve()
     for pattern in patterns:
-        matched = [name for name in sizes if fnmatchcase(name, pattern)]
+        rooted = pattern if pattern.startswith(("*", "?")) else str(anchor / pattern)
+        matcher = GlobMatcher([rooted], "omit")
+        matched = [name for name in sizes if matcher.match(str(anchor / name))]
         omitted.update(matched)
         rows.append(Omission(pattern, len(matched), sum(sizes[name] for name in matched)))
     return Scope(
