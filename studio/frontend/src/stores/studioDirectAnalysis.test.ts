@@ -80,6 +80,10 @@ function payload(action: Action): object {
   }
 }
 
+// "large" feeds 200 000 samples per trace, more than a call stack takes as spread arguments, so the
+// range scan must stay a loop. Parsing that response through the seed-preserving JSON reader takes
+// about 3 s on an idle workstation and 9 s on a loaded one, so the default 5 s limit measured the host,
+// not the scan; the whole table gets a limit that leaves the large case room.
 it.each(["current", "stale", "empty", "nonfinite", "large"] as const)("validates nullcline range source: %s", async (condition) => {
   const samples = condition === "large" ? Array.from({ length: 200000 }, (_, index) => index)
     : condition === "empty" ? [] : condition === "nonfinite" ? [Number.NaN] : [100, 200];
@@ -106,7 +110,7 @@ it.each(["current", "stale", "empty", "nonfinite", "large"] as const)("validates
   const request: unknown = JSON.parse(body);
   expect(request).toMatchObject({ ranges: condition === "stale" ? { v: [-80, 40], w: [-2, 2] }
     : { v: condition === "large" ? [-10, 200009] : [90, 210], w: [2.5, 4.5] } });
-});
+}, 30_000);
 
 /**
  * Hold the HTTP boundary until the case chooses success or failure.
