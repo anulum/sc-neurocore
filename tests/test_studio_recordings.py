@@ -25,11 +25,16 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from sc_neurocore.bci_studio.bci_studio import SpikeCodec
+from sc_neurocore.cli.codec.recording import RecordingOptions, encode_recording
 from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.platform.jobs_context import StudioJobContext
-from sc_neurocore.studio.platform.jobs_models import StudioJobRefused
-from sc_neurocore.studio.platform.recording_limits import RecordingLimits
-from sc_neurocore.studio.platform.settings import StudioRuntimeSettings
+from sc_neurocore.studio.platform.jobs_models import STUDIO_SEED_INPUT_DIR, StudioJobRefused
+from sc_neurocore.studio.platform.recording_limits import MAX_RECORDING_BYTES, RecordingLimits
+from sc_neurocore.studio.platform.settings import (
+    StudioRuntimeSettings,
+    build_default_studio_runtime_settings,
+)
 from sc_neurocore.studio.recording_job import run_recording_job
 from sc_neurocore.studio.recording_request import (
     RECORDING_TASK_PATH,
@@ -108,6 +113,98 @@ def _completed(client: TestClient, spec: dict[str, object]) -> dict[str, Any]:
     return job
 
 
+def _refused_operation(client: TestClient, spec: dict[str, object], reason: str) -> None:
+    """Read the format or action refusal from the real submission route."""
+    response = client.post(_JOBS, json=spec)
+    assert response.status_code == 422, response.text
+    assert [error["msg"] for error in response.json()["detail"]] == [f"Value error, {reason}"]
+
+
+@pytest.mark.parametrize(
+    ("selection", "reason"),
+    [
+        pytest.param(
+            {"action": "encode"},
+            "encode requires a source recording and a codec",
+            id="encoder-needs-codec",
+        ),
+        pytest.param(
+            {"action": "verify"},
+            "verify and export require a saved codec file",
+            id="verify-needs-codec-packet",
+        ),
+        pytest.param(
+            {"action": "export"},
+            "verify and export require a saved codec file",
+            id="export-needs-codec-packet",
+        ),
+        pytest.param(
+            {"action": "inspect", "backend": "gpu"},
+            "GPU selection is only supported for encoding",
+            id="inspect-rejects-gpu",
+        ),
+    ],
+)
+def test_recording_rejects_an_incompatible_operation_and_keeps_the_upload(
+    client: TestClient, selection: dict[str, str], reason: str
+) -> None:
+    """Leave a valid staged recording available for a supported follow-up job."""
+    samples = np.array([[0, 1], [1, 0]], dtype=np.int8)
+    buffer = io.BytesIO()
+    np.save(buffer, samples)
+    upload_id, source = _upload(client, buffer.getvalue(), "npy")
+    staged: dict[str, object] = {"upload_id": upload_id, "source": source}
+
+    _refused_operation(client, {**staged, **selection}, reason)
+
+    inspected = _completed(client, {**staged, "action": "inspect", "backend": "python"})
+    assert inspected["result"]["rows"] == samples.shape[0]
+    assert inspected["result"]["channels"] == samples.shape[1]
+    assert inspected["result"]["source_dtype"] == "int8"
+
+
+@pytest.mark.parametrize(
+    ("kind", "missing_option"),
+    [
+        pytest.param("csv", "channels", id="event-csv-needs-channel-count"),
+        pytest.param("legacy-rle", "rows", id="legacy-raster-needs-row-count"),
+    ],
+)
+def test_recording_geometry_refusal_recovers_the_exact_raster(
+    client: TestClient, kind: str, missing_option: str
+) -> None:
+    """Require explicit geometry and preserve the actual samples after correction."""
+    samples = np.array([[0, 1], [1, 0]], dtype=np.uint8)
+    content = (
+        b"sample,channel\n0,1\n1,0\n" if kind == "csv" else SpikeCodec().encode(samples.reshape(-1))
+    )
+    upload_id, source = _upload(client, content, kind)
+    complete: dict[str, object] = {
+        "upload_id": upload_id,
+        "source": source,
+        "action": "encode",
+        "codec": "aer",
+        "backend": "python",
+        "rows": int(samples.shape[0]),
+        "channels": int(samples.shape[1]),
+    }
+    _refused_operation(
+        client,
+        {key: value for key, value in complete.items() if key != missing_option},
+        "CSV and legacy RLE require rows and channels",
+    )
+
+    inspected = _completed(client, {**complete, "action": "inspect", "codec": None})["result"]
+    assert inspected["source_kind"] == kind
+    assert inspected["source_dtype"] is None
+    assert (inspected["rows"], inspected["channels"]) == samples.shape
+    result = _completed(client, complete)["result"]
+    assert result["verified"] is True
+    preview = result["preview"]
+    assert len(preview) == 1
+    np.testing.assert_array_equal(next(iter(preview.values())), samples)
+
+
 def test_recording_encode_download_and_reopen_as_verified_export(client: TestClient) -> None:
     """Preserve a multi-chunk source and final partial frame across real jobs."""
     samples = np.zeros((2051, 256), dtype=np.int8)
@@ -155,9 +252,22 @@ def test_recording_encode_download_and_reopen_as_verified_export(client: TestCli
     )
 
     upload_id, source = _upload(client, artifact.content, "sc-codec")
-    reopened = _completed(
-        client, {"action": "export", "source": source, "upload_id": upload_id, "backend": "python"}
+    staged: dict[str, object] = {"upload_id": upload_id, "source": source}
+    _refused_operation(
+        client,
+        {**staged, "action": "encode", "codec": "aer", "backend": "python"},
+        "encode requires a source recording and a codec",
     )
+    inspected = _completed(client, {**staged, "action": "inspect", "backend": "python"})["result"]
+    assert inspected["source_kind"] == "sc-codec"
+    assert (inspected["rows"], inspected["channels"], inspected["frame_rows"]) == (2051, 256, 512)
+    assert inspected["sample_rate_hz"] == 1000
+    verified = _completed(client, {**staged, "action": "verify", "backend": "python"})
+    assert verified["result"]["verified"] is True
+    assert verified["result"]["frames"] == 5
+    assert verified["artifacts"] == []
+    assert client.get(f"{_JOBS}/{verified['job_id']}/artifact").status_code == 409
+    reopened = _completed(client, {**staged, "action": "export", "backend": "python"})
     output = client.get(f"{_JOBS}/{reopened['job_id']}/artifact")
     assert output.status_code == 200, output.text
     with np.load(io.BytesIO(output.content), allow_pickle=False) as archive:
@@ -287,6 +397,71 @@ def test_recording_open_refuses_declaration_above_bound(client: TestClient) -> N
     assert response.status_code == 413
 
 
+def test_configured_recording_byte_ceiling_admits_the_exact_size(tmp_path: Path) -> None:
+    """Apply the startup ceiling to the live catalogue, upload and seal routes."""
+    buffer = io.BytesIO()
+    np.save(buffer, np.array([[0, 1], [1, 0]], dtype=np.int8))
+    recording = buffer.getvalue()
+    settings = build_default_studio_runtime_settings(
+        {
+            "SC_NEUROCORE_STUDIO_RECORDING_MAX_BYTES": str(len(recording)),
+            "SC_NEUROCORE_STUDIO_JOB_ROOT": str(tmp_path / "jobs"),
+            "SC_NEUROCORE_STUDIO_AUDIT_LOG_PATH": str(tmp_path / "audit.jsonl"),
+            "SC_NEUROCORE_STUDIO_BENCHMARK_DATABANK": str(tmp_path / "benchmarks.jsonl"),
+        }
+    )
+    headers = {"sec-fetch-site": "none", "x-studio-principal": "alice"}
+    with TestClient(create_app(settings), base_url="http://127.0.0.1", headers=headers) as session:
+        catalogue = session.get("/api/recordings/catalogue")
+        assert catalogue.status_code == 200, catalogue.text
+        assert catalogue.json()["max_bytes"] == len(recording)
+        _, declaration = _upload(session, recording, "npy")
+        assert declaration["size"] == len(recording)
+        oversized = session.post(_UPLOADS, json={**declaration, "size": len(recording) + 1})
+        assert oversized.status_code == 413, oversized.text
+
+
+@pytest.mark.parametrize(
+    "maximum",
+    [pytest.param(0, id="zero"), pytest.param(MAX_RECORDING_BYTES + 1, id="above-one-gib")],
+)
+def test_invalid_recording_byte_ceiling_refuses_studio_startup(maximum: int) -> None:
+    """Stop settings construction when the configured byte ceiling is unusable."""
+    message = "^recording byte limit must be between one byte and one GiB$"
+    with pytest.raises(ValueError, match=message):
+        build_default_studio_runtime_settings(
+            {"SC_NEUROCORE_STUDIO_RECORDING_MAX_BYTES": str(maximum)}
+        )
+
+
+@pytest.mark.parametrize(
+    ("overrides", "diagnostic"),
+    [
+        pytest.param(
+            {"actor_quota_bytes": 1},
+            "recording byte limits must be positive and ordered",
+            id="actor-quota-below-single-upload",
+        ),
+        pytest.param(
+            {"actor_uploads": 2, "total_uploads": 1},
+            "recording upload limits must be positive and ordered",
+            id="actor-slots-above-total",
+        ),
+        pytest.param(
+            {"ttl_seconds": 0},
+            "recording upload lifetime must be positive",
+            id="immediate-upload-expiry",
+        ),
+    ],
+)
+def test_invalid_recording_authority_configuration_is_refused(
+    overrides: dict[str, int], diagnostic: str
+) -> None:
+    """Reject configurations that could not admit and retain an ordinary upload."""
+    with pytest.raises(ValueError, match=f"^{diagnostic}$"):
+        RecordingLimits(**overrides)
+
+
 @pytest.mark.parametrize("client", [RecordingLimits(max_bytes=1200)], indirect=True)
 def test_worker_refuses_export_container_over_output_limit(
     client: TestClient, tmp_path: Path
@@ -321,6 +496,56 @@ def test_worker_refuses_export_container_over_output_limit(
     assert client.get(f"{_JOBS}/{exported['job_id']}/artifact").status_code == 409
 
 
+@pytest.mark.parametrize("client", [RecordingLimits(max_bytes=1024)], indirect=True)
+def test_worker_refuses_recording_above_decoded_byte_limit(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """Apply the decoded ceiling to a valid packet that fits the upload ceiling."""
+    samples = np.zeros((512, 8), dtype=np.uint8)
+    samples[0, 1] = samples[-1, -1] = 1
+    source_path = tmp_path / "samples.npy"
+    packet_path = tmp_path / "recording.sc-codec"
+    np.save(source_path, samples)
+    encode_recording(
+        source_path, packet_path, RecordingOptions(codec="aer", frame_rows=512), backend="python"
+    )
+    packet = packet_path.read_bytes()
+    assert len(packet) <= 1024 < samples.nbytes
+    upload_id, source = _upload(client, packet, "sc-codec")
+
+    job = _terminal(
+        client, {"action": "export", "source": source, "upload_id": upload_id, "backend": "python"}
+    )
+
+    assert job["status"] == "failed", job
+    assert job["result"] is None
+    assert job["artifacts"] == []
+    reply = tmp_path / "jobs" / job["job_id"] / ".studio_process_result.json"
+    assert json.loads(reply.read_text())["error"] == (
+        "Decoded recording exceeds its configured size limit."
+    )
+    assert client.get(f"{_JOBS}/{job['job_id']}/artifact").status_code == 409
+
+
+def test_recording_inspection_refuses_a_numpy_archive_labelled_as_an_array(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """Reject an archive uploaded as a standalone NumPy array."""
+    buffer = io.BytesIO()
+    np.savez(buffer, samples=np.array([[0, 1]], dtype=np.int8))
+    upload_id, source = _upload(client, buffer.getvalue(), "npy")
+
+    job = _terminal(
+        client, {"action": "inspect", "source": source, "upload_id": upload_id, "backend": "python"}
+    )
+
+    assert job["status"] == "failed", job
+    assert job["result"] is None
+    assert job["artifacts"] == []
+    reply = tmp_path / "jobs" / job["job_id"] / ".studio_process_result.json"
+    assert json.loads(reply.read_text())["error"] == "The recording is not a NumPy array."
+
+
 def test_recording_worker_refuses_missing_confined_source(tmp_path: Path) -> None:
     """Run the registered task against a workspace that lost its staged file."""
     source = RecordingRequest.model_validate(
@@ -342,6 +567,45 @@ def test_recording_worker_refuses_missing_confined_source(tmp_path: Path) -> Non
     ):
         run_recording_job(context, task.model_dump(mode="json"))
     assert context.artifacts == ()
+
+
+def test_recording_worker_refuses_a_replaced_seed_and_accepts_the_restored_bytes(
+    tmp_path: Path,
+) -> None:
+    """Bind a worker inspection to the admitted digest even when the size matches."""
+    seed_directory = tmp_path / STUDIO_SEED_INPUT_DIR
+    seed_directory.mkdir()
+    seed = seed_directory / "recording.npy"
+    np.save(seed, np.array([[0, 1]], dtype=np.int8))
+    original = seed.read_bytes()
+    source = RecordingRequest.model_validate(
+        {
+            "upload_id": "0" * 48,
+            "action": "inspect",
+            "source": {
+                "kind": "npy",
+                "size": len(original),
+                "sha256": hashlib.sha256(original).hexdigest(),
+            },
+        }
+    )
+    task = RecordingTask(request=source, max_bytes=1200).model_dump(mode="json")
+    context = StudioJobContext(
+        job_id="sj_1234567890abcdef",
+        work_dir=tmp_path,
+        cancel_event=Event(),
+        max_artifact_bytes=1200,
+    )
+    np.save(seed, np.array([[1, 0]], dtype=np.int8))
+    assert seed.stat().st_size == len(original) and seed.read_bytes() != original
+
+    with pytest.raises(StudioJobRefused, match="Recording seed identity does not match"):
+        run_recording_job(context, task)
+    assert context.artifacts == ()
+
+    seed.write_bytes(original)
+    result = run_recording_job(context, task)
+    assert (result["rows"], result["channels"], result["source_dtype"]) == (1, 2, "int8")
 
 
 def test_embedded_recording_admission_checks_authority_limit(client: TestClient) -> None:

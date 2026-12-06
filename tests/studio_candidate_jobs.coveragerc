@@ -23,7 +23,10 @@ include =
     */sc_neurocore/studio/candidate_catalogue.py
     */sc_neurocore/studio/api/candidate_jobs.py
     */sc_neurocore/studio/api/candidates.py
+    */sc_neurocore/studio/recording_job.py
+    */sc_neurocore/studio/recording_request.py
     */sc_neurocore/studio/platform/policy_routes_compute.py
+    */sc_neurocore/studio/platform/recording_limits.py
     */sc_neurocore/studio/platform/storage_artifact_protocol.py
     */sc_neurocore/studio/platform/storage_artifact_read.py
     */sc_neurocore/studio/platform/storage_cancel.py
