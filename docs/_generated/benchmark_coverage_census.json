@@ -2442,6 +2442,7 @@
     {
       "changed": [
         "Cargo.lock",
+        "bridge/pyproject.toml",
         "engine/Cargo.toml",
         "engine/rust-toolchain.toml"
       ],
@@ -2615,6 +2616,7 @@
     {
       "changed": [
         "Cargo.lock",
+        "bridge/pyproject.toml",
         "engine/Cargo.toml",
         "pyproject.toml",
         "src/sc_neurocore/cli/commands/codec.py",
@@ -2628,6 +2630,7 @@
       "changed": [
         "Cargo.lock",
         "benchmarks/bench_isi_codec.py",
+        "bridge/pyproject.toml",
         "engine/Cargo.toml",
         "engine/rust-toolchain.toml",
         "engine/src/codecs/isi/huffman.rs",
@@ -2742,6 +2745,7 @@
     {
       "changed": [
         "Cargo.lock",
+        "bridge/pyproject.toml",
         "engine/Cargo.toml",
         "engine/src/codecs/isi/huffman.rs",
         "engine/src/codecs/waveform_container/mod.rs",
@@ -2763,6 +2767,7 @@
     {
       "changed": [
         "Cargo.lock",
+        "bridge/pyproject.toml",
         "engine/Cargo.toml",
         "src/sc_neurocore/spike_codec/codec.py",
         "src/sc_neurocore/spike_codec/isi_packet.py"
@@ -3248,6 +3253,7 @@
       "changed": [
         "Cargo.lock",
         "benchmarks/bench_isi_codec.py",
+        "bridge/pyproject.toml",
         "bridge/sc_neurocore_engine/__init__.py",
         "engine/Cargo.toml",
         "engine/src/codecs/isi/huffman.rs",
@@ -3265,6 +3271,7 @@
       "changed": [
         "Cargo.lock",
         "benchmarks/bench_isi_codec.py",
+        "bridge/pyproject.toml",
         "engine/Cargo.toml",
         "engine/rust-toolchain.toml"
       ],
@@ -3297,6 +3304,7 @@
       "changed": [
         "Cargo.lock",
         "benchmarks/bench_isi_codec.py",
+        "bridge/pyproject.toml",
         "engine/Cargo.toml",
         "engine/rust-toolchain.toml",
         "src/sc_neurocore/spike_codec/waveform_stream.py"

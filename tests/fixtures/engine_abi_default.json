@@ -43220,7 +43220,7 @@
           "__name__": null,
           "__qualname__": null,
           "__text_signature__": null,
-          "constant": "4.2.0",
+          "constant": "4.3.0",
           "kind": "str"
         },
         "adex_simulate_complete": {
@@ -104737,7 +104737,7 @@
           "__name__": null,
           "__qualname__": null,
           "__text_signature__": null,
-          "constant": "4.2.0",
+          "constant": "4.3.0",
           "kind": "str"
         },
         "address_event_decode_raster": {

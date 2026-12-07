@@ -19,4 +19,4 @@ from __future__ import annotations
 from typing import Final
 
 #: The release version of this source tree.
-VERSION: Final[str] = "4.2.0"
+VERSION: Final[str] = "4.3.0"

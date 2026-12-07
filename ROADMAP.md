@@ -296,7 +296,30 @@ dependabot PRs merged.
 - API documentation updated with experimental scope and hardware-validation boundaries.
 - Cross-repo bridges verified: SCPN-QUANTUM-CONTROL, SCPN-PHASE-ORCHESTRATOR.
 
-## v4.2.0 — Current release ✓ (current)
+## v4.3.0 — Current release ✓ (current)
+
+The curated summary is
+[RELEASE_NOTES_v4.3.0.md](docs/development/RELEASE_NOTES_v4.3.0.md); the complete
+list of changes is the `[4.3.0]` section of [CHANGELOG.md](CHANGELOG.md).
+
+- Coverage that can only rise: a coverage exclusion ratchet against a trusted
+  base, a coverage union that a failed shard cannot hide, and classified Studio
+  frontend floors read from the accepted Git history.
+- Spike codecs with matching Python and Rust packets, the `sc-neurocore codec`
+  commands and 18 qualified catalogue variants.
+- Compiler evidence packets for word, scaling, reduction, bit-observation,
+  Kuramoto, softmax and graph operations; ECP5 and Zynq route gating in
+  `resource-check`; clocked CORDIC units.
+- Nine engine models that take the Python model's step, and a neuron facade
+  that hands out the Rust class only where it matches the Python class.
+- An event-driven SHD core with an integrity-checked AXI4-Lite loader for the
+  XC7Z020; its out-of-context timing at 100 MHz is not closed.
+- 27 catalogue models state behaviour cases.
+- SNN Studio remains a development preview.
+- Only the latest 4.3.x patch receives security fixes (see
+  [SECURITY.md](SECURITY.md)).
+
+## v4.2.0 — Previous release ✓
 
 The curated summary is
 [RELEASE_NOTES_v4.2.0.md](docs/development/RELEASE_NOTES_v4.2.0.md); the complete
@@ -317,7 +340,7 @@ list of changes is the `[4.2.0]` section of [CHANGELOG.md](CHANGELOG.md).
 - Only the latest 4.2.x patch receives security fixes (see
   [SECURITY.md](SECURITY.md)).
 
-## v4.1.0 — Previous release ✓
+## v4.1.0 — Earlier release ✓
 
 - Released 2026-11-08.
 

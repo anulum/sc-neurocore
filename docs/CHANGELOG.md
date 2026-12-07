@@ -12,7 +12,26 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ## [Unreleased]
 
+## [4.3.0] - 2026-12-08
+
+The curated summary of this release is `docs/development/RELEASE_NOTES_v4.3.0.md`, which is also the GitHub
+Release text.
+
 ### Security
+
+- The Studio frontend bundles DOMPurify 3.5.0 (its override raised from
+  3.4.18) for the DOMPurify advisory reported against the earlier
+  release, and its development tools take `ws` 8.23.1 for
+  GHSA-37g9-w4hg-h9qr and `cross-spawn` 7.1.2 for GHSA-ghv9-86vm-4v8m.
+  Each is pinned in `studio/frontend/package-lock.json`; no other
+  installed version changes.
+
+- Every Cargo.lock that resolves serde_json moves from 1.0.154 to 1.0.157: the engine workspace, the six
+  crates under `crates/` (autonomous_learning, core_engine, evo_substrate_core, neuro_symbolic,
+  spike_stats_core, stochastic_doctor_core) and `tools/rustdoc_symbols`, whose exact pin moves with it.
+  RUSTSEC-2026-0649: a `RawValue` deserialized from a `Map` skipped JSON validation. RUSTSEC-2026-0650:
+  parsing a `Value` from untrusted input could overflow the stack. Both were reported on 2026-12-06 and are
+  patched in 1.0.157; no other locked package moves.
 
 - Every hash-locked profile that pinned filelock 4.2.10 takes filelock
   4.3.0, for the 30 filelock advisories GitHub reported on 2026-12-05 against
@@ -1433,6 +1452,62 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   steps, the arrays it returns and its errors.
 
 ### Fixed
+
+- SNN Studio fixes that landed without their own entries, read from their
+  commits:
+  - Job storage prepares a replacement ledger connection before retiring
+    the old one, refuses reads during a storage outage and recovers the
+    original record when storage returns. The server drains admissions,
+    registrations and supervised workers before it deletes a
+    process-owned scratch directory, and keeps the scratch when it cannot
+    establish that its workers have stopped.
+  - Checkpoint restore workers no longer import the web routers; the
+    server loads them when it assembles the application.
+  - A save that loses to a competing edit keeps the submitted project. The
+    editor can keep that version after switching projects, branch it under
+    another name and retry without replacing the competing edit. A
+    resolved save notice and its branch offer are dismissed, later
+    refusals stay, and the busy response states the configured workspace
+    lock timeout, measured over both lock layers.
+  - Characterisation submits over HTTP only when the progress socket could
+    not submit it, reports a lost result instead of rerunning by itself,
+    and keeps completed measurements and their exports when the connection
+    then closes.
+  - A seed outside a model's declared integer range is refused before the
+    run with that range in the streamed message; other worker failures
+    stay sanitised.
+  - SVG exports plot recorded spike times on the displayed time axis, and
+    the headless SVG export uses the same model resolution, admission
+    budget and result as catalogue simulation. SVG text is escaped through
+    a fixed entity table instead of `xml.sax.saxutils`, with the same
+    bytes as before.
+  - Compiler evidence keeps the exact submitted compiler request with its
+    result, so catalogue parameters and hardware seeds survive replay; the
+    workbench, the Compiler Inspector and the RTL panel share one export.
+    Guided actions wait for workspace runs and show a compiler refusal
+    only for the configuration it was returned for.
+  - The evidence export card and its action use one context check, so a
+    project download is offered only while its bundle belongs to the
+    current workspace. Share links are applied only after the loaded
+    catalogue accepts them.
+  - Clipboard feedback is bound to the newest copy request and no longer
+    shares its deadline with simulation feedback. Operator and evidence
+    snapshots are cleared at account transitions, and pending
+    administrative writes stay bound to the session that started them.
+  - Workbench shortcuts leave command combinations, Shift+Space, composed
+    text and an open shortcut help to their owners, and graph undo and
+    redo leave the focused editor or open dialogue alone. Saved project
+    exports stay current during a simulation.
+  - Action evidence types import without the evidence bundle or the
+    scientific catalogue, so the place-and-route worker starts without
+    loading the model catalogue, `h5py`, `nir` and the engine.
+  - Federation type archives are ordered by full UTF-8 file name and carry
+    fixed distribution permissions, so the archive no longer depends on
+    build order, source permissions, clock or time zone.
+  - The frontend coverage check compares measured source paths with the
+    frontend tree before it accepts a summary, reads classified coverage
+    ledgers, carries measured debt through partial improvements and
+    retires it only at full coverage.
 
 - Moving the Rust pin no longer breaks the documentation ratchet. The ratchet
   measures its baseline revision with the compiler that revision pins and never
