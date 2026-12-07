@@ -339,13 +339,16 @@ jobs:
 
       - name: Install the matching engine for live compiler evidence
         shell: bash
+        working-directory: ${{ runner.temp }}
         run: |
           set -euo pipefail
-          wheels=("$RUNNER_TEMP"/engine-wheel/sc_neurocore_engine-*.whl)
+          wheels=(engine-wheel/sc_neurocore_engine-*.whl)
           test "${#wheels[@]}" -eq 1
-          # The locks above carry no engine, so a plain install takes this wheel. A literal
-          # local-wheel path with --no-deps is the form Scorecard counts as pinned.
-          python -m pip install --no-deps "$RUNNER_TEMP"/engine-wheel/sc_neurocore_engine-*.whl
+          # The locks above carry no engine, so a plain install takes this wheel. Scorecard counts
+          # a local wheel as pinned only when its path is one literal shell word: it drops a word
+          # with a variable such as "$RUNNER_TEMP"/..., and then sees an unpinned pip install. The
+          # step therefore runs in the runner's temporary directory and names the wheel relatively.
+          python -m pip install --no-deps engine-wheel/sc_neurocore_engine-*.whl
           python -c "import sc_neurocore_engine.ir"
 
       # No source file's statement or branch coverage may fall below its value in
