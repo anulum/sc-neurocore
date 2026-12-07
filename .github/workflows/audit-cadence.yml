@@ -61,10 +61,16 @@ jobs:
           sudo chmod +x /usr/local/bin/mojo
           mojo --version
 
+      # The inventory collects what ci.yml's test job collects, so this step installs every lock
+      # that job's "Install package" step installs (tests/test_tools/test_audit_cadence_contract.py).
+      # Without ci-quantum.txt, tests/test_quantum_hardware_sampling.py (import qiskit) stopped
+      # collection on 2026-12-07.
       - name: Install package
         run: |
           python -m pip install --require-hashes --only-binary :all: -r requirements/ci-torch-cpu.txt
           python tools/ci_install_dev.py
+          python -m pip install --require-hashes --only-binary :all: -r requirements/ci-quantum.txt
+          python -m pip install --require-hashes --only-binary :all: --no-deps -r requirements/ci-studio-mnist.txt
           python -c "import torch; assert torch.__version__ == '2.15.0+cpu'; assert torch.version.cuda is None"
 
       - name: Install collection-gating HDL tools

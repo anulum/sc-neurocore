@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import re
 from typing import Any, cast
 
 import yaml
@@ -62,6 +63,49 @@ def test_audit_cadence_collects_inventory_without_running_full_suite() -> None:
     assert "--output audit-inventory.json" in run_text
     assert "python -m pytest tests/ -q" not in run_text
     assert "--cov" not in run_text
+
+
+def _installed_locks(workflow: dict[str, Any], job: str) -> set[str]:
+    """Return the requirement locks one job's "Install package" step installs.
+
+    Parameters
+    ----------
+    workflow : dict of str to Any
+        A loaded workflow.
+    job : str
+        The job identifier.
+
+    Returns
+    -------
+    set of str
+        Repository-relative lock paths named after ``-r``.
+    """
+    steps = workflow["jobs"][job]["steps"]
+    runs = [
+        step["run"]
+        for step in steps
+        if isinstance(step, dict) and step.get("name") == "Install package"
+    ]
+    assert len(runs) == 1, (job, len(runs))
+    return set(re.findall(r"-r (requirements/[\w.-]+\.txt)", runs[0]))
+
+
+def test_audit_cadence_installs_every_lock_the_ci_test_job_installs() -> None:
+    """Collect the inventory with the packages the CI test job collects with.
+
+    A lock the test job installs and the audit lane lacks lets a test module that imports one of
+    its packages at module level stop collection (qiskit, 2026-12-07).
+    """
+    ci = cast(
+        dict[str, Any],
+        yaml.safe_load(
+            (_repo_root() / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        ),
+    )
+    test_locks = _installed_locks(ci, "test")
+    audit_locks = _installed_locks(_load_workflow(), "test-inventory")
+    assert {"requirements/ci-torch-cpu.txt", "requirements/ci-quantum.txt"} <= test_locks
+    assert test_locks <= audit_locks, sorted(test_locks - audit_locks)
 
 
 def test_audit_cadence_builds_collection_gating_backends() -> None:
