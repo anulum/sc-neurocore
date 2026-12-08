@@ -25,6 +25,10 @@ jobs:
       # derives them from tools/facet_receipt_evidence.py and must agree.
       RECORDER_COVERAGE_FLOOR: "98.417721518987"
     steps:
+      - name: Harden the runner (audit egress)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
       - name: Configure isolated branch data
         shell: bash
         run: |

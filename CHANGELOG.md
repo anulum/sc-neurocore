@@ -12,6 +12,13 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ## [Unreleased]
 
+### Security
+
+- Every job of every workflow (68 jobs in 27 workflows) starts with StepSecurity Harden-Runner v2.24.0, pinned
+  by commit, in egress audit mode: each job's outbound network calls are recorded, so an unexpected destination
+  of a build or test step is visible. `tests/test_tools/test_workflow_harden_runner.py` keeps it the first step
+  of every job; a later change narrows each job to the destinations its audit shows.
+
 ### Added
 
 - `codemeta.json` carries the citation metadata in CodeMeta 2.0 form for software harvesters: name, version,

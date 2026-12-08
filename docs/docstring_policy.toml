@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5450
+expected_file_count = 5451
 
 [[file]]
 path = "src/sc_neurocore/accel/dvs_native.py"
@@ -21830,3 +21830,7 @@ rationale = "Every gate the light preflight leaves out runs in the workflow its 
 [[file]]
 path = "tests/test_codemeta.py"
 rationale = "The CodeMeta record agrees field by field with CITATION.cff, .zenodo.json and pyproject.toml, and names only languages the tracked tree holds."
+
+[[file]]
+path = "tests/test_tools/test_workflow_harden_runner.py"
+rationale = "Every job of every workflow starts with harden-runner, pinned by commit and auditing egress, so no build or test step runs unobserved."

@@ -37,6 +37,10 @@ jobs:
       artifact_id: ${{ steps.upload_inputs.outputs.artifact-id }}
       manifest_sha256: ${{ steps.record_inputs.outputs.manifest_sha256 }}
     steps:
+      - name: Harden the runner (audit egress)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
       - name: Record producer clock and allocation
         id: clock
         run: |
@@ -222,6 +226,10 @@ jobs:
       MYPYPATH: src:bridge:.
       SC_NEUROCORE_STUDIO_ASSEMBLY_REFUSAL_SUPPORT: ${{ github.workspace }}/tests/studio_seccomp_support.py
     steps:
+      - name: Harden the runner (audit egress)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
       - name: Record consumer clock and require the actual producer
         id: clock
         env:

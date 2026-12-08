@@ -86,10 +86,15 @@ def test_every_head_requires_all_dependency_ecosystems() -> None:
     assert gate["if"] == "always()" and "continue-on-error" not in gate
     assert gate["steps"] == [
         {
+            "name": "Harden the runner (audit egress)",
+            "uses": "step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab",
+            "with": {"egress-policy": "audit"},
+        },
+        {
             "name": "Require all ecosystem audits to succeed",
             "env": {"AUDIT_RESULT": "${{ needs.audit.result }}"},
             "run": 'test "$AUDIT_RESULT" = success',
-        }
+        },
     ]
 
 

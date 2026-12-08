@@ -129,7 +129,7 @@ def test_rollback_plan_completes_a_partial_publication_only_by_existing_mechanis
     release = _named_workflow("release.yml")
     inputs = cast(dict[Any, Any], release).get(True, {})["workflow_dispatch"]["inputs"]
     assert inputs["tag"]["required"] is True and inputs["publish"]["type"] == "boolean"
-    checkout = release["jobs"]["build-and-verify"]["steps"][0]
+    checkout = release["jobs"]["build-and-verify"]["steps"][1]
     assert "inputs.publish && inputs.tag" in checkout["with"]["ref"]
     # GHCR: once a tag is pushed, missing tags come from it through the alias job, not a rebuild.
     assert "`alias_from` and `alias_to` inputs of `docker.yml`" in section

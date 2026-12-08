@@ -105,7 +105,9 @@ def test_the_union_is_shown_on_every_run_and_excepts_only_registered_gpu_lines()
     union = ci_job("coverage-union")
     assert "gpu-software-adapter-refusal" in union["needs"]
     steps = union["steps"]
-    first_needed = next(index for index, step in enumerate(steps) if "uses" in step)
+    # Step 0 hardens the runner before anything can fail; the window starts at the first action after it.
+    assert steps[0]["uses"].startswith("step-security/harden-runner@")
+    first_needed = next(index for index, step in enumerate(steps) if index > 0 and "uses" in step)
     gate_index = next(
         i for i, step in enumerate(steps) if step.get("name") == "Coverage union gate"
     )
@@ -239,7 +241,8 @@ def test_sharded_coverage_is_gated_once_on_the_complete_union() -> None:
     assert '--expect-shards="$SCN_CI_SHARD_COUNT"' in gate["run"]
     assert "--cov-fail-under=100" in gate["run"]
     assert "coverage-union" in ci_job("build")["needs"]
-    readiness = union["steps"][0]
+    assert union["steps"][0]["uses"].startswith("step-security/harden-runner@")
+    readiness = union["steps"][1]
     assert readiness["env"] == {
         "TEST_RESULT": "${{ needs.test.result }}",
         "WINDOWS_RESULT": "${{ needs.shd-non-linux-refusal.result }}",
@@ -257,8 +260,9 @@ def test_sharded_coverage_is_gated_once_on_the_complete_union() -> None:
     assert compatibility["needs"] == ["test"]
     assert compatibility["if"] == "${{ !cancelled() }}"
     assert compatibility["strategy"]["matrix"]["python-minor"] == ["3.11", "3.13", "3.14"]
-    assert compatibility["steps"][0]["env"] == {"TEST_RESULT": "${{ needs.test.result }}"}
-    assert compatibility["steps"][0]["run"] == 'test "$TEST_RESULT" = success'
+    assert compatibility["steps"][0]["uses"].startswith("step-security/harden-runner@")
+    assert compatibility["steps"][1]["env"] == {"TEST_RESULT": "${{ needs.test.result }}"}
+    assert compatibility["steps"][1]["run"] == 'test "$TEST_RESULT" = success'
 
 
 def test_hosted_shards_share_current_abi_wheels_and_one_timing_snapshot() -> None:
@@ -951,7 +955,7 @@ def test_evidence_result_controls_the_actual_primary_union_shell(
     import os
     import subprocess
 
-    guard = ci_job("coverage-union")["steps"][0]
+    guard = ci_job("coverage-union")["steps"][1]
     environment = dict(os.environ)
     environment.update(
         TEST_RESULT="success",
