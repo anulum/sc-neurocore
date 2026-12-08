@@ -1,23 +1,24 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Default: all PRs require review from maintainers
-* @anulum/maintainers
+# Default: the project lead reviews every change. The repository belongs to the personal
+# account anulum, so the owners are users; a team cannot own paths here (MAINTAINERS.md).
+* @anulum
 
 # Rust engine
-/engine/ @anulum/maintainers
+/engine/ @anulum
 
 # Verilog HDL
-/hdl/ @anulum/maintainers
+/hdl/ @anulum
 
 # CI/CD
-/.github/ @anulum/maintainers
+/.github/ @anulum
 
 # Studio coverage policy and the presubmit entry point
-/.github/CODEOWNERS @anulum/maintainers
-/.github/workflows/ci.yml @anulum/maintainers
-/.github/actions/studio-coverage-policy/ @anulum/maintainers
-/.githooks/pre-push @anulum/maintainers
-/tools/preflight.py @anulum/maintainers
-/tools/studio_coverage_policy.sh @anulum/maintainers
-/studio/frontend/scripts/coverage-* @anulum/maintainers
-/studio/frontend/vitest*.config.ts @anulum/maintainers
-/studio/frontend/coverage-*.json @anulum/maintainers
+/.github/CODEOWNERS @anulum
+/.github/workflows/ci.yml @anulum
+/.github/actions/studio-coverage-policy/ @anulum
+/.githooks/pre-push @anulum
+/tools/preflight.py @anulum
+/tools/studio_coverage_policy.sh @anulum
+/studio/frontend/scripts/coverage-* @anulum
+/studio/frontend/vitest*.config.ts @anulum
+/studio/frontend/coverage-*.json @anulum

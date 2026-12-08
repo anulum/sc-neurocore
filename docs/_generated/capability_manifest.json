@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5700
+    "test_files": 5702
   },
   "documentation": {
     "public_pages": [
@@ -5850,6 +5850,7 @@
       "tests/test_magnitude_function_programs.py",
       "tests/test_magnitude_function_units.py",
       "tests/test_mainen_sejnowski_backends.py",
+      "tests/test_maintainers.py",
       "tests/test_mat_backend_configuration.py",
       "tests/test_mat_backend_dispatch.py",
       "tests/test_mat_engine_binding.py",
@@ -7682,6 +7683,7 @@
       "tests/test_scpn_neurocore_datastream.py",
       "tests/test_security_asimov_governor.py",
       "tests/test_security_digital_immune_system.py",
+      "tests/test_security_insights.py",
       "tests/test_security_policy_fuzzing_statement.py",
       "tests/test_security_security_integration.py",
       "tests/test_security_side_channel_benchmark_benchmark_contracts.py",

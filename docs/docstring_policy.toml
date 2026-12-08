@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5451
+expected_file_count = 5453
 
 [[file]]
 path = "src/sc_neurocore/accel/dvs_native.py"
@@ -21834,3 +21834,11 @@ rationale = "The CodeMeta record agrees field by field with CITATION.cff, .zenod
 [[file]]
 path = "tests/test_tools/test_workflow_harden_runner.py"
 rationale = "Every job of every workflow starts with harden-runner, pinned by commit and auditing egress, so no build or test step runs unobserved."
+
+[[file]]
+path = "tests/test_security_insights.py"
+rationale = "SECURITY-INSIGHTS.yml has the Security Insights 2.2.0 form, and each document link, licence, distribution point and tool integration flag it states holds in the repository."
+
+[[file]]
+path = "tests/test_maintainers.py"
+rationale = "Every CODEOWNERS owner is a user handle MAINTAINERS.md lists, since a personal-account repository cannot give a team ownership, and the maintainer records agree."

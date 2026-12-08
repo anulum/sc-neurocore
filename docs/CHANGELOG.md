@@ -27,6 +27,12 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   licence, repository, DOI and author from `CITATION.cff`, description and keywords from `.zenodo.json`, links
   and the Python requirement from `pyproject.toml`. `tests/test_codemeta.py` checks every shared field, and
   `tools/version_surface_audit.py` holds its version to the project version.
+- `MAINTAINERS.md` lists the maintainers with their GitHub accounts, and `SECURITY-INSIGHTS.yml` gives the
+  project's security metadata in the OpenSSF Security Insights 2.2.0 form: contacts, the vulnerability-reporting
+  route, the governance and policy documents, the distribution points and the security tools with where each
+  runs. `tests/test_security_insights.py` checks the record against the 2.2.0 schema, closed as `cue vet` reads
+  it, and checks every claim against the repository: each link names a tracked file, the licence and links match
+  `pyproject.toml`, and each tool's `ci`, `adhoc` and `release` flags match the workflows that run it.
 
 ### Changed
 
@@ -46,6 +52,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   neither it nor the Julia runtime the CI test job installs, so twelve modules were uncollected. The job now
   installs Julia 1.11.9 and requires Julia as `ci.yml` does, `tools/test_inventory_audit.py` names each
   uncollected module in the job log, and the evidence is uploaded also when the audit fails.
+- `.github/CODEOWNERS` named the team `@anulum/maintainers` on every rule, but the repository belongs to the
+  personal account `anulum`, which cannot have teams, so GitHub reported each rule as an unknown owner and
+  ignored it. Every rule now names `@anulum`, `GOVERNANCE.md` no longer describes the team, and
+  `tests/test_maintainers.py` keeps each owner a user handle that `MAINTAINERS.md` lists.
 
 ## [4.3.0] - 2026-12-08
 

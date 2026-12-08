@@ -15,10 +15,12 @@ are made by the project lead.
 3. **API changes**: require explicit approval from the project lead.
 4. **Security patches**: fast-tracked, coordinated via private email.
 
-## Maintainer Team
+## Maintainers
 
-The `@anulum/maintainers` GitHub team has write access and is responsible
-for code review, CI health, and release management.
+[MAINTAINERS.md](MAINTAINERS.md) lists the maintainers. The project lead
+reviews every change, keeps CI healthy and manages the releases;
+`.github/CODEOWNERS` names `@anulum` as the owner of every path, because the
+repository belongs to that personal account and a team cannot own paths in it.
 
 ## Code of Conduct
 

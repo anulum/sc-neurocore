@@ -1,0 +1,141 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — OpenSSF Security Insights 2.2.0 record (tests/test_security_insights.py checks it)
+header:
+  schema-version: 2.2.0
+  last-updated: "2026-12-08"
+  last-reviewed: "2026-12-08"
+  url: https://raw.githubusercontent.com/anulum/sc-neurocore/main/SECURITY-INSIGHTS.yml
+  comment: |
+    Security metadata of SC-NeuroCore in the OpenSSF Security Insights 2.2.0 form. Each document link names a file
+    of this repository, and each listed tool runs where its integration flags say.
+
+project:
+  name: SC-NeuroCore
+  homepage: https://github.com/anulum/sc-neurocore
+  roadmap: https://github.com/anulum/sc-neurocore/blob/main/ROADMAP.md
+  administrators:
+    - name: Miroslav Šotek
+      affiliation: Anulum Institute
+      email: protoscience@anulum.li
+      social: https://github.com/anulum
+      primary: true
+  repositories:
+    - name: SC-NeuroCore
+      url: https://github.com/anulum/sc-neurocore
+      comment: |
+        Stochastic-computing neuromorphic framework: the Python package, the Rust engine, the HDL and the Studio.
+  vulnerability-reporting:
+    reports-accepted: true
+    bug-bounty-available: false
+    contact:
+      name: Miroslav Šotek
+      email: protoscience@anulum.li
+      primary: true
+    policy: https://github.com/anulum/sc-neurocore/blob/main/SECURITY.md
+    comment: |
+      Report privately through GitHub Security Advisories (preferred) or by e-mail, as SECURITY.md describes; never in
+      a public issue.
+  documentation:
+    detailed-guide: https://anulum.github.io/sc-neurocore/
+    code-of-conduct: https://github.com/anulum/sc-neurocore/blob/main/CODE_OF_CONDUCT.md
+    support-policy: https://github.com/anulum/sc-neurocore/blob/main/SUPPORT.md
+
+repository:
+  url: https://github.com/anulum/sc-neurocore
+  status: active
+  accepts-change-request: true
+  accepts-automated-change-request: true
+  core-team:
+    - name: Miroslav Šotek
+      affiliation: Anulum Institute
+      email: protoscience@anulum.li
+      social: https://github.com/anulum
+      primary: true
+  license:
+    url: https://github.com/anulum/sc-neurocore/blob/main/LICENSE
+    expression: AGPL-3.0-or-later
+  documentation:
+    contributing-guide: https://github.com/anulum/sc-neurocore/blob/main/CONTRIBUTING.md
+    dependency-management-policy: https://github.com/anulum/sc-neurocore/blob/main/docs/development/dependency_audits.md
+    governance: https://github.com/anulum/sc-neurocore/blob/main/GOVERNANCE.md
+    security-policy: https://github.com/anulum/sc-neurocore/blob/main/SECURITY.md
+  release:
+    automated-pipeline: true
+    distribution-points:
+      - uri: https://pypi.org/project/sc-neurocore/
+        comment: Source distribution and wheels, published by PyPI trusted publishing with provenance attestations.
+      - uri: https://github.com/anulum/sc-neurocore/releases
+        comment: >-
+          GitHub Releases, created from version tags by the release workflow; each attachment carries a signed SLSA
+          build provenance attestation.
+    changelog: https://github.com/anulum/sc-neurocore/blob/main/docs/CHANGELOG.md
+    license:
+      url: https://github.com/anulum/sc-neurocore/blob/main/LICENSE
+      expression: AGPL-3.0-or-later
+  security:
+    assessments:
+      self:
+        comment: |
+          No formal self-assessment is published yet. docs/development/security_hardening.md records the hardening
+          measures and docs/development/security_scanner_ci.md the scanner programme.
+    tools:
+      - name: CodeQL
+        type: SAST
+        rulesets: ["default"]
+        integration: {adhoc: true, ci: true, release: false}
+        results: {}
+      - name: Bandit
+        type: SAST
+        rulesets: ["default"]
+        integration: {adhoc: true, ci: true, release: true}
+        results: {}
+      - name: Semgrep
+        type: SAST
+        rulesets: [".semgrep.yml"]
+        integration: {adhoc: true, ci: true, release: true}
+        results: {}
+      - name: Gitleaks
+        type: secret
+        rulesets: ["default"]
+        integration: {adhoc: true, ci: true, release: true}
+        results: {}
+      - name: OSV-Scanner
+        type: SCA
+        rulesets: ["default"]
+        integration: {adhoc: true, ci: true, release: true}
+        results: {}
+      - name: pip-audit
+        type: SCA
+        rulesets: ["default"]
+        integration: {adhoc: true, ci: true, release: true}
+        results: {}
+      - name: cargo-audit
+        type: SCA
+        rulesets: ["default"]
+        integration: {adhoc: true, ci: true, release: true}
+        results: {}
+      - name: cargo-deny
+        type: SCA
+        rulesets: ["engine/deny.toml"]
+        integration: {adhoc: true, ci: true, release: true}
+        results: {}
+      - name: Trivy
+        type: SCA
+        rulesets: ["default"]
+        integration: {adhoc: true, ci: true, release: true}
+        results: {}
+      - name: cargo-fuzz
+        type: fuzzing
+        rulesets: ["default"]
+        integration: {adhoc: true, ci: true, release: true}
+        results: {}
+      - name: OpenSSF Scorecard
+        type: other
+        rulesets: ["default"]
+        integration: {adhoc: false, ci: true, release: false}
+        results: {}
