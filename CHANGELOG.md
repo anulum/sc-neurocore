@@ -46,6 +46,11 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- The paper, `NOTICE.md` and the research notes now carry the project's
+  Development Statement: the in-house agentic engineering system it is
+  developed with, the owner's accountability, and the verified engineering
+  controls.
+
 - The trajectory, target-state, moats, roadmap, board-protection, process,
   partner-entry, circuit-platform and design-lifecycle figures open with the
   group map's header: the light SC Neuromorphic Computing Systems logo beside

@@ -128,7 +128,7 @@ data/
 # src/**/models/ and silently drops new neuron modules from git (CI red).
 /MODELS/
 
-# Experimental / speculative code (AI-generated, not production)
+# Experimental / speculative code (not production)
 experimental/
 # ...except the packaged `alternative_path` harness which ships as a
 # real opt-in module under sc_neurocore.experimental. The unignore

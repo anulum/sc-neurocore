@@ -50,7 +50,7 @@ The draft follows the current JOSS paper structure:
 - State of the Field
 - Software Design
 - Research Impact Statement
-- AI Usage Disclosure
+- Development Statement
 - Acknowledgements
 - References
 

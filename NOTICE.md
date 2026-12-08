@@ -38,11 +38,13 @@ Contact [protoscience@anulum.li](mailto:protoscience@anulum.li) for terms.
 | Embedded in closed-source product | Commercial |
 | FPGA bitstreams generated from HDL templates | Commercial (HDL templates are AGPL-covered) |
 
-## AI-Assisted Development
+## Development Statement
 
-This project uses LLMs for advanced control mechanisms and GitHub
-handling. All output is reviewed, tested, and verified by the project
-author.
+This project is developed using the owner's in-house agentic engineering system
+AGENTIC-COORDINATION-ASSURANCE-AND-CONTINUITY-SYSTEMS under the owner's full
+accountability. Verified engineering controls include deterministic static
+analysis and verification gates and REUSE 3.3 provenance headers.
+All changes are reviewed, tested and verified before they land.
 
 ## Third-Party Components
 

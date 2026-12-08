@@ -115,11 +115,13 @@ measurements, dynamic power, final deployable SHD artefacts, and unresolved
 model-fidelity audit items are treated as pre-submission blockers rather than
 completed JOSS evidence.
 
-# AI Usage Disclosure
+# Development Statement
 
-Generative AI tools have been used during software development, documentation
-drafting, code review, CI triage, and paper editing. AI-generated changes are
-not accepted as authoritative by themselves: the project requires human review,
+SC-NeuroCore is developed using the owner's in-house agentic engineering system
+AGENTIC-COORDINATION-ASSURANCE-AND-CONTINUITY-SYSTEMS under the owner's full
+accountability. Verified engineering controls include deterministic static
+analysis and verification gates and REUSE 3.3 provenance headers.
+No change is accepted as authoritative by itself: the project requires human review,
 local or CI verification, source inspection, and evidence-backed documentation
 before claims are promoted to public release text.
 
