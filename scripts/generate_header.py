@@ -170,7 +170,7 @@ class Artwork(NamedTuple):
 
 
 def inner(svg_text: str) -> tuple[str, str]:
-    """Split an SVG document into its viewBox and its body without the title.
+    """Split an SVG document into its viewBox and its body without its title, description or metadata.
 
     Parameters
     ----------
@@ -187,7 +187,8 @@ def inner(svg_text: str) -> tuple[str, str]:
         raise ValueError("the SVG states no viewBox")
     body = re.sub(r"^.*?<svg[^>]*>", "", svg_text, count=1, flags=re.DOTALL)
     body = re.sub(r"</svg>\s*$", "", body, flags=re.DOTALL)
-    body = re.sub(r"<title>.*?</title>", "", body, flags=re.DOTALL)
+    body = re.sub(r"<(title|desc)\b[^>]*>.*?</\1>", "", body, flags=re.DOTALL)
+    body = re.sub(r"<metadata\b.*?</metadata>", "", body, flags=re.DOTALL)
     return view_box.group(1), body
 
 

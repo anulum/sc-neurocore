@@ -4,33 +4,9 @@
 <!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
 <!-- ORCID: 0009-0009-3560-0851 -->
 <!-- Contact: www.anulum.li | protoscience@anulum.li -->
-<!-- SC-NeuroCore — SNN Studio programme maps -->
-<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="820.8pt" height="436.6pt" viewBox="0 0 820.8 436.6" xmlns="http://www.w3.org/2000/svg" version="1.1" role="img" aria-labelledby="title desc">
-<title id="title">SNN Studio numerical example</title>
-<desc id="desc">Rendered from two runs of the Studio model simulation API. The driven trace rises to threshold and resets after a single spike at 35.9 ms. The zero-input trace stays at rest.</desc>
- <title>SNN Studio numerical example</title>
- <metadata>
-  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
-   <cc:Work>
-    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
-    <dc:title>SNN Studio numerical example</dc:title>
-    <dc:description>Rendered from two runs of the Studio model simulation API. The driven trace rises to threshold and resets after a single spike at 35.9 ms. The zero-input trace stays at rest.</dc:description>
-    <dc:format>image/svg+xml</dc:format>
-    <dc:identifier>SC-NeuroCore 2ad58c9ad0f8cc4601367cc61c7e4cbdf42ba9d7</dc:identifier>
-    <dc:source>https://github.com/anulum/sc-neurocore/blob/main/docs/studio/manual/first-experiment.md</dc:source>
-    <dc:creator>
-     <cc:Agent>
-      <dc:title>ANULUM / Fortis Studio</dc:title>
-     </cc:Agent>
-    </dc:creator>
-    <dc:rights>
-     <cc:Agent>
-      <dc:title>AGPL-3.0-or-later; commercial licensing available</dc:title>
-     </cc:Agent>
-    </dc:rights>
-   </cc:Work>
-  </rdf:RDF>
- </metadata>
+<!-- SC-NeuroCore — SNN Studio numerical example -->
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="820.8pt" height="436.6pt" viewBox="0 0 820.8 436.6" xmlns="http://www.w3.org/2000/svg" version="1.1" role="img" aria-labelledby="title desc" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:cc="http://creativecommons.org/ns#" xmlns:x="adobe:ns:meta/" xmlns:xmpRights="http://ns.adobe.com/xap/1.0/rights/">
+<title id="title">SNN Studio numerical example</title><desc id="desc">Rendered from two runs of the Studio model simulation API. The driven trace rises to threshold and resets after a single spike at 35.9 ms. The zero-input trace stays at rest.</desc><metadata id="project-metadata"><x:xmpmeta><rdf:RDF><rdf:Description rdf:about=""><dc:title><rdf:Alt><rdf:li xml:lang="x-default">SNN Studio numerical example</rdf:li></rdf:Alt></dc:title><dc:description><rdf:Alt><rdf:li xml:lang="x-default">Rendered from two runs of the Studio model simulation API. The driven trace rises to threshold and resets after a single spike at 35.9 ms. The zero-input trace stays at rest.</rdf:li></rdf:Alt></dc:description><dc:creator><rdf:Seq><rdf:li>Miroslav Šotek</rdf:li></rdf:Seq></dc:creator><dc:rights><rdf:Alt><rdf:li xml:lang="x-default">© Concepts 1996–2026 Miroslav Šotek. All rights reserved. © Code 2020–2026 Miroslav Šotek. All rights reserved.</rdf:li></rdf:Alt></dc:rights><dc:format>image/svg+xml</dc:format><dc:identifier>SC-NeuroCore 2ad58c9ad0f8cc4601367cc61c7e4cbdf42ba9d7</dc:identifier><xmpRights:Marked>True</xmpRights:Marked><xmpRights:UsageTerms><rdf:Alt><rdf:li xml:lang="x-default">AGPL-3.0-or-later; commercial licensing available</rdf:li></rdf:Alt></xmpRights:UsageTerms><xmpRights:WebStatement>https://spdx.org/licenses/AGPL-3.0-or-later.html</xmpRights:WebStatement><cc:license rdf:resource="https://spdx.org/licenses/AGPL-3.0-or-later.html"/></rdf:Description></rdf:RDF></x:xmpmeta></metadata>
  <defs>
   <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
  </defs>
@@ -66,7 +42,7 @@ L 98.496 91.908
 z
 " style="fill: #ffffff"/>
    </g>
-   <g id="matplotlib.axis_1">
+   <g id="axis_1">
     <g id="xtick_1">
      <g id="line2d_1">
       <path d="M 98.496 262.198918
@@ -145,7 +121,7 @@ L 791.2512 91.908
      </g>
     </g>
    </g>
-   <g id="matplotlib.axis_2">
+   <g id="axis_2">
     <g id="ytick_1">
      <g id="line2d_13">
       <defs>
@@ -318,7 +294,7 @@ L 98.496 290.701361
 z
 " style="fill: #ffffff"/>
    </g>
-   <g id="matplotlib.axis_3">
+   <g id="axis_3">
     <g id="xtick_7">
      <g id="line2d_24">
       <path d="M 98.496 339.66
@@ -413,7 +389,7 @@ L 791.2512 290.701361
      <text style="font-size: 12px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #172c46" x="444.8736" y="371.778125" transform="rotate(-0 444.8736 371.778125)">Time (ms)</text>
     </g>
    </g>
-   <g id="matplotlib.axis_4">
+   <g id="axis_4">
     <g id="ytick_6">
      <g id="line2d_36">
       <g>

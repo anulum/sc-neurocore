@@ -46,6 +46,22 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- The trajectory, target-state, moats, roadmap, board-protection, process,
+  partner-entry, circuit-platform and design-lifecycle figures open with the
+  group map's header: the light SC Neuromorphic Computing Systems logo beside
+  a bold title and the figure's own lines, spanning the content width. The
+  old banners' text, badges included, moves into those lines; the rest of
+  each figure is unchanged and moves down with the taller header. Their PNG
+  and JPG editions are rendered again.
+- Every published image and PDF carries the project's metadata: PNG files
+  their title, author, description, rights and source as text chunks, JPEG
+  files an XMP packet, SVG files the rights comment, a title, a description
+  and an XMP block, and PDF files a matching Info dictionary and XMP stream.
+  Tool names, Exif and editor traces are gone; what each file shows is
+  unchanged. The brand masters gain their rights and metadata, and
+  `scripts/generate_header.py` ignores them when it reads the masters, so its
+  output stays the same. `tests/test_asset_metadata.py` keeps it that way.
+
 - The group map (`docs/assets/sc_neurocore_group_map.svg`, with its PNG and
   JPG) carries the group's brand. Its header opens with the light SC
   Neuromorphic Computing Systems logo beside "Detailed Architecture Map", the
