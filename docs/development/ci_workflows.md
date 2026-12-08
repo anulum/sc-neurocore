@@ -12,7 +12,7 @@ SC-NeuroCore — CI/CD workflows
 
 This text was part of the repository README until the README became a short landing page.
 
-27 GitHub Actions workflows (`.github/workflows/`), all third-party actions SHA-pinned:
+28 GitHub Actions workflows (`.github/workflows/`), all third-party actions SHA-pinned:
 
 | Workflow | Purpose |
 |----------|---------|
@@ -31,6 +31,7 @@ This text was part of the repository README until the README became a short land
 | **brunel-parity.yml** | Weekly rerun of the dense NumPy Brunel lane against Brian2; fails when mean rates differ by more than the published 5% |
 | **codeql.yml** | CodeQL security analysis (weekly + on push) |
 | **dependency-audit.yml** | Complete audit of every committed dependency lock, per ecosystem |
+| **change-review.yml** | Dependency review of each pushed or proposed change (known-vulnerable additions fail) and the Conventional Commits subject of every commit it adds |
 | **hdc-reference.yml** | Hyperdimensional-computing reference comparison |
 | **fuzz.yml** | Rust engine fuzzing with nightly cargo-fuzz targets |
 | **hdl-toolchain.yml** | Shared Yosys, SBY, Z3, Yices and sv2v SDK for CI and synthesis: restores the one published archive the formal receipts bind, checked by its SHA-256; builds from source only on request |

@@ -467,8 +467,9 @@ def range_gates(base: str, changed: list[str]) -> list[tuple[str, list[str]]]:
     Returns
     -------
     list of tuple
-        The documentation scope guard with ``base`` as its baseline, and the
-        pre-commit hooks over the files changed in the range. When a hook
+        The subject check of every commit in the range, the documentation scope
+        guard with ``base`` as its baseline, and the pre-commit hooks over the
+        files changed in the range. When a hook
         configuration file changed, the hooks run over all files instead. The
         hooks receive ``base`` through :data:`POLICY_BASELINE_VARIABLE`, so the
         hooks that compare with a baseline use the push base, as CI does.
@@ -478,6 +479,10 @@ def range_gates(base: str, changed: list[str]) -> list[tuple[str, list[str]]]:
     else:
         scope = ["--from-ref", base, "--to-ref", "HEAD"]
     return [
+        (
+            "commit-subjects-range",
+            ["python", "tools/commit_subject_check.py", "--base", base, "--head", "HEAD"],
+        ),
         (
             "docstring-scope-range",
             ["python", "-m", "tools.docstring_policy_guard", "--since", base],

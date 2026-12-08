@@ -104,6 +104,14 @@ repos:
         language: system
         pass_filenames: false
         files: '^(\.pre-commit-config\.yaml|src/.*\.py|scripts/generate_docs\.py|docs/API_REFERENCE\.md)$'
+      # Runs where the commit-msg hook type is installed (pre-commit install --hook-type commit-msg);
+      # tools/preflight.py checks the subjects of a whole push range and change-review.yml those of every
+      # pushed or proposed commit with the same pattern.
+      - id: conventional-commit-subject
+        name: conventional commit subject
+        entry: python tools/commit_subject_check.py --message-file
+        language: system
+        stages: [commit-msg]
       # A benchmark record can bind any tracked file, so whatever a commit changes can
       # make the committed census describe earlier bytes: the check runs on every commit.
       - id: benchmark-coverage-census-drift

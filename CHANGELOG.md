@@ -33,6 +33,16 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   runs. `tests/test_security_insights.py` checks the record against the 2.2.0 schema, closed as `cue vet` reads
   it, and checks every claim against the repository: each link names a tracked file, the licence and links match
   `pyproject.toml`, and each tool's `ci`, `adhoc` and `release` flags match the workflows that run it.
+- `tools/commit_subject_check.py` holds commit subjects to the Conventional Commits form, `type(scope)!: summary`,
+  with the project's `bench`, `evidence` and `release` types besides the standard ones. It runs as the
+  `commit-msg` hook of `.githooks` and of pre-commit, as the `commit-subjects-range` gate of the pre-push
+  preflight and in `change-review.yml`. Git's merge subjects are kept as Git writes them; `fixup!`, `squash!`
+  and `amend!` subjects pass the hook but not a push.
+- `change-review.yml` reviews each push to `main` and each pull request. Its `dependency-review` job runs
+  GitHub's dependency review (v5.0.1, pinned by commit) on the change, so a dependency version with a known
+  vulnerability of any severity fails it. Its `commit-subjects` job checks the Conventional Commits subject of
+  every commit the change adds. Each push runs in its own concurrency group, so no push cancels the review of
+  another.
 
 ### Changed
 

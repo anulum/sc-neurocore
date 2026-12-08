@@ -492,12 +492,22 @@ These checks do not attest federation-host adoption or hardware execution.
 
 ### Commit Messages
 
-Follow conventional commit format:
+Follow the Conventional Commits form, `type(scope)!: summary`. The scope is lower case and optional, and `!`
+marks a breaking change. The types are `build`, `chore`, `ci`, `docs`, `feat`, `fix`, `perf`, `refactor`,
+`revert`, `security`, `style` and `test`, plus the project's `bench`, `evidence` and `release`:
 ```
 feat(scope): short description
 fix(scope): short description
 docs(scope): short description
 ```
+
+`tools/commit_subject_check.py` holds every subject to this form at three points:
+- **When you commit:** the `commit-msg` hook of `.githooks` (`make install-hooks`), or pre-commit's
+  `conventional-commit-subject` hook (`pre-commit install --hook-type commit-msg`).
+- **Before a push:** the push hook's preflight checks every commit of the range.
+- **In CI:** the `commit-subjects` job of `change-review.yml` checks every pushed or proposed commit.
+
+Git's own merge subjects are left as they are. A `fixup!` or `squash!` commit passes the hook but not the push.
 
 Examples:
 ```

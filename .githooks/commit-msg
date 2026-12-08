@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commit subject gate: the subject takes the project's Conventional Commits form.
+# The pre-push preflight and the hosted Pre-commit workflow check every commit of a push with the same pattern.
+# Install: git config core.hooksPath .githooks (make install-hooks)
+set -euo pipefail
+python tools/commit_subject_check.py --message-file "$1"

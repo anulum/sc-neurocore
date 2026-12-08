@@ -96,6 +96,8 @@ def test_every_left_gate_runs_in_its_workflow(gate: str) -> None:
             gate,
             event,
         )
+        # An ignore filter could hide a guarded input from the run; none is used, so none is allowed.
+        assert "paths-ignore" not in trigger, (gate, workflow, event)
         paths = trigger.get("paths")
         if paths:
             for guard in GATE_GUARDS.get(gate, ()):

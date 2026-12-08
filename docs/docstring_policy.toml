@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5453
+expected_file_count = 5455
 
 [[file]]
 path = "src/sc_neurocore/accel/dvs_native.py"
@@ -21842,3 +21842,11 @@ rationale = "SECURITY-INSIGHTS.yml has the Security Insights 2.2.0 form, and eac
 [[file]]
 path = "tests/test_maintainers.py"
 rationale = "Every CODEOWNERS owner is a user handle MAINTAINERS.md lists, since a personal-account repository cannot give a team ownership, and the maintainer records agree."
+
+[[file]]
+path = "tools/commit_subject_check.py"
+rationale = "Checks commit subjects against the project's Conventional Commits form for the commit-msg hooks, the pre-push range gate and the hosted change review."
+
+[[file]]
+path = "tests/test_tools/test_commit_subject_check.py"
+rationale = "Commit subjects take the project's Conventional Commits form, checked by the commit-msg hooks, the pre-push range gate and the hosted change review with one pattern."
