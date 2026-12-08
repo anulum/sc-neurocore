@@ -46,6 +46,17 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- The group map (`docs/assets/sc_neurocore_group_map.svg`, with its PNG and
+  JPG) carries the group's brand. Its header opens with the light SC
+  Neuromorphic Computing Systems logo beside "Detailed Architecture Map", the
+  project line and the entry count over two lines; the old title line is gone,
+  since the logo names the programme, and the header spans the content width.
+  The SC NeuroCore emblem marks the SC-NEUROCORE box, and the black group logo
+  stands in the free area at the lower left. The rest of the figure is
+  unchanged and moves down with the taller header. The PNG carries the
+  project's title, description, rights and licence as text chunks and the JPG
+  as an XMP packet; neither names the rendering tool.
+
 - The pre-push hook runs `tools/preflight.py --light`. It checks the light gates of the change on the workstation
   and leaves Clippy, the Rust documentation ratchet, bandit and mypy over the package, the docstring policy suite,
   the frontend gate and the pre-commit range to the hosted runners, which run each on every push to `main` and
