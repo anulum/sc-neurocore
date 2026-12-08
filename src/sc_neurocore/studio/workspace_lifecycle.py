@@ -306,7 +306,8 @@ def restore_workspace(
     name = name or clean_token
     lock_path(store.root, name)
     trash_owner = _trash_entry_owner(source)
-    if not is_admin and actor is not None and trash_owner != actor:
+    # An unowned trash entry belongs to no principal, as in the store's owner check.
+    if not is_admin and actor is not None and (trash_owner == "local" or trash_owner != actor):
         raise KeyError(clean_token)
     with store.lock(name):
         if source.is_symlink() or not source.is_dir():

@@ -172,6 +172,10 @@ def _parse_principal_id(principal_id: str) -> str:
         raise ValueError("Studio bootstrap principal_id must not be empty.")
     if any(character.isspace() for character in cleaned):
         raise ValueError("Studio bootstrap principal_id must not contain whitespace.")
+    if cleaned.casefold() == "local":
+        raise ValueError(
+            "Studio bootstrap principal_id 'local' is reserved for workspaces without an owner."
+        )
     return cleaned
 
 

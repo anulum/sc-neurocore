@@ -14,6 +14,14 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Security
 
+- A Studio workspace that names no owner, saved before owner ACLs or by the
+  local single-user profile, now belongs to no principal: only an
+  administrator reaches it or restores it from the trash. Its recorded owner
+  `local` used to match a principal of that name, so an account called
+  `local` could read and change every such workspace. Identity creation, the
+  first-deployment admin bootstrap and the development principal header now
+  refuse `local` in any letter case.
+
 - Studio's project handlers no longer act as the local administrator when a
   request reaches them without a principal while route policies are enforced
   (lab and server profiles). They answer 401 themselves, whatever the route's

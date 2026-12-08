@@ -662,7 +662,7 @@ def add_studio_browser_user_record(
             active=active,
             expires_at_utc=_parse_expiry(expires_at_utc),
             password_pbkdf2_sha256=make_browser_user_password_verifier(password),
-            principal_id=_parse_principal_id(principal_id),
+            principal_id=_refuse_reserved_principal(_parse_principal_id(principal_id)),
             roles=frozenset(_parse_roles(roles)),
             username=clean_username,
         )
@@ -738,6 +738,32 @@ def _parse_principal_id(principal_id: str) -> str:
     if not cleaned:
         raise StudioIdentityRefused("Studio identity principal_id must be a non-empty string.")
     return cleaned
+
+
+def _refuse_reserved_principal(principal_id: str) -> str:
+    """Refuse the principal id that names unowned workspaces.
+
+    Parameters
+    ----------
+    principal_id : str
+        A cleaned principal id.
+
+    Returns
+    -------
+    str
+        The same id, when it is not reserved.
+
+    Raises
+    ------
+    StudioIdentityRefused
+        When the id is ``local`` in any letter case, the owner Studio records for a
+        workspace without one.
+    """
+    if principal_id.casefold() == "local":
+        raise StudioIdentityRefused(
+            "Studio principal_id 'local' is reserved for workspaces without an owner."
+        )
+    return principal_id
 
 
 def _parse_username(username: str) -> str:

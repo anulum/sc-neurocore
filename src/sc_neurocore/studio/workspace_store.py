@@ -149,9 +149,35 @@ class WorkspaceRevision:
         }
 
 
+#: The owner recorded for a workspace that names none: data saved before owner ACLs, or by the
+#: local single-user profile. It belongs to no principal.
+UNOWNED_OWNER = "local"
+
+
 def _owner_allowed(owner: str, *, actor: str | None, is_admin: bool) -> bool:
-    """Return whether ``actor`` may access a workspace owned by ``owner``."""
-    return is_admin or actor is None or owner == actor
+    """Return whether ``actor`` may access a workspace owned by ``owner``.
+
+    A workspace without a recorded owner reads as :data:`UNOWNED_OWNER` and belongs to no
+    principal: only an administrator, or a call that names no actor, reaches it. Ownership
+    is never inferred from an actor's name, so a principal called ``local`` gains nothing.
+
+    Parameters
+    ----------
+    owner : str
+        The workspace's recorded owner, or :data:`UNOWNED_OWNER`.
+    actor : str or None
+        The acting principal, or None for an internal call.
+    is_admin : bool
+        Whether the actor administers every workspace.
+
+    Returns
+    -------
+    bool
+        True when the actor may read and change the workspace.
+    """
+    if is_admin or actor is None:
+        return True
+    return owner != UNOWNED_OWNER and owner == actor
 
 
 def state_digest(state: Mapping[str, Any]) -> str:

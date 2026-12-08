@@ -490,7 +490,9 @@ def test_store_defends_against_symlinks_corrupt_heads_and_hidden_files(tmp_path:
     store.save("corrupt_ws", STATE, expected_revision=None, owner="alice")
     (root / "corrupt_ws" / "head.json").write_text("{corrupt", encoding="utf-8")
     assert store.owner_allowed("corrupt_ws", actor="alice", is_admin=False) is False
-    assert store.owner_allowed("corrupt_ws", actor="local", is_admin=False) is True
+    # An actor named "local" owns nothing: the fallback owner belongs to no principal.
+    assert store.owner_allowed("corrupt_ws", actor="local", is_admin=False) is False
+    assert store.owner_allowed("corrupt_ws", actor="alice", is_admin=True) is True
 
     # Trash entries with symlinks, missing head, or corrupt head are safely filtered
     trash = root / TRASH_DIR

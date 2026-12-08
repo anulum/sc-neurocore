@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5457
+expected_file_count = 5458
 
 [[file]]
 path = "src/sc_neurocore/accel/dvs_native.py"
@@ -21858,3 +21858,7 @@ rationale = "Describe how published images and PDFs must state title, author, ri
 [[file]]
 path = "tests/test_studio_project_access_fail_closed.py"
 rationale = "Describe how project handlers refuse a missing principal wherever route policies are enforced."
+
+[[file]]
+path = "tests/test_studio_unowned_workspaces.py"
+rationale = "Describe how workspaces without an owner stay administrator-only and why the id local is reserved."

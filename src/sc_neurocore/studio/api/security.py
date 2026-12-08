@@ -144,7 +144,12 @@ def _studio_timestamp_utc() -> str:
 
 def _studio_principal_from_headers(headers: Mapping[str, str]) -> Principal | None:
     principal_id = headers.get("x-studio-principal")
-    if principal_id is None or not principal_id.strip():
+    # "local" names unowned workspaces, never a principal (security reading 2026-12-02).
+    if (
+        principal_id is None
+        or not principal_id.strip()
+        or principal_id.strip().casefold() == "local"
+    ):
         return None
     raw_roles = headers.get("x-studio-roles", "")
     roles = frozenset(role.strip() for role in raw_roles.split(",") if role.strip())
