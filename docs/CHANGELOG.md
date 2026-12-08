@@ -21,6 +21,8 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Added
 
+- The README links the Software Heritage archive of the repository with its origin badge; Software Heritage
+  has archived the repository since before 4.3.0 (origin `swh:1:ori:593dbe9f07591496fcffafd7a723286081608022`).
 - `codemeta.json` carries the citation metadata in CodeMeta 2.0 form for software harvesters: name, version,
   licence, repository, DOI and author from `CITATION.cff`, description and keywords from `.zenodo.json`, links
   and the Python requirement from `pyproject.toml`. `tests/test_codemeta.py` checks every shared field, and

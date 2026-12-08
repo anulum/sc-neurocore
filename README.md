@@ -26,6 +26,7 @@
 [![pre-commit](https://img.shields.io/badge/pre--commit-enabled-brightgreen?logo=pre-commit)](https://github.com/pre-commit/pre-commit)
 [![Docs](https://img.shields.io/badge/docs-GitHub%20Pages-blue)](https://anulum.github.io/sc-neurocore/)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.18881374.svg)](https://doi.org/10.5281/zenodo.18881374)
+[![Software Heritage](https://archive.softwareheritage.org/badge/origin/https://github.com/anulum/sc-neurocore/)](https://archive.softwareheritage.org/browse/origin/?origin_url=https://github.com/anulum/sc-neurocore)
 [![GitHub Sponsors](https://img.shields.io/badge/GitHub-Sponsors-ea4aaa?logo=githubsponsors)](https://github.com/sponsors/anulum)
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](https://www.gnu.org/licenses/agpl-3.0)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)](https://www.python.org/downloads/)
