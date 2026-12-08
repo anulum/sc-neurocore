@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Preflight gate before a push: the gates that guard what the push touches, and no test suite.
-# The hosted CI runs every gate and the whole suite on every push.
+# The hosted CI runs every gate and the whole suite on every push to main and every pull request.
 # Install: git config core.hooksPath .githooks
 set -euo pipefail
-echo "Running preflight (the gates of this change, no test suite)..."
-python tools/preflight.py
+# The heavy gates (compilers, whole-package type and security scans, test suites) run on the hosted runners for every
+# push to main and every pull request; tools/preflight.py names each in LEFT_TO_CI. Owner rule: no heavy suite runs
+# on the workstation.
+echo "Running preflight (the light gates of this change; the hosted runners run the heavy ones)..."
+python tools/preflight.py --light

@@ -528,6 +528,60 @@ def test_a_python_change_starts_the_python_gates(tmp_path: Path, preflight: Pref
     assert not run.started("cargo fmt")
 
 
+def test_a_light_rust_change_formats_but_leaves_clippy_and_the_ratchet_to_ci(
+    tmp_path: Path, preflight: Preflight
+) -> None:
+    """A light run of a Rust change checks formatting and names the gates it leaves to the runners.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Where the clone is made.
+    preflight : Preflight
+        Runs the preflight under stand-ins.
+    """
+    clone = _clone_with_origin(tmp_path)
+    _change(clone, "engine/src/lib.rs")
+    run = preflight(clone, "--light")
+    assert run.started("cargo fmt --check --manifest-path engine/Cargo.toml")
+    assert not run.started("cargo clippy --all-targets --manifest-path engine/Cargo.toml")
+    assert not run.started("python -m tools.rust_doc_ratchet")
+    assert (
+        "left to the hosted runners (.github/workflows/v3-engine.yml): cargo-clippy" in run.output
+    )
+    assert "left to the hosted runners (.github/workflows/ci.yml): rust-doc-ratchet" in run.output
+
+
+def test_a_light_python_change_lints_but_leaves_the_package_scans_to_ci(
+    tmp_path: Path, preflight: Preflight
+) -> None:
+    """A light run of a Python change runs ruff and leaves bandit, mypy and the docstring suite out.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Where the clone is made.
+    preflight : Preflight
+        Runs the preflight under stand-ins.
+    """
+    clone = _clone_with_origin(tmp_path)
+    _change(clone, "src/sc_neurocore/model.py")
+    run = preflight(clone, "--light")
+    assert run.started("python -m ruff check")
+    assert run.started("python -m ruff format --check")
+    for prefix in (
+        "python -m bandit",
+        "python -m mypy",
+        "python -m pytest tests/test_public_docstring_policy.py",
+        "pre-commit run",
+    ):
+        assert not run.started(prefix), prefix
+    assert (
+        "left to the hosted runners (.github/workflows/pre-commit.yml): pre-commit-range"
+        in run.output
+    )
+
+
 def test_an_unknown_change_runs_every_gate(tmp_path: Path, preflight: Preflight) -> None:
     """Without a push base the touched set is unknown, so every gate runs (fail safe)."""
     run = preflight(_lone_repository(tmp_path))
@@ -679,15 +733,19 @@ def test_full_suite_and_no_tests_together_are_refused(tmp_path: Path, preflight:
 # --- The callers keep their behaviour (design point c, amendment point f) ---
 
 
-def test_the_push_hook_runs_the_gates_of_the_change_and_no_suite() -> None:
-    """The stored hook runs the default: the gates that guard what the push touches, no suite.
+def test_the_push_hook_runs_the_light_gates_of_the_change_and_no_suite() -> None:
+    """The stored hook runs the light mode: the light gates that guard what the push touches, no suite.
 
-    Neither ``--all-gates`` nor ``--full-suite``: the hosted CI runs every gate
-    and the whole suite on every push.
+    Neither ``--all-gates`` nor ``--full-suite``, and the heavy gates of ``LEFT_TO_CI`` stay with the hosted CI,
+    which runs every gate and the whole suite on every push to main and every pull request.
     """
     hook = (REPO_ROOT / ".githooks/pre-push").read_text(encoding="utf-8")
-    command = [line for line in hook.splitlines() if "tools/preflight.py" in line]
-    assert command == ["python tools/preflight.py"]
+    command = [
+        line
+        for line in hook.splitlines()
+        if line.startswith("python") and "tools/preflight.py" in line
+    ]
+    assert command == ["python tools/preflight.py --light"]
 
 
 def test_the_push_hook_is_stored_executable() -> None:
@@ -766,7 +824,7 @@ def test_git_runs_the_stored_push_hook_before_a_push(tmp_path: Path) -> None:
     """A push through the installed hooks runs the preflight of the change, then pushes."""
     status, output, commands, moved = _push_through_the_stored_hook(tmp_path, fail="")
     assert status == 0, output
-    assert commands == ["python tools/preflight.py"]
+    assert commands == ["python tools/preflight.py --light"]
     assert moved
 
 
@@ -774,7 +832,7 @@ def test_a_failing_preflight_stops_the_push(tmp_path: Path) -> None:
     """When the preflight fails, Git refuses the push and the origin stays where it was."""
     status, _output, commands, moved = _push_through_the_stored_hook(tmp_path, fail="python")
     assert status != 0
-    assert commands == ["python tools/preflight.py"]
+    assert commands == ["python tools/preflight.py --light"]
     assert not moved
 
 

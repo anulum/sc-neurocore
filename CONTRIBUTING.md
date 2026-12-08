@@ -41,9 +41,13 @@ python -m pip install --require-hashes --only-binary :all: --no-deps -r requirem
 
 ## Preflight Gate
 
-Every push is guarded by `tools/preflight.py`. The push hook runs its default, the gates that guard what
-the push touches, and no test suite; the hosted CI runs every gate and the whole suite on every push. Run by
-hand, the command does the same: each gate declares its kinds of file, and a gate the change does not touch
+Every push is guarded by `tools/preflight.py`. The push hook runs it with `--light`: the light gates that
+guard what the push touches, and no test suite. The heavy gates (Clippy, the Rust documentation ratchet,
+bandit and mypy over the package, the docstring policy suite, the frontend gate and the pre-commit range) are
+left to the hosted runners, which run each of them and the whole suite on every push to `main` and every pull
+request; `LEFT_TO_CI` in `tools/preflight.py` names the workflow of each, and a test holds the workflow's
+triggers, path filter and command there. Run by hand without `--light`,
+the command runs every gate the change touches: each gate declares its kinds of file, and a gate the change does not touch
 prints `not applicable to this change: <gate>` and does not run. The capability manifest, SPDX header and
 benchmark evidence gates always run, and every gate runs when the touched files cannot be determined or
 `tools/preflight.py` itself changed. The whole test suite runs only with `--full-suite`. The touched files
@@ -67,8 +71,8 @@ make preflight-full     # every gate and the whole test suite
 make preflight-fast     # the same as make preflight (kept for existing habits)
 ```
 
-The `.githooks/pre-push` hook runs `python tools/preflight.py` before every `git push`: the gates of the
-change, no test suite. Install it with `make install-hooks`. `--all-gates` runs every gate whatever was
+The `.githooks/pre-push` hook runs `python tools/preflight.py --light` before every `git push`: the light
+gates of the change, no test suite. Install it with `make install-hooks`. `--all-gates` runs every gate whatever was
 touched, including the lints of the whole Rust workspace, so it is a deliberate local check, not part of the
 hook.
 

@@ -227,7 +227,7 @@ FRONTEND_CHECKS = (["npm", "run", "lint"], ["npx", "tsc", "-b"])
 #: Printed by a run without ``--full-suite``.
 NO_SUITE_RULE = (
     "The whole test suite is not run: a local preflight checks what the change touched, "
-    "--full-suite adds the suite, and the hosted CI runs it on every push."
+    "--full-suite adds the suite, and the hosted CI runs it on every push to main and every pull request."
 )
 
 
@@ -585,7 +585,39 @@ def run_gate(name: str, cmd: list[str] | None) -> bool:
     return ok
 
 
-def selected_gates(no_tests: bool, all_gates: bool = False) -> list[tuple[str, list[str] | None]]:
+#: The gates ``--light`` leaves to the hosted runners: each compiles a crate, type-checks or scans the whole package,
+#: or runs a test suite, and on a loaded workstation one run took tens of minutes and failed for load alone
+#: (2026-12-08). The owner's rule is that no heavy suite runs on the workstation and the remote runners verify. Each
+#: entry names the workflow that runs the gate for every push to ``main`` and every pull request, with a path filter, if
+#: any, that covers every input the gate guards, and the command text that shows the gate there;
+#: ``tests/test_tools/test_preflight_light.py`` holds every entry to its workflow.
+LEFT_TO_CI: dict[str, tuple[str, tuple[str, ...]]] = {
+    "cargo-clippy": (
+        ".github/workflows/v3-engine.yml",
+        ("cargo clippy --all-targets --manifest-path engine/Cargo.toml -- -D warnings",),
+    ),
+    "rust-doc-ratchet": (".github/workflows/ci.yml", ("python -m tools.rust_doc_ratchet",)),
+    "cargo-rustdoc-symbols-clippy": (
+        ".github/workflows/ci.yml",
+        ("cargo clippy --locked --all-targets --manifest-path tools/rustdoc_symbols/Cargo.toml",),
+    ),
+    "bandit": (".github/workflows/ci.yml", ("bandit -r src/sc_neurocore/ -c pyproject.toml -q",)),
+    "mypy": (".github/workflows/ci.yml", ("mypy --strict src/sc_neurocore/",)),
+    "docstring-policy": (
+        ".github/workflows/ci.yml",
+        ("python -m tools.docstring_policy_guard", "bash tools/run_full_cov.sh --batch-size=384"),
+    ),
+    "frontend": (".github/workflows/ci.yml", ("npm run lint", "npm test", "npm run build")),
+    "pre-commit-range": (
+        ".github/workflows/pre-commit.yml",
+        ("pre-commit run --show-diff-on-failure --color=always --all-files",),
+    ),
+}
+
+
+def selected_gates(
+    no_tests: bool, all_gates: bool = False, light: bool = False
+) -> list[tuple[str, list[str] | None]]:
     """Return the gates one preflight run executes, with the push-range gates last.
 
     Parameters
@@ -596,6 +628,9 @@ def selected_gates(no_tests: bool, all_gates: bool = False) -> list[tuple[str, l
         Run every configured gate whatever the change touched, as
         ``--all-gates`` requests. The frontend gate still needs a touched
         frontend file, or an unknown touched set.
+    light : bool
+        Leave the gates of :data:`LEFT_TO_CI` to the hosted runners, as
+        ``--light`` and the pre-push hook request; each is named as left.
 
     Returns
     -------
@@ -618,6 +653,9 @@ def selected_gates(no_tests: bool, all_gates: bool = False) -> list[tuple[str, l
         if (name == "frontend" or not all_gates) and not gate_applies(name, touched):
             print(f"not applicable to this change: {name}")
             continue
+        if light and name in LEFT_TO_CI:
+            print(f"left to the hosted runners ({LEFT_TO_CI[name][0]}): {name}")
+            continue
         gates.append((name, frontend_files(touched) if name == "frontend" else command))
     base = push_base()
     status = _git("status", "--porcelain")
@@ -633,7 +671,11 @@ def selected_gates(no_tests: bool, all_gates: bool = False) -> list[tuple[str, l
         gates.append(("push-range", None))
     else:
         changed = (_git("diff", "--name-only", base, "HEAD") or "").splitlines()
-        gates.extend(range_gates(base, changed))
+        for name, command in range_gates(base, changed):
+            if light and name in LEFT_TO_CI:
+                print(f"left to the hosted runners ({LEFT_TO_CI[name][0]}): {name}")
+                continue
+            gates.append((name, command))
     return gates
 
 
@@ -643,7 +685,8 @@ def main() -> int:
     By default the command runs the gates that guard the touched files and no
     test suite, and prints :data:`NO_SUITE_RULE`. ``--all-gates`` runs every
     gate whatever was touched (a full local check); ``--full-suite`` adds
-    the whole pytest suite with coverage. ``--no-tests`` is accepted as the
+    the whole pytest suite with coverage. ``--light`` leaves the gates of
+    :data:`LEFT_TO_CI` to the hosted runners (the pre-push hook's mode). ``--no-tests`` is accepted as the
     default, and ``--coverage`` is accepted and changes nothing. The range
     gates from :func:`range_gates` always run last, over the commits a push of
     HEAD would add.
@@ -664,15 +707,25 @@ def main() -> int:
         help="Run every gate whatever the change touched (a full local check)",
     )
     parser.add_argument(
+        "--light",
+        action="store_true",
+        help="Leave the gates that compile, type-check or scan the package, or run a suite, to the hosted runners, "
+        "which run each for every push to main and every pull request (the pre-push hook's mode)",
+    )
+    parser.add_argument(
         "--coverage",
         action="store_true",
         help="Accepted and changes nothing: the suite of --full-suite always measures coverage",
     )
     args = parser.parse_args()
+    if args.light and (args.all_gates or args.full_suite):
+        parser.error(
+            "--light leaves gates to the hosted runners; it cannot run with --all-gates or --full-suite"
+        )
 
     if not args.full_suite:
         print(NO_SUITE_RULE)
-    gates = selected_gates(no_tests=not args.full_suite, all_gates=args.all_gates)
+    gates = selected_gates(no_tests=not args.full_suite, all_gates=args.all_gates, light=args.light)
     passed, failed = [], []
     for name, cmd in gates:
         if run_gate(name, cmd):

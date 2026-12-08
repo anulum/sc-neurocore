@@ -19,6 +19,15 @@ on:
       - "bridge/**"
       - "src/**"
       - "tests/**"
+      # The workspace manifest, its only lock, the Cargo configuration and the lint configurations
+      # change what the engine Clippy gate checks; the pre-push preflight leaves that gate here.
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".cargo/**"
+      - "rustfmt.toml"
+      - ".rustfmt.toml"
+      - "clippy.toml"
+      - ".clippy.toml"
       - ".github/workflows/v3-engine.yml"
   pull_request:
     paths:
@@ -27,6 +36,15 @@ on:
       - "bridge/**"
       - "src/**"
       - "tests/**"
+      # The workspace manifest, its only lock, the Cargo configuration and the lint configurations
+      # change what the engine Clippy gate checks; the pre-push preflight leaves that gate here.
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".cargo/**"
+      - "rustfmt.toml"
+      - ".rustfmt.toml"
+      - "clippy.toml"
+      - ".clippy.toml"
       - ".github/workflows/v3-engine.yml"
 
 concurrency:
@@ -60,7 +78,7 @@ jobs:
         run: cargo fmt --manifest-path engine/Cargo.toml -- --check
 
       - name: Rust clippy
-        run: cargo clippy --manifest-path engine/Cargo.toml -- -D warnings
+        run: cargo clippy --all-targets --manifest-path engine/Cargo.toml -- -D warnings
 
       - name: Rust API documentation builds
         run: |
