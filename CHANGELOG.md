@@ -14,6 +14,12 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Security
 
+- Studio's project handlers no longer act as the local administrator when a
+  request reaches them without a principal while route policies are enforced
+  (lab and server profiles). They answer 401 themselves, whatever the route's
+  own policy says, so a misclassified project route cannot open every
+  workspace. The local single-user profile is unchanged.
+
 - Every job of every workflow (68 jobs in 27 workflows) starts with StepSecurity Harden-Runner v2.24.0, pinned
   by commit, in egress audit mode: each job's outbound network calls are recorded, so an unexpected destination
   of a build or test step is visible. `tests/test_tools/test_workflow_harden_runner.py` keeps it the first step

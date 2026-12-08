@@ -65,9 +65,36 @@ class ReviewCommentBody(BaseModel):
 
 
 def _project_access(request: Request) -> tuple[str, bool]:
-    """Return ``(actor_id, is_admin)`` for the current Studio request."""
+    """Return ``(actor_id, is_admin)`` for the current Studio request.
+
+    Only the local single-user profile, which enforces no route policy, acts as the
+    local administrator without a principal. Wherever route policies are enforced, a
+    project call that reaches its handler without a principal is refused here as
+    well, whatever its route's policy says, so a misclassified route cannot open
+    every workspace.
+
+    Parameters
+    ----------
+    request : starlette.requests.Request
+        The current request; its state carries the authenticated principal and its
+        application state the runtime settings.
+
+    Returns
+    -------
+    tuple of (str, bool)
+        The actor id and whether the actor administers every workspace.
+
+    Raises
+    ------
+    fastapi.HTTPException
+        401 ``missing_principal`` when route policies are enforced, or the runtime
+        settings are absent, and the request carries no principal.
+    """
     principal = getattr(request.state, "studio_principal", None)
     if principal is None:
+        settings = getattr(request.app.state, "studio_runtime_settings", None)
+        if settings is None or settings.enforce_route_policies:
+            raise HTTPException(401, "missing_principal")
         return "local", True
     return str(principal.principal_id), "studio.admin" in principal.roles
 
