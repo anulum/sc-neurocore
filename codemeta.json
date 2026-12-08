@@ -1,0 +1,57 @@
+{
+  "@context": "https://doi.org/10.5063/schema/codemeta-2.0",
+  "@type": "SoftwareSourceCode",
+  "author": [
+    {
+      "@id": "https://orcid.org/0009-0009-3560-0851",
+      "@type": "Person",
+      "familyName": "Šotek",
+      "givenName": "Miroslav"
+    }
+  ],
+  "codeRepository": "https://github.com/anulum/sc-neurocore",
+  "description": "SC-NeuroCore is a research toolkit for stochastic computing and spiking neural networks. It provides deterministic bitstream simulation, selected Python and Rust model paths, hardware-oriented intermediate representations, RTL generation and co-simulation collateral, and explicit validation boundaries. The repository README contains a generated inventory for each exact source tree; hardware performance and scientific fidelity require separate evidence.",
+  "identifier": "https://doi.org/10.5281/zenodo.18881374",
+  "issueTracker": "https://github.com/anulum/sc-neurocore/issues",
+  "keywords": [
+    "neuromorphic",
+    "stochastic computing",
+    "spiking neural networks",
+    "FPGA",
+    "hyper-dimensional computing",
+    "HDC",
+    "VSA",
+    "Petri nets",
+    "Verilog",
+    "SIMD",
+    "Rust",
+    "PyO3",
+    "SCPN",
+    "NIR",
+    "quantum computing",
+    "formal verification",
+    "MLIR",
+    "CIRCT",
+    "JAX",
+    "CuPy",
+    "MPI"
+  ],
+  "license": "https://spdx.org/licenses/AGPL-3.0-or-later",
+  "name": "SC-NeuroCore: A Deterministic Stochastic Computing Framework for Neuromorphic Hardware Design",
+  "programmingLanguage": [
+    "Python",
+    "Rust",
+    "Verilog",
+    "Go",
+    "Julia",
+    "Mojo",
+    "TypeScript"
+  ],
+  "readme": "https://github.com/anulum/sc-neurocore/blob/main/README.md",
+  "softwareHelp": "https://anulum.github.io/sc-neurocore/",
+  "softwareRequirements": [
+    "Python >=3.11"
+  ],
+  "url": "https://github.com/anulum/sc-neurocore",
+  "version": "4.3.0"
+}

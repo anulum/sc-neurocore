@@ -100,7 +100,7 @@ def test_installed_surface_audit_reports_duplicate_stale_dist_info(
 
 
 #: The release metadata files the audit reads besides the package and engine manifests.
-METADATA_SURFACES = (".zenodo.json", "CITATION.cff", "conda/meta.yaml")
+METADATA_SURFACES = (".zenodo.json", "codemeta.json", "CITATION.cff", "conda/meta.yaml")
 
 
 def _version_tree(root: Path, version: str = "9.9.9", **overrides: str) -> None:
@@ -122,6 +122,7 @@ def _version_tree(root: Path, version: str = "9.9.9", **overrides: str) -> None:
         "engine/Cargo.toml": f'[package]\nname = "sc-neurocore-engine"\nversion = "{version}"\n',
         "bridge/pyproject.toml": f'[project]\nname = "sc-neurocore-bridge"\nversion = "{version}"\n',
         ".zenodo.json": f'{{"title": "SC-NeuroCore", "version": "{version}"}}\n',
+        "codemeta.json": f'{{"name": "SC-NeuroCore", "version": "{version}"}}\n',
         "CITATION.cff": f"cff-version: 1.2.0\ntitle: SC-NeuroCore\nversion: {version}\n",
         "conda/meta.yaml": f'{{% set version = "{version}" %}}\npackage:\n  version: {{{{ version }}}}\n',
     }

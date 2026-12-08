@@ -12,6 +12,13 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ## [Unreleased]
 
+### Added
+
+- `codemeta.json` carries the citation metadata in CodeMeta 2.0 form for software harvesters: name, version,
+  licence, repository, DOI and author from `CITATION.cff`, description and keywords from `.zenodo.json`, links
+  and the Python requirement from `pyproject.toml`. `tests/test_codemeta.py` checks every shared field, and
+  `tools/version_surface_audit.py` holds its version to the project version.
+
 ### Changed
 
 - The pre-push hook runs `tools/preflight.py --light`. It checks the light gates of the change on the workstation

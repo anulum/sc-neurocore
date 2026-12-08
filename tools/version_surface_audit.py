@@ -300,13 +300,15 @@ def _metadata_version(root: Path, label: str, pattern: str) -> str:
     return match.group(1)
 
 
-def _zenodo_version(root: Path) -> str:
-    """Return the version ``.zenodo.json`` gives the archive, or refuse a file without one.
+def _json_version(root: Path, name: str) -> str:
+    """Return the version a JSON metadata record states, or refuse a record without one.
 
     Parameters
     ----------
     root : Path
         The checkout.
+    name : str
+        The record's path relative to ``root``: ``.zenodo.json`` or ``codemeta.json``.
 
     Returns
     -------
@@ -316,12 +318,12 @@ def _zenodo_version(root: Path) -> str:
     Raises
     ------
     RuntimeError
-        If the file has no string ``version`` field.
+        If the record has no string ``version`` field.
     """
-    payload = json.loads((root / ".zenodo.json").read_text(encoding="utf-8"))
+    payload = json.loads((root / name).read_text(encoding="utf-8"))
     version = payload.get("version") if isinstance(payload, dict) else None
     if not isinstance(version, str):
-        raise RuntimeError(".zenodo.json does not state a version")
+        raise RuntimeError(f"{name} does not state a version")
     return version
 
 
@@ -330,8 +332,8 @@ def source_surfaces(root: Path = ROOT) -> list[VersionSurface]:
 
     The package and engine manifests come first, the project version leading.
     The release metadata follows: ``.zenodo.json`` is what an archived release
-    records, ``CITATION.cff`` is how the work is cited, and ``conda/meta.yaml``
-    builds the conda package. Each states the version by hand, so each is held
+    records, ``codemeta.json`` is what software harvesters read, ``CITATION.cff`` is how
+    the work is cited, and ``conda/meta.yaml`` builds the conda package. Each states the version by hand, so each is held
     to the project version here.
 
     Parameters
@@ -354,7 +356,8 @@ def source_surfaces(root: Path = ROOT) -> list[VersionSurface]:
             "bridge/pyproject.toml",
             _toml_version(root / "bridge" / "pyproject.toml", "project"),
         ),
-        VersionSurface(".zenodo.json", _zenodo_version(root)),
+        VersionSurface(".zenodo.json", _json_version(root, ".zenodo.json")),
+        VersionSurface("codemeta.json", _json_version(root, "codemeta.json")),
         VersionSurface(
             "CITATION.cff",
             _metadata_version(root, "CITATION.cff", r"""^version:\s*["']?([^"'\s]+)["']?\s*$"""),

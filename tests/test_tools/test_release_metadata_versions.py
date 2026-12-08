@@ -40,6 +40,7 @@ def test_archive_citation_and_packages_state_the_same_version() -> None:
     engine = tomllib.loads((ROOT / "bridge/pyproject.toml").read_text(encoding="utf-8"))["project"]
     crate = tomllib.loads((ROOT / "engine/Cargo.toml").read_text(encoding="utf-8"))["package"]
     archive = json.loads((ROOT / ".zenodo.json").read_text(encoding="utf-8"))
+    codemeta = json.loads((ROOT / "codemeta.json").read_text(encoding="utf-8"))
     citation = yaml.safe_load((ROOT / "CITATION.cff").read_text(encoding="utf-8"))
     recipe = re.findall(
         r'^\{% set version = "([^"]+)" %\}$',
@@ -54,6 +55,7 @@ def test_archive_citation_and_packages_state_the_same_version() -> None:
         "bridge/pyproject.toml": engine["version"],
         "engine/Cargo.toml": crate["version"],
         ".zenodo.json": archive["version"],
+        "codemeta.json": codemeta["version"],
         "CITATION.cff": str(citation["version"]),
         "conda/meta.yaml": recipe[0],
         "sbom.cdx.json": sbom["version"],

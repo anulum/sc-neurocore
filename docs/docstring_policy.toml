@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5449
+expected_file_count = 5450
 
 [[file]]
 path = "src/sc_neurocore/accel/dvs_native.py"
@@ -21826,3 +21826,7 @@ rationale = "Real Git histories prove which baseline toolchain is installed, loc
 [[file]]
 path = "tests/test_tools/test_preflight_light.py"
 rationale = "Every gate the light preflight leaves out runs in the workflow its table names on every push, and the pre-push hook runs the light mode."
+
+[[file]]
+path = "tests/test_codemeta.py"
+rationale = "The CodeMeta record agrees field by field with CITATION.cff, .zenodo.json and pyproject.toml, and names only languages the tracked tree holds."
