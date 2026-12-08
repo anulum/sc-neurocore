@@ -14,14 +14,18 @@ The `Audit Cadence` workflow runs on the first day of each month and can also
 be started manually from GitHub Actions. It is a lightweight inventory audit,
 not a full test-suite substitute.
 
-The workflow performs five checks:
+The workflow performs six checks:
 
 1. Install pinned Go and Mojo toolchains.
-2. Install the development test environment with `python tools/ci_install_dev.py`.
-3. Build the Go and Mojo `rk4_neurons` and `wilson_cowan` shared libraries whose
+2. Install Julia 1.11.9, the runtime juliacall resolves with in the CI test job, and
+   require it with `SC_NEUROCORE_REQUIRE_JULIA=1`, as `ci.yml` does: the Julia-lane
+   parity modules gate collection on juliacall (`tests/julia_requirement.py`).
+3. Install the development test environment with `python tools/ci_install_dev.py`.
+4. Build the Go and Mojo `rk4_neurons` and `wilson_cowan` shared libraries whose
    parity modules gate collection on real native availability.
-4. Run `python -m pytest tests/ --collect-only -q`.
-5. Run `python tools/test_inventory_audit.py` against the collection transcript.
+5. Run `python -m pytest tests/ --collect-only -q`.
+6. Run `python tools/test_inventory_audit.py` against the collection transcript.
+   On a failure it names each uncollected module in the job log.
 
 The audit compares tracked `test_*.py` files with the files observed in
 pytest's collect-only output. A tracked file may be absent from base collection
@@ -31,7 +35,7 @@ when it declares a module-level `pytest.importorskip(...)`, an explicit
 marker used by a compatibility or shared-support module. These remain visible in the
 JSON artefact. Any other uncollected tracked test file fails the workflow.
 
-The workflow uploads two artefacts:
+The workflow uploads two artefacts, also when the audit fails:
 
 | Artefact | Purpose |
 | --- | --- |

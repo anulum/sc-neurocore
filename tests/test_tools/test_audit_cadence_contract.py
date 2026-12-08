@@ -130,6 +130,58 @@ def test_audit_cadence_builds_collection_gating_backends() -> None:
     assert "mojo build --emit shared-lib --target-cpu x86-64-v3" in run_text
 
 
+def _julia_step(workflow: dict[str, Any], job: str) -> dict[str, Any]:
+    """Return the ``julia-1-11`` setup step of one job.
+
+    Parameters
+    ----------
+    workflow : dict of str to Any
+        A loaded workflow.
+    job : str
+        The job identifier.
+
+    Returns
+    -------
+    dict of str to Any
+        The step whose ``id`` is ``julia-1-11``.
+    """
+    steps = [
+        s
+        for s in workflow["jobs"][job]["steps"]
+        if isinstance(s, dict) and s.get("id") == "julia-1-11"
+    ]
+    assert len(steps) == 1, (job, len(steps))
+    return cast(dict[str, Any], steps[0])
+
+
+def test_audit_cadence_collects_the_julia_lane_as_ci_does() -> None:
+    """Install the test job's juliacall runtime and require Julia, so the Julia-lane modules collect.
+
+    Without them JuliaCall stays uninitialised and ``require_julia`` skips each Julia-lane module at
+    collection: twelve modules went uncollected in every audit from 2026-12-01 to 2026-12-08.
+    """
+    ci = cast(
+        dict[str, Any],
+        yaml.safe_load(
+            (_repo_root() / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        ),
+    )
+    audit = _load_workflow()
+    assert ci["env"]["SC_NEUROCORE_REQUIRE_JULIA"] == "1"
+    assert audit["jobs"]["test-inventory"]["env"]["SC_NEUROCORE_REQUIRE_JULIA"] == "1"
+    ci_julia, audit_julia = _julia_step(ci, "test"), _julia_step(audit, "test-inventory")
+    assert audit_julia["uses"] == ci_julia["uses"]
+    assert audit_julia["with"]["version"] == ci_julia["with"]["version"]
+    assert f'= "{ci_julia["with"]["version"]}"' in _run_text(audit)
+
+
+def test_audit_evidence_is_uploaded_when_the_audit_fails() -> None:
+    """The transcript and the verdict reach the artefact store on a failing audit too."""
+    steps = _load_workflow()["jobs"]["test-inventory"]["steps"]
+    upload = [s for s in steps if isinstance(s, dict) and s.get("name") == "Upload audit evidence"]
+    assert len(upload) == 1 and upload[0]["if"] == "always()"
+
+
 def test_audit_cadence_is_documented_and_in_navigation() -> None:
     """Keep the workflow, public guide, and MkDocs navigation connected."""
     repo = _repo_root()

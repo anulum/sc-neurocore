@@ -282,6 +282,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     else:
         sys.stdout.write(rendered)
     if not audit.passed:
+        if audit.collected_tests == 0:
+            print("test inventory audit: the transcript collected no tests", file=sys.stderr)
+        for path in audit.unexpected_uncollected:
+            print(
+                f"test inventory audit: uncollected without a declared gate: {path}",
+                file=sys.stderr,
+            )
         return 1
     return 0
 

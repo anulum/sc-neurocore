@@ -215,10 +215,13 @@ def test_main_prints_json_and_returns_failure_for_unexpected_gap(
 
     exit_code = tool.main(["--repo", str(tmp_path), "--collect-output", str(collect_output)])
 
-    payload = json.loads(capsys.readouterr().out)
+    captured = capsys.readouterr()
+    payload = json.loads(captured.out)
     assert exit_code == 1
     assert payload["passed"] is False
     assert payload["unexpected_uncollected"] == ["tests/test_missing.py"]
+    # The failing job log names the module, not only the JSON artefact.
+    assert "uncollected without a declared gate: tests/test_missing.py" in captured.err
 
 
 def test_script_entrypoint_uses_main(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
