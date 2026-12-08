@@ -498,7 +498,8 @@ def _foreign_graph(nir: Any, nir_graph: Any) -> dict[str, Any]:
                 f"{name}: {type(node).__name__} has no Studio population or projection; "
                 "the Studio graph reads nir.LIF and nir.IF neurons joined by nir.Linear"
             )
-    projections = _foreign_projections(nir, nir_graph, populations, notes)
+    read: set[str] = set()
+    projections = _foreign_projections(nir, nir_graph, populations, notes, read)
     _foreign_neuron_types(populations, projections, notes)
     _foreign_ids(populations, projections, notes)
     graph = {
@@ -512,7 +513,44 @@ def _foreign_graph(nir: Any, nir_graph: Any) -> dict[str, Any]:
         raise NIRMappingRefused(
             f"the imported network does not validate: {exc.field}: {exc.reason}"
         ) from exc
+    _refuse_unread_transforms(nir, nir_graph, read)
     return {"graph": graph, "origin": "foreign", "notes": notes}
+
+
+def _refuse_unread_transforms(nir: Any, nir_graph: Any, read: set[str]) -> None:
+    """Refuse every weight or delay that no population-to-population chain read.
+
+    The node pass skips ``nir.Linear`` and ``nir.Delay``, and the projection pass reads
+    them only between two populations. A weight anywhere else, such as the one between
+    ``nir.Input`` and the first population, has no place in the Studio graph. Dropping it
+    would import a different network with no word, so the file is refused instead,
+    as an ``nir.Affine`` input already is.
+
+    Parameters
+    ----------
+    nir : module
+        The NIR reference package.
+    nir_graph : nir.NIRGraph
+        The graph the file holds.
+    read : set of str
+        Names of the ``nir.Linear`` and ``nir.Delay`` nodes the projections consumed.
+
+    Raises
+    ------
+    NIRMappingRefused
+        When a ``nir.Linear`` or ``nir.Delay`` node lies outside every projection.
+    """
+    feeders: dict[str, list[str]] = {}
+    for source, target in nir_graph.edges:
+        feeders.setdefault(target, []).append(source)
+    for name, node in nir_graph.nodes.items():
+        if isinstance(node, (nir.Linear, nir.Delay)) and name not in read:
+            fed_by = ", ".join(sorted(feeders.get(name, []))) or "no node"
+            raise NIRMappingRefused(
+                f"{name}: a {type(node).__name__} fed by {fed_by} does not join two "
+                "populations; the Studio graph holds no input or output transform, so "
+                "importing the file would drop its values"
+            )
 
 
 def _foreign_ids(
@@ -588,9 +626,38 @@ def _foreign_population(
 
 
 def _foreign_projections(
-    nir: Any, nir_graph: Any, populations: Mapping[str, Any], notes: list[str]
+    nir: Any,
+    nir_graph: Any,
+    populations: Mapping[str, Any],
+    notes: list[str],
+    read: set[str],
 ) -> list[dict[str, Any]]:
-    """Read population -> Linear -> (Delay ->) population chains as projections."""
+    """Read population -> Linear -> (Delay ->) population chains as projections.
+
+    Parameters
+    ----------
+    nir : module
+        The NIR reference package.
+    nir_graph : nir.NIRGraph
+        The graph the file holds.
+    populations : mapping of str to dict
+        The populations already read, by node name.
+    notes : list of str
+        Notes for the caller; a projection without a delay adds one.
+    read : set of str
+        Receives the name of every ``nir.Linear`` and ``nir.Delay`` node a projection
+        consumes.
+
+    Returns
+    -------
+    list of dict
+        One all-to-all projection per chain, still named by its weight node.
+
+    Raises
+    ------
+    NIRMappingRefused
+        When a chain has no Studio projection.
+    """
     successors: dict[str, list[str]] = {}
     for source, target in nir_graph.edges:
         successors.setdefault(source, []).append(target)
@@ -614,6 +681,7 @@ def _foreign_projections(
                             f"runtime's {latency_ms!r} ms propagation latency"
                         )
                     delay_ms = total - latency_ms
+                    read.add(after)
                     targets = successors.get(after, [])
                     target = targets[0] if len(targets) == 1 else ""
                 else:
@@ -632,6 +700,7 @@ def _foreign_projections(
                         f"{weight_name}: the Studio graph holds only all-to-all projections of one "
                         "weight or seeded random ones it writes itself; this matrix is neither"
                     )
+                read.add(weight_name)
                 projections.append(
                     {
                         "id": weight_name,

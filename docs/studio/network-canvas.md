@@ -606,8 +606,12 @@ its spike raster equals the Studio's own run.
   the runtime's one-step latency. A population whose outgoing weights are
   negative is read as inhibitory; one with both signs is refused. Any other
   primitive, a per-neuron parameter or a non-uniform weight matrix is refused
-  by name. The graph takes the default timestep, and the notes state the
-  threshold difference and any latency the file's instantaneous edge lacks.
+  by name. So is an `nir.Linear` or `nir.Delay` that does not join two
+  populations, such as a weight between `nir.Input` and the first population:
+  the graph has no input or output transform, and reading the file without it
+  would import a different network. The graph takes the default timestep,
+  and the notes state the threshold difference and any latency the file's
+  instantaneous edge lacks.
 - **A `.json` file** is read as the Studio graph envelope that earlier builds
   exported under the NIR name
   (`format: "sc-neurocore.studio.network-graph"`, versions `"1"` and `"2"`).

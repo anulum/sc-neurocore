@@ -89,6 +89,13 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- Studio's NIR import refuses a file whose `nir.Linear` or `nir.Delay` does
+  not join two populations, such as a weight between `nir.Input` and the first
+  population. It used to drop that weight and answer success, so two files
+  that differed only in their input weight imported as the same network. The
+  refusal names the node and what feeds it, and the import route answers 422
+  without a graph, so the open workspace stays as it was.
+
 - The monthly Audit Cadence failed on 2026-12-01, 2026-12-07 and 2026-12-08: since 2026-11-06 the Julia-lane
   parity modules skip at collection unless `SC_NEUROCORE_REQUIRE_JULIA=1` is set, and the audit job set
   neither it nor the Julia runtime the CI test job installs, so twelve modules were uncollected. The job now

@@ -679,6 +679,75 @@ class TestForeignImport:
         with pytest.raises(NIRMappingRefused, match=reason):
             nir_file_to_graph(_foreign(nodes, edges))
 
+    @pytest.mark.parametrize("weight", [0.5, 2.0])
+    def test_an_input_weight_is_refused_not_dropped(self, weight: float) -> None:
+        """Two files that differ only in the input weight never import as one graph.
+
+        The weight between ``nir.Input`` and the first population has no Studio place,
+        so the file is refused by name instead of read without it.
+
+        Parameters
+        ----------
+        weight : float
+            The input weight the file carries.
+        """
+        content = _foreign(
+            {
+                "in": nir.Input(input_type={"input": np.array([1])}),
+                "w_in": nir.Linear(weight=np.array([[weight]])),
+                "a": _lif(1),
+                "out": _output(1),
+            },
+            [("in", "w_in"), ("w_in", "a"), ("a", "out")],
+        )
+        with pytest.raises(
+            NIRMappingRefused, match="w_in: a Linear fed by in does not join two populations"
+        ):
+            nir_file_to_graph(content)
+
+    def test_a_multi_channel_input_matrix_is_refused(self) -> None:
+        """A dense input matrix over several channels is refused the same way."""
+        content = _foreign(
+            {
+                "in": nir.Input(input_type={"input": np.array([2])}),
+                "w_in": nir.Linear(weight=np.array([[0.2, 0.9], [1.4, -0.3], [0.5, 0.5]])),
+                "a": _lif(3),
+                "out": _output(3),
+            },
+            [("in", "w_in"), ("w_in", "a"), ("a", "out")],
+        )
+        with pytest.raises(NIRMappingRefused, match="w_in: a Linear fed by in"):
+            nir_file_to_graph(content)
+
+    def test_an_input_delay_is_refused(self) -> None:
+        """A delay on the input line would be lost as well, so it is refused by name."""
+        content = _foreign(
+            {
+                "in": nir.Input(input_type={"input": np.array([1])}),
+                "d_in": nir.Delay(delay=np.array([3.0])),
+                "a": _lif(1),
+                "out": _output(1),
+            },
+            [("in", "d_in"), ("d_in", "a"), ("a", "out")],
+        )
+        with pytest.raises(NIRMappingRefused, match="d_in: a Delay fed by in"):
+            nir_file_to_graph(content)
+
+    def test_an_input_without_a_weight_still_imports(self) -> None:
+        """The control: an input that feeds a population directly reads as before."""
+        imported = nir_file_to_graph(
+            _foreign(
+                {
+                    "in": nir.Input(input_type={"input": np.array([2])}),
+                    "a": _lif(2),
+                    "out": _output(2),
+                },
+                [("in", "a"), ("a", "out")],
+            )
+        )
+        assert [(p["label"], p["count"]) for p in imported["graph"]["populations"]] == [("a", 2)]
+        assert imported["graph"]["projections"] == []
+
 
 class TestUnreadableInput:
     """Refuse malformed base64, unreadable HDF5 and unrelated file contents."""

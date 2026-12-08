@@ -156,3 +156,37 @@ def test_foreign_nir_invalid_values_have_a_fixed_reason(
         }
     }
     assert "caller-text-xyz" not in response.text
+
+
+def test_an_input_weight_is_refused_with_its_reason(client: TestClient) -> None:
+    """A foreign file with an input weight answers 422 and returns no graph to load.
+
+    The canvas replaces its workspace only with a returned graph, so a refusal leaves the
+    workspace as it was.
+    """
+    graph = nir.NIRGraph(
+        nodes={
+            "in": nir.Input(input_type={"input": np.array([1])}),
+            "w_in": nir.Linear(weight=np.array([[2.0]])),
+            "a": nir.LIF(
+                tau=np.array([10.0]),
+                r=np.array([1.0]),
+                v_leak=np.array([0.0]),
+                v_threshold=np.array([1.0]),
+            ),
+            "out": nir.Output(output_type={"output": np.array([1])}),
+        },
+        edges=[("in", "w_in"), ("w_in", "a"), ("a", "out")],
+        type_check=False,
+    )
+    buffer = io.BytesIO()
+    nir.write(buffer, graph)
+    response = client.post(
+        "/api/graph/import-nir",
+        json={"content_base64": base64.b64encode(buffer.getvalue()).decode("ascii")},
+    )
+    assert response.status_code == 422
+    assert "graph" not in response.json()
+    assert response.json()["detail"]["reason"].startswith(
+        "w_in: a Linear fed by in does not join two populations"
+    )
