@@ -89,10 +89,13 @@ def test_budget_uses_live_profile_and_the_actual_enclosing_timeout_expression() 
     assert "from tools.go_coverage_budget import derive_profile" in run
     assert "runtime_fraction=1 / 4, stop_fraction=1 / 200" in run
     assert "SCN_NATIVE_GO_JOB_STARTED_EPOCH" in run
-    assert steps[0]["name"] == "Record native Go gate enclosing-job clock"
-    assert steps[0]["if"] == gate["if"]
-    assert "SCN_NATIVE_GO_JOB_STARTED_EPOCH=" in str(steps[0]["run"])
-    assert "service-side job-start timestamp" in str(steps[0]["run"])
+    # Step 0 hardens the runner; the clock is the job's first own step after it.
+    assert str(steps[0]["uses"]).startswith("step-security/harden-runner@")
+    clock = steps[1]
+    assert clock["name"] == "Record native Go gate enclosing-job clock"
+    assert clock["if"] == gate["if"]
+    assert "SCN_NATIVE_GO_JOB_STARTED_EPOCH=" in str(clock["run"])
+    assert "service-side job-start timestamp" in str(clock["run"])
 
 
 def test_native_evidence_is_preserved_even_when_the_gate_fails() -> None:
@@ -151,7 +154,9 @@ def test_actual_windows_refusal_uses_its_own_job_and_remaining_timeout() -> None
     assert windows["runs-on"] == "windows-2025-vs2026"
     assert "strategy" not in windows and "needs" not in windows
     steps = job_steps(windows)
-    assert steps[0]["id"] == "native_go_job_clock"
+    # Step 0 hardens the runner; the clock is the job's first own step after it.
+    assert str(steps[0]["uses"]).startswith("step-security/harden-runner@")
+    assert steps[1]["id"] == "native_go_job_clock"
     native = next(step for step in steps if step.get("id") == "native_go_platform")
     environment = mapping(native["env"])
     ceiling = int(str(environment["SCN_NATIVE_GO_PLATFORM_JOB_TIMEOUT_MINUTES"]))

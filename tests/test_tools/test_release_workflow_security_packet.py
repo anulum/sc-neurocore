@@ -62,7 +62,9 @@ def test_release_workflow_supports_manual_tag_backfill() -> None:
 
     builder = workflow["jobs"]["build-and-verify"]
     steps = builder["steps"]
-    checkout = steps[0]
+    # Step 0 hardens the runner; the checkout is the job's first own step after it.
+    assert steps[0]["uses"].startswith("step-security/harden-runner@")
+    checkout = steps[1]
     assert (
         checkout["with"]["ref"]
         == "${{ github.event_name == 'workflow_dispatch' && inputs.publish && inputs.tag || github.ref }}"
