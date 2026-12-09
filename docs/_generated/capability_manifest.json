@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5706
+    "test_files": 5707
   },
   "documentation": {
     "public_pages": [
@@ -8315,6 +8315,7 @@
       "tests/test_studio_readiness_seal.py",
       "tests/test_studio_recordings.py",
       "tests/test_studio_recordings_isolated.py",
+      "tests/test_studio_released_coverage_paths.py",
       "tests/test_studio_replay_notebook.py",
       "tests/test_studio_replay_pack.py",
       "tests/test_studio_request_validation.py",

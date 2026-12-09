@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5458
+expected_file_count = 5459
 
 [[file]]
 path = "src/sc_neurocore/accel/dvs_native.py"
@@ -21862,3 +21862,7 @@ rationale = "Describe how project handlers refuse a missing principal wherever r
 [[file]]
 path = "tests/test_studio_unowned_workspaces.py"
 rationale = "Describe how workspaces without an owner stay administrator-only and why the id local is reserved."
+
+[[file]]
+path = "tests/test_studio_released_coverage_paths.py"
+rationale = "Describe the rare paths of the Studio files the main coverage now measures."

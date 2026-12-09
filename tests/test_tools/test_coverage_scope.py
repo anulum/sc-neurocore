@@ -155,7 +155,7 @@ def test_a_document_without_one_ordered_block_is_refused(tmp_path: Path) -> None
 
 
 def test_the_committed_validation_document_states_the_current_scope() -> None:
-    """Record retained omission groups and measure all three hosted job modules."""
+    """Record retained omission groups and measure the hosted job and released Studio modules."""
     completed = subprocess.run(
         [sys.executable, "-m", "tools.coverage_scope", "--repo", str(ROOT), "--check"],
         cwd=ROOT,
@@ -170,7 +170,7 @@ def test_the_committed_validation_document_states_the_current_scope() -> None:
     for pattern in (
         "*/neurons/models/hindmarsh_rose.py",
         "*/training/*",
-        "*/src/sc_neurocore/studio/*.py",
+        "*/src/sc_neurocore/studio/[_abcdefghmprst]*.py",
         "*/conversion/*",
     ):
         assert f"| `{pattern}` |" in block
@@ -180,6 +180,7 @@ def test_the_committed_validation_document_states_the_current_scope() -> None:
         "sleep/",
         "| `*/neurons/models/*` |",
         "| `*/studio/*` |",
+        "| `*/src/sc_neurocore/studio/*.py` |",
     ):
         assert stale not in block
     scope = read_scope(ROOT)
@@ -188,6 +189,14 @@ def test_the_committed_validation_document_states_the_current_scope() -> None:
         "api/host_jobs.py",
         "platform/jobs_ledger.py",
         "platform/jobs_shared_admission.py",
+        # Measured since the omit contraction of 2026-12-09.
+        "network_nir.py",
+        "workspace_store.py",
+        "workspace_lifecycle.py",
+        "api/design.py",
+        "api/security.py",
+        "platform/identity.py",
+        "platform/bootstrap.py",
     ):
         assert not matcher.match(str(ROOT / "src/sc_neurocore/studio" / source))
 

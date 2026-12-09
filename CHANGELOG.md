@@ -60,6 +60,14 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Seven Studio files leave the coverage omit list and are measured by the
+  main coverage union at 100 % of lines and branches: `network_nir.py`,
+  `workspace_store.py`, `workspace_lifecycle.py`, `api/design.py`,
+  `api/security.py`, `platform/identity.py` and `platform/bootstrap.py`. The
+  omit globs are narrowed to the files they already excluded, and
+  `tests/test_studio_released_coverage_paths.py` reaches their refusals, races
+  and error paths.
+
 - The paper, `NOTICE.md` and the research notes now carry the project's
   Development Statement: the in-house agentic engineering system it is
   developed with, the owner's accountability, and the verified engineering
