@@ -73,10 +73,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   `tests/test_studio_released_coverage_paths.py` reaches their refusals, races
   and error paths.
 
-- The paper, `NOTICE.md` and the research notes now carry the project's
-  Development Statement: the in-house agentic engineering system it is
-  developed with, the owner's accountability, and the verified engineering
-  controls.
+- The README, the paper, `NOTICE.md` and the research notes now carry the
+  project's Development Statement: the in-house agentic engineering system
+  it is developed with, the owner's accountability, and the verified
+  engineering controls.
 
 - The trajectory, target-state, moats, roadmap, board-protection, process,
   partner-entry, circuit-platform and design-lifecycle figures open with the
@@ -1185,7 +1185,7 @@ Release text.
   programme, who the package is for, what makes it distinct, the
   application areas, the current evidence boundary, the generated
   capability snapshot, the Documentation links, and the community,
-  citation, AI disclosure, licence and text and data mining sections.
+  citation, development statement, licence and text and data mining sections.
   Its reference sections moved word for word to seven site pages, each
   linked from Documentation: Installation and Extras (with the
   development setup, the local docs build and Docker), More Ways In

@@ -255,11 +255,13 @@ The DOI above is the concept DOI of the software record series. From 4.3.0 on, Z
 archives each GitHub release as a version of that record. See also [`CITATION.cff`](CITATION.cff)
 for the machine-readable citation metadata.
 
-## AI Disclosure
+## Development Statement
 
-This project uses LLMs for advanced control mechanisms and GitHub
-handling. All output is reviewed, tested, and verified by the project
-author.
+This project is developed using the owner's in-house agentic engineering system
+AGENTIC-COORDINATION-ASSURANCE-AND-CONTINUITY-SYSTEMS under the owner's full
+accountability. Verified engineering controls include deterministic static
+analysis and verification gates and REUSE 3.3 provenance headers.
+All changes are reviewed, tested and verified before they land.
 
 ## License
 
