@@ -29,6 +29,11 @@ from sc_neurocore.studio.platform.jobs_worker_registration import (
     start_worker_registration,
 )
 
+#: The longest a worker subprocess of these tests may take to start, wait for its grant (which it
+#: abandons after 3 s), write its evidence and exit. Coverage runners are loaded and slow, and the
+#: tests assert what the worker did, not how fast, so the budget only stops a hung worker.
+WORKER_PROCESS_BUDGET_S = 60.0
+
 
 @pytest.mark.parametrize(
     "case",
@@ -173,12 +178,12 @@ def test_managed_worker_registers_before_task_import(tmp_path: Path, case: str) 
         if case.startswith("grant-"):
             assert child.stdin is not None
             if case == "grant-silent":
-                deadline = time.monotonic() + 5.0
+                deadline = time.monotonic() + WORKER_PROCESS_BUDGET_S
                 while not grant_wait.is_file():
                     assert child.poll() is None, "Worker exited before waiting for its grant"
                     assert time.monotonic() < deadline, "Worker did not start its grant wait"
                     time.sleep(0.01)
-                child.wait(timeout=5.0)
+                child.wait(timeout=WORKER_PROCESS_BUDGET_S)
             elif case != "grant-eof":
                 token = {"grant-partial": b"rea", "grant-trailing": b"ready\nx"}.get(case, b"bad")
                 child.stdin.write(token)
@@ -186,11 +191,11 @@ def test_managed_worker_registers_before_task_import(tmp_path: Path, case: str) 
             child.stdin.close()
         else:
             registration = start_worker_registration(ledger, job_id, child, supervisor)
-            registration.join(timeout=5.0)
+            registration.join(timeout=WORKER_PROCESS_BUDGET_S)
             assert not registration.is_alive()
         # The registration sender owns stdin and has already closed it.
         child.stdin = None
-        _, stderr = child.communicate(timeout=5.0)
+        _, stderr = child.communicate(timeout=WORKER_PROCESS_BUDGET_S)
         valid = case in {"valid", "no-worker-db"}
         assert child.returncode == (0 if valid else 1), stderr
         if case == "no-worker-db":
@@ -296,11 +301,15 @@ def test_registration_without_private_pipe_preserves_ledger(tmp_path: Path) -> N
 
 
 def test_registration_silent_pipe_times_out_without_closing_callers_descriptor() -> None:
-    """A connected but silent sender cannot hold registration indefinitely."""
+    """A connected but silent sender holds registration for its three-second deadline and no longer."""
     reader, writer = os.pipe()
     try:
+        started = time.monotonic()
         with pytest.raises(RuntimeError, match="Worker registration timed out"):
             await_worker_registration(reader)
+        # In process there is no interpreter or coverage start-up to absorb, so the deadline
+        # itself is held: the wait gives up after three seconds and well before ten.
+        assert 2.9 <= time.monotonic() - started < 10.0
         assert os.fstat(reader).st_ino == os.fstat(writer).st_ino
     finally:
         os.close(reader)
