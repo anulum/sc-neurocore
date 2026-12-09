@@ -1,0 +1,311 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — Release build and signed provenance (reusable)
+
+# release.yml calls this workflow. Building, checking and attesting here, in a reusable workflow,
+# means the build provenance is signed with this workflow's identity, which the calling workflow
+# cannot change: SLSA Build Level 3 for every release attachment. Verify an attachment with
+#   gh attestation verify <file> -R anulum/sc-neurocore \
+#     --signer-workflow anulum/sc-neurocore/.github/workflows/release-build.yml
+name: Release build
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: "The dispatched release tag; empty for a tag push"
+        required: false
+        default: ""
+        type: string
+      publish:
+        description: "Whether the caller publishes this build"
+        required: false
+        default: false
+        type: boolean
+    outputs:
+      release_tag:
+        description: "The tag this build is for"
+        value: ${{ jobs.build-and-verify.outputs.release_tag }}
+
+permissions: {}
+
+jobs:
+  build-and-verify:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      release_tag: ${{ steps.tag.outputs.release_tag }}
+    steps:
+      - name: Harden the runner (audit egress)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          # A manual validation stays on the selected branch. Only an explicit
+          # publish backfill checks out the historical release tag.
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.publish && inputs.tag || github.ref }}
+
+      # The dispatch input reaches the script through env, never as script text.
+      - name: Resolve release tag
+        id: tag
+        env:
+          DISPATCH_TAG: ${{ inputs.tag }}
+        run: |
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+            RELEASE_TAG="${DISPATCH_TAG}"
+          else
+            RELEASE_TAG="${GITHUB_REF#refs/tags/}"
+          fi
+          echo "RELEASE_TAG=${RELEASE_TAG}" >> "$GITHUB_ENV"
+          echo "release_tag=${RELEASE_TAG}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12.16"
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.4"
+
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # stable
+        with:
+          toolchain: "1.100.1"
+
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # nightly
+        with:
+          toolchain: nightly-2026-12-06
+
+      - name: Install release security sweep tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq shellcheck=0.9.0-1
+          python -m pip install --require-hashes -r requirements/security-scanners.txt
+          # semgrep-overrides.txt deliberately replaces two vulnerable upstream
+          # constraints; the lock contains the complete dependency set. Keep
+          # Semgrep isolated because its exceptiongroup~=1.2 constraint is
+          # incompatible with the fuzz lock's exceptiongroup==1.3.1.
+          SEMGREP_VENV="${RUNNER_TEMP}/sc-neurocore-semgrep"
+          python -m venv "$SEMGREP_VENV"
+          . "$SEMGREP_VENV/bin/activate"
+          python -m pip install --no-deps --require-hashes -r requirements/semgrep.txt
+          deactivate
+          echo "$SEMGREP_VENV/bin" >> "$GITHUB_PATH"
+          # The fuzz subset imports the package, so the runtime lock is installed with it.
+          python -m pip install --require-hashes -r requirements/fuzz.txt -r requirements/runtime.txt
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+          go install github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.7.0
+          go install github.com/anchore/syft/cmd/syft@v1.57.0
+          go install github.com/zricethezav/gitleaks/v8@v8.30.1
+          go install github.com/aquasecurity/trivy/cmd/trivy@v0.76.2
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+          cargo install cargo-audit --version 0.22.2 --locked
+          cargo install cargo-deny --version 0.20.2 --locked
+          cargo install cargo-fuzz --version 0.13.2 --locked
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26.14.0"
+          cache: npm
+          cache-dependency-path: studio/frontend/package-lock.json
+
+      - name: Install verified npm
+        uses: ./.github/actions/setup-npm
+      - name: Build the Studio UI the wheel carries
+        working-directory: studio/frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Build sdist
+        env:
+          SC_NEUROCORE_STUDIO_UI: required
+        run: |
+          pip install --require-hashes -r requirements/build.txt -r requirements/release.txt
+          python -m build --no-isolation
+
+      - name: Accept the installed Studio the wheel provides
+        env:
+          CMAKE_POLICY_VERSION_MINIMUM: "3.5"
+        run: |
+          python -m pip install --require-hashes -r requirements/maturin.txt
+          (cd bridge && maturin build --release --locked --out "$RUNNER_TEMP/studio-native-wheel")
+          python -m venv "$RUNNER_TEMP/installed"
+          "$RUNNER_TEMP/installed/bin/pip" install --require-hashes \
+            -r requirements/runtime.txt -r requirements/hub.txt
+          "$RUNNER_TEMP/installed/bin/pip" install --no-deps dist/sc_neurocore-*.whl
+          "$RUNNER_TEMP/installed/bin/pip" install --no-deps "$RUNNER_TEMP/studio-native-wheel/"*.whl
+          "$RUNNER_TEMP/installed/bin/python" -I -c \
+            'from sc_neurocore_engine.ir import ScGraphBuilder; graph = ScGraphBuilder("installed"); graph.output("value", graph.input("drive", "i16")); assert not graph.build().verify()'
+          python tools/studio_installed_acceptance.py --python "$RUNNER_TEMP/installed/bin/python"
+
+      - name: Replay through the installed Studio in a real browser
+        id: installed_browser
+        working-directory: studio/frontend
+        env:
+          SC_NEUROCORE_STUDIO_INSTALLED_PYTHON: ${{ runner.temp }}/installed/bin/python
+          SC_NEUROCORE_STUDIO_INSTALLED_TEST_ROOT: ${{ runner.temp }}/installed-studio-browser
+        run: |
+          mkdir -p "$SC_NEUROCORE_STUDIO_INSTALLED_TEST_ROOT"
+          sha256sum ../../dist/sc_neurocore-*.whl > "$SC_NEUROCORE_STUDIO_INSTALLED_TEST_ROOT/wheel.sha256"
+          npx playwright install --with-deps chromium
+          npx playwright test --config playwright.installed.config.ts
+      - name: Verify every required installed browser journey passed
+        if: always() && steps.installed_browser.outcome != 'skipped'
+        working-directory: studio/frontend
+        run: node scripts/verify-installed-journeys.ts "$RUNNER_TEMP/installed-studio-browser/report.json"
+
+      - name: Preserve installed browser replay evidence
+        if: always() && steps.installed_browser.outcome != 'skipped'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: installed-studio-browser
+          path: |
+            ${{ runner.temp }}/installed-studio-browser/report.json
+            ${{ runner.temp }}/installed-studio-browser/wheel.sha256
+            ${{ runner.temp }}/installed-studio-browser/playwright
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
+
+      # The SBOMs describe what users install: the clean environment the release wheels were
+      # accepted in, the Rust dependency graph locked for the engine, and the locked Studio UI.
+      - name: Generate SBOM
+        run: |
+          cyclonedx-py environment "$RUNNER_TEMP/installed/bin/python" -o sbom.json --output-format json
+          syft scan file:Cargo.lock -o cyclonedx-json=sbom-engine-rust.json
+          syft scan file:studio/frontend/package-lock.json -o cyclonedx-json=sbom-studio-frontend.json
+
+      - name: Generate release security packet
+        run: |
+          mkdir -p security/ci-security-packet
+          "${pythonLocation}/bin/python" tools/security_scan/release_security_sweep.py \
+            --output-dir security/ci-security-packet \
+            --include-fuzz \
+            --fuzz-max-total-time 300
+
+      - name: Upload release security packet artifact
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: release-security-packet
+          path: security/ci-security-packet
+          retention-days: 30
+
+      # GitHub refuses release bodies over 125,000 characters. The body is the curated notes of this
+      # version plus the SHA-256 of every attached file; the full history stays in the CHANGELOG.
+      # This step owns the one list of attachments: it hashes exactly the files the release job
+      # attaches, stages them with a checksum manifest, and refuses a missing or empty attachment.
+      - name: Release notes for this tag
+        id: changelog
+        run: |
+          : "${RUNNER_TEMP:?RUNNER_TEMP must be set}"
+          TAG="$RELEASE_TAG"
+          VERSION="${TAG#v}"
+          NOTES="docs/development/RELEASE_NOTES_v${VERSION}.md"
+          test -s "$NOTES" || { echo "missing curated release notes: $NOTES" >&2; exit 1; }
+          shopt -s nullglob
+          dist=(dist/sc_neurocore-*)
+          test "${#dist[@]}" -gt 0 || { echo "no package distributions to attach" >&2; exit 1; }
+          attachments=(
+            "${dist[@]}"
+            sbom.json
+            sbom-engine-rust.json
+            sbom-studio-frontend.json
+            security/ci-security-packet/release_security_artifact_index.json
+            security/ci-security-packet/security/release_security_sweep_summary.json
+          )
+          for f in "${attachments[@]}"; do
+            test -s "$f" || { echo "missing release attachment: $f" >&2; exit 1; }
+          done
+          NOTES_FILE="$RUNNER_TEMP/release_notes.md"
+          BUNDLE_DIR="$RUNNER_TEMP/release-bundle"
+          rm -rf "$BUNDLE_DIR"
+          mkdir -p "$BUNDLE_DIR"
+          {
+            cat "$NOTES"
+            echo
+            echo "| File | SHA-256 |"
+            echo "|---|---|"
+            for f in "${attachments[@]}"; do
+              base="$(basename "$f")"
+              digest="$(sha256sum "$f" | cut -d' ' -f1)"
+              echo "| \`${base}\` | \`${digest}\` |"
+              cp "$f" "$BUNDLE_DIR/$base"
+              printf '%s  %s\n' "$digest" "$base" >> "$BUNDLE_DIR/SHA256SUMS"
+            done
+          } > "$NOTES_FILE"
+          size="$(wc -c < "$NOTES_FILE")"
+          test "$size" -le 125000 || { echo "release body is $size bytes; GitHub allows 125000 characters" >&2; exit 1; }
+          cp "$NOTES_FILE" "$BUNDLE_DIR/release_notes.md"
+          echo "notes_file=$NOTES_FILE" >> "$GITHUB_OUTPUT"
+          {
+            echo "files<<RELEASE_ATTACHMENTS"
+            printf '%s\n' "${attachments[@]}"
+            echo "RELEASE_ATTACHMENTS"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Upload staged release bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: release-bundle
+          path: ${{ runner.temp }}/release-bundle
+          if-no-files-found: error
+          retention-days: 30
+
+  attest:
+    needs: [build-and-verify]
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.publish }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      # Signing the build provenance of each attachment through Sigstore.
+      id-token: write
+      attestations: write
+    steps:
+      - name: Harden the runner (audit egress)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - name: Download staged release bundle
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: release-bundle
+          path: release-bundle
+
+      - name: Verify staged release bundle
+        id: bundle
+        run: |
+          test -s release-bundle/release_notes.md || { echo "missing staged release notes" >&2; exit 1; }
+          test -s release-bundle/SHA256SUMS || { echo "missing staged checksum manifest" >&2; exit 1; }
+          while IFS= read -r entry; do
+            file="${entry#*  }"
+            case "$file" in
+              ""|*/*|.*|*..*)
+                echo "invalid staged attachment name: $file" >&2
+                exit 1
+                ;;
+            esac
+            test -s "release-bundle/$file" || { echo "missing staged attachment: $file" >&2; exit 1; }
+          done < release-bundle/SHA256SUMS
+          (cd release-bundle && sha256sum -c SHA256SUMS)
+          {
+            echo "files<<RELEASE_ATTACHMENTS"
+            while IFS= read -r entry; do
+              printf 'release-bundle/%s\n' "${entry#*  }"
+            done < release-bundle/SHA256SUMS
+            echo "RELEASE_ATTACHMENTS"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Attest the release attachments
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ steps.bundle.outputs.files }}

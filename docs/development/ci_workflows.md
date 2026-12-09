@@ -12,7 +12,7 @@ SC-NeuroCore — CI/CD workflows
 
 This text was part of the repository README until the README became a short landing page.
 
-30 GitHub Actions workflows (`.github/workflows/`), all third-party actions SHA-pinned:
+31 GitHub Actions workflows (`.github/workflows/`), all third-party actions SHA-pinned:
 
 | Workflow | Purpose |
 |----------|---------|
@@ -26,7 +26,8 @@ This text was part of the repository README until the README became a short land
 | **docs.yml** | MkDocs → GitHub Pages; refuses a broken internal link or anchor (lychee, offline) and any WCAG 2.1 A/AA violation (axe-core over every page) |
 | **publish.yml** | Publish `sc-neurocore`, engine wheels, and `engine/` crate releases; retries skip already-published PyPI/crates.io versions |
 | **pypi-downloads.yml** | Daily PyPI download history on the serialized `metrics` branch |
-| **release.yml** | Build sdist/SBOM/security packet, support tagged-release backfills, and attach release assets to GitHub Release |
+| **release.yml** | On a version tag or a tagged-release backfill, call `release-build.yml`, then attach the built and attested release assets to the GitHub Release |
+| **release-build.yml** | Reusable: build the sdist, SBOMs and security packet, check the installed Studio, and sign each release attachment's build provenance with this workflow's identity (SLSA Build Level 3) |
 | **benchmark.yml** | Performance benchmarks, started by hand with a run reason and change reference |
 | **brunel-parity.yml** | Weekly rerun of the dense NumPy Brunel lane against Brian2; fails when mean rates differ by more than the published 5% |
 | **codeql.yml** | CodeQL security analysis (weekly + on push) |

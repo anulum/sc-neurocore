@@ -129,7 +129,7 @@ def test_rollback_plan_completes_a_partial_publication_only_by_existing_mechanis
     release = _named_workflow("release.yml")
     inputs = cast(dict[Any, Any], release).get(True, {})["workflow_dispatch"]["inputs"]
     assert inputs["tag"]["required"] is True and inputs["publish"]["type"] == "boolean"
-    checkout = release["jobs"]["build-and-verify"]["steps"][1]
+    checkout = _named_workflow("release-build.yml")["jobs"]["build-and-verify"]["steps"][1]
     assert "inputs.publish && inputs.tag" in checkout["with"]["ref"]
     # GHCR: once a tag is pushed, missing tags come from it through the alias job, not a rebuild.
     assert "`alias_from` and `alias_to` inputs of `docker.yml`" in section
@@ -416,7 +416,7 @@ def _run_release_notes_step(
     subprocess.CompletedProcess
         The finished step, with ``GITHUB_OUTPUT`` written to ``tmp_path/github_output``.
     """
-    release = _named_workflow("release.yml")["jobs"]["build-and-verify"]
+    release = _named_workflow("release-build.yml")["jobs"]["build-and-verify"]
     script = _step(release, "Release notes for this tag")[1]["run"]
     (tmp_path / "docs/development").mkdir(parents=True)
     (tmp_path / "docs/development/RELEASE_NOTES_v4.0.0.md").write_text(notes, "utf-8")
@@ -483,9 +483,8 @@ def test_release_body_is_the_curated_notes_with_checksums_and_fits_github(
 
 def test_release_attaches_exactly_the_files_whose_checksums_it_publishes() -> None:
     """The release job verifies the staged checksum manifest and attaches only that verified list."""
-    workflow = _named_workflow("release.yml")["jobs"]
-    builder = workflow["build-and-verify"]
-    release = workflow["release"]
+    builder = _named_workflow("release-build.yml")["jobs"]["build-and-verify"]
+    release = _named_workflow("release.yml")["jobs"]["release"]
     notes_index, _ = _step(builder, "Release notes for this tag")
     upload_index, _ = _step(builder, "Upload staged release bundle")
     assert notes_index < upload_index
@@ -545,8 +544,7 @@ def test_release_body_refuses_missing_or_oversized_notes(tmp_path: Path) -> None
 
 def test_release_sboms_describe_what_users_install() -> None:
     """The attached SBOMs cover the accepted install environment, locked Rust graph, and Studio UI."""
-    jobs = _named_workflow("release.yml")["jobs"]
-    job = jobs["build-and-verify"]
+    job = _named_workflow("release-build.yml")["jobs"]["build-and-verify"]
     sbom_position, sbom = _step(job, "Generate SBOM")
     assert sbom_position > _step(job, "Accept the installed Studio the wheel provides")[0]
     assert 'cyclonedx-py environment "$RUNNER_TEMP/installed/bin/python"' in sbom["run"]
@@ -557,7 +555,7 @@ def test_release_sboms_describe_what_users_install() -> None:
     )
     published = [
         s
-        for s in jobs["release"]["steps"]
+        for s in _named_workflow("release.yml")["jobs"]["release"]["steps"]
         if "softprops/action-gh-release@" in str(s.get("uses", ""))
     ]
     # The release job takes its files from the verified staged bundle manifest.
@@ -624,22 +622,27 @@ _ATTEST = "actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504
 def test_release_files_and_image_get_signed_build_provenance() -> None:
     """Every Release file and the pushed image carry a Sigstore-signed build provenance.
 
-    The release job attests exactly the files it attaches, under the same condition and
-    before the Release is created; the Docker job attests the digest the registry reported
-    for the pushed image and stores the attestation in the registry.
+    The reusable ``release-build.yml`` attests exactly the files the release job attaches: both
+    jobs list them with the same step from the same verified checksum manifest, under the same
+    condition, and the release job starts only after the whole build workflow, attestation
+    included, has finished. The Docker job attests the digest the registry reported for the
+    pushed image and stores the attestation in the registry.
     """
+    build = _named_workflow("release-build.yml")["jobs"]
+    assert build["build-and-verify"]["permissions"] == {"contents": "read"}
+    attest_job = build["attest"]
     release_jobs = _named_workflow("release.yml")["jobs"]
-    assert release_jobs["build-and-verify"]["permissions"] == {"contents": "read"}
     release = release_jobs["release"]
-    assert release["permissions"] == {
-        "contents": "write",
-        "id-token": "write",
-        "attestations": "write",
-    }
-    verify_at, _ = _step(release, "Verify staged release bundle")
-    attest_at, attest = _step(release, "Attest the release attachments")
-    create_at, create = _step(release, "Create GitHub Release")
-    assert verify_at < attest_at < create_at
+    assert release["permissions"] == {"contents": "write"}
+    assert release["needs"] == ["build-and-verify"]
+    assert release_jobs["build-and-verify"]["uses"] == "./.github/workflows/release-build.yml"
+    assert attest_job["if"] == release["if"]
+    attest_verify_at, attest_verify = _step(attest_job, "Verify staged release bundle")
+    attest_at, attest = _step(attest_job, "Attest the release attachments")
+    assert attest_verify_at < attest_at
+    _, release_verify = _step(release, "Verify staged release bundle")
+    _, create = _step(release, "Create GitHub Release")
+    assert attest_verify["run"] == release_verify["run"]
     assert attest["uses"] == _ATTEST
     assert attest["with"] == {"subject-path": create["with"]["files"]}
 
@@ -666,7 +669,7 @@ def test_release_files_and_image_get_signed_build_provenance() -> None:
 
 def test_release_fuzz_subset_can_import_the_package() -> None:
     """The release sweep's fuzz subset imports the package, so the runtime lock is installed with it."""
-    release = _named_workflow("release.yml")["jobs"]["build-and-verify"]
+    release = _named_workflow("release-build.yml")["jobs"]["build-and-verify"]
     tools = _step(release, "Install release security sweep tools")[1]["run"]
     assert "-r requirements/fuzz.txt -r requirements/runtime.txt" in tools
 

@@ -387,12 +387,16 @@ def test_each_distribution_point_claims_only_what_the_release_workflows_do() -> 
     releases = points["https://github.com/anulum/sc-neurocore/releases"]
     publish = _workflow("publish.yml")
     release = _workflow("release.yml")
+    release_build = _workflow("release-build.yml")
     assert "trusted publishing" in pypi and "provenance attestations" in pypi
     assert "id-token: write" in publish and "pypa/gh-action-pypi-publish@" in publish
     assert "provenance attestation" in releases
-    assert release.index("actions/attest-build-provenance@") < release.index(
-        "softprops/action-gh-release@"
-    )
+    # The reusable build workflow attests the attachments; the release job, which needs the whole
+    # build workflow, publishes them afterwards and attests nothing itself.
+    assert "actions/attest-build-provenance@" in release_build
+    assert "uses: ./.github/workflows/release-build.yml" in release
+    assert "softprops/action-gh-release@" in release
+    assert "actions/attest-build-provenance@" not in release
     for comment in points.values():
         assert "signed version tag" not in comment and "signed tag" not in comment, comment
 
@@ -456,7 +460,7 @@ def test_each_tool_runs_where_its_integration_flags_say(name: str) -> None:
     else:
         assert marker in _workflow(target), (name, target)
         callers = [target]
-        in_release = any(marker in _workflow(wf) for wf in ("release.yml", "publish.yml"))
+        in_release = any(marker in _workflow(wf) for wf in ("release-build.yml", "publish.yml"))
     assert callers, name
     events = set().union(*(_triggers(_workflow(wf)) for wf in callers))
     flags = tools[name]["integration"]
@@ -464,5 +468,5 @@ def test_each_tool_runs_where_its_integration_flags_say(name: str) -> None:
     assert flags["adhoc"] == ("workflow_dispatch" in events), (name, callers, events)
     assert flags["release"] == in_release, name
     if in_release:
-        for wf in ("release.yml", "publish.yml"):
+        for wf in ("release-build.yml", "publish.yml"):
             assert "tools/security_scan/release_security_sweep.py" in _workflow(wf), wf

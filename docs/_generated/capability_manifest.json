@@ -980,7 +980,7 @@
     ]
   },
   "counts": {
-    "github_workflows": 30,
+    "github_workflows": 31,
     "model_documentation_pages": 200,
     "optional_extras": 33,
     "public_api_exports": 45,
@@ -3371,6 +3371,7 @@
       ".github/workflows/publish.yml",
       ".github/workflows/pypi-downloads.yml",
       ".github/workflows/recorder-coverage.yml",
+      ".github/workflows/release-build.yml",
       ".github/workflows/release.yml",
       ".github/workflows/scorecard.yml",
       ".github/workflows/security-scanners.yml",

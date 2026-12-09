@@ -88,7 +88,7 @@ a safety argument yet; documenting them and checking them under Miri is planned.
 |---|---|
 | T: a changed dependency | Every Python install in CI uses hash-locked `requirements/*.txt`; Rust builds use `--locked`. `.github/workflows/dependency-audit.yml` audits every lock, and `.github/workflows/change-review.yml` reviews the dependencies each change adds. |
 | T: a compromised GitHub Action or runner step | Every third-party action is pinned by commit; every job starts with Harden-Runner in egress audit mode; OpenSSF Scorecard runs on every push to main (`.github/workflows/scorecard.yml`). |
-| S, T: a forged release | PyPI receives the packages through trusted publishing with provenance attestations (`.github/workflows/publish.yml`); each GitHub Release attachment carries a signed SLSA build provenance attestation (`.github/workflows/release.yml`). |
+| S, T: a forged release | PyPI receives the packages through trusted publishing with provenance attestations (`.github/workflows/publish.yml`); each GitHub Release attachment carries a signed SLSA build provenance attestation, signed by the reusable `.github/workflows/release-build.yml` that `release.yml` calls. |
 | I: leaked secrets | Gitleaks, Semgrep, OSV-Scanner, Trivy, cargo-audit, cargo-deny, pip-audit and Bandit run in `.github/workflows/security-scanners.yml` and the release security sweep; checkouts do not persist credentials. |
 
 **Residual risk:** the GitHub Release files and the PyPI files come from two separate builds that are

@@ -88,13 +88,22 @@ def test_publish_workflow_enforces_least_privilege_and_locked_builds() -> None:
 
 
 def test_release_workflow_splits_read_only_build_from_privileged_publish() -> None:
-    """Build, install, test, and scan run with contents:read; only attest/publish hold write tokens."""
+    """Build, install, test, and scan run with contents:read; only attest/publish hold write tokens.
+
+    The build and the attestation run in the reusable ``release-build.yml``, which
+    ``release.yml`` calls; the attest job, like the release job, only handles the built bundle.
+    """
     workflow = _load_workflow("release.yml")
     assert workflow["permissions"] == {}
     jobs = workflow["jobs"]
     assert set(jobs) == {"build-and-verify", "release"}
+    assert jobs["build-and-verify"]["uses"] == "./.github/workflows/release-build.yml"
 
-    builder = jobs["build-and-verify"]
+    build_workflow = _load_workflow("release-build.yml")
+    assert build_workflow["permissions"] == {}
+    build_jobs = build_workflow["jobs"]
+    assert set(build_jobs) == {"build-and-verify", "attest"}
+    builder = build_jobs["build-and-verify"]
     assert builder["permissions"] == {"contents": "read"}
     builder_run = _run_text(builder)
     assert "-r requirements/build.txt -r requirements/release.txt" in builder_run
@@ -104,34 +113,40 @@ def test_release_workflow_splits_read_only_build_from_privileged_publish() -> No
     needs = publisher["needs"]
     needs_list = [needs] if isinstance(needs, str) else list(needs)
     assert needs_list == ["build-and-verify"]
-    assert publisher["permissions"] == {
-        "contents": "write",
+    assert publisher["permissions"] == {"contents": "write"}
+    attester = build_jobs["attest"]
+    assert attester["permissions"] == {
+        "contents": "read",
         "id-token": "write",
         "attestations": "write",
     }
-    publisher_run = _run_text(publisher)
-    for forbidden in (
-        "pip install",
-        "npm ci",
-        "npm run",
-        "go install",
-        "cargo install",
-        "python -m build",
-        "playwright",
-        "apt-get",
-    ):
-        assert forbidden not in publisher_run, f"privileged release job must not run {forbidden!r}"
+    for privileged in (publisher, attester):
+        privileged_run = _run_text(privileged)
+        for forbidden in (
+            "pip install",
+            "npm ci",
+            "npm run",
+            "go install",
+            "cargo install",
+            "python -m build",
+            "playwright",
+            "apt-get",
+        ):
+            assert forbidden not in privileged_run, (
+                f"privileged release job must not run {forbidden!r}"
+            )
 
 
 def test_release_workflow_emits_frontend_sbom_uses_runner_temp_and_verifies_bundle(
     tmp_path: Path,
 ) -> None:
     """Release emits a CycloneDX SBOM for studio/frontend, avoids /tmp, and verifies bundle digests."""
-    raw_text = (REPO_ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
-    assert "/tmp/release_notes.md" not in raw_text
+    for workflow_name in ("release.yml", "release-build.yml"):
+        raw_text = (REPO_ROOT / ".github" / "workflows" / workflow_name).read_text(encoding="utf-8")
+        assert "/tmp/release_notes.md" not in raw_text
 
     jobs = _load_workflow("release.yml")["jobs"]
-    builder = jobs["build-and-verify"]
+    builder = _load_workflow("release-build.yml")["jobs"]["build-and-verify"]
     sbom_run = _step(builder, "Generate SBOM")["run"]
     assert (
         "syft scan file:studio/frontend/package-lock.json -o cyclonedx-json=sbom-studio-frontend.json"

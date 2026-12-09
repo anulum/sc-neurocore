@@ -84,6 +84,16 @@ correct Python ↔ Rust conversions.
   gh attestation verify oci://ghcr.io/anulum/sc-neurocore:<version> -R anulum/sc-neurocore
   ```
 
+  From the first release after 4.3.0, the reusable `release-build.yml`
+  workflow builds the GitHub Release files and signs their provenance with
+  its own identity, which the calling release workflow cannot change (SLSA
+  Build Level 3). Add the signer to the check:
+
+  ```bash
+  gh attestation verify sc_neurocore-<version>.tar.gz -R anulum/sc-neurocore \
+    --signer-workflow anulum/sc-neurocore/.github/workflows/release-build.yml
+  ```
+
 ## Known Limitations
 
 - **Fuzzing covers every engine change, without kept corpora.** Four

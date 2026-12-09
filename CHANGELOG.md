@@ -162,6 +162,13 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   properties on sampled inputs, `docs/formal/rust_verification.md` describes both, and
   `tests/test_tools/test_rust_miri_and_kani.py` holds the jobs to their pins and refuses the pointer pattern Miri
   found in every tracked Rust file.
+- The GitHub Release files' build provenance reaches SLSA Build Level 3: the build, its checks and the
+  attestation move from `release.yml` into the reusable `release-build.yml`, which `release.yml` calls with exactly
+  `contents: read`, `id-token: write` and `attestations: write`, so the provenance is signed with the reusable
+  workflow's identity, which the caller cannot change. The attest job lists the files with the same step, from
+  the same verified checksum manifest, as the release job that attaches them, and the release job starts only
+  after the whole build workflow has finished; it now holds only `contents: write`. `SECURITY.md` shows the
+  `--signer-workflow` check, which applies from the first release after 4.3.0.
 
 ### Changed
 

@@ -27,6 +27,25 @@ def _load_release_workflow() -> dict[str, Any]:
     return cast(dict[str, Any], workflow)
 
 
+def _load_release_build_workflow() -> dict[str, Any]:
+    workflow_path = REPO_ROOT / ".github" / "workflows" / "release-build.yml"
+    assert workflow_path.exists()
+    workflow = yaml.safe_load(workflow_path.read_text(encoding="utf-8"))
+    assert isinstance(workflow, dict)
+    return cast(dict[str, Any], workflow)
+
+
+def _builder_steps() -> list[Any]:
+    """Return the steps of the build-and-verify job, which runs in ``release-build.yml``.
+
+    Returns
+    -------
+    list
+        The job's steps.
+    """
+    return cast(list[Any], _load_release_build_workflow()["jobs"]["build-and-verify"]["steps"])
+
+
 def _workflow_events(workflow: dict[str, Any]) -> dict[str, Any]:
     workflow_by_yaml_key = cast(dict[object, Any], workflow)
     events = workflow.get("on", workflow_by_yaml_key.get(True))
@@ -36,8 +55,7 @@ def _workflow_events(workflow: dict[str, Any]) -> dict[str, Any]:
 
 def test_release_workflow_builds_security_packet_before_release() -> None:
     """The build-and-verify job runs the security sweep, with fuzzing, before the release job."""
-    workflow = _load_release_workflow()
-    steps = workflow["jobs"]["build-and-verify"]["steps"]
+    steps = _builder_steps()
     run_steps = [step["run"] for step in steps if isinstance(step, dict) and "run" in step]
 
     assert any("tools/security_scan/release_security_sweep.py" in step for step in run_steps)
@@ -60,8 +78,7 @@ def test_release_workflow_supports_manual_tag_backfill() -> None:
     assert dispatch["inputs"]["publish"]["required"] is True
     assert dispatch["inputs"]["publish"]["default"] is False
 
-    builder = workflow["jobs"]["build-and-verify"]
-    steps = builder["steps"]
+    steps = _builder_steps()
     # Step 0 hardens the runner; the checkout is the job's first own step after it.
     assert steps[0]["uses"].startswith("step-security/harden-runner@")
     checkout = steps[1]
@@ -89,8 +106,7 @@ def test_release_workflow_supports_manual_tag_backfill() -> None:
 
 def test_release_workflow_installs_real_release_sweep_tools() -> None:
     """The sweep's scanners come from hash-locked requirements and pinned tool versions."""
-    workflow = _load_release_workflow()
-    steps = workflow["jobs"]["build-and-verify"]["steps"]
+    steps = _builder_steps()
     run_text = "\n".join(step["run"] for step in steps if isinstance(step, dict) and "run" in step)
 
     assert (
@@ -113,8 +129,7 @@ def test_release_workflow_installs_real_release_sweep_tools() -> None:
 
 def test_release_workflow_uploads_security_packet_even_on_failure() -> None:
     """The security packet is uploaded as an artifact even when a later step fails."""
-    workflow = _load_release_workflow()
-    steps = workflow["jobs"]["build-and-verify"]["steps"]
+    steps = _builder_steps()
     upload_steps = [
         step
         for step in steps
@@ -132,7 +147,7 @@ def test_release_workflow_uploads_security_packet_even_on_failure() -> None:
 def test_release_workflow_attaches_cve_status_to_github_release() -> None:
     """Both security summaries are staged, verified, and attached to the GitHub Release."""
     workflow = _load_release_workflow()
-    builder_steps = workflow["jobs"]["build-and-verify"]["steps"]
+    builder_steps = _builder_steps()
     release_steps = [
         step
         for step in workflow["jobs"]["release"]["steps"]
@@ -154,3 +169,46 @@ def test_release_workflow_attaches_cve_status_to_github_release() -> None:
         "security/ci-security-packet/security/release_security_sweep_summary.json",
     ):
         assert packet_file in (line.strip() for line in attachments)
+
+
+def test_release_provenance_is_signed_by_the_reusable_build_workflow() -> None:
+    """The build and its attestation run in ``release-build.yml``, called with exact permissions.
+
+    A reusable workflow signs the provenance with its own identity, which the calling workflow
+    cannot change; that isolation is what makes the attestations SLSA Build Level 3.
+    """
+    exact = {"contents": "read", "id-token": "write", "attestations": "write"}
+    caller = _load_release_workflow()
+    assert caller["permissions"] == {}
+    build_call = caller["jobs"]["build-and-verify"]
+    assert build_call["uses"] == "./.github/workflows/release-build.yml"
+    assert build_call["permissions"] == exact
+    assert build_call["with"] == {
+        "tag": "${{ inputs.tag }}",
+        "publish": "${{ inputs.publish == true }}",
+    }
+    release_job = caller["jobs"]["release"]
+    assert release_job["permissions"] == {"contents": "write"}
+    assert not any(
+        "attest" in str(step.get("uses", ""))
+        for step in release_job["steps"]
+        if isinstance(step, dict)
+    )
+
+    build = _load_release_build_workflow()
+    assert set(_workflow_events(build)) == {"workflow_call"}
+    assert build["permissions"] == {}
+    assert build["jobs"]["build-and-verify"]["permissions"] == {"contents": "read"}
+    attest = build["jobs"]["attest"]
+    assert attest["needs"] == ["build-and-verify"]
+    assert attest["if"] == release_job["if"]
+    assert attest["permissions"] == exact
+    attest_steps = [
+        step
+        for step in attest["steps"]
+        if isinstance(step, dict) and "attest" in str(step.get("uses", ""))
+    ]
+    assert len(attest_steps) == 1
+    assert attest_steps[0]["uses"].startswith("actions/attest-build-provenance@")
+    assert len(attest_steps[0]["uses"].split("@")[1].split()[0]) == 40
+    assert attest_steps[0]["with"]["subject-path"] == "${{ steps.bundle.outputs.files }}"
