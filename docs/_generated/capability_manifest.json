@@ -984,12 +984,12 @@
     "model_documentation_pages": 200,
     "optional_extras": 33,
     "public_api_exports": 45,
-    "public_documentation_pages": 687,
+    "public_documentation_pages": 688,
     "python_model_classes": 183,
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5719
+    "test_files": 5720
   },
   "documentation": {
     "public_pages": [
@@ -1400,6 +1400,7 @@
       "docs/development/audit_cadence.md",
       "docs/development/ci_workflows.md",
       "docs/development/dependency_audits.md",
+      "docs/development/dependency_review.md",
       "docs/development/licensing.md",
       "docs/development/maintenance_tools.md",
       "docs/development/native_go_coverage.md",
@@ -8604,6 +8605,7 @@
       "tests/test_tools/test_criterion_to_bencher_skipped_lines.py",
       "tests/test_tools/test_criterion_to_bencher_unit_boundary_straddle.py",
       "tests/test_tools/test_dcls_verilator_lint.py",
+      "tests/test_tools/test_dependency_declarations.py",
       "tests/test_tools/test_devcontainer.py",
       "tests/test_tools/test_distribution_checks.py",
       "tests/test_tools/test_docs_quality_gates.py",

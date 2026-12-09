@@ -135,15 +135,15 @@ julia = ["juliacall>=0.9"]
 annealing = ["dwave-neal", "dimod"]
 quantum = ["qiskit", "pennylane", "qiskit-aer", "qiskit-ibm-runtime"]
 quantum-cognition = ["sc-neurocore[quantum]"]  # Fisher-Posner experimental layer
-nir = ["nir>=1.0,<1.0.9"]  # nir 1.0.8 makes Flatten.input_type mandatory; supplied by nir_bridge.export
+nir = ["nir>=1.0,<1.0.9", "h5py>=3.0,<4"]  # nir 1.0.8 makes Flatten.input_type mandatory; supplied by nir_bridge.export; h5py: the interchange notes read NIR files directly
 interop-snntorch = ["nir==1.0.8", "snntorch==1.0.0", "nirtorch==2.6", "torch>=2.0"]
 # Sinabs 3.1.3 requires nir<=1.0.4; NIRTorch 2.0.3+ requires nir>=1.0.6.
 # Keep this legacy reference profile separate from interop-snntorch.
 interop-sinabs = ["nir==1.0.4", "sinabs==3.1.3", "nirtorch==2.0.2", "torch>=2.0"]
 neuroml = ["libNeuroML>=0.6.7,<0.7"]  # write and schema-validate NeuroML 2 documents
-sonata = ["libsonata>=0.2.2,<0.3"]  # read SONATA circuits through the reference library
+sonata = ["libsonata>=0.2.2,<0.3", "h5py>=3.0,<4"]  # read SONATA circuits through the reference library; h5py: the importer reads the HDF5 tables directly
 mpi = ["mpi4py>=3.0"]
-studio = ["fastapi>=0.100", "opentelemetry-api>=1.44,<1.46", "uvicorn[standard]>=0.20", "httpx>=0.27", "httpx2>=2.5,<3", "nir>=1.0,<1.0.9", "pint>=0.23", "sympy>=1.12"]  # nir: the canvas exports and imports NIR files; pint and sympy: candidate units and equation diffs
+studio = ["fastapi>=0.100", "anyio>=4.1,<5", "pydantic>=2.9,<3", "starlette>=1.6,<2", "opentelemetry-api>=1.44,<1.46", "uvicorn[standard]>=0.20", "httpx>=0.27", "httpx2>=2.5,<3", "nir>=1.0,<1.0.9", "pint>=0.23", "sympy>=1.12"]  # anyio, pydantic, starlette: Studio imports them directly, not only through fastapi; nir: the canvas exports and imports NIR files; pint and sympy: candidate units and equation diffs
 desktop = ["PySide6-WebEngine==6.12.0.140"]
 federation = ["scpn-studio-platform>=0.11.3,<0.12"]  # Hub federation vertical (sc_neurocore.federation)
 docs = [
@@ -223,6 +223,44 @@ sc_neurocore = [
   "neurons/model_descriptors/*.toml",
   "studio/verified_readiness.json",
   "studio/desktop/icon.svg",
+]
+
+[tool.deptry]
+# deptry holds every third-party module the package imports to a declared dependency and every
+# declared dependency to an import. docs/development/dependency_review.md records the verdict
+# behind each name below; tests/test_tools/test_dependency_declarations.py keeps the two in step.
+known_first_party = ["sc_neurocore"]
+optional_dependencies_dev_groups = ["dev", "dev-full", "docs"]
+
+[tool.deptry.package_module_name_map]
+"cupy-cuda12x" = ["cupy", "cupyx"]
+"dwave-neal" = "neal"
+"libNeuroML" = "neuroml"
+"torch-hd" = "torchhd"
+"basis-set-exchange" = "basis_set_exchange"
+"PyWavelets" = "pywt"
+"scikit-learn" = "sklearn"
+"PySide6-WebEngine" = "PySide6"
+"pyyaml" = "yaml"
+"opentelemetry-api" = "opentelemetry"
+"qiskit-aer" = "qiskit_aer"
+"qiskit-ibm-runtime" = "qiskit_ibm_runtime"
+"scpn-studio-platform" = "scpn_studio_platform"
+"tomli-w" = "tomli_w"
+"typing-extensions" = "typing_extensions"
+
+[tool.deptry.per_rule_ignores]
+DEP001 = [
+  "dwave", "gdstk", "lava", "llm", "meep", "nupack", "psutil", "pynq", "sc_neurocore_engine",
+  "scpn_cross_layer_integration_L1_L7", "scpn_evo2_real_interface", "scpn_opentrions_verify",
+  "setuptools", "tomli", "tonic", "torchvision", "wandb", "watchdog",
+]
+DEP002 = [
+  "ase", "basis-set-exchange", "cclib", "dwave-neal", "httpx2", "jaxlib", "libNeuroML", "networkx",
+  "nirtorch", "opentelemetry-api", "periodictable", "sinabs", "torch-hd",
+]
+DEP003 = [
+  "gdstk", "psutil", "sc_neurocore_engine", "setuptools", "tomli", "torchvision",
 ]
 
 [tool.pytest.ini_options]

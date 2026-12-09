@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5482
+expected_file_count = 5484
 
 [[file]]
 path = "src/sc_neurocore/accel/dvs_native.py"
@@ -21958,3 +21958,11 @@ rationale = "Describe how the formal proof engine checks the bundled Lean file a
 [[file]]
 path = "tests/test_optional_adapter_contracts.py"
 rationale = "Describe the control paths of the optional HIL daemon and formal proof engine that run without external services."
+
+[[file]]
+path = "tests/test_tools/test_dependency_declarations.py"
+rationale = "Describe how every deptry exception keeps a written verdict and how CI runs deptry in an environment of its own."
+
+[[file]]
+path = "tests/test_tools/test_studio_dependency_profile.py"
+rationale = "Describe how the studio extra installs what Studio imports and shares the NIR pin with the nir extra."

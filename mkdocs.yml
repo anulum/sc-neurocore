@@ -549,6 +549,7 @@ nav:
           - Native Go MAT Statement Gate: development/native_go_coverage.md
           - Security Hardening: development/security_hardening.md
           - Threat Model: development/threat_model.md
+          - Declared Dependency Review: development/dependency_review.md
           - Licensing: development/licensing.md
           - Security Scanner CI Packet: development/security_scanner_ci.md
           - Dependency Audits: development/dependency_audits.md

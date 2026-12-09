@@ -3024,10 +3024,34 @@ jobs:
           leanchecker: true
           use-github-cache: false
 
+  # deptry holds the package's imports and pyproject.toml's dependencies to each other, in an
+  # environment that holds only the hash-locked deptry, so nothing installed by chance decides the
+  # result; docs/development/dependency_review.md records the verdict behind every exception.
+  dependency-declarations:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Harden the runner (audit egress)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12.16"
+      - name: Install deptry
+        run: python -m pip install --require-hashes -r requirements/deptry.txt
+      - name: Check the declared dependencies
+        run: deptry src
+
   build:
     runs-on: ubuntu-24.04
     if: ${{ !cancelled() }}
-    needs: [lint, test, coverage-union, test-nir-interoperability, test-hdc-reference, spdx-guard, rust-documentation, studio-desktop-runtime, doctests, lean-proofs]
+    needs: [lint, test, coverage-union, test-nir-interoperability, test-hdc-reference, spdx-guard, rust-documentation, studio-desktop-runtime, doctests, lean-proofs, dependency-declarations]
     steps:
       - name: Harden the runner (audit egress)
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0

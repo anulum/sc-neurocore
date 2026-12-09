@@ -58,7 +58,8 @@ def test_studio_extra_installs_what_the_canvas_nir_export_imports() -> None:
     """
     optional_dependencies = _optional_dependencies()
 
-    assert optional_dependencies["nir"] == ["nir>=1.0,<1.0.9"]
+    nir_pins = [pin for pin in optional_dependencies["nir"] if pin.startswith("nir")]
+    assert nir_pins == ["nir>=1.0,<1.0.9"]
     assert "nir>=1.0,<1.0.9" in optional_dependencies["studio"]
 
 
