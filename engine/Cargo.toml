@@ -225,3 +225,8 @@ required-features = ["gpu"]
 
 [[example]]
 name = "bench_avx2_popcount"
+
+# cargo-machete reads imports; libz-sys is never imported. It selects the static zlib build for flate2's zlib
+# backend above, so the dependency is used through its feature.
+[package.metadata.cargo-machete]
+ignored = ["libz-sys"]

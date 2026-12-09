@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5473
+expected_file_count = 5474
 
 [[file]]
 path = "src/sc_neurocore/accel/dvs_native.py"
@@ -21922,3 +21922,7 @@ rationale = "Refuses a Linux wheel whose manylinux tag promises an older glibc, 
 [[file]]
 path = "tests/test_tools/test_distribution_checks.py"
 rationale = "Every built distribution is checked for schema, metadata, contents and its manylinux promise before the CI build installs it."
+
+[[file]]
+path = "tests/test_tools/test_cargo_machete_lane.py"
+rationale = "Every crate but the vendored one is scanned for unused dependencies, and each reviewed finding states its reason in its manifest."

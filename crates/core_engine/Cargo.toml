@@ -27,3 +27,9 @@ criterion = { version = "0.5", features = ["html_reports"] }
 [[bench]]
 name = "arithmetic_bench"
 harness = false
+
+# Unused since the crate was added on 2026-04-19: no source file imports rand or rand_chacha. Unused-dependency
+# findings are reviewed, never removed automatically (the crate may be unfinished wiring); they stay listed here
+# until that review decides between wiring and removal.
+[package.metadata.cargo-machete]
+ignored = ["rand", "rand_chacha"]

@@ -19,6 +19,9 @@ on:
       - "bridge/**"
       - "src/**"
       - "tests/**"
+      # The fuzz package and the documentation-symbol tool are scanned for unused dependencies here.
+      - "fuzz/**"
+      - "tools/rustdoc_symbols/**"
       # The workspace manifest, its only lock, the Cargo configuration and the lint configurations
       # change what the engine Clippy gate checks; the pre-push preflight leaves that gate here.
       - "Cargo.toml"
@@ -36,6 +39,9 @@ on:
       - "bridge/**"
       - "src/**"
       - "tests/**"
+      # The fuzz package and the documentation-symbol tool are scanned for unused dependencies here.
+      - "fuzz/**"
+      - "tools/rustdoc_symbols/**"
       # The workspace manifest, its only lock, the Cargo configuration and the lint configurations
       # change what the engine Clippy gate checks; the pre-push preflight leaves that gate here.
       - "Cargo.toml"
@@ -121,6 +127,14 @@ jobs:
 
       - name: Cargo deny
         run: cargo deny --manifest-path engine/Cargo.toml --config engine/deny.toml --locked check licenses advisories
+
+      - name: Install cargo-machete
+        run: cargo install cargo-machete --version 0.10.1 --locked
+
+      # Every crate of the repository except the vendored rayon-core. A finding is reviewed, never removed
+      # automatically: a reviewed dependency is listed with its reason under [package.metadata.cargo-machete].
+      - name: Unused Rust dependencies
+        run: cargo machete --with-metadata crates engine fuzz src/sc_neurocore/accel/rust tools/rustdoc_symbols
 
   test-engine:
     name: Test Engine (${{ matrix.os }})
