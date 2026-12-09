@@ -87,13 +87,20 @@ def _project_access(request: Request) -> tuple[str, bool]:
     Raises
     ------
     fastapi.HTTPException
-        401 ``missing_principal`` when route policies are enforced, or the runtime
-        settings are absent, and the request carries no principal.
+        401 ``missing_principal`` when route policies are enforced, the profile is not
+        ``development``, or the runtime settings are absent, and the request carries no
+        principal.
     """
     principal = getattr(request.state, "studio_principal", None)
     if principal is None:
         settings = getattr(request.app.state, "studio_runtime_settings", None)
-        if settings is None or settings.enforce_route_policies:
+        # The production profile refuses on its own too, so the guarantee does not rest
+        # on the validation that ties it to route-policy enforcement.
+        if (
+            settings is None
+            or settings.enforce_route_policies
+            or getattr(settings, "deployment_profile", "development") != "development"
+        ):
             raise HTTPException(401, "missing_principal")
         return "local", True
     return str(principal.principal_id), "studio.admin" in principal.roles

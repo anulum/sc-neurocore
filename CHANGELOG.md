@@ -14,6 +14,11 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Security
 
+- In the production profile, Studio's project handlers refuse a request that
+  reaches them without a principal on their own as well, so the refusal no
+  longer rests only on the validation that ties production to route-policy
+  enforcement.
+
 - A Studio workspace that names no owner, saved before owner ACLs or by the
   local single-user profile, now belongs to no principal: only an
   administrator reaches it or restores it from the trash. Its recorded owner

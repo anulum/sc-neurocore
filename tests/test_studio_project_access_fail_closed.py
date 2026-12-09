@@ -55,11 +55,15 @@ def test_the_local_profile_acts_as_the_local_administrator() -> None:
 
 @pytest.mark.parametrize(
     "settings",
-    [SimpleNamespace(enforce_route_policies=True), None],
-    ids=["enforced", "no-settings"],
+    [
+        SimpleNamespace(enforce_route_policies=True),
+        SimpleNamespace(enforce_route_policies=False, deployment_profile="production"),
+        None,
+    ],
+    ids=["enforced", "production-without-enforcement", "no-settings"],
 )
 def test_a_missing_principal_is_refused_where_policies_hold(settings: Any) -> None:
-    """With route policies enforced, or no settings at all, a missing principal gets 401.
+    """Enforced policies, the production profile or absent settings refuse a missing principal.
 
     Parameters
     ----------
