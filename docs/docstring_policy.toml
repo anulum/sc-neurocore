@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5470
+expected_file_count = 5471
 
 [[file]]
 path = "src/sc_neurocore/accel/dvs_native.py"
@@ -21910,3 +21910,7 @@ rationale = "Refuses a breaking public Python API change against the release bas
 [[file]]
 path = "tests/test_tools/test_python_api_check.py"
 rationale = "The Python API check picks its release baseline as the engine check does, admits a breaking change only for a major bump and never passes a griffe run that compared nothing."
+
+[[file]]
+path = "tests/test_tools/test_clusterfuzzlite.py"
+rationale = "ClusterFuzzLite builds every cargo-fuzz target with the repository's fuzzing nightly in a digest-pinned image and fuzzes engine changes and every target weekly."

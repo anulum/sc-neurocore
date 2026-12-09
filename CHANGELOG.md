@@ -97,6 +97,29 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   `requirements/griffe.txt`) against the release this tree carries, or at a release bump against the highest
   lower release, and refuses a breaking change unless the bump is a major one. Compared with 4.2.0, the 4.3.0
   API has 58 breaking changes that this check would have refused in a minor release.
+- ClusterFuzzLite fuzzes the engine continuously: `cflite.yml` builds every cargo-fuzz target of `engine/fuzz/` with
+  AddressSanitizer in the OSS-Fuzz Rust image (pinned by digest, with the nightly `fuzz.yml` uses), fuzzes the
+  targets each engine or fuzzing change affects for ten minutes, and every target for an hour each week.
+  `.clusterfuzzlite/build.sh` copies every target `cargo fuzz list` names, so a new target is fuzzed at once.
+  `SECURITY.md` now states that fuzzing covers every engine change.
+- The CI build checks every distribution before it installs it: `validate-pyproject` validates
+  `pyproject.toml`, `twine check --strict` the metadata PyPI renders, `check-wheel-contents` the wheel contents
+  (only the declared top-level packages `sc_neurocore` and `scpn_neurocore`, and `sc_neurocore_engine` for the
+  engine wheel), and `tools/check_manylinux_tag.py` refuses an engine wheel whose manylinux tag promises an
+  older glibc than `auditwheel` measures in its symbols. The tools are hash-locked in
+  `requirements/packaging-check.txt`.
+- The engine workflow scans every crate of the repository for unused dependencies with cargo-machete 0.10.1
+  (the vendored `rayon-core` aside). A finding is reviewed, never removed automatically: `libz-sys` stays as
+  the switch to flate2's static zlib, and `rand` and `rand_chacha` of `crates/core_engine`, unused since the
+  crate was added, stay listed for a review that decides between wiring and removal. The workflow now also
+  runs for changes to `fuzz/` and `tools/rustdoc_symbols/`.
+- Every crate declares the oldest Rust it builds with in `rust-version`, and the engine workflow builds each
+  with exactly that toolchain (`tools/check_rust_msrv.py`): Rust 1.99.1 for the standalone and native crates
+  (the evolutionary-substrate crate, whose manifest bytes a benchmark record binds, joins when that benchmark
+  is measured again),
+  1.100.1 for the engine its toolchain file pins, 1.98.1 for the documentation-symbol tool. The crates whose
+  own code needs no unsafe code forbid it: the documentation-symbol tool, and the spike statistics crate in
+  every build without its PyO3 bindings.
 
 ### Changed
 

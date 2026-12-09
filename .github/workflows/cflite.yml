@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — ClusterFuzzLite: fuzz the engine's cargo-fuzz targets on every engine change and weekly in batch
+
+name: ClusterFuzzLite
+
+on:
+  pull_request:
+    paths:
+      - "engine/**"
+      - ".clusterfuzzlite/**"
+      - ".github/workflows/cflite.yml"
+  push:
+    branches: [main]
+    paths:
+      - "engine/**"
+      - ".clusterfuzzlite/**"
+      - ".github/workflows/cflite.yml"
+  schedule:
+    - cron: "23 3 * * 2" # Tuesdays 03:23 UTC
+  workflow_dispatch:
+
+permissions: {}
+
+# Each push to main is its own group, so no push cancels the fuzzing of another.
+concurrency:
+  group: cflite-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  fuzz:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - name: Harden the runner (audit egress)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - name: Build the fuzz targets with AddressSanitizer
+        uses: google/clusterfuzzlite/actions/build_fuzzers@884713a6c30a92e5e8544c39945cd7cb630abcd1 # v1
+        with:
+          language: rust
+          sanitizer: address
+          github-token: ${{ github.token }}
+      # A change fuzzes the targets it affects for ten minutes; the weekly run fuzzes every target for an hour.
+      - name: Fuzz the targets
+        uses: google/clusterfuzzlite/actions/run_fuzzers@884713a6c30a92e5e8544c39945cd7cb630abcd1 # v1
+        with:
+          language: rust
+          sanitizer: address
+          github-token: ${{ github.token }}
+          mode: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'batch' || 'code-change' }}
+          fuzz-seconds: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 3600 || 600 }}

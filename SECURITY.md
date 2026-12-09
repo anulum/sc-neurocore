@@ -82,12 +82,14 @@ correct Python ↔ Rust conversions.
 
 ## Known Limitations
 
-- **Fuzzing is scheduled, not a merge gate.** Four `cargo-fuzz` targets in
-  `engine/fuzz/` (`parse_ir`, `roundtrip_ir`, `bitstream`, `csr_matrix`) run
-  every Monday and on demand through `.github/workflows/fuzz.yml`; a crash
-  fails that workflow, not a pull request. Corpora are not kept between runs,
-  and the two older targets in `fuzz/` (`ir_parser`, `bitstream_ops`) are not
-  run by any workflow. Python `hypothesis` fuzz suites (`tests/test_fuzz_*.py`)
+- **Fuzzing covers every engine change, without kept corpora.** Four
+  `cargo-fuzz` targets in `engine/fuzz/` (`parse_ir`, `roundtrip_ir`,
+  `bitstream`, `csr_matrix`) run every Monday and on demand through
+  `.github/workflows/fuzz.yml`. ClusterFuzzLite (`.github/workflows/cflite.yml`)
+  builds them with AddressSanitizer and fuzzes those a pull request or a push to
+  `main` affects for ten minutes, and every target for an hour each week; a crash
+  fails that workflow. Corpora are not kept between runs, and the two older
+  targets in `fuzz/` (`ir_parser`, `bitstream_ops`) are not run by any workflow. Python `hypothesis` fuzz suites (`tests/test_fuzz_*.py`)
   run with the test suite, and the Rust `proptest` suites
   (`engine/tests/prop_*.rs`) run with `cargo test` in the engine workflow on
   pushes and pull requests that touch the engine.

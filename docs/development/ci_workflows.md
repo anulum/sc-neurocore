@@ -12,7 +12,7 @@ SC-NeuroCore — CI/CD workflows
 
 This text was part of the repository README until the README became a short landing page.
 
-29 GitHub Actions workflows (`.github/workflows/`), all third-party actions SHA-pinned:
+30 GitHub Actions workflows (`.github/workflows/`), all third-party actions SHA-pinned:
 
 | Workflow | Purpose |
 |----------|---------|
@@ -32,6 +32,7 @@ This text was part of the repository README until the README became a short land
 | **codeql.yml** | CodeQL security analysis (weekly + on push) |
 | **dependency-audit.yml** | Complete audit of every committed dependency lock, per ecosystem |
 | **change-review.yml** | Dependency review of each pushed or proposed change (known-vulnerable additions fail) and the Conventional Commits subject of every commit it adds |
+| **cflite.yml** | ClusterFuzzLite: builds every cargo-fuzz target with AddressSanitizer and fuzzes the targets an engine or fuzzing change affects (10 min), and every target weekly (1 h) |
 | **devcontainer.yml** | Builds `.devcontainer/Dockerfile` and checks the Python, Rust, Node and Go versions inside it against `tools/toolchain_manifest.toml` |
 | **hdc-reference.yml** | Hyperdimensional-computing reference comparison |
 | **fuzz.yml** | Rust engine fuzzing with nightly cargo-fuzz targets |

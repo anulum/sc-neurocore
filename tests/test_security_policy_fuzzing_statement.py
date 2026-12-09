@@ -60,7 +60,9 @@ def _steps(workflow: dict[Any, Any]) -> list[dict[str, Any]]:
 def _limitation() -> str:
     """Return the fuzzing bullet of the Known Limitations section."""
     section = POLICY.split("## Known Limitations", 1)[1].split("\n## ", 1)[0]
-    (bullet,) = [item for item in section.split("\n- ") if "Fuzzing is scheduled" in item]
+    (bullet,) = [
+        item for item in section.split("\n- ") if "Fuzzing covers every engine change" in item
+    ]
     return " ".join(bullet.split())
 
 
@@ -126,13 +128,33 @@ def test_the_python_fuzz_suites_the_policy_cites_exist() -> None:
     assert "`tests/test_fuzz_*.py`" in _limitation()
 
 
-def test_fuzzing_is_not_a_merge_gate() -> None:
-    """The fuzz workflow runs only on a schedule and on demand, so it never gates a pull request."""
-    triggers = _triggers(_load(ROOT / ".github/workflows/fuzz.yml"))
-    assert set(triggers) == {"schedule", "workflow_dispatch"}
+def test_every_engine_change_is_fuzzed_by_clusterfuzzlite() -> None:
+    """The scheduled workflow stays off pull requests; ClusterFuzzLite fuzzes every engine change.
+
+    fuzz.yml runs only on a schedule and on demand. cflite.yml runs on pull requests and pushes to
+    main that touch the engine, builds the engine's fuzz targets with AddressSanitizer and fuzzes the
+    affected ones for ten minutes, and every target for an hour on its weekly schedule.
+    """
+    assert set(_triggers(_load(ROOT / ".github/workflows/fuzz.yml"))) == {
+        "schedule",
+        "workflow_dispatch",
+    }
+    lite = _load(ROOT / ".github/workflows/cflite.yml")
+    triggers = _triggers(lite)
+    for event in ("pull_request", "push"):
+        assert "engine/**" in triggers[event]["paths"], event
+    assert triggers["push"]["branches"] == ["main"] and "schedule" in triggers
+    run = [step for step in _steps(lite) if "run_fuzzers" in str(step.get("uses", ""))]
+    assert len(run) == 1 and run[0]["with"]["sanitizer"] == "address"
+    assert "600" in str(run[0]["with"]["fuzz-seconds"]) and "3600" in str(
+        run[0]["with"]["fuzz-seconds"]
+    )
+    build = (ROOT / ".clusterfuzzlite/build.sh").read_text(encoding="utf-8")
+    assert 'cd "$SRC/sc-neurocore/engine"' in build
     bullet = _limitation()
-    assert "not a merge gate" in bullet
-    assert "fails that workflow, not a pull request" in bullet
+    assert "`.github/workflows/cflite.yml`" in bullet
+    assert "a pull request or a push to `main` affects for ten minutes" in bullet
+    assert "not a merge gate" not in bullet
 
 
 def test_no_fuzz_corpus_is_kept_between_runs() -> None:
