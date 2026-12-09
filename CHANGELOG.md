@@ -117,6 +117,7 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   with exactly that toolchain (`tools/check_rust_msrv.py`): Rust 1.99.1 for the standalone and native crates
   (the evolutionary-substrate crate, whose manifest bytes a benchmark record binds, joins when that benchmark
   is measured again),
+  with exactly that toolchain (`tools/check_rust_msrv.py`): Rust 1.99.1 for the standalone and native crates,
   1.100.1 for the engine its toolchain file pins, 1.98.1 for the documentation-symbol tool. The crates whose
   own code needs no unsafe code forbid it: the documentation-symbol tool, and the spike statistics crate in
   every build without its PyO3 bindings.

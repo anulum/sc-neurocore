@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5474
+expected_file_count = 5476
 
 [[file]]
 path = "src/sc_neurocore/accel/dvs_native.py"
@@ -21926,3 +21926,11 @@ rationale = "Every built distribution is checked for schema, metadata, contents 
 [[file]]
 path = "tests/test_tools/test_cargo_machete_lane.py"
 rationale = "Every crate but the vendored one is scanned for unused dependencies, and each reviewed finding states its reason in its manifest."
+
+[[file]]
+path = "tools/check_rust_msrv.py"
+rationale = "Builds every crate with exactly the Rust toolchain its rust-version declares and refuses a crate that declares none."
+
+[[file]]
+path = "tests/test_tools/test_rust_msrv_and_unsafe_policy.py"
+rationale = "Every crate declares a rust-version no newer than the pinned stable and is built with it in CI, and the crates that need no unsafe code forbid it."

@@ -114,6 +114,10 @@ jobs:
       - name: Engine builds without optional Z3 (feature-gate guard)
         run: cargo check --manifest-path engine/Cargo.toml --no-default-features
 
+      # Each crate builds with exactly the oldest Rust it declares in rust-version (tools/check_rust_msrv.py).
+      - name: Every crate builds with its declared rust-version (MSRV)
+        run: python3 tools/check_rust_msrv.py
+
       - name: Install cargo-audit
         run: cargo install cargo-audit --version 0.22.2 --locked
 

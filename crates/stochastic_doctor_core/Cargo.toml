@@ -10,6 +10,7 @@
 name = "stochastic_doctor_core"
 version = "0.2.0"
 edition = "2021"
+rust-version = "1.99.1"
 authors = ["Miroslav Sotek <protoscience@anulum.li>"]
 description = "SC-NeuroCore: Bitstream-level stochastic correlation analysis (Rust FFI core)"
 license = "AGPL-3.0-or-later"

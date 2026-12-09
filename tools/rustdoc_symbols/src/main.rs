@@ -8,6 +8,8 @@
 
 //! Parse exact Rust sources into qualified declaration identities and byte spans.
 #![deny(missing_docs)]
+// The crate needs no unsafe code; forbid keeps it that way.
+#![forbid(unsafe_code)]
 
 mod items;
 

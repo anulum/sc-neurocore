@@ -19,6 +19,10 @@
 //! - Schreiber et al. (2003) — Gaussian-smoothed correlation
 //! - Hunter & Milton (2003) — coincidence similarity
 
+// The crate's own code needs no unsafe code. The PyO3 bindings behind `pyo3_bindings` expand to unsafe FFI glue,
+// so the forbid applies to every build without them.
+#![cfg_attr(not(feature = "pyo3_bindings"), forbid(unsafe_code))]
+
 // ---------------------------------------------------------------------------
 // Distance metrics
 // ---------------------------------------------------------------------------

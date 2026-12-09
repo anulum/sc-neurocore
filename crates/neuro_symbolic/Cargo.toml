@@ -10,6 +10,7 @@
 name = "neuro_symbolic"
 version = "0.2.0"
 edition = "2021"
+rust-version = "1.99.1"
 authors = ["Miroslav Sotek <protoscience@anulum.li>"]
 description = "SC-NeuroCore: Hyperdimensional Computing / VSA with associative memory"
 license = "AGPL-3.0-or-later"

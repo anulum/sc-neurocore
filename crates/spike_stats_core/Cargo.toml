@@ -10,6 +10,7 @@
 name = "spike_stats_core"
 version = "0.1.0"
 edition = "2021"
+rust-version = "1.99.1"
 authors = ["Miroslav Sotek <protoscience@anulum.li>"]
 description = "SC-NeuroCore: High-performance spike train distance and correlation metrics"
 license = "AGPL-3.0-or-later"
