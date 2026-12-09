@@ -4683,6 +4683,7 @@ Example:
     >>> for i in range(10):
     ...     spike = core.step(current=i % 50)
     >>> print(f"drift={core.neuron.identity_drift:.4f}")
+    drift=0.0000
 
 - **__init__**(backend, \*\*kwargs)
 - **step**(current)
@@ -4700,10 +4701,13 @@ Example:
 - **step_from_genome**(genome)
   - Modulate phenomenological bounds leveraging a generated Evo Substrate Genome.
 - **reset**()
+  - Reset the neuron and the four Zenith plasticity rules to their initial state.
 - **get_state**()
   - Output serialized limits combining Arcane and Zenith structures natively.
 - **get_state_dict**()
+  - Return the learned state of the four plasticity rules.
 - **load_state_dict**(state_dict)
+  - Restore the four plasticity rules from :meth:`get_state_dict` output.
 
 ### Function `create_arcane_neuron_with_zenith_plasticity(backend, **kwargs)`
 Seamless factory configuring a unified ArcaneZenith primitive running entirely connected.
@@ -7458,7 +7462,7 @@ Example
 -------
 >>> rng = ChaoticRNG(r=4.0, x=0.37)
 >>> bits = rng.generate_bitstream(p=0.5, length=1000)
->>> 0.4 < bits.mean() < 0.6
+>>> bool(0.4 < bits.mean() < 0.6)
 True
 
 - **__post_init__**()
@@ -22332,11 +22336,20 @@ Records execution trace during SNN simulation.
 Wraps a Network and intercepts step_all to record spikes,
 voltages, and currents at every timestep.
 
-Usage
------
->>> tracer = SpikeTracer(network)
->>> trace = tracer.run(duration=0.1, dt=0.001)
->>> divergence = find_divergence(trace, expected_spikes)
+Example
+-------
+Two runs of identically seeded networks record the same spikes:
+
+>>> from sc_neurocore.debug.analyzer import find_divergence
+>>> from sc_neurocore.network import Network, PoissonInput, Population
+>>> def build():
+...     population = Population("LapicqueNeuron", 3, params={"tau": 5.0, "dt": 1.0})
+...     return Network(population, PoissonInput(n=3, rate_hz=800.0, weight=2.0, seed=7))
+>>> trace = SpikeTracer(build()).run(duration=0.02, dt=0.001)
+>>> trace.spikes.shape
+(20, 3)
+>>> find_divergence(trace, SpikeTracer(build()).run(duration=0.02, dt=0.001)) is None
+True
 
 - **__init__**(network)
 - **run**(duration, dt, seed)
@@ -29169,7 +29182,7 @@ Example
 >>> out = layer.forward(np.random.rand(8))
 >>> out.shape
 (4,)
->>> (out >= 0).all() and (out <= layer.n_inputs).all()
+>>> bool((out >= 0).all() and (out <= layer.n_inputs).all())
 True
 
 - **__post_init__**()
@@ -33262,7 +33275,7 @@ Example
 -------
 >>> neuron = HomeostaticLIFNeuron(target_rate=0.1, noise_std=0.0)
 >>> for _ in range(200):
-...     neuron.step(1.5)
+...     _ = neuron.step(1.5)
 >>> neuron.v_threshold != 1.0  # threshold adapted
 True
 
@@ -65728,13 +65741,15 @@ Example
 -------
 >>> syn = RewardModulatedSTDPSynapse(w_min=0.0, w_max=1.0, w=0.5, length=64)
 >>> for _ in range(20):
-...     syn.process_step(pre_bit=1, post_bit=1)
+...     _ = syn.process_step(pre_bit=1, post_bit=1)
 >>> syn.apply_reward(reward=1.0)  # positive reward → potentiate
 >>> syn.w >= 0.5
 True
 
 - **__post_init__**()
+  - Validate the trace, its decay and the anti-Hebbian scale after the base synapse checks.
 - **process_step**(pre_bit, post_bit)
+  - Transmit one presynaptic bit and update the eligibility trace instead of the weight.
 - **apply_reward**(reward)
   - Global reward signal triggers weight update.
 
@@ -65754,10 +65769,11 @@ Example
 >>> syn = BitstreamSynapse(w_min=0.0, w_max=1.0, w=0.5, length=1024, seed=42)
 >>> pre = np.ones(1024, dtype=np.uint8)  # all-ones input
 >>> post = syn.apply(pre)
->>> abs(post.mean() - 0.5) < 0.1  # output ~50% ones
+>>> bool(abs(post.mean() - 0.5) < 0.1)  # output ~50% ones
 True
 
 - **__post_init__**()
+  - Validate the weight range, length and weight, then encode the weight bitstream.
 - **encode_weight**(w)
   - Encode scalar weight w into a unipolar bitstream.
 - **update_weight**(new_w)
@@ -65821,7 +65837,7 @@ Example
 -------
 >>> syn = StochasticSTDPSynapse(w_min=0.0, w_max=1.0, w=0.5, length=64)
 >>> for _ in range(100):
-...     syn.process_step(pre_bit=1, post_bit=1)  # correlated activity → LTP
+...     _ = syn.process_step(pre_bit=1, post_bit=1)  # correlated activity → LTP
 >>> syn.w >= 0.5  # weight increased or stayed
 True
 

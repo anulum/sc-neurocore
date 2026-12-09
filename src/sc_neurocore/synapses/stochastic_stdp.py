@@ -36,7 +36,7 @@ class StochasticSTDPSynapse(BitstreamSynapse):
     -------
     >>> syn = StochasticSTDPSynapse(w_min=0.0, w_max=1.0, w=0.5, length=64)
     >>> for _ in range(100):
-    ...     syn.process_step(pre_bit=1, post_bit=1)  # correlated activity → LTP
+    ...     _ = syn.process_step(pre_bit=1, post_bit=1)  # correlated activity → LTP
     >>> syn.w >= 0.5  # weight increased or stayed
     True
     """

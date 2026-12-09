@@ -89,11 +89,20 @@ class SpikeTracer:
     Wraps a Network and intercepts step_all to record spikes,
     voltages, and currents at every timestep.
 
-    Usage
-    -----
-    >>> tracer = SpikeTracer(network)
-    >>> trace = tracer.run(duration=0.1, dt=0.001)
-    >>> divergence = find_divergence(trace, expected_spikes)
+    Example
+    -------
+    Two runs of identically seeded networks record the same spikes:
+
+    >>> from sc_neurocore.debug.analyzer import find_divergence
+    >>> from sc_neurocore.network import Network, PoissonInput, Population
+    >>> def build():
+    ...     population = Population("LapicqueNeuron", 3, params={"tau": 5.0, "dt": 1.0})
+    ...     return Network(population, PoissonInput(n=3, rate_hz=800.0, weight=2.0, seed=7))
+    >>> trace = SpikeTracer(build()).run(duration=0.02, dt=0.001)
+    >>> trace.spikes.shape
+    (20, 3)
+    >>> find_divergence(trace, SpikeTracer(build()).run(duration=0.02, dt=0.001)) is None
+    True
     """
 
     def __init__(self, network: Any) -> None:

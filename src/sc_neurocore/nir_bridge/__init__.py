@@ -13,10 +13,25 @@ Provides bidirectional conversion between NIR graphs and SC-NeuroCore
 networks.
 
     >>> import nir
+    >>> import numpy as np
     >>> from sc_neurocore.nir_bridge import from_nir
-    >>> graph = nir.read("model.nir")
+    >>> graph = nir.NIRGraph(
+    ...     nodes={
+    ...         "input": nir.Input(input_type={"input": np.array([2])}),
+    ...         "affine": nir.Affine(weight=np.full((3, 2), 0.6), bias=np.zeros(3)),
+    ...         "lif": nir.LIF(
+    ...             tau=np.full(3, 5.0), r=np.ones(3), v_leak=np.zeros(3), v_threshold=np.ones(3)
+    ...         ),
+    ...         "output": nir.Output(output_type={"output": np.array([3])}),
+    ...     },
+    ...     edges=[("input", "affine"), ("affine", "lif"), ("lif", "output")],
+    ... )
     >>> network = from_nir(graph, dt=1.0)
-    >>> network.run(inputs, steps=100)
+    >>> spikes = np.array(network.run({"input": np.ones(2)}, steps=20)["output"])
+    >>> spikes.shape
+    (20, 3)
+
+A graph saved to disk is read with ``nir.read(path)`` and converted the same way.
 """
 
 from __future__ import annotations

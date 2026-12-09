@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5462
+expected_file_count = 5468
 
 [[file]]
 path = "src/sc_neurocore/accel/dvs_native.py"
@@ -21878,3 +21878,27 @@ rationale = "Checks that the development container reports the Python, Rust, Nod
 [[file]]
 path = "tests/test_tools/test_devcontainer.py"
 rationale = "The development container pins the CI toolchain on the deploy base, checks every download and is built and version-checked in CI."
+
+[[file]]
+path = "tools/run_doctests.py"
+rationale = "Runs every package doctest example found in the tracked sources and refuses an example skip that names no optional framework."
+
+[[file]]
+path = "tests/test_tools/test_run_doctests.py"
+rationale = "Every package example is found and run in CI, no example is skipped without a named optional framework, and the build gate requires the job."
+
+[[file]]
+path = "src/sc_neurocore/arcane_zenith.py"
+rationale = "ArcaneZenith cognitive core: its example states the drift it prints, so the doctest lane runs it."
+
+[[file]]
+path = "src/sc_neurocore/synapses/r_stdp.py"
+rationale = "Reward-modulated STDP synapse: its example assigns the per-step output, so the doctest lane runs it."
+
+[[file]]
+path = "src/sc_neurocore/synapses/sc_synapse.py"
+rationale = "Bitstream synapse: its example compares a NumPy scalar through bool, so the doctest lane runs it."
+
+[[file]]
+path = "tests/test_nir_bridge_package_paths.py"
+rationale = "Describe how the NIR bridge package entry points behave with and without the optional NIR library."

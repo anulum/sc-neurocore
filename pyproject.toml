@@ -260,7 +260,7 @@ omit = [
     # adapters/neuroml.py is a pure-stdlib (xml.etree) importer, now covered
     # (tests/test_neuroml_import.py, 100%); no longer omitted.
     "*/adapters/sonata.py",            # SONATA HDF5 importer (requires optional h5py)
-    "*/nir_bridge/*",                   # NIR interop (nir package)
+    "*/src/sc_neurocore/nir_bridge/[efghinpqs]*.py",  # NIR interop (nir package); the package __init__ is measured
     "*/accel/jax_backend.py",           # JAX GPU backend
     "*/layers/jax_dense_layer.py",      # JAX dense layer
     "*/accel/julia/neurons/__init__.py",  # Optional Julia backend shim

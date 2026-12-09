@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 26,
-    "outdated": 135,
+    "current": 24,
+    "outdated": 137,
     "reviewed": 0,
     "unbound": 175
   },
@@ -2490,7 +2490,8 @@
         "src/sc_neurocore/compiler/guarantee_summary.py",
         "src/sc_neurocore/compiler/ir_equivalence.py",
         "src/sc_neurocore/compiler/synapse_planner.py",
-        "src/sc_neurocore/neurons/base.py"
+        "src/sc_neurocore/neurons/base.py",
+        "src/sc_neurocore/neurons/homeostatic_lif.py"
       ],
       "currency": "outdated",
       "name": "bench_function_call_domains.json"
@@ -2529,11 +2530,17 @@
       "name": "bench_nagumo_sato_and_sc_adaptive_map.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "src/sc_neurocore/nir_bridge/__init__.py"
+      ],
+      "currency": "outdated",
       "name": "bench_nir_graph.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "src/sc_neurocore/nir_bridge/__init__.py"
+      ],
+      "currency": "outdated",
       "name": "bench_nir_interop.json"
     },
     {

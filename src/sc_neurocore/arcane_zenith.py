@@ -40,6 +40,7 @@ class ArcaneZenithCognitiveCore:
         >>> for i in range(10):
         ...     spike = core.step(current=i % 50)
         >>> print(f"drift={core.neuron.identity_drift:.4f}")
+        drift=0.0000
     """
 
     def __init__(self, backend: str = "torch", **kwargs: Any) -> None:
@@ -68,7 +69,6 @@ class ArcaneZenithCognitiveCore:
 
     def step(self, current: float) -> int:
         """Step the unified physical simulation one tick forward."""
-
         # Pre-spike trace boundary: use the neuron's short-history as pre-synaptic activation proxy
         pre_proxy = np.array([bool(self.neuron.get_recent_pre_activity())], dtype=bool)
 
@@ -293,6 +293,7 @@ class ArcaneZenithCognitiveCore:
         self.step(float(genome.topology.connectivity))
 
     def reset(self) -> None:
+        """Reset the neuron and the four Zenith plasticity rules to their initial state."""
         self.neuron.reset()
         self.tau_rule.reset()
         self.nov_rule.reset()
@@ -313,6 +314,13 @@ class ArcaneZenithCognitiveCore:
         return state
 
     def get_state_dict(self) -> Dict[str, Any]:
+        """Return the learned state of the four plasticity rules.
+
+        Returns
+        -------
+        dict of str to Any
+            The state dict of each rule under ``tau_rule``, ``nov_rule``, ``conf_rule`` and ``lr_rule``.
+        """
         return {
             "tau_rule": self.tau_rule.get_state_dict(),
             "nov_rule": self.nov_rule.get_state_dict(),
@@ -321,6 +329,13 @@ class ArcaneZenithCognitiveCore:
         }
 
     def load_state_dict(self, state_dict: Dict[str, Any]) -> None:
+        """Restore the four plasticity rules from :meth:`get_state_dict` output.
+
+        Parameters
+        ----------
+        state_dict : dict of str to Any
+            The state dict of each rule under ``tau_rule``, ``nov_rule``, ``conf_rule`` and ``lr_rule``.
+        """
         self.tau_rule.load_state_dict(state_dict["tau_rule"])
         self.nov_rule.load_state_dict(state_dict["nov_rule"])
         self.conf_rule.load_state_dict(state_dict["conf_rule"])

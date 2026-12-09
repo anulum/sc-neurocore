@@ -47,7 +47,7 @@ class HomeostaticLIFNeuron(StochasticLIFNeuron):
     -------
     >>> neuron = HomeostaticLIFNeuron(target_rate=0.1, noise_std=0.0)
     >>> for _ in range(200):
-    ...     neuron.step(1.5)
+    ...     _ = neuron.step(1.5)
     >>> neuron.v_threshold != 1.0  # threshold adapted
     True
     """

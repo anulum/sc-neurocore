@@ -6,6 +6,8 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Reward-modulated STDP synapse (Izhikevich, Cerebral
 
+"""Reward-modulated STDP: Hebbian coincidences build an eligibility trace that a reward turns into a weight change."""
+
 from __future__ import annotations
 from dataclasses import dataclass
 import math
@@ -25,7 +27,7 @@ class RewardModulatedSTDPSynapse(StochasticSTDPSynapse):
     -------
     >>> syn = RewardModulatedSTDPSynapse(w_min=0.0, w_max=1.0, w=0.5, length=64)
     >>> for _ in range(20):
-    ...     syn.process_step(pre_bit=1, post_bit=1)
+    ...     _ = syn.process_step(pre_bit=1, post_bit=1)
     >>> syn.apply_reward(reward=1.0)  # positive reward → potentiate
     >>> syn.w >= 0.5
     True
@@ -36,6 +38,7 @@ class RewardModulatedSTDPSynapse(StochasticSTDPSynapse):
     anti_hebbian_scale: float = RSTDP_ANTI_HEBBIAN_SCALE
 
     def __post_init__(self) -> None:
+        """Validate the trace, its decay and the anti-Hebbian scale after the base synapse checks."""
         super().__post_init__()
         if not math.isfinite(self.eligibility_trace):
             raise ValueError("eligibility_trace must be finite")
@@ -45,6 +48,20 @@ class RewardModulatedSTDPSynapse(StochasticSTDPSynapse):
             raise ValueError("anti_hebbian_scale must be finite and non-negative")
 
     def process_step(self, pre_bit: int, post_bit: int) -> int:
+        """Transmit one presynaptic bit and update the eligibility trace instead of the weight.
+
+        Parameters
+        ----------
+        pre_bit : int
+            The presynaptic spike bit, 0 or 1.
+        post_bit : int
+            The postsynaptic spike bit, 0 or 1.
+
+        Returns
+        -------
+        int
+            The transmitted bit: ``pre_bit`` AND a weight bit drawn with the weight's probability.
+        """
         self._validate_bit("pre_bit", pre_bit)
         self._validate_bit("post_bit", post_bit)
 
@@ -72,9 +89,7 @@ class RewardModulatedSTDPSynapse(StochasticSTDPSynapse):
         return output_bit
 
     def apply_reward(self, reward: float) -> None:
-        """
-        Global reward signal triggers weight update.
-        """
+        """Global reward signal triggers weight update."""
         if not math.isfinite(reward):
             raise ValueError("reward must be finite")
 

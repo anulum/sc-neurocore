@@ -6,6 +6,8 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Stochastic-computing synapse using bitstreams
 
+"""Stochastic-computing synapse: a weight encoded as a unipolar bitstream gates presynaptic bits by AND."""
+
 from __future__ import annotations
 from typing import Any, Optional
 from dataclasses import dataclass
@@ -34,7 +36,7 @@ class BitstreamSynapse:
     >>> syn = BitstreamSynapse(w_min=0.0, w_max=1.0, w=0.5, length=1024, seed=42)
     >>> pre = np.ones(1024, dtype=np.uint8)  # all-ones input
     >>> post = syn.apply(pre)
-    >>> abs(post.mean() - 0.5) < 0.1  # output ~50% ones
+    >>> bool(abs(post.mean() - 0.5) < 0.1)  # output ~50% ones
     True
     """
 
@@ -45,6 +47,7 @@ class BitstreamSynapse:
     seed: Optional[int] = None
 
     def __post_init__(self) -> None:
+        """Validate the weight range, length and weight, then encode the weight bitstream."""
         if not math.isfinite(self.w_min):
             raise ValueError("w_min must be finite")
         if not math.isfinite(self.w_max):
@@ -65,15 +68,11 @@ class BitstreamSynapse:
         self.weight_bits = self.encode_weight(self.w)
 
     def encode_weight(self, w: float) -> np.ndarray[Any, Any]:
-        """
-        Encode scalar weight w into a unipolar bitstream.
-        """
+        """Encode scalar weight w into a unipolar bitstream."""
         return self._weight_encoder.encode(w)
 
     def update_weight(self, new_w: float) -> None:
-        """
-        Change synaptic weight and recompute its bitstream.
-        """
+        """Change synaptic weight and recompute its bitstream."""
         self._validate_weight(new_w)
         self.w = new_w
         self.weight_bits = self.encode_weight(new_w)
@@ -109,8 +108,8 @@ class BitstreamSynapse:
         return result
 
     def effective_weight_probability(self) -> float:
-        """
-        Decode the weight bitstream's probability P(weight_bit=1).
+        """Decode the weight bitstream's probability P(weight_bit=1).
+
         This is the effective unipolar probability representation.
         """
         return bitstream_to_probability(self.weight_bits)

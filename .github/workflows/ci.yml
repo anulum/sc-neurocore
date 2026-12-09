@@ -2943,10 +2943,38 @@ jobs:
   studio-desktop-runtime:
     uses: ./.github/workflows/studio-desktop-runtime.yml
 
+  # Every ">>>" example in the package runs as a doctest (tools/run_doctests.py finds the modules).
+  # The examples import no Julia, so this job leaves JuliaCall uninitialised by running without the
+  # test conftest; the Julia lanes run in the test job.
+  doctests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Harden the runner (audit egress)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12.16"
+          cache: pip
+      - name: Install the package with the frameworks its examples use
+        run: |
+          python -m pip install --require-hashes --only-binary :all: -r requirements/ci-torch-cpu.txt
+          python tools/ci_install_dev.py
+          python -c "import torch; assert torch.__version__ == '2.15.0+cpu'; assert torch.version.cuda is None"
+      - name: Run every documentation example in the package
+        run: python tools/run_doctests.py
+
   build:
     runs-on: ubuntu-24.04
     if: ${{ !cancelled() }}
-    needs: [lint, test, coverage-union, test-nir-interoperability, test-hdc-reference, spdx-guard, rust-documentation, studio-desktop-runtime]
+    needs: [lint, test, coverage-union, test-nir-interoperability, test-hdc-reference, spdx-guard, rust-documentation, studio-desktop-runtime, doctests]
     steps:
       - name: Harden the runner (audit egress)
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0

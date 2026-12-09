@@ -555,7 +555,7 @@
   "*/qat/pact.py",
   "*/qat/observers.py",
   "*/adapters/sonata.py",
-  "*/nir_bridge/*",
+  "*/src/sc_neurocore/nir_bridge/[efghinpqs]*.py",
   "*/accel/jax_backend.py",
   "*/layers/jax_dense_layer.py",
   "*/accel/julia/neurons/__init__.py",

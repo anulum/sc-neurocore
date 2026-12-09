@@ -98,7 +98,7 @@ class VectorizedSCLayer:
     >>> out = layer.forward(np.random.rand(8))
     >>> out.shape
     (4,)
-    >>> (out >= 0).all() and (out <= layer.n_inputs).all()
+    >>> bool((out >= 0).all() and (out <= layer.n_inputs).all())
     True
     """
 

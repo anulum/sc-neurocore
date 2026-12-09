@@ -56,7 +56,7 @@ class ChaoticRNG:
     -------
     >>> rng = ChaoticRNG(r=4.0, x=0.37)
     >>> bits = rng.generate_bitstream(p=0.5, length=1000)
-    >>> 0.4 < bits.mean() < 0.6
+    >>> bool(0.4 < bits.mean() < 0.6)
     True
     """
 
