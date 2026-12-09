@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5468
+expected_file_count = 5470
 
 [[file]]
 path = "src/sc_neurocore/accel/dvs_native.py"
@@ -21902,3 +21902,11 @@ rationale = "Bitstream synapse: its example compares a NumPy scalar through bool
 [[file]]
 path = "tests/test_nir_bridge_package_paths.py"
 rationale = "Describe how the NIR bridge package entry points behave with and without the optional NIR library."
+
+[[file]]
+path = "tools/python_api_check.py"
+rationale = "Refuses a breaking public Python API change against the release baseline outside a major release, as the engine semver check does for the crate."
+
+[[file]]
+path = "tests/test_tools/test_python_api_check.py"
+rationale = "The Python API check picks its release baseline as the engine check does, admits a breaking change only for a major bump and never passes a griffe run that compared nothing."

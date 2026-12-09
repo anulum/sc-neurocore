@@ -92,6 +92,11 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   `tests/test_nir_bridge_package_paths.py` reaches every line and branch of `nir_bridge/__init__.py` with and
   without the optional NIR library. The empty `accel/julia/nir_bridge/__init__.py` the old rule also matched is
   measured too.
+- The `python-api` job of `ci.yml` compares the public Python API with its release baseline, beside the
+  engine's `engine-semver`: `tools/python_api_check.py` runs `griffe check` (2.4.1, hash-locked in
+  `requirements/griffe.txt`) against the release this tree carries, or at a release bump against the highest
+  lower release, and refuses a breaking change unless the bump is a major one. Compared with 4.2.0, the 4.3.0
+  API has 58 breaking changes that this check would have refused in a minor release.
 
 ### Changed
 
