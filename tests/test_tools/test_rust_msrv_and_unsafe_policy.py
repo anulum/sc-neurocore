@@ -103,6 +103,18 @@ def test_the_engine_workflow_runs_the_msrv_check() -> None:
     assert "python3 tools/check_rust_msrv.py" in runs
 
 
+def test_the_engine_workflow_builds_the_spike_statistics_crate_without_pyo3() -> None:
+    """The crate forbids unsafe code only without PyO3, so the lint job builds it that way."""
+    workflow = yaml.safe_load(
+        (ROOT / ".github/workflows/v3-engine.yml").read_text(encoding="utf-8")
+    )
+    runs = [step.get("run", "") for step in workflow["jobs"]["rust-lint"]["steps"]]
+    assert (
+        "cargo check --locked --manifest-path crates/spike_stats_core/Cargo.toml --no-default-features"
+        in runs
+    )
+
+
 def test_crates_that_need_no_unsafe_code_forbid_it() -> None:
     """The documentation-symbol tool forbids unsafe code; the spike statistics crate does outside its PyO3 glue."""
     tool = (ROOT / "tools/rustdoc_symbols/src/main.rs").read_text(encoding="utf-8")

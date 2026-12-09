@@ -130,6 +130,8 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   workflow's `actions/setup-node` moves from 7.1.0 to the 7.2.0 commit the six other uses pin, and
   `tests/test_tools/test_workflow_action_pins.py` refuses an action pinned to two commits or to anything but a
   full commit name, so a per-file update cannot leave a workflow behind.
+- The engine workflow's lint job builds the spike statistics crate without its default PyO3 feature, the
+  build in which the crate forbids unsafe code, so the forbid is checked on every engine change.
 
 ### Changed
 

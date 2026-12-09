@@ -114,6 +114,11 @@ jobs:
       - name: Engine builds without optional Z3 (feature-gate guard)
         run: cargo check --manifest-path engine/Cargo.toml --no-default-features
 
+      # The spike statistics crate forbids unsafe code only without its default PyO3 feature,
+      # so this build is the one that applies the forbid.
+      - name: Spike statistics crate builds without PyO3, where it forbids unsafe code
+        run: cargo check --locked --manifest-path crates/spike_stats_core/Cargo.toml --no-default-features
+
       # Each crate builds with exactly the oldest Rust it declares in rust-version (tools/check_rust_msrv.py).
       - name: Every crate builds with its declared rust-version (MSRV)
         run: python3 tools/check_rust_msrv.py
