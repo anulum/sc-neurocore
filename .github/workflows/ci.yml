@@ -3046,6 +3046,18 @@ jobs:
           cd bridge
           maturin build --release --out ../dist/
 
+      # The distributions are checked before they are installed: the pyproject schema, the metadata PyPI
+      # renders, the wheel contents (only the declared top-level packages) and the engine wheel's manylinux
+      # tag against the glibc its symbols need.
+      - name: Check the distributions' metadata, contents and platform tag
+        run: |
+          python -m pip install --require-hashes -r requirements/packaging-check.txt
+          validate-pyproject pyproject.toml
+          twine check --strict dist/*
+          check-wheel-contents dist/sc_neurocore-*.whl
+          check-wheel-contents --toplevel sc_neurocore_engine dist/sc_neurocore_engine-*.whl
+          python tools/check_manylinux_tag.py dist/sc_neurocore_engine-*.whl
+
       - name: Smoke test
         run: |
           pip install dist/*.whl

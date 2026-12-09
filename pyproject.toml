@@ -550,3 +550,8 @@ disallow_untyped_calls = false
 module = "scpn_studio_platform.*"
 ignore_missing_imports = true
 follow_imports = "skip"
+
+# The wheel carries two top-level packages: sc_neurocore and scpn_neurocore, the canonical namespace for
+# bridge-facing SCPN campaign imports. check-wheel-contents refuses any other top-level entry.
+[tool.check-wheel-contents]
+toplevel = ["sc_neurocore", "scpn_neurocore"]
