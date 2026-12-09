@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5476
+expected_file_count = 5477
 
 [[file]]
 path = "src/sc_neurocore/accel/dvs_native.py"
@@ -21934,3 +21934,7 @@ rationale = "Builds every crate with exactly the Rust toolchain its rust-version
 [[file]]
 path = "tests/test_tools/test_rust_msrv_and_unsafe_policy.py"
 rationale = "Every crate declares a rust-version no newer than the pinned stable and is built with it in CI, and the crates that need no unsafe code forbid it."
+
+[[file]]
+path = "tests/test_tools/test_threat_model.py"
+rationale = "The threat model covers every STRIDE class and boundary and cites only controls the repository tracks."

@@ -121,6 +121,11 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   1.100.1 for the engine its toolchain file pins, 1.98.1 for the documentation-symbol tool. The crates whose
   own code needs no unsafe code forbid it: the documentation-symbol tool, and the spike statistics crate in
   every build without its PyO3 bindings.
+- `docs/development/threat_model.md` is the project's threat model: the assets, the attackers, the five trust
+  boundaries (untrusted files, Studio's HTTP and WebSocket server, native code, generated hardware, the supply
+  chain and releases) with the STRIDE threats and the control that stands against each, the risks that remain
+  and what is out of scope. `SECURITY.md` and the documentation navigation link it, and
+  `tests/test_tools/test_threat_model.py` holds every control it cites to a tracked file.
 
 ### Changed
 

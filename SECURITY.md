@@ -32,6 +32,10 @@ We will acknowledge receipt within 48 hours and aim to provide a fix within
 
 ## Scope
 
+The [threat model](docs/development/threat_model.md) names the assets, the attackers, each trust
+boundary and the control that stands at it, with the risks that remain.
+
+
 SC-NeuroCore is a neuromorphic computing simulation library. It does not handle
 user authentication, financial data, or network services in its default
 configuration. Security concerns are primarily:
