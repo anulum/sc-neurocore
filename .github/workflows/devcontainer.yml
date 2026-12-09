@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — Development container: build it and check its toolchain against the CI pins
+
+name: Development container
+
+on:
+  push:
+    paths:
+      - ".devcontainer/**"
+      - "tools/toolchain_manifest.toml"
+      - "tools/check_devcontainer_versions.py"
+      - ".github/workflows/devcontainer.yml"
+  pull_request:
+    paths:
+      - ".devcontainer/**"
+      - "tools/toolchain_manifest.toml"
+      - "tools/check_devcontainer_versions.py"
+      - ".github/workflows/devcontainer.yml"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: devcontainer-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Harden the runner (audit egress)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12.16"
+
+      - name: Build the development container
+        run: docker build --file .devcontainer/Dockerfile --tag scn-devcontainer .
+
+      - name: Report the toolchain inside the container
+        run: |
+          docker run --rm scn-devcontainer sh -c \
+            'python --version; rustc --version; cargo clippy --version; node --version; go version' \
+            | tee devcontainer-versions.txt
+
+      - name: Check the toolchain against tools/toolchain_manifest.toml
+        run: python tools/check_devcontainer_versions.py devcontainer-versions.txt

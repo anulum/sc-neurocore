@@ -74,6 +74,11 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   The site's stylesheet `docs/stylesheets/accessibility.css` brings the header and code-token colours to the
   4.5:1 text contrast and underlines links in running text, and `docs/javascripts/accessibility.js` makes
   wide tables keyboard-scrollable. 25 broken in-page anchors on four pages are corrected.
+- `.devcontainer/` defines a development container with the CI toolchain: the deploy image's digest-pinned
+  Python 3.12.16 base, Rust 1.100.1 with rustfmt and Clippy, Node 26.14.0 and Go 1.27.4, each download checked
+  against a pinned SHA-256, and the dev extras installed as CI installs them. `devcontainer.yml` builds the
+  image and `tools/check_devcontainer_versions.py` holds the versions inside it to
+  `tools/toolchain_manifest.toml`.
 
 ### Changed
 

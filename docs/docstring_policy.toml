@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5460
+expected_file_count = 5462
 
 [[file]]
 path = "src/sc_neurocore/accel/dvs_native.py"
@@ -21870,3 +21870,11 @@ rationale = "Describe the rare paths of the Studio files the main coverage now m
 [[file]]
 path = "tests/test_tools/test_docs_quality_gates.py"
 rationale = "The documentation workflow refuses broken internal links and WCAG 2.1 A/AA violations on every built page, and the site stylesheet reaches the AA text contrast."
+
+[[file]]
+path = "tools/check_devcontainer_versions.py"
+rationale = "Checks that the development container reports the Python, Rust, Node and Go versions tools/toolchain_manifest.toml pins."
+
+[[file]]
+path = "tests/test_tools/test_devcontainer.py"
+rationale = "The development container pins the CI toolchain on the deploy base, checks every download and is built and version-checked in CI."

@@ -980,7 +980,7 @@
     ]
   },
   "counts": {
-    "github_workflows": 28,
+    "github_workflows": 29,
     "model_documentation_pages": 200,
     "optional_extras": 33,
     "public_api_exports": 45,
@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5708
+    "test_files": 5709
   },
   "documentation": {
     "public_pages": [
@@ -3354,6 +3354,7 @@
       ".github/workflows/codeql.yml",
       ".github/workflows/compiler-e2e.yml",
       ".github/workflows/dependency-audit.yml",
+      ".github/workflows/devcontainer.yml",
       ".github/workflows/docker.yml",
       ".github/workflows/docs.yml",
       ".github/workflows/fuzz.yml",
@@ -8597,6 +8598,7 @@
       "tests/test_tools/test_criterion_to_bencher_skipped_lines.py",
       "tests/test_tools/test_criterion_to_bencher_unit_boundary_straddle.py",
       "tests/test_tools/test_dcls_verilator_lint.py",
+      "tests/test_tools/test_devcontainer.py",
       "tests/test_tools/test_docs_quality_gates.py",
       "tests/test_tools/test_docstring_policy_guard_ci_native.py",
       "tests/test_tools/test_docstring_policy_guard_deletion_native.py",
