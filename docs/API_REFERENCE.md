@@ -26498,6 +26498,7 @@ Invokes Lean 4 `safety_bounds.lean` to formally verify mathematical parameters d
 
 - **__init__**()
 - **is_available**()
+  - Return whether ``lean`` is on ``PATH`` and the bundled proof file exists.
 - **list_axioms**()
   - Return explicit Lean axiom names declared in the bundled proof file.
 - **list_theorems**()
@@ -45720,13 +45721,13 @@ Configurable safety thresholds matching SV parameters.
 ### Class `SafetyMonitor`
 Software mirror of the hardware safety monitor ``safety_monitor.sv``.
 
-Checks at run time the six properties named after ``safety_bounds.lean``. Of these, four are proved there
-(``monitor_soundness``, ``safe_transition``, ``lif_membrane_bounded``, ``scc_bounded``) and two are axioms
-pending Mathlib's non-linear arithmetic (``sc_precision_numerator_bound``, ``sc_add_preserves_range``):
+Checks at run time the six properties named after ``safety_bounds.lean``. Their Lean counterparts are all
+proved there: ``monitor_soundness``, ``safe_transition``, ``lif_membrane_bounded`` and ``scc_bounded``, and
+the two arithmetic bounds ``sc_precision_numerator_bound`` and ``sc_add_preserves_range``:
 
   &#91;P1&#93; monitor_soundness — halt when current or voltage exceeds its limit or coherence is below its limit
   &#91;P2&#93; safe_transition — coherence must not decrease (monotone)
-  &#91;P3&#93; sc_precision_bound — popcount ≤ N, the hypothesis of the axiomatised precision bound
+  &#91;P3&#93; sc_precision_bound — popcount ≤ N, the hypothesis of the proved precision bound
   &#91;P4&#93; sc_add_preserves_range — SC addition result ≤ denominator
   &#91;P5&#93; lif_membrane_bounded — membrane ≤ v_max
   &#91;P6&#93; correlation_range — |SCC numerator| ≤ denominator

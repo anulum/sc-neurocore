@@ -261,9 +261,8 @@ checks three invariants:
    update map contractive under worst-case rate inputs.
 
 Invariant 3 is checked by
-:meth:`FormalSafetyGuard.check` rather than proved on-the-fly; see
-`docs/api/formal.md` §6 for the matching Lean 4 theorem (axiomatised,
-with a Mathlib proof roadmap).
+:meth:`FormalSafetyGuard.check` rather than proved; the Lean statements
+listed in `docs/api/formal.md` do not cover it.
 
 ### 2.4 Extinction as a diversity reset
 

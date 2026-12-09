@@ -21,6 +21,7 @@ from sc_neurocore.formal.lean_bridge import FormalProofEngine
 
 
 def test_hil_daemon_reports_missing_binary(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Without a built or an installed debugger binary, the daemon refuses to start up."""
     monkeypatch.setattr(hil_server.sysconfig, "get_path", lambda _: str(tmp_path / "scripts"))
 
     with pytest.raises(FileNotFoundError, match="HIL Debugger"):
@@ -30,6 +31,7 @@ def test_hil_daemon_reports_missing_binary(monkeypatch: pytest.MonkeyPatch, tmp_
 def test_hil_daemon_uses_installed_binary_fallback(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
+    """When the source directory is missing, the daemon uses the debugger installed in the scripts path."""
     scripts = tmp_path / "scripts"
     scripts.mkdir()
     installed = scripts / "hil_debugger"
@@ -42,6 +44,7 @@ def test_hil_daemon_uses_installed_binary_fallback(
 
 
 def test_hil_daemon_start_paths(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """A running process counts as started; a failed build or a missing binary does not."""
     go_dir = tmp_path / "hil"
     go_dir.mkdir()
     daemon = hil_server.HILServerDaemon(_go_dir=go_dir)
@@ -72,6 +75,7 @@ def test_hil_daemon_start_paths(monkeypatch: pytest.MonkeyPatch, tmp_path: Path)
 def test_hil_daemon_start_success_invokes_ready(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
+    """A successful build starts the binary on the configured port and then waits for readiness."""
     go_dir = tmp_path / "hil"
     go_dir.mkdir()
     binary = go_dir / "hil_debugger"
@@ -96,6 +100,7 @@ def test_hil_daemon_start_success_invokes_ready(
 
 
 def test_hil_wait_ready_and_stop_paths(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Readiness fails for a crashed process, and stop kills a process that ignores terminate."""
     go_dir = tmp_path / "hil"
     go_dir.mkdir()
     daemon = hil_server.HILServerDaemon(port=9001, _go_dir=go_dir)
@@ -138,6 +143,7 @@ def test_hil_wait_ready_and_stop_paths(monkeypatch: pytest.MonkeyPatch, tmp_path
 def test_hil_wait_ready_success_and_timeout(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
+    """Readiness succeeds on a healthy health check and stops the daemon once its time runs out."""
     go_dir = tmp_path / "hil"
     go_dir.mkdir()
     daemon = hil_server.HILServerDaemon(port=9002, _go_dir=go_dir)
@@ -190,6 +196,7 @@ def test_hil_wait_ready_success_and_timeout(
 
 
 def test_formal_proof_engine_unavailable(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Without Lean or the proof file, the engine reports nothing available and checks nothing."""
     monkeypatch.setattr("sc_neurocore.formal.lean_bridge.shutil.which", lambda _: None)
     engine = FormalProofEngine()
     engine.proof_file = tmp_path / "missing.lean"
@@ -204,12 +211,11 @@ def test_formal_proof_engine_unavailable(monkeypatch: pytest.MonkeyPatch, tmp_pa
 def test_formal_proof_engine_success_and_failure(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
+    """A file matching the reviewed inventories passes; Lean errors and Lean failures do not."""
     proof_file = tmp_path / "safety_bounds.lean"
     proof_file.write_text(
         "\n".join(
             [
-                "axiom sc_precision_numerator_bound : True",
-                "axiom sc_add_preserves_range : True",
                 "theorem ok : True := by trivial",
                 "  axiom nested_text_is_not_a_declaration : True",
             ]
@@ -221,7 +227,7 @@ def test_formal_proof_engine_success_and_failure(
     engine = FormalProofEngine()
     engine.proof_file = proof_file
 
-    assert engine.list_axioms() == ["sc_precision_numerator_bound", "sc_add_preserves_range"]
+    assert engine.list_axioms() == []
     assert engine.list_theorems() == ["ok"]
     assert engine.axiom_inventory_matches() is True
     assert engine.theorem_inventory_matches() is True
@@ -252,13 +258,13 @@ def test_formal_proof_engine_success_and_failure(
 def test_formal_proof_engine_rejects_unexpected_axiom(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
+    """Any declared axiom fails the empty reviewed allowlist, even when Lean elaborates the file."""
     proof_file = tmp_path / "safety_bounds.lean"
     proof_file.write_text(
         "\n".join(
             [
-                "axiom sc_precision_numerator_bound : True",
+                "theorem sc_precision_numerator_bound : True := by trivial",
                 "axiom sc_add_preserves_range : True",
-                "axiom unreviewed_shortcut : True",
             ]
         ),
         encoding="utf-8",
@@ -280,12 +286,11 @@ def test_formal_proof_engine_rejects_unexpected_axiom(
 def test_formal_proof_engine_rejects_theorem_inventory_drift(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
+    """A missing reviewed theorem fails the check, even when Lean elaborates the file."""
     proof_file = tmp_path / "safety_bounds.lean"
     proof_file.write_text(
         "\n".join(
             [
-                "axiom sc_precision_numerator_bound : True",
-                "axiom sc_add_preserves_range : True",
                 "theorem retained_contract : True := by trivial",
             ]
         ),
@@ -310,12 +315,12 @@ def test_formal_proof_engine_rejects_theorem_inventory_drift(
 
 
 def test_formal_proof_engine_times_out(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """A Lean run that exceeds its time limit fails the check."""
     proof_file = tmp_path / "safety_bounds.lean"
     proof_file.write_text(
         "\n".join(
             [
-                "axiom sc_precision_numerator_bound : True",
-                "axiom sc_add_preserves_range : True",
+                "theorem ok : True := by trivial",
             ]
         ),
         encoding="utf-8",

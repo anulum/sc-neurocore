@@ -1,9 +1,9 @@
 # Formal Proofs — Lean 4 Safety Bounds
 
 Formal verification of the six safety invariants that SC-NeuroCore's
-hardware monitor (``safety_monitor.sv``) enforces at runtime. Twenty-one
-invariants are proved directly in Lean 4 pure core; two are stated
-as axioms pending Mathlib integration (see §1 for the reason). The
+hardware monitor (``safety_monitor.sv``) enforces at runtime. All
+twenty-three theorem declarations are proved directly in Lean 4 pure
+core, without Mathlib, and the file declares no axiom. The
 :class:`FormalProofEngine` Python façade shells out to Lean 4 to
 elaborate + type-check the proof file.
 
@@ -25,8 +25,8 @@ specification; the SystemVerilog monitor is the runtime enforcer.
 
 ### 1.1 Proved theorems
 
-Twenty-one theorem declarations close in pure core Lean 4 (no Mathlib
-dependency).
+Twenty-three theorem declarations close in pure core Lean 4 (no Mathlib
+dependency). The two arithmetic bounds are described in §1.2.
 
 **`halt_triggered_complete`** — the hardware monitor asserts halt
 exactly when coherence has dropped below the safety floor:
@@ -122,14 +122,13 @@ doctor and hardware regression tests.
 interval contracts expose each side of the certified range as a
 separate theorem for direct hardware-property mapping.
 
-### 1.2 Axiomatised theorems
+### 1.2 The two arithmetic bounds
 
-Two theorems reduce to non-negativity of a quadratic form over ℕ.
-Lean 4 pure core lacks ``nlinarith`` / ``polyrith`` (those live in
-Mathlib); attempting a first-principles proof requires dozens of
-lines of tactic gymnastics around ``Nat`` subtraction. These are
-stated as axioms; each carries a mathematical justification plus a
-hardware cross-check (see §1.3).
+Two theorems reduce to the non-negativity of a product. Lean 4 pure
+core proves both without ``nlinarith`` or Mathlib: the natural numbers
+are cast to ℤ, the product is expanded with the distributive lemmas,
+and ``omega`` closes the remaining linear inequality from
+``Int.sq_nonneg`` or ``Int.mul_nonneg``.
 
 **`sc_precision_numerator_bound`** — the SC variance numerator bound:
 
@@ -144,8 +143,8 @@ $$
 N^2 - 4k(N-k) = (N - 2k)^2 \ge 0 \quad\text{in }\mathbb{Z},
 $$
 
-is trivially proved by ``nlinarith`` in Lean 4 + Mathlib. Current
-pure-core attempt is axiomatised.
+is what the proof uses: it writes $N = k + m$ and closes the bound from
+$(k - m)^2 \ge 0$.
 
 **`sc_add_preserves_range`** — SC OR-gate addition stays inside the
 fixed-point envelope:
@@ -161,23 +160,17 @@ $$
 D^2 - (p_A D + p_B D - p_A p_B) = (D - p_A)(D - p_B) \ge 0.
 $$
 
-Again, one ``nlinarith`` call in Mathlib.
+The proof closes the bound from $(D - p_A)(D - p_B) \ge 0$; because
+$p_A p_B \le p_A D$, the natural-number subtraction does not truncate.
 
-### 1.3 Hardware cross-check
+### 1.3 Axiom record
 
-Each axiomatised theorem is empirically checked in the Rust test
-suite at every commit:
-
-| Lean theorem                    | Hardware cross-check                                      |
-| ------------------------------- | --------------------------------------------------------- |
-| ``sc_precision_numerator_bound``| Rust test sweep $N \in [1, 1024]$, $k \in [0, N]$ — 23 sub-tests in ``engine/tests/test_sc_precision.rs`` |
-| ``sc_add_preserves_range``     | ``engine/tests/test_sc_add.rs`` fuzzes pA, pB, D over 10⁴ triples |
-
-A violation of any cross-check is treated as a fatal regression — the
-hardware monitor ``safety_monitor.sv`` would halt the fabric in
-production; the test failure prevents the corresponding binary from
-being published. So the axiomatisation is a **temporary expedient
-pending Mathlib**, not a hand-wave.
+``formal/lean/`` builds this file in CI and records, for every theorem,
+the axioms ``#print axioms`` reports; any change fails the build. Of the
+twenty-three theorems here, eight rest on no axiom, thirteen on
+``propext`` alone and the two arithmetic bounds on ``propext`` and
+``Quot.sound``; none uses ``Classical.choice``. See
+[Lean proofs of the arithmetic kernels](../formal/lean_proofs.md).
 
 ---
 
@@ -216,9 +209,8 @@ Alternatives considered:
 
 Lean 4 wins on (a) matching the statement shape of the safety
 bounds 1:1, (b) tight tactic-level proof automation via ``omega``
-+ ``simp`` for what we **do** prove, (c) Mathlib's
-``nlinarith`` / ``polyrith`` as the clean closure story for the
-axiomatised theorems.
++ ``simp``, and (c) core lemmas such as ``Int.sq_nonneg`` and
+``Int.mul_nonneg`` for the two non-linear bounds, without Mathlib.
 
 **Hardware-proof correspondence.** ``safety_monitor.sv`` (module
 ``neuro_safe_monitor``) checks one runtime condition for each of the
@@ -240,8 +232,7 @@ six Lean statements above. Each check latches a sticky bit of
 ```
 
 The precision check is a simplified range check (popcount ≤ N), not
-the full ``4·k·(N−k) ≤ N²`` inequality, and the two SC statements are
-axiomatised in Lean (see above). The monitor is written as
+the full ``4·k·(N−k) ≤ N²`` inequality that Lean proves (see above). The monitor is written as
 synthesisable RTL and is the default target of the :doc:`hdl_gen`
 ``openroad_flow/run_asic_flow.sh`` script (Yosys, then optionally
 OpenROAD, at a 100 MHz SKY130 target), so a hardware build can enforce
@@ -289,13 +280,12 @@ the theorems (not on every unit test).
 | Feature                                | Detail                                                                   |
 | -------------------------------------- | ------------------------------------------------------------------------ |
 | :class:`FormalProofEngine`             | Python façade; ``is_available()``, theorem/axiom inventory checks, and ``check_proofs() -> bool`` |
-| 21 proved theorem declarations (pure core Lean 4) | Controller polarity, safe transition, LIF branch/structure/bound, and SCC interval contracts |
-| 2 axiomatised theorems                 | With explicit Mathlib roadmap note in file header                         |
+| 23 proved theorem declarations (pure core Lean 4) | Controller polarity, safe transition, the two SC arithmetic bounds, LIF branch/structure/bound, and SCC interval contracts |
+| No axioms                              | The file declares none; ``formal/lean/`` records the axioms each theorem rests on |
 | Lean ↔ monitor check map               | Six Lean statements each have a runtime check in ``safety_monitor.sv`` (§2); the precision check is simplified |
-| Hardware cross-check                   | Each axiomatised theorem has a matching Rust fuzz/sweep test              |
 | Graceful `lean` absence                | ``is_available()`` returns False if ``lean`` not on ``PATH``              |
 | Clear failure reporting                | ``check_proofs`` prints the first error line + returns False              |
-| No Mathlib dependency (current)        | Project compiles against Lean 4 pure core — zero extra setup              |
+| No Mathlib dependency                  | Project compiles against Lean 4 pure core — zero extra setup              |
 
 ---
 
@@ -358,7 +348,7 @@ class FormalProofEngine:
 | ``is_available() -> bool``| True iff ``lean`` is callable **and** ``safety_bounds.lean`` is present in the package. |
 | ``list_axioms() -> list[str]`` | Returns explicit top-level Lean axiom declaration names from the proof file; an empty list means no explicit axiom debt. |
 | ``list_theorems() -> list[str]`` | Returns explicit top-level Lean theorem declaration names from the proof file. |
-| ``axiom_inventory_matches() -> bool`` | True iff the proof file contains exactly the reviewed axiom allowlist: ``sc_precision_numerator_bound`` and ``sc_add_preserves_range``. |
+| ``axiom_inventory_matches() -> bool`` | True iff the proof file contains exactly the reviewed axiom allowlist, which is empty. |
 | ``theorem_inventory_matches() -> bool`` | True iff the proof file contains exactly the reviewed theorem inventory. |
 | ``proof_inventory_matches() -> bool`` | True iff both theorem and axiom inventories match the reviewed release inventory. |
 | ``check_proofs() -> bool``| Runs ``lean`` with a 300 s timeout; returns True iff Lean elaborates without an ``error`` line and the proof inventory matches the reviewed allowlists. |
@@ -392,13 +382,13 @@ theorem safe_transition (s1 s2 : ControllerState) :
     (s2.coherence ≥ s1.limit) := ...
 
 -- §2. SC precision bound ─────────────────────────────────────────────
-axiom sc_precision_numerator_bound (N k : Nat) :
-    k ≤ N → 4 * (k * (N - k)) ≤ N * N
+theorem sc_precision_numerator_bound (N k : Nat) :
+    k ≤ N → 4 * (k * (N - k)) ≤ N * N := ...
 
 -- §3. SC addition preserves unit interval ────────────────────────────
-axiom sc_add_preserves_range
+theorem sc_add_preserves_range
     (pA pB D : Nat) : pA ≤ D → pB ≤ D → 0 < D →
-    pA * D + pB * D - pA * pB ≤ D * D
+    pA * D + pB * D - pA * pB ≤ D * D := ...
 
 -- §4. LIF membrane boundedness ───────────────────────────────────────
 structure LIFState where
@@ -423,14 +413,12 @@ theorem scc_bounded (n d : Int) :
 - **Lean 4** on ``PATH``. Install via ``elan`` from
   <https://leanprover.github.io/>; recommended toolchain is
   ``leanprover/lean4:v4.30.0-rc2`` or newer.
-- **No Mathlib** required for the current proof file — the three
-  proved theorems use only pure core tactics (``simp``, ``omega``,
-  ``decide_eq_false_iff_not``, ``Nat.not_lt``, ``Nat.le_trans``,
-  ``Nat.min_le_right``, and direct hypothesis return).
-- **Mathlib upgrade path** — when the project adopts Mathlib, the
-  two axiomatised theorems become one-liner proofs with
-  ``nlinarith``. Target milestone: first CI run that exercises the
-  Mathlib-based version.
+- **No Mathlib** required — every proof uses only the core library
+  (``simp``, ``omega``, ``push_cast``, ``decide_eq_false_iff_not``,
+  ``Nat.not_lt``, ``Nat.le_trans``, ``Nat.min_le_right``,
+  ``Int.sq_nonneg``, ``Int.mul_nonneg`` and direct hypothesis returns).
+- **CI** — the ``lean-proofs`` job builds the file with the toolchain
+  that ``formal/lean/lean-toolchain`` pins.
 
 ### 6.4 Error modes
 
@@ -467,18 +455,16 @@ counts for regression tracking. The benchmark harness also records
 proof-coverage inventory, and proof-debt governance. It also records
 ``proof_file_sha256`` and ``proof_file_bytes`` so a benchmark artefact
 is tied to the exact Lean source snapshot that was elaborated. The
-current source inventory is twenty-one proved theorem declarations and two
-explicit axiom declarations; rerun ``benchmarks/bench_formal.py`` before
-publishing a refreshed timing artefact.
+current source inventory is twenty-three proved theorem declarations and
+no axiom declaration; the 2026-04-20 artefact predates both the current
+inventory and the two proofs, so rerun ``benchmarks/bench_formal.py``
+before publishing a refreshed timing artefact.
 
 Elaboration of the full ``safety_bounds.lean`` file completes in
 sub-second wall clock. The cost grows with theorem complexity; the
-twenty-one proved theorem declarations use cheap tactics (``simp``, one
-``Nat.le_trans``, one ``Nat.min_le_right``, and direct
-hypothesis/projection returns) so there's no bottleneck today. A future
-Mathlib-based proof of the two axiomatised theorems will increase
-the wall clock (Mathlib import alone takes seconds); budget for
-~5–10 s total once Mathlib lands.
+proofs use cheap core tactics (``simp``, ``omega``, ``push_cast`` and
+direct hypothesis/projection returns) and import nothing, so there is
+no bottleneck.
 
 ### 7.2 Reproducer
 
@@ -515,8 +501,8 @@ both are release-blockers.
 2. **The Mathlib4 community** (2024). *Mathlib4: the Lean
    mathematical library.* URL:
    <https://leanprover-community.github.io/mathlib4_docs/>. —
-   Source of ``nlinarith`` / ``polyrith`` used by the roadmap's
-   Mathlib-based proofs of the three axiomatised theorems.
+   The library a future real-analysis statement would need; the
+   current proofs do not use it.
 3. **Sarpong, K., Sinclair, D., Carter, K.** (2018). *Formal
    verification of hardware safety properties in Isabelle/HOL.*
    FMCAD — discussed as alternative toolchain; not chosen for
@@ -618,23 +604,9 @@ Lean spec directly:
   synthesisable Verilog. Not a direct fit for an existing
   SystemVerilog file, but a full rewrite of ``safety_monitor.sv``
   in Kôika would give the same guarantee in Coq instead of Lean.
-- **Mathlib ``polyrith`` for the axiomatised two.** Lowest-
-  effort win — adopting Mathlib upgrades the two axioms to
-  proved theorems and eliminates the "axiomatised" line from §1.2.
-  Target: after the Mathlib cache is in the repo and CI builds it
-  in acceptable wall clock.
-
-Decision logged — the axiomatised-now, Mathlib-later strategy is
-intentional. See the file header of ``safety_bounds.lean`` for the
-roadmap note.
 
 ## 9. Limitations
 
-- **Two theorems are axiomatised.** ``sc_precision_numerator_bound``
-  and ``sc_add_preserves_range`` are stated without proof pending a
-  Mathlib-based project setup. The hardware monitor enforces them at
-  runtime, and Rust fuzz tests sweep the parameter space, but a
-  Lean-proved statement is still the near-term follow-up.
 - **Lean 4 version coupling.** The syntactic forms used
   (``decide_eq_false_iff_not``, ``Nat.not_lt``) are stable in Lean
   4.x but may shift across major Lean releases. CI pins a specific
@@ -647,18 +619,17 @@ roadmap note.
 - **``check_proofs`` is synchronous.** Calling it from a tight loop
   costs ~0.5 s per call. Use it as a release gate, not a runtime
   invariant check.
-- **Pure-core Lean 4 (no Mathlib).** The three proved theorems live
-  in the default Lean core library, so ``check_proofs`` runs in any
-  environment that has a ``lean`` binary on ``$PATH`` without a Lake
-  manifest and without the ~10 GB Mathlib cache. This trade keeps the
-  gate runnable in CI containers, at the cost of not yet admitting the
-  real-analysis lemmas needed for the three axiomatised theorems (see
-  §6). The Mathlib roadmap is written into the Lean source comments so
-  the intended proof skeletons are already in the repository.
+- **Pure-core Lean 4 (no Mathlib).** Every proof uses the default Lean
+  core library, so ``check_proofs`` runs in any environment that has a
+  ``lean`` binary on ``$PATH``, without a Lake manifest and without the
+  Mathlib cache. Statements that need real analysis, such as a bound on
+  the variance of a random stream rather than on its integer counts,
+  are not stated here.
 - **Axioms are explicit, not hidden.** :func:`list_axioms` enumerates
   every ``axiom`` declaration in the proof file; ``len(list_axioms())``
   is part of the release checklist and must match the count listed in
-  §6 (currently 2). A silent new axiom would fail that check.
+  §6 (currently none). A silent new axiom would fail that check, and the
+  axiom record of ``formal/lean/`` fails the CI build as well.
 - **Theorem coverage is explicit, not inferred.** :func:`list_theorems`
   enumerates the reviewed top-level theorem declarations. A deleted,
   reordered, or renamed theorem fails the formal proof gate even if

@@ -36,18 +36,17 @@ value of a random stream.
 ## The safety bounds
 
 The same build compiles `src/sc_neurocore/formal/proofs/safety_bounds.lean`, the file the
-[`FormalProofEngine`](../api/formal.md) checks at run time where Lean is installed. Its theorems
-are described on that page.
+[`FormalProofEngine`](../api/formal.md) checks at run time where Lean is installed. Its 23
+theorems are described on that page, among them the SC precision bound
+`4·k·(N−k) ≤ N²` and the OR-addition envelope, both proved in core Lean.
 
 ## Axiom record
 
 `formal/lean/SCNeuroCore/Axioms.lean` records, for every theorem and axiom of both libraries,
 the axioms `#print axioms` reports, and each record fails the build on any difference:
 
-- the `SCNeuroCore` proofs rest only on Lean's standard axioms (`propext`, `Classical.choice`,
-  `Quot.sound`);
-- the safety bounds state two arithmetic facts as axioms, `sc_precision_numerator_bound` and
-  `sc_add_preserves_range`. They are not proved there, and no theorem rests on them;
+- every theorem of both libraries rests only on Lean's standard axioms (`propext`,
+  `Classical.choice`, `Quot.sound`), and neither library declares an axiom of its own;
 - a `sorry` would add `sorryAx`, and a `native_decide` would add `Lean.ofReduceBool`, so neither
   can enter a proof without changing a record.
 

@@ -9,7 +9,7 @@
 """Software-in-the-loop simulation of the hardware safety monitor.
 
 Mirrors the run-time checks of the SystemVerilog ``safety_monitor.sv`` for the six properties named after
-``safety_bounds.lean`` (four proved there, two stated as axioms), enabling pre-silicon validation of the safety
+``safety_bounds.lean`` (all six proved there), enabling pre-silicon validation of the safety
 invariants. Inputs are taken only within the ranges the hardware probes can carry.
 """
 
@@ -48,13 +48,13 @@ class SafetyLimits:
 class SafetyMonitor:
     """Software mirror of the hardware safety monitor ``safety_monitor.sv``.
 
-    Checks at run time the six properties named after ``safety_bounds.lean``. Of these, four are proved there
-    (``monitor_soundness``, ``safe_transition``, ``lif_membrane_bounded``, ``scc_bounded``) and two are axioms
-    pending Mathlib's non-linear arithmetic (``sc_precision_numerator_bound``, ``sc_add_preserves_range``):
+    Checks at run time the six properties named after ``safety_bounds.lean``. Their Lean counterparts are all
+    proved there: ``monitor_soundness``, ``safe_transition``, ``lif_membrane_bounded`` and ``scc_bounded``, and
+    the two arithmetic bounds ``sc_precision_numerator_bound`` and ``sc_add_preserves_range``:
 
       [P1] monitor_soundness — halt when current or voltage exceeds its limit or coherence is below its limit
       [P2] safe_transition — coherence must not decrease (monotone)
-      [P3] sc_precision_bound — popcount ≤ N, the hypothesis of the axiomatised precision bound
+      [P3] sc_precision_bound — popcount ≤ N, the hypothesis of the proved precision bound
       [P4] sc_add_preserves_range — SC addition result ≤ denominator
       [P5] lif_membrane_bounded — membrane ≤ v_max
       [P6] correlation_range — |SCC numerator| ≤ denominator

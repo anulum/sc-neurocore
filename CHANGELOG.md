@@ -141,13 +141,20 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   product lies within the Fréchet bounds whatever the correlation, and that a multiplexed stream counts the
   selected ones of each input. The same build now compiles `src/sc_neurocore/formal/proofs/safety_bounds.lean`,
   which until now only `FormalProofEngine` checked where Lean was installed. `SCNeuroCore/Axioms.lean` records
-  the axioms of every theorem and fails the build on any change, so a `sorry` cannot pass; it shows that the
-  safety bounds still state `sc_precision_numerator_bound` and `sc_add_preserves_range` as axioms and that no
-  theorem rests on them. `docs/formal/lean_proofs.md` states what each proof covers, and
+  the axioms of every theorem and fails the build on any change, so a `sorry` cannot pass; every theorem rests
+  only on Lean's standard axioms. `docs/formal/lean_proofs.md` states what each proof covers, and
   `tests/test_tools/test_lean_proofs.py` checks the project, the job and the axiom record, and runs the Python
   functions against the proved statements.
 
 ### Changed
+
+- `sc_precision_numerator_bound` (`4·k·(N−k) ≤ N²`) and `sc_add_preserves_range` in
+  `src/sc_neurocore/formal/proofs/safety_bounds.lean` are theorems now, proved in core Lean without Mathlib,
+  so the file declares no axiom. `FormalProofEngine`'s reviewed axiom allowlist is empty and its theorem
+  inventory holds the 23 names; `SafetyMonitor` and `docs/api/formal.md` say that all six monitored properties
+  are proved. The page no longer cites `engine/tests/test_sc_precision.rs` and `engine/tests/test_sc_add.rs`
+  as cross-checks, because neither file exists, and `docs/api/evo_substrate.md` no longer names a Lean
+  theorem for the plasticity invariant, which no Lean statement covers.
 
 - Seven Studio files leave the coverage omit list and are measured by the
   main coverage union at 100 % of lines and branches: `network_nir.py`,

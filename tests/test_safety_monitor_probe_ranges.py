@@ -101,20 +101,28 @@ def test_a_zero_scc_denominator_violates_only_with_a_nonzero_numerator() -> None
     assert mon.property_names() == ["P6:correlation_range"]
 
 
-def test_the_docstrings_state_which_properties_are_proved_and_which_are_axioms() -> None:
-    """Four of the six properties are theorems of ``safety_bounds.lean`` and two are axioms; the docstrings say so."""
+def test_the_docstrings_state_that_all_six_properties_are_proved() -> None:
+    """All six properties are theorems of ``safety_bounds.lean``, which declares no axiom; the docstrings say so."""
     lean = LEAN.read_text(encoding="utf-8")
-    axioms = set(re.findall(r"^axiom\s+(\w+)", lean, flags=re.MULTILINE))
-    assert axioms == {"sc_precision_numerator_bound", "sc_add_preserves_range"}
-    for theorem in ("monitor_soundness", "safe_transition", "lif_membrane_bounded", "scc_bounded"):
+    assert re.findall(r"^axiom\s+(\w+)", lean, flags=re.MULTILINE) == []
+    proved = (
+        "monitor_soundness",
+        "safe_transition",
+        "sc_precision_numerator_bound",
+        "sc_add_preserves_range",
+        "lif_membrane_bounded",
+        "scc_bounded",
+    )
+    for theorem in proved:
         assert re.search(rf"^theorem\s+{theorem}\b", lean, flags=re.MULTILINE), theorem
     import sc_neurocore.safety_cert.safety_monitor as module
 
-    for text in (module.__doc__ or "", SafetyMonitor.__doc__ or ""):
-        assert "6 formally proven" not in text
+    assert "all six proved there" in (module.__doc__ or "")
     doc = SafetyMonitor.__doc__ or ""
-    assert "four are proved" in doc and "two are axioms" in doc
-    for name in axioms:
+    assert "are all proved there" in " ".join(doc.split())
+    for text in (module.__doc__ or "", doc):
+        assert "axiom" not in text.lower()
+    for name in proved:
         assert name in doc
 
 

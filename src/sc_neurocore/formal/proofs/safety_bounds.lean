@@ -28,13 +28,11 @@ software doctor (`stochastic_doctor`).
 5. `safe_transition_halt_deasserted` — monotone transition with equal
    limit preserves the deasserted halt signal. **Proved.**
 6. `sc_precision_numerator_bound` — `4·k·(N−k) ≤ N²` for `k ≤ N`.
-   **Axiomatised** pending the Mathlib non-linear-arithmetic tactic
-   `nlinarith`.  Corresponds to the identity
-   `N² − 4k(N−k) = (N − 2k)² ≥ 0`, verified empirically across
-   `k ∈ [0, N]`, `N ∈ [1, 1024]` in the Rust test suite.
+   **Proved** in core Lean from `(k − (N−k))² ≥ 0`, the identity
+   `N² − 4k(N−k) = (N − 2k)²`.
 7. `sc_add_preserves_range` — SC OR-gate addition stays within the
-   `D·D` fixed-point envelope.  **Axiomatised** pending Mathlib;
-   corresponds to `(D−pA)·(D−pB) ≥ 0`.
+   `D·D` fixed-point envelope.  **Proved** in core Lean from
+   `(D−pA)·(D−pB) ≥ 0`.
 8. `lif_spike_resets` — LIF spike branch resets membrane exactly.
    **Proved.**
 9. `lif_integrate_clips` — LIF non-spike branch clips integration at `v_max`.
@@ -55,15 +53,15 @@ software doctor (`stochastic_doctor`).
 16. `scc_left_bounded` and `scc_right_bounded` — projected SCC interval
     bounds for hardware property mapping. **Proved.**
 
-The two remaining axiomatised theorems reduce algebraically to a
-non-negativity constraint on a quadratic form (`(N−2k)²` and
-`(D−pA)(D−pB)`). They are provable with one line of `nlinarith` once
-Mathlib is added to the project (see §7 of `docs/api/formal.md`).
-Until then, each carries a runtime cross-check in the Rust/Python test
-suite: the hardware monitor (`safety_monitor.sv`) is designed to check
-each bound at run time (the precision bound in a simplified form; no
-board run yet), and breaking it in simulation raises a
-`SafetyViolation` that the CI treats as a fatal regression.
+Every statement in this file is a theorem; the file declares no axiom.
+The two arithmetic bounds (6 and 7) reduce to the non-negativity of a
+product (`(k − (N−k))²` and `(D−pA)(D−pB)`), which core Lean proves over
+`Int` without Mathlib. The hardware monitor (`safety_monitor.sv`) is
+designed to check each bound at run time as well (the precision bound in
+a simplified form; no board run yet), and breaking it in simulation
+raises a `SafetyViolation` that the CI treats as a fatal regression.
+`formal/lean/` builds this file in CI and records, for each
+declaration, the axioms it rests on.
 -/
 
 -- ===========================================================================
@@ -132,11 +130,23 @@ theorem safe_transition_halt_deasserted (s1 s2 : ControllerState) :
 -- which is the identity  N² − 4k(N−k) = (N − 2k)² ≥ 0
 -- rewritten over ℕ.
 --
--- The pure-core Lean 4 proof requires `nlinarith` (Mathlib) to
--- close the quadratic identity automatically; until the project
--- adopts Mathlib this is stated as an axiom.
-axiom sc_precision_numerator_bound (N k : Nat) : k ≤ N →
-    4 * (k * (N - k)) ≤ N * N
+-- Pure core Lean 4, no Mathlib: write N = k + m, so the bound is
+-- 4·k·m ≤ (k + m)², which is (k − m)² ≥ 0 rearranged over ℤ.
+theorem sc_precision_numerator_bound (N k : Nat) : k ≤ N →
+    4 * (k * (N - k)) ≤ N * N := by
+  intro h
+  obtain ⟨m, rfl⟩ : ∃ m, N = k + m := ⟨N - k, by omega⟩
+  have hsub : k + m - k = m := by omega
+  rw [hsub]
+  have hsq : 0 ≤ ((k : Int) - m) * ((k : Int) - m) := by
+    have h2 := Int.sq_nonneg ((k : Int) - m)
+    simpa [Int.pow_succ, Int.pow_zero, Int.one_mul] using h2
+  have hint : (4 * (k * m) : Int) ≤ ((k + m : Nat) : Int) * ((k + m : Nat) : Int) := by
+    push_cast
+    simp only [Int.add_mul, Int.mul_add, Int.sub_mul, Int.mul_sub] at hsq ⊢
+    rw [Int.mul_comm (m : Int) (k : Int)] at hsq ⊢
+    omega
+  exact_mod_cast hint
 
 -- ===========================================================================
 -- §3. SC addition preserves unit interval (fixed-point envelope)
@@ -149,11 +159,23 @@ axiom sc_precision_numerator_bound (N k : Nat) : k ≤ N →
 -- holds whenever pA, pB ∈ [0, D].  Algebraically:
 --   D·D − (pA·D + pB·D − pA·pB) = (D − pA)·(D − pB) ≥ 0.
 --
--- Again nonlinear in (pA, pB) — stated as axiom pending Mathlib's
--- `nlinarith`.
-axiom sc_add_preserves_range
+-- Pure core Lean 4, no Mathlib: (D − pA)·(D − pB) ≥ 0 over ℤ, and the
+-- natural subtraction does not truncate because pA·pB ≤ pA·D.
+theorem sc_add_preserves_range
     (pA pB D : Nat) : pA ≤ D → pB ≤ D → 0 < D →
-    pA * D + pB * D - pA * pB ≤ D * D
+    pA * D + pB * D - pA * pB ≤ D * D := by
+  intro ha hb _
+  have hprod : 0 ≤ ((D : Int) - pA) * ((D : Int) - pB) :=
+    Int.mul_nonneg (by omega) (by omega)
+  have hle : pA * pB ≤ pA * D := Nat.mul_le_mul_left pA hb
+  have hint : ((pA * D + pB * D - pA * pB : Nat) : Int) ≤ ((D * D : Nat) : Int) := by
+    rw [Int.ofNat_sub (by omega)]
+    push_cast
+    simp only [Int.sub_mul, Int.mul_sub] at hprod
+    rw [Int.mul_comm (pA : Int) (D : Int), Int.mul_comm (pB : Int) (D : Int)]
+    rw [Int.mul_comm (pA : Int) (D : Int)] at hprod
+    omega
+  exact_mod_cast hint
 
 -- ===========================================================================
 -- §4. LIF membrane potential boundedness

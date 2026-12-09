@@ -32,7 +32,6 @@ SAFETY_BOUNDS = ROOT / "src/sc_neurocore/formal/proofs/safety_bounds.lean"
 AXIOMS = PROJECT / "SCNeuroCore/Axioms.lean"
 LEAN_ACTION = "leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee"
 STANDARD_AXIOMS = {"propext", "Classical.choice", "Quot.sound"}
-STATED_AXIOMS = {"sc_precision_numerator_bound", "sc_add_preserves_range"}
 
 
 def _proof_sources() -> list[Path]:
@@ -121,15 +120,11 @@ def test_every_theorem_and_axiom_has_an_axiom_record() -> None:
     assert set(_records()) == declared
 
 
-def test_proofs_rest_only_on_the_standard_axioms_or_the_two_stated_ones() -> None:
-    """Only Lean's standard axioms back the theorems; the two stated axioms back only themselves."""
-    records = _records()
-    assert _declared("axiom") == STATED_AXIOMS
-    for name, axioms in records.items():
-        if name in STATED_AXIOMS:
-            assert axioms == {name}
-        else:
-            assert axioms <= STANDARD_AXIOMS, (name, axioms)
+def test_no_library_declares_an_axiom_and_proofs_rest_only_on_the_standard_ones() -> None:
+    """Neither library declares an axiom, and every theorem rests only on Lean's standard axioms."""
+    assert _declared("axiom") == set()
+    for name, axioms in _records().items():
+        assert axioms <= STANDARD_AXIOMS, (name, axioms)
 
 
 def test_the_sources_contain_no_proof_shortcut() -> None:

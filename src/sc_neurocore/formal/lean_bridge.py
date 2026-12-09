@@ -6,14 +6,13 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Formal Proof bindings
 
+"""Check the bundled Lean safety bounds with an installed ``lean`` against their reviewed inventories."""
+
 import subprocess
 import shutil
 from pathlib import Path
 
-EXPECTED_AXIOMS: tuple[str, ...] = (
-    "sc_precision_numerator_bound",
-    "sc_add_preserves_range",
-)
+EXPECTED_AXIOMS: tuple[str, ...] = ()
 EXPECTED_THEOREMS: tuple[str, ...] = (
     "halt_triggered_complete",
     "monitor_soundness",
@@ -23,6 +22,8 @@ EXPECTED_THEOREMS: tuple[str, ...] = (
     "halt_true_of_unsafe",
     "safe_transition",
     "safe_transition_halt_deasserted",
+    "sc_precision_numerator_bound",
+    "sc_add_preserves_range",
     "lif_spike_resets",
     "lif_integrate_clips",
     "lif_spike_branch_bounded",
@@ -47,6 +48,7 @@ class FormalProofEngine:
         self.proof_file = Path(__file__).parent / "proofs" / "safety_bounds.lean"
 
     def is_available(self) -> bool:
+        """Return whether ``lean`` is on ``PATH`` and the bundled proof file exists."""
         return self._lean_bin is not None and self.proof_file.exists()
 
     def list_axioms(self) -> list[str]:

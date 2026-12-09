@@ -17,11 +17,10 @@ import safety_bounds
 # Axiom record
 
 Each `#guard_msgs` block fails the build unless `#print axioms` reports exactly the recorded
-axioms for that theorem. The proofs of `SCNeuroCore` use only Lean's standard axioms
-(`propext`, `Classical.choice`, `Quot.sound`). The safety bounds of
-`src/sc_neurocore/formal/proofs/safety_bounds.lean` also state two arithmetic facts as axioms,
-`sc_precision_numerator_bound` and `sc_add_preserves_range`. They are stated, not proved: each
-is recorded below as resting on itself, and no theorem of either library rests on them. A `sorry` would add `sorryAx` and a `native_decide` would add
+axioms for that theorem. Every theorem of both libraries, the `SCNeuroCore` proofs and the
+safety bounds of `src/sc_neurocore/formal/proofs/safety_bounds.lean`, rests only on Lean's
+standard axioms (`propext`, `Classical.choice`, `Quot.sound`), and neither library declares an
+axiom of its own. A `sorry` would add `sorryAx` and a `native_decide` would add
 `Lean.ofReduceBool`, so either change breaks the build.
 -/
 
@@ -117,6 +116,14 @@ is recorded below as resting on itself, and no theorem of either library rests o
 #guard_msgs in
 #print axioms safe_transition_halt_deasserted
 
+/-- info: 'sc_precision_numerator_bound' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms sc_precision_numerator_bound
+
+/-- info: 'sc_add_preserves_range' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms sc_add_preserves_range
+
 /-- info: 'lif_spike_resets' depends on axioms: [propext] -/
 #guard_msgs in
 #print axioms lif_spike_resets
@@ -168,11 +175,3 @@ is recorded below as resting on itself, and no theorem of either library rests o
 /-- info: 'scc_right_bounded' does not depend on any axioms -/
 #guard_msgs in
 #print axioms scc_right_bounded
-
-/-- info: 'sc_precision_numerator_bound' depends on axioms: [sc_precision_numerator_bound] -/
-#guard_msgs in
-#print axioms sc_precision_numerator_bound
-
-/-- info: 'sc_add_preserves_range' depends on axioms: [sc_add_preserves_range] -/
-#guard_msgs in
-#print axioms sc_add_preserves_range

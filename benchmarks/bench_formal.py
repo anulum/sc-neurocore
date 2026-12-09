@@ -6,8 +6,9 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — formal proofs benchmark harness
 
-"""Times `lean` elaboration of `safety_bounds.lean` and counts the
-proved-vs-axiomatised split. Backs `docs/api/formal.md` §7.
+"""Time Lean's elaboration of ``safety_bounds.lean`` and count its declarations.
+
+Backs ``docs/api/formal.md`` §7.
 """
 
 import json
@@ -22,10 +23,7 @@ REPO_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, ".."))
 PROOF_FILE = os.path.join(
     REPO_ROOT, "src", "sc_neurocore", "formal", "proofs", "safety_bounds.lean"
 )
-EXPECTED_AXIOMS = [
-    "sc_precision_numerator_bound",
-    "sc_add_preserves_range",
-]
+EXPECTED_AXIOMS: list[str] = []
 EXPECTED_THEOREMS = [
     "halt_triggered_complete",
     "monitor_soundness",
@@ -35,6 +33,8 @@ EXPECTED_THEOREMS = [
     "halt_true_of_unsafe",
     "safe_transition",
     "safe_transition_halt_deasserted",
+    "sc_precision_numerator_bound",
+    "sc_add_preserves_range",
     "lif_spike_resets",
     "lif_integrate_clips",
     "lif_spike_branch_bounded",
@@ -63,6 +63,13 @@ def _resolve_lean() -> str:
 
 
 def main() -> int:
+    """Time the Lean check twice, count the declarations and write ``results/bench_formal.json``.
+
+    Returns
+    -------
+    int
+        Zero when the first Lean run succeeds, else one.
+    """
     lean = _resolve_lean()
 
     # Cold-ish timing (Lean toolchain is typically already resident on elan).
@@ -108,7 +115,7 @@ def main() -> int:
     print(f"{'lean cold wall':<36} {wall:>14.3f} s")
     print(f"{'lean warm wall':<36} {wall_warm:>14.3f} s")
     print(f"{'theorems proved':<36} {n_theorem:>16}")
-    print(f"{'axioms (Mathlib roadmap)':<36} {n_axiom:>16}")
+    print(f"{'axioms declared':<36} {n_axiom:>16}")
     print(f"{'theorem inventory matches':<36} {str(theorem_names == EXPECTED_THEOREMS):>16}")
     print(f"{'axiom inventory matches':<36} {str(axiom_names == EXPECTED_AXIOMS):>16}")
     print(

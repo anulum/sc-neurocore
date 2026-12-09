@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5479
+expected_file_count = 5482
 
 [[file]]
 path = "src/sc_neurocore/accel/dvs_native.py"
@@ -21946,3 +21946,15 @@ rationale = "Describe how every external action is pinned to one full commit nam
 [[file]]
 path = "tests/test_tools/test_lean_proofs.py"
 rationale = "Describe how the Lean proofs are built in CI, keep a complete axiom record and match the package functions."
+
+[[file]]
+path = "benchmarks/bench_formal.py"
+rationale = "Describe how the formal benchmark times the Lean check and counts the proof declarations."
+
+[[file]]
+path = "src/sc_neurocore/formal/lean_bridge.py"
+rationale = "Describe how the formal proof engine checks the bundled Lean file and its reviewed inventories."
+
+[[file]]
+path = "tests/test_optional_adapter_contracts.py"
+rationale = "Describe the control paths of the optional HIL daemon and formal proof engine that run without external services."
