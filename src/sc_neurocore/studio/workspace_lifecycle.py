@@ -110,6 +110,31 @@ def _conflict(expected: int | None, actual: int) -> Exception:
     return WorkspaceConflict(expected=expected, actual=actual)
 
 
+def _trash_owner_allowed(owner: str, *, actor: str | None, is_admin: bool) -> bool:
+    """Apply the store's owner rule to a trashed workspace.
+
+    The listing and the restore of the trash answer exactly as the live store does, so an
+    unowned trash entry, like an unowned workspace, belongs to no principal.
+
+    Parameters
+    ----------
+    owner : str
+        The trashed workspace's recorded owner.
+    actor : str or None
+        The acting principal, or None for an internal call.
+    is_admin : bool
+        Whether the actor administers every workspace.
+
+    Returns
+    -------
+    bool
+        True when the actor may see or restore the entry.
+    """
+    from sc_neurocore.studio.workspace_store import _owner_allowed
+
+    return _owner_allowed(owner, actor=actor, is_admin=is_admin)
+
+
 def _access_denied() -> Exception:
     """Build an access-denied refusal without importing the store at module scope."""
     from sc_neurocore.studio.workspace_store import WorkspaceAccessDenied
@@ -264,7 +289,7 @@ def deleted_workspaces(
         if directory.is_symlink() or not directory.is_dir():
             continue
         owner = _trash_entry_owner(directory)
-        if not is_admin and actor is not None and owner != actor:
+        if not _trash_owner_allowed(owner, actor=actor, is_admin=is_admin):
             continue
         name, _, stamp = directory.name.rpartition(".")
         milliseconds = stamp.partition("-")[0]
@@ -306,8 +331,7 @@ def restore_workspace(
     name = name or clean_token
     lock_path(store.root, name)
     trash_owner = _trash_entry_owner(source)
-    # An unowned trash entry belongs to no principal, as in the store's owner check.
-    if not is_admin and actor is not None and (trash_owner == "local" or trash_owner != actor):
+    if not _trash_owner_allowed(trash_owner, actor=actor, is_admin=is_admin):
         raise KeyError(clean_token)
     with store.lock(name):
         if source.is_symlink() or not source.is_dir():

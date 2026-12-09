@@ -255,6 +255,12 @@ class StudioIdentityAuthenticator:
                 return StudioIdentityResult(
                     principal=None, failure_reason="disabled_identity_token"
                 )
+            if record.principal_id.strip().casefold() == "local":
+                # The id names unowned workspaces; an identity file written before the
+                # reservation cannot bring it back as a principal.
+                return StudioIdentityResult(
+                    principal=None, failure_reason="reserved_identity_principal"
+                )
             if record.expires_at_utc is not None and self._utc_now_value() >= record.expires_at_utc:
                 return StudioIdentityResult(principal=None, failure_reason="expired_identity_token")
             return StudioIdentityResult(
@@ -291,6 +297,7 @@ class StudioIdentityAuthenticator:
             if (
                 not password_matches
                 or not record.active
+                or record.principal_id.strip().casefold() == "local"
                 or (
                     record.expires_at_utc is not None
                     and self._utc_now_value() >= record.expires_at_utc

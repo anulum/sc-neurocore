@@ -17,6 +17,7 @@ can take that id.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -24,8 +25,10 @@ import pytest
 from sc_neurocore.studio.api.security import _studio_principal_from_headers
 from sc_neurocore.studio.platform.bootstrap import bootstrap_studio_admin_identity
 from sc_neurocore.studio.platform.identity import (
+    StudioIdentityAuthenticator,
     StudioIdentityRefused,
     add_studio_browser_user_record,
+    load_studio_identity_store,
 )
 from sc_neurocore.studio.workspace_store import UNOWNED_OWNER, WorkspaceStore
 from tests.studio_identity_admin_support import _write_identity_file
@@ -126,3 +129,27 @@ def test_a_header_principal_named_local_is_no_principal(value: str) -> None:
     assert _studio_principal_from_headers({"x-studio-principal": value}) is None
     named = _studio_principal_from_headers({"x-studio-principal": "alice"})
     assert named is not None and named.principal_id == "alice"
+
+
+def test_an_unowned_trash_entry_is_listed_to_administrators_only(tmp_path: Path) -> None:
+    """The trash listing follows the owner rule: no name or token reaches a non-admin."""
+    store = _store(tmp_path)
+    token = store.delete("legacy").name
+    for actor in ("local", "alice"):
+        assert store.deleted(actor=actor, is_admin=False) == ()
+    assert [entry["token"] for entry in store.deleted(actor="admin", is_admin=True)] == [token]
+
+
+def test_an_identity_written_before_the_reservation_does_not_authenticate(tmp_path: Path) -> None:
+    """A service account or browser user whose file already says ``local`` gets no principal."""
+    identity_path = tmp_path / "studio-identities.json"
+    token = _write_identity_file(identity_path)
+    document = json.loads(identity_path.read_text(encoding="utf-8"))
+    document["service_accounts"][0]["principal_id"] = "local"
+    document["browser_users"][0]["principal_id"] = "Local"
+    identity_path.write_text(json.dumps(document), encoding="utf-8")
+    authenticator = StudioIdentityAuthenticator(load_studio_identity_store(identity_path))
+    by_token = authenticator.authenticate_authorization_header(f"Bearer {token}")
+    assert (by_token.principal, by_token.failure_reason) == (None, "reserved_identity_principal")
+    by_password = authenticator.authenticate_browser_user("operator", "operator-password")
+    assert (by_password.principal, by_password.failure_reason) == (None, "invalid_browser_login")

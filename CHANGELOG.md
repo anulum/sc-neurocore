@@ -14,6 +14,12 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Security
 
+- An identity file written before `local` was reserved no longer brings it
+  back: a service account or browser user whose principal id is `local`
+  does not authenticate. The trash listing applies the same owner rule as the
+  store, so a workspace without an owner no longer shows its name and
+  restore token to a non-administrator in the deleted list.
+
 - In the production profile, Studio's project handlers refuse a request that
   reaches them without a principal on their own as well, so the refusal no
   longer rests only on the validation that ties production to route-policy
