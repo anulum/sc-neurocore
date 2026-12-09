@@ -47,6 +47,7 @@ path = [
   "engine/**",
   "examples/**",
   "experiments/**",
+  "formal/**",
   "hdl/**",
   "notebooks/**",
   "paper/**",

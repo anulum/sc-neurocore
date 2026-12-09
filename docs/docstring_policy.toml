@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5478
+expected_file_count = 5479
 
 [[file]]
 path = "src/sc_neurocore/accel/dvs_native.py"
@@ -21942,3 +21942,7 @@ rationale = "The threat model covers every STRIDE class and boundary and cites o
 [[file]]
 path = "tests/test_tools/test_workflow_action_pins.py"
 rationale = "Describe how every external action is pinned to one full commit name across all workflows."
+
+[[file]]
+path = "tests/test_tools/test_lean_proofs.py"
+rationale = "Describe how the Lean proofs are built in CI, keep a complete axiom record and match the package functions."

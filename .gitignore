@@ -254,3 +254,6 @@ hdl/formal/catalogue/*/
 examples/output/
 
 docs/internal/**
+
+# Lean build output of the formal proofs
+formal/lean/.lake/

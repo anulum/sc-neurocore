@@ -2996,10 +2996,38 @@ jobs:
       - name: Run every documentation example in the package
         run: python tools/run_doctests.py
 
+  # The Lean proofs build with the pinned toolchain, warnings refused, and the bundled
+  # leanchecker re-checks every declaration; formal/lean/SCNeuroCore/Axioms.lean fails the
+  # build if any proof gains an axiom (a sorry adds sorryAx).
+  lean-proofs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Harden the runner (audit egress)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and check the Lean proofs
+        uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1.7.1
+        with:
+          lake-package-directory: formal/lean
+          auto-config: false
+          build: true
+          build-args: "--wfail"
+          test: false
+          lint: false
+          leanchecker: true
+          use-github-cache: false
+
   build:
     runs-on: ubuntu-24.04
     if: ${{ !cancelled() }}
-    needs: [lint, test, coverage-union, test-nir-interoperability, test-hdc-reference, spdx-guard, rust-documentation, studio-desktop-runtime, doctests]
+    needs: [lint, test, coverage-union, test-nir-interoperability, test-hdc-reference, spdx-guard, rust-documentation, studio-desktop-runtime, doctests, lean-proofs]
     steps:
       - name: Harden the runner (audit egress)
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0

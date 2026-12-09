@@ -19,8 +19,8 @@
 | Model documentation pages | 200 |
 | Rust PyO3 model wrappers | 208 |
 | Optional extras | 33 |
-| Python test files | 5718 |
-| Public documentation pages | 686 |
+| Python test files | 5719 |
+| Public documentation pages | 687 |
 | GitHub Actions workflows | 30 |
 
 Evidence boundary: this snapshot is a static inventory. Performance, coverage, hardware, and scientific-fidelity claims require their own committed evidence artefacts.

@@ -132,6 +132,20 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   full commit name, so a per-file update cannot leave a workflow behind.
 - The engine workflow's lint job builds the spike statistics crate without its default PyO3 feature, the
   build in which the crate forbids unsafe code, so the forbid is checked on every engine change.
+- `formal/lean/` is a Lake project with Lean 4.36.0, and the `lean-proofs` job of `ci.yml` builds it with
+  warnings refused and re-checks every declaration with the bundled `leanchecker`; the build gate requires the
+  job. `SCNeuroCore.Saturate` proves that `compiler.function_units.saturate` stays in the signed range of its
+  width, keeps an in-range value, is idempotent and preserves order; `SCNeuroCore.ShiftRound` proves that the
+  rounded right shift of `shift_round` errs by at most half a step and shifts multiples exactly;
+  `SCNeuroCore.Bitstream` proves that a stream's count never exceeds its length, that the count of an AND
+  product lies within the Fréchet bounds whatever the correlation, and that a multiplexed stream counts the
+  selected ones of each input. The same build now compiles `src/sc_neurocore/formal/proofs/safety_bounds.lean`,
+  which until now only `FormalProofEngine` checked where Lean was installed. `SCNeuroCore/Axioms.lean` records
+  the axioms of every theorem and fails the build on any change, so a `sorry` cannot pass; it shows that the
+  safety bounds still state `sc_precision_numerator_bound` and `sc_add_preserves_range` as axioms and that no
+  theorem rests on them. `docs/formal/lean_proofs.md` states what each proof covers, and
+  `tests/test_tools/test_lean_proofs.py` checks the project, the job and the axiom record, and runs the Python
+  functions against the proved statements.
 
 ### Changed
 

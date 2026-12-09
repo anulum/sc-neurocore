@@ -432,6 +432,7 @@ nav:
           - Zynq UltraScale+ Target: hardware/ultrascale_plus.md
           - Vivado CI Gates: hardware/vivado_ci_gates.md
           - Timing-Aware Formal Properties: formal/timing_aware_properties.md
+          - Lean Proofs of the Arithmetic Kernels: formal/lean_proofs.md
   - Explanation:
       - User Manual: guides/USER_MANUAL.md
       - Layer-by-Layer Guide: guides/LAYER_BY_LAYER_GUIDE.md
