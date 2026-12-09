@@ -1,0 +1,42 @@
+/*
+SPDX-License-Identifier: AGPL-3.0-or-later
+Commercial license available
+© Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+© Code 2020–2026 Miroslav Šotek. All rights reserved.
+ORCID: 0009-0009-3560-0851
+Contact: www.anulum.li | protoscience@anulum.li
+SC-NeuroCore — documentation site: WCAG 2.1 AA contrast and link distinction (tools/docs_accessibility_scan.mjs)
+*/
+
+/* The theme dims the header tabs and the repository facts to 70 % opacity, which leaves white text on the
+   indigo header below the 4.5:1 contrast WCAG 2.1 AA requires. At full opacity it is 6.1:1. */
+.md-tabs__link,
+.md-source__repository,
+.md-source__facts {
+  opacity: 1;
+}
+
+/* A link inside running text must be distinguishable without relying on colour (WCAG 1.4.1). */
+.md-typeset p a:not(.md-button):not(.headerlink),
+.md-typeset li a:not(.md-button):not(.headerlink),
+.md-typeset td a:not(.md-button):not(.headerlink) {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+/* Code comments, operators, punctuation, variables and generic tokens use the theme's light foreground,
+   #717171 on the #f5f5f5 code background: 4.47:1, just under 4.5:1. #5c5c5c gives 6.1:1. */
+[data-md-color-scheme="default"] {
+  --md-code-hl-comment-color: #5c5c5c;
+  --md-code-hl-generic-color: #5c5c5c;
+  --md-code-hl-operator-color: #5c5c5c;
+  --md-code-hl-punctuation-color: #5c5c5c;
+  --md-code-hl-variable-color: #5c5c5c;
+}
+
+/* The theme draws <small> at 75 % opacity, which takes a link inside it to #707dc8 on white (3.84:1). At full
+   opacity in the theme's light foreground, small text reaches 4.6:1 and its links keep the link colour. */
+.md-typeset small {
+  opacity: 1;
+  color: var(--md-default-fg-color--light);
+}

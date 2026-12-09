@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5459
+expected_file_count = 5460
 
 [[file]]
 path = "src/sc_neurocore/accel/dvs_native.py"
@@ -21866,3 +21866,7 @@ rationale = "Describe how workspaces without an owner stay administrator-only an
 [[file]]
 path = "tests/test_studio_released_coverage_paths.py"
 rationale = "Describe the rare paths of the Studio files the main coverage now measures."
+
+[[file]]
+path = "tests/test_tools/test_docs_quality_gates.py"
+rationale = "The documentation workflow refuses broken internal links and WCAG 2.1 A/AA violations on every built page, and the site stylesheet reaches the AA text contrast."

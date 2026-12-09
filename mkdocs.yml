@@ -560,6 +560,12 @@ nav:
           - Release Notes v2.0.0: development/RELEASE_NOTES_v2.0.0.md
       - Changelog: CHANGELOG.md
 
+extra_css:
+  - stylesheets/accessibility.css
+
+extra_javascript:
+  - javascripts/accessibility.js
+
 extra:
   social:
     - icon: fontawesome/brands/github

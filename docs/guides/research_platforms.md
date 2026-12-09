@@ -21,9 +21,9 @@ compilation considerations, and code examples.
 3. [Memory-Centric and Quantum-Inspired Platforms](#memory-centric-and-quantum-inspired-platforms)
 4. [Interconnect, Acoustic, Fluidic, and Space Platforms](#interconnect-acoustic-fluidic-and-space-platforms)
 5. [Sovereign, Organic, and Magnonic Platforms](#sovereign-organic-and-magnonic-platforms)
-6. [Adaptive Reliability Platforms](#adaptive-reliability-platforms)
-7. [Custom Profile Registration](#custom-profile-registration)
-8. [Platform Class Reference](#platform-class-reference)
+6. [Custom Profile Registration](#custom-profile-registration)
+7. [Frontier Paradigm Platforms](#frontier-paradigm-platforms)
+8. [Further Reading](#further-reading)
 
 ---
 

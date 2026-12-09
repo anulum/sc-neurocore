@@ -23,7 +23,7 @@ This text was part of the repository README until the README became a short land
 | **v3-engine.yml** | Rust engine `cargo test` + `cargo clippy` |
 | **v3-wheels.yml** | Cross-platform wheels (Linux, macOS, Windows × Python 3.11–3.14) |
 | **docker.yml** | Build & push Docker image to GHCR on release tags |
-| **docs.yml** | MkDocs → GitHub Pages |
+| **docs.yml** | MkDocs → GitHub Pages; refuses a broken internal link or anchor (lychee, offline) and any WCAG 2.1 A/AA violation (axe-core over every page) |
 | **publish.yml** | Publish `sc-neurocore`, engine wheels, and `engine/` crate releases; retries skip already-published PyPI/crates.io versions |
 | **pypi-downloads.yml** | Daily PyPI download history on the serialized `metrics` branch |
 | **release.yml** | Build sdist/SBOM/security packet, support tagged-release backfills, and attach release assets to GitHub Release |

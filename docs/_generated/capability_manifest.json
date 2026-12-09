@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5707
+    "test_files": 5708
   },
   "documentation": {
     "public_pages": [
@@ -8597,6 +8597,7 @@
       "tests/test_tools/test_criterion_to_bencher_skipped_lines.py",
       "tests/test_tools/test_criterion_to_bencher_unit_boundary_straddle.py",
       "tests/test_tools/test_dcls_verilator_lint.py",
+      "tests/test_tools/test_docs_quality_gates.py",
       "tests/test_tools/test_docstring_policy_guard_ci_native.py",
       "tests/test_tools/test_docstring_policy_guard_deletion_native.py",
       "tests/test_tools/test_docstring_policy_guard_native.py",

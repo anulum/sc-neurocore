@@ -56,6 +56,54 @@ jobs:
       - name: Build MkDocs site
         run: mkdocs build --strict --site-dir _site
 
+      # Every internal link and every anchor of the built site must resolve. Offline: only the site's own
+      # files are read. The site is deployed below /sc-neurocore/, so absolute links to that path (404.html)
+      # are read from the built folder.
+      - name: Check the site's internal links and anchors
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          lycheeVersion: v0.24.2
+          fail: true
+          args: >-
+            --offline --no-progress --include-fragments --index-files index.html
+            --root-dir ${{ github.workspace }}/_site
+            --remap '${{ github.workspace }}/_site/sc-neurocore/? ${{ github.workspace }}/_site/'
+            '_site/**/*.html'
+
+      # Every page is scanned in headless Chromium with axe-core against WCAG 2.0 and 2.1, levels A and AA.
+      # Playwright and @axe-core/playwright come from the Studio frontend's locked dependencies.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "26.14.0"
+          cache: npm
+          cache-dependency-path: studio/frontend/package-lock.json
+
+      - name: Install verified npm
+        uses: ./.github/actions/setup-npm
+
+      - name: Install the locked Playwright and axe-core
+        working-directory: studio/frontend
+        run: npm ci
+
+      - name: Install Playwright Chromium
+        working-directory: studio/frontend
+        run: npx playwright install --with-deps chromium
+
+      # API_REFERENCE is one generated 6.4 MB page that axe cannot finish within the job; it is link-checked
+      # above, and splitting it into per-module pages is planned.
+      - name: Scan the site for WCAG 2.1 A and AA violations
+        run: >-
+          node tools/docs_accessibility_scan.mjs _site docs-accessibility.json --prefix /sc-neurocore/
+          --skip API_REFERENCE/index.html
+
+      - name: Upload the accessibility report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: docs-accessibility
+          path: docs-accessibility.json
+          retention-days: 30
+
       - name: Prepare official Python reference inventory
         run: |
           bash .github/scripts/prepare_python_inventory.sh \

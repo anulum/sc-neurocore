@@ -14,21 +14,21 @@ extensibility across 4 platform classes and compiler features (§52–§59).
 
 ## Table of Contents
 
-1. [Hardware Profiles — 4 New Platform Classes](#hardware-profiles--4-new-platform-classes)
-   - [Optical Interconnect / CPO](#optical-interconnect--cpo)
-   - [Acoustic / Phononic](#acoustic--phononic)
-   - [Fluidic / Microfluidic](#fluidic--microfluidic)
+1. [Hardware Profiles — 4 New Platform Classes](#hardware-profiles-4-new-platform-classes)
+   - [Optical Interconnect / CPO](#optical-interconnect-cpo)
+   - [Acoustic / Phononic](#acoustic-phononic)
+   - [Fluidic / Microfluidic](#fluidic-microfluidic)
    - [Space-Qualified](#space-qualified)
 2. [Compiler Features §52–§59](#compiler-features-5259)
-   - [§52 CDC Analysis](#52-cdc-analysis--analyze_cdc)
-   - [§53 TOML Profile Loader](#53-toml-profile-loader--load_profiles_from_toml)
-   - [§54 Multi-Die Floorplanning](#54-multi-die-floorplanning--plan_multi_die_floorplan)
-   - [§55 Regression Watchdog](#55-regression-watchdog--check_regression)
-   - [§56 License Compliance](#56-license-compliance--check_license_compliance)
-   - [§57 Power State Machine](#57-power-state-machine--generate_power_state_machine)
-   - [§58 Platform Discovery Hook](#58-platform-discovery-hook--register_platform_hook)
-   - [§59 Compilation Report](#59-compilation-report--generate_compilation_report)
-3. [Test Suite — Refactored Intelligence and Platform Tests](#test-suite--refactored-intelligence-and-platform-tests)
+   - [§52 CDC Analysis](#52-cdc-analysis-analyze_cdc)
+   - [§53 TOML Profile Loader](#53-toml-profile-loader-load_profiles_from_toml)
+   - [§54 Multi-Die Floorplanning](#54-multi-die-floorplanning-plan_multi_die_floorplan)
+   - [§55 Regression Watchdog](#55-regression-watchdog-check_regression)
+   - [§56 License Compliance](#56-license-compliance-check_license_compliance)
+   - [§57 Power State Machine](#57-power-state-machine-generate_power_state_machine)
+   - [§58 Platform Discovery Hook](#58-platform-discovery-hook-register_platform_hook)
+   - [§59 Compilation Report](#59-compilation-report-generate_compilation_report)
+3. [Test Suite — Refactored Intelligence and Platform Tests](#test-suite-refactored-intelligence-and-platform-tests)
 
 ---
 
