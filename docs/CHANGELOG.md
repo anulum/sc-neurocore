@@ -126,6 +126,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   chain and releases) with the STRIDE threats and the control that stands against each, the risks that remain
   and what is out of scope. `SECURITY.md` and the documentation navigation link it, and
   `tests/test_tools/test_threat_model.py` holds every control it cites to a tracked file.
+- Every external GitHub Action runs at one commit across all workflows and local actions: the docs
+  workflow's `actions/setup-node` moves from 7.1.0 to the 7.2.0 commit the six other uses pin, and
+  `tests/test_tools/test_workflow_action_pins.py` refuses an action pinned to two commits or to anything but a
+  full commit name, so a per-file update cannot leave a workflow behind.
 
 ### Changed
 
