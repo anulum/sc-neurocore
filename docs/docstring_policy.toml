@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5484
+expected_file_count = 5485
 
 [[file]]
 path = "src/sc_neurocore/accel/dvs_native.py"
@@ -21966,3 +21966,7 @@ rationale = "Describe how every deptry exception keeps a written verdict and how
 [[file]]
 path = "tests/test_tools/test_studio_dependency_profile.py"
 rationale = "Describe how the studio extra installs what Studio imports and shares the NIR pin with the nir extra."
+
+[[file]]
+path = "tests/test_tools/test_rust_miri_and_kani.py"
+rationale = "Describe how the engine workflow runs the core engine under Miri and proves its properties with Kani."

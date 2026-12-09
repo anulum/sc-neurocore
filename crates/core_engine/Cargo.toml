@@ -18,6 +18,10 @@ license = "AGPL-3.0-or-later"
 [lib]
 crate-type = ["cdylib", "rlib"]
 
+# `cfg(kani)` gates the Kani proof harnesses in src/proofs.rs, which the Kani verifier sets.
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(kani)"] }
+
 [dependencies]
 rand = "0.10"
 rand_chacha = "0.10"

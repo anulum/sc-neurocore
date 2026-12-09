@@ -14,6 +14,8 @@
 //! the `engine::BitStreamTensor` memory layout.
 
 pub mod bitstream;
+#[cfg(any(test, kani))]
+mod proofs;
 
 use std::slice;
 
@@ -458,20 +460,20 @@ mod tests {
             bitstream_free(std::ptr::null_mut(), 0);
             bitstream_free(std::ptr::null_mut(), 16);
 
-            // In-place aliasing in sc_and_packed and sc_mux_packed.
+            // In-place aliasing in sc_and_packed and sc_mux_packed. The input and the
+            // output pointer come from one mutable borrow: taking `as_ptr()` and then
+            // `as_mut_ptr()` would invalidate the first pointer before the call reads
+            // through it, which Miri reports as undefined behaviour.
             let mut buf = [0xF0F0_F0F0_F0F0_F0F0u64, 0xAAAA_AAAA_AAAA_AAAAu64];
             let mask = [0x0F0F_FFFF_0000_FFFFu64, 0x5555_5555_FFFF_FFFFu64];
-            sc_and_packed(buf.as_ptr(), mask.as_ptr(), buf.as_mut_ptr(), buf.len());
+            let words = buf.len();
+            let in_place = buf.as_mut_ptr();
+            sc_and_packed(in_place, mask.as_ptr(), in_place, words);
             assert_eq!(buf, [0x0000_F0F0_0000_F0F0u64, 0x0000_0000_AAAA_AAAAu64]);
 
             let sel = [0xFFFF_FFFF_0000_0000u64, 0x0000_0000_FFFF_FFFFu64];
-            sc_mux_packed(
-                buf.as_ptr(),
-                mask.as_ptr(),
-                sel.as_ptr(),
-                buf.as_mut_ptr(),
-                buf.len(),
-            );
+            let in_place = buf.as_mut_ptr();
+            sc_mux_packed(in_place, mask.as_ptr(), sel.as_ptr(), in_place, words);
             assert_eq!(buf, [0x0000_F0F0_0000_FFFFu64, 0x5555_5555_AAAA_AAAAu64]);
         }
     }
