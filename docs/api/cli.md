@@ -186,6 +186,8 @@ sc-neurocore evidence-packet export dense.sc --output build/dense_packet \
 sc-neurocore evidence-packet verify build/dense_packet
 ```
 
+Verification requires the core files written by every export in the manifest
+and checks every listed file against its recorded SHA-256 and size.
 When transferring a particular export, keep its printed manifest SHA-256
 in a separate trusted record. Pass that digest to verify both the packet
 contents and the export identity.

@@ -49,9 +49,10 @@ by the compiler's independent reference for its supported operations. It writes:
     Every other member with its SHA-256 and size, and the content digest of that list
     computed by :class:`sc_neurocore.safety_cert.evidence.EvidenceBag`.
 
-:func:`verify_evidence_packet` re-reads and re-hashes every member and refuses a missing
-member, an extra file, an altered member, a symbolic link or a manifest whose digest
-does not match its list. Retained formal inputs must match their replay metadata.
+:func:`verify_evidence_packet` requires the members every export writes, re-reads
+and re-hashes every listed member, and refuses missing files, extra files, altered
+members, symbolic links and an incorrect manifest digest. Retained formal inputs
+must match their replay metadata.
 With an independently supplied manifest digest, it also
 checks that the verified member list belongs to that exact export.
 
@@ -175,6 +176,24 @@ SCHEMA = "sc-neurocore.evidence-packet.v1"
 
 MANIFEST = "manifest.json"
 """File name of the manifest inside a packet."""
+
+_REQUIRED_MEMBERS = frozenset(
+    {
+        "design.sc",
+        "design.sv",
+        "design.guarantees.json",
+        "design.guarantees.txt",
+        "parameters.json",
+        *COSIM_FILES,
+        "cosim/testbench.sv",
+        FORMAL_REPORT,
+        "synthesis/synthesis.json",
+        "tools.json",
+        "source.json",
+        "evidence.json",
+        "evidence.txt",
+    }
+)
 
 CONTAINED_MODULES: Mapping[str, tuple[str, ...]] = {
     "sc_dense_matrix_layer": (
@@ -727,8 +746,9 @@ def verify_evidence_packet(
     Returns
     -------
     PacketVerification
-        ``ok`` only when the manifest's digest matches its member list, every listed
-        member is a regular file with the listed SHA-256 and size, and the directory
+        ``ok`` only when the manifest lists every required member, its digest
+        matches its member list, every listed member is a regular file with the
+        listed SHA-256 and size, and the directory
         holds no other file, no directory that holds no member, no entry that is not a
         regular file (such as a FIFO or a socket) and no symbolic link. No such entry is
         ever opened. An independently supplied digest must match the recomputed
@@ -770,6 +790,10 @@ def verify_evidence_packet(
             problems.append(f"invalid manifest entry {entry!r}: {error}")
             continue
         listed[entry["path"]] = entry
+    problems.extend(
+        f"required member not listed: {name}"
+        for name in sorted(_REQUIRED_MEMBERS.difference(listed))
+    )
     computed = bag.content_sha256()
     if computed != recorded:
         problems.append(f"{MANIFEST} digest does not match its member list")

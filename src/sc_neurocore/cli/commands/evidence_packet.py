@@ -75,9 +75,10 @@ def add_evidence_packet_command(
         "verify",
         help="Re-hash every member of a packet",
         description=(
-            "Refuse a missing, extra, altered or symbolically linked member and a "
-            "manifest whose digest does not match its list. An independently supplied "
-            "expected digest must also match. Exit status 1 on any mismatch."
+            "Require the core files of an exported packet in the manifest. Refuse a "
+            "missing, extra, altered or symbolically linked member and an incorrect "
+            "manifest digest. An independently supplied expected digest must also match. "
+            "Exit status 1 on any mismatch."
         ),
     )
     verify.add_argument("directory", help="Packet directory")

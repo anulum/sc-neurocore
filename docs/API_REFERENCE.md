@@ -45578,8 +45578,9 @@ expected_manifest_sha256 : str or None, optional
 Returns
 -------
 PacketVerification
-    ``ok`` only when the manifest's digest matches its member list, every listed
-    member is a regular file with the listed SHA-256 and size, and the directory
+    ``ok`` only when the manifest lists every required member, its digest
+    matches its member list, every listed member is a regular file with the
+    listed SHA-256 and size, and the directory
     holds no other file, no directory that holds no member, no entry that is not a
     regular file (such as a FIFO or a socket) and no symbolic link. No such entry is
     ever opened. An independently supplied digest must match the recomputed

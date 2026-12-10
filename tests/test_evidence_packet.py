@@ -44,6 +44,7 @@ from sc_neurocore.safety_cert.dense_cosim import (  # noqa: E402
     cosimulate,
     parse_dense_design,
 )
+from sc_neurocore.safety_cert.evidence import EvidenceBag
 from sc_neurocore.safety_cert.evidence_packet import (  # noqa: E402
     CONTAINED_MODULES,
     MANIFEST,
@@ -855,6 +856,37 @@ def test_a_missing_directory_is_refused(tmp_path: Path) -> None:
     """
     report = verify_evidence_packet(tmp_path / "absent")
     assert not report.ok and report.problems == (f"{tmp_path / 'absent'} is not a directory",)
+
+
+def test_a_manifest_without_required_evidence_is_refused(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A complete manifest record alone does not constitute an evidence packet.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Directory containing only the manifest.
+    capsys : pytest.CaptureFixture[str]
+        Captured console output.
+    """
+    (tmp_path / MANIFEST).write_text(
+        json.dumps(
+            {
+                "schema": SCHEMA,
+                "graph": "dense",
+                "members": [],
+                "manifest_sha256": EvidenceBag().content_sha256(),
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    assert main(["evidence-packet", "verify", str(tmp_path)]) == 1
+    output = capsys.readouterr().out
+    assert "required member not listed: design.sc" in output
+    assert "required member not listed: source.json" in output
+    assert "required member not listed: formal/formal.json" in output
 
 
 def test_unsupported_and_invalid_graphs_write_nothing(tmp_path: Path) -> None:

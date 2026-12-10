@@ -290,6 +290,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- Compiler evidence verification requires every core packet file to be
+  listed in the manifest, including the design, reports and provenance.
+
 - Resource fitting preserves weights and stream length for shape-only FPGA
   estimates. A named iCE40 UP5K fit with a compiled graph accepts a weight
   change only when the measured core shrinks and checks for package pins,

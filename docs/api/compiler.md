@@ -329,7 +329,9 @@ Co-simulation continues to cover the graph wiring and the recorded stimuli.
 
 `sc-neurocore evidence-packet export GRAPH.sc --output DIR` writes one
 hash-bound directory of evidence for one generated design, and
-`sc-neurocore evidence-packet verify DIR` checks it. Use
+`sc-neurocore evidence-packet verify DIR` checks that the manifest lists the
+required design files, co-simulation files, reports, and tool and source records.
+It checks the SHA-256 and size of every listed file. Use
 `--expected-manifest-sha256` with a digest held independently of the packet to
 verify the identity of a particular export as well as its contents.
 The standalone Dense path accepts
