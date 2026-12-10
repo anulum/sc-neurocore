@@ -44627,13 +44627,6 @@ Check the real Icarus exit and normalised diagnostic at the marked phase.
 
 ---
 
-## Module `safety_cert._nextpnr_replay`
-
-### Function `nextpnr_replay_problem(report_bytes, raw_reports, manifest)`
-Find a replay inconsistency without opening a path from packet metadata.
-
----
-
 ## Module `safety_cert._power_readback`
 
 ### Class `VerifiedReadback`
@@ -44678,6 +44671,13 @@ Returns
 -------
 list of WindowEnergy
     Gross rail energy per transaction in acquisition order.
+
+---
+
+## Module `safety_cert._route_replay`
+
+### Function `route_replay_problem(report_bytes, raw_reports, manifest, graph)`
+Find a replay inconsistency without opening a path from packet metadata.
 
 ---
 
@@ -44767,6 +44767,13 @@ The measurement harness verifies a common serial trigger and score readout for b
 
 ---
 
+## Module `safety_cert._vivado_replay`
+
+### Function `vivado_replay_problem(report, recipe, raw_reports, manifest, graph)`
+Find a Vivado replay inconsistency using only verified packet bytes.
+
+---
+
 ## Module `safety_cert._vivado_route_evidence`
 
 ### Function `route_result(target, clock_mhz, estimate)`
@@ -44786,7 +44793,7 @@ Returns
 dict
     Undetermined result with empty ``checks`` and a ``synthesis`` record naming Vivado.
 
-### Function `record_vivado_run(result, directory, inputs, run, *, part, prefix, clock_mhz)`
+### Function `record_vivado_run(result, directory, inputs, run, *, part, prefix, clock_mhz, replay_top)`
 Record one Vivado run, or its absence, into the route result and the packet directory.
 
 Parameters
@@ -44805,6 +44812,8 @@ prefix : str
     Resource-label prefix of the device family (``Slice`` or ``CLB``).
 clock_mhz : int
     Requested clock, which the internal setup path must agree with.
+replay_top : str or None
+    Module given to Vivado when retaining the invocation for packet replay.
 
 Returns
 -------
@@ -44826,15 +44835,19 @@ dict
     Vivado's ``synthesis`` record, and when Vivado ran, the route script's packet path and
     digest.
 
-### Function `run_vivado_feedback(graph, directory, target, *, clock_mhz, timeout_seconds)`
+### Function `run_vivado_feedback(graph, directory, target, *, clock_mhz, timeout_seconds, retain_inputs)`
 Capture a single synthesis and routing run on the named Zynq part.
 
 The packet receives the exact tool inputs and the available raw reports.
 Synthesis and routing retain separate outcomes when a later phase fails.
+Packet exports may opt into an invocation record for a complete capture.
 
 ---
 
 ## Module `safety_cert._vivado_runner`
+
+### Function `vivado_arguments(arguments)`
+Return the exact batch invocation arguments for the retained Tcl script.
 
 ### Function `run_vivado(inputs, arguments, reports, timeout_seconds)`
 Run Vivado in batch mode on the given inputs in a scratch directory.
@@ -45509,7 +45522,7 @@ PacketVerification
     holds no other file, no directory that holds no member, no entry that is not a
     regular file (such as a FIFO or a socket) and no symbolic link. No such entry is
     ever opened. An independently supplied digest must match the recomputed
-    digest. Formal and nextpnr replay records must agree with the retained inputs. A
+    digest. Formal and FPGA route replay records must agree with the retained inputs. A
     malformed expected digest is refused before reading the directory.
 
 ---
@@ -45606,14 +45619,14 @@ dict
     The record: ``completed``, ``failed`` or ``unavailable`` with the reason, and
     the report path and its SHA-256 when a report exists.
 
-### Function `run_target_feedback(graph, directory, *, target, clock_mhz, timeout_seconds, retain_ice40_inputs, retain_ecp5_inputs)`
+### Function `run_target_feedback(graph, directory, *, target, clock_mhz, timeout_seconds, retain_ice40_inputs, retain_ecp5_inputs, retain_vivado_inputs)`
 Run the selected routing flow on a verified graph.
 
 The target must be a member of :data:`ROUTE_TARGETS`. Tool inputs and raw
 reports retained by the backend go in ``directory``. The result contains
 the individual checks, overall verdict and any measurements. Packet
-exports set retain_ice40_inputs or retain_ecp5_inputs to retain the
-corresponding measured inputs and raw route report.
+exports can record the measured invocation and replay inputs for the
+selected tool.
 
 ### Function `place_and_route(graph, out_dir, target, clock_mhz, *, timeout_seconds)`
 Place and route a graph out of context and set the routed result against its estimate.

@@ -1,24 +1,19 @@
 {
   "decision": "owner 2026-12-01: pinned omit from the hosted coverage gate, mpi_runner precedent",
   "measurement": {
-    "coverage": "Coverage.py 7.17.3, branch, repository configuration",
+    "coverage": "Coverage.py 7.17.3, branch, repository configuration with the Vivado runner included",
+    "covered_branches": 6,
     "executable_lines": 42,
     "host": "build-host",
     "missing_arcs": [],
     "missing_lines": [],
     "tests": [
-      "tests/test_changelog_single_source.py",
-      "tests/test_engine_requirement_gate.py",
-      "tests/test_evidence_packet.py",
-      "tests/test_evidence_toolchain_division.py",
-      "tests/test_graph_evidence_packet.py",
-      "tests/test_guarantee_summary.py",
-      "tests/test_ir_equivalence.py",
-      "tests/test_vivado_route_evidence.py"
+      "tests/test_vivado_route_evidence.py",
+      "tests/test_vivado_route_replay.py"
     ],
     "tool": "vivado v2025.2 (64-bit)"
   },
   "module": "src/sc_neurocore/safety_cert/_vivado_runner.py",
-  "module_sha256": "5745bf311542d6c9eb67c7556259be51d37dd963dac3f206f3711a61968ccf88",
+  "module_sha256": "514faa4c99645f5572690ade9ce02761ceda6b1532a8b81e716c493dee07ade7",
   "reason": "The runner only finds, starts and waits on Vivado; hosted runners have no Vivado, so it cannot run in the hosted coverage union. Every other line of the Vivado route is measured there on recorded real runs."
 }

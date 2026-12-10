@@ -397,18 +397,24 @@ def run_target_feedback(
     timeout_seconds: float,
     retain_ice40_inputs: bool = False,
     retain_ecp5_inputs: bool = False,
+    retain_vivado_inputs: bool = False,
 ) -> dict[str, Any]:
     """Run the selected routing flow on a verified graph.
 
     The target must be a member of :data:`ROUTE_TARGETS`. Tool inputs and raw
     reports retained by the backend go in ``directory``. The result contains
     the individual checks, overall verdict and any measurements. Packet
-    exports set retain_ice40_inputs or retain_ecp5_inputs to retain the
-    corresponding measured inputs and raw route report.
+    exports can record the measured invocation and replay inputs for the
+    selected tool.
     """
     if target in ZYNQ_TARGETS:
         return run_vivado_feedback(
-            graph, directory, target, clock_mhz=clock_mhz, timeout_seconds=timeout_seconds
+            graph,
+            directory,
+            target,
+            clock_mhz=clock_mhz,
+            timeout_seconds=timeout_seconds,
+            retain_inputs=retain_vivado_inputs,
         )
     if target == "ecp5":
         from sc_neurocore.safety_cert._ecp5_route_evidence import run_ecp5_feedback
@@ -484,6 +490,7 @@ def place_and_route(
         timeout_seconds=timeout_seconds,
         retain_ice40_inputs=True,
         retain_ecp5_inputs=True,
+        retain_vivado_inputs=True,
     )
     if zynq:
         record.update(route_record_fields(report))

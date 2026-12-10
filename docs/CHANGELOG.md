@@ -46,6 +46,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Added
 
+- Completed Zynq evidence packets retain the Vivado invocation, RTL, Tcl
+  and original tool reports so the out-of-context route can be reproduced.
+  The verifier checks the reported part, utilisation and setup timing.
 - Completed ECP5 routes with complete measurements retain the Yosys script,
   mapped netlist and raw nextpnr report. Packet verification checks the
   target RTL, device capacities and clock results against the replay inputs.

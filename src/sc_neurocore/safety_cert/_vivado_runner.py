@@ -67,6 +67,20 @@ def _execute(command: list[str], root: Path, timeout: float) -> str | None:
         return f"Vivado exited {code}: {log_file.read().decode('utf-8', errors='replace').strip()}"
 
 
+def vivado_arguments(arguments: Sequence[str]) -> list[str]:
+    """Return the exact batch invocation arguments for the retained Tcl script."""
+    return [
+        "-mode",
+        "batch",
+        "-nojournal",
+        "-nolog",
+        "-source",
+        "route.tcl",
+        "-tclargs",
+        *arguments,
+    ]
+
+
 def run_vivado(
     inputs: Mapping[str, bytes],
     arguments: Sequence[str],
@@ -99,16 +113,6 @@ def run_vivado(
         root = Path(scratch)
         for name, content in inputs.items():
             (root / name).write_bytes(content)
-        command = [
-            tool,
-            "-mode",
-            "batch",
-            "-nojournal",
-            "-nolog",
-            "-source",
-            "route.tcl",
-        ]
-        command += ["-tclargs", *arguments]
-        failure = _execute(command, root, timeout_seconds)
+        failure = _execute([tool, *vivado_arguments(arguments)], root, timeout_seconds)
         written = {name: (root / name).read_bytes() for name in reports if (root / name).is_file()}
     return failure, written

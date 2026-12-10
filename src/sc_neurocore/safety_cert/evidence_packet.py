@@ -83,12 +83,13 @@ from sc_neurocore.safety_cert._formal_replay import (
     write_graph_replay,
 )
 from sc_neurocore.safety_cert._graph_rtl_check import check_graph_rtl
-from sc_neurocore.safety_cert._nextpnr_replay import (
+from sc_neurocore.safety_cert._route_replay import (
     ECP5_RAW_REPORT,
     ICE40_RAW_REPORT,
     ROUTE_REPORT,
-    nextpnr_replay_problem,
+    route_replay_problem,
 )
+from sc_neurocore.safety_cert._vivado_replay import VIVADO_REPLAY_REPORTS
 from sc_neurocore.safety_cert._vivado_route_evidence import ZYNQ_TARGETS
 from sc_neurocore.safety_cert.dense_cosim import (
     TESTBENCH_MODULE,
@@ -807,7 +808,7 @@ def verify_evidence_packet(
         holds no other file, no directory that holds no member, no entry that is not a
         regular file (such as a FIFO or a socket) and no symbolic link. No such entry is
         ever opened. An independently supplied digest must match the recomputed
-        digest. Formal and nextpnr replay records must agree with the retained inputs. A
+        digest. Formal and FPGA route replay records must agree with the retained inputs. A
         malformed expected digest is refused before reading the directory.
     """
     if expected_manifest_sha256 is not None and (
@@ -891,12 +892,12 @@ def verify_evidence_packet(
             graph_formal_report = data
         elif name == ROUTE_REPORT:
             route_report = data
-        elif name in {ICE40_RAW_REPORT, ECP5_RAW_REPORT}:
+        elif name in {ICE40_RAW_REPORT, ECP5_RAW_REPORT, *VIVADO_REPLAY_REPORTS}:
             raw_reports[name] = data
     if not problems:
         replay_problem = formal_replay_problem(
             formal_report, graph_formal_report, listed
-        ) or nextpnr_replay_problem(route_report, raw_reports, listed)
+        ) or route_replay_problem(route_report, raw_reports, listed, manifest.get("graph"))
         if replay_problem is not None:
             problems.append(replay_problem)
     return PacketVerification(

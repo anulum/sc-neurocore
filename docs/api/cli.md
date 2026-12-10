@@ -276,6 +276,15 @@ with the recorded `nextpnr-ecp5` version, then compare the packed resources
 and clock fields against the original `route.json`. This is the pinless
 LFE5U-25F-CABGA381-6 flow with seed 1.
 
+For a completed Vivado route on Zynq-7000 or Zynq UltraScale+, verify the
+packet against its independently recorded digest. Copy `target.sv` and
+`route.tcl` from `replay.root` into an empty working directory. Run
+`replay.tool` with the ordered `replay.arguments` from that directory using
+the Vivado version in `toolchain.vivado`. Compare the part in
+`vivado_design.tsv`, packed resource counts in `vivado_utilization.txt` and
+setup results in `vivado_timing.tsv` with the original capture. Vivado runs
+out of context, without a board.
+
 When a graph contains `sc.check`, the packet records its Boolean conditions
 and enable signals. If the reference predicts a failure, Icarus must stop
 with the matching category and phase. The traces contain the completed

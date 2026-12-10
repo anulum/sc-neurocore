@@ -448,6 +448,12 @@ ECP5 packets with complete measurements retain the target RTL, synthesis
 script, mapped netlist and raw report. The verifier checks packed counts,
 part capacities and clock values against the recorded LFE5U-25F route.
 
+Completed Zynq packets record the Vivado batch invocation and bind the
+retained RTL, Tcl and five original reports. The verifier checks the part,
+tool version, packed resource counts and internal setup measurements against
+the recorded route. If Vivado completes synthesis only, the packet still
+retains the available synthesis evidence.
+
 Only a formal job that ran with verdict `PASS` is listed as established. A job
 that did not run, or ran with any other verdict (`FAIL`, `TIMEOUT`, `UNKNOWN`,
 `ERROR`), is listed under what the packet does not establish, and so is a job

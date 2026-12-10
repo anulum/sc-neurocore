@@ -4,7 +4,7 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Integrity of retained nextpnr routing evidence
+# SC-NeuroCore — Integrity of retained FPGA routing evidence
 
 """Tie the route recipe and raw measurements to verified packet members."""
 
@@ -21,6 +21,8 @@ from sc_neurocore.safety_cert._ecp5_route_evidence import (
     ecp5_replay_measurements,
     ecp5_router_arguments,
 )
+from sc_neurocore.safety_cert._vivado_replay import vivado_replay_problem
+from sc_neurocore.safety_cert._vivado_route_evidence import ZYNQ_TARGETS
 from sc_neurocore.studio._ice40_route_replay import (
     ICE40_REPLAY_FILES,
     ICE40_REPLAY_ROOT,
@@ -69,10 +71,11 @@ def _check_ecp5_report(raw_bytes: bytes, report: Mapping[str, Any], clock: int) 
     return None
 
 
-def nextpnr_replay_problem(
+def route_replay_problem(
     report_bytes: bytes | None,
     raw_reports: Mapping[str, bytes],
     manifest: Mapping[str, Mapping[str, Any]],
+    graph: object,
 ) -> str | None:
     """Find a replay inconsistency without opening a path from packet metadata."""
     try:
@@ -85,6 +88,17 @@ def nextpnr_replay_problem(
     ecp5 = {name for name in manifest if name.startswith(f"{ECP5_REPLAY_ROOT}/")}
     if ice40 and ecp5:
         return "packet mixes iCE40 and ECP5 replay members"
+    replay = report.get("replay")
+    target = report.get("target")
+    if "replay" in report and (
+        (isinstance(target, str) and target in ZYNQ_TARGETS)
+        or (isinstance(replay, dict) and replay.get("tool") == "vivado")
+    ):
+        if not isinstance(replay, dict):
+            return "Vivado replay recipe must contain an object"
+        if ice40 or ecp5:
+            return "packet mixes Vivado and nextpnr replay members"
+        return vivado_replay_problem(report, replay, raw_reports, manifest, graph)
     is_ecp5 = bool(ecp5 or (not ice40 and report.get("target") == "ecp5"))
     label = "ECP5" if is_ecp5 else "iCE40"
     root = ECP5_REPLAY_ROOT if is_ecp5 else ICE40_REPLAY_ROOT
@@ -94,7 +108,6 @@ def nextpnr_replay_problem(
     }
     if "replay" not in report:
         return f"{label} replay members have no route recipe" if members else None
-    replay = report["replay"]
     if not isinstance(replay, dict):
         return f"{label} replay recipe must contain an object"
     clock = report.get("clock_mhz")

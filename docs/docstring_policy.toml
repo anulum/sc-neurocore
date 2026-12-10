@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5501
+expected_file_count = 5503
 
 [[file]]
 path = "src/sc_neurocore/compiler/signed_literals.py"
@@ -22028,8 +22028,16 @@ path = "src/sc_neurocore/studio/_ice40_route_replay.py"
 rationale = "Document the measured iCE40 routing commands and retained inputs."
 
 [[file]]
-path = "src/sc_neurocore/safety_cert/_nextpnr_replay.py"
-rationale = "Document how the verifier binds raw iCE40 routing results to packet members."
+path = "src/sc_neurocore/safety_cert/_route_replay.py"
+rationale = "Document routing verification across the supported FPGA backends."
+
+[[file]]
+path = "src/sc_neurocore/safety_cert/_vivado_replay.py"
+rationale = "Document Vivado invocation and report checks for transferred packets."
+
+[[file]]
+path = "tests/test_vivado_route_replay.py"
+rationale = "Exercise portable Vivado packet export, verification and standalone routing."
 
 [[file]]
 path = "tests/test_ice40_route_replay.py"

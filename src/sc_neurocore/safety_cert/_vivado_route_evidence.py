@@ -19,7 +19,7 @@ import hashlib
 import math
 from typing import TYPE_CHECKING, Any
 
-from sc_neurocore.safety_cert._vivado_runner import run_vivado
+from sc_neurocore.safety_cert._vivado_runner import run_vivado, vivado_arguments
 from sc_neurocore.studio.resource_feedback import (
     PASS,
     SCHEMA_VERSION,
@@ -80,6 +80,7 @@ _REPORTS = (
     "vivado_route.txt",
     "vivado_timing.tsv",
 )
+VIVADO_REPLAY_FILES = ("target.sv", "route.tcl", *_REPORTS)
 
 
 def _report(reports: Mapping[str, bytes], name: str) -> str:
@@ -177,6 +178,17 @@ def _estimate_check(
     return _check("estimate", VIOLATION if exceeded else PASS, exceeded or "within routed bounds")
 
 
+def _route_measurements(
+    reports: Mapping[str, bytes], prefix: str, clock: int
+) -> tuple[dict[str, dict[str, float]], dict[str, dict[str, float]]]:
+    """Read the packed utilisation and clock measurements from a fully routed core."""
+    routing = _metadata(_report(reports, "vivado_timing.tsv"), "vivado_timing.tsv")
+    if routing["fully_routed"] != "1":
+        raise ValueError("Vivado did not report a fully routed core")
+    resources = _resources(_report(reports, "vivado_utilization.txt"), prefix)
+    return resources, _clock_measurement(routing, clock)
+
+
 def _record_route(
     result: dict[str, Any],
     reports: Mapping[str, bytes],
@@ -186,11 +198,7 @@ def _record_route(
 ) -> None:
     """Judge only complete routing and comparable core resources."""
     checks = result["checks"]
-    routing = _metadata(_report(reports, "vivado_timing.tsv"), "vivado_timing.tsv")
-    if routing["fully_routed"] != "1":
-        raise ValueError("Vivado did not report a fully routed core")
-    resources = _resources(_report(reports, "vivado_utilization.txt"), prefix)
-    clocks = _clock_measurement(routing, clock)
+    resources, clocks = _route_measurements(reports, prefix, clock)
     exceeded = [name for name, counts in resources.items() if counts["used"] > counts["available"]]
     checks.append(_check("logic_fits_device", VIOLATION if exceeded else PASS, exceeded))
     timing = clocks["design_clk"]["slack_ns"] >= 0 if clocks else None
@@ -257,6 +265,7 @@ def record_vivado_run(
     part: str,
     prefix: str,
     clock_mhz: int,
+    replay_top: str | None = None,
 ) -> dict[str, Any]:
     """Record one Vivado run, or its absence, into the route result and the packet directory.
 
@@ -276,6 +285,8 @@ def record_vivado_run(
         Resource-label prefix of the device family (``Slice`` or ``CLB``).
     clock_mhz : int
         Requested clock, which the internal setup path must agree with.
+    replay_top : str or None
+        Module given to Vivado when retaining the invocation for packet replay.
 
     Returns
     -------
@@ -318,6 +329,16 @@ def record_vivado_run(
         _record_route(result, reports, prefix, version, clock_mhz)
     except (ValueError, KeyError) as error:
         checks.append(_check("place_and_route", UNDETERMINED, str(error)))
+        return result
+    if replay_top is not None:
+        files = {**inputs, **reports}
+        if files.keys() == set(VIVADO_REPLAY_FILES):
+            result["replay"] = {
+                "root": "synthesis",
+                "tool": "vivado",
+                "arguments": vivado_arguments((part, replay_top, str(clock_mhz))),
+                "sha256": {name: hashlib.sha256(data).hexdigest() for name, data in files.items()},
+            }
     return result
 
 
@@ -350,11 +371,13 @@ def run_vivado_feedback(
     *,
     clock_mhz: int,
     timeout_seconds: float,
+    retain_inputs: bool = False,
 ) -> dict[str, Any]:
     """Capture a single synthesis and routing run on the named Zynq part.
 
     The packet receives the exact tool inputs and the available raw reports.
     Synthesis and routing retain separate outcomes when a later phase fails.
+    Packet exports may opt into an invocation record for a complete capture.
     """
     if clock_mhz <= 0 or not math.isfinite(timeout_seconds) or timeout_seconds <= 0:
         raise ValueError("Vivado clock and timeout must be positive and finite")
@@ -365,7 +388,15 @@ def run_vivado_feedback(
         "target.sv": with_instanced_primitives(verilog).encode("utf-8"),
         "route.tcl": _TCL.encode("utf-8"),
     }
-    run = run_vivado(inputs, (part, graph.name, str(clock_mhz)), _REPORTS, timeout_seconds)
+    arguments = (part, graph.name, str(clock_mhz))
+    run = run_vivado(inputs, arguments, _REPORTS, timeout_seconds)
     return record_vivado_run(
-        result, directory, inputs, run, part=part, prefix=prefix, clock_mhz=clock_mhz
+        result,
+        directory,
+        inputs,
+        run,
+        part=part,
+        prefix=prefix,
+        clock_mhz=clock_mhz,
+        replay_top=graph.name if retain_inputs else None,
     )
