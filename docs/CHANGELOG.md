@@ -102,6 +102,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   targets each engine or fuzzing change affects for ten minutes, and every target for an hour each week.
   `.clusterfuzzlite/build.sh` copies every target `cargo fuzz list` names, so a new target is fuzzed at once.
   `SECURITY.md` now states that fuzzing covers every engine change.
+  `.clusterfuzzlite/build.sh` links with rust-lld, as `fuzz.yml` does through the nightly's default: OSS-Fuzz's
+  GNU ld keeps the functions the coverage tables reference, so the engine's unused PyO3 glue would need Python's
+  symbols.
 - The CI build checks every distribution before it installs it: `validate-pyproject` validates
   `pyproject.toml`, `twine check --strict` the metadata PyPI renders, `check-wheel-contents` the wheel contents
   (only the declared top-level packages `sc_neurocore` and `scpn_neurocore`, and `sc_neurocore_engine` for the

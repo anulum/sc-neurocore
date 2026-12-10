@@ -102,3 +102,11 @@ def test_both_actions_are_pinned_to_the_v1_commit_not_its_tag_object() -> None:
         f"google/clusterfuzzlite/actions/build_fuzzers@{CLUSTERFUZZLITE_V1_COMMIT}",
         f"google/clusterfuzzlite/actions/run_fuzzers@{CLUSTERFUZZLITE_V1_COMMIT}",
     }
+
+
+def test_the_build_links_with_rust_lld_like_the_fuzz_workflow() -> None:
+    """The build selects rust-lld before it builds, so the unused PyO3 glue is removed at link time."""
+    build = (LITE / "build.sh").read_text(encoding="utf-8")
+    flags = "-Clinker-features=+lld -Clink-self-contained=+linker -Zunstable-options"
+    export_at = build.index(f'export RUSTFLAGS="${{RUSTFLAGS:-}} {flags}"')
+    assert export_at < build.index("fuzz build -O --debug-assertions")
