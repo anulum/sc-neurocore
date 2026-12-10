@@ -1589,27 +1589,28 @@ band-power values. The mono rows use the entire 98,689-sample challenge file at
 simultaneous electrodes at 160 Hz with four-sample bins and 3–35 Hz filters.
 Both profiles emit one band-power value per five bins.
 
-The Linux machine used an Intel Core i5-11600K with 32 GiB RAM, CPUs 2–5,
-CPython 3.12.16, NumPy 2.5.4 and Rust 1.98.1 in release mode with four Rayon
-threads. Totals are the medians of three alternating pairs and include
-setup, detection, coding and decoding. Packet p95 measures processing from
-encode to decode. Acquisition, buffering and network time are outside this
-measurement.
+MSI ran Linux `7.0.0-44-generic` with an Intel(R) Core(TM) i7-8750H CPU @ 2.20GHz and
+31.18 GiB visible RAM, CPython 3.12.16, NumPy 2.5.4
+and Rust 1.100.1 in release mode. One logical CPU on physical sibling pair
+4 / 10 ran the benchmark, with one Rayon and one numerical-library thread.
+Unrelated activity on the pair averaged 2.9% of one core.
+Totals are medians of seven alternating pairs and include setup, detection,
+encoding and decoding. Packet p95 measures the encode-to-decode processing
+time. Acquisition, buffering and network time are outside the measurement.
 
 | Input | Timing | Rows/packet | Groups | Python total (ms) | Rust total (ms) | Python p95 (ms) | Rust p95 (ms) | Events/s | kbit/s |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| mono challenge | bin | 782 | 1 | 192.21 | 2.39 | 2.667 | 0.020 | 2.57 | 3.44 |
-| mono challenge | sample | 1271 | 1 | 179.48 | 1.80 | 2.927 | 0.027 | 2.57 | 2.80 |
-| 64-channel EEG | bin | 7 | 1 | 1,789.91 | 20.54 | 2.246 | 0.024 | 12.11 | 4.41 |
-| 64-channel EEG | sample | 11 | 8 | 1,579.66 | 24.37 | 2.826 | 0.041 | 12.11 | 11.00 |
+| mono challenge | bin | 782 | 1 | 221.27 | 2.55 | 1.983 | 0.024 | 2.57 | 3.44 |
+| mono challenge | sample | 1271 | 1 | 209.57 | 2.25 | 2.981 | 0.036 | 2.57 | 2.80 |
+| 64-channel EEG | bin | 7 | 1 | 1,709.67 | 20.99 | 1.598 | 0.019 | 12.11 | 4.41 |
+| 64-channel EEG | sample | 11 | 8 | 1,773.91 | 47.26 | 2.381 | 0.061 | 12.11 | 11.00 |
 
 Event rate is the total across channels. Bitrate includes group lengths and
-range-coder flushes. The
-[record](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/spike_event_stream_backends.json)
-stores the exact inputs, settings, packet digests, installed wheel hashes and
-timing samples. The
-[reproduction steps](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/README.md#recorded-spike-event-and-band-power-streams)
-use the same two acquisitions.
+range-coder flushes. The [current record](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/spike_event_stream_backends.json)
+stores the exact inputs, settings, packet digests, installed wheel hashes
+and timing samples. The [previous workstation record](https://github.com/anulum/sc-neurocore/blob/892f70dc28208898754b560c277cfc75d6898476/benchmarks/results/spike_event_stream_backends.json)
+preserves the historical measurement.
+[Reproduction steps](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/README.md#recorded-spike-event-and-band-power-streams).
 
 ## FPGA calibration and compiler benchmarks (2026-11-28)
 

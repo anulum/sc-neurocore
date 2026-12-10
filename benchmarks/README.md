@@ -137,12 +137,17 @@ Use the original PCM16 challenge recording and
 [S001R01.edf](https://physionet.org/files/eegmmidb/1.0.0/S001/S001R01.edf).
 
 ```bash
-OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 RAYON_NUM_THREADS=4 \
-  taskset -c 2,3,4,5 python benchmarks/bench_spike_event_stream.py \
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+export NUMEXPR_NUM_THREADS=1 RAYON_NUM_THREADS=1 BLIS_NUM_THREADS=1
+export VECLIB_MAXIMUM_THREADS=1
+
+taskset -c 4 python -B benchmarks/bench_spike_event_stream.py \
   --wav /path/to/0052503c-2849-4f41-ab51-db382103690c.wav \
-  --edf /path/to/S001R01.edf --repetitions 3 --output spike-events.json
+  --edf /path/to/S001R01.edf --repetitions 7 --output spike-events.json
 ```
 
+MSI used logical CPU 4 on sibling pair 4 / 10. Choose an available physical
+core and observe activity on both siblings when using another host.
 The output includes the acquisition hashes, installed module hashes, measured
 setup and encoding/decoding times, packet latency, event rate and bitrate.
 The two backends must encode the same bytes, cross-decode the packets and

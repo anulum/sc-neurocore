@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 37,
-    "outdated": 130,
+    "current": 38,
+    "outdated": 129,
     "reviewed": 0,
     "unbound": 175
   },
@@ -3383,13 +3383,7 @@
       "name": "raster_stream_backends.json"
     },
     {
-      "changed": [
-        "Cargo.lock",
-        "benchmarks/bench_spike_event_stream.py",
-        "engine/Cargo.toml",
-        "src/sc_neurocore/spike_codec/waveform_stream.py"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "spike_event_stream_backends.json"
     },
     {
