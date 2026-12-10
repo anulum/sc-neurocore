@@ -14,6 +14,9 @@ most two weeks per review, a finding whose fix the vendor has not released: the
 installed file must equal the immutable source of the installed release, and the
 vendor channel must list no release newer than the installed version. Each reason
 admits only the advisories named here, each bound to its own vendor source file.
+Grype must list exactly the ``fixed_version`` of a ``fixed_code_present`` record. An
+unreleased-fix record must name the first fix Grype lists above the installed version, so
+a backport to the installed release line cannot be passed over.
 """
 
 from __future__ import annotations
@@ -154,6 +157,42 @@ def _read_once(url: str, limit: int) -> bytes:
         if len(payload) < limit and response.length:
             raise http.client.IncompleteRead(payload, response.length)
         return payload
+
+
+def fix_boundary_holds(versions: object, installed: str, fixed_version: str) -> bool:
+    """Return whether ``fixed_version`` is the first fix Grype lists above the installed version.
+
+    Grype lists one fixed version per release line that carries the fix, such as a 3.14 and a
+    3.15 backport beside the next feature release. A record names the fix of the installed line:
+    the lowest listed version above the installed one. Fixes below it belong to older lines.
+
+    Parameters
+    ----------
+    versions : object
+        The ``fix.versions`` member of the Grype match.
+    installed : str
+        Version of the installed package.
+    fixed_version : str
+        Fixed version the exception record names.
+
+    Returns
+    -------
+    bool
+        True when every listed version parses and ``fixed_version`` is the lowest one above
+        ``installed``; False otherwise.
+    """
+    if not isinstance(versions, list) or not versions:
+        return False
+    try:
+        current = Version(installed)
+        listed = [Version(value) for value in versions if isinstance(value, str)]
+        named = Version(fixed_version)
+    except InvalidVersion:
+        return False
+    if len(listed) != len(versions):
+        return False
+    above = [version for version in listed if version > current]
+    return bool(above) and min(above) == named and fixed_version in versions
 
 
 def newer_vendor_releases(index: bytes, installed: str) -> list[str]:
@@ -328,7 +367,11 @@ def conda_lock_decision(
         holds = (
             advisory.get("namespace") == "nvd:cpe"
             and isinstance(fix, dict)
-            and fix.get("versions") == [record["fixed_version"]]
+            and (
+                fix_boundary_holds(fix.get("versions"), record["version"], record["fixed_version"])
+                if record["reason"] == "vendor_fix_unreleased"
+                else fix.get("versions") == [record["fixed_version"]]
+            )
             and native["metadata"]["sha256"] == record["artifact_sha256"]
             and path.is_file()
             and not path.is_symlink()

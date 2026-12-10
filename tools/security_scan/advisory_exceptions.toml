@@ -48,9 +48,11 @@ rationale = "The vendor fix is unreleased for Python 3.15. The Mojo environment 
 
 # CVE-2026-124249 (Medium): http.cookiejar let an expired Set-Cookie header delete a stored
 # cookie of another domain without consulting the cookie policy (gh-161569). The 3.15 branch has
-# carried the fix since 2026-11-07 (python/cpython#161579); no 3.15 release carries it and
-# conda-forge publishes nothing newer than python 3.15.2. The record lapses on its review date,
-# once Grype stops reporting the finding, or as soon as the channel lists a newer final release.
+# carried the fix since 2026-11-07 (python/cpython#161579). Since 2026-12-10 Grype lists the
+# CPython 3.14.11 and 3.15.3 backports beside 3.16.0a2, so the fix of the installed 3.15 line is
+# 3.15.3; conda-forge publishes nothing newer than python 3.15.2. The record lapses on its review
+# date, once Grype stops reporting the finding, or as soon as the channel lists a newer final
+# release, which is the moment to move the Mojo lock to that release.
 
 [[exception]]
 lock = "src/sc_neurocore/accel/mojo/pixi.lock"
@@ -59,12 +61,12 @@ version = "3.15.2"
 advisory = "CVE-2026-124249"
 artifact_sha256 = "dd6fdef748df5636029673a834ca3632ce44c86d71e4986d70bcdb2ae5607a25"
 reason = "vendor_fix_unreleased"
-fixed_version = "3.16.0a2"
+fixed_version = "3.15.3"
 proof_path = "lib/python3.15/http/cookiejar.py"
 proof_sha256 = "fd45df08b50b098cee0e6a67d326caa815fd48452dcc8478585196981387dbc0"
 source = "https://raw.githubusercontent.com/python/cpython/5e58eaad7c58df58dfa8ea549c87996e01dd1077/Lib/http/cookiejar.py"
 review_by = "2026-12-15"
-rationale = "The vendor fix is unreleased for Python 3.15. The Mojo environment keeps no cookie jar and makes no HTTP requests; the installed http/cookiejar.py must equal the immutable CPython 3.15.2 release file and conda-forge must list no newer final release."
+rationale = "The vendor fix for Python 3.15, release 3.15.3, is not yet on conda-forge. The Mojo environment keeps no cookie jar and makes no HTTP requests; the installed http/cookiejar.py must equal the immutable CPython 3.15.2 release file and conda-forge must list no newer final release."
 
 # CVE-2026-115559 (Medium): IMAP4.starttls() kept plaintext bytes read ahead of the handshake and
 # returned them as responses on the protected channel (gh-160369). The 3.15 backport

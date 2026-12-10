@@ -185,10 +185,14 @@ source file is refused:
 
 - `fixed_code_present`: the installed file equals the fixed vendor source, so the
   installed version already contains the fix that Grype's comparison misses.
+  Grype must list the record's fix boundary alone.
 - `vendor_fix_unreleased`: the vendor has fixed the advisory but published no
   installable release. The installed version must be older than the fix
   boundary, and the installed file must equal the immutable source of the
-  installed release. Every audit also reads the conda-forge package index, and
+  installed release. The record's fix boundary is the first fix Grype lists
+  above the installed version: when Grype lists backports to several release
+  lines, the record names the installed line's backport, never a later
+  release. Every audit also reads the conda-forge package index, and
   any final release newer than the installed version blocks the audit, so the
   lock moves as soon as the vendor publishes. The review date may be at most
   14 days ahead.
@@ -207,8 +211,9 @@ compared or parsed.
 
 The current records cover eight advisories for conda-forge Python 3.15.2 in the
 Mojo lock. CPython fixed each on its main branch, which will become 3.16; some
-fixes are merged into the 3.15 branch as well. No 3.15 release carries any of
-them, and conda-forge lists nothing newer than 3.15.2. A proof file may be at
+fixes are merged into the 3.15 branch as well. CPython 3.15.3 carries the fix
+of CVE-2026-124249, so that record's boundary is 3.15.3; no 3.15 release carries
+the others, and conda-forge lists nothing newer than 3.15.2. A proof file may be at
 most 128 KiB; the largest, `tarfile.py`, is 122,539 bytes.
 
 - CVE-2026-103995 (Low, CVSS 4.0 base score 2.0): `http.client` accepted signed,

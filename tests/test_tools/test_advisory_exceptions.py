@@ -48,6 +48,7 @@ from tools.security_scan.advisory_exceptions import (
     EXCEPTION_FILE,
     SOURCE_TIMEOUT_SECONDS,
     conda_lock_decision,
+    fix_boundary_holds,
     load_exceptions,
     newer_vendor_releases,
     read_url,
@@ -340,7 +341,7 @@ UNRELEASED = {
         "463dc951122dff8a378862e32461d020a457ef4d80697b3396adca80c87f9e79",
     ),
     "CVE-2026-124249": (
-        ROOT / "tests/fixtures/grype_conda_python_3_15_2_cve_2026_124249.json",
+        ROOT / "tests/fixtures/grype_conda_python_3_15_2_cve_2026_124249_fix_3_15_3.json",
         RELEASE_COMMIT + "/Lib/http/cookiejar.py",
         "fd45df08b50b098cee0e6a67d326caa815fd48452dcc8478585196981387dbc0",
     ),
@@ -502,7 +503,8 @@ def test_unreleased_fix_holds_only_while_the_channel_has_nothing_newer(
     elif change == "artifact":
         inventories[artifact["id"]]["metadata"]["sha256"] = "0" * 64
     elif change == "fix":
-        actual[0]["vulnerability"]["fix"]["versions"] = ["3.15.3"]
+        other = "3.16.0" if record["fixed_version"] == "3.15.3" else "3.15.3"
+        actual[0]["vulnerability"]["fix"]["versions"] = [other]
     elif change == "unused":
         actual.clear()
     decision = conda_lock_decision(checkout, LOCK, actual, inventories, prefix, read)
@@ -521,6 +523,92 @@ def test_unreleased_fix_holds_only_while_the_channel_has_nothing_newer(
     assert decision["blocked"] or decision["unused"]
     if change in {"patch_release", "fixed_release"}:
         assert decision["blocked"] == [match]
+
+
+@pytest.mark.parametrize(
+    ("versions", "fixed_version", "holds"),
+    [
+        (["3.16.0"], "3.16.0", True),
+        (["3.14.11", "3.15.3", "3.16.0a2"], "3.15.3", True),
+        (["3.14.11", "3.15.3", "3.16.0a2"], "3.16.0a2", False),
+        (["3.14.11", "3.15.3", "3.16.0a2"], "3.14.11", False),
+        (["3.16.0"], "3.15.3", False),
+        (["3.15.2"], "3.15.2", False),
+        ([], "3.16.0", False),
+        ("3.16.0", "3.16.0", False),
+        (["3.16.0", 316], "3.16.0", False),
+        (["3.16.0", "not a version"], "3.16.0", False),
+    ],
+)
+def test_fix_boundary_is_the_first_listed_fix_above_the_installed_release(
+    versions: object, fixed_version: str, holds: bool
+) -> None:
+    """A record names the installed line's fix, never a later one that passes over a backport.
+
+    Parameters
+    ----------
+    versions : object
+        Grype's ``fix.versions`` member.
+    fixed_version : str
+        Fixed version a record names for installed python 3.15.2.
+    holds : bool
+        Whether the record's boundary is the lowest listed fix above 3.15.2.
+    """
+    assert fix_boundary_holds(versions, "3.15.2", fixed_version) is holds
+
+
+@pytest.mark.parametrize(
+    ("fixture", "fixed_version", "passes"),
+    [
+        ("grype_conda_python_3_15_2_cve_2026_124249_fix_3_15_3.json", "3.15.3", True),
+        ("grype_conda_python_3_15_2_cve_2026_124249_fix_3_15_3.json", "3.16.0a2", False),
+        ("grype_conda_python_3_15_2_cve_2026_124249.json", "3.16.0a2", True),
+        ("grype_conda_python_3_15_2_cve_2026_124249.json", "3.15.3", False),
+    ],
+)
+def test_cookie_record_follows_the_hosted_fix_list(
+    tmp_path: Path, fixture: str, fixed_version: str, passes: bool
+) -> None:
+    """The cookie record holds only with the boundary each recorded hosted finding lists.
+
+    The earlier finding listed 3.16.0a2 alone. Since 2026-12-10 the hosted finding lists the
+    3.14.11 and 3.15.3 backports as well, so a record still naming 3.16.0a2 is refused, as the
+    hosted audit of 5cd07528b refused it.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Real independent Git checkout and an installed-prefix stand-in.
+    fixture : str
+        Recorded hosted finding under ``tests/fixtures``.
+    fixed_version : str
+        Boundary written into the committed cookie record.
+    passes : bool
+        Whether the decision accepts the finding.
+    """
+    data = json.loads((ROOT / "tests/fixtures" / fixture).read_text())
+    checkout, prefix, _ = unreleased_checkout(tmp_path, due_date(), "CVE-2026-124249")
+    table = checkout / EXCEPTION_FILE
+    text, count = re.subn(
+        r'fixed_version = "[^"]+"', f'fixed_version = "{fixed_version}"', table.read_text()
+    )
+    assert count == 1
+    table.write_text(text)
+    index = channel_index()
+
+    def read(url: str, limit: int) -> bytes:
+        return index if url == CONDA_FORGE_PYTHON_INDEX else read_url(url, limit)
+
+    decision = conda_lock_decision(
+        checkout,
+        LOCK,
+        [data["match"]],
+        {data["artifact"]["id"]: data["artifact"]},
+        prefix,
+        read,
+    )
+    assert decision["passed"] is passes
+    assert decision["blocked"] == ([] if passes else [data["match"]])
 
 
 def test_oversized_channel_index_is_an_error(tmp_path: Path) -> None:
