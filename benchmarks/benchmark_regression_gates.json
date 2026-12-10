@@ -6010,7 +6010,7 @@
     {
       "artefact": "benchmarks/results/local_python_2026-12-10_native_denominator_equation_ir.json",
       "id": "equation-ir-initial-and-held-state",
-      "description": "Complete native compilation, replay and SV/MLIR emission, including native quotient admission under both lowerings and wide exprel in SC Lapicque LIF.",
+      "description": "Complete native compilation, replay and SV/MLIR emission, including native quotient admission, wide exprel and the wide cube-root map.",
       "expected_values": {
         "schema_version": 1,
         "samples_per_case": 11,
@@ -6061,6 +6061,10 @@
         "cases.bench_wide_exprel_lif.operations",
         "cases.bench_wide_exprel_lif.clocks_per_timestep",
         "cases.bench_wide_exprel_lif.pipeline_registers",
+        "cases.bench_wide_cube_root.median_ms",
+        "cases.bench_wide_cube_root.operations",
+        "cases.bench_wide_cube_root.clocks_per_timestep",
+        "cases.bench_wide_cube_root.pipeline_registers",
         "cases.bench_euler.median_ms",
         "cases.bench_euler.operations",
         "cases.bench_euler.clocks_per_timestep",

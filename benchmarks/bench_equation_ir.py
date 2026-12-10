@@ -181,6 +181,12 @@ def _cases() -> tuple[Case, ...]:
             data_width=64,
             fraction=32,
         ),
+        Case(
+            "bench_wide_cube_root",
+            EquationNeuron({"v": "I ** (1.0 / 3.0)"}, method="map", dt=1.0),
+            data_width=64,
+            fraction=32,
+        ),
         *quotient_cases,
     )
 

@@ -71,18 +71,26 @@ rounding and saturation remain those of the selected equation-compiler
 lowering; this wrapper introduces no new numerical approximation or accuracy
 guarantee.
 
-### Wide exponential and circular units
+### Wide cube root, exponential and circular units
 
-With `v2`, `exp`, `exprel`, `sin` and `cos` support signed words from 33 through 64 bits
+With `v2`, `cbrt`, `exp`, `exprel`, `sin` and `cos` support signed words from 33 through 64 bits
 with any fractional width below the word size. The standalone API and the
 equation compiler emit the same signed 128-bit programs. Each wide unit has
 an absolute error bound of one output LSB over the full input word, including
 after saturation. Other `v2` functions can refuse wider formats.
 
-The wide method uses Q56.72 internally. A rounded product splits each operand
+The exponential and circular methods use Q56.72 internally. A rounded product splits each operand
 at bit 36. The high product is integral in Q56.72 units. The two cross products
 and the upper half of the low product contribute the remaining units.
 
+- The cube root processes the exact radicand `abs(code) * 2**(2 * fraction)`
+  in base-eight digits. Each digit appends one root bit by testing the
+  difference between consecutive integer cubes. Two 64-bit limbs retain the
+  exact remainder. The running root square fits in the signed 128-bit word.
+  A final comparison with the cube at the half-code boundary rounds the
+  magnitude to the nearest integer, then restores the input sign and clips
+  to the signed output rails. The error over all encoded inputs is at most
+  half an output LSB after clipping.
 - Exponential reduction uses the nearest multiple of `ln(2)`. The reduced
   argument has magnitude below 0.35 after limiting the input to ±48. At
   most 70 times the half-unit quantisation error of `ln(2)` enters the
@@ -124,7 +132,7 @@ output code units before conversion for display.
 Narrow units accept integer word widths from 2 through 32. The fractional width
 must be a non-negative integer smaller than the word width and at most 30. The
 sum of the word and fractional widths must not exceed 61. The wide `v2` units
-for `exp`, `exprel`, `sin` and `cos` accept widths from 33 through 64 and any non-negative
+for `cbrt`, `exp`, `exprel`, `sin` and `cos` accept widths from 33 through 64 and any non-negative
 fractional width below the word width. Boolean and floating-point geometry
 values raise `TypeError`.
 

@@ -21,7 +21,7 @@ from math import factorial
 
 from .function_unit_ir import Program
 
-FUNCTIONS = frozenset({"exp", "exprel", "sin", "cos"})
+FUNCTIONS = frozenset({"cbrt", "exp", "exprel", "sin", "cos"})
 _FRACTION = 72
 _SCALE = 1 << _FRACTION
 _LIMB = _FRACTION // 2
@@ -173,6 +173,76 @@ def _exprel(p: Program, code: str, width: int, fraction: int) -> str:
     return p.select(near, series, far)
 
 
+def _cube_root_digit(p: Program, magnitude: str, offset: int) -> str:
+    """Read three bits of the radicand, including its implicit fractional padding."""
+    if offset >= 0:
+        return p.mask(p.shr(magnitude, offset), 3)
+    if offset > -3:
+        return p.mask(p.shl(magnitude, -offset), 3)
+    return p.const(0)
+
+
+def _split_less(p: Program, left: tuple[str, str], right: tuple[str, str]) -> str:
+    """Compare unsigned integers represented by high and low limbs."""
+    high_left, low_left = left
+    high_right, low_right = right
+    return p.select(
+        p.eq(high_left, high_right), p.lt(low_left, low_right), p.lt(high_left, high_right)
+    )
+
+
+def _cube_rounding_threshold(p: Program, root: str, square: str) -> str:
+    """Return ceil((root + 1/2)**3 - root**3) without widening the square."""
+    three_root = p.mul(root, p.const(3))
+    whole = p.add(p.add(square, p.shr(square, 1)), p.shr(three_root, 2))
+    eighths = p.add(p.shl(p.mask(square, 1), 2), p.shl(p.mask(three_root, 2), 1))
+    return p.add(whole, p.shr(p.add(eighths, p.const(8)), 3))
+
+
+def _cbrt(p: Program, code: str, width: int, fraction: int) -> str:
+    """Round the signed cube root using the exact integer radicand and remainder."""
+    zero, one, three = p.const(0), p.const(1), p.const(3)
+    negative = p.lt(code, zero)
+    magnitude = p.select(negative, p.neg(code), code)
+    root = square = remainder_high = remainder_low = zero
+    # The output magnitude cubed is abs(code) * 2**(2*fraction).
+    # Bring down one base-eight digit per root bit, without materialising
+    # the full radicand. Keep the remainder in base 2**64 limbs.
+    digits = (width + 2 * fraction + 2) // 3
+    for index in range(digits - 1, -1, -1):
+        digit = _cube_root_digit(p, magnitude, 3 * index - 2 * fraction)
+        next_low = p.add(p.shl(remainder_low, 3), digit)
+        remainder_high = p.add(p.shl(remainder_high, 3), p.shr(next_low, 64))
+        remainder_low = p.mask(next_low, 64)
+        doubled = p.shl(root, 1)
+        doubled_square = p.shl(square, 2)
+        # The difference (doubled+1)**3 - doubled**3 is
+        # 3*doubled_square + 3*doubled + 1. Multiply the square in limbs.
+        trial_low_raw = p.add(
+            p.mul(p.mask(doubled_square, 64), three), p.add(p.mul(doubled, three), one)
+        )
+        trial = (
+            p.add(p.mul(p.shr(doubled_square, 64), three), p.shr(trial_low_raw, 64)),
+            p.mask(trial_low_raw, 64),
+        )
+        too_large = _split_less(p, (remainder_high, remainder_low), trial)
+        take = p.sub(one, too_large)
+        sub_high = p.select(take, trial[0], zero)
+        sub_low = p.select(take, trial[1], zero)
+        borrow = p.lt(remainder_low, sub_low)
+        remainder_high = p.sub(remainder_high, p.add(sub_high, borrow))
+        remainder_low = p.mask(p.sub(remainder_low, sub_low), 64)
+        root = p.add(doubled, take)
+        square = p.add(doubled_square, p.select(take, p.add(p.shl(doubled, 1), one), zero))
+    threshold = _cube_rounding_threshold(p, root, square)
+    below_half = _split_less(
+        p, (remainder_high, remainder_low), (p.shr(threshold, 64), p.mask(threshold, 64))
+    )
+    rounded = p.add(root, p.sub(one, below_half))
+    rail = p.const((1 << (width - 1)) - 1)
+    return p.select(negative, p.neg(rounded), p.select(p.lt(rail, rounded), rail, rounded))
+
+
 def _turns(p: Program, code: str, fraction: int) -> str:
     _, tau = _constants()
     coefficient = round(Fraction(1 << (_FRACTION + 64 - fraction), 1) / tau)
@@ -211,7 +281,7 @@ def wide_program(function: str, data_width: int, fraction: int) -> Program:
 
     Parameters
     ----------
-    function : {'exp', 'exprel', 'sin', 'cos'}
+    function : {'cbrt', 'exp', 'exprel', 'sin', 'cos'}
         Transcendental unit to emit or evaluate.
     data_width, fraction : int
         Signed output width in [33, 64] and a fractional width below it.
@@ -232,7 +302,9 @@ def wide_program(function: str, data_width: int, fraction: int) -> Program:
         raise ValueError(f"invalid wide v2 format: {data_width} bits with {fraction} fractional")
     p = Program(word_bits=128)
     code = p.input()
-    if function == "exp":
+    if function == "cbrt":
+        p.output = _cbrt(p, code, data_width, fraction)
+    elif function == "exp":
         p.output = _exp(p, code, data_width, fraction)
     elif function == "exprel":
         p.output = _exprel(p, code, data_width, fraction)

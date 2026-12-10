@@ -331,10 +331,9 @@ class EquationExpressions:
             from ..function_unit_programs import program
             from ..native_program import lower_program
 
+            arithmetic = program(name, q.data_width, q.fraction)
             return b.word_resize(
-                lower_program(
-                    program("cbrt", q.data_width, q.fraction), b, [b.word_resize(argument, "i64")]
-                ),
+                lower_program(arithmetic, b, [b.word_resize(argument, f"i{arithmetic.word_bits}")]),
                 f"i{q.data_width}",
             )
         from ..native_program import lower_program

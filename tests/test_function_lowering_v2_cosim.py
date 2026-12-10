@@ -102,7 +102,14 @@ def test_half_power_emitters_and_contract_select_the_square_root() -> None:
 
 
 def _traces(
-    neuron: EquationNeuron, x: float, dw: int, fr: int, steps: int, *, rtl_clocks_per_step: int = 1
+    neuron: EquationNeuron,
+    x: float,
+    dw: int,
+    fr: int,
+    steps: int,
+    *,
+    rtl_clocks_per_step: int = 1,
+    rtl_timeout: int = 120,
 ) -> tuple[list[list[str]], list[list[str]]]:
     module = "fu_v2"
     with tempfile.TemporaryDirectory() as d:
@@ -128,7 +135,7 @@ def _traces(
         )
         rtl = _rows(
             subprocess.run(
-                ["vvp", str(tmp / "sim")], capture_output=True, text=True, timeout=120
+                ["vvp", str(tmp / "sim")], capture_output=True, text=True, timeout=rtl_timeout
             ).stdout
         )
         kernel = generate_bittrue_kernel_from_neuron(

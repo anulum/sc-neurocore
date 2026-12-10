@@ -41,6 +41,8 @@ def _circular_reference(argument: Decimal, *, cosine: bool) -> Decimal:
 def _reference(function: str, argument: Decimal, scale: int, low: int, high: int) -> Decimal:
     if function in {"sin", "cos"}:
         value = _circular_reference(argument, cosine=function == "cos")
+    elif function == "cbrt":
+        value = (abs(argument).ln() / 3).exp().copy_sign(argument) if argument else Decimal(0)
     elif function == "exprel":
         if argument >= 48:
             return Decimal(high)
@@ -64,7 +66,7 @@ def wide_error_lsb(function: str, code: int, width: int, fraction: int) -> float
 
     Parameters
     ----------
-    function : {'exp', 'exprel', 'sin', 'cos'}
+    function : {'cbrt', 'exp', 'exprel', 'sin', 'cos'}
         Wide arithmetic unit.
     code, width, fraction : int
         Signed input code and its Q format.

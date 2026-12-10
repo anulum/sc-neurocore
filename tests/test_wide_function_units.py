@@ -16,18 +16,21 @@ from pathlib import Path
 import pytest
 
 from sc_neurocore.compiler import compile_to_ir
+from sc_neurocore.compiler.function_unit_hardware import emit_function_unit_verilog
 from sc_neurocore.compiler.function_unit_ir import emit_c
 from sc_neurocore.compiler.function_unit_programs import program
 from sc_neurocore.compiler.function_units import evaluate
 from sc_neurocore.compiler.intelligence.bit_true_kernel import generate_bittrue_kernel_from_neuron
 from sc_neurocore.compiler.lut_accuracy import measure
 from sc_neurocore.compiler.verilog_compiler import compile_to_verilog
+from sc_neurocore.compiler.wide_function_accuracy import wide_error_lsb
 from sc_neurocore.neurons.equation_builder import EquationNeuron
 from sc_neurocore.neurons.universal_dsl import UniversalNeuron
 from tests.bit_true_cosim_support import _q_input, _rows, _testbench
 from tests.engine_requirement import require_engine
 from tests.test_function_lowering_atan2_cosim import _rust_trace
-from tests.test_function_lowering_v2_cosim import _traces
+from tests.test_function_lowering_v2_cosim import _EXPRESSIONS, _traces
+from tests.test_function_unit_hardware import _simulate
 
 require_engine()
 
@@ -35,6 +38,10 @@ require_engine()
 @pytest.mark.parametrize(
     ("function", "current"),
     [
+        ("cbrt", -2147483648.0),
+        ("cbrt", -0.125),
+        ("cbrt", 0.0),
+        ("cbrt", 25.5),
         ("exp", 21.375),
         ("exp", -12.75),
         ("exprel", 0.0),
@@ -52,7 +59,7 @@ def test_wide_equation_program_matches_compiled_targets(
     function: str, current: float, tmp_path: Path
 ) -> None:
     """Emit a clocked Q32.32 map in both Verilog routes and run the shared unit in C/Rust."""
-    neuron = EquationNeuron({"v": f"{function}(I)"}, state={"v": 0.0}, dt=1.0, method="map")
+    neuron = EquationNeuron({"v": _EXPRESSIONS[function]}, state={"v": 0.0}, dt=1.0, method="map")
     compiled = compile_to_ir(neuron, "wide", 64, 32, function_lowering="v2")
     compiled.graph.verify()
     testbench = tmp_path / "tb.sv"
@@ -114,6 +121,38 @@ def test_wide_equation_program_matches_compiled_targets(
             )
             _run(["rustc", "-C", "overflow-checks=on", "-O", str(source), "-o", str(executable)])
         assert int(_run([str(executable)])) == expected
+
+
+@pytest.mark.parametrize(("width", "fraction"), ((33, 0), (64, 32), (64, 63)))
+def test_wide_cube_root_standalone_exact_rounding(
+    width: int, fraction: int, tmp_path: Path
+) -> None:
+    """Compare emitted RTL and the signed program with an independent half-LSB reference."""
+    rail = 1 << (width - 1)
+    codes = {-rail, -rail + 1, -2, -1, 0, 1, 2, rail - 2, rail - 1}
+    unit = program("cbrt", width, fraction)
+    operands: list[tuple[int, ...]] = [(code,) for code in sorted(codes)]
+    expected = [unit.evaluate(code) for (code,) in operands]
+    actual = _simulate(
+        tmp_path,
+        emit_function_unit_verilog("cbrt", data_width=width, fraction=fraction),
+        width,
+        operands,
+    )
+    assert actual == expected
+    assert all(wide_error_lsb("cbrt", code, width, fraction) <= 0.5 for code in codes)
+
+
+def test_connor_stevens_wide_cube_root_matches_generated_kernels(tmp_path: Path) -> None:
+    """Compare the authored macro step through the direct RTL and two compiled kernels."""
+    model = UniversalNeuron.from_schema("connor_stevens").to_equation_neuron()
+    rtl, c_model = _traces(
+        model, 0.5, 64, 32, 1, rtl_clocks_per_step=model.substeps, rtl_timeout=240
+    )
+    rust = _rust_trace(model, 0.5, 64, 32, 1, tmp_path)
+    assert len(rtl) == 1 and rtl == c_model == rust
+    with pytest.raises(ValueError, match=r"equation b: divisor .* may encode zero"):
+        compile_to_ir(model, "connor_stevens", 64, 32, function_lowering="v2")
 
 
 @pytest.mark.parametrize(

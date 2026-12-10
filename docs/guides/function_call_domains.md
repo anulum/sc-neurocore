@@ -122,10 +122,10 @@ the table gives the median of seven samples.
 
 | Model | First collector call (ms) | Cached median per call (µs) |
 | --- | ---: | ---: |
-| Paired exponentials | 5.59 | 289.60 |
-| Clipped hypot | 254.38 | 411.82 |
-| Literal and dynamic powers | 2217.32 | 542.32 |
-| Exponential Euler with events | 17.96 | 706.77 |
+| Paired exponentials | 5.72 | 249.51 |
+| Clipped hypot | 237.50 | 360.53 |
+| Literal and dynamic powers | 1976.17 | 477.54 |
+| Exponential Euler with events | 15.67 | 628.28 |
 
 These are local measurements on a shared host, with CPU, memory, affinity,
 versions and load recorded in the result. Source hashes are checked before and
@@ -150,18 +150,19 @@ The exponential term in Brunel–Wang is bounded over the complete signed input
 word, so the proof does not depend on reachable voltage states.
 
 The [current native equation IR benchmark](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/local_python_2026-12-10_native_denominator_equation_ir.json)
-preserves the output checksums of 21 workloads and adds SC Lapicque LIF with
-wide `exprel`. The new graph uses 1,035 operations and compiles, replays and
-emits native SV and MLIR in a median 50.75 ms. The medians measure compiler
-transactions on a shared host. The conditional threshold remains a predicate
-in Lapicque. Its comparison against the earlier graphs yielded the same 8,000
-state and event rows across both lowering modes.
+preserves the output checksums of 22 workloads and adds the Q32.32 cube-root
+map. That graph uses 2,016 operations and compiles, replays and emits native
+SV and MLIR in a median 194.71 ms. SC Lapicque LIF with wide `exprel` still
+uses 1,035 operations and recorded a 44.79 ms median in the same run. The
+medians measure compiler transactions on a shared host. The conditional
+threshold remains a predicate in Lapicque. Its comparison against the earlier
+graphs yielded the same 8,000 state and event rows across both lowering modes.
 
 | Model and format | LUT median (ms) | Structured median (ms) |
 | --- | ---: | ---: |
-| Lapicque Q32.32 | 101.47 | 33.91 |
-| ResonateAndFire Q32.32 | 1595.98 | 342.58 |
-| Brunel–Wang Q16.16 | 281.72 | 1931.17 |
+| Lapicque Q32.32 | 89.34 | 29.76 |
+| ResonateAndFire Q32.32 | 1398.80 | 311.16 |
+| Brunel–Wang Q16.16 | 249.52 | 1661.31 |
 
 For wide `exprel` in a denominator, the native compiler uses
 `exprel(-t) >= 1 / (1 + t)` for nonnegative `t` and includes the unit's
