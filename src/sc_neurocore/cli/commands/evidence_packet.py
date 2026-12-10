@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from collections.abc import Mapping
 from os import link
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -128,6 +129,14 @@ def add_evidence_packet_command(
     power.add_argument("--point", type=int, default=0, help="Zero-based stochastic sweep point")
     power.add_argument("--output", "-o", required=True, help="New JSON report file")
     power.set_defaults(handler=run_evidence_packet_reduce_power)
+
+    frontier = actions.add_parser(
+        "power-frontier", help="Find the rail-energy frontier of an entire compiled sweep"
+    )
+    frontier.add_argument("sweep", help="Sweep JSON generated with --measurement-harness")
+    frontier.add_argument("campaign", help="One capture manifest per passing stochastic point")
+    frontier.add_argument("--output", "-o", required=True, help="New JSON report file")
+    frontier.set_defaults(handler=run_evidence_packet_power_frontier)
 
 
 def run_evidence_packet_export(args: argparse.Namespace) -> int:
@@ -291,13 +300,44 @@ def run_evidence_packet_reduce_power(args: argparse.Namespace) -> int:
     output = Path(args.output)
     try:
         report = reduce_power_captures(Path(args.sweep), Path(args.manifest), point=args.point)
-        payload = json.dumps(report, indent=2, allow_nan=False) + "\n"
-        with TemporaryDirectory(prefix=".sc-neurocore-power-", dir=output.parent) as directory:
-            pending = Path(directory) / "energy.json"
-            pending.write_text(payload, encoding="utf-8", newline="\n")
-            link(pending, output)
+        _write_power_report(output, report)
     except (OSError, ValueError, OverflowError) as error:
         print(f"Error: {error}")
         return 2
     print(f"Power comparison ({report['source_kind']}): {output}")
     return 0
+
+
+def run_evidence_packet_power_frontier(args: argparse.Namespace) -> int:
+    """Write the rail-energy frontier of a complete capture campaign.
+
+    Parameters
+    ----------
+    args : argparse.Namespace
+        Sweep path, campaign manifest and output path.
+
+    Returns
+    -------
+    int
+        Zero on success, two on invalid evidence or a file error.
+    """
+    from sc_neurocore.safety_cert.power_frontier import compare_power_frontier
+
+    output = Path(args.output)
+    try:
+        report = compare_power_frontier(Path(args.sweep), Path(args.campaign))
+        _write_power_report(output, report)
+    except (OSError, ValueError, OverflowError) as error:
+        print(f"Error: {error}")
+        return 2
+    print(f"Power frontier ({report['source_kind']}): {output}")
+    return 0
+
+
+def _write_power_report(output: Path, report: Mapping[str, object]) -> None:
+    """Publish complete comparison JSON exclusively at a new path."""
+    payload = json.dumps(report, indent=2, allow_nan=False) + "\n"
+    with TemporaryDirectory(prefix=".sc-neurocore-power-", dir=output.parent) as directory:
+        pending = Path(directory) / "report.json"
+        pending.write_text(payload, encoding="utf-8", newline="\n")
+        link(pending, output)

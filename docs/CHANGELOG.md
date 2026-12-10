@@ -46,6 +46,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Added
 
+- Compare passing FPGA sweep points with `evidence-packet power-frontier`. The
+  command requires a shared binary reference and preserves trade-offs when
+  rail-energy uncertainty prevents a reliable ordering.
+
 - Compare repeated FPGA rail captures with `evidence-packet reduce-power`. The
   command checks the exact sweep and RTL digests, integrates energy during
   verified busy windows, and reports bounds from the supplied acquisition errors.

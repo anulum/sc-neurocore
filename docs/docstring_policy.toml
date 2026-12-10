@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5492
+expected_file_count = 5494
 
 [[file]]
 path = "src/sc_neurocore/compiler/signed_literals.py"
@@ -21998,3 +21998,11 @@ rationale = "Document the capture comparison and provenance binding."
 [[file]]
 path = "tests/test_power_capture.py"
 rationale = "Exercise the compiled harness and rail capture comparison through the CLI."
+
+[[file]]
+path = "src/sc_neurocore/safety_cert/power_frontier.py"
+rationale = "Document the uncertainty-aware frontier across matched acquisitions."
+
+[[file]]
+path = "tests/test_power_frontier.py"
+rationale = "Exercise multi-point capture comparison through the real compiler and CLI."

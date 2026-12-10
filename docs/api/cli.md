@@ -378,6 +378,21 @@ error. A report retains the capture's declared source kind, so a synthetic
 waveform stays distinguishable from an instrument acquisition. See the
 [manifest and CSV contract](compiler.md#reduce-repeated-rail-captures).
 
+### Compare the rail-energy frontier
+
+Use `evidence-packet power-frontier` with the exact sweep and a campaign
+JSON mapping every passing stochastic point to its capture manifest.
+
+```bash
+sc-neurocore evidence-packet power-frontier sweep.json campaign.json -o frontier.json
+```
+
+All points use the same acquisition setup and verified binary reference.
+The frontier compares latency, representative score quality and energy
+bounds. Overlapping energy intervals can leave multiple points on the
+frontier. The command requires a new output path and exits 2 on invalid
+evidence or a file error. See the [campaign contract](compiler.md#find-the-rail-energy-frontier).
+
 ### Hardware mode
 
 | Command | Purpose | Primary downstream surface |

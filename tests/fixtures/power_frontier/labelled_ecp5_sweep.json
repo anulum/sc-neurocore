@@ -1,0 +1,3788 @@
+{
+  "schema": "sc-neurocore.stochastic-dot-sweep/v1",
+  "workload": {
+    "inputs": [
+      [
+        256,
+        0
+      ],
+      [
+        0,
+        256
+      ],
+      [
+        128,
+        128
+      ]
+    ],
+    "weights": [
+      [
+        256,
+        0
+      ],
+      [
+        0,
+        256
+      ]
+    ],
+    "labels": [
+      0,
+      1,
+      1
+    ]
+  },
+  "config": {
+    "lengths": [
+      8,
+      16
+    ],
+    "trials": 2,
+    "seed": 37315,
+    "confidence": 0.95,
+    "max_encoder_bias": 1.0,
+    "target": "ecp5",
+    "clock_mhz": 12,
+    "voltage": 1.1,
+    "process_nm": 40,
+    "timeout_seconds": 180,
+    "seed_policies": [
+      "separate"
+    ],
+    "measurement_harness": true
+  },
+  "classification": {
+    "scope": "mean classification accuracy over sampled seed tuples on the declared labelled workload",
+    "tie_break": "lowest output index among maximal integer scores",
+    "trial_scores": "sums of RTL committed product counts by output",
+    "baseline": {
+      "scores": [
+        [
+          65536,
+          0
+        ],
+        [
+          0,
+          65536
+        ],
+        [
+          32768,
+          32768
+        ]
+      ],
+      "predictions": [
+        0,
+        1,
+        0
+      ],
+      "tied_cases": [
+        2
+      ],
+      "accuracy": 0.6666666666666666
+    }
+  },
+  "accuracy": {
+    "scope": "mean over uniform base-seed draws with the declared policy, workload and length",
+    "interval": "per-interval Hoeffding over seed draws"
+  },
+  "seed_model": {
+    "period": 65535,
+    "draws_with_replacement": true
+  },
+  "power": {
+    "kind": "estimate",
+    "input": "compact score RTL VCD switching over the full stimulus including reset",
+    "energy_scope": "estimated dynamic power scaled by the post-reset window length"
+  },
+  "routing": "real route of the compact score interface for the first seed draw of each point",
+  "points": [
+    {
+      "length": 8,
+      "seed_policy": "separate",
+      "absolute_dot_error": {
+        "mean": 0.026041666666666664,
+        "lower": 0,
+        "upper": 0.9863644579865872
+      },
+      "max_observed_encoder_bias": 0.125,
+      "encoder_bias_pass": true,
+      "operation_error_budgets": [
+        {
+          "term": 0,
+          "signed_error": {
+            "mean": 0.020833333333333332,
+            "lower": -1,
+            "upper": 1
+          },
+          "absolute_error": {
+            "mean": 0.020833333333333332,
+            "lower": 0,
+            "upper": 0.981156124653254
+          },
+          "case_encoder_bias": [
+            {
+              "left_bias": {
+                "mean": 0.0,
+                "lower": -1,
+                "upper": 1
+              },
+              "right_bias": {
+                "mean": 0.0,
+                "lower": -1,
+                "upper": 1
+              }
+            },
+            {
+              "left_bias": {
+                "mean": 0.0,
+                "lower": -1,
+                "upper": 1
+              },
+              "right_bias": {
+                "mean": 0.0,
+                "lower": -1,
+                "upper": 1
+              }
+            },
+            {
+              "left_bias": {
+                "mean": 0.0625,
+                "lower": -1,
+                "upper": 1
+              },
+              "right_bias": {
+                "mean": 0.0,
+                "lower": -1,
+                "upper": 1
+              }
+            }
+          ],
+          "mean_abs_scc": 0.0,
+          "analytical_seed_expectation": {
+            "mean_signed_error": {
+              "numerator": -20971,
+              "denominator": 1030760694
+            },
+            "case_signed_errors": [
+              {
+                "numerator": -131069,
+                "denominator": 4294836225
+              },
+              {
+                "numerator": 0,
+                "denominator": 1
+              },
+              {
+                "numerator": -87379,
+                "denominator": 2863224150
+              }
+            ]
+          }
+        },
+        {
+          "term": 1,
+          "signed_error": {
+            "mean": 0.0,
+            "lower": -1,
+            "upper": 1
+          },
+          "absolute_error": {
+            "mean": 0.0,
+            "lower": 0,
+            "upper": 0.9603227913199206
+          },
+          "case_encoder_bias": [
+            {
+              "left_bias": {
+                "mean": 0.0,
+                "lower": -1,
+                "upper": 1
+              },
+              "right_bias": {
+                "mean": 0.0,
+                "lower": -1,
+                "upper": 1
+              }
+            },
+            {
+              "left_bias": {
+                "mean": 0.0,
+                "lower": -1,
+                "upper": 1
+              },
+              "right_bias": {
+                "mean": 0.0,
+                "lower": -1,
+                "upper": 1
+              }
+            },
+            {
+              "left_bias": {
+                "mean": 0.125,
+                "lower": -1,
+                "upper": 1
+              },
+              "right_bias": {
+                "mean": 0.0,
+                "lower": -1,
+                "upper": 1
+              }
+            }
+          ],
+          "mean_abs_scc": 0.0,
+          "analytical_seed_expectation": {
+            "mean_signed_error": {
+              "numerator": 0,
+              "denominator": 1
+            },
+            "case_signed_errors": [
+              {
+                "numerator": 0,
+                "denominator": 1
+              },
+              {
+                "numerator": 0,
+                "denominator": 1
+              },
+              {
+                "numerator": 0,
+                "denominator": 1
+              }
+            ]
+          }
+        },
+        {
+          "term": 2,
+          "signed_error": {
+            "mean": 0.0,
+            "lower": -1,
+            "upper": 1
+          },
+          "absolute_error": {
+            "mean": 0.0,
+            "lower": 0,
+            "upper": 0.9603227913199206
+          },
+          "case_encoder_bias": [
+            {
+              "left_bias": {
+                "mean": 0.0,
+                "lower": -1,
+                "upper": 1
+              },
+              "right_bias": {
+                "mean": 0.0,
+                "lower": -1,
+                "upper": 1
+              }
+            },
+            {
+              "left_bias": {
+                "mean": 0.0,
+                "lower": -1,
+                "upper": 1
+              },
+              "right_bias": {
+                "mean": 0.0,
+                "lower": -1,
+                "upper": 1
+              }
+            },
+            {
+              "left_bias": {
+                "mean": 0.0625,
+                "lower": -1,
+                "upper": 1
+              },
+              "right_bias": {
+                "mean": 0.0,
+                "lower": -1,
+                "upper": 1
+              }
+            }
+          ],
+          "mean_abs_scc": 0.0,
+          "analytical_seed_expectation": {
+            "mean_signed_error": {
+              "numerator": 0,
+              "denominator": 1
+            },
+            "case_signed_errors": [
+              {
+                "numerator": 0,
+                "denominator": 1
+              },
+              {
+                "numerator": 0,
+                "denominator": 1
+              },
+              {
+                "numerator": 0,
+                "denominator": 1
+              }
+            ]
+          }
+        },
+        {
+          "term": 3,
+          "signed_error": {
+            "mean": 0.04166666666666667,
+            "lower": -1,
+            "upper": 1
+          },
+          "absolute_error": {
+            "mean": 0.08333333333333333,
+            "lower": 0,
+            "upper": 1
+          },
+          "case_encoder_bias": [
+            {
+              "left_bias": {
+                "mean": 0.0,
+                "lower": -1,
+                "upper": 1
+              },
+              "right_bias": {
+                "mean": 0.0,
+                "lower": -1,
+                "upper": 1
+              }
+            },
+            {
+              "left_bias": {
+                "mean": 0.0,
+                "lower": -1,
+                "upper": 1
+              },
+              "right_bias": {
+                "mean": 0.0,
+                "lower": -1,
+                "upper": 1
+              }
+            },
+            {
+              "left_bias": {
+                "mean": 0.125,
+                "lower": -1,
+                "upper": 1
+              },
+              "right_bias": {
+                "mean": 0.0,
+                "lower": -1,
+                "upper": 1
+              }
+            }
+          ],
+          "mean_abs_scc": 0.0,
+          "analytical_seed_expectation": {
+            "mean_signed_error": {
+              "numerator": -20971,
+              "denominator": 1030760694
+            },
+            "case_signed_errors": [
+              {
+                "numerator": 0,
+                "denominator": 1
+              },
+              {
+                "numerator": -131069,
+                "denominator": 4294836225
+              },
+              {
+                "numerator": -87379,
+                "denominator": 2863224150
+              }
+            ]
+          }
+        }
+      ],
+      "modeled_dynamic_mw": 0.0023,
+      "modeled_window_energy_nj": 0.0015333333333333334,
+      "window_cycles": 8,
+      "post_reset_latency_cycles": 16,
+      "representative_route": {
+        "schema_version": "sc-neurocore.resource-feedback.v1",
+        "target": "ecp5",
+        "device": "LFE5U-25F-CABGA381-6",
+        "clock_mhz": 12,
+        "estimate": {
+          "target_name": "ecp5:LFE5U-25F-CABGA381-6",
+          "device_part": "LFE5U-25F-CABGA381-6",
+          "clock_mhz": 12,
+          "logic_cell_budget": 24288,
+          "register_budget": 24288,
+          "ram_block_budget": 56,
+          "dsp_budget": 28,
+          "calibrated_estimate": null,
+          "static_estimate_reason": "no calibrated estimate for this graph"
+        },
+        "checks": [
+          {
+            "name": "logic_fits_device",
+            "verdict": "pass",
+            "detail": []
+          },
+          {
+            "name": "timing",
+            "verdict": "pass",
+            "detail": {
+              "clk": {
+                "achieved": 247.15768432617188,
+                "constraint": 12
+              }
+            }
+          }
+        ],
+        "verdict": "pass",
+        "toolchain": {
+          "yosys": "Yosys 0.70+post (git sha1 0c11ea098be065e585a90a06e7b7da49936cf231, Release, GNU /usr/bin/g++-13 13.3.0)",
+          "nextpnr-ecp5": "\"nextpnr-ecp5\" -- Next Generation Place and Route (Version 0.6-3build5)"
+        },
+        "target_rtl_sha256": "7800b6e6fb495c262f974d0d01846f59da7657cf080ae8a5968d8df90f49773d",
+        "place_and_route": {
+          "success": true,
+          "utilisation": {
+            "TRELLIS_COMB": {
+              "used": 541,
+              "available": 24288
+            },
+            "TRELLIS_FF": {
+              "used": 146,
+              "available": 24288
+            },
+            "DP16KD": {
+              "used": 0,
+              "available": 56
+            },
+            "MULT18X18D": {
+              "used": 6,
+              "available": 28
+            }
+          },
+          "fmax": {
+            "clk": {
+              "achieved": 247.15768432617188,
+              "constraint": 12
+            }
+          },
+          "timing_met": true
+        },
+        "timing_scope": "internal clocks of the pinless core; calibrated harness timing is separate",
+        "core_logic_cells": 541,
+        "estimate_comparison": "no calibrated estimate for this graph",
+        "score_interface": {
+          "ir": "sc.graph @stochastic_scores {\n  %0 = sc.input \"operand_0\" : u9\n  %1 = sc.input \"operand_1\" : u9\n  %2 = sc.input \"operand_2\" : u9\n  %3 = sc.input \"operand_3\" : u9\n  %4 = sc.input \"operand_4\" : u9\n  %5 = sc.input \"operand_5\" : u9\n  %6 = sc.word resize %0 : u16\n  %7 = sc.word resize %1 : u16\n  %8 = sc.word resize %2 : u16\n  %9 = sc.word resize %3 : u16\n  %10 = sc.word resize %4 : u16\n  %11 = sc.word resize %5 : u16\n  %12 = sc.word bitcast %6 : rate\n  %13 = sc.word bitcast %7 : rate\n  %14 = sc.word bitcast %8 : rate\n  %15 = sc.word bitcast %9 : rate\n  %16 = sc.word bitcast %10 : rate\n  %17 = sc.word bitcast %11 : rate\n  %18 = sc.encode %12, length=8, seed=0x51C4 : bitstream<8>\n  %19 = sc.encode %13, length=8, seed=0x47E4 : bitstream<8>\n  %20 = sc.encode %14, length=8, seed=0x744F : bitstream<8>\n  %21 = sc.encode %15, length=8, seed=0xD194 : bitstream<8>\n  %22 = sc.encode %16, length=8, seed=0xEC67 : bitstream<8>\n  %23 = sc.encode %17, length=8, seed=0x0126 : bitstream<8>\n  %24 = sc.and %18, %20 : bitstream\n  %25 = sc.and %19, %21 : bitstream\n  %26 = sc.and %18, %22 : bitstream\n  %27 = sc.and %19, %23 : bitstream\n  %28 = sc.popcount %24 : u64\n  %29 = sc.popcount %25 : u64\n  %30 = sc.popcount %26 : u64\n  %31 = sc.popcount %27 : u64\n  %32 = sc.word resize %28 : u5\n  %33 = sc.word resize %29 : u5\n  %34 = sc.word resize %30 : u5\n  %35 = sc.word resize %31 : u5\n  %36 = sc.word add %32, %33 : u5\n  %37 = sc.word add %34, %35 : u5\n  sc.output \"score_0\" %36\n  sc.output \"score_1\" %37\n}\n",
+          "rtl": "// Auto-generated by SC-NeuroCore IR Compiler v3.0\n// Source graph: stochastic_scores\n// Do not edit \u2014 regenerate from IR source.\n\n`timescale 1ns / 1ps\n\nmodule stochastic_scores (\n    input wire clk,\n    input wire rst_n,\n    input wire [8:0] operand_0,\n    input wire [8:0] operand_1,\n    input wire [8:0] operand_2,\n    input wire [8:0] operand_3,\n    input wire [8:0] operand_4,\n    input wire [8:0] operand_5,\n    output wire [4:0] score_0,\n    output wire [4:0] score_1\n);\n\n    wire [15:0] v6;\n    wire [15:0] v7;\n    wire [15:0] v8;\n    wire [15:0] v9;\n    wire [15:0] v10;\n    wire [15:0] v11;\n    wire [15:0] v12;\n    wire [15:0] v13;\n    wire [15:0] v14;\n    wire [15:0] v15;\n    wire [15:0] v16;\n    wire [15:0] v17;\n    wire v18;\n    wire v19;\n    wire v20;\n    wire v21;\n    wire v22;\n    wire v23;\n    wire v24;\n    wire v25;\n    wire v26;\n    wire v27;\n    logic [63:0] v28;\n    logic [63:0] v29;\n    logic [63:0] v30;\n    logic [63:0] v31;\n    wire [4:0] v32;\n    wire [4:0] v33;\n    wire [4:0] v34;\n    wire [4:0] v35;\n    wire [4:0] v36;\n    wire [4:0] v37;\n\n    assign v6 = $unsigned(operand_0);\n    assign v7 = $unsigned(operand_1);\n    assign v8 = $unsigned(operand_2);\n    assign v9 = $unsigned(operand_3);\n    assign v10 = $unsigned(operand_4);\n    assign v11 = $unsigned(operand_5);\n    assign v12 = v6;\n    assign v13 = v7;\n    assign v14 = v8;\n    assign v15 = v9;\n    assign v16 = v10;\n    assign v17 = v11;\n    wire [15:0] encode_0_probability;\n    wire signed [15:0] encode_0_probability_raw_0 = $signed(v12);\n    wire signed [32:0] encode_0_probability_product_with_unused_bits_0 = encode_0_probability_raw_0 * 33'sd65535;\n    assign encode_0_probability[0 +: 16] = encode_0_probability_raw_0 <= 16'sd0 ? 16'd0 : encode_0_probability_raw_0 >= 16'sd256 ? 16'hffff : encode_0_probability_product_with_unused_bits_0[8 +: 16];\n    sc_bitstream_encoder #(\n        .DATA_WIDTH(16),\n        .SEED_INIT(16'h51C4)\n    ) u_enc_0 (\n        .clk(clk),\n        .rst_n(rst_n),\n        .x_value(encode_0_probability),\n        .t_index(32'd0),\n        .bit_out(v18)\n    );\n\n    wire [15:0] encode_1_probability;\n    wire signed [15:0] encode_1_probability_raw_0 = $signed(v13);\n    wire signed [32:0] encode_1_probability_product_with_unused_bits_0 = encode_1_probability_raw_0 * 33'sd65535;\n    assign encode_1_probability[0 +: 16] = encode_1_probability_raw_0 <= 16'sd0 ? 16'd0 : encode_1_probability_raw_0 >= 16'sd256 ? 16'hffff : encode_1_probability_product_with_unused_bits_0[8 +: 16];\n    sc_bitstream_encoder #(\n        .DATA_WIDTH(16),\n        .SEED_INIT(16'h47E4)\n    ) u_enc_1 (\n        .clk(clk),\n        .rst_n(rst_n),\n        .x_value(encode_1_probability),\n        .t_index(32'd0),\n        .bit_out(v19)\n    );\n\n    wire [15:0] encode_2_probability;\n    wire signed [15:0] encode_2_probability_raw_0 = $signed(v14);\n    wire signed [32:0] encode_2_probability_product_with_unused_bits_0 = encode_2_probability_raw_0 * 33'sd65535;\n    assign encode_2_probability[0 +: 16] = encode_2_probability_raw_0 <= 16'sd0 ? 16'd0 : encode_2_probability_raw_0 >= 16'sd256 ? 16'hffff : encode_2_probability_product_with_unused_bits_0[8 +: 16];\n    sc_bitstream_encoder #(\n        .DATA_WIDTH(16),\n        .SEED_INIT(16'h744F)\n    ) u_enc_2 (\n        .clk(clk),\n        .rst_n(rst_n),\n        .x_value(encode_2_probability),\n        .t_index(32'd0),\n        .bit_out(v20)\n    );\n\n    wire [15:0] encode_3_probability;\n    wire signed [15:0] encode_3_probability_raw_0 = $signed(v15);\n    wire signed [32:0] encode_3_probability_product_with_unused_bits_0 = encode_3_probability_raw_0 * 33'sd65535;\n    assign encode_3_probability[0 +: 16] = encode_3_probability_raw_0 <= 16'sd0 ? 16'd0 : encode_3_probability_raw_0 >= 16'sd256 ? 16'hffff : encode_3_probability_product_with_unused_bits_0[8 +: 16];\n    sc_bitstream_encoder #(\n        .DATA_WIDTH(16),\n        .SEED_INIT(16'hD194)\n    ) u_enc_3 (\n        .clk(clk),\n        .rst_n(rst_n),\n        .x_value(encode_3_probability),\n        .t_index(32'd0),\n        .bit_out(v21)\n    );\n\n    wire [15:0] encode_4_probability;\n    wire signed [15:0] encode_4_probability_raw_0 = $signed(v16);\n    wire signed [32:0] encode_4_probability_product_with_unused_bits_0 = encode_4_probability_raw_0 * 33'sd65535;\n    assign encode_4_probability[0 +: 16] = encode_4_probability_raw_0 <= 16'sd0 ? 16'd0 : encode_4_probability_raw_0 >= 16'sd256 ? 16'hffff : encode_4_probability_product_with_unused_bits_0[8 +: 16];\n    sc_bitstream_encoder #(\n        .DATA_WIDTH(16),\n        .SEED_INIT(16'hEC67)\n    ) u_enc_4 (\n        .clk(clk),\n        .rst_n(rst_n),\n        .x_value(encode_4_probability),\n        .t_index(32'd0),\n        .bit_out(v22)\n    );\n\n    wire [15:0] encode_5_probability;\n    wire signed [15:0] encode_5_probability_raw_0 = $signed(v17);\n    wire signed [32:0] encode_5_probability_product_with_unused_bits_0 = encode_5_probability_raw_0 * 33'sd65535;\n    assign encode_5_probability[0 +: 16] = encode_5_probability_raw_0 <= 16'sd0 ? 16'd0 : encode_5_probability_raw_0 >= 16'sd256 ? 16'hffff : encode_5_probability_product_with_unused_bits_0[8 +: 16];\n    sc_bitstream_encoder #(\n        .DATA_WIDTH(16),\n        .SEED_INIT(16'h0126)\n    ) u_enc_5 (\n        .clk(clk),\n        .rst_n(rst_n),\n        .x_value(encode_5_probability),\n        .t_index(32'd0),\n        .bit_out(v23)\n    );\n\n    sc_bitstream_synapse u_syn_6 (\n        .pre_bit(v18),\n        .w_bit(v20),\n        .post_bit(v24)\n    );\n\n    sc_bitstream_synapse u_syn_7 (\n        .pre_bit(v19),\n        .w_bit(v21),\n        .post_bit(v25)\n    );\n\n    sc_bitstream_synapse u_syn_8 (\n        .pre_bit(v18),\n        .w_bit(v22),\n        .post_bit(v26)\n    );\n\n    sc_bitstream_synapse u_syn_9 (\n        .pre_bit(v19),\n        .w_bit(v23),\n        .post_bit(v27)\n    );\n\n    logic [0:0] v28_observation_delta;\n    always_comb v28_observation_delta = v24;\n    logic [3:0] v28_observation_accumulator;\n    logic [2:0] v28_observation_phase;\n    wire [3:0] v28_observation_sum = v28_observation_accumulator + v28_observation_delta;\n    always @(posedge clk or negedge rst_n) begin\n        if (!rst_n) begin\n            v28_observation_phase <= 3'd0;\n            v28_observation_accumulator <= 4'd0;\n            v28 <= 64'd0;\n        end else if (v28_observation_phase == 3'd7) begin\n            v28 <= v28_observation_sum;\n            v28_observation_accumulator <= 4'd0;\n            v28_observation_phase <= 3'd0;\n        end else begin\n            v28_observation_accumulator <= v28_observation_sum;\n            v28_observation_phase <= v28_observation_phase + 3'd1;\n        end\n    end\n    logic [0:0] v29_observation_delta;\n    always_comb v29_observation_delta = v25;\n    logic [3:0] v29_observation_accumulator;\n    logic [2:0] v29_observation_phase;\n    wire [3:0] v29_observation_sum = v29_observation_accumulator + v29_observation_delta;\n    always @(posedge clk or negedge rst_n) begin\n        if (!rst_n) begin\n            v29_observation_phase <= 3'd0;\n            v29_observation_accumulator <= 4'd0;\n            v29 <= 64'd0;\n        end else if (v29_observation_phase == 3'd7) begin\n            v29 <= v29_observation_sum;\n            v29_observation_accumulator <= 4'd0;\n            v29_observation_phase <= 3'd0;\n        end else begin\n            v29_observation_accumulator <= v29_observation_sum;\n            v29_observation_phase <= v29_observation_phase + 3'd1;\n        end\n    end\n    logic [0:0] v30_observation_delta;\n    always_comb v30_observation_delta = v26;\n    logic [3:0] v30_observation_accumulator;\n    logic [2:0] v30_observation_phase;\n    wire [3:0] v30_observation_sum = v30_observation_accumulator + v30_observation_delta;\n    always @(posedge clk or negedge rst_n) begin\n        if (!rst_n) begin\n            v30_observation_phase <= 3'd0;\n            v30_observation_accumulator <= 4'd0;\n            v30 <= 64'd0;\n        end else if (v30_observation_phase == 3'd7) begin\n            v30 <= v30_observation_sum;\n            v30_observation_accumulator <= 4'd0;\n            v30_observation_phase <= 3'd0;\n        end else begin\n            v30_observation_accumulator <= v30_observation_sum;\n            v30_observation_phase <= v30_observation_phase + 3'd1;\n        end\n    end\n    logic [0:0] v31_observation_delta;\n    always_comb v31_observation_delta = v27;\n    logic [3:0] v31_observation_accumulator;\n    logic [2:0] v31_observation_phase;\n    wire [3:0] v31_observation_sum = v31_observation_accumulator + v31_observation_delta;\n    always @(posedge clk or negedge rst_n) begin\n        if (!rst_n) begin\n            v31_observation_phase <= 3'd0;\n            v31_observation_accumulator <= 4'd0;\n            v31 <= 64'd0;\n        end else if (v31_observation_phase == 3'd7) begin\n            v31 <= v31_observation_sum;\n            v31_observation_accumulator <= 4'd0;\n            v31_observation_phase <= 3'd0;\n        end else begin\n            v31_observation_accumulator <= v31_observation_sum;\n            v31_observation_phase <= v31_observation_phase + 3'd1;\n        end\n    end\n    assign v32 = $unsigned(v28);\n    assign v33 = $unsigned(v29);\n    assign v34 = $unsigned(v30);\n    assign v35 = $unsigned(v31);\n    assign v36 = $unsigned(v32) + $unsigned(v33);\n    assign v37 = $unsigned(v34) + $unsigned(v35);\n    assign score_0 = v36;\n    assign score_1 = v37;\n\nendmodule\n",
+          "ir_sha256": "aaf0a483bb33907b8be013c10f8297f09b9b5d2b5628cdb700fbd31d8b8aa187",
+          "rtl_sha256": "28919afbf716c7f85241ab427a2c63c3c79aa900fd362a710516f794c02e64fe",
+          "port_bits": 66,
+          "diagnostic_port_bits": 364,
+          "verified_rising_edges": 55,
+          "scores": [
+            [
+              8,
+              0
+            ],
+            [
+              0,
+              8
+            ],
+            [
+              4,
+              3
+            ]
+          ]
+        }
+      },
+      "representative_guarantees": {
+        "schema": "sc-neurocore.guarantee-summary.v2",
+        "graph": "stochastic_dot",
+        "ir_sha256": "084a0c6c52c69d251c683bb1e1d33f4b79b4dd09cd2117781229d2f9658f2795",
+        "sv_sha256": "b4419b9a7b38b1f273b2b954a19e3fc978b7ccef889c80b06e7e24416efc32c5",
+        "proof_transforms": [],
+        "operations": [
+          {
+            "id": "%0",
+            "operation": "sc.input",
+            "module": null,
+            "emitted": "input port",
+            "guarantees": [
+              {
+                "class": "NONE",
+                "reason": "input port"
+              }
+            ]
+          },
+          {
+            "id": "%1",
+            "operation": "sc.input",
+            "module": null,
+            "emitted": "input port",
+            "guarantees": [
+              {
+                "class": "NONE",
+                "reason": "input port"
+              }
+            ]
+          },
+          {
+            "id": "%2",
+            "operation": "sc.input",
+            "module": null,
+            "emitted": "input port",
+            "guarantees": [
+              {
+                "class": "NONE",
+                "reason": "input port"
+              }
+            ]
+          },
+          {
+            "id": "%3",
+            "operation": "sc.input",
+            "module": null,
+            "emitted": "input port",
+            "guarantees": [
+              {
+                "class": "NONE",
+                "reason": "input port"
+              }
+            ]
+          },
+          {
+            "id": "%4",
+            "operation": "sc.input",
+            "module": null,
+            "emitted": "input port",
+            "guarantees": [
+              {
+                "class": "NONE",
+                "reason": "input port"
+              }
+            ]
+          },
+          {
+            "id": "%5",
+            "operation": "sc.input",
+            "module": null,
+            "emitted": "input port",
+            "guarantees": [
+              {
+                "class": "NONE",
+                "reason": "input port"
+              }
+            ]
+          },
+          {
+            "id": "%6",
+            "operation": "sc.encode",
+            "module": "sc_bitstream_encoder",
+            "emitted": "instance of sc_bitstream_encoder",
+            "guarantees": [
+              {
+                "class": "PROVEN AT OTHER PARAMETERS",
+                "job": "hdl/formal/sc_bitstream_encoder.sby",
+                "mode": "prove",
+                "depth": 20,
+                "engine": "smtbmc",
+                "assertions": 2,
+                "assumptions": [
+                  "if (init) assume(!rst_n);"
+                ],
+                "proved_parameters": {
+                  "DATA_WIDTH": "16",
+                  "LFSR_WIDTH": "16",
+                  "SEED_INIT": "16'hACE1"
+                },
+                "instance_parameters": {
+                  "DATA_WIDTH": "16",
+                  "LFSR_WIDTH": "16",
+                  "SEED_INIT": "16'h51C4"
+                },
+                "differs": [
+                  "SEED_INIT"
+                ]
+              },
+              {
+                "class": "PROBABILISTIC",
+                "parameters": {
+                  "stream_lengths": [
+                    8
+                  ],
+                  "seed": "0x51C4"
+                },
+                "bound": null,
+                "basis": "no error bound is established for LFSR bitstreams yet"
+              }
+            ]
+          },
+          {
+            "id": "%7",
+            "operation": "sc.encode",
+            "module": "sc_bitstream_encoder",
+            "emitted": "instance of sc_bitstream_encoder",
+            "guarantees": [
+              {
+                "class": "PROVEN AT OTHER PARAMETERS",
+                "job": "hdl/formal/sc_bitstream_encoder.sby",
+                "mode": "prove",
+                "depth": 20,
+                "engine": "smtbmc",
+                "assertions": 2,
+                "assumptions": [
+                  "if (init) assume(!rst_n);"
+                ],
+                "proved_parameters": {
+                  "DATA_WIDTH": "16",
+                  "LFSR_WIDTH": "16",
+                  "SEED_INIT": "16'hACE1"
+                },
+                "instance_parameters": {
+                  "DATA_WIDTH": "16",
+                  "LFSR_WIDTH": "16",
+                  "SEED_INIT": "16'h47E4"
+                },
+                "differs": [
+                  "SEED_INIT"
+                ]
+              },
+              {
+                "class": "PROBABILISTIC",
+                "parameters": {
+                  "stream_lengths": [
+                    8
+                  ],
+                  "seed": "0x47E4"
+                },
+                "bound": null,
+                "basis": "no error bound is established for LFSR bitstreams yet"
+              }
+            ]
+          },
+          {
+            "id": "%8",
+            "operation": "sc.encode",
+            "module": "sc_bitstream_encoder",
+            "emitted": "instance of sc_bitstream_encoder",
+            "guarantees": [
+              {
+                "class": "PROVEN AT OTHER PARAMETERS",
+                "job": "hdl/formal/sc_bitstream_encoder.sby",
+                "mode": "prove",
+                "depth": 20,
+                "engine": "smtbmc",
+                "assertions": 2,
+                "assumptions": [
+                  "if (init) assume(!rst_n);"
+                ],
+                "proved_parameters": {
+                  "DATA_WIDTH": "16",
+                  "LFSR_WIDTH": "16",
+                  "SEED_INIT": "16'hACE1"
+                },
+                "instance_parameters": {
+                  "DATA_WIDTH": "16",
+                  "LFSR_WIDTH": "16",
+                  "SEED_INIT": "16'h744F"
+                },
+                "differs": [
+                  "SEED_INIT"
+                ]
+              },
+              {
+                "class": "PROBABILISTIC",
+                "parameters": {
+                  "stream_lengths": [
+                    8
+                  ],
+                  "seed": "0x744F"
+                },
+                "bound": null,
+                "basis": "no error bound is established for LFSR bitstreams yet"
+              }
+            ]
+          },
+          {
+            "id": "%9",
+            "operation": "sc.encode",
+            "module": "sc_bitstream_encoder",
+            "emitted": "instance of sc_bitstream_encoder",
+            "guarantees": [
+              {
+                "class": "PROVEN AT OTHER PARAMETERS",
+                "job": "hdl/formal/sc_bitstream_encoder.sby",
+                "mode": "prove",
+                "depth": 20,
+                "engine": "smtbmc",
+                "assertions": 2,
+                "assumptions": [
+                  "if (init) assume(!rst_n);"
+                ],
+                "proved_parameters": {
+                  "DATA_WIDTH": "16",
+                  "LFSR_WIDTH": "16",
+                  "SEED_INIT": "16'hACE1"
+                },
+                "instance_parameters": {
+                  "DATA_WIDTH": "16",
+                  "LFSR_WIDTH": "16",
+                  "SEED_INIT": "16'hD194"
+                },
+                "differs": [
+                  "SEED_INIT"
+                ]
+              },
+              {
+                "class": "PROBABILISTIC",
+                "parameters": {
+                  "stream_lengths": [
+                    8
+                  ],
+                  "seed": "0xD194"
+                },
+                "bound": null,
+                "basis": "no error bound is established for LFSR bitstreams yet"
+              }
+            ]
+          },
+          {
+            "id": "%10",
+            "operation": "sc.encode",
+            "module": "sc_bitstream_encoder",
+            "emitted": "instance of sc_bitstream_encoder",
+            "guarantees": [
+              {
+                "class": "PROVEN AT OTHER PARAMETERS",
+                "job": "hdl/formal/sc_bitstream_encoder.sby",
+                "mode": "prove",
+                "depth": 20,
+                "engine": "smtbmc",
+                "assertions": 2,
+                "assumptions": [
+                  "if (init) assume(!rst_n);"
+                ],
+                "proved_parameters": {
+                  "DATA_WIDTH": "16",
+                  "LFSR_WIDTH": "16",
+                  "SEED_INIT": "16'hACE1"
+                },
+                "instance_parameters": {
+                  "DATA_WIDTH": "16",
+                  "LFSR_WIDTH": "16",
+                  "SEED_INIT": "16'hEC67"
+                },
+                "differs": [
+                  "SEED_INIT"
+                ]
+              },
+              {
+                "class": "PROBABILISTIC",
+                "parameters": {
+                  "stream_lengths": [
+                    8
+                  ],
+                  "seed": "0xEC67"
+                },
+                "bound": null,
+                "basis": "no error bound is established for LFSR bitstreams yet"
+              }
+            ]
+          },
+          {
+            "id": "%11",
+            "operation": "sc.encode",
+            "module": "sc_bitstream_encoder",
+            "emitted": "instance of sc_bitstream_encoder",
+            "guarantees": [
+              {
+                "class": "PROVEN AT OTHER PARAMETERS",
+                "job": "hdl/formal/sc_bitstream_encoder.sby",
+                "mode": "prove",
+                "depth": 20,
+                "engine": "smtbmc",
+                "assertions": 2,
+                "assumptions": [
+                  "if (init) assume(!rst_n);"
+                ],
+                "proved_parameters": {
+                  "DATA_WIDTH": "16",
+                  "LFSR_WIDTH": "16",
+                  "SEED_INIT": "16'hACE1"
+                },
+                "instance_parameters": {
+                  "DATA_WIDTH": "16",
+                  "LFSR_WIDTH": "16",
+                  "SEED_INIT": "16'h0126"
+                },
+                "differs": [
+                  "SEED_INIT"
+                ]
+              },
+              {
+                "class": "PROBABILISTIC",
+                "parameters": {
+                  "stream_lengths": [
+                    8
+                  ],
+                  "seed": "0x0126"
+                },
+                "bound": null,
+                "basis": "no error bound is established for LFSR bitstreams yet"
+              }
+            ]
+          },
+          {
+            "id": "%12",
+            "operation": "sc.and",
+            "module": null,
+            "emitted": "inline bitwise AND (stochastic multiply)",
+            "guarantees": [
+              {
+                "class": "PROBABILISTIC",
+                "parameters": {
+                  "stream_lengths": [
+                    8
+                  ]
+                },
+                "bound": null,
+                "basis": "no error bound is established for LFSR bitstreams yet",
+                "empirical_error": {
+                  "scope": "mean over uniform base-seed draws with the declared policy, workload and length",
+                  "confidence": 0.95,
+                  "seed_trials": 2,
+                  "term": 0,
+                  "signed_error": {
+                    "mean": 0.020833333333333332,
+                    "lower": -1,
+                    "upper": 1
+                  },
+                  "absolute_error": {
+                    "mean": 0.020833333333333332,
+                    "lower": 0,
+                    "upper": 0.981156124653254
+                  },
+                  "case_encoder_bias": [
+                    {
+                      "left_bias": {
+                        "mean": 0.0,
+                        "lower": -1,
+                        "upper": 1
+                      },
+                      "right_bias": {
+                        "mean": 0.0,
+                        "lower": -1,
+                        "upper": 1
+                      }
+                    },
+                    {
+                      "left_bias": {
+                        "mean": 0.0,
+                        "lower": -1,
+                        "upper": 1
+                      },
+                      "right_bias": {
+                        "mean": 0.0,
+                        "lower": -1,
+                        "upper": 1
+                      }
+                    },
+                    {
+                      "left_bias": {
+                        "mean": 0.0625,
+                        "lower": -1,
+                        "upper": 1
+                      },
+                      "right_bias": {
+                        "mean": 0.0,
+                        "lower": -1,
+                        "upper": 1
+                      }
+                    }
+                  ],
+                  "mean_abs_scc": 0.0
+                },
+                "analytical_seed_expectation": {
+                  "scope": "signed mean under the declared encoder recurrence and seed policy",
+                  "mean_signed_error": {
+                    "numerator": -20971,
+                    "denominator": 1030760694
+                  },
+                  "case_signed_errors": [
+                    {
+                      "numerator": -131069,
+                      "denominator": 4294836225
+                    },
+                    {
+                      "numerator": 0,
+                      "denominator": 1
+                    },
+                    {
+                      "numerator": -87379,
+                      "denominator": 2863224150
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "%13",
+            "operation": "sc.and",
+            "module": null,
+            "emitted": "inline bitwise AND (stochastic multiply)",
+            "guarantees": [
+              {
+                "class": "PROBABILISTIC",
+                "parameters": {
+                  "stream_lengths": [
+                    8
+                  ]
+                },
+                "bound": null,
+                "basis": "no error bound is established for LFSR bitstreams yet",
+                "empirical_error": {
+                  "scope": "mean over uniform base-seed draws with the declared policy, workload and length",
+                  "confidence": 0.95,
+                  "seed_trials": 2,
+                  "term": 1,
+                  "signed_error": {
+                    "mean": 0.0,
+                    "lower": -1,
+                    "upper": 1
+                  },
+                  "absolute_error": {
+                    "mean": 0.0,
+                    "lower": 0,
+                    "upper": 0.9603227913199206
+                  },
+                  "case_encoder_bias": [
+                    {
+                      "left_bias": {
+                        "mean": 0.0,
+                        "lower": -1,
+                        "upper": 1
+                      },
+                      "right_bias": {
+                        "mean": 0.0,
+                        "lower": -1,
+                        "upper": 1
+                      }
+                    },
+                    {
+                      "left_bias": {
+                        "mean": 0.0,
+                        "lower": -1,
+                        "upper": 1
+                      },
+                      "right_bias": {
+                        "mean": 0.0,
+                        "lower": -1,
+                        "upper": 1
+                      }
+                    },
+                    {
+                      "left_bias": {
+                        "mean": 0.125,
+                        "lower": -1,
+                        "upper": 1
+                      },
+                      "right_bias": {
+                        "mean": 0.0,
+                        "lower": -1,
+                        "upper": 1
+                      }
+                    }
+                  ],
+                  "mean_abs_scc": 0.0
+                },
+                "analytical_seed_expectation": {
+                  "scope": "signed mean under the declared encoder recurrence and seed policy",
+                  "mean_signed_error": {
+                    "numerator": 0,
+                    "denominator": 1
+                  },
+                  "case_signed_errors": [
+                    {
+                      "numerator": 0,
+                      "denominator": 1
+                    },
+                    {
+                      "numerator": 0,
+                      "denominator": 1
+                    },
+                    {
+                      "numerator": 0,
+                      "denominator": 1
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "%14",
+            "operation": "sc.and",
+            "module": null,
+            "emitted": "inline bitwise AND (stochastic multiply)",
+            "guarantees": [
+              {
+                "class": "PROBABILISTIC",
+                "parameters": {
+                  "stream_lengths": [
+                    8
+                  ]
+                },
+                "bound": null,
+                "basis": "no error bound is established for LFSR bitstreams yet",
+                "empirical_error": {
+                  "scope": "mean over uniform base-seed draws with the declared policy, workload and length",
+                  "confidence": 0.95,
+                  "seed_trials": 2,
+                  "term": 2,
+                  "signed_error": {
+                    "mean": 0.0,
+                    "lower": -1,
+                    "upper": 1
+                  },
+                  "absolute_error": {
+                    "mean": 0.0,
+                    "lower": 0,
+                    "upper": 0.9603227913199206
+                  },
+                  "case_encoder_bias": [
+                    {
+                      "left_bias": {
+                        "mean": 0.0,
+                        "lower": -1,
+                        "upper": 1
+                      },
+                      "right_bias": {
+                        "mean": 0.0,
+                        "lower": -1,
+                        "upper": 1
+                      }
+                    },
+                    {
+                      "left_bias": {
+                        "mean": 0.0,
+                        "lower": -1,
+                        "upper": 1
+                      },
+                      "right_bias": {
+                        "mean": 0.0,
+                        "lower": -1,
+                        "upper": 1
+                      }
+                    },
+                    {
+                      "left_bias": {
+                        "mean": 0.0625,
+                        "lower": -1,
+                        "upper": 1
+                      },
+                      "right_bias": {
+                        "mean": 0.0,
+                        "lower": -1,
+                        "upper": 1
+                      }
+                    }
+                  ],
+                  "mean_abs_scc": 0.0
+                },
+                "analytical_seed_expectation": {
+                  "scope": "signed mean under the declared encoder recurrence and seed policy",
+                  "mean_signed_error": {
+                    "numerator": 0,
+                    "denominator": 1
+                  },
+                  "case_signed_errors": [
+                    {
+                      "numerator": 0,
+                      "denominator": 1
+                    },
+                    {
+                      "numerator": 0,
+                      "denominator": 1
+                    },
+                    {
+                      "numerator": 0,
+                      "denominator": 1
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "%15",
+            "operation": "sc.and",
+            "module": null,
+            "emitted": "inline bitwise AND (stochastic multiply)",
+            "guarantees": [
+              {
+                "class": "PROBABILISTIC",
+                "parameters": {
+                  "stream_lengths": [
+                    8
+                  ]
+                },
+                "bound": null,
+                "basis": "no error bound is established for LFSR bitstreams yet",
+                "empirical_error": {
+                  "scope": "mean over uniform base-seed draws with the declared policy, workload and length",
+                  "confidence": 0.95,
+                  "seed_trials": 2,
+                  "term": 3,
+                  "signed_error": {
+                    "mean": 0.04166666666666667,
+                    "lower": -1,
+                    "upper": 1
+                  },
+                  "absolute_error": {
+                    "mean": 0.08333333333333333,
+                    "lower": 0,
+                    "upper": 1
+                  },
+                  "case_encoder_bias": [
+                    {
+                      "left_bias": {
+                        "mean": 0.0,
+                        "lower": -1,
+                        "upper": 1
+                      },
+                      "right_bias": {
+                        "mean": 0.0,
+                        "lower": -1,
+                        "upper": 1
+                      }
+                    },
+                    {
+                      "left_bias": {
+                        "mean": 0.0,
+                        "lower": -1,
+                        "upper": 1
+                      },
+                      "right_bias": {
+                        "mean": 0.0,
+                        "lower": -1,
+                        "upper": 1
+                      }
+                    },
+                    {
+                      "left_bias": {
+                        "mean": 0.125,
+                        "lower": -1,
+                        "upper": 1
+                      },
+                      "right_bias": {
+                        "mean": 0.0,
+                        "lower": -1,
+                        "upper": 1
+                      }
+                    }
+                  ],
+                  "mean_abs_scc": 0.0
+                },
+                "analytical_seed_expectation": {
+                  "scope": "signed mean under the declared encoder recurrence and seed policy",
+                  "mean_signed_error": {
+                    "numerator": -20971,
+                    "denominator": 1030760694
+                  },
+                  "case_signed_errors": [
+                    {
+                      "numerator": 0,
+                      "denominator": 1
+                    },
+                    {
+                      "numerator": -131069,
+                      "denominator": 4294836225
+                    },
+                    {
+                      "numerator": -87379,
+                      "denominator": 2863224150
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "%16",
+            "operation": "sc.popcount",
+            "module": null,
+            "emitted": "inline bit counter",
+            "guarantees": [
+              {
+                "class": "PROBABILISTIC",
+                "parameters": {
+                  "stream_lengths": [
+                    8
+                  ]
+                },
+                "bound": null,
+                "basis": "no error bound is established for LFSR bitstreams yet"
+              }
+            ]
+          },
+          {
+            "id": "%17",
+            "operation": "sc.popcount",
+            "module": null,
+            "emitted": "inline bit counter",
+            "guarantees": [
+              {
+                "class": "PROBABILISTIC",
+                "parameters": {
+                  "stream_lengths": [
+                    8
+                  ]
+                },
+                "bound": null,
+                "basis": "no error bound is established for LFSR bitstreams yet"
+              }
+            ]
+          },
+          {
+            "id": "%18",
+            "operation": "sc.popcount",
+            "module": null,
+            "emitted": "inline bit counter",
+            "guarantees": [
+              {
+                "class": "PROBABILISTIC",
+                "parameters": {
+                  "stream_lengths": [
+                    8
+                  ]
+                },
+                "bound": null,
+                "basis": "no error bound is established for LFSR bitstreams yet"
+              }
+            ]
+          },
+          {
+            "id": "%19",
+            "operation": "sc.popcount",
+            "module": null,
+            "emitted": "inline bit counter",
+            "guarantees": [
+              {
+                "class": "PROBABILISTIC",
+                "parameters": {
+                  "stream_lengths": [
+                    8
+                  ]
+                },
+                "bound": null,
+                "basis": "no error bound is established for LFSR bitstreams yet"
+              }
+            ]
+          },
+          {
+            "id": null,
+            "operation": "sc.output",
+            "module": null,
+            "emitted": "output port assignment",
+            "guarantees": [
+              {
+                "class": "NONE",
+                "reason": "output port assignment"
+              }
+            ]
+          },
+          {
+            "id": null,
+            "operation": "sc.output",
+            "module": null,
+            "emitted": "output port assignment",
+            "guarantees": [
+              {
+                "class": "NONE",
+                "reason": "output port assignment"
+              }
+            ]
+          },
+          {
+            "id": null,
+            "operation": "sc.output",
+            "module": null,
+            "emitted": "output port assignment",
+            "guarantees": [
+              {
+                "class": "NONE",
+                "reason": "output port assignment"
+              }
+            ]
+          },
+          {
+            "id": null,
+            "operation": "sc.output",
+            "module": null,
+            "emitted": "output port assignment",
+            "guarantees": [
+              {
+                "class": "NONE",
+                "reason": "output port assignment"
+              }
+            ]
+          },
+          {
+            "id": null,
+            "operation": "sc.output",
+            "module": null,
+            "emitted": "output port assignment",
+            "guarantees": [
+              {
+                "class": "NONE",
+                "reason": "output port assignment"
+              }
+            ]
+          },
+          {
+            "id": null,
+            "operation": "sc.output",
+            "module": null,
+            "emitted": "output port assignment",
+            "guarantees": [
+              {
+                "class": "NONE",
+                "reason": "output port assignment"
+              }
+            ]
+          },
+          {
+            "id": null,
+            "operation": "sc.output",
+            "module": null,
+            "emitted": "output port assignment",
+            "guarantees": [
+              {
+                "class": "NONE",
+                "reason": "output port assignment"
+              }
+            ]
+          },
+          {
+            "id": null,
+            "operation": "sc.output",
+            "module": null,
+            "emitted": "output port assignment",
+            "guarantees": [
+              {
+                "class": "NONE",
+                "reason": "output port assignment"
+              }
+            ]
+          },
+          {
+            "id": null,
+            "operation": "sc.output",
+            "module": null,
+            "emitted": "output port assignment",
+            "guarantees": [
+              {
+                "class": "NONE",
+                "reason": "output port assignment"
+              }
+            ]
+          },
+          {
+            "id": null,
+            "operation": "sc.output",
+            "module": null,
+            "emitted": "output port assignment",
+            "guarantees": [
+              {
+                "class": "NONE",
+                "reason": "output port assignment"
+              }
+            ]
+          },
+          {
+            "id": null,
+            "operation": "sc.output",
+            "module": null,
+            "emitted": "output port assignment",
+            "guarantees": [
+              {
+                "class": "NONE",
+                "reason": "output port assignment"
+              }
+            ]
+          },
+          {
+            "id": null,
+            "operation": "sc.output",
+            "module": null,
+            "emitted": "output port assignment",
+            "guarantees": [
+              {
+                "class": "NONE",
+                "reason": "output port assignment"
+              }
+            ]
+          },
+          {
+            "id": null,
+            "operation": "sc.output",
+            "module": null,
+            "emitted": "output port assignment",
+            "guarantees": [
+              {
+                "class": "NONE",
+                "reason": "output port assignment"
+              }
+            ]
+          },
+          {
+            "id": null,
+            "operation": "sc.output",
+            "module": null,
+            "emitted": "output port assignment",
+            "guarantees": [
+              {
+                "class": "NONE",
+                "reason": "output port assignment"
+              }
+            ]
+          }
+        ],
+        "classes": {
+          "FORMAL": 0,
+          "PROVEN AT OTHER PARAMETERS": 6,
+          "CO-SIMULATED ONLY": 0,
+          "PROBABILISTIC": 14,
+          "NONE": 20
+        }
+      },
+      "verdict": "pass",
+      "classification": {
+        "accuracy": {
+          "mean": 0.8333333333333333,
+          "lower": 0,
+          "upper": 1
+        }
+      },
+      "seed_trials": [
+        {
+          "seeds": [
+            20932,
+            18404,
+            29775,
+            53652,
+            60519,
+            294
+          ],
+          "ir_sha256": "084a0c6c52c69d251c683bb1e1d33f4b79b4dd09cd2117781229d2f9658f2795",
+          "rtl_sha256": "c4e87b2076c202a140aab3054d53041ccde3c2c34e507566a25eb7a54c6a282d",
+          "score_ir_sha256": "aaf0a483bb33907b8be013c10f8297f09b9b5d2b5628cdb700fbd31d8b8aa187",
+          "score_rtl_sha256": "28919afbf716c7f85241ab427a2c63c3c79aa900fd362a710516f794c02e64fe",
+          "simulator": {
+            "iverilog": "Icarus Verilog version 12.0 (stable) ()",
+            "vvp": "Icarus Verilog runtime version 12.0 (stable) ()"
+          },
+          "term_errors": [
+            [
+              {
+                "observed": 1.0,
+                "reference": 1.0,
+                "left_bias": 0.0,
+                "right_bias": 0.0,
+                "marginal_error": 0.0,
+                "correlation_error": 0.0,
+                "logic_error": 0.0,
+                "signed_error": 0.0,
+                "scc": 0.0
+              },
+              {
+                "observed": 0.0,
+                "reference": 0.0,
+                "left_bias": 0.0,
+                "right_bias": 0.0,
+                "marginal_error": 0.0,
+                "correlation_error": 0.0,
+                "logic_error": 0.0,
+                "signed_error": 0.0,
+                "scc": 0.0
+              },
+              {
+                "observed": 0.0,
+                "reference": 0.0,
+                "left_bias": 0.0,
+                "right_bias": 0.0,
+                "marginal_error": 0.0,
+                "correlation_error": 0.0,
+                "logic_error": 0.0,
+                "signed_error": 0.0,
+                "scc": 0.0
+              },
+              {
+                "observed": 0.0,
+                "reference": 0.0,
+                "left_bias": 0.0,
+                "right_bias": 0.0,
+                "marginal_error": 0.0,
+                "correlation_error": 0.0,
+                "logic_error": 0.0,
+                "signed_error": 0.0,
+                "scc": 0.0
+              }
+            ],
+            [
+              {
+                "observed": 0.0,
+                "reference": 0.0,
+                "left_bias": 0.0,
+                "right_bias": 0.0,
+                "marginal_error": 0.0,
+                "correlation_error": 0.0,
+                "logic_error": 0.0,
+                "signed_error": 0.0,
+                "scc": 0.0
+              },
+              {
+                "observed": 0.0,
+                "reference": 0.0,
+                "left_bias": 0.0,
+                "right_bias": 0.0,
+                "marginal_error": 0.0,
+                "correlation_error": 0.0,
+                "logic_error": 0.0,
+                "signed_error": 0.0,
+                "scc": 0.0
+              },
+              {
+                "observed": 0.0,
+                "reference": 0.0,
+                "left_bias": 0.0,
+                "right_bias": 0.0,
+                "marginal_error": 0.0,
+                "correlation_error": 0.0,
+                "logic_error": 0.0,
+                "signed_error": 0.0,
+                "scc": 0.0
+              },
+              {
+                "observed": 1.0,
+                "reference": 1.0,
+                "left_bias": 0.0,
+                "right_bias": 0.0,
+                "marginal_error": 0.0,
+                "correlation_error": 0.0,
+                "logic_error": 0.0,
+                "signed_error": 0.0,
+                "scc": 0.0
+              }
+            ],
+            [
+              {
+                "observed": 0.5,
+                "reference": 0.5,
+                "left_bias": 0.0,
+                "right_bias": 0.0,
+                "marginal_error": 0.0,
+                "correlation_error": 0.0,
+                "logic_error": 0.0,
+                "signed_error": 0.0,
+                "scc": 0.0
+              },
+              {
+                "observed": 0.0,
+                "reference": 0.0,
+                "left_bias": -0.125,
+                "right_bias": 0.0,
+                "marginal_error": 0.0,
+                "correlation_error": 0.0,
+                "logic_error": 0.0,
+                "signed_error": 0.0,
+                "scc": 0.0
+              },
+              {
+                "observed": 0.0,
+                "reference": 0.0,
+                "left_bias": 0.0,
+                "right_bias": 0.0,
+                "marginal_error": 0.0,
+                "correlation_error": 0.0,
+                "logic_error": 0.0,
+                "signed_error": 0.0,
+                "scc": 0.0
+              },
+              {
+                "observed": 0.375,
+                "reference": 0.5,
+                "left_bias": -0.125,
+                "right_bias": 0.0,
+                "marginal_error": -0.125,
+                "correlation_error": 0.0,
+                "logic_error": 0.0,
+                "signed_error": -0.125,
+                "scc": 0.0
+              }
+            ]
+          ],
+          "dot_errors": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              -0.0625
+            ]
+          ],
+          "estimated_dynamic_mw": 0.0023,
+          "simulated_toggle_rate": 0.054,
+          "classification": {
+            "scores": [
+              [
+                8,
+                0
+              ],
+              [
+                0,
+                8
+              ],
+              [
+                4,
+                3
+              ]
+            ],
+            "predictions": [
+              0,
+              1,
+              0
+            ],
+            "tied_cases": [],
+            "accuracy": 0.6666666666666666
+          }
+        },
+        {
+          "seeds": [
+            51275,
+            6272,
+            35108,
+            48494,
+            20186,
+            51495
+          ],
+          "ir_sha256": "f1a4fa4befcec20564f543ea18d1b9b9627f32fef6595b4a0cd04f2930a6edf3",
+          "rtl_sha256": "6cf67cf511bf25900f456860fced2c68979e46211b7c8595dbca56ba136b1b02",
+          "score_ir_sha256": "a1863abe1d880deebcf58735e61822e67b43317ee5504738b98e3b5421ab7d42",
+          "score_rtl_sha256": "60253cb66fd1a3c1f1000bf49ecb6cdfc12a9383408dcf0f16506200073cd0d5",
+          "simulator": {
+            "iverilog": "Icarus Verilog version 12.0 (stable) ()",
+            "vvp": "Icarus Verilog runtime version 12.0 (stable) ()"
+          },
+          "term_errors": [
+            [
+              {
+                "observed": 1.0,
+                "reference": 1.0,
+                "left_bias": 0.0,
+                "right_bias": 0.0,
+                "marginal_error": 0.0,
+                "correlation_error": 0.0,
+                "logic_error": 0.0,
+                "signed_error": 0.0,
+                "scc": 0.0
+              },
+              {
+                "observed": 0.0,
+                "reference": 0.0,
+                "left_bias": 0.0,
+                "right_bias": 0.0,
+                "marginal_error": 0.0,
+                "correlation_error": 0.0,
+                "logic_error": 0.0,
+                "signed_error": 0.0,
+                "scc": 0.0
+              },
+              {
+                "observed": 0.0,
+                "reference": 0.0,
+                "left_bias": 0.0,
+                "right_bias": 0.0,
+                "marginal_error": 0.0,
+                "correlation_error": 0.0,
+                "logic_error": 0.0,
+                "signed_error": 0.0,
+                "scc": 0.0
+              },
+              {
+                "observed": 0.0,
+                "reference": 0.0,
+                "left_bias": 0.0,
+                "right_bias": 0.0,
+                "marginal_error": 0.0,
+                "correlation_error": 0.0,
+                "logic_error": 0.0,
+                "signed_error": 0.0,
+                "scc": 0.0
+              }
+            ],
+            [
+              {
+                "observed": 0.0,
+                "reference": 0.0,
+                "left_bias": 0.0,
+                "right_bias": 0.0,
+                "marginal_error": 0.0,
+                "correlation_error": 0.0,
+                "logic_error": 0.0,
+                "signed_error": 0.0,
+                "scc": 0.0
+              },
+              {
+                "observed": 0.0,
+                "reference": 0.0,
+                "left_bias": 0.0,
+                "right_bias": 0.0,
+                "marginal_error": 0.0,
+                "correlation_error": 0.0,
+                "logic_error": 0.0,
+                "signed_error": 0.0,
+                "scc": 0.0
+              },
+              {
+                "observed": 0.0,
+                "reference": 0.0,
+                "left_bias": 0.0,
+                "right_bias": 0.0,
+                "marginal_error": 0.0,
+                "correlation_error": 0.0,
+                "logic_error": 0.0,
+                "signed_error": 0.0,
+                "scc": 0.0
+              },
+              {
+                "observed": 1.0,
+                "reference": 1.0,
+                "left_bias": 0.0,
+                "right_bias": 0.0,
+                "marginal_error": 0.0,
+                "correlation_error": 0.0,
+                "logic_error": 0.0,
+                "signed_error": 0.0,
+                "scc": 0.0
+              }
+            ],
+            [
+              {
+                "observed": 0.625,
+                "reference": 0.5,
+                "left_bias": 0.125,
+                "right_bias": 0.0,
+                "marginal_error": 0.125,
+                "correlation_error": 0.0,
+                "logic_error": 0.0,
+                "signed_error": 0.125,
+                "scc": 0.0
+              },
+              {
+                "observed": 0.0,
+                "reference": 0.0,
+                "left_bias": 0.375,
+                "right_bias": 0.0,
+                "marginal_error": 0.0,
+                "correlation_error": 0.0,
+                "logic_error": 0.0,
+                "signed_error": 0.0,
+                "scc": 0.0
+              },
+              {
+                "observed": 0.0,
+                "reference": 0.0,
+                "left_bias": 0.125,
+                "right_bias": 0.0,
+                "marginal_error": 0.0,
+                "correlation_error": 0.0,
+                "logic_error": 0.0,
+                "signed_error": 0.0,
+                "scc": 0.0
+              },
+              {
+                "observed": 0.875,
+                "reference": 0.5,
+                "left_bias": 0.375,
+                "right_bias": 0.0,
+                "marginal_error": 0.375,
+                "correlation_error": 0.0,
+                "logic_error": 0.0,
+                "signed_error": 0.375,
+                "scc": 0.0
+              }
+            ]
+          ],
+          "dot_errors": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0
+            ],
+            [
+              0.0625,
+              0.1875
+            ]
+          ],
+          "estimated_dynamic_mw": 0.0023,
+          "simulated_toggle_rate": 0.054,
+          "classification": {
+            "scores": [
+              [
+                8,
+                0
+              ],
+              [
+                0,
+                8
+              ],
+              [
+                5,
+                7
+              ]
+            ],
+            "predictions": [
+              0,
+              1,
+              1
+            ],
+            "tied_cases": [],
+            "accuracy": 1.0
+          }
+        }
+      ]
+    },
+    {
+      "length": 16,
+      "seed_policy": "separate",
+      "absolute_dot_error": {
+        "mean": 0.010416666666666666,
+        "lower": 0,
+        "upper": 0.9707394579865872
+      },
+      "max_observed_encoder_bias": 0.09375,
+      "encoder_bias_pass": true,
+      "operation_error_budgets": [
+        {
+          "term": 0,
+          "signed_error": {
+            "mean": 0.03125,
+            "lower": -1,
+            "upper": 1
+          },
+          "absolute_error": {
+            "mean": 0.03125,
+            "lower": 0,
+            "upper": 0.9915727913199206
+          },
+          "case_encoder_bias": [
+            {
+              "left_bias": {
+                "mean": 0.0,
+                "lower": -1,
+                "upper": 1
+              },
+              "right_bias": {
+                "mean": 0.0,
+                "lower": -1,
+                "upper": 1
+              }
+            },
+            {
+              "left_bias": {
+                "mean": 0.0,
+                "lower": -1,
+                "upper": 1
+              },
+              "right_bias": {
+                "mean": 0.0,
+                "lower": -1,
+                "upper": 1
+              }
+            },
+            {
+              "left_bias": {
+                "mean": 0.09375,
+                "lower": -1,
+                "upper": 1
+              },
+              "right_bias": {
+                "mean": 0.0,
+                "lower": -1,
+                "upper": 1
+              }
+            }
+          ],
+          "mean_abs_scc": 0.0,
+          "analytical_seed_expectation": {
+            "mean_signed_error": {
+              "numerator": -20971,
+              "denominator": 1030760694
+            },
+            "case_signed_errors": [
+              {
+                "numerator": -131069,
+                "denominator": 4294836225
+              },
+              {
+                "numerator": 0,
+                "denominator": 1
+              },
+              {
+                "numerator": -87379,
+                "denominator": 2863224150
+              }
+            ]
+          }
+        },
+        {
+          "term": 1,
+          "signed_error": {
+            "mean": 0.0,
+            "lower": -1,
+            "upper": 1
+          },
+          "absolute_error": {
+            "mean": 0.0,
+            "lower": 0,
+            "upper": 0.9603227913199206
+          },
+          "case_encoder_bias": [
+            {
+              "left_bias": {
+                "mean": 0.0,
+                "lower": -1,
+                "upper": 1
+              },
+              "right_bias": {
+                "mean": 0.0,
+                "lower": -1,
+                "upper": 1
+              }
+            },
+            {
+              "left_bias": {
+                "mean": 0.0,
+                "lower": -1,
+                "upper": 1
+              },
+              "right_bias": {
+                "mean": 0.0,
+                "lower": -1,
+                "upper": 1
+              }
+            },
+            {
+              "left_bias": {
+                "mean": 0.03125,
+                "lower": -1,
+                "upper": 1
+              },
+              "right_bias": {
+                "mean": 0.0,
+                "lower": -1,
+                "upper": 1
+              }
+            }
+          ],
+          "mean_abs_scc": 0.0,
+          "analytical_seed_expectation": {
+            "mean_signed_error": {
+              "numerator": 0,
+              "denominator": 1
+            },
+            "case_signed_errors": [
+              {
+                "numerator": 0,
+                "denominator": 1
+              },
+              {
+                "numerator": 0,
+                "denominator": 1
+              },
+              {
+                "numerator": 0,
+                "denominator": 1
+              }
+            ]
+          }
+        },
+        {
+          "term": 2,
+          "signed_error": {
+            "mean": 0.0,
+            "lower": -1,
+            "upper": 1
+          },
+          "absolute_error": {
+            "mean": 0.0,
+            "lower": 0,
+            "upper": 0.9603227913199206
+          },
+          "case_encoder_bias": [
+            {
+              "left_bias": {
+                "mean": 0.0,
+                "lower": -1,
+                "upper": 1
+              },
+              "right_bias": {
+                "mean": 0.0,
+                "lower": -1,
+                "upper": 1
+              }
+            },
+            {
+              "left_bias": {
+                "mean": 0.0,
+                "lower": -1,
+                "upper": 1
+              },
+              "right_bias": {
+                "mean": 0.0,
+                "lower": -1,
+                "upper": 1
+              }
+            },
+            {
+              "left_bias": {
+                "mean": 0.09375,
+                "lower": -1,
+                "upper": 1
+              },
+              "right_bias": {
+                "mean": 0.0,
+                "lower": -1,
+                "upper": 1
+              }
+            }
+          ],
+          "mean_abs_scc": 0.0,
+          "analytical_seed_expectation": {
+            "mean_signed_error": {
+              "numerator": 0,
+              "denominator": 1
+            },
+            "case_signed_errors": [
+              {
+                "numerator": 0,
+                "denominator": 1
+              },
+              {
+                "numerator": 0,
+                "denominator": 1
+              },
+              {
+                "numerator": 0,
+                "denominator": 1
+              }
+            ]
+          }
+        },
+        {
+          "term": 3,
+          "signed_error": {
+            "mean": 0.010416666666666666,
+            "lower": -1,
+            "upper": 1
+          },
+          "absolute_error": {
+            "mean": 0.010416666666666666,
+            "lower": 0,
+            "upper": 0.9707394579865872
+          },
+          "case_encoder_bias": [
+            {
+              "left_bias": {
+                "mean": 0.0,
+                "lower": -1,
+                "upper": 1
+              },
+              "right_bias": {
+                "mean": 0.0,
+                "lower": -1,
+                "upper": 1
+              }
+            },
+            {
+              "left_bias": {
+                "mean": 0.0,
+                "lower": -1,
+                "upper": 1
+              },
+              "right_bias": {
+                "mean": 0.0,
+                "lower": -1,
+                "upper": 1
+              }
+            },
+            {
+              "left_bias": {
+                "mean": 0.03125,
+                "lower": -1,
+                "upper": 1
+              },
+              "right_bias": {
+                "mean": 0.0,
+                "lower": -1,
+                "upper": 1
+              }
+            }
+          ],
+          "mean_abs_scc": 0.0,
+          "analytical_seed_expectation": {
+            "mean_signed_error": {
+              "numerator": -20971,
+              "denominator": 1030760694
+            },
+            "case_signed_errors": [
+              {
+                "numerator": 0,
+                "denominator": 1
+              },
+              {
+                "numerator": -131069,
+                "denominator": 4294836225
+              },
+              {
+                "numerator": -87379,
+                "denominator": 2863224150
+              }
+            ]
+          }
+        }
+      ],
+      "modeled_dynamic_mw": 0.0023499999999999997,
+      "modeled_window_energy_nj": 0.003133333333333333,
+      "window_cycles": 16,
+      "post_reset_latency_cycles": 32,
+      "representative_route": {
+        "schema_version": "sc-neurocore.resource-feedback.v1",
+        "target": "ecp5",
+        "device": "LFE5U-25F-CABGA381-6",
+        "clock_mhz": 12,
+        "estimate": {
+          "target_name": "ecp5:LFE5U-25F-CABGA381-6",
+          "device_part": "LFE5U-25F-CABGA381-6",
+          "clock_mhz": 12,
+          "logic_cell_budget": 24288,
+          "register_budget": 24288,
+          "ram_block_budget": 56,
+          "dsp_budget": 28,
+          "calibrated_estimate": null,
+          "static_estimate_reason": "no calibrated estimate for this graph"
+        },
+        "checks": [
+          {
+            "name": "logic_fits_device",
+            "verdict": "pass",
+            "detail": []
+          },
+          {
+            "name": "timing",
+            "verdict": "pass",
+            "detail": {
+              "clk": {
+                "achieved": 206.782470703125,
+                "constraint": 12
+              }
+            }
+          }
+        ],
+        "verdict": "pass",
+        "toolchain": {
+          "yosys": "Yosys 0.70+post (git sha1 0c11ea098be065e585a90a06e7b7da49936cf231, Release, GNU /usr/bin/g++-13 13.3.0)",
+          "nextpnr-ecp5": "\"nextpnr-ecp5\" -- Next Generation Place and Route (Version 0.6-3build5)"
+        },
+        "target_rtl_sha256": "5ad5f54ae0fcdcb1ea508383d1d613cfec3d730416a83330e234e472fb67fea5",
+        "place_and_route": {
+          "success": true,
+          "utilisation": {
+            "TRELLIS_COMB": {
+              "used": 569,
+              "available": 24288
+            },
+            "TRELLIS_FF": {
+              "used": 158,
+              "available": 24288
+            },
+            "DP16KD": {
+              "used": 0,
+              "available": 56
+            },
+            "MULT18X18D": {
+              "used": 6,
+              "available": 28
+            }
+          },
+          "fmax": {
+            "clk": {
+              "achieved": 206.782470703125,
+              "constraint": 12
+            }
+          },
+          "timing_met": true
+        },
+        "timing_scope": "internal clocks of the pinless core; calibrated harness timing is separate",
+        "core_logic_cells": 569,
+        "estimate_comparison": "no calibrated estimate for this graph",
+        "score_interface": {
+          "ir": "sc.graph @stochastic_scores {\n  %0 = sc.input \"operand_0\" : u9\n  %1 = sc.input \"operand_1\" : u9\n  %2 = sc.input \"operand_2\" : u9\n  %3 = sc.input \"operand_3\" : u9\n  %4 = sc.input \"operand_4\" : u9\n  %5 = sc.input \"operand_5\" : u9\n  %6 = sc.word resize %0 : u16\n  %7 = sc.word resize %1 : u16\n  %8 = sc.word resize %2 : u16\n  %9 = sc.word resize %3 : u16\n  %10 = sc.word resize %4 : u16\n  %11 = sc.word resize %5 : u16\n  %12 = sc.word bitcast %6 : rate\n  %13 = sc.word bitcast %7 : rate\n  %14 = sc.word bitcast %8 : rate\n  %15 = sc.word bitcast %9 : rate\n  %16 = sc.word bitcast %10 : rate\n  %17 = sc.word bitcast %11 : rate\n  %18 = sc.encode %12, length=16, seed=0x51C4 : bitstream<16>\n  %19 = sc.encode %13, length=16, seed=0x47E4 : bitstream<16>\n  %20 = sc.encode %14, length=16, seed=0x744F : bitstream<16>\n  %21 = sc.encode %15, length=16, seed=0xD194 : bitstream<16>\n  %22 = sc.encode %16, length=16, seed=0xEC67 : bitstream<16>\n  %23 = sc.encode %17, length=16, seed=0x0126 : bitstream<16>\n  %24 = sc.and %18, %20 : bitstream\n  %25 = sc.and %19, %21 : bitstream\n  %26 = sc.and %18, %22 : bitstream\n  %27 = sc.and %19, %23 : bitstream\n  %28 = sc.popcount %24 : u64\n  %29 = sc.popcount %25 : u64\n  %30 = sc.popcount %26 : u64\n  %31 = sc.popcount %27 : u64\n  %32 = sc.word resize %28 : u6\n  %33 = sc.word resize %29 : u6\n  %34 = sc.word resize %30 : u6\n  %35 = sc.word resize %31 : u6\n  %36 = sc.word add %32, %33 : u6\n  %37 = sc.word add %34, %35 : u6\n  sc.output \"score_0\" %36\n  sc.output \"score_1\" %37\n}\n",
+          "rtl": "// Auto-generated by SC-NeuroCore IR Compiler v3.0\n// Source graph: stochastic_scores\n// Do not edit \u2014 regenerate from IR source.\n\n`timescale 1ns / 1ps\n\nmodule stochastic_scores (\n    input wire clk,\n    input wire rst_n,\n    input wire [8:0] operand_0,\n    input wire [8:0] operand_1,\n    input wire [8:0] operand_2,\n    input wire [8:0] operand_3,\n    input wire [8:0] operand_4,\n    input wire [8:0] operand_5,\n    output wire [5:0] score_0,\n    output wire [5:0] score_1\n);\n\n    wire [15:0] v6;\n    wire [15:0] v7;\n    wire [15:0] v8;\n    wire [15:0] v9;\n    wire [15:0] v10;\n    wire [15:0] v11;\n    wire [15:0] v12;\n    wire [15:0] v13;\n    wire [15:0] v14;\n    wire [15:0] v15;\n    wire [15:0] v16;\n    wire [15:0] v17;\n    wire v18;\n    wire v19;\n    wire v20;\n    wire v21;\n    wire v22;\n    wire v23;\n    wire v24;\n    wire v25;\n    wire v26;\n    wire v27;\n    logic [63:0] v28;\n    logic [63:0] v29;\n    logic [63:0] v30;\n    logic [63:0] v31;\n    wire [5:0] v32;\n    wire [5:0] v33;\n    wire [5:0] v34;\n    wire [5:0] v35;\n    wire [5:0] v36;\n    wire [5:0] v37;\n\n    assign v6 = $unsigned(operand_0);\n    assign v7 = $unsigned(operand_1);\n    assign v8 = $unsigned(operand_2);\n    assign v9 = $unsigned(operand_3);\n    assign v10 = $unsigned(operand_4);\n    assign v11 = $unsigned(operand_5);\n    assign v12 = v6;\n    assign v13 = v7;\n    assign v14 = v8;\n    assign v15 = v9;\n    assign v16 = v10;\n    assign v17 = v11;\n    wire [15:0] encode_0_probability;\n    wire signed [15:0] encode_0_probability_raw_0 = $signed(v12);\n    wire signed [32:0] encode_0_probability_product_with_unused_bits_0 = encode_0_probability_raw_0 * 33'sd65535;\n    assign encode_0_probability[0 +: 16] = encode_0_probability_raw_0 <= 16'sd0 ? 16'd0 : encode_0_probability_raw_0 >= 16'sd256 ? 16'hffff : encode_0_probability_product_with_unused_bits_0[8 +: 16];\n    sc_bitstream_encoder #(\n        .DATA_WIDTH(16),\n        .SEED_INIT(16'h51C4)\n    ) u_enc_0 (\n        .clk(clk),\n        .rst_n(rst_n),\n        .x_value(encode_0_probability),\n        .t_index(32'd0),\n        .bit_out(v18)\n    );\n\n    wire [15:0] encode_1_probability;\n    wire signed [15:0] encode_1_probability_raw_0 = $signed(v13);\n    wire signed [32:0] encode_1_probability_product_with_unused_bits_0 = encode_1_probability_raw_0 * 33'sd65535;\n    assign encode_1_probability[0 +: 16] = encode_1_probability_raw_0 <= 16'sd0 ? 16'd0 : encode_1_probability_raw_0 >= 16'sd256 ? 16'hffff : encode_1_probability_product_with_unused_bits_0[8 +: 16];\n    sc_bitstream_encoder #(\n        .DATA_WIDTH(16),\n        .SEED_INIT(16'h47E4)\n    ) u_enc_1 (\n        .clk(clk),\n        .rst_n(rst_n),\n        .x_value(encode_1_probability),\n        .t_index(32'd0),\n        .bit_out(v19)\n    );\n\n    wire [15:0] encode_2_probability;\n    wire signed [15:0] encode_2_probability_raw_0 = $signed(v14);\n    wire signed [32:0] encode_2_probability_product_with_unused_bits_0 = encode_2_probability_raw_0 * 33'sd65535;\n    assign encode_2_probability[0 +: 16] = encode_2_probability_raw_0 <= 16'sd0 ? 16'd0 : encode_2_probability_raw_0 >= 16'sd256 ? 16'hffff : encode_2_probability_product_with_unused_bits_0[8 +: 16];\n    sc_bitstream_encoder #(\n        .DATA_WIDTH(16),\n        .SEED_INIT(16'h744F)\n    ) u_enc_2 (\n        .clk(clk),\n        .rst_n(rst_n),\n        .x_value(encode_2_probability),\n        .t_index(32'd0),\n        .bit_out(v20)\n    );\n\n    wire [15:0] encode_3_probability;\n    wire signed [15:0] encode_3_probability_raw_0 = $signed(v15);\n    wire signed [32:0] encode_3_probability_product_with_unused_bits_0 = encode_3_probability_raw_0 * 33'sd65535;\n    assign encode_3_probability[0 +: 16] = encode_3_probability_raw_0 <= 16'sd0 ? 16'd0 : encode_3_probability_raw_0 >= 16'sd256 ? 16'hffff : encode_3_probability_product_with_unused_bits_0[8 +: 16];\n    sc_bitstream_encoder #(\n        .DATA_WIDTH(16),\n        .SEED_INIT(16'hD194)\n    ) u_enc_3 (\n        .clk(clk),\n        .rst_n(rst_n),\n        .x_value(encode_3_probability),\n        .t_index(32'd0),\n        .bit_out(v21)\n    );\n\n    wire [15:0] encode_4_probability;\n    wire signed [15:0] encode_4_probability_raw_0 = $signed(v16);\n    wire signed [32:0] encode_4_probability_product_with_unused_bits_0 = encode_4_probability_raw_0 * 33'sd65535;\n    assign encode_4_probability[0 +: 16] = encode_4_probability_raw_0 <= 16'sd0 ? 16'd0 : encode_4_probability_raw_0 >= 16'sd256 ? 16'hffff : encode_4_probability_product_with_unused_bits_0[8 +: 16];\n    sc_bitstream_encoder #(\n        .DATA_WIDTH(16),\n        .SEED_INIT(16'hEC67)\n    ) u_enc_4 (\n        .clk(clk),\n        .rst_n(rst_n),\n        .x_value(encode_4_probability),\n        .t_index(32'd0),\n        .bit_out(v22)\n    );\n\n    wire [15:0] encode_5_probability;\n    wire signed [15:0] encode_5_probability_raw_0 = $signed(v17);\n    wire signed [32:0] encode_5_probability_product_with_unused_bits_0 = encode_5_probability_raw_0 * 33'sd65535;\n    assign encode_5_probability[0 +: 16] = encode_5_probability_raw_0 <= 16'sd0 ? 16'd0 : encode_5_probability_raw_0 >= 16'sd256 ? 16'hffff : encode_5_probability_product_with_unused_bits_0[8 +: 16];\n    sc_bitstream_encoder #(\n        .DATA_WIDTH(16),\n        .SEED_INIT(16'h0126)\n    ) u_enc_5 (\n        .clk(clk),\n        .rst_n(rst_n),\n        .x_value(encode_5_probability),\n        .t_index(32'd0),\n        .bit_out(v23)\n    );\n\n    sc_bitstream_synapse u_syn_6 (\n        .pre_bit(v18),\n        .w_bit(v20),\n        .post_bit(v24)\n    );\n\n    sc_bitstream_synapse u_syn_7 (\n        .pre_bit(v19),\n        .w_bit(v21),\n        .post_bit(v25)\n    );\n\n    sc_bitstream_synapse u_syn_8 (\n        .pre_bit(v18),\n        .w_bit(v22),\n        .post_bit(v26)\n    );\n\n    sc_bitstream_synapse u_syn_9 (\n        .pre_bit(v19),\n        .w_bit(v23),\n        .post_bit(v27)\n    );\n\n    logic [0:0] v28_observation_delta;\n    always_comb v28_observation_delta = v24;\n    logic [4:0] v28_observation_accumulator;\n    logic [3:0] v28_observation_phase;\n    wire [4:0] v28_observation_sum = v28_observation_accumulator + v28_observation_delta;\n    always @(posedge clk or negedge rst_n) begin\n        if (!rst_n) begin\n            v28_observation_phase <= 4'd0;\n            v28_observation_accumulator <= 5'd0;\n            v28 <= 64'd0;\n        end else if (v28_observation_phase == 4'd15) begin\n            v28 <= v28_observation_sum;\n            v28_observation_accumulator <= 5'd0;\n            v28_observation_phase <= 4'd0;\n        end else begin\n            v28_observation_accumulator <= v28_observation_sum;\n            v28_observation_phase <= v28_observation_phase + 4'd1;\n        end\n    end\n    logic [0:0] v29_observation_delta;\n    always_comb v29_observation_delta = v25;\n    logic [4:0] v29_observation_accumulator;\n    logic [3:0] v29_observation_phase;\n    wire [4:0] v29_observation_sum = v29_observation_accumulator + v29_observation_delta;\n    always @(posedge clk or negedge rst_n) begin\n        if (!rst_n) begin\n            v29_observation_phase <= 4'd0;\n            v29_observation_accumulator <= 5'd0;\n            v29 <= 64'd0;\n        end else if (v29_observation_phase == 4'd15) begin\n            v29 <= v29_observation_sum;\n            v29_observation_accumulator <= 5'd0;\n            v29_observation_phase <= 4'd0;\n        end else begin\n            v29_observation_accumulator <= v29_observation_sum;\n            v29_observation_phase <= v29_observation_phase + 4'd1;\n        end\n    end\n    logic [0:0] v30_observation_delta;\n    always_comb v30_observation_delta = v26;\n    logic [4:0] v30_observation_accumulator;\n    logic [3:0] v30_observation_phase;\n    wire [4:0] v30_observation_sum = v30_observation_accumulator + v30_observation_delta;\n    always @(posedge clk or negedge rst_n) begin\n        if (!rst_n) begin\n            v30_observation_phase <= 4'd0;\n            v30_observation_accumulator <= 5'd0;\n            v30 <= 64'd0;\n        end else if (v30_observation_phase == 4'd15) begin\n            v30 <= v30_observation_sum;\n            v30_observation_accumulator <= 5'd0;\n            v30_observation_phase <= 4'd0;\n        end else begin\n            v30_observation_accumulator <= v30_observation_sum;\n            v30_observation_phase <= v30_observation_phase + 4'd1;\n        end\n    end\n    logic [0:0] v31_observation_delta;\n    always_comb v31_observation_delta = v27;\n    logic [4:0] v31_observation_accumulator;\n    logic [3:0] v31_observation_phase;\n    wire [4:0] v31_observation_sum = v31_observation_accumulator + v31_observation_delta;\n    always @(posedge clk or negedge rst_n) begin\n        if (!rst_n) begin\n            v31_observation_phase <= 4'd0;\n            v31_observation_accumulator <= 5'd0;\n            v31 <= 64'd0;\n        end else if (v31_observation_phase == 4'd15) begin\n            v31 <= v31_observation_sum;\n            v31_observation_accumulator <= 5'd0;\n            v31_observation_phase <= 4'd0;\n        end else begin\n            v31_observation_accumulator <= v31_observation_sum;\n            v31_observation_phase <= v31_observation_phase + 4'd1;\n        end\n    end\n    assign v32 = $unsigned(v28);\n    assign v33 = $unsigned(v29);\n    assign v34 = $unsigned(v30);\n    assign v35 = $unsigned(v31);\n    assign v36 = $unsigned(v32) + $unsigned(v33);\n    assign v37 = $unsigned(v34) + $unsigned(v35);\n    assign score_0 = v36;\n    assign score_1 = v37;\n\nendmodule\n",
+          "ir_sha256": "344d50f2e85ef96dfe13c3e82b9ea7513ee9bb9d4a0bc4cd000f331065031328",
+          "rtl_sha256": "3034dd86f38c924340bcf1796166ec3dbf12e333e6fd015cdb215748ea4cb600",
+          "port_bits": 68,
+          "diagnostic_port_bits": 364,
+          "verified_rising_edges": 103,
+          "scores": [
+            [
+              16,
+              0
+            ],
+            [
+              0,
+              16
+            ],
+            [
+              10,
+              9
+            ]
+          ]
+        }
+      },
+      "representative_guarantees": {
+        "schema": "sc-neurocore.guarantee-summary.v2",
+        "graph": "stochastic_dot",
+        "ir_sha256": "9f13f01f08b212a7604e26deefa4c36987b10c990458f7ac155b7a3fe7737489",
+        "sv_sha256": "3d07582bd0aaa8ee584c38f570d401f04435e8cae0f98e268f09441bd1e34157",
+        "proof_transforms": [],
+        "operations": [
+          {
+            "id": "%0",
+            "operation": "sc.input",
+            "module": null,
+            "emitted": "input port",
+            "guarantees": [
+              {
+                "class": "NONE",
+                "reason": "input port"
+              }
+            ]
+          },
+          {
+            "id": "%1",
+            "operation": "sc.input",
+            "module": null,
+            "emitted": "input port",
+            "guarantees": [
+              {
+                "class": "NONE",
+                "reason": "input port"
+              }
+            ]
+          },
+          {
+            "id": "%2",
+            "operation": "sc.input",
+            "module": null,
+            "emitted": "input port",
+            "guarantees": [
+              {
+                "class": "NONE",
+                "reason": "input port"
+              }
+            ]
+          },
+          {
+            "id": "%3",
+            "operation": "sc.input",
+            "module": null,
+            "emitted": "input port",
+            "guarantees": [
+              {
+                "class": "NONE",
+                "reason": "input port"
+              }
+            ]
+          },
+          {
+            "id": "%4",
+            "operation": "sc.input",
+            "module": null,
+            "emitted": "input port",
+            "guarantees": [
+              {
+                "class": "NONE",
+                "reason": "input port"
+              }
+            ]
+          },
+          {
+            "id": "%5",
+            "operation": "sc.input",
+            "module": null,
+            "emitted": "input port",
+            "guarantees": [
+              {
+                "class": "NONE",
+                "reason": "input port"
+              }
+            ]
+          },
+          {
+            "id": "%6",
+            "operation": "sc.encode",
+            "module": "sc_bitstream_encoder",
+            "emitted": "instance of sc_bitstream_encoder",
+            "guarantees": [
+              {
+                "class": "PROVEN AT OTHER PARAMETERS",
+                "job": "hdl/formal/sc_bitstream_encoder.sby",
+                "mode": "prove",
+                "depth": 20,
+                "engine": "smtbmc",
+                "assertions": 2,
+                "assumptions": [
+                  "if (init) assume(!rst_n);"
+                ],
+                "proved_parameters": {
+                  "DATA_WIDTH": "16",
+                  "LFSR_WIDTH": "16",
+                  "SEED_INIT": "16'hACE1"
+                },
+                "instance_parameters": {
+                  "DATA_WIDTH": "16",
+                  "LFSR_WIDTH": "16",
+                  "SEED_INIT": "16'h51C4"
+                },
+                "differs": [
+                  "SEED_INIT"
+                ]
+              },
+              {
+                "class": "PROBABILISTIC",
+                "parameters": {
+                  "stream_lengths": [
+                    16
+                  ],
+                  "seed": "0x51C4"
+                },
+                "bound": null,
+                "basis": "no error bound is established for LFSR bitstreams yet"
+              }
+            ]
+          },
+          {
+            "id": "%7",
+            "operation": "sc.encode",
+            "module": "sc_bitstream_encoder",
+            "emitted": "instance of sc_bitstream_encoder",
+            "guarantees": [
+              {
+                "class": "PROVEN AT OTHER PARAMETERS",
+                "job": "hdl/formal/sc_bitstream_encoder.sby",
+                "mode": "prove",
+                "depth": 20,
+                "engine": "smtbmc",
+                "assertions": 2,
+                "assumptions": [
+                  "if (init) assume(!rst_n);"
+                ],
+                "proved_parameters": {
+                  "DATA_WIDTH": "16",
+                  "LFSR_WIDTH": "16",
+                  "SEED_INIT": "16'hACE1"
+                },
+                "instance_parameters": {
+                  "DATA_WIDTH": "16",
+                  "LFSR_WIDTH": "16",
+                  "SEED_INIT": "16'h47E4"
+                },
+                "differs": [
+                  "SEED_INIT"
+                ]
+              },
+              {
+                "class": "PROBABILISTIC",
+                "parameters": {
+                  "stream_lengths": [
+                    16
+                  ],
+                  "seed": "0x47E4"
+                },
+                "bound": null,
+                "basis": "no error bound is established for LFSR bitstreams yet"
+              }
+            ]
+          },
+          {
+            "id": "%8",
+            "operation": "sc.encode",
+            "module": "sc_bitstream_encoder",
+            "emitted": "instance of sc_bitstream_encoder",
+            "guarantees": [
+              {
+                "class": "PROVEN AT OTHER PARAMETERS",
+                "job": "hdl/formal/sc_bitstream_encoder.sby",
+                "mode": "prove",
+                "depth": 20,
+                "engine": "smtbmc",
+                "assertions": 2,
+                "assumptions": [
+                  "if (init) assume(!rst_n);"
+                ],
+                "proved_parameters": {
+                  "DATA_WIDTH": "16",
+                  "LFSR_WIDTH": "16",
+                  "SEED_INIT": "16'hACE1"
+                },
+                "instance_parameters": {
+                  "DATA_WIDTH": "16",
+                  "LFSR_WIDTH": "16",
+                  "SEED_INIT": "16'h744F"
+                },
+                "differs": [
+                  "SEED_INIT"
+                ]
+              },
+              {
+                "class": "PROBABILISTIC",
+                "parameters": {
+                  "stream_lengths": [
+                    16
+                  ],
+                  "seed": "0x744F"
+                },
+                "bound": null,
+                "basis": "no error bound is established for LFSR bitstreams yet"
+              }
+            ]
+          },
+          {
+            "id": "%9",
+            "operation": "sc.encode",
+            "module": "sc_bitstream_encoder",
+            "emitted": "instance of sc_bitstream_encoder",
+            "guarantees": [
+              {
+                "class": "PROVEN AT OTHER PARAMETERS",
+                "job": "hdl/formal/sc_bitstream_encoder.sby",
+                "mode": "prove",
+                "depth": 20,
+                "engine": "smtbmc",
+                "assertions": 2,
+                "assumptions": [
+                  "if (init) assume(!rst_n);"
+                ],
+                "proved_parameters": {
+                  "DATA_WIDTH": "16",
+                  "LFSR_WIDTH": "16",
+                  "SEED_INIT": "16'hACE1"
+                },
+                "instance_parameters": {
+                  "DATA_WIDTH": "16",
+                  "LFSR_WIDTH": "16",
+                  "SEED_INIT": "16'hD194"
+                },
+                "differs": [
+                  "SEED_INIT"
+                ]
+              },
+              {
+                "class": "PROBABILISTIC",
+                "parameters": {
+                  "stream_lengths": [
+                    16
+                  ],
+                  "seed": "0xD194"
+                },
+                "bound": null,
+                "basis": "no error bound is established for LFSR bitstreams yet"
+              }
+            ]
+          },
+          {
+            "id": "%10",
+            "operation": "sc.encode",
+            "module": "sc_bitstream_encoder",
+            "emitted": "instance of sc_bitstream_encoder",
+            "guarantees": [
+              {
+                "class": "PROVEN AT OTHER PARAMETERS",
+                "job": "hdl/formal/sc_bitstream_encoder.sby",
+                "mode": "prove",
+                "depth": 20,
+                "engine": "smtbmc",
+                "assertions": 2,
+                "assumptions": [
+                  "if (init) assume(!rst_n);"
+                ],
+                "proved_parameters": {
+                  "DATA_WIDTH": "16",
+                  "LFSR_WIDTH": "16",
+                  "SEED_INIT": "16'hACE1"
+                },
+                "instance_parameters": {
+                  "DATA_WIDTH": "16",
+                  "LFSR_WIDTH": "16",
+                  "SEED_INIT": "16'hEC67"
+                },
+                "differs": [
+                  "SEED_INIT"
+                ]
+              },
+              {
+                "class": "PROBABILISTIC",
+                "parameters": {
+                  "stream_lengths": [
+                    16
+                  ],
+                  "seed": "0xEC67"
+                },
+                "bound": null,
+                "basis": "no error bound is established for LFSR bitstreams yet"
+              }
+            ]
+          },
+          {
+            "id": "%11",
+            "operation": "sc.encode",
+            "module": "sc_bitstream_encoder",
+            "emitted": "instance of sc_bitstream_encoder",
+            "guarantees": [
+              {
+                "class": "PROVEN AT OTHER PARAMETERS",
+                "job": "hdl/formal/sc_bitstream_encoder.sby",
+                "mode": "prove",
+                "depth": 20,
+                "engine": "smtbmc",
+                "assertions": 2,
+                "assumptions": [
+                  "if (init) assume(!rst_n);"
+                ],
+                "proved_parameters": {
+                  "DATA_WIDTH": "16",
+                  "LFSR_WIDTH": "16",
+                  "SEED_INIT": "16'hACE1"
+                },
+                "instance_parameters": {
+                  "DATA_WIDTH": "16",
+                  "LFSR_WIDTH": "16",
+                  "SEED_INIT": "16'h0126"
+                },
+                "differs": [
+                  "SEED_INIT"
+                ]
+              },
+              {
+                "class": "PROBABILISTIC",
+                "parameters": {
+                  "stream_lengths": [
+                    16
+                  ],
+                  "seed": "0x0126"
+                },
+                "bound": null,
+                "basis": "no error bound is established for LFSR bitstreams yet"
+              }
+            ]
+          },
+          {
+            "id": "%12",
+            "operation": "sc.and",
+            "module": null,
+            "emitted": "inline bitwise AND (stochastic multiply)",
+            "guarantees": [
+              {
+                "class": "PROBABILISTIC",
+                "parameters": {
+                  "stream_lengths": [
+                    16
+                  ]
+                },
+                "bound": null,
+                "basis": "no error bound is established for LFSR bitstreams yet",
+                "empirical_error": {
+                  "scope": "mean over uniform base-seed draws with the declared policy, workload and length",
+                  "confidence": 0.95,
+                  "seed_trials": 2,
+                  "term": 0,
+                  "signed_error": {
+                    "mean": 0.03125,
+                    "lower": -1,
+                    "upper": 1
+                  },
+                  "absolute_error": {
+                    "mean": 0.03125,
+                    "lower": 0,
+                    "upper": 0.9915727913199206
+                  },
+                  "case_encoder_bias": [
+                    {
+                      "left_bias": {
+                        "mean": 0.0,
+                        "lower": -1,
+                        "upper": 1
+                      },
+                      "right_bias": {
+                        "mean": 0.0,
+                        "lower": -1,
+                        "upper": 1
+                      }
+                    },
+                    {
+                      "left_bias": {
+                        "mean": 0.0,
+                        "lower": -1,
+                        "upper": 1
+                      },
+                      "right_bias": {
+                        "mean": 0.0,
+                        "lower": -1,
+                        "upper": 1
+                      }
+                    },
+                    {
+                      "left_bias": {
+                        "mean": 0.09375,
+                        "lower": -1,
+                        "upper": 1
+                      },
+                      "right_bias": {
+                        "mean": 0.0,
+                        "lower": -1,
+                        "upper": 1
+                      }
+                    }
+                  ],
+                  "mean_abs_scc": 0.0
+                },
+                "analytical_seed_expectation": {
+                  "scope": "signed mean under the declared encoder recurrence and seed policy",
+                  "mean_signed_error": {
+                    "numerator": -20971,
+                    "denominator": 1030760694
+                  },
+                  "case_signed_errors": [
+                    {
+                      "numerator": -131069,
+                      "denominator": 4294836225
+                    },
+                    {
+                      "numerator": 0,
+                      "denominator": 1
+                    },
+                    {
+                      "numerator": -87379,
+                      "denominator": 2863224150
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "%13",
+            "operation": "sc.and",
+            "module": null,
+            "emitted": "inline bitwise AND (stochastic multiply)",
+            "guarantees": [
+              {
+                "class": "PROBABILISTIC",
+                "parameters": {
+                  "stream_lengths": [
+                    16
+                  ]
+                },
+                "bound": null,
+                "basis": "no error bound is established for LFSR bitstreams yet",
+                "empirical_error": {
+                  "scope": "mean over uniform base-seed draws with the declared policy, workload and length",
+                  "confidence": 0.95,
+                  "seed_trials": 2,
+                  "term": 1,
+                  "signed_error": {
+                    "mean": 0.0,
+                    "lower": -1,
+                    "upper": 1
+                  },
+                  "absolute_error": {
+                    "mean": 0.0,
+                    "lower": 0,
+                    "upper": 0.9603227913199206
+                  },
+                  "case_encoder_bias": [
+                    {
+                      "left_bias": {
+                        "mean": 0.0,
+                        "lower": -1,
+                        "upper": 1
+                      },
+                      "right_bias": {
+                        "mean": 0.0,
+                        "lower": -1,
+                        "upper": 1
+                      }
+                    },
+                    {
+                      "left_bias": {
+                        "mean": 0.0,
+                        "lower": -1,
+                        "upper": 1
+                      },
+                      "right_bias": {
+                        "mean": 0.0,
+                        "lower": -1,
+                        "upper": 1
+                      }
+                    },
+                    {
+                      "left_bias": {
+                        "mean": 0.03125,
+                        "lower": -1,
+                        "upper": 1
+                      },
+                      "right_bias": {
+                        "mean": 0.0,
+                        "lower": -1,
+                        "upper": 1
+                      }
+                    }
+                  ],
+                  "mean_abs_scc": 0.0
+                },
+                "analytical_seed_expectation": {
+                  "scope": "signed mean under the declared encoder recurrence and seed policy",
+                  "mean_signed_error": {
+                    "numerator": 0,
+                    "denominator": 1
+                  },
+                  "case_signed_errors": [
+                    {
+                      "numerator": 0,
+                      "denominator": 1
+                    },
+                    {
+                      "numerator": 0,
+                      "denominator": 1
+                    },
+                    {
+                      "numerator": 0,
+                      "denominator": 1
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "%14",
+            "operation": "sc.and",
+            "module": null,
+            "emitted": "inline bitwise AND (stochastic multiply)",
+            "guarantees": [
+              {
+                "class": "PROBABILISTIC",
+                "parameters": {
+                  "stream_lengths": [
+                    16
+                  ]
+                },
+                "bound": null,
+                "basis": "no error bound is established for LFSR bitstreams yet",
+                "empirical_error": {
+                  "scope": "mean over uniform base-seed draws with the declared policy, workload and length",
+                  "confidence": 0.95,
+                  "seed_trials": 2,
+                  "term": 2,
+                  "signed_error": {
+                    "mean": 0.0,
+                    "lower": -1,
+                    "upper": 1
+                  },
+                  "absolute_error": {
+                    "mean": 0.0,
+                    "lower": 0,
+                    "upper": 0.9603227913199206
+                  },
+                  "case_encoder_bias": [
+                    {
+                      "left_bias": {
+                        "mean": 0.0,
+                        "lower": -1,
+                        "upper": 1
+                      },
+                      "right_bias": {
+                        "mean": 0.0,
+                        "lower": -1,
+                        "upper": 1
+                      }
+                    },
+                    {
+                      "left_bias": {
+                        "mean": 0.0,
+                        "lower": -1,
+                        "upper": 1
+                      },
+                      "right_bias": {
+                        "mean": 0.0,
+                        "lower": -1,
+                        "upper": 1
+                      }
+                    },
+                    {
+                      "left_bias": {
+                        "mean": 0.09375,
+                        "lower": -1,
+                        "upper": 1
+                      },
+                      "right_bias": {
+                        "mean": 0.0,
+                        "lower": -1,
+                        "upper": 1
+                      }
+                    }
+                  ],
+                  "mean_abs_scc": 0.0
+                },
+                "analytical_seed_expectation": {
+                  "scope": "signed mean under the declared encoder recurrence and seed policy",
+                  "mean_signed_error": {
+                    "numerator": 0,
+                    "denominator": 1
+                  },
+                  "case_signed_errors": [
+                    {
+                      "numerator": 0,
+                      "denominator": 1
+                    },
+                    {
+                      "numerator": 0,
+                      "denominator": 1
+                    },
+                    {
+                      "numerator": 0,
+                      "denominator": 1
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "%15",
+            "operation": "sc.and",
+            "module": null,
+            "emitted": "inline bitwise AND (stochastic multiply)",
+            "guarantees": [
+              {
+                "class": "PROBABILISTIC",
+                "parameters": {
+                  "stream_lengths": [
+                    16
+                  ]
+                },
+                "bound": null,
+                "basis": "no error bound is established for LFSR bitstreams yet",
+                "empirical_error": {
+                  "scope": "mean over uniform base-seed draws with the declared policy, workload and length",
+                  "confidence": 0.95,
+                  "seed_trials": 2,
+                  "term": 3,
+                  "signed_error": {
+                    "mean": 0.010416666666666666,
+                    "lower": -1,
+                    "upper": 1
+                  },
+                  "absolute_error": {
+                    "mean": 0.010416666666666666,
+                    "lower": 0,
+                    "upper": 0.9707394579865872
+                  },
+                  "case_encoder_bias": [
+                    {
+                      "left_bias": {
+                        "mean": 0.0,
+                        "lower": -1,
+                        "upper": 1
+                      },
+                      "right_bias": {
+                        "mean": 0.0,
+                        "lower": -1,
+                        "upper": 1
+                      }
+                    },
+                    {
+                      "left_bias": {
+                        "mean": 0.0,
+                        "lower": -1,
+                        "upper": 1
+                      },
+                      "right_bias": {
+                        "mean": 0.0,
+                        "lower": -1,
+                        "upper": 1
+                      }
+                    },
+                    {
+                      "left_bias": {
+                        "mean": 0.03125,
+                        "lower": -1,
+                        "upper": 1
+                      },
+                      "right_bias": {
+                        "mean": 0.0,
+                        "lower": -1,
+                        "upper": 1
+                      }
+                    }
+                  ],
+                  "mean_abs_scc": 0.0
+                },
+                "analytical_seed_expectation": {
+                  "scope": "signed mean under the declared encoder recurrence and seed policy",
+                  "mean_signed_error": {
+                    "numerator": -20971,
+                    "denominator": 1030760694
+                  },
+                  "case_signed_errors": [
+                    {
+                      "numerator": 0,
+                      "denominator": 1
+                    },
+                    {
+                      "numerator": -131069,
+                      "denominator": 4294836225
+                    },
+                    {
+                      "numerator": -87379,
+                      "denominator": 2863224150
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "%16",
+            "operation": "sc.popcount",
+            "module": null,
+            "emitted": "inline bit counter",
+            "guarantees": [
+              {
+                "class": "PROBABILISTIC",
+                "parameters": {
+                  "stream_lengths": [
+                    16
+                  ]
+                },
+                "bound": null,
+                "basis": "no error bound is established for LFSR bitstreams yet"
+              }
+            ]
+          },
+          {
+            "id": "%17",
+            "operation": "sc.popcount",
+            "module": null,
+            "emitted": "inline bit counter",
+            "guarantees": [
+              {
+                "class": "PROBABILISTIC",
+                "parameters": {
+                  "stream_lengths": [
+                    16
+                  ]
+                },
+                "bound": null,
+                "basis": "no error bound is established for LFSR bitstreams yet"
+              }
+            ]
+          },
+          {
+            "id": "%18",
+            "operation": "sc.popcount",
+            "module": null,
+            "emitted": "inline bit counter",
+            "guarantees": [
+              {
+                "class": "PROBABILISTIC",
+                "parameters": {
+                  "stream_lengths": [
+                    16
+                  ]
+                },
+                "bound": null,
+                "basis": "no error bound is established for LFSR bitstreams yet"
+              }
+            ]
+          },
+          {
+            "id": "%19",
+            "operation": "sc.popcount",
+            "module": null,
+            "emitted": "inline bit counter",
+            "guarantees": [
+              {
+                "class": "PROBABILISTIC",
+                "parameters": {
+                  "stream_lengths": [
+                    16
+                  ]
+                },
+                "bound": null,
+                "basis": "no error bound is established for LFSR bitstreams yet"
+              }
+            ]
+          },
+          {
+            "id": null,
+            "operation": "sc.output",
+            "module": null,
+            "emitted": "output port assignment",
+            "guarantees": [
+              {
+                "class": "NONE",
+                "reason": "output port assignment"
+              }
+            ]
+          },
+          {
+            "id": null,
+            "operation": "sc.output",
+            "module": null,
+            "emitted": "output port assignment",
+            "guarantees": [
+              {
+                "class": "NONE",
+                "reason": "output port assignment"
+              }
+            ]
+          },
+          {
+            "id": null,
+            "operation": "sc.output",
+            "module": null,
+            "emitted": "output port assignment",
+            "guarantees": [
+              {
+                "class": "NONE",
+                "reason": "output port assignment"
+              }
+            ]
+          },
+          {
+            "id": null,
+            "operation": "sc.output",
+            "module": null,
+            "emitted": "output port assignment",
+            "guarantees": [
+              {
+                "class": "NONE",
+                "reason": "output port assignment"
+              }
+            ]
+          },
+          {
+            "id": null,
+            "operation": "sc.output",
+            "module": null,
+            "emitted": "output port assignment",
+            "guarantees": [
+              {
+                "class": "NONE",
+                "reason": "output port assignment"
+              }
+            ]
+          },
+          {
+            "id": null,
+            "operation": "sc.output",
+            "module": null,
+            "emitted": "output port assignment",
+            "guarantees": [
+              {
+                "class": "NONE",
+                "reason": "output port assignment"
+              }
+            ]
+          },
+          {
+            "id": null,
+            "operation": "sc.output",
+            "module": null,
+            "emitted": "output port assignment",
+            "guarantees": [
+              {
+                "class": "NONE",
+                "reason": "output port assignment"
+              }
+            ]
+          },
+          {
+            "id": null,
+            "operation": "sc.output",
+            "module": null,
+            "emitted": "output port assignment",
+            "guarantees": [
+              {
+                "class": "NONE",
+                "reason": "output port assignment"
+              }
+            ]
+          },
+          {
+            "id": null,
+            "operation": "sc.output",
+            "module": null,
+            "emitted": "output port assignment",
+            "guarantees": [
+              {
+                "class": "NONE",
+                "reason": "output port assignment"
+              }
+            ]
+          },
+          {
+            "id": null,
+            "operation": "sc.output",
+            "module": null,
+            "emitted": "output port assignment",
+            "guarantees": [
+              {
+                "class": "NONE",
+                "reason": "output port assignment"
+              }
+            ]
+          },
+          {
+            "id": null,
+            "operation": "sc.output",
+            "module": null,
+            "emitted": "output port assignment",
+            "guarantees": [
+              {
+                "class": "NONE",
+                "reason": "output port assignment"
+              }
+            ]
+          },
+          {
+            "id": null,
+            "operation": "sc.output",
+            "module": null,
+            "emitted": "output port assignment",
+            "guarantees": [
+              {
+                "class": "NONE",
+                "reason": "output port assignment"
+              }
+            ]
+          },
+          {
+            "id": null,
+            "operation": "sc.output",
+            "module": null,
+            "emitted": "output port assignment",
+            "guarantees": [
+              {
+                "class": "NONE",
+                "reason": "output port assignment"
+              }
+            ]
+          },
+          {
+            "id": null,
+            "operation": "sc.output",
+            "module": null,
+            "emitted": "output port assignment",
+            "guarantees": [
+              {
+                "class": "NONE",
+                "reason": "output port assignment"
+              }
+            ]
+          }
+        ],
+        "classes": {
+          "FORMAL": 0,
+          "PROVEN AT OTHER PARAMETERS": 6,
+          "CO-SIMULATED ONLY": 0,
+          "PROBABILISTIC": 14,
+          "NONE": 20
+        }
+      },
+      "verdict": "pass",
+      "classification": {
+        "accuracy": {
+          "mean": 0.6666666666666666,
+          "lower": 0,
+          "upper": 1
+        }
+      },
+      "seed_trials": [
+        {
+          "seeds": [
+            20932,
+            18404,
+            29775,
+            53652,
+            60519,
+            294
+          ],
+          "ir_sha256": "9f13f01f08b212a7604e26deefa4c36987b10c990458f7ac155b7a3fe7737489",
+          "rtl_sha256": "aa874cdcf9c7b3fea1f943ae58113a2af0b24ff5aa2827f0b6204fc380c3363a",
+          "score_ir_sha256": "344d50f2e85ef96dfe13c3e82b9ea7513ee9bb9d4a0bc4cd000f331065031328",
+          "score_rtl_sha256": "3034dd86f38c924340bcf1796166ec3dbf12e333e6fd015cdb215748ea4cb600",
+          "simulator": {
+            "iverilog": "Icarus Verilog version 12.0 (stable) ()",
+            "vvp": "Icarus Verilog runtime version 12.0 (stable) ()"
+          },
+          "term_errors": [
+            [
+              {
+                "observed": 1.0,
+                "reference": 1.0,
+                "left_bias": 0.0,
+                "right_bias": 0.0,
+                "marginal_error": 0.0,
+                "correlation_error": 0.0,
+                "logic_error": 0.0,
+                "signed_error": 0.0,
+                "scc": 0.0
+              },
+              {
+                "observed": 0.0,
+                "reference": 0.0,
+                "left_bias": 0.0,
+                "right_bias": 0.0,
+                "marginal_error": 0.0,
+                "correlation_error": 0.0,
+                "logic_error": 0.0,
+                "signed_error": 0.0,
+                "scc": 0.0
+              },
+              {
+                "observed": 0.0,
+                "reference": 0.0,
+                "left_bias": 0.0,
+                "right_bias": 0.0,
+                "marginal_error": 0.0,
+                "correlation_error": 0.0,
+                "logic_error": 0.0,
+                "signed_error": 0.0,
+                "scc": 0.0
+              },
+              {
+                "observed": 0.0,
+                "reference": 0.0,
+                "left_bias": 0.0,
+                "right_bias": 0.0,
+                "marginal_error": 0.0,
+                "correlation_error": 0.0,
+                "logic_error": 0.0,
+                "signed_error": 0.0,
+                "scc": 0.0
+              }
+            ],
+            [
+              {
+                "observed": 0.0,
+                "reference": 0.0,
+                "left_bias": 0.0,
+                "right_bias": 0.0,
+                "marginal_error": 0.0,
+                "correlation_error": 0.0,
+                "logic_error": 0.0,
+                "signed_error": 0.0,
+                "scc": 0.0
+              },
+              {
+                "observed": 0.0,
+                "reference": 0.0,
+                "left_bias": 0.0,
+                "right_bias": 0.0,
+                "marginal_error": 0.0,
+                "correlation_error": 0.0,
+                "logic_error": 0.0,
+                "signed_error": 0.0,
+                "scc": 0.0
+              },
+              {
+                "observed": 0.0,
+                "reference": 0.0,
+                "left_bias": 0.0,
+                "right_bias": 0.0,
+                "marginal_error": 0.0,
+                "correlation_error": 0.0,
+                "logic_error": 0.0,
+                "signed_error": 0.0,
+                "scc": 0.0
+              },
+              {
+                "observed": 1.0,
+                "reference": 1.0,
+                "left_bias": 0.0,
+                "right_bias": 0.0,
+                "marginal_error": 0.0,
+                "correlation_error": 0.0,
+                "logic_error": 0.0,
+                "signed_error": 0.0,
+                "scc": 0.0
+              }
+            ],
+            [
+              {
+                "observed": 0.625,
+                "reference": 0.5,
+                "left_bias": 0.125,
+                "right_bias": 0.0,
+                "marginal_error": 0.125,
+                "correlation_error": 0.0,
+                "logic_error": 0.0,
+                "signed_error": 0.125,
+                "scc": 0.0
+              },
+              {
+                "observed": 0.0,
+                "reference": 0.0,
+                "left_bias": 0.0625,
+                "right_bias": 0.0,
+                "marginal_error": 0.0,
+                "correlation_error": 0.0,
+                "logic_error": 0.0,
+                "signed_error": 0.0,
+                "scc": 0.0
+              },
+              {
+                "observed": 0.0,
+                "reference": 0.0,
+                "left_bias": 0.125,
+                "right_bias": 0.0,
+                "marginal_error": 0.0,
+                "correlation_error": 0.0,
+                "logic_error": 0.0,
+                "signed_error": 0.0,
+                "scc": 0.0
+              },
+              {
+                "observed": 0.5625,
+                "reference": 0.5,
+                "left_bias": 0.0625,
+                "right_bias": 0.0,
+                "marginal_error": 0.0625,
+                "correlation_error": 0.0,
+                "logic_error": 0.0,
+                "signed_error": 0.0625,
+                "scc": 0.0
+              }
+            ]
+          ],
+          "dot_errors": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0
+            ],
+            [
+              0.0625,
+              0.03125
+            ]
+          ],
+          "estimated_dynamic_mw": 0.0024,
+          "simulated_toggle_rate": 0.056,
+          "classification": {
+            "scores": [
+              [
+                16,
+                0
+              ],
+              [
+                0,
+                16
+              ],
+              [
+                10,
+                9
+              ]
+            ],
+            "predictions": [
+              0,
+              1,
+              0
+            ],
+            "tied_cases": [],
+            "accuracy": 0.6666666666666666
+          }
+        },
+        {
+          "seeds": [
+            51275,
+            6272,
+            35108,
+            48494,
+            20186,
+            51495
+          ],
+          "ir_sha256": "12bec3a92f917253f31384b90ebf8b25d1bfdc1fa09d56115ac6031665465fe6",
+          "rtl_sha256": "2d438f7e7e010762fa51bb1b89ad6c8c26a927e6a8fab9dda91f994789c11439",
+          "score_ir_sha256": "44da65bf5fef053d19d30f12a4acedaca6093af61a07db97fc2f7cab62f392fa",
+          "score_rtl_sha256": "8825e42edd8a465a00a5b9cdd27f94b84f5536b1de0b355b6c2fd96e0cd56cfd",
+          "simulator": {
+            "iverilog": "Icarus Verilog version 12.0 (stable) ()",
+            "vvp": "Icarus Verilog runtime version 12.0 (stable) ()"
+          },
+          "term_errors": [
+            [
+              {
+                "observed": 1.0,
+                "reference": 1.0,
+                "left_bias": 0.0,
+                "right_bias": 0.0,
+                "marginal_error": 0.0,
+                "correlation_error": 0.0,
+                "logic_error": 0.0,
+                "signed_error": 0.0,
+                "scc": 0.0
+              },
+              {
+                "observed": 0.0,
+                "reference": 0.0,
+                "left_bias": 0.0,
+                "right_bias": 0.0,
+                "marginal_error": 0.0,
+                "correlation_error": 0.0,
+                "logic_error": 0.0,
+                "signed_error": 0.0,
+                "scc": 0.0
+              },
+              {
+                "observed": 0.0,
+                "reference": 0.0,
+                "left_bias": 0.0,
+                "right_bias": 0.0,
+                "marginal_error": 0.0,
+                "correlation_error": 0.0,
+                "logic_error": 0.0,
+                "signed_error": 0.0,
+                "scc": 0.0
+              },
+              {
+                "observed": 0.0,
+                "reference": 0.0,
+                "left_bias": 0.0,
+                "right_bias": 0.0,
+                "marginal_error": 0.0,
+                "correlation_error": 0.0,
+                "logic_error": 0.0,
+                "signed_error": 0.0,
+                "scc": 0.0
+              }
+            ],
+            [
+              {
+                "observed": 0.0,
+                "reference": 0.0,
+                "left_bias": 0.0,
+                "right_bias": 0.0,
+                "marginal_error": 0.0,
+                "correlation_error": 0.0,
+                "logic_error": 0.0,
+                "signed_error": 0.0,
+                "scc": 0.0
+              },
+              {
+                "observed": 0.0,
+                "reference": 0.0,
+                "left_bias": 0.0,
+                "right_bias": 0.0,
+                "marginal_error": 0.0,
+                "correlation_error": 0.0,
+                "logic_error": 0.0,
+                "signed_error": 0.0,
+                "scc": 0.0
+              },
+              {
+                "observed": 0.0,
+                "reference": 0.0,
+                "left_bias": 0.0,
+                "right_bias": 0.0,
+                "marginal_error": 0.0,
+                "correlation_error": 0.0,
+                "logic_error": 0.0,
+                "signed_error": 0.0,
+                "scc": 0.0
+              },
+              {
+                "observed": 1.0,
+                "reference": 1.0,
+                "left_bias": 0.0,
+                "right_bias": 0.0,
+                "marginal_error": 0.0,
+                "correlation_error": 0.0,
+                "logic_error": 0.0,
+                "signed_error": 0.0,
+                "scc": 0.0
+              }
+            ],
+            [
+              {
+                "observed": 0.5625,
+                "reference": 0.5,
+                "left_bias": 0.0625,
+                "right_bias": 0.0,
+                "marginal_error": 0.0625,
+                "correlation_error": 0.0,
+                "logic_error": 0.0,
+                "signed_error": 0.0625,
+                "scc": 0.0
+              },
+              {
+                "observed": 0.0,
+                "reference": 0.0,
+                "left_bias": 0.0,
+                "right_bias": 0.0,
+                "marginal_error": 0.0,
+                "correlation_error": 0.0,
+                "logic_error": 0.0,
+                "signed_error": 0.0,
+                "scc": 0.0
+              },
+              {
+                "observed": 0.0,
+                "reference": 0.0,
+                "left_bias": 0.0625,
+                "right_bias": 0.0,
+                "marginal_error": 0.0,
+                "correlation_error": 0.0,
+                "logic_error": 0.0,
+                "signed_error": 0.0,
+                "scc": 0.0
+              },
+              {
+                "observed": 0.5,
+                "reference": 0.5,
+                "left_bias": 0.0,
+                "right_bias": 0.0,
+                "marginal_error": 0.0,
+                "correlation_error": 0.0,
+                "logic_error": 0.0,
+                "signed_error": 0.0,
+                "scc": 0.0
+              }
+            ]
+          ],
+          "dot_errors": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0
+            ],
+            [
+              0.03125,
+              0.0
+            ]
+          ],
+          "estimated_dynamic_mw": 0.0023,
+          "simulated_toggle_rate": 0.053,
+          "classification": {
+            "scores": [
+              [
+                16,
+                0
+              ],
+              [
+                0,
+                16
+              ],
+              [
+                9,
+                8
+              ]
+            ],
+            "predictions": [
+              0,
+              1,
+              0
+            ],
+            "tied_cases": [],
+            "accuracy": 0.6666666666666666
+          }
+        }
+      ]
+    }
+  ],
+  "pareto_indices": [
+    0,
+    1
+  ],
+  "binary_baseline": {
+    "verdict": "pass",
+    "score_bits": 18,
+    "score_fraction_bits": 16,
+    "post_reset_latency_cycles": 2,
+    "simulated_cycles": 13,
+    "scores": [
+      [
+        65536,
+        0
+      ],
+      [
+        0,
+        65536
+      ],
+      [
+        32768,
+        32768
+      ]
+    ],
+    "ir": "sc.graph @binary_dot {\n  %0 = sc.input \"operand_0\" : u9\n  %1 = sc.input \"operand_1\" : u9\n  %2 = sc.input \"operand_2\" : u9\n  %3 = sc.input \"operand_3\" : u9\n  %4 = sc.input \"operand_4\" : u9\n  %5 = sc.input \"operand_5\" : u9\n  %6 = sc.word delay %0 : u9\n  %7 = sc.word delay %1 : u9\n  %8 = sc.word delay %2 : u9\n  %9 = sc.word delay %3 : u9\n  %10 = sc.word delay %4 : u9\n  %11 = sc.word delay %5 : u9\n  %12 = sc.word resize %6 : u17\n  %13 = sc.word resize %7 : u17\n  %14 = sc.word resize %8 : u17\n  %15 = sc.word resize %9 : u17\n  %16 = sc.word resize %10 : u17\n  %17 = sc.word resize %11 : u17\n  %18 = sc.word mul %12, %14 : u17\n  %19 = sc.word mul %13, %15 : u17\n  %20 = sc.word resize %18 : u18\n  %21 = sc.word resize %19 : u18\n  %22 = sc.word add %20, %21 : u18\n  %23 = sc.word delay %22 : u18\n  %24 = sc.word mul %12, %16 : u17\n  %25 = sc.word mul %13, %17 : u17\n  %26 = sc.word resize %24 : u18\n  %27 = sc.word resize %25 : u18\n  %28 = sc.word add %26, %27 : u18\n  %29 = sc.word delay %28 : u18\n  sc.output \"score_0\" %23\n  sc.output \"score_1\" %29\n}\n",
+    "rtl": "// Auto-generated by SC-NeuroCore IR Compiler v3.0\n// Source graph: binary_dot\n// Do not edit \u2014 regenerate from IR source.\n\n`timescale 1ns / 1ps\n\nmodule binary_dot (\n    input wire clk,\n    input wire rst_n,\n    input wire [8:0] operand_0,\n    input wire [8:0] operand_1,\n    input wire [8:0] operand_2,\n    input wire [8:0] operand_3,\n    input wire [8:0] operand_4,\n    input wire [8:0] operand_5,\n    output wire [17:0] score_0,\n    output wire [17:0] score_1\n);\n\n    reg [8:0] v6;\n    reg [8:0] v7;\n    reg [8:0] v8;\n    reg [8:0] v9;\n    reg [8:0] v10;\n    reg [8:0] v11;\n    wire [16:0] v12;\n    wire [16:0] v13;\n    wire [16:0] v14;\n    wire [16:0] v15;\n    wire [16:0] v16;\n    wire [16:0] v17;\n    wire [16:0] v18;\n    wire [16:0] v19;\n    wire [17:0] v20;\n    wire [17:0] v21;\n    wire [17:0] v22;\n    reg [17:0] v23;\n    wire [16:0] v24;\n    wire [16:0] v25;\n    wire [17:0] v26;\n    wire [17:0] v27;\n    wire [17:0] v28;\n    reg [17:0] v29;\n\n    always @(posedge clk or negedge rst_n) begin\n        if (!rst_n) v6 <= 9'd0;\n        else v6 <= operand_0;\n    end\n    always @(posedge clk or negedge rst_n) begin\n        if (!rst_n) v7 <= 9'd0;\n        else v7 <= operand_1;\n    end\n    always @(posedge clk or negedge rst_n) begin\n        if (!rst_n) v8 <= 9'd0;\n        else v8 <= operand_2;\n    end\n    always @(posedge clk or negedge rst_n) begin\n        if (!rst_n) v9 <= 9'd0;\n        else v9 <= operand_3;\n    end\n    always @(posedge clk or negedge rst_n) begin\n        if (!rst_n) v10 <= 9'd0;\n        else v10 <= operand_4;\n    end\n    always @(posedge clk or negedge rst_n) begin\n        if (!rst_n) v11 <= 9'd0;\n        else v11 <= operand_5;\n    end\n    assign v12 = $unsigned(v6);\n    assign v13 = $unsigned(v7);\n    assign v14 = $unsigned(v8);\n    assign v15 = $unsigned(v9);\n    assign v16 = $unsigned(v10);\n    assign v17 = $unsigned(v11);\n    assign v18 = $unsigned(v12) * $unsigned(v14);\n    assign v19 = $unsigned(v13) * $unsigned(v15);\n    assign v20 = $unsigned(v18);\n    assign v21 = $unsigned(v19);\n    assign v22 = $unsigned(v20) + $unsigned(v21);\n    always @(posedge clk or negedge rst_n) begin\n        if (!rst_n) v23 <= 18'd0;\n        else v23 <= v22;\n    end\n    assign v24 = $unsigned(v12) * $unsigned(v16);\n    assign v25 = $unsigned(v13) * $unsigned(v17);\n    assign v26 = $unsigned(v24);\n    assign v27 = $unsigned(v25);\n    assign v28 = $unsigned(v26) + $unsigned(v27);\n    always @(posedge clk or negedge rst_n) begin\n        if (!rst_n) v29 <= 18'd0;\n        else v29 <= v28;\n    end\n    assign score_0 = v23;\n    assign score_1 = v29;\n\nendmodule\n",
+    "ir_sha256": "3b64c9c0e8f64fbb1c0769d9983dd28caef14d5bc57f1f56114c39c50a9fcbd1",
+    "rtl_sha256": "59632123bf384ec462ef6d094df62708c0e39cdb5b1cace0d5332238eda967a0",
+    "simulator": {
+      "iverilog": "Icarus Verilog version 12.0 (stable) ()",
+      "vvp": "Icarus Verilog runtime version 12.0 (stable) ()"
+    },
+    "route": {
+      "schema_version": "sc-neurocore.resource-feedback.v1",
+      "target": "ecp5",
+      "device": "LFE5U-25F-CABGA381-6",
+      "clock_mhz": 12,
+      "estimate": {
+        "target_name": "ecp5:LFE5U-25F-CABGA381-6",
+        "device_part": "LFE5U-25F-CABGA381-6",
+        "clock_mhz": 12,
+        "logic_cell_budget": 24288,
+        "register_budget": 24288,
+        "ram_block_budget": 56,
+        "dsp_budget": 28,
+        "calibrated_estimate": null,
+        "static_estimate_reason": "no calibrated estimate for this graph"
+      },
+      "checks": [
+        {
+          "name": "logic_fits_device",
+          "verdict": "pass",
+          "detail": []
+        },
+        {
+          "name": "timing",
+          "verdict": "pass",
+          "detail": {
+            "clk": {
+              "achieved": 109.76948547363281,
+              "constraint": 12
+            }
+          }
+        }
+      ],
+      "verdict": "pass",
+      "toolchain": {
+        "yosys": "Yosys 0.70+post (git sha1 0c11ea098be065e585a90a06e7b7da49936cf231, Release, GNU /usr/bin/g++-13 13.3.0)",
+        "nextpnr-ecp5": "\"nextpnr-ecp5\" -- Next Generation Place and Route (Version 0.6-3build5)"
+      },
+      "target_rtl_sha256": "41ec4713d9b0d8a681a4f6bf13273fdd183ac495bd01c85df06cb71cb620c57d",
+      "place_and_route": {
+        "success": true,
+        "utilisation": {
+          "TRELLIS_COMB": {
+            "used": 47,
+            "available": 24288
+          },
+          "TRELLIS_FF": {
+            "used": 90,
+            "available": 24288
+          },
+          "DP16KD": {
+            "used": 0,
+            "available": 56
+          },
+          "MULT18X18D": {
+            "used": 4,
+            "available": 28
+          }
+        },
+        "fmax": {
+          "clk": {
+            "achieved": 109.76948547363281,
+            "constraint": 12
+          }
+        },
+        "timing_met": true
+      },
+      "timing_scope": "internal clocks of the pinless core; calibrated harness timing is separate",
+      "core_logic_cells": 47,
+      "estimate_comparison": "no calibrated estimate for this graph"
+    },
+    "modeled_dynamic_mw": 0.0002,
+    "power_kind": "estimate",
+    "power_scope": "RTL VCD switching over the fixed-point stimulus including resets"
+  },
+  "measurement_harness": {
+    "top": "sc_dot_measurement",
+    "evidence": "RTL co-simulation",
+    "operand_word_bits": 9,
+    "operand_count": 6,
+    "result_word_bits": 18,
+    "result_count": 2,
+    "bit_order": "lane zero in the least-significant bits; transfer most-significant bit first",
+    "trigger": "busy from accepted start until score capture; done pulses on capture",
+    "binary": {
+      "rtl": "// Auto-generated by SC-NeuroCore IR Compiler v3.0\n// Source graph: binary_dot\n// Do not edit \u2014 regenerate from IR source.\n\n`timescale 1ns / 1ps\n\nmodule binary_dot (\n    input wire clk,\n    input wire rst_n,\n    input wire [8:0] operand_0,\n    input wire [8:0] operand_1,\n    input wire [8:0] operand_2,\n    input wire [8:0] operand_3,\n    input wire [8:0] operand_4,\n    input wire [8:0] operand_5,\n    output wire [17:0] score_0,\n    output wire [17:0] score_1\n);\n\n    reg [8:0] v6;\n    reg [8:0] v7;\n    reg [8:0] v8;\n    reg [8:0] v9;\n    reg [8:0] v10;\n    reg [8:0] v11;\n    wire [16:0] v12;\n    wire [16:0] v13;\n    wire [16:0] v14;\n    wire [16:0] v15;\n    wire [16:0] v16;\n    wire [16:0] v17;\n    wire [16:0] v18;\n    wire [16:0] v19;\n    wire [17:0] v20;\n    wire [17:0] v21;\n    wire [17:0] v22;\n    reg [17:0] v23;\n    wire [16:0] v24;\n    wire [16:0] v25;\n    wire [17:0] v26;\n    wire [17:0] v27;\n    wire [17:0] v28;\n    reg [17:0] v29;\n\n    always @(posedge clk or negedge rst_n) begin\n        if (!rst_n) v6 <= 9'd0;\n        else v6 <= operand_0;\n    end\n    always @(posedge clk or negedge rst_n) begin\n        if (!rst_n) v7 <= 9'd0;\n        else v7 <= operand_1;\n    end\n    always @(posedge clk or negedge rst_n) begin\n        if (!rst_n) v8 <= 9'd0;\n        else v8 <= operand_2;\n    end\n    always @(posedge clk or negedge rst_n) begin\n        if (!rst_n) v9 <= 9'd0;\n        else v9 <= operand_3;\n    end\n    always @(posedge clk or negedge rst_n) begin\n        if (!rst_n) v10 <= 9'd0;\n        else v10 <= operand_4;\n    end\n    always @(posedge clk or negedge rst_n) begin\n        if (!rst_n) v11 <= 9'd0;\n        else v11 <= operand_5;\n    end\n    assign v12 = $unsigned(v6);\n    assign v13 = $unsigned(v7);\n    assign v14 = $unsigned(v8);\n    assign v15 = $unsigned(v9);\n    assign v16 = $unsigned(v10);\n    assign v17 = $unsigned(v11);\n    assign v18 = $unsigned(v12) * $unsigned(v14);\n    assign v19 = $unsigned(v13) * $unsigned(v15);\n    assign v20 = $unsigned(v18);\n    assign v21 = $unsigned(v19);\n    assign v22 = $unsigned(v20) + $unsigned(v21);\n    always @(posedge clk or negedge rst_n) begin\n        if (!rst_n) v23 <= 18'd0;\n        else v23 <= v22;\n    end\n    assign v24 = $unsigned(v12) * $unsigned(v16);\n    assign v25 = $unsigned(v13) * $unsigned(v17);\n    assign v26 = $unsigned(v24);\n    assign v27 = $unsigned(v25);\n    assign v28 = $unsigned(v26) + $unsigned(v27);\n    always @(posedge clk or negedge rst_n) begin\n        if (!rst_n) v29 <= 18'd0;\n        else v29 <= v28;\n    end\n    assign score_0 = v23;\n    assign score_1 = v29;\n\nendmodule\n\nmodule sc_dot_measurement (\n    input wire clk, rst_n, load, serial_in, start, read,\n    output wire serial_out,\n    output reg busy, done\n);\n    reg [53:0] operands;\n    reg [35:0] result_bits;\n    reg [5:0] loaded;\n    reg [1:0] remaining;\n    wire core_rst_n = rst_n && busy;\n    wire [17:0] scores [0:1];\n    assign serial_out = result_bits[35];\n\n    binary_dot core (\n        .clk(clk),\n        .rst_n(core_rst_n),\n        .operand_0(operands[0 +: 9]),\n        .operand_1(operands[9 +: 9]),\n        .operand_2(operands[18 +: 9]),\n        .operand_3(operands[27 +: 9]),\n        .operand_4(operands[36 +: 9]),\n        .operand_5(operands[45 +: 9]),\n        .score_0(scores[0]),\n        .score_1(scores[1])\n    );\n\n    always @(posedge clk or negedge rst_n) begin\n        if (!rst_n) begin\n            operands <= 0;\n            result_bits <= 0;\n            loaded <= 0;\n            remaining <= 0;\n            busy <= 0;\n            done <= 0;\n        end else begin\n            done <= 0;\n            if (busy) begin\n                if (remaining == 0) begin\n                    result_bits <= {scores[1], scores[0]};\n                    busy <= 0;\n                    done <= 1;\n                end else begin\n                    remaining <= remaining - 1'b1;\n                end\n            end else if (start && loaded == 6'd54) begin\n                remaining <= 2'd2;\n                loaded <= 0;\n                busy <= 1;\n            end else begin\n                if (load && loaded < 6'd54) begin\n                    operands <= {operands[52:0], serial_in};\n                    loaded <= loaded + 1'b1;\n                end\n                if (read) result_bits <= result_bits << 1;\n            end\n        end\n    end\nendmodule\n",
+      "rtl_sha256": "2a6418ba0b4ab1b881b445a8671ceccfe935c85ff099f547829ade4fe99bd530",
+      "core_rtl_sha256": "59632123bf384ec462ef6d094df62708c0e39cdb5b1cace0d5332238eda967a0",
+      "testbench": "\n`timescale 1ns / 1ps\nmodule measurement_tb;\n    reg clk = 0, rst_n = 0, load = 0, serial_in = 0, start = 0, read = 0;\n    wire serial_out, busy, done;\n    sc_dot_measurement dut(.*);\n    task tick;\n        begin\n            #5 clk = 1;\n            #1;\n            #4 clk = 0;\n        end\n    endtask\n\n    task transact(input [53:0] operands, input [35:0] expected);\n        integer i;\n        reg [35:0] observed;\n        begin\n            load = 1;\n            for (i = 53; i >= 0; i = i - 1) begin\n                serial_in = operands[i];\n                tick;\n                if (busy !== 0 || done !== 0) $fatal(1, \"trigger asserted during frame load\");\n            end\n            serial_in = ~operands[0];\n            tick; // Full input frame ignores this extra load.\n            load = 0;\n            start = 1;\n            tick;\n            if (busy !== 1 || done !== 0) $fatal(1, \"start did not open the trigger\");\n            for (i = 1; i <= 3; i = i + 1) begin\n                start = (i == 1);\n                load = (i == 1);\n                read = (i == 1);\n                tick;\n                if (busy !== (i < 3) || done !== (i == 3))\n                    $fatal(1, \"trigger or completion edge differs from the contract\");\n            end\n            observed = 0;\n            read = 1;\n            for (i = 0; i < 36; i = i + 1) begin\n                observed = {observed[34:0], serial_out};\n                tick;\n                if (busy !== 0 || done !== 0) $fatal(1, \"trigger asserted during result read\");\n            end\n            read = 0;\n            if (observed !== expected) $fatal(1, \"serial score %h differs from %h\", observed, expected);\n        end\n    endtask\n\n    initial begin\n        tick;\n        rst_n = 1;\n        load = 1;\n        tick;\n        load = 0;\n        start = 1;\n        tick;\n        if (busy !== 0 || done !== 0) $fatal(1, \"an incomplete frame started a transaction\");\n        start = 0;\n        rst_n = 0;\n        tick;\n        rst_n = 1;\n        transact(54'h20000004000100, 36'h10000);\n        transact(54'h20000004020000, 36'h400000000);\n        transact(54'h20000004010080, 36'h200008000);\n        $display(\"SCN_MEASUREMENT_COMPLETE 3\");\n        $finish;\n    end\nendmodule\n",
+      "busy_cycles": 3,
+      "verified_transactions": 3,
+      "simulator": {
+        "iverilog": "Icarus Verilog version 12.0 (stable) ()",
+        "vvp": "Icarus Verilog runtime version 12.0 (stable) ()"
+      }
+    },
+    "stochastic": [
+      {
+        "length": 8,
+        "seed_policy": "separate",
+        "rtl": "// Auto-generated by SC-NeuroCore IR Compiler v3.0\n// Source graph: stochastic_scores\n// Do not edit \u2014 regenerate from IR source.\n\n`timescale 1ns / 1ps\n\nmodule stochastic_scores (\n    input wire clk,\n    input wire rst_n,\n    input wire [8:0] operand_0,\n    input wire [8:0] operand_1,\n    input wire [8:0] operand_2,\n    input wire [8:0] operand_3,\n    input wire [8:0] operand_4,\n    input wire [8:0] operand_5,\n    output wire [4:0] score_0,\n    output wire [4:0] score_1\n);\n\n    wire [15:0] v6;\n    wire [15:0] v7;\n    wire [15:0] v8;\n    wire [15:0] v9;\n    wire [15:0] v10;\n    wire [15:0] v11;\n    wire [15:0] v12;\n    wire [15:0] v13;\n    wire [15:0] v14;\n    wire [15:0] v15;\n    wire [15:0] v16;\n    wire [15:0] v17;\n    wire v18;\n    wire v19;\n    wire v20;\n    wire v21;\n    wire v22;\n    wire v23;\n    wire v24;\n    wire v25;\n    wire v26;\n    wire v27;\n    logic [63:0] v28;\n    logic [63:0] v29;\n    logic [63:0] v30;\n    logic [63:0] v31;\n    wire [4:0] v32;\n    wire [4:0] v33;\n    wire [4:0] v34;\n    wire [4:0] v35;\n    wire [4:0] v36;\n    wire [4:0] v37;\n\n    assign v6 = $unsigned(operand_0);\n    assign v7 = $unsigned(operand_1);\n    assign v8 = $unsigned(operand_2);\n    assign v9 = $unsigned(operand_3);\n    assign v10 = $unsigned(operand_4);\n    assign v11 = $unsigned(operand_5);\n    assign v12 = v6;\n    assign v13 = v7;\n    assign v14 = v8;\n    assign v15 = v9;\n    assign v16 = v10;\n    assign v17 = v11;\n    wire [15:0] encode_0_probability;\n    wire signed [15:0] encode_0_probability_raw_0 = $signed(v12);\n    wire signed [32:0] encode_0_probability_product_with_unused_bits_0 = encode_0_probability_raw_0 * 33'sd65535;\n    assign encode_0_probability[0 +: 16] = encode_0_probability_raw_0 <= 16'sd0 ? 16'd0 : encode_0_probability_raw_0 >= 16'sd256 ? 16'hffff : encode_0_probability_product_with_unused_bits_0[8 +: 16];\n    sc_bitstream_encoder #(\n        .DATA_WIDTH(16),\n        .SEED_INIT(16'h51C4)\n    ) u_enc_0 (\n        .clk(clk),\n        .rst_n(rst_n),\n        .x_value(encode_0_probability),\n        .t_index(32'd0),\n        .bit_out(v18)\n    );\n\n    wire [15:0] encode_1_probability;\n    wire signed [15:0] encode_1_probability_raw_0 = $signed(v13);\n    wire signed [32:0] encode_1_probability_product_with_unused_bits_0 = encode_1_probability_raw_0 * 33'sd65535;\n    assign encode_1_probability[0 +: 16] = encode_1_probability_raw_0 <= 16'sd0 ? 16'd0 : encode_1_probability_raw_0 >= 16'sd256 ? 16'hffff : encode_1_probability_product_with_unused_bits_0[8 +: 16];\n    sc_bitstream_encoder #(\n        .DATA_WIDTH(16),\n        .SEED_INIT(16'h47E4)\n    ) u_enc_1 (\n        .clk(clk),\n        .rst_n(rst_n),\n        .x_value(encode_1_probability),\n        .t_index(32'd0),\n        .bit_out(v19)\n    );\n\n    wire [15:0] encode_2_probability;\n    wire signed [15:0] encode_2_probability_raw_0 = $signed(v14);\n    wire signed [32:0] encode_2_probability_product_with_unused_bits_0 = encode_2_probability_raw_0 * 33'sd65535;\n    assign encode_2_probability[0 +: 16] = encode_2_probability_raw_0 <= 16'sd0 ? 16'd0 : encode_2_probability_raw_0 >= 16'sd256 ? 16'hffff : encode_2_probability_product_with_unused_bits_0[8 +: 16];\n    sc_bitstream_encoder #(\n        .DATA_WIDTH(16),\n        .SEED_INIT(16'h744F)\n    ) u_enc_2 (\n        .clk(clk),\n        .rst_n(rst_n),\n        .x_value(encode_2_probability),\n        .t_index(32'd0),\n        .bit_out(v20)\n    );\n\n    wire [15:0] encode_3_probability;\n    wire signed [15:0] encode_3_probability_raw_0 = $signed(v15);\n    wire signed [32:0] encode_3_probability_product_with_unused_bits_0 = encode_3_probability_raw_0 * 33'sd65535;\n    assign encode_3_probability[0 +: 16] = encode_3_probability_raw_0 <= 16'sd0 ? 16'd0 : encode_3_probability_raw_0 >= 16'sd256 ? 16'hffff : encode_3_probability_product_with_unused_bits_0[8 +: 16];\n    sc_bitstream_encoder #(\n        .DATA_WIDTH(16),\n        .SEED_INIT(16'hD194)\n    ) u_enc_3 (\n        .clk(clk),\n        .rst_n(rst_n),\n        .x_value(encode_3_probability),\n        .t_index(32'd0),\n        .bit_out(v21)\n    );\n\n    wire [15:0] encode_4_probability;\n    wire signed [15:0] encode_4_probability_raw_0 = $signed(v16);\n    wire signed [32:0] encode_4_probability_product_with_unused_bits_0 = encode_4_probability_raw_0 * 33'sd65535;\n    assign encode_4_probability[0 +: 16] = encode_4_probability_raw_0 <= 16'sd0 ? 16'd0 : encode_4_probability_raw_0 >= 16'sd256 ? 16'hffff : encode_4_probability_product_with_unused_bits_0[8 +: 16];\n    sc_bitstream_encoder #(\n        .DATA_WIDTH(16),\n        .SEED_INIT(16'hEC67)\n    ) u_enc_4 (\n        .clk(clk),\n        .rst_n(rst_n),\n        .x_value(encode_4_probability),\n        .t_index(32'd0),\n        .bit_out(v22)\n    );\n\n    wire [15:0] encode_5_probability;\n    wire signed [15:0] encode_5_probability_raw_0 = $signed(v17);\n    wire signed [32:0] encode_5_probability_product_with_unused_bits_0 = encode_5_probability_raw_0 * 33'sd65535;\n    assign encode_5_probability[0 +: 16] = encode_5_probability_raw_0 <= 16'sd0 ? 16'd0 : encode_5_probability_raw_0 >= 16'sd256 ? 16'hffff : encode_5_probability_product_with_unused_bits_0[8 +: 16];\n    sc_bitstream_encoder #(\n        .DATA_WIDTH(16),\n        .SEED_INIT(16'h0126)\n    ) u_enc_5 (\n        .clk(clk),\n        .rst_n(rst_n),\n        .x_value(encode_5_probability),\n        .t_index(32'd0),\n        .bit_out(v23)\n    );\n\n    sc_bitstream_synapse u_syn_6 (\n        .pre_bit(v18),\n        .w_bit(v20),\n        .post_bit(v24)\n    );\n\n    sc_bitstream_synapse u_syn_7 (\n        .pre_bit(v19),\n        .w_bit(v21),\n        .post_bit(v25)\n    );\n\n    sc_bitstream_synapse u_syn_8 (\n        .pre_bit(v18),\n        .w_bit(v22),\n        .post_bit(v26)\n    );\n\n    sc_bitstream_synapse u_syn_9 (\n        .pre_bit(v19),\n        .w_bit(v23),\n        .post_bit(v27)\n    );\n\n    logic [0:0] v28_observation_delta;\n    always_comb v28_observation_delta = v24;\n    logic [3:0] v28_observation_accumulator;\n    logic [2:0] v28_observation_phase;\n    wire [3:0] v28_observation_sum = v28_observation_accumulator + v28_observation_delta;\n    always @(posedge clk or negedge rst_n) begin\n        if (!rst_n) begin\n            v28_observation_phase <= 3'd0;\n            v28_observation_accumulator <= 4'd0;\n            v28 <= 64'd0;\n        end else if (v28_observation_phase == 3'd7) begin\n            v28 <= v28_observation_sum;\n            v28_observation_accumulator <= 4'd0;\n            v28_observation_phase <= 3'd0;\n        end else begin\n            v28_observation_accumulator <= v28_observation_sum;\n            v28_observation_phase <= v28_observation_phase + 3'd1;\n        end\n    end\n    logic [0:0] v29_observation_delta;\n    always_comb v29_observation_delta = v25;\n    logic [3:0] v29_observation_accumulator;\n    logic [2:0] v29_observation_phase;\n    wire [3:0] v29_observation_sum = v29_observation_accumulator + v29_observation_delta;\n    always @(posedge clk or negedge rst_n) begin\n        if (!rst_n) begin\n            v29_observation_phase <= 3'd0;\n            v29_observation_accumulator <= 4'd0;\n            v29 <= 64'd0;\n        end else if (v29_observation_phase == 3'd7) begin\n            v29 <= v29_observation_sum;\n            v29_observation_accumulator <= 4'd0;\n            v29_observation_phase <= 3'd0;\n        end else begin\n            v29_observation_accumulator <= v29_observation_sum;\n            v29_observation_phase <= v29_observation_phase + 3'd1;\n        end\n    end\n    logic [0:0] v30_observation_delta;\n    always_comb v30_observation_delta = v26;\n    logic [3:0] v30_observation_accumulator;\n    logic [2:0] v30_observation_phase;\n    wire [3:0] v30_observation_sum = v30_observation_accumulator + v30_observation_delta;\n    always @(posedge clk or negedge rst_n) begin\n        if (!rst_n) begin\n            v30_observation_phase <= 3'd0;\n            v30_observation_accumulator <= 4'd0;\n            v30 <= 64'd0;\n        end else if (v30_observation_phase == 3'd7) begin\n            v30 <= v30_observation_sum;\n            v30_observation_accumulator <= 4'd0;\n            v30_observation_phase <= 3'd0;\n        end else begin\n            v30_observation_accumulator <= v30_observation_sum;\n            v30_observation_phase <= v30_observation_phase + 3'd1;\n        end\n    end\n    logic [0:0] v31_observation_delta;\n    always_comb v31_observation_delta = v27;\n    logic [3:0] v31_observation_accumulator;\n    logic [2:0] v31_observation_phase;\n    wire [3:0] v31_observation_sum = v31_observation_accumulator + v31_observation_delta;\n    always @(posedge clk or negedge rst_n) begin\n        if (!rst_n) begin\n            v31_observation_phase <= 3'd0;\n            v31_observation_accumulator <= 4'd0;\n            v31 <= 64'd0;\n        end else if (v31_observation_phase == 3'd7) begin\n            v31 <= v31_observation_sum;\n            v31_observation_accumulator <= 4'd0;\n            v31_observation_phase <= 3'd0;\n        end else begin\n            v31_observation_accumulator <= v31_observation_sum;\n            v31_observation_phase <= v31_observation_phase + 3'd1;\n        end\n    end\n    assign v32 = $unsigned(v28);\n    assign v33 = $unsigned(v29);\n    assign v34 = $unsigned(v30);\n    assign v35 = $unsigned(v31);\n    assign v36 = $unsigned(v32) + $unsigned(v33);\n    assign v37 = $unsigned(v34) + $unsigned(v35);\n    assign score_0 = v36;\n    assign score_1 = v37;\n\nendmodule\n// SPDX-License-Identifier: AGPL-3.0-or-later\n// Commercial license available\n// \u00a9 Concepts 1996\u20132026 Miroslav \u0160otek. All rights reserved.\n// \u00a9 Code 2020\u20132026 Miroslav \u0160otek. All rights reserved.\n// ORCID: 0009-0009-3560-0851\n// Contact: www.anulum.li | protoscience@anulum.li\n// SC-NeuroCore \u2014 Stochastic bitstream encoder:\n\n// hdl/sc_bitstream_encoder.v\n//\n// Stochastic bitstream encoder:\n//  - Input: fixed-point x_value in [0, 1] represented on DATA_WIDTH bits\n//  - Output: bit_out (0/1) such that P(bit_out = 1) ~ x_value / (2^DATA_WIDTH - 1)\n//\n// Internally uses a simple LFSR-based PRNG and comparator.\n//\n// This is a practical hardware analogue of the Python BitstreamEncoder\n// (probability -> Bernoulli bitstream).\n\n`timescale 1ns / 1ps\n\nmodule sc_bitstream_encoder #(\n    parameter integer DATA_WIDTH = 16,\n    // Width of internal LFSR for randomness. Must be <= DATA_WIDTH\n    parameter integer LFSR_WIDTH = 16,\n    // Per-instance seed to decorrelate parallel encoders.\n    // Each encoder instance MUST receive a unique non-zero value;\n    // otherwise all encoders sharing the same seed will produce\n    // identical bitstreams for equal x_value inputs.\n    parameter [LFSR_WIDTH-1:0] SEED_INIT = 16'hACE1\n)(\n    input wire                      clk,\n    input wire                      rst_n,\n\n    // Fixed-point input value representing probability.\n    // Range interpretation:\n    //  x_value = 0                   -> P(bit_out=1) ~ 0.0\n    //  x_value = 2^DATA_WIDTH-1      -> P(bit_out=1) ~ 1.0\n    input wire [DATA_WIDTH-1:0]   x_value,\n\n    // Optional time index (for consistency with Python API).\n    // Not required for core operation; can be used for reseeding or\n    // decorrelation if desired.\n    input wire [31:0]               t_index,\n\n    output reg                      bit_out\n`ifdef FORMAL\n    // Exact LFSR state for the formal harness; absent from production ports.\n    , output wire [LFSR_WIDTH-1:0] formal_lfsr_state\n`endif\n);\n\n// ----------------------------------------------------------------\n// LFSR for pseudo-random numbers\n// ----------------------------------------------------------------\n// Simple maximal-length LFSR of width LFSR_WIDTH.\n// For LFSR_WIDTH = 16, use taps corresponding to polynomial x^16 + x^14 + x^13 + x^11 + 1\n// (common maximal-length polynomial).\n// Tools will infer a small register + XOR network.\nreg [LFSR_WIDTH-1:0] lfsr_reg;\n`ifdef FORMAL\nassign formal_lfsr_state = lfsr_reg;\n`endif\nwire                 feedback;\n\nassign feedback = lfsr_reg[LFSR_WIDTH-1] ^\n                  lfsr_reg[LFSR_WIDTH-3] ^\n                  lfsr_reg[LFSR_WIDTH-4] ^\n                  lfsr_reg[LFSR_WIDTH-6];\n\n// Extend LFSR output to DATA_WIDTH by zero-extension or truncation.\n// If DATA_WIDTH > LFSR_WIDTH, upper bits will be zero.\nwire [DATA_WIDTH-1:0] rnd_value;\nassign rnd_value = {{(DATA_WIDTH-LFSR_WIDTH){1'b0}}, lfsr_reg};\n\n\n// ----------------------------------------------------------------\n// Sequential logic\n// ----------------------------------------------------------------\nalways @(posedge clk or negedge rst_n) begin\n    if (!rst_n) begin\n        // Use per-instance SEED_INIT to ensure each encoder starts from\n        // a distinct LFSR state.  XOR with t_index allows additional\n        // run-to-run variation when t_index is driven to a non-zero value\n        // before reset de-assertion.\n        lfsr_reg <= (SEED_INIT ^ t_index[LFSR_WIDTH-1:0]) != {LFSR_WIDTH{1'b0}}\n                  ? (SEED_INIT ^ t_index[LFSR_WIDTH-1:0])\n                  : SEED_INIT;\n        bit_out <= 1'b0;\n    end else begin\n        // Advance LFSR\n        lfsr_reg <= {lfsr_reg[LFSR_WIDTH-2:0], feedback};\n\n        // Compare random value with x_value\n        // If rnd < x_value -> bit_out = 1, else 0\n        if (rnd_value < x_value)\n            bit_out <= 1'b1;\n        else\n            bit_out <= 1'b0;\n    end\nend\n\nendmodule\n// SPDX-License-Identifier: AGPL-3.0-or-later\n// Commercial license available\n// \u00a9 Concepts 1996\u20132026 Miroslav \u0160otek. All rights reserved.\n// \u00a9 Code 2020\u20132026 Miroslav \u0160otek. All rights reserved.\n// ORCID: 0009-0009-3560-0851\n// Contact: www.anulum.li | protoscience@anulum.li\n// SC-NeuroCore \u2014 Stochastic synapse for unipolar SC:\n\n// hdl/sc_bitstream_synapse.v\n//\n// Stochastic synapse for unipolar SC:\n//  - pre_bit: input bitstream (prob p)\n//  - w_bit: weight bitstream (prob w)\n//  - post_bit \u2248 Bernoulli(p * w) via AND.\n\n`timescale 1ns / 1ps\n\nmodule sc_bitstream_synapse (\n    input wire pre_bit,\n    input wire w_bit,\n    output wire post_bit\n);\n\nassign post_bit = pre_bit & w_bit;\n\nendmodule\n\nmodule sc_dot_measurement (\n    input wire clk, rst_n, load, serial_in, start, read,\n    output wire serial_out,\n    output reg busy, done\n);\n    reg [53:0] operands;\n    reg [35:0] result_bits;\n    reg [5:0] loaded;\n    reg [4:0] remaining;\n    wire core_rst_n = rst_n && busy;\n    wire [4:0] scores [0:1];\n    assign serial_out = result_bits[35];\n\n    stochastic_scores core (\n        .clk(clk),\n        .rst_n(core_rst_n),\n        .operand_0(operands[0 +: 9]),\n        .operand_1(operands[9 +: 9]),\n        .operand_2(operands[18 +: 9]),\n        .operand_3(operands[27 +: 9]),\n        .operand_4(operands[36 +: 9]),\n        .operand_5(operands[45 +: 9]),\n        .score_0(scores[0]),\n        .score_1(scores[1])\n    );\n\n    always @(posedge clk or negedge rst_n) begin\n        if (!rst_n) begin\n            operands <= 0;\n            result_bits <= 0;\n            loaded <= 0;\n            remaining <= 0;\n            busy <= 0;\n            done <= 0;\n        end else begin\n            done <= 0;\n            if (busy) begin\n                if (remaining == 0) begin\n                    result_bits <= {{13'd0, scores[1]}, {13'd0, scores[0]}};\n                    busy <= 0;\n                    done <= 1;\n                end else begin\n                    remaining <= remaining - 1'b1;\n                end\n            end else if (start && loaded == 6'd54) begin\n                remaining <= 5'd16;\n                loaded <= 0;\n                busy <= 1;\n            end else begin\n                if (load && loaded < 6'd54) begin\n                    operands <= {operands[52:0], serial_in};\n                    loaded <= loaded + 1'b1;\n                end\n                if (read) result_bits <= result_bits << 1;\n            end\n        end\n    end\nendmodule\n",
+        "rtl_sha256": "9de6121bb493fd1d61241536b069aeea14755d5d73fa4334f34f436fd2b3b02f",
+        "core_rtl_sha256": "28919afbf716c7f85241ab427a2c63c3c79aa900fd362a710516f794c02e64fe",
+        "testbench": "\n`timescale 1ns / 1ps\nmodule measurement_tb;\n    reg clk = 0, rst_n = 0, load = 0, serial_in = 0, start = 0, read = 0;\n    wire serial_out, busy, done;\n    sc_dot_measurement dut(.*);\n    task tick;\n        begin\n            #5 clk = 1;\n            #1;\n            #4 clk = 0;\n        end\n    endtask\n\n    task transact(input [53:0] operands, input [35:0] expected);\n        integer i;\n        reg [35:0] observed;\n        begin\n            load = 1;\n            for (i = 53; i >= 0; i = i - 1) begin\n                serial_in = operands[i];\n                tick;\n                if (busy !== 0 || done !== 0) $fatal(1, \"trigger asserted during frame load\");\n            end\n            serial_in = ~operands[0];\n            tick; // Full input frame ignores this extra load.\n            load = 0;\n            start = 1;\n            tick;\n            if (busy !== 1 || done !== 0) $fatal(1, \"start did not open the trigger\");\n            for (i = 1; i <= 17; i = i + 1) begin\n                start = (i == 1);\n                load = (i == 1);\n                read = (i == 1);\n                tick;\n                if (busy !== (i < 17) || done !== (i == 17))\n                    $fatal(1, \"trigger or completion edge differs from the contract\");\n            end\n            observed = 0;\n            read = 1;\n            for (i = 0; i < 36; i = i + 1) begin\n                observed = {observed[34:0], serial_out};\n                tick;\n                if (busy !== 0 || done !== 0) $fatal(1, \"trigger asserted during result read\");\n            end\n            read = 0;\n            if (observed !== expected) $fatal(1, \"serial score %h differs from %h\", observed, expected);\n        end\n    endtask\n\n    initial begin\n        tick;\n        rst_n = 1;\n        load = 1;\n        tick;\n        load = 0;\n        start = 1;\n        tick;\n        if (busy !== 0 || done !== 0) $fatal(1, \"an incomplete frame started a transaction\");\n        start = 0;\n        rst_n = 0;\n        tick;\n        rst_n = 1;\n        transact(54'h20000004000100, 36'h8);\n        transact(54'h20000004020000, 36'h200000);\n        transact(54'h20000004010080, 36'hc0004);\n        $display(\"SCN_MEASUREMENT_COMPLETE 3\");\n        $finish;\n    end\nendmodule\n",
+        "busy_cycles": 17,
+        "verified_transactions": 3,
+        "simulator": {
+          "iverilog": "Icarus Verilog version 12.0 (stable) ()",
+          "vvp": "Icarus Verilog runtime version 12.0 (stable) ()"
+        }
+      },
+      {
+        "length": 16,
+        "seed_policy": "separate",
+        "rtl": "// Auto-generated by SC-NeuroCore IR Compiler v3.0\n// Source graph: stochastic_scores\n// Do not edit \u2014 regenerate from IR source.\n\n`timescale 1ns / 1ps\n\nmodule stochastic_scores (\n    input wire clk,\n    input wire rst_n,\n    input wire [8:0] operand_0,\n    input wire [8:0] operand_1,\n    input wire [8:0] operand_2,\n    input wire [8:0] operand_3,\n    input wire [8:0] operand_4,\n    input wire [8:0] operand_5,\n    output wire [5:0] score_0,\n    output wire [5:0] score_1\n);\n\n    wire [15:0] v6;\n    wire [15:0] v7;\n    wire [15:0] v8;\n    wire [15:0] v9;\n    wire [15:0] v10;\n    wire [15:0] v11;\n    wire [15:0] v12;\n    wire [15:0] v13;\n    wire [15:0] v14;\n    wire [15:0] v15;\n    wire [15:0] v16;\n    wire [15:0] v17;\n    wire v18;\n    wire v19;\n    wire v20;\n    wire v21;\n    wire v22;\n    wire v23;\n    wire v24;\n    wire v25;\n    wire v26;\n    wire v27;\n    logic [63:0] v28;\n    logic [63:0] v29;\n    logic [63:0] v30;\n    logic [63:0] v31;\n    wire [5:0] v32;\n    wire [5:0] v33;\n    wire [5:0] v34;\n    wire [5:0] v35;\n    wire [5:0] v36;\n    wire [5:0] v37;\n\n    assign v6 = $unsigned(operand_0);\n    assign v7 = $unsigned(operand_1);\n    assign v8 = $unsigned(operand_2);\n    assign v9 = $unsigned(operand_3);\n    assign v10 = $unsigned(operand_4);\n    assign v11 = $unsigned(operand_5);\n    assign v12 = v6;\n    assign v13 = v7;\n    assign v14 = v8;\n    assign v15 = v9;\n    assign v16 = v10;\n    assign v17 = v11;\n    wire [15:0] encode_0_probability;\n    wire signed [15:0] encode_0_probability_raw_0 = $signed(v12);\n    wire signed [32:0] encode_0_probability_product_with_unused_bits_0 = encode_0_probability_raw_0 * 33'sd65535;\n    assign encode_0_probability[0 +: 16] = encode_0_probability_raw_0 <= 16'sd0 ? 16'd0 : encode_0_probability_raw_0 >= 16'sd256 ? 16'hffff : encode_0_probability_product_with_unused_bits_0[8 +: 16];\n    sc_bitstream_encoder #(\n        .DATA_WIDTH(16),\n        .SEED_INIT(16'h51C4)\n    ) u_enc_0 (\n        .clk(clk),\n        .rst_n(rst_n),\n        .x_value(encode_0_probability),\n        .t_index(32'd0),\n        .bit_out(v18)\n    );\n\n    wire [15:0] encode_1_probability;\n    wire signed [15:0] encode_1_probability_raw_0 = $signed(v13);\n    wire signed [32:0] encode_1_probability_product_with_unused_bits_0 = encode_1_probability_raw_0 * 33'sd65535;\n    assign encode_1_probability[0 +: 16] = encode_1_probability_raw_0 <= 16'sd0 ? 16'd0 : encode_1_probability_raw_0 >= 16'sd256 ? 16'hffff : encode_1_probability_product_with_unused_bits_0[8 +: 16];\n    sc_bitstream_encoder #(\n        .DATA_WIDTH(16),\n        .SEED_INIT(16'h47E4)\n    ) u_enc_1 (\n        .clk(clk),\n        .rst_n(rst_n),\n        .x_value(encode_1_probability),\n        .t_index(32'd0),\n        .bit_out(v19)\n    );\n\n    wire [15:0] encode_2_probability;\n    wire signed [15:0] encode_2_probability_raw_0 = $signed(v14);\n    wire signed [32:0] encode_2_probability_product_with_unused_bits_0 = encode_2_probability_raw_0 * 33'sd65535;\n    assign encode_2_probability[0 +: 16] = encode_2_probability_raw_0 <= 16'sd0 ? 16'd0 : encode_2_probability_raw_0 >= 16'sd256 ? 16'hffff : encode_2_probability_product_with_unused_bits_0[8 +: 16];\n    sc_bitstream_encoder #(\n        .DATA_WIDTH(16),\n        .SEED_INIT(16'h744F)\n    ) u_enc_2 (\n        .clk(clk),\n        .rst_n(rst_n),\n        .x_value(encode_2_probability),\n        .t_index(32'd0),\n        .bit_out(v20)\n    );\n\n    wire [15:0] encode_3_probability;\n    wire signed [15:0] encode_3_probability_raw_0 = $signed(v15);\n    wire signed [32:0] encode_3_probability_product_with_unused_bits_0 = encode_3_probability_raw_0 * 33'sd65535;\n    assign encode_3_probability[0 +: 16] = encode_3_probability_raw_0 <= 16'sd0 ? 16'd0 : encode_3_probability_raw_0 >= 16'sd256 ? 16'hffff : encode_3_probability_product_with_unused_bits_0[8 +: 16];\n    sc_bitstream_encoder #(\n        .DATA_WIDTH(16),\n        .SEED_INIT(16'hD194)\n    ) u_enc_3 (\n        .clk(clk),\n        .rst_n(rst_n),\n        .x_value(encode_3_probability),\n        .t_index(32'd0),\n        .bit_out(v21)\n    );\n\n    wire [15:0] encode_4_probability;\n    wire signed [15:0] encode_4_probability_raw_0 = $signed(v16);\n    wire signed [32:0] encode_4_probability_product_with_unused_bits_0 = encode_4_probability_raw_0 * 33'sd65535;\n    assign encode_4_probability[0 +: 16] = encode_4_probability_raw_0 <= 16'sd0 ? 16'd0 : encode_4_probability_raw_0 >= 16'sd256 ? 16'hffff : encode_4_probability_product_with_unused_bits_0[8 +: 16];\n    sc_bitstream_encoder #(\n        .DATA_WIDTH(16),\n        .SEED_INIT(16'hEC67)\n    ) u_enc_4 (\n        .clk(clk),\n        .rst_n(rst_n),\n        .x_value(encode_4_probability),\n        .t_index(32'd0),\n        .bit_out(v22)\n    );\n\n    wire [15:0] encode_5_probability;\n    wire signed [15:0] encode_5_probability_raw_0 = $signed(v17);\n    wire signed [32:0] encode_5_probability_product_with_unused_bits_0 = encode_5_probability_raw_0 * 33'sd65535;\n    assign encode_5_probability[0 +: 16] = encode_5_probability_raw_0 <= 16'sd0 ? 16'd0 : encode_5_probability_raw_0 >= 16'sd256 ? 16'hffff : encode_5_probability_product_with_unused_bits_0[8 +: 16];\n    sc_bitstream_encoder #(\n        .DATA_WIDTH(16),\n        .SEED_INIT(16'h0126)\n    ) u_enc_5 (\n        .clk(clk),\n        .rst_n(rst_n),\n        .x_value(encode_5_probability),\n        .t_index(32'd0),\n        .bit_out(v23)\n    );\n\n    sc_bitstream_synapse u_syn_6 (\n        .pre_bit(v18),\n        .w_bit(v20),\n        .post_bit(v24)\n    );\n\n    sc_bitstream_synapse u_syn_7 (\n        .pre_bit(v19),\n        .w_bit(v21),\n        .post_bit(v25)\n    );\n\n    sc_bitstream_synapse u_syn_8 (\n        .pre_bit(v18),\n        .w_bit(v22),\n        .post_bit(v26)\n    );\n\n    sc_bitstream_synapse u_syn_9 (\n        .pre_bit(v19),\n        .w_bit(v23),\n        .post_bit(v27)\n    );\n\n    logic [0:0] v28_observation_delta;\n    always_comb v28_observation_delta = v24;\n    logic [4:0] v28_observation_accumulator;\n    logic [3:0] v28_observation_phase;\n    wire [4:0] v28_observation_sum = v28_observation_accumulator + v28_observation_delta;\n    always @(posedge clk or negedge rst_n) begin\n        if (!rst_n) begin\n            v28_observation_phase <= 4'd0;\n            v28_observation_accumulator <= 5'd0;\n            v28 <= 64'd0;\n        end else if (v28_observation_phase == 4'd15) begin\n            v28 <= v28_observation_sum;\n            v28_observation_accumulator <= 5'd0;\n            v28_observation_phase <= 4'd0;\n        end else begin\n            v28_observation_accumulator <= v28_observation_sum;\n            v28_observation_phase <= v28_observation_phase + 4'd1;\n        end\n    end\n    logic [0:0] v29_observation_delta;\n    always_comb v29_observation_delta = v25;\n    logic [4:0] v29_observation_accumulator;\n    logic [3:0] v29_observation_phase;\n    wire [4:0] v29_observation_sum = v29_observation_accumulator + v29_observation_delta;\n    always @(posedge clk or negedge rst_n) begin\n        if (!rst_n) begin\n            v29_observation_phase <= 4'd0;\n            v29_observation_accumulator <= 5'd0;\n            v29 <= 64'd0;\n        end else if (v29_observation_phase == 4'd15) begin\n            v29 <= v29_observation_sum;\n            v29_observation_accumulator <= 5'd0;\n            v29_observation_phase <= 4'd0;\n        end else begin\n            v29_observation_accumulator <= v29_observation_sum;\n            v29_observation_phase <= v29_observation_phase + 4'd1;\n        end\n    end\n    logic [0:0] v30_observation_delta;\n    always_comb v30_observation_delta = v26;\n    logic [4:0] v30_observation_accumulator;\n    logic [3:0] v30_observation_phase;\n    wire [4:0] v30_observation_sum = v30_observation_accumulator + v30_observation_delta;\n    always @(posedge clk or negedge rst_n) begin\n        if (!rst_n) begin\n            v30_observation_phase <= 4'd0;\n            v30_observation_accumulator <= 5'd0;\n            v30 <= 64'd0;\n        end else if (v30_observation_phase == 4'd15) begin\n            v30 <= v30_observation_sum;\n            v30_observation_accumulator <= 5'd0;\n            v30_observation_phase <= 4'd0;\n        end else begin\n            v30_observation_accumulator <= v30_observation_sum;\n            v30_observation_phase <= v30_observation_phase + 4'd1;\n        end\n    end\n    logic [0:0] v31_observation_delta;\n    always_comb v31_observation_delta = v27;\n    logic [4:0] v31_observation_accumulator;\n    logic [3:0] v31_observation_phase;\n    wire [4:0] v31_observation_sum = v31_observation_accumulator + v31_observation_delta;\n    always @(posedge clk or negedge rst_n) begin\n        if (!rst_n) begin\n            v31_observation_phase <= 4'd0;\n            v31_observation_accumulator <= 5'd0;\n            v31 <= 64'd0;\n        end else if (v31_observation_phase == 4'd15) begin\n            v31 <= v31_observation_sum;\n            v31_observation_accumulator <= 5'd0;\n            v31_observation_phase <= 4'd0;\n        end else begin\n            v31_observation_accumulator <= v31_observation_sum;\n            v31_observation_phase <= v31_observation_phase + 4'd1;\n        end\n    end\n    assign v32 = $unsigned(v28);\n    assign v33 = $unsigned(v29);\n    assign v34 = $unsigned(v30);\n    assign v35 = $unsigned(v31);\n    assign v36 = $unsigned(v32) + $unsigned(v33);\n    assign v37 = $unsigned(v34) + $unsigned(v35);\n    assign score_0 = v36;\n    assign score_1 = v37;\n\nendmodule\n// SPDX-License-Identifier: AGPL-3.0-or-later\n// Commercial license available\n// \u00a9 Concepts 1996\u20132026 Miroslav \u0160otek. All rights reserved.\n// \u00a9 Code 2020\u20132026 Miroslav \u0160otek. All rights reserved.\n// ORCID: 0009-0009-3560-0851\n// Contact: www.anulum.li | protoscience@anulum.li\n// SC-NeuroCore \u2014 Stochastic bitstream encoder:\n\n// hdl/sc_bitstream_encoder.v\n//\n// Stochastic bitstream encoder:\n//  - Input: fixed-point x_value in [0, 1] represented on DATA_WIDTH bits\n//  - Output: bit_out (0/1) such that P(bit_out = 1) ~ x_value / (2^DATA_WIDTH - 1)\n//\n// Internally uses a simple LFSR-based PRNG and comparator.\n//\n// This is a practical hardware analogue of the Python BitstreamEncoder\n// (probability -> Bernoulli bitstream).\n\n`timescale 1ns / 1ps\n\nmodule sc_bitstream_encoder #(\n    parameter integer DATA_WIDTH = 16,\n    // Width of internal LFSR for randomness. Must be <= DATA_WIDTH\n    parameter integer LFSR_WIDTH = 16,\n    // Per-instance seed to decorrelate parallel encoders.\n    // Each encoder instance MUST receive a unique non-zero value;\n    // otherwise all encoders sharing the same seed will produce\n    // identical bitstreams for equal x_value inputs.\n    parameter [LFSR_WIDTH-1:0] SEED_INIT = 16'hACE1\n)(\n    input wire                      clk,\n    input wire                      rst_n,\n\n    // Fixed-point input value representing probability.\n    // Range interpretation:\n    //  x_value = 0                   -> P(bit_out=1) ~ 0.0\n    //  x_value = 2^DATA_WIDTH-1      -> P(bit_out=1) ~ 1.0\n    input wire [DATA_WIDTH-1:0]   x_value,\n\n    // Optional time index (for consistency with Python API).\n    // Not required for core operation; can be used for reseeding or\n    // decorrelation if desired.\n    input wire [31:0]               t_index,\n\n    output reg                      bit_out\n`ifdef FORMAL\n    // Exact LFSR state for the formal harness; absent from production ports.\n    , output wire [LFSR_WIDTH-1:0] formal_lfsr_state\n`endif\n);\n\n// ----------------------------------------------------------------\n// LFSR for pseudo-random numbers\n// ----------------------------------------------------------------\n// Simple maximal-length LFSR of width LFSR_WIDTH.\n// For LFSR_WIDTH = 16, use taps corresponding to polynomial x^16 + x^14 + x^13 + x^11 + 1\n// (common maximal-length polynomial).\n// Tools will infer a small register + XOR network.\nreg [LFSR_WIDTH-1:0] lfsr_reg;\n`ifdef FORMAL\nassign formal_lfsr_state = lfsr_reg;\n`endif\nwire                 feedback;\n\nassign feedback = lfsr_reg[LFSR_WIDTH-1] ^\n                  lfsr_reg[LFSR_WIDTH-3] ^\n                  lfsr_reg[LFSR_WIDTH-4] ^\n                  lfsr_reg[LFSR_WIDTH-6];\n\n// Extend LFSR output to DATA_WIDTH by zero-extension or truncation.\n// If DATA_WIDTH > LFSR_WIDTH, upper bits will be zero.\nwire [DATA_WIDTH-1:0] rnd_value;\nassign rnd_value = {{(DATA_WIDTH-LFSR_WIDTH){1'b0}}, lfsr_reg};\n\n\n// ----------------------------------------------------------------\n// Sequential logic\n// ----------------------------------------------------------------\nalways @(posedge clk or negedge rst_n) begin\n    if (!rst_n) begin\n        // Use per-instance SEED_INIT to ensure each encoder starts from\n        // a distinct LFSR state.  XOR with t_index allows additional\n        // run-to-run variation when t_index is driven to a non-zero value\n        // before reset de-assertion.\n        lfsr_reg <= (SEED_INIT ^ t_index[LFSR_WIDTH-1:0]) != {LFSR_WIDTH{1'b0}}\n                  ? (SEED_INIT ^ t_index[LFSR_WIDTH-1:0])\n                  : SEED_INIT;\n        bit_out <= 1'b0;\n    end else begin\n        // Advance LFSR\n        lfsr_reg <= {lfsr_reg[LFSR_WIDTH-2:0], feedback};\n\n        // Compare random value with x_value\n        // If rnd < x_value -> bit_out = 1, else 0\n        if (rnd_value < x_value)\n            bit_out <= 1'b1;\n        else\n            bit_out <= 1'b0;\n    end\nend\n\nendmodule\n// SPDX-License-Identifier: AGPL-3.0-or-later\n// Commercial license available\n// \u00a9 Concepts 1996\u20132026 Miroslav \u0160otek. All rights reserved.\n// \u00a9 Code 2020\u20132026 Miroslav \u0160otek. All rights reserved.\n// ORCID: 0009-0009-3560-0851\n// Contact: www.anulum.li | protoscience@anulum.li\n// SC-NeuroCore \u2014 Stochastic synapse for unipolar SC:\n\n// hdl/sc_bitstream_synapse.v\n//\n// Stochastic synapse for unipolar SC:\n//  - pre_bit: input bitstream (prob p)\n//  - w_bit: weight bitstream (prob w)\n//  - post_bit \u2248 Bernoulli(p * w) via AND.\n\n`timescale 1ns / 1ps\n\nmodule sc_bitstream_synapse (\n    input wire pre_bit,\n    input wire w_bit,\n    output wire post_bit\n);\n\nassign post_bit = pre_bit & w_bit;\n\nendmodule\n\nmodule sc_dot_measurement (\n    input wire clk, rst_n, load, serial_in, start, read,\n    output wire serial_out,\n    output reg busy, done\n);\n    reg [53:0] operands;\n    reg [35:0] result_bits;\n    reg [5:0] loaded;\n    reg [5:0] remaining;\n    wire core_rst_n = rst_n && busy;\n    wire [5:0] scores [0:1];\n    assign serial_out = result_bits[35];\n\n    stochastic_scores core (\n        .clk(clk),\n        .rst_n(core_rst_n),\n        .operand_0(operands[0 +: 9]),\n        .operand_1(operands[9 +: 9]),\n        .operand_2(operands[18 +: 9]),\n        .operand_3(operands[27 +: 9]),\n        .operand_4(operands[36 +: 9]),\n        .operand_5(operands[45 +: 9]),\n        .score_0(scores[0]),\n        .score_1(scores[1])\n    );\n\n    always @(posedge clk or negedge rst_n) begin\n        if (!rst_n) begin\n            operands <= 0;\n            result_bits <= 0;\n            loaded <= 0;\n            remaining <= 0;\n            busy <= 0;\n            done <= 0;\n        end else begin\n            done <= 0;\n            if (busy) begin\n                if (remaining == 0) begin\n                    result_bits <= {{12'd0, scores[1]}, {12'd0, scores[0]}};\n                    busy <= 0;\n                    done <= 1;\n                end else begin\n                    remaining <= remaining - 1'b1;\n                end\n            end else if (start && loaded == 6'd54) begin\n                remaining <= 6'd32;\n                loaded <= 0;\n                busy <= 1;\n            end else begin\n                if (load && loaded < 6'd54) begin\n                    operands <= {operands[52:0], serial_in};\n                    loaded <= loaded + 1'b1;\n                end\n                if (read) result_bits <= result_bits << 1;\n            end\n        end\n    end\nendmodule\n",
+        "rtl_sha256": "22055938797d9d4668d6f98202993458d6aef82135d95de96a4e061e8d72f88b",
+        "core_rtl_sha256": "3034dd86f38c924340bcf1796166ec3dbf12e333e6fd015cdb215748ea4cb600",
+        "testbench": "\n`timescale 1ns / 1ps\nmodule measurement_tb;\n    reg clk = 0, rst_n = 0, load = 0, serial_in = 0, start = 0, read = 0;\n    wire serial_out, busy, done;\n    sc_dot_measurement dut(.*);\n    task tick;\n        begin\n            #5 clk = 1;\n            #1;\n            #4 clk = 0;\n        end\n    endtask\n\n    task transact(input [53:0] operands, input [35:0] expected);\n        integer i;\n        reg [35:0] observed;\n        begin\n            load = 1;\n            for (i = 53; i >= 0; i = i - 1) begin\n                serial_in = operands[i];\n                tick;\n                if (busy !== 0 || done !== 0) $fatal(1, \"trigger asserted during frame load\");\n            end\n            serial_in = ~operands[0];\n            tick; // Full input frame ignores this extra load.\n            load = 0;\n            start = 1;\n            tick;\n            if (busy !== 1 || done !== 0) $fatal(1, \"start did not open the trigger\");\n            for (i = 1; i <= 33; i = i + 1) begin\n                start = (i == 1);\n                load = (i == 1);\n                read = (i == 1);\n                tick;\n                if (busy !== (i < 33) || done !== (i == 33))\n                    $fatal(1, \"trigger or completion edge differs from the contract\");\n            end\n            observed = 0;\n            read = 1;\n            for (i = 0; i < 36; i = i + 1) begin\n                observed = {observed[34:0], serial_out};\n                tick;\n                if (busy !== 0 || done !== 0) $fatal(1, \"trigger asserted during result read\");\n            end\n            read = 0;\n            if (observed !== expected) $fatal(1, \"serial score %h differs from %h\", observed, expected);\n        end\n    endtask\n\n    initial begin\n        tick;\n        rst_n = 1;\n        load = 1;\n        tick;\n        load = 0;\n        start = 1;\n        tick;\n        if (busy !== 0 || done !== 0) $fatal(1, \"an incomplete frame started a transaction\");\n        start = 0;\n        rst_n = 0;\n        tick;\n        rst_n = 1;\n        transact(54'h20000004000100, 36'h10);\n        transact(54'h20000004020000, 36'h400000);\n        transact(54'h20000004010080, 36'h24000a);\n        $display(\"SCN_MEASUREMENT_COMPLETE 3\");\n        $finish;\n    end\nendmodule\n",
+        "busy_cycles": 33,
+        "verified_transactions": 3,
+        "simulator": {
+          "iverilog": "Icarus Verilog version 12.0 (stable) ()",
+          "vvp": "Icarus Verilog runtime version 12.0 (stable) ()"
+        }
+      }
+    ]
+  }
+}

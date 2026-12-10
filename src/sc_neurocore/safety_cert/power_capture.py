@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import csv
 import json
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from hashlib import sha256
 from math import isfinite
 from pathlib import Path
@@ -48,6 +48,31 @@ class _Capture(TypedDict):
     rtl_sha256: str
     windows: list[WindowEnergy]
     mean: _MeanEnergy
+
+
+class _ReducedDesign(TypedDict):
+    """Verified capture entries and mean per-transaction rail energy."""
+
+    captures: list[_Capture]
+    mean: _MeanEnergy
+
+
+class PowerReduction(TypedDict):
+    """Provenance and rail-energy comparison for a single stochastic variant."""
+
+    schema: str
+    sweep_sha256: str
+    manifest_sha256: str
+    source_kind: str
+    provenance: dict[str, str]
+    clock_hz: float
+    limits: dict[str, float]
+    scope: str
+    bounds: str
+    point: dict[str, object]
+    binary: _ReducedDesign
+    stochastic: _ReducedDesign
+    binary_minus_stochastic: _MeanEnergy
 
 
 def _object(value: object, label: str) -> dict[str, object]:
@@ -152,7 +177,9 @@ class _CaptureReader:
     paths: set[Path]
     capture_ids: set[str]
 
-    def read(self, value: object, variant: _Variant) -> list[_Capture]:
+    def read(
+        self, value: object, variant: _Variant, *, campaign_paths: set[Path] | None = None
+    ) -> list[_Capture]:
         """Validate and integrate all repetitions of one design."""
         entries = _array(value, "capture repetitions")
         if len(entries) < 2:
@@ -170,6 +197,8 @@ class _CaptureReader:
             capture_id = _text(row.get("capture_id"), "capture_id")
             if resolved in self.paths or capture_id in self.capture_ids:
                 raise ValueError("Capture paths and capture IDs must be unique")
+            if campaign_paths is not None and resolved in campaign_paths:
+                raise ValueError("A stochastic capture path is already used by another point")
             if row.get("rtl_sha256") != variant.rtl_sha256:
                 raise ValueError(f"{relative}: capture RTL SHA-256 differs from the sweep")
             data = resolved.read_bytes()
@@ -183,6 +212,8 @@ class _CaptureReader:
             except (ValueError, csv.Error, OverflowError) as error:
                 raise ValueError(f"{relative}: {error}") from error
             self.paths.add(resolved)
+            if campaign_paths is not None:
+                campaign_paths.add(resolved)
             self.capture_ids.add(capture_id)
             captures.append(
                 _Capture(
@@ -197,7 +228,7 @@ class _CaptureReader:
         return captures
 
 
-def reduce_power_captures(sweep: Path, manifest: Path, *, point: int = 0) -> dict[str, object]:
+def reduce_power_captures(sweep: Path, manifest: Path, *, point: int = 0) -> PowerReduction:
     """Compare fixed-point and stochastic rail captures for one compiled workload.
 
     Parameters
@@ -211,21 +242,35 @@ def reduce_power_captures(sweep: Path, manifest: Path, *, point: int = 0) -> dic
 
     Returns
     -------
-    dict
+    PowerReduction
         Gross busy-window energy, per-capture and across-repeat means with bounds,
         and the binary-minus-stochastic interval. Source provenance is declared
         by the capture operator.
     """
-    sweep_bytes, manifest_bytes = sweep.read_bytes(), manifest.read_bytes()
+    sweep_bytes = sweep.read_bytes()
+    return _reduce_power_captures(
+        _object(json.loads(sweep_bytes), "sweep"), sha256(sweep_bytes).hexdigest(), manifest, point
+    )
+
+
+def _reduce_power_captures(
+    sweep: dict[str, object],
+    sweep_digest: str,
+    manifest: Path,
+    point: int,
+    *,
+    campaign_paths: set[Path] | None = None,
+) -> PowerReduction:
+    """Reduce captures against a single caller-owned snapshot of the compiled sweep."""
+    manifest_bytes = manifest.read_bytes()
     setup = _object(json.loads(manifest_bytes), "capture manifest")
     if setup.get("schema") != "sc-neurocore.power-capture/v1":
         raise ValueError("Expected a version 1 power capture manifest")
-    sweep_digest = sha256(sweep_bytes).hexdigest()
     if setup.get("sweep_sha256") != sweep_digest:
         raise ValueError("Sweep SHA-256 differs from the capture manifest")
-    binary, stochastic, selected = _sweep_variants(_object(json.loads(sweep_bytes), "sweep"), point)
+    binary, stochastic, selected = _sweep_variants(sweep, point)
     source = setup.get("source_kind")
-    if source not in ("synthetic", "instrument"):
+    if not isinstance(source, str) or source not in ("synthetic", "instrument"):
         raise ValueError("source_kind must be synthetic or instrument")
     provenance = {
         key: _text(setup.get(key), key)
@@ -243,7 +288,9 @@ def reduce_power_captures(sweep: Path, manifest: Path, *, point: int = 0) -> dic
     )
     reader = _CaptureReader(manifest.parent.resolve(), clock_hz, limits, set(), set())
     binary_runs = reader.read(setup.get("binary"), binary)
-    stochastic_runs = reader.read(setup.get("stochastic"), stochastic)
+    stochastic_runs = reader.read(
+        setup.get("stochastic"), stochastic, campaign_paths=campaign_paths
+    )
     reference = _mean([run["mean"] for run in binary_runs])
     alternative = _mean([run["mean"] for run in stochastic_runs])
     return {
@@ -253,7 +300,7 @@ def reduce_power_captures(sweep: Path, manifest: Path, *, point: int = 0) -> dic
         "source_kind": source,
         "provenance": provenance,
         "clock_hz": clock_hz,
-        "limits": vars(limits),
+        "limits": asdict(limits),
         "scope": "gross energy of the declared rail while busy; serial load and read excluded",
         "bounds": "sample channel errors and trigger brackets under linear sample-power interpolation",
         "point": selected,

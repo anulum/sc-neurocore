@@ -691,6 +691,42 @@ the rail's idle contribution during execution and excludes serial load and
 read. Synthetic traces are useful for validating reduction and carry no
 physical energy claim.
 
+### Find the rail-energy frontier
+
+Use the same binary reference captures, board, measured rail, clock,
+instrument, calibration and declared error limits for the complete campaign.
+Collect each passing stochastic point with its exact wrapped RTL and unique
+acquisition identifiers. The campaign maps zero-based point indices to
+capture manifests, relative to the campaign file.
+
+```json
+{
+  "schema": "sc-neurocore.power-campaign/v1",
+  "sweep_sha256": "<SHA-256 of the exact sweep JSON>",
+  "captures": {
+    "0": "length-8/captures.json",
+    "1": "length-16/captures.json"
+  }
+}
+```
+
+```sh
+sc-neurocore evidence-packet power-frontier sweep.json campaign.json -o frontier.json
+```
+
+For each passing point, the command combines the bounded gross rail energy
+with the busy cycles and the dot error of the representative seed tuple
+implemented by that wrapper. With labels, it also compares classification
+error for the same trial. The scores come from bit-true co-simulation.
+The compiler's seed-mean estimates remain in the original sweep.
+
+A point dominates another when its energy upper bound is at or below the
+other's lower bound and its cycle and error objectives are at least as good,
+with a strict improvement in at least one objective. Overlapping energy
+intervals leave the ordering unresolved. The report keeps the measured-rail
+scope and labels the source as instrument or synthetic. The fixed-point
+energy is a separate reference.
+
 ## 4. Python API
 
 ### 4.1 Equation Compiler

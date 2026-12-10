@@ -8772,6 +8772,19 @@ Returns
 int
     Zero on success, two on invalid evidence or a file error.
 
+### Function `run_evidence_packet_power_frontier(args)`
+Write the rail-energy frontier of a complete capture campaign.
+
+Parameters
+----------
+args : argparse.Namespace
+    Sweep path, campaign manifest and output path.
+
+Returns
+-------
+int
+    Zero on success, two on invalid evidence or a file error.
+
 ---
 
 ## Module `cli.commands.formal`
@@ -45790,6 +45803,10 @@ CosimError
 
 ## Module `safety_cert.power_capture`
 
+### Class `PowerReduction`
+Provenance and rail-energy comparison for a single stochastic variant.
+
+
 ### Function `reduce_power_captures(sweep, manifest, *, point)`
 Compare fixed-point and stochastic rail captures for one compiled workload.
 
@@ -45804,10 +45821,30 @@ point : int, optional
 
 Returns
 -------
-dict
+PowerReduction
     Gross busy-window energy, per-capture and across-repeat means with bounds,
     and the binary-minus-stochastic interval. Source provenance is declared
     by the capture operator.
+
+---
+
+## Module `safety_cert.power_frontier`
+
+### Function `compare_power_frontier(sweep_path, campaign_path)`
+Find the uncertainty-aware rail-energy frontier of one compiled sweep.
+
+Parameters
+----------
+sweep_path : pathlib.Path
+    Exact stochastic-dot sweep with verified measurement wrappers.
+campaign_path : pathlib.Path
+    Versioned JSON mapping every feasible point index to its capture manifest.
+
+Returns
+-------
+dict
+    Per-point representative score quality and bounded rail energy,
+    the fixed-point reference, and the undominated stochastic indices.
 
 ---
 
