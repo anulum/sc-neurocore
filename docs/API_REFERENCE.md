@@ -45772,6 +45772,9 @@ Detects modules with insufficient formal verification coverage.
 ### Class `GraphCosimulation`
 Declared port order, exact sources, and independent per-edge trace results.
 
+The packet co-simulator records the actual Icarus testbench top for replay.
+A trace producer without a replay recipe may omit that top.
+
 - **first_difference**()
   - Return the first zero-based cycle with unequal output words, if any.
 - **parameters**()
@@ -45779,7 +45782,7 @@ Declared port order, exact sources, and independent per-edge trace results.
 - **verdict**()
   - Return the comparison, first differing words and digest of the simulated source.
 - **write_members**(directory)
-  - Write the ordered traces, standalone simulation sources and verdict.
+  - Write traces and standalone sources with the recorded replay recipe.
 
 ### Function `prepare_graph_simulation(artifact)`
 Prepare the independent reference for Icarus and report the proof limit.

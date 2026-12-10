@@ -20,7 +20,8 @@ by the compiler's independent reference for its supported operations. It writes:
 ``cosim/``
     The stimulus, the Python reference trace, the RTL trace, the testbench and the
     verdict with the first differing cycle. The standalone Dense packet carries the
-    exact simulated primitive sources and their Icarus compilation order.
+    exact simulated primitive sources. Dense and admitted graph packets record
+    their Icarus testbench top and compilation order.
 ``formal/``
     For every library module the summary classifies ``FORMAL`` or ``PROVEN AT OTHER
     PARAMETERS``, and for every library module inside a ``CO-SIMULATED ONLY`` module,

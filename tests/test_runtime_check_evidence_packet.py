@@ -24,6 +24,7 @@ from sc_neurocore.safety_cert.dense_cosim import CosimError
 from sc_neurocore.safety_cert.graph_cosim import cosimulate_graph
 from tests.engine_requirement import require_engine
 from tests.test_evidence_packet import TOOL_TIMEOUT_S, require_simulator
+from tests.test_graph_evidence_packet import replay_graph_packet
 
 require_engine()
 
@@ -135,6 +136,24 @@ def test_check_packet_matches_the_actual_termination(
     else:
         index = 1 if source == _PASS else 2
         assert trace == [[row["inputs"][index]] for row in stimulus[:cycles]]
+    replayed = replay_graph_packet(packet, tmp_path / "replay")
+    assert replayed.returncode == checks["exit_status"]
+    if phase is not None:
+        marks = [line for line in replayed.stdout.splitlines() if line.startswith(PHASE_TAG)]
+        assert marks[-1] == f"{PHASE_TAG} {cycles} {phase}"
+        diagnostics = {
+            "overflow": "SCIR overflow",
+            "domain": "SCIR arithmetic domain",
+        }
+        observed_kinds = {
+            kind
+            for kind, diagnostic in diagnostics.items()
+            if any(
+                line.startswith("FATAL:") and line.endswith(diagnostic)
+                for line in replayed.stdout.splitlines()
+            )
+        }
+        assert observed_kinds == set(observed["kinds"])
     metadata = json.loads((packet / "parameters.json").read_bytes())
     assert len(metadata["runtime_checks"]) == checks["declared"]
     if source == _BEFORE_EDGE:

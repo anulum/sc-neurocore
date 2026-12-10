@@ -58,7 +58,11 @@ def _layout_record(layout: Layout) -> dict[str, int | bool]:
 
 @dataclass(frozen=True)
 class GraphCosimulation:
-    """Declared port order, exact sources, and independent per-edge trace results."""
+    """Declared port order, exact sources, and independent per-edge trace results.
+
+    The packet co-simulator records the actual Icarus testbench top for replay.
+    A trace producer without a replay recipe may omit that top.
+    """
 
     graph: Reference
     stimulus: tuple[Cycle, ...]
@@ -68,6 +72,7 @@ class GraphCosimulation:
     simulation_source: str
     simulator: dict[str, str]
     runtime_checks: dict[str, object] | None = None
+    testbench_top: str | None = None
 
     @property
     def first_difference(self) -> int | None:
@@ -165,7 +170,7 @@ class GraphCosimulation:
         }
 
     def write_members(self, directory: Path) -> dict[str, Any]:
-        """Write the ordered traces, standalone simulation sources and verdict.
+        """Write traces and standalone sources with the recorded replay recipe.
 
         Parameters
         ----------
@@ -183,6 +188,14 @@ class GraphCosimulation:
         (directory / "testbench.sv").write_bytes(self.testbench.encode("utf-8"))
         (directory / "simulation.sv").write_bytes(self.simulation_source.encode("utf-8"))
         verdict = self.verdict()
+        if self.testbench_top is not None:
+            verdict["replay"] = {
+                "top": self.testbench_top,
+                "sources": [
+                    "cosim/simulation.sv",
+                    "cosim/testbench.sv",
+                ],
+            }
         _write_json(directory / "verdict.json", verdict)
         return verdict
 
@@ -376,5 +389,13 @@ def cosimulate_graph(
         for tool, path in (("iverilog", iverilog), ("vvp", vvp))
     }
     return GraphCosimulation(
-        graph, rows, expected, actual, testbench, source, versions, runtime_checks
+        graph,
+        rows,
+        expected,
+        actual,
+        testbench,
+        source,
+        versions,
+        runtime_checks,
+        testbench_top=bench,
     )

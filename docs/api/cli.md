@@ -213,6 +213,7 @@ synthesis report (`--target`, default `ice40`), tool and source versions, a
 boundary statement and `manifest.json`.
 
 A standalone Dense packet includes the exact simulated primitive files.
+An admitted graph packet includes the complete simulation source and testbench.
 Verify the packet with `evidence-packet verify --expected-manifest-sha256`
 and the independently recorded digest before running the following Bash
 commands from the packet directory:
@@ -229,9 +230,13 @@ commands from the packet directory:
 )
 ```
 
-The printed `ROW` records contain the spike vector, signed membrane words,
-`running` and `run_done` for each cycle. Compare them with
-`cosim/rtl_trace.json`.
+Dense `ROW` records contain the spike vector, signed membrane words,
+`running` and `run_done`. Graph `SCN_GRAPH_TRACE` records contain the cycle
+index and hexadecimal words in output-port order. Compare the replayed
+rows with `cosim/rtl_trace.json`. For a checked graph, compare the simulator
+exit status with `runtime_checks.exit_status` in `cosim/verdict.json`. On
+an expected failure, the final `SCN_GRAPH_PHASE` marker and fatal diagnostics
+identify the phase and check kinds recorded in `runtime_checks.observed_failure`.
 
 On iCE40, ECP5 and both Zynq profiles the exporter
 also places and routes the design out of context using the same backend as

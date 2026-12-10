@@ -14,6 +14,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -119,6 +120,39 @@ def test_graph_forward_reference_refuses_changed_dimensions(dimensions: str) -> 
         prepare_graph_reference(artifact.name, changed, artifact.verilog)
 
 
+def replay_graph_packet(packet: Path, work: Path) -> subprocess.CompletedProcess[str]:
+    """Compile only the two verified members named by the graph replay recipe."""
+    verdict = json.loads((packet / "cosim/verdict.json").read_bytes())
+    replay = verdict["replay"]
+    sources = replay["sources"]
+    assert sources == ["cosim/simulation.sv", "cosim/testbench.sv"]
+    for name in sources:
+        copy = work / name
+        copy.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(packet / name, copy)
+    subprocess.run(
+        ["iverilog", "-g2012", "-s", replay["top"], "-o", "replay.vvp", *sources],
+        cwd=work,
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    result = subprocess.run(
+        ["vvp", "-n", "replay.vvp"], cwd=work, capture_output=True, text=True, timeout=30
+    )
+    rows = [
+        line.split()[1:]
+        for line in result.stdout.splitlines()
+        if line.startswith("SCN_GRAPH_TRACE ")
+    ]
+    assert [int(index) for index, *_ in rows] == list(range(verdict["rtl_rows"]))
+    assert [[int(word, 16) for word in words] for _, *words in rows] == json.loads(
+        (packet / "cosim/rtl_trace.json").read_bytes()
+    )
+    return result
+
+
 @pytest.mark.parametrize(
     "source", [_DUAL_ENCODER, _LIF, _DCLS, _COMPOSED], ids=["encoder", "lif", "dcls", "composed"]
 )
@@ -154,6 +188,7 @@ def test_graph_evidence_export_and_verify(source: str, tmp_path: Path) -> None:
     assert rtl == (packet / "cosim" / "reference_trace.json").read_bytes()
     assert any(any(row) for row in json.loads(rtl))
     assert (cosim["verdict"], cosim["cycles"], cosim["first_difference"]) == ("AGREE", 64, None)
+    assert replay_graph_packet(packet, tmp_path / "replay").returncode == 0
     simulation = (packet / "cosim" / "simulation.sv").read_bytes()
     proof = json.loads((packet / "formal" / "graph_equivalence.json").read_text(encoding="utf-8"))
     assert proof["dut_sha256"] == hashlib.sha256(simulation).hexdigest()
@@ -260,13 +295,15 @@ def test_graph_check_refuses_a_real_emitted_encoder_wiring_fault(
     ],
     ids=["dynamic-dcls", "zero-delay", "structural-output"],
 )
-def test_bit_true_graph_boundaries(source: str) -> None:
+def test_bit_true_graph_boundaries(source: str, tmp_path: Path) -> None:
     """Compare real Icarus output words for dynamic, immediate and structural signals.
 
     Parameters
     ----------
     source : str
         Admitted IR exercising an input-controlled parameter, immediate taps or a raw output.
+    tmp_path : Path
+        Owns the detached replay and the retained inputs.
     """
     from sc_neurocore_engine import parse_ir
 
@@ -280,6 +317,12 @@ def test_bit_true_graph_boundaries(source: str) -> None:
     assert result.rtl == result.reference
     assert len(result.rtl) == 96
     assert any(any(row) for row in result.rtl[2:])
+    packet = tmp_path / "packet"
+    verdict = result.write_members(packet / "cosim")
+    assert verdict["replay"]["top"] != graph.name
+    if graph.name == "scn_graph_packet_tb":
+        assert verdict["replay"]["top"] == "scn_graph_packet_tb_"
+    assert replay_graph_packet(packet, tmp_path / "replay").returncode == 0
 
 
 @pytest.mark.parametrize(

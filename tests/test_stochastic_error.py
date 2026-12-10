@@ -10,6 +10,8 @@
 
 from __future__ import annotations
 
+import json
+
 from math import nan
 from pathlib import Path
 
@@ -71,6 +73,12 @@ def test_aligned_rtl_observations_expose_planted_encoder_bias(tmp_path: Path) ->
         timeout_seconds=30,
     )
     assert clean.first_difference is None
+    captures = tmp_path / "recorded"
+    record = clean.write_members(captures)
+    assert "replay" not in record
+    assert json.loads((captures / "rtl_trace.json").read_bytes()) == [
+        list(row) for row in clean.rtl
+    ]
     assert planted.first_difference is not None
     good = measure_stochastic_product(
         *tuple(zip(*clean.rtl[2:], strict=True)), left_probability=0.5, right_probability=0.5

@@ -46,6 +46,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Added
 
+- Graph evidence packets record the Icarus testbench top and source order,
+  so their output words and expected early terminations can be reproduced
+  directly from the exported simulation source and testbench.
+
 - Evidence packet verification checks that formal replay commands and declared
   input digests agree with the retained files. Repeating a formal job cannot
   replace its retained evidence.
