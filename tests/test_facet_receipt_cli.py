@@ -167,7 +167,7 @@ def test_cli_cosimulation_binds_registered_committed_rtl_without_an_override(
     )
     assert status == 0, capsys.readouterr().out
     receipt = load_receipt(next(receipts.glob("*.json")))
-    assert receipt.counts["passed"] == 1
+    assert receipt.counts == {"collected": 2, "passed": 2, "failed": 0, "errors": 0, "skipped": 0}
     assert credit_problems(receipt) == ()
     assert verify_receipt(receipt, class_name="AdaptiveThresholdIFNeuron")[0] == "bound"
     assert [

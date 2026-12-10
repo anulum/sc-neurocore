@@ -117,6 +117,7 @@ def _validate(program: Program, inputs: Sequence[int], externs: Mapping[str, int
     """Check the complete instruction stream before mutating a native builder."""
     program._check_input_count(len(inputs))
     defined: set[str] = set()
+    limit = 1 << (program.word_bits - 1)
     for step in program.steps:
         if not step.name or step.name in defined:
             raise ValueError(f"program step name must be unique: {step.name!r}")
@@ -128,8 +129,10 @@ def _validate(program: Program, inputs: Sequence[int], externs: Mapping[str, int
             raise ValueError("program input index is out of range")
         if step.op in {"shl", "shr", "mask"} and step.value < 0:
             raise ValueError("program shift and mask sizes must be non-negative")
-        if step.op == "const" and not -(1 << 63) < step.value < 1 << 63:
-            raise ValueError("program constant does not fit its signed 64-bit contract")
+        if step.op == "const" and not -limit < step.value < limit:
+            raise ValueError(
+                f"program constant does not fit its signed {program.word_bits}-bit contract"
+            )
         if step.op == "extern" and step.table not in externs:
             raise ValueError(f"missing program external binding: {step.table!r}")
         if step.op == "table":
@@ -146,17 +149,31 @@ def _validate(program: Program, inputs: Sequence[int], externs: Mapping[str, int
 class _ProgramLowering:
     """Append signed integer instructions and share repeated literal/table nodes."""
 
-    def __init__(self, builder: NativeWordBuilder) -> None:
+    def __init__(self, builder: NativeWordBuilder, word_bits: int) -> None:
         """Bind the destination builder and caches for this program invocation."""
         self.builder = builder
+        self.word_bits = word_bits
+        self.ty = f"i{word_bits}"
         self.constants: dict[int, int] = {}
         self.table_conditions: dict[tuple[int, int], int] = {}
         self.lookups: dict[tuple[str, int, int], int] = {}
 
     def constant(self, value: int) -> int:
-        """Return an existing or newly declared signed 64-bit constant."""
+        """Return a cached constant or construct it at the signed program width."""
         if value not in self.constants:
-            self.constants[value] = self.builder.constant_i64(value, "i64")
+            b = self.builder
+            if -(1 << 63) <= value < 1 << 63:
+                operand = b.constant_i64(value, "i64")
+                self.constants[value] = (
+                    operand if self.word_bits == 64 else b.word_resize(operand, self.ty)
+                )
+            else:
+                high, first = divmod(value, 1 << 32)
+                second, third = divmod(high, 1 << 32)
+                upper = b.word_binary("shl", self.constant(second), self.constant(64), self.ty)
+                middle = b.word_binary("shl", self.constant(third), self.constant(32), self.ty)
+                lower = b.word_binary("or", middle, self.constant(first), self.ty)
+                self.constants[value] = b.word_binary("or", upper, lower, self.ty)
         return self.constants[value]
 
     def lookup(
@@ -184,7 +201,7 @@ class _ProgramLowering:
                 self.table_conditions[condition_key],
                 select(low, middle),
                 select(middle, high),
-                "i64",
+                self.ty,
             )
 
         result = select(0, len(rows))
@@ -210,25 +227,25 @@ class _ProgramLowering:
         if op == "const":
             return self.constant(step.value)
         if op in {"add", "sub", "mul", "div", "xor"}:
-            return b.word_binary(op, operands[0], operands[1], "i64")
+            return b.word_binary(op, operands[0], operands[1], self.ty)
         if op == "neg":
-            return b.word_unary("neg", operands[0], "i64")
+            return b.word_unary("neg", operands[0], self.ty)
         if op in {"lt", "le", "eq"}:
             condition = b.word_compare(op, operands[0], operands[1])
-            return b.word_resize(condition, "i64")
+            return b.word_resize(condition, self.ty)
         if op == "select":
             condition = b.word_compare("ne", operands[0], self.constant(0))
-            return b.word_select(condition, operands[1], operands[2], "i64")
+            return b.word_select(condition, operands[1], operands[2], self.ty)
         if op == "mask":
-            mask = (1 << step.value) - 1 if step.value < 64 else -1
-            return b.word_binary("and", operands[0], self.constant(mask), "i64")
+            mask = (1 << step.value) - 1 if step.value < self.word_bits else -1
+            return b.word_binary("and", operands[0], self.constant(mask), self.ty)
         if op in {"shl", "shr", "shl_var", "shr_var"}:
             if op.endswith("_var"):
-                amount = b.word_clamp(operands[1], 0, 63, "i64")
+                amount = b.word_clamp(operands[1], 0, self.word_bits - 1, self.ty)
             else:
-                amount = self.constant(min(step.value, 64))
+                amount = self.constant(min(step.value, self.word_bits))
             return b.word_binary(
-                "shl" if op.startswith("shl") else "ashr", operands[0], amount, "i64"
+                "shl" if op.startswith("shl") else "ashr", operands[0], amount, self.ty
             )
         return self.lookup(step.table, tables[step.table], operands[0], step.value)
 
@@ -245,8 +262,8 @@ def lower_program(
     ----------
     program : Program
         Shared straight-line integer program from the existing function or
-        random unit builders. Every intermediate must fit its signed 64-bit
-        contract, as required by the existing compiled C/Rust/RTL targets.
+        random unit builders. Every intermediate must fit the signed program
+        width used by the C, Rust and RTL emitters.
     builder : NativeWordBuilder
         Caller-owned native graph builder, which remains usable afterward.
     inputs : sequence of int
@@ -260,7 +277,7 @@ def lower_program(
     Returns
     -------
     int
-        Native SSA identifier of the program's signed i64 output.
+        Native SSA identifier of the signed i64 or i128 program output.
 
     Raises
     ------
@@ -273,7 +290,8 @@ def lower_program(
     -----
     All nineteen existing operations are lowered without a source/RTL escape
     hatch. Division by zero returns zero for evaluated but unselected branches;
-    variable shifts clamp to 0..63; comparisons materialise integer 0 or 1.
+    variable shifts clamp to the program width minus one; comparisons
+    materialise integer 0 or 1.
     Negative table indices select the first row and large indices the last.
     The resulting graph can be printed, parsed and emitted by both native
     SystemVerilog and CIRCT backends. This does not select a neuron integrator
@@ -281,7 +299,7 @@ def lower_program(
     """
     bound = {} if externs is None else externs
     _validate(program, inputs, bound)
-    lowering = _ProgramLowering(builder)
+    lowering = _ProgramLowering(builder, program.word_bits)
     values: dict[str, int] = {}
     for step in program.steps:
         values[step.name] = lowering.emit(step, values, inputs, bound, program.tables)

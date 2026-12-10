@@ -54,6 +54,12 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Added
 
+- The opt-in v2 compiler lowers `exp`, `sin` and `cos` at signed widths from 33
+  to 64 bits using shared 128-bit arithmetic. Q32.32 traces cover
+  AdaptiveThresholdIF, Lapicque and ResonateAndFire at their original operating
+  points. Brunel–Wang retains its Q16.16 format. Explicit and default `lut-v1`
+  compilation remain available.
+
 - `hardware-path --equation` qualifies authored equations through fixed-point
   C and RTL parity, a scoped guarantee summary, synthesis and supported
   routing. The manifest retains the ordered source and both traces.

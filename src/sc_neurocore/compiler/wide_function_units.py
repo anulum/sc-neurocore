@@ -1,0 +1,174 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — Wide fixed-point transcendental function programs
+
+"""Width-preserving exponential and circular units for 33–64 bit fixed-point words.
+
+Range-reduced Taylor polynomials run in signed Q56.72. Splitting operands
+into 36-bit limbs keeps the rounded fixed-point products within 128 bits.
+The external result alone is rounded to the caller's fixed-point format.
+"""
+
+from __future__ import annotations
+
+from fractions import Fraction
+from functools import cache
+from math import factorial
+
+from .function_unit_ir import Program
+
+FUNCTIONS = frozenset({"exp", "sin", "cos"})
+_FRACTION = 72
+_SCALE = 1 << _FRACTION
+_LIMB = _FRACTION // 2
+
+
+@cache
+def _constants() -> tuple[Fraction, Fraction]:
+    # ln(2) = 2 atanh(1/3); Machin's formula computes pi.
+    ln2 = 2 * sum(
+        (Fraction(1, (2 * k + 1) * 3 ** (2 * k + 1)) for k in range(80)),
+        Fraction(0),
+    )
+
+    def atan_inverse(n: int) -> Fraction:
+        return sum(
+            (Fraction((-1) ** k, (2 * k + 1) * n ** (2 * k + 1)) for k in range(60)),
+            Fraction(0),
+        )
+
+    pi = 16 * atan_inverse(5) - 4 * atan_inverse(239)
+    return ln2, 2 * pi
+
+
+def _qmul(p: Program, a: str, b: str) -> str:
+    """Round the product of two reduced Q56.72 codes without a 144-bit product."""
+    ah, al = p.shr(a, _LIMB), p.mask(a, _LIMB)
+    bh, bl = p.shr(b, _LIMB), p.mask(b, _LIMB)
+    cross = p.add(p.mul(ah, bl), p.mul(al, bh))
+    carry = p.add(p.shr(p.mul(al, bl), _LIMB), p.const(1 << (_LIMB - 1)))
+    return p.add(p.mul(ah, bh), p.shr(p.add(cross, carry), _LIMB))
+
+
+def _horner(p: Program, arg: str, coefficients: tuple[int, ...]) -> str:
+    result = p.const(coefficients[-1])
+    for coefficient in reversed(coefficients[:-1]):
+        result = p.add(p.const(coefficient), _qmul(p, result, arg))
+    return result
+
+
+def _round_to_word(p: Program, value: str, fraction: int, width: int) -> str:
+    shift = _FRACTION - fraction
+    rounded = p.shr(p.add(value, p.const(1 << (shift - 1))), shift)
+    upper = p.const((1 << (width - 1)) - 1)
+    return p.select(p.lt(upper, rounded), upper, rounded)
+
+
+def _exp(p: Program, code: str, width: int, fraction: int) -> str:
+    ln2, _ = _constants()
+    # Outside [-48, 48], every supported output has rounded to zero or saturated.
+    zero = p.const(0)
+    limit = 48 << fraction
+    low, high = p.const(-limit), p.const(limit)
+    clamped = p.select(p.lt(code, low), low, p.select(p.lt(high, code), high, code))
+    estimate = p.mul(clamped, p.const(round(Fraction(1 << 60, 1) / ln2)))
+    # k approximates the nearest multiple of ln(2); correct either boundary
+    # against the accurate reduction so the Taylor input stays within ln(2)/2.
+    k = p.shr(p.add(estimate, p.const(1 << (fraction + 59))), fraction + 60)
+    step = p.const(round(ln2 * _SCALE))
+    half_step = p.shr(step, 1)
+    x = p.shl(clamped, _FRACTION - fraction)
+    remainder = p.sub(x, p.mul(k, step))
+    advance = p.lt(half_step, remainder)
+    retreat = p.lt(remainder, p.neg(half_step))
+    correction = p.sub(advance, retreat)
+    k = p.add(k, correction)
+    remainder = p.sub(remainder, p.mul(correction, step))
+    coefficients = tuple(round(Fraction(_SCALE, factorial(i))) for i in range(24))
+    mantissa = _horner(p, remainder, coefficients)
+    scale = p.add(k, p.const(fraction))
+    # For scale < -1 the output rounds to zero. Above the word boundary it
+    # saturates. Clamp both unused shifts before the eager select evaluates.
+    under = p.lt(scale, p.const(-1))
+    over = p.lt(p.const(width - 1), scale)
+    shift = p.select(
+        under,
+        p.const(_FRACTION + 1),
+        p.select(over, p.const(_FRACTION - width + 1), p.sub(p.const(_FRACTION), scale)),
+    )
+    half = p.shl_var(p.const(1), p.sub(shift, p.const(1)))
+    rounded = p.shr_var(p.add(mantissa, half), shift)
+    maximum = p.const((1 << (width - 1)) - 1)
+    saturated = p.select(p.lt(maximum, rounded), maximum, rounded)
+    return p.select(under, zero, p.select(over, maximum, saturated))
+
+
+def _turns(p: Program, code: str, fraction: int) -> str:
+    _, tau = _constants()
+    coefficient = round(Fraction(1 << (_FRACTION + 64 - fraction), 1) / tau)
+    high, low = divmod(coefficient, 1 << 64)
+    high_high, high_low = divmod(high, 1 << _LIMB)
+    # Only the low 72 bits of code * high affect the phase. Reducing one
+    # operand per limb avoids an overflow for formats with small fractions.
+    high_product = p.add(
+        p.mul(code, p.const(high_low)),
+        p.shl(p.mul(p.mask(code, _LIMB), p.const(high_high)), _LIMB),
+    )
+    scaled_low = p.shr(p.mul(code, p.const(low)), 64)
+    return p.mask(p.add(high_product, scaled_low), _FRACTION)
+
+
+def _circular(p: Program, code: str, width: int, fraction: int, *, cosine: bool) -> str:
+    _, tau = _constants()
+    phase = _turns(p, code, fraction)
+    quadrant = p.shr(p.add(phase, p.const(_SCALE // 8)), _FRACTION - 2)
+    residual = p.sub(phase, p.shl(quadrant, _FRACTION - 2))
+    radians = _qmul(p, residual, p.const(round(tau * _SCALE)))
+    squared = _qmul(p, radians, radians)
+    sine = tuple(round(Fraction((-1) ** k * _SCALE, factorial(2 * k + 1))) for k in range(11))
+    cosine_series = tuple(round(Fraction((-1) ** k * _SCALE, factorial(2 * k))) for k in range(12))
+    odd = _qmul(p, radians, _horner(p, squared, sine))
+    even = _horner(p, squared, cosine_series)
+    rotated = p.add(quadrant, p.const(int(cosine)))
+    magnitude = p.select(p.mask(rotated, 1), even, odd)
+    result = p.select(p.mask(p.shr(rotated, 1), 1), p.neg(magnitude), magnitude)
+    return _round_to_word(p, result, fraction, width)
+
+
+@cache
+def wide_program(function: str, data_width: int, fraction: int) -> Program:
+    """Build a checked 128-bit program for an original-width v2 function call.
+
+    Parameters
+    ----------
+    function : {'exp', 'sin', 'cos'}
+        Transcendental unit to emit or evaluate.
+    data_width, fraction : int
+        Signed output width in [33, 64] and a fractional width below it.
+
+    Returns
+    -------
+    Program
+        One-input program that returns the rounded, saturated output code.
+
+    Raises
+    ------
+    ValueError
+        If the function or fixed-point format is unsupported.
+    """
+    if function not in FUNCTIONS:
+        raise ValueError(f"no wide v2 unit for {function!r}")
+    if not 33 <= data_width <= 64 or not 0 <= fraction < data_width:
+        raise ValueError(f"invalid wide v2 format: {data_width} bits with {fraction} fractional")
+    p = Program(word_bits=128)
+    code = p.input()
+    p.output = (
+        _exp(p, code, data_width, fraction)
+        if function == "exp"
+        else _circular(p, code, data_width, fraction, cosine=function == "cos")
+    )
+    return p

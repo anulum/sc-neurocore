@@ -71,12 +71,48 @@ rounding and saturation remain those of the selected equation-compiler
 lowering; this wrapper introduces no new numerical approximation or accuracy
 guarantee.
 
+### Wide exponential and circular units
+
+With `v2`, `exp`, `sin` and `cos` support signed words from 33 through 64 bits
+with any fractional width below the word size. The standalone API and the
+equation compiler emit the same signed 128-bit programs. Each wide unit has
+an absolute error bound of one output LSB over the full input word, including
+after saturation. Other `v2` functions can refuse wider formats.
+
+The wide method uses Q56.72 internally. A rounded product splits each operand
+at bit 36. The high product is integral in Q56.72 units. The two cross products
+and the upper half of the low product contribute the remaining units.
+
+- Exponential reduction uses the nearest multiple of `ln(2)`. The reduced
+  argument has magnitude below 0.35 after limiting the input to ±48. At
+  most 70 times the half-unit quantisation error of `ln(2)` enters the
+  reduced input. The derivative there is below 1.42. The degree-23 Taylor
+  tail is below one internal unit, and the geometric sum of coefficient
+  and product roundings is below two units. Together these contribute
+  fewer than 64 internal units before exponent reconstruction. The
+  largest reconstructed mantissa scale uses at least 512 internal units
+  per output LSB. Final rounding adds at most half an output LSB.
+- Circular reduction forms the fractional turn with a split, format-dependent
+  reciprocal of 2π. Reciprocal quantisation and the reduction shift
+  contribute under two internal turn units. The nearest quadrant keeps
+  the angle within ±π/4. The degree-21 sine and degree-22 cosine tails
+  contribute less than one internal unit apiece. Conversion to radians,
+  rounding the square and Horner evaluation bring the combined bound
+  below 32 internal units. At up to 63 fractional bits, the internal error
+  and final rounding sum to less than one output LSB.
+
+Numeric contracts report a sampled maximum against a 96-digit decimal
+reference alongside the arithmetic bound. The error is subtracted in
+output code units before conversion for display.
+
 ## Accepted formats and refusals
 
-The word width must be an integer from 2 through 32. The fractional width must
-be a non-negative integer smaller than the word width, at most 30, and the sum
-of the word and fractional widths must not exceed 61. Boolean and floating-point
-geometry values are refused rather than coerced.
+Narrow units accept integer word widths from 2 through 32. The fractional width
+must be a non-negative integer smaller than the word width and at most 30. The
+sum of the word and fractional widths must not exceed 61. The wide `v2` units
+for `exp`, `sin` and `cos` accept widths from 33 through 64 and any non-negative
+fractional width below the word width. Boolean and floating-point geometry
+values raise `TypeError`.
 
 Unknown functions, unavailable legacy functions, unsupported formats and
 unknown lowerings raise `ValueError`. A non-string function name or non-integer

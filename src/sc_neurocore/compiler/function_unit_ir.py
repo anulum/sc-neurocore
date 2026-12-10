@@ -4,25 +4,24 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — function lowering v2: one 64-bit integer program per unit, emitted to Verilog, C and Rust
+# SC-NeuroCore — function lowering v2: one integer program per unit, emitted to Verilog, C and Rust
 
-"""A straight-line 64-bit integer program, written once and emitted for every target.
+"""Emit one straight-line signed integer program for every target.
 
 Each ``v2`` function unit (:mod:`sc_neurocore.compiler.function_unit_programs`) is
-built as a list of :class:`Step` values over signed 64-bit integers. The same
-list is
+built as a list of :class:`Step` values over signed 64- or 128-bit integers.
+The same list is
 
 * evaluated in Python (:meth:`Program.evaluate`), so the program can be checked
   against the independent reference :mod:`sc_neurocore.compiler.function_units`;
-* emitted as Verilog ``wire signed [63:0]`` declarations and ``case`` tables;
-* emitted as C ``int64_t`` or Rust ``i64`` locals, with the tables as arrays.
+* emitted as signed Verilog wires and ``case`` tables;
+* emitted as C ``int64_t`` or ``__int128`` and Rust ``i64`` or ``i128`` locals.
 
-Every value is kept within ``(-2**63, 2**63)`` by construction of the units, so
-the Verilog 64-bit context, C ``int64_t`` and Rust ``i64`` all hold it exactly.
+The function builders bound every value to the chosen signed program width.
 Left shifts are emitted as multiplications in C and Rust (a left shift of a
 negative value is undefined in C); right shifts are arithmetic and floor;
 division truncates towards zero; variable shift amounts are clamped to
-``[0, 63]`` before use, and both sides of a select are always computed, so no
+``[0, word_bits - 1]`` before use, and both sides of a select are always computed, so no
 shift amount is ever negative.
 """
 
@@ -30,6 +29,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from typing import Literal
 
 
 @dataclass(frozen=True, slots=True)
@@ -68,6 +68,8 @@ class Program:
     ----------
     tables : dict[str, tuple[tuple[int, int, int], ...]]
         Coefficient tables referenced by ``table`` steps.
+    word_bits : {64, 128}, optional
+        Signed intermediate width. Wide exponential and trigonometric units use 128 bits.
 
     """
 
@@ -75,6 +77,7 @@ class Program:
     steps: list[Step] = field(default_factory=list)
     output: str = ""
     _count: int = 0
+    word_bits: Literal[64, 128] = 64
 
     def _add(self, op: str, args: Sequence[str] = (), value: int = 0, table: str = "") -> str:
         """Append an instruction from the fixed opcode vocabulary of the public builders."""
@@ -112,21 +115,22 @@ class Program:
             raise ValueError(f"program needs exactly {required} input code(s), got {count}")
 
     def const(self, value: int) -> str:
-        """Return a constant; ``|value| < 2**63``."""
-        if not -(1 << 63) < value < 1 << 63:
-            raise ValueError(f"constant {value} does not fit 64 bits")
+        """Return a constant whose magnitude fits the signed intermediate width."""
+        limit = 1 << (self.word_bits - 1)
+        if not -limit < value < limit:
+            raise ValueError(f"constant {value} does not fit {self.word_bits} bits")
         return self._add("const", value=value)
 
     def add(self, a: str, b: str) -> str:
-        """Return the name of the 64-bit sum ``a + b``."""
+        """Return the name of the signed sum ``a + b``."""
         return self._add("add", (a, b))
 
     def sub(self, a: str, b: str) -> str:
-        """Return the name of the 64-bit difference ``a - b``."""
+        """Return the name of the signed difference ``a - b``."""
         return self._add("sub", (a, b))
 
     def mul(self, a: str, b: str) -> str:
-        """Return the name of the 64-bit product ``a · b``."""
+        """Return the name of the signed product ``a · b``."""
         return self._add("mul", (a, b))
 
     def div(self, a: str, b: str) -> str:
@@ -134,7 +138,7 @@ class Program:
         return self._add("div", (a, b))
 
     def neg(self, a: str) -> str:
-        """Return the name of the 64-bit negation ``-a``."""
+        """Return the name of the signed negation ``-a``."""
         return self._add("neg", (a,))
 
     def shl(self, a: str, amount: int) -> str:
@@ -195,7 +199,7 @@ class Program:
         *,
         additional_inputs: Sequence[int] = (),
     ) -> int:
-        """Evaluate signed input codes, checking every step fits 64 bits.
+        """Evaluate signed input codes and check each step against the program width.
 
         Parameters
         ----------
@@ -216,7 +220,7 @@ class Program:
         Raises
         ------
         OverflowError
-            If any intermediate leaves the signed 64-bit range.
+            If any intermediate leaves the selected signed range.
         ValueError
             If any required operand is missing or extra operands are supplied.
 
@@ -227,14 +231,16 @@ class Program:
         bound = externs or {}
         for step in self.steps:
             if step.op == "extern":
-                values[step.name] = _check(step, bound[step.table])
+                values[step.name] = _check(step, bound[step.table], self.word_bits)
                 continue
-            values[step.name] = _check(step, _apply(step, values, inputs, self.tables))
+            values[step.name] = _check(
+                step, _apply(step, values, inputs, self.tables, self.word_bits), self.word_bits
+            )
         return values[self.output]
 
 
-def _clamp_shift(amount: int) -> int:
-    return max(0, min(63, amount))
+def _clamp_shift(amount: int, word_bits: int) -> int:
+    return max(0, min(word_bits - 1, amount))
 
 
 def _apply(
@@ -242,6 +248,7 @@ def _apply(
     values: dict[str, int],
     inputs: Sequence[int],
     tables: dict[str, tuple[tuple[int, int, int], ...]],
+    word_bits: int,
 ) -> int:
     a = [values[name] for name in step.args]
     op = step.op
@@ -263,9 +270,9 @@ def _apply(
     if op == "shr":
         return a[0] >> step.value
     if op == "shl_var":
-        return a[0] << _clamp_shift(a[1])
+        return a[0] << _clamp_shift(a[1], word_bits)
     if op == "shr_var":
-        return a[0] >> _clamp_shift(a[1])
+        return a[0] >> _clamp_shift(a[1], word_bits)
     if op == "mask":
         return a[0] & ((1 << step.value) - 1)
     if op == "xor":
@@ -278,9 +285,10 @@ def _apply(
     return rows[max(0, min(len(rows) - 1, a[0]))][step.value]
 
 
-def _check(step: Step, value: int) -> int:
-    if not -(1 << 63) < value < 1 << 63:
-        raise OverflowError(f"step {step.name} ({step.op}) leaves 64 bits: {value}")
+def _check(step: Step, value: int, word_bits: int) -> int:
+    limit = 1 << (word_bits - 1)
+    if not -limit < value < limit:
+        raise OverflowError(f"step {step.name} ({step.op}) leaves {word_bits} bits: {value}")
     return value
 
 
@@ -291,28 +299,32 @@ _BINARY = {"add": "+", "sub": "-", "mul": "*", "xor": "^"}
 _COMPARE = {"lt": "<", "le": "<=", "eq": "=="}
 
 
-def _v_const(value: int) -> str:
-    return f"-64'sd{-value}" if value < 0 else f"64'sd{value}"
+def _v_const(value: int, word_bits: int) -> str:
+    sign = "-" if value < 0 else ""
+    return f"{sign}{word_bits}'sd{abs(value)}"
 
 
-def _v_clamp(amount: str) -> str:
-    return f"(({amount} < 64'sd0) ? 64'sd0 : (({amount} > 64'sd63) ? 64'sd63 : {amount}))"
+def _v_clamp(amount: str, word_bits: int) -> str:
+    zero = _v_const(0, word_bits)
+    limit = _v_const(word_bits - 1, word_bits)
+    return f"(({amount} < {zero}) ? {zero} : (({amount} > {limit}) ? {limit} : {amount}))"
 
 
 def _verilog_expression(
-    step: Step, a: list[str], arguments: Sequence[str], externs: dict[str, str]
+    step: Step, a: list[str], arguments: Sequence[str], externs: dict[str, str], word_bits: int
 ) -> str:
     op = step.op
+    zero = _v_const(0, word_bits)
     if op == "input":
         return f"$signed({arguments[step.value]})"
     if op == "extern":
         return f"$signed({externs[step.table]})"
     if op == "const":
-        return _v_const(step.value)
+        return _v_const(step.value, word_bits)
     if op in _BINARY:
         return f"{a[0]} {_BINARY[op]} {a[1]}"
     if op == "div":
-        return f"({a[1]} == 64'sd0) ? 64'sd0 : ({a[0]} / {a[1]})"
+        return f"({a[1]} == {zero}) ? {zero} : ({a[0]} / {a[1]})"
     if op == "neg":
         return f"-{a[0]}"
     if op == "shl":
@@ -320,14 +332,14 @@ def _verilog_expression(
     if op == "shr":
         return f"{a[0]} >>> {step.value}"
     if op == "shl_var":
-        return f"{a[0]} <<< {_v_clamp(a[1])}"
+        return f"{a[0]} <<< {_v_clamp(a[1], word_bits)}"
     if op == "shr_var":
-        return f"{a[0]} >>> {_v_clamp(a[1])}"
+        return f"{a[0]} >>> {_v_clamp(a[1], word_bits)}"
     if op == "mask":
-        return f"{a[0]} & {_v_const((1 << step.value) - 1)}"
+        return f"{a[0]} & {_v_const((1 << step.value) - 1, word_bits)}"
     if op in _COMPARE:
-        return f"({a[0]} {_COMPARE[op]} {a[1]}) ? 64'sd1 : 64'sd0"
-    return f"({a[0]} != 64'sd0) ? {a[1]} : {a[2]}"  # select
+        return f"({a[0]} {_COMPARE[op]} {a[1]}) ? {_v_const(1, word_bits)} : {zero}"
+    return f"({a[0]} != {zero}) ? {a[1]} : {a[2]}"  # select
 
 
 def emit_verilog(
@@ -357,7 +369,7 @@ def emit_verilog(
     -------
     tuple[list[str], str]
         Module items (wire declarations and ``always @(*)`` table cases) and the
-        name of the 64-bit output wire.
+        name of the signed output wire.
 
     Raises
     ------
@@ -368,43 +380,65 @@ def emit_verilog(
     arguments = (argument, *additional_arguments)
     program._check_input_count(len(arguments))
     lines: list[str] = []
+    word_bits = program.word_bits
+    zero = _v_const(0, word_bits)
     name = {step.name: f"{prefix}_{step.name}" for step in program.steps}
     for step in program.steps:
         target = name[step.name]
         a = [name[arg] for arg in step.args]
         if step.op == "table":
             rows = program.tables[step.table]
-            lines.append(f"reg signed [63:0] {target};")
-            lines.append(f"always @(*) case (({a[0]} < 64'sd0) ? 64'sd0 : {a[0]})")
+            lines.append(f"reg signed [{word_bits - 1}:0] {target};")
+            lines.append(f"always @(*) case (({a[0]} < {zero}) ? {zero} : {a[0]})")
             for index, row in enumerate(rows):
-                lines.append(f"    {index}: {target} = {_v_const(row[step.value])};")
-            lines.append(f"    default: {target} = {_v_const(rows[-1][step.value])};")
+                lines.append(f"    {index}: {target} = {_v_const(row[step.value], word_bits)};")
+            lines.append(f"    default: {target} = {_v_const(rows[-1][step.value], word_bits)};")
             lines.append("endcase")
         else:
-            expression = _verilog_expression(step, a, arguments, externs or {})
-            lines.append(f"wire signed [63:0] {target} = {expression};")
+            expression = _verilog_expression(step, a, arguments, externs or {}, word_bits)
+            lines.append(f"wire signed [{word_bits - 1}:0] {target} = {expression};")
     return lines, name[program.output]
 
 
+def _c_wide_const(value: int) -> str:
+    high, low = divmod(abs(value), 1 << 64)
+    literal = f"(((__int128){high}ULL << 64) | (__int128){low}ULL)"
+    return f"(-{literal})" if value < 0 else literal
+
+
 def _c_expression(
-    step: Step, a: list[str], arguments: Sequence[str], rust: bool, externs: dict[str, str]
+    step: Step,
+    a: list[str],
+    arguments: Sequence[str],
+    rust: bool,
+    externs: dict[str, str],
+    word_bits: int,
 ) -> str:
     op = step.op
-    one = "1i64" if rust else "(int64_t)1"
+    rust_word = f"i{word_bits}"
+    c_word = "int64_t" if word_bits == 64 else "__int128"
+    one = f"1{rust_word}" if rust else f"({c_word})1"
+    limit = word_bits - 1
 
     def clamp(x: str) -> str:
         if rust:
-            return f"(if {x} < 0 {{ 0 }} else if {x} > 63 {{ 63 }} else {{ {x} }})"
-        return f"(({x}) < 0 ? 0 : (({x}) > 63 ? 63 : ({x})))"
+            return f"(if {x} < 0 {{ 0 }} else if {x} > {limit} {{ {limit} }} else {{ {x} }})"
+        return f"(({x}) < 0 ? 0 : (({x}) > {limit} ? {limit} : ({x})))"
 
     if op == "input":
         argument = arguments[step.value]
-        return f"({argument}) as i64" if rust else f"(int64_t)({argument})"
+        return f"({argument}) as {rust_word}" if rust else f"({c_word})({argument})"
     if op == "extern":
-        return f"({externs[step.table]}) as i64" if rust else f"(int64_t)({externs[step.table]})"
+        return (
+            f"({externs[step.table]}) as {rust_word}"
+            if rust
+            else f"({c_word})({externs[step.table]})"
+        )
     if op == "const":
         if rust:
-            return f"{step.value}i64"
+            return f"{step.value}{rust_word}"
+        if word_bits == 128:
+            return _c_wide_const(step.value)
         return f"(int64_t){step.value}LL" if step.value >= 0 else f"(-(int64_t){-step.value}LL)"
     if op in _BINARY:
         return f"{a[0]} {_BINARY[op]} {a[1]}"
@@ -424,12 +458,18 @@ def _c_expression(
     if op == "shr_var":
         return f"{a[0]} >> {clamp(a[1])}"
     if op == "mask":
-        return f"{a[0]} & {(1 << step.value) - 1}{'i64' if rust else 'LL'}"
+        mask = (1 << step.value) - 1
+        constant = (
+            _c_wide_const(mask)
+            if not rust and word_bits == 128
+            else f"{mask}{rust_word if rust else 'LL'}"
+        )
+        return f"{a[0]} & {constant}"
     if op in _COMPARE:
         return (
-            f"({a[0]} {_COMPARE[op]} {a[1]}) as i64"
+            f"({a[0]} {_COMPARE[op]} {a[1]}) as {rust_word}"
             if rust
-            else f"(int64_t)({a[0]} {_COMPARE[op]} {a[1]})"
+            else f"({c_word})({a[0]} {_COMPARE[op]} {a[1]})"
         )
     if rust:
         return f"if {a[0]} != 0 {{ {a[1]} }} else {{ {a[2]} }}"
@@ -482,6 +522,8 @@ def emit_c(
     program._check_input_count(len(arguments))
     rust = lang == "rust"
     statements: list[str] = []
+    word_bits = program.word_bits
+    c_word = "int64_t" if word_bits == 64 else "__int128"
     arrays: dict[str, list[int]] = {}
     name = {step.name: f"{prefix}_{step.name}" for step in program.steps}
     for step in program.steps:
@@ -495,14 +537,18 @@ def emit_c(
                     f"if {a[0]} < 0 {{ 0 }} else if {a[0]} > {last} {{ {last} }} else {{ {a[0]} }}"
                 )
                 expression = f"{array}[({index}) as usize * 3 + {step.value}]"
+                if word_bits == 128:
+                    expression += " as i128"
             else:
                 index = f"(({a[0]}) < 0 ? 0 : (({a[0]}) > {last} ? {last} : ({a[0]})))"
                 expression = f"{array}[({index}) * 3 + {step.value}]"
         else:
-            expression = _c_expression(step, a, arguments, rust, externs or {})
+            expression = _c_expression(step, a, arguments, rust, externs or {}, word_bits)
         local = name[step.name]
         statements.append(
-            f"let {local}: i64 = {expression};" if rust else f"int64_t {local} = {expression};"
+            f"let {local}: i{word_bits} = {expression};"
+            if rust
+            else f"{c_word} {local} = {expression};"
         )
     return statements, arrays, name[program.output]
 

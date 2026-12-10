@@ -48,6 +48,7 @@ from sc_neurocore.utils.numerics import trunc_div
 from .discrete_function_units import heaviside_code, round_code
 from .magnitude_function_units import hypot_code
 from .reciprocal_root_units import rsqrt_code
+from .wide_function_units import wide_program
 
 LOWERING = "v2"
 P = 30  # internal fraction bits
@@ -1142,9 +1143,15 @@ def evaluate(
     """
     if function not in FUNCTION_ARITY:
         raise ValueError(f"no v2 unit for {function!r}")
-    check_format(data_width, fraction)
+    if data_width <= MAX_WIDTH:
+        check_format(data_width, fraction)
     if 1 + len(additional_inputs) != FUNCTION_ARITY[function]:
         raise ValueError(f"{function} needs exactly {FUNCTION_ARITY[function]} input code(s)")
+    if data_width > MAX_WIDTH:
+        unit = wide_program(function, data_width, fraction)
+        if not -(1 << (data_width - 1)) <= code < 1 << (data_width - 1):
+            raise ValueError(f"{function} input code outside signed {data_width}-bit domain")
+        return unit.evaluate(code)
     if function in BINARY_UNITS or function in {"softplus", "round", "rsqrt"}:
         low, high = -(1 << (data_width - 1)), (1 << (data_width - 1)) - 1
         if any(not low <= value <= high for value in (code, *additional_inputs)):

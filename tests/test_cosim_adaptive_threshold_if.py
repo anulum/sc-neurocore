@@ -23,6 +23,8 @@ else:  # Python 3.10
     import tomli as tomllib
 from pathlib import Path
 
+import pytest
+
 from sc_neurocore.compiler.equation_compiler import Q88
 from sc_neurocore.neurons.models.adaptive_threshold_if import AdaptiveThresholdIFNeuron
 from sc_neurocore.neurons.universal_dsl import UniversalNeuron
@@ -51,7 +53,7 @@ def _signed_literal(value: int) -> str:
     return f"{_DATA_WIDTH}'sd{value}"
 
 
-def _q3232_rtl_trace(drives: tuple[float, ...]) -> list[tuple[float, float, int]]:
+def _q3232_rtl_trace(drives: tuple[float, ...], lowering: str) -> list[tuple[float, float, int]]:
     """Return public voltage, threshold, and event outputs from generated Q32.32 RTL."""
     neuron = UniversalNeuron.from_schema("adaptive_threshold_if", parameter_overrides=_CONFIG)
     module_name = "sc_adaptive_threshold_if_q3232"
@@ -59,7 +61,9 @@ def _q3232_rtl_trace(drives: tuple[float, ...]) -> list[tuple[float, float, int]
         module_name=module_name,
         data_width=_DATA_WIDTH,
         fraction=_FRACTION,
+        function_lowering=lowering,
     )
+    assert ("v2 function unit: exp" in verilog) == (lowering == "v2")
     quantiser = Q88(data_width=_DATA_WIDTH, fraction=_FRACTION)
     stimuli: list[str] = []
     for drive in drives:
@@ -163,7 +167,8 @@ def test_schemas_match_the_hand_exact_relaxation() -> None:
         assert (expected_v, expected_theta) != (hand.v, hand.theta) or expected_spike in (0, 1)
 
 
-def test_q3232_rtl_tracks_exact_relaxation_and_complete_event_vector() -> None:
+@pytest.mark.parametrize("lowering", ("lut-v1", "v2"))
+def test_q3232_rtl_tracks_exact_relaxation_and_complete_event_vector(lowering: str) -> None:
     """Bound the generated fixed-point datapath on the public outputs.
 
     The enrolled operating point places both exponential-relaxation arguments
@@ -181,7 +186,7 @@ def test_q3232_rtl_tracks_exact_relaxation_and_complete_event_vector() -> None:
         expected_events.append(hand.step(drive))
         expected_v.append(hand.v)
         expected_theta.append(hand.theta)
-    actual = _q3232_rtl_trace(_DRIVES)
+    actual = _q3232_rtl_trace(_DRIVES, lowering)
     vs = [v for v, _theta, _event in actual]
     thetas = [theta for _v, theta, _event in actual]
     events = [event for _v, _theta, event in actual]
@@ -192,7 +197,8 @@ def test_q3232_rtl_tracks_exact_relaxation_and_complete_event_vector() -> None:
     assert events == expected_events
 
 
-def test_q3232_rtl_preserves_spike_reset_and_threshold_shift() -> None:
+@pytest.mark.parametrize("lowering", ("lut-v1", "v2"))
+def test_q3232_rtl_preserves_spike_reset_and_threshold_shift(lowering: str) -> None:
     """Every RTL spike resets v to v_reset and shifts theta by delta_theta."""
     drive = [20.0] * 512
     hand = AdaptiveThresholdIFNeuron(**_CONFIG)
@@ -200,7 +206,7 @@ def test_q3232_rtl_preserves_spike_reset_and_threshold_shift() -> None:
     for value in drive:
         spike = hand.step(value)
         hand_trace.append((hand.v, hand.theta, spike))
-    actual = _q3232_rtl_trace(tuple(drive))
+    actual = _q3232_rtl_trace(tuple(drive), lowering)
     hand_spikes = [index for index, (_v, _t, spike) in enumerate(hand_trace) if spike == 1]
     rtl_spikes = [index for index, (_v, _t, event) in enumerate(actual) if event == 1]
     assert rtl_spikes == hand_spikes

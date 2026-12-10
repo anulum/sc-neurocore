@@ -9875,6 +9875,15 @@ truncated to ``data_width`` bits, reinterpreted as a signed integer — exactly
 what :meth:`Q88.encode_signed_literal` writes into the RTL, but as a Python
 ``int`` suitable for a C/Rust literal.
 
+### Function `kernel_accumulator_type(data_width, language)`
+Return the target type used to hold an expression's signed intermediate.
+
+### Function `validate_kernel_geometry(q)`
+Reject formats wider than the target accumulator or its word storage.
+
+### Function `kernel_integer_literal(value, language)`
+Emit an integer without C interpreting the signed minimum as unsigned.
+
 ### Function `emit_c_fixed_expr(expr_str, state_map, param_map, q, *, lang, input_ref, lut_start)`
 Lower an ODE expression to a bit-exact integer C/Rust expression.
 
@@ -9900,14 +9909,14 @@ Returns
 -------
 tuple
     ``(expr, statements, tables, free_vars, lut_count, input_used)`` — the
-    64-bit-integer expression string, the helper statements it depends on, the
+    signed integer expression string, the helper statements it depends on, the
     LUT tables it references, the free identifiers it introduced (first-seen
     order), the next free LUT index, and whether the input current was read.
 
 Notes
 -----
-For a 64-bit quotient intermediate the C expression calls the generated
-kernel's ``sc_sdiv64`` helper. Rust uses its wrapping integer division.
+C uses the generated kernel's signed division helper for the selected
+accumulator width. Rust uses wrapping integer division.
 
 ---
 
@@ -11366,10 +11375,11 @@ function : str
     A canonical function name or the ``expit`` alias for ``sigmoid``.
     ``cbrt`` uses the equation grammar's power-one-third lowering.
 data_width : int, optional
-    Signed input and output width, between 2 and 32 bits.
+    Signed input and output width. Narrow units support 2 to 32 bits.
+    The v2 ``exp``, ``sin`` and ``cos`` units also support 33 to 64 bits.
 fraction : int, optional
-    Fractional bits, less than the word width and at most 30. The sum
-    of word and fractional widths must not exceed 61.
+    Fractional bits, less than the word width. Narrow units also require
+    at most 30 fractional bits and ``data_width + fraction <= 61``.
 function_lowering : str, optional
     ``"v2"`` or ``"lut-v1"``. Existing function arithmetic is preserved.
 
@@ -11417,21 +11427,23 @@ Parameters
 ----------
 tables : dict&#91;str, tuple&#91;tuple&#91;int, int, int&#93;, ...&#93;&#93;
     Coefficient tables referenced by ``table`` steps.
+word_bits : {64, 128}, optional
+    Signed intermediate width. Wide exponential and trigonometric units use 128 bits.
 
 - **input**(index)
   - Return a reference to a signed input code.
 - **const**(value)
-  - Return a constant; ``|value| < 2**63``.
+  - Return a constant whose magnitude fits the signed intermediate width.
 - **add**(a, b)
-  - Return the name of the 64-bit sum ``a + b``.
+  - Return the name of the signed sum ``a + b``.
 - **sub**(a, b)
-  - Return the name of the 64-bit difference ``a - b``.
+  - Return the name of the signed difference ``a - b``.
 - **mul**(a, b)
-  - Return the name of the 64-bit product ``a · b``.
+  - Return the name of the signed product ``a · b``.
 - **div**(a, b)
   - Return ``a / b`` truncated towards zero; ``b`` must not be zero where selected.
 - **neg**(a)
-  - Return the name of the 64-bit negation ``-a``.
+  - Return the name of the signed negation ``-a``.
 - **shl**(a, amount)
   - Return ``a · 2**amount`` for a constant ``amount >= 0``.
 - **shr**(a, amount)
@@ -11457,7 +11469,7 @@ tables : dict&#91;str, tuple&#91;tuple&#91;int, int, int&#93;, ...&#93;&#93;
 - **lookup**(table, index, coefficient)
   - Return coefficient ``0``, ``1`` or ``2`` of ``tables&#91;table&#93;&#91;index&#93;``.
 - **evaluate**(code, externs, \*, additional_inputs)
-  - Evaluate signed input codes, checking every step fits 64 bits.
+  - Evaluate signed input codes and check each step against the program width.
 
 ### Function `emit_verilog(program, prefix, argument, externs, *, additional_arguments)`
 Emit the program as Verilog module items.
@@ -11479,7 +11491,7 @@ Returns
 -------
 tuple&#91;list&#91;str&#93;, str&#93;
     Module items (wire declarations and ``always @(*)`` table cases) and the
-    name of the 64-bit output wire.
+    name of the signed output wire.
 
 Raises
 ------
@@ -15112,6 +15124,16 @@ Map neuron populations to wetware Multi-Electrode Array (MEA) sites.
 
 ---
 
+## Module `compiler.intelligence.wide_kernel_preamble`
+
+### Function `wide_c_preamble(q, word)`
+Return the C arithmetic helpers for the chosen word storage and rounding.
+
+### Function `wide_rust_preamble(q, word)`
+Return Rust helpers with the same wrapping and saturation as the hardware.
+
+---
+
 ## Module `compiler.ir_equivalence`
 
 ### Class `GraphEquivalence`
@@ -16377,8 +16399,8 @@ Parameters
 ----------
 program : Program
     Shared straight-line integer program from the existing function or
-    random unit builders. Every intermediate must fit its signed 64-bit
-    contract, as required by the existing compiled C/Rust/RTL targets.
+    random unit builders. Every intermediate must fit the signed program
+    width used by the C, Rust and RTL emitters.
 builder : NativeWordBuilder
     Caller-owned native graph builder, which remains usable afterward.
 inputs : sequence of int
@@ -16392,7 +16414,7 @@ externs : mapping of str to int, optional
 Returns
 -------
 int
-    Native SSA identifier of the program's signed i64 output.
+    Native SSA identifier of the signed i64 or i128 program output.
 
 Raises
 ------
@@ -16405,7 +16427,8 @@ Notes
 -----
 All nineteen existing operations are lowered without a source/RTL escape
 hatch. Division by zero returns zero for evaluated but unselected branches;
-variable shifts clamp to 0..63; comparisons materialise integer 0 or 1.
+variable shifts clamp to the program width minus one; comparisons
+materialise integer 0 or 1.
 Negative table indices select the first row and large indices the last.
 The resulting graph can be printed, parsed and emitted by both native
 SystemVerilog and CIRCT backends. This does not select a neuron integrator
@@ -18310,6 +18333,49 @@ Raises
 ValueError
     If ``taps`` is empty, a tap port is duplicated or already declared, or the
     module / its ``endmodule`` cannot be located.
+
+---
+
+## Module `compiler.wide_function_accuracy`
+
+### Function `wide_error_lsb(function, code, width, fraction)`
+Return absolute error in output LSB against a clipped Decimal reference.
+
+Parameters
+----------
+function : {'exp', 'sin', 'cos'}
+    Wide arithmetic unit.
+code, width, fraction : int
+    Signed input code and its Q format.
+
+Returns
+-------
+float
+    Absolute error with conversion to binary64 only after subtraction.
+
+---
+
+## Module `compiler.wide_function_units`
+
+### Function `wide_program(function, data_width, fraction)`
+Build a checked 128-bit program for an original-width v2 function call.
+
+Parameters
+----------
+function : {'exp', 'sin', 'cos'}
+    Transcendental unit to emit or evaluate.
+data_width, fraction : int
+    Signed output width in &#91;33, 64&#93; and a fractional width below it.
+
+Returns
+-------
+Program
+    One-input program that returns the rounded, saturated output code.
+
+Raises
+------
+ValueError
+    If the function or fixed-point format is unsupported.
 
 ---
 

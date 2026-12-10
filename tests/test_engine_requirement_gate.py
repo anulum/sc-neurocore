@@ -261,6 +261,7 @@ _GUARDED_BINDING_FILES = (
     "tests/test_surrogate_parameters_refused.py",
     "tests/test_terman_wang_engine_binding.py",
     "tests/test_typed_register_evidence_packet.py",
+    "tests/test_wide_function_units.py",
     "tests/test_wilson_cowan_engine_binding.py",
     "tests/test_wilson_hr_engine_binding.py",
     "tests/test_wong_wang_parity.py",
@@ -583,7 +584,7 @@ def test_hosted_ci_exports_the_engine_requirement_at_workflow_level() -> None:
 
 def test_every_pinned_binding_file_gates_before_its_engine_import() -> None:
     """Dominance: an unconditional module-body gate precedes every import."""
-    assert len(_GUARDED_BINDING_FILES) == 226
+    assert len(_GUARDED_BINDING_FILES) == 227
     for relative in _GUARDED_BINDING_FILES:
         analysis = _analyse(_ROOT / relative)
         assert analysis.require_engine_gate_line is not None, (

@@ -112,7 +112,7 @@ def expression_code_range(
         raise ValueError(f"unknown product rounding {rounding!r}")
     if function_lowering not in {"lut-v1", "v2"}:
         raise ValueError(f"unknown function lowering {function_lowering!r}")
-    if function_lowering == "v2":
+    if function_lowering == "v2" and data_width <= function_units.MAX_WIDTH:
         function_units.check_format(data_width, fraction)
     analysis = _Ranges(
         data_width, fraction, values or {}, frozenset(variables), rounding, function_lowering

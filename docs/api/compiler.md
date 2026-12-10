@@ -1501,26 +1501,26 @@ per case plus source/output hashes, affinity, governor, and load context.
 
 | Workload | Median compile time | Output lines |
 | --- | ---: | ---: |
-| Euler registered | 0.301686 ms | 50 |
-| Euler folded with parameter port | 0.300039 ms | 38 |
-| RK4 registered | 0.867148 ms | 92 |
-| Four-substep RK4 registered | 1.677730 ms | 136 |
-| Escape-rate registered | 2.885034 ms | 902 |
-| Square-root map registered | 0.288771 ms | 65 |
-| Negative half-LSB nearest map registered | 0.229675 ms | 45 |
-| Quadrant-aware angle map registered | 1.931805 ms | 1875 |
-| Softplus exponential Euler registered | 9.127125 ms | 11290 |
-| Ties-to-even round map registered | 0.276591 ms | 64 |
-| Heaviside map registered | 0.367324 ms | 62 |
-| Euclidean norm map registered | 0.549190 ms | 210 |
-| Reciprocal square-root map registered | 0.840237 ms | 410 |
-| Constant power map registered | 2.744233 ms | 1692 |
-| Dynamic power map registered | 2.809329 ms | 1698 |
-| Partial initial state with powers, registered | 5.751877 ms | 3356 |
-| Partial initial state with powers, folded | 5.540523 ms | 3342 |
-| Held-state RK4 registered | 1.148101 ms | 100 |
+| Euler registered | 0.269264 ms | 50 |
+| Euler folded with parameter port | 0.272399 ms | 38 |
+| RK4 registered | 0.762718 ms | 92 |
+| Four-substep RK4 registered | 1.437655 ms | 136 |
+| Escape-rate registered | 2.492130 ms | 902 |
+| Square-root map registered | 0.255221 ms | 65 |
+| Negative half-LSB nearest map registered | 0.205810 ms | 45 |
+| Quadrant-aware angle map registered | 2.154369 ms | 1875 |
+| Softplus exponential Euler registered | 10.142796 ms | 11290 |
+| Ties-to-even round map registered | 0.269106 ms | 64 |
+| Heaviside map registered | 0.334297 ms | 62 |
+| Euclidean norm map registered | 0.594441 ms | 210 |
+| Reciprocal square-root map registered | 0.985541 ms | 410 |
+| Constant power map registered | 3.539774 ms | 1692 |
+| Dynamic power map registered | 3.612237 ms | 1698 |
+| Partial initial state with powers, registered | 7.241188 ms | 3356 |
+| Partial initial state with powers, folded | 7.253692 ms | 3342 |
+| Held-state RK4 registered | 0.995466 ms | 100 |
 
-The run used Intel Xeon E5-2640 processors with 24 logical CPUs and Python 3.12.3. The affinity mask allowed all 24 logical CPUs. The records capture the shared host's load before and after the run. These are local regression measurements.
+The run used Intel Xeon E5-2640 processors with 24 logical CPUs and Python 3.12.16. The affinity mask allowed all 24 logical CPUs. The records capture the shared host's load before and after the run. These are local regression measurements.
 
 The [native equation IR measurement](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/local_python_2026-12-10_graph_proof_equation_ir.json)
 records eleven transactions after two warmups for each of twelve workloads. Each transaction compiles the model, replays its source and emits SystemVerilog and MLIR. The run loaded the released 4.3.0 native engine and used the candidate Python compiler source. It verified the graph and emitted outputs on every sample.

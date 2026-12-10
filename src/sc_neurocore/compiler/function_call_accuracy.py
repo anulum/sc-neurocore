@@ -233,9 +233,12 @@ def _measure(
     axes = _valid_axes(function, ranges, fraction, exponent)
     total = math.prod(high - low + 1 for low, high in ranges)
     cardinality = math.prod(_count(axis) for axis in axes)
+    wide_v2 = lowering == "v2" and width > function_units.MAX_WIDTH and function != "power"
     reference_name = (
         "96-digit Decimal real power, clipped to the signed word"
         if function == "power"
+        else "96-digit Decimal function, clipped to the signed word"
+        if wide_v2
         else "Python model function, clipped to the signed word"
     )
     global_accuracy = (
@@ -247,7 +250,7 @@ def _measure(
     if cardinality == 0:
         return CallAccuracy(axes, 0, total, 0, True, None, (), bound, reference_name)
     exhaustive = cardinality <= (4096 if function == "power" else 65536)
-    count = 65 if function == "power" else 257 if len(axes) > 1 else 65536
+    count = 65 if function == "power" else 257 if len(axes) > 1 else 1025 if wide_v2 else 65536
     samples = [_sample(axis, fraction, exhaustive, count) for axis in axes]
     tuples = list(product(*samples))
     scale = 1 << fraction
@@ -267,6 +270,10 @@ def _measure(
                     exponent_code=inputs[1] if exponent is None else None,
                 )
                 errors.append(abs(actual / scale - reference))
+    elif wide_v2:
+        from .wide_function_accuracy import wide_error_lsb
+
+        errors = [wide_error_lsb(function, inputs[0], width, fraction) / scale for inputs in tuples]
     else:
         actuals = (
             np.asarray(

@@ -32,6 +32,7 @@ sys.path.insert(0, str(ROOT))
 from benchmarks._benchmark_context import measurement_context
 from sc_neurocore.compiler import compile_to_ir, recompile_ir
 from sc_neurocore.neurons.equation_builder import EquationNeuron
+from sc_neurocore.neurons.universal_dsl import UniversalNeuron
 
 
 @dataclass(frozen=True)
@@ -46,14 +47,24 @@ class Case:
         Initial model, preserved between compilation samples.
     stages : int
         Maintained global product-register selection.
+    data_width : int
+        Fixed-point word width, including the sign bit.
+    fraction : int
+        Number of fractional bits.
+    lowering : str
+        Function lowering passed to the native compiler.
     """
 
     name: str
     model: EquationNeuron
     stages: int = 0
+    data_width: int = 16
+    fraction: int = 8
+    lowering: str = "v2"
 
 
 def _cases() -> tuple[Case, ...]:
+    adaptive = UniversalNeuron.from_schema("adaptive_threshold_if").to_equation_neuron()
     return (
         Case(
             "bench_initial_state_map",
@@ -134,6 +145,20 @@ def _cases() -> tuple[Case, ...]:
                 substeps=3,
             ),
         ),
+        Case(
+            "bench_adaptive_threshold_wide_lut",
+            adaptive,
+            data_width=64,
+            fraction=32,
+            lowering="lut-v1",
+        ),
+        Case("bench_adaptive_threshold_wide_structured", adaptive, data_width=64, fraction=32),
+        Case(
+            "bench_wide_periodic_map",
+            EquationNeuron({"v": "0.5 * (sin(I) + cos(I))"}, method="map", dt=1.0),
+            data_width=64,
+            fraction=32,
+        ),
     )
 
 
@@ -141,8 +166,10 @@ def _compile(case: Case) -> tuple[str, int, int, int, str]:
     result = compile_to_ir(
         case.model,
         case.name,
+        case.data_width,
+        case.fraction,
         rounding="bankers",
-        function_lowering="v2",
+        function_lowering=case.lowering,
         pipeline_stages=case.stages,
     )
     text = result.graph.to_text()
@@ -210,6 +237,8 @@ def run_benchmark(samples: int, warmup: int, command: str) -> dict[str, object]:
         *ROOT.glob("src/sc_neurocore/neurons/equation*.py"),
         ROOT / "src/sc_neurocore/neurons/_units.py",
         ROOT / "src/sc_neurocore/neurons/expression_derivative.py",
+        ROOT / "src/sc_neurocore/neurons/universal_dsl.py",
+        ROOT / "src/sc_neurocore/neurons/model_schemas/adaptive_threshold_if.toml",
         *ROOT.glob("engine/src/ir/**/*.rs"),
         ROOT / "engine/src/ir/ice40_qualified.tsv",
         ROOT / "bridge/sc_neurocore_engine/ir.py",

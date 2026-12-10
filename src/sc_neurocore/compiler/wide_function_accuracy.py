@@ -1,0 +1,75 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — High-precision reference for wide transcendental code measurements
+
+"""Measure wide arithmetic against real values without rounding them to binary64 first."""
+
+from __future__ import annotations
+
+from decimal import Decimal, localcontext
+
+from .wide_function_units import wide_program
+
+# The reference uses an independently written decimal constant and recurrence.
+_PI = Decimal(
+    "3.1415926535897932384626433832795028841971693993751058209749445923078164062862089986280348253421170679"
+)
+
+
+def _circular_reference(argument: Decimal, *, cosine: bool) -> Decimal:
+    pi2 = _PI * 2
+    angle = argument % pi2
+    if angle > _PI:
+        angle -= pi2
+    elif angle < -_PI:
+        angle += pi2
+    if cosine:
+        angle += _PI / 2
+    term = total = angle
+    for n in range(1, 95):
+        term *= -(angle * angle) / ((2 * n) * (2 * n + 1))
+        total += term
+        if abs(term) < Decimal("1e-90"):
+            break
+    return total
+
+
+def _reference(function: str, argument: Decimal, scale: int, low: int, high: int) -> Decimal:
+    if function != "exp":
+        value = _circular_reference(argument, cosine=function == "cos")
+    elif argument >= 48:
+        return Decimal(high)
+    elif argument <= -120:
+        return Decimal(0)
+    else:
+        value = argument.exp()
+    return max(Decimal(low), min(Decimal(high), value * scale))
+
+
+def wide_error_lsb(function: str, code: int, width: int, fraction: int) -> float:
+    """Return absolute error in output LSB against a clipped Decimal reference.
+
+    Parameters
+    ----------
+    function : {'exp', 'sin', 'cos'}
+        Wide arithmetic unit.
+    code, width, fraction : int
+        Signed input code and its Q format.
+
+    Returns
+    -------
+    float
+        Absolute error with conversion to binary64 only after subtraction.
+    """
+    scale = 1 << fraction
+    low, high = -(1 << (width - 1)), (1 << (width - 1)) - 1
+    unit = wide_program(function, width, fraction)
+    result = unit.evaluate(code)
+    with localcontext() as context:
+        context.prec = 96
+        ideal = _reference(function, Decimal(code) / scale, scale, low, high)
+        return float(abs(Decimal(result) - ideal))

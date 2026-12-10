@@ -73,10 +73,11 @@ def emit_function_unit_verilog(
         A canonical function name or the ``expit`` alias for ``sigmoid``.
         ``cbrt`` uses the equation grammar's power-one-third lowering.
     data_width : int, optional
-        Signed input and output width, between 2 and 32 bits.
+        Signed input and output width. Narrow units support 2 to 32 bits.
+        The v2 ``exp``, ``sin`` and ``cos`` units also support 33 to 64 bits.
     fraction : int, optional
-        Fractional bits, less than the word width and at most 30. The sum
-        of word and fractional widths must not exceed 61.
+        Fractional bits, less than the word width. Narrow units also require
+        at most 30 fractional bits and ``data_width + fraction <= 61``.
     function_lowering : str, optional
         ``"v2"`` or ``"lut-v1"``. Existing function arithmetic is preserved.
 
@@ -99,7 +100,8 @@ def emit_function_unit_verilog(
         raise TypeError("function must be a string")
     canonical = "sigmoid" if function == "expit" else function
     q = Q88(data_width=data_width, fraction=fraction, function_lowering=function_lowering)
-    function_units.check_format(q.data_width, q.fraction)
+    if function_lowering == "lut-v1" or q.data_width <= function_units.MAX_WIDTH:
+        function_units.check_format(q.data_width, q.fraction)
     if canonical not in function_unit_functions(function_lowering):
         raise ValueError(f"{function!r} has no {function_lowering!r} function unit")
     arguments = [f"argument{index}" for index in range(function_units.FUNCTION_ARITY[canonical])]

@@ -106,11 +106,14 @@ def _testbench(
 
 def _c_main(neuron: EquationNeuron, module: str, i_q: int, n_steps: int, dw: int) -> str:
     svs = list(neuron.equations)
-    fmt = " ".join(["%d", *("%d" for _ in svs)])
-    args = ", ".join(["spike", *(f"(int)st.{v}_out" for v in svs)])
+    specifier = "%lld" if dw > 32 else "%d"
+    output_type = "long long" if dw > 32 else "int"
+    fmt = " ".join(["%d", *(specifier for _ in svs)])
+    args = ", ".join(["spike", *(f"({output_type})st.{v}_out" for v in svs)])
+    input_word = "INT64_MIN" if i_q == -(1 << 63) else str(i_q)
     return (
         "#include <stdio.h>\n"
-        f"int main(void) {{ {module}_state_t st; {module}_reset(&st); int{dw}_t I = {i_q};\n"
+        f"int main(void) {{ {module}_state_t st; {module}_reset(&st); int{dw}_t I = {input_word};\n"
         f'  for (int k = 0; k < {n_steps}; k++) {{ int spike = {module}_step(&st, I); printf("{fmt}\\n", {args}); }}\n'
         "  return 0; }\n"
     )

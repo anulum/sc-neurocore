@@ -11,9 +11,8 @@
 Unlike :mod:`sc_neurocore.compiler.c_expr_emitter` — which targets Vitis
 ``ap_fixed`` and lets the HLS type carry the Q-format scaling — this emitter
 reproduces the *exact* two's-complement arithmetic of
-:mod:`sc_neurocore.compiler.verilog_expr_emitter`. Every value is carried as a
-64-bit integer, and the two width-collapse points of the RTL datapath are
-mirrored precisely:
+:mod:`sc_neurocore.compiler.verilog_expr_emitter`. Values use signed 64-bit or 128-bit
+accumulators. The emitted expression mirrors the RTL width-collapse points:
 
 * a multiply wraps its product to the ``2*data_width``-bit intermediate wire and
   then arithmetic-right-shifts by ``fraction`` and wraps to ``data_width`` bits —
@@ -22,16 +21,11 @@ mirrored precisely:
   :meth:`_VerilogExprEmitter._emit_lut_call` (argument truncated to ``data_width``,
   offset, power-of-two shift, then a saturating clamp to ``[0, N-1]``).
 
-Because Verilog resolves the width of ``+``/``-`` sub-expressions from the
-enclosing (wider) assignment context, carrying everything at 64 bits and
-collapsing only at the ``fxmul`` / LUT points reproduces that behaviour for any
-``2*data_width <= 64`` (Q8.8 and Q16.16 both qualify). Wider words are rejected
-because the intermediate would exceed 64 bits. The saturating Euler accumulate
-(``reg + d``) and the reset/threshold logic are added by the kernel generator in
-:mod:`sc_neurocore.compiler.intelligence.bit_true_kernel`; this module only lowers
-the right-hand-side expression grammar. Bit-exactness against the RTL is checked,
-not proven, by the iverilog co-simulation in
-``tests/test_bit_true_cosim_bit_true_cosim.py`` on the stimuli it runs.
+Each accumulator can hold a ``2*data_width``-bit product for word widths
+through 64. The kernel generator in
+:mod:`sc_neurocore.compiler.intelligence.bit_true_kernel` adds the saturating
+Euler accumulation and the reset and threshold logic. Co-simulation tests
+compare generated kernels against Verilog at both accumulator widths.
 """
 
 from __future__ import annotations
@@ -88,11 +82,37 @@ _LUT_GEOMETRY: dict[str, tuple[float, float]] = {
 }
 
 
+def kernel_accumulator_type(data_width: int, language: str) -> str:
+    """Return the target type used to hold an expression's signed intermediate."""
+    if language == "rust":
+        return "i128" if data_width > 32 else "i64"
+    return "__int128" if data_width > 32 else "int64_t"
+
+
+def validate_kernel_geometry(q: Q88) -> None:
+    """Reject formats wider than the target accumulator or its word storage."""
+    if q.data_width > 32 and q.function_lowering != "v2":
+        raise ValueError(
+            f"data_width={q.data_width} needs a {2 * q.data_width}-bit intermediate; "
+            "the bit-exact integer emitter supports 2*data_width <= 64 "
+            "(i.e. data_width <= 32, covering Q8.8 and Q16.16)."
+        )
+    if q.data_width > 64 or (q.data_width > 32 and q.fraction == q.data_width):
+        raise ValueError("wide bit-true kernels require data_width <= 64 and fraction < data_width")
+
+
+def kernel_integer_literal(value: int, language: str) -> str:
+    """Emit an integer without C interpreting the signed minimum as unsigned."""
+    if language == "c" and value == -(1 << 63):
+        return "(-9223372036854775807LL - 1)"
+    return str(value)
+
+
 class _CFixedExprEmitter(ast.NodeVisitor):
     """Walk a Python AST and emit a bit-exact integer C/Rust expression.
 
-    Every ``visit_*`` returns a source string that evaluates to a 64-bit signed
-    integer holding a Q-format value. Multiplies, divisions, powers and LUT calls
+    Every ``visit_*`` returns a source string that evaluates to a signed accumulator
+    holding a Q-format value. Multiplies, divisions, powers and LUT calls
     collapse to the word width through the generated ``fxmul`` / ``sc_wrap``
     helpers, so the composed expression reproduces the RTL datapath verbatim.
 
@@ -136,16 +156,12 @@ class _CFixedExprEmitter(ast.NodeVisitor):
     ) -> None:
         if lang not in {"c", "rust"}:
             raise ValueError(f"lang must be 'c' or 'rust', got {lang!r}")
-        if 2 * q.data_width > 64:
-            raise ValueError(
-                f"data_width={q.data_width} needs a {2 * q.data_width}-bit intermediate; "
-                "the bit-exact integer emitter supports 2*data_width <= 64 "
-                "(i.e. data_width <= 32, covering Q8.8 and Q16.16)."
-            )
+        validate_kernel_geometry(q)
         self.state_map = state_map
         self.param_map = param_map
         self.q = q
         self.lang = lang
+        self.accumulator = kernel_accumulator_type(q.data_width, lang)
         self.input_ref = input_ref
         self.statements: list[str] = []
         self.tables: dict[str, list[int]] = {}
@@ -156,10 +172,10 @@ class _CFixedExprEmitter(ast.NodeVisitor):
     # ── small language-dependent building blocks ──────────────────────────
 
     def _wide(self, expr: str) -> str:
-        """Cast a source expression to the 64-bit signed accumulator type."""
+        """Cast a source expression to the signed accumulator type."""
         if self.lang == "rust":
-            return f"(({expr}) as i64)"
-        return f"((int64_t)({expr}))"
+            return f"(({expr}) as {self.accumulator})"
+        return f"(({self.accumulator})({expr}))"
 
     def _value(self, node: ast.AST) -> str:
         """Emit ``node`` where a number is expected; a comparison becomes 1.0 or 0.0."""
@@ -175,6 +191,10 @@ class _CFixedExprEmitter(ast.NodeVisitor):
 
     def _condition(self, node: ast.AST) -> str:
         """Emit ``node`` where a truth value is expected (non-zero is true)."""
+        if isinstance(node, ast.IfExp):
+            return self._tern(
+                self._condition(node.test), self._condition(node.body), self._condition(node.orelse)
+            )
         text: str = self.visit(node)
         if isinstance(node, (ast.Compare, ast.BoolOp)):
             return text
@@ -211,10 +231,10 @@ class _CFixedExprEmitter(ast.NodeVisitor):
         return f"{table}[{idx}]"
 
     def _local(self, name: str, expr: str) -> str:
-        """Declare a 64-bit signed local holding ``expr`` (no indentation)."""
+        """Declare an accumulator-width local holding ``expr``."""
         if self.lang == "rust":
-            return f"let {name}: i64 = {expr};"
-        return f"int64_t {name} = {expr};"
+            return f"let {name}: {self.accumulator} = {expr};"
+        return f"{self.accumulator} {name} = {expr};"
 
     # ── Q-format helpers ──────────────────────────────────────────────────
 
@@ -277,14 +297,21 @@ class _CFixedExprEmitter(ast.NodeVisitor):
         """Emit division: by a constant it becomes a reciprocal multiply, else a shift-divide."""
         if isinstance(node.right, ast.Constant) and isinstance(node.right.value, (int, float)):
             recip = self._q_signed(1.0 / float(node.right.value))
-            return self._fxmul(left, str(recip))
+            return self._fxmul(left, kernel_integer_literal(recip, self.lang))
         right: str = self._value(node.right)
         dw = self.q.data_width
         wide = 2 * dw
         # num << fraction (wrapped to the 2*dw intermediate), integer-divided by
         # den, then the quotient truncated to dw bits — matching the RTL wires.
         fraction = self.q.fraction
-        if wide == 64:
+        if wide > 64:
+            if self.lang == "rust":
+                shifted = f"(({left}) as i128).wrapping_shl({fraction})"
+                quotient = f"sc_wrap({shifted}, {wide}).wrapping_div({right})"
+            else:
+                shifted = f"sc_signed((uword)({left}) << {fraction})"
+                quotient = f"sc_sdiv128(sc_wrap({shifted}, {wide}), {right})"
+        elif wide == 64:
             if self.lang == "rust":
                 quotient = f"(({left}) as i64).wrapping_shl({fraction}).wrapping_div({right})"
             else:
@@ -348,7 +375,7 @@ class _CFixedExprEmitter(ast.NodeVisitor):
         """Encode a signed source literal, or apply a unary operation to a value."""
         literal = signed_numeric_literal(node)
         if literal is not None:
-            return self._wide(str(self._q_signed(float(literal))))
+            return self._wide(kernel_integer_literal(self._q_signed(float(literal)), self.lang))
         operand: str = self._value(node.operand)
         if isinstance(node.op, ast.USub):
             return f"(-({operand}))"
@@ -362,12 +389,16 @@ class _CFixedExprEmitter(ast.NodeVisitor):
         if name in self.state_map:
             return self._wide(self.state_map[name])
         if name in self.param_map:
-            return self._wide(str(self.param_map[name]))
+            return self._wide(kernel_integer_literal(self.param_map[name], self.lang))
         if name == "I":
             self.input_used = True
             return self._wide(self.input_ref)
         if name in expr_lut_tables.NAMED_CONSTANTS:
-            return self._wide(str(self._q_signed(expr_lut_tables.NAMED_CONSTANTS[name])))
+            return self._wide(
+                kernel_integer_literal(
+                    self._q_signed(expr_lut_tables.NAMED_CONSTANTS[name]), self.lang
+                )
+            )
         if name not in self.free_vars:
             self.free_vars.append(name)
         return self._wide(name)
@@ -375,7 +406,7 @@ class _CFixedExprEmitter(ast.NodeVisitor):
     def visit_Constant(self, node: ast.Constant) -> str:
         """Emit a numeric constant as its signed Q-format integer."""
         val = float(node.value) if isinstance(node.value, (int, float)) else 0.0
-        return self._wide(str(self._q_signed(val)))
+        return self._wide(kernel_integer_literal(self._q_signed(val), self.lang))
 
     def visit_Compare(self, node: ast.Compare) -> str:
         """Emit comparison operators (>, >=, <, <=), chained with logical AND."""
@@ -584,14 +615,14 @@ def emit_c_fixed_expr(
     -------
     tuple
         ``(expr, statements, tables, free_vars, lut_count, input_used)`` — the
-        64-bit-integer expression string, the helper statements it depends on, the
+        signed integer expression string, the helper statements it depends on, the
         LUT tables it references, the free identifiers it introduced (first-seen
         order), the next free LUT index, and whether the input current was read.
 
     Notes
     -----
-    For a 64-bit quotient intermediate the C expression calls the generated
-    kernel's ``sc_sdiv64`` helper. Rust uses its wrapping integer division.
+    C uses the generated kernel's signed division helper for the selected
+    accumulator width. Rust uses wrapping integer division.
 
     """
     tree = ast.parse(expr_str, mode="eval")
@@ -610,13 +641,15 @@ def _emit_c_fixed_expr(
     lang: str = "c",
     input_ref: str = "I_t",
     lut_start: int = 0,
+    condition: bool = False,
 ) -> tuple[str, list[str], dict[str, list[int]], list[str], int, bool]:
-    """Emit a prepared expression whose authored bindings were already checked."""
+    """Emit a prepared numeric expression or a nonzero predicate."""
+
     tree = ast.parse(expr_str, mode="eval")
     emitter = _CFixedExprEmitter(
         state_map, param_map, q, lang=lang, input_ref=input_ref, lut_start=lut_start
     )
-    result: str = emitter.visit(tree.body)
+    result: str = emitter._condition(tree.body) if condition else emitter.visit(tree.body)
     return (
         result,
         emitter.statements,

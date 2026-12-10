@@ -10,6 +10,9 @@
 
 from __future__ import annotations
 
+import subprocess
+from pathlib import Path
+
 import pytest
 from sc_neurocore.compiler.c_fixed_emitter import (
     signed_q,
@@ -42,12 +45,31 @@ class TestCalls:
         expr, *_ = _c("abs(v)", state={"v": "s->v"})
         assert "< 0" in expr
 
-    def test_clip_three_args(self) -> None:
-        """``clip`` raises to the lower bound first, then limits to the upper (numpy.clip order)."""
-        expr, *_ = _c("clip(v, -1.0, 1.0)", state={"v": "s->v"})
-        upper_select = expr.index("> ((int64_t)(256))")
-        assert expr.index("< (-(((int64_t)(256))))") < upper_select
-        assert expr.count("?") == 3  # the raised value is read by the comparison and the result
+    def test_clip_three_args(self, tmp_path: Path) -> None:
+        """The emitted C clips signed values and picks the upper bound for reversed bounds."""
+        ordered, *_ = _c("clip(v, -1.0, 1.0)", state={"v": "v"})
+        reversed_bounds, *_ = _c("clip(v, 1.0, -1.0)", state={"v": "v"})
+        source = tmp_path / "clip.c"
+        binary = tmp_path / "clip"
+        source.write_text(
+            "#include <stdint.h>\n"
+            "int main(void) {\n"
+            "    const int64_t inputs[] = {-512, -128, 512};\n"
+            "    const int64_t expected[] = {-256, -128, 256};\n"
+            "    for (int i = 0; i < 3; ++i) {\n"
+            "        const int64_t v = inputs[i];\n"
+            f"        if ({ordered} != expected[i]) return 1;\n"
+            f"        if ({reversed_bounds} != -256) return 2;\n"
+            "    }\n"
+            "    return 0;\n"
+            "}\n"
+        )
+        subprocess.run(
+            ["cc", "-std=c99", "-Wall", "-Wextra", "-Werror", str(source), "-o", str(binary)],
+            check=True,
+            timeout=30,
+        )
+        subprocess.run([str(binary)], check=True, timeout=5)
 
     def test_clip_wrong_arity_is_refused(self) -> None:
         # np.clip needs a_min and a_max; passing v through would differ from the model.

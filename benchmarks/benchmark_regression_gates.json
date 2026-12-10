@@ -5639,8 +5639,9 @@
         "src/sc_neurocore/neurons/seed_domain.py": "source_sha256.src/sc_neurocore/neurons/seed_domain.py",
         "src/sc_neurocore/neurons/stochastic_lif.py": "source_sha256.src/sc_neurocore/neurons/stochastic_lif.py",
         "src/sc_neurocore/neurons/universal_dsl.py": "source_sha256.src/sc_neurocore/neurons/universal_dsl.py",
-        "src/sc_neurocore/compiler/_word_equivalence.py": "source_sha256.src/sc_neurocore/compiler/_word_equivalence.py",
-        "src/sc_neurocore/compiler/signed_literals.py": "source_sha256.src/sc_neurocore/compiler/signed_literals.py"
+        "src/sc_neurocore/compiler/signed_literals.py": "source_sha256.src/sc_neurocore/compiler/signed_literals.py",
+        "src/sc_neurocore/compiler/wide_function_accuracy.py": "source_sha256.src/sc_neurocore/compiler/wide_function_accuracy.py",
+        "src/sc_neurocore/compiler/wide_function_units.py": "source_sha256.src/sc_neurocore/compiler/wide_function_units.py"
       }
     },
     {
@@ -6007,9 +6008,9 @@
       }
     },
     {
-      "artefact": "benchmarks/results/local_python_2026-12-10_graph_proof_equation_ir.json",
+      "artefact": "benchmarks/results/local_python_2026-12-10_wide_function_equation_ir.json",
       "id": "equation-ir-initial-and-held-state",
-      "description": "Complete public native compilation, source replay and SV/MLIR emission for partial initial state, held-state RK4 and all ten existing workloads.",
+      "description": "Complete native compilation, replay and SV/MLIR emission for existing workloads, Q32.32 adaptive threshold under both lowerings and a Q32.32 periodic map.",
       "expected_values": {
         "schema_version": 1,
         "samples_per_case": 11,
@@ -6020,6 +6021,18 @@
         "native_sha256": "d62da07fbad3abb88d1197f2d52eac9a3d1f2909e5181a0898bcef0492c8f047"
       },
       "required_numbers": [
+        "cases.bench_adaptive_threshold_wide_lut.median_ms",
+        "cases.bench_adaptive_threshold_wide_lut.operations",
+        "cases.bench_adaptive_threshold_wide_lut.clocks_per_timestep",
+        "cases.bench_adaptive_threshold_wide_lut.pipeline_registers",
+        "cases.bench_adaptive_threshold_wide_structured.median_ms",
+        "cases.bench_adaptive_threshold_wide_structured.operations",
+        "cases.bench_adaptive_threshold_wide_structured.clocks_per_timestep",
+        "cases.bench_adaptive_threshold_wide_structured.pipeline_registers",
+        "cases.bench_wide_periodic_map.median_ms",
+        "cases.bench_wide_periodic_map.operations",
+        "cases.bench_wide_periodic_map.clocks_per_timestep",
+        "cases.bench_wide_periodic_map.pipeline_registers",
         "cases.bench_euler.median_ms",
         "cases.bench_euler.operations",
         "cases.bench_euler.clocks_per_timestep",
@@ -6070,6 +6083,8 @@
         "cases.bench_rsqrt.pipeline_registers"
       ],
       "source_hashes": {
+        "src/sc_neurocore/neurons/universal_dsl.py": "source_sha256.src/sc_neurocore/neurons/universal_dsl.py",
+        "src/sc_neurocore/neurons/model_schemas/adaptive_threshold_if.toml": "source_sha256.src/sc_neurocore/neurons/model_schemas/adaptive_threshold_if.toml",
         "src/sc_neurocore/compiler/_word_equivalence.py": "source_sha256.src/sc_neurocore/compiler/_word_equivalence.py",
         "Cargo.lock": "source_sha256.Cargo.lock",
         "benchmarks/_benchmark_context.py": "source_sha256.benchmarks/_benchmark_context.py",
@@ -6374,7 +6389,10 @@
         "src/sc_neurocore/neurons/equation_refusals.py": "source_sha256.src/sc_neurocore/neurons/equation_refusals.py",
         "src/sc_neurocore/neurons/equation_safety.py": "source_sha256.src/sc_neurocore/neurons/equation_safety.py",
         "src/sc_neurocore/neurons/equation_units_runtime.py": "source_sha256.src/sc_neurocore/neurons/equation_units_runtime.py",
-        "src/sc_neurocore/neurons/expression_derivative.py": "source_sha256.src/sc_neurocore/neurons/expression_derivative.py"
+        "src/sc_neurocore/neurons/expression_derivative.py": "source_sha256.src/sc_neurocore/neurons/expression_derivative.py",
+        "src/sc_neurocore/compiler/intelligence/wide_kernel_preamble.py": "source_sha256.src/sc_neurocore/compiler/intelligence/wide_kernel_preamble.py",
+        "src/sc_neurocore/compiler/wide_function_accuracy.py": "source_sha256.src/sc_neurocore/compiler/wide_function_accuracy.py",
+        "src/sc_neurocore/compiler/wide_function_units.py": "source_sha256.src/sc_neurocore/compiler/wide_function_units.py"
       }
     },
     {

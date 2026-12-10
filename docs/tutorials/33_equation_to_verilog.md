@@ -521,19 +521,18 @@ governor, and host load.
 
 | Workload | Median compile time |
 | --- | ---: |
-| Euler registered | 0.338635 ms |
-| Euler folded with parameter port | 0.337445 ms |
-| RK4 registered | 0.980832 ms |
-| Four-substep RK4 registered | 1.829881 ms |
-| Escape-rate registered | 3.032151 ms |
-| Square-root map registered | 0.318588 ms |
-| Negative half-LSB nearest map registered | 0.262336 ms |
-| Quadrant-aware angle map registered | 2.158780 ms |
-| Softplus exponential Euler registered | 10.287982 ms |
+| Euler registered | 0.269264 ms |
+| Euler folded with parameter port | 0.272399 ms |
+| RK4 registered | 0.762718 ms |
+| Four-substep RK4 registered | 1.437655 ms |
+| Escape-rate registered | 2.492130 ms |
+| Square-root map registered | 0.255221 ms |
+| Negative half-LSB nearest map registered | 0.205810 ms |
+| Quadrant-aware angle map registered | 2.154369 ms |
+| Softplus exponential Euler registered | 10.142796 ms |
 
 The run used Intel Xeon E5-2640 processors with 24 logical CPUs, 251.85 GiB RAM
-and Python 3.12.16. The affinity mask allowed all 24 logical CPUs. Native
-synthesis and compiler tests ran concurrently. The artifact records
+and Python 3.12.16. The affinity mask allowed all 24 logical CPUs. The workload ran on the shared host. The artifact records
 the hardware, governor, frequency and host load before and after the run.
 These measurements serve as local regression evidence.
 

@@ -27,6 +27,7 @@ from .function_unit_ir import Program
 from .discrete_function_programs import build_heaviside, build_round
 from .magnitude_function_programs import build_bounded_isqrt, build_fractional_ratio, build_hypot
 from .reciprocal_root_programs import build_rsqrt
+from .wide_function_units import wide_program
 
 Builder = Callable[[Program, str, int, int], str]
 
@@ -659,6 +660,8 @@ def program(function: str, data_width: int, fraction: int) -> Program:
     """
     if function not in _BUILDERS and function not in _BINARY_BUILDERS:
         raise ValueError(f"no v2 unit for {function!r}")
+    if data_width > fu.MAX_WIDTH:
+        return wide_program(function, data_width, fraction)
     fu.check_format(data_width, fraction)
     p = Program(tables={name: fu.table(name) for name in fu.SEGMENT_BITS})
     if function in _BINARY_BUILDERS:

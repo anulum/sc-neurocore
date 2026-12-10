@@ -41,12 +41,20 @@ import re
 
 from ...neurons.equation_builder import EquationNeuron
 from ...hdl_gen._ident import sanitize_ident
-from ..c_fixed_emitter import _emit_c_fixed_expr, emit_c_fixed_expr, signed_q
+from ..c_fixed_emitter import (
+    _emit_c_fixed_expr,
+    emit_c_fixed_expr,
+    kernel_accumulator_type,
+    kernel_integer_literal,
+    signed_q,
+    validate_kernel_geometry,
+)
 from .. import expr_lut_tables
 from ..function_unit_ir import TABLE_PREFIX
 from ..lut_accuracy import GEOMETRY
 from ..equation_lowering import prepare_neuron
-from ..verilog_compiler_config import Q88
+from .wide_kernel_preamble import wide_c_preamble, wide_rust_preamble
+from ..verilog_compiler_config import FUNCTION_LOWERINGS, Q88
 
 _NATIVE_WIDTHS = frozenset({8, 16, 32, 64})
 
@@ -133,19 +141,22 @@ def kernel_arithmetic_contract(
         same message the generator would raise.
 
     """
-    q = Q88(data_width=data_width, fraction=fraction, overflow=overflow, rounding=rounding)
+    if function_lowering not in FUNCTION_LOWERINGS:
+        raise ValueError(f"unknown function_lowering {function_lowering!r}")
+    q = Q88(
+        data_width=data_width,
+        fraction=fraction,
+        overflow=overflow,
+        rounding=rounding,
+        function_lowering=function_lowering,
+    )
     _validate_modes(q)
     if method not in KERNEL_METHODS:
         raise ValueError(
             "bit-true neuron kernel currently supports method "
             f"{', '.join(repr(m) for m in KERNEL_METHODS)}, got {method!r}"
         )
-    if 2 * data_width > 64:
-        raise ValueError(
-            f"data_width={data_width} needs a {2 * data_width}-bit intermediate; "
-            "the bit-exact integer emitter supports 2*data_width <= 64 "
-            "(i.e. data_width <= 32, covering Q8.8 and Q16.16)."
-        )
+    validate_kernel_geometry(q)
     max_word = (1 << (data_width - 1)) - 1
     min_word = -(1 << (data_width - 1))
     scale = 1 << fraction
@@ -204,7 +215,8 @@ def kernel_arithmetic_contract(
         ),
         "addition": (
             f"sums and differences are carried unwrapped ({2 * data_width} bits in the RTL, "
-            "64 in the kernel) until a multiply, divide, look-up table or commit narrows "
+            f"{128 if data_width > 32 else 64} in the kernel) until a multiply, divide, "
+            "look-up table or commit narrows "
             "them; an expression whose sum could exceed that is refused"
         ),
         "comparison": (
@@ -254,6 +266,11 @@ def kernel_arithmetic_contract(
 def _transcendentals(function_lowering: str, data_width: int, fraction: int) -> str:
     """Describe the transcendental lowering, with the index width of the actual grids."""
     if function_lowering == "v2":
+        if data_width > 32:
+            return (
+                "v2 exp, sin and cos: shared 128-bit integer programs with Q56.72 "
+                "range reduction, polynomial evaluation and rounded word reconstruction"
+            )
         return (
             "v2 function units: one straight-line 64-bit integer program per function "
             "(range reduction, polynomial or table segments, reconstruction), the same "
@@ -336,6 +353,8 @@ def _preamble_c(q: Q88) -> list[str]:
     """
     dw, frac = q.data_width, q.fraction
     ctype = _ctype(dw)
+    if dw > 32:
+        return wide_c_preamble(q, ctype)
     max_val = (1 << (dw - 1)) - 1
     min_val = -(1 << (dw - 1))
     if q.rounding == "nearest" and frac > 0:
@@ -421,6 +440,8 @@ def _preamble_rust(q: Q88) -> list[str]:
     """Emit the shared Rust helpers: ``sc_wrap``, ``sat``, ``fxmul`` and constants."""
     dw, frac = q.data_width, q.fraction
     rtype = _rtype(dw)
+    if dw > 32:
+        return wide_rust_preamble(q, rtype)
     max_val = (1 << (dw - 1)) - 1
     min_val = -(1 << (dw - 1))
     if q.rounding == "nearest" and frac > 0:
@@ -790,6 +811,7 @@ def generate_bittrue_kernel_from_neuron(
         random_precision=random_precision,
     )
     _validate_modes(q)
+    validate_kernel_geometry(q)
     if neuron.method not in KERNEL_METHODS:
         raise ValueError(
             "bit-true neuron kernel currently supports method "
@@ -884,7 +906,13 @@ def generate_bittrue_kernel_from_neuron(
     threshold_stmts: list[str] = []
     if neuron.threshold_expr:
         threshold_expr, threshold_stmts, t, _fv, lut, _used = _emit_c_fixed_expr(
-            neuron.threshold_expr, candidate_map, param_map, q, lang=language, lut_start=lut
+            neuron.threshold_expr,
+            candidate_map,
+            param_map,
+            q,
+            lang=language,
+            lut_start=lut,
+            condition=language == "rust",
         )
         tables.update(t)
 
@@ -1012,15 +1040,20 @@ def _rk4_statements(
     tuple
         The statements, the increment name per variable and the next table number.
     """
+    accumulator = kernel_accumulator_type(q.data_width, language)
     rust = language == "rust"
     lut = 0
     stmts: list[str] = []
 
     def declare(name: str, value: str) -> str:
-        return f"let {name}: i64 = {value};" if rust else f"int64_t {name} = {value};"
+        return (
+            f"let {name}: {accumulator} = {value};" if rust else f"{accumulator} {name} = {value};"
+        )
 
     def register(var: str) -> str:
-        return f"(self.{safe[var]} as i64)" if rust else f"((int64_t)s->{safe[var]})"
+        return (
+            f"(self.{safe[var]} as {accumulator})" if rust else f"(({accumulator})s->{safe[var]})"
+        )
 
     def stage(stage_map: dict[str, str], tag: str) -> dict[str, str]:
         nonlocal lut
@@ -1087,6 +1120,7 @@ def _sequential_statements(
     tuple
         The statements, the increment name per variable and the next table number.
     """
+    accumulator = kernel_accumulator_type(q.data_width, language)
     rust = language == "rust"
     lut = 0
     stmts: list[str] = []
@@ -1108,23 +1142,29 @@ def _sequential_statements(
         value = (
             f"sc_wrap({result}, WORD_BITS)"
             if neuron.method == "exp_euler"
-            else f"(fxmul({result}, {dt_q}) as i64)"
+            else f"(fxmul({result}, {dt_q}) as {accumulator})"
             if rust
-            else f"(int64_t)fxmul({result}, {dt_q})"
+            else f"({accumulator})fxmul({result}, {dt_q})"
         )
-        stmts.append(f"let {name}: i64 = {value};" if rust else f"int64_t {name} = {value};")
+        stmts.append(
+            f"let {name}: {accumulator} = {value};" if rust else f"{accumulator} {name} = {value};"
+        )
         increments[var] = name
         if neuron.method == "gauss_seidel":
             # Later variables read this one's committed next value, as the RTL's
             # <var>_next wire in their derivative.
             committed = f"_gs_{safe[var]}"
-            register = f"(self.{safe[var]} as i64)" if rust else f"((int64_t)s->{safe[var]})"
+            register = (
+                f"(self.{safe[var]} as {accumulator})"
+                if rust
+                else f"(({accumulator})s->{safe[var]})"
+            )
             if rust:
                 commit = _accumulate_bias(f"{register} + {name}", q.overflow, _rtype(q.data_width))
-                stmts.append(f"let {committed}: i64 = ({commit}) as i64;")
+                stmts.append(f"let {committed}: {accumulator} = ({commit}) as {accumulator};")
             else:
                 commit = _accumulate_bias(f"{register} + {name}", q.overflow)
-                stmts.append(f"int64_t {committed} = {commit};")
+                stmts.append(f"{accumulator} {committed} = {commit};")
             render[var] = committed
     return stmts, increments, lut
 
@@ -1201,8 +1241,9 @@ def _emit_neuron_c(ctx: _KernelContext) -> str:
     lines.append("")
     lines.append(f"static void {m}_reset({m}_state_t *s) {{")
     for var in ctx.neuron.equations:
-        lines.append(f"    s->{ctx.safe[var]} = {ctx.init_q[var]};")
-        lines.append(f"    s->{ctx.safe[var]}_out = {ctx.init_q[var]};")
+        initial = kernel_integer_literal(ctx.init_q[var], "c")
+        lines.append(f"    s->{ctx.safe[var]} = {initial};")
+        lines.append(f"    s->{ctx.safe[var]}_out = {initial};")
     lines.append("    s->spike_out = 0;")
     if ctx.spike_value_expr:
         lines.append("    s->spike_value_out = 0;")
@@ -1239,13 +1280,14 @@ def _neuron_update_c(ctx: _KernelContext) -> list[str]:
     for var in ctx.neuron.equations:
         if ctx.increments is not None:
             acc = _accumulate_bias(
-                f"((int64_t)s->{ctx.safe[var]}) + {ctx.increments[var]}", q.overflow
+                f"(({kernel_accumulator_type(q.data_width, 'c')})s->{ctx.safe[var]}) + {ctx.increments[var]}",
+                q.overflow,
             )
         elif ctx.neuron.method == "map":
             acc = _accumulate_bias(ctx.derivs[var], q.overflow)
         else:
             acc = _accumulate_bias(
-                f"((int64_t)s->{ctx.safe[var]}) + fxmul({ctx.derivs[var]}, {ctx.dt_q})",
+                f"(({kernel_accumulator_type(q.data_width, 'c')})s->{ctx.safe[var]}) + fxmul({ctx.derivs[var]}, {ctx.dt_q})",
                 q.overflow,
             )
         lines.append(f"    {ctype} _next_{ctx.safe[var]} = {acc};")
@@ -1381,13 +1423,15 @@ def _neuron_update_rust(ctx: _KernelContext) -> list[str]:
     for var in ctx.neuron.equations:
         if ctx.increments is not None:
             acc = _accumulate_bias(
-                f"(self.{ctx.safe[var]} as i64) + {ctx.increments[var]}", q.overflow, rtype
+                f"(self.{ctx.safe[var]} as {kernel_accumulator_type(q.data_width, 'rust')}) + {ctx.increments[var]}",
+                q.overflow,
+                rtype,
             )
         elif ctx.neuron.method == "map":
             acc = _accumulate_bias(ctx.derivs[var], q.overflow, rtype)
         else:
             acc = _accumulate_bias(
-                f"(self.{ctx.safe[var]} as i64) + (fxmul({ctx.derivs[var]}, {ctx.dt_q}) as i64)",
+                f"(self.{ctx.safe[var]} as {kernel_accumulator_type(q.data_width, 'rust')}) + (fxmul({ctx.derivs[var]}, {ctx.dt_q}) as {kernel_accumulator_type(q.data_width, 'rust')})",
                 q.overflow,
                 rtype,
             )

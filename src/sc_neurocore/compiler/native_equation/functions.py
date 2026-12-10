@@ -124,7 +124,8 @@ def lower_call(
     if unit is not None and (q.function_lowering == "v2" or name in tables.EXACT_FUNCTIONS):
         p = program(unit, dw, q.fraction)
         return b.word_resize(
-            lower_program(p, b, [b.word_resize(arg, "i64") for arg in arguments]), f"i{dw}"
+            lower_program(p, b, [b.word_resize(arg, f"i{p.word_bits}") for arg in arguments]),
+            f"i{dw}",
         )
     if name in tables.V2_ONLY_FUNCTIONS:
         raise ValueError(f"Function '{name}' needs function_lowering='v2'.")

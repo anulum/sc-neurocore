@@ -94,6 +94,7 @@ def _configured_schema(config: _Config) -> dict[str, object]:
 def _q3232_rtl_trace(
     config: _Config,
     drives: tuple[float, ...],
+    lowering: str,
 ) -> list[tuple[float, float, int]]:
     neuron = UniversalNeuron(_configured_schema(config))
     module_name = "sc_resonate_and_fire_q3232"
@@ -101,10 +102,11 @@ def _q3232_rtl_trace(
         module_name=module_name,
         data_width=_DATA_WIDTH,
         fraction=_FRACTION,
+        function_lowering=lowering,
     )
-    assert "_exp_lut" in verilog
-    assert "_sin_lut" in verilog
-    assert "_cos_lut" in verilog
+    for function in ("exp", "sin", "cos"):
+        marker = f"v2 function unit: {function}" if lowering == "v2" else f"_{function}_lut"
+        assert marker in verilog
     assert "&&" in verilog
 
     stimuli: list[str] = []
@@ -211,10 +213,11 @@ def test_default_schemas_match_hand_exact_map_and_sampled_events() -> None:
             assert schema.state["y"] == pytest.approx(hand.y, abs=1.0e-13)
 
 
-def test_q3232_rtl_tracks_exact_map_and_complete_event_vector() -> None:
+@pytest.mark.parametrize("lowering", ("lut-v1", "v2"))
+def test_q3232_rtl_tracks_exact_map_and_complete_event_vector(lowering: str) -> None:
     """Check that the Q32.32 RTL reproduces every spike and tracks the state within 1e-8."""
     expected = _hand_trace(_RTL_CONFIG, _DRIVES)
-    actual = _q3232_rtl_trace(_RTL_CONFIG, _DRIVES)
+    actual = _q3232_rtl_trace(_RTL_CONFIG, _DRIVES, lowering)
     assert [row[2] for row in actual] == [row[2] for row in expected]
     assert [index for index, row in enumerate(expected) if row[2]] == [18]
     x_error = max(abs(got[0] - want[0]) for got, want in zip(actual, expected, strict=True))
@@ -223,7 +226,8 @@ def test_q3232_rtl_tracks_exact_map_and_complete_event_vector() -> None:
     assert y_error < 1.0e-8
 
 
-def test_q3232_quantisation_stress_remains_bounded_without_event_drift() -> None:
+@pytest.mark.parametrize("lowering", ("lut-v1", "v2"))
+def test_q3232_quantisation_stress_remains_bounded_without_event_drift(lowering: str) -> None:
     """Check that alternating strong drive keeps Q32.32 error bounded and fires no spike."""
     config: _Config = {
         "x": 0.75,
@@ -237,7 +241,7 @@ def test_q3232_quantisation_stress_remains_bounded_without_event_drift() -> None
         (-1.0 if index % 2 else 1.0) * (7.5 + (index % 7) * 0.125) for index in range(96)
     )
     expected = _hand_trace(config, drives)
-    actual = _q3232_rtl_trace(config, drives)
+    actual = _q3232_rtl_trace(config, drives, lowering)
     assert [row[2] for row in actual] == [0] * len(drives)
     assert max(abs(got[0] - want[0]) for got, want in zip(actual, expected, strict=True)) < 5.0e-8
     assert max(abs(got[1] - want[1]) for got, want in zip(actual, expected, strict=True)) < 5.0e-8

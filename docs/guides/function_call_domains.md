@@ -109,10 +109,10 @@ the table gives the median of seven samples.
 
 | Model | First collector call (ms) | Cached median per call (µs) |
 | --- | ---: | ---: |
-| Paired exponentials | 5.97 | 290.01 |
-| Clipped hypot | 291.33 | 420.09 |
-| Literal and dynamic powers | 2158.99 | 550.45 |
-| Exponential Euler with events | 17.16 | 732.10 |
+| Paired exponentials | 5.38 | 252.48 |
+| Clipped hypot | 233.52 | 374.29 |
+| Literal and dynamic powers | 2066.19 | 498.94 |
+| Exponential Euler with events | 15.38 | 640.41 |
 
 These are local measurements on a shared host, with CPU, memory, affinity,
 versions and load recorded in the result. Source hashes are checked before and
@@ -122,3 +122,15 @@ implementation of this metadata analysis is asserted; generated C, Rust and RTL
 remain separate numerical validation targets.
 
 The [native equation IR measurement](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/local_python_2026-12-10_graph_proof_call_domain_equation_ir.json) records eleven transactions after two warmups for each of ten call-domain workloads from the [complete twelve-workload result](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/local_python_2026-12-10_graph_proof_equation_ir.json). It includes source replay, both native emitters and per-sample output checks. The current capture pairs the compiler source with the released 4.3.0 native engine.
+
+The [refresh after the wide-function change](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/local_python_2026-12-10_wide_function_equation_ir.json) keeps the output checksums of the twelve existing workloads and adds three
+Q32.32 workloads. AdaptiveThresholdIF produces 1,907 native graph operations
+with `lut-v1` and 1,142 with `v2`. The wide periodic map exercises both `sin` and
+`cos` in a 1,072-operation graph. The measured median transactions were 206.81,
+54.98 and 40.11 ms, respectively. These are shared-host compilation, replay and
+emission times. The operation counts describe the native graphs.
+
+Native compilation retains its denominator-admission checks. The Lapicque,
+ResonateAndFire and Brunel–Wang receipt runs used the direct Verilog path.
+The existing native compiler refuses those source profiles because it cannot
+rule out an encoded zero in their composite denominators.

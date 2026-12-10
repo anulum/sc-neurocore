@@ -58,10 +58,20 @@ def _literal(value: float) -> str:
 
 def _rtl_trace(
     steps: int,
+    lowering: str,
 ) -> tuple[npt.NDArray[np.float64], npt.NDArray[np.float64], npt.NDArray[np.int64]]:
     drives: list[str] = []
     for index in range(steps):
         ext, ampa, nmda, gaba = _gates(index)
+        if lowering == "v2":
+            # The catalogue's serial schema names the original four held
+            # synaptic values across the first four of seven step edges.
+            for gate in (ext, ampa, nmda, gaba, 0.0, 0.0, 0.0):
+                drives.extend((f"        I_t = {_literal(gate)};", "        @(posedge clk); #1;"))
+            drives.append(
+                '        $display("BW_TRACE %0d %0d %0d", v, refractory, event_out != 0);'
+            )
+            continue
         drives.extend(
             (
                 f"        ext = {_literal(ext)}; ampa = {_literal(ampa)};",
@@ -70,17 +80,29 @@ def _rtl_trace(
                 '$display("BW_TRACE %0d %0d %0d", v, refractory, event_out);',
             )
         )
+    ports: tuple[str, ...]
+    if lowering == "v2":
+        ports = (
+            "reg signed [31:0] I_t=0;",
+            "wire signed [31:0] v, refractory, event_out;",
+            "sc_brunel_wang uut(.clk(clk),.rst_n(rst_n),.I_t(I_t),",
+            ".v_out(v),.refractory_time_out(refractory),.spike_flag_out(event_out));",
+        )
+    else:
+        ports = (
+            "reg signed [31:0] ext=0, ampa=0, nmda=0, gaba=0;",
+            "wire signed [31:0] v, refractory; wire event_out;",
+            "sc_brunel_wang uut(.clk(clk),.rst_n(rst_n),.s_ampa_ext_t(ext),",
+            ".s_ampa_rec_t(ampa),.s_nmda_rec_t(nmda),.s_gaba_t(gaba),",
+            ".v_out(v),.refractory_out(refractory),.event_out(event_out));",
+        )
     testbench = "\n".join(
         (
             "`timescale 1ns / 1ps",
             "module tb;",
             "reg clk=0; reg rst_n=0;",
-            "reg signed [31:0] ext=0, ampa=0, nmda=0, gaba=0;",
-            "wire signed [31:0] v, refractory; wire event_out;",
+            *ports,
             "always #5 clk=~clk;",
-            "sc_brunel_wang uut(.clk(clk),.rst_n(rst_n),.s_ampa_ext_t(ext),",
-            ".s_ampa_rec_t(ampa),.s_nmda_rec_t(nmda),.s_gaba_t(gaba),",
-            ".v_out(v),.refractory_out(refractory),.event_out(event_out));",
             "initial begin",
             "#23; rst_n=1;",
             *drives,
@@ -92,8 +114,20 @@ def _rtl_trace(
         tb = root / "tb.v"
         binary = root / "tb"
         tb.write_text(testbench, encoding="utf-8")
+        source = _RTL
+        if lowering == "v2":
+            neuron = UniversalNeuron.from_schema("brunel_wang")
+            generated = neuron.to_verilog(
+                "sc_brunel_wang",
+                data_width=32,
+                fraction=16,
+                function_lowering=lowering,
+            )
+            assert "v2 function unit: exp" in generated
+            source = root / "sc_brunel_wang.v"
+            source.write_text(generated, encoding="utf-8")
         subprocess.run(
-            ["iverilog", "-g2012", "-o", str(binary), str(_RTL), str(tb)],
+            ["iverilog", "-g2012", "-o", str(binary), str(source), str(tb)],
             check=True,
             capture_output=True,
             text=True,
@@ -136,7 +170,8 @@ def test_seven_edge_schemas_match_hand_midpoint_rk2() -> None:
             assert int(schema.state["spike_flag"]) == event
 
 
-def test_q1616_rtl_preserves_events_and_bounded_state() -> None:
+@pytest.mark.parametrize("lowering", ("lut-v1", "v2"))
+def test_q1616_rtl_preserves_events_and_bounded_state(lowering: str) -> None:
     """Bound one-millivolt Mg-LUT and fixed-point RK2 quantisation honestly."""
     hand = BrunelWangNeuron()
     expected_v, expected_ref, expected_events = [], [], []
@@ -144,7 +179,7 @@ def test_q1616_rtl_preserves_events_and_bounded_state() -> None:
         expected_events.append(hand.step(*_gates(index)))
         expected_v.append(hand.v)
         expected_ref.append(hand.ref_remaining)
-    actual_v, actual_ref, actual_events = _rtl_trace(128)
+    actual_v, actual_ref, actual_events = _rtl_trace(128, lowering)
     np.testing.assert_array_equal(actual_events, expected_events)
     assert np.max(np.abs(actual_v - expected_v)) < 0.12
     assert np.max(np.abs(actual_ref - expected_ref)) < 2.0e-4

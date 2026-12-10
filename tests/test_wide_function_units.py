@@ -1,0 +1,184 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — wide fixed-point transcendental compiler parity
+
+"""Exercise wide transcendental units through generated equation datapaths."""
+
+from __future__ import annotations
+
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from sc_neurocore.compiler import compile_to_ir
+from sc_neurocore.compiler.function_unit_ir import emit_c
+from sc_neurocore.compiler.function_unit_programs import program
+from sc_neurocore.compiler.function_units import evaluate
+from sc_neurocore.compiler.intelligence.bit_true_kernel import generate_bittrue_kernel_from_neuron
+from sc_neurocore.compiler.lut_accuracy import measure
+from sc_neurocore.compiler.verilog_compiler import compile_to_verilog
+from sc_neurocore.neurons.equation_builder import EquationNeuron
+from sc_neurocore.neurons.universal_dsl import UniversalNeuron
+from tests.bit_true_cosim_support import _q_input, _rows, _testbench
+from tests.engine_requirement import require_engine
+from tests.test_function_lowering_atan2_cosim import _rust_trace
+from tests.test_function_lowering_v2_cosim import _traces
+
+require_engine()
+
+
+@pytest.mark.parametrize(
+    ("function", "current"),
+    [
+        ("exp", 21.375),
+        ("exp", -12.75),
+        ("sin", -2147483648.0),
+        ("sin", 3.25),
+        ("cos", 123456789.125),
+        ("cos", 1.625),
+    ],
+)
+def test_wide_equation_program_matches_compiled_targets(
+    function: str, current: float, tmp_path: Path
+) -> None:
+    """Emit a clocked Q32.32 map in both Verilog routes and run the shared unit in C/Rust."""
+    neuron = EquationNeuron({"v": f"{function}(I)"}, state={"v": 0.0}, dt=1.0, method="map")
+    compiled = compile_to_ir(neuron, "wide", 64, 32, function_lowering="v2")
+    compiled.graph.verify()
+    testbench = tmp_path / "tb.sv"
+    testbench.write_text(_testbench(neuron, "wide", current, 2, 64, 32))
+    code = _q_input(current, 64, 32)
+    expected = evaluate(function, code, 64, 32)
+    direct, c_model = _traces(neuron, current, 64, 32, 2)
+    rust_model = _rust_trace(neuron, current, 64, 32, 2, tmp_path)
+    assert direct == c_model == rust_model == [["0", str(expected)]] * 2
+    hdl = compile_to_verilog(neuron, "wide", 64, 32, function_lowering="v2")
+    assert f"v2 function unit: {function}" in hdl
+    for name, rtl in (("direct", hdl), ("native", compiled.graph.emit_sv())):
+        source, executable = tmp_path / f"{name}.sv", tmp_path / name
+        source.write_text(rtl)
+        _run(
+            [
+                "iverilog",
+                "-g2012",
+                "-s",
+                "tb_wide",
+                "-o",
+                str(executable),
+                str(source),
+                str(testbench),
+            ]
+        )
+        assert _rows(_run(["vvp", str(executable)])) == [["0", str(expected)]] * 2
+
+    unit = program(function, 64, 32)
+    for language in ("c", "rust"):
+        executable = tmp_path / language
+        statements, arrays, output = emit_c(unit, "wide", "input", language)
+        assert arrays == {}
+        if language == "c":
+            source = tmp_path / "transcendental.c"
+            source.write_text(
+                "#include <stdint.h>\n#include <limits.h>\n#include <stdio.h>\nint main(void){\n"
+                + f"int64_t input = {_c_input(code)};\n"
+                + "\n".join(statements)
+                + f'\nprintf("%lld\\n", (long long){output});\nreturn 0;\n}}'
+            )
+            _run(
+                [
+                    "gcc",
+                    "-O2",
+                    "-fsanitize=undefined",
+                    "-fno-sanitize-recover=all",
+                    str(source),
+                    "-o",
+                    str(executable),
+                ]
+            )
+        else:
+            source = tmp_path / "transcendental.rs"
+            source.write_text(
+                f"fn main() {{\nlet input: i64 = {code};\n"
+                + "\n".join(statements)
+                + f'\nprintln!("{{}}", {output});\n}}'
+            )
+            _run(["rustc", "-C", "overflow-checks=on", "-O", str(source), "-o", str(executable)])
+        assert int(_run([str(executable)])) == expected
+
+
+@pytest.mark.parametrize(
+    ("profile", "current"),
+    (("adaptive_threshold_if", 0.375), ("lapicque", 48.0), ("resonate_fire", 0.875)),
+)
+def test_wide_catalogue_model_matches_generated_kernels(
+    profile: str, current: float, tmp_path: Path
+) -> None:
+    """Exercise the migrated model's stored state and event predicate at Q32.32."""
+    neuron = UniversalNeuron.from_schema(profile).to_equation_neuron()
+    rtl, c_model = _traces(neuron, current, 64, 32, 32)
+    rust_model = _rust_trace(neuron, current, 64, 32, 32, tmp_path)
+    assert len(rtl) == 32
+    assert rtl == c_model == rust_model
+    if profile == "lapicque":
+        assert sum(int(row[0]) for row in rtl) == 1
+
+
+def test_wide_signed_minimum_literal_matches_all_targets(tmp_path: Path) -> None:
+    """Preserve the signed minimum when literals initialise or feed a wide kernel."""
+    minimum = -2147483648.0
+    neuron = EquationNeuron(
+        {"v": "sin(-2147483648.0)", "w": "p"},
+        parameters={"p": minimum},
+        state={"v": minimum, "w": minimum},
+        dt=1.0,
+        method="map",
+    )
+    code = -(1 << 63)
+    expected = evaluate("sin", code, 64, 32)
+    rtl, c_model = _traces(neuron, 0.0, 64, 32, 2)
+    rust_model = _rust_trace(neuron, 0.0, 64, 32, 2, tmp_path)
+    assert rtl == c_model == rust_model == [["0", str(expected), str(code)]] * 2
+
+
+@pytest.mark.parametrize(("width", "fraction"), ((65, 32), (64, 64)))
+def test_wide_bit_true_kernel_refuses_unsupported_geometry(width: int, fraction: int) -> None:
+    """Fail before emitting even a map that does not use a transcendental function."""
+    neuron = EquationNeuron({"v": "I"}, method="map", dt=1.0)
+    for language in ("c", "rust"):
+        with pytest.raises(ValueError, match="data_width <= 64 and fraction < data_width"):
+            generate_bittrue_kernel_from_neuron(
+                neuron,
+                data_width=width,
+                fraction=fraction,
+                language=language,
+                function_lowering="v2",
+            )
+
+
+def _c_input(code: int) -> str:
+    return "INT64_MIN" if code == -(1 << 63) else f"{code}LL"
+
+
+def _run(command: list[str]) -> str:
+    result = subprocess.run(command, text=True, capture_output=True, timeout=120, check=False)
+    assert result.returncode == 0, result.stderr
+    return result.stdout
+
+
+@pytest.mark.parametrize("function", ("exp", "sin", "cos"))
+@pytest.mark.parametrize(("width", "fraction"), ((64, 0), (64, 32), (64, 63)))
+def test_wide_report_compares_codes_before_float_conversion(
+    function: str, width: int, fraction: int
+) -> None:
+    """Use the full signed input span and assert the stated one-LSB bound."""
+    result = measure(function, width, fraction, "v2")
+    assert not result.exhaustive
+    assert result.codes_evaluated > 1024
+    assert result.input_min == -(1 << (width - 1)) / (1 << fraction)
+    assert 0 < result.max_error <= result.resolution
+    assert result.declared_error_bound == result.resolution

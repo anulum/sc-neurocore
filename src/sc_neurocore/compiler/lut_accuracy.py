@@ -437,10 +437,57 @@ def _v2_codes(function: str, data_width: int, fraction: int) -> tuple[IntArray, 
     return codes[(codes >= low_code) & (codes <= high_code)], False
 
 
+def _measure_wide_v2(function: str, data_width: int, fraction: int) -> LutAccuracy:
+    from .wide_function_accuracy import wide_error_lsb
+
+    scale = 1 << fraction
+    low, high = -(1 << (data_width - 1)), (1 << (data_width - 1)) - 1
+    codes = {low + (high - low) * i // 1024 for i in range(1025)}
+    # Full-word probes alone would oversample the exponential saturation regions.
+    for begin, end in ((-48 * scale, 48 * scale), (-scale, scale)):
+        first, last = max(begin, low), min(end, high)
+        codes.update(first + (last - first) * i // 1024 for i in range(1025))
+    codes.update(
+        code
+        for bit in range(data_width)
+        for sign in (-1, 1)
+        for offset in (-1, 0, 1)
+        if low <= (code := sign * (1 << bit) + offset) <= high
+    )
+    at, error = max(
+        ((code, wide_error_lsb(function, code, data_width, fraction)) for code in sorted(codes)),
+        key=lambda pair: pair[1],
+    )
+    if error > 1:
+        raise ValueError(f"{function} measurement exceeds its declared 1 LSB bound")
+    return LutAccuracy(
+        function=function,
+        data_width=data_width,
+        fraction=fraction,
+        lowering="v2",
+        exhaustive=False,
+        codes_evaluated=len(codes),
+        input_min=low / scale,
+        input_max=high / scale,
+        table_min=low / scale,
+        table_max=(high + 1) / scale,
+        max_error=error / scale,
+        max_error_at=at / scale,
+        max_error_in_table=error / scale,
+        max_error_in_table_at=at / scale,
+        resolution=1.0 / scale,
+        operand_ranges=((low / scale, high / scale),),
+        worst_inputs=(at / scale,),
+        declared_error_bound=1.0 / scale,
+    )
+
+
 def _measure_v2(function: str, data_width: int, fraction: int) -> LutAccuracy:
     """Measure one ``v2`` unit at one format against the Python model's function."""
     if function not in fu.FUNCTIONS:
         raise ValueError(f"no v2 unit for {function!r}")
+    if data_width > fu.MAX_WIDTH:
+        return _measure_wide_v2(function, data_width, fraction)
     fu.check_format(data_width, fraction)
     if function == "atan2":
         return _measure_atan2(data_width, fraction)

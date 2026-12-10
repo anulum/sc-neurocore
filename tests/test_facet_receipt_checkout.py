@@ -287,7 +287,7 @@ def test_cli_binds_generated_cosimulation_without_optional_committed_rtl(tmp_pat
     assert len(paths) == 1
     receipt = load_receipt(paths[0])
     assert receipt.outcome == "passed" and receipt.exit_code == 0
-    assert receipt.counts == {"collected": 1, "passed": 1, "failed": 0, "errors": 0, "skipped": 0}
+    assert receipt.counts == {"collected": 2, "passed": 2, "failed": 0, "errors": 0, "skipped": 0}
     assert credit_problems(receipt) == ()
     assert verify_receipt(receipt, class_name="AdaptiveThresholdIFNeuron", repo_root=checkout) == (
         "bound",
