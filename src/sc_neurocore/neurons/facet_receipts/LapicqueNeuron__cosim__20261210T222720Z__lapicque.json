@@ -1,0 +1,252 @@
+{
+  "schema": "sc-neurocore.facet-receipt.v2",
+  "class_name": "LapicqueNeuron",
+  "facet": "cosim",
+  "profile": "lapicque",
+  "claim_scope": "trace",
+  "subjects": [
+    {
+      "kind": "committed-rtl",
+      "path": "hdl/formal/catalogue/sc_lapicque_1907.v",
+      "sha256": "bd873d9d5b422befdac97fb6994706d3d6b6c136be6f1422efa53e14141f87ca",
+      "scope": "file"
+    },
+    {
+      "kind": "compiler",
+      "path": "src/sc_neurocore/compiler",
+      "sha256": "c7c59075b35d128cd4c4465a6d05565f515fe11191416166792d32d5b23a40a4",
+      "scope": "tree"
+    },
+    {
+      "kind": "compiler",
+      "path": "src/sc_neurocore/neurons/_stochastic_threshold.py",
+      "sha256": "e8197e9fb1a2127c9c1bd18c9b2bee902d6dcf3bd85c06dcdd56358d43f3475a",
+      "scope": "file"
+    },
+    {
+      "kind": "compiler",
+      "path": "src/sc_neurocore/neurons/equation_builder.py",
+      "sha256": "7176dbc124e431baded9ecd0c8ad1b1b895a39c5dbba05bebef718528d6db9e8",
+      "scope": "file"
+    },
+    {
+      "kind": "compiler",
+      "path": "src/sc_neurocore/neurons/equation_evaluation.py",
+      "sha256": "80e47b4c07a1b8e4c0a9c20dbe82098aaba8ca5754b840fc2c7bca77aa227d06",
+      "scope": "file"
+    },
+    {
+      "kind": "compiler",
+      "path": "src/sc_neurocore/neurons/equation_namespace.py",
+      "sha256": "39824cb51d49cf781fe7ce0209a13dbfb17c4a656200ebf9b91a72a5434e81d4",
+      "scope": "file"
+    },
+    {
+      "kind": "compiler",
+      "path": "src/sc_neurocore/neurons/equation_program.py",
+      "sha256": "4064ae6a7b2d77586ea311f318947b2c918bc287f65cf502f1cfe0a53d6daeb8",
+      "scope": "file"
+    },
+    {
+      "kind": "compiler",
+      "path": "src/sc_neurocore/neurons/equation_random.py",
+      "sha256": "c3b5befd17c9990d0ea1c2639fedc55671060ea7cd1f5848435b90610dd40202",
+      "scope": "file"
+    },
+    {
+      "kind": "compiler",
+      "path": "src/sc_neurocore/neurons/equation_refusals.py",
+      "sha256": "5ebb46ecaaf66f8108c05bbb3207d5e6b82d70138c6ba11cc4c2848197156692",
+      "scope": "file"
+    },
+    {
+      "kind": "compiler",
+      "path": "src/sc_neurocore/neurons/equation_safety.py",
+      "sha256": "2627e82d2be63efd7bbb33eba5248a37aed969c9eb67de2468d3e66f987d0386",
+      "scope": "file"
+    },
+    {
+      "kind": "compiler",
+      "path": "src/sc_neurocore/neurons/equation_units_runtime.py",
+      "sha256": "15cd730c6222bd55891a7746c0de9c4b76d4217da049b7bfceff99a0c2479fb6",
+      "scope": "file"
+    },
+    {
+      "kind": "compiler",
+      "path": "src/sc_neurocore/neurons/expression_derivative.py",
+      "sha256": "d2a0b09f0710dd6c2a0f46960b1d792b99dae300d182440d931a86654e51b1e2",
+      "scope": "file"
+    },
+    {
+      "kind": "compiler",
+      "path": "src/sc_neurocore/neurons/schema_contracts.py",
+      "sha256": "971ccd3e5a78cd11982cb07e41c763a633ee05e71a66be9f48b589878e30056c",
+      "scope": "file"
+    },
+    {
+      "kind": "compiler",
+      "path": "src/sc_neurocore/neurons/schema_validator.py",
+      "sha256": "21df7b0ea62e0674ff457188d970b20f65d0adc1802beebe2030e55aa3886893",
+      "scope": "file"
+    },
+    {
+      "kind": "compiler",
+      "path": "src/sc_neurocore/neurons/universal_dsl.py",
+      "sha256": "72a0ae374db13a4bfbab9982b4487c95b23ccdf2b6ff674ca091d259e14b9527",
+      "scope": "file"
+    },
+    {
+      "kind": "descriptor-contract",
+      "path": "src/sc_neurocore/neurons/model_descriptors/LapicqueNeuron.toml",
+      "sha256": "20cc164decac3e5ad96fc9463131eb688e912d88f9815e8e1b6730f11e48e066",
+      "scope": "contract-sections"
+    },
+    {
+      "kind": "model-module",
+      "path": "src/sc_neurocore/neurons/models/lapicque.py",
+      "sha256": "0a18586475e390799521bc4887e17f4075ddc01644e154e21c0a7ed58202c5f0",
+      "scope": "file"
+    },
+    {
+      "kind": "schema-profile",
+      "path": "src/sc_neurocore/neurons/model_schemas/lapicque.json",
+      "sha256": "23a0280c74d515454f05c4ce9fb62c61a72081846afa8dabda5c13af1d6d8697",
+      "scope": "file"
+    },
+    {
+      "kind": "schema-profile",
+      "path": "src/sc_neurocore/neurons/model_schemas/lapicque.toml",
+      "sha256": "cf95071a24c83c08dd9d709bf5aa4c007c11e3b01f8b032c9fd1dc476818a9e4",
+      "scope": "file"
+    },
+    {
+      "kind": "schema-profile",
+      "path": "src/sc_neurocore/neurons/model_schemas/lif.json",
+      "sha256": "a63fde83f7e3aedda4eecca7f06b8b17b802821a7676ec05ab1111e8130c2026",
+      "scope": "file"
+    },
+    {
+      "kind": "schema-profile",
+      "path": "src/sc_neurocore/neurons/model_schemas/lif.toml",
+      "sha256": "33c71413eaa90d6998d14358e5ef72cdf74343c3d74ef85e3937a0c0ca1a98da",
+      "scope": "file"
+    },
+    {
+      "kind": "source-reference",
+      "path": "src/sc_neurocore/neurons/reference_receipts/lapicque_1907.json",
+      "sha256": "a2d7fd7cb83162b8abe2d6f0f85d362aaad56615f2d56ffe85a2c63e12f917e8",
+      "scope": "file"
+    },
+    {
+      "kind": "validator",
+      "path": "src/sc_neurocore/neurons/facet_receipts.py",
+      "sha256": "bf48981c63d5bf9ed56768a0b2df1a30d8137d13b5bf7440868ca43b80a92098",
+      "scope": "file"
+    },
+    {
+      "kind": "validator",
+      "path": "src/sc_neurocore/neurons/readiness.py",
+      "sha256": "1f679ef2a21d9f1514a4535d5bc7965fc66aa1264fc8c2cfcdae304d29145c0b",
+      "scope": "file"
+    },
+    {
+      "kind": "validator",
+      "path": "src/sc_neurocore/neurons/receipt_execution.py",
+      "sha256": "214d129d90ac752d796d3ad0e666da745656e5c52a3818216996ca4308f2e4ba",
+      "scope": "file"
+    },
+    {
+      "kind": "validator",
+      "path": "tests/test_cosim_lapicque.py",
+      "sha256": "2a945b413ae0c94f839053fd8ffc26cc72f7e1aaeeb4a37b3292267d92445ee9",
+      "scope": "file"
+    },
+    {
+      "kind": "validator",
+      "path": "tests/test_cosim_lapicque_v2.py",
+      "sha256": "117691aaa7e1e06a0115e84700c3fe7bf64fd158567ae560f49e84bab89bb04d",
+      "scope": "file"
+    },
+    {
+      "kind": "validator",
+      "path": "tests/test_native_equation_division.py",
+      "sha256": "bc43cbdda5fc106bcaccf97fc15642cdf4e8313b6b41ffa591104c2495f8d4cd",
+      "scope": "file"
+    },
+    {
+      "kind": "validator",
+      "path": "tools/facet_receipt.py",
+      "sha256": "2a253366865185ec0be7e6efa4901c839cb64868f9bf438795e6ed526a34e564",
+      "scope": "file"
+    },
+    {
+      "kind": "validator",
+      "path": "tools/facet_receipt_evidence.py",
+      "sha256": "edaedacfd7ea90aae63e51ebdd304fbb31b52977a102cf5028f3d0efc345c15d",
+      "scope": "file"
+    },
+    {
+      "kind": "validator",
+      "path": "tools/facet_receipt_runtime.py",
+      "sha256": "9b0ba08435eea690aa7694975346712bb4a173af698add06639041e6b0ddc58d",
+      "scope": "file"
+    }
+  ],
+  "artifacts": [],
+  "evidence_refs": [
+    "tests/test_cosim_lapicque.py::test_source_q3232_preserves_first_attainment_and_polarization_bound"
+  ],
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--basetemp=measurements/pytest-receipt-lapicque",
+    "tests/test_cosim_lapicque.py::test_source_q3232_preserves_first_attainment_and_polarization_bound",
+    "tests/test_cosim_lapicque_v2.py",
+    "tests/test_native_equation_division.py::test_native_lapicque_composite_denominators"
+  ],
+  "tool": {
+    "name": "pytest",
+    "projection": "repository-relative-execution.v1",
+    "raw_manifest_sha256": "abdc9ef85d97482ee4dce5a5d2a583a2193174b49b9260196a466ea741f5705f",
+    "raw_junit_sha256": "bb5ae05c436e2654abd878f4bc6b95d01ae3b59bb40afbfe3c27f60f3d5d8ce8",
+    "raw_stdout_sha256": "fac9f7eb0b4e974bbbddd9df9922334532fda4cf9a13f4f16987e7907f584f40",
+    "raw_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "version": "9.2.0",
+    "stdout": "============================= test session starts ==============================\nplatform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0\nrootdir: <repository>\nconfigfile: pyproject.toml\nplugins: xdist-3.8.0, platformdirs-4.14.10, hypothesis-6.170.40\ncollected 10 items\n\ntests/test_cosim_lapicque.py ....                                        [ 40%]\ntests/test_cosim_lapicque_v2.py ....                                     [ 80%]\ntests/test_native_equation_division.py ..                                [100%]\n\n---------- generated xml file: <temporary>/junit.xml -----------\n============================= 10 passed in 11.72s ==============================\n",
+    "stderr": ""
+  },
+  "extra_tools": {
+    "iverilog": "Icarus Verilog version 12.0 (stable) ()",
+    "yosys": "Yosys 0.33 (git sha1 2584903a060)",
+    "verilator": "Verilator 5.020 2024-01-01 rev (Debian 5.020-1)"
+  },
+  "runtime": {
+    "platform": "Linux-6.8.0-149-generic-x86_64-with-glibc2.39",
+    "sc_neurocore": "4.3.0",
+    "git_head": "74c16c8bbd2f095fd318b3381b43ce859272dbad",
+    "dirty_subjects": "src/sc_neurocore/compiler/function_unit_hardware.py, src/sc_neurocore/compiler/wide_function_accuracy.py, src/sc_neurocore/compiler/wide_function_units.py",
+    "implementation": "CPython",
+    "python": "3.12.16",
+    "executable_sha256": "23bc148d2b48964b621c5561ff2b81c1d9c7b717967a7491efbf12f4304882b5"
+  },
+  "validator": {
+    "name": "tools/facet_receipt.py",
+    "schema": "sc-neurocore.facet-receipt.v2",
+    "execution_contract": "pytest-junit.v1",
+    "junit_xml": "<testsuites name=\"pytest tests\"><testsuite name=\"pytest\" errors=\"0\" failures=\"0\" skipped=\"0\" tests=\"10\" time=\"11.466\" timestamp=\"2026-12-10T23:27:07.686462+01:00\"><properties><property name=\"facet_runtime.implementation\" value=\"CPython\" /><property name=\"facet_runtime.python\" value=\"3.12.16\" /><property name=\"facet_runtime.executable_sha256\" value=\"23bc148d2b48964b621c5561ff2b81c1d9c7b717967a7491efbf12f4304882b5\" /><property name=\"facet_runtime.pytest\" value=\"9.2.0\" /></properties><testcase classname=\"tests.test_cosim_lapicque\" name=\"test_source_q3232_preserves_first_attainment_and_polarization_bound[V=5.5]\" time=\"0.319\" /><testcase classname=\"tests.test_cosim_lapicque\" name=\"test_source_q3232_preserves_first_attainment_and_polarization_bound[V=11]\" time=\"0.080\" /><testcase classname=\"tests.test_cosim_lapicque\" name=\"test_source_q3232_preserves_first_attainment_and_polarization_bound[V=12]\" time=\"0.111\" /><testcase classname=\"tests.test_cosim_lapicque\" name=\"test_source_q3232_preserves_first_attainment_and_polarization_bound[V=22]\" time=\"0.085\" /><testcase classname=\"tests.test_cosim_lapicque_v2\" name=\"test_wide_lapicque_v2_preserves_the_source_trajectory[5.5-None]\" time=\"0.196\" /><testcase classname=\"tests.test_cosim_lapicque_v2\" name=\"test_wide_lapicque_v2_preserves_the_source_trajectory[11.0-None]\" time=\"0.145\" /><testcase classname=\"tests.test_cosim_lapicque_v2\" name=\"test_wide_lapicque_v2_preserves_the_source_trajectory[12.0-248]\" time=\"0.145\" /><testcase classname=\"tests.test_cosim_lapicque_v2\" name=\"test_wide_lapicque_v2_preserves_the_source_trajectory[22.0-69]\" time=\"0.145\" /><testcase classname=\"tests.test_native_equation_division\" name=\"test_native_lapicque_composite_denominators[lut-v1]\" time=\"1.008\" /><testcase classname=\"tests.test_native_equation_division\" name=\"test_native_lapicque_composite_denominators[v2]\" time=\"0.810\" /></testsuite></testsuites>",
+    "public_projection": "repository-relative-execution.v1"
+  },
+  "outcome": "passed",
+  "exit_code": 0,
+  "counts": {
+    "collected": 10,
+    "passed": 10,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "recorded_at": "2026-12-10T22:27:20Z",
+  "notes": "",
+  "receipt_sha256": "5be393e2e068db1659ca845769036c255ce32831075769ebeb19499da076eb09"
+}

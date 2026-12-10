@@ -6010,7 +6010,7 @@
     {
       "artefact": "benchmarks/results/local_python_2026-12-10_native_denominator_equation_ir.json",
       "id": "equation-ir-initial-and-held-state",
-      "description": "Complete native compilation, replay and SV/MLIR emission, including native quotient admission, wide exprel, the wide cube-root and logarithm maps and wide activation models.",
+      "description": "Complete native compilation, replay and SV/MLIR emission, including native quotient admission, wide exprel, wide elementary functions and the Morris–Lecar recurrence.",
       "expected_values": {
         "schema_version": 1,
         "samples_per_case": 11,
@@ -6077,6 +6077,10 @@
         "cases.bench_wide_log.operations",
         "cases.bench_wide_log.clocks_per_timestep",
         "cases.bench_wide_log.pipeline_registers",
+        "cases.bench_wide_morris_lecar.median_ms",
+        "cases.bench_wide_morris_lecar.operations",
+        "cases.bench_wide_morris_lecar.clocks_per_timestep",
+        "cases.bench_wide_morris_lecar.pipeline_registers",
         "cases.bench_euler.median_ms",
         "cases.bench_euler.operations",
         "cases.bench_euler.clocks_per_timestep",
@@ -6129,6 +6133,7 @@
       "source_hashes": {
         "src/sc_neurocore/neurons/model_schemas/sigmoid_rate.toml": "source_sha256.src/sc_neurocore/neurons/model_schemas/sigmoid_rate.toml",
         "src/sc_neurocore/neurons/model_schemas/terman_wang.toml": "source_sha256.src/sc_neurocore/neurons/model_schemas/terman_wang.toml",
+        "src/sc_neurocore/neurons/model_schemas/morris_lecar.toml": "source_sha256.src/sc_neurocore/neurons/model_schemas/morris_lecar.toml",
         "src/sc_neurocore/neurons/model_schemas/sc_lapicque_lif.toml": "source_sha256.src/sc_neurocore/neurons/model_schemas/sc_lapicque_lif.toml",
         "src/sc_neurocore/neurons/model_schemas/brunel_wang.toml": "source_sha256.src/sc_neurocore/neurons/model_schemas/brunel_wang.toml",
         "src/sc_neurocore/neurons/model_schemas/resonate_fire.toml": "source_sha256.src/sc_neurocore/neurons/model_schemas/resonate_fire.toml",

@@ -22,7 +22,7 @@ from math import factorial, isqrt
 from .function_unit_ir import Program
 from .magnitude_function_programs import build_bit_length
 
-FUNCTIONS = frozenset({"cbrt", "cos", "exp", "exprel", "log", "sigmoid", "sin", "tanh"})
+FUNCTIONS = frozenset({"cbrt", "cos", "cosh", "exp", "exprel", "log", "sigmoid", "sin", "tanh"})
 _FRACTION = 72
 _SCALE = 1 << _FRACTION
 _LIMB = _FRACTION // 2
@@ -70,8 +70,8 @@ def _round_to_word(p: Program, value: str, fraction: int, width: int) -> str:
     return p.select(p.lt(upper, rounded), upper, rounded)
 
 
-def _exp_parts(p: Program, code: str, fraction: int) -> tuple[str, str]:
-    """Return the power of two and Q56.72 mantissa before output rounding."""
+def _reduce_exp(p: Program, code: str, fraction: int) -> tuple[str, str]:
+    """Return the binary exponent and the reduced Q56.72 argument."""
     ln2, _ = _constants()
     limit = _EXP_LIMIT << fraction
     low, high = p.const(-limit), p.const(limit)
@@ -89,13 +89,18 @@ def _exp_parts(p: Program, code: str, fraction: int) -> tuple[str, str]:
     correction = p.sub(advance, retreat)
     k = p.add(k, correction)
     remainder = p.sub(remainder, p.mul(correction, step))
+    return k, remainder
+
+
+def _exp_parts(p: Program, code: str, fraction: int) -> tuple[str, str]:
+    """Return the power of two and Q56.72 mantissa before output rounding."""
+    k, remainder = _reduce_exp(p, code, fraction)
     coefficients = tuple(round(Fraction(_SCALE, factorial(i))) for i in range(24))
     return k, _horner(p, remainder, coefficients)
 
 
-def _exp(p: Program, code: str, width: int, fraction: int) -> str:
-    zero = p.const(0)
-    k, mantissa = _exp_parts(p, code, fraction)
+def _scale_exp(p: Program, k: str, mantissa: str, width: int, fraction: int, *, zero: str) -> str:
+    """Round a positive Q56.72 mantissa and binary exponent to a signed word."""
     scale = p.add(k, p.const(fraction))
     # For scale < -1 the output rounds to zero. Above the word boundary it
     # saturates. Clamp both unused shifts before the eager select evaluates.
@@ -111,6 +116,34 @@ def _exp(p: Program, code: str, width: int, fraction: int) -> str:
     maximum = p.const((1 << (width - 1)) - 1)
     saturated = p.select(p.lt(maximum, rounded), maximum, rounded)
     return p.select(under, zero, p.select(over, maximum, saturated))
+
+
+def _exp(p: Program, code: str, width: int, fraction: int) -> str:
+    zero = p.const(0)
+    k, mantissa = _exp_parts(p, code, fraction)
+    return _scale_exp(p, k, mantissa, width, fraction, zero=zero)
+
+
+def _cosh(p: Program, code: str, width: int, fraction: int) -> str:
+    """Align the paired exponentials and round their half-sum once."""
+    zero = p.const(0)
+    magnitude = p.select(p.lt(code, zero), p.neg(code), code)
+    k, reduced = _reduce_exp(p, magnitude, fraction)
+    squared = _qmul(p, reduced, reduced)
+    even_series = tuple(round(Fraction(_SCALE, factorial(2 * i))) for i in range(12))
+    odd_series = tuple(round(Fraction(_SCALE, factorial(2 * i + 1))) for i in range(12))
+    even = _horner(p, squared, even_series)
+    odd = _qmul(p, reduced, _horner(p, squared, odd_series))
+
+    # Align exp(-abs(x)) with exp(abs(x)). The negative exponential's
+    # mantissa is below 2**73, so shifting it by 74 or more rounds to zero.
+    shift = p.shl(k, 1)
+    limit = p.const(_FRACTION + 2)
+    shift = p.select(p.lt(limit, shift), limit, shift)
+    half = p.shr(p.shl_var(p.const(1), shift), 1)
+    tail = p.shr_var(p.add(p.sub(even, odd), half), shift)
+    mantissa = p.add(p.add(even, odd), tail)
+    return _scale_exp(p, k, mantissa, width, fraction - 1, zero=zero)
 
 
 def _scaled_positive_quotient(
@@ -343,7 +376,7 @@ def wide_program(function: str, data_width: int, fraction: int) -> Program:
 
     Parameters
     ----------
-    function : {'cbrt', 'cos', 'exp', 'exprel', 'log', 'sigmoid', 'sin', 'tanh'}
+    function : {'cbrt', 'cos', 'cosh', 'exp', 'exprel', 'log', 'sigmoid', 'sin', 'tanh'}
         Arithmetic unit to emit or evaluate.
     data_width, fraction : int
         Signed output width in [33, 64] and a fractional width below it.
@@ -366,6 +399,8 @@ def wide_program(function: str, data_width: int, fraction: int) -> Program:
     code = p.input()
     if function == "cbrt":
         p.output = _cbrt(p, code, data_width, fraction)
+    elif function == "cosh":
+        p.output = _cosh(p, code, data_width, fraction)
     elif function == "exp":
         p.output = _exp(p, code, data_width, fraction)
     elif function == "exprel":

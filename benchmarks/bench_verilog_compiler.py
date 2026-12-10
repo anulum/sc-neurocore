@@ -87,6 +87,7 @@ SOURCE_PATHS = (
     "src/sc_neurocore/neurons/model_schemas/escape_rate.toml",
     "src/sc_neurocore/neurons/model_schemas/dpi_neuron.toml",
     "src/sc_neurocore/neurons/model_schemas/medvedev_map.toml",
+    "src/sc_neurocore/neurons/model_schemas/morris_lecar.toml",
     "src/sc_neurocore/neurons/schema_contracts.py",
     "src/sc_neurocore/neurons/universal_dsl.py",
     "src/sc_neurocore/refusals.py",
@@ -240,10 +241,10 @@ def _cases() -> tuple[CompilerCase, ...]:
         threshold="v > 0.5",
         reset={"held": "held + 0.25", "v": "-0.25"},
     )
-    wide_log_cases: list[CompilerCase] = []
-    for profile in ("dpi_neuron", "medvedev_map"):
+    wide_model_cases: list[CompilerCase] = []
+    for profile in ("dpi_neuron", "medvedev_map", "morris_lecar"):
         model = UniversalNeuron.from_schema(profile).to_equation_neuron()
-        wide_log_cases.append(
+        wide_model_cases.append(
             CompilerCase(
                 f"wide_{profile}_registered",
                 partial(
@@ -256,7 +257,7 @@ def _cases() -> tuple[CompilerCase, ...]:
                 ),
             )
         )
-        wide_log_cases.extend(
+        wide_model_cases.extend(
             CompilerCase(
                 f"wide_{profile}_{language}",
                 partial(
@@ -367,7 +368,7 @@ def _cases() -> tuple[CompilerCase, ...]:
                 softplus, module_name="bench_softplus", function_lowering="v2"
             ),
         ),
-        *wide_log_cases,
+        *wide_model_cases,
     )
 
 

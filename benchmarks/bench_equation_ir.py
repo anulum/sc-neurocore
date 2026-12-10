@@ -205,6 +205,12 @@ def _cases() -> tuple[Case, ...]:
             data_width=64,
             fraction=32,
         ),
+        Case(
+            "bench_wide_morris_lecar",
+            UniversalNeuron.from_schema("morris_lecar").to_equation_neuron(),
+            data_width=64,
+            fraction=32,
+        ),
         *quotient_cases,
     )
 
@@ -292,6 +298,7 @@ def run_benchmark(samples: int, warmup: int, command: str) -> dict[str, object]:
         ROOT / "src/sc_neurocore/neurons/model_schemas/sc_lapicque_lif.toml",
         ROOT / "src/sc_neurocore/neurons/model_schemas/sigmoid_rate.toml",
         ROOT / "src/sc_neurocore/neurons/model_schemas/terman_wang.toml",
+        ROOT / "src/sc_neurocore/neurons/model_schemas/morris_lecar.toml",
         *ROOT.glob("engine/src/ir/**/*.rs"),
         ROOT / "engine/src/ir/ice40_qualified.tsv",
         ROOT / "bridge/sc_neurocore_engine/ir.py",

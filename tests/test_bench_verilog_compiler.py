@@ -50,6 +50,9 @@ EXPECTED_CASES = {
     "wide_medvedev_map_registered",
     "wide_medvedev_map_c",
     "wide_medvedev_map_rust",
+    "wide_morris_lecar_registered",
+    "wide_morris_lecar_c",
+    "wide_morris_lecar_rust",
 }
 
 

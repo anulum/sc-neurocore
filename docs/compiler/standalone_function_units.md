@@ -73,7 +73,7 @@ guarantee.
 
 ### Wide cube root, exponential, logarithm, activation and circular units
 
-With `v2`, `cbrt`, `cos`, `exp`, `exprel`, `log`, `sigmoid`, `sin` and `tanh` support
+With `v2`, `cbrt`, `cos`, `cosh`, `exp`, `exprel`, `log`, `sigmoid`, `sin` and `tanh` support
 signed words from 33 through 64 bits with any fractional width below the word
 size. The standalone API and equation compiler emit the same signed 128-bit programs. Each wide unit has
 an absolute error bound of one output LSB over the full input word, including
@@ -100,6 +100,16 @@ and the upper half of the low product contribute the remaining units.
   fewer than 64 internal units before exponent reconstruction. The
   largest reconstructed mantissa scale uses at least 512 internal units
   per output LSB. Final rounding adds at most half an output LSB.
+- Hyperbolic cosine reduces the magnitude once to `abs(x) = k * ln(2) + r`.
+  The degree-22 even and degree-23 odd Taylor terms share the rounded square
+  of `r`. Their sum and difference evaluate `exp(r)` and `exp(-r)` within
+  64 internal units each. A rounded right shift by `2 * k` aligns the negative
+  exponential and adds at most half an internal unit. The mantissa sum thus
+  contributes fewer than 129 internal units of error. Its output scale
+  includes the factor of one half and uses at least 512 internal units per
+  LSB before saturation. Final rounding adds at most half an output LSB.
+  The input limit of 48 is already past the positive output rail in every
+  supported format. [NIST DLMF §4.28.2](https://dlmf.nist.gov/4.28.E2).
 - The relative exponential is `(exp(x) - 1) / x`, with the continuous
   value 1 at zero. On `|x| <= 0.5`, a degree-23 series evaluates this
   limit directly. The truncation tail is below one internal unit, and
@@ -154,7 +164,7 @@ output code units before conversion for display.
 Narrow units accept integer word widths from 2 through 32. The fractional width
 must be a non-negative integer smaller than the word width and at most 30. The
 sum of the word and fractional widths must not exceed 61. The wide `v2` units
-for `cbrt`, `cos`, `exp`, `exprel`, `log`, `sigmoid`, `sin` and `tanh` accept widths
+for `cbrt`, `cos`, `cosh`, `exp`, `exprel`, `log`, `sigmoid`, `sin` and `tanh` accept widths
 from 33 through 64 and any non-negative fractional width below the word width. Boolean and floating-point geometry
 values raise `TypeError`.
 

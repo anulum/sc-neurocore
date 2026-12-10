@@ -122,10 +122,10 @@ the table gives the median of seven samples.
 
 | Model | First collector call (ms) | Cached median per call (µs) |
 | --- | ---: | ---: |
-| Paired exponentials | 8.30 | 402.83 |
-| Clipped hypot | 422.64 | 603.75 |
-| Literal and dynamic powers | 3136.19 | 806.96 |
-| Exponential Euler with events | 30.64 | 1071.97 |
+| Paired exponentials | 5.12 | 286.31 |
+| Clipped hypot | 244.73 | 388.30 |
+| Literal and dynamic powers | 2134.41 | 542.42 |
+| Exponential Euler with events | 16.24 | 689.32 |
 
 These are local measurements on a shared host, with CPU, memory, affinity,
 versions and load recorded in the result. Source hashes are checked before and
@@ -150,23 +150,27 @@ The exponential term in Brunel–Wang is bounded over the complete signed input
 word, so the proof does not depend on reachable voltage states.
 
 The [current native equation IR benchmark](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/local_python_2026-12-10_native_denominator_equation_ir.json)
-preserves the output checksums of 25 workloads and adds a Q32.32
-logarithm map. The medians include compilation,
+preserves the output checksums of 26 workloads and adds the Q32.32
+Morris–Lecar recurrence. The medians include compilation,
 source replay, SV and MLIR emission, and output checksums on a shared host.
 
 | Q32.32 workload | Native graph operations | Median (ms) |
 | --- | ---: | ---: |
-| Cube-root map | 2,016 | 311.47 |
-| SC Lapicque LIF with `exprel` | 1,035 | 75.98 |
-| Sigmoid Rate with `sigmoid` | 1,530 | 124.87 |
-| Terman–Wang with `tanh` | 2,478 | 305.25 |
-| Natural logarithm map | 539 | 30.98 |
+| Cube-root map | 2,016 | 241.68 |
+| SC Lapicque LIF with `exprel` | 1,035 | 55.49 |
+| Sigmoid Rate with `sigmoid` | 1,530 | 87.81 |
+| Terman–Wang with `tanh` | 2,478 | 221.33 |
+| Natural logarithm map | 539 | 19.99 |
+| Morris–Lecar with `cosh` | 7,019 | 1438.92 |
 
 Wide `sigmoid` and `tanh` share a stable exponential and an exact rounded
 quotient. Q32.32 simulations match state and event codes across native and
 direct Verilog, generated C and generated Rust for the Aihara Map, SC
 Adaptive Threshold Map, SC Chaotic Map, Sigmoid Rate and Terman–Wang
-profiles. The Morris–Lecar Q32.32 profile also requires a wide `cosh` unit.
+profiles. Wide `cosh` enables the authored Morris–Lecar RK4 recurrence in
+those four outputs. The four paths emit identical Q32.32 state and spike
+traces up to and past the first threshold crossing at step 140 for
+constant input 100.
 
 Wide `log` follows the same signed-minimum convention for nonpositive codes
 as the narrow structured unit. DPI Neuron and Medvedev Map preserve their

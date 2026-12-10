@@ -27,6 +27,7 @@ from sc_neurocore.compiler.lut_accuracy import measure
 from sc_neurocore.compiler.verilog_compiler import compile_to_verilog
 from sc_neurocore.compiler.wide_function_accuracy import wide_error_lsb
 from sc_neurocore.neurons.equation_builder import EquationNeuron
+from sc_neurocore.neurons.models import MorrisLecarNeuron
 from sc_neurocore.neurons.universal_dsl import UniversalNeuron
 from tests.bit_true_cosim_support import _q_input, _rows, _testbench
 from tests.engine_requirement import require_engine
@@ -45,6 +46,11 @@ require_engine()
         ("cbrt", -0.125),
         ("cbrt", 0.0),
         ("cbrt", 25.5),
+        ("cosh", -2147483648.0),
+        ("cosh", -0.375),
+        ("cosh", 0.0),
+        ("cosh", 1.625),
+        ("cosh", 48.0),
         ("exp", 21.375),
         ("exp", -12.75),
         ("exprel", 0.0),
@@ -282,6 +288,68 @@ def test_wide_activation_preserves_catalogue_trace(
     assert native_rows == [[int(value) for value in row] for row in direct]
 
 
+@pytest.mark.parametrize(("width", "fraction"), ((33, 0), (64, 0), (64, 32), (64, 62), (64, 63)))
+def test_wide_cosh_standalone_matches_decimal_at_symmetric_edges(
+    width: int, fraction: int, tmp_path: Path
+) -> None:
+    """Check symmetry, reduction boundaries and saturation against an independent reference."""
+    rail, scale = 1 << (width - 1), 1 << fraction
+    magnitudes = {0, 1, 2, rail - 1}
+    for center in (round(0.34657359027997265 * scale), scale, 21 * scale, 48 * scale):
+        magnitudes.update(code for code in range(center - 2, center + 3) if 0 <= code < rail)
+    codes = sorted({-rail} | {sign * code for sign in (-1, 1) for code in magnitudes})
+    expected = [evaluate("cosh", code, width, fraction) for code in codes]
+    actual = _simulate(
+        tmp_path,
+        emit_function_unit_verilog("cosh", data_width=width, fraction=fraction),
+        width,
+        [(code,) for code in codes],
+    )
+    assert actual == expected
+    assert actual[0] == rail - 1
+    assert actual[1:] == actual[:0:-1]
+    assert all(wide_error_lsb("cosh", code, width, fraction) <= 1.0 for code in codes)
+
+
+def test_wide_morris_lecar_preserves_authored_spike_train(tmp_path: Path) -> None:
+    """Replay unmodified Morris–Lecar dynamics in four generated Q32.32 implementations."""
+    profile, current, steps = "morris_lecar", 100.0, 160
+    model = UniversalNeuron.from_schema(profile).to_equation_neuron()
+    native = compile_to_ir(model, profile, 64, 32, function_lowering="v2")
+    native.graph.verify()
+    source_path = tmp_path / "morris.sv"
+    testbench = tmp_path / "morris_tb.sv"
+    executable = tmp_path / "morris_vvp"
+    source_path.write_text(native.graph.emit_sv())
+    testbench.write_text(
+        _testbench(
+            model, profile, current, steps, 64, 32, clocks_per_step=native.clocks_per_timestep
+        )
+    )
+    _run(
+        [
+            "iverilog",
+            "-g2012",
+            "-s",
+            f"tb_{profile}",
+            "-o",
+            str(executable),
+            str(source_path),
+            str(testbench),
+        ]
+    )
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        native_trace = pool.submit(_run, ["vvp", str(executable)], timeout=180)
+        rust_trace = pool.submit(_rust_trace, model, current, 64, 32, steps, tmp_path)
+        direct, c_model = _traces(model, current, 64, 32, steps)
+        rust, native_rows = rust_trace.result(), _rows(native_trace.result())
+    assert len(direct) == steps and direct == c_model == rust == native_rows
+    source = MorrisLecarNeuron()
+    native_events = [index for index, row in enumerate(native_rows) if int(row[0])]
+    source_events = [index for index in range(steps) if source.step(current)]
+    assert native_events == source_events == [140]
+
+
 def test_connor_stevens_wide_cube_root_matches_generated_kernels(tmp_path: Path) -> None:
     """Compare the authored macro step through the direct RTL and two compiled kernels."""
     model = UniversalNeuron.from_schema("connor_stevens").to_equation_neuron()
@@ -359,13 +427,14 @@ def _c_input(code: int) -> str:
     return "INT64_MIN" if code == -(1 << 63) else f"{code}LL"
 
 
-def _run(command: list[str]) -> str:
-    result = subprocess.run(command, text=True, capture_output=True, timeout=120, check=False)
+def _run(command: list[str], *, timeout: int = 120) -> str:
+    """Execute a generated-program tool and surface any diagnostic."""
+    result = subprocess.run(command, text=True, capture_output=True, timeout=timeout, check=False)
     assert result.returncode == 0, result.stderr
     return result.stdout
 
 
-@pytest.mark.parametrize("function", ("cos", "exp", "log", "sigmoid", "sin", "tanh"))
+@pytest.mark.parametrize("function", ("cos", "cosh", "exp", "log", "sigmoid", "sin", "tanh"))
 @pytest.mark.parametrize(("width", "fraction"), ((64, 0), (64, 32), (64, 63)))
 def test_wide_report_compares_codes_before_float_conversion(
     function: str, width: int, fraction: int
@@ -375,5 +444,8 @@ def test_wide_report_compares_codes_before_float_conversion(
     assert not result.exhaustive
     assert result.codes_evaluated > 1024
     assert result.input_min == -(1 << (width - 1)) / (1 << fraction)
-    assert 0 < result.max_error <= result.resolution
+    if function == "cosh" and fraction == width - 1:
+        assert result.max_error == 0
+    else:
+        assert 0 < result.max_error <= result.resolution
     assert result.declared_error_bound == result.resolution

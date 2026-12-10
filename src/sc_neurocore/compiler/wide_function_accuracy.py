@@ -43,6 +43,12 @@ def _reference(function: str, argument: Decimal, scale: int, low: int, high: int
         value = _circular_reference(argument, cosine=function == "cos")
     elif function == "cbrt":
         value = (abs(argument).ln() / 3).exp().copy_sign(argument) if argument else Decimal(0)
+    elif function == "cosh":
+        magnitude = abs(argument)
+        if magnitude >= 48:
+            return Decimal(high)
+        head = magnitude.exp()
+        value = (head + 1 / head) / 2
     elif function == "log":
         if argument <= 0:
             return Decimal(low)
@@ -78,7 +84,7 @@ def wide_error_lsb(function: str, code: int, width: int, fraction: int) -> float
 
     Parameters
     ----------
-    function : {'cbrt', 'cos', 'exp', 'exprel', 'log', 'sigmoid', 'sin', 'tanh'}
+    function : {'cbrt', 'cos', 'cosh', 'exp', 'exprel', 'log', 'sigmoid', 'sin', 'tanh'}
         Wide arithmetic unit.
     code, width, fraction : int
         Signed input code and its Q format.
