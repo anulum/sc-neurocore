@@ -12,18 +12,27 @@ Compress spike trains for BCI telemetry, neural probes, neuromorphic routing,
 and independent streaming frames. Five raster codecs share the legacy factory;
 the waveform family and two stateful stream APIs have separate contracts.
 Use the [typed catalogue](../api/spike_codec.md#discover-and-inspect) to discover
-all six families, their variants and actual native-component availability.
+all eight families, their 18 variants and actual native-component availability.
 The [wire reference](../reference/spike_codec_wire_formats.md) records the
 metadata, state and compatibility requirements for each interface.
 
 ## The Bandwidth Problem
 
-| System | Raw Data | Available Uplink | Required Compression |
-|--------|----------|------------------|---------------------|
-| Neuralink N1 (1024ch, 20kHz) | 200 Mbps | 10-20 Mbps | 10-20x |
-| Neuralink next-gen (3000-10000ch) | 600-2000 Mbps | 10-20 Mbps | 60-200x |
-| Neuropixels 2.0 (384ch) | 30 Mbps | disk storage | archival ratio |
-| Closed-loop BCI | 200 Mbps | on-chip | <1ms latency |
+Raw bit rate is channel count × sample rate × bits per sample. An
+illustrative 1,024-channel acquisition at 20,000 samples per second and
+10 bits per sample produces 204.8 Mbit/s before framing. Include
+packet headers and the intended frame size when measuring a recording.
+[Measured packet sizes and processing times](../benchmarks/BENCHMARKS.md#installed-codec-catalogue).
+
+Choose a codec based on which data the consumer needs to recover.
+
+| Input and required output | Family to try |
+| --- | --- |
+| Binary raster with original sample timing | ISI, predictive, delta or AER in a lossless configuration |
+| Binary raster in independently decodable frames | Streaming raster |
+| Complete waveform in a self-contained packet | WFC2 `lossless` or `lossless_rice` |
+| Per-window waveform samples with continuous codec state | Lossless waveform stream |
+| Detected events with sample offsets or band power | Spike-event stream |
 
 ## Quick Start — Select a Raster Configuration
 
@@ -35,23 +44,23 @@ for compatibility and does not change its selection.
 import numpy as np
 from sc_neurocore.spike_codec import get_codec, recommend_codec
 
-# Synthetic data: 1024 channels, 1000 timesteps, 0.5% firing
-rng = np.random.RandomState(42)
-spikes = (rng.random((1000, 1024)) < 0.005).astype(np.int8)
+# Synthetic binary raster with 103 time rows and 32 channels.
+rng = np.random.default_rng(42)
+spikes = (rng.random((103, 32)) < 0.02).astype(np.int8)
 
 # Apply the raster configuration heuristic
 name = recommend_codec(
-    n_channels=1024,
+    n_channels=spikes.shape[1],
     firing_rate=2.0,      # Hz per neuron
     latency_ms=5.0,       # max acceptable latency
     correlated=False,     # nearby channels correlated?
     neuromorphic=False,   # target is neuromorphic hardware?
 )
-print(f"Recommended: {name}")  # "predictive"
+print(f"Recommended: {name}")
 
-codec = get_codec(name, alpha=0.005)
+codec = get_codec(name)
 data, result = codec.compress(spikes)
-recovered = codec.decompress(data, 1000, 1024)
+recovered = codec.decompress(data, *spikes.shape)
 assert np.array_equal(recovered, spikes)  # lossless
 print(f"{result.compression_ratio:.1f}x compression")
 ```
@@ -70,12 +79,15 @@ from sc_neurocore.spike_codec import SpikeCodec
 codec = SpikeCodec(mode="lossless")
 data, result = codec.compress(spikes)
 print(result.summary())
-# "SpikeCodec (lossless): 459.8x compression, ..."
+assert np.array_equal(codec.decompress(data, *spikes.shape), spikes)
 
 # Lossy mode: quantize timing
 codec_lossy = SpikeCodec(mode="lossy", timing_precision=5)
 data_lossy, result_lossy = codec_lossy.compress(spikes)
-bins = codec_lossy.decompress(data_lossy, spikes.shape[0] // 5, spikes.shape[1])
+complete_bins = len(spikes) // 5
+bins = codec_lossy.decompress(data_lossy, complete_bins, spikes.shape[1])
+expected = spikes[:complete_bins * 5].reshape(complete_bins, 5, -1).any(axis=1)
+assert np.array_equal(bins, expected)
 ```
 
 Each output bin covers five original samples. The encoder merges events in
@@ -116,8 +128,8 @@ data, result = codec.compress(spikes)
 print(f"{result.compression_ratio:.1f}x, "
       f"prediction accuracy: {result.prediction_accuracy:.1%}")
 
-# Decoder runs identical predictor — lossless
-recovered = codec.decompress(data, 1000, 1024)
+recovered = codec.decompress(data, *spikes.shape)
+assert np.array_equal(recovered, spikes)
 ```
 
 Architecture:
@@ -145,9 +157,11 @@ channels (co-firing neurons on probe arrays) produce sparser deltas.
 ```python
 from sc_neurocore.spike_codec import DeltaSpikeCodec
 
-# Neuropixels: 384 channels, nearby electrodes correlated
+# Give each eight-channel group the same events to illustrate correlation.
+probe_spikes = np.repeat(spikes[:, ::8], 8, axis=1)
 codec = DeltaSpikeCodec(group_size=8)
 data, result = codec.compress(probe_spikes)
+assert np.array_equal(codec.decompress(data, *probe_spikes.shape), probe_spikes)
 print(f"{result.compression_ratio:.1f}x, "
       f"delta sparsity: {result.mean_delta_sparsity:.1%}, "
       f"{result.n_groups} groups of {result.group_size}")
@@ -175,11 +189,13 @@ codec = StreamingSpikeCodec(window_size=20)
 
 # Batch compress
 data, result = codec.compress(spikes)
+assert np.array_equal(codec.decompress(data), spikes)
 print(f"{result.n_frames} frames, max {result.max_frame_bytes} bytes/frame")
 
-# Real-time frame-level API
-frame_bytes = codec.compress_frame(window)   # single (20, N) window
+window = spikes[:20]
+frame_bytes = codec.compress_frame(window)
 recovered_window = codec.decompress_frame(frame_bytes)
+assert np.array_equal(recovered_window, window)
 ```
 
 Use the pull API when a source can supply chunks on demand. The encoder
@@ -189,8 +205,9 @@ remaining rows.
 ```python
 chunks = (spikes[start:start + 13] for start in range(0, len(spikes), 13))
 frames = codec.iter_compress(chunks)
-for raster_window in codec.iter_decompress(frames):
-    print(raster_window.shape[0])
+windows = list(codec.iter_decompress(frames))
+assert len(windows[-1]) == 3
+assert np.array_equal(np.concatenate(windows), spikes)
 ```
 
 Close an iterator to cancel it. Start a new iterator to reset the buffered
@@ -209,6 +226,7 @@ from sc_neurocore.spike_codec import AERSpikeCodec
 
 codec = AERSpikeCodec(timestamp_bits=16)
 data, result = codec.compress(spikes)
+assert np.array_equal(codec.decompress(data), spikes)
 print(f"{result.n_events} events, "
       f"{result.bytes_per_event:.1f} bytes/event, "
       f"{result.compression_ratio:.1f}x")
@@ -216,6 +234,74 @@ print(f"{result.n_events} events, "
 
 This interface encodes binary rasters. Physical-device and camera
 interoperability need their own adapters and execution evidence.
+
+## Codec 6: WFC2 waveform containers
+
+`lossless` and `lossless_rice` recover every int16 sample from a complete
+packet. The `full` mode recovers lossy snippets and background, `waveform`
+recovers snippets on a zero baseline, and `spike` recovers the detected
+spike raster.
+
+```python
+from sc_neurocore.spike_codec import WaveformCodec
+
+rows = np.arange(173)
+samples = np.column_stack((rows % 31 - 15, rows % 17 - 8)).astype(np.int16)
+samples[25, 0] = 1500
+samples[120, 1] = -1500
+
+for mode in ("lossless", "lossless_rice"):
+    waveform_codec = WaveformCodec(mode=mode)
+    packet, _ = waveform_codec.compress(samples)
+    restored = waveform_codec.decompress(packet)
+    assert restored.lossless_waveform
+    assert np.array_equal(restored.waveform, samples)
+```
+
+## Codec 7: Lossless waveform stream
+
+Feed windows in order to the same encoder and decode with the matching
+channel count, ADC width and grouping. Keep the row count with each packet.
+Construct a fresh encoder and decoder for an independent recording.
+
+```python
+from sc_neurocore.spike_codec import LosslessStreamDecoder, LosslessStreamEncoder
+
+channels = samples.shape[1]
+encoder = LosslessStreamEncoder(channels, adc_bits=16, groups=2)
+decoder = LosslessStreamDecoder(channels, adc_bits=16, groups=2)
+sample_windows = [samples[start:start + 64] for start in range(0, len(samples), 64)]
+restored_windows = [decoder.decode(encoder.encode(window), len(window)) for window in sample_windows]
+assert np.array_equal(np.concatenate(restored_windows), samples)
+```
+
+## Codec 8: Spike events and band power
+
+The encoder filters the input and records detected events in completed
+bins. In sample timing, offsets give sample positions within each bin.
+A power period spans the configured number of bins. Keep the decoder
+settings and window lengths with the packets.
+
+```python
+from sc_neurocore.spike_codec import SpikeEventDecoder, SpikeEventEncoder
+
+event_encoder = SpikeEventEncoder(
+    channels, sample_rate_hz=20_000, bin_samples=5, timing="sample", power_bins=3,
+    warmup_samples=0,
+)
+event_decoder = SpikeEventDecoder(channels, bin_samples=5, timing="sample", power_bins=3)
+event_windows = [
+    event_decoder.decode(event_encoder.encode(window), len(window)) for window in sample_windows
+]
+events = np.concatenate([window.events for window in event_windows])
+power = np.concatenate([window.power for window in event_windows])
+assert events.shape == (len(samples) // 5, channels)
+assert power.shape == (len(samples) // 15, channels)
+```
+
+Use the [recording codec commands](../guides/spike_codec_cli.md) to write
+these results to files. The [wire format reference](../reference/spike_codec_wire_formats.md)
+describes the metadata and state to keep with a standalone packet.
 
 ## Comparing the Five Raster Codecs
 
@@ -229,8 +315,9 @@ for name in list_codecs():
           f"({len(data):>8,} bytes)")
 ```
 
-Run `examples/codec_benchmark.py` for a full comparison across four
-target systems (BCI, probe, neuromorphic, real-time).
+Run `examples/codec_benchmark.py` for a comparison across four synthetic
+workloads. Use the [recording codec benchmark](../guides/spike_codec_cli.md#measure-both-backends)
+to see how each installed backend processes your recording.
 
 ## Hardware Mapping
 

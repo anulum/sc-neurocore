@@ -122,7 +122,7 @@ current optional-extra, source-checkout, and Rust workspace decisions.
 | [FPGA Deploy Cookbook](tutorials/fpga_deploy_cookbook.md) | Five-minute scaffold, optional synthesis, report-to-optimiser handoff |
 | [Rust Engine & Performance](tutorials/05_rust_engine_performance.md) | SIMD tiers, GPU, benchmarking |
 | [Brunel Network Translation](tutorials/06_brunel_network_translation.md) | Brian2 → SC conversion workflow |
-| [Spike Codec Library](tutorials/70_spike_codec.md) | 6 codecs for BCI, probes, neuromorphic, real-time |
+| [Spike Codec Library](tutorials/70_spike_codec.md) | Eight families for spike rasters, waveforms and detected events |
 
 ## Documentation
 
