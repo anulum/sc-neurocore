@@ -268,3 +268,82 @@ def test_direct_ecp5_resource_check_reports_the_route_without_a_replay_recipe(
         assert status == 0 and report["verdict"] == "pass"
         assert report["place_and_route"]["success"] is True
         assert report["place_and_route"]["utilisation"]["TRELLIS_COMB"]["used"] > 0
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        "route-claim",
+        "simulation-claim",
+        "limitation",
+        "formal-limitation",
+        "repeated-heading",
+        "missing-heading",
+        "reordered",
+    ],
+)
+def test_text_keeps_claims_and_limitations_under_their_headings(
+    routed_packet: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str], change: str
+) -> None:
+    """Both report sections must project the ordered JSON claims from a routed packet."""
+    packet = tmp_path / "packet"
+    shutil.copytree(routed_packet, packet)
+    path = packet / _TEXT
+    lines = path.read_text(encoding="utf-8").splitlines()
+    established = "This packet establishes:"
+    limitations = "This packet does not establish:"
+    position = lines.index(limitations)
+    if change == "repeated-heading":
+        lines.insert(lines.index(established), limitations)
+    elif change == "missing-heading":
+        lines.pop(position)
+    elif change == "reordered":
+        first = lines.index(established) + 1
+        lines[first], lines[first + 1] = lines[first + 1], lines[first]
+    else:
+        prefixes = {
+            "route-claim": "- nextpnr-ice40 placed",
+            "simulation-claim": "- Simulated by Icarus",
+            "limitation": "- No measured power",
+            "formal-limitation": "- Formal results apply",
+        }
+        selected = next(i for i, line in enumerate(lines) if line.startswith(prefixes[change]))
+        line = lines.pop(selected)
+        lines.insert(position, line)
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    digest = _rebind(packet)
+    assert (
+        main(["evidence-packet", "verify", str(packet), "--expected-manifest-sha256", digest]) == 1
+    )
+    assert "evidence.txt guarantee sections do not match evidence.json" in capsys.readouterr().out
+
+
+def test_route_summary_accepts_windows_line_endings(routed_packet: Path, tmp_path: Path) -> None:
+    """Preserve the guarantee boundary when the text uses CRLF separators."""
+    packet = tmp_path / "packet"
+    shutil.copytree(routed_packet, packet)
+    path = packet / _TEXT
+    lines = path.read_text(encoding="utf-8").splitlines()
+    path.write_bytes(("\r\n".join(lines) + "\r\n").encode("utf-8"))
+    digest = _rebind(packet)
+    assert (
+        main(["evidence-packet", "verify", str(packet), "--expected-manifest-sha256", digest]) == 0
+    )
+
+
+@pytest.mark.parametrize("section", ["establishes", "does_not_establish"])
+def test_guarantee_boundary_requires_ordered_lists(
+    routed_packet: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str], section: str
+) -> None:
+    """Refuse JSON objects in place of ordered claims even when their keys match the text."""
+    packet = tmp_path / "packet"
+    shutil.copytree(routed_packet, packet)
+    evidence = read_json(packet / _EVIDENCE)
+    boundary = evidence["boundary"]
+    boundary[section] = dict.fromkeys(boundary[section])
+    _write(packet / _EVIDENCE, evidence)
+    digest = _rebind(packet)
+    assert (
+        main(["evidence-packet", "verify", str(packet), "--expected-manifest-sha256", digest]) == 1
+    )
+    assert "evidence.json guarantee sections must be ordered lists" in capsys.readouterr().out

@@ -466,6 +466,10 @@ against the retained route report. The corresponding statements in
 Older packets with a report but no replay recipe still verify against that
 report. A packet without a route cannot claim that routing ran.
 
+The two guarantee sections in `evidence.txt` must match the ordered
+`establishes` and `does_not_establish` lists in `evidence.json`. Moving a
+claim or limitation to a different section invalidates the text report.
+
 Only a formal job that ran with verdict `PASS` is listed as established. A job
 that did not run, or ran with any other verdict (`FAIL`, `TIMEOUT`, `UNKNOWN`,
 `ERROR`), is listed under what the packet does not establish, and so is a job

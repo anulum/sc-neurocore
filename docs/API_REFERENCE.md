@@ -45552,7 +45552,8 @@ PacketVerification
     regular file (such as a FIFO or a socket) and no symbolic link. No such entry is
     ever opened. An independently supplied digest must match the recomputed
     digest. Formal and FPGA route replay records must agree with the retained inputs. A
-    malformed expected digest is refused before reading the directory.
+    malformed expected digest is refused before reading the directory. The text
+    guarantee sections must agree with the machine-readable boundary.
 
 ---
 

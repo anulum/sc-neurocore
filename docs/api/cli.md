@@ -245,7 +245,9 @@ also places and routes the design out of context using the same backend as
 `synthesis/pnr_report.json` and `synthesis/estimate_vs_real.json` where the
 routing flow is available. Verification checks the routing verdict, clock,
 resources and estimate comparison against the retained report and checks that
-the JSON and text summaries agree. The verifier also derives co-simulation
+the JSON and text summaries agree. Each claim and limitation must appear
+under the corresponding heading and in the order recorded in JSON.
+The verifier also derives co-simulation
 agreement and the first difference from the saved traces. A packet for a
 graph with an independent reference records the exact elaborated simulation
 source and the outcome of bounded equivalence. The default proof depth

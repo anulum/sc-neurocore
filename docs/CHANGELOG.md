@@ -46,6 +46,8 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Added
 
+- Evidence packet verification checks the placement and order of claims and
+  limitations in the text report against the JSON guarantee boundary.
 - Evidence packet verification derives the co-simulation verdict and first
   difference from the saved stimulus and traces, and checks both summaries.
 - Evidence packet verification checks the routing verdict, resource comparison

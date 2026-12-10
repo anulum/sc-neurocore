@@ -96,6 +96,8 @@ from sc_neurocore.safety_cert._route_replay import (
     route_replay_problem,
 )
 from sc_neurocore.safety_cert._route_summary import (
+    EVIDENCE_SUMMARY,
+    EVIDENCE_TEXT,
     SUMMARY_FILES,
     route_summary_problem,
     routing_outcome,
@@ -447,6 +449,43 @@ def boundary_statement(
     return {"establishes": establishes, "does_not_establish": excluded}
 
 
+_ESTABLISHES_HEADING = "This packet establishes:"
+_LIMITATIONS_HEADING = "This packet does not establish:"
+
+
+def _render_boundary(boundary: Mapping[str, Sequence[str]]) -> str:
+    """Render both guarantee sections from the machine-readable boundary."""
+    return "\n".join(
+        [
+            _ESTABLISHES_HEADING,
+            *(f"- {sentence}" for sentence in boundary["establishes"]),
+            "",
+            _LIMITATIONS_HEADING,
+            *(f"- {sentence}" for sentence in boundary["does_not_establish"]),
+        ]
+    )
+
+
+def _text_boundary_problem(members: Mapping[str, bytes]) -> str | None:
+    """Check the placement and order of every established claim and limitation."""
+    if EVIDENCE_SUMMARY not in members:
+        return None
+
+    summary = json.loads(members[EVIDENCE_SUMMARY])
+    boundary = summary["boundary"]
+    if any(not isinstance(boundary[key], list) for key in ("establishes", "does_not_establish")):
+        return "evidence.json guarantee sections must be ordered lists"
+    expected = _render_boundary(boundary).splitlines()
+    text = members[EVIDENCE_TEXT].decode("utf-8").splitlines()
+    if (
+        text.count(_ESTABLISHES_HEADING) != 1
+        or text.count(_LIMITATIONS_HEADING) != 1
+        or text[text.index(_ESTABLISHES_HEADING) :] != expected
+    ):
+        return "evidence.txt guarantee sections do not match evidence.json"
+    return None
+
+
 def _render_text(summary: Mapping[str, Any]) -> str:
     """Render the evidence summary for people."""
     lines = [
@@ -466,12 +505,7 @@ def _render_text(summary: Mapping[str, Any]) -> str:
     synthesis = summary["synthesis"]
     lines.append(f"Synthesis ({synthesis['target']}): {synthesis['status']}")
     lines.append(routing_outcome(synthesis["place_and_route"]))
-    lines.append("")
-    lines.append("This packet establishes:")
-    lines += [f"- {sentence}" for sentence in summary["boundary"]["establishes"]]
-    lines.append("")
-    lines.append("This packet does not establish:")
-    lines += [f"- {sentence}" for sentence in summary["boundary"]["does_not_establish"]]
+    lines.extend(("", _render_boundary(summary["boundary"])))
     return "\n".join(lines) + "\n"
 
 
@@ -740,7 +774,8 @@ def verify_evidence_packet(
         regular file (such as a FIFO or a socket) and no symbolic link. No such entry is
         ever opened. An independently supplied digest must match the recomputed
         digest. Formal and FPGA route replay records must agree with the retained inputs. A
-        malformed expected digest is refused before reading the directory.
+        malformed expected digest is refused before reading the directory. The text
+        guarantee sections must agree with the machine-readable boundary.
     """
     if expected_manifest_sha256 is not None and (
         not isinstance(expected_manifest_sha256, str)
@@ -841,6 +876,8 @@ def verify_evidence_packet(
             problems.append(summary_problem)
         elif cosim_problem := cosimulation_problem(summary_members, listed):
             problems.append(cosim_problem)
+        elif boundary_problem := _text_boundary_problem(summary_members):
+            problems.append(boundary_problem)
     return PacketVerification(
         directory, not problems, tuple(problems), len(manifest["members"]), recorded
     )
