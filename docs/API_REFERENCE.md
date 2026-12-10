@@ -42516,41 +42516,72 @@ Convert an in-memory benchmark/synthesis payload into observations.
 ## Module `optimizer.resource_optimizer`
 
 ### Class `OptimizationStep`
-One step in the optimization process.
+One accepted change and its measured resource use before and after.
 
 
 ### Class `OptimizationResult`
-Result of the resource optimization process.
+Fit outcome with the selected weights and, if compiled, the exact IR graph.
+
+Shape-based results contain an estimate and have no routing evidence.
+Compiled results retain the device checks and may lack counts if the tool
+fails before measurement. In that case the missing counts are None.
+The compiled LUT percentage is mapped LUT use against the nominal LUT
+capacity. Packed core logic cells are reported separately and the
+routing checks use the packed usage.
 
 - **summary**()
-  - Render a multi-line human-readable report of the optimization outcome.
+  - Render the verdict, resource counts and any accepted changes.
 
-### Function `fit_to_target(layer_sizes, weights, target, max_iterations, min_bitstream_length, initial_bitstream_length)`
-Automatically compress an SNN to fit a target FPGA.
+### Function `fit_to_target(layer_sizes, weights, target, max_iterations, min_bitstream_length, initial_bitstream_length, *, graph_factory, clock_mhz, timeout_seconds)`
+Fit a compiled FPGA design or assess a shape-based resource estimate.
 
-Iteratively applies:
-1. Bitstream length reduction (halving L)
-2. Weight pruning (increasing threshold)
-3. Weight quantization (reducing bit width)
-
-Stops when the energy estimator says the network fits on the target.
+With no graph factory, return the estimated fit and preserve the design.
+The estimator's resource counts depend on the layer sizes. With a graph
+factory, test progressively pruned and quantised weight values against
+the original graph. Return the first smaller graph that passes the real
+synthesis, package, capacity and timing checks. The bitstream length is
+held fixed. FPGA fit does not measure the model's accuracy after pruning
+or quantisation.
 
 Parameters
 ----------
-layer_sizes : list of (n_inputs, n_neurons)
+layer_sizes : list of tuple of int
+    Input and neuron counts used by the shape-based estimator. For a
+    compiled fit the factory determines the actual graph.
 weights : list of ndarray
+    Layer weight values. The result owns copies of the selected weights.
 target : str
-    FPGA target ('ice40', 'ecp5', 'artix7', 'zynq').
+    Legacy estimator target such as "ice40" (HX8K), "ecp5", "artix7"
+    or "zynq", or "ice40:UP5K" with a graph factory.
 max_iterations : int
-    Maximum optimization steps.
+    Maximum candidate attempts for a compiled fit. Zero measures only
+    the original graph.
 min_bitstream_length : int
-    Minimum allowed L.
+    Retained for compatibility with existing callers.
 initial_bitstream_length : int
-    Starting bitstream length.
+    The unchanged bitstream length for materialising all graphs.
+graph_factory : callable or None
+    Deterministic builder taking layer weight values and bitstream length
+    and returning a verified SC IR graph for the same model topology.
+    The factory determines constant vs. runtime weights and physical word
+    geometry. Numeric quantisation alone does not narrow an RTL port.
+clock_mhz : int
+    Required clock frequency in MHz for the compiled fit.
+timeout_seconds : float or None
+    Positive per-tool timeout for synthesis and routing, required with a
+    graph factory.
 
 Returns
 -------
 OptimizationResult
+    The selected weights, verdict and resource evidence, with the exact
+    selected graph for a compiled fit.
+
+Raises
+------
+ValueError
+    For invalid estimate arguments, or a compiled fit with an unsupported
+    target or invalid tool settings.
 
 ---
 

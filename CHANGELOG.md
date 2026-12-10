@@ -290,6 +290,11 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- Resource fitting preserves weights and stream length for shape-only FPGA
+  estimates. A named iCE40 UP5K fit with a compiled graph accepts a weight
+  change only when the measured core shrinks and checks for package pins,
+  device capacity and timing pass.
+
 - The equation compiler encodes the authored sign before quantisation, so
   the minimum fixed-point word keeps its sign across the emitters. Studio
   reports a validation error for a fixed denominator that rounds to zero.

@@ -23,16 +23,16 @@ values.
 
 ## Deterministic Resource Fitting
 
-Use `fit_to_target` when you have layer dimensions and weights and want the
-legacy prune / quantise / bitstream-length loop to reduce estimated FPGA
-resource use:
+Use `fit_to_target` to check a resource estimate from layer dimensions. This
+mode leaves weights and bitstream length intact because the estimate cannot
+see their effect on hardware resources.
 
 ```python
 import numpy as np
 
 from sc_neurocore.optimizer import fit_to_target
 
-weights = [np.ones((32, 16), dtype=np.float32)]
+weights = [np.ones((16, 32), dtype=np.float32)]
 result = fit_to_target(
     layer_sizes=[(32, 16)],
     weights=weights,
@@ -43,8 +43,54 @@ result = fit_to_target(
 print(result.summary())
 ```
 
-The result reports whether the design fits, final estimated LUT use, selected
-bitstream length, sparsity, and each optimisation step.
+The legacy `ice40` estimate uses the HX8K budget. For an actual compiler
+fit, supply a graph factory and select the named `ice40:UP5K` device. The
+factory maps each weight matrix and the bitstream length into a verified
+IR graph of the same model.
+
+```python
+import numpy as np
+
+from sc_neurocore.optimizer import fit_to_target
+from sc_neurocore_engine.ir import ScGraphBuilder
+
+
+def build_graph(weights, length):
+    builder = ScGraphBuilder("fit_dense")
+    pixels = builder.input("pixels", "vec<fixed<4,3>,1>")
+    matrix = builder.constant_f64_vec(weights[0].ravel().tolist(), "fixed<16,3>")
+    leak = builder.constant_i64(16, "fixed<16,8>")
+    gain = builder.constant_i64(256, "fixed<16,8>")
+    spikes = builder.dense_forward(
+        pixels, matrix, leak, gain, n_inputs=1, n_neurons=32,
+        stream_length=length, seed_base=9029, y_max=300,
+    )
+    builder.output("spikes", spikes)
+    return builder.build()
+
+
+weights = [np.array([0.125 if i % 2 == 0 else 0.375 + 0.125 * (i % 5)
+                     for i in range(32)]).reshape(32, 1)]
+result = fit_to_target(
+    layer_sizes=[(1, 32)],
+    weights=weights,
+    target="ice40:UP5K",
+    graph_factory=build_graph,
+    clock_mhz=12,
+    timeout_seconds=120,
+)
+print(result.summary())
+```
+
+Yosys and nextpnr-ice40 measure the original graph and, when it violates a
+constraint, evaluate candidate weight values. The first candidate that uses
+fewer core logic cells and passes the package, capacity and timing checks is
+returned. If no candidate qualifies, the original graph and weights are
+returned. If a tool cannot measure the graph, the unavailable counts are
+`None`. Inspect `routing_evidence` for the tool verdict and use `compiled_graph`
+for the exact selected graph. The route runs out of context and is hardware
+tool evidence. Model accuracy and physical-board behaviour require their own
+validation.
 
 ## Surrogate-Guided SC Optimisation
 

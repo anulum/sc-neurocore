@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5508
+expected_file_count = 5509
 
 [[file]]
 path = "src/sc_neurocore/compiler/signed_literals.py"
@@ -13392,6 +13392,10 @@ rationale = "Exercise SC-NeuroCore: operator abstraction abstract to free inputs
 [[file]]
 path = "tests/test_operator_abstraction_lifted_signal.py"
 rationale = "Exercise SC-NeuroCore: operator abstraction lifted signal."
+
+[[file]]
+path = "tests/test_optimizer_resource_compiled_fit.py"
+rationale = "Verify resource fitting against compiled iCE40 device evidence."
 
 [[file]]
 path = "tests/test_optimizer_resource_fit_to_target.py"

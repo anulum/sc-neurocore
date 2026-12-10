@@ -128,24 +128,12 @@ quantised = quantize_delays(delays, resolution=2)
 
 ## 5. Auto-Optimise for Target FPGA
 
-Automatically select pruning threshold and quantisation level to fit
-a specific FPGA target:
-
-```python
-from sc_neurocore.optimizer import fit_to_target
-
-result = fit_to_target(
-    layer_shapes=[(784, 128), (128, 10)],
-    weights=weights,
-    target="ice40",  # or "ecp5", "artix7"
-)
-
-print(result.summary())
-# Target: ice40 (5280 LUTs, 30 BRAMs)
-# Selected: Q4.4, 85% pruning, structural (128→96 hidden)
-# Estimated: 2400 LUTs, 12 BRAMs — FITS
-# Accuracy impact: -0.7% (from validation set)
-```
+Start with `fit_to_target(layer_sizes, weights, target="ice40")` for a
+shape-based HX8K resource estimate. To search for a smaller design, use the
+[compiled UP5K fitting example](../api/optimizer.md#deterministic-resource-fitting).
+The compiled fit accepts a change only after synthesis and routing confirm
+package, capacity and timing. Validate the accuracy of the selected weights
+on your own model data before deployment.
 
 ## 6. End-to-End: Train → Compress → Deploy
 

@@ -69,18 +69,28 @@ class TestFitToTarget:
         assert len(result.optimized_weights) == 1
         assert result.optimized_weights[0].shape == (4, 8)
 
-    def test_prune_and_quantize_path_when_l_reduction_disabled(self) -> None:
-        """Without length reduction the optimiser prunes and quantises."""
+    @pytest.mark.parametrize("initial_length", [32, 256, 1024])
+    def test_shape_only_over_budget_does_not_change_weights(self, initial_length: int) -> None:
+        """The shape-only estimate cannot justify changing the caller's design."""
         layers = [(64, 32), (32, 16)]
-        weights = [np.random.randn(32, 64), np.random.randn(16, 32)]
+        weights = [
+            np.linspace(-0.25, 0.25, n_inputs * n_neurons).reshape(n_neurons, n_inputs)
+            for n_inputs, n_neurons in layers
+        ]
+        before = [weight.copy() for weight in weights]
         result = fit_to_target(
             layers,
             weights,
             target="ice40",
-            max_iterations=3,
-            min_bitstream_length=256,
-            initial_bitstream_length=256,
+            initial_bitstream_length=initial_length,
         )
-        actions = [step.action for step in result.steps]
-        assert any(action.startswith("Prune threshold=") for action in actions)
-        assert any(action.startswith("Quantize to ") for action in actions)
+        assert not result.fits
+        assert result.final_luts is not None and result.final_luts > result.target_luts
+        assert result.steps == []
+        assert result.final_bitstream_length == initial_length
+        for original, supplied, returned in zip(
+            before, weights, result.optimized_weights, strict=True
+        ):
+            np.testing.assert_array_equal(supplied, original)
+            np.testing.assert_array_equal(returned, original)
+            assert not np.shares_memory(supplied, returned)
