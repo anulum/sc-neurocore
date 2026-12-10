@@ -44556,11 +44556,12 @@ Raises
 FileExistsError
     If the graph replay directory already exists.
 
-### Function `formal_replay_problem(report_bytes, graph_bytes, manifest)`
+### Function `formal_replay_problem(report_bytes, graph_bytes, manifest, jobs)`
 Return the first inconsistency between verified job metadata and members.
 
-Report paths are compared as names. They are never opened by this check.
-A legacy report without retained inputs remains valid.
+Inspect the verified bytes of each retained SymbiYosys job. Paths in proof
+reports are compared as names and never opened. Legacy reports without
+retained inputs remain valid.
 
 ---
 
@@ -45551,8 +45552,9 @@ PacketVerification
     holds no other file, no directory that holds no member, no entry that is not a
     regular file (such as a FIFO or a socket) and no symbolic link. No such entry is
     ever opened. An independently supplied digest must match the recomputed
-    digest. Formal and FPGA route replay records must agree with the retained inputs. A
-    malformed expected digest is refused before reading the directory. The text
+    digest. Formal and FPGA route replay records must agree with the retained inputs.
+    Formal mode, depth and engine must match each retained SymbiYosys job. A malformed
+    expected digest is refused before reading the directory. The text
     guarantee sections must agree with the machine-readable boundary. The
     published formal outcomes must agree with the retained reports and library
     job logs.

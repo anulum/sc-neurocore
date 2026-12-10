@@ -85,11 +85,17 @@ from sc_neurocore.safety_cert._cosim_packet_evidence import (
 from sc_neurocore.safety_cert._formal_replay import (
     FORMAL_REPORT,
     GRAPH_FORMAL_REPORT,
-    _formal_log_problem,
+    REPLAY_PREFIX,
     formal_replay_problem,
     write_graph_replay,
 )
 from sc_neurocore.safety_cert._graph_rtl_check import check_graph_rtl
+from sc_neurocore.safety_cert._packet_publication import (
+    _formal_headlines,
+    _formal_publication_problem,
+    _render_boundary,
+    _text_boundary_problem,
+)
 from sc_neurocore.safety_cert._route_replay import (
     ECP5_RAW_REPORT,
     ICE40_RAW_REPORT,
@@ -97,8 +103,6 @@ from sc_neurocore.safety_cert._route_replay import (
     route_replay_problem,
 )
 from sc_neurocore.safety_cert._route_summary import (
-    EVIDENCE_SUMMARY,
-    EVIDENCE_TEXT,
     SUMMARY_FILES,
     route_summary_problem,
     routing_outcome,
@@ -450,98 +454,6 @@ def boundary_statement(
     return {"establishes": establishes, "does_not_establish": excluded}
 
 
-_ESTABLISHES_HEADING = "This packet establishes:"
-_LIMITATIONS_HEADING = "This packet does not establish:"
-
-
-def _render_boundary(boundary: Mapping[str, Sequence[str]]) -> str:
-    """Render both guarantee sections from the machine-readable boundary."""
-    return "\n".join(
-        [
-            _ESTABLISHES_HEADING,
-            *(f"- {sentence}" for sentence in boundary["establishes"]),
-            "",
-            _LIMITATIONS_HEADING,
-            *(f"- {sentence}" for sentence in boundary["does_not_establish"]),
-        ]
-    )
-
-
-def _text_boundary_problem(members: Mapping[str, bytes]) -> str | None:
-    """Check the placement and order of every established claim and limitation."""
-    if EVIDENCE_SUMMARY not in members:
-        return None
-
-    summary = json.loads(members[EVIDENCE_SUMMARY])
-    boundary = summary["boundary"]
-    if any(not isinstance(boundary[key], list) for key in ("establishes", "does_not_establish")):
-        return "evidence.json guarantee sections must be ordered lists"
-    expected = _render_boundary(boundary).splitlines()
-    text = members[EVIDENCE_TEXT].decode("utf-8").splitlines()
-    if (
-        text.count(_ESTABLISHES_HEADING) != 1
-        or text.count(_LIMITATIONS_HEADING) != 1
-        or text[text.index(_ESTABLISHES_HEADING) :] != expected
-    ):
-        return "evidence.txt guarantee sections do not match evidence.json"
-    return None
-
-
-def _formal_headlines(summary: Mapping[str, Any]) -> list[str]:
-    """Render the retained library and top-level formal outcomes."""
-    lines: list[str] = []
-    for record in summary["formal"]:
-        outcome = record.get("verdict") or f"unavailable ({record.get('reason')})"
-        lines.append(f"Formal {record['module']}: {outcome}")
-    if graph_proof := summary.get("graph_equivalence"):
-        detail = (
-            graph_proof["reason"]
-            if graph_proof["depth"] is None
-            else f"depth {graph_proof['depth']}"
-        )
-        lines.append(f"Top-level bounded equivalence: {graph_proof['verdict']} ({detail})")
-    return lines
-
-
-def _formal_publication_problem(
-    report_bytes: bytes | None,
-    graph_bytes: bytes | None,
-    members: Mapping[str, bytes],
-    logs: Mapping[str, bytes],
-    manifest: Mapping[str, Mapping[str, Any]],
-) -> str | None:
-    """Require published formal outcomes to agree with the retained records."""
-    if EVIDENCE_SUMMARY not in members:
-        return None
-    if report_bytes is None:
-        return "evidence summary has no formal report"
-
-    library = json.loads(report_bytes)
-    graph = json.loads(graph_bytes) if graph_bytes is not None else None
-    summary = json.loads(members[EVIDENCE_SUMMARY])
-    limited = library.get("co_simulated_only")
-    if (
-        summary.get("formal") != library["jobs"]
-        or not isinstance(limited, list)
-        or summary.get("co_simulated_only") != limited
-        or summary.get("graph_equivalence") != graph
-    ):
-        return "evidence summary does not match the retained formal reports"
-    for record in library["jobs"]:
-        if problem := _formal_log_problem(record, logs, manifest):
-            return problem
-
-    text = members[EVIDENCE_TEXT].decode("utf-8").splitlines()
-    try:
-        headlines = "\n".join(_formal_headlines(summary)).splitlines()
-    except (KeyError, TypeError):
-        return "formal report cannot be rendered"
-    end = 2 + len(headlines)
-    if end >= len(text) or text[2:end] != headlines or not text[end].startswith("Synthesis ("):
-        return "evidence.txt does not match the retained formal outcomes"
-    return None
-
-
 def _render_text(summary: Mapping[str, Any]) -> str:
     """Render the evidence summary for people."""
     lines = [
@@ -820,8 +732,9 @@ def verify_evidence_packet(
         holds no other file, no directory that holds no member, no entry that is not a
         regular file (such as a FIFO or a socket) and no symbolic link. No such entry is
         ever opened. An independently supplied digest must match the recomputed
-        digest. Formal and FPGA route replay records must agree with the retained inputs. A
-        malformed expected digest is refused before reading the directory. The text
+        digest. Formal and FPGA route replay records must agree with the retained inputs.
+        Formal mode, depth and engine must match each retained SymbiYosys job. A malformed
+        expected digest is refused before reading the directory. The text
         guarantee sections must agree with the machine-readable boundary. The
         published formal outcomes must agree with the retained reports and library
         job logs.
@@ -891,6 +804,7 @@ def verify_evidence_packet(
     formal_report: bytes | None = None
     graph_formal_report: bytes | None = None
     formal_logs: dict[str, bytes] = {}
+    formal_jobs: dict[str, bytes] = {}
     route_report: bytes | None = None
     raw_reports: dict[str, bytes] = {}
     summary_members: dict[str, bytes] = {}
@@ -907,6 +821,8 @@ def verify_evidence_packet(
             formal_report = data
         elif name == GRAPH_FORMAL_REPORT:
             graph_formal_report = data
+        elif name.startswith(REPLAY_PREFIX) and name.endswith(".sby"):
+            formal_jobs[name] = data
         elif name.startswith("formal/") and name.endswith(".log"):
             formal_logs[name] = data
         elif name == ROUTE_REPORT:
@@ -918,7 +834,7 @@ def verify_evidence_packet(
             raw_reports[name] = data
     if not problems:
         replay_problem = formal_replay_problem(
-            formal_report, graph_formal_report, listed
+            formal_report, graph_formal_report, listed, formal_jobs
         ) or route_replay_problem(route_report, raw_reports, listed, manifest.get("graph"))
         if replay_problem is not None:
             problems.append(replay_problem)

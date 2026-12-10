@@ -345,7 +345,7 @@ and other operations within their
 | `design.guarantees.json`, `.txt` | The guarantee summary of §3.5. |
 | `parameters.json` | The Dense geometry, fixed-point formats and seeds, or the admitted graph's ordered port layouts, operation parameters, constants, delay offsets and seeds. |
 | `cosim/` | The stimulus, the Python bit-true reference trace, the Icarus Verilog trace, the testbench and the verdict. The standalone Dense path includes the exact Icarus primitive files in `primitives/` and the compilation order under `replay` in the verdict. The admitted graph path retains `simulation.sv` and records its testbench top and compilation order in `replay`. A checked graph can reproduce an expected early termination from those files. |
-| `formal/` | The applicable committed SymbiYosys library jobs with verdict, mode, depth, engine, assumptions and source digests. The declared inputs retain their source layout under `replay/` and the verifier checks their paths and digests against the manifest. Passing top-level graph checks include the generated job and all its inputs. Unavailable jobs include their reasons. |
+| `formal/` | The applicable committed SymbiYosys library jobs with verdict, mode, depth, engine, assumptions and source digests. The declared inputs retain their source layout under `replay/` and the verifier checks their paths and digests against the manifest. Passing top-level graph checks include the generated job and all its inputs. For each retained job, verification compares the reported mode, depth and engine with the job settings. Unavailable jobs include their reasons. |
 | `synthesis/` | The Yosys report, plus out-of-context place and route and the estimate comparison when the selected target and tools support it. |
 | `tools.json`, `source.json` | Versions of Icarus Verilog, Yosys, SymbiYosys, the SMT solvers, Python, the package and the engine; the package version and, from a Git checkout, the commit and whether the tree is dirty. |
 | `evidence.json`, `evidence.txt` | The verdicts and the boundary statement. |
@@ -451,6 +451,17 @@ The packet gives synthesis and optional routing
 estimates for its named tools and targets. Stochastic error bounds, physical
 power, timing and hardware measurements remain separate. Verify provenance by
 comparing the reported `manifest_sha256` with an independently held digest.
+
+For a retained job, SC-NeuroCore counts both the common engines and those
+selected by its mode. Exactly one engine must be active. For example, a
+`prove` job may use `[engines prove]` while `[engines cover]` describes a
+different run. The job retains inline comments on options, engines and source
+paths. The recorded settings and paths contain their values without comments.
+If a bounded or induction job omits `depth`, the report records the SymbiYosys
+default of 20. A liveness job without a depth records zero, indicating that it
+has no bound.
+Replay requires a static SymbiYosys job. Jobs that embed Python to generate
+their configuration cannot be retained or verified as replay evidence.
 
 Completed iCE40 routing packets retain the target RTL, the three synthesis and
 merge scripts, the original mapped harness netlist and the raw nextpnr report.

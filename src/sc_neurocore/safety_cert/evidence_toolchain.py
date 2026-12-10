@@ -32,6 +32,7 @@ from pathlib import Path
 from typing import Any
 
 from sc_neurocore.hdl.resources import baseline_primitive_text
+from sc_neurocore.safety_cert._formal_replay import _sby_sections, _sby_settings
 from sc_neurocore.safety_cert._route_summary import estimate_comparison
 from sc_neurocore.safety_cert._vivado_route_evidence import (
     ZYNQ_TARGETS,
@@ -120,22 +121,6 @@ def checkout_root(module_file: Path) -> Path | None:
     if (root / "hdl" / "formal").is_dir() and (root / "src" / "sc_neurocore").is_dir():
         return root
     return None
-
-
-def _sby_sections(text: str) -> dict[str, list[str]]:
-    """Return the non-empty, non-comment lines of each section of a ``.sby`` job."""
-    sections: dict[str, list[str]] = {}
-    current = ""
-    for raw in text.splitlines():
-        line = raw.strip()
-        if not line or line.startswith("#"):
-            continue
-        if line.startswith("[") and line.endswith("]"):
-            current = line[1:-1]
-            sections[current] = []
-        else:
-            sections.setdefault(current, []).append(line)
-    return sections
 
 
 def _job_sources(repository: Path, job: Path, files: Sequence[str]) -> tuple[Path, list[Path]]:
@@ -269,11 +254,10 @@ def run_formal_job(
         record.update(status="unavailable", reason=f"{target.job}: job is outside the checkout")
         return record
     job_bytes = job.read_bytes()
-    sections = _sby_sections(job_bytes.decode("utf-8"))
-    options = dict(line.split(None, 1) for line in sections.get("options", []))
-    engine = sections.get("engines", [""])[0]
-    record.update(mode=options.get("mode"), depth=int(options.get("depth", "0")), engine=engine)
     try:
+        sections = _sby_sections(job_bytes.decode("utf-8"))
+        mode, depth, engine = _sby_settings(sections)
+        record.update(mode=mode, depth=depth, engine=engine)
         directory, sources = _job_sources(repository, job, sections.get("files", []))
     except ValueError as error:
         record.update(status="unavailable", reason=f"{target.job}: {error}")

@@ -173,6 +173,20 @@ def test_legacy_formal_hash_records_without_replay_still_verify(
     assert main(["evidence-packet", "verify", str(copy), "--expected-manifest-sha256", digest]) == 0
 
 
+def test_formal_report_packet_without_public_summaries_verifies(
+    packet: Path, tmp_path: Path
+) -> None:
+    """Keep report-only evidence compatible when public summaries are absent."""
+    copy = tmp_path / "report-only"
+    shutil.copytree(packet, copy)
+    for name in ("evidence.json", "evidence.txt"):
+        (copy / name).unlink()
+    for directory in ("cosim", "synthesis"):
+        shutil.rmtree(copy / directory)
+    digest = _rebind(copy)
+    assert main(["evidence-packet", "verify", str(copy), "--expected-manifest-sha256", digest]) == 0
+
+
 def test_formal_runner_cannot_replace_a_retained_job(packet: Path, tmp_path: Path) -> None:
     """Refuse a second publication and preserve the original verified export."""
     copy = tmp_path / "copy"
@@ -336,7 +350,8 @@ def test_published_library_outcomes_follow_the_solver_output(
     [
         ("bound", "evidence summary does not match the retained formal reports"),
         ("missing-library", "evidence summary has no formal report"),
-        ("missing-depth", "formal report cannot be rendered"),
+        ("missing-depth", "formal replay settings do not match the retained job"),
+        ("missing-legacy-depth", "formal report cannot be rendered"),
     ],
 )
 def test_published_graph_scope_agrees_with_the_formal_report(
@@ -360,12 +375,212 @@ def test_published_graph_scope_agrees_with_the_formal_report(
         proof_path = copy / "formal/graph_equivalence.json"
         proof = read_json(proof_path)
         del proof["depth"]
+        if change == "missing-legacy-depth":
+            shutil.rmtree(copy / proof.pop("replay")["root"])
         proof_path.write_text(json.dumps(proof), encoding="utf-8")
         summary["graph_equivalence"] = proof
     summary_path.write_text(json.dumps(summary), encoding="utf-8")
     digest = _rebind(copy)
     assert main(["evidence-packet", "verify", str(copy), "--expected-manifest-sha256", digest]) == 1
     assert diagnostic in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [("mode", "cover"), ("depth", 200), ("depth", 20.0), ("engine", "abc pdr")],
+)
+def test_library_settings_follow_the_retained_sby_job(
+    packet: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    field: str,
+    value: str | int | float,
+) -> None:
+    """Require the same settings in the retained encoder job and both JSON reports."""
+    copy = tmp_path / "packet"
+    shutil.copytree(packet, copy)
+    report_path = copy / _REPORT
+    evidence_path = copy / "evidence.json"
+    report, evidence = read_json(report_path), read_json(evidence_path)
+    _encoder(report)[field] = value
+    evidence["formal"] = report["jobs"]
+    report_path.write_text(json.dumps(report), encoding="utf-8")
+    evidence_path.write_text(json.dumps(evidence), encoding="utf-8")
+    digest = _rebind(copy)
+    assert main(["evidence-packet", "verify", str(copy), "--expected-manifest-sha256", digest]) == 1
+    assert "formal replay settings do not match the retained job" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [("mode", "prove"), ("depth", 200), ("engine", "smtbmc z3")],
+)
+def test_graph_settings_follow_the_generated_sby_job(
+    graph_proof_packet: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    field: str,
+    value: str | int,
+) -> None:
+    """Refuse changed graph proof settings even with matching summaries and digests."""
+    copy = tmp_path / "packet"
+    shutil.copytree(graph_proof_packet, copy)
+    report_path = copy / "formal/graph_equivalence.json"
+    evidence_path = copy / "evidence.json"
+    proof, evidence = read_json(report_path), read_json(evidence_path)
+    old = proof[field]
+    proof[field] = value
+    evidence["graph_equivalence"] = proof
+    text_path = copy / "evidence.txt"
+    if field == "depth":
+        replace = f"depth {old}", f"depth {value}"
+        text = text_path.read_text(encoding="utf-8")
+        assert replace[0] in text
+        text_path.write_text(text.replace(*replace), encoding="utf-8")
+        for key in ("establishes", "does_not_establish"):
+            evidence["boundary"][key] = [
+                statement.replace(*replace) for statement in evidence["boundary"][key]
+            ]
+    report_path.write_text(json.dumps(proof), encoding="utf-8")
+    evidence_path.write_text(json.dumps(evidence), encoding="utf-8")
+    digest = _rebind(copy)
+    assert main(["evidence-packet", "verify", str(copy), "--expected-manifest-sha256", digest]) == 1
+    assert "formal replay settings do not match the retained job" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("depth_option", ["depth 20  # encoder proof bound", "# use default depth"])
+def test_mode_specific_engine_runs_and_verifies(
+    packet: Path, tmp_path: Path, depth_option: str
+) -> None:
+    """Export the encoder's proof with its selected solver and verify the retained inputs."""
+    encoder = _encoder(read_json(packet / _REPORT))
+    replay = encoder["replay"]
+    repository = tmp_path / "source"
+    shutil.copytree(packet / replay["root"], repository)
+    job = repository / replay["workdir"] / replay["job"]
+    content = job.read_text(encoding="utf-8")
+    content = content.replace("depth 20", f"{depth_option}\nexpect pass")
+    content = content.replace(
+        "[engines]\nsmtbmc", "[engines cover]\nsmtbmc\n[engines  prove]\nsmtbmc z3  # proof solver"
+    )
+    job.write_text(
+        content.replace("../sc_bitstream_encoder.v", "../sc_bitstream_encoder.v  # RTL"),
+        encoding="utf-8",
+    )
+    output = tmp_path / "export"
+    export_evidence_packet(
+        (packet / "design.sc").read_text(encoding="utf-8"),
+        output,
+        repository=repository,
+        cycles=8,
+        synthesis_target="gowin",
+        pnr_timeout_s=TOOL_TIMEOUT_S,
+    )
+    proved = _encoder(read_json(output / _REPORT))
+    log = (output / proved["log"]).read_text(encoding="utf-8")
+    assert "-t 20 " in log
+    assert (proved["verdict"], proved["mode"], proved["depth"], proved["engine"]) == (
+        "PASS",
+        "prove",
+        20,
+        "smtbmc z3",
+    )
+    assert main(["evidence-packet", "verify", str(output)]) == 0
+
+
+def test_single_named_library_proof_round_trips(packet: Path, tmp_path: Path) -> None:
+    """Run the retained encoder proof with one named task and verify its packet."""
+    copy = tmp_path / "packet"
+    shutil.copytree(packet, copy)
+    report_path = copy / _REPORT
+    evidence_path = copy / "evidence.json"
+    report, evidence = read_json(report_path), read_json(evidence_path)
+    job = _encoder(report)
+    replay_root = job["replay"]["root"]
+    repository = tmp_path / "repository"
+    shutil.copytree(copy / replay_root, repository)
+    sby = repository / job["job"]
+    original = sby.read_text(encoding="utf-8")
+    named = original.replace(
+        "[options]\nmode prove\ndepth 20",
+        "[tasks]\nprove\n\n[options]\nprove: mode prove\n"
+        "prove: depth 20 # bound\nprove: expect pass",
+    ).replace("[engines]\nsmtbmc", "[engines]\nprove: smtbmc")
+    assert named != original
+    sby.write_text(named, encoding="utf-8")
+
+    output = tmp_path / "rerun"
+    target = FormalTarget(job["module"], job["job"], job["origin"])
+    record = run_formal_job(repository, target, output)
+    assert (record["status"], record["verdict"], record["rc"]) == ("run", "PASS", 0)
+    assert (record["mode"], record["depth"], record["engine"]) == ("prove", 20, "smtbmc")
+    assert record["replay"] == job["replay"]
+    shutil.copytree(output / replay_root, copy / replay_root, dirs_exist_ok=True)
+    shutil.copyfile(output / record["log"], copy / record["log"])
+    job.update(record)
+    evidence["formal"] = report["jobs"]
+    report_path.write_text(json.dumps(report), encoding="utf-8")
+    evidence_path.write_text(json.dumps(evidence), encoding="utf-8")
+    digest = _rebind(copy)
+    assert main(["evidence-packet", "verify", str(copy), "--expected-manifest-sha256", digest]) == 0
+
+
+@pytest.mark.parametrize(
+    "job_bytes",
+    [
+        b"\xff",
+        b"[options]\nmode prove\nmode cover\ndepth 20\n[engines]\nsmtbmc\n",
+        b"[options]\nmode\ndepth 20\n[engines]\nsmtbmc\n",
+        b"[options]\nmode prove\ndepth -1\n[engines]\nsmtbmc\n",
+        b"[options]\nmode prove\ndepth 20\n[options]\nmode prove\n[engines]\nsmtbmc\n",
+        b"[options]\ndepth 20\n[engines]\nsmtbmc\n",
+        b"[options]\nmode prove\ndepth 20\n[engines]\nsmtbmc\nsmtbmc z3\n",
+        b"[tasks]\nfirst\nsecond\n[options]\nmode prove\ndepth 20\n[engines]\nsmtbmc\n",
+        b"[tasks]\ncase tag\n[options]\nmode prove\ndepth 20\n[engines]\nsmtbmc\n",
+        b"[tasks]\ncase\n[options]\ncase:\nmode prove\ndepth 20\n[engines]\nsmtbmc\n",
+        b"[tasks]\ncase\n[options]\nwrong: mode prove\ndepth 20\n[engines]\nsmtbmc\n",
+        b"[tasks]\ncase\n[options]\nmode prove\ndepth 20\n[engines]\ncase:\n",
+        b"[tasks]\ncase\n[options]\nmode prove\ndepth 20\n[engines]\nwrong: smtbmc\n",
+        b"[options]\nmode prove\ndepth twenty\n[engines]\nsmtbmc\n",
+        b"before any section\n[options]\nmode prove\ndepth 20\n[engines]\nsmtbmc\n",
+        b"[options]\nmode prove\ndepth 20\nother case: mode cover\n[engines]\nsmtbmc\n",
+        b"[options]\nmode prove\ndepth 20\n[engines]\nother case: smtbmc\n",
+        b"[options]\nmode prove\ndepth 20\n[engines]\nsmtbmc\n[engines prove]\nabc pdr\n",
+        b"[options]\nmode prove\ndepth 20\n[engines]\nsmtbmc\n[engines other]\nsmtbmc z3\n",
+        b"[options]\nmode prove\ndepth 20\n[engines]\nsmtbmc\n[script]\n"
+        b"--pycode-begin--\n--pycode-end--\n",
+        b"[options]\nmode prove\ndepth 20\n[engines]\nsmtbmc\n[script]\ncase: [options]\n",
+        b" [tasks]\ncase\n[options]\nmode prove\ndepth 20\n[engines]\nsmtbmc\n",
+        b"[options]\ncase: mode prove\ndepth 20\n[tasks]\ncase\n[engines]\nsmtbmc\n",
+        b"[tasks]\ncase\n[options]\n case: mode prove\ndepth 20\n[engines]\nsmtbmc\n",
+        b"[tasks]\ncase\n[options]\nmode prove\ncase: [engines prove]\n[engines]\nsmtbmc\n",
+        b"[tasks]\ncase\n[options]\nmode prove\n[engines]\ncase: [engines]\n",
+        b"[options]\nmode prove\ndepth 20\n[engines]\nsmtbmc\n--\n",
+    ],
+)
+def test_verifier_refuses_an_ambiguous_or_malformed_retained_job(
+    packet: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    job_bytes: bytes,
+) -> None:
+    """Rebind an unreadable or contradictory job in both published JSON records."""
+    copy = tmp_path / "packet"
+    shutil.copytree(packet, copy)
+    report_path = copy / _REPORT
+    evidence_path = copy / "evidence.json"
+    report, evidence = read_json(report_path), read_json(evidence_path)
+    job = _encoder(report)
+    replay = job["replay"]
+    name = (Path(replay["workdir"]) / replay["job"]).as_posix()
+    (copy / replay["root"] / name).write_bytes(job_bytes)
+    job["sources_sha256"][name] = sha256(job_bytes).hexdigest()
+    evidence["formal"] = report["jobs"]
+    report_path.write_text(json.dumps(report), encoding="utf-8")
+    evidence_path.write_text(json.dumps(evidence), encoding="utf-8")
+    digest = _rebind(copy)
+    assert main(["evidence-packet", "verify", str(copy), "--expected-manifest-sha256", digest]) == 1
+    assert "formal replay job has invalid SymbiYosys settings" in capsys.readouterr().out
 
 
 def test_a_real_formal_timeout_does_not_require_a_completed_log(

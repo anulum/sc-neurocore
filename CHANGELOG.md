@@ -46,6 +46,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Added
 
+- Formal replay verification checks that the reported mode, depth and engine
+  match each retained static SymbiYosys job, including mode-specific engines
+  and the solver’s default proof depth.
 - Evidence packet verification compares published formal outcomes with
   their retained reports and library SymbiYosys logs.
 - Evidence packet verification checks the placement and order of claims and

@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5507
+expected_file_count = 5508
 
 [[file]]
 path = "src/sc_neurocore/compiler/signed_literals.py"
@@ -22058,3 +22058,8 @@ rationale = "Document derivation and verification of retained co-simulation resu
 [[file]]
 path = "tests/test_cosim_packet_evidence.py"
 rationale = "Exercise the installed packet contract for Dense and checked graph traces."
+
+
+[[file]]
+path = "src/sc_neurocore/safety_cert/_packet_publication.py"
+rationale = "Describe how published packet guarantees and formal outcomes follow the verified evidence."

@@ -250,7 +250,8 @@ under the corresponding heading and in the order recorded in JSON.
 The verifier also derives co-simulation
 agreement and the first difference from the saved traces. It checks
 published formal outcomes against the retained reports and library solver
-logs. A packet for a graph with an independent reference records the exact
+logs, and matches the reported mode, depth and engine to each retained
+SymbiYosys job. A packet for a graph with an independent reference records the exact
 elaborated simulation source and the outcome of bounded equivalence. The
 default proof depth reaches the first observable result.
 Use `--equivalence-depth` to request more frames. A legal encoder seed outside
