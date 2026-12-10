@@ -211,6 +211,60 @@ The package version is stated once, as `VERSION` in `_version.py`; the
 package root `src/sc_neurocore/__init__.py` re-exports it as `__version__`
 and is refused if it states a version of its own.
 
+## Recording codec installation
+
+Use the same Python environment for the base package, the optional engine
+and the `sc-neurocore` command. Both packages require Python 3.11 or later.
+A native wheel must match the operating system, architecture and Python ABI.
+Use matching package versions for the current whole-container codec.
+
+| Install profile | Recording codecs |
+| --- | --- |
+| Base wheel | Python encoding and decoding for all 18 catalogue variants. |
+| Base and matching default Rust engine wheels | Python and Rust CPU encoding and decoding for all variants. All five WFC2 modes support complete Rust containers. |
+| Base and matching engine built with the Cargo `gpu` feature | The CPU paths plus GPU encoding for `lossless_stream` on a compatible graphics adapter. Decode with a CPU backend. |
+| Base with the `compression` extra | Zstandard and PyWavelets for WFC2. PyWavelets enables db4 background processing in `full` mode. |
+
+Set `BASE_WHEEL` and `ENGINE_WHEEL` to the paths of the downloaded wheels
+before running the commands. Start in a clean environment for the
+Python-only profile.
+
+```bash
+python -m pip install "$BASE_WHEEL"
+sc-neurocore codec inspect waveform --variant lossless
+```
+
+For the matching native profile, install the engine in the same
+environment, then inspect it in a new process.
+
+```bash
+python -m pip install "$ENGINE_WHEEL"
+sc-neurocore codec inspect waveform --variant lossless
+```
+
+To build a GPU-capable engine, install the locked maturin requirements
+and run the release build from a checkout at the matching release or
+commit.
+
+```bash
+python -m pip install --require-hashes -r requirements/maturin.txt
+cd bridge
+python -m maturin build --locked --release --features gpu --out ../dist-gpu
+```
+
+Install the resulting engine wheel in the environment with the matching
+base wheel. The `sc-neurocore[gpu]` extra supplies CuPy for CUDA
+experiments. The lossless waveform encoder uses the engine's Cargo
+`gpu` feature and initialises its graphics adapter when constructed.
+
+The standard wheel pair supports zlib WFC2 sections. Install the
+`compression` extra for Python to read Zstandard sections. A matching
+default Rust engine has its own Zstandard support. Use the extra in
+both environments when comparing the optional compression profile.
+
+[Select and verify a backend](spike_codec_cli.md#select-an-installed-backend).
+[Measured installation and hardware profiles](../benchmarks/BENCHMARKS.md#installed-codec-catalogue).
+
 ## Optional extras
 
 | Install command | Use when | Adds |

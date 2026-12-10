@@ -18,14 +18,36 @@ sc-neurocore codec discover
 sc-neurocore codec inspect waveform --variant lossless
 ```
 
-The base wheel supports the Python reference. With the matching engine wheel
-installed, `auto` selects the available native implementation. Pass
-`--backend python` or `--backend rust` to select explicitly. A missing Rust
-implementation is an error on an explicit request. Encoding and decoding
-report the effective backend and native scope. The lossless stream can also
-select `gpu` when an engine supplies that encoder and the hardware accepts
-the configuration. For GPU encoding, set `groups` to the channel count.
-Use a CPU backend for decoding its packets.
+## Select an installed backend
+
+Choose a [recording codec installation profile](install_profiles.md#recording-codec-installation).
+Run `sc-neurocore codec inspect` for the variant you intend to encode.
+Read `availability.backend_choices` for the CPU paths. With the matching
+engine, `auto` uses available native components. A base-only installation
+uses the Python reference. Request `--backend python` or `--backend rust`
+explicitly when the implementation matters for a comparison. On an
+explicit Rust refusal, inspect `availability.diagnostics` and confirm
+the matching wheel is installed in that Python environment. Start a new
+process after installation. Encode and decode report the effective
+backend and native scope.
+
+The GPU build advertises `gpu` in
+`availability.encoder_only_backends` for `lossless_stream`. The
+command tries the physical adapter when encoding. For a two-channel
+PCM16 WAV, use one group per channel and a frame size that fits the
+device. The frame size also sets the GPU encoder's row capacity.
+
+```bash
+sc-neurocore codec inspect lossless_stream --variant lossless
+sc-neurocore codec encode signal.wav gpu.sc-codec --codec lossless_stream \
+  --backend gpu --option groups=2 --frame-rows 173
+sc-neurocore codec decode gpu.sc-codec restored.npy --backend rust --field waveform
+```
+
+If device initialisation fails, check the graphics driver and use the
+Rust or Python CPU encoder for that recording. The
+[physical GPU comparison](../benchmarks/BENCHMARKS.md#lossless-waveform-streaming-backends)
+reports the adapters and complete processing times.
 
 ## Encode, verify and decode
 
