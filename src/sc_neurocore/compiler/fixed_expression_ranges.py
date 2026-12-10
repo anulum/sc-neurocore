@@ -27,6 +27,7 @@ from . import expr_lut_tables, function_units
 from .lut_accuracy import GEOMETRY, lut_read_int
 from .power_units import power_code
 from .signed_literals import signed_numeric_literal
+from .verilog_compiler_config import Q88
 
 Bounds = tuple[int, int]
 
@@ -122,6 +123,65 @@ def expression_code_range(
     return CodeRange(*result, tuple(sorted(analysis.notes)))
 
 
+def native_denominator_range(
+    node: ast.AST, q: Q88, values: Mapping[str, float], variables: frozenset[str]
+) -> Bounds | None:
+    """Bound a native quotient operand at its full signed intermediate width.
+
+    Parameters
+    ----------
+    node : ast.AST
+        Authored denominator. The proof admits numeric leaves, unary signs,
+        addition, subtraction, multiplication, division and exponential calls.
+    q : Q88
+        Numeric configuration of the native graph.
+    values : mapping of str to float
+        Fixed parameters and constants before Q encoding.
+    variables : frozenset of str
+        Live bindings, each initially bounded by the full signed word.
+
+    Returns
+    -------
+    tuple of int or None
+        Inclusive wide bounds, or None when the supported arithmetic cannot
+        bound the expression. Nested quotients must have a defined denominator.
+    """
+    if not q.signed or q.rounding not in {"truncate", "nearest", "bankers"}:
+        return None
+    if not _proof_arithmetic(node):
+        return None
+    analysis = _Ranges(q.data_width, q.fraction, values, variables, q.rounding, q.function_lowering)
+    try:
+        bounds = analysis.infer(node)
+    except (ValueError, OverflowError):
+        return None
+    return None if bounds is None else _wrap(bounds, 2 * q.data_width)
+
+
+def _proof_arithmetic(node: ast.AST) -> bool:
+    """Recognise the native arithmetic whose enclosing widths are mirrored here."""
+    if isinstance(node, ast.Name):
+        return True
+    if isinstance(node, ast.Constant):
+        return type(node.value) in {int, float}
+    if isinstance(node, ast.UnaryOp):
+        return isinstance(node.op, (ast.UAdd, ast.USub)) and _proof_arithmetic(node.operand)
+    if isinstance(node, ast.BinOp):
+        return (
+            isinstance(node.op, (ast.Add, ast.Sub, ast.Mult, ast.Div))
+            and _proof_arithmetic(node.left)
+            and _proof_arithmetic(node.right)
+        )
+    return (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id == "exp"
+        and len(node.args) == 1
+        and not node.keywords
+        and _proof_arithmetic(node.args[0])
+    )
+
+
 def _wrap(bounds: Bounds, width: int) -> Bounds:
     """Keep the exact shifted interval unless it crosses a signed discontinuity."""
     low, high = bounds
@@ -150,7 +210,7 @@ class _Ranges:
         self.notes: set[str] = set()
 
     def encode(self, value: int | float) -> Bounds:
-        code = round(Fraction(float(value)) * self.scale)
+        code = round(Fraction(value) * self.scale)
         return _wrap((code, code), self.width)
 
     def multiply(self, left: Bounds, right: Bounds) -> Bounds:
@@ -180,7 +240,7 @@ class _Ranges:
 
     def infer(self, node: ast.AST) -> Bounds | None:
         if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
-            return self.encode(node.value)
+            return self.encode(float(node.value))
         if isinstance(node, ast.Name):
             if node.id in self.variables:
                 return self.word
@@ -192,7 +252,7 @@ class _Ranges:
         if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
             literal = signed_numeric_literal(node)
             if literal is not None:
-                return self.encode(literal)
+                return self.encode(float(literal))
             value = self.infer(node.operand)
             return (
                 None
@@ -267,6 +327,7 @@ class _Ranges:
         if isinstance(node.op, ast.Mult):
             return self.multiply(left, right)
         if isinstance(node.op, ast.Div):
+            right = _wrap(right, 2 * self.width)
             if right[0] <= 0 <= right[1]:
                 self.notes.add("divisor may be zero; bound applies only to defined evaluations")
                 return None
@@ -346,4 +407,8 @@ class _Ranges:
                 result = lut_read_int(name, words[0][0], self.width, self.fraction)
                 return (result, result)
             self.notes.add(f"{name} has no legacy table; no narrower bound")
+        if name == "exp":
+            # The legacy table and both structured exponential programs saturate
+            # within the nonnegative half of the signed output word.
+            return (0, self.word[1])
         return self.word

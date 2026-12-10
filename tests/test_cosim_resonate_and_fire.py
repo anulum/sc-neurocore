@@ -95,19 +95,22 @@ def _q3232_rtl_trace(
     config: _Config,
     drives: tuple[float, ...],
     lowering: str,
+    *,
+    rtl: str | None = None,
 ) -> list[tuple[float, float, int]]:
     neuron = UniversalNeuron(_configured_schema(config))
     module_name = "sc_resonate_and_fire_q3232"
-    verilog = neuron.to_verilog(
-        module_name=module_name,
-        data_width=_DATA_WIDTH,
-        fraction=_FRACTION,
-        function_lowering=lowering,
-    )
-    for function in ("exp", "sin", "cos"):
-        marker = f"v2 function unit: {function}" if lowering == "v2" else f"_{function}_lut"
-        assert marker in verilog
-    assert "&&" in verilog
+    if rtl is None:
+        rtl = neuron.to_verilog(
+            module_name=module_name,
+            data_width=_DATA_WIDTH,
+            fraction=_FRACTION,
+            function_lowering=lowering,
+        )
+        for function in ("exp", "sin", "cos"):
+            marker = f"v2 function unit: {function}" if lowering == "v2" else f"_{function}_lut"
+            assert marker in rtl
+        assert "&&" in rtl
 
     stimuli: list[str] = []
     for drive in drives:
@@ -146,7 +149,7 @@ def _q3232_rtl_trace(
         rtl_path = root / f"{module_name}.v"
         tb_path = root / f"tb_{module_name}.v"
         out_path = root / f"tb_{module_name}"
-        rtl_path.write_text(verilog, encoding="utf-8")
+        rtl_path.write_text(rtl, encoding="utf-8")
         tb_path.write_text(testbench, encoding="utf-8")
         subprocess.run(
             ["iverilog", "-g2012", "-o", str(out_path), str(rtl_path), str(tb_path)],

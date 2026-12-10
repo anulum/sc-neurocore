@@ -11,11 +11,32 @@
 from pathlib import Path
 import subprocess
 
+from sc_neurocore.neurons.equation_builder import EquationNeuron
+
 import pytest
 
 from sc_neurocore.neurons.models.lapicque import LapicqueNeuron
 from sc_neurocore.neurons.universal_dsl import UniversalNeuron
 from tests.bit_true_cosim_support import _rows, _testbench
+
+
+def _lapicque_trace(
+    neuron: EquationNeuron, module: str, hdl: str, voltage: float, cycles: int, tmp_path: Path
+) -> list[list[int]]:
+    """Simulate one emitted implementation with the same source-voltage stimulus."""
+    source, bench, binary = tmp_path / "top.sv", tmp_path / "tb.sv", tmp_path / "run"
+    source.write_text(hdl)
+    bench.write_text(_testbench(neuron, module, voltage, cycles, 64, 32))
+    subprocess.run(
+        ["iverilog", "-g2012", "-s", f"tb_{module}", "-o", str(binary), str(source), str(bench)],
+        check=True,
+        capture_output=True,
+        timeout=90,
+    )
+    simulated = subprocess.run(
+        ["vvp", str(binary)], check=True, text=True, capture_output=True, timeout=60
+    )
+    return [[int(value) for value in row] for row in _rows(simulated.stdout)]
 
 
 @pytest.mark.parametrize(
@@ -30,19 +51,7 @@ def test_wide_lapicque_v2_preserves_the_source_trajectory(
     model = UniversalNeuron.from_schema("lapicque")
     hdl = model.to_verilog(module, data_width=64, fraction=32, function_lowering="v2")
     assert "v2 function unit: exp" in hdl
-    source, bench, binary = tmp_path / "top.sv", tmp_path / "tb.sv", tmp_path / "run"
-    source.write_text(hdl)
-    bench.write_text(_testbench(model.to_equation_neuron(), module, voltage, cycles, 64, 32))
-    subprocess.run(
-        ["iverilog", "-g2012", "-s", f"tb_{module}", "-o", str(binary), str(source), str(bench)],
-        check=True,
-        capture_output=True,
-        timeout=90,
-    )
-    simulated = subprocess.run(
-        ["vvp", str(binary)], check=True, text=True, capture_output=True, timeout=60
-    )
-    rows = [[int(value) for value in row] for row in _rows(simulated.stdout)]
+    rows = _lapicque_trace(model.to_equation_neuron(), module, hdl, voltage, cycles, tmp_path)
     analytic, events = LapicqueNeuron.lapicque_1907().simulate_complete(
         cycles, voltage, backend="python"
     )

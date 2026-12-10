@@ -644,7 +644,6 @@ def _emit_c_fixed_expr(
     condition: bool = False,
 ) -> tuple[str, list[str], dict[str, list[int]], list[str], int, bool]:
     """Emit a prepared numeric expression or a nonzero predicate."""
-
     tree = ast.parse(expr_str, mode="eval")
     emitter = _CFixedExprEmitter(
         state_map, param_map, q, lang=lang, input_ref=input_ref, lut_start=lut_start

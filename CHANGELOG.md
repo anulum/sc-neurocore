@@ -54,6 +54,11 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Added
 
+- Native equation compilation accepts signed arithmetic denominators whose
+  encoded range excludes zero. Catalogue replay qualifies Lapicque and
+  ResonateAndFire at Q32.32 and Brunel–Wang at Q16.16 through both function
+  lowerings.
+
 - The opt-in v2 compiler lowers `exp`, `sin` and `cos` at signed widths from 33
   to 64 bits using shared 128-bit arithmetic. Q32.32 traces cover
   AdaptiveThresholdIF, Lapicque and ResonateAndFire at their original operating

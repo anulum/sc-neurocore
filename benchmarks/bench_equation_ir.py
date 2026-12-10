@@ -65,6 +65,22 @@ class Case:
 
 def _cases() -> tuple[Case, ...]:
     adaptive = UniversalNeuron.from_schema("adaptive_threshold_if").to_equation_neuron()
+    models = (
+        ("lapicque", 64, 32),
+        ("resonate_fire", 64, 32),
+        ("brunel_wang", 32, 16),
+    )
+    quotient_cases = tuple(
+        Case(
+            f"bench_{profile}_{suffix}",
+            UniversalNeuron.from_schema(profile).to_equation_neuron(),
+            data_width=width,
+            fraction=fraction,
+            lowering=lowering,
+        )
+        for profile, width, fraction in models
+        for suffix, lowering in (("lut", "lut-v1"), ("structured", "v2"))
+    )
     return (
         Case(
             "bench_initial_state_map",
@@ -159,6 +175,7 @@ def _cases() -> tuple[Case, ...]:
             data_width=64,
             fraction=32,
         ),
+        *quotient_cases,
     )
 
 
@@ -239,6 +256,9 @@ def run_benchmark(samples: int, warmup: int, command: str) -> dict[str, object]:
         ROOT / "src/sc_neurocore/neurons/expression_derivative.py",
         ROOT / "src/sc_neurocore/neurons/universal_dsl.py",
         ROOT / "src/sc_neurocore/neurons/model_schemas/adaptive_threshold_if.toml",
+        ROOT / "src/sc_neurocore/neurons/model_schemas/lapicque.toml",
+        ROOT / "src/sc_neurocore/neurons/model_schemas/resonate_fire.toml",
+        ROOT / "src/sc_neurocore/neurons/model_schemas/brunel_wang.toml",
         *ROOT.glob("engine/src/ir/**/*.rs"),
         ROOT / "engine/src/ir/ice40_qualified.tsv",
         ROOT / "bridge/sc_neurocore_engine/ir.py",

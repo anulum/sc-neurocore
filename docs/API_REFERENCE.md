@@ -11072,6 +11072,27 @@ ValueError
 SyntaxError
     If the expression cannot be parsed.
 
+### Function `native_denominator_range(node, q, values, variables)`
+Bound a native quotient operand at its full signed intermediate width.
+
+Parameters
+----------
+node : ast.AST
+    Authored denominator. The proof admits numeric leaves, unary signs,
+    addition, subtraction, multiplication, division and exponential calls.
+q : Q88
+    Numeric configuration of the native graph.
+values : mapping of str to float
+    Fixed parameters and constants before Q encoding.
+variables : frozenset of str
+    Live bindings, each initially bounded by the full signed word.
+
+Returns
+-------
+tuple of int or None
+    Inclusive wide bounds, or None when the supported arithmetic cannot
+    bound the expression. Nested quotients must have a defined denominator.
+
 ---
 
 ## Module `compiler.fixed_point_quantization`
@@ -16003,7 +16024,7 @@ Wide bounds use actual word constants, without an i64-literal restriction.
 ## Module `compiler.native_equation.division`
 
 ### Function `validate_division(neuron, q)`
-Require an encoded nonzero denominator or a preserved nonzero source branch.
+Require a denominator whose encoded value excludes zero.
 
 Parameters
 ----------

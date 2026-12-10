@@ -15,12 +15,13 @@ import math
 
 from ...neurons.equation_builder import EquationNeuron
 from ..equation_lowering import equation_expressions
+from ..fixed_expression_ranges import native_denominator_range
 from ..signed_literals import signed_numeric_literal
 from ..verilog_compiler_config import Q88
 
 
 def validate_division(neuron: EquationNeuron, q: Q88) -> None:
-    """Require an encoded nonzero denominator or a preserved nonzero source branch.
+    """Require a denominator whose encoded value excludes zero.
 
     Parameters
     ----------
@@ -36,7 +37,7 @@ def validate_division(neuron: EquationNeuron, q: Q88) -> None:
         quotient; its AST is never rewritten to literal reciprocal arithmetic.
     """
     fixed = {**neuron.parameters, **neuron.constants}
-    changing = {*neuron.equations, *(f"{name}_prev" for name in neuron.equations), "I"}
+    changing = frozenset({*neuron.equations, *(f"{name}_prev" for name in neuron.equations), "I"})
     nonzero = {
         name for name, value in fixed.items() if name not in changing and q.encode(value) != 0
     }
@@ -45,7 +46,7 @@ def validate_division(neuron: EquationNeuron, q: Q88) -> None:
         value = signed_numeric_literal(node)
         if value is None or (isinstance(value, float) and not math.isfinite(value)):
             return None
-        code = q.encode(value)
+        code = q.encode(float(value))
         if q.signed and code >= 1 << (q.data_width - 1):
             return code - (1 << q.data_width)
         return code
@@ -146,10 +147,12 @@ def validate_division(neuron: EquationNeuron, q: Q88) -> None:
                 )
             )
             if not literal and not bound and not unary and not norm:
-                raise ValueError(
-                    f"{where}: divisor {ast.unparse(denominator)!r} may encode zero; "
-                    "provide an encoded nonzero constant or preserve an explicit nonzero branch"
-                )
+                interval = native_denominator_range(denominator, q, fixed, changing)
+                if interval is None or interval[0] <= 0 <= interval[1]:
+                    raise ValueError(
+                        f"{where}: divisor {ast.unparse(denominator)!r} may encode zero; "
+                        "provide an encoded nonzero denominator or preserve an explicit nonzero branch"
+                    )
         for descendant in ast.iter_child_nodes(node):
             visit(descendant, known, where)
 

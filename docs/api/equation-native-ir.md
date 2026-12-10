@@ -110,21 +110,26 @@ instead of claiming a one-clock update.
 
 ## Division domains
 
-Authored variable division needs an encoded nonzero parameter/constant or a
-source guard that excludes zero. Quantization matters: a small nonzero source
-constant can encode zero and is refused as a variable denominator.
-Supported source guards include reversed/chained inequalities and boolean
-short circuit, for example `I / v if v > 0 else 0`.
+A variable denominator is admitted when its encoded value excludes zero.
+Fixed parameters can encode zero after quantisation. Native analysis carries
+arithmetic ranges through the configured word operations and evaluates the
+denominator at the full quotient width. For example, in Q8.8 the sum of two
+fixed values of −128.0 is −256.0 at the quotient width. Its low word is zero.
 
-The guard remains part of the lowered model. The frontend does not silently
-give every user division a zero result at zero. It also keeps parameter
-division distinct from literal reciprocal multiplication: `I / tau` is not
-rewritten to `I * (1 / tau)`, whose quantization can differ.
+The analysis handles signed literals and bindings, addition, subtraction,
+multiplication, division and the nonnegative encoded range of the exponential.
+Products and nested quotients wrap and round at the same points as the native
+graph. Dynamic state and input words begin at their full signed ranges. This
+admits the published Lapicque and ResonateAndFire profiles at Q32.32 and the
+Brunel–Wang serial-input profile at Q16.16 with either function lowering.
 
-This admission covers proven encoded constants and the supported source
-guards. It does not establish arbitrary inferred ranges or correlated
-function domains. Totalized divisions inside structured function programs
-retain their separate existing semantics.
+Source guards also admit divisions in branches that exclude zero. Examples
+include reversed and chained inequalities, boolean short circuit and
+`I / v if v > 0 else 0`. These guards remain part of the lowered model.
+The frontend refuses a possibly zero denominator when the interval and
+source guards cannot exclude zero. It preserves the quotient for `I / tau`
+and uses reciprocal multiplication for bare literals such as `I / 2`.
+Divisions inside structured function programs retain their totalized semantics.
 
 ## Source checks and replay
 

@@ -59,11 +59,14 @@ def _literal(value: float) -> str:
 def _rtl_trace(
     steps: int,
     lowering: str,
+    *,
+    schema_rtl: str | None = None,
 ) -> tuple[npt.NDArray[np.float64], npt.NDArray[np.float64], npt.NDArray[np.int64]]:
+    use_serial = lowering == "v2" or schema_rtl is not None
     drives: list[str] = []
     for index in range(steps):
         ext, ampa, nmda, gaba = _gates(index)
-        if lowering == "v2":
+        if use_serial:
             # The catalogue's serial schema names the original four held
             # synaptic values across the first four of seven step edges.
             for gate in (ext, ampa, nmda, gaba, 0.0, 0.0, 0.0):
@@ -81,7 +84,7 @@ def _rtl_trace(
             )
         )
     ports: tuple[str, ...]
-    if lowering == "v2":
+    if use_serial:
         ports = (
             "reg signed [31:0] I_t=0;",
             "wire signed [31:0] v, refractory, event_out;",
@@ -115,17 +118,18 @@ def _rtl_trace(
         binary = root / "tb"
         tb.write_text(testbench, encoding="utf-8")
         source = _RTL
-        if lowering == "v2":
-            neuron = UniversalNeuron.from_schema("brunel_wang")
-            generated = neuron.to_verilog(
-                "sc_brunel_wang",
-                data_width=32,
-                fraction=16,
-                function_lowering=lowering,
-            )
-            assert "v2 function unit: exp" in generated
+        if use_serial:
+            if schema_rtl is None:
+                neuron = UniversalNeuron.from_schema("brunel_wang")
+                schema_rtl = neuron.to_verilog(
+                    "sc_brunel_wang",
+                    data_width=32,
+                    fraction=16,
+                    function_lowering=lowering,
+                )
+                assert "v2 function unit: exp" in schema_rtl
             source = root / "sc_brunel_wang.v"
-            source.write_text(generated, encoding="utf-8")
+            source.write_text(schema_rtl, encoding="utf-8")
         subprocess.run(
             ["iverilog", "-g2012", "-o", str(binary), str(source), str(tb)],
             check=True,

@@ -109,10 +109,10 @@ the table gives the median of seven samples.
 
 | Model | First collector call (ms) | Cached median per call (µs) |
 | --- | ---: | ---: |
-| Paired exponentials | 5.38 | 252.48 |
-| Clipped hypot | 233.52 | 374.29 |
-| Literal and dynamic powers | 2066.19 | 498.94 |
-| Exponential Euler with events | 15.38 | 640.41 |
+| Paired exponentials | 5.42 | 254.08 |
+| Clipped hypot | 220.78 | 363.30 |
+| Literal and dynamic powers | 1971.62 | 499.47 |
+| Exponential Euler with events | 16.31 | 636.15 |
 
 These are local measurements on a shared host, with CPU, memory, affinity,
 versions and load recorded in the result. Source hashes are checked before and
@@ -130,7 +130,19 @@ with `lut-v1` and 1,142 with `v2`. The wide periodic map exercises both `sin` an
 54.98 and 40.11 ms, respectively. These are shared-host compilation, replay and
 emission times. The operation counts describe the native graphs.
 
-Native compilation retains its denominator-admission checks. The Lapicque,
-ResonateAndFire and Brunel–Wang receipt runs used the direct Verilog path.
-The existing native compiler refuses those source profiles because it cannot
-rule out an encoded zero in their composite denominators.
+Native compilation admits the encoded denominators in the maintained Lapicque,
+ResonateAndFire and Brunel–Wang profiles. The catalogue replay compares the
+native and direct Verilog state and event traces under both function lowerings.
+The exponential term in Brunel–Wang is bounded over the complete signed input
+word, so the proof does not depend on reachable voltage states.
+
+The [denominator admission benchmark](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/local_python_2026-12-10_native_denominator_equation_ir.json)
+repeats the fifteen earlier workloads with matching output checksums and adds
+six catalogue compilations. Each run includes source replay and both native
+hardware emitters. The medians measure compilation on a shared host.
+
+| Model and format | LUT median (ms) | Structured median (ms) |
+| --- | ---: | ---: |
+| Lapicque Q32.32 | 89.02 | 29.65 |
+| ResonateAndFire Q32.32 | 1402.90 | 303.30 |
+| Brunel–Wang Q16.16 | 249.21 | 1669.87 |

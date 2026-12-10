@@ -1,11 +1,11 @@
 {
   "all_record_currency_totals": {
     "current": 32,
-    "outdated": 134,
+    "outdated": 135,
     "reviewed": 0,
     "unbound": 175
   },
-  "all_records": 341,
+  "all_records": 342,
   "attribution_totals": {
     "bound_script": 62,
     "class_name": 26
@@ -3188,6 +3188,7 @@
         "src/sc_neurocore/compiler/intelligence/bit_true_kernel.py",
         "src/sc_neurocore/compiler/ir_equivalence.py",
         "src/sc_neurocore/compiler/lut_accuracy.py",
+        "src/sc_neurocore/compiler/native_equation/division.py",
         "src/sc_neurocore/compiler/native_equation/functions.py",
         "src/sc_neurocore/compiler/native_program.py"
       ],
@@ -3206,6 +3207,7 @@
         "src/sc_neurocore/compiler/function_units.py",
         "src/sc_neurocore/compiler/intelligence/bit_true_kernel.py",
         "src/sc_neurocore/compiler/lut_accuracy.py",
+        "src/sc_neurocore/compiler/native_equation/division.py",
         "src/sc_neurocore/compiler/native_equation/functions.py",
         "src/sc_neurocore/compiler/native_program.py"
       ],
@@ -3224,6 +3226,7 @@
         "src/sc_neurocore/compiler/function_units.py",
         "src/sc_neurocore/compiler/intelligence/bit_true_kernel.py",
         "src/sc_neurocore/compiler/lut_accuracy.py",
+        "src/sc_neurocore/compiler/native_equation/division.py",
         "src/sc_neurocore/compiler/native_equation/functions.py",
         "src/sc_neurocore/compiler/native_program.py"
       ],
@@ -3232,6 +3235,16 @@
     },
     {
       "currency": "current",
+      "name": "local_python_2026-12-10_native_denominator_equation_ir.json"
+    },
+    {
+      "changed": [
+        "benchmarks/bench_equation_ir.py",
+        "src/sc_neurocore/compiler/c_fixed_emitter.py",
+        "src/sc_neurocore/compiler/fixed_expression_ranges.py",
+        "src/sc_neurocore/compiler/native_equation/division.py"
+      ],
+      "currency": "outdated",
       "name": "local_python_2026-12-10_wide_function_equation_ir.json"
     },
     {

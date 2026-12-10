@@ -6008,9 +6008,9 @@
       }
     },
     {
-      "artefact": "benchmarks/results/local_python_2026-12-10_wide_function_equation_ir.json",
+      "artefact": "benchmarks/results/local_python_2026-12-10_native_denominator_equation_ir.json",
       "id": "equation-ir-initial-and-held-state",
-      "description": "Complete native compilation, replay and SV/MLIR emission for existing workloads, Q32.32 adaptive threshold under both lowerings and a Q32.32 periodic map.",
+      "description": "Complete native compilation, replay and SV/MLIR emission for the existing workloads and native quotient admission on Lapicque, ResonateAndFire and Brunel-Wang under both lowerings.",
       "expected_values": {
         "schema_version": 1,
         "samples_per_case": 11,
@@ -6021,6 +6021,30 @@
         "native_sha256": "d62da07fbad3abb88d1197f2d52eac9a3d1f2909e5181a0898bcef0492c8f047"
       },
       "required_numbers": [
+        "cases.bench_lapicque_lut.median_ms",
+        "cases.bench_lapicque_lut.operations",
+        "cases.bench_lapicque_lut.clocks_per_timestep",
+        "cases.bench_lapicque_lut.pipeline_registers",
+        "cases.bench_lapicque_structured.median_ms",
+        "cases.bench_lapicque_structured.operations",
+        "cases.bench_lapicque_structured.clocks_per_timestep",
+        "cases.bench_lapicque_structured.pipeline_registers",
+        "cases.bench_resonate_fire_lut.median_ms",
+        "cases.bench_resonate_fire_lut.operations",
+        "cases.bench_resonate_fire_lut.clocks_per_timestep",
+        "cases.bench_resonate_fire_lut.pipeline_registers",
+        "cases.bench_resonate_fire_structured.median_ms",
+        "cases.bench_resonate_fire_structured.operations",
+        "cases.bench_resonate_fire_structured.clocks_per_timestep",
+        "cases.bench_resonate_fire_structured.pipeline_registers",
+        "cases.bench_brunel_wang_lut.median_ms",
+        "cases.bench_brunel_wang_lut.operations",
+        "cases.bench_brunel_wang_lut.clocks_per_timestep",
+        "cases.bench_brunel_wang_lut.pipeline_registers",
+        "cases.bench_brunel_wang_structured.median_ms",
+        "cases.bench_brunel_wang_structured.operations",
+        "cases.bench_brunel_wang_structured.clocks_per_timestep",
+        "cases.bench_brunel_wang_structured.pipeline_registers",
         "cases.bench_adaptive_threshold_wide_lut.median_ms",
         "cases.bench_adaptive_threshold_wide_lut.operations",
         "cases.bench_adaptive_threshold_wide_lut.clocks_per_timestep",
@@ -6083,6 +6107,9 @@
         "cases.bench_rsqrt.pipeline_registers"
       ],
       "source_hashes": {
+        "src/sc_neurocore/neurons/model_schemas/brunel_wang.toml": "source_sha256.src/sc_neurocore/neurons/model_schemas/brunel_wang.toml",
+        "src/sc_neurocore/neurons/model_schemas/resonate_fire.toml": "source_sha256.src/sc_neurocore/neurons/model_schemas/resonate_fire.toml",
+        "src/sc_neurocore/neurons/model_schemas/lapicque.toml": "source_sha256.src/sc_neurocore/neurons/model_schemas/lapicque.toml",
         "src/sc_neurocore/neurons/universal_dsl.py": "source_sha256.src/sc_neurocore/neurons/universal_dsl.py",
         "src/sc_neurocore/neurons/model_schemas/adaptive_threshold_if.toml": "source_sha256.src/sc_neurocore/neurons/model_schemas/adaptive_threshold_if.toml",
         "src/sc_neurocore/compiler/_word_equivalence.py": "source_sha256.src/sc_neurocore/compiler/_word_equivalence.py",
