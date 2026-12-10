@@ -44,6 +44,12 @@ EXPECTED_CASES = {
     "nearest_half_map_registered",
     "atan2_map_registered",
     "softplus_exp_euler_registered",
+    "wide_dpi_neuron_registered",
+    "wide_dpi_neuron_c",
+    "wide_dpi_neuron_rust",
+    "wide_medvedev_map_registered",
+    "wide_medvedev_map_c",
+    "wide_medvedev_map_rust",
 }
 
 
@@ -139,7 +145,8 @@ def test_committed_scope_rejects_false_polyglot_comparison() -> None:
     """The artifact names Python as authority and makes no stub timing claim."""
     scope = _mapping(_payload()["implementation_scope"])
 
-    assert scope["authority"] == "python_equation_to_verilog_compiler"
+    assert scope["authority"] == "python_equation_codegen"
+    assert scope["targets"] == ["Verilog", "C", "Rust"]
     assert scope["cross_language_comparison"] is False
     reason = cast(str, scope["reason"])
     for language in ("Go", "Julia", "Mojo", "Rust"):

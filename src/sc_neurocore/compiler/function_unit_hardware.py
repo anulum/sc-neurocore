@@ -74,8 +74,8 @@ def emit_function_unit_verilog(
         ``cbrt`` uses the equation grammar's power-one-third lowering.
     data_width : int, optional
         Signed input and output width. Narrow units support 2 to 32 bits.
-        The v2 ``cbrt``, ``cos``, ``exp``, ``exprel``, ``sigmoid``, ``sin`` and ``tanh`` units
-        also support 33 to 64 bits.
+        The v2 ``cbrt``, ``cos``, ``exp``, ``exprel``, ``log``, ``sigmoid``, ``sin``
+        and ``tanh`` units also support 33 to 64 bits.
     fraction : int, optional
         Fractional bits, less than the word width. Narrow units also require
         at most 30 fractional bits and ``data_width + fraction <= 61``.

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
+from math import isqrt
 from pathlib import Path
 
 import pytest
@@ -51,6 +52,12 @@ require_engine()
         ("exprel", -2147483648.0),
         ("exprel", 19.375),
         ("exprel", 48.0),
+        ("log", -2147483648.0),
+        ("log", 0.0),
+        ("log", 2**-32),
+        ("log", 0.875),
+        ("log", 1.5),
+        ("log", 1073741824.0),
         ("sigmoid", -2147483648.0),
         ("sigmoid", -(2**-30)),
         ("sigmoid", 0.0),
@@ -189,6 +196,57 @@ def test_wide_activation_split_dividend_matches_compiled_targets(
     assert direct == c_model == rust == [["0", str(expected)]] * 2
 
 
+@pytest.mark.parametrize(("width", "fraction"), ((33, 0), (64, 32), (64, 61), (64, 63)))
+def test_wide_log_standalone_tracks_binary_reduction_and_domain(
+    width: int, fraction: int, tmp_path: Path
+) -> None:
+    """Compare the wide standalone logarithm with the clipped Decimal reference."""
+    rail = 1 << (width - 1)
+    codes = {-rail, -1, 0, 1, 2, rail - 1}
+    for power in (0, fraction, width - 2):
+        base = 1 << power
+        for center in (base, isqrt(2 * base**2)):
+            codes.update(code for code in range(center - 2, center + 3) if -rail <= code < rail)
+    operands: list[tuple[int, ...]] = [(code,) for code in sorted(codes)]
+    expected = [evaluate("log", code, width, fraction) for (code,) in operands]
+    assert expected[:3] == [-rail] * 3
+    actual = _simulate(
+        tmp_path,
+        emit_function_unit_verilog("log", data_width=width, fraction=fraction),
+        width,
+        operands,
+    )
+    assert actual == expected
+    assert all(wide_error_lsb("log", code, width, fraction) <= 1.0 for code in codes)
+
+
+@pytest.mark.parametrize(
+    ("profile", "current", "steps", "equation"),
+    (
+        ("dpi_neuron", 5.0, 512, "i_mem"),
+        ("medvedev_map", 2.0, 100, "u"),
+    ),
+)
+def test_wide_log_preserves_authored_state_and_event_trace(
+    profile: str, current: float, steps: int, equation: str, tmp_path: Path
+) -> None:
+    """Execute the real log-dependent recurrence and retain its native division guard."""
+    model = UniversalNeuron.from_schema(profile).to_equation_neuron()
+    direct, c_model = _traces(model, current, 64, 32, steps)
+    rust = _rust_trace(model, current, 64, 32, steps, tmp_path)
+    assert len(direct) == steps and direct == c_model == rust
+    events = [index for index, row in enumerate(direct) if int(row[0])]
+    if profile == "dpi_neuron":
+        assert events
+        first = events[0]
+        assert int(direct[first][3]) == 2 << 32
+        assert 0 < int(direct[first + 1][3]) < 2 << 32
+    else:
+        assert len(events) == 75
+    with pytest.raises(ValueError, match=rf"equation {equation}: divisor .* may encode zero"):
+        compile_to_ir(model, profile, 64, 32, function_lowering="v2")
+
+
 @pytest.mark.parametrize(
     ("profile", "function", "current"),
     (
@@ -307,7 +365,7 @@ def _run(command: list[str]) -> str:
     return result.stdout
 
 
-@pytest.mark.parametrize("function", ("cos", "exp", "sigmoid", "sin", "tanh"))
+@pytest.mark.parametrize("function", ("cos", "exp", "log", "sigmoid", "sin", "tanh"))
 @pytest.mark.parametrize(("width", "fraction"), ((64, 0), (64, 32), (64, 63)))
 def test_wide_report_compares_codes_before_float_conversion(
     function: str, width: int, fraction: int

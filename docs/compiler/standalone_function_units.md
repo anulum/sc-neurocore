@@ -71,15 +71,15 @@ rounding and saturation remain those of the selected equation-compiler
 lowering; this wrapper introduces no new numerical approximation or accuracy
 guarantee.
 
-### Wide cube root, exponential, activation and circular units
+### Wide cube root, exponential, logarithm, activation and circular units
 
-With `v2`, `cbrt`, `cos`, `exp`, `exprel`, `sigmoid`, `sin` and `tanh` support signed
-words from 33 through 64 bits with any fractional width below the word size. The standalone API and the
-equation compiler emit the same signed 128-bit programs. Each wide unit has
+With `v2`, `cbrt`, `cos`, `exp`, `exprel`, `log`, `sigmoid`, `sin` and `tanh` support
+signed words from 33 through 64 bits with any fractional width below the word
+size. The standalone API and equation compiler emit the same signed 128-bit programs. Each wide unit has
 an absolute error bound of one output LSB over the full input word, including
 after saturation. Other `v2` functions can refuse wider formats.
 
-The exponential and circular methods use Q56.72 internally. A rounded product splits each operand
+The exponential, logarithm and circular methods use Q56.72 internally. A rounded product splits each operand
 at bit 36. The high product is integral in Q56.72 units. The two cross products
 and the upper half of the low product contribute the remaining units.
 
@@ -114,6 +114,18 @@ and the upper half of the low product contribute the remaining units.
   dividing by `|x|` leave at most 65 internal error units. Limiting the
   exponential input to -48 changes the output by less than 0.0003 LSB.
   Final rounding adds at most half an output LSB in each interval.
+- The natural logarithm returns the signed minimum for nonpositive codes.
+  For a positive code, normalisation forms an exact binary mantissa in
+  `[1/√2, √2]` and a signed exponent. With
+  `r = (mantissa - 1) / (mantissa + 1)`, the logarithm of the mantissa is
+  evaluated through degree 27 of the [odd logarithm series](https://dlmf.nist.gov/4.6.E4).
+  The magnitude of `r` is below 0.172. The remainder of the series contributes
+  fewer than 0.023 internal units, and rounding the ratio, its square, the
+  coefficients and products contributes fewer than three. The exponent has
+  magnitude at most 63, giving at most 31.5 internal units of error from
+  quantising `ln(2)`. At up to 63 output fractional bits this accumulated
+  error contributes less than 0.068 output LSB. Final rounding adds at most
+  half an output LSB before clipping to either signed rail.
 - Sigmoid uses the Q56.72 value `t = exp(-abs(x))` and divides either
   `t` or 1 by `1 + t` according to the sign. Hyperbolic tangent uses
   `t = exp(-2 * abs(x))` and restores the sign of `(1 - t) / (1 + t)`.
@@ -142,8 +154,8 @@ output code units before conversion for display.
 Narrow units accept integer word widths from 2 through 32. The fractional width
 must be a non-negative integer smaller than the word width and at most 30. The
 sum of the word and fractional widths must not exceed 61. The wide `v2` units
-for `cbrt`, `cos`, `exp`, `exprel`, `sigmoid`, `sin` and `tanh` accept widths from
-33 through 64 and any non-negative fractional width below the word width. Boolean and floating-point geometry
+for `cbrt`, `cos`, `exp`, `exprel`, `log`, `sigmoid`, `sin` and `tanh` accept widths
+from 33 through 64 and any non-negative fractional width below the word width. Boolean and floating-point geometry
 values raise `TypeError`.
 
 Unknown functions, unavailable legacy functions, unsupported formats and

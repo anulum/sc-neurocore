@@ -1501,33 +1501,39 @@ per case plus source/output hashes, affinity, governor, and load context.
 
 | Workload | Median compile time | Output lines |
 | --- | ---: | ---: |
-| Euler registered | 0.269264 ms | 50 |
-| Euler folded with parameter port | 0.272399 ms | 38 |
-| RK4 registered | 0.762718 ms | 92 |
-| Four-substep RK4 registered | 1.437655 ms | 136 |
-| Escape-rate registered | 2.492130 ms | 902 |
-| Square-root map registered | 0.255221 ms | 65 |
-| Negative half-LSB nearest map registered | 0.205810 ms | 45 |
-| Quadrant-aware angle map registered | 2.154369 ms | 1875 |
-| Softplus exponential Euler registered | 10.142796 ms | 11290 |
-| Ties-to-even round map registered | 0.269106 ms | 64 |
-| Heaviside map registered | 0.334297 ms | 62 |
-| Euclidean norm map registered | 0.594441 ms | 210 |
-| Reciprocal square-root map registered | 0.985541 ms | 410 |
-| Constant power map registered | 3.539774 ms | 1692 |
-| Dynamic power map registered | 3.612237 ms | 1698 |
-| Partial initial state with powers, registered | 7.241188 ms | 3356 |
-| Partial initial state with powers, folded | 7.253692 ms | 3342 |
-| Held-state RK4 registered | 0.995466 ms | 100 |
+| Euler registered | 0.405051 ms | 50 |
+| Euler folded with parameter port | 0.418592 ms | 38 |
+| RK4 registered | 1.205502 ms | 92 |
+| Four-substep RK4 registered | 2.333344 ms | 136 |
+| Escape-rate registered | 4.301169 ms | 902 |
+| Square-root map registered | 0.382392 ms | 65 |
+| Negative half-LSB nearest map registered | 0.294623 ms | 45 |
+| Quadrant-aware angle map registered | 3.713415 ms | 1875 |
+| Softplus exponential Euler registered | 18.216853 ms | 11290 |
+| Ties-to-even round map registered | 0.396112 ms | 64 |
+| Heaviside map registered | 0.499257 ms | 62 |
+| Euclidean norm map registered | 0.943710 ms | 210 |
+| Reciprocal square-root map registered | 1.697305 ms | 410 |
+| Constant power map registered | 6.275293 ms | 1692 |
+| Dynamic power map registered | 6.282870 ms | 1698 |
+| Partial initial state with powers, registered | 12.628194 ms | 3356 |
+| Partial initial state with powers, folded | 12.624872 ms | 3342 |
+| Held-state RK4 registered | 1.645267 ms | 100 |
+| DPI Neuron Q32.32, Verilog | 9.205610 ms | 1730 |
+| DPI Neuron Q32.32, C | 9.761563 ms | 1671 |
+| DPI Neuron Q32.32, Rust | 9.549557 ms | 1656 |
+| Medvedev Map Q32.32, Verilog | 6.535483 ms | 918 |
+| Medvedev Map Q32.32, C | 6.906259 ms | 866 |
+| Medvedev Map Q32.32, Rust | 6.827816 ms | 851 |
 
 The run used Intel Xeon E5-2640 processors with 24 logical CPUs and Python 3.12.16. The affinity mask allowed all 24 logical CPUs. The records capture the shared host's load before and after the run. These are local regression measurements.
 
 The [native equation IR measurement](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/local_python_2026-12-10_graph_proof_equation_ir.json)
 records eleven transactions after two warmups for each of twelve workloads. Each transaction compiles the model, replays its source and emits SystemVerilog and MLIR. The run loaded the released 4.3.0 native engine and used the candidate Python compiler source. It verified the graph and emitted outputs on every sample.
 
-No cross-language compiler timings are reported. The removed Go, Julia, Mojo,
-and Rust-safety mirrors were unwired, non-executable generated stubs rather
-than maintained compiler implementations.
+The C and Rust rows measure source emission from the same Python compiler
+that supplies the direct Verilog rows. Execution parity is verified separately
+with the generated code.
 
 ### 7.2 Hardware evidence boundary
 

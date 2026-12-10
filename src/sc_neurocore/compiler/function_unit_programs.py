@@ -25,7 +25,12 @@ from functools import cache
 from . import function_units as fu
 from .function_unit_ir import Program
 from .discrete_function_programs import build_heaviside, build_round
-from .magnitude_function_programs import build_bounded_isqrt, build_fractional_ratio, build_hypot
+from .magnitude_function_programs import (
+    build_bit_length,
+    build_bounded_isqrt,
+    build_fractional_ratio,
+    build_hypot,
+)
 from .reciprocal_root_programs import build_rsqrt
 from .wide_function_units import wide_program
 
@@ -69,16 +74,6 @@ def _min(p: Program, a: str, b: str) -> str:
     return p.select(p.lt(b, a), b, a)
 
 
-def _bit_length(p: Program, value: str) -> str:
-    """Bits of a non-negative value below ``2**63``, by an unrolled binary search."""
-    rest, count = value, p.const(0)
-    for width in (32, 16, 8, 4, 2, 1):
-        big = p.le(p.const(1 << width), rest)
-        rest = p.select(big, p.shr(rest, width), rest)
-        count = p.select(big, p.add(count, p.const(width)), count)
-    return p.add(count, p.lt(p.const(0), rest))
-
-
 def _isqrt(p: Program, value: str) -> str:
     """Restoring square root over all 32 digit positions (identical to skipping leading zeros)."""
     root, rest = p.const(0), value
@@ -93,7 +88,7 @@ def _isqrt(p: Program, value: str) -> str:
 
 def _scale_to_code(p: Program, value: str, shift: str, data_width: int) -> str:
     """``scale_to_code`` with the left shift limited before it is formed."""
-    magnitude_bits = _bit_length(p, _abs(p, value))
+    magnitude_bits = build_bit_length(p, _abs(p, value))
     overflow = p.mul(
         p.lt(p.const(0), shift), p.lt(p.const(data_width), p.add(magnitude_bits, shift))
     )
@@ -144,7 +139,7 @@ def _exp_scaled(p: Program, code: str, fraction: int, out_fraction: int) -> str:
 
 
 def _log2_internal(p: Program, code: str, fraction: int) -> str:
-    lead = p.sub(_bit_length(p, code), p.const(1))
+    lead = p.sub(build_bit_length(p, code), p.const(1))
     residue = p.sub(code, p.shl_var(p.const(1), lead))
     above = p.le(p.const(fu.B), lead)
     position = p.select(
@@ -330,7 +325,7 @@ def _unit_exprel(p: Program, code: str, data_width: int, fraction: int) -> str:
     difference = p.sub(
         _shift_round_var(p, mantissa, _min(p, whole, p.const(30))), p.const(1 << fu.P)
     )
-    spare = _max(p, p.const(0), p.sub(p.const(61), _bit_length(p, _abs(p, difference))))
+    spare = _max(p, p.const(0), p.sub(p.const(61), build_bit_length(p, _abs(p, difference))))
     middle_numerator = p.shl_var(difference, spare)
     middle_scale = p.sub(p.const(2 * fraction - fu.P), spare)
     numerator = p.select(large, large_numerator, middle_numerator)
@@ -433,7 +428,7 @@ def _log10_mantissa(p: Program, code: str) -> tuple[str, str]:
         for a, b, c in p.tables["log2"]
     ):
         raise ValueError("The log2 mantissa must stay in the normalised fraction interval")
-    lead = p.sub(_bit_length(p, code), p.const(1))
+    lead = p.sub(build_bit_length(p, code), p.const(1))
     # A positive signed input has at most 31 bits. The leading one is at bit B
     # after normalisation, and removing it leaves exactly the table position.
     position = p.mask(p.shl_var(code, p.sub(p.const(fu.B), lead)), fu.B)

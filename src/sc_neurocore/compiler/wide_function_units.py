@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Wide fixed-point transcendental function programs
 
-"""Width-preserving cube root, exponential, activation and circular units.
+"""Width-preserving logarithm, cube root, exponential, activation and circular units.
 
 Range-reduced Taylor polynomials run in signed Q56.72. Splitting operands
 into 36-bit limbs keeps the rounded fixed-point products within 128 bits.
@@ -17,11 +17,12 @@ from __future__ import annotations
 
 from fractions import Fraction
 from functools import cache
-from math import factorial
+from math import factorial, isqrt
 
 from .function_unit_ir import Program
+from .magnitude_function_programs import build_bit_length
 
-FUNCTIONS = frozenset({"cbrt", "cos", "exp", "exprel", "sigmoid", "sin", "tanh"})
+FUNCTIONS = frozenset({"cbrt", "cos", "exp", "exprel", "log", "sigmoid", "sin", "tanh"})
 _FRACTION = 72
 _SCALE = 1 << _FRACTION
 _LIMB = _FRACTION // 2
@@ -173,21 +174,12 @@ def _exprel(p: Program, code: str, width: int, fraction: int) -> str:
     return p.select(near, series, far)
 
 
-def _cube_root_digit(p: Program, magnitude: str, offset: int) -> str:
-    """Read three bits of the radicand, including its implicit fractional padding."""
-    if offset >= 0:
-        return p.mask(p.shr(magnitude, offset), 3)
-    if offset > -3:
-        return p.mask(p.shl(magnitude, -offset), 3)
-    return p.const(0)
-
-
-def _activation_ratio(p: Program, numerator: str, divisor: str, fraction: int) -> str:
-    """Round a Q56.72 ratio bounded by one to the output precision."""
+def _rounded_ratio(
+    p: Program, numerator: str, divisor: str, fraction: int, *, leading_bits: int
+) -> str:
+    """Round a nonnegative quotient using a first shift bounded by the caller."""
     half = p.shr(divisor, 1)
-    # The numerator is at most 2**72, leaving room for 54 fractional bits
-    # and the rounding term in a signed 128-bit dividend.
-    leading = min(fraction, 54)
+    leading = min(fraction, leading_bits)
     dividend = p.shl(numerator, leading)
     if leading == fraction:
         return p.div(p.add(dividend, half), divisor)
@@ -209,10 +201,47 @@ def _activation(p: Program, code: str, width: int, fraction: int, *, tanh: bool)
     tail = p.shr_var(p.add(mantissa, half), shift)
     one = p.const(_SCALE)
     numerator = p.sub(one, tail) if tanh else p.select(negative, tail, one)
-    rounded = _activation_ratio(p, numerator, p.add(one, tail), fraction)
+    # The numerator is at most 2**72. A 54-bit shift leaves room for rounding.
+    rounded = _rounded_ratio(p, numerator, p.add(one, tail), fraction, leading_bits=54)
     rail = p.const((1 << (width - 1)) - 1)
     positive = p.select(p.lt(rail, rounded), rail, rounded)
     return p.select(negative, p.neg(rounded), positive) if tanh else positive
+
+
+def _log(p: Program, code: str, width: int, fraction: int) -> str:
+    """Evaluate the natural logarithm with the signed minimum for nonpositive inputs."""
+    positive = p.lt(p.const(0), code)
+    argument = p.select(positive, code, p.const(1))
+    lead = p.sub(build_bit_length(p, argument), p.const(1))
+    one = p.const(1 << 63)
+    mantissa = p.shl_var(argument, p.sub(p.const(63), lead))
+    # Fold Q63 into [sqrt(1/2), sqrt(2)]. The initial shift adds at least
+    # one trailing zero, so halving the folded mantissa is exact.
+    fold = p.le(p.const(isqrt(2 << 126) + 1), mantissa)
+    mantissa = p.select(fold, p.shr(mantissa, 1), mantissa)
+    exponent = p.sub(p.add(lead, fold), p.const(fraction))
+    delta = p.sub(mantissa, one)
+    magnitude = p.select(fold, p.neg(delta), delta)
+    # The reduced numerator is below 2**62. Extract 64 bits before
+    # shifting the remainder to complete the rounded Q56.72 ratio.
+    ratio = _rounded_ratio(p, magnitude, p.add(mantissa, one), _FRACTION, leading_bits=64)
+    reduced = p.select(fold, p.neg(ratio), ratio)
+    coefficients = tuple(round(Fraction(2 * _SCALE, 2 * k + 1)) for k in range(14))
+    residual = _qmul(p, reduced, _horner(p, _qmul(p, reduced, reduced), coefficients))
+    ln2, _ = _constants()
+    value = p.add(p.mul(exponent, p.const(round(ln2 * _SCALE))), residual)
+    rounded = _round_to_word(p, value, fraction, width)
+    lower = p.const(-(1 << (width - 1)))
+    return p.select(positive, p.select(p.lt(rounded, lower), lower, rounded), lower)
+
+
+def _cube_root_digit(p: Program, magnitude: str, offset: int) -> str:
+    """Read three bits of the radicand, including its implicit fractional padding."""
+    if offset >= 0:
+        return p.mask(p.shr(magnitude, offset), 3)
+    if offset > -3:
+        return p.mask(p.shl(magnitude, -offset), 3)
+    return p.const(0)
 
 
 def _split_less(p: Program, left: tuple[str, str], right: tuple[str, str]) -> str:
@@ -314,7 +343,7 @@ def wide_program(function: str, data_width: int, fraction: int) -> Program:
 
     Parameters
     ----------
-    function : {'cbrt', 'cos', 'exp', 'exprel', 'sigmoid', 'sin', 'tanh'}
+    function : {'cbrt', 'cos', 'exp', 'exprel', 'log', 'sigmoid', 'sin', 'tanh'}
         Arithmetic unit to emit or evaluate.
     data_width, fraction : int
         Signed output width in [33, 64] and a fractional width below it.
@@ -341,6 +370,8 @@ def wide_program(function: str, data_width: int, fraction: int) -> Program:
         p.output = _exp(p, code, data_width, fraction)
     elif function == "exprel":
         p.output = _exprel(p, code, data_width, fraction)
+    elif function == "log":
+        p.output = _log(p, code, data_width, fraction)
     elif function in {"sigmoid", "tanh"}:
         p.output = _activation(p, code, data_width, fraction, tanh=function == "tanh")
     else:

@@ -11397,8 +11397,8 @@ function : str
     ``cbrt`` uses the equation grammar's power-one-third lowering.
 data_width : int, optional
     Signed input and output width. Narrow units support 2 to 32 bits.
-    The v2 ``cbrt``, ``cos``, ``exp``, ``exprel``, ``sigmoid``, ``sin`` and ``tanh`` units
-    also support 33 to 64 bits.
+    The v2 ``cbrt``, ``cos``, ``exp``, ``exprel``, ``log``, ``sigmoid``, ``sin``
+    and ``tanh`` units also support 33 to 64 bits.
 fraction : int, optional
     Fractional bits, less than the word width. Narrow units also require
     at most 30 fractional bits and ``data_width + fraction <= 61``.
@@ -15583,6 +15583,21 @@ ValueError
 
 ## Module `compiler.magnitude_function_programs`
 
+### Function `build_bit_length(p, value)`
+Append the bit length of an unsigned magnitude below ``2**63``.
+
+Parameters
+----------
+p : Program
+    Destination signed-64-bit or signed-128-bit program.
+value : str
+    Identifier for a nonnegative magnitude.
+
+Returns
+-------
+str
+    Identifier for the bit length, including zero for input zero.
+
 ### Function `build_fractional_ratio(p, low, high, width, fraction)`
 Append an exact truncated fraction for two ordered nonnegative magnitudes.
 
@@ -18365,7 +18380,7 @@ Return absolute error in output LSB against a clipped Decimal reference.
 
 Parameters
 ----------
-function : {'cbrt', 'cos', 'exp', 'exprel', 'sigmoid', 'sin', 'tanh'}
+function : {'cbrt', 'cos', 'exp', 'exprel', 'log', 'sigmoid', 'sin', 'tanh'}
     Wide arithmetic unit.
 code, width, fraction : int
     Signed input code and its Q format.
@@ -18384,7 +18399,7 @@ Build a checked 128-bit program for an original-width v2 function call.
 
 Parameters
 ----------
-function : {'cbrt', 'cos', 'exp', 'exprel', 'sigmoid', 'sin', 'tanh'}
+function : {'cbrt', 'cos', 'exp', 'exprel', 'log', 'sigmoid', 'sin', 'tanh'}
     Arithmetic unit to emit or evaluate.
 data_width, fraction : int
     Signed output width in &#91;33, 64&#93; and a fractional width below it.

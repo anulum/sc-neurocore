@@ -4,13 +4,12 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Source-bound equation-to-Verilog compiler benchmark
+# SC-NeuroCore — Source-bound equation code generation benchmark
 
-"""Measure representative registered and folded Verilog compilation paths.
+"""Time registered and folded Verilog generation and fixed-point C/Rust emission.
 
-The benchmark rotates thirteen deterministic workloads and binds results to every
-compiler source file. It records ordinary loaded-host timings only; it does not
-claim isolated-core throughput or cross-language performance.
+The benchmark rotates deterministic workloads and records source and output
+hashes, tool versions, affinity and shared-host load.
 """
 
 from __future__ import annotations
@@ -27,6 +26,7 @@ import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from functools import partial
 from pathlib import Path
 from typing import cast
 
@@ -34,6 +34,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from benchmarks._benchmark_context import measurement_context
+from sc_neurocore.compiler.intelligence.bit_true_kernel import generate_bittrue_kernel_from_neuron
 from sc_neurocore.compiler.verilog_compiler import compile_to_datapath, compile_to_verilog
 from sc_neurocore.neurons.equation_builder import EquationNeuron, from_equations
 from sc_neurocore.neurons.universal_dsl import UniversalNeuron
@@ -63,6 +64,10 @@ SOURCE_PATHS = (
     "src/sc_neurocore/compiler/reciprocal_root_programs.py",
     "src/sc_neurocore/compiler/function_unit_ir.py",
     "src/sc_neurocore/compiler/function_unit_programs.py",
+    "src/sc_neurocore/compiler/wide_function_units.py",
+    "src/sc_neurocore/compiler/c_fixed_emitter.py",
+    "src/sc_neurocore/compiler/intelligence/bit_true_kernel.py",
+    "src/sc_neurocore/compiler/intelligence/wide_kernel_preamble.py",
     "src/sc_neurocore/compiler/equation_compiler.py",
     "src/sc_neurocore/compiler/fpga_wrapper.py",
     "src/sc_neurocore/compiler/testbench_gen.py",
@@ -80,6 +85,8 @@ SOURCE_PATHS = (
     "src/sc_neurocore/neurons/expression_derivative.py",
     "src/sc_neurocore/neurons/model_profile.py",
     "src/sc_neurocore/neurons/model_schemas/escape_rate.toml",
+    "src/sc_neurocore/neurons/model_schemas/dpi_neuron.toml",
+    "src/sc_neurocore/neurons/model_schemas/medvedev_map.toml",
     "src/sc_neurocore/neurons/schema_contracts.py",
     "src/sc_neurocore/neurons/universal_dsl.py",
     "src/sc_neurocore/refusals.py",
@@ -233,6 +240,37 @@ def _cases() -> tuple[CompilerCase, ...]:
         threshold="v > 0.5",
         reset={"held": "held + 0.25", "v": "-0.25"},
     )
+    wide_log_cases: list[CompilerCase] = []
+    for profile in ("dpi_neuron", "medvedev_map"):
+        model = UniversalNeuron.from_schema(profile).to_equation_neuron()
+        wide_log_cases.append(
+            CompilerCase(
+                f"wide_{profile}_registered",
+                partial(
+                    compile_to_verilog,
+                    model,
+                    f"bench_{profile}",
+                    data_width=64,
+                    fraction=32,
+                    function_lowering="v2",
+                ),
+            )
+        )
+        wide_log_cases.extend(
+            CompilerCase(
+                f"wide_{profile}_{language}",
+                partial(
+                    generate_bittrue_kernel_from_neuron,
+                    model,
+                    f"bench_{profile}",
+                    data_width=64,
+                    fraction=32,
+                    language=language,
+                    function_lowering="v2",
+                ),
+            )
+            for language in ("c", "rust")
+        )
     return (
         CompilerCase(
             "initial_state_map_registered",
@@ -329,6 +367,7 @@ def _cases() -> tuple[CompilerCase, ...]:
                 softplus, module_name="bench_softplus", function_lowering="v2"
             ),
         ),
+        *wide_log_cases,
     )
 
 
@@ -403,7 +442,8 @@ def run_benchmark(
             "timed_region": "compiler_call_only",
         },
         "implementation_scope": {
-            "authority": "python_equation_to_verilog_compiler",
+            "authority": "python_equation_codegen",
+            "targets": ["Verilog", "C", "Rust"],
             "cross_language_comparison": False,
             "reason": (
                 "The removed Go, Julia, Mojo, and Rust safety files were unwired, "

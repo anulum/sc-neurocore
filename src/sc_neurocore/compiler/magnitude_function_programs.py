@@ -5,11 +5,34 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Bounded nonnegative integer datapaths
-"""Build magnitude arithmetic whose intermediates fit signed 64-bit words."""
+"""Build integer datapaths for bounded nonnegative magnitudes."""
 
 from __future__ import annotations
 
 from .function_unit_ir import Program
+
+
+def build_bit_length(p: Program, value: str) -> str:
+    """Append the bit length of an unsigned magnitude below ``2**63``.
+
+    Parameters
+    ----------
+    p : Program
+        Destination signed-64-bit or signed-128-bit program.
+    value : str
+        Identifier for a nonnegative magnitude.
+
+    Returns
+    -------
+    str
+        Identifier for the bit length, including zero for input zero.
+    """
+    rest, count = value, p.const(0)
+    for width in (32, 16, 8, 4, 2, 1):
+        big = p.le(p.const(1 << width), rest)
+        rest = p.select(big, p.shr(rest, width), rest)
+        count = p.select(big, p.add(count, p.const(width)), count)
+    return p.add(count, p.lt(p.const(0), rest))
 
 
 def build_fractional_ratio(p: Program, low: str, high: str, width: int, fraction: int) -> str:

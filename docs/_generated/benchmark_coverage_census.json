@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 39,
-    "outdated": 128,
+    "current": 40,
+    "outdated": 127,
     "reviewed": 0,
     "unbound": 175
   },
@@ -2468,6 +2468,7 @@
     {
       "changed": [
         "src/sc_neurocore/compiler/function_unit_hardware.py",
+        "src/sc_neurocore/compiler/function_unit_programs.py",
         "src/sc_neurocore/compiler/verilog_expr_emitter.py"
       ],
       "currency": "outdated",
@@ -2593,11 +2594,7 @@
       "name": "bench_sc_stochastic_rate_adaptation.json"
     },
     {
-      "changed": [
-        "src/sc_neurocore/compiler/_verilog_neuron_core.py",
-        "src/sc_neurocore/compiler/verilog_expr_emitter.py"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "bench_verilog_compiler.json"
     },
     {
@@ -2995,6 +2992,7 @@
         "src/sc_neurocore/compiler/intelligence/sbom_gen.py",
         "src/sc_neurocore/compiler/ir_equivalence.py",
         "src/sc_neurocore/compiler/lut_accuracy.py",
+        "src/sc_neurocore/compiler/magnitude_function_programs.py",
         "src/sc_neurocore/compiler/native_equation/division.py",
         "src/sc_neurocore/compiler/native_equation/expressions.py",
         "src/sc_neurocore/compiler/native_equation/functions.py",
@@ -3046,6 +3044,7 @@
         "src/sc_neurocore/compiler/intelligence/sbom_gen.py",
         "src/sc_neurocore/compiler/ir_equivalence.py",
         "src/sc_neurocore/compiler/lut_accuracy.py",
+        "src/sc_neurocore/compiler/magnitude_function_programs.py",
         "src/sc_neurocore/compiler/native_equation/division.py",
         "src/sc_neurocore/compiler/native_equation/expressions.py",
         "src/sc_neurocore/compiler/native_equation/functions.py",
@@ -3084,6 +3083,7 @@
         "src/sc_neurocore/compiler/intelligence/hls_export.py",
         "src/sc_neurocore/compiler/ir_equivalence.py",
         "src/sc_neurocore/compiler/lut_accuracy.py",
+        "src/sc_neurocore/compiler/magnitude_function_programs.py",
         "src/sc_neurocore/compiler/native_equation/division.py",
         "src/sc_neurocore/compiler/native_equation/expressions.py",
         "src/sc_neurocore/compiler/native_equation/functions.py",
@@ -3119,6 +3119,7 @@
         "src/sc_neurocore/compiler/intelligence/hls_export.py",
         "src/sc_neurocore/compiler/ir_equivalence.py",
         "src/sc_neurocore/compiler/lut_accuracy.py",
+        "src/sc_neurocore/compiler/magnitude_function_programs.py",
         "src/sc_neurocore/compiler/native_equation/division.py",
         "src/sc_neurocore/compiler/native_equation/expressions.py",
         "src/sc_neurocore/compiler/native_equation/functions.py",
@@ -3152,6 +3153,7 @@
         "src/sc_neurocore/compiler/intelligence/bit_true_kernel.py",
         "src/sc_neurocore/compiler/ir_equivalence.py",
         "src/sc_neurocore/compiler/lut_accuracy.py",
+        "src/sc_neurocore/compiler/magnitude_function_programs.py",
         "src/sc_neurocore/compiler/native_equation/division.py",
         "src/sc_neurocore/compiler/native_equation/expressions.py",
         "src/sc_neurocore/compiler/native_equation/functions.py",
@@ -3174,6 +3176,7 @@
         "src/sc_neurocore/compiler/function_units.py",
         "src/sc_neurocore/compiler/intelligence/bit_true_kernel.py",
         "src/sc_neurocore/compiler/lut_accuracy.py",
+        "src/sc_neurocore/compiler/magnitude_function_programs.py",
         "src/sc_neurocore/compiler/native_equation/division.py",
         "src/sc_neurocore/compiler/native_equation/expressions.py",
         "src/sc_neurocore/compiler/native_equation/functions.py",
@@ -3196,6 +3199,7 @@
         "src/sc_neurocore/compiler/function_units.py",
         "src/sc_neurocore/compiler/intelligence/bit_true_kernel.py",
         "src/sc_neurocore/compiler/lut_accuracy.py",
+        "src/sc_neurocore/compiler/magnitude_function_programs.py",
         "src/sc_neurocore/compiler/native_equation/division.py",
         "src/sc_neurocore/compiler/native_equation/expressions.py",
         "src/sc_neurocore/compiler/native_equation/functions.py",
@@ -3216,7 +3220,9 @@
         "src/sc_neurocore/compiler/c_fixed_emitter.py",
         "src/sc_neurocore/compiler/fixed_expression_ranges.py",
         "src/sc_neurocore/compiler/function_unit_hardware.py",
+        "src/sc_neurocore/compiler/function_unit_programs.py",
         "src/sc_neurocore/compiler/intelligence/bit_true_kernel.py",
+        "src/sc_neurocore/compiler/magnitude_function_programs.py",
         "src/sc_neurocore/compiler/native_equation/division.py",
         "src/sc_neurocore/compiler/native_equation/expressions.py",
         "src/sc_neurocore/compiler/verilog_expr_emitter.py",

@@ -199,6 +199,12 @@ def _cases() -> tuple[Case, ...]:
             data_width=64,
             fraction=32,
         ),
+        Case(
+            "bench_wide_log",
+            EquationNeuron({"v": "log(I)"}, method="map", dt=1.0),
+            data_width=64,
+            fraction=32,
+        ),
         *quotient_cases,
     )
 
