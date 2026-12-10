@@ -334,6 +334,13 @@ required design files, co-simulation files, reports, and tool and source records
 It checks the SHA-256 and size of every listed file. Use
 `--expected-manifest-sha256` with a digest held independently of the packet to
 verify the identity of a particular export as well as its contents.
+
+Retain the exported packet and the independently stored digest with the
+design review records. In a regulated-use review, the packet supports
+traceability to the exact inputs, toolchain and verification scope it records.
+The [deployment evidence boundary](../applications_and_market.md#commercial-boundaries)
+describes the additional validation required for a deployment decision.
+
 The standalone Dense path accepts
 one `sc.input` of type `vec<rate,N>`, constants for the weight matrix, leak and
 gain, one `sc.dense_forward` and one `sc.output` of its spikes. The graph path
