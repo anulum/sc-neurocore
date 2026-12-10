@@ -645,6 +645,52 @@ frames and isolation of the load and read controls during computation.
 It runs on the exact emitted RTL. An instrument must separately establish
 board voltage, current, trigger alignment and measurement uncertainty.
 
+### Reduce repeated rail captures
+
+Capture voltage, current and the digital `busy` signal on the same time
+base. Export a UTF-8 CSV with the header `time_s,voltage_v,current_a,busy`.
+Use strictly increasing seconds, non-negative volts and amperes, and
+`0` or `1` for busy. Each repeat starts and ends idle, with enough
+pre-trigger and post-trigger samples to cover the declared timing error.
+Run each workload row once, in order, in each repeat.
+
+```sh
+sc-neurocore evidence-packet reduce-power sweep.json capture.json --point 0 -o energy.json
+```
+
+The capture manifest uses the schema `sc-neurocore.power-capture/v1`.
+Set these fields before reduction.
+
+| Field | Value |
+|---|---|
+| `schema` | `sc-neurocore.power-capture/v1` |
+| `sweep_sha256` | SHA-256 of the original sweep JSON bytes |
+| `source_kind` | `instrument` for an acquisition or `synthetic` for a generated test waveform |
+| `board_id`, `rail_id`, `instrument_id` | Board, measured rail and acquisition identifiers |
+| `calibration_reference` | Reference to the applied calibration and its uncertainty record |
+| `clock_hz`, `max_sample_gap_s` | Capture clock in hertz and largest allowed sample interval in seconds |
+| `voltage_error_v`, `current_error_a`, `trigger_error_s` | Absolute error limits in volts, amperes and seconds |
+| `binary`, `stochastic` | At least two repeat objects per design. Each object has the relative CSV `path`, a unique `capture_id`, the CSV `sha256` and the corresponding wrapper `rtl_sha256`. |
+
+Use the same board, rail, instrument, clock and calibration for both
+alternatives. Bind the acquisition identifiers to the programmed designs
+in the measurement record. The reducer checks the supplied hashes,
+transaction counts and cycle durations. The instrument and programming
+provenance come from the operator's record.
+
+The output gives per-transaction joules, per-repeat and across-repeat
+means, and the binary-minus-stochastic interval. The nominal integral
+uses the midpoints of the sampled busy transitions and linear interpolation
+of sample power. The bounds incorporate the declared channel errors and
+the full transition brackets under that interpolation model. They do not
+capture unknown between-sample excursions or establish a statistical
+confidence level.
+
+Results cover gross energy on the declared rail while busy. This includes
+the rail's idle contribution during execution and excludes serial load and
+read. Synthetic traces are useful for validating reduction and carry no
+physical energy claim.
+
 ## 4. Python API
 
 ### 4.1 Equation Compiler

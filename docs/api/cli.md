@@ -362,6 +362,22 @@ in the report. The command exits 0 when at least one point is feasible, 1 on
 RTL disagreement or when all points violate a check, and 2 when feasibility
 cannot be determined or execution cannot start.
 
+### Compare repeated FPGA rail captures
+
+Use a sweep exported with `--measurement-harness` and a capture manifest
+that identifies the sweep, the acquisition setup and the CSV captures.
+
+```bash
+sc-neurocore evidence-packet reduce-power sweep.json capture.json --point 0 -o energy.json
+```
+
+The command integrates the declared rail's gross energy during each verified
+busy window, then compares the means and their acquisition bounds. It
+requires a new output file and exits 2 on invalid evidence or a file
+error. A report retains the capture's declared source kind, so a synthetic
+waveform stays distinguishable from an instrument acquisition. See the
+[manifest and CSV contract](compiler.md#reduce-repeated-rail-captures).
+
 ### Hardware mode
 
 | Command | Purpose | Primary downstream surface |

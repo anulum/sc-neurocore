@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5489
+expected_file_count = 5492
 
 [[file]]
 path = "src/sc_neurocore/compiler/signed_literals.py"
@@ -21986,3 +21986,15 @@ rationale = "Describe how the studio extra installs what Studio imports and shar
 [[file]]
 path = "tests/test_tools/test_rust_miri_and_kani.py"
 rationale = "Describe how the engine workflow runs the core engine under Miri and proves its properties with Kani."
+
+[[file]]
+path = "src/sc_neurocore/safety_cert/_power_trace.py"
+rationale = "Document sample validation and bounded busy-window integration."
+
+[[file]]
+path = "src/sc_neurocore/safety_cert/power_capture.py"
+rationale = "Document the capture comparison and provenance binding."
+
+[[file]]
+path = "tests/test_power_capture.py"
+rationale = "Exercise the compiled harness and rail capture comparison through the CLI."

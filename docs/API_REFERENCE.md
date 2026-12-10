@@ -8708,7 +8708,7 @@ bool
 ## Module `cli.commands.evidence_packet`
 
 ### Function `add_evidence_packet_command(subparsers)`
-Register packet export, verification and stochastic design-space exploration.
+Register packet export, verification, design-space exploration and capture reduction.
 
 Parameters
 ----------
@@ -8758,6 +8758,19 @@ int
     Zero when the report has a feasible design, one on disagreement
     or when all points violate a check, two when feasibility cannot be
     determined or the input, tool or output is unavailable.
+
+### Function `run_evidence_packet_reduce_power(args)`
+Write a power comparison for one exact FPGA workload.
+
+Parameters
+----------
+args : argparse.Namespace
+    Sweep path, acquisition manifest, stochastic point and output path.
+
+Returns
+-------
+int
+    Zero on success, two on invalid evidence or a file error.
 
 ---
 
@@ -44541,6 +44554,37 @@ Check the real Icarus exit and normalised diagnostic at the marked phase.
 
 ---
 
+## Module `safety_cert._power_trace`
+
+### Class `CaptureLimits`
+Sample gap, absolute channel errors and absolute trigger alignment error in SI units.
+
+
+### Class `WindowEnergy`
+Nominal window and energy interval, with seconds and joules in the field names.
+
+
+### Function `integrate_busy_windows(data, limits, transactions, expected_s)`
+Integrate one acquisition, requiring every expected busy pulse.
+
+Parameters
+----------
+data : bytes
+    UTF-8 CSV with synchronous time, voltage, current and busy samples.
+limits : CaptureLimits
+    Declared sample gap and absolute error limits.
+transactions : int
+    Number of busy pulses expected from the workload.
+expected_s : float
+    Busy duration from the verified cycle count and the capture clock.
+
+Returns
+-------
+list of WindowEnergy
+    Gross rail energy per transaction in acquisition order.
+
+---
+
 ## Module `safety_cert._stochastic_classification`
 
 ### Class `Classification`
@@ -45741,6 +45785,29 @@ SimulatorUnavailableError
     Icarus Verilog is unavailable.
 CosimError
     Icarus failed or output a malformed or incomplete trace.
+
+---
+
+## Module `safety_cert.power_capture`
+
+### Function `reduce_power_captures(sweep, manifest, *, point)`
+Compare fixed-point and stochastic rail captures for one compiled workload.
+
+Parameters
+----------
+sweep : pathlib.Path
+    JSON emitted by the stochastic sweep with the measurement harness.
+manifest : pathlib.Path
+    JSON naming the capture clock, calibration, uncertainties and raw CSV files.
+point : int, optional
+    Zero-based index of the stochastic variant in the sweep.
+
+Returns
+-------
+dict
+    Gross busy-window energy, per-capture and across-repeat means with bounds,
+    and the binary-minus-stochastic interval. Source provenance is declared
+    by the capture operator.
 
 ---
 

@@ -6,19 +6,21 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Evidence packet export and verification commands
 
-"""Export the hash-bound evidence packet of one dense layer IR graph, and verify one."""
+"""Compile and verify hardware evidence, and compare recorded rail captures."""
 
 from __future__ import annotations
 
 import argparse
 import json
+from os import link
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 
 def add_evidence_packet_command(
     subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
 ) -> None:
-    """Register packet export, verification and stochastic design-space exploration.
+    """Register packet export, verification, design-space exploration and capture reduction.
 
     Parameters
     ----------
@@ -118,6 +120,14 @@ def add_evidence_packet_command(
         help="Verify the same serial measurement interface around both FPGA score cores",
     )
     sweep.set_defaults(handler=run_evidence_packet_sweep)
+    power = actions.add_parser(
+        "reduce-power", help="Compare repeated rail captures against a compiled measurement harness"
+    )
+    power.add_argument("sweep", help="Sweep JSON generated with --measurement-harness")
+    power.add_argument("manifest", help="Capture metadata and relative CSV paths")
+    power.add_argument("--point", type=int, default=0, help="Zero-based stochastic sweep point")
+    power.add_argument("--output", "-o", required=True, help="New JSON report file")
+    power.set_defaults(handler=run_evidence_packet_reduce_power)
 
 
 def run_evidence_packet_export(args: argparse.Namespace) -> int:
@@ -261,3 +271,33 @@ def run_evidence_packet_sweep(args: argparse.Namespace) -> int:
     if report["pareto_indices"]:
         return 0
     return 2 if any(point["verdict"] == "undetermined" for point in report["points"]) else 1
+
+
+def run_evidence_packet_reduce_power(args: argparse.Namespace) -> int:
+    """Write a power comparison for one exact FPGA workload.
+
+    Parameters
+    ----------
+    args : argparse.Namespace
+        Sweep path, acquisition manifest, stochastic point and output path.
+
+    Returns
+    -------
+    int
+        Zero on success, two on invalid evidence or a file error.
+    """
+    from sc_neurocore.safety_cert.power_capture import reduce_power_captures
+
+    output = Path(args.output)
+    try:
+        report = reduce_power_captures(Path(args.sweep), Path(args.manifest), point=args.point)
+        payload = json.dumps(report, indent=2, allow_nan=False) + "\n"
+        with TemporaryDirectory(prefix=".sc-neurocore-power-", dir=output.parent) as directory:
+            pending = Path(directory) / "energy.json"
+            pending.write_text(payload, encoding="utf-8", newline="\n")
+            link(pending, output)
+    except (OSError, ValueError, OverflowError) as error:
+        print(f"Error: {error}")
+        return 2
+    print(f"Power comparison ({report['source_kind']}): {output}")
+    return 0

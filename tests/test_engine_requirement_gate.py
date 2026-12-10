@@ -22,14 +22,14 @@ from __future__ import annotations
 
 import ast
 import os
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
-from tests.engine_requirement import ENGINE_EXTENSION_MODULE, require_engine
 from tests.engine_gate_provenance import gate_has_trusted_binding
+from tests.engine_requirement import ENGINE_EXTENSION_MODULE, require_engine
 from tools.ci_workflow_inventory import ci_workflow_envs
 
 _ROOT = Path(__file__).resolve().parents[1]
@@ -249,6 +249,7 @@ _GUARDED_BINDING_FILES = (
     "tests/test_stochastic_attention_engine_binding_runtime.py",
     "tests/test_stochastic_graph_engine_binding_runtime.py",
     "tests/test_stochastic_sweep.py",
+    "tests/test_power_capture.py",
     "tests/test_studio_equation_ir.py",
     "tests/test_studio_equation_ir_http.py",
     "tests/test_studio_equation_ir_process.py",
@@ -581,7 +582,7 @@ def test_hosted_ci_exports_the_engine_requirement_at_workflow_level() -> None:
 
 def test_every_pinned_binding_file_gates_before_its_engine_import() -> None:
     """Dominance: an unconditional module-body gate precedes every import."""
-    assert len(_GUARDED_BINDING_FILES) == 224
+    assert len(_GUARDED_BINDING_FILES) == 225
     for relative in _GUARDED_BINDING_FILES:
         analysis = _analyse(_ROOT / relative)
         assert analysis.require_engine_gate_line is not None, (

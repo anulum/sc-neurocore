@@ -46,6 +46,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Added
 
+- Compare repeated FPGA rail captures with `evidence-packet reduce-power`. The
+  command checks the exact sweep and RTL digests, integrates energy during
+  verified busy windows, and reports bounds from the supplied acquisition errors.
+
 - Evidence packets retain declared SymbiYosys proof inputs and their original
   working layout so the proof can be repeated from the verified export.
 

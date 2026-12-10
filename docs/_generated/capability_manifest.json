@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5723
+    "test_files": 5724
   },
   "documentation": {
     "public_pages": [
@@ -7175,6 +7175,7 @@
       "tests/test_poisson_schema_dsl.py",
       "tests/test_poisson_unit_fraction_formats.py",
       "tests/test_power_accuracy.py",
+      "tests/test_power_capture.py",
       "tests/test_power_estimator_power_estimator.py",
       "tests/test_power_estimator_power_estimator_vcd_branches.py",
       "tests/test_power_lowering.py",
