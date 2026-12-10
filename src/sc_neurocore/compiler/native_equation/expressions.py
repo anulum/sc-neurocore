@@ -136,6 +136,13 @@ class EquationExpressions:
                     else b.word_select(result, result, other_condition, "bool")
                 )
             return result
+        if isinstance(node, ast.IfExp):
+            return b.word_select(
+                self.condition(node.test),
+                self.condition(node.body),
+                self.condition(node.orelse),
+                "bool",
+            )
         return b.word_compare("ne", self.value(node, wide), a.constant(0, wide))
 
     def value(self, node: ast.AST, width: int) -> int:

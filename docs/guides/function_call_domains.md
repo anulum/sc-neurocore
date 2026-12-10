@@ -92,11 +92,18 @@ their old grids. Banker product rounding is supported by the RTL; the
 generated bit-true C/Rust neuron kernel retains its existing refusal of that
 rounding policy.
 
-Generated Rust kernels use the signed accumulator type for comparisons
-that appear as arithmetic operands. In Q32.32 this represents true as `4294967296` and
-false as zero. The four-site Amari profile exercises both values. Its
-generated Rust and C kernels match the state words from the direct
-SystemVerilog compiler under positive and negative scalar drives.
+A comparison that supplies a numeric value encodes true as fixed-point
+`1.0` and false as zero. This applies to arithmetic operands, complete
+state equations, reset values and graded spike values. The generated
+Rust kernel uses the signed accumulator type for the true code. For
+example, the Q32.32 Amari profile uses `4294967296`, and its Rust and C
+state words match direct SystemVerilog on its scalar-drive traces.
+
+Thresholds and conditional tests use truth values. A numeric test is
+true when its encoded word is nonzero, and a conditional threshold
+selects between the truth values of its branches. A format such as
+Q1.63 can evaluate these predicates even though it cannot encode a
+numeric `1.0`.
 
 ## Measuring analysis time
 
@@ -115,10 +122,10 @@ the table gives the median of seven samples.
 
 | Model | First collector call (ms) | Cached median per call (µs) |
 | --- | ---: | ---: |
-| Paired exponentials | 9.16 | 431.91 |
-| Clipped hypot | 289.04 | 452.20 |
-| Literal and dynamic powers | 2050.74 | 511.70 |
-| Exponential Euler with events | 15.99 | 704.14 |
+| Paired exponentials | 5.54 | 251.59 |
+| Clipped hypot | 225.03 | 370.94 |
+| Literal and dynamic powers | 2579.99 | 651.72 |
+| Exponential Euler with events | 18.40 | 722.54 |
 
 These are local measurements on a shared host, with CPU, memory, affinity,
 versions and load recorded in the result. Source hashes are checked before and
@@ -127,7 +134,7 @@ They measure Python analysis cost, not generated hardware throughput. No native
 implementation of this metadata analysis is asserted; generated C, Rust and RTL
 remain separate numerical validation targets.
 
-The [native equation IR measurement](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/local_python_2026-12-10_graph_proof_call_domain_equation_ir.json) records eleven transactions after two warmups for each of ten call-domain workloads from the [complete twelve-workload result](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/local_python_2026-12-10_graph_proof_equation_ir.json). It includes source replay, both native emitters and per-sample output checks. The current capture pairs the compiler source with the released 4.3.0 native engine.
+The [native equation IR measurement](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/local_python_2026-12-10_graph_proof_call_domain_equation_ir.json) records eleven transactions after two warmups for each of ten call-domain workloads from the [complete twelve-workload result](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/local_python_2026-12-10_graph_proof_equation_ir.json). It includes source replay, both native emitters and per-sample output checks. That capture pairs the compiler source with the released 4.3.0 native engine.
 
 The [refresh after the wide-function change](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/local_python_2026-12-10_wide_function_equation_ir.json) keeps the output checksums of the twelve existing workloads and adds three
 Q32.32 workloads. AdaptiveThresholdIF produces 1,907 native graph operations
@@ -145,10 +152,13 @@ word, so the proof does not depend on reachable voltage states.
 The [denominator admission benchmark](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/local_python_2026-12-10_native_denominator_equation_ir.json)
 repeats the fifteen earlier workloads with matching output checksums and adds
 six catalogue compilations. Each run includes source replay and both native
-hardware emitters. The medians measure compilation on a shared host.
+hardware emitters. The medians measure compilation on a shared host. Preserving the
+conditional threshold as a predicate removes one operation from each
+Lapicque graph. Simulation of the earlier and current graphs yielded
+the same 8,000 state and event rows across both lowering modes.
 
 | Model and format | LUT median (ms) | Structured median (ms) |
 | --- | ---: | ---: |
-| Lapicque Q32.32 | 107.53 | 36.16 |
-| ResonateAndFire Q32.32 | 1624.06 | 328.14 |
-| Brunel–Wang Q16.16 | 263.16 | 1839.97 |
+| Lapicque Q32.32 | 91.07 | 29.62 |
+| ResonateAndFire Q32.32 | 1419.24 | 309.50 |
+| Brunel–Wang Q16.16 | 253.32 | 1673.00 |

@@ -618,9 +618,9 @@ def emit_c_fixed_expr(
     -------
     tuple
         ``(expr, statements, tables, free_vars, lut_count, input_used)`` — the
-        signed integer expression string, the helper statements it depends on, the
-        LUT tables it references, the free identifiers it introduced (first-seen
-        order), the next free LUT index, and whether the input current was read.
+        signed integer expression string, including Q-encoded comparison results,
+        its helper statements and LUT tables, the free identifiers it introduced
+        (first-seen order), the next free LUT index, and whether it reads current.
 
     Notes
     -----
@@ -651,7 +651,7 @@ def _emit_c_fixed_expr(
     emitter = _CFixedExprEmitter(
         state_map, param_map, q, lang=lang, input_ref=input_ref, lut_start=lut_start
     )
-    result: str = emitter._condition(tree.body) if condition else emitter.visit(tree.body)
+    result = emitter._condition(tree.body) if condition else emitter._value(tree.body)
     return (
         result,
         emitter.statements,

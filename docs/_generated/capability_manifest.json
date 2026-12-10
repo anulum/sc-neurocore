@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5737
+    "test_files": 5738
   },
   "documentation": {
     "public_pages": [
@@ -7032,6 +7032,7 @@
       "tests/test_notebooks/test_studio_evidence_cart_lab_notebook.py",
       "tests/test_notebooks/test_zenith_bci_loop_notebook.py",
       "tests/test_notimplemented_guard_audit.py",
+      "tests/test_numeric_predicate_codegen.py",
       "tests/test_numerics.py",
       "tests/test_numpy_interop_pack_bitstream_numpy.py",
       "tests/test_numpy_interop_popcount_numpy.py",

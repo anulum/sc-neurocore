@@ -912,7 +912,7 @@ def generate_bittrue_kernel_from_neuron(
             q,
             lang=language,
             lut_start=lut,
-            condition=language == "rust",
+            condition=True,
         )
         tables.update(t)
 

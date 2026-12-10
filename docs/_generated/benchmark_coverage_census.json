@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 35,
-    "outdated": 132,
+    "current": 33,
+    "outdated": 134,
     "reviewed": 0,
     "unbound": 175
   },
@@ -2473,7 +2473,10 @@
       "name": "bench_bioware.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "src/sc_neurocore/compiler/verilog_expr_emitter.py"
+      ],
+      "currency": "outdated",
       "name": "bench_cordic_q8_8.json"
     },
     {
@@ -2596,7 +2599,11 @@
       "name": "bench_sc_stochastic_rate_adaptation.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "src/sc_neurocore/compiler/_verilog_neuron_core.py",
+        "src/sc_neurocore/compiler/verilog_expr_emitter.py"
+      ],
+      "currency": "outdated",
       "name": "bench_verilog_compiler.json"
     },
     {
@@ -3166,6 +3173,7 @@
     {
       "changed": [
         "benchmarks/bench_equation_ir.py",
+        "src/sc_neurocore/compiler/_verilog_neuron_core.py",
         "src/sc_neurocore/compiler/c_fixed_emitter.py",
         "src/sc_neurocore/compiler/equivalence_check.py",
         "src/sc_neurocore/compiler/fixed_expression_ranges.py",
@@ -3178,8 +3186,10 @@
         "src/sc_neurocore/compiler/ir_equivalence.py",
         "src/sc_neurocore/compiler/lut_accuracy.py",
         "src/sc_neurocore/compiler/native_equation/division.py",
+        "src/sc_neurocore/compiler/native_equation/expressions.py",
         "src/sc_neurocore/compiler/native_equation/functions.py",
-        "src/sc_neurocore/compiler/native_program.py"
+        "src/sc_neurocore/compiler/native_program.py",
+        "src/sc_neurocore/compiler/verilog_expr_emitter.py"
       ],
       "currency": "outdated",
       "name": "local_python_2026-12-10_equation_ir_signed_division.json"
@@ -3187,6 +3197,7 @@
     {
       "changed": [
         "benchmarks/bench_equation_ir.py",
+        "src/sc_neurocore/compiler/_verilog_neuron_core.py",
         "src/sc_neurocore/compiler/c_fixed_emitter.py",
         "src/sc_neurocore/compiler/fixed_expression_ranges.py",
         "src/sc_neurocore/compiler/function_call_accuracy.py",
@@ -3197,8 +3208,10 @@
         "src/sc_neurocore/compiler/intelligence/bit_true_kernel.py",
         "src/sc_neurocore/compiler/lut_accuracy.py",
         "src/sc_neurocore/compiler/native_equation/division.py",
+        "src/sc_neurocore/compiler/native_equation/expressions.py",
         "src/sc_neurocore/compiler/native_equation/functions.py",
-        "src/sc_neurocore/compiler/native_program.py"
+        "src/sc_neurocore/compiler/native_program.py",
+        "src/sc_neurocore/compiler/verilog_expr_emitter.py"
       ],
       "currency": "outdated",
       "name": "local_python_2026-12-10_graph_proof_call_domain_equation_ir.json"
@@ -3206,6 +3219,7 @@
     {
       "changed": [
         "benchmarks/bench_equation_ir.py",
+        "src/sc_neurocore/compiler/_verilog_neuron_core.py",
         "src/sc_neurocore/compiler/c_fixed_emitter.py",
         "src/sc_neurocore/compiler/fixed_expression_ranges.py",
         "src/sc_neurocore/compiler/function_call_accuracy.py",
@@ -3216,8 +3230,10 @@
         "src/sc_neurocore/compiler/intelligence/bit_true_kernel.py",
         "src/sc_neurocore/compiler/lut_accuracy.py",
         "src/sc_neurocore/compiler/native_equation/division.py",
+        "src/sc_neurocore/compiler/native_equation/expressions.py",
         "src/sc_neurocore/compiler/native_equation/functions.py",
-        "src/sc_neurocore/compiler/native_program.py"
+        "src/sc_neurocore/compiler/native_program.py",
+        "src/sc_neurocore/compiler/verilog_expr_emitter.py"
       ],
       "currency": "outdated",
       "name": "local_python_2026-12-10_graph_proof_equation_ir.json"
@@ -3229,9 +3245,13 @@
     {
       "changed": [
         "benchmarks/bench_equation_ir.py",
+        "src/sc_neurocore/compiler/_verilog_neuron_core.py",
         "src/sc_neurocore/compiler/c_fixed_emitter.py",
         "src/sc_neurocore/compiler/fixed_expression_ranges.py",
-        "src/sc_neurocore/compiler/native_equation/division.py"
+        "src/sc_neurocore/compiler/intelligence/bit_true_kernel.py",
+        "src/sc_neurocore/compiler/native_equation/division.py",
+        "src/sc_neurocore/compiler/native_equation/expressions.py",
+        "src/sc_neurocore/compiler/verilog_expr_emitter.py"
       ],
       "currency": "outdated",
       "name": "local_python_2026-12-10_wide_function_equation_ir.json"

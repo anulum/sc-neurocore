@@ -150,6 +150,18 @@ class _VerilogExprEmitter(ast.NodeVisitor):
             )
         return f"(({text}) ? {dw}'sd{1 << frac} : {dw}'sd0)"
 
+    def _condition(self, node: ast.AST) -> str:
+        """Emit a Boolean test, preserving the truth of a nonzero numeric word."""
+        if isinstance(node, ast.IfExp):
+            test = self._condition(node.test)
+            body = self._condition(node.body)
+            orelse = self._condition(node.orelse)
+            return f"(({test}) ? ({body}) : ({orelse}))"
+        text: str = self.visit(node)
+        if isinstance(node, (ast.Compare, ast.BoolOp)):
+            return text
+        return f"({self._wide(text)} != 0)"
+
     def _wide(self, expr: str) -> str:
         """Evaluate ``expr`` at ``2*data_width`` bits where Verilog would size it itself.
 
@@ -412,7 +424,7 @@ class _VerilogExprEmitter(ast.NodeVisitor):
         express a piecewise map branch (for example the Rulkov 2002 fast map) in the
         same combinational datapath the arithmetic nodes already use.
         """
-        test: str = self.visit(node.test)
+        test = self._condition(node.test)
         body: str = self._value(node.body)
         orelse: str = self._value(node.orelse)
         return f"(({test}) ? ({body}) : ({orelse}))"
@@ -740,8 +752,9 @@ def _emit_expr(
     trunc_start: int = 0,
     pipeline: bool = False,
     pipeline_points: set[str] | None = None,
+    condition: bool = False,
 ) -> tuple[str, list[str], int, int, list[str]]:
-    """Parse a Python expression string and return Verilog."""
+    """Emit a numeric equation expression or a one-bit condition."""
     tree = ast.parse(expr_str, mode="eval")
     _require_wide_headroom(tree.body, q)
     emitter = _VerilogExprEmitter(
@@ -754,7 +767,7 @@ def _emit_expr(
     emitter._pipeline = pipeline
     if pipeline_points:
         emitter._pipeline_points = pipeline_points
-    result = emitter.visit(tree.body)
+    result = emitter._condition(tree.body) if condition else emitter._value(tree.body)
     return (
         result,
         emitter.intermediates,

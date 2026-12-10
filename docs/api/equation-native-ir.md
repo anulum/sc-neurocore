@@ -97,6 +97,12 @@ structured function programs. `random_precision` selects `"standard"` or
 `"exact"` normal-draw lowering. Random expressions preserve the model's 64-bit
 seed, 32-bit stream, call-site numbering and timestep counter.
 
+Comparisons in numeric expressions yield encoded `1.0` or zero. This
+includes comparisons that form a whole update, reset or graded event
+value. Thresholds and conditional tests remain Boolean and treat any
+nonzero numeric word as true. The registered and folded Verilog
+paths and the generated C and Rust kernels use the same distinction.
+
 A positive `pipeline_stages` selects the maintained global multiplication
 pipeline policy. Alternatively, `pipeline_points` selects explicit product
 names, including names such as `mul0` and `_dt_mul_v`. The two requests are

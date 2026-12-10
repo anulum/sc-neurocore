@@ -354,6 +354,7 @@ def _build_neuron_core(
             q,
             mul_start=_mc,
             trunc_start=_tc,
+            condition=True,
         )
         all_intermediates.extend(thr_intermediates)
         all_pipeline_regs.extend(thr_pregs)
