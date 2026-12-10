@@ -222,9 +222,11 @@ def test_publish_workflow_builds_and_smoke_tests_engine_wheels_before_upload() -
     assert "maturin build --release --locked --out ../dist-engine/" in build_text
 
     smoke = jobs["smoke-engine-wheels"]
-    assert smoke["needs"] == ["build-engine-wheels", "build-engine-linux-arm"]
+    assert smoke["needs"] == ["build-engine-wheels", "build-engine-linux-arm", "build-python-dist"]
     smoke_text = _run_text(smoke)
-    assert "pip install dist-engine/*.whl" in smoke_text
+    assert smoke_text.index("pip install --require-hashes -r requirements/wheels-test.txt") < (
+        smoke_text.index("pip install --no-deps dist-engine/*.whl")
+    )
     assert "ZipFile(wheels[0])" not in smoke_text
     assert "PYTHONPATH=dist-engine/smoke" not in smoke_text
     assert "pip install --upgrade pip" not in smoke_text
@@ -269,23 +271,48 @@ def test_every_uploaded_engine_wheel_is_smoke_tested_on_its_own_platform() -> No
     assert smoke["runs-on"] == "${{ matrix.target.runner }}"
     setup = _uses_step(smoke, "actions/setup-python@")
     assert setup["with"]["python-version"] == "${{ matrix.python-version }}"
-    download = _uses_step(smoke, "actions/download-artifact@")["with"]
-    assert (
-        download["name"]
-        == "engine-wheel-${{ matrix.target.artifact }}-py${{ matrix.python-version }}"
-    )
-    assert "pattern" not in download
+    downloads = [
+        step["with"]
+        for step in smoke["steps"]
+        if str(step.get("uses", "")).startswith("actions/download-artifact@")
+    ]
+    native_download, base_download = downloads
+    assert native_download == {
+        "name": "engine-wheel-${{ matrix.target.artifact }}-py${{ matrix.python-version }}",
+        "path": "dist-engine/",
+    }
+    assert base_download == {"name": "python-dist", "path": "dist-base/"}
     install = next(
-        step for step in smoke["steps"] if "pip install dist-engine/*.whl" in step.get("run", "")
+        step
+        for step in smoke["steps"]
+        if "pip install --no-deps dist-engine/*.whl" in step.get("run", "")
     )
     assert install["shell"] == "bash"
     # The installed engine must report the project version, so a stale wheel cannot pass.
     checkout = _uses_step(smoke, "actions/checkout@")["with"]
-    assert checkout["sparse-checkout"] == "pyproject.toml"
+    assert checkout["sparse-checkout"].splitlines() == [
+        "pyproject.toml",
+        "requirements/wheels-test.txt",
+        "tools/installed_codec_acceptance.py",
+        "tools/installed_codec_cases.py",
+    ]
     run = install["run"]
     assert 'tomllib.loads(Path("pyproject.toml")' in run
     assert 'importlib.metadata.version("sc-neurocore-engine")' in run
     assert "set(found.values()) != {expected}" in run
+
+    steps = smoke["steps"]
+    accept = next(
+        step for step in steps if "tools/installed_codec_acceptance.py" in step.get("run", "")
+    )
+    evidence = _uses_step(smoke, "actions/upload-artifact@")
+    assert steps.index(install) < steps.index(accept) < steps.index(evidence)
+    assert "if" not in accept and "continue-on-error" not in accept
+    assert "--profile native" in accept["run"]
+    assert '"$checkout"/dist-engine/*.whl' in accept["run"]
+    assert '"$checkout"/dist-base/*.whl' in accept["run"]
+    assert evidence["with"]["path"] == "${{ runner.temp }}/engine-codec-acceptance.json"
+    assert evidence["with"]["if-no-files-found"] == "error"
 
 
 def test_publish_workflow_engine_wheel_release_matrix_matches_ci() -> None:

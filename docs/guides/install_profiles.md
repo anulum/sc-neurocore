@@ -268,6 +268,11 @@ and in an installation with its matching Rust engine wheel. The build
 stores both wheel-bound reports and the installed CLI backend inspection
 in the `installed-release-codecs` workflow artifact.
 
+Before publishing the Rust wheel, the PyPI workflow also runs the full
+installed native catalogue against each engine wheel from the release
+matrix on its matching platform and Python version. These reports are
+stored as `installed-engine-codecs-<platform>-py<version>` artifacts.
+
 [Select and verify a backend](spike_codec_cli.md#select-an-installed-backend).
 [Measured installation and hardware profiles](../benchmarks/BENCHMARKS.md#installed-codec-catalogue).
 
