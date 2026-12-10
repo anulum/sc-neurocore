@@ -269,21 +269,27 @@ merges complete time bins before prediction. Use the same affinity and
 single-thread numerical-library settings for both backends.
 
 ```sh
+cpu=4
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
-taskset -c 0 python benchmarks/bench_predictive_codec.py compare \
-  --predictor context --precision 1 --host-profile shared \
+export NUMEXPR_NUM_THREADS=1 RAYON_NUM_THREADS=1
+export BLIS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
+taskset -c "$cpu" python benchmarks/bench_predictive_codec.py compare \
+  --predictor context --precision 1 --host-profile isolated \
+  --warmups 1 --repetitions 5 --cold-repetitions 5 \
   --output predictive-context-synthetic.json
-taskset -c 0 python benchmarks/bench_predictive_codec.py compare \
-  --predictor world_model --precision 2 --host-profile shared \
+taskset -c "$cpu" python benchmarks/bench_predictive_codec.py compare \
+  --predictor world_model --precision 2 --host-profile isolated \
+  --warmups 1 --repetitions 5 --cold-repetitions 5 \
   --shd shd_test.h5 --recording 0 --output predictive-world-model-shd.json
 ```
 
-Choose an available logical CPU and record its physical core's sibling
+Set `cpu` to an available logical CPU and record its physical core's sibling
 activity. Each report retains the affinity, host loads, dataset and packet
 digests, source and extension digests, all timing samples and the first
-call in separate interpreter processes. The `world_model` Rust path retains
-NumPy for probability evaluation and uses Rust for the weight update and ISI
-packet. See the [paired results](../docs/benchmarks/BENCHMARKS.md#predictive-codec-python-and-rust-timing).
+call in separate interpreter processes. On Linux, cold peak resident memory
+is read from the executed interpreter's `VmHWM`. The `world_model` Rust path
+retains NumPy for probability evaluation and uses Rust for the weight update
+and ISI packet. See the [paired results](../docs/benchmarks/BENCHMARKS.md#predictive-codec-python-and-rust-timing).
 
 | Script | Description |
 |--------|-------------|

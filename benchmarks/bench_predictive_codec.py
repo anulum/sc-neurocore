@@ -152,6 +152,22 @@ def _cold_results(
     return cold
 
 
+def _first_call_peak_rss() -> int | None:
+    """Read the executed interpreter's resident high-water mark on Linux."""
+    if sys.platform != "linux":
+        return _peak_rss()
+    status = Path("/proc/self/status")
+    if status.is_file():
+        for line in status.read_text(encoding="utf-8").splitlines():
+            field, _, value = line.partition(":")
+            if field == "VmHWM":
+                kibibytes, unit = value.split()
+                if unit != "kB":
+                    raise ValueError("Unexpected Linux resident memory unit")
+                return int(kibibytes) * 1024
+    return None
+
+
 def _first_call(args: argparse.Namespace) -> None:
     """Run one first-call measurement on the selected resident input."""
     raster = np.load(args.input, allow_pickle=False)
@@ -172,7 +188,7 @@ def _first_call(args: argparse.Namespace) -> None:
                 "encode_ns": encode_ns,
                 "decode_ns": decode_ns,
                 "roundtrip_ns": encode_ns + decode_ns,
-                "peak_rss_bytes": _peak_rss(),
+                "peak_rss_bytes": _first_call_peak_rss(),
                 "packet_sha256": hashlib.sha256(packet).hexdigest(),
                 "raster_sha256": hashlib.sha256(decoded.tobytes(order="C")).hexdigest(),
             },

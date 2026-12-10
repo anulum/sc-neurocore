@@ -868,54 +868,86 @@ done
 
 ## Predictive codec Python and Rust timing
 
-The [latest installed-wheel comparison](#installed-codec-catalogue)
-adds current catalogue round trips for all four predictors.
-
-The following comparison was measured on 2026-11-20 UTC on an MSI GS73 Stealth 8RE
-with an Intel Core i7-8750H and 32 GiB of visible RAM, running Windows 11.
-Both backends used logical CPU 6 with SMT sibling 7
-and one thread per numerical runtime. The record includes wheel digests
-and measured contention from Windows processor counters and Job Objects.
-Other work on the measured physical core reached an estimated
-19.8% of one logical CPU.
+The paired comparison ran on 2026-12-10 UTC on an MSI GS73 Stealth 8RE
+with an Intel(R) Core(TM) i7-8750H CPU @ 2.20GHz and 31.2 GiB of visible RAM.
+The host ran Ubuntu 24.04.5 LTS with kernel 7.0.0-44-generic and
+Cooler Boost enabled. The installed wheels used CPython 3.12.16,
+NumPy 2.5.4 and Rust 1.100.1. Both backends ran on logical
+CPU 4 with sibling 10 and one thread per numerical library.
+Other activity on the measured physical core reached an estimated
+18.6% of one logical CPU.
+[Measured samples and provenance](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/predictive_codec_backends.json).
 
 The synthetic cohort contains four deterministic sparse, dense and bursting
-rasters. The SHD input is test recording 0, rasterised to 731 × 700 at
-one millisecond per row. Precision 1 retains the original raster. Precision
-2 groups pairs of rows before prediction and drops the partial tail.
+rasters. The recorded input is SHD test recording 0, rasterised to 731 × 700
+at one millisecond per row. Precision 1 retains the original raster.
+Precision 2 bins pairs of rows, discards the incomplete tail, and returns
+the original-sized raster with the remaining rows set to zero. Both backends
+produced identical packets and cross-decoded to the expected output.
 
-Each timing is the median of the paired resident round-trip samples,
-summing the four recordings per synthetic trial. A round trip includes
-prediction, the complete ISI residual packet and reconstruction. The
-paired ratio is the median of per-trial Python time divided by Rust time.
-The world-model path uses NumPy for probabilities and native weight updates
-and ISI in the Rust path. Timings apply to these inputs and settings.
+Each reported latency is the median of five resident timings after one warmup.
+The timings sum the four recordings within each synthetic trial. The paired
+speedup is the median of the trialwise Python time divided by Rust time.
+The World Model path uses NumPy for probabilities and native weight updates
+and ISI in the Rust path.
 
-| Predictor | Input | Precision | Python round trip (ms) | Rust round trip (ms) | Paired Python / Rust |
-|---|---|---:|---:|---:|---:|
-| ema | Synthetic | 1 | 144.423 | 7.571 | 19.07× |
-| ema | SHD recording 0 | 1 | 27.791 | 3.440 | 8.25× |
-| ema | Synthetic | 2 | 82.837 | 6.420 | 12.93× |
-| ema | SHD recording 0 | 2 | 28.650 | 4.255 | 6.81× |
-| lfsr | Synthetic | 1 | 2027.261 | 9.274 | 217.27× |
-| lfsr | SHD recording 0 | 1 | 1512.339 | 4.474 | 338.01× |
-| lfsr | Synthetic | 2 | 1031.753 | 7.136 | 144.58× |
-| lfsr | SHD recording 0 | 2 | 778.883 | 4.931 | 162.02× |
-| context | Synthetic | 1 | 1285.642 | 34.573 | 37.07× |
-| context | SHD recording 0 | 1 | 1006.651 | 29.885 | 33.64× |
-| context | Synthetic | 2 | 657.091 | 21.902 | 29.72× |
-| context | SHD recording 0 | 2 | 520.377 | 19.238 | 27.43× |
-| world_model | Synthetic | 1 | 1703.965 | 834.005 | 2.05× |
-| world_model | SHD recording 0 | 1 | 29061.224 | 5789.719 | 5.03× |
-| world_model | Synthetic | 2 | 861.652 | 418.909 | 2.07× |
-| world_model | SHD recording 0 | 2 | 14400.654 | 2998.122 | 4.86× |
+### Lossless timing at precision 1
 
-The raw artifact retains encode, decode, round trip and fresh-interpreter
-samples, along with packet sizes and the source and reconstruction digests.
-Both paths produced identical packets and decoded each other's output.
-Install both wheels and run `benchmarks/bench_predictive_codec.py compare`
-with the selected predictor and precision to reproduce a row. For SHD, add
-`--shd shd_test.h5 --recording 0`. [Raw artifact](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/predictive_codec_backends.json).
+| Predictor | Input | Python encode / decode / round trip (ms) | Rust encode / decode / round trip (ms) | Paired round-trip speedup |
+|---|---|---:|---:|---:|
+| EMA | Synthetic | 56.308 / 64.052 / 121.762 | 3.885 / 2.772 / 6.573 | 18.52× |
+| EMA | SHD recording 0 | 10.880 / 10.228 / 21.517 | 1.804 / 0.556 / 2.322 | 9.13× |
+| LFSR | Synthetic | 876.073 / 891.731 / 1795.911 | 5.016 / 3.075 / 7.831 | 230.07× |
+| LFSR | SHD recording 0 | 664.710 / 667.289 / 1329.174 | 2.592 / 0.812 / 3.246 | 407.58× |
+| Context | Synthetic | 527.805 / 542.265 / 1076.512 | 17.372 / 16.772 / 33.896 | 31.51× |
+| Context | SHD recording 0 | 414.415 / 418.770 / 830.422 | 14.968 / 14.462 / 29.647 | 28.01× |
+| World Model | Synthetic | 889.048 / 925.882 / 1829.364 | 386.402 / 376.466 / 766.623 | 2.36× |
+| World Model | SHD recording 0 | 6802.962 / 6836.751 / 13640.235 | 2667.740 / 2639.085 / 5296.241 | 2.58× |
+
+### Quantised timing at precision 2
+
+| Predictor | Input | Python encode / decode / round trip (ms) | Rust encode / decode / round trip (ms) | Paired round-trip speedup |
+|---|---|---:|---:|---:|
+| EMA | Synthetic | 33.511 / 37.039 / 70.337 | 3.536 / 1.852 / 5.239 | 13.14× |
+| EMA | SHD recording 0 | 8.176 / 14.929 / 23.450 | 1.998 / 1.371 / 3.335 | 7.19× |
+| LFSR | Synthetic | 451.589 / 453.258 / 889.193 | 3.911 / 1.999 / 5.850 | 152.28× |
+| LFSR | SHD recording 0 | 341.615 / 340.053 / 686.977 | 2.370 / 1.468 / 3.861 | 177.95× |
+| Context | Synthetic | 275.076 / 283.781 / 553.931 | 10.671 / 9.626 / 20.095 | 27.58× |
+| Context | SHD recording 0 | 214.425 / 225.544 / 418.504 | 9.204 / 8.689 / 17.807 | 23.50× |
+| World Model | Synthetic | 436.621 / 435.089 / 855.687 | 199.119 / 187.814 / 383.862 | 2.24× |
+| World Model | SHD recording 0 | 3399.728 / 3457.995 / 6870.453 | 1381.501 / 1381.803 / 2741.706 | 2.51× |
+
+The benchmark record includes raw encode, decode and round-trip samples,
+packet sizes, hashes and five fresh-interpreter samples per backend.
+On Linux, the cold process peak resident memory comes from its `VmHWM`.
+Each worker cgroup peak covers the complete paired run including its child
+processes. The earlier Windows timings are retained against their original
+inputs. [Windows reference](https://github.com/anulum/sc-neurocore/blob/0f67e577b5f2252390aef27bbe1cf7aee9ff30c8/benchmarks/results/predictive_codec_backends.json).
+
+Install both wheels and use the same isolated logical CPU for both backends.
+Set `cpu` to an available logical CPU on the measured host. The recorded
+profile above identifies the wheel and dataset hashes.
+
+```sh
+cpu=4
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+export NUMEXPR_NUM_THREADS=1 RAYON_NUM_THREADS=1
+export BLIS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
+
+for predictor in ema lfsr context world_model; do
+  for precision in 1 2; do
+    taskset -c "$cpu" python benchmarks/bench_predictive_codec.py compare \
+      --predictor "$predictor" --precision "$precision" --warmups 1 \
+      --repetitions 5 --cold-repetitions 5 --host-profile isolated \
+      --output "synthetic-$predictor-precision-$precision.json"
+    taskset -c "$cpu" python benchmarks/bench_predictive_codec.py compare \
+      --shd shd_test.h5 --recording 0 --predictor "$predictor" \
+      --precision "$precision" --warmups 1 --repetitions 5 \
+      --cold-repetitions 5 --host-profile isolated \
+      --output "shd-$predictor-precision-$precision.json"
+  done
+done
+```
 
 ## Inter-channel delta codec in Python and Rust
 

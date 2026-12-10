@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 32,
-    "outdated": 135,
+    "current": 33,
+    "outdated": 134,
     "reviewed": 0,
     "unbound": 175
   },
@@ -2441,6 +2441,7 @@
     {
       "changed": [
         "Cargo.lock",
+        "benchmarks/bench_predictive_codec.py",
         "bridge/pyproject.toml",
         "engine/Cargo.toml",
         "engine/rust-toolchain.toml"
@@ -2615,6 +2616,7 @@
       "changed": [
         "Cargo.lock",
         "benchmarks/bench_isi_codec.py",
+        "benchmarks/bench_predictive_codec.py",
         "bridge/pyproject.toml",
         "engine/Cargo.toml",
         "engine/rust-toolchain.toml",
@@ -3389,27 +3391,14 @@
       "name": "mnist_conv_accuracy_reproducibility.json"
     },
     {
-      "changed": [
-        "Cargo.lock",
-        "benchmarks/bench_isi_codec.py",
-        "bridge/pyproject.toml",
-        "bridge/sc_neurocore_engine/__init__.py",
-        "engine/Cargo.toml",
-        "engine/src/codecs/isi/huffman.rs",
-        "src/sc_neurocore/spike_codec/_predictive_kernels.py",
-        "src/sc_neurocore/spike_codec/_world_model.py",
-        "src/sc_neurocore/spike_codec/codec.py",
-        "src/sc_neurocore/spike_codec/entropy.py",
-        "src/sc_neurocore/spike_codec/isi_packet.py",
-        "src/sc_neurocore/spike_codec/predictive_codec.py"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "predictive_codec_backends.json"
     },
     {
       "changed": [
         "Cargo.lock",
         "benchmarks/bench_isi_codec.py",
+        "benchmarks/bench_predictive_codec.py",
         "bridge/pyproject.toml",
         "engine/Cargo.toml",
         "engine/rust-toolchain.toml"
@@ -3443,6 +3432,7 @@
       "changed": [
         "Cargo.lock",
         "benchmarks/bench_isi_codec.py",
+        "benchmarks/bench_predictive_codec.py",
         "bridge/pyproject.toml",
         "engine/Cargo.toml",
         "engine/rust-toolchain.toml",
