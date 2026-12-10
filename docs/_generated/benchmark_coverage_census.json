@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 34,
-    "outdated": 133,
+    "current": 35,
+    "outdated": 132,
     "reviewed": 0,
     "unbound": 175
   },
@@ -3382,15 +3382,7 @@
       "name": "predictive_codec_backends.json"
     },
     {
-      "changed": [
-        "Cargo.lock",
-        "benchmarks/bench_isi_codec.py",
-        "benchmarks/bench_predictive_codec.py",
-        "bridge/pyproject.toml",
-        "engine/Cargo.toml",
-        "engine/rust-toolchain.toml"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "raster_stream_backends.json"
     },
     {

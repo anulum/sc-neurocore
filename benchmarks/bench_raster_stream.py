@@ -27,8 +27,8 @@ from typing import Any
 import numpy as np
 
 from bench_isi_codec import Raster, _hash, _module_hash
-from bench_predictive_codec import _host, _recordings
-from isi_codec_timing import _peak_rss, summarize_samples
+from bench_predictive_codec import _first_call_peak_rss, _host, _recordings
+from isi_codec_timing import summarize_samples
 from sc_neurocore.spike_codec import StreamingSpikeCodec
 
 _BACKENDS = ("python", "rust")
@@ -111,7 +111,7 @@ def _first_call(args: argparse.Namespace) -> None:
                 "encode_ns": encoded - loaded,
                 "decode_ns": finished - encoded,
                 "roundtrip_ns": finished - loaded,
-                "peak_rss_bytes": _peak_rss(),
+                "peak_rss_bytes": _first_call_peak_rss(),
                 "packet_sha256": sha256(packet).hexdigest(),
                 "decoded_sha256": _digest(decoded),
             }

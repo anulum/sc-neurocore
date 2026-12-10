@@ -198,20 +198,31 @@ Results include the complete packet sizes, raw samples and first-call
 RSS. [Hardware and paired results](../docs/benchmarks/BENCHMARKS.md#address-event-packets-and-localhost-udp).
 
 Install the Python and Rust wheels to measure complete SSCF packets and
-bounded pull streams. Use one logical CPU for both paths. Record the CPU
-and activity on its SMT sibling. The sample rate labels acquisition
-duration, and the benchmark measures the processing time separately.
+bounded pull streams. Pin both paths to one logical CPU and monitor
+activity on its SMT sibling. The sample rate labels acquisition time.
+The timings measure processing time separately.
 
 ```sh
-export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 RAYON_NUM_THREADS=1
-taskset -c 0 python benchmarks/bench_raster_stream.py compare \
-  --window-size 8 --window-size 20 --window-size 64 --sample-rate-hz 20000 \
-  --output framed-raster-synthetic.json
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+export NUMEXPR_NUM_THREADS=1 RAYON_NUM_THREADS=1 BLIS_NUM_THREADS=1
+export VECLIB_MAXIMUM_THREADS=1
+cpu=4
+for window in 8 20 64; do
+    taskset -c "$cpu" python benchmarks/bench_raster_stream.py compare \
+        --window-size "$window" --chunk-size 37 --sample-rate-hz 20000 \
+        --warmups 2 --repetitions 9 --cold-repetitions 5 \
+        --output "framed-raster-synthetic-$window.json"
+    taskset -c "$cpu" python benchmarks/bench_raster_stream.py compare \
+        --window-size "$window" --chunk-size 37 --sample-rate-hz 1000 \
+        --shd shd_test.h5 --recording 0 --warmups 2 --repetitions 9 \
+        --cold-repetitions 5 --output "framed-raster-shd-$window.json"
+done
 ```
 
-For the recorded input, install `h5py` and use `--sample-rate-hz 1000
---shd shd_test.h5 --recording 0`. The report retains frame and stream
-digests, first-call RSS and separate encode, decode and round-trip times.
+Recorded input requires `h5py`. The report includes whole-packet and
+independent-frame digests and the last frame's actual row count. It
+records encode, decode and round-trip durations, pull throughput and
+the executed interpreter's Linux peak RSS.
 [Measured results and hardware](../docs/benchmarks/BENCHMARKS.md#framed-spike-rasters-in-python-and-rust).
 
 Install both wheels to compare Python and Rust DSCX and ISI on matching
