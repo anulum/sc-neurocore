@@ -45513,6 +45513,9 @@ boundaries : Sequence&#91;Mapping&#91;str, Any&#93;&#93;
 synthesis : Mapping&#91;str, Any&#93;
     Synthesis record of :func:`synthesize`, with the record of
     :func:`place_and_route` under ``place_and_route`` when one was made.
+    A standalone iCE40 route summary without ``router_completed`` has
+    no recorded route completion. Packet verification can recover the
+    completion status of older summaries from their retained route report.
 graph_proof : Mapping&#91;str, Any&#93; or None, optional
     Bounded equivalence verdict for the exact simulated top level, when requested.
 
@@ -45720,6 +45723,8 @@ Returns
 dict
     The record: ``run`` with the overall ``verdict``, the verdict of every check
     and the paths and SHA-256 of both reports, or ``unavailable`` with the reason.
+    In a ``run`` record, ``router_completed`` reports whether a route completed,
+    independently of the resource and timing verdict.
 
 ### Function `tool_versions()`
 Return the version of every external tool and of Python and both packages.

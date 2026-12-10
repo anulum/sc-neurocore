@@ -369,6 +369,9 @@ def boundary_statement(
     synthesis : Mapping[str, Any]
         Synthesis record of :func:`synthesize`, with the record of
         :func:`place_and_route` under ``place_and_route`` when one was made.
+        A standalone iCE40 route summary without ``router_completed`` has
+        no recorded route completion. Packet verification can recover the
+        completion status of older summaries from their retained route report.
     graph_proof : Mapping[str, Any] or None, optional
         Bounded equivalence verdict for the exact simulated top level, when requested.
 

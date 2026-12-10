@@ -360,6 +360,12 @@ and other operations within their
 | `evidence.json`, `evidence.txt` | The verdicts and the boundary statement. |
 | `manifest.json` | Every other member with its SHA-256 and size, and the content digest of that list computed by `safety_cert.evidence.EvidenceBag`. |
 
+The synthesis summary records whether the router completed separately from
+the resource and timing verdict. When iCE40 packing shows that the core
+exceeds the UP5K device capacity, the packet keeps the packed result and
+records that no completed route was established. Verification checks the
+completion claim against the retained report.
+
 Use `--target ecp5 --clock-mhz 12` to include the ECP5 route in a packet.
 The exporter routes the core on `LFE5U-25F-CABGA381-6` in nextpnr's pinless
 out-of-context mode. It records the exact input to Yosys in `synthesis/target.sv`

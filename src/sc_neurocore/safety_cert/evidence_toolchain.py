@@ -457,6 +457,8 @@ def place_and_route(
     dict
         The record: ``run`` with the overall ``verdict``, the verdict of every check
         and the paths and SHA-256 of both reports, or ``unavailable`` with the reason.
+        In a ``run`` record, ``router_completed`` reports whether a route completed,
+        independently of the resource and timing verdict.
     """
     zynq = target in ZYNQ_TARGETS
     router = "vivado" if zynq else "nextpnr-ecp5" if target == "ecp5" else "nextpnr-ice40"
@@ -479,16 +481,13 @@ def place_and_route(
     )
     if zynq:
         record.update(route_record_fields(report))
-    if zynq or target == "ecp5":
-        record["router_completed"] = (report.get("place_and_route") or {}).get("success", False)
-        if "target_rtl_sha256" in report:
-            record.update(
-                target_rtl="synthesis/target.sv", target_rtl_sha256=report["target_rtl_sha256"]
-            )
+    if (zynq or target == "ecp5") and "target_rtl_sha256" in report:
+        record.update(
+            target_rtl="synthesis/target.sv", target_rtl_sha256=report["target_rtl_sha256"]
+        )
     toolchain = next((c for c in report["checks"] if c["name"] == "toolchain"), None)
     if toolchain is not None:
         record.update(status="unavailable", reason=str(toolchain["detail"]))
-        record.pop("router_completed", None)
         return record
     checks = {check["name"]: check["verdict"] for check in report["checks"]}
     comparison = estimate_comparison(report, packed=zynq or target == "ecp5")
@@ -498,6 +497,7 @@ def place_and_route(
     _write_json(comparison_path, comparison)
     record.update(
         status="run",
+        router_completed=(report.get("place_and_route") or {}).get("success", False),
         verdict=report["verdict"],
         checks=checks,
         report="synthesis/pnr_report.json",

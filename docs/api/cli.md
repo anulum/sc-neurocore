@@ -249,6 +249,11 @@ routing flow is available. Verification checks the routing verdict, clock,
 resources and estimate comparison against the retained report and checks that
 the JSON and text summaries agree. Each claim and limitation must appear
 under the corresponding heading and in the order recorded in JSON.
+The synthesis summary records `router_completed` separately from the budget
+verdict. An iCE40 design that exceeds device capacity retains its measured
+packed count and violation, with the missing completed route listed under
+`This packet does not establish`. Use `resource-check` as the build gate. Packet verification
+checks the integrity and consistency of the exported observations.
 The verifier also derives co-simulation
 agreement and the first difference from the saved traces. It checks
 published formal outcomes against the retained reports and library solver

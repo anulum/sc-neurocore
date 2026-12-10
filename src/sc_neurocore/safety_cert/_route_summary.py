@@ -22,6 +22,7 @@ ESTIMATE_COMPARISON = "synthesis/estimate_vs_real.json"
 EVIDENCE_SUMMARY = "evidence.json"
 EVIDENCE_TEXT = "evidence.txt"
 SUMMARY_FILES = (SYNTHESIS_RECORD, ESTIMATE_COMPARISON, EVIDENCE_SUMMARY, EVIDENCE_TEXT)
+_ICE40_INCOMPLETE = "Out-of-context iCE40 routing has no recorded completed route"
 _ROUTE_SENTENCE_PREFIXES = (
     "No place and route:",
     "Vivado routed ",
@@ -29,6 +30,7 @@ _ROUTE_SENTENCE_PREFIXES = (
     "nextpnr-ecp5 routed ",
     "Out-of-context ECP5 routing produced ",
     "nextpnr-ice40 placed and routed ",
+    _ICE40_INCOMPLETE,
 )
 
 
@@ -85,6 +87,11 @@ def routing_statement(route: Mapping[str, Any] | None) -> tuple[bool, str]:
             f"Out-of-context ECP5 routing produced no completed route ({checks}). "
             "Details are in synthesis/pnr_report.json."
         )
+    if route.get("router_completed") is not True:
+        return False, (
+            f"{_ICE40_INCOMPLETE} ({checks}). "
+            "Details are in synthesis/pnr_report.json and synthesis/estimate_vs_real.json."
+        )
     return True, (
         "nextpnr-ice40 placed and routed the design out of context, in a five-pin "
         f"shift-register harness, for the {route['target']} target at "
@@ -140,9 +147,12 @@ def _ordered_route(
         or comparison != estimate_comparison(report, packed=backend != "nextpnr-ice40")
     ):
         raise ValueError("route records disagree")
-    if backend != "nextpnr-ice40" and route["router_completed"] is not (
-        (report.get("place_and_route") or {}).get("success", False)
-    ):
+    completed = (report.get("place_and_route") or {}).get("success", False)
+    # Older iCE40 packets store completion only in the retained route report.
+    recorded_completion = route.get(
+        "router_completed", completed if backend == "nextpnr-ice40" else None
+    )
+    if not isinstance(completed, bool) or recorded_completion is not completed:
         raise ValueError("route completion disagrees")
     for field, path in (
         ("target_rtl", "synthesis/target.sv"),
@@ -155,7 +165,7 @@ def _ordered_route(
             or report[digest] != route[digest]
         ):
             raise ValueError("route source digests disagree")
-    return {**route, "checks": checks}
+    return {**route, "checks": checks, "router_completed": completed}
 
 
 def _routing_lines(lines: list[str]) -> list[str]:

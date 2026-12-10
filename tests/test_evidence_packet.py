@@ -416,13 +416,19 @@ def _check_place_and_route(out: Path, *, slow: bool) -> None:
     assert routed["checks"] == {c["name"]: c["verdict"] for c in report["checks"]}
     assert comparison["estimate"] == report["estimate"]
     assert comparison["core_logic_cells"] == report.get("core_logic_cells")
+    if slow and routed["checks"].get("synthesis") == "undetermined":
+        assert routed["router_completed"] is False
+        assert any(
+            s.startswith("Out-of-context iCE40 routing has no recorded completed route")
+            for s in boundary["does_not_establish"]
+        )
+        return
+    assert routed["router_completed"] is True
     assert any(
         s.startswith("nextpnr-ice40 placed and routed the design out of context")
         and f"verdict {routed['verdict']}" in s
         for s in boundary["establishes"]
     )
-    if slow and routed["checks"].get("synthesis") == "undetermined":
-        return
     assert routed["checks"]["logic_fits_device"] == "pass"
     assert routed["checks"]["timing"] == "pass"
     if report["estimate"]["static_estimate"]:
@@ -791,6 +797,7 @@ def test_routed_and_unrouted_place_and_route_are_stated_as_they_are() -> None:
     routed = {
         "status": "run",
         "target": "ice40",
+        "router_completed": True,
         "clock_mhz": 100,
         "verdict": "violation",
         "checks": {"io_fits_package": "pass", "timing": "violation"},
@@ -803,6 +810,13 @@ def test_routed_and_unrouted_place_and_route_are_stated_as_they_are() -> None:
         for s in statement["establishes"]
     )
     assert not any(s.startswith("No place and route") for s in statement["does_not_establish"])
+    routed.pop("router_completed")
+    statement = boundary_statement(cosim, [], [], {**synthesis, "place_and_route": routed})
+    assert any(
+        s.startswith("Out-of-context iCE40 routing has no recorded completed route")
+        for s in statement["does_not_establish"]
+    )
+    assert not any("nextpnr-ice40 placed" in s for s in statement["establishes"])
     unrouted = {"status": "unavailable", "reason": "not installed: nextpnr-ice40"}
     statement = boundary_statement(cosim, [], [], {**synthesis, "place_and_route": unrouted})
     assert "No place and route: not installed: nextpnr-ice40." in statement["does_not_establish"]

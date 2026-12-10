@@ -19,10 +19,16 @@ from typing import Any
 import pytest
 
 from sc_neurocore.cli import main
-from tests.test_evidence_packet import TOOL_TIMEOUT_S, read_json, require_simulator
-from tests.test_formal_replay_integrity import _rebind
+from tests.test_evidence_packet import (
+    TOOL_TIMEOUT_S,
+    read_json,
+    require_place_and_route,
+    require_simulator,
+)
+from tests.test_formal_replay_integrity import _bind_route_report, _rebind
 from tests.test_ice40_route_replay import routed_packet as routed_packet
 from tests.test_ir_equivalence import _DUAL_ENCODER
+from tests.test_ir_sv_target_report import _dense
 
 _SYNTHESIS = "synthesis/synthesis.json"
 _EVIDENCE = "evidence.json"
@@ -48,8 +54,9 @@ def _project(packet: Path, synthesis: dict[str, Any], evidence: dict[str, Any]) 
         ("graph", "evidence summary does not match the recorded synthesis or graph"),
         ("json-only", "evidence summary does not match the recorded synthesis or graph"),
         ("verdict", "packet synthesis or route summary is incomplete or inconsistent"),
+        ("completion", "packet synthesis or route summary is incomplete or inconsistent"),
         ("comparison", "packet synthesis or route summary is incomplete or inconsistent"),
-        ("missing-text", "packet synthesis or route summary is incomplete or inconsistent"),
+        ("missing-text", "required member not listed: evidence.txt"),
         ("non-object", "packet synthesis or route summary is incomplete or inconsistent"),
         ("wrong-router", "packet synthesis or route summary is incomplete or inconsistent"),
         ("unknown-status", "packet synthesis or route summary is incomplete or inconsistent"),
@@ -111,6 +118,8 @@ def test_rehashed_routing_summary_must_match_the_measurement(
     else:
         if change == "verdict":
             route["verdict"] = "violation" if route["verdict"] == "pass" else "pass"
+        elif change == "completion":
+            route["router_completed"] = False
         elif change == "comparison":
             comparison_path = packet / _COMPARISON
             comparison = read_json(comparison_path)
@@ -136,6 +145,107 @@ def test_rehashed_routing_summary_must_match_the_measurement(
         main(["evidence-packet", "verify", str(packet), "--expected-manifest-sha256", digest]) == 1
     )
     assert problem in capsys.readouterr().out
+
+
+def test_older_completed_ice40_packet_uses_the_retained_route(
+    routed_packet: Path, tmp_path: Path
+) -> None:
+    """Verify a completed v1 route whose synthesis summary predates the completion field."""
+    packet = tmp_path / "legacy"
+    shutil.copytree(routed_packet, packet)
+    synthesis = read_json(packet / _SYNTHESIS)
+    assert synthesis["place_and_route"].pop("router_completed") is True
+    _project(packet, synthesis, read_json(packet / _EVIDENCE))
+    digest = _rebind(packet)
+    assert (
+        main(["evidence-packet", "verify", str(packet), "--expected-manifest-sha256", digest]) == 0
+    )
+
+
+def test_over_capacity_ice40_packet_cannot_claim_a_completed_route(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Export an actual UP5K capacity violation and reject a resealed completion claim."""
+    require_simulator()
+    require_place_and_route()
+    design, packet = tmp_path / "dense.sc", tmp_path / "packet"
+    design.write_text(_dense(12, 8).to_text(), encoding="utf-8")
+    assert (
+        main(
+            [
+                "evidence-packet",
+                "export",
+                str(design),
+                "-o",
+                str(packet),
+                "--cycles",
+                "8",
+                "--pnr-timeout-seconds",
+                str(2 * TOOL_TIMEOUT_S),
+            ]
+        )
+        == 0
+    )
+    synthesis, evidence = read_json(packet / _SYNTHESIS), read_json(packet / _EVIDENCE)
+    route = synthesis["place_and_route"]
+    report = read_json(packet / route["report"])
+    assert route["router_completed"] is report["place_and_route"]["success"] is False
+    assert route["verdict"] == route["checks"]["logic_fits_device"] == "violation"
+    assert report["place_and_route"]["fmax"] is None
+    assert report["core_logic_cells"] > 5280
+    assert read_json(packet / _COMPARISON)["core_logic_cells"] == report["core_logic_cells"]
+    boundary = evidence["boundary"]
+    assert not any("placed and routed" in line for line in boundary["establishes"])
+    incomplete = next(
+        line
+        for line in boundary["does_not_establish"]
+        if line.startswith("Out-of-context iCE40 routing has no recorded completed route")
+    )
+    text = packet / _TEXT
+    original = text.read_text(encoding="utf-8")
+    assert incomplete in original and "Place and route (ice40, 12 MHz): violation" in original
+    digest = read_json(packet / "manifest.json")["manifest_sha256"]
+    assert (
+        main(["evidence-packet", "verify", str(packet), "--expected-manifest-sha256", digest]) == 0
+    )
+
+    # The old summary format omitted the field and could establish a route that failed.
+    route.pop("router_completed")
+    false_claim = (
+        "nextpnr-ice40 placed and routed the design out of context, in a five-pin "
+        "shift-register harness, for the ice40 target at 12 MHz with resource-feedback "
+        "verdict violation (io_fits_package violation, logic_fits_device violation); "
+        "the routed figures and the engine's static estimate set against them are in "
+        "synthesis/pnr_report.json and synthesis/estimate_vs_real.json."
+    )
+    boundary["does_not_establish"].remove(incomplete)
+    boundary["establishes"].append(false_claim)
+    heading = "\nThis packet does not establish:\n"
+    established, limitations = original.split(heading)
+    text.write_text(
+        established.rstrip()
+        + f"\n- {false_claim}\n"
+        + heading
+        + limitations.replace(f"- {incomplete}\n", ""),
+        encoding="utf-8",
+    )
+    _project(packet, synthesis, evidence)
+    digest = _rebind(packet)
+    assert (
+        main(["evidence-packet", "verify", str(packet), "--expected-manifest-sha256", digest]) == 1
+    )
+    assert "evidence summaries do not match the recorded route" in capsys.readouterr().out
+
+    report["place_and_route"]["success"] = 0
+    _write(packet / route["report"], report)
+    _bind_route_report(packet)
+    digest = _rebind(packet)
+    assert (
+        main(["evidence-packet", "verify", str(packet), "--expected-manifest-sha256", digest]) == 1
+    )
+    assert (
+        "packet synthesis or route summary is incomplete or inconsistent" in capsys.readouterr().out
+    )
 
 
 def test_an_unavailable_route_still_has_a_verifiable_summary(tmp_path: Path) -> None:

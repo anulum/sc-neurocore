@@ -293,6 +293,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- Compiler evidence packets distinguish completed iCE40 routes from failed
+  attempts and verify that claim against the retained nextpnr result.
+
 - Regenerated catalogue formal RTL now uses the equation compiler's explicit
   signed saturation widths and negative literal encoding.
 
