@@ -16,6 +16,8 @@ from collections.abc import Mapping
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+from sc_neurocore.compiler._sby_runner import parse_verdict
+
 FORMAL_REPORT = "formal/formal.json"
 GRAPH_FORMAL_REPORT = "formal/graph_equivalence.json"
 REPLAY_PREFIX = "formal/replay/"
@@ -155,3 +157,47 @@ def formal_replay_problem(
         if problem is not None:
             return problem
     return f"unreferenced formal replay member: {min(members)}" if members else None
+
+
+def _formal_log_problem(
+    record: Mapping[str, Any],
+    logs: Mapping[str, bytes],
+    manifest: Mapping[str, Mapping[str, Any]],
+) -> str | None:
+    """Check one library job outcome against the retained SymbiYosys output."""
+    log = record.get("log")
+    status = record.get("status")
+    verdict = record.get("verdict")
+    if log is None:
+        if (status == "unavailable" and verdict is None) or (
+            status == "run" and verdict == "TIMEOUT"
+        ):
+            return None
+        return "formal job outcome has no solver log"
+
+    if (
+        status != "run"
+        or not isinstance(log, str)
+        or log != f"formal/{record.get('module')}.log"
+        or log not in logs
+        or record.get("log_sha256") != manifest[log]["sha256"]
+    ):
+        return "formal solver log does not match the recorded job"
+    try:
+        logged_outcome = parse_verdict(logs[log].decode("utf-8"))
+    except UnicodeDecodeError:
+        return "formal solver log is not UTF-8"
+    if (
+        type(record.get("rc")) is not int
+        or logged_outcome != (verdict, record["rc"])
+        or (
+            verdict == "PASS"
+            and (
+                record["rc"] != 0
+                or type(record.get("returncode")) is not int
+                or record["returncode"] != 0
+            )
+        )
+    ):
+        return "formal job outcome does not match the solver log"
+    return None

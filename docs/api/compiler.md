@@ -441,6 +441,12 @@ first difference and both summaries. For graphs with runtime checks it verifies 
 observed termination and the count of completed cycles. The simulated
 graph source is bound to the manifest.
 
+The verifier compares the published library job records, co-simulation-only
+boundaries and top-level proof result with their retained formal reports.
+Completed library jobs are also checked against the recorded SymbiYosys
+log. A result of `PASS` requires a passing solver outcome and a successful
+process exit.
+
 The packet gives synthesis and optional routing
 estimates for its named tools and targets. Stochastic error bounds, physical
 power, timing and hardware measurements remain separate. Verify provenance by

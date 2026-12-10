@@ -248,10 +248,11 @@ resources and estimate comparison against the retained report and checks that
 the JSON and text summaries agree. Each claim and limitation must appear
 under the corresponding heading and in the order recorded in JSON.
 The verifier also derives co-simulation
-agreement and the first difference from the saved traces. A packet for a
-graph with an independent reference records the exact elaborated simulation
-source and the outcome of bounded equivalence. The default proof depth
-reaches the first observable result.
+agreement and the first difference from the saved traces. It checks
+published formal outcomes against the retained reports and library solver
+logs. A packet for a graph with an independent reference records the exact
+elaborated simulation source and the outcome of bounded equivalence. The
+default proof depth reaches the first observable result.
 Use `--equivalence-depth` to request more frames. A legal encoder seed outside
 the formal envelope still gets co-simulation and an unavailable proof record.
 An explicit proof depth for such a graph makes export fail.

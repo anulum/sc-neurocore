@@ -45553,7 +45553,9 @@ PacketVerification
     ever opened. An independently supplied digest must match the recomputed
     digest. Formal and FPGA route replay records must agree with the retained inputs. A
     malformed expected digest is refused before reading the directory. The text
-    guarantee sections must agree with the machine-readable boundary.
+    guarantee sections must agree with the machine-readable boundary. The
+    published formal outcomes must agree with the retained reports and library
+    job logs.
 
 ---
 

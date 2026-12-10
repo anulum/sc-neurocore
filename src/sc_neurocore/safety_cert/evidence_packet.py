@@ -85,6 +85,7 @@ from sc_neurocore.safety_cert._cosim_packet_evidence import (
 from sc_neurocore.safety_cert._formal_replay import (
     FORMAL_REPORT,
     GRAPH_FORMAL_REPORT,
+    _formal_log_problem,
     formal_replay_problem,
     write_graph_replay,
 )
@@ -486,12 +487,9 @@ def _text_boundary_problem(members: Mapping[str, bytes]) -> str | None:
     return None
 
 
-def _render_text(summary: Mapping[str, Any]) -> str:
-    """Render the evidence summary for people."""
-    lines = [
-        f"Evidence packet of {summary['graph']} ({summary['schema']})",
-        cosimulation_summary_line(summary["cosim"]),
-    ]
+def _formal_headlines(summary: Mapping[str, Any]) -> list[str]:
+    """Render the retained library and top-level formal outcomes."""
+    lines: list[str] = []
     for record in summary["formal"]:
         outcome = record.get("verdict") or f"unavailable ({record.get('reason')})"
         lines.append(f"Formal {record['module']}: {outcome}")
@@ -502,6 +500,55 @@ def _render_text(summary: Mapping[str, Any]) -> str:
             else f"depth {graph_proof['depth']}"
         )
         lines.append(f"Top-level bounded equivalence: {graph_proof['verdict']} ({detail})")
+    return lines
+
+
+def _formal_publication_problem(
+    report_bytes: bytes | None,
+    graph_bytes: bytes | None,
+    members: Mapping[str, bytes],
+    logs: Mapping[str, bytes],
+    manifest: Mapping[str, Mapping[str, Any]],
+) -> str | None:
+    """Require published formal outcomes to agree with the retained records."""
+    if EVIDENCE_SUMMARY not in members:
+        return None
+    if report_bytes is None:
+        return "evidence summary has no formal report"
+
+    library = json.loads(report_bytes)
+    graph = json.loads(graph_bytes) if graph_bytes is not None else None
+    summary = json.loads(members[EVIDENCE_SUMMARY])
+    limited = library.get("co_simulated_only")
+    if (
+        summary.get("formal") != library["jobs"]
+        or not isinstance(limited, list)
+        or summary.get("co_simulated_only") != limited
+        or summary.get("graph_equivalence") != graph
+    ):
+        return "evidence summary does not match the retained formal reports"
+    for record in library["jobs"]:
+        if problem := _formal_log_problem(record, logs, manifest):
+            return problem
+
+    text = members[EVIDENCE_TEXT].decode("utf-8").splitlines()
+    try:
+        headlines = "\n".join(_formal_headlines(summary)).splitlines()
+    except (KeyError, TypeError):
+        return "formal report cannot be rendered"
+    end = 2 + len(headlines)
+    if end >= len(text) or text[2:end] != headlines or not text[end].startswith("Synthesis ("):
+        return "evidence.txt does not match the retained formal outcomes"
+    return None
+
+
+def _render_text(summary: Mapping[str, Any]) -> str:
+    """Render the evidence summary for people."""
+    lines = [
+        f"Evidence packet of {summary['graph']} ({summary['schema']})",
+        cosimulation_summary_line(summary["cosim"]),
+    ]
+    lines.extend(_formal_headlines(summary))
     synthesis = summary["synthesis"]
     lines.append(f"Synthesis ({synthesis['target']}): {synthesis['status']}")
     lines.append(routing_outcome(synthesis["place_and_route"]))
@@ -775,7 +822,9 @@ def verify_evidence_packet(
         ever opened. An independently supplied digest must match the recomputed
         digest. Formal and FPGA route replay records must agree with the retained inputs. A
         malformed expected digest is refused before reading the directory. The text
-        guarantee sections must agree with the machine-readable boundary.
+        guarantee sections must agree with the machine-readable boundary. The
+        published formal outcomes must agree with the retained reports and library
+        job logs.
     """
     if expected_manifest_sha256 is not None and (
         not isinstance(expected_manifest_sha256, str)
@@ -841,6 +890,7 @@ def verify_evidence_packet(
         problems.append(f"extra file: {name}")
     formal_report: bytes | None = None
     graph_formal_report: bytes | None = None
+    formal_logs: dict[str, bytes] = {}
     route_report: bytes | None = None
     raw_reports: dict[str, bytes] = {}
     summary_members: dict[str, bytes] = {}
@@ -857,6 +907,8 @@ def verify_evidence_packet(
             formal_report = data
         elif name == GRAPH_FORMAL_REPORT:
             graph_formal_report = data
+        elif name.startswith("formal/") and name.endswith(".log"):
+            formal_logs[name] = data
         elif name == ROUTE_REPORT:
             route_report = data
             summary_members[name] = data
@@ -878,6 +930,10 @@ def verify_evidence_packet(
             problems.append(cosim_problem)
         elif boundary_problem := _text_boundary_problem(summary_members):
             problems.append(boundary_problem)
+        elif formal_problem := _formal_publication_problem(
+            formal_report, graph_formal_report, summary_members, formal_logs, listed
+        ):
+            problems.append(formal_problem)
     return PacketVerification(
         directory, not problems, tuple(problems), len(manifest["members"]), recorded
     )

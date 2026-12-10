@@ -20,7 +20,11 @@ import pytest
 
 from sc_neurocore.cli import main
 from sc_neurocore.safety_cert.evidence import EvidenceBag, EvidenceItem
-from sc_neurocore.safety_cert.evidence_packet import FormalTarget, run_formal_job
+from sc_neurocore.safety_cert.evidence_packet import (
+    FormalTarget,
+    export_evidence_packet,
+    run_formal_job,
+)
 from tests.test_evidence_packet import packet as packet
 from tests.test_evidence_packet import TOOL_TIMEOUT_S, read_json
 from tests.test_ir_equivalence import _DUAL_ENCODER
@@ -161,6 +165,10 @@ def test_legacy_formal_hash_records_without_replay_still_verify(
         job.pop("replay", None)
     shutil.rmtree(copy / "formal" / "replay")
     report_path.write_text(json.dumps(report), encoding="utf-8")
+    summary_path = copy / "evidence.json"
+    summary = read_json(summary_path)
+    summary["formal"] = report["jobs"]
+    summary_path.write_text(json.dumps(summary), encoding="utf-8")
     digest = _rebind(copy)
     assert main(["evidence-packet", "verify", str(copy), "--expected-manifest-sha256", digest]) == 0
 
@@ -237,6 +245,10 @@ def test_graph_proof_replay_is_bound_to_the_exported_graph(
         shutil.rmtree(root)
         proof.pop("replay")
         proof.pop("sources_sha256")
+        summary_path = packet_copy / "evidence.json"
+        summary = read_json(summary_path)
+        summary["graph_equivalence"] = proof
+        summary_path.write_text(json.dumps(summary), encoding="utf-8")
     elif change == "wrong-report":
         proof = []
     elif change == "wrong-job":
@@ -259,3 +271,117 @@ def test_graph_proof_replay_is_bound_to_the_exported_graph(
     assert main(verify) == bool(message)
     if message:
         assert message in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("change", "diagnostic"),
+    [
+        ("summary", "evidence summary does not match the retained formal reports"),
+        ("text", "evidence.txt does not match the retained formal outcomes"),
+        ("missing-log", "formal job outcome has no solver log"),
+        ("unavailable-pass", "formal job outcome has no solver log"),
+        ("wrong-log-digest", "formal solver log does not match the recorded job"),
+        ("wrong-verdict", "formal job outcome does not match the solver log"),
+        ("wrong-exit", "formal job outcome does not match the solver log"),
+        ("invalid-encoding", "formal solver log is not UTF-8"),
+    ],
+)
+def test_published_library_outcomes_follow_the_solver_output(
+    packet: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str], change: str, diagnostic: str
+) -> None:
+    """Compare the exported formal publication to the retained library job and log."""
+    copy = tmp_path / "packet"
+    shutil.copytree(packet, copy)
+    report_path = copy / _REPORT
+    summary_path = copy / "evidence.json"
+    report, summary = read_json(report_path), read_json(summary_path)
+    job = _encoder(report)
+    assert job["verdict"] == "PASS"
+    if change == "summary":
+        next(row for row in summary["formal"] if row["module"] == job["module"])["depth"] += 1
+    elif change == "text":
+        text_path = copy / "evidence.txt"
+        text = text_path.read_text(encoding="utf-8")
+        headline = f"Formal {job['module']}: PASS"
+        assert headline in text
+        text_path.write_text(
+            text.replace(headline, f"Formal {job['module']}: FAIL"), encoding="utf-8"
+        )
+    else:
+        if change in {"missing-log", "unavailable-pass"}:
+            (copy / job.pop("log")).unlink()
+            job.pop("log_sha256")
+            if change == "unavailable-pass":
+                job["status"] = "unavailable"
+        elif change == "wrong-log-digest":
+            job["log_sha256"] = "0" * 64
+        elif change == "wrong-verdict":
+            job["verdict"] = "FAIL"
+        elif change == "wrong-exit":
+            job["returncode"] = 1
+        else:
+            native_log = copy / job["log"]
+            native_log.write_bytes(native_log.read_bytes() + b"\xff")
+            job["log_sha256"] = sha256(native_log.read_bytes()).hexdigest()
+        summary["formal"] = report["jobs"]
+        report_path.write_text(json.dumps(report), encoding="utf-8")
+    summary_path.write_text(json.dumps(summary), encoding="utf-8")
+    digest = _rebind(copy)
+    assert main(["evidence-packet", "verify", str(copy), "--expected-manifest-sha256", digest]) == 1
+    assert diagnostic in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("change", "diagnostic"),
+    [
+        ("bound", "evidence summary does not match the retained formal reports"),
+        ("missing-library", "evidence summary has no formal report"),
+        ("missing-depth", "formal report cannot be rendered"),
+    ],
+)
+def test_published_graph_scope_agrees_with_the_formal_report(
+    graph_proof_packet: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    change: str,
+    diagnostic: str,
+) -> None:
+    """A real graph proof retains its original bound in the published record."""
+    copy = tmp_path / "packet"
+    shutil.copytree(graph_proof_packet, copy)
+    summary_path = copy / "evidence.json"
+    summary = read_json(summary_path)
+    if change == "bound":
+        summary["graph_equivalence"]["depth"] += 1
+    elif change == "missing-library":
+        shutil.rmtree(copy / "formal" / "replay" / "hdl")
+        (copy / _REPORT).unlink()
+    else:
+        proof_path = copy / "formal/graph_equivalence.json"
+        proof = read_json(proof_path)
+        del proof["depth"]
+        proof_path.write_text(json.dumps(proof), encoding="utf-8")
+        summary["graph_equivalence"] = proof
+    summary_path.write_text(json.dumps(summary), encoding="utf-8")
+    digest = _rebind(copy)
+    assert main(["evidence-packet", "verify", str(copy), "--expected-manifest-sha256", digest]) == 1
+    assert diagnostic in capsys.readouterr().out
+
+
+def test_a_real_formal_timeout_does_not_require_a_completed_log(
+    packet: Path, tmp_path: Path
+) -> None:
+    """Verify the honest no-log record produced when SymbiYosys reaches its deadline."""
+    output = tmp_path / "timeout"
+    export_evidence_packet(
+        (packet / "design.sc").read_text(encoding="utf-8"),
+        output,
+        cycles=8,
+        synthesis_target="gowin",
+        formal_timeout_s=0.000001,
+        pnr_timeout_s=TOOL_TIMEOUT_S,
+    )
+    job = _encoder(read_json(output / _REPORT))
+    assert (job["status"], job["verdict"]) == ("run", "TIMEOUT")
+    assert "log" not in job
+    assert main(["evidence-packet", "verify", str(output)]) == 0
