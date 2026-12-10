@@ -216,5 +216,10 @@ Use `--backend python` to measure a base-only install. Each JSON run records
 the effective encoder and decoder, input geometry, payload bytes and separate
 encoding and decoding times. Those timings exclude file I/O and hashing.
 
+Follow the
+[benchmark reproduction instructions](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/README.md#recording-codec-command-line)
+to run the complete published matrix, including the legacy inputs and
+the seeded simulation.
+
 The [recording file format](../reference/spike_codec_wire_formats.md#recording-files)
 describes the framing around the existing [public codec API](../api/spike_codec.md).

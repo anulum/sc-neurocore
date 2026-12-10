@@ -77,26 +77,38 @@ gate, so the comparison cannot run before the commit.
 
 ### Recording codec command line
 
-Install the base and matching engine wheels in a clean environment. Run
-the installed executable from outside the checkout. Use the original mono
-PCM16 acquisition for waveform and event cases and a raster NPY exported by
-`tools.installed_codec_cases.acquisition(None)` for raster cases. Keep the
-same input file and frame geometry for both implementations.
+Install the base wheel and its matching engine in a clean environment
+with the pinned `requirements/wheels-test.txt` dependencies. Run from
+outside the checkout in an existing output directory. Choose an available
+CPU and record its model and the observed load on its sibling.
 
-```bash
-OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 RAYON_NUM_THREADS=4 \
-  taskset -c 2,3,4,5 sc-neurocore codec benchmark \
-  /path/to/recording.wav --codec waveform --variant full \
-  --frame-rows 4096 --repetitions 5 > waveform-full.json
+```sh
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 RAYON_NUM_THREADS=1
+export MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 BLIS_NUM_THREADS=1
+export VECLIB_MAXIMUM_THREADS=1
+
+cpu=4
+taskset -c "$cpu" /path/to/venv/bin/python -I -B \
+  /path/to/checkout/benchmarks/bench_codec_cli.py \
+  --base-wheel /path/to/sc_neurocore-4.3.0-py3-none-any.whl \
+  --engine-wheel /path/to/matching-engine.whl \
+  --processor 'CPU model' --output codec-cli-comparison.json
 ```
 
-The JSON captures both sides of the comparison, the separate encode and
-decode times and the packet and output digests. Use the same command for
-each variant shown by `sc-neurocore codec discover`. The committed
-comparison identifies the measured host and exact installed wheels.
-To compare a legacy BCI recording, add `--legacy-rle --rows ROWS --channels
-CHANNELS` with its original dimensions. The legacy decoder runs outside
-the timed codec calls.
+The runner regenerates the 1,027-row LIF raster and its equivalent legacy
+RLE input. The waveform and event cases use the retained synthetic PCM16
+fixture with 48,000 rows and four channels at 24 kHz. The normal
+`sc-neurocore codec benchmark` command runs every installed variant and
+every recorded legacy raster case. The seeded simulation also exports,
+verifies and decodes its recording. Each workload uses the recorded framing
+and checks input, packet and decoded output identities.
+
+The JSON contains both backends, five timings per backend by default, median
+encode and decode times, the simulation's full workflow timings, wheel hashes,
+runtime versions and CPU affinity where available. Use `--repetitions 1` for
+a quicker parity check. Use an environment without the optional compression
+extras to reproduce the recorded waveform packet bytes. The prior timings
+include the [hardware and timing scope](../docs/benchmarks/BENCHMARKS.md#recording-codec-command-line-benchmarks).
 
 ### Installed codec catalogue
 

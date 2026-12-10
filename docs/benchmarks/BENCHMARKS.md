@@ -1554,6 +1554,11 @@ times, input and output digests, wheel and source hashes, hardware
 settings and the effective Rust acceleration scope.
 [Historical CLI and simulation measurements](https://github.com/anulum/sc-neurocore/blob/5588d1a7da2d7e6d1472eea62b86fa6b70970c05/benchmarks/results/codec_cli_backends.json).
 
+To reproduce the full normal and legacy CLI matrix and the seeded
+simulation, run the
+[benchmark suite](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/README.md#recording-codec-command-line)
+against the same installed wheel pair.
+
 ## Simulation spike recording
 
 On the same MSI, the seeded public simulation produced 10,097 events

@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5524
+expected_file_count = 5525
 
 [[file]]
 path = "src/sc_neurocore/studio/equation_hardware_path.py"
@@ -22127,3 +22127,7 @@ rationale = "Check numeric and truth contexts through the public native, Verilog
 [[file]]
 path = "tests/test_wide_exprel.py"
 rationale = "Validate wide relative exponential arithmetic in generated hardware and maintained model kernels."
+
+[[file]]
+path = "benchmarks/bench_codec_cli.py"
+rationale = "Run the paired installed CLI benchmark catalogue and report its reproduction contract."
