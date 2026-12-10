@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 31,
-    "outdated": 134,
+    "current": 32,
+    "outdated": 133,
     "reviewed": 0,
     "unbound": 175
   },
@@ -2753,14 +2753,7 @@
       "name": "installed_codec_backends.json"
     },
     {
-      "changed": [
-        "Cargo.lock",
-        "bridge/pyproject.toml",
-        "engine/Cargo.toml",
-        "src/sc_neurocore/spike_codec/codec.py",
-        "src/sc_neurocore/spike_codec/isi_packet.py"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "isi_codec_backends.json"
     },
     {

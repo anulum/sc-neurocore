@@ -248,7 +248,7 @@ Raw reports use schema version 3 and record the sample-grid conversion under
 comparison uses the same spelling for the recorded cohort.
 
 ```sh
-python benchmarks/bench_isi_codec.py --entropy auto --output isi-synthetic.json
+python benchmarks/bench_isi_codec.py --entropy auto --repetitions 63 --output isi-synthetic.json
 python benchmarks/bench_isi_codec.py --shd shd_test.h5 --entropy huffman \
   --precision 5 --output isi-shd-huffman-quantised.json
 ```

@@ -782,7 +782,7 @@ python benchmarks/snntorch_vs_sc_microbench.py --runs 5 --scales 100 500 1000
 ## ISI codec Python and Rust timing
 
 Each comparison measures both installed backends processing the same rasters
-and producing identical packets. These measurements started on 2026-11-26
+and producing identical packets. These measurements started on 2026-12-10
 UTC. The source and wheel hashes, paired samples and hardware profile are in
 `benchmarks/results/isi_codec_backends.json`. Raw reports use schema version 3
 and record the sample-grid conversion under `rasterisation`.
@@ -791,12 +791,12 @@ also measures whole-catalogue round trips on Linux.
 
 The MSI GS73 Stealth 8RE has an Intel Core i7-8750H and
 31.2 GiB of visible RAM. The comparison ran on
-Ubuntu 24.04.5 LTS with kernel 7.0.0-43-generic and Cooler Boost enabled.
-It used CPython 3.12.3, NumPy 2.5.5 and a native
-wheel built with Rust 1.99.1. Both backends used logical CPU
+Ubuntu 24.04.5 LTS with kernel 7.0.0-44-generic and Cooler Boost enabled.
+It used CPython 3.12.16, NumPy 2.5.4 and a native
+wheel built with Rust 1.100.1. Both backends used logical CPU
 4 with sibling 10, with the numerical libraries set to
 one thread. Linux CPU counters and reaped process CPU time estimate
-that other activity on the physical core reached 0.7% of one logical CPU.
+that other activity on the physical core reached 16.4% of one logical CPU.
 
 Each warm timing is the median of sums of resident per-recording calls.
 The SHD runs use seven repetitions and the synthetic runs use 63.
@@ -806,18 +806,20 @@ samples per backend for a representative recording.
 
 | Input | Entropy | Timing precision | Hardware | Python encode / decode / round trip (ms) | Rust encode / decode / round trip (ms) | Paired round-trip speedup |
 |---|---|---:|---|---:|---:|---:|
-| SHD | auto | 1 | MSI Linux | 10220.362 / 12140.099 / 22356.057 | 1050.739 / 131.553 / 1144.901 | 19.52× |
-| SHD | auto | 5 | MSI Linux | 8381.491 / 11257.391 / 19631.060 | 1037.224 / 104.902 / 1113.786 | 17.62× |
-| SHD | huffman | 1 | MSI Linux | 11024.615 / 28200.691 / 39216.967 | 2106.083 / 2125.893 / 4169.352 | 9.41× |
-| SHD | huffman | 5 | MSI Linux | 8061.115 / 18951.821 / 27019.514 | 1922.061 / 1286.272 / 3166.420 | 8.54× |
-| SHD | varint | 1 | MSI Linux | 10460.146 / 12236.465 / 22709.273 | 1054.343 / 132.523 / 1145.663 | 19.82× |
-| SHD | varint | 5 | MSI Linux | 8435.480 / 11353.217 / 19782.563 | 1037.826 / 104.001 / 1111.067 | 17.78× |
-| Synthetic | auto | 1 | MSI Linux | 8.433 / 25.607 / 34.085 | 1.978 / 1.925 / 3.868 | 8.82× |
-| Synthetic | auto | 5 | MSI Linux | 5.031 / 10.043 / 15.133 | 1.414 / 0.604 / 2.006 | 7.51× |
-| Synthetic | huffman | 1 | MSI Linux | 9.471 / 32.713 / 42.207 | 2.295 / 2.701 / 4.982 | 8.47× |
-| Synthetic | huffman | 5 | MSI Linux | 5.361 / 15.334 / 20.603 | 1.673 / 1.168 / 2.833 | 7.29× |
-| Synthetic | varint | 1 | MSI Linux | 9.098 / 13.337 / 22.419 | 0.818 / 0.151 / 0.942 | 23.82× |
-| Synthetic | varint | 5 | MSI Linux | 5.874 / 8.492 / 14.379 | 0.839 / 0.086 / 0.902 | 15.92× |
+| SHD | auto | 1 | MSI Linux | 11763.659 / 12547.075 / 24288.398 | 1129.018 / 146.180 / 1193.552 | 20.27× |
+| SHD | auto | 5 | MSI Linux | 9920.651 / 11533.809 / 21433.303 | 1110.151 / 117.502 / 1160.681 | 18.47× |
+| SHD | huffman | 1 | MSI Linux | 11179.630 / 27206.500 / 38293.072 | 2263.637 / 2283.904 / 4454.566 | 8.61× |
+| SHD | huffman | 5 | MSI Linux | 8431.118 / 18420.292 / 26796.411 | 2058.023 / 1392.039 / 3377.725 | 7.94× |
+| SHD | varint | 1 | MSI Linux | 11737.281 / 12464.418 / 24200.328 | 1132.541 / 146.788 / 1193.460 | 20.26× |
+| SHD | varint | 5 | MSI Linux | 9926.579 / 11598.388 / 21504.178 | 1110.647 / 117.526 / 1162.333 | 18.53× |
+| Synthetic | auto | 1 | MSI Linux | 8.923 / 24.680 / 34.203 | 2.121 / 2.065 / 4.144 | 8.18× |
+| Synthetic | auto | 5 | MSI Linux | 5.396 / 9.784 / 15.184 | 1.498 / 0.640 / 2.113 | 7.21× |
+| Synthetic | huffman | 1 | MSI Linux | 9.496 / 31.075 / 40.628 | 2.476 / 2.900 / 5.301 | 7.63× |
+| Synthetic | huffman | 5 | MSI Linux | 5.385 / 14.657 / 20.018 | 1.805 / 1.259 / 2.998 | 6.69× |
+| Synthetic | varint | 1 | MSI Linux | 11.140 / 13.587 / 24.783 | 0.865 / 0.176 / 0.995 | 25.00× |
+| Synthetic | varint | 5 | MSI Linux | 7.073 / 8.556 / 15.597 | 0.879 / 0.093 / 0.940 | 16.78× |
+
+The JSON records peak memory charged to each benchmark worker's cgroup, in bytes. This covers the paired Python and Rust run, including its fresh-interpreter subprocesses. Cold samples' `peak_rss_bytes` values are diagnostic because the Linux high-water mark can include the launcher's memory before executing the child interpreter.
 
 Synthetic inputs cover sparse, dense and bursting rasters. The recorded
 cohort uses all 2,264 Spiking Heidelberg Digits test recordings from Cramer,
@@ -831,12 +833,35 @@ merge with another event in the same channel and bin, leaving
 independently checks the decoded hashes. Automatic selection produces the same
 packet as the selected explicit encoder. [Dataset](https://zenkelab.org/resources/spiking-heidelberg-datasets-shd/).
 
-To reproduce, install both wheels and run the harness once per entropy and
-precision. Use one physical core for both backends. Supply the uncompressed
-test split with `--shd shd_test.h5` for the recorded cohort.
+To reproduce the table, install both wheels and use one logical CPU on an
+otherwise idle physical core for both backends. Set `cpu` to the logical CPU
+for the measured host. The MSI run used CPU 4 and monitored sibling CPU 10.
+Verify the uncompressed test split against the SHA-256 in the benchmark
+record before starting the SHD runs.
 
 ```sh
-python benchmarks/bench_isi_codec.py --entropy auto --precision 1 --output isi-auto.json
+cpu=4
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+export NUMEXPR_NUM_THREADS=1 RAYON_NUM_THREADS=1
+export BLIS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
+
+for entropy in varint huffman auto; do
+  for precision in 1 5; do
+    taskset -c "$cpu" python benchmarks/bench_isi_codec.py \
+      --entropy "$entropy" --precision "$precision" --warmups 2 \
+      --repetitions 63 --cold-repetitions 5 \
+      --output "synthetic-$entropy-precision-$precision.json"
+  done
+done
+
+for entropy in varint huffman auto; do
+  for precision in 1 5; do
+    taskset -c "$cpu" python benchmarks/bench_isi_codec.py \
+      --shd shd_test.h5 --entropy "$entropy" --precision "$precision" \
+      --warmups 2 --repetitions 7 --cold-repetitions 5 \
+      --output "shd-$entropy-precision-$precision.json"
+  done
+done
 ```
 
 ---
