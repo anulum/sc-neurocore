@@ -30,7 +30,7 @@ HARDENED_READONLY_WORKFLOWS = (
     "pre-commit.yml",
     "publish.yml",
     "recorder-coverage.yml",
-    "release.yml",
+    "release-build.yml",
     "studio-desktop-installation.yml",
     "studio-desktop-runtime.yml",
     "v3-wheels.yml",

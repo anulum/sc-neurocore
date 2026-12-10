@@ -301,6 +301,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- The test that release workflows check out without persisting credentials reads `release-build.yml`, which holds
+  the release checkout since `release.yml` calls it; it still listed `release.yml`, which has no checkout left.
+
 - The engine workflow's `kani` job could not start on its first run: the Kani GitHub Action runs
   `dtolnay/rust-toolchain@stable` and `actions/checkout@v3` inside it, and the repository allows only actions
   pinned to a full commit. The job now installs `kani-verifier` 0.68.0 with `cargo install --locked`, runs
