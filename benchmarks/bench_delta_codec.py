@@ -25,8 +25,8 @@ from typing import Any
 import numpy as np
 
 from bench_isi_codec import Raster, _expected, _hash, _module_hash
-from bench_predictive_codec import _host, _recordings
-from isi_codec_timing import OPERATIONS, _peak_rss, summarize_samples
+from bench_predictive_codec import _first_call_peak_rss, _host, _recordings
+from isi_codec_timing import OPERATIONS, summarize_samples
 from sc_neurocore.spike_codec import DeltaSpikeCodec, SpikeCodec
 
 Codec = DeltaSpikeCodec | SpikeCodec
@@ -116,7 +116,7 @@ def _first_call(args: argparse.Namespace) -> None:
                 "encode_ns": encoded - constructed,
                 "decode_ns": finished - encoded,
                 "roundtrip_ns": finished - constructed,
-                "peak_rss_bytes": _peak_rss(),
+                "peak_rss_bytes": _first_call_peak_rss(),
                 "packet_sha256": hashlib.sha256(packet).hexdigest(),
                 "raster_sha256": hashlib.sha256(decoded.tobytes(order="C")).hexdigest(),
             }

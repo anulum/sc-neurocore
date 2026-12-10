@@ -10,6 +10,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import struct
 import subprocess
 import sys
@@ -186,3 +188,57 @@ np.testing.assert_array_equal(codec.decompress(packet, *raster.shape), raster)
         check=False,
     )
     assert completed.returncode == 0, completed.stdout + completed.stderr
+
+
+@pytest.mark.parametrize("backend", ["python", "rust"])
+def test_delta_benchmark_first_call_reports_its_own_peak(tmp_path: Path, backend: str) -> None:
+    """Check DSCX bytes and fresh interpreter memory through the real benchmark CLI."""
+    if backend == "rust":
+        require_engine()
+    raster = np.zeros((64, 16), dtype=np.int8)
+    raster[::7, ::3] = 1
+    source = tmp_path / "raster.npy"
+    np.save(source, raster, allow_pickle=False)
+    packet, _ = DeltaSpikeCodec(group_size=8, backend=backend).compress(raster)
+    benchmark = Path(__file__).resolve().parents[1] / "benchmarks/bench_delta_codec.py"
+    launcher = """
+import json
+import os
+import subprocess
+import sys
+
+memory = bytearray(96 * 1024 * 1024)
+for offset in range(0, len(memory), 4096):
+    memory[offset] = 1
+launcher_peak = None
+if sys.platform == "linux":
+    import resource
+    launcher_peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * 1024
+environment = os.environ.copy()
+for key in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
+    environment[key] = "1"
+output = subprocess.check_output([sys.executable, *sys.argv[1:]], text=True, timeout=30,
+                                 env=environment)
+print(json.dumps({"launcher_peak": launcher_peak, "first_call": json.loads(output)}))
+"""
+    command = [
+        sys.executable,
+        "-c",
+        launcher,
+        str(benchmark),
+        "first-call",
+        str(source),
+        f"delta-{backend}",
+        "8",
+        "1",
+    ]
+    result = json.loads(subprocess.check_output(command, text=True, timeout=45))
+    first_call = result["first_call"]
+    assert first_call["packet_sha256"] == hashlib.sha256(packet).hexdigest()
+    assert first_call["raster_sha256"] == hashlib.sha256(raster.tobytes()).hexdigest()
+    assert first_call["roundtrip_ns"] == first_call["encode_ns"] + first_call["decode_ns"] > 0
+    peak = first_call["peak_rss_bytes"]
+    if sys.platform == "linux":
+        assert 0 < peak < result["launcher_peak"] - 16 * 1024 * 1024
+    else:
+        assert peak is None or peak > 0

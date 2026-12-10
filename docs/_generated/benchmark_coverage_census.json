@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 33,
-    "outdated": 134,
+    "current": 34,
+    "outdated": 133,
     "reviewed": 0,
     "unbound": 175
   },
@@ -2613,20 +2613,7 @@
       "name": "codec_cli_backends.json"
     },
     {
-      "changed": [
-        "Cargo.lock",
-        "benchmarks/bench_isi_codec.py",
-        "benchmarks/bench_predictive_codec.py",
-        "bridge/pyproject.toml",
-        "engine/Cargo.toml",
-        "engine/rust-toolchain.toml",
-        "engine/src/codecs/isi/huffman.rs",
-        "engine/src/codecs/mod.rs",
-        "src/sc_neurocore/spike_codec/codec.py",
-        "src/sc_neurocore/spike_codec/entropy.py",
-        "src/sc_neurocore/spike_codec/isi_packet.py"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "delta_codec_backends.json"
     },
     {

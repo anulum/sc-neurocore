@@ -214,23 +214,38 @@ For the recorded input, install `h5py` and use `--sample-rate-hz 1000
 digests, first-call RSS and separate encode, decode and round-trip times.
 [Measured results and hardware](../docs/benchmarks/BENCHMARKS.md#framed-spike-rasters-in-python-and-rust).
 
-Install both wheels to compare Python and Rust DSCX and ISI on the same
-binary rasters. The benchmark verifies packet parity within each format
-and cross-decodes before and after timing. Warm results use resident input
-and rotate the execution order. Cold results include first calls in fresh
-interpreters and record their wall time and peak RSS where available.
+Install both wheels to compare Python and Rust DSCX and ISI on matching
+binary rasters. The benchmark uses resident input, rotates backend order,
+cross-decodes the packets and checks output before and after timing.
+Run each group and precision with two warmups, nine timings and five
+fresh interpreters for each lane.
 
 ```sh
-export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 RAYON_NUM_THREADS=1
-taskset -c 0 python benchmarks/bench_delta_codec.py compare --group-size 1 \
-  --group-size 8 --group-size 256 --host-profile shared --output delta-synthetic.json
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+export NUMEXPR_NUM_THREADS=1 RAYON_NUM_THREADS=1 BLIS_NUM_THREADS=1
+export VECLIB_MAXIMUM_THREADS=1
+cpu=4
+for group in 1 8 256; do
+    for precision in 1 5; do
+        taskset -c "$cpu" python benchmarks/bench_delta_codec.py compare \
+            --group-size "$group" --precision "$precision" --host-profile isolated \
+            --warmups 2 --repetitions 9 --cold-repetitions 5 \
+            --output "delta-synthetic-$group-$precision.json"
+        taskset -c "$cpu" python benchmarks/bench_delta_codec.py compare \
+            --group-size "$group" --precision "$precision" --host-profile isolated \
+            --warmups 2 --repetitions 9 --cold-repetitions 5 \
+            --shd shd_test.h5 --recording 0 \
+            --output "delta-shd-$group-$precision.json"
+    done
+done
 ```
 
-Select an available logical CPU and record activity on its physical core.
-For recorded input, install `h5py` and supply `--shd shd_test.h5` and a
-`--recording` index for each selected recording. Use `--precision 5` to
-measure the quantised paths and report occupancy differences from direct
-binning along with the packet sizes and timings.
+Select a local logical CPU and observe competing work on its physical
+core and SMT sibling. Use `--host-profile shared` for a functional run
+without isolation. Recorded input uses the SHD test corpus and requires
+`h5py`. Cold calls include input load and setup, process wall time and
+Linux executed-interpreter peak RSS. Quantised results include occupancy
+deviations relative to direct binning.
 [MSI results and hardware profile](../docs/benchmarks/BENCHMARKS.md#inter-channel-delta-codec-in-python-and-rust).
 
 Run the ISI comparison with the normal Python and Rust wheels installed.

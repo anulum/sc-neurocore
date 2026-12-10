@@ -951,82 +951,86 @@ done
 
 ## Inter-channel delta codec in Python and Rust
 
-Measured on 2026-11-20 UTC on an MSI GS73 Stealth 8RE running Windows 11
-Home (10.0.26300), with an Intel Core i7-8750H and 31.84 GiB of visible RAM.
-Python and Rust both used CPython 3.12.10, NumPy 2.5.5 and logical CPU 8
-on the physical core shared with logical CPU 9. Numerical runtimes were
-limited to one thread. The Rust wheel was built in release mode with
-Rust 1.98.1. Windows processor counters and Job Objects estimated at
-most 19.9% of one logical CPU in other work on that core.
+Measured on 2026-12-10 UTC on an MSI GS73 Stealth 8RE with an Intel Core
+i7-8750H, 31.18 GiB visible RAM and Ubuntu 24.04.5 LTS, kernel
+`7.0.0-44-generic`. Both backends used CPython 3.12.16, NumPy
+2.5.4 and logical CPU 4 on the core shared with logical CPU 10.
+Numerical runtimes used one thread with Cooler Boost on and the
+`powersave` governor. The release wheel used Rust 1.100.1.
+Linux per-core ticks and measured workload CPU time put unrelated activity
+at up to 12.6% of one logical CPU.
 
-Each timing is the median of nine resident encode–decode round trips
-after two warmups. The Python/Rust column is the median of nine
-paired delta ratios. Packet sizes include all headers. Plain ISI uses the
-same raster and automatic entropy selection. The synthetic cohort contains
-four deterministic sparse, dense and correlated rasters. Spiking Heidelberg
-Digits (SHD) test recording 0 uses 731 time bins at 1 ms and 700 channels.
-[SHD dataset and license](https://zenkelab.org/resources/spiking-heidelberg-datasets-shd/).
+The tables report the median of nine resident encode–decode round trips
+after two warmups. The Python/Rust column uses the median of the nine
+paired delta ratios. Group sizes 1, 8 and 256 run on four deterministic
+synthetic rasters and Spiking Heidelberg Digits (SHD) test recording 0.
+The recorded raster uses 731 time bins at 1 ms and 700 channels. ISI uses
+the same input and automatic entropy selection. Packet sizes include the
+entire header and framed body.
+[SHD dataset and licence](https://zenkelab.org/resources/spiking-heidelberg-datasets-shd/).
 
 ### Lossless packets
 
 | Input | Group size | Delta (B) | ISI (B) | Delta Python (ms) | Delta Rust (ms) | ISI Python (ms) | ISI Rust (ms) | Delta Python / Rust |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Sparse short | 1 | 34 | 18 | 0.205 | 0.008 | 0.059 | 0.005 | 25.80× |
-| Sparse long | 1 | 5807 | 5735 | 13.837 | 2.385 | 5.971 | 0.484 | 5.80× |
-| Dense | 1 | 7668 | 7596 | 27.800 | 3.260 | 26.508 | 3.016 | 8.51× |
-| Correlated bursts | 1 | 2690 | 2618 | 8.110 | 0.975 | 6.782 | 0.719 | 8.34× |
-| Sparse short | 8 | 54 | 18 | 0.162 | 0.012 | 0.055 | 0.005 | 13.92× |
-| Sparse long | 8 | 9674 | 5735 | 15.655 | 1.850 | 5.945 | 0.476 | 8.51× |
-| Dense | 8 | 8479 | 7596 | 33.034 | 3.996 | 26.824 | 3.018 | 8.26× |
-| Correlated bursts | 8 | 1755 | 2618 | 2.757 | 0.253 | 6.655 | 0.718 | 10.95× |
-| Sparse short | 256 | 54 | 18 | 0.159 | 0.012 | 0.054 | 0.005 | 13.92× |
-| Sparse long | 256 | 10644 | 5735 | 13.972 | 1.862 | 5.909 | 0.467 | 7.65× |
-| Dense | 256 | 8480 | 7596 | 32.679 | 3.962 | 26.108 | 2.912 | 8.29× |
-| Correlated bursts | 256 | 1338 | 2618 | 1.928 | 0.224 | 6.641 | 0.709 | 8.65× |
-| SHD test recording 0 | 1 | 12978 | 12270 | 27.483 | 2.287 | 14.547 | 0.568 | 11.99× |
-| SHD test recording 0 | 8 | 12353 | 12270 | 41.815 | 5.092 | 14.933 | 0.590 | 8.47× |
-| SHD test recording 0 | 256 | 18065 | 12270 | 58.683 | 6.916 | 14.528 | 0.575 | 8.46× |
+| Sparse short | 1 | 34 | 18 | 0.141 | 0.007 | 0.045 | 0.004 | 21.01× |
+| Sparse long | 1 | 5807 | 5735 | 11.730 | 2.411 | 5.113 | 0.471 | 4.86× |
+| Dense | 1 | 7668 | 7596 | 23.316 | 3.246 | 21.913 | 2.999 | 7.18× |
+| Correlated bursts | 1 | 2690 | 2618 | 6.908 | 0.936 | 5.672 | 0.689 | 7.45× |
+| Sparse short | 8 | 54 | 18 | 0.205 | 0.013 | 0.085 | 0.007 | 16.60× |
+| Sparse long | 8 | 9674 | 5735 | 12.754 | 1.661 | 5.353 | 0.481 | 7.63× |
+| Dense | 8 | 8479 | 7596 | 27.328 | 3.928 | 21.861 | 2.968 | 7.08× |
+| Correlated bursts | 8 | 1755 | 2618 | 2.354 | 0.233 | 5.643 | 0.677 | 10.07× |
+| Sparse short | 256 | 54 | 18 | 0.140 | 0.009 | 0.045 | 0.004 | 14.87× |
+| Sparse long | 256 | 10644 | 5735 | 10.526 | 1.462 | 5.081 | 0.466 | 7.18× |
+| Dense | 256 | 8480 | 7596 | 26.997 | 3.923 | 21.786 | 2.968 | 6.92× |
+| Correlated bursts | 256 | 1338 | 2618 | 1.604 | 0.207 | 5.756 | 0.695 | 7.77× |
+| SHD test recording 0 | 1 | 12978 | 12270 | 24.322 | 2.487 | 13.207 | 0.563 | 9.70× |
+| SHD test recording 0 | 8 | 12353 | 12270 | 36.823 | 4.682 | 13.462 | 0.569 | 7.82× |
+| SHD test recording 0 | 256 | 18065 | 12270 | 48.482 | 6.506 | 13.135 | 0.574 | 7.47× |
 
-Choose group size using the channel layout and measured packet sizes.
-Group size 1 keeps each channel as its own reference. Its encode time
-includes delta framing and reference bookkeeping for the same ISI body.
-Larger groups can save bytes when channels
-fire together and increase residual size when channels are independent.
+Choose group size from the measured packet size and the channel layout.
+Group size 1 stores one reference per channel. Larger groups can save
+bytes when nearby channels fire together and increase the residual
+payload when channels are independent.
 
 ### Quantised packets with five samples per bin
 
-The measured decode returns the complete bins and omits the final partial
-bin. ISI bins each channel directly. Delta bins the XOR residual and
-reference before reconstruction. This produces the same packets and
-reconstruction across languages within each format. Missing and extra
-events measure delta's occupancy difference from direct ISI binning.
-The raw data also records binary occupancy RMSE and decoded event counts.
+The decoder returns complete bins and omits a final partial bin. ISI bins
+each channel directly. Delta bins the reference and XOR residual before
+reconstruction. The missing and extra event counts compare delta output
+with direct ISI binning. The raw result also records occupancy RMSE and
+decoded event counts.
 
 | Input | Group size | Delta (B) | ISI (B) | Delta Python (ms) | Delta Rust (ms) | ISI Python (ms) | ISI Rust (ms) | Delta Python / Rust | Missing / extra events |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Sparse short | 1 | 33 | 17 | 0.177 | 0.008 | 0.058 | 0.005 | 22.38× | 0 / 0 |
-| Sparse long | 1 | 4282 | 4210 | 10.519 | 1.843 | 4.598 | 0.421 | 5.68× | 0 / 0 |
-| Dense | 1 | 1938 | 1866 | 9.976 | 1.306 | 8.915 | 1.130 | 7.68× | 0 / 0 |
-| Correlated bursts | 1 | 1489 | 1417 | 5.358 | 0.672 | 4.288 | 0.489 | 7.97× | 0 / 0 |
-| Sparse short | 8 | 26 | 17 | 0.103 | 0.008 | 0.057 | 0.005 | 13.39× | 0 / 0 |
-| Sparse long | 8 | 8304 | 4210 | 13.356 | 1.441 | 4.670 | 0.436 | 9.36× | 137 / 0 |
-| Dense | 8 | 1874 | 1866 | 10.347 | 1.310 | 8.735 | 1.145 | 7.85× | 7778 / 0 |
-| Correlated bursts | 8 | 1619 | 1417 | 2.472 | 0.214 | 4.426 | 0.516 | 11.53× | 123 / 0 |
-| Sparse short | 256 | 26 | 17 | 0.105 | 0.008 | 0.057 | 0.005 | 14.37× | 0 / 0 |
-| Sparse long | 256 | 9148 | 4210 | 12.087 | 1.332 | 4.596 | 0.420 | 9.07× | 176 / 0 |
-| Dense | 256 | 1867 | 1866 | 9.968 | 1.265 | 8.842 | 1.129 | 7.83× | 8642 / 0 |
-| Correlated bursts | 256 | 1199 | 1417 | 1.736 | 0.188 | 4.514 | 0.497 | 9.24× | 145 / 0 |
-| SHD test recording 0 | 1 | 12360 | 11652 | 25.176 | 1.881 | 13.520 | 0.559 | 13.45× | 0 / 0 |
-| SHD test recording 0 | 8 | 15202 | 11652 | 22.682 | 1.531 | 13.336 | 0.557 | 14.87× | 2304 / 0 |
-| SHD test recording 0 | 256 | 8091 | 11652 | 33.540 | 4.131 | 13.422 | 0.563 | 8.10× | 4868 / 0 |
+| Sparse short | 1 | 33 | 17 | 0.137 | 0.006 | 0.048 | 0.004 | 22.50× | 0 / 0 |
+| Sparse long | 1 | 4282 | 4210 | 8.891 | 1.722 | 4.097 | 0.441 | 5.13× | 0 / 0 |
+| Dense | 1 | 1938 | 1866 | 8.365 | 1.344 | 7.378 | 1.181 | 6.19× | 0 / 0 |
+| Correlated bursts | 1 | 1489 | 1417 | 4.540 | 0.661 | 3.623 | 0.485 | 6.89× | 0 / 0 |
+| Sparse short | 8 | 26 | 17 | 0.092 | 0.007 | 0.049 | 0.004 | 14.23× | 0 / 0 |
+| Sparse long | 8 | 8304 | 4210 | 11.034 | 1.382 | 4.129 | 0.440 | 7.99× | 137 / 0 |
+| Dense | 8 | 1874 | 1866 | 8.242 | 1.348 | 7.365 | 1.184 | 6.12× | 7778 / 0 |
+| Correlated bursts | 8 | 1619 | 1417 | 2.123 | 0.204 | 3.617 | 0.480 | 10.33× | 123 / 0 |
+| Sparse short | 256 | 26 | 17 | 0.092 | 0.007 | 0.048 | 0.005 | 13.36× | 0 / 0 |
+| Sparse long | 256 | 9148 | 4210 | 9.364 | 1.251 | 4.139 | 0.441 | 7.44× | 176 / 0 |
+| Dense | 256 | 1867 | 1866 | 11.622 | 1.670 | 7.861 | 1.196 | 6.13× | 8642 / 0 |
+| Correlated bursts | 256 | 1199 | 1417 | 1.437 | 0.176 | 3.610 | 0.472 | 8.22× | 145 / 0 |
+| SHD test recording 0 | 1 | 12360 | 11652 | 22.430 | 1.839 | 12.945 | 0.550 | 12.14× | 0 / 0 |
+| SHD test recording 0 | 8 | 15202 | 11652 | 19.161 | 1.518 | 11.694 | 0.555 | 12.72× | 2304 / 0 |
+| SHD test recording 0 | 256 | 8091 | 11652 | 27.200 | 4.056 | 11.717 | 0.556 | 6.71× | 4868 / 0 |
 
-The raw artifact retains encode, decode and round-trip samples plus first
-calls in five fresh interpreters per path. It includes dataset, source,
-wheel, raster and packet hashes. Peak RSS is unavailable from the
-Windows harness. The benchmark checks the Python and Rust
-packets and cross-decodes them before and after timing.
-[Raw artifact](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/delta_codec_backends.json).
-[Benchmark instructions](https://github.com/anulum/sc-neurocore/tree/main/benchmarks#scripts).
+The benchmark checks Python/Rust packet identity and bidirectional
+cross-decoding within each format before and after timing. The raw record
+contains individual encode, decode and round-trip samples, a per-worker
+cgroup memory peak, and five fresh interpreters per row and backend.
+Fresh calls record setup and process wall time as well as the executed
+interpreter's Linux resident high-water mark. All 30 rows retain matching
+wire and reconstructed-output hashes against the earlier Windows run.
+[Linux samples and provenance](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/delta_codec_backends.json).
+[Historical Windows samples](https://github.com/anulum/sc-neurocore/blob/5652af701064584ff288910345aaad6bffbb95d5/benchmarks/results/delta_codec_backends.json).
+[Benchmark reproduction](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/README.md).
+
 
 ## Framed spike rasters in Python and Rust
 
