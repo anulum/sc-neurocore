@@ -312,6 +312,11 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- The accelerator stub triage and the measured backend order table are generated again from the current tree.
+  `src/sc_neurocore/optimizer/resource_optimizer.py` changed the operator count and the share its Julia and Mojo
+  transcriptions keep, and the `bench_adex.json` record became current, so both committed files had drifted and the
+  test suite refused them.
+
 - The public pages state the formal inventory again: since the Dense and firing-rate streaming proofs were
   restructured, the HDL holds 603 formal statements (410 assert, 133 assume, 60 cover) in 93 proof jobs, and seven
   pages still said 621 (427, 135, 59). The Julia and Mojo lane inventories record the share of
