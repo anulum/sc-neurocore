@@ -435,7 +435,13 @@ its recorded assumptions. For admitted graphs the top-level proof and the
 co-simulation are each reported with their own bounds. A passing graph proof
 retains the exact SymbiYosys job, miter, DUT and reference inputs for replay.
 The verifier checks those source digests against the accompanying graph
-simulation and reference. The packet gives synthesis and optional routing
+simulation and reference. The verifier derives the co-simulation verdict
+from the retained stimulus, reference trace and RTL trace, then checks the
+first difference and both summaries. For graphs with runtime checks it verifies the expected and
+observed termination and the count of completed cycles. The simulated
+graph source is bound to the manifest.
+
+The packet gives synthesis and optional routing
 estimates for its named tools and targets. Stochastic error bounds, physical
 power, timing and hardware measurements remain separate. Verify provenance by
 comparing the reported `manifest_sha256` with an independently held digest.

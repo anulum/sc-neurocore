@@ -76,6 +76,12 @@ from sc_neurocore.compiler.guarantee_summary import (
     verilog_value,
 )
 from sc_neurocore.compiler.proof_transforms import RtlArtifact
+from sc_neurocore.safety_cert._cosim_packet_evidence import (
+    COSIM_FILES,
+    cosimulation_established,
+    cosimulation_problem,
+    cosimulation_summary_line,
+)
 from sc_neurocore.safety_cert._formal_replay import (
     FORMAL_REPORT,
     GRAPH_FORMAL_REPORT,
@@ -351,41 +357,7 @@ def boundary_statement(
         "its SHA-256 and size.",
     ]
     checks = cosim.get("runtime_checks")
-    if cosim["verdict"] == "AGREE" and checks:
-        actual = checks["observed_failure"]
-        if checks["observes_outputs"]:
-            establishes.append(
-                "Icarus Verilog and the independent reference matched every declared output word "
-                f"on {cosim['rtl_rows']} completed cycles."
-            )
-        if actual is None:
-            establishes.append(
-                f"The runtime checks completed the recorded {cosim['cycles']}-cycle stimulus."
-            )
-        else:
-            kinds = ", ".join(actual["kinds"])
-            establishes.append(
-                f"Icarus Verilog matched the expected runtime failure ({kinds}) at "
-                f"cycle {actual['cycle']} ({actual['phase']}) and stopped with exit status "
-                f"{checks['exit_status']}."
-            )
-    elif cosim["verdict"] == "AGREE":
-        observed = (
-            "every declared output word"
-            if graph_proof is not None
-            else "spikes, every membrane word, running and run_done"
-        )
-        establishes.append(
-            "Simulated by Icarus Verilog with the packaged library primitives, the emitted "
-            f"top level matched the Python bit-true reference exactly ({observed}) "
-            f"on all {cosim['cycles']} cycles of the "
-            "recorded stimulus."
-        )
-    else:
-        establishes.append(
-            "The emitted top level and the Python bit-true reference DIFFER, first at "
-            f"cycle {cosim['first_difference']} of the recorded stimulus."
-        )
+    establishes.extend(cosimulation_established(cosim, graph=graph_proof is not None))
     missing: list[str] = []
     if graph_proof is not None and graph_proof["verdict"] == "PASS":
         proof_scope = " for synthesised outputs" if checks else ""
@@ -477,18 +449,10 @@ def boundary_statement(
 
 def _render_text(summary: Mapping[str, Any]) -> str:
     """Render the evidence summary for people."""
-    cosim = summary["cosim"]
-    lines = [f"Evidence packet of {summary['graph']} ({summary['schema']})"]
-    checks = cosim.get("runtime_checks")
-    if checks and checks["observed_failure"] is not None:
-        failure = checks["observed_failure"]
-        kinds = ", ".join(failure["kinds"])
-        lines.append(
-            f"Matched runtime termination ({kinds}) at cycle {failure['cycle']} "
-            f"({failure['phase']}) after {cosim['rtl_rows']} complete cycles."
-        )
-    else:
-        lines.append(f"Co-simulation: {cosim['verdict']} over {cosim['cycles']} cycles")
+    lines = [
+        f"Evidence packet of {summary['graph']} ({summary['schema']})",
+        cosimulation_summary_line(summary["cosim"]),
+    ]
     for record in summary["formal"]:
         outcome = record.get("verdict") or f"unavailable ({record.get('reason')})"
         lines.append(f"Formal {record['module']}: {outcome}")
@@ -861,7 +825,7 @@ def verify_evidence_packet(
         elif name == ROUTE_REPORT:
             route_report = data
             summary_members[name] = data
-        elif name in SUMMARY_FILES:
+        elif name in (*SUMMARY_FILES, *COSIM_FILES):
             summary_members[name] = data
         elif name in {ICE40_RAW_REPORT, ECP5_RAW_REPORT, *VIVADO_REPLAY_REPORTS}:
             raw_reports[name] = data
@@ -875,6 +839,8 @@ def verify_evidence_packet(
             summary_members, listed, manifest.get("graph")
         ):
             problems.append(summary_problem)
+        elif cosim_problem := cosimulation_problem(summary_members, listed):
+            problems.append(cosim_problem)
     return PacketVerification(
         directory, not problems, tuple(problems), len(manifest["members"]), recorded
     )

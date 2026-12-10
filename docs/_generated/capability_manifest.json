@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5730
+    "test_files": 5731
   },
   "documentation": {
     "public_pages": [
@@ -4701,6 +4701,7 @@
       "tests/test_cosim_nagumo_sato_map.py",
       "tests/test_cosim_nmda_autapse.py",
       "tests/test_cosim_non_resetting_lif.py",
+      "tests/test_cosim_packet_evidence.py",
       "tests/test_cosim_perfect_integrator.py",
       "tests/test_cosim_pernarowski_q1616_precision.py",
       "tests/test_cosim_pernarowski_schema_parity.py",

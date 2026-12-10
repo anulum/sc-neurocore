@@ -44413,6 +44413,19 @@ tuple of LaneStatus
 
 ---
 
+## Module `safety_cert._cosim_packet_evidence`
+
+### Function `cosimulation_summary_line(cosim)`
+Render the verdict above the evidence boundary.
+
+### Function `cosimulation_established(cosim, *, graph)`
+Describe the actual comparisons and any expected runtime termination.
+
+### Function `cosimulation_problem(members, manifest)`
+Report the first disagreement between the co-simulation evidence and its summaries.
+
+---
+
 ## Module `safety_cert._dot_measurement_harness`
 
 ### Function `qualify_measurement_harness(workload, binary, points, timeout_seconds)`

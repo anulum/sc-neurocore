@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5505
+expected_file_count = 5507
 
 [[file]]
 path = "src/sc_neurocore/compiler/signed_literals.py"
@@ -22050,3 +22050,11 @@ rationale = "Document projection and verification of retained FPGA routing measu
 [[file]]
 path = "tests/test_evidence_route_summary.py"
 rationale = "Exercise the public packet report and summary checks across FPGA targets."
+
+[[file]]
+path = "src/sc_neurocore/safety_cert/_cosim_packet_evidence.py"
+rationale = "Document derivation and verification of retained co-simulation results."
+
+[[file]]
+path = "tests/test_cosim_packet_evidence.py"
+rationale = "Exercise the installed packet contract for Dense and checked graph traces."
