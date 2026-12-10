@@ -27,8 +27,11 @@ from tests.bit_true_cosim_support import _q_input, _rows, _rust_main
 from tests.test_function_lowering_v2_cosim import _traces
 
 
-def _run(command: list[str]) -> str:
-    return subprocess.run(command, check=True, capture_output=True, text=True, timeout=120).stdout
+def _run(command: list[str], *, timeout: int = 120) -> str:
+    """Run a compiler or trace executable with a bounded wall time."""
+    return subprocess.run(
+        command, check=True, capture_output=True, text=True, timeout=timeout
+    ).stdout
 
 
 def _rust_trace(
@@ -40,7 +43,10 @@ def _rust_trace(
     tmp: Path,
     *,
     has_rng: bool = False,
+    opt_level: int = 3,
+    compile_timeout: int = 120,
 ) -> list[list[str]]:
+    """Compile and execute the generated Rust trace with checked arithmetic."""
     source = generate_bittrue_kernel_from_neuron(
         neuron, "m", data_width=dw, fraction=fr, language="rust", function_lowering="v2"
     )
@@ -50,7 +56,19 @@ def _rust_trace(
         main = main.replace("spike_out: 0", "spike_out: 0, rng_step: 0", 1)
     path.write_text(source + "\n" + main)
     executable = tmp / "neuron"
-    _run(["rustc", "-C", "overflow-checks=on", "-O", str(path), "-o", str(executable)])
+    _run(
+        [
+            "rustc",
+            "-C",
+            "overflow-checks=on",
+            "-C",
+            f"opt-level={opt_level}",
+            str(path),
+            "-o",
+            str(executable),
+        ],
+        timeout=compile_timeout,
+    )
     return _rows(_run([str(executable)]))
 
 

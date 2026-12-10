@@ -227,7 +227,7 @@ def test_refuses_non_string_function_at_the_public_boundary(function: object) ->
         emit_function_unit_verilog(cast(str, function))
 
 
-@pytest.mark.parametrize("width,fraction", [(1, 0), (33, 8), (16, -1), (16, 16), (32, 30)])
+@pytest.mark.parametrize("width,fraction", [(1, 0), (65, 8), (16, -1), (16, 16), (32, 30)])
 def test_refuses_formats_outside_the_existing_integer_unit_contract(
     width: int, fraction: int
 ) -> None:

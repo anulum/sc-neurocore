@@ -122,10 +122,10 @@ the table gives the median of seven samples.
 
 | Model | First collector call (ms) | Cached median per call (µs) |
 | --- | ---: | ---: |
-| Paired exponentials | 5.72 | 249.51 |
-| Clipped hypot | 237.50 | 360.53 |
-| Literal and dynamic powers | 1976.17 | 477.54 |
-| Exponential Euler with events | 15.67 | 628.28 |
+| Paired exponentials | 6.57 | 321.05 |
+| Clipped hypot | 365.65 | 574.66 |
+| Literal and dynamic powers | 2992.61 | 758.67 |
+| Exponential Euler with events | 30.37 | 1063.33 |
 
 These are local measurements on a shared host, with CPU, memory, affinity,
 versions and load recorded in the result. Source hashes are checked before and
@@ -150,19 +150,31 @@ The exponential term in Brunel–Wang is bounded over the complete signed input
 word, so the proof does not depend on reachable voltage states.
 
 The [current native equation IR benchmark](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/local_python_2026-12-10_native_denominator_equation_ir.json)
-preserves the output checksums of 22 workloads and adds the Q32.32 cube-root
-map. That graph uses 2,016 operations and compiles, replays and emits native
-SV and MLIR in a median 194.71 ms. SC Lapicque LIF with wide `exprel` still
-uses 1,035 operations and recorded a 44.79 ms median in the same run. The
-medians measure compiler transactions on a shared host. The conditional
-threshold remains a predicate in Lapicque. Its comparison against the earlier
+preserves the output checksums of 23 workloads and adds the Q32.32
+Sigmoid Rate and Terman–Wang models. The medians include compilation,
+source replay, SV and MLIR emission, and output checksums on a shared host.
+
+| Q32.32 workload | Native graph operations | Median (ms) |
+| --- | ---: | ---: |
+| Cube-root map | 2,016 | 322.59 |
+| SC Lapicque LIF with `exprel` | 1,035 | 76.86 |
+| Sigmoid Rate with `sigmoid` | 1,530 | 123.51 |
+| Terman–Wang with `tanh` | 2,478 | 315.67 |
+
+Wide `sigmoid` and `tanh` share a stable exponential and an exact rounded
+quotient. Q32.32 simulations match state and event codes across native and
+direct Verilog, generated C and generated Rust for the Aihara Map, SC
+Adaptive Threshold Map, SC Chaotic Map, Sigmoid Rate and Terman–Wang
+profiles. The Morris–Lecar Q32.32 profile also requires a wide `cosh` unit.
+
+The conditional threshold remains a predicate in Lapicque. Its comparison against the earlier
 graphs yielded the same 8,000 state and event rows across both lowering modes.
 
 | Model and format | LUT median (ms) | Structured median (ms) |
 | --- | ---: | ---: |
-| Lapicque Q32.32 | 89.34 | 29.76 |
-| ResonateAndFire Q32.32 | 1398.80 | 311.16 |
-| Brunel–Wang Q16.16 | 249.52 | 1661.31 |
+| Lapicque Q32.32 | 150.24 | 51.53 |
+| ResonateAndFire Q32.32 | 2258.62 | 516.70 |
+| Brunel–Wang Q16.16 | 409.43 | 2625.00 |
 
 For wide `exprel` in a denominator, the native compiler uses
 `exprel(-t) >= 1 / (1 + t)` for nonnegative `t` and includes the unit's

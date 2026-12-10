@@ -11397,7 +11397,8 @@ function : str
     ``cbrt`` uses the equation grammar's power-one-third lowering.
 data_width : int, optional
     Signed input and output width. Narrow units support 2 to 32 bits.
-    The v2 ``cbrt``, ``exp``, ``exprel``, ``sin`` and ``cos`` units also support 33 to 64 bits.
+    The v2 ``cbrt``, ``cos``, ``exp``, ``exprel``, ``sigmoid``, ``sin`` and ``tanh`` units
+    also support 33 to 64 bits.
 fraction : int, optional
     Fractional bits, less than the word width. Narrow units also require
     at most 30 fractional bits and ``data_width + fraction <= 61``.
@@ -18364,7 +18365,7 @@ Return absolute error in output LSB against a clipped Decimal reference.
 
 Parameters
 ----------
-function : {'cbrt', 'exp', 'exprel', 'sin', 'cos'}
+function : {'cbrt', 'cos', 'exp', 'exprel', 'sigmoid', 'sin', 'tanh'}
     Wide arithmetic unit.
 code, width, fraction : int
     Signed input code and its Q format.
@@ -18383,8 +18384,8 @@ Build a checked 128-bit program for an original-width v2 function call.
 
 Parameters
 ----------
-function : {'cbrt', 'exp', 'exprel', 'sin', 'cos'}
-    Transcendental unit to emit or evaluate.
+function : {'cbrt', 'cos', 'exp', 'exprel', 'sigmoid', 'sin', 'tanh'}
+    Arithmetic unit to emit or evaluate.
 data_width, fraction : int
     Signed output width in &#91;33, 64&#93; and a fractional width below it.
 

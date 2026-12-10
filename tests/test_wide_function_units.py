@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -28,6 +29,7 @@ from sc_neurocore.neurons.equation_builder import EquationNeuron
 from sc_neurocore.neurons.universal_dsl import UniversalNeuron
 from tests.bit_true_cosim_support import _q_input, _rows, _testbench
 from tests.engine_requirement import require_engine
+from tests.test_cosim_lapicque_v2 import _lapicque_trace
 from tests.test_function_lowering_atan2_cosim import _rust_trace
 from tests.test_function_lowering_v2_cosim import _EXPRESSIONS, _traces
 from tests.test_function_unit_hardware import _simulate
@@ -49,10 +51,18 @@ require_engine()
         ("exprel", -2147483648.0),
         ("exprel", 19.375),
         ("exprel", 48.0),
+        ("sigmoid", -2147483648.0),
+        ("sigmoid", -(2**-30)),
+        ("sigmoid", 0.0),
+        ("sigmoid", 3.25),
         ("sin", -2147483648.0),
         ("sin", 3.25),
         ("cos", 123456789.125),
         ("cos", 1.625),
+        ("tanh", -24.0),
+        ("tanh", 0.0),
+        ("tanh", 2**-30),
+        ("tanh", 0.875),
     ],
 )
 def test_wide_equation_program_matches_compiled_targets(
@@ -143,13 +153,90 @@ def test_wide_cube_root_standalone_exact_rounding(
     assert all(wide_error_lsb("cbrt", code, width, fraction) <= 0.5 for code in codes)
 
 
+@pytest.mark.parametrize(("function", "cutoff"), (("sigmoid", 48), ("tanh", 24)))
+@pytest.mark.parametrize(("width", "fraction"), ((33, 0), (64, 32), (64, 54), (64, 55), (64, 63)))
+def test_wide_activation_checks_signed_rails_and_dividend_split(
+    function: str, cutoff: int, width: int, fraction: int, tmp_path: Path
+) -> None:
+    """Compare emitted RTL with the shared activation and an independent Decimal reference."""
+    rail, scale = 1 << (width - 1), 1 << fraction
+    codes = {-rail, -rail + 1, -2, -1, 0, 1, 2, rail - 2, rail - 1}
+    for center in (-cutoff * scale, -scale, scale, cutoff * scale):
+        codes.update(code for code in range(center - 1, center + 2) if -rail <= code < rail)
+    operands: list[tuple[int, ...]] = [(code,) for code in sorted(codes)]
+    unit = program(function, width, fraction)
+    expected = [unit.evaluate(code) for (code,) in operands]
+    actual = _simulate(
+        tmp_path,
+        emit_function_unit_verilog(function, data_width=width, fraction=fraction),
+        width,
+        operands,
+    )
+    assert actual == expected
+    assert all(wide_error_lsb(function, code, width, fraction) <= 1.0 for code in codes)
+
+
+@pytest.mark.parametrize(("function", "current"), (("sigmoid", -1.0), ("tanh", 0.875)))
+def test_wide_activation_split_dividend_matches_compiled_targets(
+    function: str, current: float, tmp_path: Path
+) -> None:
+    """Exercise the extended quotient through the public Q1.63 equation paths."""
+    neuron = EquationNeuron({"v": _EXPRESSIONS[function]}, method="map", dt=1.0)
+    direct, c_model = _traces(neuron, current, 64, 63, 2)
+    rust = _rust_trace(neuron, current, 64, 63, 2, tmp_path)
+    code = _q_input(current, 64, 63)
+    expected = evaluate(function, code, 64, 63)
+    assert direct == c_model == rust == [["0", str(expected)]] * 2
+
+
+@pytest.mark.parametrize(
+    ("profile", "function", "current"),
+    (
+        ("aihara_map", "sigmoid", 0.375),
+        ("sc_adaptive_threshold_map", "sigmoid", -0.25),
+        ("sc_chaotic_map", "sigmoid", 0.625),
+        ("sigmoid_rate", "sigmoid", 0.5),
+        ("terman_wang", "tanh", -0.375),
+    ),
+)
+def test_wide_activation_preserves_catalogue_trace(
+    profile: str, function: str, current: float, tmp_path: Path
+) -> None:
+    """Replay authored Q32.32 states and events in native/direct RTL and compiled C/Rust."""
+    neuron = UniversalNeuron.from_schema(profile).to_equation_neuron()
+    steps = 32
+    hdl = compile_to_verilog(neuron, profile, 64, 32, function_lowering="v2")
+    assert f"v2 function unit: {function}" in hdl
+    native = compile_to_ir(neuron, profile, 64, 32, function_lowering="v2")
+    native.graph.verify()
+    native_rows = _lapicque_trace(
+        neuron,
+        profile,
+        native.graph.emit_sv(),
+        current,
+        steps,
+        tmp_path,
+        clocks_per_step=native.clocks_per_timestep,
+    )
+    direct, c_model = _traces(neuron, current, 64, 32, steps)
+    rust = _rust_trace(neuron, current, 64, 32, steps, tmp_path)
+    assert len(direct) == steps and direct == c_model == rust
+    assert native_rows == [[int(value) for value in row] for row in direct]
+
+
 def test_connor_stevens_wide_cube_root_matches_generated_kernels(tmp_path: Path) -> None:
     """Compare the authored macro step through the direct RTL and two compiled kernels."""
     model = UniversalNeuron.from_schema("connor_stevens").to_equation_neuron()
-    rtl, c_model = _traces(
-        model, 0.5, 64, 32, 1, rtl_clocks_per_step=model.substeps, rtl_timeout=240
-    )
-    rust = _rust_trace(model, 0.5, 64, 32, 1, tmp_path)
+    # This expanded macro step checks the emitted arithmetic. Compile it
+    # without optimization and run it alongside the RTL/C trace.
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        rust_trace = pool.submit(
+            _rust_trace, model, 0.5, 64, 32, 1, tmp_path, opt_level=0, compile_timeout=360
+        )
+        rtl, c_model = _traces(
+            model, 0.5, 64, 32, 1, rtl_clocks_per_step=model.substeps, rtl_timeout=240
+        )
+        rust = rust_trace.result()
     assert len(rtl) == 1 and rtl == c_model == rust
     with pytest.raises(ValueError, match=r"equation b: divisor .* may encode zero"):
         compile_to_ir(model, "connor_stevens", 64, 32, function_lowering="v2")
@@ -220,7 +307,7 @@ def _run(command: list[str]) -> str:
     return result.stdout
 
 
-@pytest.mark.parametrize("function", ("exp", "sin", "cos"))
+@pytest.mark.parametrize("function", ("cos", "exp", "sigmoid", "sin", "tanh"))
 @pytest.mark.parametrize(("width", "fraction"), ((64, 0), (64, 32), (64, 63)))
 def test_wide_report_compares_codes_before_float_conversion(
     function: str, width: int, fraction: int

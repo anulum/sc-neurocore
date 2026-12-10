@@ -6010,7 +6010,7 @@
     {
       "artefact": "benchmarks/results/local_python_2026-12-10_native_denominator_equation_ir.json",
       "id": "equation-ir-initial-and-held-state",
-      "description": "Complete native compilation, replay and SV/MLIR emission, including native quotient admission, wide exprel and the wide cube-root map.",
+      "description": "Complete native compilation, replay and SV/MLIR emission, including native quotient admission, wide exprel, the wide cube-root map and wide activation models.",
       "expected_values": {
         "schema_version": 1,
         "samples_per_case": 11,
@@ -6065,6 +6065,14 @@
         "cases.bench_wide_cube_root.operations",
         "cases.bench_wide_cube_root.clocks_per_timestep",
         "cases.bench_wide_cube_root.pipeline_registers",
+        "cases.bench_wide_sigmoid_rate.median_ms",
+        "cases.bench_wide_sigmoid_rate.operations",
+        "cases.bench_wide_sigmoid_rate.clocks_per_timestep",
+        "cases.bench_wide_sigmoid_rate.pipeline_registers",
+        "cases.bench_wide_terman_wang.median_ms",
+        "cases.bench_wide_terman_wang.operations",
+        "cases.bench_wide_terman_wang.clocks_per_timestep",
+        "cases.bench_wide_terman_wang.pipeline_registers",
         "cases.bench_euler.median_ms",
         "cases.bench_euler.operations",
         "cases.bench_euler.clocks_per_timestep",
@@ -6115,6 +6123,8 @@
         "cases.bench_rsqrt.pipeline_registers"
       ],
       "source_hashes": {
+        "src/sc_neurocore/neurons/model_schemas/sigmoid_rate.toml": "source_sha256.src/sc_neurocore/neurons/model_schemas/sigmoid_rate.toml",
+        "src/sc_neurocore/neurons/model_schemas/terman_wang.toml": "source_sha256.src/sc_neurocore/neurons/model_schemas/terman_wang.toml",
         "src/sc_neurocore/neurons/model_schemas/sc_lapicque_lif.toml": "source_sha256.src/sc_neurocore/neurons/model_schemas/sc_lapicque_lif.toml",
         "src/sc_neurocore/neurons/model_schemas/brunel_wang.toml": "source_sha256.src/sc_neurocore/neurons/model_schemas/brunel_wang.toml",
         "src/sc_neurocore/neurons/model_schemas/resonate_fire.toml": "source_sha256.src/sc_neurocore/neurons/model_schemas/resonate_fire.toml",

@@ -71,10 +71,10 @@ rounding and saturation remain those of the selected equation-compiler
 lowering; this wrapper introduces no new numerical approximation or accuracy
 guarantee.
 
-### Wide cube root, exponential and circular units
+### Wide cube root, exponential, activation and circular units
 
-With `v2`, `cbrt`, `exp`, `exprel`, `sin` and `cos` support signed words from 33 through 64 bits
-with any fractional width below the word size. The standalone API and the
+With `v2`, `cbrt`, `cos`, `exp`, `exprel`, `sigmoid`, `sin` and `tanh` support signed
+words from 33 through 64 bits with any fractional width below the word size. The standalone API and the
 equation compiler emit the same signed 128-bit programs. Each wide unit has
 an absolute error bound of one output LSB over the full input word, including
 after saturation. Other `v2` functions can refuse wider formats.
@@ -114,6 +114,16 @@ and the upper half of the low product contribute the remaining units.
   dividing by `|x|` leave at most 65 internal error units. Limiting the
   exponential input to -48 changes the output by less than 0.0003 LSB.
   Final rounding adds at most half an output LSB in each interval.
+- Sigmoid uses the Q56.72 value `t = exp(-abs(x))` and divides either
+  `t` or 1 by `1 + t` according to the sign. Hyperbolic tangent uses
+  `t = exp(-2 * abs(x))` and restores the sign of `(1 - t) / (1 + t)`.
+  The exponential reconstruction only shifts right, leaving fewer than
+  65 internal units of error, including rounding the shift. Both ratios
+  have derivative magnitude at most 2 with respect to `t`. Clipping the
+  exponential argument at -48 contributes fewer than 0.027 output LSB.
+  At 63 fractional bits there are 512 internal units per output LSB.
+  The quotient retains its exact remainder when extracting more than 54
+  fractional bits, so rounding adds at most half an output LSB in any format.
 - Circular reduction forms the fractional turn with a split, format-dependent
   reciprocal of 2π. Reciprocal quantisation and the reduction shift
   contribute under two internal turn units. The nearest quadrant keeps
@@ -132,8 +142,8 @@ output code units before conversion for display.
 Narrow units accept integer word widths from 2 through 32. The fractional width
 must be a non-negative integer smaller than the word width and at most 30. The
 sum of the word and fractional widths must not exceed 61. The wide `v2` units
-for `cbrt`, `exp`, `exprel`, `sin` and `cos` accept widths from 33 through 64 and any non-negative
-fractional width below the word width. Boolean and floating-point geometry
+for `cbrt`, `cos`, `exp`, `exprel`, `sigmoid`, `sin` and `tanh` accept widths from
+33 through 64 and any non-negative fractional width below the word width. Boolean and floating-point geometry
 values raise `TypeError`.
 
 Unknown functions, unavailable legacy functions, unsupported formats and

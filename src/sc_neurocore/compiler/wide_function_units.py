@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Wide fixed-point transcendental function programs
 
-"""Width-preserving exponential, relative exponential and circular units.
+"""Width-preserving cube root, exponential, activation and circular units.
 
 Range-reduced Taylor polynomials run in signed Q56.72. Splitting operands
 into 36-bit limbs keeps the rounded fixed-point products within 128 bits.
@@ -21,7 +21,7 @@ from math import factorial
 
 from .function_unit_ir import Program
 
-FUNCTIONS = frozenset({"cbrt", "exp", "exprel", "sin", "cos"})
+FUNCTIONS = frozenset({"cbrt", "cos", "exp", "exprel", "sigmoid", "sin", "tanh"})
 _FRACTION = 72
 _SCALE = 1 << _FRACTION
 _LIMB = _FRACTION // 2
@@ -182,6 +182,39 @@ def _cube_root_digit(p: Program, magnitude: str, offset: int) -> str:
     return p.const(0)
 
 
+def _activation_ratio(p: Program, numerator: str, divisor: str, fraction: int) -> str:
+    """Round a Q56.72 ratio bounded by one to the output precision."""
+    half = p.shr(divisor, 1)
+    # The numerator is at most 2**72, leaving room for 54 fractional bits
+    # and the rounding term in a signed 128-bit dividend.
+    leading = min(fraction, 54)
+    dividend = p.shl(numerator, leading)
+    if leading == fraction:
+        return p.div(p.add(dividend, half), divisor)
+    quotient = p.div(dividend, divisor)
+    remainder = p.sub(dividend, p.mul(quotient, divisor))
+    # Continue from the exact remainder so rounding occurs only once.
+    remaining = fraction - leading
+    low = p.div(p.add(p.shl(remainder, remaining), half), divisor)
+    return p.add(p.shl(quotient, remaining), low)
+
+
+def _activation(p: Program, code: str, width: int, fraction: int, *, tanh: bool) -> str:
+    """Evaluate sigmoid or tanh through a decaying exponential and one final rounding."""
+    negative = p.lt(code, p.const(0))
+    reflected = p.select(negative, code, p.neg(code))
+    k, mantissa = _exp_parts(p, p.shl(reflected, int(tanh)), fraction)
+    shift = p.neg(k)
+    half = p.shr(p.shl_var(p.const(1), shift), 1)
+    tail = p.shr_var(p.add(mantissa, half), shift)
+    one = p.const(_SCALE)
+    numerator = p.sub(one, tail) if tanh else p.select(negative, tail, one)
+    rounded = _activation_ratio(p, numerator, p.add(one, tail), fraction)
+    rail = p.const((1 << (width - 1)) - 1)
+    positive = p.select(p.lt(rail, rounded), rail, rounded)
+    return p.select(negative, p.neg(rounded), positive) if tanh else positive
+
+
 def _split_less(p: Program, left: tuple[str, str], right: tuple[str, str]) -> str:
     """Compare unsigned integers represented by high and low limbs."""
     high_left, low_left = left
@@ -281,8 +314,8 @@ def wide_program(function: str, data_width: int, fraction: int) -> Program:
 
     Parameters
     ----------
-    function : {'cbrt', 'exp', 'exprel', 'sin', 'cos'}
-        Transcendental unit to emit or evaluate.
+    function : {'cbrt', 'cos', 'exp', 'exprel', 'sigmoid', 'sin', 'tanh'}
+        Arithmetic unit to emit or evaluate.
     data_width, fraction : int
         Signed output width in [33, 64] and a fractional width below it.
 
@@ -308,6 +341,8 @@ def wide_program(function: str, data_width: int, fraction: int) -> Program:
         p.output = _exp(p, code, data_width, fraction)
     elif function == "exprel":
         p.output = _exprel(p, code, data_width, fraction)
+    elif function in {"sigmoid", "tanh"}:
+        p.output = _activation(p, code, data_width, fraction, tanh=function == "tanh")
     else:
         p.output = _circular(p, code, data_width, fraction, cosine=function == "cos")
     return p

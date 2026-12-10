@@ -52,6 +52,14 @@ def _reference(function: str, argument: Decimal, scale: int, low: int, high: int
             value = -1 / argument
         else:
             value = (argument.exp() - 1) / argument
+    elif function in {"sigmoid", "tanh"}:
+        magnitude = abs(argument)
+        decay = magnitude * (2 if function == "tanh" else 1)
+        tail = (-decay).exp() if decay < 256 else Decimal(0)
+        if function == "tanh":
+            value = ((1 - tail) / (1 + tail)).copy_sign(argument)
+        else:
+            value = (tail if argument < 0 else 1) / (1 + tail)
     elif argument >= 48:
         return Decimal(high)
     elif argument <= -120:
@@ -66,7 +74,7 @@ def wide_error_lsb(function: str, code: int, width: int, fraction: int) -> float
 
     Parameters
     ----------
-    function : {'cbrt', 'exp', 'exprel', 'sin', 'cos'}
+    function : {'cbrt', 'cos', 'exp', 'exprel', 'sigmoid', 'sin', 'tanh'}
         Wide arithmetic unit.
     code, width, fraction : int
         Signed input code and its Q format.
