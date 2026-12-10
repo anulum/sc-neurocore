@@ -338,6 +338,8 @@ def _check_formal(out: Path) -> None:
     assert boundary["test"] == "tests/test_ir_dense_rtl.py"
     jobs = {record["module"]: record for record in formal["jobs"]}
     assert list(jobs) == ["sc_dense_matrix_layer", *CONTAINED_MODULES["sc_dense_matrix_layer"]]
+    manifest = read_json(out / MANIFEST)
+    members = {row["path"]: row["sha256"] for row in manifest["members"]}
     matrix = jobs["sc_dense_matrix_layer"]
     assert matrix["class"] == "PROVEN AT OTHER PARAMETERS" and "N_NEURONS" in matrix["differs"]
     assert "signed current mapping" in matrix["property_scope"]
@@ -345,6 +347,12 @@ def _check_formal(out: Path) -> None:
         assert record["job"] == f"hdl/formal/{module}.sby"
         assert record["mode"] == "prove" and record["depth"] > 0
         assert f"hdl/formal/{module}.sby" in record["sources_sha256"]
+        replay = record["replay"]
+        assert replay["workdir"] == "hdl/formal" and replay["job"] == f"{module}.sby"
+        for name, expected in record["sources_sha256"].items():
+            location = f"{replay['root']}/{name}"
+            assert members[location] == hashlib.sha256((out / location).read_bytes()).hexdigest()
+            assert members[location] == expected
         assert record["proved_source_equals_simulated_primitive"] is True
         if record["status"] == "run":
             assert record["verdict"] == "PASS"
@@ -441,6 +449,13 @@ def _tamper_missing_dense_source(root: Path) -> None:
     (root / "cosim/primitives/sc_lif_neuron.v").unlink()
 
 
+def _tamper_missing_formal_source(root: Path) -> None:
+    """Remove a declared formal input from its retained replay layout."""
+    formal = read_json(root / "formal/formal.json")
+    encoder = next(job for job in formal["jobs"] if job["module"] == "sc_bitstream_encoder")
+    (root / encoder["replay"]["root"] / "hdl/sc_bitstream_encoder.v").unlink()
+
+
 def _tamper_extra(root: Path) -> None:
     """Add a file the manifest does not list."""
     (root / "cosim" / "notes.txt").write_text("added later\n", encoding="utf-8")
@@ -518,6 +533,13 @@ TAMPERS = {
     "missing Dense primitive": (
         _tamper_missing_dense_source,
         ["missing member: cosim/primitives/sc_lif_neuron.v"],
+    ),
+    "missing formal input": (
+        _tamper_missing_formal_source,
+        [
+            "missing member: formal/replay/hdl/formal/sc_bitstream_encoder/"
+            "hdl/sc_bitstream_encoder.v"
+        ],
     ),
     "extra file": (_tamper_extra, ["extra file: cosim/notes.txt"]),
     "altered member": (_tamper_altered, ["altered member: design.sv"]),
@@ -1014,6 +1036,21 @@ def test_a_named_job_runs_in_a_scratch_copy_and_passes(tmp_path: Path) -> None:
         == hashlib.sha256((ROOT / "hdl" / "sc_dcls_layer_core.v").read_bytes()).hexdigest()
     )
     assert "proved_source_equals_simulated_primitive" not in record
+    replay = record["replay"]
+    assert replay["workdir"] == "." and replay["job"] == "hdl/formal/sc_dcls_layer_core.sby"
+    replay_dir = tmp_path / "isolated"
+    shutil.copytree(tmp_path / replay["root"], replay_dir)
+    for name, expected in record["sources_sha256"].items():
+        assert hashlib.sha256((replay_dir / name).read_bytes()).hexdigest() == expected
+    completed = subprocess.run(
+        ["sby", "-f", replay["job"]],
+        cwd=replay_dir / replay["workdir"],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=TOOL_TIMEOUT_S,
+    )
+    assert "DONE (PASS, rc=0)" in completed.stdout
     statement = boundary_statement(
         {"verdict": "DIFFER", "first_difference": 3, "cycles": 9},
         [record],
@@ -1140,6 +1177,8 @@ def test_a_job_that_overruns_its_limit_is_recorded_as_a_timeout(tmp_path: Path) 
     record = run_formal_job(ROOT, _dcls_target(), tmp_path, timeout_s=0.05)
     assert record["status"] == "run" and record["verdict"] == "TIMEOUT"
     assert "timed out" in record["reason"] and "log" not in record
+    source_root = tmp_path / record["replay"]["root"]
+    assert all((source_root / name).is_file() for name in record["sources_sha256"])
 
 
 def _small_repository(root: Path, files: str) -> FormalTarget:
@@ -1195,7 +1234,87 @@ def test_jobs_that_cannot_run_are_recorded_with_the_reason(tmp_path: Path) -> No
         "assumptions": [],
         "status": "unavailable",
         "reason": "not installed: sby, yosys, z3",
+        "replay": {
+            "root": "formal/replay/hdl/formal/small",
+            "workdir": "hdl/formal",
+            "job": "small.sby",
+        },
     }
+    source_root = tmp_path / record["replay"]["root"]
+    assert (source_root / "hdl/small.v").read_bytes() == b"module small; endmodule\n"
+
+
+@pytest.mark.parametrize(
+    ("kind", "reason"),
+    [
+        ("absolute source", "declared source paths must be relative"),
+        ("outside job", "job is outside the checkout"),
+        ("outside source", "sources are missing or outside"),
+        ("outside relative path", "sources are missing or outside"),
+        ("ambiguous relative alias", "sources are missing or outside"),
+        ("unretained detour", "need unretained directories"),
+        ("environment source", "relative and literal"),
+        ("home source", "relative and literal"),
+    ],
+)
+def test_formal_replay_refuses_unconfined_or_unstable_inputs(
+    tmp_path: Path, kind: str, reason: str
+) -> None:
+    """Refuse sources whose original path cannot be reproduced in a copied checkout."""
+    repository = tmp_path / "checkout"
+    out = tmp_path / "packet"
+    files = {
+        "absolute source": str(repository / "hdl" / "small.v"),
+        "outside job": "../small.v",
+        "outside source": "alias.v",
+        "outside relative path": "../../../external.v",
+        "ambiguous relative alias": "alias/../small.v",
+        "unretained detour": "../detour/../small.v",
+        "environment source": "$SC_FORMAL_TEST_INPUT",
+        "home source": "~test-formal-input",
+    }
+    target = _small_repository(repository, files[kind])
+    formal = repository / "hdl/formal"
+    if kind == "outside job":
+        moved = tmp_path / "external.sby"
+        (repository / target.job).rename(moved)
+        (repository / target.job).symlink_to(moved)
+    elif kind == "outside source":
+        external = tmp_path / "external.v"
+        external.write_text("module small; endmodule\n", encoding="utf-8")
+        (formal / "alias.v").symlink_to(external)
+    elif kind == "ambiguous relative alias":
+        (formal / "small.v").write_text("module small; endmodule\n", encoding="utf-8")
+        deeper = repository / "hdl/nearby/nested"
+        deeper.mkdir(parents=True)
+        (deeper.parent / "small.v").write_text("module alternate; endmodule\n", encoding="utf-8")
+        (formal / "alias").symlink_to(deeper, target_is_directory=True)
+    elif kind == "unretained detour":
+        (repository / "hdl/detour").mkdir()
+    elif kind in {"environment source", "home source"}:
+        (formal / files[kind]).write_bytes((repository / "hdl/small.v").read_bytes())
+    record = run_formal_job(repository, target, out)
+    assert record["status"] == "unavailable" and reason in record["reason"]
+    assert not out.exists()
+
+
+def test_retained_formal_sources_use_the_path_expected_by_the_job(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A relative alias becomes a regular file with identical declared input bytes."""
+    repository = tmp_path / "checkout"
+    target = _small_repository(repository, "alias.v")
+    source = repository / "hdl/small.v"
+    (repository / "hdl/formal/alias.v").symlink_to(source)
+    monkeypatch.setenv("PATH", str(tmp_path / "empty"))
+    out = tmp_path / "packet"
+    record = run_formal_job(repository, target, out)
+    assert record["status"] == "unavailable" and "not installed" in record["reason"]
+    alias = "hdl/formal/alias.v"
+    replayed = out / record["replay"]["root"] / alias
+    assert replayed.is_file() and not replayed.is_symlink()
+    assert replayed.read_bytes() == source.read_bytes()
+    assert record["sources_sha256"][alias] == hashlib.sha256(replayed.read_bytes()).hexdigest()
 
 
 def test_a_scratch_copy_inside_the_checkout_is_refused(tmp_path: Path) -> None:

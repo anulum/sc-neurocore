@@ -252,7 +252,17 @@ cycles preceding that exit. Bounded proof covers synthesised outputs when
 present. A packet for a graph with effects only records the simulation result
 and an unavailable graph proof.
 A formal job, synthesis or place and route whose tools are
-missing is recorded as unavailable with the reason. `evidence-packet verify`
+missing is recorded as unavailable with the reason. When the declared
+files can be resolved, the packet retains the SymbiYosys job and its inputs.
+In each job record in `formal/formal.json`, `replay.root` is relative to the
+packet. Copy that directory into an empty working area. From the copied
+`replay.workdir` run `sby -f` with `replay.job` as the argument, using the
+recorded tool versions. Verify the packet against the export digest before
+running the sources. Replay requires literal, checkout-relative input paths
+that can be reproduced by the retained files. An unavailable or timed-out
+result still describes the original run conditions.
+
+`evidence-packet verify`
 re-hashes every member and exits with status 1 on a missing, extra, altered or
 symbolically linked member, a directory that holds no member, an entry that is
 not a regular file, a manifest digest mismatch, or a mismatch with the

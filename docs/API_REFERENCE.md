@@ -45411,8 +45411,9 @@ Run one committed SymbiYosys job in a scratch copy and record its outcome.
 
 The job and every source it reads are copied, with their relative layout, into a
 fresh temporary directory, and ``sby`` runs there, so no run directory is ever
-written into the checkout. The log of a completed run is written to
-``formal/<module>.log`` under ``out_dir``.
+written into the checkout. A complete set of declared inputs is retained
+under ``formal/replay/``, with metadata for the original working directory
+and job. A completed run writes ``formal/<module>.log``.
 
 Parameters
 ----------
@@ -45421,7 +45422,7 @@ repository : Path or None
 target : FormalTarget
     The module and its job.
 out_dir : Path
-    Packet directory that receives the log.
+    Packet directory that receives the inputs and log.
 timeout_s : float, default 1800.0
     Wall-clock limit of the ``sby`` run.
 scratch_parent : Path or None, optional
@@ -45432,7 +45433,8 @@ Returns
 dict
     The record: ``status`` ``run`` with the verdict, the log path and its SHA-256,
     or ``unavailable`` with the reason; mode, depth, engine, assumptions and the
-    SHA-256 of every job source whenever the job could be read.
+    SHA-256 of every declared source when resolved, plus the replay root,
+    working directory and relative job filename.
 
 Raises
 ------

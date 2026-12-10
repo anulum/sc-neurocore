@@ -25,7 +25,8 @@ by the compiler's independent reference for its supported operations. It writes:
     For every library module the summary classifies ``FORMAL`` or ``PROVEN AT OTHER
     PARAMETERS``, and for every library module inside a ``CO-SIMULATED ONLY`` module,
     its committed SymbiYosys job run in a scratch copy outside the checkout, with
-    verdict, mode, depth, engine, assumptions and digests of the log and job sources;
+    verdict, mode, depth, engine, assumptions and digests of the log and job sources.
+    The exact declared inputs, original layout and invocation metadata support replay;
     a job that cannot run here is recorded as unavailable with the reason. Each
     co-simulated-only module is recorded with that boundary. An admitted graph
     also records a bounded top-level verdict and the exact reference source.

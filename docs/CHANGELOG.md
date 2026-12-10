@@ -46,6 +46,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Added
 
+- Evidence packets retain declared SymbiYosys proof inputs and their original
+  working layout so the proof can be repeated from the verified export.
+
 - Standalone Dense evidence packets include the exact simulated Verilog primitives
   and their Icarus compilation order so the trace can be replayed from the
   exported files.

@@ -26,6 +26,7 @@ import subprocess  # nosec B404
 import tempfile
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from os.path import abspath
 from pathlib import Path
 from typing import Any
 
@@ -137,20 +138,53 @@ def _sby_sections(text: str) -> dict[str, list[str]]:
 def _job_sources(repository: Path, job: Path, files: Sequence[str]) -> tuple[Path, list[Path]]:
     """Resolve the ``[files]`` of a job relative to its directory or to the checkout.
 
-    The committed jobs use both conventions; the one under which every file exists
-    inside the checkout is taken, as ``tools/formal_job_inputs.py`` does.
+    Preserve each logical relative path used by the job, including aliases that
+    resolve inside the checkout. The two supported working directories are the
+    job's parent and the repository root.
 
     Raises
     ------
     ValueError
-        No convention resolves every file inside the checkout.
+        A declared path is absolute or expandable, or neither convention
+        resolves every source in a layout that can be reproduced.
     """
-    names = [line.split()[-1] for line in files]
+    names = [Path(line.split()[-1]) for line in files]
+    if any(name.is_absolute() or str(name).startswith("~") or "$" in str(name) for name in names):
+        raise ValueError(
+            "its declared source paths must be relative and literal for isolated replay"
+        )
     for directory in (job.parent, repository):
-        sources = [(directory / name).resolve() for name in names]
-        if all(path.is_file() and path.is_relative_to(repository) for path in sources):
+        candidates = [(directory / name, Path(abspath(directory / name))) for name in names]
+        sources = [logical for _, logical in candidates]
+        layout = {
+            parent
+            for path in (job, *sources)
+            for parent in path.parents
+            if parent.is_relative_to(repository)
+        }
+        if all(
+            logical.is_relative_to(repository)
+            and source.resolve().is_relative_to(repository)
+            and source.resolve() == logical.resolve()
+            and logical.is_file()
+            for source, logical in candidates
+        ) and all(
+            Path(abspath(directory.joinpath(*name.parts[:part_count]))) in layout
+            for name in names
+            for part_count in range(1, len(name.parts))
+        ):
             return directory, sources
-    raise ValueError("its sources are missing or outside the checkout")
+    raise ValueError(
+        "its sources are missing or outside the checkout, or need unretained directories"
+    )
+
+
+def _write_job_inputs(root: Path, inputs: Mapping[Path, bytes]) -> None:
+    """Materialise immutable-by-convention input bytes under their checkout-relative paths."""
+    for name, data in inputs.items():
+        destination = root / name
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_bytes(data)
 
 
 def _solver_binary(engine: str) -> str | None:
@@ -175,8 +209,9 @@ def run_formal_job(
 
     The job and every source it reads are copied, with their relative layout, into a
     fresh temporary directory, and ``sby`` runs there, so no run directory is ever
-    written into the checkout. The log of a completed run is written to
-    ``formal/<module>.log`` under ``out_dir``.
+    written into the checkout. A complete set of declared inputs is retained
+    under ``formal/replay/``, with metadata for the original working directory
+    and job. A completed run writes ``formal/<module>.log``.
 
     Parameters
     ----------
@@ -185,7 +220,7 @@ def run_formal_job(
     target : FormalTarget
         The module and its job.
     out_dir : Path
-        Packet directory that receives the log.
+        Packet directory that receives the inputs and log.
     timeout_s : float, default 1800.0
         Wall-clock limit of the ``sby`` run.
     scratch_parent : Path or None, optional
@@ -196,7 +231,8 @@ def run_formal_job(
     dict
         The record: ``status`` ``run`` with the verdict, the log path and its SHA-256,
         or ``unavailable`` with the reason; mode, depth, engine, assumptions and the
-        SHA-256 of every job source whenever the job could be read.
+        SHA-256 of every declared source when resolved, plus the replay root,
+        working directory and relative job filename.
 
     Raises
     ------
@@ -222,8 +258,13 @@ def run_formal_job(
             "source checkout holding the committed formal jobs",
         )
         return record
-    job = repository / target.job
-    sections = _sby_sections(job.read_text(encoding="utf-8"))
+    repository = repository.resolve()
+    job = (repository / target.job).resolve()
+    if not job.is_relative_to(repository):
+        record.update(status="unavailable", reason=f"{target.job}: job is outside the checkout")
+        return record
+    job_bytes = job.read_bytes()
+    sections = _sby_sections(job_bytes.decode("utf-8"))
     options = dict(line.split(None, 1) for line in sections.get("options", []))
     engine = sections.get("engines", [""])[0]
     record.update(mode=options.get("mode"), depth=int(options.get("depth", "0")), engine=engine)
@@ -232,59 +273,67 @@ def run_formal_job(
     except ValueError as error:
         record.update(status="unavailable", reason=f"{target.job}: {error}")
         return record
-    texts = {path: path.read_bytes() for path in sorted({job, *sources})}
-    record["sources_sha256"] = {
-        path.relative_to(repository).as_posix(): _sha256(data) for path, data in texts.items()
+    job_name = job.relative_to(repository)
+    inputs = {
+        path.relative_to(repository): job_bytes if path == job else path.read_bytes()
+        for path in sorted({job, *sources})
     }
+    record["sources_sha256"] = {name.as_posix(): _sha256(data) for name, data in inputs.items()}
     record["assumptions"] = [
         line.strip()
-        for data in texts.values()
+        for data in inputs.values()
         for line in data.decode("utf-8").splitlines()
         if _ASSUME.search(line)
     ]
     from sc_neurocore.safety_cert.dense_cosim import PRIMITIVES
 
-    module_source = repository / "hdl" / f"{target.module}.v"
-    if f"{target.module}.v" in PRIMITIVES and module_source.is_file():
-        packaged = baseline_primitive_text(f"{target.module}.v").encode("utf-8")
-        record["proved_source_equals_simulated_primitive"] = module_source.read_bytes() == packaged
+    module_source = Path("hdl") / f"{target.module}.v"
+    if module_source.name in PRIMITIVES and module_source in inputs:
+        packaged = baseline_primitive_text(module_source.name).encode("utf-8")
+        record["proved_source_equals_simulated_primitive"] = inputs[module_source] == packaged
     solver = _solver_binary(engine)
     missing = [
         name
         for name in ("sby", "yosys", *([] if solver is None else [solver]))
         if shutil.which(name) is None
     ]
+    workdir = directory.relative_to(repository)
+    argument = job.relative_to(directory).as_posix()
     if missing:
         record.update(status="unavailable", reason=f"not installed: {', '.join(missing)}")
-        return record
-    with tempfile.TemporaryDirectory(prefix="sc_evidence_formal_", dir=scratch_parent) as scratch:
-        root = Path(scratch).resolve()
-        if root.is_relative_to(repository.resolve()):
-            raise ValueError("the formal scratch directory must lie outside the checkout")
-        for path, data in texts.items():
-            copy = root / path.relative_to(repository)
-            copy.parent.mkdir(parents=True, exist_ok=True)
-            copy.write_bytes(data)
-        workdir = root / directory.relative_to(repository)
-        argument = job.relative_to(directory).as_posix()
-        from sc_neurocore.compiler._sby_runner import run_sby_task
+    else:
+        with tempfile.TemporaryDirectory(
+            prefix="sc_evidence_formal_", dir=scratch_parent
+        ) as scratch:
+            root = Path(scratch).resolve()
+            if root.is_relative_to(repository):
+                raise ValueError("the formal scratch directory must lie outside the checkout")
+            _write_job_inputs(root, inputs)
+            from sc_neurocore.compiler._sby_runner import run_sby_task
 
-        try:
-            run = run_sby_task(workdir, argument, timeout_s=timeout_s)
-        except RuntimeError as error:
-            record.update(status="run", verdict="TIMEOUT", reason=str(error))
-            return record
-    log = out_dir / "formal" / f"{target.module}.log"
-    log.parent.mkdir(parents=True, exist_ok=True)
-    log.write_text(run.stdout, encoding="utf-8")
-    record.update(
-        status="run",
-        verdict=run.verdict,
-        rc=run.rc,
-        returncode=run.returncode,
-        log=f"formal/{target.module}.log",
-        log_sha256=_sha256(log.read_bytes()),
-    )
+            try:
+                run = run_sby_task(root / workdir, argument, timeout_s=timeout_s)
+            except RuntimeError as error:
+                record.update(status="run", verdict="TIMEOUT", reason=str(error))
+            else:
+                log = out_dir / "formal" / f"{target.module}.log"
+                log.parent.mkdir(parents=True, exist_ok=True)
+                log.write_text(run.stdout, encoding="utf-8")
+                record.update(
+                    status="run",
+                    verdict=run.verdict,
+                    rc=run.rc,
+                    returncode=run.returncode,
+                    log=f"formal/{target.module}.log",
+                    log_sha256=_sha256(log.read_bytes()),
+                )
+    replay_root = Path("formal", "replay") / job_name.with_suffix("")
+    _write_job_inputs(out_dir / replay_root, inputs)
+    record["replay"] = {
+        "root": replay_root.as_posix(),
+        "workdir": workdir.as_posix(),
+        "job": argument,
+    }
     return record
 
 
