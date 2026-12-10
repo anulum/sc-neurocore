@@ -42,6 +42,7 @@ from collections.abc import Callable, Sequence
 from fractions import Fraction
 
 from . import expr_lut_tables
+from .signed_literals import signed_numeric_literal
 from .function_unit_ir import Program, emit_c
 from .power_unit_programs import power_program
 from .function_unit_programs import program
@@ -282,10 +283,16 @@ class _CFixedExprEmitter(ast.NodeVisitor):
         wide = 2 * dw
         # num << fraction (wrapped to the 2*dw intermediate), integer-divided by
         # den, then the quotient truncated to dw bits — matching the RTL wires.
-        # Multiplying by 2**fraction, not shifting: a left shift of a negative
-        # value is undefined in C, and an optimising compiler may trap on it.
-        shifted = f"sc_wrap(({left}) * {1 << self.q.fraction}, {wide})"
-        quotient = f"({shifted} / ({right}))"
+        fraction = self.q.fraction
+        if wide == 64:
+            if self.lang == "rust":
+                quotient = f"(({left}) as i64).wrapping_shl({fraction}).wrapping_div({right})"
+            else:
+                # Shift the unsigned representation to keep the low 64 bits.
+                quotient = f"sc_sdiv64((int64_t)((uint64_t)({left}) << {fraction}), {right})"
+        else:
+            shifted = f"sc_wrap(({left}) * {1 << fraction}, {wide})"
+            quotient = f"({shifted} / ({right}))"
         return self._wide(f"sc_wrap({quotient}, {dw})")
 
     def _emit_mod(self, node: ast.BinOp, left: str) -> str:
@@ -338,7 +345,10 @@ class _CFixedExprEmitter(ast.NodeVisitor):
         )
 
     def visit_UnaryOp(self, node: ast.UnaryOp) -> str:
-        """Emit a unary op (negate, positive)."""
+        """Encode a signed source literal, or apply a unary operation to a value."""
+        literal = signed_numeric_literal(node)
+        if literal is not None:
+            return self._wide(str(self._q_signed(float(literal))))
         operand: str = self._value(node.operand)
         if isinstance(node.op, ast.USub):
             return f"(-({operand}))"
@@ -577,6 +587,11 @@ def emit_c_fixed_expr(
         64-bit-integer expression string, the helper statements it depends on, the
         LUT tables it references, the free identifiers it introduced (first-seen
         order), the next free LUT index, and whether the input current was read.
+
+    Notes
+    -----
+    For a 64-bit quotient intermediate the C expression calls the generated
+    kernel's ``sc_sdiv64`` helper. Rust uses its wrapping integer division.
 
     """
     tree = ast.parse(expr_str, mode="eval")

@@ -26,7 +26,12 @@ class TestThresholdAndReset:
     def test_membrane_resets_by_subtracting_threshold(self) -> None:
         """A spike subtracts the threshold."""
         cpp = generate_hls_cpp("sc_lif", {"v": "I"})
-        assert "v = spike_out ? (v_next - V_THRESH) : v_next;" in cpp
+        assert "v = spike_out ? fp_t(v_next - V_THRESH) : v_next;" in cpp
+
+    def test_signed_minimum_is_constructed_directly(self) -> None:
+        """Construct the representable Q8.8 minimum before evaluating the derivative."""
+        cpp = generate_hls_cpp("sc_lif", {"v": "-(+128.0)"}, data_width=16, fraction=8)
+        assert "fp_t d_v = fp_t(-128.0);" in cpp
 
     def test_spike_detection_on_first_state_var(self) -> None:
         """Spikes are detected on the first state variable."""

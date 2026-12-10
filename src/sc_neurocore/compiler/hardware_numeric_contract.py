@@ -43,6 +43,7 @@ from typing import Literal
 
 from ..neurons.equation_builder import EquationNeuron
 from . import expr_lut_tables
+from .signed_literals import signed_numeric_literal
 from .equation_lowering import equation_expressions as _expressions, prepare_neuron
 from .lut_accuracy import LutAccuracy, measure
 from .intelligence.bit_true_kernel import (
@@ -448,16 +449,17 @@ def _literals(
 ) -> Iterator[tuple[QuantityKind, float]]:
     """Yield each numeric literal the Verilog emitter encodes, as it encodes it.
 
-    A literal divisor becomes its encoded reciprocal, a modulo period is
-    encoded as it stands, and floor divisors are not encoded.
+    A bare literal divisor becomes its encoded reciprocal. A divisor with an
+    authored unary sign is encoded directly for quotient arithmetic. A modulo
+    period is encoded as it stands, and floor divisors are not encoded.
     A dynamic power's exponent subtree is encoded normally; a constant exponent
     retains the independently declared format in its power-unit contract. A
     named constant such as ``pi`` is encoded as a literal unless a state
     variable, parameter or constant in ``bound`` takes its name.
     """
-    value = _numeric_literal(node)
+    value = signed_numeric_literal(node)
     if value is not None:
-        yield "literal", value
+        yield "literal", float(value)
         return
     if (
         isinstance(node, ast.Call)
@@ -482,28 +484,27 @@ def _literals(
             return
         if isinstance(node.op, ast.FloorDiv):
             return
-        right = _numeric_literal(node.right)
-        if isinstance(node.op, ast.Div) and right is not None:
+        right = signed_numeric_literal(node.right)
+        if (
+            isinstance(node.op, ast.Div)
+            and isinstance(node.right, ast.Constant)
+            and right is not None
+        ):
             if right == 0.0:
                 raise ValueError("an expression divides by the literal 0")
             yield "literal_divisor", 1.0 / right
             return
-        if isinstance(node.op, ast.Mod) and right is not None:
-            yield "modulo_period", right
+        if (
+            isinstance(node.op, ast.Mod)
+            and isinstance(node.right, ast.Constant)
+            and right is not None
+        ):
+            yield "modulo_period", float(right)
             return
         yield from _literals(node.right, bound)
         return
     for child in ast.iter_child_nodes(node):
         yield from _literals(child, bound)
-
-
-def _numeric_literal(node: ast.AST) -> float | None:
-    """Return the value of a numeric (non-boolean) literal node, else ``None``."""
-    if isinstance(node, ast.Constant):
-        value = node.value
-        if isinstance(value, (int, float)) and not isinstance(value, bool):
-            return float(value)
-    return None
 
 
 def _quantities(
@@ -625,9 +626,10 @@ class _FixedValue:
 
     def evaluate(self, node: ast.AST) -> tuple[int, Fraction] | None:
         """Return RTL word and rational/model-float value, or None outside the foldable subset."""
-        literal = _numeric_literal(node)
+        literal = signed_numeric_literal(node)
         if literal is not None:
-            return self._encode(literal), Fraction(literal)
+            value_as_float = float(literal)
+            return self._encode(value_as_float), Fraction(value_as_float)
         if isinstance(node, ast.Name):
             value = self._values.get(node.id)
             return None if value is None else (self._encode(float(value)), Fraction(float(value)))
@@ -676,7 +678,7 @@ class _FixedValue:
             return self._mul(left[0], right[0]), left[1] * right[1]
         if not isinstance(node.op, ast.Div) or right[1] == 0:
             return None
-        if _numeric_literal(node.right) is not None:
+        if isinstance(node.right, ast.Constant) and signed_numeric_literal(node.right) is not None:
             # The compiler multiplies by the float reciprocal of the literal.
             word = self._mul(left[0], self._encode(1.0 / float(right[1])))
         elif right[0] == 0:

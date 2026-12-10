@@ -15,6 +15,7 @@ import math
 from collections.abc import Sequence
 
 from . import expr_lut_tables
+from .signed_literals import signed_numeric_literal
 from .function_unit_ir import Program, emit_verilog
 from .power_unit_programs import power_program
 from .function_unit_programs import program
@@ -340,7 +341,17 @@ class _VerilogExprEmitter(ast.NodeVisitor):
         raise ValueError(f"Unsupported binary op: {type(node.op).__name__}")
 
     def visit_UnaryOp(self, node: ast.UnaryOp) -> str:
-        """Emit Verilog for a unary operation (negate, positive)."""
+        """Encode a signed source literal, or apply a unary operation to a value."""
+        literal = signed_numeric_literal(node)
+        if literal is not None:
+            value = float(literal)
+            if self.q.signed and value == self.q.min_value:
+                # Carry the exact negative word into wide arithmetic without an
+                # implicit widening of the signed-minimum bit pattern.
+                width = 2 * self.q.data_width
+                minimum_word = (1 << width) - (1 << (self.q.data_width - 1))
+                return f"{width}'sh{minimum_word:x}"
+            return self.q.encode_signed_literal(value)
         operand: str = self._value(node.operand)
         if isinstance(node.op, ast.USub):
             return f"(-{operand})"

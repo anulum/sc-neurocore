@@ -1,11 +1,11 @@
 {
   "all_record_currency_totals": {
-    "current": 26,
-    "outdated": 135,
+    "current": 28,
+    "outdated": 134,
     "reviewed": 0,
     "unbound": 175
   },
-  "all_records": 336,
+  "all_records": 337,
   "attribution_totals": {
     "bound_script": 61,
     "class_name": 26
@@ -2473,7 +2473,10 @@
       "name": "bench_bioware.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "src/sc_neurocore/compiler/verilog_expr_emitter.py"
+      ],
+      "currency": "outdated",
       "name": "bench_cordic_q8_8.json"
     },
     {
@@ -2481,19 +2484,7 @@
       "name": "bench_equation_program.json"
     },
     {
-      "changed": [
-        "src/sc_neurocore/compiler/_ir_equivalence_models.py",
-        "src/sc_neurocore/compiler/_ir_equivalence_reference.py",
-        "src/sc_neurocore/compiler/auto_tune.py",
-        "src/sc_neurocore/compiler/equivalence_check.py",
-        "src/sc_neurocore/compiler/fixed_point_quantization.py",
-        "src/sc_neurocore/compiler/guarantee_summary.py",
-        "src/sc_neurocore/compiler/ir_equivalence.py",
-        "src/sc_neurocore/compiler/synapse_planner.py",
-        "src/sc_neurocore/neurons/base.py",
-        "src/sc_neurocore/neurons/homeostatic_lif.py"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "bench_function_call_domains.json"
     },
     {
@@ -2608,10 +2599,7 @@
       "name": "bench_sc_stochastic_rate_adaptation.json"
     },
     {
-      "changed": [
-        "src/sc_neurocore/neurons/equation_builder.py"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "bench_verilog_compiler.json"
     },
     {
@@ -2897,7 +2885,9 @@
         "src/sc_neurocore/compiler/function_unit_programs.py",
         "src/sc_neurocore/compiler/function_units.py",
         "src/sc_neurocore/compiler/hardware_numeric_contract.py",
+        "src/sc_neurocore/compiler/intelligence/bit_true_kernel.py",
         "src/sc_neurocore/compiler/intelligence/compliance_matrix.py",
+        "src/sc_neurocore/compiler/intelligence/hls_export.py",
         "src/sc_neurocore/compiler/intelligence/pqc_protection.py",
         "src/sc_neurocore/compiler/intelligence/sbom_gen.py",
         "src/sc_neurocore/compiler/lut_accuracy.py",
@@ -2974,6 +2964,8 @@
         "src/sc_neurocore/compiler/_sby_runner.py",
         "src/sc_neurocore/compiler/_verilog_neuron_core.py",
         "src/sc_neurocore/compiler/auto_tune.py",
+        "src/sc_neurocore/compiler/c_expr_emitter.py",
+        "src/sc_neurocore/compiler/c_fixed_emitter.py",
         "src/sc_neurocore/compiler/compiler_impl.py",
         "src/sc_neurocore/compiler/equation_lowering.py",
         "src/sc_neurocore/compiler/equivalence_check.py",
@@ -2983,11 +2975,15 @@
         "src/sc_neurocore/compiler/function_unit_programs.py",
         "src/sc_neurocore/compiler/function_units.py",
         "src/sc_neurocore/compiler/hardware_numeric_contract.py",
+        "src/sc_neurocore/compiler/intelligence/bit_true_kernel.py",
         "src/sc_neurocore/compiler/intelligence/compliance_matrix.py",
+        "src/sc_neurocore/compiler/intelligence/hls_export.py",
         "src/sc_neurocore/compiler/intelligence/pqc_protection.py",
         "src/sc_neurocore/compiler/intelligence/sbom_gen.py",
         "src/sc_neurocore/compiler/lut_accuracy.py",
         "src/sc_neurocore/compiler/magnitude_function_programs.py",
+        "src/sc_neurocore/compiler/native_equation/division.py",
+        "src/sc_neurocore/compiler/native_equation/expressions.py",
         "src/sc_neurocore/compiler/native_equation/transactions.py",
         "src/sc_neurocore/compiler/pipeline.py",
         "src/sc_neurocore/compiler/proof_transforms.py",
@@ -3019,20 +3015,30 @@
         "src/sc_neurocore/compiler/_ir_equivalence_models.py",
         "src/sc_neurocore/compiler/_ir_equivalence_reference.py",
         "src/sc_neurocore/compiler/_sby_runner.py",
+        "src/sc_neurocore/compiler/_verilog_neuron_core.py",
         "src/sc_neurocore/compiler/auto_tune.py",
+        "src/sc_neurocore/compiler/c_expr_emitter.py",
+        "src/sc_neurocore/compiler/c_fixed_emitter.py",
         "src/sc_neurocore/compiler/equivalence_check.py",
         "src/sc_neurocore/compiler/equivalence_miter.py",
+        "src/sc_neurocore/compiler/fixed_expression_ranges.py",
         "src/sc_neurocore/compiler/fixed_point_quantization.py",
         "src/sc_neurocore/compiler/formal_evidence.py",
         "src/sc_neurocore/compiler/guarantee_summary.py",
+        "src/sc_neurocore/compiler/hardware_numeric_contract.py",
+        "src/sc_neurocore/compiler/intelligence/bit_true_kernel.py",
         "src/sc_neurocore/compiler/intelligence/compliance_matrix.py",
+        "src/sc_neurocore/compiler/intelligence/hls_export.py",
         "src/sc_neurocore/compiler/intelligence/pqc_protection.py",
         "src/sc_neurocore/compiler/intelligence/sbom_gen.py",
         "src/sc_neurocore/compiler/ir_equivalence.py",
+        "src/sc_neurocore/compiler/native_equation/division.py",
+        "src/sc_neurocore/compiler/native_equation/expressions.py",
         "src/sc_neurocore/compiler/pipeline.py",
         "src/sc_neurocore/compiler/proof_transforms.py",
         "src/sc_neurocore/compiler/sby_formal.py",
-        "src/sc_neurocore/compiler/synapse_planner.py"
+        "src/sc_neurocore/compiler/synapse_planner.py",
+        "src/sc_neurocore/compiler/verilog_expr_emitter.py"
       ],
       "currency": "outdated",
       "name": "local_python_2026-10-29_equation_ir.json"
@@ -3051,20 +3057,30 @@
         "src/sc_neurocore/compiler/_ir_equivalence_models.py",
         "src/sc_neurocore/compiler/_ir_equivalence_reference.py",
         "src/sc_neurocore/compiler/_sby_runner.py",
+        "src/sc_neurocore/compiler/_verilog_neuron_core.py",
         "src/sc_neurocore/compiler/auto_tune.py",
+        "src/sc_neurocore/compiler/c_expr_emitter.py",
+        "src/sc_neurocore/compiler/c_fixed_emitter.py",
         "src/sc_neurocore/compiler/equivalence_check.py",
         "src/sc_neurocore/compiler/equivalence_miter.py",
+        "src/sc_neurocore/compiler/fixed_expression_ranges.py",
         "src/sc_neurocore/compiler/fixed_point_quantization.py",
         "src/sc_neurocore/compiler/formal_evidence.py",
         "src/sc_neurocore/compiler/guarantee_summary.py",
+        "src/sc_neurocore/compiler/hardware_numeric_contract.py",
+        "src/sc_neurocore/compiler/intelligence/bit_true_kernel.py",
         "src/sc_neurocore/compiler/intelligence/compliance_matrix.py",
+        "src/sc_neurocore/compiler/intelligence/hls_export.py",
         "src/sc_neurocore/compiler/intelligence/pqc_protection.py",
         "src/sc_neurocore/compiler/intelligence/sbom_gen.py",
         "src/sc_neurocore/compiler/ir_equivalence.py",
+        "src/sc_neurocore/compiler/native_equation/division.py",
+        "src/sc_neurocore/compiler/native_equation/expressions.py",
         "src/sc_neurocore/compiler/pipeline.py",
         "src/sc_neurocore/compiler/proof_transforms.py",
         "src/sc_neurocore/compiler/sby_formal.py",
-        "src/sc_neurocore/compiler/synapse_planner.py"
+        "src/sc_neurocore/compiler/synapse_planner.py",
+        "src/sc_neurocore/compiler/verilog_expr_emitter.py"
       ],
       "currency": "outdated",
       "name": "local_python_2026-10-29_initial_state_equation_ir.json"
@@ -3075,12 +3091,22 @@
         "engine/Cargo.toml",
         "src/sc_neurocore/compiler/_ir_equivalence_models.py",
         "src/sc_neurocore/compiler/_ir_equivalence_reference.py",
+        "src/sc_neurocore/compiler/_verilog_neuron_core.py",
         "src/sc_neurocore/compiler/auto_tune.py",
+        "src/sc_neurocore/compiler/c_expr_emitter.py",
+        "src/sc_neurocore/compiler/c_fixed_emitter.py",
         "src/sc_neurocore/compiler/equivalence_check.py",
+        "src/sc_neurocore/compiler/fixed_expression_ranges.py",
         "src/sc_neurocore/compiler/fixed_point_quantization.py",
         "src/sc_neurocore/compiler/guarantee_summary.py",
+        "src/sc_neurocore/compiler/hardware_numeric_contract.py",
+        "src/sc_neurocore/compiler/intelligence/bit_true_kernel.py",
+        "src/sc_neurocore/compiler/intelligence/hls_export.py",
         "src/sc_neurocore/compiler/ir_equivalence.py",
-        "src/sc_neurocore/compiler/synapse_planner.py"
+        "src/sc_neurocore/compiler/native_equation/division.py",
+        "src/sc_neurocore/compiler/native_equation/expressions.py",
+        "src/sc_neurocore/compiler/synapse_planner.py",
+        "src/sc_neurocore/compiler/verilog_expr_emitter.py"
       ],
       "currency": "outdated",
       "name": "local_python_2026-11-20_fpga_call_domain_equation_ir.json"
@@ -3091,12 +3117,22 @@
         "engine/Cargo.toml",
         "src/sc_neurocore/compiler/_ir_equivalence_models.py",
         "src/sc_neurocore/compiler/_ir_equivalence_reference.py",
+        "src/sc_neurocore/compiler/_verilog_neuron_core.py",
         "src/sc_neurocore/compiler/auto_tune.py",
+        "src/sc_neurocore/compiler/c_expr_emitter.py",
+        "src/sc_neurocore/compiler/c_fixed_emitter.py",
         "src/sc_neurocore/compiler/equivalence_check.py",
+        "src/sc_neurocore/compiler/fixed_expression_ranges.py",
         "src/sc_neurocore/compiler/fixed_point_quantization.py",
         "src/sc_neurocore/compiler/guarantee_summary.py",
+        "src/sc_neurocore/compiler/hardware_numeric_contract.py",
+        "src/sc_neurocore/compiler/intelligence/bit_true_kernel.py",
+        "src/sc_neurocore/compiler/intelligence/hls_export.py",
         "src/sc_neurocore/compiler/ir_equivalence.py",
-        "src/sc_neurocore/compiler/synapse_planner.py"
+        "src/sc_neurocore/compiler/native_equation/division.py",
+        "src/sc_neurocore/compiler/native_equation/expressions.py",
+        "src/sc_neurocore/compiler/synapse_planner.py",
+        "src/sc_neurocore/compiler/verilog_expr_emitter.py"
       ],
       "currency": "outdated",
       "name": "local_python_2026-11-20_fpga_equation_ir.json"
@@ -3108,6 +3144,10 @@
       ],
       "currency": "outdated",
       "name": "local_python_2026-11-20_ultrascale_plus_target.json"
+    },
+    {
+      "currency": "current",
+      "name": "local_python_2026-12-10_equation_ir_signed_division.json"
     },
     {
       "changed": [

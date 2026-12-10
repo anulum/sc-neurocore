@@ -5635,11 +5635,13 @@
         "src/sc_neurocore/neurons/schema_validator.py": "source_sha256.src/sc_neurocore/neurons/schema_validator.py",
         "src/sc_neurocore/neurons/seed_domain.py": "source_sha256.src/sc_neurocore/neurons/seed_domain.py",
         "src/sc_neurocore/neurons/stochastic_lif.py": "source_sha256.src/sc_neurocore/neurons/stochastic_lif.py",
-        "src/sc_neurocore/neurons/universal_dsl.py": "source_sha256.src/sc_neurocore/neurons/universal_dsl.py"
+        "src/sc_neurocore/neurons/universal_dsl.py": "source_sha256.src/sc_neurocore/neurons/universal_dsl.py",
+        "src/sc_neurocore/compiler/_word_equivalence.py": "source_sha256.src/sc_neurocore/compiler/_word_equivalence.py",
+        "src/sc_neurocore/compiler/signed_literals.py": "source_sha256.src/sc_neurocore/compiler/signed_literals.py"
       }
     },
     {
-      "artefact": "benchmarks/results/local_python_2026-11-20_fpga_call_domain_equation_ir.json",
+      "artefact": "benchmarks/results/local_python_2026-12-10_equation_ir_signed_division.json",
       "id": "equation-ir-call-domain-analysis",
       "description": "Complete equation compilation, source replay and native SV/MLIR emission on the measured call-domain source overlay.",
       "expected_values": {
@@ -5649,7 +5651,7 @@
         "cross_language_comparison": false,
         "performance_promotion_claimed": false,
         "hardware_measurement_claimed": false,
-        "native_sha256": "4c8e0d0bfcb2cdcee9e2393aa3f79962b83902f5ed67dcfb87445ff33585917d"
+        "native_sha256": "d62da07fbad3abb88d1197f2d52eac9a3d1f2909e5181a0898bcef0492c8f047"
       },
       "required_numbers": [
         "cases.bench_euler.median_ms",
@@ -5985,6 +5987,7 @@
         "src/sc_neurocore/compiler/validation.py": "source_sha256.src/sc_neurocore/compiler/validation.py",
         "src/sc_neurocore/compiler/verilog_compiler.py": "source_sha256.src/sc_neurocore/compiler/verilog_compiler.py",
         "src/sc_neurocore/compiler/verilog_compiler_config.py": "source_sha256.src/sc_neurocore/compiler/verilog_compiler_config.py",
+        "src/sc_neurocore/compiler/signed_literals.py": "source_sha256.src/sc_neurocore/compiler/signed_literals.py",
         "src/sc_neurocore/compiler/verilog_expr_emitter.py": "source_sha256.src/sc_neurocore/compiler/verilog_expr_emitter.py",
         "src/sc_neurocore/compiler/whitebox_taps.py": "source_sha256.src/sc_neurocore/compiler/whitebox_taps.py",
         "src/sc_neurocore/neurons/_units.py": "source_sha256.src/sc_neurocore/neurons/_units.py",

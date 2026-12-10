@@ -233,6 +233,12 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- The equation compiler encodes the authored sign before quantisation, so
+  the minimum fixed-point word keeps its sign across the emitters. Studio
+  reports a validation error for a fixed denominator that rounds to zero.
+  Generated C and Rust take the same wrapped quotient as RTL at the
+  64-bit signed division boundary.
+
 - The NIR interchange and NIR graph benchmark records (`benchmarks/results/bench_nir_interop.json`,
   `bench_nir_graph.json`) are measured again on 2026-12-09. Both bind the bytes of
   `src/sc_neurocore/nir_bridge/__init__.py`, whose doctest example changed, so the check of the interchange

@@ -15,6 +15,7 @@ import math
 
 from ...neurons.equation_builder import EquationNeuron
 from ..equation_lowering import equation_expressions
+from ..signed_literals import signed_numeric_literal
 from ..verilog_compiler_config import Q88
 
 
@@ -41,25 +42,13 @@ def validate_division(neuron: EquationNeuron, q: Q88) -> None:
     }
 
     def literal_code(node: ast.AST) -> int | None:
-        if isinstance(node, ast.Constant):
-            value = node.value
-            if (
-                isinstance(value, (int, float))
-                and not isinstance(value, bool)
-                and math.isfinite(value)
-            ):
-                code = q.encode(value)
-                return code - (1 << q.data_width) if code >= 1 << (q.data_width - 1) else code
-        if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
-            nested_code = literal_code(node.operand)
-            return (
-                None
-                if nested_code is None
-                else -nested_code
-                if isinstance(node.op, ast.USub)
-                else nested_code
-            )
-        return None
+        value = signed_numeric_literal(node)
+        if value is None or (isinstance(value, float) and not math.isfinite(value)):
+            return None
+        code = q.encode(value)
+        if q.signed and code >= 1 << (q.data_width - 1):
+            return code - (1 << q.data_width)
+        return code
 
     def guarded(node: ast.AST, truth: bool) -> set[str]:
         if isinstance(node, ast.Compare) and len(node.ops) > 1:

@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5721
+    "test_files": 5723
   },
   "documentation": {
     "public_pages": [
@@ -4545,6 +4545,7 @@
       "tests/test_compiler_service_request_validation.py",
       "tests/test_compiler_service_response.py",
       "tests/test_compiler_service_update_policy.py",
+      "tests/test_compiler_signed_minimum.py",
       "tests/test_compiler_static_analysis_pipeline_analysis.py",
       "tests/test_compiler_static_analysis_power_estimation.py",
       "tests/test_compiler_surface_policy.py",
@@ -8308,6 +8309,7 @@
       "tests/test_studio_policy_routes.py",
       "tests/test_studio_precision_compare.py",
       "tests/test_studio_precision_feasibility.py",
+      "tests/test_studio_precision_signed_minimum.py",
       "tests/test_studio_preflight.py",
       "tests/test_studio_preset_routes.py",
       "tests/test_studio_process_worker_result.py",

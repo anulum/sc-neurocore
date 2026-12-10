@@ -168,7 +168,7 @@ def generate_hls_cpp(
     # Writeback: the membrane resets by subtracting the threshold on a spike.
     for sv in equations:
         if sv == membrane:
-            lines.append(f"    {sv} = spike_out ? ({sv}_next - V_THRESH) : {sv}_next;")
+            lines.append(f"    {sv} = spike_out ? fp_t({sv}_next - V_THRESH) : {sv}_next;")
         else:
             lines.append(f"    {sv} = {sv}_next;")
 

@@ -102,6 +102,26 @@ The range is $[-2^{m-1}, 2^{m-1} - 2^{-f}]$ with precision $2^{-f}$.
 | Q16.16 | 32 | 16 | 16 | $[-32768,32767.9999847412]$ | 0.0000152588 |
 | Q12.20 | 32 | 12 | 20 | $[-2048,2047.9999990463]$ | 0.000000953674 |
 
+#### Signed numeric literals
+
+A chain of unary signs is evaluated before fixed-point encoding. In Q8.8,
+`-128.0`, `-(128.0)` and `---128.0` all encode as the signed word `-32768`.
+The hardware numeric contract and Studio precision validation check that signed
+value. A positive `128.0` remains outside the format.
+
+Binary operands keep their own encoding. For example, `0 - 128.0` still has
+an out-of-range positive operand. Division by a bare numeric literal retains
+the existing reciprocal multiplication. A divisor with an authored unary sign,
+such as `I / -128.0`, uses the encoded signed denominator in the quotient path.
+Studio precision comparison rejects a literal or fixed binding used as a
+denominator if it rounds to zero in the requested format. Native equation
+compilation also uses the encoded comparison boundary when checking whether
+an authored branch excludes zero from a denominator.
+
+Quotients truncate towards zero and then narrow to the output word. At a
+64-bit intermediate width the signed minimum divided by minus one wraps
+before narrowing, yielding the same word in SystemVerilog, C and Rust.
+
 #### Equation-to-Verilog product rounding
 
 | Mode | Signed integer semantics |
@@ -1275,44 +1295,29 @@ per case plus source/output hashes, affinity, governor, and load context.
 
 | Workload | Median compile time | Output lines |
 | --- | ---: | ---: |
-| Euler registered | 0.468747 ms | 50 |
-| Euler folded with parameter port | 0.471186 ms | 38 |
-| RK4 registered | 1.410198 ms | 92 |
-| Four-substep RK4 registered | 2.565848 ms | 136 |
-| Escape-rate registered | 4.554075 ms | 902 |
-| Square-root map registered | 0.432712 ms | 65 |
-| Negative half-LSB nearest map registered | 0.342277 ms | 45 |
-| Quadrant-aware angle map registered | 3.297307 ms | 1875 |
-| Softplus exponential Euler registered | 16.232818 ms | 11290 |
-| Ties-to-even round map registered | 0.415990 ms | 64 |
-| Heaviside map registered | 0.551812 ms | 62 |
-| Euclidean norm map registered | 0.825315 ms | 210 |
-| Reciprocal square-root map registered | 1.357280 ms | 410 |
-| Constant power map registered | 4.666481 ms | 1692 |
-| Dynamic power map registered | 4.734947 ms | 1698 |
-| Partial initial state with powers, registered | 9.696458 ms | 3356 |
-| Partial initial state with powers, folded | 9.759166 ms | 3342 |
-| Held-state RK4 registered | 1.964681 ms | 100 |
+| Euler registered | 0.301686 ms | 50 |
+| Euler folded with parameter port | 0.300039 ms | 38 |
+| RK4 registered | 0.867148 ms | 92 |
+| Four-substep RK4 registered | 1.677730 ms | 136 |
+| Escape-rate registered | 2.885034 ms | 902 |
+| Square-root map registered | 0.288771 ms | 65 |
+| Negative half-LSB nearest map registered | 0.229675 ms | 45 |
+| Quadrant-aware angle map registered | 1.931805 ms | 1875 |
+| Softplus exponential Euler registered | 9.127125 ms | 11290 |
+| Ties-to-even round map registered | 0.276591 ms | 64 |
+| Heaviside map registered | 0.367324 ms | 62 |
+| Euclidean norm map registered | 0.549190 ms | 210 |
+| Reciprocal square-root map registered | 0.840237 ms | 410 |
+| Constant power map registered | 2.744233 ms | 1692 |
+| Dynamic power map registered | 2.809329 ms | 1698 |
+| Partial initial state with powers, registered | 5.751877 ms | 3356 |
+| Partial initial state with powers, folded | 5.540523 ms | 3342 |
+| Held-state RK4 registered | 1.148101 ms | 100 |
 
-The run used Intel Xeon E5-2640 processors with 24 logical CPUs, 251.85 GiB RAM
-and Python 3.12.16. The affinity mask allowed all 24 logical CPUs. Native builds and compiler verification ran concurrently. The artifact records
-the hardware, governor, frequency and host load before and after the run.
-The table is local regression evidence, not a promotion-grade latency or
-throughput claim.
+The run used Intel Xeon E5-2640 processors with 24 logical CPUs and Python 3.12.3. The affinity mask allowed all 24 logical CPUs. The records capture the shared host's load before and after the run. These are local regression measurements.
 
-The native equation-IR receipt `benchmarks/results/local_python_2026-10-29_initial_state_equation_ir.json`
-records 11 samples after two warmups for twelve workloads. Each timed transaction
-compiles the model, replays its source, emits SystemVerilog and MLIR, and checks
-the output checksum. The partial-state power transaction with zero pipeline
-registers has a median of 507.785505 ms. The held-state RK4 median is 9.614513 ms.
-The constant-power and dynamic-power medians are 117.029929 ms and
-119.665566 ms. The run used a freshly built release engine wheel on the shared Intel
-Xeon E5-2640 host. The Python frontend was imported from the
-source-bound 4.2.0 checkout. The receipt's `versions.sc-neurocore` value of 4.1.0
-comes from the installed distribution metadata. All twelve output checksums,
-cycle counts, pipeline register counts and model payloads match the preceding
-capture. Both equation-IR result filenames contain the same source- and
-binary-bound capture.
+The [native equation IR measurement](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/local_python_2026-12-10_equation_ir_signed_division.json)
+records eleven transactions after two warmups for each of twelve workloads. Each transaction compiles the model, replays its source and emits SystemVerilog and MLIR. The run loaded the released 4.3.0 native engine and used the candidate Python compiler source. It verified the graph and emitted outputs on every sample.
 
 No cross-language compiler timings are reported. The removed Go, Julia, Mojo,
 and Rust-safety mirrors were unwired, non-executable generated stubs rather

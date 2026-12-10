@@ -11,6 +11,8 @@
 from __future__ import annotations
 
 import ast
+
+from ..signed_literals import signed_numeric_literal
 import math
 from collections.abc import Mapping
 
@@ -182,6 +184,9 @@ class EquationExpressions:
                 return a.literal(tables.NAMED_CONSTANTS[node.id], width)
             raise ValueError(f"unbound native equation identifier: {node.id!r}")
         if isinstance(node, ast.UnaryOp):
+            literal = signed_numeric_literal(node)
+            if literal is not None:
+                return a.literal(float(literal), width)
             operand = self.value(node.operand, width)
             if isinstance(node.op, ast.UAdd):
                 return operand

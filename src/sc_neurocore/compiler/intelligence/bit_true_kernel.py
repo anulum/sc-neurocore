@@ -326,11 +326,13 @@ def _validate_modes(q: Q88) -> None:
 
 
 def _preamble_c(q: Q88) -> list[str]:
-    """Emit the shared C helpers: ``sc_wrap``, ``sat``, ``fxmul`` and constants.
+    """Emit C word arithmetic helpers and constants for the chosen format.
 
     ``fxmul`` multiplies as unsigned 64-bit words: a signed product that
     overflows 64 bits is undefined in C, while the RTL keeps its low
     ``2*data_width`` bits, which the unsigned product reproduces.
+    The 64-bit quotient helper preserves the wrapped minimum on division by
+    minus one, the only nonzero division whose result cannot fit in int64_t.
     """
     dw, frac = q.data_width, q.fraction
     ctype = _ctype(dw)
@@ -349,6 +351,17 @@ def _preamble_c(q: Q88) -> list[str]:
             f"    return ({ctype})sc_wrap("
             "sc_wrap((int64_t)((uint64_t)a * (uint64_t)b), WIDE_BITS) >> FRAC_BITS, WORD_BITS);"
         ]
+    wide_division = (
+        [
+            "static inline int64_t sc_sdiv64(int64_t dividend, int64_t divisor) {",
+            "    if (dividend == INT64_MIN && divisor == -1) { return INT64_MIN; }",
+            "    return dividend / divisor;",
+            "}",
+            "",
+        ]
+        if 2 * dw == 64
+        else []
+    )
     return [
         "#include <stdint.h>",
         "",
@@ -367,6 +380,7 @@ def _preamble_c(q: Q88) -> list[str]:
         "    return (int64_t)v;",
         "}",
         "",
+        *wide_division,
         f"static inline {ctype} sat(int64_t x) {{",
         f"    if (x > MAX_VAL) {{ return ({ctype})MAX_VAL; }}",
         f"    if (x < MIN_VAL) {{ return ({ctype})MIN_VAL; }}",

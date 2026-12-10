@@ -193,6 +193,25 @@ class TestLiterals:
         assert re.search(r"= \S+ \* 16'sd0;", _rtl(neuron, Q88))
         assert contract.refusal().endswith("literal divisor equation v=0.001 becomes 0.0")
 
+    def test_signed_minimum_and_signed_divisor_are_exact_words(self) -> None:
+        """Report the signed literal and quotient denominator that are really encoded."""
+        neuron = EquationNeuron(
+            equations={"v": "I / -0.00390625 + (-(-(-128.0)))"},
+            state={"v": 0.0},
+            dt=0.5,
+        )
+        contract = hardware_numeric_contract(neuron, Q88)
+        actual = [
+            (q.kind, q.value, q.rtl_value, q.status)
+            for q in contract.quantities
+            if q.kind in {"literal", "literal_divisor"}
+        ]
+        assert actual == [
+            ("literal", -0.00390625, -0.00390625, "exact"),
+            ("literal", -128.0, -128.0, "exact"),
+        ]
+        assert contract.representable is True
+
     def test_a_literal_below_the_resolution_is_reported_not_blocking(self) -> None:
         """A guard literal below the resolution is reported but does not block."""
         neuron = EquationNeuron(equations={"v": "v - 1e-12"}, method="map", dt=1.0)

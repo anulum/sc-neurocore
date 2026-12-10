@@ -26,6 +26,7 @@ from fractions import Fraction
 from . import expr_lut_tables, function_units
 from .lut_accuracy import GEOMETRY, lut_read_int
 from .power_units import power_code
+from .signed_literals import signed_numeric_literal
 
 Bounds = tuple[int, int]
 
@@ -189,6 +190,9 @@ class _Ranges:
                 return self.encode(expr_lut_tables.NAMED_CONSTANTS[node.id])
             return self.word
         if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
+            literal = signed_numeric_literal(node)
+            if literal is not None:
+                return self.encode(literal)
             value = self.infer(node.operand)
             return (
                 None

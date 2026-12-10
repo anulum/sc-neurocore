@@ -44,8 +44,10 @@ reduce the measured maximum error.
 Parameters and constants are encoded before analysis. Base literals follow
 the compiler's binary64 conversion; general literal power exponents retain
 their independent precision. Sums remain wide until the datapath narrows them.
-Products use the configured rounding and intermediate width. Constant
-division uses the encoded reciprocal; dynamic division truncates towards zero.
+Products use the configured rounding and intermediate width. Division by a
+bare numeric literal uses the encoded reciprocal. A signed literal or
+expression denominator uses its encoded value, with a quotient that truncates
+towards zero before narrowing.
 Modulo, floor division, comparisons, conditional expressions, clipping and
 minimum/maximum follow the expression emitters' fixed-point rules.
 
@@ -107,10 +109,10 @@ the table gives the median of seven samples.
 
 | Model | First collector call (ms) | Cached median per call (µs) |
 | --- | ---: | ---: |
-| Paired exponentials | 4.97 | 247.54 |
-| Clipped hypot | 260.08 | 356.80 |
-| Literal and dynamic powers | 2058.72 | 540.51 |
-| Exponential Euler with events | 16.25 | 636.27 |
+| Paired exponentials | 5.86 | 279.31 |
+| Clipped hypot | 288.46 | 409.60 |
+| Literal and dynamic powers | 2148.61 | 555.66 |
+| Exponential Euler with events | 17.93 | 713.27 |
 
 These are local measurements on a shared host, with CPU, memory, affinity,
 versions and load recorded in the result. Source hashes are checked before and
@@ -119,15 +121,4 @@ They measure Python analysis cost, not generated hardware throughput. No native
 implementation of this metadata analysis is asserted; generated C, Rust and RTL
 remain separate numerical validation targets.
 
-The paired equation-IR capture binds the current compiler source and native extension.
-The paired run used the Cargo dev profile with default features on a shared host.
-`benchmarks/results/local_python_2026-10-29_initial_state_equation_ir.json` contains eleven
-measured transactions after two warmups for each of twelve models. It includes
-source replay and both native emitters, pins all compiler source files and the
-native binary it loaded, and checks identical graph/output checksums on every
-call. The twelve output checksums matched on the same ML350 runtime before and after the change.
-
-Both historical equation-IR result filenames contain that same twelve-case capture,
-not separate measurements. The capture records the distribution versions the
-interpreter reported (sc-neurocore 4.1.0 and engine 4.2.0) and the SHA-256 of
-the native binary it loaded.
+The [native equation IR measurement](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/local_python_2026-12-10_equation_ir_signed_division.json) records eleven transactions after two warmups for each of twelve workloads. It includes source replay, both native emitters and per-sample output checks. The current capture pairs the compiler source with the released 4.3.0 native engine.

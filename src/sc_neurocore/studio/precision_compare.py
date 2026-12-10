@@ -34,6 +34,7 @@ import ast
 import hashlib
 import json
 import math
+from collections import deque
 from collections.abc import Mapping, Sequence
 from typing import Any, Literal
 
@@ -42,6 +43,7 @@ import numpy as np
 from sc_neurocore.compiler.c_fixed_emitter import signed_q
 from sc_neurocore.compiler.intelligence.bit_true_kernel import kernel_arithmetic_contract
 from sc_neurocore.compiler.q_format import QFormat
+from sc_neurocore.compiler.signed_literals import signed_numeric_literal
 from sc_neurocore.compiler.verilog_compiler_config import Q88
 from sc_neurocore.neurons.equation_builder import EquationNeuron, from_equations
 from sc_neurocore.studio.analysis_contract import (
@@ -119,34 +121,42 @@ def _right_hand_side(text: str) -> str:
     return text.strip()
 
 
-def _expression_constants(expression: str) -> list[tuple[float, str]]:
-    """Return ``(value, role)`` of every numeric literal the emitter encodes.
+def _expression_constants(
+    expression: str, fixed: Mapping[str, float]
+) -> list[tuple[float, str, bool]]:
+    """Return the value, role and nonzero requirement of each encoded constant.
 
-    A literal dividing a sub-expression is encoded as its reciprocal, a
-    modulo period as itself; every other literal is encoded directly.
+    A bare numeric divisor is encoded as its reciprocal. A divisor with an
+    authored unary sign or a fixed binding uses the quotient path, whose
+    denominator must encode to a nonzero word.
     """
     try:
         tree = ast.parse(_right_hand_side(expression), mode="eval")
     except SyntaxError:
         return []
-    found: list[tuple[float, str]] = []
-    reciprocal_nodes: set[int] = set()
-    for node in ast.walk(tree):
+    pending: deque[ast.AST] = deque([tree.body])
+    divisors: list[tuple[float, str, bool]] = []
+    literals: list[tuple[float, str, bool]] = []
+    while pending:
+        node = pending.popleft()
+        value = signed_numeric_literal(node)
+        if value is not None:
+            literals.append((float(value), f"literal {value!r}", False))
+            continue
         if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
             right = node.right
-            if isinstance(right, ast.Constant) and isinstance(right.value, (int, float)):
-                reciprocal_nodes.add(id(right))
-                if float(right.value) != 0.0:
-                    found.append((1.0 / float(right.value), f"reciprocal of {right.value!r}"))
-    for node in ast.walk(tree):
-        if (
-            isinstance(node, ast.Constant)
-            and isinstance(node.value, (int, float))
-            and not isinstance(node.value, bool)
-            and id(node) not in reciprocal_nodes
-        ):
-            found.append((float(node.value), f"literal {node.value!r}"))
-    return found
+            divisor = signed_numeric_literal(right)
+            if divisor is None and isinstance(right, ast.Name):
+                divisor = fixed.get(right.id)
+            if divisor is not None:
+                if isinstance(right, ast.Constant) and divisor != 0.0:
+                    divisors.append((1.0 / divisor, f"reciprocal of {divisor!r}", False))
+                else:
+                    divisors.append((float(divisor), f"divisor {ast.unparse(right)!r}", True))
+                pending.append(node.left)
+                continue
+        pending.extend(ast.iter_child_nodes(node))
+    return [*divisors, *literals]
 
 
 def _reject_unrepresentable(
@@ -159,7 +169,8 @@ def _reject_unrepresentable(
     dt: float,
 ) -> None:
     span = f"[{q.min_value}, {q.max_value}]"
-    for name, value in {**neuron.parameters, **neuron.constants}.items():
+    fixed = {**neuron.parameters, **neuron.constants}
+    for name, value in fixed.items():
         if not _representable(q, float(value)):
             # The DSL stores a constant reset value as the parameter ``<var>_reset_val``;
             # report it under the request field the user wrote.
@@ -179,12 +190,16 @@ def _reject_unrepresentable(
         sources.append(("threshold", threshold))
     if reset:
         sources.append(("reset", reset))
+    changing = {*neuron.equations, *(f"{name}_prev" for name in neuron.equations), "I"}
+    static = {name: value for name, value in fixed.items() if name not in changing}
     for field, text in sources:
-        for value, role in _expression_constants(text):
+        for value, role, nonzero in _expression_constants(text, static):
             if not _representable(q, value):
                 raise _input_error(
                     field, f"{role} in {text!r} is not representable in {q_label} {span}"
                 )
+            if nonzero and _encode(q, value) == 0:
+                raise _input_error(field, f"{role} in {text!r} encodes to zero in {q_label}")
 
 
 def _quantised(q: Q88, values: Mapping[str, float]) -> dict[str, float]:

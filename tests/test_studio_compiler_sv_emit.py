@@ -10,8 +10,16 @@
 
 from __future__ import annotations
 
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
 from starlette.testclient import TestClient
 
+from sc_neurocore.neurons.equation_builder import from_equations
+from tests.bit_true_cosim_support import _rows, _testbench
 from tests.studio_compiler_support import LIF_EQ, LIF_IR_REQUEST, client as client
 
 
@@ -38,3 +46,59 @@ class TestSVEmit:
         assert "verilog" in data
         assert "module" in data["verilog"]
         assert data["module_name"] == "sc_ode_neuron"
+
+
+@pytest.mark.skipif(
+    shutil.which("iverilog") is None or shutil.which("vvp") is None,
+    reason="Icarus Verilog is required to execute the public exports",
+)
+@pytest.mark.parametrize("native", [False, True], ids=["direct", "native-ir"])
+def test_studio_rtl_exports_execute_signed_minimum(
+    client: TestClient, tmp_path: Path, native: bool
+) -> None:
+    """Both public exports must integrate the emitted negative word with the correct sign."""
+    if native:
+        built = client.post(
+            "/api/ir/build",
+            json={
+                "schema_version": "studio.equation-ir-request.v1",
+                "model": {
+                    "equations": [{"name": "v", "expression": "-(128.0)"}],
+                    "initial_state": [{"name": "v", "value": 0.0}],
+                    "dt": {"value": 0.1},
+                },
+                "profile": {"module_name": "signed_minimum"},
+            },
+        )
+        assert built.status_code == 200, built.text
+        emitted = client.post("/api/ir/emit-sv", json={"ir_text": built.json()["ir_text"]})
+        assert emitted.status_code == 200, emitted.text
+        assert emitted.json()["source_replay"] == "passed"
+        source = emitted.json()["systemverilog"]
+    else:
+        emitted = client.post(
+            "/api/ir/emit-sv-direct",
+            json={
+                "equations": ["dv/dt = -(128.0)"],
+                "init": {"v": 0.0},
+                "module_name": "signed_minimum",
+            },
+        )
+        assert emitted.status_code == 200, emitted.text
+        source = emitted.json()["verilog"]
+    model = from_equations("dv/dt = -(128.0)", init={"v": 0.0}, dt=0.1)
+    (tmp_path / "dut.sv").write_text(source, encoding="utf-8")
+    bench = _testbench(model, "signed_minimum", 0.0, 4, 16, 8)
+    (tmp_path / "tb.sv").write_text(bench, encoding="utf-8")
+    subprocess.run(
+        ["iverilog", "-g2012", "-o", "run.vvp", "dut.sv", "tb.sv"],
+        cwd=tmp_path,
+        capture_output=True,
+        check=True,
+        timeout=60,
+    )
+    run = subprocess.run(
+        ["vvp", "run.vvp"], cwd=tmp_path, capture_output=True, text=True, check=True, timeout=60
+    )
+    step = (-32768 * 26) >> 8
+    assert _rows(run.stdout) == [["0", str(step * index)] for index in range(1, 5)]

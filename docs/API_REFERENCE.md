@@ -9802,7 +9802,7 @@ free_vars : list of str
 - **visit_BinOp**(node)
   - Emit C++ for a binary operation (add, sub, mul, div, pow).
 - **visit_UnaryOp**(node)
-  - Emit C++ for a unary operation (negate, positive).
+  - Construct the fixed-point value of a signed literal before arithmetic.
 - **visit_Name**(node)
   - Resolve a Python name to its C++ identifier, recording free variables.
 - **visit_Constant**(node)
@@ -9876,6 +9876,11 @@ tuple
     64-bit-integer expression string, the helper statements it depends on, the
     LUT tables it references, the free identifiers it introduced (first-seen
     order), the next free LUT index, and whether the input current was read.
+
+Notes
+-----
+For a 64-bit quotient intermediate the C expression calls the generated
+kernel's ``sc_sdiv64`` helper. Rust uses its wrapping integer division.
 
 ---
 
@@ -17923,6 +17928,24 @@ Raises
 ------
 ValueError
     If trial count, candidate lengths, or layer weight arrays are invalid.
+
+---
+
+## Module `compiler.signed_literals`
+
+### Function `signed_numeric_literal(node)`
+Read a real numeric literal with any enclosing unary signs.
+
+Parameters
+----------
+node : ast.AST
+    The expression as parsed, with parentheses already removed by Python.
+
+Returns
+-------
+int or float or None
+    The signed value if the underlying node is a real numeric literal,
+    otherwise None. Names and binary arithmetic keep their own lowering.
 
 ---
 

@@ -59,7 +59,7 @@ class _NeuronCore:
         return len(self.pipeline_regs)
 
 
-def _commit(raw: str, overflow: str, data_width: int) -> str:
+def _commit(raw: str, overflow: str, data_width: int, raw_width: int) -> str:
     """Return the word a wide ``raw`` value commits to under ``overflow``.
 
     ``saturate`` clamps to the signed word range; ``wrap`` and ``trap`` keep the
@@ -70,10 +70,11 @@ def _commit(raw: str, overflow: str, data_width: int) -> str:
         return f"{raw}[{data_width - 1}:0]"
     max_val = (1 << (data_width - 1)) - 1
     abs_min = 1 << (data_width - 1)
+    raw_min = (1 << raw_width) - abs_min
     return (
-        f"({raw} > {data_width + 1}'sd{max_val}) ? {data_width}'sd{max_val} : "
-        f"({raw} < (-{data_width + 1}'sd{abs_min})) ? (-{data_width}'sd{abs_min}) : "
-        f"{raw}[{data_width - 1}:0]"
+        f"({raw} > {raw_width}'sd{max_val}) ? {data_width}'sd{max_val} : "
+        f"({raw} < {raw_width}'sh{raw_min:x}) ? {data_width}'sh{abs_min:x} : "
+        f"$signed({raw}[{data_width - 1}:0])"
     )
 
 
@@ -272,6 +273,7 @@ def _build_neuron_core(
     for var in neuron.equations:
         safe_var = state_var_map[var]
         raw = f"{safe_var}_raw"
+        raw_width = 2 * data_width if method == "map" else data_width + 1
         if method == "map":
             # A discrete map's next state is f(state) itself (held in d<var>);
             # saturate it directly rather than adding the current state, which would
@@ -283,7 +285,7 @@ def _build_neuron_core(
         if q.overflow in {"saturate", "wrap"}:
             next_wires.append(
                 f"wire signed [{data_width - 1}:0] {safe_var}_next = "
-                + _commit(raw, q.overflow, data_width)
+                + _commit(raw, q.overflow, data_width, raw_width)
                 + ";"
             )
         elif q.overflow == "trap":
@@ -381,7 +383,7 @@ def _build_neuron_core(
         all_intermediates.append(f"wire signed [{2 * data_width - 1}:0] {reset_raw} = {rexpr};")
         all_intermediates.append(
             f"wire signed [{data_width - 1}:0] {reset_value} = "
-            + _commit(reset_raw, q.overflow, data_width)
+            + _commit(reset_raw, q.overflow, data_width, 2 * data_width)
             + ";"
         )
         reset_expressions[safe_var] = reset_value
@@ -406,7 +408,7 @@ def _build_neuron_core(
         )
         all_intermediates.append(
             f"wire signed [{data_width - 1}:0] _spike_value = "
-            + _commit("_spike_value_raw", q.overflow, data_width)
+            + _commit("_spike_value_raw", q.overflow, data_width, 2 * data_width)
             + ";"
         )
         spike_value = "_spike_value"

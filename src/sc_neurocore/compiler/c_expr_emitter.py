@@ -28,6 +28,8 @@ from __future__ import annotations
 
 import ast
 
+from .signed_literals import signed_numeric_literal
+
 from .expr_lut_tables import (
     NAMED_CONSTANTS,
     RANDOM_FUNCTIONS,
@@ -127,7 +129,10 @@ class CExprEmitter(ast.NodeVisitor):
         return f"{self.math_ns}::pow({left}, {self.visit(node.right)})"
 
     def visit_UnaryOp(self, node: ast.UnaryOp) -> str:
-        """Emit C++ for a unary operation (negate, positive)."""
+        """Construct the fixed-point value of a signed literal before arithmetic."""
+        literal = signed_numeric_literal(node)
+        if literal is not None:
+            return f"{self.fp_type}({float(literal)!r})"
         operand: str = self.visit(node.operand)
         if isinstance(node.op, ast.USub):
             return f"(-{operand})"

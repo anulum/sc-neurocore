@@ -48,6 +48,7 @@ SOURCE_PATHS = (
     "src/sc_neurocore/compiler/_verilog_folded_datapath.py",
     "src/sc_neurocore/compiler/verilog_compiler_config.py",
     "src/sc_neurocore/compiler/verilog_expr_emitter.py",
+    "src/sc_neurocore/compiler/signed_literals.py",
     "src/sc_neurocore/compiler/expr_lut_tables.py",
     "src/sc_neurocore/compiler/equation_lowering.py",
     "src/sc_neurocore/compiler/equation_state.py",

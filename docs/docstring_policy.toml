@@ -14,7 +14,23 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5485
+expected_file_count = 5489
+
+[[file]]
+path = "src/sc_neurocore/compiler/signed_literals.py"
+rationale = "Describe authored signs before fixed-point encoding."
+
+[[file]]
+path = "src/sc_neurocore/compiler/intelligence/hls_export.py"
+rationale = "Describe fixed-point HLS generation, its inputs, and state writeback."
+
+[[file]]
+path = "tests/test_compiler_signed_minimum.py"
+rationale = "Verify signed boundaries across real RTL and native equation backends."
+
+[[file]]
+path = "tests/test_studio_precision_signed_minimum.py"
+rationale = "Verify Studio precision admission and the emitted fixed-point words."
 
 [[file]]
 path = "src/sc_neurocore/accel/dvs_native.py"
