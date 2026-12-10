@@ -132,8 +132,8 @@ Artix-7 100T at ~56K LUTs.
 
 ### Formal verification
 
-93 SymbiYosys proof jobs and 621 formal statements (427 assert, 135 assume,
-59 cover) across the HDL formal tree and inline top-wrapper properties.
+93 SymbiYosys proof jobs and 603 formal statements (410 assert, 133 assume,
+60 cover) across the HDL formal tree and inline top-wrapper properties.
 
 ### Prerequisites for physical deployment
 

@@ -301,6 +301,12 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- The public pages state the formal inventory again: since the Dense and firing-rate streaming proofs were
+  restructured, the HDL holds 603 formal statements (410 assert, 133 assume, 60 cover) in 93 proof jobs, and seven
+  pages still said 621 (427, 135, 59). The Julia and Mojo lane inventories record the share of
+  `src/sc_neurocore/optimizer/resource_optimizer.py` their transcriptions still keep after that module changed
+  (26 of 112 and 27 of 88 lines).
+
 - Two equation-IR benchmark records of 2026-12-10 named the research host's scratch directory as their output
   path; their recorded command now says `<output>`, as the earlier records do, and nothing measured changes. The
   `.gitignore` note on the raw ORCA outputs no longer names that host's data path, and the test that tracked files
