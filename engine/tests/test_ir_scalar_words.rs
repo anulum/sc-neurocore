@@ -82,6 +82,14 @@ fn samples(w: u32) -> Vec<(u128, u128)> {
         (m, sign),
         (1, m),
     ];
+    if w > 64 {
+        let negative_product = sign | (sign >> 1);
+        let positive_word = (1u128 << (w - 2)) | 3;
+        for amount in [31, 32, 63, 64, u128::from(w - 1), u128::from(w), sign | 32] {
+            values.push((negative_product, amount));
+            values.push((positive_word, amount));
+        }
+    }
     let mut random = 0x9653_0f81_c442_6a79_13db_3c09_d3e6_5ba1u128;
     for _ in 0..17 {
         random ^= random << 23;

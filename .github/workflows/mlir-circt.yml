@@ -30,6 +30,7 @@ on:
       - "tests/test_mlir_circt_roundtrip.py"
       - "tests/test_mlir_emitter.py"
       - "tests/test_compiler_pipeline_contracts.py"
+      - "tests/test_wide_function_units.py"
       - "engine/src/ir/**"
       - "engine/tests/ir_compound_contracts.rs"
       - "engine/tests/test_ir_compound_runtime.rs"
@@ -68,6 +69,7 @@ on:
       - "tests/test_mlir_circt_roundtrip.py"
       - "tests/test_mlir_emitter.py"
       - "tests/test_compiler_pipeline_contracts.py"
+      - "tests/test_wide_function_units.py"
       - "engine/src/ir/**"
       - "engine/tests/ir_compound_contracts.rs"
       - "engine/tests/test_ir_compound_runtime.rs"
@@ -122,10 +124,10 @@ jobs:
           workspaces: engine
           cache-bin: false
 
-      - name: Install RTL simulator
+      - name: Install RTL simulators
         run: |
           sudo apt-get update
-          sudo apt-get install -y iverilog=12.0-2build2
+          sudo apt-get install -y iverilog=12.0-2build2 verilator=5.020-1
 
       - name: Install CIRCT (circt-opt)
         run: |
@@ -151,6 +153,17 @@ jobs:
           pytest tests/test_mlir_circt_roundtrip.py \
                  tests/test_mlir_emitter.py \
                  tests/test_compiler_pipeline_contracts.py -q
+
+      - name: Verify wide shifts in optimized Verilator
+        env:
+          SC_NEUROCORE_REQUIRE_ENGINE: "1"
+        run: |
+          command -v circt-opt
+          verilator --version
+          command -v iverilog
+          command -v vvp
+          command -v gcc
+          python -m pytest tests/test_wide_function_units.py -q -k optimized_verilator
 
       - name: Run native IR numerical reference tests
         env:

@@ -1517,7 +1517,7 @@
           "facet": "cosim",
           "declared": true,
           "status": "bound",
-          "receipt": "AmariNeuralField__cosim__20261210T223419Z__amari_field.json",
+          "receipt": "AmariNeuralField__cosim__20261210T231248Z__amari_field.json",
           "validators": [
             {
               "facet": "cosim",

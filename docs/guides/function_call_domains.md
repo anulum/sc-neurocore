@@ -150,27 +150,37 @@ The exponential term in Brunel–Wang is bounded over the complete signed input
 word, so the proof does not depend on reachable voltage states.
 
 The [current native equation IR benchmark](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/local_python_2026-12-10_native_denominator_equation_ir.json)
-preserves the output checksums of 26 workloads and adds the Q32.32
-Morris–Lecar recurrence. The medians include compilation,
-source replay, SV and MLIR emission, and output checksums on a shared host.
+measures all 27 workloads with the native engine built from the measured
+source. The intermediate graph and operation count agree with the previous
+capture in every case. The wide shift lowering updates 13 SystemVerilog
+outputs and 13 MLIR outputs. The medians include compilation, source
+replay, emission and output checksums on a shared host.
 
 | Q32.32 workload | Native graph operations | Median (ms) |
 | --- | ---: | ---: |
-| Cube-root map | 2,016 | 241.68 |
-| SC Lapicque LIF with `exprel` | 1,035 | 55.49 |
-| Sigmoid Rate with `sigmoid` | 1,530 | 87.81 |
-| Terman–Wang with `tanh` | 2,478 | 221.33 |
-| Natural logarithm map | 539 | 19.99 |
-| Morris–Lecar with `cosh` | 7,019 | 1438.92 |
+| Cube-root map | 2,016 | 330.66 |
+| SC Lapicque LIF with `exprel` | 1,035 | 79.95 |
+| Sigmoid Rate with `sigmoid` | 1,530 | 127.48 |
+| Terman–Wang with `tanh` | 2,478 | 321.44 |
+| Natural logarithm map | 539 | 31.79 |
+| Morris–Lecar with `cosh` | 7,019 | 2059.17 |
 
 Wide `sigmoid` and `tanh` share a stable exponential and an exact rounded
 quotient. Q32.32 simulations match state and event codes across native and
 direct Verilog, generated C and generated Rust for the Aihara Map, SC
 Adaptive Threshold Map, SC Chaotic Map, Sigmoid Rate and Terman–Wang
 profiles. Wide `cosh` enables the authored Morris–Lecar RK4 recurrence in
-those four outputs. The four paths emit identical Q32.32 state and spike
-traces up to and past the first threshold crossing at step 140 for
-constant input 100.
+those four outputs. With constant input 100, the four paths emit identical
+Q32.32 state and spike codes through the first source crossing at step 140.
+The native SystemVerilog trace executes in Icarus and with the default
+optimisation in Verilator 5.020.
+
+For data words wider than 64 bits, native SystemVerilog checks the full
+shift count and carries an out-of-range flag alongside its low bits. A
+shift at or above the word width produces zeros for logical shifts and sign
+fill for arithmetic right shifts. The MLIR emitter implements wide
+arithmetic right shifts by shifting logically and filling the vacated bits
+with the input sign. CIRCT keeps that behaviour when exporting SystemVerilog.
 
 Wide `log` follows the same signed-minimum convention for nonpositive codes
 as the narrow structured unit. DPI Neuron and Medvedev Map preserve their

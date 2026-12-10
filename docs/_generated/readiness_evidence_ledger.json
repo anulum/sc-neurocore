@@ -2070,7 +2070,7 @@
           "declared": true,
           "status": "bound",
           "evidence_field": "silicon.cosim_evidence",
-          "receipt": "AmariNeuralField__cosim__20261210T223419Z__amari_field.json",
+          "receipt": "AmariNeuralField__cosim__20261210T231248Z__amari_field.json",
           "changed_subjects": [],
           "problems": []
         },

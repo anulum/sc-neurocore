@@ -2807,9 +2807,11 @@
         "engine/src/ir/dense_contract.rs",
         "engine/src/ir/emit_mlir.rs",
         "engine/src/ir/emit_mlir/primitives.rs",
+        "engine/src/ir/emit_mlir/word.rs",
         "engine/src/ir/emit_sv.rs",
         "engine/src/ir/emit_sv/dense.rs",
         "engine/src/ir/emit_sv/probability.rs",
+        "engine/src/ir/emit_sv/word.rs",
         "engine/src/ir/graph.rs",
         "engine/src/ir/mod.rs",
         "engine/src/ir/source.rs",
@@ -2874,9 +2876,11 @@
         "engine/src/ir/dense_contract.rs",
         "engine/src/ir/emit_mlir.rs",
         "engine/src/ir/emit_mlir/primitives.rs",
+        "engine/src/ir/emit_mlir/word.rs",
         "engine/src/ir/emit_sv.rs",
         "engine/src/ir/emit_sv/dense.rs",
         "engine/src/ir/emit_sv/probability.rs",
+        "engine/src/ir/emit_sv/word.rs",
         "engine/src/ir/graph.rs",
         "engine/src/ir/mod.rs",
         "engine/src/ir/source.rs",
@@ -2900,9 +2904,11 @@
         "engine/src/ir/dense_contract.rs",
         "engine/src/ir/emit_mlir.rs",
         "engine/src/ir/emit_mlir/primitives.rs",
+        "engine/src/ir/emit_mlir/word.rs",
         "engine/src/ir/emit_sv.rs",
         "engine/src/ir/emit_sv/dense.rs",
         "engine/src/ir/emit_sv/probability.rs",
+        "engine/src/ir/emit_sv/word.rs",
         "engine/src/ir/graph.rs",
         "engine/src/ir/mod.rs",
         "engine/src/ir/source.rs",
@@ -2962,7 +2968,9 @@
         "bridge/sc_neurocore_engine/ir.py",
         "engine/Cargo.toml",
         "engine/src/ir/bindings.rs",
+        "engine/src/ir/emit_mlir/word.rs",
         "engine/src/ir/emit_sv.rs",
+        "engine/src/ir/emit_sv/word.rs",
         "engine/src/ir/ice40_estimate.rs",
         "engine/src/ir/mod.rs",
         "src/sc_neurocore/compiler/__init__.py",
@@ -3014,7 +3022,9 @@
         "bridge/sc_neurocore_engine/ir.py",
         "engine/Cargo.toml",
         "engine/src/ir/bindings.rs",
+        "engine/src/ir/emit_mlir/word.rs",
         "engine/src/ir/emit_sv.rs",
+        "engine/src/ir/emit_sv/word.rs",
         "engine/src/ir/ice40_estimate.rs",
         "engine/src/ir/mod.rs",
         "src/sc_neurocore/compiler/__init__.py",
@@ -3063,6 +3073,8 @@
         "Cargo.lock",
         "benchmarks/bench_equation_ir.py",
         "engine/Cargo.toml",
+        "engine/src/ir/emit_mlir/word.rs",
+        "engine/src/ir/emit_sv/word.rs",
         "src/sc_neurocore/compiler/_ir_equivalence_models.py",
         "src/sc_neurocore/compiler/_ir_equivalence_reference.py",
         "src/sc_neurocore/compiler/_verilog_neuron_core.py",
@@ -3099,6 +3111,8 @@
         "Cargo.lock",
         "benchmarks/bench_equation_ir.py",
         "engine/Cargo.toml",
+        "engine/src/ir/emit_mlir/word.rs",
+        "engine/src/ir/emit_sv/word.rs",
         "src/sc_neurocore/compiler/_ir_equivalence_models.py",
         "src/sc_neurocore/compiler/_ir_equivalence_reference.py",
         "src/sc_neurocore/compiler/_verilog_neuron_core.py",
@@ -3141,6 +3155,8 @@
     {
       "changed": [
         "benchmarks/bench_equation_ir.py",
+        "engine/src/ir/emit_mlir/word.rs",
+        "engine/src/ir/emit_sv/word.rs",
         "src/sc_neurocore/compiler/_verilog_neuron_core.py",
         "src/sc_neurocore/compiler/c_fixed_emitter.py",
         "src/sc_neurocore/compiler/equivalence_check.py",
@@ -3166,6 +3182,8 @@
     {
       "changed": [
         "benchmarks/bench_equation_ir.py",
+        "engine/src/ir/emit_mlir/word.rs",
+        "engine/src/ir/emit_sv/word.rs",
         "src/sc_neurocore/compiler/_verilog_neuron_core.py",
         "src/sc_neurocore/compiler/c_fixed_emitter.py",
         "src/sc_neurocore/compiler/fixed_expression_ranges.py",
@@ -3189,6 +3207,8 @@
     {
       "changed": [
         "benchmarks/bench_equation_ir.py",
+        "engine/src/ir/emit_mlir/word.rs",
+        "engine/src/ir/emit_sv/word.rs",
         "src/sc_neurocore/compiler/_verilog_neuron_core.py",
         "src/sc_neurocore/compiler/c_fixed_emitter.py",
         "src/sc_neurocore/compiler/fixed_expression_ranges.py",
@@ -3216,6 +3236,8 @@
     {
       "changed": [
         "benchmarks/bench_equation_ir.py",
+        "engine/src/ir/emit_mlir/word.rs",
+        "engine/src/ir/emit_sv/word.rs",
         "src/sc_neurocore/compiler/_verilog_neuron_core.py",
         "src/sc_neurocore/compiler/c_fixed_emitter.py",
         "src/sc_neurocore/compiler/fixed_expression_ranges.py",
@@ -3236,6 +3258,8 @@
       "changed": [
         "Cargo.lock",
         "engine/Cargo.toml",
+        "engine/src/ir/emit_mlir/word.rs",
+        "engine/src/ir/emit_sv/word.rs",
         "tests/test_ir_sv_target_report.py",
         "tools/fpga_calibration_observations.py"
       ],
@@ -3324,9 +3348,11 @@
         "engine/src/ir/dense_contract.rs",
         "engine/src/ir/emit_mlir.rs",
         "engine/src/ir/emit_mlir/primitives.rs",
+        "engine/src/ir/emit_mlir/word.rs",
         "engine/src/ir/emit_sv.rs",
         "engine/src/ir/emit_sv/dense.rs",
         "engine/src/ir/emit_sv/probability.rs",
+        "engine/src/ir/emit_sv/word.rs",
         "engine/src/ir/graph.rs",
         "engine/src/ir/mod.rs",
         "engine/src/ir/source.rs",
@@ -3343,7 +3369,9 @@
         "Cargo.lock",
         "engine/Cargo.toml",
         "engine/src/ir/bindings.rs",
+        "engine/src/ir/emit_mlir/word.rs",
         "engine/src/ir/emit_sv.rs",
+        "engine/src/ir/emit_sv/word.rs",
         "engine/src/ir/ice40_estimate.rs",
         "engine/src/ir/mod.rs",
         "hdl/sc_dense_matrix_layer.v",
@@ -3356,7 +3384,9 @@
     {
       "changed": [
         "Cargo.lock",
-        "engine/Cargo.toml"
+        "engine/Cargo.toml",
+        "engine/src/ir/emit_mlir/word.rs",
+        "engine/src/ir/emit_sv/word.rs"
       ],
       "currency": "outdated",
       "name": "local_rust_2026-11-20_fpga_compound_ir.json"

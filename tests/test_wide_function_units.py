@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import shutil
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from math import isqrt
@@ -29,7 +30,7 @@ from sc_neurocore.compiler.wide_function_accuracy import wide_error_lsb
 from sc_neurocore.neurons.equation_builder import EquationNeuron
 from sc_neurocore.neurons.models import MorrisLecarNeuron
 from sc_neurocore.neurons.universal_dsl import UniversalNeuron
-from tests.bit_true_cosim_support import _q_input, _rows, _testbench
+from tests.bit_true_cosim_support import HAS_COSIM, _q_input, _rows, _testbench
 from tests.engine_requirement import require_engine
 from tests.test_cosim_lapicque_v2 import _lapicque_trace
 from tests.test_function_lowering_atan2_cosim import _rust_trace
@@ -348,6 +349,78 @@ def test_wide_morris_lecar_preserves_authored_spike_train(tmp_path: Path) -> Non
     native_events = [index for index, row in enumerate(native_rows) if int(row[0])]
     source_events = [index for index in range(steps) if source.step(current)]
     assert native_events == source_events == [140]
+
+
+_requires_verilator = pytest.mark.skipif(
+    shutil.which("verilator") is None, reason="verilator is required"
+)
+
+
+def _verilator_trace(rtl: str, stimulus: str, name: str, tmp_path: Path) -> list[list[str]]:
+    """Compile and run a generated SystemVerilog design with default optimization."""
+    source, bench, obj = (tmp_path / name for name in ("graph.sv", "tb.sv", "obj"))
+    source.write_text(rtl)
+    bench.write_text(stimulus)
+    top = f"tb_{name}"
+    _run(
+        [
+            "verilator",
+            "--binary",
+            "--timing",
+            "-Wno-fatal",
+            "--top-module",
+            top,
+            "--Mdir",
+            str(obj),
+            str(source),
+            str(bench),
+        ],
+        timeout=180,
+    )
+    return _rows(_run([str(obj / f"V{top}")]))
+
+
+@_requires_verilator
+@pytest.mark.skipif(not HAS_COSIM, reason="iverilog and gcc are required for the reference trace")
+def test_wide_morris_lecar_matches_optimized_verilator(tmp_path: Path) -> None:
+    """Compare native SystemVerilog to the direct RTL and generated C over 160 steps."""
+    profile, current, steps = "morris_lecar", 100.0, 160
+    model = UniversalNeuron.from_schema(profile).to_equation_neuron()
+    native = compile_to_ir(model, profile, 64, 32, function_lowering="v2")
+    stimulus = _testbench(
+        model, profile, current, steps, 64, 32, clocks_per_step=native.clocks_per_timestep
+    )
+    rows = _verilator_trace(native.graph.emit_sv(), stimulus, profile, tmp_path)
+    direct, c_model = _traces(model, current, 64, 32, steps)
+    assert len(rows) == steps and rows == direct == c_model
+
+
+@_requires_verilator
+@pytest.mark.skipif(shutil.which("circt-opt") is None, reason="circt-opt is required")
+@pytest.mark.parametrize("function", ("tanh", "cosh"))
+def test_wide_circt_shifts_match_optimized_verilator(function: str, tmp_path: Path) -> None:
+    """Execute signed wide shifts after the real CIRCT export in optimized Verilator."""
+    current, name = -1.5, "wide_circt"
+    neuron = EquationNeuron({"v": _EXPRESSIONS[function]}, method="map", dt=1.0)
+    native = compile_to_ir(neuron, name, 64, 32, function_lowering="v2")
+    mlir = tmp_path / "graph.mlir"
+    mlir.write_text(native.graph.emit_mlir())
+    rtl = _run(
+        [
+            "circt-opt",
+            str(mlir),
+            "--lower-seq-to-sv=disable-reg-randomization",
+            "--canonicalize",
+            "--export-verilog",
+            "-o",
+            str(tmp_path / "lowered.mlir"),
+        ]
+    )
+    stimulus = _testbench(
+        neuron, name, current, 2, 64, 32, clocks_per_step=native.clocks_per_timestep
+    )
+    code = evaluate(function, _q_input(current, 64, 32), 64, 32)
+    assert _verilator_trace(rtl, stimulus, name, tmp_path) == [["0", str(code)]] * 2
 
 
 def test_connor_stevens_wide_cube_root_matches_generated_kernels(tmp_path: Path) -> None:

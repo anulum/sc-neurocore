@@ -6018,7 +6018,7 @@
         "cross_language_comparison": false,
         "performance_promotion_claimed": false,
         "hardware_measurement_claimed": false,
-        "native_sha256": "d62da07fbad3abb88d1197f2d52eac9a3d1f2909e5181a0898bcef0492c8f047"
+        "native_sha256": "08e1cba02bf079feabdd6a9836547fcf0200bddba13b24f4175798f80f520106"
       },
       "required_numbers": [
         "cases.bench_lapicque_lut.median_ms",

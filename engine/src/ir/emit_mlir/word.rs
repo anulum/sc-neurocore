@@ -49,6 +49,28 @@ pub(super) fn emit(
                 ),
             );
         }
+        WordOp::Binary {
+            kind: WordBinaryOp::AShr,
+            lhs,
+            rhs,
+            ..
+        } if w > 64 => {
+            // A logical shift of all ones marks the bits that survive.
+            // Fill the vacated bits with the input sign after the logical shift.
+            let input = wire(*lhs);
+            let amount = wire(*rhs);
+            m.push_str(&format!(
+                "  %{p}_sign = comb.extract {input} from {sign} : (i{w}) -> i1\n\
+                 \x20 %{p}_mask = comb.replicate %{p}_sign : (i1) -> i{w}\n\
+                 \x20 %{p}_ones = hw.constant -1 : i{w}\n\
+                 \x20 %{p}_surviving = comb.shru %{p}_ones, {amount} : i{w}\n\
+                 \x20 %{p}_vacated = comb.xor %{p}_surviving, %{p}_ones : i{w}\n\
+                 \x20 %{p}_fill = comb.and %{p}_mask, %{p}_vacated : i{w}\n\
+                 \x20 %{p}_shifted = comb.shru {input}, {amount} : i{w}\n\
+                 \x20 %{p} = comb.or %{p}_shifted, %{p}_fill : i{w}\n",
+                sign = w - 1
+            ));
+        }
         WordOp::Binary { kind, lhs, rhs, .. } => {
             let name = match kind {
                 WordBinaryOp::Add => "add",
