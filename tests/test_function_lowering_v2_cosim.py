@@ -102,7 +102,7 @@ def test_half_power_emitters_and_contract_select_the_square_root() -> None:
 
 
 def _traces(
-    neuron: EquationNeuron, x: float, dw: int, fr: int, steps: int
+    neuron: EquationNeuron, x: float, dw: int, fr: int, steps: int, *, rtl_clocks_per_step: int = 1
 ) -> tuple[list[list[str]], list[list[str]]]:
     module = "fu_v2"
     with tempfile.TemporaryDirectory() as d:
@@ -110,7 +110,9 @@ def _traces(
         (tmp / f"{module}.v").write_text(
             compile_to_verilog(neuron, module, dw, fr, function_lowering="v2")
         )
-        (tmp / "tb.v").write_text(_testbench(neuron, module, x, steps, dw, fr))
+        (tmp / "tb.v").write_text(
+            _testbench(neuron, module, x, steps, dw, fr, clocks_per_step=rtl_clocks_per_step)
+        )
         subprocess.run(
             [
                 "iverilog",

@@ -21,12 +21,21 @@ from tests.bit_true_cosim_support import _rows, _testbench
 
 
 def _lapicque_trace(
-    neuron: EquationNeuron, module: str, hdl: str, voltage: float, cycles: int, tmp_path: Path
+    neuron: EquationNeuron,
+    module: str,
+    hdl: str,
+    voltage: float,
+    cycles: int,
+    tmp_path: Path,
+    *,
+    clocks_per_step: int = 1,
 ) -> list[list[int]]:
     """Simulate one emitted implementation with the same source-voltage stimulus."""
     source, bench, binary = tmp_path / "top.sv", tmp_path / "tb.sv", tmp_path / "run"
     source.write_text(hdl)
-    bench.write_text(_testbench(neuron, module, voltage, cycles, 64, 32))
+    bench.write_text(
+        _testbench(neuron, module, voltage, cycles, 64, 32, clocks_per_step=clocks_per_step)
+    )
     subprocess.run(
         ["iverilog", "-g2012", "-s", f"tb_{module}", "-o", str(binary), str(source), str(bench)],
         check=True,

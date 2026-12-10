@@ -6010,7 +6010,7 @@
     {
       "artefact": "benchmarks/results/local_python_2026-12-10_native_denominator_equation_ir.json",
       "id": "equation-ir-initial-and-held-state",
-      "description": "Complete native compilation, replay and SV/MLIR emission for the existing workloads and native quotient admission on Lapicque, ResonateAndFire and Brunel-Wang under both lowerings.",
+      "description": "Complete native compilation, replay and SV/MLIR emission, including native quotient admission under both lowerings and wide exprel in SC Lapicque LIF.",
       "expected_values": {
         "schema_version": 1,
         "samples_per_case": 11,
@@ -6057,6 +6057,10 @@
         "cases.bench_wide_periodic_map.operations",
         "cases.bench_wide_periodic_map.clocks_per_timestep",
         "cases.bench_wide_periodic_map.pipeline_registers",
+        "cases.bench_wide_exprel_lif.median_ms",
+        "cases.bench_wide_exprel_lif.operations",
+        "cases.bench_wide_exprel_lif.clocks_per_timestep",
+        "cases.bench_wide_exprel_lif.pipeline_registers",
         "cases.bench_euler.median_ms",
         "cases.bench_euler.operations",
         "cases.bench_euler.clocks_per_timestep",
@@ -6107,6 +6111,7 @@
         "cases.bench_rsqrt.pipeline_registers"
       ],
       "source_hashes": {
+        "src/sc_neurocore/neurons/model_schemas/sc_lapicque_lif.toml": "source_sha256.src/sc_neurocore/neurons/model_schemas/sc_lapicque_lif.toml",
         "src/sc_neurocore/neurons/model_schemas/brunel_wang.toml": "source_sha256.src/sc_neurocore/neurons/model_schemas/brunel_wang.toml",
         "src/sc_neurocore/neurons/model_schemas/resonate_fire.toml": "source_sha256.src/sc_neurocore/neurons/model_schemas/resonate_fire.toml",
         "src/sc_neurocore/neurons/model_schemas/lapicque.toml": "source_sha256.src/sc_neurocore/neurons/model_schemas/lapicque.toml",

@@ -132,7 +132,7 @@ def native_denominator_range(
     ----------
     node : ast.AST
         Authored denominator. The proof admits numeric leaves, unary signs,
-        addition, subtraction, multiplication, division and exponential calls.
+        addition, subtraction, multiplication, division, exp and exprel calls.
     q : Q88
         Numeric configuration of the native graph.
     values : mapping of str to float
@@ -175,7 +175,7 @@ def _proof_arithmetic(node: ast.AST) -> bool:
     return (
         isinstance(node, ast.Call)
         and isinstance(node.func, ast.Name)
-        and node.func.id == "exp"
+        and node.func.id in {"exp", "exprel"}
         and len(node.args) == 1
         and not node.keywords
         and _proof_arithmetic(node.args[0])
@@ -411,4 +411,11 @@ class _Ranges:
             # The legacy table and both structured exponential programs saturate
             # within the nonnegative half of the signed output word.
             return (0, self.word[1])
+        if name == "exprel" and self.lowering == "v2" and self.width > function_units.MAX_WIDTH:
+            # For x = -t, exp(t) >= 1+t gives exprel(x) >= 1/(1+t).
+            # A bound strictly above one encoded unit survives the unit's
+            # one-LSB error. Its output is nonnegative even without that proof.
+            largest_magnitude = max(0, -words[0][0])
+            strictly_positive = self.scale**2 > self.scale + largest_magnitude
+            return (int(strictly_positive), self.word[1])
         return self.word

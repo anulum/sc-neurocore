@@ -60,6 +60,8 @@ def _testbench(
     n_steps: int,
     dw: int,
     frac: int,
+    *,
+    clocks_per_step: int = 1,
 ) -> str:
     q = Q88(data_width=dw, fraction=frac)
     i_val = q.encode_signed_literal(current)
@@ -94,7 +96,7 @@ def _testbench(
             "  rst_n=0;",
             "  #23; rst_n=1;",
             f"  for(k=0;k<{n_steps};k=k+1) begin",
-            "    @(posedge clk); #1;",
+            f"    repeat ({clocks_per_step}) @(posedge clk); #1;",
             f'    $display("{fmt}", {args});',
             "  end",
             "  $finish;",

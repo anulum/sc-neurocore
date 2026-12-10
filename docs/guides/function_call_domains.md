@@ -122,10 +122,10 @@ the table gives the median of seven samples.
 
 | Model | First collector call (ms) | Cached median per call (µs) |
 | --- | ---: | ---: |
-| Paired exponentials | 5.54 | 251.59 |
-| Clipped hypot | 225.03 | 370.94 |
-| Literal and dynamic powers | 2579.99 | 651.72 |
-| Exponential Euler with events | 18.40 | 722.54 |
+| Paired exponentials | 5.59 | 289.60 |
+| Clipped hypot | 254.38 | 411.82 |
+| Literal and dynamic powers | 2217.32 | 542.32 |
+| Exponential Euler with events | 17.96 | 706.77 |
 
 These are local measurements on a shared host, with CPU, memory, affinity,
 versions and load recorded in the result. Source hashes are checked before and
@@ -149,16 +149,22 @@ native and direct Verilog state and event traces under both function lowerings.
 The exponential term in Brunel–Wang is bounded over the complete signed input
 word, so the proof does not depend on reachable voltage states.
 
-The [denominator admission benchmark](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/local_python_2026-12-10_native_denominator_equation_ir.json)
-repeats the fifteen earlier workloads with matching output checksums and adds
-six catalogue compilations. Each run includes source replay and both native
-hardware emitters. The medians measure compilation on a shared host. Preserving the
-conditional threshold as a predicate removes one operation from each
-Lapicque graph. Simulation of the earlier and current graphs yielded
-the same 8,000 state and event rows across both lowering modes.
+The [current native equation IR benchmark](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/local_python_2026-12-10_native_denominator_equation_ir.json)
+preserves the output checksums of 21 workloads and adds SC Lapicque LIF with
+wide `exprel`. The new graph uses 1,035 operations and compiles, replays and
+emits native SV and MLIR in a median 50.75 ms. The medians measure compiler
+transactions on a shared host. The conditional threshold remains a predicate
+in Lapicque. Its comparison against the earlier graphs yielded the same 8,000
+state and event rows across both lowering modes.
 
 | Model and format | LUT median (ms) | Structured median (ms) |
 | --- | ---: | ---: |
-| Lapicque Q32.32 | 91.07 | 29.62 |
-| ResonateAndFire Q32.32 | 1419.24 | 309.50 |
-| Brunel–Wang Q16.16 | 253.32 | 1673.00 |
+| Lapicque Q32.32 | 101.47 | 33.91 |
+| ResonateAndFire Q32.32 | 1595.98 | 342.58 |
+| Brunel–Wang Q16.16 | 281.72 | 1931.17 |
+
+For wide `exprel` in a denominator, the native compiler uses
+`exprel(-t) >= 1 / (1 + t)` for nonnegative `t` and includes the unit's
+one-LSB error bound. A Q32.32 signed input word gives a strictly positive
+encoded result throughout the word range. Formats whose result may round to
+zero still require a separate denominator proof.

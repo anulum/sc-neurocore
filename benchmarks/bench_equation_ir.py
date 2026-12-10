@@ -175,6 +175,12 @@ def _cases() -> tuple[Case, ...]:
             data_width=64,
             fraction=32,
         ),
+        Case(
+            "bench_wide_exprel_lif",
+            UniversalNeuron.from_schema("sc_lapicque_lif").to_equation_neuron(),
+            data_width=64,
+            fraction=32,
+        ),
         *quotient_cases,
     )
 
@@ -259,6 +265,7 @@ def run_benchmark(samples: int, warmup: int, command: str) -> dict[str, object]:
         ROOT / "src/sc_neurocore/neurons/model_schemas/lapicque.toml",
         ROOT / "src/sc_neurocore/neurons/model_schemas/resonate_fire.toml",
         ROOT / "src/sc_neurocore/neurons/model_schemas/brunel_wang.toml",
+        ROOT / "src/sc_neurocore/neurons/model_schemas/sc_lapicque_lif.toml",
         *ROOT.glob("engine/src/ir/**/*.rs"),
         ROOT / "engine/src/ir/ice40_qualified.tsv",
         ROOT / "bridge/sc_neurocore_engine/ir.py",

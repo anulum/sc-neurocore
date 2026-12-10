@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Wide fixed-point transcendental function programs
 
-"""Width-preserving exponential and circular units for 33–64 bit fixed-point words.
+"""Width-preserving exponential, relative exponential and circular units.
 
 Range-reduced Taylor polynomials run in signed Q56.72. Splitting operands
 into 36-bit limbs keeps the rounded fixed-point products within 128 bits.
@@ -21,10 +21,11 @@ from math import factorial
 
 from .function_unit_ir import Program
 
-FUNCTIONS = frozenset({"exp", "sin", "cos"})
+FUNCTIONS = frozenset({"exp", "exprel", "sin", "cos"})
 _FRACTION = 72
 _SCALE = 1 << _FRACTION
 _LIMB = _FRACTION // 2
+_EXP_LIMIT = 48
 
 
 @cache
@@ -68,11 +69,10 @@ def _round_to_word(p: Program, value: str, fraction: int, width: int) -> str:
     return p.select(p.lt(upper, rounded), upper, rounded)
 
 
-def _exp(p: Program, code: str, width: int, fraction: int) -> str:
+def _exp_parts(p: Program, code: str, fraction: int) -> tuple[str, str]:
+    """Return the power of two and Q56.72 mantissa before output rounding."""
     ln2, _ = _constants()
-    # Outside [-48, 48], every supported output has rounded to zero or saturated.
-    zero = p.const(0)
-    limit = 48 << fraction
+    limit = _EXP_LIMIT << fraction
     low, high = p.const(-limit), p.const(limit)
     clamped = p.select(p.lt(code, low), low, p.select(p.lt(high, code), high, code))
     estimate = p.mul(clamped, p.const(round(Fraction(1 << 60, 1) / ln2)))
@@ -89,7 +89,12 @@ def _exp(p: Program, code: str, width: int, fraction: int) -> str:
     k = p.add(k, correction)
     remainder = p.sub(remainder, p.mul(correction, step))
     coefficients = tuple(round(Fraction(_SCALE, factorial(i))) for i in range(24))
-    mantissa = _horner(p, remainder, coefficients)
+    return k, _horner(p, remainder, coefficients)
+
+
+def _exp(p: Program, code: str, width: int, fraction: int) -> str:
+    zero = p.const(0)
+    k, mantissa = _exp_parts(p, code, fraction)
     scale = p.add(k, p.const(fraction))
     # For scale < -1 the output rounds to zero. Above the word boundary it
     # saturates. Clamp both unused shifts before the eager select evaluates.
@@ -105,6 +110,67 @@ def _exp(p: Program, code: str, width: int, fraction: int) -> str:
     maximum = p.const((1 << (width - 1)) - 1)
     saturated = p.select(p.lt(maximum, rounded), maximum, rounded)
     return p.select(under, zero, p.select(over, maximum, saturated))
+
+
+def _scaled_positive_quotient(
+    p: Program, numerator: str, divisor: str, shift: str, width: int
+) -> str:
+    """Round a scaled ratio without shifting an operand past the signed word."""
+    zero = p.const(0)
+    one = p.const(1)
+    rail = p.const((1 << (width - 1)) - 1)
+    down = p.lt(shift, zero)
+    left = p.select(down, zero, shift)
+    right = p.select(down, p.neg(shift), zero)
+
+    # Both factors fit a 64-bit unsigned magnitude. Their product is below
+    # 2**126 because the output rail is strictly below 2**63.
+    rail_product = p.mul(rail, divisor)
+    saturates = p.select(down, zero, p.lt(p.shr_var(rail_product, left), numerator))
+    # A shifted divisor of at least 2**126 rounds a numerator below 2**73
+    # to zero. Substitute a small divisor and zero the numerator before
+    # evaluating either shift, including in unused branches of the program.
+    divisor_overflows = p.lt(p.shr_var(p.const((1 << 126) - 1), right), divisor)
+    discard_numerator = p.select(saturates, one, divisor_overflows)
+    safe_numerator = p.select(discard_numerator, zero, numerator)
+    dividend = p.shl_var(safe_numerator, left)
+    denominator = p.shl_var(p.select(divisor_overflows, one, divisor), right)
+    rounded = p.div(p.add(dividend, p.shr(denominator, 1)), denominator)
+    clipped = p.select(p.lt(rail, rounded), rail, rounded)
+    return p.select(saturates, rail, clipped)
+
+
+def _exprel(p: Program, code: str, width: int, fraction: int) -> str:
+    """Evaluate the relative exponential with a continuous origin and safe rails."""
+    zero = p.const(0)
+    one = p.const(1)
+    negative = p.lt(code, zero)
+    magnitude = p.select(negative, p.neg(code), code)
+    near = p.le(magnitude, p.const((1 << fraction) // 2))
+    reduced = p.shl(p.select(near, code, zero), _FRACTION - fraction)
+    coefficients = tuple(round(Fraction(_SCALE, factorial(i + 1))) for i in range(24))
+    series = _round_to_word(p, _horner(p, reduced, coefficients), fraction, width)
+
+    # Outside the central interval, form exp(x)-1 before narrowing the
+    # result. On the positive side keep the factor 2**k outside the
+    # subtraction. On the negative side subtract the small exponential from one.
+    k, mantissa = _exp_parts(p, code, fraction)
+    negative_k = p.neg(k)
+    small_shift = p.select(p.lt(negative_k, one), one, negative_k)
+    small_half = p.shl_var(one, p.sub(small_shift, one))
+    small_exp = p.shr_var(p.add(mantissa, small_half), small_shift)
+    # Guard the unused case k < 0 so the unit subtraction cannot overflow.
+    positive_k = p.select(p.lt(k, zero), zero, k)
+    scaled_one = p.shr_var(p.const(_SCALE), positive_k)
+    difference = p.select(negative, p.sub(p.const(_SCALE), small_exp), p.sub(mantissa, scaled_one))
+    numerator = p.select(near, zero, difference)
+    divisor = p.select(p.eq(magnitude, zero), one, magnitude)
+    shift = p.add(p.select(negative, zero, positive_k), p.const(2 * fraction - _FRACTION))
+    ratio = _scaled_positive_quotient(p, numerator, divisor, shift, width)
+    # Even Q64.0 saturates by x = 48, irrespective of the original denominator.
+    rail = p.const((1 << (width - 1)) - 1)
+    far = p.select(p.le(p.const(_EXP_LIMIT << fraction), code), rail, ratio)
+    return p.select(near, series, far)
 
 
 def _turns(p: Program, code: str, fraction: int) -> str:
@@ -145,7 +211,7 @@ def wide_program(function: str, data_width: int, fraction: int) -> Program:
 
     Parameters
     ----------
-    function : {'exp', 'sin', 'cos'}
+    function : {'exp', 'exprel', 'sin', 'cos'}
         Transcendental unit to emit or evaluate.
     data_width, fraction : int
         Signed output width in [33, 64] and a fractional width below it.
@@ -166,9 +232,10 @@ def wide_program(function: str, data_width: int, fraction: int) -> Program:
         raise ValueError(f"invalid wide v2 format: {data_width} bits with {fraction} fractional")
     p = Program(word_bits=128)
     code = p.input()
-    p.output = (
-        _exp(p, code, data_width, fraction)
-        if function == "exp"
-        else _circular(p, code, data_width, fraction, cosine=function == "cos")
-    )
+    if function == "exp":
+        p.output = _exp(p, code, data_width, fraction)
+    elif function == "exprel":
+        p.output = _exprel(p, code, data_width, fraction)
+    else:
+        p.output = _circular(p, code, data_width, fraction, cosine=function == "cos")
     return p

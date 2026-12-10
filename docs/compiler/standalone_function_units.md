@@ -73,7 +73,7 @@ guarantee.
 
 ### Wide exponential and circular units
 
-With `v2`, `exp`, `sin` and `cos` support signed words from 33 through 64 bits
+With `v2`, `exp`, `exprel`, `sin` and `cos` support signed words from 33 through 64 bits
 with any fractional width below the word size. The standalone API and the
 equation compiler emit the same signed 128-bit programs. Each wide unit has
 an absolute error bound of one output LSB over the full input word, including
@@ -92,6 +92,20 @@ and the upper half of the low product contribute the remaining units.
   fewer than 64 internal units before exponent reconstruction. The
   largest reconstructed mantissa scale uses at least 512 internal units
   per output LSB. Final rounding adds at most half an output LSB.
+- The relative exponential is `(exp(x) - 1) / x`, with the continuous
+  value 1 at zero. On `|x| <= 0.5`, a degree-23 series evaluates this
+  limit directly. The truncation tail is below one internal unit, and
+  coefficient and product rounding contribute fewer than two.
+  For `0.5 < x < 48`, subtracting the exactly scaled unit from the
+  exponential mantissa leaves at least 0.278 in Q56.72. The mantissa
+  error of fewer than 64 internal units is then amplified by at most
+  the output rail divided by `0.278 * 2**72`, contributing under 0.451
+  output LSB. At and above 48 the relative exponential exceeds the
+  output rail in every supported format. For `x < -0.5`, the exponential
+  is at most half the mantissa before scaling. Rounding that shift and
+  dividing by `|x|` leave at most 65 internal error units. Limiting the
+  exponential input to -48 changes the output by less than 0.0003 LSB.
+  Final rounding adds at most half an output LSB in each interval.
 - Circular reduction forms the fractional turn with a split, format-dependent
   reciprocal of 2π. Reciprocal quantisation and the reduction shift
   contribute under two internal turn units. The nearest quadrant keeps
@@ -110,7 +124,7 @@ output code units before conversion for display.
 Narrow units accept integer word widths from 2 through 32. The fractional width
 must be a non-negative integer smaller than the word width and at most 30. The
 sum of the word and fractional widths must not exceed 61. The wide `v2` units
-for `exp`, `sin` and `cos` accept widths from 33 through 64 and any non-negative
+for `exp`, `exprel`, `sin` and `cos` accept widths from 33 through 64 and any non-negative
 fractional width below the word width. Boolean and floating-point geometry
 values raise `TypeError`.
 
