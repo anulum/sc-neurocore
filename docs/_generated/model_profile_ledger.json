@@ -673,7 +673,7 @@
           "facet": "cosim",
           "declared": true,
           "status": "bound",
-          "receipt": "AdaptiveThresholdIFNeuron__cosim__20261210T181357Z__adaptive_threshold_if.json",
+          "receipt": "AdaptiveThresholdIFNeuron__cosim__20261210T185455Z__adaptive_threshold_if.json",
           "validators": [
             {
               "facet": "cosim",
@@ -1354,7 +1354,7 @@
       "profile_problems": [],
       "verified": {
         "science_label": "S3",
-        "silicon_label": "none"
+        "silicon_label": "H1"
       },
       "declared": {
         "science_label": "S5",
@@ -1516,8 +1516,8 @@
         {
           "facet": "cosim",
           "declared": true,
-          "status": "located",
-          "receipt": "",
+          "status": "bound",
+          "receipt": "AmariNeuralField__cosim__20261210T185556Z__amari_field.json",
           "validators": [
             {
               "facet": "cosim",
@@ -2313,7 +2313,7 @@
           "facet": "cosim",
           "declared": true,
           "status": "bound",
-          "receipt": "BrunelWangNeuron__cosim__20261210T181410Z__brunel_wang.json",
+          "receipt": "BrunelWangNeuron__cosim__20261210T185505Z__brunel_wang.json",
           "validators": [
             {
               "facet": "cosim",
@@ -9464,7 +9464,7 @@
           "facet": "cosim",
           "declared": true,
           "status": "bound",
-          "receipt": "LapicqueNeuron__cosim__20261210T181423Z__lapicque.json",
+          "receipt": "LapicqueNeuron__cosim__20261210T185523Z__lapicque.json",
           "validators": [
             {
               "facet": "cosim",
@@ -14074,7 +14074,7 @@
           "facet": "cosim",
           "declared": true,
           "status": "bound",
-          "receipt": "ResonateAndFireNeuron__cosim__20261210T181435Z__resonate_fire.json",
+          "receipt": "ResonateAndFireNeuron__cosim__20261210T185513Z__resonate_fire.json",
           "validators": [
             {
               "facet": "cosim",

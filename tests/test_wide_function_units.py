@@ -113,7 +113,13 @@ def test_wide_equation_program_matches_compiled_targets(
 
 @pytest.mark.parametrize(
     ("profile", "current"),
-    (("adaptive_threshold_if", 0.375), ("lapicque", 48.0), ("resonate_fire", 0.875)),
+    (
+        ("adaptive_threshold_if", 0.375),
+        ("amari_field", -0.5),
+        ("amari_field", 0.5),
+        ("lapicque", 48.0),
+        ("resonate_fire", 0.875),
+    ),
 )
 def test_wide_catalogue_model_matches_generated_kernels(
     profile: str, current: float, tmp_path: Path

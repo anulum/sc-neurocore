@@ -187,7 +187,10 @@ class _CFixedExprEmitter(ast.NodeVisitor):
                 "A comparison used as a number needs 1.0, which "
                 f"Q{self.q.data_width - self.q.fraction}.{self.q.fraction} cannot hold."
             )
-        return self._wide(self._tern(text, str(1 << self.q.fraction), "0"))
+        one = str(1 << self.q.fraction)
+        if self.lang == "rust":
+            one = f"{one}_{self.accumulator}"
+        return self._wide(self._tern(text, one, "0"))
 
     def _condition(self, node: ast.AST) -> str:
         """Emit ``node`` where a truth value is expected (non-zero is true)."""

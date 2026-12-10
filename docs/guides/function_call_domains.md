@@ -92,6 +92,12 @@ their old grids. Banker product rounding is supported by the RTL; the
 generated bit-true C/Rust neuron kernel retains its existing refusal of that
 rounding policy.
 
+Generated Rust kernels use the signed accumulator type for comparisons
+that appear as arithmetic operands. In Q32.32 this represents true as `4294967296` and
+false as zero. The four-site Amari profile exercises both values. Its
+generated Rust and C kernels match the state words from the direct
+SystemVerilog compiler under positive and negative scalar drives.
+
 ## Measuring analysis time
 
 Run the metadata benchmark from the repository root:
@@ -109,10 +115,10 @@ the table gives the median of seven samples.
 
 | Model | First collector call (ms) | Cached median per call (µs) |
 | --- | ---: | ---: |
-| Paired exponentials | 5.42 | 254.08 |
-| Clipped hypot | 220.78 | 363.30 |
-| Literal and dynamic powers | 1971.62 | 499.47 |
-| Exponential Euler with events | 16.31 | 636.15 |
+| Paired exponentials | 9.16 | 431.91 |
+| Clipped hypot | 289.04 | 452.20 |
+| Literal and dynamic powers | 2050.74 | 511.70 |
+| Exponential Euler with events | 15.99 | 704.14 |
 
 These are local measurements on a shared host, with CPU, memory, affinity,
 versions and load recorded in the result. Source hashes are checked before and
@@ -143,6 +149,6 @@ hardware emitters. The medians measure compilation on a shared host.
 
 | Model and format | LUT median (ms) | Structured median (ms) |
 | --- | ---: | ---: |
-| Lapicque Q32.32 | 89.02 | 29.65 |
-| ResonateAndFire Q32.32 | 1402.90 | 303.30 |
-| Brunel–Wang Q16.16 | 249.21 | 1669.87 |
+| Lapicque Q32.32 | 107.53 | 36.16 |
+| ResonateAndFire Q32.32 | 1624.06 | 328.14 |
+| Brunel–Wang Q16.16 | 263.16 | 1839.97 |

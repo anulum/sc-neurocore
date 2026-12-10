@@ -422,8 +422,8 @@
       "none": 114
     },
     "verified_silicon_tiers": {
-      "H1": 3,
-      "none": 182
+      "H1": 4,
+      "none": 181
     },
     "facet_statuses": {
       "dynamics_faithful": {
@@ -466,8 +466,8 @@
         "not-declared": 114
       },
       "cosim": {
-        "bound": 3,
-        "located": 65,
+        "bound": 4,
+        "located": 64,
         "not-declared": 117
       },
       "synthesis": {
@@ -995,7 +995,7 @@
           "declared": true,
           "status": "bound",
           "evidence_field": "silicon.cosim_evidence",
-          "receipt": "AdaptiveThresholdIFNeuron__cosim__20261210T181357Z__adaptive_threshold_if.json",
+          "receipt": "AdaptiveThresholdIFNeuron__cosim__20261210T185455Z__adaptive_threshold_if.json",
           "changed_subjects": [],
           "problems": []
         },
@@ -1946,8 +1946,8 @@
       "verified": {
         "science_tier": 3,
         "science_label": "S3",
-        "silicon_tier": null,
-        "silicon_label": "none"
+        "silicon_tier": 1,
+        "silicon_label": "H1"
       },
       "evidence": {
         "validation.evidence": [
@@ -2068,9 +2068,9 @@
         {
           "facet": "cosim",
           "declared": true,
-          "status": "located",
+          "status": "bound",
           "evidence_field": "silicon.cosim_evidence",
-          "receipt": "",
+          "receipt": "AmariNeuralField__cosim__20261210T185556Z__amari_field.json",
           "changed_subjects": [],
           "problems": []
         },
@@ -4265,7 +4265,7 @@
           "declared": true,
           "status": "bound",
           "evidence_field": "silicon.cosim_evidence",
-          "receipt": "BrunelWangNeuron__cosim__20261210T181410Z__brunel_wang.json",
+          "receipt": "BrunelWangNeuron__cosim__20261210T185505Z__brunel_wang.json",
           "changed_subjects": [],
           "problems": []
         },
@@ -22625,7 +22625,7 @@
           "declared": true,
           "status": "bound",
           "evidence_field": "silicon.cosim_evidence",
-          "receipt": "ResonateAndFireNeuron__cosim__20261210T181435Z__resonate_fire.json",
+          "receipt": "ResonateAndFireNeuron__cosim__20261210T185513Z__resonate_fire.json",
           "changed_subjects": [],
           "problems": []
         },
