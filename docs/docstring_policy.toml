@@ -14,7 +14,15 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5510
+expected_file_count = 5512
+
+[[file]]
+path = "src/sc_neurocore/studio/equation_hardware_path.py"
+rationale = "Describe the authored RTL, parity and synthesis stages."
+
+[[file]]
+path = "tests/test_equation_hardware_path.py"
+rationale = "Document real equation hardware qualification and its refusal cases."
 
 [[file]]
 path = "tests/test_bench_dpi_neuron.py"

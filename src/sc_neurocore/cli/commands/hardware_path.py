@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — One-command hardware path of a catalogue model
 
-"""Run a catalogue model from its schema to synthesis, or list the models that can."""
+"""Run a catalogue model or authored equation through hardware qualification."""
 
 from __future__ import annotations
 
@@ -27,14 +27,14 @@ def add_hardware_path_command(
     """
     parser = subparsers.add_parser(
         "hardware-path",
-        help="Take one catalogue model from its schema to synthesis in one command",
+        help="Take one model from its declaration to synthesis in one command",
         description=(
             "Check the model's capabilities, write its RTL, co-simulate it bit-exactly "
             "against the bit-true C kernel, write its guarantee summary, then synthesise "
             "it (and place and route it for ice40 and ecp5 when nextpnr is installed). "
             "Every stage refuses by name; a refusal exits with status 1. With --list, "
             "print which catalogue models the path supports on this host and why the "
-            "others are refused."
+            "others are refused. Use --equation to supply an ordered authored model as JSON."
         ),
     )
     parser.add_argument(
@@ -42,6 +42,9 @@ def add_hardware_path_command(
         nargs="*",
         metavar="MODEL",
         help="Catalogue model (one to run; any number, or none for all, with --list)",
+    )
+    parser.add_argument(
+        "--equation", metavar="JSON", help="Use an authored equation model JSON file"
     )
     parser.add_argument(
         "--list",
@@ -131,6 +134,8 @@ def run_hardware_path_command(args: argparse.Namespace) -> int:
         Zero when the path completed or the list was printed; one on any
         refusal, on invalid arguments, or when no model or output is given.
     """
+    if args.equation is not None:
+        return _run_authored_hardware_path(args)
     if args.list:
         return _list_supported(args.models)
     if len(args.models) != 1 or args.output is None:
@@ -167,6 +172,50 @@ def run_hardware_path_command(args: argparse.Namespace) -> int:
         print(f"  {refusal.code}: {refusal.message}")
         if refusal.manifest_path is not None:
             print(f"  Record: {refusal.manifest_path}")
+        return 1
+    print(result.summary_path.read_text(encoding="utf-8"), end="")
+    print(f"Manifest: {result.manifest_path}")
+    return 0
+
+
+def _run_authored_hardware_path(args: argparse.Namespace) -> int:
+    """Parse the authored source file and run the same public API as Python callers."""
+    if args.models or args.list or args.output is None:
+        print("Error: --equation needs --output and cannot be combined with MODEL or --list")
+        return 1
+    if any(option is not None for option in (args.params, args.dt, args.integrator)):
+        print("Error: set parameters, dt and method in the --equation JSON file")
+        return 1
+    from sc_neurocore.studio.hardware_path import (
+        DEFAULT_CURRENT,
+        DEFAULT_N_STEPS,
+        DEFAULT_TARGET,
+        HardwarePathRefusal,
+    )
+
+    try:
+        from sc_neurocore.studio.equation_hardware_path import run_equation_hardware_path
+        from sc_neurocore.studio.equation_ir_schema import AuthoredEquationModel
+
+        source = Path(args.equation).read_text(encoding="utf-8")
+        model = AuthoredEquationModel.model_validate_json(source)
+        result = run_equation_hardware_path(
+            model,
+            out_dir=Path(args.output),
+            q_format="Q8.8" if args.q_format is None else args.q_format,
+            current=DEFAULT_CURRENT if args.current is None else args.current,
+            n_steps=DEFAULT_N_STEPS if args.steps is None else args.steps,
+            target=DEFAULT_TARGET if args.target is None else args.target,
+            module_name="sc_equation_neuron" if args.module_name is None else args.module_name,
+        )
+    except HardwarePathRefusal as refusal:
+        print(f"Error: authored equation hardware path refused at {refusal.stage}")
+        print(f"  {refusal.code}: {refusal.message}")
+        if refusal.manifest_path is not None:
+            print(f"  Record: {refusal.manifest_path}")
+        return 1
+    except (ImportError, OSError, ValueError) as error:
+        print(f"Error: cannot load authored equation: {error}")
         return 1
     print(result.summary_path.read_text(encoding="utf-8"), end="")
     print(f"Manifest: {result.manifest_path}")

@@ -53041,6 +53041,40 @@ Own one persistent browser profile and the backend serving its interface.
 
 ---
 
+## Module `studio.equation_hardware_path`
+
+### Function `run_equation_hardware_path(model, *, out_dir, q_format, current, n_steps, target, module_name)`
+Compile an authored model, verify its fixed-point trace and synthesise its RTL.
+
+Parameters
+----------
+model : AuthoredEquationModel
+    Ordered equation, state, parameter, timing and event declarations.
+out_dir : Path
+    New or empty directory for the hardware-path manifest and artefacts.
+q_format : str, optional
+    Signed fixed-point format with 8, 16 or 32 total bits.
+current : float, optional
+    Constant drive before the mandatory stress schedule.
+n_steps : int, optional
+    Number of constant-drive cycles, from 1 to 2048.
+target : str, optional
+    Studio synthesis target. Route where the relevant nextpnr is available.
+module_name : str, optional
+    Unescaped Verilog top-level name.
+
+Returns
+-------
+HardwarePathResult
+    Digest-bound request, RTL, parity, guarantee and tool evidence.
+
+Raises
+------
+HardwarePathRefusal
+    The input or a hardware-path stage is unsupported or failed.
+
+---
+
 ## Module `studio.equation_ir`
 
 ### Class `EquationIRRefusal`
@@ -54638,6 +54672,31 @@ The requested constant ``current`` runs for ``n_steps`` cycles, then the
 :func:`stress_schedule` runs in the same simulation; ``bit_exact`` holds
 only when both traces agree. ``current`` must lie inside the Q-format's
 range, since an input word outside it would wrap.
+
+### Function `run_equation_cosim(neuron, emit_rtl, *, q_format, module_name, configuration, current, n_steps)`
+Compare fixed-point equation RTL with the generated C kernel.
+
+Parameters
+----------
+neuron : EquationNeuron
+    The unstepped equation model used to generate the reference.
+emit_rtl : callable
+    Produce the matching direct RTL after stimulus and tool admission.
+q_format : QFormat
+    Shared signed geometry of the reference, RTL and input words.
+module_name : str
+    Top module compiled by Icarus.
+configuration : Mapping
+    Path-free source configuration written into the parity report.
+current : float
+    Constant current to apply before the shared stress schedule.
+n_steps : int
+    Number of cycles of the constant-current run, from 1 to 2048.
+
+Returns
+-------
+ModelCosimExecution
+    Requested and stress traces, compared source bytes and the parity report.
 
 ### Function `simulate_phases(neuron, rtl_source, module_name, phases, *, data_width, fraction, overflow, rounding, tools)`
 Run ``rtl_source`` under Icarus and the generated C kernel through ``phases``.

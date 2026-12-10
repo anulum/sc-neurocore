@@ -588,6 +588,41 @@ reason, derived from the capability matrix. `tools/hardware_path_support.py
 when that file is not the current derivation.
 
 
+### 3.8 One-Command Hardware Path of an Authored Equation
+
+Supply the ordered model declaration as JSON. This example uses Euler
+integration and resets the membrane at the threshold.
+
+```json
+{
+  "equations": [{"name": "v", "expression": "I - 0.5 * v"}],
+  "dt": {"value": 0.5},
+  "threshold": "v >= 1",
+  "reset": [{"name": "v", "expression": "0"}]
+}
+```
+
+```sh
+sc-neurocore hardware-path --equation model.json -o build/lif \
+  --q-format Q8.8 --target ice40 --current 1 --steps 8
+```
+
+The Python entry point is
+`sc_neurocore.studio.equation_hardware_path.run_equation_hardware_path(model, out_dir=...)`
+with an `AuthoredEquationModel` from `sc_neurocore.studio.equation_ir_schema`.
+The authored declaration supplies the integration method, timestep and
+parameters. The selected signed word must be 8, 16 or 32 bits and its
+numeric contract must admit both RTL and a generated C mirror. Refusals
+identify the unsupported input or the failing stage.
+
+The output records the exact source, fixed-point configuration, RTL,
+C reference, requested and stress traces, guarantee summary and synthesis
+report. Synthesis starts only after both traces agree. Where available,
+nextpnr runs for iCE40 and ECP5 using the digest-bound compile and parity
+records. The guarantee covers the recorded fixed-point comparisons.
+Board measurements and formal proofs have their own evidence.
+
+
 ## Stochastic dot-product design space
 
 `sc_neurocore.safety_cert.stochastic_sweep.sweep_stochastic_dot_product`

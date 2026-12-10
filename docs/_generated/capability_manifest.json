@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5732
+    "test_files": 5733
   },
   "documentation": {
     "public_pages": [
@@ -5030,6 +5030,7 @@
       "tests/test_equation_compiler_transcendental_functions.py",
       "tests/test_equation_compiler_verilog_syntax.py",
       "tests/test_equation_evaluation.py",
+      "tests/test_equation_hardware_path.py",
       "tests/test_equation_ir_compiler.py",
       "tests/test_equation_namespace.py",
       "tests/test_equation_neuron_transactional_rollback.py",

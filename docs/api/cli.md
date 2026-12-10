@@ -358,6 +358,11 @@ See the
 [compiler API](compiler.md#37-one-command-hardware-path-of-a-catalogue-model)
 for the stages and the boundary statement.
 
+Use `hardware-path --equation model.json -o DIR` for an ordered authored
+model declaration. The JSON supplies the equations, parameters, step and
+integration method. See the [authored equation example](compiler.md#38-one-command-hardware-path-of-an-authored-equation)
+for the supported fixed-point contract and artefacts.
+
 Serve and map a graph:
 
 ```bash

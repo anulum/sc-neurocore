@@ -13,7 +13,7 @@ from __future__ import annotations
 import hashlib
 import json
 import tempfile
-from collections.abc import Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -185,6 +185,51 @@ def run_model_cosim(
             f"Bit-exact Studio co-simulation supports integrators {supported}; "
             f"got {configuration.integrator!r}."
         )
+    return run_equation_cosim(
+        configuration.neuron.to_equation_neuron(),
+        configuration.to_verilog,
+        q_format=configuration.q_format,
+        module_name=configuration.module_name,
+        configuration=configuration.to_public_dict(),
+        current=current,
+        n_steps=n_steps,
+    )
+
+
+def run_equation_cosim(
+    neuron: EquationNeuron,
+    emit_rtl: Callable[[], str],
+    *,
+    q_format: QFormat,
+    module_name: str,
+    configuration: Mapping[str, object],
+    current: float,
+    n_steps: int,
+) -> ModelCosimExecution:
+    """Compare fixed-point equation RTL with the generated C kernel.
+
+    Parameters
+    ----------
+    neuron : EquationNeuron
+        The unstepped equation model used to generate the reference.
+    emit_rtl : callable
+        Produce the matching direct RTL after stimulus and tool admission.
+    q_format : QFormat
+        Shared signed geometry of the reference, RTL and input words.
+    module_name : str
+        Top module compiled by Icarus.
+    configuration : Mapping
+        Path-free source configuration written into the parity report.
+    current : float
+        Constant current to apply before the shared stress schedule.
+    n_steps : int
+        Number of cycles of the constant-current run, from 1 to 2048.
+
+    Returns
+    -------
+    ModelCosimExecution
+        Requested and stress traces, compared source bytes and the parity report.
+    """
     if isinstance(current, bool) or not isinstance(current, (int, float)):
         raise ValueError("Studio model co-simulation current must be a finite number.")
     current_float = float(current)
@@ -193,7 +238,6 @@ def run_model_cosim(
     if isinstance(n_steps, bool) or not isinstance(n_steps, int) or not 1 <= n_steps <= 2048:
         raise ValueError("Studio model co-simulation n_steps must be between 1 and 2048.")
 
-    q_format = configuration.q_format
     if q_format.total_bits not in {8, 16, 32}:
         raise ValueError("Bit-exact Studio co-simulation requires an 8, 16 or 32-bit Q-format.")
     tools = {name: _resolve_tool(name) for name in _TOOL_NAMES}
@@ -206,12 +250,11 @@ def run_model_cosim(
     stress = stress_schedule(current_q, q_format.total_bits)
     stress_steps = sum(phase.steps for phase in stress)
 
-    equation_neuron = configuration.neuron.to_equation_neuron()
-    rtl_source = configuration.to_verilog()
+    rtl_source = emit_rtl()
     simulation = simulate_phases(
-        equation_neuron,
+        neuron,
         rtl_source,
-        configuration.module_name,
+        module_name,
         requested + stress,
         data_width=q_format.total_bits,
         fraction=q_format.fraction_bits,
@@ -220,7 +263,7 @@ def run_model_cosim(
     rtl_output, reference_output = simulation.rtl_output, simulation.reference_output
     testbench, c_source = simulation.testbench, simulation.c_source
 
-    signal_names = _signal_names(equation_neuron)
+    signal_names = _signal_names(neuron)
     total = n_steps + stress_steps
     rtl_rows = _parse_trace(rtl_output, n_steps=total, n_signals=len(signal_names), label="RTL")
     reference_rows = _parse_trace(
@@ -240,9 +283,9 @@ def run_model_cosim(
             "statement": COSIM_BOUNDARY_STATEMENT,
             "not_covered": list(COSIM_NOT_COVERED),
         },
-        "configuration": configuration.to_public_dict(),
+        "configuration": dict(configuration),
         "first_mismatch": first_mismatch,
-        "module_name": configuration.module_name,
+        "module_name": module_name,
         "reference": {
             "kind": "generated_bit_true_c",
             "source_sha256": _sha256_text(c_source),

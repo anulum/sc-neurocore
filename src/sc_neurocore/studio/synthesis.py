@@ -477,8 +477,11 @@ def _validate_selected_rtl_chain(
     actual_rtl_sha256 = _sha256_bytes(verilog_source.encode("utf-8"))
     if compile_traceability.get("schema_version") != "studio.compile-traceability.v1":
         raise ValueError("Selected RTL terminal requires studio.compile-traceability.v1 evidence.")
-    if compile_traceability.get("source") != "model":
-        raise ValueError("Selected RTL terminal requires catalogue-model compile evidence.")
+    source = compile_traceability.get("source")
+    if source not in ("model", "authored-equation"):
+        raise ValueError(
+            "Selected RTL terminal requires catalogue-model or authored-equation compile evidence."
+        )
     if compile_traceability.get("status") != "completed":
         raise ValueError("Selected RTL compile evidence is not completed.")
     output = compile_traceability.get("output")
@@ -487,7 +490,11 @@ def _validate_selected_rtl_chain(
         raise ValueError("Selected RTL compile evidence is malformed.")
     if output.get("rtl_sha256") != actual_rtl_sha256:
         raise ValueError("Selected RTL does not match the compile output digest.")
-    digest_source_payload = _browser_stable_model_source_payload(source_payload)
+    digest_source_payload = (
+        _browser_stable_model_source_payload(source_payload)
+        if source == "model"
+        else source_payload
+    )
     if compile_traceability.get("input_sha256") != _sha256_json(digest_source_payload):
         raise ValueError("Selected RTL compile input digest is invalid.")
     trace_payload = dict(compile_traceability)
@@ -506,17 +513,10 @@ def _validate_selected_rtl_chain(
         raise ValueError("Selected RTL co-simulation evidence is malformed.")
     if rtl.get("source_sha256") != actual_rtl_sha256:
         raise ValueError("Selected RTL does not match the co-simulated source digest.")
-    for key in (
-        "dt",
-        "integrator",
-        "model_name",
-        "q_format",
-        "rng_seed",
-        "schema_name",
-        "schema_sha256",
-    ):
-        if configuration.get(key) != source_payload.get(key):
-            raise ValueError(f"Selected RTL compile/co-simulation field {key!r} does not match.")
+    if source == "model":
+        _require_matching_model_configuration(configuration, source_payload)
+    elif configuration.get("compile_input_sha256") != compile_traceability["input_sha256"]:
+        raise ValueError("Selected authored RTL compile/co-simulation inputs do not match.")
     if cosim_parity.get("module_name") != output.get("module_name"):
         raise ValueError("Selected RTL compile/co-simulation module does not match.")
 
@@ -529,6 +529,23 @@ def _validate_selected_rtl_chain(
         "module_name": output.get("module_name"),
         "rtl_sha256": actual_rtl_sha256,
     }
+
+
+def _require_matching_model_configuration(
+    configuration: Mapping[str, object], source_payload: Mapping[str, object]
+) -> None:
+    """Require the full selected catalogue configuration to match both records."""
+    for key in (
+        "dt",
+        "integrator",
+        "model_name",
+        "q_format",
+        "rng_seed",
+        "schema_name",
+        "schema_sha256",
+    ):
+        if configuration.get(key) != source_payload.get(key):
+            raise ValueError(f"Selected RTL compile/co-simulation field {key!r} does not match.")
 
 
 def _browser_stable_model_source_payload(

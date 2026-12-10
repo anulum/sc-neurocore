@@ -46,6 +46,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Added
 
+- `hardware-path --equation` qualifies authored equations through fixed-point
+  C and RTL parity, a scoped guarantee summary, synthesis and supported
+  routing. The manifest retains the ordered source and both traces.
 - Formal replay verification checks that the reported mode, depth and engine
   match each retained static SymbiYosys job, including mode-specific engines
   and the solver’s default proof depth.
