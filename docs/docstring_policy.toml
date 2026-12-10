@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5503
+expected_file_count = 5505
 
 [[file]]
 path = "src/sc_neurocore/compiler/signed_literals.py"
@@ -22042,3 +22042,11 @@ rationale = "Exercise portable Vivado packet export, verification and standalone
 [[file]]
 path = "tests/test_ice40_route_replay.py"
 rationale = "Exercise routing from transferred compiler packets and verify their input bindings."
+
+[[file]]
+path = "src/sc_neurocore/safety_cert/_route_summary.py"
+rationale = "Document projection and verification of retained FPGA routing measurements."
+
+[[file]]
+path = "tests/test_evidence_route_summary.py"
+rationale = "Exercise the public packet report and summary checks across FPGA targets."

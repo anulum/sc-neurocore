@@ -39,7 +39,7 @@ from sc_neurocore.studio.resource_feedback import PASS, UNDETERMINED, VIOLATION
 from sc_neurocore.studio.synthesis import _resolve_eda_tool
 from tests.engine_requirement import require_engine
 from tests.test_evidence_packet import TOOL_TIMEOUT_S, read_json, require_simulator
-from tests.test_formal_replay_integrity import _rebind
+from tests.test_formal_replay_integrity import _bind_route_report, _rebind
 
 ROUTED = Path(__file__).parent / "fixtures" / "ecp5_route" / "routed_50mhz"
 _DSP_HEAVY = (
@@ -237,6 +237,8 @@ def test_ecp5_packet_replays_the_original_route(
         ("invalid-object", "ECP5 replay raw report does not match"),
         ("missing-resources", "ECP5 replay raw report does not match"),
         ("changed-timing", "ECP5 replay raw report does not match"),
+        ("completion-summary", "packet synthesis or route summary is incomplete or inconsistent"),
+        ("source-summary", "packet synthesis or route summary is incomplete or inconsistent"),
     ],
 )
 def test_ecp5_replay_bindings_hold_even_when_rehashed(
@@ -273,6 +275,19 @@ def test_ecp5_replay_bindings_hold_even_when_rehashed(
         (packet / "synthesis/target.sv").unlink()
     elif change == "changed-timing":
         next(iter(report["place_and_route"]["fmax"].values()))["achieved"] *= 2
+    elif change in ("completion-summary", "source-summary"):
+        synthesis_path = packet / "synthesis/synthesis.json"
+        synthesis = read_json(synthesis_path)
+        summary = synthesis["place_and_route"]
+        if change == "completion-summary":
+            summary["router_completed"] = False
+        else:
+            summary["target_rtl"] = "design.sv"
+        synthesis_path.write_text(json.dumps(synthesis), encoding="utf-8")
+        evidence_path = packet / "evidence.json"
+        evidence = read_json(evidence_path)
+        evidence["synthesis"] = synthesis
+        evidence_path.write_text(json.dumps(evidence), encoding="utf-8")
     elif change == "mixed-target":
         path = packet / "synthesis/ice40_replay/report.json"
         path.parent.mkdir()
@@ -305,7 +320,10 @@ def test_ecp5_replay_bindings_hold_even_when_rehashed(
                 next(iter(data["fmax"].values()))["achieved"] = 10**400
             raw.write_text(json.dumps(data), encoding="utf-8")
         replay["sha256"]["route.json"] = hashlib.sha256(raw.read_bytes()).hexdigest()
-    route.write_text(json.dumps(report), encoding="utf-8")
+    if change not in ("completion-summary", "source-summary"):
+        route.write_text(json.dumps(report), encoding="utf-8")
+    if change == "legacy":
+        _bind_route_report(packet)
     expected = _rebind(packet)
     assert main(
         ["evidence-packet", "verify", str(packet), "--expected-manifest-sha256", expected]

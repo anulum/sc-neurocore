@@ -44681,6 +44681,22 @@ Find a replay inconsistency without opening a path from packet metadata.
 
 ---
 
+## Module `safety_cert._route_summary`
+
+### Function `estimate_comparison(report, *, packed)`
+Project the retained route and its resource estimate into their comparison report.
+
+### Function `routing_outcome(route)`
+Render the single-line routing outcome shown in the text summary.
+
+### Function `routing_statement(route)`
+Render the packet boundary entry for completed, failed or unavailable routing.
+
+### Function `route_summary_problem(members, manifest, graph)`
+Detect disagreements between packet route measurements and the public results.
+
+---
+
 ## Module `safety_cert._stochastic_classification`
 
 ### Class `Classification`

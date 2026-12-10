@@ -28,7 +28,7 @@ from tests.test_evidence_packet import (
     require_place_and_route,
     require_simulator,
 )
-from tests.test_formal_replay_integrity import _rebind
+from tests.test_formal_replay_integrity import _bind_route_report, _rebind
 
 _ROUTE = "synthesis/pnr_report.json"
 _REPLAY = "synthesis/ice40_replay"
@@ -176,6 +176,8 @@ def test_verification_checks_route_bindings_after_rehashing(
         report.write_text(
             "[" if change == "bad-route-json" else json.dumps(route), encoding="utf-8"
         )
+    if change == "legacy":
+        _bind_route_report(packet)
     expected = _rebind(packet)
     status = main(
         ["evidence-packet", "verify", str(packet), "--expected-manifest-sha256", expected]

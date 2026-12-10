@@ -52,6 +52,20 @@ def _rebind(packet: Path) -> str:
     return digest
 
 
+def _bind_route_report(packet: Path) -> None:
+    """Refresh the report reference when constructing an internally consistent legacy packet."""
+    synthesis = packet / "synthesis/synthesis.json"
+    data = read_json(synthesis)
+    data["place_and_route"]["report_sha256"] = sha256(
+        (packet / "synthesis/pnr_report.json").read_bytes()
+    ).hexdigest()
+    synthesis.write_text(json.dumps(data), encoding="utf-8")
+    evidence = packet / "evidence.json"
+    summary = read_json(evidence)
+    summary["synthesis"] = data
+    evidence.write_text(json.dumps(summary), encoding="utf-8")
+
+
 def _encoder(report: dict[str, Any]) -> dict[str, Any]:
     """Find the encoder job in a real Dense compiler packet."""
     return next(job for job in report["jobs"] if job["module"] == "sc_bitstream_encoder")

@@ -1,0 +1,270 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — Agreement of compiler packet routing summaries
+
+"""Verify the synthesis and human-readable claims against real route evidence."""
+
+from __future__ import annotations
+
+import json
+import shutil
+from hashlib import sha256
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from sc_neurocore.cli import main
+from tests.test_evidence_packet import TOOL_TIMEOUT_S, read_json, require_simulator
+from tests.test_formal_replay_integrity import _rebind
+from tests.test_ice40_route_replay import routed_packet as routed_packet
+from tests.test_ir_equivalence import _DUAL_ENCODER
+
+_SYNTHESIS = "synthesis/synthesis.json"
+_EVIDENCE = "evidence.json"
+_TEXT = "evidence.txt"
+_COMPARISON = "synthesis/estimate_vs_real.json"
+
+
+def _write(path: Path, value: dict[str, Any]) -> None:
+    """Write one edited record back to the damaged copy."""
+    path.write_text(json.dumps(value), encoding="utf-8")
+
+
+def _project(packet: Path, synthesis: dict[str, Any], evidence: dict[str, Any]) -> None:
+    """Update both stored copies of the synthesis record."""
+    evidence["synthesis"] = synthesis
+    _write(packet / _SYNTHESIS, synthesis)
+    _write(packet / _EVIDENCE, evidence)
+
+
+@pytest.mark.parametrize(
+    ("change", "problem"),
+    [
+        ("graph", "evidence summary does not match the recorded synthesis or graph"),
+        ("json-only", "evidence summary does not match the recorded synthesis or graph"),
+        ("verdict", "packet synthesis or route summary is incomplete or inconsistent"),
+        ("comparison", "packet synthesis or route summary is incomplete or inconsistent"),
+        ("missing-text", "packet synthesis or route summary is incomplete or inconsistent"),
+        ("non-object", "packet synthesis or route summary is incomplete or inconsistent"),
+        ("wrong-router", "packet synthesis or route summary is incomplete or inconsistent"),
+        ("unknown-status", "packet synthesis or route summary is incomplete or inconsistent"),
+        (
+            "unavailable-with-report",
+            "packet synthesis or route summary is incomplete or inconsistent",
+        ),
+        ("missing-route", "route measurements have no synthesis record"),
+        ("different-synthesis-target", "routing target does not match the recorded synthesis"),
+        ("synthesis-digest", "synthesis report does not match the recorded synthesis"),
+        ("text", "evidence summaries do not match the recorded route"),
+        ("boundary", "evidence summaries do not match the recorded route"),
+    ],
+)
+def test_rehashed_routing_summary_must_match_the_measurement(
+    routed_packet: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    change: str,
+    problem: str,
+) -> None:
+    """Reject a contradiction even when the edited members match the manifest."""
+    packet = tmp_path / "packet"
+    shutil.copytree(routed_packet, packet)
+    original = read_json(packet / "manifest.json")["manifest_sha256"]
+    assert (
+        main(["evidence-packet", "verify", str(packet), "--expected-manifest-sha256", original])
+        == 0
+    )
+    synthesis = read_json(packet / _SYNTHESIS)
+    evidence = read_json(packet / _EVIDENCE)
+    route = synthesis["place_and_route"]
+    if change == "json-only":
+        evidence["synthesis"]["place_and_route"]["clock_mhz"] *= 2
+        _write(packet / _EVIDENCE, evidence)
+    elif change == "graph":
+        evidence["graph"] = "other_graph"
+        _write(packet / _EVIDENCE, evidence)
+    elif change == "missing-text":
+        (packet / _TEXT).unlink()
+    elif change == "non-object":
+        (packet / _SYNTHESIS).write_text("[]", encoding="utf-8")
+    elif change == "text":
+        text = packet / _TEXT
+        text.write_text(
+            text.read_text().replace("Place and route (ice40,", "Place and route (ecp5,"),
+            encoding="utf-8",
+        )
+    elif change == "boundary":
+        boundary = evidence["boundary"]["establishes"]
+        index = next(
+            i for i, line in enumerate(boundary) if line.startswith("nextpnr-ice40 placed")
+        )
+        actual = boundary[index]
+        boundary[index] = actual.replace("12 MHz", "13 MHz")
+        text = packet / _TEXT
+        text.write_text(text.read_text().replace(actual, boundary[index]), encoding="utf-8")
+        _write(packet / _EVIDENCE, evidence)
+    else:
+        if change == "verdict":
+            route["verdict"] = "violation" if route["verdict"] == "pass" else "pass"
+        elif change == "comparison":
+            comparison_path = packet / _COMPARISON
+            comparison = read_json(comparison_path)
+            comparison["core_logic_cells"] = comparison["core_logic_cells"] + 1
+            _write(comparison_path, comparison)
+            route["estimate_vs_real_sha256"] = sha256(comparison_path.read_bytes()).hexdigest()
+        elif change == "missing-route":
+            synthesis.pop("place_and_route")
+        elif change == "synthesis-digest":
+            synthesis["report_sha256"] = "0" * 64
+        elif change == "different-synthesis-target":
+            synthesis["target"] = "ecp5"
+        elif change == "wrong-router":
+            route["tool"] = "vivado"
+        elif change == "unavailable-with-report":
+            route["status"] = "unavailable"
+            route.pop("verdict")
+        else:
+            route["status"] = "pending"
+        _project(packet, synthesis, evidence)
+    digest = _rebind(packet)
+    assert (
+        main(["evidence-packet", "verify", str(packet), "--expected-manifest-sha256", digest]) == 1
+    )
+    assert problem in capsys.readouterr().out
+
+
+def test_an_unavailable_route_still_has_a_verifiable_summary(tmp_path: Path) -> None:
+    """Runtime evidence still verifies when the selected FPGA has no router."""
+    from tests.engine_requirement import require_engine
+
+    require_engine()
+    require_simulator()
+    design, packet = tmp_path / "encoder.sc", tmp_path / "packet"
+    design.write_text(_DUAL_ENCODER, encoding="utf-8")
+    assert (
+        main(
+            [
+                "evidence-packet",
+                "export",
+                str(design),
+                "-o",
+                str(packet),
+                "--target",
+                "gowin",
+                "--cycles",
+                "20",
+                "--pnr-timeout-seconds",
+                str(TOOL_TIMEOUT_S),
+            ]
+        )
+        == 0
+    )
+    assert read_json(packet / _SYNTHESIS)["place_and_route"]["status"] == "unavailable"
+    assert not (packet / "synthesis/pnr_report.json").exists()
+    assert main(["evidence-packet", "verify", str(packet)]) == 0
+
+    synthesis = read_json(packet / _SYNTHESIS)
+    evidence = read_json(packet / _EVIDENCE)
+    synthesis.pop("place_and_route")
+    evidence["boundary"]["does_not_establish"] = [
+        sentence
+        for sentence in evidence["boundary"]["does_not_establish"]
+        if not sentence.startswith("No place and route:")
+    ]
+    _project(packet, synthesis, evidence)
+    text = packet / _TEXT
+    text.write_text(
+        "\n".join(
+            line
+            for line in text.read_text(encoding="utf-8").splitlines()
+            if not line.startswith(("Place and route (", "- No place and route:"))
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    digest = _rebind(packet)
+    assert (
+        main(["evidence-packet", "verify", str(packet), "--expected-manifest-sha256", digest]) == 0
+    )
+
+    previous = text.read_text(encoding="utf-8")
+    absence = "No place and route: none was run for this packet."
+    evidence["boundary"]["does_not_establish"].append(absence)
+    _project(packet, synthesis, evidence)
+    text.write_text(previous + f"- {absence}\n", encoding="utf-8")
+    digest = _rebind(packet)
+    assert (
+        main(["evidence-packet", "verify", str(packet), "--expected-manifest-sha256", digest]) == 0
+    )
+
+    evidence["boundary"]["establishes"].append("Vivado routed an unrelated core.")
+    _project(packet, synthesis, evidence)
+    digest = _rebind(packet)
+    assert (
+        main(["evidence-packet", "verify", str(packet), "--expected-manifest-sha256", digest]) == 1
+    )
+
+    evidence["boundary"]["establishes"].pop()
+    _project(packet, synthesis, evidence)
+    text.write_text(previous + "Place and route (ice40, 12 MHz): pass\n", encoding="utf-8")
+    digest = _rebind(packet)
+    assert (
+        main(["evidence-packet", "verify", str(packet), "--expected-manifest-sha256", digest]) == 1
+    )
+
+    text.write_text(previous, encoding="utf-8")
+    evidence["boundary"]["does_not_establish"].append("No place and route: unknown reason.")
+    _project(packet, synthesis, evidence)
+    digest = _rebind(packet)
+    assert (
+        main(["evidence-packet", "verify", str(packet), "--expected-manifest-sha256", digest]) == 1
+    )
+
+
+def test_route_success_does_not_add_a_runtime_check_boundary(routed_packet: Path) -> None:
+    """A routed graph without runtime checks retains its co-simulation boundary."""
+    summary = read_json(routed_packet / _EVIDENCE)
+    assert summary["cosim"].get("runtime_checks") is None
+    assert all(
+        not sentence.startswith("Runtime check evidence covers")
+        for sentence in summary["boundary"]["does_not_establish"]
+    )
+
+
+def test_direct_ecp5_resource_check_reports_the_route_without_a_replay_recipe(
+    tmp_path: Path,
+) -> None:
+    """Keep measured resource feedback when the caller has no packet to replay."""
+    from tests.engine_requirement import require_engine
+
+    require_engine()
+    design, output = tmp_path / "encoder.sc", tmp_path / "resources.json"
+    design.write_text(_DUAL_ENCODER, encoding="utf-8")
+    status = main(
+        [
+            "resource-check",
+            str(design),
+            "--target",
+            "ecp5",
+            "--clock-mhz",
+            "12",
+            "--timeout-seconds",
+            str(TOOL_TIMEOUT_S),
+            "--output",
+            str(output),
+        ]
+    )
+    report = read_json(output)
+    assert "replay" not in report
+    if report["checks"][0]["name"] == "toolchain":
+        assert status == 2 and report["verdict"] == "undetermined"
+        assert "place_and_route" not in report
+    else:
+        assert status == 0 and report["verdict"] == "pass"
+        assert report["place_and_route"]["success"] is True
+        assert report["place_and_route"]["utilisation"]["TRELLIS_COMB"]["used"] > 0

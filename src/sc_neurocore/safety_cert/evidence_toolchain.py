@@ -32,6 +32,7 @@ from pathlib import Path
 from typing import Any
 
 from sc_neurocore.hdl.resources import baseline_primitive_text
+from sc_neurocore.safety_cert._route_summary import estimate_comparison
 from sc_neurocore.safety_cert._vivado_route_evidence import (
     ZYNQ_TARGETS,
     route_record_fields,
@@ -506,16 +507,7 @@ def place_and_route(
         record.pop("router_completed", None)
         return record
     checks = {check["name"]: check["verdict"] for check in report["checks"]}
-    comparison = {
-        "estimate": report["estimate"],
-        "core_logic_cells": report.get("core_logic_cells"),
-        "fmax": (report.get("place_and_route") or {}).get("fmax"),
-        "estimate_comparison": report.get("estimate_comparison"),
-        "estimate_check": next((c for c in report["checks"] if c["name"] == "estimate"), None),
-    }
-    if zynq or target == "ecp5":
-        comparison["packed_resources"] = (report.get("place_and_route") or {}).get("utilisation")
-        comparison["timing_scope"] = report.get("timing_scope")
+    comparison = estimate_comparison(report, packed=zynq or target == "ecp5")
     pnr_path = out_dir / "synthesis" / "pnr_report.json"
     comparison_path = out_dir / "synthesis" / "estimate_vs_real.json"
     _write_json(pnr_path, report)

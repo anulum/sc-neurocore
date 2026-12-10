@@ -454,6 +454,12 @@ tool version, packed resource counts and internal setup measurements against
 the recorded route. If Vivado completes synthesis only, the packet still
 retains the available synthesis evidence.
 
+The verifier checks the recorded clock, verdict and estimate comparison
+against the retained route report. The corresponding statements in
+`evidence.json` and `evidence.txt` must agree with the synthesis record.
+Older packets with a report but no replay recipe still verify against that
+report. A packet without a route cannot claim that routing ran.
+
 Only a formal job that ran with verdict `PASS` is listed as established. A job
 that did not run, or ran with any other verdict (`FAIL`, `TIMEOUT`, `UNKNOWN`,
 `ERROR`), is listed under what the packet does not establish, and so is a job

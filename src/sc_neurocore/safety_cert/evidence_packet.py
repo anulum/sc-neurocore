@@ -89,6 +89,12 @@ from sc_neurocore.safety_cert._route_replay import (
     ROUTE_REPORT,
     route_replay_problem,
 )
+from sc_neurocore.safety_cert._route_summary import (
+    SUMMARY_FILES,
+    route_summary_problem,
+    routing_outcome,
+    routing_statement,
+)
 from sc_neurocore.safety_cert._vivado_replay import VIVADO_REPLAY_REPORTS
 from sc_neurocore.safety_cert._vivado_route_evidence import ZYNQ_TARGETS
 from sc_neurocore.safety_cert.dense_cosim import (
@@ -432,45 +438,8 @@ def boundary_statement(
             f"No synthesis result: synthesis {synthesis['status']} ({synthesis['reason']})."
         )
     routed = synthesis.get("place_and_route")
-    if routed is None:
-        missing.append("No place and route: none was run for this packet.")
-    elif routed["status"] != "run":
-        missing.append(f"No place and route: {routed['reason']}.")
-    elif routed.get("tool") == "vivado":
-        checks = ", ".join(f"{name} {verdict}" for name, verdict in routed["checks"].items())
-        if routed["router_completed"]:
-            establishes.append(
-                f"Vivado routed the {routed['target']} core out of context at a "
-                f"{routed['clock_mhz']} MHz constraint with verdict {routed['verdict']} "
-                f"({checks}). Internal setup results are in synthesis/pnr_report.json."
-            )
-        else:
-            missing.append(
-                f"Out-of-context Vivado routing produced no completed result ({checks}). "
-                "Details are in synthesis/pnr_report.json."
-            )
-    elif routed.get("tool") == "nextpnr-ecp5":
-        checks = ", ".join(f"{name} {verdict}" for name, verdict in routed["checks"].items())
-        if routed["router_completed"]:
-            establishes.append(
-                f"nextpnr-ecp5 routed the pinless ECP5 core at a {routed['clock_mhz']} MHz "
-                f"constraint with verdict {routed['verdict']} ({checks}). The packed "
-                "resources and internal clock results are in synthesis/pnr_report.json."
-            )
-        else:
-            missing.append(
-                f"Out-of-context ECP5 routing produced no completed route ({checks}). "
-                "Details are in synthesis/pnr_report.json."
-            )
-    else:
-        checks = ", ".join(f"{name} {verdict}" for name, verdict in routed["checks"].items())
-        establishes.append(
-            f"nextpnr-ice40 placed and routed the design out of context, in a five-pin "
-            f"shift-register harness, for the {routed['target']} target at "
-            f"{routed['clock_mhz']} MHz with resource-feedback verdict {routed['verdict']} "
-            f"({checks}); the routed figures and the engine's static estimate set against "
-            "them are in synthesis/pnr_report.json and synthesis/estimate_vs_real.json."
-        )
+    established, statement = routing_statement(routed)
+    (establishes if established else missing).append(statement)
     formal_limit = (
         "No formal proof of the generated top level, nor of a library module at "
         "parameters other than those its harness proves."
@@ -532,9 +501,7 @@ def _render_text(summary: Mapping[str, Any]) -> str:
         lines.append(f"Top-level bounded equivalence: {graph_proof['verdict']} ({detail})")
     synthesis = summary["synthesis"]
     lines.append(f"Synthesis ({synthesis['target']}): {synthesis['status']}")
-    routed = synthesis["place_and_route"]
-    outcome = routed.get("verdict") or f"unavailable ({routed.get('reason')})"
-    lines.append(f"Place and route ({routed['target']}, {routed['clock_mhz']} MHz): {outcome}")
+    lines.append(routing_outcome(synthesis["place_and_route"]))
     lines.append("")
     lines.append("This packet establishes:")
     lines += [f"- {sentence}" for sentence in summary["boundary"]["establishes"]]
@@ -877,6 +844,7 @@ def verify_evidence_packet(
     graph_formal_report: bytes | None = None
     route_report: bytes | None = None
     raw_reports: dict[str, bytes] = {}
+    summary_members: dict[str, bytes] = {}
     for name, entry in sorted(listed.items()):
         path = directory.joinpath(*PurePosixPath(name).parts)
         if name not in present:
@@ -892,6 +860,9 @@ def verify_evidence_packet(
             graph_formal_report = data
         elif name == ROUTE_REPORT:
             route_report = data
+            summary_members[name] = data
+        elif name in SUMMARY_FILES:
+            summary_members[name] = data
         elif name in {ICE40_RAW_REPORT, ECP5_RAW_REPORT, *VIVADO_REPLAY_REPORTS}:
             raw_reports[name] = data
     if not problems:
@@ -900,6 +871,10 @@ def verify_evidence_packet(
         ) or route_replay_problem(route_report, raw_reports, listed, manifest.get("graph"))
         if replay_problem is not None:
             problems.append(replay_problem)
+        elif summary_problem := route_summary_problem(
+            summary_members, listed, manifest.get("graph")
+        ):
+            problems.append(summary_problem)
     return PacketVerification(
         directory, not problems, tuple(problems), len(manifest["members"]), recorded
     )

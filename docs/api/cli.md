@@ -243,8 +243,10 @@ also places and routes the design out of context using the same backend as
 `resource-check`. Timing is judged at `--clock-mhz` (default 12), and the required
 `--pnr-timeout-seconds` limits each routing tool run. The packet records
 `synthesis/pnr_report.json` and `synthesis/estimate_vs_real.json` where the
-routing flow is available. For a graph with an independent reference the packet
-records the exact elaborated simulation source and the outcome of bounded
+routing flow is available. Verification checks the routing verdict, clock,
+resources and estimate comparison against the retained report and checks that
+the JSON and text summaries agree. For a graph with an independent reference,
+the packet records the exact elaborated simulation source and the outcome of bounded
 equivalence. The default proof depth reaches the first observable result.
 Use `--equivalence-depth` to request more frames. A legal encoder seed outside
 the formal envelope still gets co-simulation and an unavailable proof record.

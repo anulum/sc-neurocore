@@ -46,6 +46,8 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Added
 
+- Evidence packet verification checks the routing verdict, resource comparison
+  and published summaries against the retained FPGA reports.
 - Completed Zynq evidence packets retain the Vivado invocation, RTL, Tcl
   and original tool reports so the out-of-context route can be reproduced.
   The verifier checks the reported part, utilisation and setup timing.
