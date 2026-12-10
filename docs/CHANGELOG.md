@@ -46,6 +46,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Added
 
+- Completed iCE40 routes retain executable Yosys scripts, the original
+  mapped harness and the exact nextpnr arguments. Packet verification
+  checks the retained recipe and its reported utilization and clock results.
+
 - Passing bounded graph proofs retain the exact SymbiYosys job, miter,
   DUT and reference. Packet verification checks the retained inputs against
   the exported graph so the proof can be run from the packet.

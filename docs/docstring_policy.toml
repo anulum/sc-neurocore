@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5498
+expected_file_count = 5501
 
 [[file]]
 path = "src/sc_neurocore/compiler/signed_literals.py"
@@ -22022,3 +22022,15 @@ rationale = "Document the manifest binding for retained formal replay inputs."
 [[file]]
 path = "tests/test_formal_replay_integrity.py"
 rationale = "Verify the public CLI's formal replay integrity and compatibility checks."
+
+[[file]]
+path = "src/sc_neurocore/studio/_ice40_route_replay.py"
+rationale = "Document the measured iCE40 routing commands and retained inputs."
+
+[[file]]
+path = "src/sc_neurocore/safety_cert/_ice40_replay.py"
+rationale = "Document how the verifier binds raw iCE40 routing results to packet members."
+
+[[file]]
+path = "tests/test_ice40_route_replay.py"
+rationale = "Exercise routing from transferred compiler packets and verify their input bindings."

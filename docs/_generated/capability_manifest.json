@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5727
+    "test_files": 5728
   },
   "documentation": {
     "public_pages": [
@@ -5614,6 +5614,7 @@
       "tests/test_ibm_verification_circuits_recombination.py",
       "tests/test_ibm_verification_circuits_thermal_average.py",
       "tests/test_ibm_verification_circuits_two_posner_transport.py",
+      "tests/test_ice40_route_replay.py",
       "tests/test_identity_and_variability_remaining_branches.py",
       "tests/test_identity_checkpoint_contracts.py",
       "tests/test_identity_decoder_attractor_states_before_history.py",

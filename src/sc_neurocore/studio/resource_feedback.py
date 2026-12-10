@@ -29,6 +29,11 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from sc_neurocore.hdl.resources import baseline_primitive_text, list_baseline_primitive_rtl
+from sc_neurocore.studio._ice40_route_replay import (
+    retain_ice40_replay,
+    router_arguments,
+    synthesis_scripts,
+)
 from sc_neurocore.studio.synthesis import (
     EdaProcessLimits,
     _resolve_eda_tool,
@@ -229,21 +234,7 @@ def _place_and_route(
     """
     try:
         completed = _run_eda_command(
-            [
-                nextpnr,
-                "--up5k",
-                "--package",
-                "sg48",
-                "--json",
-                "harness.json",
-                "--freq",
-                str(clock_mhz),
-                "--timing-allow-fail",
-                "--report",
-                "report.json",
-                "--asc",
-                "harness.asc",
-            ],
+            [nextpnr, *router_arguments(clock_mhz)],
             cwd=root,
             timeout_seconds=timeout,
             process_limits=limits,
@@ -352,6 +343,7 @@ def run_resource_feedback(
     target: str = "ice40",
     timeout_seconds: float,
     process_limits: EdaProcessLimits | None = None,
+    replay_directory: Path | None = None,
 ) -> dict[str, Any]:
     """Synthesise, place and route a graph out of context and judge it.
 
@@ -372,6 +364,9 @@ def run_resource_feedback(
         exists.
     process_limits : EdaProcessLimits or None
         Optional CPU and memory ceilings for the tool processes.
+    replay_directory : Path or None
+        Retain the tools' inputs and raw report when routing completes and
+        nextpnr emits a report. The ordinary feedback call keeps no files.
 
     Returns
     -------
@@ -424,13 +419,14 @@ def run_resource_feedback(
     result["toolchain"] = toolchain
     calibrated = all(CALIBRATION_TOOLCHAIN[name] in version for name, version in toolchain.items())
     top = graph.name
+    scripts = synthesis_scripts(top)
     with tempfile.TemporaryDirectory(prefix="sc_resource_feedback_") as tmpdir:
         root = Path(tmpdir)
         (root / "design.v").write_text(with_instanced_primitives(verilog), encoding="utf-8")
         try:
             _yosys(
                 yosys,
-                f"read_verilog -sv design.v; synth_ice40 -top {top}; delete t:$scopeinfo; write_json design.json",
+                scripts[0],
                 root,
                 timeout_seconds,
                 process_limits,
@@ -454,22 +450,8 @@ def run_resource_feedback(
         (root / "harness.v").write_text(harness, encoding="utf-8")
         (root / "core_stub.v").write_text(stub, encoding="utf-8")
         try:
-            _yosys(
-                yosys,
-                "read_verilog -lib core_stub.v; read_verilog -sv harness.v; synth_ice40 -top sc_ooc_harness; "
-                "delete t:$scopeinfo; select sc_ooc_harness; write_json -selected harness_only.json",
-                root,
-                timeout_seconds,
-                process_limits,
-            )
-            _yosys(
-                yosys,
-                "read_json design.json; read_json harness_only.json; hierarchy -top sc_ooc_harness; flatten; "
-                "delete t:$scopeinfo; write_json harness.json",
-                root,
-                timeout_seconds,
-                process_limits,
-            )
+            for script in scripts[1:]:
+                _yosys(yosys, script, root, timeout_seconds, process_limits)
         except _ToolFailure as failure:
             checks.append(_check("harness", UNDETERMINED, str(failure)))
             result["verdict"] = overall_verdict(checks)
@@ -480,6 +462,8 @@ def run_resource_feedback(
             n for kind, n in harness_cells.items() if kind.startswith("SB_DFF")
         )
         pnr = _place_and_route(nextpnr, root, clock_mhz, timeout_seconds, process_limits)
+        if replay_directory is not None and pnr["success"] and "fmax" in pnr:
+            result["replay"] = retain_ice40_replay(root, replay_directory, scripts, clock_mhz)
     result["harness"] = {
         "input_bits": input_bits,
         "output_bits": output_bits,

@@ -440,6 +440,11 @@ estimates for its named tools and targets. Stochastic error bounds, physical
 power, timing and hardware measurements remain separate. Verify provenance by
 comparing the reported `manifest_sha256` with an independently held digest.
 
+Completed iCE40 routing packets retain the target RTL, the three synthesis and
+merge scripts, the original mapped harness netlist and the raw nextpnr report.
+The verifier checks the recipe and ties the raw timing and usage fields to the
+recorded route. The resource evidence concerns the out-of-context UP5K SG48 flow.
+
 Only a formal job that ran with verdict `PASS` is listed as established. A job
 that did not run, or ran with any other verdict (`FAIL`, `TIMEOUT`, `UNKNOWN`,
 `ERROR`), is listed under what the packet does not establish, and so is a job

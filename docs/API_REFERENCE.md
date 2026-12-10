@@ -44598,6 +44598,13 @@ Check the real Icarus exit and normalised diagnostic at the marked phase.
 
 ---
 
+## Module `safety_cert._ice40_replay`
+
+### Function `ice40_replay_problem(report_bytes, raw_bytes, manifest)`
+Find a replay inconsistency without opening a path from packet metadata.
+
+---
+
 ## Module `safety_cert._power_readback`
 
 ### Class `VerifiedReadback`
@@ -45473,7 +45480,7 @@ PacketVerification
     holds no other file, no directory that holds no member, no entry that is not a
     regular file (such as a FIFO or a socket) and no symbolic link. No such entry is
     ever opened. An independently supplied digest must match the recomputed
-    digest. Formal replay records must agree with the retained inputs. A
+    digest. Formal and iCE40 replay records must agree with the retained inputs. A
     malformed expected digest is refused before reading the directory.
 
 ---
@@ -45570,12 +45577,14 @@ dict
     The record: ``completed``, ``failed`` or ``unavailable`` with the reason, and
     the report path and its SHA-256 when a report exists.
 
-### Function `run_target_feedback(graph, directory, *, target, clock_mhz, timeout_seconds)`
+### Function `run_target_feedback(graph, directory, *, target, clock_mhz, timeout_seconds, retain_ice40_inputs)`
 Run the selected routing flow on a verified graph.
 
 The target must be a member of :data:`ROUTE_TARGETS`. Tool inputs and raw
 reports retained by the backend go in ``directory``. The result contains
-the individual checks, overall verdict and any measurements.
+the individual checks, overall verdict and any measurements. Packet
+exports set retain_ice40_inputs to retain the measured iCE40 inputs
+and raw route report.
 
 ### Function `place_and_route(graph, out_dir, target, clock_mhz, *, timeout_seconds)`
 Place and route a graph out of context and set the routed result against its estimate.
@@ -49753,6 +49762,40 @@ Notes
 Rebuilding the manifest checks sample metadata as well as file bytes.
 This is a content check, not an immutable filesystem snapshot; the
 operator must keep the dataset unchanged while training runs.
+
+---
+
+## Module `studio._ice40_route_replay`
+
+### Function `synthesis_scripts(top)`
+Return the core, harness and merge scripts in execution order.
+
+### Function `router_arguments(clock_mhz)`
+Return the arguments passed to nextpnr for the UP5K SG48 harness.
+
+### Function `retain_ice40_replay(scratch, output, scripts, clock_mhz)`
+Copy the measured routing inputs and return their packet-relative recipe.
+
+Parameters
+----------
+scratch : Path
+    The finished tool run with the original RTL, merged netlist and raw report.
+output : Path
+    Directory that receives the retained files.
+scripts : Sequence of str
+    The three Yosys commands executed before routing.
+clock_mhz : int
+    Clock constraint passed to nextpnr.
+
+Returns
+-------
+dict
+    The relative recipe, exact command arguments and per-file digests.
+
+Raises
+------
+FileExistsError
+    If the replay destination has already been reserved.
 
 ---
 
@@ -63668,7 +63711,7 @@ Returns
 str
     The combined verdict; an empty list is undetermined.
 
-### Function `run_resource_feedback(graph, *, clock_mhz, target, timeout_seconds, process_limits)`
+### Function `run_resource_feedback(graph, *, clock_mhz, target, timeout_seconds, process_limits, replay_directory)`
 Synthesise, place and route a graph out of context and judge it.
 
 Each check is a pass, a violation or undetermined. A missing tool, a
@@ -63688,6 +63731,9 @@ timeout_seconds : float
     exists.
 process_limits : EdaProcessLimits or None
     Optional CPU and memory ceilings for the tool processes.
+replay_directory : Path or None
+    Retain the tools' inputs and raw report when routing completes and
+    nextpnr emits a report. The ordinary feedback call keeps no files.
 
 Returns
 -------

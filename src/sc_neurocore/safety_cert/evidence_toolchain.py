@@ -37,6 +37,7 @@ from sc_neurocore.safety_cert._vivado_route_evidence import (
     route_record_fields,
     run_vivado_feedback,
 )
+from sc_neurocore.studio._ice40_route_replay import ICE40_REPLAY_ROOT
 from sc_neurocore.studio.resource_feedback import ENGINE_TARGETS, FeedbackGraph
 
 ROUTE_TARGETS = (*ENGINE_TARGETS, "ecp5", *ZYNQ_TARGETS)
@@ -394,12 +395,15 @@ def run_target_feedback(
     target: str,
     clock_mhz: int,
     timeout_seconds: float,
+    retain_ice40_inputs: bool = False,
 ) -> dict[str, Any]:
     """Run the selected routing flow on a verified graph.
 
     The target must be a member of :data:`ROUTE_TARGETS`. Tool inputs and raw
     reports retained by the backend go in ``directory``. The result contains
-    the individual checks, overall verdict and any measurements.
+    the individual checks, overall verdict and any measurements. Packet
+    exports set retain_ice40_inputs to retain the measured iCE40 inputs
+    and raw route report.
     """
     if target in ZYNQ_TARGETS:
         return run_vivado_feedback(
@@ -417,7 +421,13 @@ def run_target_feedback(
     from sc_neurocore.studio.resource_feedback import run_resource_feedback
 
     return run_resource_feedback(
-        graph, clock_mhz=clock_mhz, target=target, timeout_seconds=timeout_seconds
+        graph,
+        clock_mhz=clock_mhz,
+        target=target,
+        timeout_seconds=timeout_seconds,
+        replay_directory=(
+            directory / Path(ICE40_REPLAY_ROOT).name if retain_ice40_inputs else None
+        ),
     )
 
 
@@ -470,6 +480,7 @@ def place_and_route(
         target=target,
         clock_mhz=clock_mhz,
         timeout_seconds=timeout_seconds,
+        retain_ice40_inputs=True,
     )
     if zynq:
         record.update(route_record_fields(report))

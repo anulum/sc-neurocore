@@ -250,6 +250,22 @@ Use `--equivalence-depth` to request more frames. A legal encoder seed outside
 the formal envelope still gets co-simulation and an unavailable proof record.
 An explicit proof depth for such a graph makes export fail.
 
+A completed iCE40 route records `replay` in `synthesis/pnr_report.json`.
+Verify the packet against its independently recorded digest and copy
+`replay.root` into an empty working directory. Use the recorded tool
+versions. To reproduce synthesis, run each of the three scripts in order:
+
+```bash
+yosys -q -s synth_core.ys
+yosys -q -s synth_harness.ys
+yosys -q -s merge_harness.ys
+```
+
+Run the recorded `replay.router` with the ordered `replay.arguments` to route
+the rebuilt `harness.json`. For a router-only replay, start with the retained
+`harness.json`. Compare the new `report.json` utilization and clock fields
+with the original measurements for the out-of-context UP5K SG48 harness.
+
 When a graph contains `sc.check`, the packet records its Boolean conditions
 and enable signals. If the reference predicts a failure, Icarus must stop
 with the matching category and phase. The traces contain the completed
