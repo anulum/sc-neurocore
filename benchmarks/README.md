@@ -144,24 +144,32 @@ The two backends must encode the same bytes, cross-decode the packets and
 return identical bins, offsets and band-power values.
 
 
-The whole waveform harness encodes and decodes WFC2 in all five modes with
-the installed Python and Rust implementations. Use the original challenge
+The whole waveform benchmark runs all five WFC2 modes through installed
+Python and whole-container Rust wheels. Use the original mono challenge
 file `0052503c-2849-4f41-ab51-db382103690c.wav` and the pinned 64-channel
-EEG recording.
+PhysioNet EEG recording. The machine-readable record gives both input
+SHA-256 values.
 
 ```sh
 curl -fLO https://physionet.org/files/eegmmidb/1.0.0/S001/S001R01.edf
-export RAYON_NUM_THREADS=4 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
-taskset -c 2,3,4,5 python benchmarks/bench_waveform_container.py \
+export RAYON_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+export MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 BLIS_NUM_THREADS=1
+export VECLIB_MAXIMUM_THREADS=1
+
+cpu=4
+taskset -c "$cpu" python benchmarks/bench_waveform_container.py \
   --wav 0052503c-2849-4f41-ab51-db382103690c.wav --edf S001R01.edf \
-  --repetitions 3 --output wfc2-comparison.json
+  --repetitions 5 --output wfc2-comparison.json
 ```
 
-Run once with the two default wheels and once with the optional
-`zstandard` and PyWavelets packages installed. The harness records the
-dependency profile, verifies both cross-decodes and measures reconstruction
-error alongside wall-clock time.
-[Paired hardware results](../docs/benchmarks/BENCHMARKS.md#whole-waveform-containers).
+Choose an available CPU and observe activity on its SMT sibling. Run in a
+plain environment with the two release wheels, then repeat in a separate
+environment with the same wheels and pinned `zstandard==0.25.0` and
+`PyWavelets==1.10.0`. Use a separate output file for each environment.
+The benchmark compares complete packet bytes, verifies both cross-decodes
+and reports reconstruction error alongside setup, encode and decode time.
+
+[Measured hardware and paired results](../docs/benchmarks/BENCHMARKS.md#whole-waveform-containers).
 
 
 The lossless waveform benchmark measures stream setup and every packet

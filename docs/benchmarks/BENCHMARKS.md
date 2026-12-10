@@ -1089,53 +1089,61 @@ record also includes its Windows packet parity evidence.
 
 ## Whole waveform containers
 
-These WFC2 comparisons use all 98,689 rows of one original Neuralink
-challenge recording and all 9,760 rows of the 64-channel PhysioNet
-`S001R01.edf` recording. Both installed backends produced identical
-packets for each case and decoded each other's packets. The plain
-environment used zlib. The optional environment used zstd and applied
-symmetric db4 only to the full-mode background.
-[PhysioNet recording and licence](https://physionet.org/content/eegmmidb/1.0.0/).
+These WFC2 comparisons process all 98,689 rows of the original mono
+Neuralink challenge recording and all 9,760 rows of the 64-channel
+PhysioNet `S001R01.edf`. Python and the whole-container Rust backend
+produced identical packets, cross-decoded each other's packets and
+matched the historical packet and reconstruction results.
 
-Each timing is the median of three paired runs with alternating backend
-order. It includes encoder construction and the complete encode and decode.
-The Linux machine used a Core i5-11600K with 32 GiB RAM, logical CPUs 2–5,
-CPython 3.12.16, NumPy 2.5.4 and a release build of Rust 1.98.1 with four Rayon
-threads. Python used zlib 1.3.2. The Rust build bundled zlib 1.4 and zstd 1.5.7.
+Each entry is the median of five paired runs with alternating backend
+order. Timing includes construction, whole-container encoding and
+whole-container decoding. Both installed profiles ran on MSI Linux
+with Intel(R) Core(TM) i7-8750H CPU @ 2.20GHz, 31.18 GiB visible
+RAM, Linux `7.0.0-44-generic`, CPython 3.12.16,
+NumPy 2.5.4 and Rust 1.100.1 in release mode.
+The benchmark pinned each profile to one logical CPU on sibling pair
+4 / 10, with one Rayon and one numerical thread. Unrelated CPU
+activity averaged 3.5% in the plain
+environment and 4.3% in the
+compression environment. The environments use the same installed wheels.
+The base profile uses zlib. The compression profile installs zstandard
+0.25.0 and PyWavelets
+1.10.0 and applies symmetric
+db4 to the full-mode background.
 
 | Profile | Recording | Mode | Python (ms) | Rust (ms) | Packet bytes | Reconstruction RMSE (ADC units) |
 | --- | --- | --- | ---: | ---: | ---: | ---: |
-| zlib | Mono challenge | spike | 13.26 | 0.77 | 45 | — |
-| zlib | Mono challenge | waveform | 16.06 | 0.94 | 63 | 2,107.79 |
-| zlib | Mono challenge | full | 68.14 | 1.61 | 3,613 | 333.18 |
-| zlib | Mono challenge | lossless | 1,714.34 | 7.30 | 53,481 | 0.00 |
-| zlib | Mono challenge | lossless_rice | 94.06 | 13.44 | 56,453 | 0.00 |
-| zlib | 64-channel EEG | spike | 119.11 | 6.05 | 347 | — |
-| zlib | 64-channel EEG | waveform | 130.62 | 6.66 | 3,805 | 54.18 |
-| zlib | 64-channel EEG | full | 149.98 | 39.32 | 16,630 | 36.01 |
-| zlib | 64-channel EEG | lossless | 14,952.00 | 67.71 | 476,169 | 0.00 |
-| zlib | 64-channel EEG | lossless_rice | 506.78 | 115.15 | 489,725 | 0.00 |
-| zstd + db4 | Mono challenge | spike | 14.96 | 0.78 | 45 | — |
-| zstd + db4 | Mono challenge | waveform | 14.70 | 0.82 | 63 | 2,107.79 |
-| zstd + db4 | Mono challenge | full | 83.99 | 2.50 | 3,264 | 333.18 |
-| zstd + db4 | Mono challenge | lossless | 2,056.01 | 9.89 | 53,481 | 0.00 |
-| zstd + db4 | Mono challenge | lossless_rice | 228.54 | 15.01 | 56,453 | 0.00 |
-| zstd + db4 | 64-channel EEG | spike | 131.47 | 5.55 | 347 | — |
-| zstd + db4 | 64-channel EEG | waveform | 137.55 | 7.86 | 3,711 | 54.18 |
-| zstd + db4 | 64-channel EEG | full | 184.97 | 23.71 | 14,812 | 36.34 |
-| zstd + db4 | 64-channel EEG | lossless | 14,072.39 | 66.06 | 476,169 | 0.00 |
-| zstd + db4 | 64-channel EEG | lossless_rice | 417.63 | 99.84 | 489,725 | 0.00 |
+| zlib | Mono challenge | `spike` | 17.69 | 1.04 | 45 | — |
+| zlib | Mono challenge | `waveform` | 17.15 | 1.17 | 63 | 2,107.79 |
+| zlib | Mono challenge | `full` | 76.71 | 2.10 | 3,613 | 333.18 |
+| zlib | Mono challenge | `lossless` | 2,180.15 | 9.64 | 53,481 | 0.00 |
+| zlib | Mono challenge | `lossless_rice` | 295.76 | 17.30 | 56,453 | 0.00 |
+| zlib | 64-channel EEG | `spike` | 132.30 | 5.85 | 347 | — |
+| zlib | 64-channel EEG | `waveform` | 134.71 | 7.00 | 3,805 | 54.18 |
+| zlib | 64-channel EEG | `full` | 169.93 | 41.99 | 16,630 | 36.01 |
+| zlib | 64-channel EEG | `lossless` | 15,462.81 | 60.85 | 476,169 | 0.00 |
+| zlib | 64-channel EEG | `lossless_rice` | 425.77 | 115.64 | 489,725 | 0.00 |
+| zstd + db4 | Mono challenge | `spike` | 17.31 | 1.03 | 45 | — |
+| zstd + db4 | Mono challenge | `waveform` | 17.25 | 1.10 | 63 | 2,107.79 |
+| zstd + db4 | Mono challenge | `full` | 78.32 | 2.95 | 3,264 | 333.18 |
+| zstd + db4 | Mono challenge | `lossless` | 2,172.79 | 9.66 | 53,481 | 0.00 |
+| zstd + db4 | Mono challenge | `lossless_rice` | 99.85 | 17.12 | 56,453 | 0.00 |
+| zstd + db4 | 64-channel EEG | `spike` | 124.46 | 5.78 | 347 | — |
+| zstd + db4 | 64-channel EEG | `waveform` | 129.72 | 7.44 | 3,711 | 54.18 |
+| zstd + db4 | 64-channel EEG | `full` | 158.08 | 27.25 | 14,812 | 36.34 |
+| zstd + db4 | 64-channel EEG | `lossless` | 15,487.62 | 60.65 | 476,169 | 0.00 |
+| zstd + db4 | 64-channel EEG | `lossless_rice` | 419.56 | 124.52 | 489,725 | 0.00 |
 
-Lossless modes must restore every sample exactly. For all three lossy
-modes the detected raster must match the reference threshold and refractory
-detector exactly. This condition concerns the codec's event definition.
-The waveform and full modes report deviation from the acquired signal in
-ADC units. Reconstruction must also match across the two implementations.
+Both lossless modes restored every sample. The detected raster in each
+lossy mode matched the same threshold and refractory detector. The
+waveform and full modes report deviation from the acquired signal in
+ADC units.
 
-[Machine-readable results](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/waveform_container_backends.json)
-include the inputs, packet and wheel digests, raw timing samples and full
-quality metrics. [Reproduction instructions](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/README.md#scripts)
-cover both dependency profiles.
+[Current measurements and provenance](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/waveform_container_backends.json).
+[Historical workstation results](https://github.com/anulum/sc-neurocore/blob/9e26872a8922769390d8ea065e990d2a3860d237/benchmarks/results/waveform_container_backends.json).
+[Reproduction commands](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/README.md).
+[PhysioNet recording and licence](https://physionet.org/content/eegmmidb/1.0.0/).
+
 
 ## Lossless waveform streaming backends
 
