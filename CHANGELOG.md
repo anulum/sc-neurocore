@@ -301,6 +301,12 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- The engine workflow's `kani` job could not start on its first run: the Kani GitHub Action runs
+  `dtolnay/rust-toolchain@stable` and `actions/checkout@v3` inside it, and the repository allows only actions
+  pinned to a full commit. The job now installs `kani-verifier` 0.68.0 with `cargo install --locked`, runs
+  `cargo kani setup` and then `cargo kani` on `crates/core_engine`, and a test refuses the action in every
+  workflow.
+
 - Compiler evidence packets distinguish completed iCE40 routes from failed
   attempts and verify that claim against the retained nextpnr result.
 

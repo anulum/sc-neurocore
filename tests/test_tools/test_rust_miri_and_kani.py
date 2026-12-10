@@ -10,7 +10,8 @@
 
 ``miri`` runs ``crates/core_engine``'s tests, which drive its unsafe C-FFI surface, with the
 fuzzing nightly and strict provenance. ``kani`` proves every property of
-``crates/core_engine/src/proofs.rs`` for every input. These tests hold both jobs to their pins,
+``crates/core_engine/src/proofs.rs`` for every input. These tests hold Miri to its nightly and
+Kani to one exact release installed without the Kani action, whose inner actions are unpinned,
 require a Kani harness and a sampled test for every property, and refuse the pointer pattern
 Miri found: an input pointer from ``as_ptr()`` invalidated by ``as_mut_ptr()`` on the same
 buffer in one call.
@@ -28,7 +29,6 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 CRATE = ROOT / "crates/core_engine"
 PROOFS = CRATE / "src/proofs.rs"
-KANI_ACTION = "model-checking/kani-github-action@f838096619a707b0f6b2118cf435eaccfa33e51f"
 
 
 def _jobs() -> dict[str, dict[str, object]]:
@@ -78,14 +78,23 @@ def test_miri_runs_the_core_engine_tests_with_the_pinned_nightly() -> None:
     assert "-Zmiri-strict-provenance" in run[0]["env"]["MIRIFLAGS"]
 
 
-def test_kani_proves_the_crate_with_a_pinned_action_and_version() -> None:
-    """The job runs the action at its v1.1 commit with an exact Kani version on the crate."""
+def test_kani_is_installed_at_an_exact_version_and_proves_the_crate() -> None:
+    """The job installs one exact Kani release from crates.io and runs it on the crate."""
     steps = _jobs()["kani"]["steps"]
-    assert steps[0]["uses"].startswith("step-security/harden-runner@")
-    kani = [step for step in steps if str(step.get("uses", "")).startswith("model-checking/")]
-    assert [step["uses"] for step in kani] == [KANI_ACTION]
-    assert re.fullmatch(r"\d+\.\d+\.\d+", kani[0]["with"]["kani-version"])
-    assert kani[0]["with"]["working-directory"] == "crates/core_engine"
+    runs = [str(step.get("run", "")) for step in steps]
+    install = next(run for run in runs if "kani-verifier" in run)
+    assert re.search(r"cargo install --locked kani-verifier --version \d+\.\d+\.\d+\n", install)
+    assert "cargo kani setup" in install
+    (prove,) = [step for step in steps if str(step.get("run", "")).strip() == "cargo kani"]
+    assert prove["working-directory"] == "crates/core_engine"
+    assert runs.index(install) < runs.index("cargo kani")
+
+
+def test_no_workflow_uses_the_kani_action_whose_inner_actions_are_unpinned() -> None:
+    """The Kani action runs unpinned actions inside it, which the full-commit pin rule refuses."""
+    for workflow in sorted((ROOT / ".github/workflows").glob("*.yml")):
+        text = workflow.read_text(encoding="utf-8")
+        assert not re.search(r"uses:\s*['\"]?model-checking/kani-github-action", text), workflow
 
 
 def test_every_property_has_a_kani_harness_and_a_sampled_test() -> None:
