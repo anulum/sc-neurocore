@@ -117,6 +117,7 @@ can change without a deprecation window.
 | `rtl_refusals` | direct public module | `RtlCompileRefusal`, the authored refusal of an equation the RTL cannot bind (a name with no signal, an unknown function, a reset of a name that is not a state); a `ValueError`. |
 | `sby_formal` | internal build tool | SymbiYosys script generator reached through `deployment`. |
 | `sensitivity_analysis` | direct public module | Sensitivity analysis has direct tests and adaptive-precision usage. |
+| `signed_literals` | internal build tool | Resolves signed numeric literals before fixed-point encoding. |
 | `slr_placement` | internal build tool | Placement helper reached through `deployment`. |
 | `static_analysis` | direct public module | Static-analysis facade aggregates guard, proof, pipeline, power, and SVA helpers. |
 | `sva_gen` | direct public module | SVA generator has direct tests and documentation. |
@@ -128,6 +129,8 @@ can change without a deprecation window.
 | `verilog_compiler_config` | internal build tool | Fixed-point geometry, range diagnostics, and backend policy record for Verilog emission. |
 | `verilog_expr_emitter` | internal build tool | Fixed-point AST lowerer with deterministic product rounding, shared LUT geometry, and fail-closed stochastic rounding. |
 | `whitebox_taps` | internal build tool | Instruments a module to expose internal state as taps for unbounded equivalence proofs. |
+| `wide_function_accuracy` | internal build tool | Checks wide arithmetic against an independent high-precision reference. |
+| `wide_function_units` | internal build tool | Builds the checked 128-bit function programs shared by the native and direct compilers. |
 
 ## Enforcement
 

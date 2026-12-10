@@ -32,7 +32,6 @@ from pathlib import Path
 from typing import Any
 
 from sc_neurocore.hdl.resources import baseline_primitive_text
-from sc_neurocore.safety_cert._formal_replay import _sby_sections, _sby_settings
 from sc_neurocore.safety_cert._route_summary import estimate_comparison
 from sc_neurocore.safety_cert._vivado_route_evidence import (
     ZYNQ_TARGETS,
@@ -254,6 +253,8 @@ def run_formal_job(
         record.update(status="unavailable", reason=f"{target.job}: job is outside the checkout")
         return record
     job_bytes = job.read_bytes()
+    from sc_neurocore.safety_cert._formal_replay import _sby_sections, _sby_settings
+
     try:
         sections = _sby_sections(job_bytes.decode("utf-8"))
         mode, depth, engine = _sby_settings(sections)

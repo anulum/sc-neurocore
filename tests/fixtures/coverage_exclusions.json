@@ -335,11 +335,6 @@
    "code_sha256": "675c27cf4847cf5fe49a5f482bda542d78000419b6e9638d968a5435457c5b93"
   },
   {
-   "path": "src/sc_neurocore/optimizer/resource_optimizer.py",
-   "function": "fit_to_target",
-   "code_sha256": "37b1d366c6cdd76ca7ecb467191de1fc2de1a569bcbc408ee7a2da05484a2559"
-  },
-  {
    "path": "src/sc_neurocore/profiler/platform_profiler.py",
    "function": "_profile_rust",
    "code_sha256": "97770f6dc33442e92014d1b65594f5be84599f6f5644621e42fefaafd4a554c7"

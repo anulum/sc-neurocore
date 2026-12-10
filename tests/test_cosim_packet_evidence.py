@@ -114,9 +114,12 @@ def test_verifier_requires_consistent_simulation_evidence(
     assert (
         main(["evidence-packet", "verify", str(packet), "--expected-manifest-sha256", digest]) == 1
     )
-    assert "packet co-simulation traces or summaries are incomplete or inconsistent" in (
-        capsys.readouterr().out
+    diagnostic = (
+        "required member not listed: cosim/stimulus.json"
+        if part == "stimulus"
+        else "packet co-simulation traces or summaries are incomplete or inconsistent"
     )
+    assert diagnostic in capsys.readouterr().out
 
 
 @pytest.mark.parametrize(

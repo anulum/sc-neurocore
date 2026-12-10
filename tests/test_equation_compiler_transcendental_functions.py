@@ -10,6 +10,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from sc_neurocore.compiler.equation_compiler import (
     compile_to_verilog,
     equation_to_fpga,
@@ -17,6 +19,7 @@ from sc_neurocore.compiler.equation_compiler import (
 from sc_neurocore.neurons.equation_builder import (
     EquationNeuron,
 )
+from tests.bit_true_cosim_support import _verilog_trace
 
 
 class TestTranscendentalFunctions:
@@ -222,16 +225,12 @@ class TestTranscendentalFunctions:
         assert entries[0] < 5  # sigmoid(-16) ≈ 0
         assert entries[255] > 250  # sigmoid(15.875) ≈ 1
 
-    def test_saturating_arithmetic(self) -> None:
-        """Arithmetic saturates at the Q8.8 bounds."""
-        _, verilog = equation_to_fpga(
-            "dv/dt = I",
-            init={"v": 0.0},
-            module_name="sat_check",
-        )
-        assert "v_raw" in verilog
-        assert "32767" in verilog
-        assert "32768" in verilog
+    def test_saturating_arithmetic(self, tmp_path: Path) -> None:
+        """A step beyond either signed Q8.8 rail yields the corresponding endpoint."""
+        for initial, current, expected in ((127.5, 10.0, 32767), (-127.5, -10.0, -32768)):
+            neuron, _ = equation_to_fpga("dv/dt = I", init={"v": initial}, module_name="sat_check")
+            rows = _verilog_trace(neuron, "sat_check", current, 1, 16, 8, tmp_path)
+            assert rows == [["0", str(expected)]]
 
     def test_unsupported_function_raises(self) -> None:
         """An unsupported function is rejected."""
