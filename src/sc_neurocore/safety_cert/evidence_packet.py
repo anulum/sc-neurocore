@@ -38,7 +38,7 @@ by the compiler's independent reference for its supported operations. It writes:
     and ECP5 targets include a place-and-route report and comparison against
     applicable engine estimates. Calibrated Zynq parts capture Vivado synthesis
     and route reports. ECP5 and Zynq packets include the exact target RTL.
-    Completed iCE40 routes also retain the original Yosys and nextpnr inputs.
+    Completed iCE40 and ECP5 routes retain the original Yosys and nextpnr inputs.
 ``tools.json``, ``source.json``
     Tool, Python, package and engine versions; the package version and, from a Git
     checkout, its commit and whether the tree is dirty.
@@ -83,10 +83,11 @@ from sc_neurocore.safety_cert._formal_replay import (
     write_graph_replay,
 )
 from sc_neurocore.safety_cert._graph_rtl_check import check_graph_rtl
-from sc_neurocore.safety_cert._ice40_replay import (
+from sc_neurocore.safety_cert._nextpnr_replay import (
+    ECP5_RAW_REPORT,
     ICE40_RAW_REPORT,
     ROUTE_REPORT,
-    ice40_replay_problem,
+    nextpnr_replay_problem,
 )
 from sc_neurocore.safety_cert._vivado_route_evidence import ZYNQ_TARGETS
 from sc_neurocore.safety_cert.dense_cosim import (
@@ -806,7 +807,7 @@ def verify_evidence_packet(
         holds no other file, no directory that holds no member, no entry that is not a
         regular file (such as a FIFO or a socket) and no symbolic link. No such entry is
         ever opened. An independently supplied digest must match the recomputed
-        digest. Formal and iCE40 replay records must agree with the retained inputs. A
+        digest. Formal and nextpnr replay records must agree with the retained inputs. A
         malformed expected digest is refused before reading the directory.
     """
     if expected_manifest_sha256 is not None and (
@@ -874,7 +875,7 @@ def verify_evidence_packet(
     formal_report: bytes | None = None
     graph_formal_report: bytes | None = None
     route_report: bytes | None = None
-    ice40_report = b""
+    raw_reports: dict[str, bytes] = {}
     for name, entry in sorted(listed.items()):
         path = directory.joinpath(*PurePosixPath(name).parts)
         if name not in present:
@@ -890,12 +891,12 @@ def verify_evidence_packet(
             graph_formal_report = data
         elif name == ROUTE_REPORT:
             route_report = data
-        elif name == ICE40_RAW_REPORT:
-            ice40_report = data
+        elif name in {ICE40_RAW_REPORT, ECP5_RAW_REPORT}:
+            raw_reports[name] = data
     if not problems:
         replay_problem = formal_replay_problem(
             formal_report, graph_formal_report, listed
-        ) or ice40_replay_problem(route_report, ice40_report, listed)
+        ) or nextpnr_replay_problem(route_report, raw_reports, listed)
         if replay_problem is not None:
             problems.append(replay_problem)
     return PacketVerification(

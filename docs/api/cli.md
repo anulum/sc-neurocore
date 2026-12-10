@@ -266,6 +266,16 @@ the rebuilt `harness.json`. For a router-only replay, start with the retained
 `harness.json`. Compare the new `report.json` utilization and clock fields
 with the original measurements for the out-of-context UP5K SG48 harness.
 
+For a completed ECP5 route with complete measurements, the replay directory
+holds `synth.ys`, `design.json` and `route.json`. The packet also retains the
+exact target RTL at `synthesis/target.sv`. After verification, copy the replay
+files to a new directory and copy the target RTL there as `design.sv`. Run
+`yosys -q -s synth.ys` to regenerate the mapped netlist, or use the retained
+`design.json` directly. Run the ordered arguments from `replay.arguments`
+with the recorded `nextpnr-ecp5` version, then compare the packed resources
+and clock fields against the original `route.json`. This is the pinless
+LFE5U-25F-CABGA381-6 flow with seed 1.
+
 When a graph contains `sc.check`, the packet records its Boolean conditions
 and enable signals. If the reference predicts a failure, Icarus must stop
 with the matching category and phase. The traces contain the completed

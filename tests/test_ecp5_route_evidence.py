@@ -19,9 +19,11 @@ query. Where the tools are not installed, the same tests check the not-installed
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import shutil
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -29,14 +31,15 @@ import pytest
 
 from sc_neurocore.cli import main
 from sc_neurocore.safety_cert._ecp5_route_evidence import (
-    _DEVICE,
+    ECP5_DEVICE,
     record_ecp5_run,
     run_ecp5_feedback,
 )
 from sc_neurocore.studio.resource_feedback import PASS, UNDETERMINED, VIOLATION
 from sc_neurocore.studio.synthesis import _resolve_eda_tool
 from tests.engine_requirement import require_engine
-from tests.test_evidence_packet import TOOL_TIMEOUT_S
+from tests.test_evidence_packet import TOOL_TIMEOUT_S, read_json, require_simulator
+from tests.test_formal_replay_integrity import _rebind
 
 ROUTED = Path(__file__).parent / "fixtures" / "ecp5_route" / "routed_50mhz"
 _DSP_HEAVY = (
@@ -79,7 +82,7 @@ def _budgets() -> dict[str, Any]:
     """Return the emitter's LFE5U-25F budgets for the composed Dense graph at 50 MHz."""
     from tests.test_ir_equivalence import _COMPOSED_DENSE
 
-    _, estimate = _graph(_COMPOSED_DENSE).emit_sv_with_report(f"ecp5:{_DEVICE}", 50)
+    _, estimate = _graph(_COMPOSED_DENSE).emit_sv_with_report(f"ecp5:{ECP5_DEVICE}", 50)
     return dict(estimate)
 
 
@@ -127,6 +130,209 @@ def test_the_packet_states_an_ecp5_route_that_did_not_complete(tmp_path: Path) -
         assert "No place and route" in boundary
         return
     assert "Out-of-context ECP5 routing produced no completed route" in boundary
+    assert not (packet / "synthesis/ecp5_replay").exists()
+
+
+@pytest.fixture(scope="module")
+def ecp5_packet(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Export the routed implementation of a real composed Dense graph."""
+    require_engine()
+    require_simulator()
+    if not _tools_installed():
+        pytest.skip("This replay requires Yosys and nextpnr-ecp5")
+    from tests.test_ir_equivalence import _COMPOSED_DENSE
+
+    root = tmp_path_factory.mktemp("ecp5-packet")
+    source, packet = root / "graph.sc", root / "packet"
+    source.write_text(_COMPOSED_DENSE, encoding="utf-8")
+    assert (
+        main(
+            [
+                "evidence-packet",
+                "export",
+                str(source),
+                "-o",
+                str(packet),
+                "--cycles",
+                "20",
+                "--target",
+                "ecp5",
+                "--clock-mhz",
+                "12",
+                "--pnr-timeout-seconds",
+                str(TOOL_TIMEOUT_S),
+            ]
+        )
+        == 0
+    )
+    assert read_json(packet / "synthesis/pnr_report.json")["place_and_route"]["success"]
+    return packet
+
+
+@pytest.mark.parametrize("rebuild", [False, True], ids=["mapped-netlist", "from-target-rtl"])
+def test_ecp5_packet_replays_the_original_route(
+    ecp5_packet: Path, tmp_path: Path, rebuild: bool
+) -> None:
+    """Route the retained netlist or regenerate it byte for byte before routing."""
+    manifest = read_json(ecp5_packet / "manifest.json")
+    packet = tmp_path / "packet"
+    shutil.copytree(ecp5_packet, packet)
+    assert (
+        main(
+            [
+                "evidence-packet",
+                "verify",
+                str(packet),
+                "--expected-manifest-sha256",
+                manifest["manifest_sha256"],
+            ]
+        )
+        == 0
+    )
+    recipe = read_json(packet / "synthesis/pnr_report.json")["replay"]
+    retained = packet / recipe["root"]
+    work = tmp_path / "replay"
+    work.mkdir()
+    if rebuild:
+        shutil.copyfile(packet / "synthesis/target.sv", work / "design.sv")
+        (script,) = recipe["yosys_scripts"]
+        subprocess.run(
+            ["yosys", "-q", "-p", (retained / script).read_text(encoding="utf-8")],
+            cwd=work,
+            capture_output=True,
+            check=True,
+            timeout=TOOL_TIMEOUT_S,
+        )
+    else:
+        shutil.copyfile(retained / "design.json", work / "design.json")
+    assert (work / "design.json").read_bytes() == (retained / "design.json").read_bytes()
+    subprocess.run(
+        [recipe["router"], *recipe["arguments"]],
+        cwd=work,
+        capture_output=True,
+        check=True,
+        timeout=TOOL_TIMEOUT_S,
+    )
+    original, routed = read_json(retained / "route.json"), read_json(work / "route.json")
+    assert original["fmax"] and original["fmax"] == routed["fmax"]
+    assert original["utilization"] == routed["utilization"]
+
+
+@pytest.mark.parametrize(
+    ("change", "problem"),
+    [
+        ("legacy", ""),
+        ("mixed-target", "packet mixes iCE40 and ECP5"),
+        ("wrong-seed", "ECP5 replay recipe does not match"),
+        ("wrong-device", "ECP5 replay recipe does not match"),
+        ("invalid-route", "ECP5 replay raw report does not match"),
+        ("route-not-complete", "ECP5 replay raw report does not match"),
+        ("invalid-estimate", "ECP5 replay raw report does not match"),
+        ("incomplete-resources", "ECP5 replay raw report does not match"),
+        ("invalid-clocks", "ECP5 replay raw report does not match"),
+        ("unrepresentable-clock", "ECP5 replay raw report does not match"),
+        ("changed-rtl", "ECP5 replay target RTL does not match"),
+        ("missing-rtl", "ECP5 replay target RTL does not match"),
+        ("invalid-json", "ECP5 replay raw report is not valid JSON"),
+        ("invalid-object", "ECP5 replay raw report does not match"),
+        ("missing-resources", "ECP5 replay raw report does not match"),
+        ("changed-timing", "ECP5 replay raw report does not match"),
+    ],
+)
+def test_ecp5_replay_bindings_hold_even_when_rehashed(
+    ecp5_packet: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    change: str,
+    problem: str,
+) -> None:
+    """Validate integrity using the public verifier with internally rehashed variations."""
+    packet = tmp_path / "packet"
+    shutil.copytree(ecp5_packet, packet)
+    route = packet / "synthesis/pnr_report.json"
+    report = read_json(route)
+    replay = report["replay"]
+    root = packet / replay["root"]
+    if change == "legacy":
+        report.pop("replay")
+        shutil.rmtree(root)
+    elif change == "wrong-seed":
+        replay["arguments"][replay["arguments"].index("--seed") + 1] = "2"
+    elif change == "wrong-device":
+        report["device"] = "LFE5U-45F-CABGA381-6"
+    elif change == "invalid-route":
+        report["place_and_route"] = []
+    elif change == "route-not-complete":
+        report["place_and_route"]["success"] = False
+    elif change == "invalid-estimate":
+        report["estimate"] = {}
+    elif change == "changed-rtl":
+        rtl = packet / "synthesis/target.sv"
+        rtl.write_bytes(rtl.read_bytes() + b"\n")
+    elif change == "missing-rtl":
+        (packet / "synthesis/target.sv").unlink()
+    elif change == "changed-timing":
+        next(iter(report["place_and_route"]["fmax"].values()))["achieved"] *= 2
+    elif change == "mixed-target":
+        path = packet / "synthesis/ice40_replay/report.json"
+        path.parent.mkdir()
+        shutil.copyfile(root / "route.json", path)
+        manifest_path = packet / "manifest.json"
+        manifest = read_json(manifest_path)
+        manifest["members"].append(
+            {
+                "path": path.relative_to(packet).as_posix(),
+                "category": "report",
+                "description": "Another real route report",
+            }
+        )
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    else:
+        raw = root / "route.json"
+        if change in {"invalid-json", "invalid-object"}:
+            raw.write_bytes(b"[" if change == "invalid-json" else b"[]")
+        else:
+            data = read_json(raw)
+            if change == "missing-resources":
+                del data["utilization"]
+            elif change == "incomplete-resources":
+                data["utilization"] = {}
+                report["place_and_route"]["utilisation"] = {}
+            elif change == "invalid-clocks":
+                data["fmax"] = []
+                report["place_and_route"]["fmax"] = {}
+            else:
+                next(iter(data["fmax"].values()))["achieved"] = 10**400
+            raw.write_text(json.dumps(data), encoding="utf-8")
+        replay["sha256"]["route.json"] = hashlib.sha256(raw.read_bytes()).hexdigest()
+    route.write_text(json.dumps(report), encoding="utf-8")
+    expected = _rebind(packet)
+    assert main(
+        ["evidence-packet", "verify", str(packet), "--expected-manifest-sha256", expected]
+    ) == bool(problem)
+    if problem:
+        assert problem in capsys.readouterr().out
+
+
+def test_ecp5_replay_does_not_replace_a_retained_route(ecp5_packet: Path, tmp_path: Path) -> None:
+    """Preserve a verified packet when retention is repeated at its target RTL path."""
+    from tests.test_ir_equivalence import _COMPOSED_DENSE
+
+    packet = tmp_path / "packet"
+    shutil.copytree(ecp5_packet, packet)
+    target = packet / "synthesis/target.sv"
+    with pytest.raises(FileExistsError):
+        run_ecp5_feedback(
+            _graph(_COMPOSED_DENSE),
+            target,
+            clock_mhz=12,
+            timeout_seconds=TOOL_TIMEOUT_S,
+            retain_inputs=True,
+        )
+    digest = read_json(ecp5_packet / "manifest.json")["manifest_sha256"]
+    assert (
+        main(["evidence-packet", "verify", str(packet), "--expected-manifest-sha256", digest]) == 0
+    )
 
 
 def test_tool_versions_that_cannot_answer_in_time_leave_the_toolchain_undetermined(

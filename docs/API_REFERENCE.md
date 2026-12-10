@@ -44445,6 +44445,27 @@ Append typed operations and render an explicit ordered output interface.
 
 ## Module `safety_cert._ecp5_route_evidence`
 
+### Function `ecp5_router_arguments(clock_mhz)`
+Return the seeded, pinless nextpnr invocation for the calibrated part.
+
+### Function `ecp5_replay_measurements(report, estimate, clock_mhz)`
+Return complete raw replay measurements bound to the calibrated part.
+
+Parameters
+----------
+report : object
+    Parsed nextpnr report with resource and clock measurements.
+estimate : object
+    Emitter estimate whose capacity fields must match the device profile.
+clock_mhz : int
+    Frequency constraint in MHz recorded for this route.
+
+Returns
+-------
+tuple of dict or None
+    Normalized resource and clock tables, or None for inconsistent input.
+    An explicitly empty clock table is valid for a clockless design.
+
 ### Function `record_ecp5_run(result, estimate, versions, report, *, clock_mhz)`
 Record one nextpnr-ecp5 router report into the route result.
 
@@ -44467,7 +44488,7 @@ dict
     ``result`` with the capacity, timing and estimate checks and the verdict, or an
     undetermined place-and-route check when the report lacks its utilisation or clocks.
 
-### Function `run_ecp5_feedback(graph, target_source, *, clock_mhz, timeout_seconds)`
+### Function `run_ecp5_feedback(graph, target_source, *, clock_mhz, timeout_seconds, retain_inputs)`
 Route ECP5 core RTL and report resource and internal clock outcomes.
 
 Parameters
@@ -44480,11 +44501,19 @@ clock_mhz : int
     Positive router frequency constraint in MHz.
 timeout_seconds : float
     Positive finite limit for each external command.
+retain_inputs : bool, default False
+    Retain the synthesis script, netlist and raw report for a route
+    with complete measurements bound to the calibrated device.
 
 Returns
 -------
 dict
     Device, truthful tool and timing outcomes, and comparable resource checks.
+
+Raises
+------
+FileExistsError
+    If retention is requested and the target RTL or replay directory exists.
 
 ---
 
@@ -44598,9 +44627,9 @@ Check the real Icarus exit and normalised diagnostic at the marked phase.
 
 ---
 
-## Module `safety_cert._ice40_replay`
+## Module `safety_cert._nextpnr_replay`
 
-### Function `ice40_replay_problem(report_bytes, raw_bytes, manifest)`
+### Function `nextpnr_replay_problem(report_bytes, raw_reports, manifest)`
 Find a replay inconsistency without opening a path from packet metadata.
 
 ---
@@ -45480,7 +45509,7 @@ PacketVerification
     holds no other file, no directory that holds no member, no entry that is not a
     regular file (such as a FIFO or a socket) and no symbolic link. No such entry is
     ever opened. An independently supplied digest must match the recomputed
-    digest. Formal and iCE40 replay records must agree with the retained inputs. A
+    digest. Formal and nextpnr replay records must agree with the retained inputs. A
     malformed expected digest is refused before reading the directory.
 
 ---
@@ -45577,14 +45606,14 @@ dict
     The record: ``completed``, ``failed`` or ``unavailable`` with the reason, and
     the report path and its SHA-256 when a report exists.
 
-### Function `run_target_feedback(graph, directory, *, target, clock_mhz, timeout_seconds, retain_ice40_inputs)`
+### Function `run_target_feedback(graph, directory, *, target, clock_mhz, timeout_seconds, retain_ice40_inputs, retain_ecp5_inputs)`
 Run the selected routing flow on a verified graph.
 
 The target must be a member of :data:`ROUTE_TARGETS`. Tool inputs and raw
 reports retained by the backend go in ``directory``. The result contains
 the individual checks, overall verdict and any measurements. Packet
-exports set retain_ice40_inputs to retain the measured iCE40 inputs
-and raw route report.
+exports set retain_ice40_inputs or retain_ecp5_inputs to retain the
+corresponding measured inputs and raw route report.
 
 ### Function `place_and_route(graph, out_dir, target, clock_mhz, *, timeout_seconds)`
 Place and route a graph out of context and set the routed result against its estimate.

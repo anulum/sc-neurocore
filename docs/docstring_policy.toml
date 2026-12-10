@@ -22028,7 +22028,7 @@ path = "src/sc_neurocore/studio/_ice40_route_replay.py"
 rationale = "Document the measured iCE40 routing commands and retained inputs."
 
 [[file]]
-path = "src/sc_neurocore/safety_cert/_ice40_replay.py"
+path = "src/sc_neurocore/safety_cert/_nextpnr_replay.py"
 rationale = "Document how the verifier binds raw iCE40 routing results to packet members."
 
 [[file]]

@@ -46,6 +46,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Added
 
+- Completed ECP5 routes with complete measurements retain the Yosys script,
+  mapped netlist and raw nextpnr report. Packet verification checks the
+  target RTL, device capacities and clock results against the replay inputs.
+
 - Completed iCE40 routes retain executable Yosys scripts, the original
   mapped harness and the exact nextpnr arguments. Packet verification
   checks the retained recipe and its reported utilization and clock results.

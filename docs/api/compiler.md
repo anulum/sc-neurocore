@@ -444,6 +444,9 @@ Completed iCE40 routing packets retain the target RTL, the three synthesis and
 merge scripts, the original mapped harness netlist and the raw nextpnr report.
 The verifier checks the recipe and ties the raw timing and usage fields to the
 recorded route. The resource evidence concerns the out-of-context UP5K SG48 flow.
+ECP5 packets with complete measurements retain the target RTL, synthesis
+script, mapped netlist and raw report. The verifier checks packed counts,
+part capacities and clock values against the recorded LFE5U-25F route.
 
 Only a formal job that ran with verdict `PASS` is listed as established. A job
 that did not run, or ran with any other verdict (`FAIL`, `TIMEOUT`, `UNKNOWN`,
