@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 36,
-    "outdated": 131,
+    "current": 37,
+    "outdated": 130,
     "reviewed": 0,
     "unbound": 175
   },
@@ -2716,25 +2716,7 @@
       "name": "formal/sc_chialvo_map_z3memory64/review.json"
     },
     {
-      "changed": [
-        "Cargo.lock",
-        "bridge/pyproject.toml",
-        "engine/Cargo.toml",
-        "engine/src/codecs/isi/huffman.rs",
-        "engine/src/codecs/waveform_container/mod.rs",
-        "engine/src/codecs/waveform_container/snippets.rs",
-        "engine/src/codecs/waveform_container/wire.rs",
-        "pyproject.toml",
-        "src/sc_neurocore/spike_codec/_predictive_kernels.py",
-        "src/sc_neurocore/spike_codec/_world_model.py",
-        "src/sc_neurocore/spike_codec/catalogue_types.py",
-        "src/sc_neurocore/spike_codec/codec.py",
-        "src/sc_neurocore/spike_codec/entropy.py",
-        "src/sc_neurocore/spike_codec/isi_packet.py",
-        "src/sc_neurocore/spike_codec/waveform_codec.py",
-        "src/sc_neurocore/spike_codec/waveform_stream.py"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "installed_codec_backends.json"
     },
     {

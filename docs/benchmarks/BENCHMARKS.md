@@ -1465,33 +1465,63 @@ path.
 
 ## Installed codec catalogue
 
-The comparison uses matching release wheels on Linux x86-64 with an Intel
-Core i5-11600K, 32 GiB RAM, CPython 3.12.16, NumPy 2.5.4 and four Rayon
-threads on CPUs 2–5. Each median covers seven alternating pairs after
-warmup, including endpoint setup, encoding, decoding and output checks.
-Python uses the mandatory dependencies. The Rust column measures the
-compiled engine through the same public Python entry points.
+The matched release wheels ran on MSI Linux with Intel(R) Core(TM) i7-8750H CPU @ 2.20GHz,
+31.18 GiB visible RAM, Linux
+`7.0.0-44-generic`, CPython 3.12.16, NumPy
+2.5.4, SciPy 1.18.1 and Rust 1.100.1 in release mode.
+The benchmark used one numerical and Rayon thread, logical CPU 4 on
+sibling pair 4 / 10, and Cooler Boost. Unrelated work averaged
+2.7% of one logical CPU across the run.
 
-The raster codecs consume a deterministic 1,027-row, three-channel LIF
-simulation. Waveform and event codecs consume the entire 98,689-sample
-mono PCM16 challenge acquisition at 19,531 Hz. All 28 workloads produced
-identical packet bytes and decoded outputs across the two backends.
+The raster codecs used a deterministic 1,027-row, three-channel LIF
+simulation. Waveform and event codecs used all 98,689 samples of the
+mono PCM16 challenge recording at 19,531 Hz. Each entry is the median
+of seven alternating runs per backend after warmup. The timed round
+trip includes construction, encoding, decoding and output checks.
+The Rust column uses the engine through the same public Python entry
+points. Both backends used mandatory dependencies.
 
-| Workload | Python median (ms) | Rust median (ms) | Encoded bytes |
-| --- | ---: | ---: | ---: |
-| ISI lossless, automatic entropy | 0.183 | 0.052 | 121 |
-| Grouped delta lossless | 0.229 / 0.300 | 0.055 / 0.030 | 277 |
-| World-model predictive lossless | 34.967 | 28.008 | 136 |
-| Independent spike raster frames | 0.746 | 0.169 | 542 |
-| Address events | 0.160 / 0.219 | 0.032 / 0.009 | 563 |
-| WFC2 full waveform and spikes | 65.638 | 1.407 | 3,613 |
-| Lossless waveform stream | 1,596.549 / 1,494.487 | 11.240 / 8.404 | 129,666 |
-| Spike events and band power, sample timing | 163.018 / 3.896 | 1.265 / 0.190 | 495 |
+| Codec | Variant | Workload | Python median (ms) | Rust median (ms) | Encoded bytes |
+| --- | --- | --- | ---: | ---: | ---: |
+| `isi` | `lossless` | auto | 0.283 | 0.087 | 121 |
+| `isi` | `lossless` | varint | 0.250 | 0.060 | 193 |
+| `isi` | `lossless` | huffman | 0.278 | 0.087 | 121 |
+| `delta` | `lossless` | lossless | 0.591 | 0.121 | 257 |
+| `isi` | `lossy` | auto | 0.375 | 0.089 | 120 |
+| `isi` | `lossy` | varint | 0.261 | 0.061 | 192 |
+| `isi` | `lossy` | huffman | 0.320 | 0.088 | 120 |
+| `delta` | `lossy` | lossy | 0.519 | 0.117 | 166 |
+| `predictive` | `ema` | lossless | 8.765 | 0.151 | 141 |
+| `predictive` | `ema` | lossy | 2.618 | 0.194 | 156 |
+| `predictive` | `lfsr` | lossless | 13.719 | 0.179 | 129 |
+| `predictive` | `lfsr` | lossy | 3.705 | 0.204 | 144 |
+| `predictive` | `context` | lossless | 5.822 | 0.278 | 126 |
+| `predictive` | `context` | lossy | 1.664 | 0.227 | 160 |
+| `predictive` | `world_model` | lossless | 54.836 | 43.973 | 136 |
+| `predictive` | `world_model` | lossy | 14.012 | 10.876 | 179 |
+| `streaming` | `lossless` | container | 1.502 | 0.078 | 561 |
+| `streaming` | `lossless` | frames | 1.218 | 0.239 | 542 |
+| `aer` | `lossless` | events | 0.377 | 0.062 | 563 |
+| `aer` | `lossless` | silences | 0.378 | 0.063 | 563 |
+| `waveform` | `spike` | spike | 16.968 | 0.969 | 45 |
+| `waveform` | `waveform` | waveform | 17.351 | 1.136 | 63 |
+| `waveform` | `full` | full | 80.235 | 2.212 | 3,613 |
+| `waveform` | `lossless` | lossless | 2,156.813 | 10.005 | 53,481 |
+| `waveform` | `lossless_rice` | lossless_rice | 81.194 | 17.389 | 56,453 |
+| `lossless_stream` | `lossless` | partial tail | 3,394.252 | 33.581 | 152,141 |
+| `spike_events` | `bin` | bin | 219.483 | 2.469 | 2,680 |
+| `spike_events` | `sample` | sample | 222.896 | 2.499 | 2,686 |
 
-The [raw installed-wheel evidence](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/installed_codec_backends.json)
-contains all 28 workloads, every timing and each packet digest. Separate
-installed acceptance runs also covered Linux and MSI Windows with the
-base-only and matching native wheels.
+All 28 cases preserved the historical packet bytes, and the installed
+backends decoded each other's packets to the same arrays. Separate
+installed runs qualified the base-only and matched wheels on the
+recorded and simulated inputs. The synthetic workloads also ran with
+the compression extra and an older engine wheel.
+
+[Current raw samples and installation receipts](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/installed_codec_backends.json)
+include wheel hashes, source digests and per-backend dispersion.
+[Historical workstation measurements](https://github.com/anulum/sc-neurocore/blob/8b7cacaa2e2dedf1031262908df59889b7c786d3/benchmarks/results/installed_codec_backends.json).
+[Reproduction commands](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/README.md#installed-codec-catalogue).
 
 ## Recording codec command-line benchmarks
 

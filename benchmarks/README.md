@@ -100,30 +100,35 @@ the timed codec calls.
 
 ### Installed codec catalogue
 
-Install a base wheel and its matching engine wheel with the dependencies in
-`requirements/wheels-test.txt` in a clean environment. Run from a directory
-outside the checkout. With no recording, both raster and waveform inputs
-come from the same deterministic model simulation. With the original PCM16
-challenge recording, the waveform families consume those recorded samples
-and the raster families retain the simulated acquisition.
+Install the base wheel and matching engine wheel in a clean environment
+using the pinned dependencies in `requirements/wheels-test.txt`. Run
+from outside the checkout. The original mono PCM16 challenge recording
+supplies the waveform and event samples. Raster families use the
+deterministic LIF simulation. Omit the recording to use simulated input
+for both.
 
-```bash
-OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 RAYON_NUM_THREADS=4 \
-  taskset -c 2,3,4,5 /path/to/venv/bin/python -I -B \
+```sh
+export RAYON_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+export MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 BLIS_NUM_THREADS=1
+export VECLIB_MAXIMUM_THREADS=1
+
+cpu=4
+taskset -c "$cpu" /path/to/venv/bin/python -I -B \
   /path/to/checkout/tools/installed_codec_acceptance.py \
   --checkout /path/to/checkout --profile native \
-  --base-wheel /path/to/sc_neurocore-4.2.0-py3-none-any.whl \
+  --base-wheel /path/to/sc_neurocore-4.3.0-py3-none-any.whl \
   --engine-wheel /path/to/matching-engine.whl \
   --recording /path/to/0052503c-2849-4f41-ab51-db382103690c.wav \
   --processor 'CPU model' --repetitions 7 --output installed-codecs.json
 ```
 
-For wheel acceptance alone, omit `--repetitions` and `--processor`. In a
-separate environment with the base wheel alone, use `--profile python` and
-omit `--engine-wheel`. An older installed wheel can be supplied with
-`--profile legacy`. Paired timings include construction, encoding, decoding
-and the workload's validation after a qualifying warmup. They alternate
-which backend runs first and retain each nanosecond measurement.
+Choose an available CPU and observe activity on its SMT sibling.
+Omit `--repetitions` and `--processor` for installation acceptance.
+For base-only acceptance, use a separate environment, `--profile python`
+and no engine wheel. For older engine compatibility, use
+`--profile legacy` with the corresponding installed engine wheel.
+The paired benchmark rotates backend order and retains each full
+round-trip duration. [Measured hardware and results](../docs/benchmarks/BENCHMARKS.md#installed-codec-catalogue).
 
 ### Recorded spike-event and band-power streams
 
