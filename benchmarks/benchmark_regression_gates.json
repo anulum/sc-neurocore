@@ -3936,7 +3936,7 @@
         "polyglot_applicability.rust": "not_applicable",
         "schema_version": "sc-neurocore.nir-graph-modularisation-benchmark.v1",
         "source_file_count": 14,
-        "source_sha256": "c38b195666c10bc6103425c9ff04d7bb79e27b790fb4a2af6e9a8028fcbd1605"
+        "source_sha256": "931172f4a1dad6d44ea5d017f743604fbebab842917e7098f8e39c6fd98cb67b"
       },
       "id": "nir-graph-modularisation-local-diagnostics",
       "required_numbers": [

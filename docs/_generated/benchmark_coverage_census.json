@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 24,
-    "outdated": 137,
+    "current": 26,
+    "outdated": 135,
     "reviewed": 0,
     "unbound": 175
   },
@@ -2530,17 +2530,11 @@
       "name": "bench_nagumo_sato_and_sc_adaptive_map.json"
     },
     {
-      "changed": [
-        "src/sc_neurocore/nir_bridge/__init__.py"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "bench_nir_graph.json"
     },
     {
-      "changed": [
-        "src/sc_neurocore/nir_bridge/__init__.py"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "bench_nir_interop.json"
     },
     {

@@ -361,10 +361,11 @@ PYTHONPATH=src python benchmarks/bench_nir_interop.py \
 These are local CPU float64 inference regression measurements on a shared host.
 They do not measure a stochastic bitstream, FPGA throughput or an isolated
 production deployment. The separate NIR graph benchmark retains its identical
-RTL comparison against the parent source snapshot. On 2026-10-30, host
-`aaarthuus` (Intel Core i5-11600K), 30 cold-process samples per variant after
-two warmups measured median public parsing and lowering at 266,281.5 ns for
-parent `a21b41442` and 422,404.5 ns for this implementation: 58.63% overhead.
+RTL comparison against the parent source snapshot. On 2026-12-09, host
+`aaarthuus` (Intel Core i5-11600K, under concurrent load), 30 cold-process
+samples per variant after two warmups measured median public parsing and
+lowering at 425,727.5 ns for parent `a21b41442` and 628,406.5 ns for this
+implementation at `a504881c7`: 47.61% overhead.
 Retaining original definitions copies weight arrays beyond the executable
 parameters, so copy work grows with weight size; metadata custody and per-graph
 order/execution validation add work with metadata size and topology, but these

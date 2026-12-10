@@ -233,6 +233,13 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- The NIR interchange and NIR graph benchmark records (`benchmarks/results/bench_nir_interop.json`,
+  `bench_nir_graph.json`) are measured again on 2026-12-09. Both bind the bytes of
+  `src/sc_neurocore/nir_bridge/__init__.py`, whose doctest example changed, so the check of the interchange
+  record failed in the installed-interoperability CI lane. Every path still produces identical spikes and the
+  generated hardware is still byte-identical; the graph comparison now measures 47.61% median parsing and
+  lowering overhead against the parent on a loaded shared workstation, and `docs/guides/nir_integration.md`
+  quotes it.
 - Studio's NIR import refuses a file whose `nir.Linear` or `nir.Delay` does
   not join two populations, such as a weight between `nir.Input` and the first
   population. It used to drop that weight and answer success, so two files
