@@ -375,8 +375,10 @@ The command integrates the declared rail's gross energy during each verified
 busy window, then compares the means and their acquisition bounds. It
 requires a new output file and exits 2 on invalid evidence or a file
 error. A report retains the capture's declared source kind, so a synthetic
-waveform stays distinguishable from an instrument acquisition. See the
-[manifest and CSV contract](compiler.md#reduce-repeated-rail-captures).
+waveform stays distinguishable from an instrument acquisition. Each
+instrument repeat also requires the observed serial words and the declared
+programming-image digest. See the
+[manifest, CSV and readback contract](compiler.md#reduce-repeated-rail-captures).
 
 ### Compare the rail-energy frontier
 

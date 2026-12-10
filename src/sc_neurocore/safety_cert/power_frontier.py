@@ -92,10 +92,15 @@ def _signed(row: list[object]) -> list[float]:
     return values
 
 
-def _capture_identity(summary: PowerReduction) -> set[tuple[str, str, str]]:
+def _capture_identity(summary: PowerReduction) -> set[tuple[str, str, str, str | None]]:
     """Identify each reusable baseline acquisition independently of its file location."""
     return {
-        (row["capture_id"], row["sha256"], row["rtl_sha256"])
+        (
+            row["capture_id"],
+            row["sha256"],
+            row["rtl_sha256"],
+            row["readback"]["sha256"] if "readback" in row else None,
+        )
         for row in summary["binary"]["captures"]
     }
 
@@ -135,6 +140,8 @@ def compare_power_frontier(sweep_path: Path, campaign_path: Path) -> dict[str, o
     dict
         Per-point representative score quality and bounded rail energy,
         the fixed-point reference, and the undominated stochastic indices.
+        Across instrument captures, any reused programming image digest
+        must refer to the same wrapper RTL.
     """
     sweep_bytes, campaign_bytes = sweep_path.read_bytes(), campaign_path.read_bytes()
     sweep = _object(json.loads(sweep_bytes), "sweep")
@@ -155,6 +162,7 @@ def compare_power_frontier(sweep_path: Path, campaign_path: Path) -> dict[str, o
     wrappers = _array(harness.get("stochastic"), "stochastic wrappers")
     directory = campaign_path.parent.resolve()
     paths: set[Path] = set()
+    images: dict[str, str] = {}
     reductions = (
         (
             index,
@@ -164,6 +172,7 @@ def compare_power_frontier(sweep_path: Path, campaign_path: Path) -> dict[str, o
                 _manifest_path(directory, manifests[str(index)]),
                 index,
                 campaign_paths=paths,
+                campaign_images=images,
             ),
         )
         for index in accepted

@@ -44567,6 +44567,22 @@ Check the real Icarus exit and normalised diagnostic at the marked phase.
 
 ---
 
+## Module `safety_cert._power_readback`
+
+### Class `VerifiedReadback`
+Digest, programming identity and size of a checked serial readback.
+
+
+### Class `ReadbackContract`
+Input and result words that were exercised by the serial RTL co-simulation.
+
+- **from_sweep**(workload, core, core_rtl_sha256)
+  - Bind the serial operand and score rows to the verified inner core.
+- **verify**(value, \*, capture_id, rail_sha256, rtl_sha256)
+  - Check ordered serial words and bind them to one captured rail trace.
+
+---
+
 ## Module `safety_cert._power_trace`
 
 ### Class `CaptureLimits`
@@ -45824,7 +45840,8 @@ Returns
 PowerReduction
     Gross busy-window energy, per-capture and across-repeat means with bounds,
     and the binary-minus-stochastic interval. Source provenance is declared
-    by the capture operator.
+    by the capture operator. A programming image digest identifies one
+    wrapper RTL digest across instrument captures.
 
 ---
 
@@ -45845,6 +45862,8 @@ Returns
 dict
     Per-point representative score quality and bounded rail energy,
     the fixed-point reference, and the undominated stochastic indices.
+    Across instrument captures, any reused programming image digest
+    must refer to the same wrapper RTL.
 
 ---
 

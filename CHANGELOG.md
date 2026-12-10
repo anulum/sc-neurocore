@@ -46,6 +46,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Added
 
+- Instrument rail captures include serial operand and result readback. The
+  reducer checks the captured words against compiled RTL and binds each
+  declared programming-image digest to one wrapper across the campaign.
+
 - Compare passing FPGA sweep points with `evidence-packet power-frontier`. The
   command requires a shared binary reference and preserves trade-offs when
   rail-energy uncertainty prevents a reliable ordering.

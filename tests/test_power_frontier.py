@@ -18,7 +18,7 @@ from typing import Any
 import pytest
 
 from sc_neurocore.cli import main
-from tests.test_power_capture import _capture_setup, _csv
+from tests.test_power_capture import _attach_instrument_readback, _capture_setup, _csv
 from tests.test_power_capture import sweep_report as sweep_report
 
 
@@ -126,7 +126,7 @@ def test_frontier_refuses_inconsistent_campaigns(
     elif failure == "rail":
         setup["rail_id"] = "another synthetic rail"
     elif failure == "kind":
-        setup["source_kind"] = "instrument"
+        _attach_instrument_readback(sweep_report, setup, 1)
     elif failure == "id":
         setup["stochastic"][0]["capture_id"] = "0-stochastic-0"
     else:
@@ -135,6 +135,58 @@ def test_frontier_refuses_inconsistent_campaigns(
     status, output = _run(sweep_report, campaign, tmp_path)
     assert status == 2 and not output.exists()
     assert message in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("image_changes", [False, True])
+def test_instrument_frontier_uses_the_same_binary_readback(
+    sweep_report: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    image_changes: bool,
+) -> None:
+    """Bind all comparisons to the same binary programming and capture records."""
+    campaign = _write_campaign(sweep_report, tmp_path)
+    for index, relative in campaign["captures"].items():
+        manifest = tmp_path / relative
+        setup = json.loads(manifest.read_bytes())
+        _attach_instrument_readback(sweep_report, setup, int(index))
+        if image_changes and index == "1":
+            for capture in setup["binary"]:
+                capture["readback"]["program_image_sha256"] = "3" * 64
+        manifest.write_text(json.dumps(setup), encoding="utf-8")
+    status, output = _run(sweep_report, campaign, tmp_path)
+    if image_changes:
+        assert status == 2 and not output.exists()
+        assert "share the capture setup and binary reference" in capsys.readouterr().out
+    else:
+        assert status == 0
+        result = json.loads(output.read_bytes())
+        assert result["source_kind"] == "instrument"
+        assert result["binary_reference"]["captures"][0]["readback"]["program_image_sha256"] == (
+            "1" * 64
+        )
+        assert result["points"][1]["captures"][1]["readback"]["verified_transactions"] == 3
+
+
+def test_instrument_frontier_refuses_an_image_shared_by_distinct_stochastic_wrappers(
+    sweep_report: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Detect a stale image across individually comparable capture manifests."""
+    campaign = _write_campaign(sweep_report, tmp_path)
+    manifests = [tmp_path / campaign["captures"][str(index)] for index in range(2)]
+    first, second = (json.loads(path.read_bytes()) for path in manifests)
+    _attach_instrument_readback(sweep_report, first, 0)
+    _attach_instrument_readback(sweep_report, second, 1)
+    prior = first["stochastic"][0]["readback"]
+    for capture in second["stochastic"]:
+        assert capture["rtl_sha256"] != prior["rtl_sha256"]
+        capture["readback"]["program_image_sha256"] = prior["program_image_sha256"]
+    for path, setup in zip(manifests, (first, second), strict=True):
+        path.write_text(json.dumps(setup), encoding="utf-8")
+
+    status, output = _run(sweep_report, campaign, tmp_path)
+    assert status == 2 and not output.exists()
+    assert "programming image cannot identify different RTL" in capsys.readouterr().out
 
 
 def _bind_edited_sweep(sweep: dict[str, Any], campaign: dict[str, Any], directory: Path) -> Path:

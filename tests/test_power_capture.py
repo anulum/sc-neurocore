@@ -115,6 +115,33 @@ def _capture_setup(
     return setup
 
 
+def _attach_instrument_readback(sweep: Path, setup: dict[str, Any], point: int = 0) -> None:
+    """Populate the instrument schema from the known fixture transactions."""
+    report = json.loads(sweep.read_bytes())
+    workload = report["workload"]
+    weights = [word for row in workload["weights"] for word in row]
+    operands = [row + weights for row in workload["inputs"]]
+    setup["source_kind"] = "instrument"
+    for name, score_rows, image in (
+        ("binary", report["binary_baseline"]["scores"], "1" * 64),
+        (
+            "stochastic",
+            report["points"][point]["representative_route"]["score_interface"]["scores"],
+            f"{point + 2:064x}",
+        ),
+    ):
+        for capture in setup[name]:
+            capture["readback"] = {
+                "schema": "sc-neurocore.serial-readback/v1",
+                "capture_id": capture["capture_id"],
+                "rail_sha256": capture["sha256"],
+                "rtl_sha256": capture["rtl_sha256"],
+                "program_image_sha256": image,
+                "operand_words": [row.copy() for row in operands],
+                "score_words": [row.copy() for row in score_rows],
+            }
+
+
 def _reduce(sweep: Path, setup: dict[str, Any], output: Path, point: int = 0) -> int:
     """Write the current manifest and invoke the public command."""
     manifest = output.with_suffix(".manifest.json")

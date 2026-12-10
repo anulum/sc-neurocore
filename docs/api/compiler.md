@@ -673,10 +673,26 @@ Set these fields before reduction.
 | `binary`, `stochastic` | At least two repeat objects per design. Each object has the relative CSV `path`, a unique `capture_id`, the CSV `sha256` and the corresponding wrapper `rtl_sha256`. |
 
 Use the same board, rail, instrument, clock and calibration for both
-alternatives. Bind the acquisition identifiers to the programmed designs
-in the measurement record. The reducer checks the supplied hashes,
-transaction counts and cycle durations. The instrument and programming
-provenance come from the operator's record.
+alternatives. The reducer checks the supplied hashes, transaction counts
+and cycle durations. Each `instrument` repeat must also contain a
+`readback` object with exactly the following seven fields.
+
+| Field | Value |
+|---|---|
+| `schema` | `sc-neurocore.serial-readback/v1` |
+| `capture_id`, `rail_sha256`, `rtl_sha256` | The containing repeat's capture ID, CSV SHA-256 and wrapper RTL SHA-256 |
+| `program_image_sha256` | Lowercase SHA-256 of the image used to program the board, shared by every repetition of this design |
+| `operand_words` | One array of observed unsigned words per transaction. List input lanes first, then weight lanes in row-major order. |
+| `score_words` | One array of observed result words per transaction, in result lane order. Record each word as an unsigned integer. |
+
+Record the serial inputs and outputs of the same acquisition as the rail
+CSV. Decode words in lane order, starting with the least-significant lane
+of the frame. Keep transaction order in both arrays. The reducer compares
+the words with the sweep's compiled operands and co-simulated scores and
+reports the readback digest, programming image digest and verified
+transaction count. Distinct wrapper RTL digests must use distinct
+programming-image digests. The operator's acquisition record establishes the
+connection to the physical board, programming image and calibration.
 
 The output gives per-transaction joules, per-repeat and across-repeat
 means, and the binary-minus-stochastic interval. The nominal integral
@@ -695,6 +711,9 @@ physical energy claim.
 
 Use the same binary reference captures, board, measured rail, clock,
 instrument, calibration and declared error limits for the complete campaign.
+For instrument evidence, reuse the same binary serial readback records.
+Across the campaign, a programming image digest may be reused only for
+the same wrapper RTL digest.
 Collect each passing stochastic point with its exact wrapped RTL and unique
 acquisition identifiers. The campaign maps zero-based point indices to
 capture manifests, relative to the campaign file.

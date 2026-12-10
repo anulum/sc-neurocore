@@ -17,8 +17,9 @@ from hashlib import sha256
 from math import isfinite
 from pathlib import Path
 from statistics import fmean
-from typing import TypedDict
+from typing import NotRequired, TypedDict
 
+from ._power_readback import ReadbackContract, VerifiedReadback
 from ._power_trace import CaptureLimits, WindowEnergy, integrate_busy_windows
 
 
@@ -29,6 +30,7 @@ class _Variant:
     rtl_sha256: str
     cycles: int
     transactions: int
+    readback: ReadbackContract | None
 
 
 class _MeanEnergy(TypedDict):
@@ -48,6 +50,7 @@ class _Capture(TypedDict):
     rtl_sha256: str
     windows: list[WindowEnergy]
     mean: _MeanEnergy
+    readback: NotRequired[VerifiedReadback]
 
 
 class _ReducedDesign(TypedDict):
@@ -113,7 +116,7 @@ def _number(value: object, label: str) -> float:
     return number
 
 
-def _variant(row: dict[str, object]) -> _Variant:
+def _variant(row: dict[str, object], readback: ReadbackContract | None) -> _Variant:
     """Verify the wrapped source bytes and read the co-simulation dimensions."""
     rtl = _text(row.get("rtl"), "wrapped RTL")
     digest = sha256(rtl.encode("utf-8")).hexdigest()
@@ -123,11 +126,12 @@ def _variant(row: dict[str, object]) -> _Variant:
         digest,
         _count(row.get("busy_cycles"), "busy_cycles"),
         _count(row.get("verified_transactions"), "verified_transactions"),
+        readback,
     )
 
 
 def _sweep_variants(
-    sweep: dict[str, object], point: int
+    sweep: dict[str, object], point: int, *, instrument: bool
 ) -> tuple[_Variant, _Variant, dict[str, object]]:
     """Bind the binary wrapper and the selected stochastic point."""
     if type(point) is not int:
@@ -147,9 +151,21 @@ def _sweep_variants(
     policy = _text(selected.get("seed_policy"), "seed_policy")
     if stochastic.get("length") != length or stochastic.get("seed_policy") != policy:
         raise ValueError("Stochastic wrapper does not match the selected sweep point")
-    binary = _variant(_object(harness.get("binary"), "binary harness"))
-    other = _variant(stochastic)
+    binary_wrapper = _object(harness.get("binary"), "binary harness")
     workload = _object(sweep.get("workload"), "workload")
+    binary_readback = stochastic_readback = None
+    if instrument:
+        binary_core = _object(sweep.get("binary_baseline"), "binary baseline")
+        route = _object(selected.get("representative_route"), "representative route")
+        stochastic_core = _object(route.get("score_interface"), "stochastic score interface")
+        binary_readback = ReadbackContract.from_sweep(
+            workload, binary_core, binary_wrapper.get("core_rtl_sha256")
+        )
+        stochastic_readback = ReadbackContract.from_sweep(
+            workload, stochastic_core, stochastic.get("core_rtl_sha256")
+        )
+    binary = _variant(binary_wrapper, binary_readback)
+    other = _variant(stochastic, stochastic_readback)
     rows = len(_array(workload.get("inputs"), "workload inputs"))
     if binary.transactions != rows or other.transactions != rows:
         raise ValueError("Verified wrapper transaction counts do not match the workload")
@@ -215,16 +231,26 @@ class _CaptureReader:
             if campaign_paths is not None:
                 campaign_paths.add(resolved)
             self.capture_ids.add(capture_id)
-            captures.append(
-                _Capture(
-                    path=relative,
-                    sha256=digest,
-                    capture_id=capture_id,
-                    rtl_sha256=variant.rtl_sha256,
-                    windows=windows,
-                    mean=_mean(windows),
-                )
+            capture = _Capture(
+                path=relative,
+                sha256=digest,
+                capture_id=capture_id,
+                rtl_sha256=variant.rtl_sha256,
+                windows=windows,
+                mean=_mean(windows),
             )
+            if variant.readback is not None:
+                capture["readback"] = variant.readback.verify(
+                    row.get("readback"),
+                    capture_id=capture_id,
+                    rail_sha256=digest,
+                    rtl_sha256=variant.rtl_sha256,
+                )
+            captures.append(capture)
+        if variant.readback is not None:
+            images = {capture["readback"]["program_image_sha256"] for capture in captures}
+            if len(images) != 1:
+                raise ValueError("Repetitions must share the same programming image")
         return captures
 
 
@@ -245,7 +271,8 @@ def reduce_power_captures(sweep: Path, manifest: Path, *, point: int = 0) -> Pow
     PowerReduction
         Gross busy-window energy, per-capture and across-repeat means with bounds,
         and the binary-minus-stochastic interval. Source provenance is declared
-        by the capture operator.
+        by the capture operator. A programming image digest identifies one
+        wrapper RTL digest across instrument captures.
     """
     sweep_bytes = sweep.read_bytes()
     return _reduce_power_captures(
@@ -260,6 +287,7 @@ def _reduce_power_captures(
     point: int,
     *,
     campaign_paths: set[Path] | None = None,
+    campaign_images: dict[str, str] | None = None,
 ) -> PowerReduction:
     """Reduce captures against a single caller-owned snapshot of the compiled sweep."""
     manifest_bytes = manifest.read_bytes()
@@ -268,10 +296,10 @@ def _reduce_power_captures(
         raise ValueError("Expected a version 1 power capture manifest")
     if setup.get("sweep_sha256") != sweep_digest:
         raise ValueError("Sweep SHA-256 differs from the capture manifest")
-    binary, stochastic, selected = _sweep_variants(sweep, point)
     source = setup.get("source_kind")
     if not isinstance(source, str) or source not in ("synthetic", "instrument"):
         raise ValueError("source_kind must be synthetic or instrument")
+    binary, stochastic, selected = _sweep_variants(sweep, point, instrument=source == "instrument")
     provenance = {
         key: _text(setup.get(key), key)
         for key in ("board_id", "rail_id", "instrument_id", "calibration_reference")
@@ -291,6 +319,14 @@ def _reduce_power_captures(
     stochastic_runs = reader.read(
         setup.get("stochastic"), stochastic, campaign_paths=campaign_paths
     )
+    if source == "instrument":
+        images = {} if campaign_images is None else campaign_images
+        for runs in (binary_runs, stochastic_runs):
+            first = runs[0]
+            image = first["readback"]["program_image_sha256"]
+            rtl = first["rtl_sha256"]
+            if images.setdefault(image, rtl) != rtl:
+                raise ValueError("A programming image cannot identify different RTL wrappers")
     reference = _mean([run["mean"] for run in binary_runs])
     alternative = _mean([run["mean"] for run in stochastic_runs])
     return {
