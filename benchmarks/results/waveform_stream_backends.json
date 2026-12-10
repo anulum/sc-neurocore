@@ -1,19 +1,31 @@
 {
   "schema": 1,
+  "source_base_sha": "300bc4ab316938e56583c0dad949ca6fd8d23dda",
+  "runtime_source_tree": "8571843b982c3ad1e039379fcffea38903394ff2",
+  "wheel_build_source_sha": "300bc4ab316938e56583c0dad949ca6fd8d23dda",
   "source_hashes": {
-    "Cargo.lock": "4e0b91dc6a252d60305ef71958bf8c0e5543bac8714b4d991e578bba0e06dc57",
-    "benchmarks/bench_isi_codec.py": "a279f179f2e3a750e80887d30b02fa4b06713d89932eed4ec00dfe3a675a931e",
-    "benchmarks/bench_predictive_codec.py": "41cffc6a52a7ec42f92f8f993c42e70a772458e4a1dcf94e002654d8ee1c5ff0",
+    "Cargo.lock": "29e985b91b574c2f418436026aeee2d5e46055a839fbff970efbcc407337001d",
+    "Cargo.toml": "7d28e2c778189f4e90d13c7665199e08f630dbff00f79f3dad9fe7b4f3266827",
+    "benchmarks/bench_isi_codec.py": "faec7f24b9a05cde01ca43005185e42b21c39a3ecfbdc365e1e424d6fb39c6e8",
+    "benchmarks/bench_predictive_codec.py": "c972ff420e36c42f5e2da73dd9a2256db9d52a5b82667eac5ca9056f252b78c7",
     "benchmarks/bench_waveform_stream_backends.py": "43459530df33df5b034e06702b8aaa25d58f120c827f16058a0858eaf198d5c2",
     "benchmarks/bench_waveform_stream_fixture.py": "ea1a61da0f5b34a9d3b086754f8024b102563c50f9deaf40d9de6ec69045b601",
-    "bridge/pyproject.toml": "fd32c256e4abedfa03a839d7dec7cb4e06e4a0400b6d1574015b4e103aa753ff",
-    "engine/Cargo.toml": "6e60942c76bd4e8f02688bab0a13b62cfa9762a762eac883701bc0418cd4edb5",
-    "engine/rust-toolchain.toml": "8ecd8d4ef06fc3aa75cdb339fb76e0fb6b5989f04243862df4769c755ecd162f",
-    "src/sc_neurocore/spike_codec/waveform_stream.py": "00acf569dc29b937d66dd94d5aa60716adc7a00449ff750fdcc34190cf574b0b",
+    "benchmarks/isi_codec_timing.py": "f7555a1baa2e69314471497e34077f8888059518d243d241f61b80010faabfc9",
+    "bridge/.cargo/config.toml": "41a0cf98caba4b36d392af91ff1968990d09e8c5c361149e1110e60d3cd45585",
+    "bridge/pyproject.toml": "17fb8d78a9bc37489fa5f3d9a533133b8c01331e912f1699ac1f1f0795194275",
+    "bridge/sc_neurocore_engine/__init__.py": "6e8cf4262dbb03c44a8826d3c6bad118efab5a1fc134a31ea45ec129051e5a88",
+    "engine/Cargo.toml": "5e9ccee0a4ec92e6cd43dceb1448126974b9ce79627a31dd1eafa73e7fccb0ff",
+    "engine/rust-toolchain.toml": "5fe3f151097ae95e9f153c483604ae1be81e4e12f5de091b31eec6bb911b3639",
+    "engine/src/bindings/waveform_stream.rs": "c09b1e61903fc36e807d17c92ba0106dcfe21190bb123f5d9ef7e8ed330c919f",
     "engine/src/waveform_stream.rs": "51180d3ad77eec13f879a63454ca309afa30e9336522034fff011f4d342c84f0",
     "engine/src/waveform_stream_gpu.rs": "49f1bc2f0a83ec5f48215d051dc64f8b5a6b26bc16a81f21b8bf198dbbe7444d",
     "engine/src/waveform_stream_gpu.wgsl": "e122123043758b59ede25d6aecfa572469d94a543358e6079c4d8d02029ab7b4",
-    "engine/src/bindings/waveform_stream.rs": "c09b1e61903fc36e807d17c92ba0106dcfe21190bb123f5d9ef7e8ed330c919f"
+    "requirements/build.txt": "9ef17e7fc16d8a5d541511f3e069322b99b60a4a8d9bc27ce0542252bb4063d7",
+    "requirements/hub.txt": "e980691eccdc529cde6085e785ad58f9e5d1a20b5299a74ea3df1b1b90e7767f",
+    "requirements/maturin.txt": "5ffb4e606ede4b5cae128fef0cb233c05e8126e081c30a20cefe94836153773b",
+    "requirements/runtime.txt": "582ef95d3e3a194c821a1423a157d03001d1e9aef3e2d1710e83dd37e8ecfb17",
+    "src/sc_neurocore/spike_codec/__init__.py": "89f2003dbad556a0eec73a6dab0181b7408d42add72c94f643a9d01fda3f1adb",
+    "src/sc_neurocore/spike_codec/waveform_stream.py": "02addb8f9737e14d4e2ed20cff5a92c08917c85462ac53bd8e9f75ad624b54d3"
   },
   "recording": {
     "url": "https://physionet.org/files/eegmmidb/1.0.0/S001/S001R01.edf",
@@ -21,574 +33,98 @@
     "sample_rate_hz": 160
   },
   "recording_license": "Open Data Commons Attribution License v1.0",
-  "method": "Constructor setup plus every encode and CPU decode, recorded on installed wheels.",
   "native_profile": {
-    "rust": "1.98.1",
+    "rust": "1.100.1",
     "build": "release",
     "features": [
       "z3",
+      "waveform-zstd",
       "gpu"
+    ],
+    "build_receipt_sha256": "50fe87f0e29292433b3de22efdac0f0c8d5bbc41283ad87570353730c9b2a5cd"
+  },
+  "repetitions": 5,
+  "method": "Constructor setup plus every packet encode and CPU decode, with rotating lane order on installed wheels.",
+  "historical_record": {
+    "commit": "e604a528bd3783858bb0ac1fd1a031d1def4a2da",
+    "sha256": "2391fd62b8f8878e1e7063f1a566a7513a0f0887eb4b9eccf07dc1d9d45a87f3",
+    "profile_labels": [
+      "Linux \u00b7 Radeon RX 6600 XT",
+      "Linux \u00b7 GeForce GTX 1070 Ti",
+      "Windows \u00b7 GeForce GTX 1060"
     ]
   },
-  "repetitions": 3,
   "profiles": [
     {
-      "label": "Linux · Radeon RX 6600 XT",
+      "label": "MSI Linux \u00b7 GeForce GTX 1060",
+      "driver": "NVIDIA 580.196.07",
+      "device": {
+        "label": "MSI Linux \u00b7 GeForce GTX 1060",
+        "name": "GeForce GTX 1060",
+        "driver": "NVIDIA 580.196.07",
+        "pci_bus": "0000:01:00.0",
+        "api": "Vulkan",
+        "vram_bytes": 6442450944
+      },
       "host": {
-        "platform": "Linux-7.0.0-42-generic-x86_64-with-glibc2.39",
-        "processor": "11th Gen Intel(R) Core(TM) i5-11600K @ 3.90GHz",
-        "logical_cpus": 12,
-        "affinity": [
-          2,
-          3,
-          4,
-          5
-        ],
-        "thread_siblings": {
-          "2": "2,8",
-          "3": "3,9",
-          "4": "4,10",
-          "5": "5,11"
-        },
-        "host_load_averages": [
-          5.66455078125,
-          5.43505859375,
-          6.05712890625
-        ],
-        "thread_environment": {
-          "OPENBLAS_NUM_THREADS": "1",
-          "OMP_NUM_THREADS": "1",
-          "MKL_NUM_THREADS": "1"
-        },
-        "python": "3.12.16 (main, Oct 26 2026, 14:08:45) [Clang 23.1.3 ]",
-        "numpy": "2.5.4",
-        "visible_memory_kib": 32638724
-      },
-      "driver": "Mesa 25.2.8-0ubuntu0.24.04.4 (RADV)",
-      "rayon_num_threads": "4",
-      "recorded_at_utc": "2026-11-20T10:04:50.155153+00:00",
-      "wheel_sha256": {
-        "python": "72586f8d4eadd7cbe4ede2ab963ef45dc082d27eeec304a930f0faa483184178",
-        "engine": "948920a11df44df9357ca91cf8e1d751dd5d638716f387b49a82d045d82f7366"
-      },
-      "installed_sha256": {
-        "sc_neurocore.spike_codec.waveform_stream": "00acf569dc29b937d66dd94d5aa60716adc7a00449ff750fdcc34190cf574b0b",
-        "sc_neurocore_engine.sc_neurocore_engine": "eadbeaba803d419c139eb0762a42e2bfeed94ee3eed0053a4e37820f75b09497"
-      },
-      "measurement_receipt_sha256": "a143ae2c60fe2fe0ca0e4428f69fca3966da479ae26bf163e37144ddfee1836e",
-      "cases": [
-        {
-          "channels": 1,
-          "groups": 1,
-          "adc_bits": 16,
-          "window_rows": 17,
-          "tail_rows": 2,
-          "packets": 575,
-          "rows": 9760,
-          "input_bytes": 19520,
-          "packet_bytes": 12510,
-          "packet_sha256": "9bcf095500cda11e7a7b37f7970d76e83cf4e3bdf4f6a4bb214573e6a6686816",
-          "median_total_ns": {
-            "python": 306000285,
-            "rust": 4401601,
-            "gpu": 569271655
-          },
-          "measurements": {
-            "python": {
-              "device": null,
-              "decoder": "python",
-              "setup_median_ns": 3611812,
-              "encode_stream_median_ns": 158706744,
-              "decode_stream_median_ns": 143681729,
-              "total_ns": [
-                279728246,
-                332398205,
-                306000285
-              ]
-            },
-            "rust": {
-              "device": null,
-              "decoder": "rust",
-              "setup_median_ns": 429250,
-              "encode_stream_median_ns": 2623342,
-              "decode_stream_median_ns": 1391007,
-              "total_ns": [
-                4833502,
-                4401601,
-                4196511
-              ]
-            },
-            "gpu": {
-              "device": [
-                "AMD Radeon RX 6600 XT (RADV NAVI23)",
-                "Vulkan"
-              ],
-              "decoder": "rust",
-              "setup_median_ns": 139273786,
-              "encode_stream_median_ns": 357146662,
-              "decode_stream_median_ns": 6334057,
-              "total_ns": [
-                501411129,
-                569271655,
-                796088113
-              ]
-            }
-          }
-        },
-        {
-          "channels": 8,
-          "groups": 3,
-          "adc_bits": 16,
-          "window_rows": 173,
-          "tail_rows": 72,
-          "packets": 57,
-          "rows": 9760,
-          "input_bytes": 156160,
-          "packet_bytes": 61652,
-          "packet_sha256": "0c5696061beeb1b928113e75bb150add51f2e6d064d540d006b0648fb7894eb5",
-          "median_total_ns": {
-            "python": 1920504593,
-            "rust": 6775649
-          },
-          "measurements": {
-            "python": {
-              "device": null,
-              "decoder": "python",
-              "setup_median_ns": 17028697,
-              "encode_stream_median_ns": 991493119,
-              "decode_stream_median_ns": 910060255,
-              "total_ns": [
-                2199745447,
-                1798600975,
-                1920504593
-              ]
-            },
-            "rust": {
-              "device": null,
-              "decoder": "rust",
-              "setup_median_ns": 1616441,
-              "encode_stream_median_ns": 3245506,
-              "decode_stream_median_ns": 2545127,
-              "total_ns": [
-                7848181,
-                6775649,
-                5868010
-              ]
-            }
-          }
-        },
-        {
-          "channels": 8,
-          "groups": 8,
-          "adc_bits": 16,
-          "window_rows": 173,
-          "tail_rows": 72,
-          "packets": 57,
-          "rows": 9760,
-          "input_bytes": 156160,
-          "packet_bytes": 64297,
-          "packet_sha256": "295cebba0840d281713bfb2eb1dc4cecf123c0736c9681e6f6ff952af4cfe4b0",
-          "median_total_ns": {
-            "python": 1774225094,
-            "rust": 9111893,
-            "gpu": 409568021
-          },
-          "measurements": {
-            "python": {
-              "device": null,
-              "decoder": "python",
-              "setup_median_ns": 29929589,
-              "encode_stream_median_ns": 904140340,
-              "decode_stream_median_ns": 835126085,
-              "total_ns": [
-                1774225094,
-                1878690173,
-                1743158005
-              ]
-            },
-            "rust": {
-              "device": null,
-              "decoder": "rust",
-              "setup_median_ns": 3276410,
-              "encode_stream_median_ns": 3251870,
-              "decode_stream_median_ns": 2553119,
-              "total_ns": [
-                10423413,
-                9111893,
-                8847165
-              ]
-            },
-            "gpu": {
-              "device": [
-                "AMD Radeon RX 6600 XT (RADV NAVI23)",
-                "Vulkan"
-              ],
-              "decoder": "rust",
-              "setup_median_ns": 145033036,
-              "encode_stream_median_ns": 259909785,
-              "decode_stream_median_ns": 5537052,
-              "total_ns": [
-                542315884,
-                409568021,
-                405423924
-              ]
-            }
-          }
-        },
-        {
-          "channels": 64,
-          "groups": 64,
-          "adc_bits": 16,
-          "window_rows": 173,
-          "tail_rows": 72,
-          "packets": 57,
-          "rows": 9760,
-          "input_bytes": 1249280,
-          "packet_bytes": 509952,
-          "packet_sha256": "91eea17acd6f720056aad07ac634c75d48e19aa28f2d402c30aebd4a0db8c72e",
-          "median_total_ns": {
-            "python": 13982756618,
-            "rust": 67732856,
-            "gpu": 1361689438
-          },
-          "measurements": {
-            "python": {
-              "device": null,
-              "decoder": "python",
-              "setup_median_ns": 425055646,
-              "encode_stream_median_ns": 7028253048,
-              "decode_stream_median_ns": 6480872640,
-              "total_ns": [
-                13982756618,
-                13863392134,
-                15154899159
-              ]
-            },
-            "rust": {
-              "device": null,
-              "decoder": "rust",
-              "setup_median_ns": 32134840,
-              "encode_stream_median_ns": 15624269,
-              "decode_stream_median_ns": 15187255,
-              "total_ns": [
-                77640231,
-                67732856,
-                61470082
-              ]
-            },
-            "gpu": {
-              "device": [
-                "AMD Radeon RX 6600 XT (RADV NAVI23)",
-                "Vulkan"
-              ],
-              "decoder": "rust",
-              "setup_median_ns": 384115899,
-              "encode_stream_median_ns": 965135883,
-              "decode_stream_median_ns": 17694667,
-              "total_ns": [
-                1361689438,
-                1344793815,
-                1446425098
-              ]
-            }
-          }
-        }
-      ]
-    },
-    {
-      "label": "Linux · GeForce GTX 1070 Ti",
-      "host": {
-        "platform": "Linux-7.0.0-42-generic-x86_64-with-glibc2.39",
-        "processor": "11th Gen Intel(R) Core(TM) i5-11600K @ 3.90GHz",
-        "logical_cpus": 12,
-        "affinity": [
-          2,
-          3,
-          4,
-          5
-        ],
-        "thread_siblings": {
-          "2": "2,8",
-          "3": "3,9",
-          "4": "4,10",
-          "5": "5,11"
-        },
-        "host_load_averages": [
-          7.5732421875,
-          5.85400390625,
-          6.15087890625
-        ],
-        "thread_environment": {
-          "OPENBLAS_NUM_THREADS": "1",
-          "OMP_NUM_THREADS": "1",
-          "MKL_NUM_THREADS": "1"
-        },
-        "python": "3.12.16 (main, Oct 26 2026, 14:08:45) [Clang 23.1.3 ]",
-        "numpy": "2.5.4",
-        "visible_memory_kib": 32638724
-      },
-      "driver": "NVIDIA 580.178.04",
-      "rayon_num_threads": "4",
-      "recorded_at_utc": "2026-11-20T10:05:54.467464+00:00",
-      "wheel_sha256": {
-        "python": "72586f8d4eadd7cbe4ede2ab963ef45dc082d27eeec304a930f0faa483184178",
-        "engine": "948920a11df44df9357ca91cf8e1d751dd5d638716f387b49a82d045d82f7366"
-      },
-      "installed_sha256": {
-        "sc_neurocore.spike_codec.waveform_stream": "00acf569dc29b937d66dd94d5aa60716adc7a00449ff750fdcc34190cf574b0b",
-        "sc_neurocore_engine.sc_neurocore_engine": "eadbeaba803d419c139eb0762a42e2bfeed94ee3eed0053a4e37820f75b09497"
-      },
-      "measurement_receipt_sha256": "d48c66f6bd153f33b0fcfeb7fff0c085da8e8036221c238e801bc6c191d1dee3",
-      "cases": [
-        {
-          "channels": 1,
-          "groups": 1,
-          "adc_bits": 16,
-          "window_rows": 17,
-          "tail_rows": 2,
-          "packets": 575,
-          "rows": 9760,
-          "input_bytes": 19520,
-          "packet_bytes": 12510,
-          "packet_sha256": "9bcf095500cda11e7a7b37f7970d76e83cf4e3bdf4f6a4bb214573e6a6686816",
-          "median_total_ns": {
-            "python": 256339113,
-            "rust": 4083062,
-            "gpu": 372797360
-          },
-          "measurements": {
-            "python": {
-              "device": null,
-              "decoder": "python",
-              "setup_median_ns": 1826128,
-              "encode_stream_median_ns": 130942438,
-              "decode_stream_median_ns": 120109790,
-              "total_ns": [
-                256339113,
-                259216413,
-                236022573
-              ]
-            },
-            "rust": {
-              "device": null,
-              "decoder": "rust",
-              "setup_median_ns": 405659,
-              "encode_stream_median_ns": 2378923,
-              "decode_stream_median_ns": 1258950,
-              "total_ns": [
-                4477909,
-                4083062,
-                3749957
-              ]
-            },
-            "gpu": {
-              "device": [
-                "NVIDIA GeForce GTX 1070 Ti",
-                "Vulkan"
-              ],
-              "decoder": "rust",
-              "setup_median_ns": 139373223,
-              "encode_stream_median_ns": 229833755,
-              "decode_stream_median_ns": 3590382,
-              "total_ns": [
-                750433106,
-                360926528,
-                372797360
-              ]
-            }
-          }
-        },
-        {
-          "channels": 8,
-          "groups": 3,
-          "adc_bits": 16,
-          "window_rows": 173,
-          "tail_rows": 72,
-          "packets": 57,
-          "rows": 9760,
-          "input_bytes": 156160,
-          "packet_bytes": 61652,
-          "packet_sha256": "0c5696061beeb1b928113e75bb150add51f2e6d064d540d006b0648fb7894eb5",
-          "median_total_ns": {
-            "python": 1729488094,
-            "rust": 7416873
-          },
-          "measurements": {
-            "python": {
-              "device": null,
-              "decoder": "python",
-              "setup_median_ns": 9808407,
-              "encode_stream_median_ns": 878971547,
-              "decode_stream_median_ns": 838708047,
-              "total_ns": [
-                1729488094,
-                1815346479,
-                1702858334
-              ]
-            },
-            "rust": {
-              "device": null,
-              "decoder": "rust",
-              "setup_median_ns": 948742,
-              "encode_stream_median_ns": 3703595,
-              "decode_stream_median_ns": 2808038,
-              "total_ns": [
-                8277028,
-                7416873,
-                7397589
-              ]
-            }
-          }
-        },
-        {
-          "channels": 8,
-          "groups": 8,
-          "adc_bits": 16,
-          "window_rows": 173,
-          "tail_rows": 72,
-          "packets": 57,
-          "rows": 9760,
-          "input_bytes": 156160,
-          "packet_bytes": 64297,
-          "packet_sha256": "295cebba0840d281713bfb2eb1dc4cecf123c0736c9681e6f6ff952af4cfe4b0",
-          "median_total_ns": {
-            "python": 2192801832,
-            "rust": 10236464,
-            "gpu": 506977879
-          },
-          "measurements": {
-            "python": {
-              "device": null,
-              "decoder": "python",
-              "setup_median_ns": 42386670,
-              "encode_stream_median_ns": 1121621176,
-              "decode_stream_median_ns": 1027303556,
-              "total_ns": [
-                2149742279,
-                2192801832,
-                2269660810
-              ]
-            },
-            "rust": {
-              "device": null,
-              "decoder": "rust",
-              "setup_median_ns": 2777764,
-              "encode_stream_median_ns": 4298965,
-              "decode_stream_median_ns": 3317248,
-              "total_ns": [
-                19049380,
-                10236464,
-                9555471
-              ]
-            },
-            "gpu": {
-              "device": [
-                "NVIDIA GeForce GTX 1070 Ti",
-                "Vulkan"
-              ],
-              "decoder": "rust",
-              "setup_median_ns": 160339319,
-              "encode_stream_median_ns": 331744270,
-              "decode_stream_median_ns": 7194315,
-              "total_ns": [
-                506977879,
-                473833461,
-                516506943
-              ]
-            }
-          }
-        },
-        {
-          "channels": 64,
-          "groups": 64,
-          "adc_bits": 16,
-          "window_rows": 173,
-          "tail_rows": 72,
-          "packets": 57,
-          "rows": 9760,
-          "input_bytes": 1249280,
-          "packet_bytes": 509952,
-          "packet_sha256": "91eea17acd6f720056aad07ac634c75d48e19aa28f2d402c30aebd4a0db8c72e",
-          "median_total_ns": {
-            "python": 15892550121,
-            "rust": 73506354,
-            "gpu": 1319574698
-          },
-          "measurements": {
-            "python": {
-              "device": null,
-              "decoder": "python",
-              "setup_median_ns": 434985015,
-              "encode_stream_median_ns": 7991455668,
-              "decode_stream_median_ns": 7332313322,
-              "total_ns": [
-                15892550121,
-                16154953401,
-                14438271848
-              ]
-            },
-            "rust": {
-              "device": null,
-              "decoder": "rust",
-              "setup_median_ns": 39505080,
-              "encode_stream_median_ns": 14411834,
-              "decode_stream_median_ns": 14295114,
-              "total_ns": [
-                73506354,
-                87091873,
-                54348360
-              ]
-            },
-            "gpu": {
-              "device": [
-                "NVIDIA GeForce GTX 1070 Ti",
-                "Vulkan"
-              ],
-              "decoder": "rust",
-              "setup_median_ns": 241362407,
-              "encode_stream_median_ns": 1056671454,
-              "decode_stream_median_ns": 33291404,
-              "total_ns": [
-                1396936835,
-                1306729942,
-                1319574698
-              ]
-            }
-          }
-        }
-      ]
-    },
-    {
-      "label": "Windows · GeForce GTX 1060",
-      "host": {
-        "platform": "Windows-11-10.0.26300-SP0",
+        "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
         "processor": "Intel(R) Core(TM) i7-8750H CPU @ 2.20GHz",
         "logical_cpus": 12,
-        "affinity": [],
-        "thread_siblings": {},
-        "host_load_averages": null,
+        "affinity": [
+          4
+        ],
+        "thread_siblings": {
+          "4": "4,10"
+        },
+        "host_load_averages": [
+          1.15625,
+          0.66650390625,
+          0.5849609375
+        ],
         "thread_environment": {
           "OPENBLAS_NUM_THREADS": "1",
           "OMP_NUM_THREADS": "1",
           "MKL_NUM_THREADS": "1"
         },
-        "python": "3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]",
-        "numpy": "2.5.5",
-        "system_model": "GS73 Stealth 8RE",
-        "physical_memory_bytes": 34191597568
+        "python": "3.12.16 (main, Oct 26 2026, 14:08:45) [Clang 23.1.3 ]",
+        "numpy": "2.5.4"
       },
-      "driver": "NVIDIA 32.0.15.8278 (582.78)",
-      "rayon_num_threads": "4",
-      "recorded_at_utc": "2026-11-20T10:03:48.638206+00:00",
-      "wheel_sha256": {
-        "python": "72586f8d4eadd7cbe4ede2ab963ef45dc082d27eeec304a930f0faa483184178",
-        "engine": "e208a6f99d6e52c51909a17c3a6d7eb2787354428f0a9d2275b40f14fcf853bc"
-      },
+      "recorded_at_utc": "2026-12-10T19:36:54.296619+00:00",
+      "rayon_num_threads": "1",
       "installed_sha256": {
-        "sc_neurocore.spike_codec.waveform_stream": "00acf569dc29b937d66dd94d5aa60716adc7a00449ff750fdcc34190cf574b0b",
-        "sc_neurocore_engine.sc_neurocore_engine": "b69698526e8089097ea011f7268a04828a6abbb7a909d8734a12f43c40d69ef3"
+        "sc_neurocore.spike_codec.waveform_stream": "02addb8f9737e14d4e2ed20cff5a92c08917c85462ac53bd8e9f75ad624b54d3",
+        "sc_neurocore_engine.sc_neurocore_engine": "3e4624e9f36f89c32085e91adfdca4ee8581d853ef77d05fa97a075bd0363aa3"
       },
-      "measurement_receipt_sha256": "559987e061b149946b156898a9cae3472ce7f675e9c8d07ed3d1ab109c50233e",
+      "wheel_sha256": {
+        "sc_neurocore-4.3.0-py3-none-any.whl": "08a56347e7cb29be5aae2340f19b483e4933815359f38006d67d48541ce9668d",
+        "sc_neurocore_engine-4.3.0-cp312-cp312-manylinux_2_39_x86_64.whl": "7fda9e6a4fb125b66dafcb561d39f1cf9dfa251c6e331912889e48efc200f396"
+      },
+      "measurement_receipt_sha256": "6e4313358f8208555f4b57da18c4301b181a2c1da451ea228fb673faf518a5b0",
+      "raw_sample_sha256": "47cb2d58fc1cb67dda76abcfd96422925832d3457c39cdcdb89862568f9fc23b",
+      "terminal_receipt_sha256": "205f5dd3b3f40f1839f7be3552d435fa8624c058ec41d4872782616bd9003fb5",
+      "worker_peak_bytes": 878243840,
+      "other_cpu_busy_fraction": 0.036630575795962086,
+      "physical_cpu_pair": [
+        4,
+        10
+      ],
+      "thread_environment": {
+        "OPENBLAS_NUM_THREADS": "1",
+        "OMP_NUM_THREADS": "1",
+        "MKL_NUM_THREADS": "1",
+        "RAYON_NUM_THREADS": "1",
+        "NUMEXPR_NUM_THREADS": "1",
+        "BLIS_NUM_THREADS": "1",
+        "VECLIB_MAXIMUM_THREADS": "1"
+      },
+      "machine": {
+        "cpu": "Intel(R) Core(TM) i7-8750H CPU @ 2.20GHz",
+        "architecture": "x86_64",
+        "memory_bytes": 33480052736,
+        "kernel": "7.0.0-44-generic",
+        "governor": "powersave",
+        "distribution": "Ubuntu 24.04.5 LTS"
+      },
       "cases": [
         {
           "channels": 1,
@@ -602,34 +138,82 @@
           "packet_bytes": 12510,
           "packet_sha256": "9bcf095500cda11e7a7b37f7970d76e83cf4e3bdf4f6a4bb214573e6a6686816",
           "median_total_ns": {
-            "python": 342165800,
-            "rust": 5523800,
-            "gpu": 499430000
+            "python": 303763789,
+            "rust": 4560831,
+            "gpu": 310493085
           },
           "measurements": {
             "python": {
               "device": null,
               "decoder": "python",
-              "setup_median_ns": 2852500,
-              "encode_stream_median_ns": 178160600,
-              "decode_stream_median_ns": 161152700,
+              "setup_median_ns": 2673484,
+              "encode_stream_median_ns": 157143620,
+              "decode_stream_median_ns": 142392914,
               "total_ns": [
-                338241800,
-                342165800,
-                348759100
-              ]
+                304351555,
+                302581244,
+                294011511,
+                340952607,
+                303763789
+              ],
+              "setup_ns": [
+                8384364,
+                2597589,
+                2914765,
+                2673484,
+                2593635
+              ],
+              "encode_stream_ns": [
+                153574277,
+                158033882,
+                151161655,
+                175108180,
+                157143620
+              ],
+              "decode_stream_ns": [
+                142392914,
+                141949773,
+                139935091,
+                163170943,
+                144026534
+              ],
+              "total_median_absolute_deviation_ns": 1182545
             },
             "rust": {
               "device": null,
               "decoder": "rust",
-              "setup_median_ns": 682600,
-              "encode_stream_median_ns": 3136700,
-              "decode_stream_median_ns": 1732100,
+              "setup_median_ns": 319077,
+              "encode_stream_median_ns": 2727604,
+              "decode_stream_median_ns": 1514150,
               "total_ns": [
-                6409600,
-                5523800,
-                5519700
-              ]
+                5423407,
+                4467148,
+                4654236,
+                4560831,
+                4462505
+              ],
+              "setup_ns": [
+                924129,
+                323594,
+                254249,
+                319077,
+                292725
+              ],
+              "encode_stream_ns": [
+                2966634,
+                2665534,
+                2846788,
+                2727604,
+                2705131
+              ],
+              "decode_stream_ns": [
+                1532644,
+                1478020,
+                1553199,
+                1514150,
+                1464649
+              ],
+              "total_median_absolute_deviation_ns": 93683
             },
             "gpu": {
               "device": [
@@ -637,14 +221,38 @@
                 "Vulkan"
               ],
               "decoder": "rust",
-              "setup_median_ns": 143033100,
-              "encode_stream_median_ns": 349682100,
-              "decode_stream_median_ns": 6779900,
+              "setup_median_ns": 77612371,
+              "encode_stream_median_ns": 234578652,
+              "decode_stream_median_ns": 3664730,
               "total_ns": [
-                2407510500,
-                499430000,
-                498952100
-              ]
+                653524283,
+                305946728,
+                310493085,
+                306885005,
+                317374571
+              ],
+              "setup_ns": [
+                336739286,
+                85700377,
+                72249703,
+                77612371,
+                71919744
+              ],
+              "encode_stream_ns": [
+                312969582,
+                216668912,
+                234578652,
+                225688667,
+                241503269
+              ],
+              "decode_stream_ns": [
+                3815415,
+                3577439,
+                3664730,
+                3583967,
+                3951558
+              ],
+              "total_median_absolute_deviation_ns": 4546357
             }
           }
         },
@@ -660,33 +268,81 @@
           "packet_bytes": 61652,
           "packet_sha256": "0c5696061beeb1b928113e75bb150add51f2e6d064d540d006b0648fb7894eb5",
           "median_total_ns": {
-            "python": 2308565000,
-            "rust": 12127200
+            "python": 1988863238,
+            "rust": 11238074
           },
           "measurements": {
             "python": {
               "device": null,
               "decoder": "python",
-              "setup_median_ns": 9790600,
-              "encode_stream_median_ns": 1194549600,
-              "decode_stream_median_ns": 1104224800,
+              "setup_median_ns": 12618237,
+              "encode_stream_median_ns": 1030128033,
+              "decode_stream_median_ns": 945024556,
               "total_ns": [
-                2329023000,
-                2308565000,
-                2274828400
-              ]
+                1986199989,
+                1988863238,
+                2022912979,
+                1971317177,
+                2007841633
+              ],
+              "setup_ns": [
+                16104362,
+                13710649,
+                12618237,
+                11807692,
+                9746265
+              ],
+              "encode_stream_ns": [
+                1025821002,
+                1030128033,
+                1037596400,
+                1014687311,
+                1035254287
+              ],
+              "decode_stream_ns": [
+                944274625,
+                945024556,
+                972698342,
+                944822174,
+                962841081
+              ],
+              "total_median_absolute_deviation_ns": 17546061
             },
             "rust": {
               "device": null,
               "decoder": "rust",
-              "setup_median_ns": 1670800,
-              "encode_stream_median_ns": 5928100,
-              "decode_stream_median_ns": 4424800,
+              "setup_median_ns": 582681,
+              "encode_stream_median_ns": 5983913,
+              "decode_stream_median_ns": 4670716,
               "total_ns": [
-                12127200,
-                11259400,
-                13083400
-              ]
+                11238074,
+                10920115,
+                11359785,
+                11501981,
+                11098887
+              ],
+              "setup_ns": [
+                628158,
+                562704,
+                574553,
+                586818,
+                582681
+              ],
+              "encode_stream_ns": [
+                5939200,
+                5869720,
+                5991478,
+                6147664,
+                5983913
+              ],
+              "decode_stream_ns": [
+                4670716,
+                4487691,
+                4793754,
+                4767499,
+                4532293
+              ],
+              "total_median_absolute_deviation_ns": 139187
             }
           }
         },
@@ -702,34 +358,82 @@
           "packet_bytes": 64297,
           "packet_sha256": "295cebba0840d281713bfb2eb1dc4cecf123c0736c9681e6f6ff952af4cfe4b0",
           "median_total_ns": {
-            "python": 2589001300,
-            "rust": 17348800,
-            "gpu": 509196000
+            "python": 2228388781,
+            "rust": 15292572,
+            "gpu": 411049405
           },
           "measurements": {
             "python": {
               "device": null,
               "decoder": "python",
-              "setup_median_ns": 26666600,
-              "encode_stream_median_ns": 1329578600,
-              "decode_stream_median_ns": 1231424000,
+              "setup_median_ns": 32254134,
+              "encode_stream_median_ns": 1123411558,
+              "decode_stream_median_ns": 1048976455,
               "total_ns": [
-                2589878100,
-                2589001300,
-                2580843000
-              ]
+                2251281475,
+                2228388781,
+                2192285320,
+                2255176393,
+                2190754443
+              ],
+              "setup_ns": [
+                68213930,
+                43831964,
+                32254134,
+                28577626,
+                26687868
+              ],
+              "encode_stream_ns": [
+                1123411558,
+                1135580362,
+                1118685119,
+                1165451904,
+                1115855887
+              ],
+              "decode_stream_ns": [
+                1059655987,
+                1048976455,
+                1041346067,
+                1061146863,
+                1048210688
+              ],
+              "total_median_absolute_deviation_ns": 26787612
             },
             "rust": {
               "device": null,
               "decoder": "rust",
-              "setup_median_ns": 4291000,
-              "encode_stream_median_ns": 7376100,
-              "decode_stream_median_ns": 5608000,
+              "setup_median_ns": 1460738,
+              "encode_stream_median_ns": 7456855,
+              "decode_stream_median_ns": 6380797,
               "total_ns": [
-                17348800,
-                17760800,
-                15874200
-              ]
+                19481286,
+                15618908,
+                15235983,
+                15085003,
+                15292572
+              ],
+              "setup_ns": [
+                5386829,
+                1781256,
+                1460738,
+                1431134,
+                1424766
+              ],
+              "encode_stream_ns": [
+                7570441,
+                7456855,
+                7418354,
+                7351830,
+                7473421
+              ],
+              "decode_stream_ns": [
+                6524016,
+                6380797,
+                6356891,
+                6302039,
+                6394385
+              ],
+              "total_median_absolute_deviation_ns": 207569
             },
             "gpu": {
               "device": [
@@ -737,14 +441,38 @@
                 "Vulkan"
               ],
               "decoder": "rust",
-              "setup_median_ns": 155556000,
-              "encode_stream_median_ns": 342978200,
-              "decode_stream_median_ns": 9772600,
+              "setup_median_ns": 83242984,
+              "encode_stream_median_ns": 318565475,
+              "decode_stream_median_ns": 8004631,
               "total_ns": [
-                516521700,
-                496992200,
-                509196000
-              ]
+                495504671,
+                406460814,
+                411049405,
+                415721555,
+                405010518
+              ],
+              "setup_ns": [
+                106236515,
+                80015067,
+                83242984,
+                89271171,
+                80151045
+              ],
+              "encode_stream_ns": [
+                381006948,
+                318565475,
+                319723965,
+                318445753,
+                316964745
+              ],
+              "decode_stream_ns": [
+                8261208,
+                7880272,
+                8082456,
+                8004631,
+                7894728
+              ],
+              "total_median_absolute_deviation_ns": 4672150
             }
           }
         },
@@ -760,34 +488,82 @@
           "packet_bytes": 509952,
           "packet_sha256": "91eea17acd6f720056aad07ac634c75d48e19aa28f2d402c30aebd4a0db8c72e",
           "median_total_ns": {
-            "python": 20907796000,
-            "rust": 81774300,
-            "gpu": 2529816000
+            "python": 17524156567,
+            "rust": 138641734,
+            "gpu": 1233344163
           },
           "measurements": {
             "python": {
               "device": null,
               "decoder": "python",
-              "setup_median_ns": 319472700,
-              "encode_stream_median_ns": 10728032300,
-              "decode_stream_median_ns": 9860291000,
+              "setup_median_ns": 531040621,
+              "encode_stream_median_ns": 8826023948,
+              "decode_stream_median_ns": 8191694880,
               "total_ns": [
-                20312406200,
-                21033109600,
-                20907796000
-              ]
+                17708647281,
+                17524156567,
+                17677975160,
+                17493802118,
+                17474634079
+              ],
+              "setup_ns": [
+                651451783,
+                538051636,
+                531040621,
+                520255072,
+                524530608
+              ],
+              "encode_stream_ns": [
+                8826023948,
+                8887067639,
+                8941517626,
+                8781852166,
+                8794172893
+              ],
+              "decode_stream_ns": [
+                8231171550,
+                8099037292,
+                8205416913,
+                8191694880,
+                8155930578
+              ],
+              "total_median_absolute_deviation_ns": 49522488
             },
             "rust": {
               "device": null,
               "decoder": "rust",
-              "setup_median_ns": 35564500,
-              "encode_stream_median_ns": 23893700,
-              "decode_stream_median_ns": 22316100,
+              "setup_median_ns": 38412237,
+              "encode_stream_median_ns": 42761344,
+              "decode_stream_median_ns": 40862844,
               "total_ns": [
-                82194000,
-                74528100,
-                81774300
-              ]
+                144409184,
+                121879737,
+                138641734,
+                163684664,
+                120960873
+              ],
+              "setup_ns": [
+                62249706,
+                38412237,
+                37958464,
+                48709716,
+                37336685
+              ],
+              "encode_stream_ns": [
+                41926230,
+                42702171,
+                50713242,
+                58444355,
+                42761344
+              ],
+              "decode_stream_ns": [
+                40233248,
+                40765329,
+                49970028,
+                56530593,
+                40862844
+              ],
+              "total_median_absolute_deviation_ns": 16761997
             },
             "gpu": {
               "device": [
@@ -795,14 +571,38 @@
                 "Vulkan"
               ],
               "decoder": "rust",
-              "setup_median_ns": 1348911500,
-              "encode_stream_median_ns": 1156983500,
-              "decode_stream_median_ns": 24337700,
+              "setup_median_ns": 161721918,
+              "encode_stream_median_ns": 1020431284,
+              "decode_stream_median_ns": 45922852,
               "total_ns": [
-                2551104900,
-                1437516300,
-                2529816000
-              ]
+                1265140657,
+                1209899228,
+                1298367546,
+                1233344163,
+                1216218064
+              ],
+              "setup_ns": [
+                205189735,
+                149504970,
+                161721918,
+                166738363,
+                150078548
+              ],
+              "encode_stream_ns": [
+                1014076978,
+                1013072298,
+                1089066466,
+                1020682948,
+                1020431284
+              ],
+              "decode_stream_ns": [
+                45873944,
+                47321960,
+                47579162,
+                45922852,
+                45708232
+              ],
+              "total_median_absolute_deviation_ns": 23444935
             }
           }
         }

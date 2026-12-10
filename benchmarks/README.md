@@ -164,22 +164,30 @@ error alongside wall-clock time.
 [Paired hardware results](../docs/benchmarks/BENCHMARKS.md#whole-waveform-containers).
 
 
-The lossless waveform harness compares clean stream setup and sequential
-encode-plus-decode on the published PhysioNet EEG recording. Install the
-Python wheel and an engine wheel built with Cargo's `gpu` feature. Use
-the recorded driver description for the selected adapter.
+The lossless waveform benchmark measures stream setup and every packet
+encode and decode on the pinned PhysioNet EEG recording. Install the
+Python wheel and the Rust release wheel built with Cargo's `gpu` feature.
 
 ```sh
 curl -fLO https://physionet.org/files/eegmmidb/1.0.0/S001/S001R01.edf
-export RAYON_NUM_THREADS=4 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
-SC_GPU_ADAPTER='RX 6600 XT' taskset -c 2,3,4,5 \
-  python benchmarks/bench_waveform_stream_backends.py S001R01.edf \
-  --gpu --gpu-driver 'Mesa 25.2.8 (RADV)' --output waveform-backends.json
+export RAYON_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+export MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 BLIS_NUM_THREADS=1
+export VECLIB_MAXIMUM_THREADS=1
+
+cpu=4
+adapter='GeForce GTX 1060'
+driver='NVIDIA 580.196.07'
+SC_GPU_ADAPTER="$adapter" taskset -c "$cpu" \
+    python benchmarks/bench_waveform_stream_backends.py S001R01.edf \
+    --repetitions 5 --gpu --gpu-driver "$driver" --output waveform-backends.json
 ```
 
-The harness checks the recording SHA-256, every packet and every restored
-sample. Omit both GPU arguments to compare the CPU implementations.
-See the [waveform backend reference measurements](../docs/benchmarks/BENCHMARKS.md#lossless-waveform-streaming-backends).
+Replace the CPU, adapter and driver values with the executing machine's
+values and observe competing activity on the SMT sibling. The benchmark
+verifies the recording SHA-256, every packet and every decoded sample.
+Omit both GPU options for a CPU comparison. The GPU path uses one group
+per channel and the Rust CPU decoder.
+[Measured profiles and hardware](../docs/benchmarks/BENCHMARKS.md#lossless-waveform-streaming-backends).
 
 The address-event harness measures full AERX and AERI containers and runs
 two separate UDP measurements. The first uses raw events on localhost.

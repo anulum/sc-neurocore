@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 33,
-    "outdated": 134,
+    "current": 34,
+    "outdated": 133,
     "reviewed": 0,
     "unbound": 175
   },
@@ -3428,16 +3428,7 @@
       "name": "waveform_container_backends.json"
     },
     {
-      "changed": [
-        "Cargo.lock",
-        "benchmarks/bench_isi_codec.py",
-        "benchmarks/bench_predictive_codec.py",
-        "bridge/pyproject.toml",
-        "engine/Cargo.toml",
-        "engine/rust-toolchain.toml",
-        "src/sc_neurocore/spike_codec/waveform_stream.py"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "waveform_stream_backends.json"
     }
   ],
