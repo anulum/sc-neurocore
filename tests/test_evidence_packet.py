@@ -273,6 +273,63 @@ def test_a_real_dense_design_exports_a_verifying_packet(label: str, tmp_path: Pa
     assert report.ok and report.problems == () and report.members == export.members
 
 
+def test_dense_packet_replays_from_its_own_source_files(packet: Path, tmp_path: Path) -> None:
+    """Compile a Dense packet in isolation and reproduce every recorded RTL word."""
+    verdict = read_json(packet / "cosim/verdict.json")
+    replay = verdict["replay"]
+    names = replay["sources"]
+    assert names == [
+        "design.sv",
+        "cosim/testbench.sv",
+        *(f"cosim/primitives/{n}" for n in PRIMITIVES),
+    ]
+    manifest = read_json(packet / MANIFEST)
+    members = {row["path"]: row["sha256"] for row in manifest["members"]}
+    workspace = tmp_path / "replay"
+    for relative in names:
+        data = (packet / relative).read_bytes()
+        digest = hashlib.sha256(data).hexdigest()
+        assert members[relative] == digest
+        if relative.startswith("cosim/primitives/"):
+            assert verdict["primitives_sha256"][Path(relative).name] == digest
+        destination = workspace / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_bytes(data)
+
+    subprocess.run(
+        ["iverilog", "-g2012", "-s", replay["top"], "-o", "replay.vvp", *names],
+        cwd=workspace,
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=TOOL_TIMEOUT_S,
+    )
+    simulation = subprocess.run(
+        ["vvp", "-n", "replay.vvp"],
+        cwd=workspace,
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=TOOL_TIMEOUT_S,
+    )
+    rows: list[dict[str, int | list[int]]] = []
+    for line in simulation.stdout.splitlines():
+        if line.startswith("ROW "):
+            spikes, *membranes, running, run_done = map(int, line.split()[1:])
+            rows.append(
+                {
+                    "cycle": len(rows),
+                    "spikes": spikes,
+                    "membranes": membranes,
+                    "running": running,
+                    "run_done": run_done,
+                }
+            )
+    assert rows
+    assert rows == read_json(packet / "cosim/rtl_trace.json")
+    assert rows == read_json(packet / "cosim/reference_trace.json")
+
+
 def _check_formal(out: Path) -> None:
     """Check that each contained module's job ran and passed, or names what is missing."""
     formal = read_json(out / "formal/formal.json")
@@ -379,6 +436,11 @@ def _tamper_missing(root: Path) -> None:
     (root / "cosim" / "rtl_trace.json").unlink()
 
 
+def _tamper_missing_dense_source(root: Path) -> None:
+    """Remove an exported replay input while leaving the recorded verdict intact."""
+    (root / "cosim/primitives/sc_lif_neuron.v").unlink()
+
+
 def _tamper_extra(root: Path) -> None:
     """Add a file the manifest does not list."""
     (root / "cosim" / "notes.txt").write_text("added later\n", encoding="utf-8")
@@ -453,6 +515,10 @@ def _tamper_manifest_size(root: Path) -> None:
 
 TAMPERS = {
     "missing member": (_tamper_missing, ["missing member: cosim/rtl_trace.json"]),
+    "missing Dense primitive": (
+        _tamper_missing_dense_source,
+        ["missing member: cosim/primitives/sc_lif_neuron.v"],
+    ),
     "extra file": (_tamper_extra, ["extra file: cosim/notes.txt"]),
     "altered member": (_tamper_altered, ["altered member: design.sv"]),
     "altered size": (_tamper_appended, ["altered member: parameters.json"]),

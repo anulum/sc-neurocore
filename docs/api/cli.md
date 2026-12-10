@@ -210,7 +210,30 @@ SystemVerilog, the guarantee summary, `parameters.json`, a co-simulation of the
 emitted top level against the Python bit-true reference (`--cycles`, default
 256), the committed formal jobs of the modules involved run in a scratch copy, a
 synthesis report (`--target`, default `ice40`), tool and source versions, a
-boundary statement and `manifest.json`. On iCE40, ECP5 and both Zynq profiles it
+boundary statement and `manifest.json`.
+
+A standalone Dense packet includes the exact simulated primitive files.
+Verify the packet with `evidence-packet verify --expected-manifest-sha256`
+and the independently recorded digest before running the following Bash
+commands from the packet directory:
+
+```bash
+(
+  set -e
+  top=$(jq -r '.replay.top' cosim/verdict.json)
+  mapfile -t sources < <(jq -r '.replay.sources[]' cosim/verdict.json)
+  binary=$(mktemp)
+  trap 'rm -f -- "$binary"' EXIT
+  iverilog -g2012 -s "$top" -o "$binary" "${sources[@]}"
+  vvp -n "$binary"
+)
+```
+
+The printed `ROW` records contain the spike vector, signed membrane words,
+`running` and `run_done` for each cycle. Compare them with
+`cosim/rtl_trace.json`.
+
+On iCE40, ECP5 and both Zynq profiles the exporter
 also places and routes the design out of context using the same backend as
 `resource-check`. Timing is judged at `--clock-mhz` (default 12), and the required
 `--pnr-timeout-seconds` limits each routing tool run. The packet records

@@ -19,7 +19,8 @@ by the compiler's independent reference for its supported operations. It writes:
     Q formats, seeds of every encoder, geometry and constants read from the IR.
 ``cosim/``
     The stimulus, the Python reference trace, the RTL trace, the testbench and the
-    verdict with the first differing cycle.
+    verdict with the first differing cycle. The standalone Dense packet carries the
+    exact simulated primitive sources and their Icarus compilation order.
 ``formal/``
     For every library module the summary classifies ``FORMAL`` or ``PROVEN AT OTHER
     PARAMETERS``, and for every library module inside a ``CO-SIMULATED ONLY`` module,
@@ -70,11 +71,10 @@ from sc_neurocore.compiler.guarantee_summary import (
     verilog_value,
 )
 from sc_neurocore.compiler.proof_transforms import RtlArtifact
-from sc_neurocore.hdl.resources import baseline_primitive_text
 from sc_neurocore.safety_cert._graph_rtl_check import check_graph_rtl
 from sc_neurocore.safety_cert._vivado_route_evidence import ZYNQ_TARGETS
 from sc_neurocore.safety_cert.dense_cosim import (
-    PRIMITIVES,
+    TESTBENCH_MODULE,
     CosimResult,
     UnsupportedDesignError,
     cosimulate,
@@ -537,8 +537,20 @@ def _write_cosim(directory: Path, result: CosimResult) -> dict[str, Any]:
     _write_json(cosim / "stimulus.json", [list(words) for words in result.stimulus])
     _write_json(cosim / "reference_trace.json", [row.to_json() for row in result.reference])
     _write_json(cosim / "rtl_trace.json", [row.to_json() for row in result.rtl])
-    (cosim / "testbench.sv").write_text(result.testbench, encoding="utf-8")
+    (cosim / "testbench.sv").write_bytes(result.testbench.encode("utf-8"))
+    primitives = cosim / "primitives"
+    primitives.mkdir()
+    for name, data in result.primitive_sources.items():
+        (primitives / name).write_bytes(data)
     verdict = result.verdict()
+    verdict["replay"] = {
+        "top": TESTBENCH_MODULE,
+        "sources": [
+            "design.sv",
+            "cosim/testbench.sv",
+            *(f"cosim/primitives/{name}" for name in result.primitive_sources),
+        ],
+    }
     _write_json(cosim / "verdict.json", verdict)
     return verdict
 
@@ -625,7 +637,7 @@ def export_evidence_packet(
             raise ValueError("the dense packet uses its library proofs without a graph proof depth")
         result = cosimulate(design, verilog, cycles=cycles)
         parameters = design.to_parameters()
-        source = verilog + "".join(baseline_primitive_text(name) for name in PRIMITIVES)
+        source = verilog + b"".join(result.primitive_sources.values()).decode("utf-8")
     else:
         try:
             reference, proof_limit = prepare_graph_simulation(artifact)

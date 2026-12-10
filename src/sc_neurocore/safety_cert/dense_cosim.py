@@ -412,6 +412,8 @@ class CosimResult:
         SHA-256 of each packaged primitive source that was simulated.
     simulator : Mapping[str, str]
         First version line of ``iverilog`` and ``vvp``.
+    primitive_sources : Mapping[str, bytes]
+        Exact packaged primitive inputs to Icarus, in compile order.
     """
 
     design: DenseDesign
@@ -422,6 +424,7 @@ class CosimResult:
     testbench: str
     primitives: Mapping[str, str] = field(default_factory=dict)
     simulator: Mapping[str, str] = field(default_factory=dict)
+    primitive_sources: Mapping[str, bytes] = field(default_factory=dict, repr=False, compare=False)
 
     @property
     def agrees(self) -> bool:
@@ -1008,13 +1011,13 @@ def run_rtl(
     """
     iverilog, vvp = _simulator()
     bench = generate_testbench(design, stimulus)
-    (work / "design.sv").write_text(verilog, encoding="utf-8")
-    (work / "testbench.sv").write_text(bench, encoding="utf-8")
+    (work / "design.sv").write_bytes(verilog.encode("utf-8"))
+    (work / "testbench.sv").write_bytes(bench.encode("utf-8"))
     digests: dict[str, str] = {}
     for name in PRIMITIVES:
-        source = baseline_primitive_text(name)
-        (work / name).write_text(source, encoding="utf-8")
-        digests[name] = hashlib.sha256(source.encode("utf-8")).hexdigest()
+        source = baseline_primitive_text(name).encode("utf-8")
+        (work / name).write_bytes(source)
+        digests[name] = hashlib.sha256(source).hexdigest()
     binary = work / "simulation.vvp"
     try:
         run_native_command(
@@ -1105,7 +1108,9 @@ def cosimulate(
     reference = reference_trace(design, rows)
     iverilog, vvp = _simulator()
     with tempfile.TemporaryDirectory(prefix="sc_dense_cosim_") as directory:
-        rtl, bench, digests = run_rtl(design, verilog, rows, Path(directory), timeout_s=timeout_s)
+        work = Path(directory)
+        rtl, bench, digests = run_rtl(design, verilog, rows, work, timeout_s=timeout_s)
+        primitive_sources = {name: (work / name).read_bytes() for name in PRIMITIVES}
     return CosimResult(
         design=design,
         stimulus=rows,
@@ -1114,6 +1119,7 @@ def cosimulate(
         first_difference=first_difference(reference, rtl, len(rows)),
         testbench=bench,
         primitives=digests,
+        primitive_sources=primitive_sources,
         simulator={
             "iverilog": native_tool_version(iverilog, "iverilog"),
             "vvp": native_tool_version(vvp, "vvp"),

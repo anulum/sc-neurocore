@@ -46,6 +46,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Added
 
+- Standalone Dense evidence packets include the exact simulated Verilog primitives
+  and their Icarus compilation order so the trace can be replayed from the
+  exported files.
+
 - The evidence-packet verifier accepts an independently recorded manifest
   SHA-256 through the CLI and Python API. It checks the expected export
   identity alongside the integrity of each packet member.

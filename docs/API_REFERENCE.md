@@ -44939,6 +44939,8 @@ primitives : Mapping&#91;str, str&#93;
     SHA-256 of each packaged primitive source that was simulated.
 simulator : Mapping&#91;str, str&#93;
     First version line of ``iverilog`` and ``vvp``.
+primitive_sources : Mapping&#91;str, bytes&#93;
+    Exact packaged primitive inputs to Icarus, in compile order.
 
 - **agrees**()
   - Whether the RTL trace equals the reference on every recorded cycle.
