@@ -119,6 +119,15 @@ jobs:
       - name: Spike statistics crate builds without PyO3, where it forbids unsafe code
         run: cargo check --locked --manifest-path crates/spike_stats_core/Cargo.toml --no-default-features
 
+      # The SHD reader crate (src/sc_neurocore/accel/rust/safety/shd_native) links the system HDF5, which its
+      # build script finds through pkg-config; the MSRV check below builds that crate as well.
+      - name: Install the system HDF5 the SHD reader crate links
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libhdf5-dev pkg-config
+          pkg-config --libs hdf5
+
       # Each crate builds with exactly the oldest Rust it declares in rust-version (tools/check_rust_msrv.py).
       - name: Every crate builds with its declared rust-version (MSRV)
         run: python3 tools/check_rust_msrv.py

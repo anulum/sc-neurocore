@@ -119,11 +119,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 - Every crate declares the oldest Rust it builds with in `rust-version`, and the engine workflow builds each
   with exactly that toolchain (`tools/check_rust_msrv.py`): Rust 1.99.1 for the standalone and native crates
   (the evolutionary-substrate crate, whose manifest bytes a benchmark record binds, joins when that benchmark
-  is measured again),
-  with exactly that toolchain (`tools/check_rust_msrv.py`): Rust 1.99.1 for the standalone and native crates,
-  1.100.1 for the engine its toolchain file pins, 1.98.1 for the documentation-symbol tool. The crates whose
-  own code needs no unsafe code forbid it: the documentation-symbol tool, and the spike statistics crate in
-  every build without its PyO3 bindings.
+  is measured again), 1.100.1 for the engine its toolchain file pins, 1.98.1 for the documentation-symbol tool.
+  The lint job installs the system HDF5 that the SHD reader crate links through pkg-config, so that crate is
+  built as well. The crates whose own code needs no unsafe code forbid it: the documentation-symbol tool, and
+  the spike statistics crate in every build without its PyO3 bindings.
 - `docs/development/threat_model.md` is the project's threat model: the assets, the attackers, the five trust
   boundaries (untrusted files, Studio's HTTP and WebSocket server, native code, generated hardware, the supply
   chain and releases) with the STRIDE threats and the control that stands against each, the risks that remain

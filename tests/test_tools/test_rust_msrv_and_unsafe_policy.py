@@ -103,6 +103,19 @@ def test_the_engine_workflow_runs_the_msrv_check() -> None:
     assert "python3 tools/check_rust_msrv.py" in runs
 
 
+def test_the_msrv_check_runs_after_the_system_hdf5_the_shd_crate_links() -> None:
+    """The SHD reader crate's build script needs HDF5's pkg-config metadata, so the job installs it first."""
+    workflow = yaml.safe_load(
+        (ROOT / ".github/workflows/v3-engine.yml").read_text(encoding="utf-8")
+    )
+    runs = [step.get("run", "") for step in workflow["jobs"]["rust-lint"]["steps"]]
+    install = next(i for i, run in enumerate(runs) if "libhdf5-dev pkg-config" in run)
+    assert "pkg-config --libs hdf5" in runs[install]
+    assert install < runs.index("python3 tools/check_rust_msrv.py")
+    build_script = ROOT / "src/sc_neurocore/accel/rust/safety/shd_native/build.rs"
+    assert '"--libs", "hdf5"' in build_script.read_text(encoding="utf-8")
+
+
 def test_the_engine_workflow_builds_the_spike_statistics_crate_without_pyo3() -> None:
     """The crate forbids unsafe code only without PyO3, so the lint job builds it that way."""
     workflow = yaml.safe_load(
