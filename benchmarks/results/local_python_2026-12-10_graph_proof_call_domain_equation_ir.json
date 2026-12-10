@@ -819,7 +819,7 @@
       ]
     }
   },
-  "command": "python benchmarks/bench_equation_ir.py --samples 11 --warmup 2 --json /mnt/data_sas/agentic_runs/scn-graph-proof-tmp.DegkWNkY/equation.json",
+  "command": "python benchmarks/bench_equation_ir.py --samples 11 --warmup 2 --json <output>",
   "cross_language_comparison": false,
   "full_record": "local_python_2026-12-10_graph_proof_equation_ir.json",
   "generated_at": "2026-12-10T10:17:03.859071+00:00",

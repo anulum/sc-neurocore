@@ -301,6 +301,11 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- Two equation-IR benchmark records of 2026-12-10 named the research host's scratch directory as their output
+  path; their recorded command now says `<output>`, as the earlier records do, and nothing measured changes. The
+  `.gitignore` note on the raw ORCA outputs no longer names that host's data path, and the test that tracked files
+  name no workstation path now refuses that data path as well.
+
 - The test that release workflows check out without persisting credentials reads `release-build.yml`, which holds
   the release checkout since `release.yml` calls it; it still listed `release.yml`, which has no checkout left.
 

@@ -27,6 +27,7 @@ ROOT = Path(__file__).resolve().parents[1]
 MARKERS = (
     "/" + "media/anulum",
     "/" + "home/anulum",
+    "/" + "mnt/data_sas",
     "aaa_God_of_the_" + "Math_Collection",
     "." + "coordination/",
 )
