@@ -258,7 +258,10 @@ def test_every_uploaded_engine_wheel_is_smoke_tested_on_its_own_platform() -> No
 
     smoke = jobs["smoke-engine-wheels"]
     matrix = smoke["strategy"]["matrix"]
-    runners = {"ubuntu-24.04": "ubuntu-24.04", "windows-2025-vs2026": "windows-2025-vs2026"}
+    runners = {
+        "ubuntu-24.04": "ubuntu-24.04",
+        "windows-2025-vs2026": "windows-2025-vs2026",
+    }
     runners |= {"macos-26": "macos-26", "linux-arm64": "ubuntu-24.04-arm"}
     assert {target["artifact"]: target["runner"] for target in matrix["target"]} == runners
     smoked = {
@@ -295,6 +298,8 @@ def test_every_uploaded_engine_wheel_is_smoke_tested_on_its_own_platform() -> No
         "requirements/wheels-test.txt",
         "tools/installed_codec_acceptance.py",
         "tools/installed_codec_cases.py",
+        "tools/installed_codec_wire.py",
+        "tools/installed_codec_wire_v4_3.json",
     ]
     run = install["run"]
     assert 'tomllib.loads(Path("pyproject.toml")' in run
@@ -311,7 +316,15 @@ def test_every_uploaded_engine_wheel_is_smoke_tested_on_its_own_platform() -> No
     assert "--profile native" in accept["run"]
     assert '"$checkout"/dist-engine/*.whl' in accept["run"]
     assert '"$checkout"/dist-base/*.whl' in accept["run"]
-    assert evidence["with"]["path"] == "${{ runner.temp }}/engine-codec-acceptance.json"
+    assert accept["run"].index("tools/installed_codec_acceptance.py") < accept["run"].index(
+        "tools/installed_codec_wire.py"
+    )
+    assert "--acceptance engine-codec-acceptance.json" in accept["run"]
+    assert "--output engine-codec-wire-replay.json" in accept["run"]
+    assert evidence["with"]["path"].splitlines() == [
+        "${{ runner.temp }}/engine-codec-acceptance.json",
+        "${{ runner.temp }}/engine-codec-wire-replay.json",
+    ]
     assert evidence["with"]["if-no-files-found"] == "error"
 
 
@@ -402,6 +415,16 @@ def test_release_artifacts_follow_successful_codec_acceptance(
     assert steps.index(installed) < steps.index(codec) < steps.index(receipts) < steps.index(upload)
     assert "if" not in codec and "continue-on-error" not in codec
     assert ".github/scripts/accept-release-codecs.sh" in codec["run"]
+    script = (_repo_root() / ".github/scripts/accept-release-codecs.sh").read_text("utf-8")
+    for interpreter, profile in (
+        ("native_python", "native"),
+        ("base_python", "python"),
+    ):
+        replay = f'"${interpreter}" -I -B "$wire"'
+        assert script.index(f'--output "$reports/codecs-{profile}.json"') < script.index(replay)
+        assert f'--acceptance "$reports/codecs-{profile}.json"' in script
+        assert f'--output "$reports/codecs-{profile}-wire.json"' in script
+    assert receipts["with"]["path"].endswith("/release-codecs/codecs-*.json")
     assert '"$RUNNER_TEMP/installed/bin/python"' in codec["run"]
     assert '"$GITHUB_WORKSPACE"/dist/sc_neurocore-*.whl' in codec["run"]
     assert engine_wheels in codec["run"]

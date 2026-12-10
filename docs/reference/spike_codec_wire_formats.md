@@ -369,3 +369,10 @@ The catalogue does not rewrite any format, add an envelope or silently migrate
 data. Cross-decode through the actual public interfaces before deploying a
 new native/backend/package combination. Performance comparisons must include
 the same data, framing, configuration, software versions and identified HW.
+
+The release check replays original 4.3.0 packets for 28 workloads across
+the eight families. It checks decoded values, shapes and data types,
+including partial frames and state carried between stream packets.
+The check runs in the Python-only installation and with the matching
+Rust engine. The installed-wheel receipt identifies the wheels under
+test, and the replay receipt links that receipt to the frozen packet corpus.

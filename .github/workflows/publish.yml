@@ -315,6 +315,8 @@ jobs:
             requirements/wheels-test.txt
             tools/installed_codec_acceptance.py
             tools/installed_codec_cases.py
+            tools/installed_codec_wire.py
+            tools/installed_codec_wire_v4_3.json
           sparse-checkout-cone-mode: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -375,12 +377,17 @@ jobs:
             --checkout "$checkout" --profile native \
             --base-wheel "${base_wheels[0]}" --engine-wheel "$checkout"/dist-engine/*.whl \
             --output engine-codec-acceptance.json
+          python -I -B "$checkout/tools/installed_codec_wire.py" \
+            --checkout "$checkout" --acceptance engine-codec-acceptance.json \
+            --output engine-codec-wire-replay.json
 
       - name: Preserve installed engine codec evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: installed-engine-codecs-${{ matrix.target.artifact }}-py${{ matrix.python-version }}
-          path: ${{ runner.temp }}/engine-codec-acceptance.json
+          path: |
+            ${{ runner.temp }}/engine-codec-acceptance.json
+            ${{ runner.temp }}/engine-codec-wire-replay.json
           if-no-files-found: error
           retention-days: 30
 
