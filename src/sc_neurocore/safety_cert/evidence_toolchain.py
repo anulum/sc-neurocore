@@ -25,6 +25,7 @@ import shutil
 import subprocess  # nosec B404
 import tempfile
 from collections.abc import Mapping, Sequence
+from contextlib import ExitStack
 from dataclasses import dataclass
 from os.path import abspath
 from pathlib import Path
@@ -239,6 +240,8 @@ def run_formal_job(
     ValueError
         The scratch directory lies inside the checkout, where a run would write into
         the committed job tree.
+    FileExistsError
+        The output already holds the retained inputs for this job.
     """
     record: dict[str, Any] = {"module": target.module, "job": target.job, "origin": target.origin}
     if target.summary is not None:
@@ -299,20 +302,27 @@ def run_formal_job(
     ]
     workdir = directory.relative_to(repository)
     argument = job.relative_to(directory).as_posix()
-    if missing:
-        record.update(status="unavailable", reason=f"not installed: {', '.join(missing)}")
-    else:
-        with tempfile.TemporaryDirectory(
-            prefix="sc_evidence_formal_", dir=scratch_parent
-        ) as scratch:
-            root = Path(scratch).resolve()
-            if root.is_relative_to(repository):
+    replay_root = Path("formal", "replay") / job_name.with_suffix("")
+    replay_directory = out_dir / replay_root
+    with ExitStack() as resources:
+        scratch_root = None
+        if not missing:
+            scratch = resources.enter_context(
+                tempfile.TemporaryDirectory(prefix="sc_evidence_formal_", dir=scratch_parent)
+            )
+            scratch_root = Path(scratch).resolve()
+            if scratch_root.is_relative_to(repository):
                 raise ValueError("the formal scratch directory must lie outside the checkout")
-            _write_job_inputs(root, inputs)
+        replay_directory.mkdir(parents=True)
+        _write_job_inputs(replay_directory, inputs)
+        if scratch_root is None:
+            record.update(status="unavailable", reason=f"not installed: {', '.join(missing)}")
+        else:
+            _write_job_inputs(scratch_root, inputs)
             from sc_neurocore.compiler._sby_runner import run_sby_task
 
             try:
-                run = run_sby_task(root / workdir, argument, timeout_s=timeout_s)
+                run = run_sby_task(scratch_root / workdir, argument, timeout_s=timeout_s)
             except RuntimeError as error:
                 record.update(status="run", verdict="TIMEOUT", reason=str(error))
             else:
@@ -327,8 +337,6 @@ def run_formal_job(
                     log=f"formal/{target.module}.log",
                     log_sha256=_sha256(log.read_bytes()),
                 )
-    replay_root = Path("formal", "replay") / job_name.with_suffix("")
-    _write_job_inputs(out_dir / replay_root, inputs)
     record["replay"] = {
         "root": replay_root.as_posix(),
         "workdir": workdir.as_posix(),

@@ -1,0 +1,163 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — Formal replay consistency through the packet CLI
+
+"""Check that the retained formal inputs and their manifest agree."""
+
+from __future__ import annotations
+
+import json
+import shutil
+from hashlib import sha256
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from sc_neurocore.cli import main
+from sc_neurocore.safety_cert.evidence import EvidenceBag, EvidenceItem
+from sc_neurocore.safety_cert.evidence_packet import FormalTarget, run_formal_job
+from tests.test_evidence_packet import packet as packet
+from tests.test_evidence_packet import read_json
+
+_REPORT = "formal/formal.json"
+_SOURCE = "hdl/sc_bitstream_encoder.v"
+
+
+def _rebind(packet: Path) -> str:
+    """Hash the on-disk bytes so the generic manifest checks can all pass."""
+    path = packet / "manifest.json"
+    manifest = read_json(path)
+    bag = EvidenceBag()
+    retained = []
+    for entry in manifest["members"]:
+        member = packet / entry["path"]
+        if member.is_file():
+            data = member.read_bytes()
+            entry.update(size=len(data), sha256=sha256(data).hexdigest())
+            bag.add(
+                EvidenceItem(
+                    entry["path"], entry["category"], entry["description"], entry["sha256"]
+                )
+            )
+            retained.append(entry)
+    digest = bag.content_sha256()
+    manifest.update(members=retained, manifest_sha256=digest)
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    return digest
+
+
+def _encoder(report: dict[str, Any]) -> dict[str, Any]:
+    """Find the encoder job in a real Dense compiler packet."""
+    return next(job for job in report["jobs"] if job["module"] == "sc_bitstream_encoder")
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ("invalid-json", "formal/formal.json is not valid JSON"),
+        ("missing-report", "unreferenced formal replay member"),
+        ("wrong-report", "must contain a jobs array"),
+        ("wrong-job-row", "formal job record must be an object"),
+        ("wrong-replay", "formal replay metadata and source digests must be objects"),
+        ("wrong-sources", "formal replay metadata and source digests must be objects"),
+        ("absolute-workdir", "formal replay invocation must use relative paths"),
+        ("nested-workdir", "formal replay invocation must use relative paths"),
+        ("empty-job", "formal replay invocation must use relative paths"),
+        ("parent-job", "formal replay invocation must use relative paths"),
+        ("foreign-root", "formal replay root does not match the retained job"),
+        ("missing-job", "formal replay job is not a declared input"),
+        ("wrong-source-digest", "formal replay source does not match the manifest"),
+        ("missing-member", "formal replay source does not match the manifest"),
+        ("unclaimed-member", "unreferenced formal replay member"),
+        ("ambiguous-source", "formal replay source must be a relative path"),
+        ("empty-source", "formal replay source must be a relative path"),
+        ("duplicate-job", "formal replay source does not match the manifest"),
+    ],
+)
+def test_verifier_refuses_inconsistent_formal_records_in_a_rehashed_packet(
+    packet: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str], change: str, message: str
+) -> None:
+    """Refuse inconsistent contents even with a matching external manifest digest."""
+    copy = tmp_path / "copy"
+    shutil.copytree(packet, copy)
+    report_path = copy / _REPORT
+    report = read_json(report_path)
+    job = _encoder(report)
+    replay, sources = job["replay"], job["sources_sha256"]
+
+    if change == "invalid-json":
+        report_path.write_bytes(b"broken JSON")
+    elif change == "missing-report":
+        report_path.unlink()
+    else:
+        if change == "wrong-report":
+            report["jobs"] = {}
+        elif change == "wrong-job-row":
+            report["jobs"].append(None)
+        elif change == "wrong-replay":
+            job["replay"] = None
+        elif change == "wrong-sources":
+            job["sources_sha256"] = []
+        elif change == "absolute-workdir":
+            replay["workdir"] = "/hdl/formal"
+        elif change == "nested-workdir":
+            replay["workdir"] = "hdl//formal"
+        elif change == "empty-job":
+            replay["job"] = "."
+        elif change == "parent-job":
+            replay["job"] = "../sc_bitstream_encoder.sby"
+        elif change == "foreign-root":
+            replay["root"] = "formal/replay/another-job"
+        elif change == "missing-job":
+            del sources["hdl/formal/sc_bitstream_encoder.sby"]
+        elif change == "wrong-source-digest":
+            sources[_SOURCE] = "0" * 64
+        elif change == "missing-member":
+            (copy / replay["root"] / _SOURCE).unlink()
+        elif change == "unclaimed-member":
+            del sources[_SOURCE]
+        elif change == "ambiguous-source":
+            sources["C:small.v"] = sources[_SOURCE]
+        elif change == "empty-source":
+            sources["."] = sources[_SOURCE]
+        elif change == "duplicate-job":
+            report["jobs"].append(job)
+        report_path.write_text(json.dumps(report), encoding="utf-8")
+
+    digest = _rebind(copy)
+    assert main(["evidence-packet", "verify", str(copy), "--expected-manifest-sha256", digest]) == 1
+    assert message in capsys.readouterr().out
+
+
+def test_legacy_formal_hash_records_without_replay_still_verify(
+    packet: Path, tmp_path: Path
+) -> None:
+    """Accept the original hash-only formal report compatibility path."""
+    copy = tmp_path / "legacy"
+    shutil.copytree(packet, copy)
+    report_path = copy / _REPORT
+    report = read_json(report_path)
+    for job in report["jobs"]:
+        job.pop("replay", None)
+    shutil.rmtree(copy / "formal" / "replay")
+    report_path.write_text(json.dumps(report), encoding="utf-8")
+    digest = _rebind(copy)
+    assert main(["evidence-packet", "verify", str(copy), "--expected-manifest-sha256", digest]) == 0
+
+
+def test_formal_runner_cannot_replace_a_retained_job(packet: Path, tmp_path: Path) -> None:
+    """Refuse a second publication and preserve the original verified export."""
+    copy = tmp_path / "copy"
+    shutil.copytree(packet, copy)
+    job = _encoder(read_json(copy / _REPORT))
+    target = FormalTarget(job["module"], job["job"], "existing compiler job")
+    repository = Path(__file__).resolve().parents[1]
+    digest = read_json(copy / "manifest.json")["manifest_sha256"]
+    with pytest.raises(FileExistsError, match="formal[/\\\\]replay"):
+        run_formal_job(repository, target, copy)
+    assert main(["evidence-packet", "verify", str(copy), "--expected-manifest-sha256", digest]) == 0

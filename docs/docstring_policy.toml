@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5496
+expected_file_count = 5498
 
 [[file]]
 path = "src/sc_neurocore/compiler/signed_literals.py"
@@ -22014,3 +22014,11 @@ rationale = "Describe the serial word contract and how it binds instrument readb
 [[file]]
 path = "tests/test_power_readback.py"
 rationale = "Describe observed serial readback and acquisition validation through the power capture command."
+
+[[file]]
+path = "src/sc_neurocore/safety_cert/_formal_replay.py"
+rationale = "Document the manifest binding for retained formal replay inputs."
+
+[[file]]
+path = "tests/test_formal_replay_integrity.py"
+rationale = "Verify the public CLI's formal replay integrity and compatibility checks."

@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5726
+    "test_files": 5727
   },
   "documentation": {
     "public_pages": [
@@ -5366,6 +5366,7 @@
       "tests/test_formal_property_check_property_proof_result.py",
       "tests/test_formal_property_check_prove_property_end_to_end.py",
       "tests/test_formal_property_check_prove_property_pure_mapping.py",
+      "tests/test_formal_replay_integrity.py",
       "tests/test_fpga_aer_interconnect.py",
       "tests/test_fpga_compilation_result.py",
       "tests/test_fpga_compiler_architecture.py",

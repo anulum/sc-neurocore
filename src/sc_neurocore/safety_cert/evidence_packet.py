@@ -48,7 +48,8 @@ by the compiler's independent reference for its supported operations. It writes:
 
 :func:`verify_evidence_packet` re-reads and re-hashes every member and refuses a missing
 member, an extra file, an altered member, a symbolic link or a manifest whose digest
-does not match its list. With an independently supplied manifest digest, it also
+does not match its list. Retained formal inputs must match their replay metadata.
+With an independently supplied manifest digest, it also
 checks that the verified member list belongs to that exact export.
 
 The toolchain runs a packet records live in
@@ -72,6 +73,7 @@ from sc_neurocore.compiler.guarantee_summary import (
     verilog_value,
 )
 from sc_neurocore.compiler.proof_transforms import RtlArtifact
+from sc_neurocore.safety_cert._formal_replay import FORMAL_REPORT, formal_replay_problem
 from sc_neurocore.safety_cert._graph_rtl_check import check_graph_rtl
 from sc_neurocore.safety_cert._vivado_route_evidence import ZYNQ_TARGETS
 from sc_neurocore.safety_cert.dense_cosim import (
@@ -683,7 +685,7 @@ def export_evidence_packet(
         for target in targets
     ]
     _write_json(
-        out_dir / "formal" / "formal.json",
+        out_dir / FORMAL_REPORT,
         {"jobs": formal_records, "co_simulated_only": boundaries},
     )
 
@@ -788,7 +790,8 @@ def verify_evidence_packet(
         holds no other file, no directory that holds no member, no entry that is not a
         regular file (such as a FIFO or a socket) and no symbolic link. No such entry is
         ever opened. An independently supplied digest must match the recomputed
-        digest. A malformed expected digest is refused before reading the directory.
+        digest. Formal replay records must agree with the retained inputs. A
+        malformed expected digest is refused before reading the directory.
     """
     if expected_manifest_sha256 is not None and (
         not isinstance(expected_manifest_sha256, str)
@@ -852,6 +855,7 @@ def verify_evidence_packet(
                 present.add(relative)
     for name in sorted(present - set(listed)):
         problems.append(f"extra file: {name}")
+    formal_report: bytes | None = None
     for name, entry in sorted(listed.items()):
         path = directory.joinpath(*PurePosixPath(name).parts)
         if name not in present:
@@ -861,6 +865,12 @@ def verify_evidence_packet(
         data = path.read_bytes()
         if _sha256(data) != entry["sha256"] or len(data) != entry.get("size"):
             problems.append(f"altered member: {name}")
+        elif name == FORMAL_REPORT:
+            formal_report = data
+    if not problems:
+        replay_problem = formal_replay_problem(formal_report, listed)
+        if replay_problem is not None:
+            problems.append(replay_problem)
     return PacketVerification(
         directory, not problems, tuple(problems), len(manifest["members"]), recorded
     )

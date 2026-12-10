@@ -44490,6 +44490,16 @@ Qualify registered integer dot products through the native and Icarus flows.
 
 ---
 
+## Module `safety_cert._formal_replay`
+
+### Function `formal_replay_problem(report_bytes, manifest)`
+Return the first inconsistency between verified job metadata and members.
+
+Report paths are compared as names. They are never opened by this check.
+A legacy report without retained inputs remains valid.
+
+---
+
 ## Module `safety_cert._graph_cosim_model`
 
 ### Class `Cycle`
@@ -45442,7 +45452,8 @@ PacketVerification
     holds no other file, no directory that holds no member, no entry that is not a
     regular file (such as a FIFO or a socket) and no symbolic link. No such entry is
     ever opened. An independently supplied digest must match the recomputed
-    digest. A malformed expected digest is refused before reading the directory.
+    digest. Formal replay records must agree with the retained inputs. A
+    malformed expected digest is refused before reading the directory.
 
 ---
 
@@ -45514,6 +45525,8 @@ Raises
 ValueError
     The scratch directory lies inside the checkout, where a run would write into
     the committed job tree.
+FileExistsError
+    The output already holds the retained inputs for this job.
 
 ### Function `synthesize(verilog, out_dir, target)`
 Synthesise a design with Yosys through the Studio synthesis backend.

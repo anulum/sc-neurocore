@@ -46,6 +46,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Added
 
+- Evidence packet verification checks that formal replay commands and declared
+  input digests agree with the retained files. Repeating a formal job cannot
+  replace its retained evidence.
+
 - Instrument rail captures include serial operand and result readback. The
   reducer checks the captured words against compiled RTL and binds each
   declared programming-image digest to one wrapper across the campaign.

@@ -1156,7 +1156,7 @@ def test_a_proof_of_another_source_than_the_simulated_one_is_a_gap(tmp_path: Pat
         "same = _primitive_repository(root / 'same', baseline_primitive_text('sc_lif_neuron.v'))\n"
         "print(json.dumps([\n"
         "    run_formal_job(root / 'other', other, root),\n"
-        "    run_formal_job(root / 'same', same, root),\n"
+        "    run_formal_job(root / 'same', same, root / 'matching-packet'),\n"
         "]))\n",
     )
     assert other["proved_source_equals_simulated_primitive"] is False
@@ -1332,6 +1332,7 @@ def test_a_scratch_copy_inside_the_checkout_is_refused(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="outside the checkout"):
         run_formal_job(tmp_path / "repo", target, tmp_path, scratch_parent=inside)
     assert list(inside.iterdir()) == []
+    assert not (tmp_path / "formal").exists()
 
 
 @pytest.mark.parametrize(

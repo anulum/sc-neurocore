@@ -266,7 +266,9 @@ result still describes the original run conditions.
 re-hashes every member and exits with status 1 on a missing, extra, altered or
 symbolically linked member, a directory that holds no member, an entry that is
 not a regular file, a manifest digest mismatch, or a mismatch with the
-independently supplied digest. Export exits with
+independently supplied digest. For retained formal replays, each job path and
+declared source digest must match the manifest. A given replay member belongs
+to one job, and hash-only formal reports remain readable. Export exits with
 status 1 when the input cannot be read, is refused, the co-simulation differs,
 or the graph has a bounded counterexample.
 
