@@ -131,16 +131,16 @@ wire signed [18:0] _rkw_v = _k1_v + _k2_v + _k2_v + _k3_v + _k3_v + _k4_v;
 wire signed [34:0] _rk6mul_v = _rkw_v * 16'sd2;
 wire signed [18:0] _rkw_r = _k1_r + _k2_r + _k2_r + _k3_r + _k3_r + _k4_r;
 wire signed [34:0] _rk6mul_r = _rkw_r * 16'sd2;
-wire signed [31:0] _reset_raw_v = (-16'sd179);
-wire signed [15:0] _reset_v = (_reset_raw_v > 17'sd32767) ? 16'sd32767 : (_reset_raw_v < (-17'sd32768)) ? (-16'sd32768) : _reset_raw_v[15:0];
+wire signed [31:0] _reset_raw_v = 16'sd65357;
+wire signed [15:0] _reset_v = (_reset_raw_v > 32'sd32767) ? 16'sd32767 : (_reset_raw_v < 32'shffff8000) ? 16'sh8000 : $signed(_reset_raw_v[15:0]);
 
 wire signed [15:0] dv = (_rk6mul_v >>> 8);
 wire signed [15:0] dr = (_rk6mul_r >>> 8);
 
 wire signed [16:0] v_raw = v_reg + dv;
-wire signed [15:0] v_next = (v_raw > 17'sd32767) ? 16'sd32767 : (v_raw < (-17'sd32768)) ? (-16'sd32768) : v_raw[15:0];
+wire signed [15:0] v_next = (v_raw > 17'sd32767) ? 16'sd32767 : (v_raw < 17'sh18000) ? 16'sh8000 : $signed(v_raw[15:0]);
 wire signed [16:0] r_raw = r_reg + dr;
-wire signed [15:0] r_next = (r_raw > 17'sd32767) ? 16'sd32767 : (r_raw < (-17'sd32768)) ? (-16'sd32768) : r_raw[15:0];
+wire signed [15:0] r_next = (r_raw > 17'sd32767) ? 16'sd32767 : (r_raw < 17'sh18000) ? 16'sh8000 : $signed(r_raw[15:0]);
 
 always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin

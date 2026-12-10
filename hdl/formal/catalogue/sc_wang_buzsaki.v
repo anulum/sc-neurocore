@@ -1981,11 +1981,11 @@ wire signed [31:0] dn = _dt_trunc_n;
 wire signed [31:0] dv = _dt_trunc_v;
 
 wire signed [32:0] h_raw = h_reg + dh;
-wire signed [31:0] h_next = (h_raw > 33'sd2147483647) ? 32'sd2147483647 : (h_raw < (-33'sd2147483648)) ? (-32'sd2147483648) : h_raw[31:0];
+wire signed [31:0] h_next = (h_raw > 33'sd2147483647) ? 32'sd2147483647 : (h_raw < 33'sh180000000) ? 32'sh80000000 : $signed(h_raw[31:0]);
 wire signed [32:0] n_raw = n_reg + dn;
-wire signed [31:0] n_next = (n_raw > 33'sd2147483647) ? 32'sd2147483647 : (n_raw < (-33'sd2147483648)) ? (-32'sd2147483648) : n_raw[31:0];
+wire signed [31:0] n_next = (n_raw > 33'sd2147483647) ? 32'sd2147483647 : (n_raw < 33'sh180000000) ? 32'sh80000000 : $signed(n_raw[31:0]);
 wire signed [32:0] v_raw = v_reg + dv;
-wire signed [31:0] v_next = (v_raw > 33'sd2147483647) ? 32'sd2147483647 : (v_raw < (-33'sd2147483648)) ? (-32'sd2147483648) : v_raw[31:0];
+wire signed [31:0] v_next = (v_raw > 33'sd2147483647) ? 32'sd2147483647 : (v_raw < 33'sh180000000) ? 32'sh80000000 : $signed(v_raw[31:0]);
 
 always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin

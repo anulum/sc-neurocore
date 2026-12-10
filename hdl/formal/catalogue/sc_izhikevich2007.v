@@ -50,17 +50,17 @@ wire signed [15:0] _t3 = (_mul4 >>> 8);
 wire signed [31:0] _dt_mul_u = (_t3) * 16'sd26;
 wire signed [15:0] _dt_trunc_u = (_dt_mul_u >>> 8);
 wire signed [31:0] _reset_raw_v = P_c;
-wire signed [15:0] _reset_v = (_reset_raw_v > 17'sd32767) ? 16'sd32767 : (_reset_raw_v < (-17'sd32768)) ? (-16'sd32768) : _reset_raw_v[15:0];
+wire signed [15:0] _reset_v = (_reset_raw_v > 32'sd32767) ? 16'sd32767 : (_reset_raw_v < 32'shffff8000) ? 16'sh8000 : $signed(_reset_raw_v[15:0]);
 wire signed [31:0] _reset_raw_u = (u_next + P_D);
-wire signed [15:0] _reset_u = (_reset_raw_u > 17'sd32767) ? 16'sd32767 : (_reset_raw_u < (-17'sd32768)) ? (-16'sd32768) : _reset_raw_u[15:0];
+wire signed [15:0] _reset_u = (_reset_raw_u > 32'sd32767) ? 16'sd32767 : (_reset_raw_u < 32'shffff8000) ? 16'sh8000 : $signed(_reset_raw_u[15:0]);
 
 wire signed [15:0] dv = _dt_trunc_v;
 wire signed [15:0] du = _dt_trunc_u;
 
 wire signed [16:0] v_raw = v_reg + dv;
-wire signed [15:0] v_next = (v_raw > 17'sd32767) ? 16'sd32767 : (v_raw < (-17'sd32768)) ? (-16'sd32768) : v_raw[15:0];
+wire signed [15:0] v_next = (v_raw > 17'sd32767) ? 16'sd32767 : (v_raw < 17'sh18000) ? 16'sh8000 : $signed(v_raw[15:0]);
 wire signed [16:0] u_raw = u_reg + du;
-wire signed [15:0] u_next = (u_raw > 17'sd32767) ? 16'sd32767 : (u_raw < (-17'sd32768)) ? (-16'sd32768) : u_raw[15:0];
+wire signed [15:0] u_next = (u_raw > 17'sd32767) ? 16'sd32767 : (u_raw < 17'sh18000) ? 16'sh8000 : $signed(u_raw[15:0]);
 
 always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin

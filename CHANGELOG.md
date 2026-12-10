@@ -290,6 +290,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- Regenerated catalogue formal RTL now uses the equation compiler's explicit
+  signed saturation widths and negative literal encoding.
+
 - Compiler evidence verification requires every core packet file to be
   listed in the manifest, including the design, reports and provenance.
 

@@ -1,0 +1,359 @@
+{
+  "backends": {
+    "go": {
+      "available": true,
+      "event_count": 210,
+      "event_count_matches_python": true,
+      "event_trace_matches_python": true,
+      "final_state": {
+        "i_ahp": 1.1540048283705768,
+        "i_mem": 0.06286757888007447,
+        "refractory_time": 0.0
+      },
+      "median_call_ms": 14.364549,
+      "minimum_call_ms": 13.350573,
+      "parity_max_abs_diff": 1.1102230246251565e-16,
+      "parity_max_abs_diff_by_state": {
+        "i_ahp": 0.0,
+        "i_mem": 1.1102230246251565e-16,
+        "refractory_time": 0.0
+      },
+      "speedup_vs_python": 43.313225357788816,
+      "trace_sha256": {
+        "events_u8": "3ad3712fe2ce56198220045b9a8b042a0d588fe957de9644d50f93e6c759275e",
+        "i_ahp_le_f64": "20600c9c8193665094f5bb648aa25eb770cc3ce0b81c4fe130a80756a12f47c6",
+        "i_mem_le_f64": "1386563cc3efe4668e0b1f9ee7adaf7c111fc5b33acec668b7e2f09e701353ba",
+        "refractory_time_le_f64": "3381b792b562aacd431370764be41be9e107f71d21f85f6c0b1b9c4ee6c64036"
+      },
+      "used": true
+    },
+    "julia": {
+      "available": true,
+      "event_count": 210,
+      "event_count_matches_python": true,
+      "event_trace_matches_python": true,
+      "final_state": {
+        "i_ahp": 1.1540048283705768,
+        "i_mem": 0.06286757888007447,
+        "refractory_time": 0.0
+      },
+      "median_call_ms": 7.414688,
+      "minimum_call_ms": 6.310839,
+      "parity_max_abs_diff": 0.0,
+      "parity_max_abs_diff_by_state": {
+        "i_ahp": 0.0,
+        "i_mem": 0.0,
+        "refractory_time": 0.0
+      },
+      "speedup_vs_python": 83.91114339537954,
+      "trace_sha256": {
+        "events_u8": "3ad3712fe2ce56198220045b9a8b042a0d588fe957de9644d50f93e6c759275e",
+        "i_ahp_le_f64": "20600c9c8193665094f5bb648aa25eb770cc3ce0b81c4fe130a80756a12f47c6",
+        "i_mem_le_f64": "0bc1d5428e96f8b8628f61a3eeae7f6cc36020f3e32fb55e27618af04dc7cda3",
+        "refractory_time_le_f64": "3381b792b562aacd431370764be41be9e107f71d21f85f6c0b1b9c4ee6c64036"
+      },
+      "used": true
+    },
+    "mojo": {
+      "available": true,
+      "event_count": 210,
+      "event_count_matches_python": true,
+      "event_trace_matches_python": true,
+      "final_state": {
+        "i_ahp": 1.154004828370577,
+        "i_mem": 0.06286757888007447,
+        "refractory_time": 0.0
+      },
+      "median_call_ms": 11.577525,
+      "minimum_call_ms": 10.928571,
+      "parity_max_abs_diff": 2.567945855957987e-13,
+      "parity_max_abs_diff_by_state": {
+        "i_ahp": 8.881784197001252e-16,
+        "i_mem": 2.567945855957987e-13,
+        "refractory_time": 0.0
+      },
+      "speedup_vs_python": 53.73989242087579,
+      "trace_sha256": {
+        "events_u8": "3ad3712fe2ce56198220045b9a8b042a0d588fe957de9644d50f93e6c759275e",
+        "i_ahp_le_f64": "0642997b9a4ea83724d99fc9cb6d5b0c7176025d28d8664e1f6fd507a9162e24",
+        "i_mem_le_f64": "14314eff1b7e0ecb097725eae13cb37929974cabdb31ac87d8778f3d309df0aa",
+        "refractory_time_le_f64": "3381b792b562aacd431370764be41be9e107f71d21f85f6c0b1b9c4ee6c64036"
+      },
+      "used": true
+    },
+    "python": {
+      "available": true,
+      "event_count": 210,
+      "event_count_matches_python": true,
+      "event_trace_matches_python": true,
+      "final_state": {
+        "i_ahp": 1.1540048283705768,
+        "i_mem": 0.06286757888007447,
+        "refractory_time": 0.0
+      },
+      "median_call_ms": 622.174948,
+      "minimum_call_ms": 613.238887,
+      "parity_max_abs_diff": 0.0,
+      "parity_max_abs_diff_by_state": {
+        "i_ahp": 0.0,
+        "i_mem": 0.0,
+        "refractory_time": 0.0
+      },
+      "speedup_vs_python": 1.0,
+      "trace_sha256": {
+        "events_u8": "3ad3712fe2ce56198220045b9a8b042a0d588fe957de9644d50f93e6c759275e",
+        "i_ahp_le_f64": "20600c9c8193665094f5bb648aa25eb770cc3ce0b81c4fe130a80756a12f47c6",
+        "i_mem_le_f64": "0bc1d5428e96f8b8628f61a3eeae7f6cc36020f3e32fb55e27618af04dc7cda3",
+        "refractory_time_le_f64": "3381b792b562aacd431370764be41be9e107f71d21f85f6c0b1b9c4ee6c64036"
+      },
+      "used": true
+    },
+    "rust": {
+      "available": true,
+      "event_count": 210,
+      "event_count_matches_python": true,
+      "event_trace_matches_python": true,
+      "final_state": {
+        "i_ahp": 1.1540048283705768,
+        "i_mem": 0.06286757888007447,
+        "refractory_time": 0.0
+      },
+      "median_call_ms": 24.380232,
+      "minimum_call_ms": 22.890481,
+      "parity_max_abs_diff": 0.0,
+      "parity_max_abs_diff_by_state": {
+        "i_ahp": 0.0,
+        "i_mem": 0.0,
+        "refractory_time": 0.0
+      },
+      "speedup_vs_python": 25.519648377423152,
+      "trace_sha256": {
+        "events_u8": "3ad3712fe2ce56198220045b9a8b042a0d588fe957de9644d50f93e6c759275e",
+        "i_ahp_le_f64": "20600c9c8193665094f5bb648aa25eb770cc3ce0b81c4fe130a80756a12f47c6",
+        "i_mem_le_f64": "0bc1d5428e96f8b8628f61a3eeae7f6cc36020f3e32fb55e27618af04dc7cda3",
+        "refractory_time_le_f64": "3381b792b562aacd431370764be41be9e107f71d21f85f6c0b1b9c4ee6c64036"
+      },
+      "used": true
+    }
+  },
+  "dispatcher_order": [
+    "go",
+    "julia",
+    "mojo",
+    "rust",
+    "python"
+  ],
+  "dispatcher_order_rationale": "Go is probed before Julia to avoid Julia runtime initialisation when the shared Go ABI is available; Mojo and compatible Rust remain explicit fallbacks.",
+  "kernel": "dpi_neuron_indiveri_2010_eq2_eq3_euler_constant_current",
+  "measured_order": [
+    "julia",
+    "mojo",
+    "go",
+    "rust",
+    "python"
+  ],
+  "meta": {
+    "affinity": [
+      0
+    ],
+    "cpu": "Intel(R) Core(TM) i7-8750H CPU @ 2.20GHz",
+    "governor": "powersave",
+    "kernel_isolated_cpus": "",
+    "load_average_end": [
+      1.9462890625,
+      6.1767578125,
+      6.36669921875
+    ],
+    "load_average_start": [
+      1.51171875,
+      6.4736328125,
+      6.46533203125
+    ],
+    "measurement_scope": "single-logical-CPU affinity; kernel isolation and workstation load reported separately",
+    "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+    "runtime_versions": {
+      "go": "go version go1.27.4 linux/amd64",
+      "julia": "julia version 1.13.4",
+      "mojo": "Mojo 1.0.0 (ed45d567)",
+      "numpy": "2.5.5",
+      "python": "3.12.16",
+      "rust": "rustc 1.100.1 (20ddd0171 2026-11-25)"
+    },
+    "single_cpu_pinned": true
+  },
+  "schema_version": "sc-neurocore.polyglot-benchmark.v1",
+  "source_hashes": {
+    "benchmarks/bench_model_dpi_neuron": {
+      "py": "2a05056dfed463125c2ce7134df89a5869b236227735c0773ca66ccf4e86f9a4"
+    },
+    "benchmarks/bench_model_dpi_neuron.py": "2a05056dfed463125c2ce7134df89a5869b236227735c0773ca66ccf4e86f9a4",
+    "bridge/sc_neurocore_engine/__init__": {
+      "py": "6e8cf4262dbb03c44a8826d3c6bad118efab5a1fc134a31ea45ec129051e5a88"
+    },
+    "bridge/sc_neurocore_engine/__init__.py": "6e8cf4262dbb03c44a8826d3c6bad118efab5a1fc134a31ea45ec129051e5a88",
+    "engine/src/bindings/hardware/dpi": {
+      "rs": "a6999234484d3f727c5b571139cbee64c0bb4fa1cccb2b84cbb5a99cda38e466"
+    },
+    "engine/src/bindings/hardware/dpi.rs": "a6999234484d3f727c5b571139cbee64c0bb4fa1cccb2b84cbb5a99cda38e466",
+    "engine/src/neurons/hardware/dpi_neuron": {
+      "rs": "103b8b6d91f39b8e186e89a57567ba660d95e3b475f47fa8ab85a3a7b5830c2a"
+    },
+    "engine/src/neurons/hardware/dpi_neuron.rs": "103b8b6d91f39b8e186e89a57567ba660d95e3b475f47fa8ab85a3a7b5830c2a",
+    "engine/src/neurons/hardware/dpi_neuron/contract": {
+      "rs": "e040e5da6c62d8d68c7d7e4c8673b8bdfcf7776e44a462a7297fefa32bd603b9"
+    },
+    "engine/src/neurons/hardware/dpi_neuron/contract.rs": "e040e5da6c62d8d68c7d7e4c8673b8bdfcf7776e44a462a7297fefa32bd603b9",
+    "engine/src/neurons/hardware/dpi_neuron_tests": {
+      "rs": "d8e129c069040e5674b23bf2bebc1002bd65169cde8af7325cc4d9f6319dc0ff"
+    },
+    "engine/src/neurons/hardware/dpi_neuron_tests.rs": "d8e129c069040e5674b23bf2bebc1002bd65169cde8af7325cc4d9f6319dc0ff",
+    "hdl/formal/catalogue/sc_dpineuron": {
+      "sby": "cbcf574280b0613b470ac2437e7525ff964ba04314d44a4393c8e48ce21aa7df",
+      "v": "f876d261dfb097fae86f728d58a20a653e74a065d7c2e31ac0be78514df982e0"
+    },
+    "hdl/formal/catalogue/sc_dpineuron.sby": "cbcf574280b0613b470ac2437e7525ff964ba04314d44a4393c8e48ce21aa7df",
+    "hdl/formal/catalogue/sc_dpineuron.v": "f876d261dfb097fae86f728d58a20a653e74a065d7c2e31ac0be78514df982e0",
+    "hdl/formal/catalogue/sc_dpineuron_formal": {
+      "v": "516e530f5488bca0d0bafda81bf70c05025cb5d273fc669b2e12fb526b4ab1c9"
+    },
+    "hdl/formal/catalogue/sc_dpineuron_formal.v": "516e530f5488bca0d0bafda81bf70c05025cb5d273fc669b2e12fb526b4ab1c9",
+    "hdl/reports/yosys_dpi_neuron_q1616_2026-08-30": {
+      "json": "2d3a472084b125956d7afbcdc1dc71ae0051b8603b6167c3f45ac9b3c0beec56"
+    },
+    "hdl/reports/yosys_dpi_neuron_q1616_2026-08-30.json": "2d3a472084b125956d7afbcdc1dc71ae0051b8603b6167c3f45ac9b3c0beec56",
+    "src/sc_neurocore/accel/dpi_neuron": {
+      "py": "3cbdb025ccd81c21fefb9f73c3c68773eabd8aac579d30793dcdd6c790287d7a"
+    },
+    "src/sc_neurocore/accel/dpi_neuron.py": "3cbdb025ccd81c21fefb9f73c3c68773eabd8aac579d30793dcdd6c790287d7a",
+    "src/sc_neurocore/accel/go/neurons/dpi_neuron/dpi_neuron": {
+      "go": "744625ae6ef59b94619436d29770e8eb66a3e944389d99819a6192aec0ff5436"
+    },
+    "src/sc_neurocore/accel/go/neurons/dpi_neuron/dpi_neuron.go": "744625ae6ef59b94619436d29770e8eb66a3e944389d99819a6192aec0ff5436",
+    "src/sc_neurocore/accel/go/neurons/dpi_neuron/libdpi_neuron": {
+      "h": "eb21bf59170cdeb0fce042033a47a68d809eb711a26a543a3b5d0a05c8ace108"
+    },
+    "src/sc_neurocore/accel/go/neurons/dpi_neuron/libdpi_neuron.h": "eb21bf59170cdeb0fce042033a47a68d809eb711a26a543a3b5d0a05c8ace108",
+    "src/sc_neurocore/accel/go/services/dpi_neuron": {
+      "go": "282bcad80a030a258cea1fb22c4c7efbab33f57b8c5dfb964f0804143edfb4b0"
+    },
+    "src/sc_neurocore/accel/go/services/dpi_neuron.go": "282bcad80a030a258cea1fb22c4c7efbab33f57b8c5dfb964f0804143edfb4b0",
+    "src/sc_neurocore/accel/go/services/dpi_neuron_test": {
+      "go": "6251eff2d2d97ca037d0669e60e3a11dbbc20ee70458fd72fb818f6c626cc7c6"
+    },
+    "src/sc_neurocore/accel/go/services/dpi_neuron_test.go": "6251eff2d2d97ca037d0669e60e3a11dbbc20ee70458fd72fb818f6c626cc7c6",
+    "src/sc_neurocore/accel/julia/dpi_neuron_parity_test": {
+      "jl": "5333c0cdad23dc24671f9237f2d51950c84b8c9d767eb851104bf65f461a3db0"
+    },
+    "src/sc_neurocore/accel/julia/dpi_neuron_parity_test.jl": "5333c0cdad23dc24671f9237f2d51950c84b8c9d767eb851104bf65f461a3db0",
+    "src/sc_neurocore/accel/julia/neurons/dpi_neuron": {
+      "jl": "2be7a07c9d66d40f1cd8c236d5d4663aa0362721eee9fa76407bcf2f58117b3d"
+    },
+    "src/sc_neurocore/accel/julia/neurons/dpi_neuron.jl": "2be7a07c9d66d40f1cd8c236d5d4663aa0362721eee9fa76407bcf2f58117b3d",
+    "src/sc_neurocore/accel/mojo/kernels/dpi_neuron": {
+      "mojo": "122d71e9849967fe657e521f5e13e9024e8b57121c573f1c53d6455f5437ff19"
+    },
+    "src/sc_neurocore/accel/mojo/kernels/dpi_neuron.mojo": "122d71e9849967fe657e521f5e13e9024e8b57121c573f1c53d6455f5437ff19",
+    "src/sc_neurocore/accel/rust/examples/dpi_neuron_trace": {
+      "rs": "480cf340984ce63bc8b70ff836c3c1bff8721c9290b02721ebb583cdc4e297c0"
+    },
+    "src/sc_neurocore/accel/rust/examples/dpi_neuron_trace.rs": "480cf340984ce63bc8b70ff836c3c1bff8721c9290b02721ebb583cdc4e297c0",
+    "src/sc_neurocore/accel/rust/safety/dpi_neuron": {
+      "rs": "77990db3a80ec3eab877c63d72d6fc9e92cdac91ef2423cbe590fd7063f25de8"
+    },
+    "src/sc_neurocore/accel/rust/safety/dpi_neuron.rs": "77990db3a80ec3eab877c63d72d6fc9e92cdac91ef2423cbe590fd7063f25de8",
+    "src/sc_neurocore/neurons/model_descriptors/DPINeuron": {
+      "toml": "56aea3de5c6612bd71f5f9bd6e3abe223f0e1afd54768e9e6605d42dd14df50e"
+    },
+    "src/sc_neurocore/neurons/model_descriptors/DPINeuron.toml": "56aea3de5c6612bd71f5f9bd6e3abe223f0e1afd54768e9e6605d42dd14df50e",
+    "src/sc_neurocore/neurons/model_schemas/dpi_neuron": {
+      "json": "9a1f780bc011ab3d8fd2306bbd2a1998da0337d343efec2ff394889bda6dd703",
+      "toml": "d7ff8e7913d332741676f596a6730f7bbc1b109e2c391bb7537016a3602cb4df"
+    },
+    "src/sc_neurocore/neurons/model_schemas/dpi_neuron.json": "9a1f780bc011ab3d8fd2306bbd2a1998da0337d343efec2ff394889bda6dd703",
+    "src/sc_neurocore/neurons/model_schemas/dpi_neuron.toml": "d7ff8e7913d332741676f596a6730f7bbc1b109e2c391bb7537016a3602cb4df",
+    "src/sc_neurocore/neurons/models/dpi_neuron": {
+      "py": "6ee37fe44a287f40c696e33c4693da69c3f53b4f5e8b77fca83e9ed08b1f3a6f"
+    },
+    "src/sc_neurocore/neurons/models/dpi_neuron.py": "6ee37fe44a287f40c696e33c4693da69c3f53b4f5e8b77fca83e9ed08b1f3a6f",
+    "src/sc_neurocore/neurons/reference_receipts/dpi_indiveri_stefanini_chicca_2010": {
+      "json": "48c09e22eb5524920e8ce8e26fb6c7845edb9b39b0df30e1c62e30076c94bafd"
+    },
+    "src/sc_neurocore/neurons/reference_receipts/dpi_indiveri_stefanini_chicca_2010.json": "48c09e22eb5524920e8ce8e26fb6c7845edb9b39b0df30e1c62e30076c94bafd",
+    "tests/cosim_reference_dpi_neuron": {
+      "py": "e958e59976d06ae0a700ddb16a32813b00ca991fc391fc6e1fd183ff3f0ed845"
+    },
+    "tests/cosim_reference_dpi_neuron.py": "e958e59976d06ae0a700ddb16a32813b00ca991fc391fc6e1fd183ff3f0ed845",
+    "tests/test_cosim_dpi_neuron": {
+      "py": "cebbc53d23ffeafb85c981917e67f1a88ad0263cbd517b5ad3cf9a9316c31c69"
+    },
+    "tests/test_cosim_dpi_neuron.py": "cebbc53d23ffeafb85c981917e67f1a88ad0263cbd517b5ad3cf9a9316c31c69",
+    "tests/test_dpi_neuron_backend_loading": {
+      "py": "bc7815ff80b980642e2c2cdbf5b96db08fb624fae3c1fcf8d5e788af283b67a2"
+    },
+    "tests/test_dpi_neuron_backend_loading.py": "bc7815ff80b980642e2c2cdbf5b96db08fb624fae3c1fcf8d5e788af283b67a2",
+    "tests/test_dpi_neuron_backends_auto_dispatch": {
+      "py": "a25c72477e16d2eca57f69b9d0576ed9e338cdad3cb14b71b23ce9f00323ea46"
+    },
+    "tests/test_dpi_neuron_backends_auto_dispatch.py": "a25c72477e16d2eca57f69b9d0576ed9e338cdad3cb14b71b23ce9f00323ea46",
+    "tests/test_dpi_neuron_backends_backend_parity": {
+      "py": "67908e6e2ea68f0920f0fcb5a52e86789d9cb7d1b83c062be19b985f811fd6cd"
+    },
+    "tests/test_dpi_neuron_backends_backend_parity.py": "67908e6e2ea68f0920f0fcb5a52e86789d9cb7d1b83c062be19b985f811fd6cd",
+    "tests/test_dpi_neuron_backends_rejects_and_hints": {
+      "py": "1b513161f9ad0c531eb0ca85612147a5f69b51abbbf4cd410df9d27619170b2d"
+    },
+    "tests/test_dpi_neuron_backends_rejects_and_hints.py": "1b513161f9ad0c531eb0ca85612147a5f69b51abbbf4cd410df9d27619170b2d",
+    "tests/test_model_descriptor_reproducibility": {
+      "py": "e08c1fa46ed309fdf0a09565175f3c60703b59624583326a0ae498de6fe3d14c"
+    },
+    "tests/test_model_descriptor_reproducibility.py": "e08c1fa46ed309fdf0a09565175f3c60703b59624583326a0ae498de6fe3d14c",
+    "tests/test_model_dpi_neuron_contract_rejects": {
+      "py": "a2ac137f9d6522a5f3c73c10792ea2a9ed61d9dafdf44b3cae47d78e1e794cd5"
+    },
+    "tests/test_model_dpi_neuron_contract_rejects.py": "a2ac137f9d6522a5f3c73c10792ea2a9ed61d9dafdf44b3cae47d78e1e794cd5",
+    "tests/test_model_dpi_neuron_dynamics_and_golden": {
+      "py": "d4385a561d1060ef03bb9da418b8f96cbcb132db2ccf0e30d193fd76f3fcfcc4"
+    },
+    "tests/test_model_dpi_neuron_dynamics_and_golden.py": "d4385a561d1060ef03bb9da418b8f96cbcb132db2ccf0e30d193fd76f3fcfcc4",
+    "tests/test_model_dpi_neuron_rust_and_reset": {
+      "py": "09e0426111f921e17e89ca8c9057f151559d9cce171f5cc2106fac58cf14db4d"
+    },
+    "tests/test_model_dpi_neuron_rust_and_reset.py": "09e0426111f921e17e89ca8c9057f151559d9cce171f5cc2106fac58cf14db4d",
+    "tests/test_reference_dpi_neuron": {
+      "py": "ab497c4421c3cbb2b46be3716f8dcb6ba6bf21c258927f31127afbd87d43d42e"
+    },
+    "tests/test_reference_dpi_neuron.py": "ab497c4421c3cbb2b46be3716f8dcb6ba6bf21c258927f31127afbd87d43d42e",
+    "tools/emit_catalogue_formal": {
+      "py": "d0e2722cf53252c462cef01ac49b10498444e8254821bc1cfd241ea4cbea1acd"
+    },
+    "tools/emit_catalogue_formal.py": "d0e2722cf53252c462cef01ac49b10498444e8254821bc1cfd241ea4cbea1acd"
+  },
+  "verification": {
+    "rust_safety": {
+      "command": "cargo test --release --manifest-path src/sc_neurocore/accel/rust/Cargo.toml dpi_neuron::tests",
+      "output_tail": [
+        "test dpi_neuron::tests::one_step_matches_coupled_euler_reference ... ok",
+        "test dpi_neuron::tests::refractory_pulse_holds_reset_and_drives_adaptation ... ok",
+        "test dpi_neuron::tests::reset_preserves_parameters ... ok",
+        "test dpi_neuron::tests::sustained_drive_exhibits_spike_frequency_adaptation ... ok",
+        "test dpi_neuron::tests::threshold_crossing_starts_refractory_pulse ... ok",
+        "",
+        "test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 1086 filtered out; finished in 0.00s",
+        "",
+        "",
+        "   Compiling sc-neurocore-safety v3.12.0 (src/sc_neurocore/accel/rust)",
+        "    Finished `release` profile [optimized] target(s) in 18.47s",
+        "     Running unittests safety/lib.rs (target/release/build/sc-neurocore-safety/f60eced169c17739/out/sc_neurocore_safety-f60eced169c17739)"
+      ],
+      "passed": true,
+      "returncode": 0
+    }
+  },
+  "workload": {
+    "current": 5.0,
+    "n_steps": 100000,
+    "parameters": "DPI factory defaults; Indiveri-Stefanini-Chicca 2010 Eqs. (2)-(3); simultaneous explicit Euler; post-update threshold and refractory pulse",
+    "repeats": 7,
+    "state_atol": 5e-13
+  }
+}

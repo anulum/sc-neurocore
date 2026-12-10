@@ -1,20 +1,20 @@
 {
   "all_record_currency_totals": {
-    "current": 29,
-    "outdated": 135,
+    "current": 31,
+    "outdated": 134,
     "reviewed": 0,
     "unbound": 175
   },
-  "all_records": 339,
+  "all_records": 340,
   "attribution_totals": {
-    "bound_script": 61,
+    "bound_script": 62,
     "class_name": 26
   },
   "catalogue_models": 185,
-  "cited_records": 87,
+  "cited_records": 88,
   "record_currency_totals": {
-    "current": 4,
-    "outdated": 82,
+    "current": 6,
+    "outdated": 81,
     "reviewed": 0,
     "unbound": 1
   },
@@ -30,14 +30,7 @@
       "records": [
         {
           "attribution": "bound_script",
-          "changed": [
-            "benchmarks/bench_adex.py",
-            "bridge/sc_neurocore_engine/__init__.py",
-            "engine/src/network_runner/neuron_variant.rs",
-            "engine/src/neuron/adex.rs",
-            "src/sc_neurocore/neurons/models/adex.py"
-          ],
-          "currency": "outdated",
+          "currency": "current",
           "name": "bench_adex.json",
           "script": "bench_adex.py"
         }
@@ -476,6 +469,12 @@
           ],
           "currency": "outdated",
           "name": "local_python_2026-07-13_dpi_neuron_circuit.json",
+          "script": "bench_model_dpi_neuron.py"
+        },
+        {
+          "attribution": "bound_script",
+          "currency": "current",
+          "name": "local_python_2026-12-10_dpi_neuron_circuit.json",
           "script": "bench_model_dpi_neuron.py"
         }
       ],

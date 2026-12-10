@@ -297,7 +297,7 @@ wire signed [127:0] _div2 = _dnum2 / _dden2;
 wire signed [63:0] _dres2 = _div2[63:0];
 wire signed [127:0] _mul3 = _dres2 * 64'sd429496730;
 wire signed [63:0] _t1 = (_mul3 >>> 32);
-wire signed [127:0] _dop4 = (-64'sd4294967296);
+wire signed [127:0] _dop4 = 64'sd18446744069414584320;
 wire signed [127:0] _dden4 = P_TAU;
 wire signed [127:0] _dnum4 = _dop4 <<< 32;
 wire signed [127:0] _div4 = _dnum4 / _dden4;
@@ -574,7 +574,7 @@ wire signed [63:0] _t3 = (_mul7 >>> 32);
 wire signed [63:0] dr = _t3;
 
 wire signed [64:0] r_raw = r_reg + dr;
-wire signed [63:0] r_next = (r_raw > 65'sd9223372036854775807) ? 64'sd9223372036854775807 : (r_raw < (-65'sd9223372036854775808)) ? (-64'sd9223372036854775808) : r_raw[63:0];
+wire signed [63:0] r_next = (r_raw > 65'sd9223372036854775807) ? 64'sd9223372036854775807 : (r_raw < 65'sh18000000000000000) ? 64'sh8000000000000000 : $signed(r_raw[63:0]);
 
 always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin

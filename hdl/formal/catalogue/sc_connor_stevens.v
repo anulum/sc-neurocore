@@ -13343,17 +13343,17 @@ wire signed [31:0] da = (_rk6mul_a >>> 16);
 wire signed [31:0] db = (_rk6mul_b >>> 16);
 
 wire signed [32:0] v_raw = v_reg + dv;
-wire signed [31:0] v_next = (v_raw > 33'sd2147483647) ? 32'sd2147483647 : (v_raw < (-33'sd2147483648)) ? (-32'sd2147483648) : v_raw[31:0];
+wire signed [31:0] v_next = (v_raw > 33'sd2147483647) ? 32'sd2147483647 : (v_raw < 33'sh180000000) ? 32'sh80000000 : $signed(v_raw[31:0]);
 wire signed [32:0] m_raw = m_reg + dm;
-wire signed [31:0] m_next = (m_raw > 33'sd2147483647) ? 32'sd2147483647 : (m_raw < (-33'sd2147483648)) ? (-32'sd2147483648) : m_raw[31:0];
+wire signed [31:0] m_next = (m_raw > 33'sd2147483647) ? 32'sd2147483647 : (m_raw < 33'sh180000000) ? 32'sh80000000 : $signed(m_raw[31:0]);
 wire signed [32:0] h_raw = h_reg + dh;
-wire signed [31:0] h_next = (h_raw > 33'sd2147483647) ? 32'sd2147483647 : (h_raw < (-33'sd2147483648)) ? (-32'sd2147483648) : h_raw[31:0];
+wire signed [31:0] h_next = (h_raw > 33'sd2147483647) ? 32'sd2147483647 : (h_raw < 33'sh180000000) ? 32'sh80000000 : $signed(h_raw[31:0]);
 wire signed [32:0] n_raw = n_reg + dn;
-wire signed [31:0] n_next = (n_raw > 33'sd2147483647) ? 32'sd2147483647 : (n_raw < (-33'sd2147483648)) ? (-32'sd2147483648) : n_raw[31:0];
+wire signed [31:0] n_next = (n_raw > 33'sd2147483647) ? 32'sd2147483647 : (n_raw < 33'sh180000000) ? 32'sh80000000 : $signed(n_raw[31:0]);
 wire signed [32:0] a_raw = a_reg + da;
-wire signed [31:0] a_next = (a_raw > 33'sd2147483647) ? 32'sd2147483647 : (a_raw < (-33'sd2147483648)) ? (-32'sd2147483648) : a_raw[31:0];
+wire signed [31:0] a_next = (a_raw > 33'sd2147483647) ? 32'sd2147483647 : (a_raw < 33'sh180000000) ? 32'sh80000000 : $signed(a_raw[31:0]);
 wire signed [32:0] b_raw = b_reg + db;
-wire signed [31:0] b_next = (b_raw > 33'sd2147483647) ? 32'sd2147483647 : (b_raw < (-33'sd2147483648)) ? (-32'sd2147483648) : b_raw[31:0];
+wire signed [31:0] b_next = (b_raw > 33'sd2147483647) ? 32'sd2147483647 : (b_raw < 33'sh180000000) ? 32'sh80000000 : $signed(b_raw[31:0]);
 
 always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin

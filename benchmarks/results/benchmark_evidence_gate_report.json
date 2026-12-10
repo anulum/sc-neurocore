@@ -50,7 +50,7 @@
       "id": "theta-exact-flow-multibackend-local-regression"
     },
     {
-      "artefact": "benchmarks/results/local_python_2026-07-13_dpi_neuron_circuit.json",
+      "artefact": "benchmarks/results/local_python_2026-12-10_dpi_neuron_circuit.json",
       "id": "dpi-neuron-circuit-multibackend-local-regression"
     },
     {

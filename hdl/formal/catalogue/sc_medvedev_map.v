@@ -632,7 +632,7 @@ wire signed [31:0] _dres26 = _div26[31:0];
 wire signed [63:0] du = (((((u_reg) + 64'sd0) <= ((_dres0) + 64'sd0))) ? (((_t0 + _t1) + _t2)) : ((((((u_reg) + 64'sd0) <= ((_dres4) + 64'sd0))) ? ((((((((P_BETA_HC - _dres10)) + 64'sd0) > ((32'sd0) + 64'sd0))) ? ((_t17 + P_F_1)) : (P_F_1)) + _t18)) : (_dres25))));
 
 wire signed [63:0] u_raw = du;
-wire signed [31:0] u_next = (u_raw > 33'sd2147483647) ? 32'sd2147483647 : (u_raw < (-33'sd2147483648)) ? (-32'sd2147483648) : u_raw[31:0];
+wire signed [31:0] u_next = (u_raw > 64'sd2147483647) ? 32'sd2147483647 : (u_raw < 64'shffffffff80000000) ? 32'sh80000000 : $signed(u_raw[31:0]);
 
 always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin

@@ -183,18 +183,18 @@ Evidence anchors:
 at `current=5.0` for all five backends. It records source hashes, exact aligned
 event vectors, per-state trace error and digests, all final states, affinity,
 host load, governor, runtime versions, and an executable Rust-safety receipt.
-The committed result is a
-local regression record at
-`benchmarks/results/local_python_2026-07-13_dpi_neuron_circuit.json`; it is not
-a reserved-core or general throughput claim.
+The 10 December 2026 run pinned the process to one logical CPU of a shared
+Intel Core i7-8750H. Its record is
+`benchmarks/results/local_python_2026-12-10_dpi_neuron_circuit.json`.
+The earlier July record retains its original measurements and source hashes.
 
 | Backend | Median call (ms) | Events | Maximum complete-state difference |
 |---|---:|---:|---:|
-| Julia | 8.449 | 210 | `0` |
-| Mojo | 9.956 | 210 | `2.568e-13` |
-| Go | 16.454 | 210 | `1.110e-16` |
-| Rust engine | 26.541 | 210 | `0` |
-| Python | 859.046 | 210 | `0` |
+| Julia | 7.415 | 210 | `0` |
+| Mojo | 11.578 | 210 | `2.568e-13` |
+| Go | 14.365 | 210 | `1.110e-16` |
+| Rust engine | 24.380 | 210 | `0` |
+| Python | 622.175 | 210 | `0` |
 
 ## Scope limits
 

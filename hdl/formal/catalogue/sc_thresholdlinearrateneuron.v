@@ -29,7 +29,7 @@ wire signed [31:0] _t0 = (_mul0 >>> 16);
 wire signed [63:0] dr = _t0;
 
 wire signed [63:0] r_raw = dr;
-wire signed [31:0] r_next = (r_raw > 33'sd2147483647) ? 32'sd2147483647 : (r_raw < (-33'sd2147483648)) ? (-32'sd2147483648) : r_raw[31:0];
+wire signed [31:0] r_next = (r_raw > 64'sd2147483647) ? 32'sd2147483647 : (r_raw < 64'shffffffff80000000) ? 32'sh80000000 : $signed(r_raw[31:0]);
 
 always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin

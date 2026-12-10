@@ -38,13 +38,13 @@ wire signed [31:0] _t0 = (_mul1 >>> 16);
 wire signed [63:0] _mul2 = P_MU * P_SIGMA;
 wire signed [31:0] _t1 = (_mul2 >>> 16);
 
-wire signed [63:0] dx = (((((x_reg) + 64'sd0) <= ((32'sd0) + 64'sd0))) ? (((_dres0 + y_reg) + I_t)) : ((((((x_reg) + 64'sd0) < ((((P_ALPHA + y_reg) + I_t)) + 64'sd0))) ? (((P_ALPHA + y_reg) + I_t)) : ((-32'sd65536)))));
+wire signed [63:0] dx = (((((x_reg) + 64'sd0) <= ((32'sd0) + 64'sd0))) ? (((_dres0 + y_reg) + I_t)) : ((((((x_reg) + 64'sd0) < ((((P_ALPHA + y_reg) + I_t)) + 64'sd0))) ? (((P_ALPHA + y_reg) + I_t)) : (32'sd4294901760))));
 wire signed [63:0] dy = ((y_reg - _t0) + _t1);
 
 wire signed [63:0] x_raw = dx;
-wire signed [31:0] x_next = (x_raw > 33'sd2147483647) ? 32'sd2147483647 : (x_raw < (-33'sd2147483648)) ? (-32'sd2147483648) : x_raw[31:0];
+wire signed [31:0] x_next = (x_raw > 64'sd2147483647) ? 32'sd2147483647 : (x_raw < 64'shffffffff80000000) ? 32'sh80000000 : $signed(x_raw[31:0]);
 wire signed [63:0] y_raw = dy;
-wire signed [31:0] y_next = (y_raw > 33'sd2147483647) ? 32'sd2147483647 : (y_raw < (-33'sd2147483648)) ? (-32'sd2147483648) : y_raw[31:0];
+wire signed [31:0] y_next = (y_raw > 64'sd2147483647) ? 32'sd2147483647 : (y_raw < 64'shffffffff80000000) ? 32'sh80000000 : $signed(y_raw[31:0]);
 
 always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin

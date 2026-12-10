@@ -4474,9 +4474,9 @@ wire signed [63:0] de = (_rk6mul_e >>> 32);
 wire signed [63:0] di = (_rk6mul_i >>> 32);
 
 wire signed [64:0] e_raw = e_reg + de;
-wire signed [63:0] e_next = (e_raw > 65'sd9223372036854775807) ? 64'sd9223372036854775807 : (e_raw < (-65'sd9223372036854775808)) ? (-64'sd9223372036854775808) : e_raw[63:0];
+wire signed [63:0] e_next = (e_raw > 65'sd9223372036854775807) ? 64'sd9223372036854775807 : (e_raw < 65'sh18000000000000000) ? 64'sh8000000000000000 : $signed(e_raw[63:0]);
 wire signed [64:0] i_raw = i_reg + di;
-wire signed [63:0] i_next = (i_raw > 65'sd9223372036854775807) ? 64'sd9223372036854775807 : (i_raw < (-65'sd9223372036854775808)) ? (-64'sd9223372036854775808) : i_raw[63:0];
+wire signed [63:0] i_next = (i_raw > 65'sd9223372036854775807) ? 64'sd9223372036854775807 : (i_raw < 65'sh18000000000000000) ? 64'sh8000000000000000 : $signed(i_raw[63:0]);
 
 always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin

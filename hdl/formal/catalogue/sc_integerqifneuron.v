@@ -40,12 +40,12 @@ wire signed [31:0] _floordiv3_dividend = _t1;
 wire signed [31:0] _floordiv3_integer = $signed(_floordiv3_dividend) >>> 3;
 wire signed [31:0] _floordiv3 = _floordiv3_integer;
 wire signed [63:0] _reset_raw_v = P_V_RESET;
-wire signed [31:0] _reset_v = (_reset_raw_v > 33'sd2147483647) ? 32'sd2147483647 : (_reset_raw_v < (-33'sd2147483648)) ? (-32'sd2147483648) : _reset_raw_v[31:0];
+wire signed [31:0] _reset_v = (_reset_raw_v > 64'sd2147483647) ? 32'sd2147483647 : (_reset_raw_v < 64'shffffffff80000000) ? 32'sh80000000 : $signed(_reset_raw_v[31:0]);
 
 wire signed [63:0] dv = ((((P_V_MIN) + 64'sd0) > (((v_reg + ((((((v_reg) + 64'sd0) < ((P_BRANCH_POINT) + 64'sd0))) ? (_floordiv1) : (_floordiv3)) + I_t))) + 64'sd0)) ? P_V_MIN : (v_reg + ((((((v_reg) + 64'sd0) < ((P_BRANCH_POINT) + 64'sd0))) ? (_floordiv1) : (_floordiv3)) + I_t)));
 
 wire signed [63:0] v_raw = dv;
-wire signed [31:0] v_next = (v_raw > 33'sd2147483647) ? 32'sd2147483647 : (v_raw < (-33'sd2147483648)) ? (-32'sd2147483648) : v_raw[31:0];
+wire signed [31:0] v_next = (v_raw > 64'sd2147483647) ? 32'sd2147483647 : (v_raw < 64'shffffffff80000000) ? 32'sh80000000 : $signed(v_raw[31:0]);
 
 always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin

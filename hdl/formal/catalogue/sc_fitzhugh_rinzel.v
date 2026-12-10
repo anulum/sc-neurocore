@@ -140,11 +140,11 @@ wire signed [15:0] dw = (_rk6mul_w >>> 8);
 wire signed [15:0] dy = (_rk6mul_y >>> 8);
 
 wire signed [16:0] v_raw = v_reg + dv;
-wire signed [15:0] v_next = (v_raw > 17'sd32767) ? 16'sd32767 : (v_raw < (-17'sd32768)) ? (-16'sd32768) : v_raw[15:0];
+wire signed [15:0] v_next = (v_raw > 17'sd32767) ? 16'sd32767 : (v_raw < 17'sh18000) ? 16'sh8000 : $signed(v_raw[15:0]);
 wire signed [16:0] w_raw = w_reg + dw;
-wire signed [15:0] w_next = (w_raw > 17'sd32767) ? 16'sd32767 : (w_raw < (-17'sd32768)) ? (-16'sd32768) : w_raw[15:0];
+wire signed [15:0] w_next = (w_raw > 17'sd32767) ? 16'sd32767 : (w_raw < 17'sh18000) ? 16'sh8000 : $signed(w_raw[15:0]);
 wire signed [16:0] y_raw = y_reg + dy;
-wire signed [15:0] y_next = (y_raw > 17'sd32767) ? 16'sd32767 : (y_raw < (-17'sd32768)) ? (-16'sd32768) : y_raw[15:0];
+wire signed [15:0] y_next = (y_raw > 17'sd32767) ? 16'sd32767 : (y_raw < 17'sh18000) ? 16'sh8000 : $signed(y_raw[15:0]);
 
 always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin

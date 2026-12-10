@@ -54,7 +54,7 @@ wire signed [95:0] _div1 = _dnum1 / _dden1;
 wire signed [47:0] _dres1 = _div1[47:0];
 wire signed [95:0] _mul2 = _dres1 * 48'sd16777216;
 wire signed [47:0] _t1 = (_mul2 >>> 24);
-wire signed [95:0] _dop3 = (-48'sd16777216);
+wire signed [95:0] _dop3 = 48'sd281474959933440;
 wire signed [95:0] _dden3 = P_TAU_M;
 wire signed [95:0] _dnum3 = _dop3 <<< 24;
 wire signed [95:0] _div3 = _dnum3 / _dden3;
@@ -333,7 +333,7 @@ wire signed [95:0] _dnum7 = _dop7 <<< 24;
 wire signed [95:0] _div7 = _dnum7 / _dden7;
 wire signed [47:0] _dres7 = _div7[47:0];
 // _exp_lut lookup table (256 entries over [-16.0, 16.0), step 0.125)
-wire signed [47:0] _exp_lut8_arg = ((((((((_dres7) + 96'sd0) < (((-48'sd11744051200)) + 96'sd0)) ? (-48'sd11744051200) : _dres7)) + 96'sd0) > ((48'sd11744051200) + 96'sd0)) ? 48'sd11744051200 : ((((_dres7) + 96'sd0) < (((-48'sd11744051200)) + 96'sd0)) ? (-48'sd11744051200) : _dres7));
+wire signed [47:0] _exp_lut8_arg = ((((((((_dres7) + 96'sd0) < ((48'sd281463232659456) + 96'sd0)) ? 48'sd281463232659456 : _dres7)) + 96'sd0) > ((48'sd11744051200) + 96'sd0)) ? 48'sd11744051200 : ((((_dres7) + 96'sd0) < ((48'sd281463232659456) + 96'sd0)) ? 48'sd281463232659456 : _dres7));
 wire signed [48:0] _exp_lut8_raw = ($signed({{_exp_lut8_arg[47]}, _exp_lut8_arg}) + 49'sd268435456) >>> 21;
 wire [7:0] _exp_lut8_idx = (_exp_lut8_raw < 0) ? 8'd0 : ((_exp_lut8_raw > 49'sd255) ? 8'd255 : _exp_lut8_raw[7:0]);
 reg signed [47:0] _exp_lut8_out;
@@ -865,12 +865,12 @@ always @(*) case (_exp_lut11_idx)
     default: _exp_lut11_out = 48'sd0;
 endcase
 wire signed [95:0] _reset_raw_v = P_V_RESET;
-wire signed [47:0] _reset_v = (_reset_raw_v > 49'sd140737488355327) ? 48'sd140737488355327 : (_reset_raw_v < (-49'sd140737488355328)) ? (-48'sd140737488355328) : _reset_raw_v[47:0];
+wire signed [47:0] _reset_v = (_reset_raw_v > 96'sd140737488355327) ? 48'sd140737488355327 : (_reset_raw_v < 96'shffffffffffff800000000000) ? 48'sh800000000000 : $signed(_reset_raw_v[47:0]);
 
 wire signed [47:0] dv = _t3;
 
 wire signed [48:0] v_raw = v_reg + dv;
-wire signed [47:0] v_next = (v_raw > 49'sd140737488355327) ? 48'sd140737488355327 : (v_raw < (-49'sd140737488355328)) ? (-48'sd140737488355328) : v_raw[47:0];
+wire signed [47:0] v_next = (v_raw > 49'sd140737488355327) ? 48'sd140737488355327 : (v_raw < 49'sh1800000000000) ? 48'sh800000000000 : $signed(v_raw[47:0]);
 
 wire signed [47:0] _escape_probability = (48'sd16777216 - _exp_lut11_out);
 wire [47:0] _escape_probability_clamped = _escape_probability[47] ? 48'd0 : ((_escape_probability >= 48'sd16777216) ? 48'd16777216 : _escape_probability);

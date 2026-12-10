@@ -3738,7 +3738,7 @@ wire signed [63:0] _dres87 = _div87[63:0];
 wire signed [127:0] _mul88 = _dres61 * (_dres70 + _dres87);
 wire signed [63:0] _t36 = (_mul88 >>> 32);
 wire signed [127:0] _reset_raw_v = P_V_REST;
-wire signed [63:0] _reset_v = (_reset_raw_v > 65'sd9223372036854775807) ? 64'sd9223372036854775807 : (_reset_raw_v < (-65'sd9223372036854775808)) ? (-64'sd9223372036854775808) : _reset_raw_v[63:0];
+wire signed [63:0] _reset_v = (_reset_raw_v > 128'sd9223372036854775807) ? 64'sd9223372036854775807 : (_reset_raw_v < 128'shffffffffffffffff8000000000000000) ? 64'sh8000000000000000 : $signed(_reset_raw_v[63:0]);
 
 wire signed [127:0] da_exc = (_t0 + _t2);
 wire signed [127:0] di_exc = (_t3 + _t7);
@@ -3747,15 +3747,15 @@ wire signed [127:0] di_inh = (_t11 + _t15);
 wire signed [127:0] dv = (((((P_V_REST + _t16) - _t17) + _t20) + _t28) - _t36);
 
 wire signed [127:0] a_exc_raw = da_exc;
-wire signed [63:0] a_exc_next = (a_exc_raw > 65'sd9223372036854775807) ? 64'sd9223372036854775807 : (a_exc_raw < (-65'sd9223372036854775808)) ? (-64'sd9223372036854775808) : a_exc_raw[63:0];
+wire signed [63:0] a_exc_next = (a_exc_raw > 128'sd9223372036854775807) ? 64'sd9223372036854775807 : (a_exc_raw < 128'shffffffffffffffff8000000000000000) ? 64'sh8000000000000000 : $signed(a_exc_raw[63:0]);
 wire signed [127:0] i_exc_raw = di_exc;
-wire signed [63:0] i_exc_next = (i_exc_raw > 65'sd9223372036854775807) ? 64'sd9223372036854775807 : (i_exc_raw < (-65'sd9223372036854775808)) ? (-64'sd9223372036854775808) : i_exc_raw[63:0];
+wire signed [63:0] i_exc_next = (i_exc_raw > 128'sd9223372036854775807) ? 64'sd9223372036854775807 : (i_exc_raw < 128'shffffffffffffffff8000000000000000) ? 64'sh8000000000000000 : $signed(i_exc_raw[63:0]);
 wire signed [127:0] a_inh_raw = da_inh;
-wire signed [63:0] a_inh_next = (a_inh_raw > 65'sd9223372036854775807) ? 64'sd9223372036854775807 : (a_inh_raw < (-65'sd9223372036854775808)) ? (-64'sd9223372036854775808) : a_inh_raw[63:0];
+wire signed [63:0] a_inh_next = (a_inh_raw > 128'sd9223372036854775807) ? 64'sd9223372036854775807 : (a_inh_raw < 128'shffffffffffffffff8000000000000000) ? 64'sh8000000000000000 : $signed(a_inh_raw[63:0]);
 wire signed [127:0] i_inh_raw = di_inh;
-wire signed [63:0] i_inh_next = (i_inh_raw > 65'sd9223372036854775807) ? 64'sd9223372036854775807 : (i_inh_raw < (-65'sd9223372036854775808)) ? (-64'sd9223372036854775808) : i_inh_raw[63:0];
+wire signed [63:0] i_inh_next = (i_inh_raw > 128'sd9223372036854775807) ? 64'sd9223372036854775807 : (i_inh_raw < 128'shffffffffffffffff8000000000000000) ? 64'sh8000000000000000 : $signed(i_inh_raw[63:0]);
 wire signed [127:0] v_raw = dv;
-wire signed [63:0] v_next = (v_raw > 65'sd9223372036854775807) ? 64'sd9223372036854775807 : (v_raw < (-65'sd9223372036854775808)) ? (-64'sd9223372036854775808) : v_raw[63:0];
+wire signed [63:0] v_next = (v_raw > 128'sd9223372036854775807) ? 64'sd9223372036854775807 : (v_raw < 128'shffffffffffffffff8000000000000000) ? 64'sh8000000000000000 : $signed(v_raw[63:0]);
 
 always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin

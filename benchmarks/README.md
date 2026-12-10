@@ -371,7 +371,7 @@ PYTHONPATH=src:bridge taskset -c <cpu> .venv/bin/python \
 # DPI five-backend coupled-circuit Euler closure
 PYTHONPATH=src taskset -c <cpu> .venv/bin/python \
   benchmarks/bench_model_dpi_neuron.py \
-  --json benchmarks/results/local_python_2026-07-13_dpi_neuron_circuit.json
+  --json benchmarks/results/local_python_2026-12-10_dpi_neuron_circuit.json
 
 # DNA mapper refactor regression evidence
 python benchmarks/bench_dna_mapper_import.py \

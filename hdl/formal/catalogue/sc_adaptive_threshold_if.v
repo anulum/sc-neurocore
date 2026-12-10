@@ -573,17 +573,17 @@ endcase
 wire signed [127:0] _mul5 = (theta_reg - P_THETA_REST) * _exp_lut4_out;
 wire signed [63:0] _t1 = (_mul5 >>> 32);
 wire signed [127:0] _reset_raw_v = P_V_RESET;
-wire signed [63:0] _reset_v = (_reset_raw_v > 65'sd9223372036854775807) ? 64'sd9223372036854775807 : (_reset_raw_v < (-65'sd9223372036854775808)) ? (-64'sd9223372036854775808) : _reset_raw_v[63:0];
+wire signed [63:0] _reset_v = (_reset_raw_v > 128'sd9223372036854775807) ? 64'sd9223372036854775807 : (_reset_raw_v < 128'shffffffffffffffff8000000000000000) ? 64'sh8000000000000000 : $signed(_reset_raw_v[63:0]);
 wire signed [127:0] _reset_raw_theta = (theta_next + P_DELTA_THETA);
-wire signed [63:0] _reset_theta = (_reset_raw_theta > 65'sd9223372036854775807) ? 64'sd9223372036854775807 : (_reset_raw_theta < (-65'sd9223372036854775808)) ? (-64'sd9223372036854775808) : _reset_raw_theta[63:0];
+wire signed [63:0] _reset_theta = (_reset_raw_theta > 128'sd9223372036854775807) ? 64'sd9223372036854775807 : (_reset_raw_theta < 128'shffffffffffffffff8000000000000000) ? 64'sh8000000000000000 : $signed(_reset_raw_theta[63:0]);
 
 wire signed [127:0] dv = ((P_V_REST + I_t) + _t0);
 wire signed [127:0] dtheta = (P_THETA_REST + _t1);
 
 wire signed [127:0] v_raw = dv;
-wire signed [63:0] v_next = (v_raw > 65'sd9223372036854775807) ? 64'sd9223372036854775807 : (v_raw < (-65'sd9223372036854775808)) ? (-64'sd9223372036854775808) : v_raw[63:0];
+wire signed [63:0] v_next = (v_raw > 128'sd9223372036854775807) ? 64'sd9223372036854775807 : (v_raw < 128'shffffffffffffffff8000000000000000) ? 64'sh8000000000000000 : $signed(v_raw[63:0]);
 wire signed [127:0] theta_raw = dtheta;
-wire signed [63:0] theta_next = (theta_raw > 65'sd9223372036854775807) ? 64'sd9223372036854775807 : (theta_raw < (-65'sd9223372036854775808)) ? (-64'sd9223372036854775808) : theta_raw[63:0];
+wire signed [63:0] theta_next = (theta_raw > 128'sd9223372036854775807) ? 64'sd9223372036854775807 : (theta_raw < 128'shffffffffffffffff8000000000000000) ? 64'sh8000000000000000 : $signed(theta_raw[63:0]);
 
 always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin

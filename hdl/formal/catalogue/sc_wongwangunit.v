@@ -684,31 +684,31 @@ wire signed [127:0] dxi1_latched = ((((((((((phase_reg - 64'sd8589934592)) + 128
 wire signed [127:0] dxi2_latched = ((((((((((phase_reg - 64'sd12884901888)) + 128'sd0) < 0) ? (-(phase_reg - 64'sd12884901888)) : (phase_reg - 64'sd12884901888))) + 128'sd0) < ((64'sd2147483648) + 128'sd0))) ? (I_t) : (xi2_latched_reg));
 
 wire signed [127:0] s1_raw = ds1;
-wire signed [63:0] s1_next = (s1_raw > 65'sd9223372036854775807) ? 64'sd9223372036854775807 : (s1_raw < (-65'sd9223372036854775808)) ? (-64'sd9223372036854775808) : s1_raw[63:0];
+wire signed [63:0] s1_next = (s1_raw > 128'sd9223372036854775807) ? 64'sd9223372036854775807 : (s1_raw < 128'shffffffffffffffff8000000000000000) ? 64'sh8000000000000000 : $signed(s1_raw[63:0]);
 wire signed [127:0] s2_raw = ds2;
-wire signed [63:0] s2_next = (s2_raw > 65'sd9223372036854775807) ? 64'sd9223372036854775807 : (s2_raw < (-65'sd9223372036854775808)) ? (-64'sd9223372036854775808) : s2_raw[63:0];
+wire signed [63:0] s2_next = (s2_raw > 128'sd9223372036854775807) ? 64'sd9223372036854775807 : (s2_raw < 128'shffffffffffffffff8000000000000000) ? 64'sh8000000000000000 : $signed(s2_raw[63:0]);
 wire signed [127:0] noise1_raw = dnoise1;
-wire signed [63:0] noise1_next = (noise1_raw > 65'sd9223372036854775807) ? 64'sd9223372036854775807 : (noise1_raw < (-65'sd9223372036854775808)) ? (-64'sd9223372036854775808) : noise1_raw[63:0];
+wire signed [63:0] noise1_next = (noise1_raw > 128'sd9223372036854775807) ? 64'sd9223372036854775807 : (noise1_raw < 128'shffffffffffffffff8000000000000000) ? 64'sh8000000000000000 : $signed(noise1_raw[63:0]);
 wire signed [127:0] noise2_raw = dnoise2;
-wire signed [63:0] noise2_next = (noise2_raw > 65'sd9223372036854775807) ? 64'sd9223372036854775807 : (noise2_raw < (-65'sd9223372036854775808)) ? (-64'sd9223372036854775808) : noise2_raw[63:0];
+wire signed [63:0] noise2_next = (noise2_raw > 128'sd9223372036854775807) ? 64'sd9223372036854775807 : (noise2_raw < 128'shffffffffffffffff8000000000000000) ? 64'sh8000000000000000 : $signed(noise2_raw[63:0]);
 wire signed [127:0] r1_raw = dr1;
-wire signed [63:0] r1_next = (r1_raw > 65'sd9223372036854775807) ? 64'sd9223372036854775807 : (r1_raw < (-65'sd9223372036854775808)) ? (-64'sd9223372036854775808) : r1_raw[63:0];
+wire signed [63:0] r1_next = (r1_raw > 128'sd9223372036854775807) ? 64'sd9223372036854775807 : (r1_raw < 128'shffffffffffffffff8000000000000000) ? 64'sh8000000000000000 : $signed(r1_raw[63:0]);
 wire signed [127:0] r2_raw = dr2;
-wire signed [63:0] r2_next = (r2_raw > 65'sd9223372036854775807) ? 64'sd9223372036854775807 : (r2_raw < (-65'sd9223372036854775808)) ? (-64'sd9223372036854775808) : r2_raw[63:0];
+wire signed [63:0] r2_next = (r2_raw > 128'sd9223372036854775807) ? 64'sd9223372036854775807 : (r2_raw < 128'shffffffffffffffff8000000000000000) ? 64'sh8000000000000000 : $signed(r2_raw[63:0]);
 wire signed [127:0] x1_raw = dx1;
-wire signed [63:0] x1_next = (x1_raw > 65'sd9223372036854775807) ? 64'sd9223372036854775807 : (x1_raw < (-65'sd9223372036854775808)) ? (-64'sd9223372036854775808) : x1_raw[63:0];
+wire signed [63:0] x1_next = (x1_raw > 128'sd9223372036854775807) ? 64'sd9223372036854775807 : (x1_raw < 128'shffffffffffffffff8000000000000000) ? 64'sh8000000000000000 : $signed(x1_raw[63:0]);
 wire signed [127:0] x2_raw = dx2;
-wire signed [63:0] x2_next = (x2_raw > 65'sd9223372036854775807) ? 64'sd9223372036854775807 : (x2_raw < (-65'sd9223372036854775808)) ? (-64'sd9223372036854775808) : x2_raw[63:0];
+wire signed [63:0] x2_next = (x2_raw > 128'sd9223372036854775807) ? 64'sd9223372036854775807 : (x2_raw < 128'shffffffffffffffff8000000000000000) ? 64'sh8000000000000000 : $signed(x2_raw[63:0]);
 wire signed [127:0] phase_raw = dphase;
-wire signed [63:0] phase_next = (phase_raw > 65'sd9223372036854775807) ? 64'sd9223372036854775807 : (phase_raw < (-65'sd9223372036854775808)) ? (-64'sd9223372036854775808) : phase_raw[63:0];
+wire signed [63:0] phase_next = (phase_raw > 128'sd9223372036854775807) ? 64'sd9223372036854775807 : (phase_raw < 128'shffffffffffffffff8000000000000000) ? 64'sh8000000000000000 : $signed(phase_raw[63:0]);
 wire signed [127:0] stim1_latched_raw = dstim1_latched;
-wire signed [63:0] stim1_latched_next = (stim1_latched_raw > 65'sd9223372036854775807) ? 64'sd9223372036854775807 : (stim1_latched_raw < (-65'sd9223372036854775808)) ? (-64'sd9223372036854775808) : stim1_latched_raw[63:0];
+wire signed [63:0] stim1_latched_next = (stim1_latched_raw > 128'sd9223372036854775807) ? 64'sd9223372036854775807 : (stim1_latched_raw < 128'shffffffffffffffff8000000000000000) ? 64'sh8000000000000000 : $signed(stim1_latched_raw[63:0]);
 wire signed [127:0] stim2_latched_raw = dstim2_latched;
-wire signed [63:0] stim2_latched_next = (stim2_latched_raw > 65'sd9223372036854775807) ? 64'sd9223372036854775807 : (stim2_latched_raw < (-65'sd9223372036854775808)) ? (-64'sd9223372036854775808) : stim2_latched_raw[63:0];
+wire signed [63:0] stim2_latched_next = (stim2_latched_raw > 128'sd9223372036854775807) ? 64'sd9223372036854775807 : (stim2_latched_raw < 128'shffffffffffffffff8000000000000000) ? 64'sh8000000000000000 : $signed(stim2_latched_raw[63:0]);
 wire signed [127:0] xi1_latched_raw = dxi1_latched;
-wire signed [63:0] xi1_latched_next = (xi1_latched_raw > 65'sd9223372036854775807) ? 64'sd9223372036854775807 : (xi1_latched_raw < (-65'sd9223372036854775808)) ? (-64'sd9223372036854775808) : xi1_latched_raw[63:0];
+wire signed [63:0] xi1_latched_next = (xi1_latched_raw > 128'sd9223372036854775807) ? 64'sd9223372036854775807 : (xi1_latched_raw < 128'shffffffffffffffff8000000000000000) ? 64'sh8000000000000000 : $signed(xi1_latched_raw[63:0]);
 wire signed [127:0] xi2_latched_raw = dxi2_latched;
-wire signed [63:0] xi2_latched_next = (xi2_latched_raw > 65'sd9223372036854775807) ? 64'sd9223372036854775807 : (xi2_latched_raw < (-65'sd9223372036854775808)) ? (-64'sd9223372036854775808) : xi2_latched_raw[63:0];
+wire signed [63:0] xi2_latched_next = (xi2_latched_raw > 128'sd9223372036854775807) ? 64'sd9223372036854775807 : (xi2_latched_raw < 128'shffffffffffffffff8000000000000000) ? 64'sh8000000000000000 : $signed(xi2_latched_raw[63:0]);
 
 always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin

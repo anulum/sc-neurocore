@@ -1098,7 +1098,7 @@ wire signed [15:0] _t5 = (_mul10 >>> 8);
 wire signed [31:0] dtheta = _mod5;
 
 wire signed [31:0] theta_raw = dtheta;
-wire signed [15:0] theta_next = (theta_raw > 17'sd32767) ? 16'sd32767 : (theta_raw < (-17'sd32768)) ? (-16'sd32768) : theta_raw[15:0];
+wire signed [15:0] theta_next = (theta_raw > 32'sd32767) ? 16'sd32767 : (theta_raw < 32'shffff8000) ? 16'sh8000 : $signed(theta_raw[15:0]);
 
 always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin

@@ -47,9 +47,9 @@ wire signed [127:0] dx = ((((((((((((((((x_reg) + 128'sd0) < ((64'sd0) + 128'sd0
 wire signed [127:0] dy = (((((((((y_reg - _t3)) + 128'sd0) < (((-P_CLIP_BOUND)) + 128'sd0)) ? (-P_CLIP_BOUND) : (y_reg - _t3))) + 128'sd0) > ((P_CLIP_BOUND) + 128'sd0)) ? P_CLIP_BOUND : (((((y_reg - _t3)) + 128'sd0) < (((-P_CLIP_BOUND)) + 128'sd0)) ? (-P_CLIP_BOUND) : (y_reg - _t3)));
 
 wire signed [127:0] x_raw = dx;
-wire signed [63:0] x_next = (x_raw > 65'sd9223372036854775807) ? 64'sd9223372036854775807 : (x_raw < (-65'sd9223372036854775808)) ? (-64'sd9223372036854775808) : x_raw[63:0];
+wire signed [63:0] x_next = (x_raw > 128'sd9223372036854775807) ? 64'sd9223372036854775807 : (x_raw < 128'shffffffffffffffff8000000000000000) ? 64'sh8000000000000000 : $signed(x_raw[63:0]);
 wire signed [127:0] y_raw = dy;
-wire signed [63:0] y_next = (y_raw > 65'sd9223372036854775807) ? 64'sd9223372036854775807 : (y_raw < (-65'sd9223372036854775808)) ? (-64'sd9223372036854775808) : y_raw[63:0];
+wire signed [63:0] y_next = (y_raw > 128'sd9223372036854775807) ? 64'sd9223372036854775807 : (y_raw < 128'shffffffffffffffff8000000000000000) ? 64'sh8000000000000000 : $signed(y_raw[63:0]);
 
 always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin

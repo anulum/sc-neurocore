@@ -190,13 +190,13 @@ wire signed [66:0] _rk6mul_i2 = _rkw_i2 * 32'sd10923;
 wire signed [63:0] _mul20 = P_B * (v_next - P_V_REST);
 wire signed [31:0] _t4 = (_mul20 >>> 16);
 wire signed [63:0] _reset_raw_v = (P_V_RESET + _t4);
-wire signed [31:0] _reset_v = (_reset_raw_v > 33'sd2147483647) ? 32'sd2147483647 : (_reset_raw_v < (-33'sd2147483648)) ? (-32'sd2147483648) : _reset_raw_v[31:0];
+wire signed [31:0] _reset_v = (_reset_raw_v > 64'sd2147483647) ? 32'sd2147483647 : (_reset_raw_v < 64'shffffffff80000000) ? 32'sh80000000 : $signed(_reset_raw_v[31:0]);
 wire signed [63:0] _reset_raw_theta = ((((theta_next) + 64'sd0) > ((P_THETA_RESET) + 64'sd0)) ? theta_next : P_THETA_RESET);
-wire signed [31:0] _reset_theta = (_reset_raw_theta > 33'sd2147483647) ? 32'sd2147483647 : (_reset_raw_theta < (-33'sd2147483648)) ? (-32'sd2147483648) : _reset_raw_theta[31:0];
+wire signed [31:0] _reset_theta = (_reset_raw_theta > 64'sd2147483647) ? 32'sd2147483647 : (_reset_raw_theta < 64'shffffffff80000000) ? 32'sh80000000 : $signed(_reset_raw_theta[31:0]);
 wire signed [63:0] _reset_raw_i1 = (i1_next + P_R1);
-wire signed [31:0] _reset_i1 = (_reset_raw_i1 > 33'sd2147483647) ? 32'sd2147483647 : (_reset_raw_i1 < (-33'sd2147483648)) ? (-32'sd2147483648) : _reset_raw_i1[31:0];
+wire signed [31:0] _reset_i1 = (_reset_raw_i1 > 64'sd2147483647) ? 32'sd2147483647 : (_reset_raw_i1 < 64'shffffffff80000000) ? 32'sh80000000 : $signed(_reset_raw_i1[31:0]);
 wire signed [63:0] _reset_raw_i2 = (i2_next + P_R2);
-wire signed [31:0] _reset_i2 = (_reset_raw_i2 > 33'sd2147483647) ? 32'sd2147483647 : (_reset_raw_i2 < (-33'sd2147483648)) ? (-32'sd2147483648) : _reset_raw_i2[31:0];
+wire signed [31:0] _reset_i2 = (_reset_raw_i2 > 64'sd2147483647) ? 32'sd2147483647 : (_reset_raw_i2 < 64'shffffffff80000000) ? 32'sh80000000 : $signed(_reset_raw_i2[31:0]);
 
 wire signed [31:0] dv = (_rk6mul_v >>> 16);
 wire signed [31:0] dtheta = (_rk6mul_theta >>> 16);
@@ -204,13 +204,13 @@ wire signed [31:0] di1 = (_rk6mul_i1 >>> 16);
 wire signed [31:0] di2 = (_rk6mul_i2 >>> 16);
 
 wire signed [32:0] v_raw = v_reg + dv;
-wire signed [31:0] v_next = (v_raw > 33'sd2147483647) ? 32'sd2147483647 : (v_raw < (-33'sd2147483648)) ? (-32'sd2147483648) : v_raw[31:0];
+wire signed [31:0] v_next = (v_raw > 33'sd2147483647) ? 32'sd2147483647 : (v_raw < 33'sh180000000) ? 32'sh80000000 : $signed(v_raw[31:0]);
 wire signed [32:0] theta_raw = theta_reg + dtheta;
-wire signed [31:0] theta_next = (theta_raw > 33'sd2147483647) ? 32'sd2147483647 : (theta_raw < (-33'sd2147483648)) ? (-32'sd2147483648) : theta_raw[31:0];
+wire signed [31:0] theta_next = (theta_raw > 33'sd2147483647) ? 32'sd2147483647 : (theta_raw < 33'sh180000000) ? 32'sh80000000 : $signed(theta_raw[31:0]);
 wire signed [32:0] i1_raw = i1_reg + di1;
-wire signed [31:0] i1_next = (i1_raw > 33'sd2147483647) ? 32'sd2147483647 : (i1_raw < (-33'sd2147483648)) ? (-32'sd2147483648) : i1_raw[31:0];
+wire signed [31:0] i1_next = (i1_raw > 33'sd2147483647) ? 32'sd2147483647 : (i1_raw < 33'sh180000000) ? 32'sh80000000 : $signed(i1_raw[31:0]);
 wire signed [32:0] i2_raw = i2_reg + di2;
-wire signed [31:0] i2_next = (i2_raw > 33'sd2147483647) ? 32'sd2147483647 : (i2_raw < (-33'sd2147483648)) ? (-32'sd2147483648) : i2_raw[31:0];
+wire signed [31:0] i2_next = (i2_raw > 33'sd2147483647) ? 32'sd2147483647 : (i2_raw < 33'sh180000000) ? 32'sh80000000 : $signed(i2_raw[31:0]);
 
 always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin

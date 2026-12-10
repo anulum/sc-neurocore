@@ -1702,17 +1702,17 @@ wire signed [63:0] _t28 = (_mul40 >>> 32);
 wire signed [127:0] _mul41 = _exp_lut26_out * (_t23 + _t28);
 wire signed [63:0] _t29 = (_mul41 >>> 32);
 wire signed [127:0] _reset_raw_x = 64'sd0;
-wire signed [63:0] _reset_x = (_reset_raw_x > 65'sd9223372036854775807) ? 64'sd9223372036854775807 : (_reset_raw_x < (-65'sd9223372036854775808)) ? (-64'sd9223372036854775808) : _reset_raw_x[63:0];
+wire signed [63:0] _reset_x = (_reset_raw_x > 128'sd9223372036854775807) ? 64'sd9223372036854775807 : (_reset_raw_x < 128'shffffffffffffffff8000000000000000) ? 64'sh8000000000000000 : $signed(_reset_raw_x[63:0]);
 wire signed [127:0] _reset_raw_y = P_V_THRESHOLD;
-wire signed [63:0] _reset_y = (_reset_raw_y > 65'sd9223372036854775807) ? 64'sd9223372036854775807 : (_reset_raw_y < (-65'sd9223372036854775808)) ? (-64'sd9223372036854775808) : _reset_raw_y[63:0];
+wire signed [63:0] _reset_y = (_reset_raw_y > 128'sd9223372036854775807) ? 64'sd9223372036854775807 : (_reset_raw_y < 128'shffffffffffffffff8000000000000000) ? 64'sh8000000000000000 : $signed(_reset_raw_y[63:0]);
 
 wire signed [127:0] dx = (_dres3 + _t14);
 wire signed [127:0] dy = (_dres24 + _t29);
 
 wire signed [127:0] x_raw = dx;
-wire signed [63:0] x_next = (x_raw > 65'sd9223372036854775807) ? 64'sd9223372036854775807 : (x_raw < (-65'sd9223372036854775808)) ? (-64'sd9223372036854775808) : x_raw[63:0];
+wire signed [63:0] x_next = (x_raw > 128'sd9223372036854775807) ? 64'sd9223372036854775807 : (x_raw < 128'shffffffffffffffff8000000000000000) ? 64'sh8000000000000000 : $signed(x_raw[63:0]);
 wire signed [127:0] y_raw = dy;
-wire signed [63:0] y_next = (y_raw > 65'sd9223372036854775807) ? 64'sd9223372036854775807 : (y_raw < (-65'sd9223372036854775808)) ? (-64'sd9223372036854775808) : y_raw[63:0];
+wire signed [63:0] y_next = (y_raw > 128'sd9223372036854775807) ? 64'sd9223372036854775807 : (y_raw < 128'shffffffffffffffff8000000000000000) ? 64'sh8000000000000000 : $signed(y_raw[63:0]);
 
 always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin

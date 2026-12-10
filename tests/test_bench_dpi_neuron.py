@@ -87,7 +87,7 @@ def test_source_hashes_cover_declared_implementation_surfaces() -> None:
 def test_committed_evidence_matches_live_sources_and_bounded_parity() -> None:
     """Bind the measured five-lane artefact to its source revision and parity."""
     artifact = (
-        benchmark.REPOSITORY / "benchmarks/results/local_python_2026-07-13_dpi_neuron_circuit.json"
+        benchmark.REPOSITORY / "benchmarks/results/local_python_2026-12-10_dpi_neuron_circuit.json"
     )
     artifact_text = artifact.read_text(encoding="utf-8")
     assert str(benchmark.REPOSITORY) not in artifact_text

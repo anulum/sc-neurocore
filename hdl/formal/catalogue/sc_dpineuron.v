@@ -1154,25 +1154,25 @@ wire signed [63:0] _dden18 = P_DT;
 wire signed [63:0] _dnum18 = _dop18 <<< 16;
 wire signed [63:0] _div18 = _dnum18 / _dden18;
 wire signed [31:0] _dres18 = _div18[31:0];
-wire signed [63:0] _dt_mul_refractory_time = ((((((refractory_time_reg) + 64'sd0) > ((32'sd0) + 64'sd0))) ? ((((((refractory_time_reg) + 64'sd0) < ((P_DT) + 64'sd0))) ? (_dres18) : ((-32'sd65536)))) : (32'sd0))) * 32'sd6554;
+wire signed [63:0] _dt_mul_refractory_time = ((((((refractory_time_reg) + 64'sd0) > ((32'sd0) + 64'sd0))) ? ((((((refractory_time_reg) + 64'sd0) < ((P_DT) + 64'sd0))) ? (_dres18) : (32'sd4294901760))) : (32'sd0))) * 32'sd6554;
 wire signed [31:0] _dt_trunc_refractory_time = (_dt_mul_refractory_time >>> 16);
 wire signed [63:0] _reset_raw_i_mem = P_I_RESET;
-wire signed [31:0] _reset_i_mem = (_reset_raw_i_mem > 33'sd2147483647) ? 32'sd2147483647 : (_reset_raw_i_mem < (-33'sd2147483648)) ? (-32'sd2147483648) : _reset_raw_i_mem[31:0];
+wire signed [31:0] _reset_i_mem = (_reset_raw_i_mem > 64'sd2147483647) ? 32'sd2147483647 : (_reset_raw_i_mem < 64'shffffffff80000000) ? 32'sh80000000 : $signed(_reset_raw_i_mem[31:0]);
 wire signed [63:0] _reset_raw_i_ahp = i_ahp_next;
-wire signed [31:0] _reset_i_ahp = (_reset_raw_i_ahp > 33'sd2147483647) ? 32'sd2147483647 : (_reset_raw_i_ahp < (-33'sd2147483648)) ? (-32'sd2147483648) : _reset_raw_i_ahp[31:0];
+wire signed [31:0] _reset_i_ahp = (_reset_raw_i_ahp > 64'sd2147483647) ? 32'sd2147483647 : (_reset_raw_i_ahp < 64'shffffffff80000000) ? 32'sh80000000 : $signed(_reset_raw_i_ahp[31:0]);
 wire signed [63:0] _reset_raw_refractory_time = P_REFRACTORY_PERIOD;
-wire signed [31:0] _reset_refractory_time = (_reset_raw_refractory_time > 33'sd2147483647) ? 32'sd2147483647 : (_reset_raw_refractory_time < (-33'sd2147483648)) ? (-32'sd2147483648) : _reset_raw_refractory_time[31:0];
+wire signed [31:0] _reset_refractory_time = (_reset_raw_refractory_time > 64'sd2147483647) ? 32'sd2147483647 : (_reset_raw_refractory_time < 64'shffffffff80000000) ? 32'sh80000000 : $signed(_reset_raw_refractory_time[31:0]);
 
 wire signed [31:0] di_mem = _dt_trunc_i_mem;
 wire signed [31:0] di_ahp = _dt_trunc_i_ahp;
 wire signed [31:0] drefractory_time = _dt_trunc_refractory_time;
 
 wire signed [32:0] i_mem_raw = i_mem_reg + di_mem;
-wire signed [31:0] i_mem_next = (i_mem_raw > 33'sd2147483647) ? 32'sd2147483647 : (i_mem_raw < (-33'sd2147483648)) ? (-32'sd2147483648) : i_mem_raw[31:0];
+wire signed [31:0] i_mem_next = (i_mem_raw > 33'sd2147483647) ? 32'sd2147483647 : (i_mem_raw < 33'sh180000000) ? 32'sh80000000 : $signed(i_mem_raw[31:0]);
 wire signed [32:0] i_ahp_raw = i_ahp_reg + di_ahp;
-wire signed [31:0] i_ahp_next = (i_ahp_raw > 33'sd2147483647) ? 32'sd2147483647 : (i_ahp_raw < (-33'sd2147483648)) ? (-32'sd2147483648) : i_ahp_raw[31:0];
+wire signed [31:0] i_ahp_next = (i_ahp_raw > 33'sd2147483647) ? 32'sd2147483647 : (i_ahp_raw < 33'sh180000000) ? 32'sh80000000 : $signed(i_ahp_raw[31:0]);
 wire signed [32:0] refractory_time_raw = refractory_time_reg + drefractory_time;
-wire signed [31:0] refractory_time_next = (refractory_time_raw > 33'sd2147483647) ? 32'sd2147483647 : (refractory_time_raw < (-33'sd2147483648)) ? (-32'sd2147483648) : refractory_time_raw[31:0];
+wire signed [31:0] refractory_time_next = (refractory_time_raw > 33'sd2147483647) ? 32'sd2147483647 : (refractory_time_raw < 33'sh180000000) ? 32'sh80000000 : $signed(refractory_time_raw[31:0]);
 
 always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin

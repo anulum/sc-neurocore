@@ -154,22 +154,22 @@ feature receipt remains supplementary evidence rather than the primary oracle.
 governor, host load, exact event-vector parity, final states, complete packet
 digests, and both voltage/adaptation trace errors.
 
-The [report committed on 31 August 2026](https://github.com/anulum/sc-neurocore/blob/b574fef5e5fdebf305babb1772aef05f84904af3/benchmarks/results/bench_adex.json)
-uses 100,000 steps, seven repeats, and `I=500`, pinned to one logical CPU.
-The table quotes that historical report with its recorded source hashes;
-later source revisions require their own measurement. Its median call times are:
+The 10 December 2026 record measures 100,000 steps, seven repeats, and
+`I=500` on one logical CPU of an Intel Core i7-8750H. The Rust wheel was
+built from the measured source tree. The
+[31 August 2026 report](https://github.com/anulum/sc-neurocore/blob/b574fef5e5fdebf305babb1772aef05f84904af3/benchmarks/results/bench_adex.json)
+preserves the earlier run and its source hashes.
 
 | Backend | Median call time | Speed-up vs Python | Events |
 |---|---:|---:|---:|
-| Rust | `3.853 ms` | `351.61x` | `1065` |
-| Julia | `4.636 ms` | `292.23x` | `1065` |
-| Mojo | `8.350 ms` | `162.24x` | `1065` |
-| Go | `8.863 ms` | `152.85x` | `1065` |
-| Python | `1354.682 ms` | `1.00x` | `1065` |
+| Rust | `3.195 ms` | `227.01x` | `1065` |
+| Julia | `3.347 ms` | `216.65x` | `1065` |
+| Go | `7.238 ms` | `100.19x` | `1065` |
+| Mojo | `7.754 ms` | `93.53x` | `1065` |
+| Python | `725.205 ms` | `1.00x` | `1065` |
 
-The run used a powersave governor on a non-isolated, loaded workstation. These
-numbers are local source-regression evidence for this workload, not a hardware
-throughput claim or a general ranking across machines.
+The host used the powersave governor and shared its cores with other work.
+The timing comparisons apply to that host and workload.
 
 Reproduce it from a checkout with every optional runtime built:
 

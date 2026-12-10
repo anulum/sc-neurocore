@@ -72,9 +72,9 @@ wire signed [63:0] dr = _dt_trunc_r;
 wire signed [63:0] dv = _dt_trunc_v;
 
 wire signed [64:0] r_raw = r_reg + dr;
-wire signed [63:0] r_next = (r_raw > 65'sd9223372036854775807) ? 64'sd9223372036854775807 : (r_raw < (-65'sd9223372036854775808)) ? (-64'sd9223372036854775808) : r_raw[63:0];
+wire signed [63:0] r_next = (r_raw > 65'sd9223372036854775807) ? 64'sd9223372036854775807 : (r_raw < 65'sh18000000000000000) ? 64'sh8000000000000000 : $signed(r_raw[63:0]);
 wire signed [64:0] v_raw = v_reg + dv;
-wire signed [63:0] v_next = (v_raw > 65'sd9223372036854775807) ? 64'sd9223372036854775807 : (v_raw < (-65'sd9223372036854775808)) ? (-64'sd9223372036854775808) : v_raw[63:0];
+wire signed [63:0] v_next = (v_raw > 65'sd9223372036854775807) ? 64'sd9223372036854775807 : (v_raw < 65'sh18000000000000000) ? 64'sh8000000000000000 : $signed(v_raw[63:0]);
 
 always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin

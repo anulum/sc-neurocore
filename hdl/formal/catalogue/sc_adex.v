@@ -326,17 +326,17 @@ wire signed [31:0] _dres6 = _div6[31:0];
 wire signed [63:0] _dt_mul_w = (_dres6) * 32'sd6554;
 wire signed [31:0] _dt_trunc_w = (_dt_mul_w >>> 16);
 wire signed [63:0] _reset_raw_v = P_V_RESET;
-wire signed [31:0] _reset_v = (_reset_raw_v > 33'sd2147483647) ? 32'sd2147483647 : (_reset_raw_v < (-33'sd2147483648)) ? (-32'sd2147483648) : _reset_raw_v[31:0];
+wire signed [31:0] _reset_v = (_reset_raw_v > 64'sd2147483647) ? 32'sd2147483647 : (_reset_raw_v < 64'shffffffff80000000) ? 32'sh80000000 : $signed(_reset_raw_v[31:0]);
 wire signed [63:0] _reset_raw_w = (w_next + P_B_ADAPT);
-wire signed [31:0] _reset_w = (_reset_raw_w > 33'sd2147483647) ? 32'sd2147483647 : (_reset_raw_w < (-33'sd2147483648)) ? (-32'sd2147483648) : _reset_raw_w[31:0];
+wire signed [31:0] _reset_w = (_reset_raw_w > 64'sd2147483647) ? 32'sd2147483647 : (_reset_raw_w < 64'shffffffff80000000) ? 32'sh80000000 : $signed(_reset_raw_w[31:0]);
 
 wire signed [31:0] dv = _dt_trunc_v;
 wire signed [31:0] dw = _dt_trunc_w;
 
 wire signed [32:0] v_raw = v_reg + dv;
-wire signed [31:0] v_next = (v_raw > 33'sd2147483647) ? 32'sd2147483647 : (v_raw < (-33'sd2147483648)) ? (-32'sd2147483648) : v_raw[31:0];
+wire signed [31:0] v_next = (v_raw > 33'sd2147483647) ? 32'sd2147483647 : (v_raw < 33'sh180000000) ? 32'sh80000000 : $signed(v_raw[31:0]);
 wire signed [32:0] w_raw = w_reg + dw;
-wire signed [31:0] w_next = (w_raw > 33'sd2147483647) ? 32'sd2147483647 : (w_raw < (-33'sd2147483648)) ? (-32'sd2147483648) : w_raw[31:0];
+wire signed [31:0] w_next = (w_raw > 33'sd2147483647) ? 32'sd2147483647 : (w_raw < 33'sh180000000) ? 32'sh80000000 : $signed(w_raw[31:0]);
 
 always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
