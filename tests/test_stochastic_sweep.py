@@ -147,6 +147,61 @@ def test_sweep_cli_refuses_to_admit_an_encoder_over_the_bias_limit(tmp_path: Pat
 
 
 @pytest.mark.parametrize(
+    ("seed", "expected_biases", "expected_status"),
+    [(9, (0.0, 0.0), 0), (16, (-0.25, 0.25), 1)],
+    ids=["balanced-draws", "planted-bias"],
+)
+def test_opposite_biases_in_two_workload_rows_cannot_hide_an_encoder_violation(
+    tmp_path: Path,
+    seed: int,
+    expected_biases: tuple[float, float],
+    expected_status: int,
+) -> None:
+    """Gate per-row bias even when the real RTL has zero mean signed product error.
+
+    The one-bit windows expose the selected first LFSR states. Seed 9 draws once
+    below a quarter and once above three quarters; seed 16 places all four draws
+    between the two thresholds. Multiplying by one isolates the input bias.
+    """
+    require_simulator()
+    source, output = tmp_path / "case-bias.json", tmp_path / "sweep.json"
+    source.write_text('{"inputs":[[64],[192]],"weights":[[256]]}', encoding="utf-8")
+    status = main(
+        [
+            "evidence-packet",
+            "sweep",
+            str(source),
+            "-o",
+            str(output),
+            "--lengths",
+            "1",
+            "--trials",
+            "4",
+            "--seed",
+            str(seed),
+            "--seed-policies",
+            "separate",
+            "--max-encoder-bias",
+            "0.125",
+        ]
+    )
+    report = json.loads(output.read_bytes())
+    (point,) = report["points"]
+    (budget,) = point["operation_error_budgets"]
+    assert budget["signed_error"]["mean"] == 0
+    assert (
+        tuple(case["left_bias"]["mean"] for case in budget["case_encoder_bias"]) == expected_biases
+    )
+    assert all(case["right_bias"]["mean"] == 0 for case in budget["case_encoder_bias"])
+    assert point["max_observed_encoder_bias"] == max(map(abs, expected_biases))
+    assert point["encoder_bias_pass"] is (expected_status == 0)
+    installed = bool(shutil.which("yosys") and shutil.which("nextpnr-ecp5"))
+    assert point["representative_route"]["verdict"] == ("pass" if installed else "undetermined")
+    assert status == (expected_status if installed or expected_status else 2)
+    assert report["pareto_indices"] == ([0] if installed and expected_status == 0 else [])
+
+
+@pytest.mark.parametrize(
     "raw",
     [
         {},

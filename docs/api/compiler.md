@@ -645,10 +645,12 @@ requested probabilities. It decomposes signed error into the effect of the
 observed marginal densities, the covariance contribution from the two
 bitstreams, and any disagreement of the AND output with their intersection.
 It reports signed operand bias and stochastic correlation coefficient
-alongside these terms. An empirical bias limit is applied to the absolute
-mean for each workload input and operand. The representative compiler
-guarantee report associates each stochastic AND with this empirical budget
-and retains the original formal scope.
+alongside these terms. The empirical bias limit applies to the absolute
+mean over seed draws for each workload row and operand. For a two-row
+workload, biases of −0.25 and +0.25 average to zero across rows. Both exceed
+a limit of 0.125. The representative compiler guarantee report associates
+each stochastic AND with this empirical budget and retains the original
+formal scope.
 
 The optional `phase-spaced` policy draws one uniformly selected phase on the
 16-bit encoder orbit. Consecutive input and weight encoders are initialised

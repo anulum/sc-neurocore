@@ -426,6 +426,9 @@ error contributions, exact model expectations and sampled seed-mean
 confidence intervals. It also records the route verdict for
 the first draw of each configuration, and estimates of dynamic power and
 energy from the simulated VCD. `--seed` makes the sampling schedule repeatable.
+`--max-encoder-bias` limits the absolute observed mean bias of each operand
+for each workload row. A mean signed product error of zero can still hide
+opposite biases in different rows, so each row has its own check.
 `--confidence` applies to each interval. `--voltage` and `--process-nm`
 set assumptions of the power model. Pareto indices refer to feasible points
 in the report. The command exits 0 when at least one point is feasible, 1 on
