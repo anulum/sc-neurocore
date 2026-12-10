@@ -160,8 +160,14 @@ Implements Leaky Integrate-and-Fire dynamics using fixed-point arithmetic.
 
 ### 4.3 `sc_firing_rate_bank.v`
 Estimates the firing frequency of the neuron population.
-- **Logic**: A bank of counters increments on every neuron spike.
-- **Scaling**: At the end of the `STRM_LEN` window, the counter value is multiplied by `SCALE_Q16` to produce a fixed-point rate value.
+- Each lane increments on a spike when `run_active` and `step_valid` are high.
+  The standalone counter wraps at 16 bits. The AXI wrapper uses 32-bit counters.
+- With `run_active` low, `run_done` captures the low 32 bits of the
+  unsigned count times `SCALE_Q16` and clears the counter. The rate holds
+  until another capture or reset. Active counting takes priority when both
+  control signals are high.
+- The [streaming transition proofs](../api/formal_equivalence.md#bounded-vs-unbounded)
+  verify reset, count and capture at both widths.
 
 ---
 

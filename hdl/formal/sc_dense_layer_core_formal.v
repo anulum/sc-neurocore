@@ -52,54 +52,40 @@ module sc_dense_layer_core_formal (
     );
 
 `ifdef FORMAL
-    reg past_valid = 0;
-    // Establish only the first reset; all later inputs stay unconstrained.
-    always @(posedge clk) if (!past_valid) assume(!rst_n);
-    always @(posedge clk)
-        past_valid <= 1;
+    reg past_valid = 1'b0;
+    wire start = start_pulse && !running;
+    wire finish = running && t_counter == stream_len - 32'd1;
+    wire advance = running && !finish;
+    wire [31:0] next_counter = start ? 32'd0 : t_counter + {31'd0, advance};
 
-    // Constrain stream_len to a sane range (avoid 0 and overflow edge cases)
-    always @* assume(stream_len >= 2 && stream_len <= 32'd1024);
-
-    // 1. After reset, running=0 and run_done=0
+    // The recurrence uses the length on each edge. With a fixed positive
+    // length, the counter runs from zero through length minus one.
     always @(posedge clk) begin
-        if (past_valid && !rst_n) begin
-            assert(running == 1'b0);
-            assert(run_done == 1'b0);
+        if (!past_valid)
+            assume(!rst_n);
+        past_valid <= 1'b1;
+    end
+
+    always @* assert(step_valid == running);
+
+    always @(posedge clk) begin
+        if (past_valid) begin
+            if (!rst_n || !$past(rst_n)) begin
+                assert(t_counter == 32'd0);
+                assert(!running && !run_done);
+            end else begin
+                assert(t_counter == $past(next_counter));
+                assert(running == $past(start || advance));
+                assert(run_done == $past(finish));
+            end
         end
     end
 
-    // 2. running and run_done are mutually exclusive
     always @(posedge clk) begin
-        if (past_valid && rst_n)
-            assert(!(running && run_done));
-    end
-
-    // 3. t_counter increments by 1 when running (and not at terminal count)
-    always @(posedge clk) begin
-        if (past_valid && rst_n && $past(running) && $past(rst_n)
-            && $past(t_counter) != $past(stream_len) - 1) begin
-            assert(t_counter == $past(t_counter) + 1);
+        if (past_valid && rst_n && $past(rst_n)) begin
+            cover(running && !run_done);
+            cover(run_done && !running);
         end
-    end
-
-    // 4. run_done asserts exactly when t_counter reaches stream_len-1
-    always @(posedge clk) begin
-        if (past_valid && rst_n && $past(running) && $past(rst_n)
-            && $past(t_counter) == $past(stream_len) - 1) begin
-            assert(run_done == 1'b1);
-            assert(running == 1'b0);
-        end
-    end
-
-    // Reach the post-reset mutual-exclusion antecedent.
-    always @(posedge clk) if (past_valid && rst_n && $past(rst_n))
-        cover(running && !run_done);
-
-    // 5. Cover: a complete run finishes
-    always @(posedge clk) begin
-        if (past_valid && rst_n)
-            cover(run_done == 1'b1);
     end
 `endif
 

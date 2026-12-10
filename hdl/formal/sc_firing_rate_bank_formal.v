@@ -18,90 +18,67 @@ module sc_firing_rate_bank_formal (
     input wire [31:0] SCALE_Q16
 );
 
-    wire [31:0] rate_q16 [0:6];
-    wire [111:0] formal_accumulators;
-    wire [15:0] formal_accumulator_0 = formal_accumulators[0 +: 16];
-    wire [15:0] formal_accumulator_1 = formal_accumulators[16 +: 16];
-    wire [15:0] formal_accumulator_2 = formal_accumulators[32 +: 16];
-    wire [15:0] formal_accumulator_3 = formal_accumulators[48 +: 16];
-    wire [15:0] formal_accumulator_4 = formal_accumulators[64 +: 16];
-    wire [15:0] formal_accumulator_5 = formal_accumulators[80 +: 16];
-    wire [15:0] formal_accumulator_6 = formal_accumulators[96 +: 16];
+    reg past_valid = 1'b0;
+    wire capture_rate = run_done && !run_active;
 
-
-    sc_firing_rate_bank #(
-        .N_NEURONS(7),
-        .CNT_WIDTH(16),
-        .SCALE_WIDTH(32)
-    ) uut (
-        .clk(clk),
-        .rst_n(rst_n),
-        .spikes(spikes),
-        .step_valid(step_valid),
-        .run_active(run_active),
-        .run_done(run_done),
-        .SCALE_Q16(SCALE_Q16),
-        .rate_q16(rate_q16),
-        .formal_accumulators(formal_accumulators)
-    );
-
-`ifdef FORMAL
-    reg past_valid = 0;
-    // Establish only the first reset; later inputs stay unconstrained.
-    always @(posedge clk) if (!past_valid) assume(!rst_n);
-    always @(posedge clk)
-        past_valid <= 1;
-
-    // Protocol: run_active and run_done are mutually exclusive
-    always @* assume(!(run_active && run_done));
-
-    // 1. After reset, all accumulators are zero
+    // Establish the reset state. Spikes, control and scale stay symbolic.
     always @(posedge clk) begin
-        if (past_valid && !rst_n) begin
-            assert(formal_accumulator_0 == 0);
-            assert(formal_accumulator_1 == 0);
-            assert(formal_accumulator_2 == 0);
-            assert(formal_accumulator_3 == 0);
-            assert(formal_accumulator_4 == 0);
-            assert(formal_accumulator_5 == 0);
-            assert(formal_accumulator_6 == 0);
+        if (!past_valid)
+            assume(!rst_n);
+        past_valid <= 1'b1;
+    end
+
+    genvar bank, lane;
+    generate for (bank = 0; bank < 2; bank = bank + 1) begin: WIDTHS
+        // The standalone bank defaults to 16 bits. The AXI wrapper uses 32.
+        localparam integer COUNT_WIDTH = bank == 0 ? 16 : 32;
+        wire [31:0] rates [0:6];
+        wire [7*COUNT_WIDTH-1:0] accumulators;
+
+        sc_firing_rate_bank #(
+            .N_NEURONS(7),
+            .CNT_WIDTH(COUNT_WIDTH),
+            .SCALE_WIDTH(32)
+        ) uut (
+            .clk(clk),
+            .rst_n(rst_n),
+            .spikes(spikes),
+            .step_valid(step_valid),
+            .run_active(run_active),
+            .run_done(run_done),
+            .SCALE_Q16(SCALE_Q16),
+            .rate_q16(rates),
+            .formal_accumulators(accumulators)
+        );
+
+        for (lane = 0; lane < 7; lane = lane + 1) begin: LANES
+            wire [COUNT_WIDTH-1:0] count = accumulators[lane*COUNT_WIDTH +: COUNT_WIDTH];
+            wire increment = run_active && step_valid && spikes[lane];
+            wire [COUNT_WIDTH-1:0] next_count = capture_rate ? {COUNT_WIDTH{1'b0}} :
+                count + {{(COUNT_WIDTH-1){1'b0}}, increment};
+            // The visible rate is the low word of the unsigned product.
+            wire [31:0] scaled_rate = count * SCALE_Q16;
+            wire [31:0] next_rate = capture_rate ? scaled_rate : rates[lane];
+
+            always @(posedge clk) begin
+                if (past_valid) begin
+                    if (!rst_n || !$past(rst_n)) begin
+                        assert(count == 0);
+                        assert(rates[lane] == 0);
+                    end else begin
+                        assert(count == $past(next_count));
+                        assert(rates[lane] == $past(next_rate));
+                    end
+                end
+            end
         end
-    end
 
-    // 2. Accumulators never overflow: bounded by CNT_WIDTH max (2^16 - 1)
-    //    Since each tick adds at most 1 per neuron, the accumulator can
-    //    reach at most stream_len. Prove the weaker invariant: acc < 2^16.
-    always @(posedge clk) begin
-        if (past_valid && rst_n) begin
-            assert(formal_accumulator_0 < 16'hFFFF);
-            assert(formal_accumulator_1 < 16'hFFFF);
-            assert(formal_accumulator_2 < 16'hFFFF);
-            assert(formal_accumulator_3 < 16'hFFFF);
-            assert(formal_accumulator_4 < 16'hFFFF);
-            assert(formal_accumulator_5 < 16'hFFFF);
-            assert(formal_accumulator_6 < 16'hFFFF);
+        always @(posedge clk) begin
+            if (past_valid && rst_n && $past(rst_n)) begin
+                cover(accumulators[COUNT_WIDTH-1:0] != 0);
+                cover($past(capture_rate) && rates[0] != 0);
+            end
         end
-    end
-
-    // 3. rate_q16 only updates on run_done pulse
-    //    When run_done is low and run_active is low, rate_q16 holds its value
-    always @(posedge clk) begin
-        if (past_valid && rst_n && !$past(run_done) && !$past(!rst_n)) begin
-            assert(rate_q16[0] == $past(rate_q16[0]));
-            assert(rate_q16[1] == $past(rate_q16[1]));
-            assert(rate_q16[2] == $past(rate_q16[2]));
-            assert(rate_q16[3] == $past(rate_q16[3]));
-            assert(rate_q16[4] == $past(rate_q16[4]));
-            assert(rate_q16[5] == $past(rate_q16[5]));
-            assert(rate_q16[6] == $past(rate_q16[6]));
-        end
-    end
-
-    // 4. Cover: accumulator counts spikes
-    always @(posedge clk) begin
-        if (past_valid && rst_n)
-            cover(formal_accumulator_0 > 0);
-    end
-`endif
+    end endgenerate
 
 endmodule

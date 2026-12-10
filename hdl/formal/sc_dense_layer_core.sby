@@ -1,9 +1,17 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — Dense streaming controller induction
+
 [options]
-mode bmc
-depth 20
+mode prove
+depth 6
 
 [engines]
-smtbmc
+smtbmc --unroll z3
 
 [script]
 read -formal sc_dense_layer_core_formal.v
@@ -12,7 +20,9 @@ read -formal sc_dotproduct_to_current.v
 read -formal sc_bitstream_encoder.v
 read -formal sc_bitstream_synapse.v
 read -formal sc_lif_neuron.v
-prep -top sc_dense_layer_core_formal
+prep -top sc_dense_layer_core_formal -flatten
+opt -full
+check -assert
 
 [files]
 sc_dense_layer_core_formal.v

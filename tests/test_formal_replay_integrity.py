@@ -79,7 +79,7 @@ def _encoder(report: dict[str, Any]) -> dict[str, Any]:
     ("change", "message"),
     [
         ("invalid-json", "formal/formal.json is not valid JSON"),
-        ("missing-report", "unreferenced formal replay member"),
+        ("missing-report", "required member not listed: formal/formal.json"),
         ("wrong-report", "must contain a jobs array"),
         ("wrong-job-row", "formal job record must be an object"),
         ("wrong-replay", "formal replay metadata and source digests must be objects"),
@@ -173,10 +173,10 @@ def test_legacy_formal_hash_records_without_replay_still_verify(
     assert main(["evidence-packet", "verify", str(copy), "--expected-manifest-sha256", digest]) == 0
 
 
-def test_formal_report_packet_without_public_summaries_verifies(
-    packet: Path, tmp_path: Path
+def test_formal_report_alone_cannot_verify_an_exported_packet(
+    packet: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Keep report-only evidence compatible when public summaries are absent."""
+    """Reject a rehashed export missing summaries, co-simulation and synthesis."""
     copy = tmp_path / "report-only"
     shutil.copytree(packet, copy)
     for name in ("evidence.json", "evidence.txt"):
@@ -184,7 +184,10 @@ def test_formal_report_packet_without_public_summaries_verifies(
     for directory in ("cosim", "synthesis"):
         shutil.rmtree(copy / directory)
     digest = _rebind(copy)
-    assert main(["evidence-packet", "verify", str(copy), "--expected-manifest-sha256", digest]) == 0
+    assert main(["evidence-packet", "verify", str(copy), "--expected-manifest-sha256", digest]) == 1
+    output = capsys.readouterr().out
+    for name in ("evidence.json", "evidence.txt", "cosim/verdict.json", "synthesis/synthesis.json"):
+        assert f"required member not listed: {name}" in output
 
 
 def test_formal_runner_cannot_replace_a_retained_job(packet: Path, tmp_path: Path) -> None:
@@ -349,7 +352,7 @@ def test_published_library_outcomes_follow_the_solver_output(
     ("change", "diagnostic"),
     [
         ("bound", "evidence summary does not match the retained formal reports"),
-        ("missing-library", "evidence summary has no formal report"),
+        ("missing-library", "required member not listed: formal/formal.json"),
         ("missing-depth", "formal replay settings do not match the retained job"),
         ("missing-legacy-depth", "formal report cannot be rendered"),
     ],

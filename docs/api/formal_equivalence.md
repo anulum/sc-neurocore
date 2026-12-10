@@ -145,6 +145,18 @@ instances' *hidden* state may differ (an unreachable configuration), and then
 diverges. It converges only when a **reachable-state invariant** ties the internal
 states together.
 
+The library jobs `hdl/formal/sc_dense_layer_core.sby` and
+`hdl/formal/sc_firing_rate_bank.sby` prove their clocked transition contracts
+by induction. The Dense controller starts at zero, advances the counter on
+active edges and pulses completion at the terminal count. An uninterrupted
+run with a fixed positive length produces that many valid steps.
+The rate bank counts valid active spikes modulo its counter width, captures
+the low 32 bits of count times scale on completion, and clears the counters
+for the next run. Its proof checks every lane at both 16-bit and 32-bit
+counter widths. The induction depth is the solver window. The assertions
+hold across arbitrary cycle counts under the stated reset assumption.
+The user graph command still reports its own bounded equivalence result.
+
 ### Unbounded equivalence via whitebox state taps
 
 The invariant one wants is a hierarchical reference — `dut.v_reg == ref.v`. yosys

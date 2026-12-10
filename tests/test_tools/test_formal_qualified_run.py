@@ -15,9 +15,11 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 
+from tools.formal_job_inputs import resolve_job
 from tools.formal_qualified_run import main
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -116,6 +118,77 @@ def test_real_multiple_assertions_each_need_a_reached_enable(tmp_path: Path) -> 
     task = data["tasks"]["prove"]
     assert len(task["assertions"]) == 5
     assert set(task["first_reached_steps"]) == set(task["assertions"])
+
+
+def _run_stream_proof(
+    job: Path, repository: Path, tmp_path: Path, expected_exit: int
+) -> dict[str, Any]:
+    """Run the qualified proof CLI and read its retained report."""
+    report = tmp_path / "report.json"
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "tools.formal_qualified_run",
+            str(job),
+            "--repository",
+            str(repository),
+            "--work-root",
+            str(tmp_path / "work"),
+            "--report",
+            str(report),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=120,
+    )
+    assert result.returncode == expected_exit, result.stdout + result.stderr
+    data: dict[str, Any] = json.loads(report.read_text())
+    return data
+
+
+@pytest.mark.parametrize("module", ["sc_dense_layer_core", "sc_firing_rate_bank"])
+def test_streaming_core_transitions_are_inductive(tmp_path: Path, module: str) -> None:
+    """Require induction and witnesses for the real HDL assertion enables."""
+    job = Path("hdl/formal") / f"{module}.sby"
+    data = _run_stream_proof(job, ROOT, tmp_path, 0)
+    assert data["primary_status"] == "PASS"
+    assert data["nonvacuity_status"] == "NONVACUOUS"
+    task = data["tasks"][""]
+    assert task["mode"] == "prove"
+    assert task["assertions"]
+    assert set(task["first_reached_steps"]) == set(task["assertions"])
+
+
+@pytest.mark.parametrize(
+    ("module", "correct", "fault"),
+    [
+        ("sc_dense_layer_core", "t_counter == stream_len - 1", "t_counter == stream_len"),
+        (
+            "sc_firing_rate_bank",
+            "rate_q16[i] <= wide_product[31:0];",
+            "rate_q16[i] <= {wide_product[30:0], 1'b0};",
+        ),
+    ],
+)
+def test_streaming_core_proofs_refuse_rtl_faults(
+    tmp_path: Path, module: str, correct: str, fault: str
+) -> None:
+    """Expose a late completion or a wrong captured rate in the real RTL."""
+    job = Path("hdl/formal") / f"{module}.sby"
+    for source in resolve_job(ROOT, job).sources:
+        copied = tmp_path / source.relative_to(ROOT)
+        copied.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, copied)
+    rtl = tmp_path / "hdl" / f"{module}.v"
+    original = rtl.read_text()
+    assert original.count(correct) == 1
+    rtl.write_text(original.replace(correct, fault))
+    data = _run_stream_proof(job, tmp_path, tmp_path, 1)
+    assert data["primary_status"] == "FAIL"
+    assert data["nonvacuity_status"] == "NOT_RUN"
+    assert (tmp_path / "work" / "proof" / "engine_0" / "trace.vcd").is_file()
 
 
 @pytest.mark.parametrize("case", ["vacuous", "empty", "native-error", "cover"])

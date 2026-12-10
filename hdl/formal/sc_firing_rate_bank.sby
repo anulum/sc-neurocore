@@ -7,16 +7,18 @@
 # SC-NeuroCore — Firing rate bank proof
 
 [options]
-mode bmc
-depth 20
+mode prove
+depth 6
 
 [engines]
-smtbmc
+smtbmc --unroll yices
 
 [script]
 exec -expect-return 0 -- sv2v --define=FORMAL --exclude=Assert --write=frontend.v sc_firing_rate_bank_formal.v sc_firing_rate_bank.v
 read -formal frontend.v
-prep -top sc_firing_rate_bank_formal
+prep -top sc_firing_rate_bank_formal -flatten
+opt -full
+check -assert
 
 [files]
 sc_firing_rate_bank_formal.v
