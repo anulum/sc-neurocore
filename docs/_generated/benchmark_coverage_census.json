@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 35,
-    "outdated": 132,
+    "current": 36,
+    "outdated": 131,
     "reviewed": 0,
     "unbound": 175
   },
@@ -2608,16 +2608,7 @@
       "name": "bench_verilog_compiler.json"
     },
     {
-      "changed": [
-        "Cargo.lock",
-        "bridge/pyproject.toml",
-        "engine/Cargo.toml",
-        "pyproject.toml",
-        "src/sc_neurocore/cli/commands/codec.py",
-        "src/sc_neurocore/spike_codec/codec.py",
-        "src/sc_neurocore/spike_codec/isi_packet.py"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "codec_cli_backends.json"
     },
     {

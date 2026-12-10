@@ -1495,81 +1495,88 @@ base-only and matching native wheels.
 
 ## Recording codec command-line benchmarks
 
-The installed command measured all 18 variants with the same recording in
-both backends. Raster variants used a deterministic LIF recording with
-1,027 rows and three channels. Waveform and event variants used a synthetic
-four-channel PCM16 WAV with 48,000 rows at 24 kHz. Each row in the table
-reports the median of five alternating runs per backend. The packet and
-decoded array digests matched in every comparison.
+The installed command measured all 18 variants with both backends.
+Raster variants used a deterministic 1,027-row, three-channel LIF
+recording. Waveform and event variants used the same synthetic
+48,000-row, four-channel PCM16 WAV at 24 kHz. Each row reports the
+median of five alternating runs per backend. Every packet and decoded
+array matched the corresponding historical output.
 
-The Linux x86-64 host ran on an Intel(R) Xeon(R) CPU E5-2640 0 @ 2.50GHz, with CPython 3.12.16 and NumPy 2.5.4. Both backends ran on logical
-CPU 0 with one BLAS, OpenMP and Rayon thread. The optional
-PyWavelets and Zstandard packages were absent.
+MSI Linux used Intel(R) Core(TM) i7-8750H CPU @ 2.20GHz, 31.18
+GiB visible RAM, Linux `7.0.0-44-generic`, CPython
+3.12.16, NumPy 2.5.4 and a Rust 1.100.1
+release build. The process used logical CPU 4 on sibling pair 4 / 10
+with one BLAS, OpenMP and Rayon thread and Cooler Boost enabled.
+Unrelated work averaged 3.4% of one
+logical CPU across the timed profile. The optional PyWavelets and Zstandard
+packages were absent.
+
 The timed sections cover the codec calls. File reads, hashing and output
 publication are outside the measurement.
 
 | Codec family | Variant | Python encode / decode (ms) | Rust encode / decode (ms) | Payload bytes |
 | --- | --- | ---: | ---: | ---: |
-| `aer` | `lossless` | 0.245 / 0.450 | 0.040 / 0.012 | 563 |
-| `delta` | `lossless` | 0.440 / 0.554 | 0.095 / 0.066 | 277 |
-| `delta` | `lossy` | 0.456 / 0.561 | 0.096 / 0.068 | 277 |
-| `isi` | `lossless` | 0.215 / 0.234 | 0.060 / 0.024 | 121 |
-| `isi` | `lossy` | 0.207 / 0.222 | 0.061 / 0.026 | 121 |
-| `lossless_stream` | `lossless` | 5,522.811 / 5,395.509 | 23.954 / 22.178 | 167,436 |
-| `predictive` | `ema` | 14.420 / 11.066 | 0.182 / 0.056 | 141 |
-| `predictive` | `lfsr` | 19.850 / 17.253 | 0.212 / 0.065 | 129 |
-| `predictive` | `context` | 6.044 / 5.634 | 0.312 / 0.156 | 126 |
-| `predictive` | `world_model` | 76.898 / 72.037 | 61.110 / 56.793 | 136 |
-| `spike_events` | `bin` | 1,318.799 / 13.413 | 6.986 / 0.469 | 347 |
-| `spike_events` | `sample` | 928.003 / 10.065 | 5.154 / 0.319 | 347 |
-| `streaming` | `lossless` | 3.804 / 13.785 | 0.138 / 0.035 | 678 |
-| `waveform` | `full` | 187.219 / 28.618 | 8.130 / 1.451 | 9,588 |
-| `waveform` | `waveform` | 72.441 / 2.449 | 4.772 / 0.841 | 792 |
-| `waveform` | `spike` | 86.182 / 1.324 | 3.765 / 0.634 | 576 |
-| `waveform` | `lossless` | 10,482.280 / 10,046.289 | 74.420 / 62.869 | 175,927 |
-| `waveform` | `lossless_rice` | 830.770 / 75.904 | 75.260 / 13.767 | 186,179 |
+| `aer` | `lossless` | 0.138 / 0.238 | 0.025 / 0.007 | 563 |
+| `delta` | `lossless` | 0.258 / 0.335 | 0.063 / 0.038 | 277 |
+| `delta` | `lossy` | 0.249 / 0.320 | 0.066 / 0.037 | 277 |
+| `isi` | `lossless` | 0.127 / 0.126 | 0.036 / 0.015 | 121 |
+| `isi` | `lossy` | 0.178 / 0.131 | 0.039 / 0.015 | 121 |
+| `lossless_stream` | `lossless` | 2,834.337 / 2,634.617 | 15.194 / 13.156 | 167,436 |
+| `predictive` | `ema` | 4.570 / 3.817 | 0.089 / 0.029 | 141 |
+| `predictive` | `lfsr` | 7.222 / 6.401 | 0.111 / 0.035 | 129 |
+| `predictive` | `context` | 2.825 / 2.611 | 0.151 / 0.082 | 126 |
+| `predictive` | `world_model` | 27.294 / 24.816 | 21.269 / 19.751 | 136 |
+| `spike_events` | `bin` | 382.915 / 4.122 | 2.870 / 0.147 | 347 |
+| `spike_events` | `sample` | 390.480 / 4.255 | 2.491 / 0.142 | 347 |
+| `streaming` | `lossless` | 0.583 / 2.206 | 0.039 / 0.011 | 678 |
+| `waveform` | `full` | 62.569 / 7.863 | 3.276 / 0.815 | 9,588 |
+| `waveform` | `waveform` | 35.382 / 1.184 | 2.056 / 0.498 | 792 |
+| `waveform` | `spike` | 35.651 / 0.547 | 1.410 / 0.231 | 576 |
+| `waveform` | `lossless` | 3,017.533 / 2,866.716 | 25.460 / 20.071 | 175,927 |
+| `waveform` | `lossless_rice` | 276.524 / 19.989 | 33.636 / 5.774 | 186,179 |
 
-The ten raster variants were also measured with the equivalent legacy BCI
-RLE input. Packet and decoded digests matched those from the NumPy input.
-Legacy RLE reading is outside the measured codec calls.
+The ten raster variants also ran with the equivalent legacy BCI RLE
+input. Their packet and decoded digests matched the NumPy input.
+The timed sections exclude legacy RLE reading.
 
 Run `sc-neurocore codec benchmark` with `--backend compare`,
-`--repetitions 5` and `--frame-rows 4096` for the selected family and variant.
-For legacy inputs, supply `--legacy-rle` with the original row and channel
-counts. See the [recording codec commands](../guides/spike_codec_cli.md#measure-both-backends)
-for the CLI setup.
+`--repetitions 5` and `--frame-rows 4096` for the selected family and
+variant. For legacy inputs, supply `--legacy-rle` with the original row
+and channel counts. See the
+[recording codec commands](../guides/spike_codec_cli.md#measure-both-backends)
+for setup.
 
-[Raw command-line benchmark results](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/codec_cli_backends.json)
-retain the per-run times, input and output digests, wheel and source hashes,
-hardware settings and the Rust acceleration scope used for each case.
+[Current command-line results](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/codec_cli_backends.json) retain per-run
+times, input and output digests, wheel and source hashes, hardware
+settings and the effective Rust acceleration scope.
+[Historical CLI and simulation measurements](https://github.com/anulum/sc-neurocore/blob/5588d1a7da2d7e6d1472eea62b86fa6b70970c05/benchmarks/results/codec_cli_backends.json).
 
 ## Simulation spike recording
 
-On an MSI GS73 Stealth 8RE, a seeded network produced 10,097 events in an
-8,193-row, 32-channel raster with a quiet tail. Each backend exported the
-lossless streaming recording in 101-row frames, verified its descriptor
-and decoded the file to NPY. The five alternating repeats per backend
-include file writes, hashing and descriptor verification. Packet and
-decoded array digests matched.
+On the same MSI, the seeded public simulation produced 10,097 events
+in an 8,193-row, 32-channel raster with a quiet tail. Each backend
+exported the lossless stream in 101-row frames, verified the descriptor
+and decoded to NPY. The five alternating runs per backend include file
+writes, hashing and descriptor verification. Packet and decoded array
+digests match the retained reference.
 
 | Operation | Python median (ms) | Rust median (ms) |
 | --- | ---: | ---: |
-| Export and publish | 22.101 | 15.906 |
-| Verify descriptor and file | 0.411 | 0.350 |
-| Decode and write NPY | 29.597 | 7.514 |
-| Complete workflow | 52.063 | 23.900 |
+| Export and publish | 22.561 | 15.803 |
+| Verify descriptor and file | 0.349 | 0.339 |
+| Decode and write NPY | 28.886 | 7.391 |
+| Complete workflow | 51.776 | 23.476 |
 
-The raw command-line benchmark results include the timed operations, the
-matching wheel hashes and hardware settings. Run the same seeded workload
-with both packages installed.
+Run the same seeded workload with both wheels installed.
 
 ```sh
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 RAYON_NUM_THREADS=1
 taskset -c 4 python benchmarks/bench_simulation_spike_recording.py --output simulation-timing.json
 ```
 
-Choose an available logical CPU and a work volume with enough free space
-for the temporary files. The benchmark reports the actual affinity.
+Choose an available logical CPU and a work volume with room for the
+temporary files. The benchmark reports its actual affinity.
+
 
 ## Recorded spike-event streams
 
