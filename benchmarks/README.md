@@ -207,21 +207,34 @@ Omit both GPU options for a CPU comparison. The GPU path uses one group
 per channel and the Rust CPU decoder.
 [Measured profiles and hardware](../docs/benchmarks/BENCHMARKS.md#lossless-waveform-streaming-backends).
 
+### Address-event packets and localhost UDP
+
 The address-event harness measures full AERX and AERI containers and runs
 two separate UDP measurements. The first uses raw events on localhost.
 The second uses the raster adapter, including conversion on both sides.
-Install both wheels and use the same logical CPU for all lanes.
+Install the matching Python and Rust wheels and h5py 3.16.0. Use the
+original SHD test split. The measured MSI profile used logical CPU 3 on
+sibling pair 3 / 9. Choose an available CPU and observe activity on the
+physical core when reproducing on another host.
 
 ```sh
-export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 RAYON_NUM_THREADS=1
-taskset -c 0 python benchmarks/bench_address_events.py compare \
-  --timestamp-bits 16 --output address-events-synthetic.json
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+export NUMEXPR_NUM_THREADS=1 RAYON_NUM_THREADS=1 BLIS_NUM_THREADS=1
+export VECLIB_MAXIMUM_THREADS=1
+
+for bits in 8 16; do
+    taskset -c 3 python -B benchmarks/bench_address_events.py compare \
+        --timestamp-bits "$bits" --output "address-events-synthetic-$bits.json"
+    taskset -c 3 python -B benchmarks/bench_address_events.py compare \
+        --timestamp-bits "$bits" --shd shd_test.h5 --recording 0 \
+        --output "address-events-shd-$bits.json"
+done
 ```
 
-Repeat with `--timestamp-bits 8` to measure shorter escape steps. For a
-recorded input, install `h5py` and supply `--shd shd_test.h5 --recording 0`.
-Results include the complete packet sizes, raw samples and first-call
-RSS. [Hardware and paired results](../docs/benchmarks/BENCHMARKS.md#address-event-packets-and-localhost-udp).
+Each comparison uses two warmups, nine resident pairs and five fresh
+processes per backend and input. The result includes packet sizes, raw
+samples and first-call RSS.
+[Hardware and paired results](../docs/benchmarks/BENCHMARKS.md#address-event-packets-and-localhost-udp).
 
 Install the Python and Rust wheels to measure complete SSCF packets and
 bounded pull streams. Pin both paths to one logical CPU and monitor

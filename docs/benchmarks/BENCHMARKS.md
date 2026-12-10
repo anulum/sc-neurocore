@@ -1184,13 +1184,13 @@ dispersion, device and source identities, and peak worker memory.
 
 ## Address-event packets and localhost UDP
 
-Measured on 2026-11-27 UTC on an MSI GS73 Stealth 8RE with an Intel
-Core i7-8750H, 31.2 GiB of visible memory and Linux 7.0.0-43-generic.
-Both implementations ran on logical CPU 3 with SMT sibling 9, one numerical
-thread, the powersave governor, and Cooler Boost enabled. Other CPU
-activity reached an estimated 0.56% of one logical CPU on that physical core.
-The native wheel was built with Rust 1.99.1. The runs used CPython 3.12.3
-and NumPy 2.5.5.
+Measured on 2026-12-10 UTC on an MSI GS73 Stealth 8RE with an Intel
+Core i7-8750H, 31.18 GiB visible RAM and Linux `7.0.0-44-generic`.
+Both installed implementations ran on logical CPU 3 with SMT sibling 9,
+one numerical and one Rayon thread, the powersave governor
+and Cooler Boost enabled. Other CPU activity averaged at most
+3.7% of one core across the four runs. The native wheel was built
+with Rust 1.100.1 in release mode. The runs used CPython 3.12.16 and NumPy 2.5.4.
 
 The complete packet comparison uses six deterministic rasters and
 Spiking Heidelberg Digits test recording 0. The recording has 731
@@ -1204,20 +1204,20 @@ nine alternating, resident calls after two warmups.
 
 | Input | Escape bits | Format | Packet (B) | Python round trip (ms) | Rust round trip (ms) | Paired Python / Rust |
 |---|---:|---|---:|---:|---:|---:|
-| Sparse short | 8 | AERX | 23 | 0.039 | 0.005 | 9.04× |
-| Sparse long | 8 | AERX | 12542 | 9.093 | 0.720 | 12.61× |
-| Dense | 8 | AERX | 59141 | 34.699 | 0.741 | 46.77× |
-| Correlated bursts | 8 | AERX | 9092 | 5.525 | 0.143 | 39.18× |
-| Inverted dense | 8 | AERI | 39548 | 23.552 | 0.529 | 44.10× |
-| Long timestamp gap | 8 | AERX | 794 | 1.093 | 0.382 | 2.87× |
-| Sparse short | 16 | AERX | 23 | 0.037 | 0.005 | 7.97× |
-| Sparse long | 16 | AERX | 12542 | 8.951 | 0.705 | 12.69× |
-| Dense | 16 | AERX | 59141 | 34.657 | 0.726 | 47.58× |
-| Correlated bursts | 16 | AERX | 9092 | 5.572 | 0.143 | 39.75× |
-| Inverted dense | 16 | AERI | 39548 | 22.930 | 0.518 | 44.40× |
-| Long timestamp gap | 16 | AERX | 26 | 0.915 | 0.373 | 2.45× |
-| SHD recording 0 | 8 | AERX | 45109 | 21.827 | 0.914 | 23.58× |
-| SHD recording 0 | 16 | AERX | 45109 | 21.695 | 0.916 | 23.55× |
+| Sparse short | 8 | AERX | 23 | 0.037 | 0.005 | 8.39× |
+| Sparse long | 8 | AERX | 12542 | 8.832 | 0.880 | 10.08× |
+| Dense | 8 | AERX | 59141 | 33.461 | 0.822 | 40.75× |
+| Correlated bursts | 8 | AERX | 9092 | 5.340 | 0.163 | 32.19× |
+| Inverted dense | 8 | AERI | 39548 | 22.296 | 0.571 | 39.11× |
+| Long timestamp gap | 8 | AERX | 794 | 1.104 | 0.422 | 2.62× |
+| Sparse short | 16 | AERX | 23 | 0.076 | 0.010 | 7.91× |
+| Sparse long | 16 | AERX | 12542 | 8.765 | 0.871 | 10.08× |
+| Dense | 16 | AERX | 59141 | 32.647 | 0.800 | 41.60× |
+| Correlated bursts | 16 | AERX | 9092 | 5.120 | 0.162 | 31.72× |
+| Inverted dense | 16 | AERI | 39548 | 21.745 | 0.573 | 37.33× |
+| Long timestamp gap | 16 | AERX | 26 | 0.952 | 0.422 | 2.26× |
+| SHD recording 0 | 8 | AERX | 45109 | 20.212 | 1.094 | 18.32× |
+| SHD recording 0 | 16 | AERX | 45109 | 19.965 | 1.099 | 18.40× |
 
 ### Localhost UDP
 
@@ -1231,26 +1231,27 @@ headers and event fields. The artifact lists each region's shape and hash.
 
 | Input | Escape bits | Raw events | Raw UDP (µs) | Adapter events | Adapter datagrams | Adapter payload (B) | Python adapter (µs) | Rust adapter (µs) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Sparse short | 8 | 2 | 21.56 | 2 | 1 | 24 | 99.95 | 61.55 |
-| Sparse long | 8 | 16 | 28.54 | 16 | 1 | 136 | 182.21 | 114.59 |
-| Dense | 8 | 186 | 107.30 | 420 | 3 | 3384 | 1334.33 | 591.00 |
-| Correlated bursts | 8 | 82 | 60.16 | 82 | 1 | 664 | 359.77 | 184.04 |
-| Inverted dense | 8 | 186 | 107.43 | 1178 | 7 | 9480 | 1944.59 | 1411.12 |
-| Long timestamp gap | 8 | 1 | 20.68 | 1 | 1 | 16 | 138.85 | 104.53 |
-| Sparse short | 16 | 2 | 21.21 | 2 | 1 | 24 | 101.54 | 61.24 |
-| Sparse long | 16 | 16 | 29.31 | 16 | 1 | 136 | 214.46 | 146.96 |
-| Dense | 16 | 186 | 106.55 | 420 | 3 | 3384 | 1329.71 | 584.13 |
-| Correlated bursts | 16 | 82 | 59.38 | 82 | 1 | 664 | 356.96 | 183.23 |
-| Inverted dense | 16 | 186 | 105.36 | 1178 | 7 | 9480 | 1987.77 | 1445.30 |
-| Long timestamp gap | 16 | 1 | 20.52 | 1 | 1 | 16 | 139.35 | 104.52 |
-| SHD recording 0 | 8 | 3 | 21.89 | 3 | 1 | 32 | 109.47 | 62.58 |
-| SHD recording 0 | 16 | 3 | 21.27 | 3 | 1 | 32 | 110.25 | 61.51 |
+| Sparse short | 8 | 2 | 21.27 | 2 | 1 | 24 | 100.10 | 60.59 |
+| Sparse long | 8 | 16 | 28.10 | 16 | 1 | 136 | 186.67 | 120.02 |
+| Dense | 8 | 186 | 103.06 | 420 | 3 | 3384 | 1246.74 | 561.40 |
+| Correlated bursts | 8 | 82 | 56.57 | 82 | 1 | 664 | 338.22 | 179.56 |
+| Inverted dense | 8 | 186 | 103.60 | 1178 | 7 | 9480 | 1793.04 | 1301.51 |
+| Long timestamp gap | 8 | 1 | 20.22 | 1 | 1 | 16 | 146.60 | 112.23 |
+| Sparse short | 16 | 2 | 35.14 | 2 | 1 | 24 | 188.71 | 115.16 |
+| Sparse long | 16 | 16 | 26.83 | 16 | 1 | 136 | 174.79 | 111.33 |
+| Dense | 16 | 186 | 99.48 | 420 | 3 | 3384 | 1224.34 | 544.52 |
+| Correlated bursts | 16 | 82 | 55.17 | 82 | 1 | 664 | 332.06 | 174.78 |
+| Inverted dense | 16 | 186 | 99.16 | 1178 | 7 | 9480 | 1803.03 | 1286.41 |
+| Long timestamp gap | 16 | 1 | 20.62 | 1 | 1 | 16 | 144.94 | 108.59 |
+| SHD recording 0 | 8 | 3 | 21.77 | 3 | 1 | 32 | 109.16 | 62.15 |
+| SHD recording 0 | 16 | 3 | 21.46 | 3 | 1 | 32 | 107.01 | 61.69 |
 
 The artifact retains the full encode and decode timings, fresh-process
 latency and peak RSS, packet hashes and the measured process receipts.
 The measurement covers software on localhost.
 [Raw artifact](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/address_event_backends.json).
-[Benchmark instructions](https://github.com/anulum/sc-neurocore/tree/main/benchmarks#scripts).
+[Historical timings and Windows packet parity](https://github.com/anulum/sc-neurocore/blob/4062f5e70744f6061f4cca7c1157ff048f01678a/benchmarks/results/address_event_backends.json).
+[Benchmark instructions](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/README.md#address-event-packets-and-localhost-udp).
 
 ---
 

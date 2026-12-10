@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 38,
-    "outdated": 129,
+    "current": 39,
+    "outdated": 128,
     "reviewed": 0,
     "unbound": 175
   },
@@ -2439,14 +2439,7 @@
   },
   "uncited_bound_records": [
     {
-      "changed": [
-        "Cargo.lock",
-        "benchmarks/bench_predictive_codec.py",
-        "bridge/pyproject.toml",
-        "engine/Cargo.toml",
-        "engine/rust-toolchain.toml"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "address_event_backends.json"
     },
     {
