@@ -73,10 +73,15 @@ def add_evidence_packet_command(
         help="Re-hash every member of a packet",
         description=(
             "Refuse a missing, extra, altered or symbolically linked member and a "
-            "manifest whose digest does not match its list. Exit status 1 on any."
+            "manifest whose digest does not match its list. An independently supplied "
+            "expected digest must also match. Exit status 1 on any mismatch."
         ),
     )
     verify.add_argument("directory", help="Packet directory")
+    verify.add_argument(
+        "--expected-manifest-sha256",
+        help="Manifest SHA-256 from an independent export record",
+    )
     verify.set_defaults(handler=run_evidence_packet_verify)
     sweep = actions.add_parser(
         "sweep", help="Measure stochastic dot-product error, routing and estimated power"
@@ -174,11 +179,14 @@ def run_evidence_packet_verify(args: argparse.Namespace) -> int:
     Returns
     -------
     int
-        Zero when every member matches the manifest; one otherwise.
+        Zero when every member matches the manifest and any independently supplied
+        digest matches the recomputed manifest digest. One on refusal.
     """
     from sc_neurocore.safety_cert.evidence_packet import verify_evidence_packet
 
-    report = verify_evidence_packet(Path(args.directory))
+    report = verify_evidence_packet(
+        Path(args.directory), expected_manifest_sha256=args.expected_manifest_sha256
+    )
     if not report.ok:
         print(f"Error: evidence packet {report.directory} does not verify:")
         for problem in report.problems:

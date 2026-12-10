@@ -8741,7 +8741,8 @@ args : argparse.Namespace
 Returns
 -------
 int
-    Zero when every member matches the manifest; one otherwise.
+    Zero when every member matches the manifest and any independently supplied
+    digest matches the recomputed manifest digest. One on refusal.
 
 ### Function `run_evidence_packet_sweep(args)`
 Write the measured sweep and return its feasibility status.
@@ -45347,13 +45348,16 @@ sc_neurocore.safety_cert.dense_cosim.SimulatorUnavailableError
 sc_neurocore.safety_cert.dense_cosim.CosimError
     The simulator fails, or top-level evidence demonstrates a mismatch.
 
-### Function `verify_evidence_packet(directory)`
+### Function `verify_evidence_packet(directory, *, expected_manifest_sha256)`
 Re-read and re-hash every member of an evidence packet.
 
 Parameters
 ----------
 directory : Path
     The packet directory.
+expected_manifest_sha256 : str or None, optional
+    Digest recorded independently of the supplied directory. Accepts exactly
+    64 hexadecimal characters, with either letter case.
 
 Returns
 -------
@@ -45362,7 +45366,8 @@ PacketVerification
     member is a regular file with the listed SHA-256 and size, and the directory
     holds no other file, no directory that holds no member, no entry that is not a
     regular file (such as a FIFO or a socket) and no symbolic link. No such entry is
-    ever opened.
+    ever opened. An independently supplied digest must match the recomputed
+    digest. A malformed expected digest is refused before reading the directory.
 
 ---
 

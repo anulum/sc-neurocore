@@ -46,7 +46,8 @@ by the compiler's independent reference for its supported operations. It writes:
 
 :func:`verify_evidence_packet` re-reads and re-hashes every member and refuses a missing
 member, an extra file, an altered member, a symbolic link or a manifest whose digest
-does not match its list.
+does not match its list. With an independently supplied manifest digest, it also
+checks that the verified member list belongs to that exact export.
 
 The toolchain runs a packet records live in
 :mod:`sc_neurocore.safety_cert.evidence_toolchain`; this module re-exports their public
@@ -57,6 +58,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
@@ -752,13 +754,18 @@ def _read_manifest(path: Path) -> tuple[dict[str, Any] | None, str | None]:
     return manifest, None
 
 
-def verify_evidence_packet(directory: Path) -> PacketVerification:
+def verify_evidence_packet(
+    directory: Path, *, expected_manifest_sha256: str | None = None
+) -> PacketVerification:
     """Re-read and re-hash every member of an evidence packet.
 
     Parameters
     ----------
     directory : Path
         The packet directory.
+    expected_manifest_sha256 : str or None, optional
+        Digest recorded independently of the supplied directory. Accepts exactly
+        64 hexadecimal characters, with either letter case.
 
     Returns
     -------
@@ -767,8 +774,20 @@ def verify_evidence_packet(directory: Path) -> PacketVerification:
         member is a regular file with the listed SHA-256 and size, and the directory
         holds no other file, no directory that holds no member, no entry that is not a
         regular file (such as a FIFO or a socket) and no symbolic link. No such entry is
-        ever opened.
+        ever opened. An independently supplied digest must match the recomputed
+        digest. A malformed expected digest is refused before reading the directory.
     """
+    if expected_manifest_sha256 is not None and (
+        not isinstance(expected_manifest_sha256, str)
+        or re.fullmatch(r"[0-9a-fA-F]{64}", expected_manifest_sha256) is None
+    ):
+        return PacketVerification(
+            directory,
+            False,
+            ("expected manifest SHA-256 must be 64 hexadecimal characters",),
+            0,
+            None,
+        )
     if directory.is_symlink() or not directory.is_dir():
         return PacketVerification(directory, False, (f"{directory} is not a directory",), 0, None)
     manifest, reason = _read_manifest(directory / MANIFEST)
@@ -789,8 +808,11 @@ def verify_evidence_packet(directory: Path) -> PacketVerification:
             problems.append(f"invalid manifest entry {entry!r}: {error}")
             continue
         listed[entry["path"]] = entry
-    if bag.content_sha256() != recorded:
+    computed = bag.content_sha256()
+    if computed != recorded:
         problems.append(f"{MANIFEST} digest does not match its member list")
+    if expected_manifest_sha256 is not None and computed != expected_manifest_sha256.lower():
+        problems.append("packet does not match the expected manifest SHA-256")
     folders_of_members = {
         parent.as_posix()
         for name in listed

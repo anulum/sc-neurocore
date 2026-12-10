@@ -186,6 +186,15 @@ sc-neurocore evidence-packet export dense.sc --output build/dense_packet \
 sc-neurocore evidence-packet verify build/dense_packet
 ```
 
+When transferring a particular export, keep its printed manifest SHA-256
+in a separate trusted record. Pass that digest to verify both the packet
+contents and the export identity.
+
+```bash
+sc-neurocore evidence-packet verify build/dense_packet \
+  --expected-manifest-sha256 "$EXPECTED_MANIFEST_SHA256"
+```
+
 `evidence-packet export` accepts a single Dense layer or graphs accepted by
 its independent simulation reference. These graphs can include encoders, refractory LIF,
 DCLS, packed and temporal bit operations, arithmetic, typed words, register
@@ -223,7 +232,8 @@ A formal job, synthesis or place and route whose tools are
 missing is recorded as unavailable with the reason. `evidence-packet verify`
 re-hashes every member and exits with status 1 on a missing, extra, altered or
 symbolically linked member, a directory that holds no member, an entry that is
-not a regular file, or a manifest digest mismatch. Export exits with
+not a regular file, a manifest digest mismatch, or a mismatch with the
+independently supplied digest. Export exits with
 status 1 when the input cannot be read, is refused, the co-simulation differs,
 or the graph has a bounded counterexample.
 

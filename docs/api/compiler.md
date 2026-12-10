@@ -329,7 +329,10 @@ Co-simulation continues to cover the graph wiring and the recorded stimuli.
 
 `sc-neurocore evidence-packet export GRAPH.sc --output DIR` writes one
 hash-bound directory of evidence for one generated design, and
-`sc-neurocore evidence-packet verify DIR` checks it. The standalone Dense path accepts
+`sc-neurocore evidence-packet verify DIR` checks it. Use
+`--expected-manifest-sha256` with a digest held independently of the packet to
+verify the identity of a particular export as well as its contents.
+The standalone Dense path accepts
 one `sc.input` of type `vec<rate,N>`, constants for the weight matrix, leak and
 gain, one `sc.dense_forward` and one `sc.output` of its spikes. The graph path
 covers composed Dense layers, including live weight, leak and gain operands,

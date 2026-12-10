@@ -497,6 +497,37 @@ def test_every_tamper_class_is_refused(packet: Path, tmp_path: Path, tamper: str
     assert main(["evidence-packet", "verify", str(copy)]) == 1
 
 
+@pytest.mark.parametrize("expected", ["", "x" * 64, "a" * 63, "a" * 65, 42])
+def test_the_verifier_refuses_a_malformed_expected_digest(packet: Path, expected: Any) -> None:
+    """Reject malformed expected digests on a real, otherwise verifying packet."""
+    report = verify_evidence_packet(packet, expected_manifest_sha256=expected)
+    assert not report.ok
+    assert report.problems == ("expected manifest SHA-256 must be 64 hexadecimal characters",)
+
+
+def test_the_cli_binds_a_packet_to_a_separate_export_receipt(
+    packet: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Distinguish two valid exports and still detect damage after checking the digest."""
+    first = read_json(packet / MANIFEST)["manifest_sha256"]
+    other = tmp_path / "other"
+    receipt = export_evidence_packet(
+        dense_text(*DESIGNS["2x2"]), other, cycles=8, pnr_timeout_s=TOOL_TIMEOUT_S
+    )
+    assert receipt.cosim_agrees and receipt.manifest_sha256 != first
+    verify = ["evidence-packet", "verify", str(other)]
+    assert main(verify) == 0
+    assert main([*verify, "--expected-manifest-sha256", receipt.manifest_sha256.upper()]) == 0
+    assert main([*verify, "--expected-manifest-sha256", first]) == 1
+    assert "packet does not match the expected manifest SHA-256" in capsys.readouterr().out
+
+    _tamper_missing(other)
+    assert main([*verify, "--expected-manifest-sha256", receipt.manifest_sha256]) == 1
+    assert "missing member: cosim/rtl_trace.json" in capsys.readouterr().out
+    assert main([*verify, "--expected-manifest-sha256", "invalid"]) == 1
+    assert "expected manifest SHA-256 must be 64 hexadecimal characters" in capsys.readouterr().out
+
+
 def _tamper_place_and_route_report(root: Path) -> None:
     """Lower the routed logic-cell count in the place-and-route report."""
     path = root / "synthesis" / "pnr_report.json"
