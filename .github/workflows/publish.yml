@@ -136,6 +136,21 @@ jobs:
           "$RUNNER_TEMP/installed/bin/python" -I -c \
             'from sc_neurocore_engine.ir import ScGraphBuilder; graph = ScGraphBuilder("installed"); graph.output("value", graph.input("drive", "i16")); assert not graph.build().verify()'
           python tools/studio_installed_acceptance.py --python "$RUNNER_TEMP/installed/bin/python"
+      - name: Accept codecs in the release wheel
+        run: |
+          bash .github/scripts/accept-release-codecs.sh \
+            "$RUNNER_TEMP/installed/bin/python" \
+            "$GITHUB_WORKSPACE"/dist/sc_neurocore-*.whl \
+            "$GITHUB_WORKSPACE"/dist-engine/*.whl "$RUNNER_TEMP/release-codecs"
+
+      - name: Preserve installed release codec evidence
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: installed-release-codecs
+          path: ${{ runner.temp }}/release-codecs/codecs-*.json
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Replay through the installed Studio in a real browser
         id: installed_browser
         working-directory: studio/frontend

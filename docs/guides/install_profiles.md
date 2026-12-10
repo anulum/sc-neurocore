@@ -262,6 +262,12 @@ The standard wheel pair supports zlib WFC2 sections. Install the
 default Rust engine has its own Zstandard support. Use the extra in
 both environments when comparing the optional compression profile.
 
+The GitHub Release and PyPI builds verify their base wheel on Linux with
+CPython 3.12. Each build runs every catalogue variant in a base-only environment
+and in an installation with its matching Rust engine wheel. The build
+stores both wheel-bound reports and the installed CLI backend inspection
+in the `installed-release-codecs` workflow artifact.
+
 [Select and verify a backend](spike_codec_cli.md#select-an-installed-backend).
 [Measured installation and hardware profiles](../benchmarks/BENCHMARKS.md#installed-codec-catalogue).
 

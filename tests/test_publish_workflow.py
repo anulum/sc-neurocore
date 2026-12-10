@@ -343,6 +343,44 @@ def test_python_dist_is_accepted_installed_before_it_can_be_published() -> None:
     assert (_repo_root() / "tools" / "studio_installed_acceptance.py").is_file()
 
 
+@pytest.mark.parametrize(
+    ("workflow", "build_job", "engine_wheels", "distribution_artifact"),
+    [
+        (
+            "publish.yml",
+            "build-python-dist",
+            '"$GITHUB_WORKSPACE"/dist-engine/*.whl',
+            "python-dist",
+        ),
+        (
+            "release-build.yml",
+            "build-and-verify",
+            '"$RUNNER_TEMP"/studio-native-wheel/*.whl',
+            "release-bundle",
+        ),
+    ],
+)
+def test_release_artifacts_follow_successful_codec_acceptance(
+    workflow: str, build_job: str, engine_wheels: str, distribution_artifact: str
+) -> None:
+    """Gate the shipped base wheel on installed Python and matching Rust acceptance."""
+    steps = _named_workflow(workflow)["jobs"][build_job]["steps"]
+    by_name = {step.get("name"): step for step in steps if "name" in step}
+    installed = by_name["Accept the installed Studio the wheel provides"]
+    codec = by_name["Accept codecs in the release wheel"]
+    receipts = by_name["Preserve installed release codec evidence"]
+    (upload,) = (
+        step for step in steps if step.get("with", {}).get("name") == distribution_artifact
+    )
+    assert steps.index(installed) < steps.index(codec) < steps.index(receipts) < steps.index(upload)
+    assert "if" not in codec and "continue-on-error" not in codec
+    assert ".github/scripts/accept-release-codecs.sh" in codec["run"]
+    assert '"$RUNNER_TEMP/installed/bin/python"' in codec["run"]
+    assert '"$GITHUB_WORKSPACE"/dist/sc_neurocore-*.whl' in codec["run"]
+    assert engine_wheels in codec["run"]
+    assert receipts["with"]["if-no-files-found"] == "error"
+
+
 def _named_workflow(name: str) -> dict[str, Any]:
     """Load one workflow of the checkout by file name.
 
