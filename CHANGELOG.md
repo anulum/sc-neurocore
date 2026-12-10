@@ -46,6 +46,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Added
 
+- Passing bounded graph proofs retain the exact SymbiYosys job, miter,
+  DUT and reference. Packet verification checks the retained inputs against
+  the exported graph so the proof can be run from the packet.
+
 - Graph evidence packets record the Icarus testbench top and source order,
   so their output words and expected early terminations can be reproduced
   directly from the exported simulation source and testbench.

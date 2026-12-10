@@ -109,10 +109,10 @@ the table gives the median of seven samples.
 
 | Model | First collector call (ms) | Cached median per call (µs) |
 | --- | ---: | ---: |
-| Paired exponentials | 5.86 | 279.31 |
-| Clipped hypot | 288.46 | 409.60 |
-| Literal and dynamic powers | 2148.61 | 555.66 |
-| Exponential Euler with events | 17.93 | 713.27 |
+| Paired exponentials | 5.97 | 290.01 |
+| Clipped hypot | 291.33 | 420.09 |
+| Literal and dynamic powers | 2158.99 | 550.45 |
+| Exponential Euler with events | 17.16 | 732.10 |
 
 These are local measurements on a shared host, with CPU, memory, affinity,
 versions and load recorded in the result. Source hashes are checked before and
@@ -121,4 +121,4 @@ They measure Python analysis cost, not generated hardware throughput. No native
 implementation of this metadata analysis is asserted; generated C, Rust and RTL
 remain separate numerical validation targets.
 
-The [native equation IR measurement](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/local_python_2026-12-10_equation_ir_signed_division.json) records eleven transactions after two warmups for each of twelve workloads. It includes source replay, both native emitters and per-sample output checks. The current capture pairs the compiler source with the released 4.3.0 native engine.
+The [native equation IR measurement](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/local_python_2026-12-10_graph_proof_call_domain_equation_ir.json) records eleven transactions after two warmups for each of ten call-domain workloads from the [complete twelve-workload result](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/local_python_2026-12-10_graph_proof_equation_ir.json). It includes source replay, both native emitters and per-sample output checks. The current capture pairs the compiler source with the released 4.3.0 native engine.

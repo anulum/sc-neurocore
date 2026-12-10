@@ -14,7 +14,7 @@ import hashlib
 import math
 import re
 import tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -39,7 +39,11 @@ _IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z_0-9]*")
 
 @dataclass(frozen=True)
 class GraphEquivalence:
-    """A graph proof outcome bound to the exact reference and DUT sources."""
+    """A graph proof outcome bound to the exact reference and DUT sources.
+
+    When requested, replay_inputs maps the four filenames from a passing job
+    to the bytes SymbiYosys read. The ordinary proof record omits these bytes.
+    """
 
     depth: int
     minimum_depth: int
@@ -50,6 +54,7 @@ class GraphEquivalence:
     counterexample: str | None = None
     engine: str = "abc bmc3"
     runtime_checks: int = 0
+    replay_inputs: dict[str, bytes] = field(default_factory=dict, repr=False, compare=False)
 
     @property
     def proven(self) -> bool:
@@ -131,6 +136,7 @@ def check_graph_equivalence(
     *,
     depth: int,
     timeout_s: float = DEFAULT_GRAPH_PROOF_TIMEOUT_SECONDS,
+    retain_replay_inputs: bool = False,
 ) -> GraphEquivalence:
     """Check all visible outputs of a verified canonical IR graph with SymbiYosys.
 
@@ -146,6 +152,8 @@ def check_graph_equivalence(
         Number of frames the bounded model checker examines, including reset.
     timeout_s : float
         Limit for external proof execution, in seconds. Defaults to 300.
+    retain_replay_inputs : bool, default False
+        Retain the exact job, miter, DUT and reference from a successful run.
 
     Returns
     -------
@@ -209,7 +217,9 @@ def check_graph_equivalence(
             engine=engine,
             runtime_checks=runtime_checks,
         )
+    replay_inputs: dict[str, bytes] = {}
     with tempfile.TemporaryDirectory(prefix="scn-ir-equivalence-") as workdir:
+        work = Path(workdir)
         try:
             result = prove_equivalence(
                 source,
@@ -221,7 +231,7 @@ def check_graph_equivalence(
                 depth=depth,
                 reset_cycles=RESET_CYCLES,
                 timeout_s=timeout_s,
-                workdir=Path(workdir),
+                workdir=work,
                 flatten=True,
                 abc_bmc=not use_smt,
                 synthesis_dut=bool(runtime_checks),
@@ -238,6 +248,16 @@ def check_graph_equivalence(
                 engine=engine,
                 runtime_checks=runtime_checks,
             )
+        if retain_replay_inputs and result.proven and result.returncode == 0:
+            replay_inputs = {
+                filename: (work / filename).read_bytes()
+                for filename in (
+                    "equiv_miter.sby",
+                    "equiv_miter.v",
+                    f"{name}.v",
+                    f"{reference.top}.v",
+                )
+            }
     if result.verdict not in {"PASS", "FAIL"} or (
         result.verdict == "PASS" and result.returncode != 0
     ):
@@ -260,4 +280,5 @@ def check_graph_equivalence(
         counterexample=result.counterexample,
         engine=engine,
         runtime_checks=runtime_checks,
+        replay_inputs=replay_inputs,
     )

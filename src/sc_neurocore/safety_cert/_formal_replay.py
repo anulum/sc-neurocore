@@ -10,13 +10,44 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from collections.abc import Mapping
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 FORMAL_REPORT = "formal/formal.json"
+GRAPH_FORMAL_REPORT = "formal/graph_equivalence.json"
 REPLAY_PREFIX = "formal/replay/"
+_GRAPH_JOB = "equiv_miter.sby"
+_GRAPH_ROOT = f"{REPLAY_PREFIX}equiv_miter"
+
+
+def write_graph_replay(out_dir: Path, record: dict[str, Any], inputs: Mapping[str, bytes]) -> None:
+    """Retain generated graph proof inputs and record their digests.
+
+    Parameters
+    ----------
+    out_dir : Path
+        Packet directory where a new replay directory will be created.
+    record : dict
+        Proof record updated with the invocation and the retained digests.
+    inputs : Mapping of str to bytes
+        The four generated input files of the passing SymbiYosys job.
+
+    Raises
+    ------
+    FileExistsError
+        If the graph replay directory already exists.
+    """
+    root = out_dir / _GRAPH_ROOT
+    root.mkdir(parents=True)
+    sources = {}
+    for name, data in sorted(inputs.items()):
+        (root / name).write_bytes(data)
+        sources[name] = hashlib.sha256(data).hexdigest()
+    record["replay"] = {"root": _GRAPH_ROOT, "workdir": ".", "job": _GRAPH_JOB}
+    record["sources_sha256"] = sources
 
 
 def _relative_path(value: object) -> PurePosixPath | None:
@@ -56,8 +87,46 @@ def _compare_job(record: Mapping[str, Any], members: dict[str, str]) -> str | No
     return None
 
 
+def _compare_graph_job(
+    graph_bytes: bytes, members: dict[str, str], manifest: Mapping[str, Mapping[str, Any]]
+) -> str | None:
+    """Check the graph job and bind its copies to the packet's DUT and reference."""
+    try:
+        graph = json.loads(graph_bytes.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return f"{GRAPH_FORMAL_REPORT} is not valid JSON"
+    if not isinstance(graph, dict):
+        return f"{GRAPH_FORMAL_REPORT} must contain an object"
+    if "replay" not in graph:
+        return None
+    if graph["replay"] != {"root": _GRAPH_ROOT, "workdir": ".", "job": _GRAPH_JOB}:
+        return "graph proof replay invocation does not match the retained job"
+    sources = graph.get("sources_sha256")
+    if not isinstance(sources, dict) or len(sources) != 4 or "equiv_miter.v" not in sources:
+        return "graph proof replay requires a job, miter, DUT and reference"
+    problem = _compare_job(graph, members)
+    if problem is not None:
+        return problem
+    source_digests = [
+        digest for name, digest in sources.items() if name not in {_GRAPH_JOB, "equiv_miter.v"}
+    ]
+    for name, key in (
+        ("cosim/simulation.sv", "dut_sha256"),
+        ("formal/graph_reference.sv", "reference_sha256"),
+    ):
+        digest = graph.get(key)
+        if digest is None or digest != manifest.get(name, {}).get("sha256"):
+            return f"graph proof replay digest does not match {name}"
+        if digest not in source_digests:
+            return f"graph proof replay input does not match {name}"
+        source_digests.remove(digest)
+    return None
+
+
 def formal_replay_problem(
-    report_bytes: bytes | None, manifest: Mapping[str, Mapping[str, Any]]
+    report_bytes: bytes | None,
+    graph_bytes: bytes | None,
+    manifest: Mapping[str, Mapping[str, Any]],
 ) -> str | None:
     """Return the first inconsistency between verified job metadata and members.
 
@@ -81,4 +150,8 @@ def formal_replay_problem(
                 problem = _compare_job(job, members)
                 if problem is not None:
                     return problem
+    if graph_bytes is not None:
+        problem = _compare_graph_job(graph_bytes, members, manifest)
+        if problem is not None:
+            return problem
     return f"unreferenced formal replay member: {min(members)}" if members else None

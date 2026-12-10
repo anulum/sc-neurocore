@@ -15117,6 +15117,9 @@ Map neuron populations to wetware Multi-Electrode Array (MEA) sites.
 ### Class `GraphEquivalence`
 A graph proof outcome bound to the exact reference and DUT sources.
 
+When requested, replay_inputs maps the four filenames from a passing job
+to the bytes SymbiYosys read. The ordinary proof record omits these bytes.
+
 - **proven**()
   - Return whether the asserted graph outputs passed the full requested bound.
 - **to_json**()
@@ -15144,7 +15147,7 @@ Raises
 ValueError
     A name, operation, parameter or port falls outside the reference domain.
 
-### Function `check_graph_equivalence(name, ir, verilog, *, depth, timeout_s)`
+### Function `check_graph_equivalence(name, ir, verilog, *, depth, timeout_s, retain_replay_inputs)`
 Check all visible outputs of a verified canonical IR graph with SymbiYosys.
 
 Parameters
@@ -15159,6 +15162,8 @@ depth : int
     Number of frames the bounded model checker examines, including reset.
 timeout_s : float
     Limit for external proof execution, in seconds. Defaults to 300.
+retain_replay_inputs : bool, default False
+    Retain the exact job, miter, DUT and reference from a successful run.
 
 Returns
 -------
@@ -44492,7 +44497,24 @@ Qualify registered integer dot products through the native and Icarus flows.
 
 ## Module `safety_cert._formal_replay`
 
-### Function `formal_replay_problem(report_bytes, manifest)`
+### Function `write_graph_replay(out_dir, record, inputs)`
+Retain generated graph proof inputs and record their digests.
+
+Parameters
+----------
+out_dir : Path
+    Packet directory where a new replay directory will be created.
+record : dict
+    Proof record updated with the invocation and the retained digests.
+inputs : Mapping of str to bytes
+    The four generated input files of the passing SymbiYosys job.
+
+Raises
+------
+FileExistsError
+    If the graph replay directory already exists.
+
+### Function `formal_replay_problem(report_bytes, graph_bytes, manifest)`
 Return the first inconsistency between verified job metadata and members.
 
 Report paths are compared as names. They are never opened by this check.
@@ -44548,9 +44570,8 @@ formal_timeout_s : float
 
 Returns
 -------
-tuple of GraphCosimulation and dict
-    The agreeing co-simulation, and the proof record or the reason no bounded
-    proof can run.
+tuple of GraphCosimulation, dict and dict
+    The agreeing co-simulation, its proof record and any retained proof inputs.
 
 Raises
 ------

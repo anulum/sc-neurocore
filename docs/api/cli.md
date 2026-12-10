@@ -267,6 +267,14 @@ running the sources. Replay requires literal, checkout-relative input paths
 that can be reproduced by the retained files. An unavailable or timed-out
 result still describes the original run conditions.
 
+A passing bounded graph proof records its replay in
+`formal/graph_equivalence.json`. Copy that record's `replay.root` into
+an empty working area and run the same SymbiYosys command from its
+`replay.workdir`. The four files are the job, miter, DUT and reference used
+in the original proof. The verifier binds the retained copies to
+`cosim/simulation.sv` and `formal/graph_reference.sv`. Compare the replay
+verdict at the recorded depth with the recorded tools.
+
 `evidence-packet verify`
 re-hashes every member and exits with status 1 on a missing, extra, altered or
 symbolically linked member, a directory that holds no member, an entry that is

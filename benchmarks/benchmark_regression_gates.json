@@ -5641,7 +5641,7 @@
       }
     },
     {
-      "artefact": "benchmarks/results/local_python_2026-12-10_equation_ir_signed_division.json",
+      "artefact": "benchmarks/results/local_python_2026-12-10_graph_proof_call_domain_equation_ir.json",
       "id": "equation-ir-call-domain-analysis",
       "description": "Complete equation compilation, source replay and native SV/MLIR emission on the measured call-domain source overlay.",
       "expected_values": {
@@ -6003,7 +6003,7 @@
       }
     },
     {
-      "artefact": "benchmarks/results/local_python_2026-11-20_fpga_equation_ir.json",
+      "artefact": "benchmarks/results/local_python_2026-12-10_graph_proof_equation_ir.json",
       "id": "equation-ir-initial-and-held-state",
       "description": "Complete public native compilation, source replay and SV/MLIR emission for partial initial state, held-state RK4 and all ten existing workloads.",
       "expected_values": {
@@ -6013,7 +6013,7 @@
         "cross_language_comparison": false,
         "performance_promotion_claimed": false,
         "hardware_measurement_claimed": false,
-        "native_sha256": "4c8e0d0bfcb2cdcee9e2393aa3f79962b83902f5ed67dcfb87445ff33585917d"
+        "native_sha256": "d62da07fbad3abb88d1197f2d52eac9a3d1f2909e5181a0898bcef0492c8f047"
       },
       "required_numbers": [
         "cases.bench_euler.median_ms",

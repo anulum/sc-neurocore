@@ -34,7 +34,7 @@ def check_graph_rtl(
     cycles: int,
     equivalence_depth: int | None,
     formal_timeout_s: float,
-) -> tuple[GraphCosimulation, dict[str, Any]]:
+) -> tuple[GraphCosimulation, dict[str, Any], dict[str, bytes]]:
     """Co-simulate RTL against a graph's independent reference and run its bounded proof.
 
     Parameters
@@ -58,9 +58,8 @@ def check_graph_rtl(
 
     Returns
     -------
-    tuple of GraphCosimulation and dict
-        The agreeing co-simulation, and the proof record or the reason no bounded
-        proof can run.
+    tuple of GraphCosimulation, dict and dict
+        The agreeing co-simulation, its proof record and any retained proof inputs.
 
     Raises
     ------
@@ -78,22 +77,27 @@ def check_graph_rtl(
     if result.first_difference is not None:
         raise CosimError(f"graph co-simulation differs at cycle {result.first_difference}")
     if proof_limit is not None:
-        return result, {
-            "verdict": "UNAVAILABLE",
-            "reason": proof_limit,
-            "mode": None,
-            "depth": None,
-            "engine": "none",
-            "dut_sha256": _sha256(result.simulation_source.encode("utf-8")),
-            "reference_sha256": _sha256(reference.verilog.encode("utf-8")),
-        }
+        return (
+            result,
+            {
+                "verdict": "UNAVAILABLE",
+                "reason": proof_limit,
+                "mode": None,
+                "depth": None,
+                "engine": "none",
+                "dut_sha256": _sha256(result.simulation_source.encode("utf-8")),
+                "reference_sha256": _sha256(reference.verilog.encode("utf-8")),
+            },
+            {},
+        )
     proof = check_graph_equivalence(
         name,
         ir_text,
         verilog,
         depth=depth,
         timeout_s=min(formal_timeout_s, DEFAULT_GRAPH_PROOF_TIMEOUT_SECONDS),
+        retain_replay_inputs=True,
     )
     if proof.verdict == "FAIL":
         raise CosimError(f"the generated graph fails bounded equivalence at depth {proof.depth}")
-    return result, proof.to_json()
+    return result, proof.to_json(), proof.replay_inputs

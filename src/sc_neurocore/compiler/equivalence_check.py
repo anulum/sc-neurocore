@@ -270,11 +270,11 @@ def prove_equivalence(
     work.mkdir(parents=True, exist_ok=True)
 
     dut_file, ref_file, miter_file = f"{dut_top}.v", f"{ref_top}.v", f"{miter_top}.v"
-    (work / dut_file).write_text(dut_verilog, encoding="utf-8")
-    (work / ref_file).write_text(ref_verilog, encoding="utf-8")
-    (work / miter_file).write_text(miter, encoding="utf-8")
+    (work / dut_file).write_bytes(dut_verilog.encode("utf-8"))
+    (work / ref_file).write_bytes(ref_verilog.encode("utf-8"))
+    (work / miter_file).write_bytes(miter.encode("utf-8"))
     sby_name = f"{miter_top}.sby"
-    (work / sby_name).write_text(
+    (work / sby_name).write_bytes(
         _generate_sby(
             miter_top,
             [miter_file, ref_file, dut_file],
@@ -284,8 +284,7 @@ def prove_equivalence(
             flatten=flatten,
             abc_bmc=abc_bmc,
             synthesis_source=dut_file if synthesis_dut else None,
-        ),
-        encoding="utf-8",
+        ).encode("utf-8")
     )
 
     run = run_sby_task(work, sby_name, timeout_s=timeout_s)

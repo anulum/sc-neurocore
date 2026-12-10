@@ -84,6 +84,7 @@ def test_export_and_verify_packed_graph_forward(tmp_path: Path) -> None:
     proof = json.loads((packet / "formal" / "graph_equivalence.json").read_text(encoding="utf-8"))
     assert proof["engine"] == "smtbmc yices"
     assert proof["verdict"] == ("PASS" if formal_tools_available("yices") else "UNAVAILABLE")
+    _check_graph_proof_replay(packet, tmp_path / "proof")
     assert not json.loads((packet / "formal" / "formal.json").read_text(encoding="utf-8"))["jobs"]
 
 
@@ -153,6 +154,26 @@ def replay_graph_packet(packet: Path, work: Path) -> subprocess.CompletedProcess
     return result
 
 
+def _check_graph_proof_replay(packet: Path, work: Path) -> None:
+    """Replay the retained bounded check with only its original declared inputs."""
+    proof = json.loads((packet / "formal/graph_equivalence.json").read_bytes())
+    if proof["verdict"] != "PASS":
+        assert "replay" not in proof
+        return
+    replay = proof["replay"]
+    root = packet / replay["root"]
+    assert {path.name for path in root.iterdir()} == set(proof["sources_sha256"])
+    shutil.copytree(root, work)
+    subprocess.run(
+        ["sby", "-f", replay["job"]],
+        cwd=work / replay["workdir"],
+        capture_output=True,
+        check=True,
+        timeout=TOOL_TIMEOUT_S,
+    )
+    assert (work / "equiv_miter_bmc/PASS").is_file()
+
+
 @pytest.mark.parametrize(
     "source", [_DUAL_ENCODER, _LIF, _DCLS, _COMPOSED], ids=["encoder", "lif", "dcls", "composed"]
 )
@@ -200,6 +221,7 @@ def test_graph_evidence_export_and_verify(source: str, tmp_path: Path) -> None:
     expected_verdict = "PASS" if formal_tools_available("yosys-abc") else "UNAVAILABLE"
     assert proof["verdict"] == expected_verdict
     assert proof["depth"] >= proof["minimum_depth"]
+    _check_graph_proof_replay(packet, tmp_path / "proof")
     text = (packet / "evidence.txt").read_text(encoding="utf-8")
     assert f"Top-level bounded equivalence: {expected_verdict}" in text
     assert "every declared output word" in text
@@ -440,3 +462,33 @@ def test_cosim_only_export_reports_its_actual_formal_boundary(tmp_path: Path) ->
         for limitation in evidence["boundary"]["does_not_establish"]
     )
     assert main(["evidence-packet", "verify", str(packet)]) == 0
+
+
+def test_graph_replay_omits_proof_for_an_encoder_outside_formal_parameters(tmp_path: Path) -> None:
+    """Retain real simulation evidence without inventing a replay for an unproved graph.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Owns the encoder sources, evidence packet and detached simulation.
+    """
+    require_simulator()
+    source = _DUAL_ENCODER.replace("seed=0xACE1", "seed=0xBEEF")
+    packet = tmp_path / "packet"
+    exported = export_evidence_packet(source, packet, cycles=8, pnr_timeout_s=TOOL_TIMEOUT_S)
+    assert exported.cosim_agrees
+    assert main(["evidence-packet", "verify", str(packet)]) == 0
+    proof = json.loads((packet / "formal" / "graph_equivalence.json").read_bytes())
+    assert proof["verdict"] == "UNAVAILABLE"
+    assert proof["reason"] == "sc.encode is outside the library's exact formal parameters"
+    assert "replay" not in proof
+    assert not (packet / "formal" / "replay" / "equiv_miter").exists()
+    assert replay_graph_packet(packet, tmp_path / "simulation").returncode == 0
+    with pytest.raises(ValueError, match="cannot run the requested bounded equivalence"):
+        export_evidence_packet(
+            source,
+            tmp_path / "explicit-proof",
+            cycles=8,
+            equivalence_depth=5,
+            pnr_timeout_s=TOOL_TIMEOUT_S,
+        )

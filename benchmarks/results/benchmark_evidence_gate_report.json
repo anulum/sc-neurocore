@@ -330,11 +330,11 @@
       "id": "function-call-domains-local-regression"
     },
     {
-      "artefact": "benchmarks/results/local_python_2026-11-20_fpga_call_domain_equation_ir.json",
+      "artefact": "benchmarks/results/local_python_2026-12-10_graph_proof_call_domain_equation_ir.json",
       "id": "equation-ir-call-domain-analysis"
     },
     {
-      "artefact": "benchmarks/results/local_python_2026-11-20_fpga_equation_ir.json",
+      "artefact": "benchmarks/results/local_python_2026-12-10_graph_proof_equation_ir.json",
       "id": "equation-ir-initial-and-held-state"
     },
     {

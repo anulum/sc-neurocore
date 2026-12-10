@@ -31,6 +31,7 @@ by the compiler's independent reference for its supported operations. It writes:
     a job that cannot run here is recorded as unavailable with the reason. Each
     co-simulated-only module is recorded with that boundary. An admitted graph
     also records a bounded top-level verdict and the exact reference source.
+    For a passing graph proof it retains the generated SymbiYosys job and its inputs.
 ``synthesis/``
     The Yosys report of :func:`sc_neurocore.studio.synthesis.run_synthesis` for the
     top level with its primitives, or the reason it is unavailable. The iCE40
@@ -74,7 +75,12 @@ from sc_neurocore.compiler.guarantee_summary import (
     verilog_value,
 )
 from sc_neurocore.compiler.proof_transforms import RtlArtifact
-from sc_neurocore.safety_cert._formal_replay import FORMAL_REPORT, formal_replay_problem
+from sc_neurocore.safety_cert._formal_replay import (
+    FORMAL_REPORT,
+    GRAPH_FORMAL_REPORT,
+    formal_replay_problem,
+    write_graph_replay,
+)
 from sc_neurocore.safety_cert._graph_rtl_check import check_graph_rtl
 from sc_neurocore.safety_cert._vivado_route_evidence import ZYNQ_TARGETS
 from sc_neurocore.safety_cert.dense_cosim import (
@@ -627,6 +633,7 @@ def export_evidence_packet(
     canonical, verilog = artifact.ir_text, artifact.verilog
     summary = summarize_ir_text(artifact.name, canonical, artifact)
     graph_proof: dict[str, Any] | None = None
+    graph_replay: dict[str, bytes] = {}
     result: CosimResult | GraphCosimulation
     design = None
     if any(entry["operation"] == "sc.dense_forward" for entry in summary["operations"]):
@@ -647,7 +654,7 @@ def export_evidence_packet(
             reference, proof_limit = prepare_graph_simulation(artifact)
         except ValueError as error:
             raise UnsupportedDesignError(str(error)) from error
-        result, graph_proof = check_graph_rtl(
+        result, graph_proof, graph_replay = check_graph_rtl(
             graph.name,
             canonical,
             verilog,
@@ -675,7 +682,9 @@ def export_evidence_packet(
         else _write_cosim(out_dir, result)
     )
     if graph_proof is not None and isinstance(result, GraphCosimulation):
-        _write_json(out_dir / "formal" / "graph_equivalence.json", graph_proof)
+        if graph_replay:
+            write_graph_replay(out_dir, graph_proof, graph_replay)
+        _write_json(out_dir / GRAPH_FORMAL_REPORT, graph_proof)
         (out_dir / "formal" / "graph_reference.sv").write_bytes(
             result.graph.verilog.encode("utf-8")
         )
@@ -857,6 +866,7 @@ def verify_evidence_packet(
     for name in sorted(present - set(listed)):
         problems.append(f"extra file: {name}")
     formal_report: bytes | None = None
+    graph_formal_report: bytes | None = None
     for name, entry in sorted(listed.items()):
         path = directory.joinpath(*PurePosixPath(name).parts)
         if name not in present:
@@ -868,8 +878,10 @@ def verify_evidence_packet(
             problems.append(f"altered member: {name}")
         elif name == FORMAL_REPORT:
             formal_report = data
+        elif name == GRAPH_FORMAL_REPORT:
+            graph_formal_report = data
     if not problems:
-        replay_problem = formal_replay_problem(formal_report, listed)
+        replay_problem = formal_replay_problem(formal_report, graph_formal_report, listed)
         if replay_problem is not None:
             problems.append(replay_problem)
     return PacketVerification(

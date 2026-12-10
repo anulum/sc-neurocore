@@ -345,7 +345,7 @@ and other operations within their
 | `design.guarantees.json`, `.txt` | The guarantee summary of §3.5. |
 | `parameters.json` | The Dense geometry, fixed-point formats and seeds, or the admitted graph's ordered port layouts, operation parameters, constants, delay offsets and seeds. |
 | `cosim/` | The stimulus, the Python bit-true reference trace, the Icarus Verilog trace, the testbench and the verdict. The standalone Dense path includes the exact Icarus primitive files in `primitives/` and the compilation order under `replay` in the verdict. The admitted graph path retains `simulation.sv` and records its testbench top and compilation order in `replay`. A checked graph can reproduce an expected early termination from those files. |
-| `formal/` | The applicable committed SymbiYosys library jobs with verdict, mode, depth, engine, assumptions and source digests. The declared inputs retain their source layout under `replay/` and the verifier checks their paths and digests against the manifest. The admitted graph path also binds the bounded top-level verdict to `cosim/simulation.sv` and `formal/graph_reference.sv`. Unavailable jobs include their reasons. |
+| `formal/` | The applicable committed SymbiYosys library jobs with verdict, mode, depth, engine, assumptions and source digests. The declared inputs retain their source layout under `replay/` and the verifier checks their paths and digests against the manifest. Passing top-level graph checks include the generated job and all its inputs. Unavailable jobs include their reasons. |
 | `synthesis/` | The Yosys report, plus out-of-context place and route and the estimate comparison when the selected target and tools support it. |
 | `tools.json`, `source.json` | Versions of Icarus Verilog, Yosys, SymbiYosys, the SMT solvers, Python, the package and the engine; the package version and, from a Git checkout, the commit and whether the tree is dirty. |
 | `evidence.json`, `evidence.txt` | The verdicts and the boundary statement. |
@@ -432,7 +432,10 @@ recorded stimulus and cycles, and each formal verdict within its harness.
 A passing bounded job checks through its stated depth. A passing induction job
 establishes its specific harness properties for arbitrary cycle counts under
 its recorded assumptions. For admitted graphs the top-level proof and the
-co-simulation are each reported with their own bounds. The packet gives synthesis and optional routing
+co-simulation are each reported with their own bounds. A passing graph proof
+retains the exact SymbiYosys job, miter, DUT and reference inputs for replay.
+The verifier checks those source digests against the accompanying graph
+simulation and reference. The packet gives synthesis and optional routing
 estimates for its named tools and targets. Stochastic error bounds, physical
 power, timing and hardware measurements remain separate. Verify provenance by
 comparing the reported `manifest_sha256` with an independently held digest.
@@ -1420,7 +1423,7 @@ per case plus source/output hashes, affinity, governor, and load context.
 
 The run used Intel Xeon E5-2640 processors with 24 logical CPUs and Python 3.12.3. The affinity mask allowed all 24 logical CPUs. The records capture the shared host's load before and after the run. These are local regression measurements.
 
-The [native equation IR measurement](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/local_python_2026-12-10_equation_ir_signed_division.json)
+The [native equation IR measurement](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/local_python_2026-12-10_graph_proof_equation_ir.json)
 records eleven transactions after two warmups for each of twelve workloads. Each transaction compiles the model, replays its source and emits SystemVerilog and MLIR. The run loaded the released 4.3.0 native engine and used the candidate Python compiler source. It verified the graph and emitted outputs on every sample.
 
 No cross-language compiler timings are reported. The removed Go, Julia, Mojo,

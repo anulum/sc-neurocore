@@ -1,11 +1,11 @@
 {
   "all_record_currency_totals": {
-    "current": 28,
-    "outdated": 134,
+    "current": 29,
+    "outdated": 135,
     "reviewed": 0,
     "unbound": 175
   },
-  "all_records": 337,
+  "all_records": 339,
   "attribution_totals": {
     "bound_script": 61,
     "class_name": 26
@@ -3146,8 +3146,20 @@
       "name": "local_python_2026-11-20_ultrascale_plus_target.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "src/sc_neurocore/compiler/equivalence_check.py",
+        "src/sc_neurocore/compiler/ir_equivalence.py"
+      ],
+      "currency": "outdated",
       "name": "local_python_2026-12-10_equation_ir_signed_division.json"
+    },
+    {
+      "currency": "current",
+      "name": "local_python_2026-12-10_graph_proof_call_domain_equation_ir.json"
+    },
+    {
+      "currency": "current",
+      "name": "local_python_2026-12-10_graph_proof_equation_ir.json"
     },
     {
       "changed": [

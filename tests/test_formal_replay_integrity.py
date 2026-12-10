@@ -22,7 +22,8 @@ from sc_neurocore.cli import main
 from sc_neurocore.safety_cert.evidence import EvidenceBag, EvidenceItem
 from sc_neurocore.safety_cert.evidence_packet import FormalTarget, run_formal_job
 from tests.test_evidence_packet import packet as packet
-from tests.test_evidence_packet import read_json
+from tests.test_evidence_packet import TOOL_TIMEOUT_S, read_json
+from tests.test_ir_equivalence import _DUAL_ENCODER
 
 _REPORT = "formal/formal.json"
 _SOURCE = "hdl/sc_bitstream_encoder.v"
@@ -161,3 +162,86 @@ def test_formal_runner_cannot_replace_a_retained_job(packet: Path, tmp_path: Pat
     with pytest.raises(FileExistsError, match="formal[/\\\\]replay"):
         run_formal_job(repository, target, copy)
     assert main(["evidence-packet", "verify", str(copy), "--expected-manifest-sha256", digest]) == 0
+
+
+@pytest.fixture(scope="module")
+def graph_proof_packet(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Export a real encoder graph with its generated SymbiYosys replay inputs."""
+    work = tmp_path_factory.mktemp("graph-proof")
+    graph = work / "encoders.sc"
+    graph.write_text(_DUAL_ENCODER, encoding="utf-8")
+    output = work / "packet"
+    assert (
+        main(
+            [
+                "evidence-packet",
+                "export",
+                str(graph),
+                "-o",
+                str(output),
+                "--cycles",
+                "8",
+                "--pnr-timeout-seconds",
+                str(TOOL_TIMEOUT_S),
+            ]
+        )
+        == 0
+    )
+    return output
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ("legacy", ""),
+        ("invalid-json", "formal/graph_equivalence.json is not valid JSON"),
+        ("wrong-report", "formal/graph_equivalence.json must contain an object"),
+        ("wrong-job", "graph proof replay invocation does not match"),
+        ("wrong-members", "graph proof replay requires a job, miter, DUT and reference"),
+        ("missing-member", "formal replay source does not match the manifest"),
+        ("different-claim", "graph proof replay digest does not match cosim/simulation.sv"),
+        ("different-copy", "graph proof replay input does not match cosim/simulation.sv"),
+    ],
+)
+def test_graph_proof_replay_is_bound_to_the_exported_graph(
+    graph_proof_packet: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    change: str,
+    message: str,
+) -> None:
+    """Verify legacy and rehashed graph packets through the command entry point."""
+    packet_copy = tmp_path / "packet"
+    shutil.copytree(graph_proof_packet, packet_copy)
+    report = packet_copy / "formal/graph_equivalence.json"
+    proof = read_json(report)
+    assert proof["verdict"] == "PASS"
+    replay = proof["replay"]
+    sources = proof["sources_sha256"]
+    root = packet_copy / replay["root"]
+    if change == "legacy":
+        shutil.rmtree(root)
+        proof.pop("replay")
+        proof.pop("sources_sha256")
+    elif change == "wrong-report":
+        proof = []
+    elif change == "wrong-job":
+        replay["job"] = "../equiv_miter.sby"
+    elif change == "wrong-members":
+        sources.pop("equiv_miter.v")
+    elif change == "missing-member":
+        (root / "equiv_miter.v").unlink()
+    elif change == "different-claim":
+        proof["dut_sha256"] = "0" * 64
+    elif change == "different-copy":
+        name = next(name for name, digest in sources.items() if digest == proof["dut_sha256"])
+        source = root / name
+        data = source.read_bytes() + b"\n"
+        source.write_bytes(data)
+        sources[name] = sha256(data).hexdigest()
+    report.write_text("[" if change == "invalid-json" else json.dumps(proof), encoding="utf-8")
+    digest = _rebind(packet_copy)
+    verify = ["evidence-packet", "verify", str(packet_copy), "--expected-manifest-sha256", digest]
+    assert main(verify) == bool(message)
+    if message:
+        assert message in capsys.readouterr().out
