@@ -110,6 +110,52 @@ a quicker parity check. Use an environment without the optional compression
 extras to reproduce the recorded waveform packet bytes. The prior timings
 include the [hardware and timing scope](../docs/benchmarks/BENCHMARKS.md#recording-codec-command-line-benchmarks).
 
+### Lossless waveform file baselines
+
+Install matching SC-NeuroCore base and engine wheels with the locked
+`requirements/wheels-test.txt` dependencies. Use Python 3.12 or later for
+multichannel WAV input. Make FLAC, WavPack and WvUnpack, Zstandard, and xz
+available on the executable search path. The zlib baseline uses the
+installed interpreter's standard library.
+
+Run outside the checkout on an existing output volume. Supply the retained
+mono challenge WAV and the four-channel [synthetic fixture](fixtures/codec_cli_pcm16.wav).
+The recorded input hashes identify the exact corpus.
+
+```sh
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 RAYON_NUM_THREADS=1
+export MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 BLIS_NUM_THREADS=1
+export VECLIB_MAXIMUM_THREADS=1
+
+cpu=4
+taskset -c "$cpu" /path/to/venv/bin/python -I -B \
+  /path/to/checkout/benchmarks/bench_waveform_lossless_files.py \
+  --base-wheel /path/to/base.whl --engine-wheel /path/to/matching-engine.whl \
+  --processor 'CPU model' --repetitions 5 --output waveform-files.json \
+  /path/to/0052503c-2849-4f41-ab51-db382103690c.wav \
+  /path/to/checkout/benchmarks/fixtures/codec_cli_pcm16.wav
+```
+
+For multichannel input the runner writes a standard PCM WAV header before
+timing. It keeps the sample ordering and rate, and all methods read the
+same prepared file. Each measurement includes executable startup and file
+I/O. The report records the exact commands, both input hashes, reconstructed
+PCM digests and the complete compressed sizes.
+
+The external compressors run as separate processes. Their command
+documentation and upstream licences are available from
+[FLAC options](https://xiph.org/flac/documentation_tools_flac.html),
+[FLAC licence](https://xiph.org/flac/license.html),
+[WavPack options](https://www.wavpack.com/wavpack_doc.html),
+[WavPack licence](https://github.com/dbry/WavPack/blob/master/COPYING),
+[Zstandard options](https://github.com/meta/zstd/blob/dev/programs/zstd.1),
+[Zstandard licence](https://github.com/meta/zstd/blob/dev/LICENSE),
+[zlib licence](https://zlib.net/zlib_license.html) and
+[xz options and licence](https://www.tukaani.org/xz/).
+
+The [measured comparison](../docs/benchmarks/BENCHMARKS.md#lossless-waveform-file-baselines)
+defines the timing boundary and links the raw samples.
+
 ### Installed codec catalogue
 
 Install the base wheel and matching engine wheel in a clean environment

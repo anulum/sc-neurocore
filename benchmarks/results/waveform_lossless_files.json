@@ -1,0 +1,1758 @@
+{
+  "schema": 1,
+  "runner_sha256": "4b30eeeca5436b14436be7c29a827af5ac1643958a2df97dc776c4e42c66035a",
+  "commands_sha256": "d48f281c0bc9a7ba977a9ca36f55a5a0e8d54dc135e88456bfc7d15b641aa107",
+  "recorded_at_utc": "2026-12-10T23:16:54.354820+00:00",
+  "repetitions": 5,
+  "warmups_per_method": 1,
+  "host": {
+    "processor": "Intel(R) Core(TM) i7-8750H CPU @ 2.20GHz",
+    "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+    "python": "3.12.16 (main, Nov 11 2026, 00:15:59) [Clang 23.1.3 ]",
+    "numerical_dependencies": {
+      "numpy": "2.5.4",
+      "scipy": "1.18.1",
+      "zstandard": null,
+      "PyWavelets": null
+    },
+    "logical_cpus": 12,
+    "affinity": [
+      4
+    ],
+    "threads": {
+      "OPENBLAS_NUM_THREADS": "1",
+      "OMP_NUM_THREADS": "1",
+      "RAYON_NUM_THREADS": "1",
+      "MKL_NUM_THREADS": "1",
+      "NUMEXPR_NUM_THREADS": "1",
+      "BLIS_NUM_THREADS": "1",
+      "VECLIB_MAXIMUM_THREADS": "1"
+    }
+  },
+  "installation": {
+    "base_version": "4.3.0",
+    "requires_python": ">=3.11",
+    "base_wheel": "sc_neurocore-4.3.0-py3-none-any.whl",
+    "base_sha256": "5f5ba7027b747847c88594778680a16dbef609766c8ec4ff926a389af44584ac",
+    "base_modules": {
+      "sc_neurocore": {
+        "member": "sc_neurocore/__init__.py",
+        "sha256": "22b4247966d10216cab5a23903afe067ab8094c30850171db22fbfa724d068ce"
+      },
+      "sc_neurocore.spike_codec": {
+        "member": "sc_neurocore/spike_codec/__init__.py",
+        "sha256": "89f2003dbad556a0eec73a6dab0181b7408d42add72c94f643a9d01fda3f1adb"
+      },
+      "sc_neurocore.spike_codec._world_model": {
+        "member": "sc_neurocore/spike_codec/_world_model.py",
+        "sha256": "315e582161854c61ca7b5317f93199cded53acd9d1c31833d4c45df5e34effe9"
+      },
+      "sc_neurocore.spike_codec.aer_codec": {
+        "member": "sc_neurocore/spike_codec/aer_codec.py",
+        "sha256": "25438bad5c806e1d38d02663588868009bb4d4125afbf5bf9d8937aa6cb31b6e"
+      },
+      "sc_neurocore.spike_codec.codec": {
+        "member": "sc_neurocore/spike_codec/codec.py",
+        "sha256": "459edb6abb63906ab3b29ad81429f24454bd9460e70e11863fb1db3ec4ff38fa"
+      },
+      "sc_neurocore.spike_codec.delta_codec": {
+        "member": "sc_neurocore/spike_codec/delta_codec.py",
+        "sha256": "98b3248d2cb787856d659f98658e834d7463a8b9e73712655223891ea8c37b5e"
+      },
+      "sc_neurocore.spike_codec.predictive_codec": {
+        "member": "sc_neurocore/spike_codec/predictive_codec.py",
+        "sha256": "a53568851c9b7b36c94429661f2d3ab0dd3f85f680f6f206ebbce76b33242d95"
+      },
+      "sc_neurocore.spike_codec.spike_events": {
+        "member": "sc_neurocore/spike_codec/spike_events.py",
+        "sha256": "8dcf83f38e3a9fe08246ec81ddaccc0221ccc463cf9c3286824e5268b47cbc98"
+      },
+      "sc_neurocore.spike_codec.streaming_codec": {
+        "member": "sc_neurocore/spike_codec/streaming_codec.py",
+        "sha256": "63a90368f3d5af907f2074df98f6b9512b9d4d6c86cefc0e36708f1b0bb1048d"
+      },
+      "sc_neurocore.spike_codec.waveform_codec": {
+        "member": "sc_neurocore/spike_codec/waveform_codec.py",
+        "sha256": "b84a256b567fb710c27e2337c1fa63325ee68002bb9221f0a172c864eca94634"
+      },
+      "sc_neurocore.spike_codec.waveform_stream": {
+        "member": "sc_neurocore/spike_codec/waveform_stream.py",
+        "sha256": "02addb8f9737e14d4e2ed20cff5a92c08917c85462ac53bd8e9f75ad624b54d3"
+      }
+    },
+    "engine": {
+      "version": "4.3.0",
+      "requires_python": ">=3.11",
+      "wheel": "sc_neurocore_engine-4.3.0-cp312-cp312-manylinux_2_39_x86_64.whl",
+      "sha256": "4375fd52f285236c27be0c52a3f7e91c70e7758cb484b5e5389d45f35f73de84",
+      "facade": {
+        "member": "sc_neurocore_engine/__init__.py",
+        "sha256": "6e8cf4262dbb03c44a8826d3c6bad118efab5a1fc134a31ea45ec129051e5a88"
+      },
+      "binding": {
+        "member": "sc_neurocore_engine/sc_neurocore_engine.cpython-312-x86_64-linux-gnu.so",
+        "sha256": "c5dc0f86b93892c6d28f2c017dc9879d07bba59a71bf4d5d29203bba2602eca3"
+      }
+    }
+  },
+  "codec_cli_module": {
+    "member": "sc_neurocore/cli/commands/codec.py",
+    "sha256": "bb59149ab63c3f2a39feba55ec909b7bf316d2df5dfa02fd587b72fd52d65e71"
+  },
+  "tool_versions": {
+    "flac": "flac 1.4.3",
+    "wavpack": "wavpack 5.6.0\nlibwavpack 5.6.0",
+    "wvunpack": "wvunpack 5.6.0\nlibwavpack 5.6.0",
+    "zstd": "*** Zstandard CLI (64-bit) v1.5.5, by Yann Collet ***",
+    "xz": "xz (XZ Utils) 5.4.5\nliblzma 5.4.5",
+    "zlib": "1.4"
+  },
+  "executables_sha256": {
+    "sc-neurocore": "47e01968a91b0f4b2aaebdedd4c250bbcb09f665f5fa6a760af4ec3e91830c67",
+    "python": "e74c565bbccaaf3c2ec6527962890418ab6fe740c19129b02ae1b7effc322230",
+    "flac": "18f78874b84ae7534c0ec3dd6236d306b3f635e39827a217df06ce20d148df14",
+    "wavpack": "9e2cc39d2bce94f96b00a25b4d1d52d9c6d1a2caad5b816bbf22346c4b116a37",
+    "wvunpack": "f07bc863a911810103abd73041b72510ce1b3445cd221cb6a36ab2a4324ca590",
+    "zstd": "5e7c73ad12dd7bac38a3aed9d803bf2c8be332e5b660bd394c855b830b30a902",
+    "xz": "9e38d1c49a0817d6c73e49b912a99baf88b8880da472289b43d3e2adfb2b522e"
+  },
+  "comparisons": [
+    {
+      "input": "0052503c-2849-4f41-ab51-db382103690c.wav",
+      "wav_sha256": "7468421e734040d09fd2a47a8220b08cde16c4ea5a44ce56ca5894a551c08643",
+      "wav_bytes": 197422,
+      "prepared_wav_sha256": "7468421e734040d09fd2a47a8220b08cde16c4ea5a44ce56ca5894a551c08643",
+      "prepared_wav_bytes": 197422,
+      "pcm_sha256": "b678295aa00e962afcc1aef23432c93733e1d4236631d3f08a689797946f8b98",
+      "pcm_bytes": 197378,
+      "rows": 98689,
+      "channels": 1,
+      "rate_hz": 19531,
+      "methods": [
+        {
+          "method": {
+            "name": "Framed WFC2",
+            "settings": "lossless / python",
+            "suffix": ".sc-codec",
+            "encode": [
+              "sc-neurocore",
+              "codec",
+              "encode",
+              "{input}",
+              "{archive}",
+              "--codec",
+              "waveform",
+              "--variant",
+              "lossless",
+              "--backend",
+              "python",
+              "--frame-rows",
+              "4096"
+            ],
+            "decode": [
+              "sc-neurocore",
+              "codec",
+              "decode",
+              "{archive}",
+              "{decoded}",
+              "--field",
+              "waveform",
+              "--backend",
+              "python"
+            ],
+            "backend": "python",
+            "writes_stdout": false
+          },
+          "results": [
+            {
+              "encode_ns": 1611970648,
+              "decode_ns": 1532956316,
+              "archive_bytes": 57095,
+              "archive_sha256": "9deb240c303d1851c94eee7719efe6ee07cd8ca55b3f443b8d1c801f6e7ac197",
+              "pcm_sha256": "b678295aa00e962afcc1aef23432c93733e1d4236631d3f08a689797946f8b98",
+              "wav_bytes_exact": null
+            },
+            {
+              "encode_ns": 1635668954,
+              "decode_ns": 1531361880,
+              "archive_bytes": 57095,
+              "archive_sha256": "9deb240c303d1851c94eee7719efe6ee07cd8ca55b3f443b8d1c801f6e7ac197",
+              "pcm_sha256": "b678295aa00e962afcc1aef23432c93733e1d4236631d3f08a689797946f8b98",
+              "wav_bytes_exact": null
+            },
+            {
+              "encode_ns": 1595328264,
+              "decode_ns": 1518213710,
+              "archive_bytes": 57095,
+              "archive_sha256": "9deb240c303d1851c94eee7719efe6ee07cd8ca55b3f443b8d1c801f6e7ac197",
+              "pcm_sha256": "b678295aa00e962afcc1aef23432c93733e1d4236631d3f08a689797946f8b98",
+              "wav_bytes_exact": null
+            },
+            {
+              "encode_ns": 1605997107,
+              "decode_ns": 1487397745,
+              "archive_bytes": 57095,
+              "archive_sha256": "9deb240c303d1851c94eee7719efe6ee07cd8ca55b3f443b8d1c801f6e7ac197",
+              "pcm_sha256": "b678295aa00e962afcc1aef23432c93733e1d4236631d3f08a689797946f8b98",
+              "wav_bytes_exact": null
+            },
+            {
+              "encode_ns": 1596019236,
+              "decode_ns": 1530645733,
+              "archive_bytes": 57095,
+              "archive_sha256": "9deb240c303d1851c94eee7719efe6ee07cd8ca55b3f443b8d1c801f6e7ac197",
+              "pcm_sha256": "b678295aa00e962afcc1aef23432c93733e1d4236631d3f08a689797946f8b98",
+              "wav_bytes_exact": null
+            }
+          ],
+          "median_encode_ns": 1605997107,
+          "median_decode_ns": 1530645733,
+          "archive_bytes": 57095,
+          "pcm_ratio": 3.4570102460810928,
+          "encode_min_max_ns": [
+            1595328264,
+            1635668954
+          ],
+          "decode_min_max_ns": [
+            1487397745,
+            1532956316
+          ],
+          "median_roundtrip_ns": 3126664969,
+          "encode_pcm_mib_per_second": 0.11720714091151399,
+          "decode_pcm_mib_per_second": 0.1229770711572178
+        },
+        {
+          "method": {
+            "name": "Framed WFC2",
+            "settings": "lossless / rust",
+            "suffix": ".sc-codec",
+            "encode": [
+              "sc-neurocore",
+              "codec",
+              "encode",
+              "{input}",
+              "{archive}",
+              "--codec",
+              "waveform",
+              "--variant",
+              "lossless",
+              "--backend",
+              "rust",
+              "--frame-rows",
+              "4096"
+            ],
+            "decode": [
+              "sc-neurocore",
+              "codec",
+              "decode",
+              "{archive}",
+              "{decoded}",
+              "--field",
+              "waveform",
+              "--backend",
+              "rust"
+            ],
+            "backend": "rust",
+            "writes_stdout": false
+          },
+          "results": [
+            {
+              "encode_ns": 498003354,
+              "decode_ns": 479278667,
+              "archive_bytes": 57095,
+              "archive_sha256": "9deb240c303d1851c94eee7719efe6ee07cd8ca55b3f443b8d1c801f6e7ac197",
+              "pcm_sha256": "b678295aa00e962afcc1aef23432c93733e1d4236631d3f08a689797946f8b98",
+              "wav_bytes_exact": null
+            },
+            {
+              "encode_ns": 499396722,
+              "decode_ns": 480791228,
+              "archive_bytes": 57095,
+              "archive_sha256": "9deb240c303d1851c94eee7719efe6ee07cd8ca55b3f443b8d1c801f6e7ac197",
+              "pcm_sha256": "b678295aa00e962afcc1aef23432c93733e1d4236631d3f08a689797946f8b98",
+              "wav_bytes_exact": null
+            },
+            {
+              "encode_ns": 485646799,
+              "decode_ns": 486500786,
+              "archive_bytes": 57095,
+              "archive_sha256": "9deb240c303d1851c94eee7719efe6ee07cd8ca55b3f443b8d1c801f6e7ac197",
+              "pcm_sha256": "b678295aa00e962afcc1aef23432c93733e1d4236631d3f08a689797946f8b98",
+              "wav_bytes_exact": null
+            },
+            {
+              "encode_ns": 495523030,
+              "decode_ns": 496076563,
+              "archive_bytes": 57095,
+              "archive_sha256": "9deb240c303d1851c94eee7719efe6ee07cd8ca55b3f443b8d1c801f6e7ac197",
+              "pcm_sha256": "b678295aa00e962afcc1aef23432c93733e1d4236631d3f08a689797946f8b98",
+              "wav_bytes_exact": null
+            },
+            {
+              "encode_ns": 487863758,
+              "decode_ns": 491963624,
+              "archive_bytes": 57095,
+              "archive_sha256": "9deb240c303d1851c94eee7719efe6ee07cd8ca55b3f443b8d1c801f6e7ac197",
+              "pcm_sha256": "b678295aa00e962afcc1aef23432c93733e1d4236631d3f08a689797946f8b98",
+              "wav_bytes_exact": null
+            }
+          ],
+          "median_encode_ns": 495523030,
+          "median_decode_ns": 486500786,
+          "archive_bytes": 57095,
+          "pcm_ratio": 3.4570102460810928,
+          "encode_min_max_ns": [
+            485646799,
+            499396722
+          ],
+          "decode_min_max_ns": [
+            479278667,
+            496076563
+          ],
+          "median_roundtrip_ns": 979827382,
+          "encode_pcm_mib_per_second": 0.3798699915594898,
+          "decode_pcm_mib_per_second": 0.3869147484247493
+        },
+        {
+          "method": {
+            "name": "Framed WFC2",
+            "settings": "lossless_rice / python",
+            "suffix": ".sc-codec",
+            "encode": [
+              "sc-neurocore",
+              "codec",
+              "encode",
+              "{input}",
+              "{archive}",
+              "--codec",
+              "waveform",
+              "--variant",
+              "lossless_rice",
+              "--backend",
+              "python",
+              "--frame-rows",
+              "4096"
+            ],
+            "decode": [
+              "sc-neurocore",
+              "codec",
+              "decode",
+              "{archive}",
+              "{decoded}",
+              "--field",
+              "waveform",
+              "--backend",
+              "python"
+            ],
+            "backend": "python",
+            "writes_stdout": false
+          },
+          "results": [
+            {
+              "encode_ns": 552812072,
+              "decode_ns": 486118271,
+              "archive_bytes": 64608,
+              "archive_sha256": "278d1162937137abf3bb8e1d42041f25373996f0f1c9608551b060ba24706cc3",
+              "pcm_sha256": "b678295aa00e962afcc1aef23432c93733e1d4236631d3f08a689797946f8b98",
+              "wav_bytes_exact": null
+            },
+            {
+              "encode_ns": 571141975,
+              "decode_ns": 489666049,
+              "archive_bytes": 64608,
+              "archive_sha256": "278d1162937137abf3bb8e1d42041f25373996f0f1c9608551b060ba24706cc3",
+              "pcm_sha256": "b678295aa00e962afcc1aef23432c93733e1d4236631d3f08a689797946f8b98",
+              "wav_bytes_exact": null
+            },
+            {
+              "encode_ns": 552151416,
+              "decode_ns": 503228022,
+              "archive_bytes": 64608,
+              "archive_sha256": "278d1162937137abf3bb8e1d42041f25373996f0f1c9608551b060ba24706cc3",
+              "pcm_sha256": "b678295aa00e962afcc1aef23432c93733e1d4236631d3f08a689797946f8b98",
+              "wav_bytes_exact": null
+            },
+            {
+              "encode_ns": 579905800,
+              "decode_ns": 491404456,
+              "archive_bytes": 64608,
+              "archive_sha256": "278d1162937137abf3bb8e1d42041f25373996f0f1c9608551b060ba24706cc3",
+              "pcm_sha256": "b678295aa00e962afcc1aef23432c93733e1d4236631d3f08a689797946f8b98",
+              "wav_bytes_exact": null
+            },
+            {
+              "encode_ns": 571366424,
+              "decode_ns": 505587174,
+              "archive_bytes": 64608,
+              "archive_sha256": "278d1162937137abf3bb8e1d42041f25373996f0f1c9608551b060ba24706cc3",
+              "pcm_sha256": "b678295aa00e962afcc1aef23432c93733e1d4236631d3f08a689797946f8b98",
+              "wav_bytes_exact": null
+            }
+          ],
+          "median_encode_ns": 571141975,
+          "median_decode_ns": 491404456,
+          "archive_bytes": 64608,
+          "pcm_ratio": 3.055008667657256,
+          "encode_min_max_ns": [
+            552151416,
+            579905800
+          ],
+          "decode_min_max_ns": [
+            486118271,
+            505587174
+          ],
+          "median_roundtrip_ns": 1060808024,
+          "encode_pcm_mib_per_second": 0.3295753726096437,
+          "decode_pcm_mib_per_second": 0.38305376950760256
+        },
+        {
+          "method": {
+            "name": "Framed WFC2",
+            "settings": "lossless_rice / rust",
+            "suffix": ".sc-codec",
+            "encode": [
+              "sc-neurocore",
+              "codec",
+              "encode",
+              "{input}",
+              "{archive}",
+              "--codec",
+              "waveform",
+              "--variant",
+              "lossless_rice",
+              "--backend",
+              "rust",
+              "--frame-rows",
+              "4096"
+            ],
+            "decode": [
+              "sc-neurocore",
+              "codec",
+              "decode",
+              "{archive}",
+              "{decoded}",
+              "--field",
+              "waveform",
+              "--backend",
+              "rust"
+            ],
+            "backend": "rust",
+            "writes_stdout": false
+          },
+          "results": [
+            {
+              "encode_ns": 502536739,
+              "decode_ns": 476807327,
+              "archive_bytes": 64608,
+              "archive_sha256": "278d1162937137abf3bb8e1d42041f25373996f0f1c9608551b060ba24706cc3",
+              "pcm_sha256": "b678295aa00e962afcc1aef23432c93733e1d4236631d3f08a689797946f8b98",
+              "wav_bytes_exact": null
+            },
+            {
+              "encode_ns": 498017430,
+              "decode_ns": 496521924,
+              "archive_bytes": 64608,
+              "archive_sha256": "278d1162937137abf3bb8e1d42041f25373996f0f1c9608551b060ba24706cc3",
+              "pcm_sha256": "b678295aa00e962afcc1aef23432c93733e1d4236631d3f08a689797946f8b98",
+              "wav_bytes_exact": null
+            },
+            {
+              "encode_ns": 500440844,
+              "decode_ns": 486425675,
+              "archive_bytes": 64608,
+              "archive_sha256": "278d1162937137abf3bb8e1d42041f25373996f0f1c9608551b060ba24706cc3",
+              "pcm_sha256": "b678295aa00e962afcc1aef23432c93733e1d4236631d3f08a689797946f8b98",
+              "wav_bytes_exact": null
+            },
+            {
+              "encode_ns": 505207571,
+              "decode_ns": 474830116,
+              "archive_bytes": 64608,
+              "archive_sha256": "278d1162937137abf3bb8e1d42041f25373996f0f1c9608551b060ba24706cc3",
+              "pcm_sha256": "b678295aa00e962afcc1aef23432c93733e1d4236631d3f08a689797946f8b98",
+              "wav_bytes_exact": null
+            },
+            {
+              "encode_ns": 495085025,
+              "decode_ns": 493605954,
+              "archive_bytes": 64608,
+              "archive_sha256": "278d1162937137abf3bb8e1d42041f25373996f0f1c9608551b060ba24706cc3",
+              "pcm_sha256": "b678295aa00e962afcc1aef23432c93733e1d4236631d3f08a689797946f8b98",
+              "wav_bytes_exact": null
+            }
+          ],
+          "median_encode_ns": 500440844,
+          "median_decode_ns": 486425675,
+          "archive_bytes": 64608,
+          "pcm_ratio": 3.055008667657256,
+          "encode_min_max_ns": [
+            495085025,
+            505207571
+          ],
+          "decode_min_max_ns": [
+            474830116,
+            496521924
+          ],
+          "median_roundtrip_ns": 986866519,
+          "encode_pcm_mib_per_second": 0.37613702294777684,
+          "decode_pcm_mib_per_second": 0.38697449353106783
+        },
+        {
+          "method": {
+            "name": "FLAC",
+            "settings": "-8, no padding or seek table",
+            "suffix": ".flac",
+            "encode": [
+              "flac",
+              "--silent",
+              "-8",
+              "--no-padding",
+              "--no-seektable",
+              "-o",
+              "{archive}",
+              "{input}"
+            ],
+            "decode": [
+              "flac",
+              "--silent",
+              "-d",
+              "-o",
+              "{decoded}",
+              "{archive}"
+            ],
+            "backend": null,
+            "writes_stdout": false
+          },
+          "results": [
+            {
+              "encode_ns": 4543132,
+              "decode_ns": 2398045,
+              "archive_bytes": 129075,
+              "archive_sha256": "710ef45198e24a43ffb5c19adedb201aaa079936c9bc7884663748a0a4605c2b",
+              "pcm_sha256": "b678295aa00e962afcc1aef23432c93733e1d4236631d3f08a689797946f8b98",
+              "wav_bytes_exact": true
+            },
+            {
+              "encode_ns": 4047229,
+              "decode_ns": 2356973,
+              "archive_bytes": 129075,
+              "archive_sha256": "710ef45198e24a43ffb5c19adedb201aaa079936c9bc7884663748a0a4605c2b",
+              "pcm_sha256": "b678295aa00e962afcc1aef23432c93733e1d4236631d3f08a689797946f8b98",
+              "wav_bytes_exact": true
+            },
+            {
+              "encode_ns": 4085831,
+              "decode_ns": 2344446,
+              "archive_bytes": 129075,
+              "archive_sha256": "710ef45198e24a43ffb5c19adedb201aaa079936c9bc7884663748a0a4605c2b",
+              "pcm_sha256": "b678295aa00e962afcc1aef23432c93733e1d4236631d3f08a689797946f8b98",
+              "wav_bytes_exact": true
+            },
+            {
+              "encode_ns": 4163124,
+              "decode_ns": 2540245,
+              "archive_bytes": 129075,
+              "archive_sha256": "710ef45198e24a43ffb5c19adedb201aaa079936c9bc7884663748a0a4605c2b",
+              "pcm_sha256": "b678295aa00e962afcc1aef23432c93733e1d4236631d3f08a689797946f8b98",
+              "wav_bytes_exact": true
+            },
+            {
+              "encode_ns": 4292372,
+              "decode_ns": 2484267,
+              "archive_bytes": 129075,
+              "archive_sha256": "710ef45198e24a43ffb5c19adedb201aaa079936c9bc7884663748a0a4605c2b",
+              "pcm_sha256": "b678295aa00e962afcc1aef23432c93733e1d4236631d3f08a689797946f8b98",
+              "wav_bytes_exact": true
+            }
+          ],
+          "median_encode_ns": 4163124,
+          "median_decode_ns": 2398045,
+          "archive_bytes": 129075,
+          "pcm_ratio": 1.5291729614565175,
+          "encode_min_max_ns": [
+            4047229,
+            4543132
+          ],
+          "decode_min_max_ns": [
+            2344446,
+            2540245
+          ],
+          "median_roundtrip_ns": 6703369,
+          "encode_pcm_mib_per_second": 45.214682345189054,
+          "decode_pcm_mib_per_second": 78.49491115622634
+        },
+        {
+          "method": {
+            "name": "WavPack",
+            "settings": "-hh -x6, lossless",
+            "suffix": ".wv",
+            "encode": [
+              "wavpack",
+              "-q",
+              "-hh",
+              "-x6",
+              "{input}",
+              "-o",
+              "{archive}"
+            ],
+            "decode": [
+              "wvunpack",
+              "-q",
+              "{archive}",
+              "-o",
+              "{decoded}"
+            ],
+            "backend": null,
+            "writes_stdout": false
+          },
+          "results": [
+            {
+              "encode_ns": 125767710,
+              "decode_ns": 3124821,
+              "archive_bytes": 129074,
+              "archive_sha256": "374535cd73b71fdc63a8074df5ebb7923582b7b892dd4fe8c524a5b859afd895",
+              "pcm_sha256": "b678295aa00e962afcc1aef23432c93733e1d4236631d3f08a689797946f8b98",
+              "wav_bytes_exact": true
+            },
+            {
+              "encode_ns": 127030309,
+              "decode_ns": 2953687,
+              "archive_bytes": 129074,
+              "archive_sha256": "374535cd73b71fdc63a8074df5ebb7923582b7b892dd4fe8c524a5b859afd895",
+              "pcm_sha256": "b678295aa00e962afcc1aef23432c93733e1d4236631d3f08a689797946f8b98",
+              "wav_bytes_exact": true
+            },
+            {
+              "encode_ns": 126695910,
+              "decode_ns": 3085717,
+              "archive_bytes": 129074,
+              "archive_sha256": "374535cd73b71fdc63a8074df5ebb7923582b7b892dd4fe8c524a5b859afd895",
+              "pcm_sha256": "b678295aa00e962afcc1aef23432c93733e1d4236631d3f08a689797946f8b98",
+              "wav_bytes_exact": true
+            },
+            {
+              "encode_ns": 126629631,
+              "decode_ns": 2910039,
+              "archive_bytes": 129074,
+              "archive_sha256": "374535cd73b71fdc63a8074df5ebb7923582b7b892dd4fe8c524a5b859afd895",
+              "pcm_sha256": "b678295aa00e962afcc1aef23432c93733e1d4236631d3f08a689797946f8b98",
+              "wav_bytes_exact": true
+            },
+            {
+              "encode_ns": 126334926,
+              "decode_ns": 3160878,
+              "archive_bytes": 129074,
+              "archive_sha256": "374535cd73b71fdc63a8074df5ebb7923582b7b892dd4fe8c524a5b859afd895",
+              "pcm_sha256": "b678295aa00e962afcc1aef23432c93733e1d4236631d3f08a689797946f8b98",
+              "wav_bytes_exact": true
+            }
+          ],
+          "median_encode_ns": 126629631,
+          "median_decode_ns": 3085717,
+          "archive_bytes": 129074,
+          "pcm_ratio": 1.529184808714381,
+          "encode_min_max_ns": [
+            125767710,
+            127030309
+          ],
+          "decode_min_max_ns": [
+            2910039,
+            3160878
+          ],
+          "median_roundtrip_ns": 129539670,
+          "encode_pcm_mib_per_second": 1.4864951254863312,
+          "decode_pcm_mib_per_second": 61.00181229310167
+        },
+        {
+          "method": {
+            "name": "Zstandard",
+            "settings": "-19, single thread",
+            "suffix": ".zst",
+            "encode": [
+              "zstd",
+              "-q",
+              "-19",
+              "--single-thread",
+              "-o",
+              "{archive}",
+              "{input}"
+            ],
+            "decode": [
+              "zstd",
+              "-q",
+              "-d",
+              "-o",
+              "{decoded}",
+              "{archive}"
+            ],
+            "backend": null,
+            "writes_stdout": false
+          },
+          "results": [
+            {
+              "encode_ns": 71569719,
+              "decode_ns": 2233353,
+              "archive_bytes": 79479,
+              "archive_sha256": "a149613cefa9b0f0d6d14fe702724005ac99bbf218f390e46827d4530e9f8fca",
+              "pcm_sha256": "b678295aa00e962afcc1aef23432c93733e1d4236631d3f08a689797946f8b98",
+              "wav_bytes_exact": true
+            },
+            {
+              "encode_ns": 70544091,
+              "decode_ns": 2249069,
+              "archive_bytes": 79479,
+              "archive_sha256": "a149613cefa9b0f0d6d14fe702724005ac99bbf218f390e46827d4530e9f8fca",
+              "pcm_sha256": "b678295aa00e962afcc1aef23432c93733e1d4236631d3f08a689797946f8b98",
+              "wav_bytes_exact": true
+            },
+            {
+              "encode_ns": 71330862,
+              "decode_ns": 2353312,
+              "archive_bytes": 79479,
+              "archive_sha256": "a149613cefa9b0f0d6d14fe702724005ac99bbf218f390e46827d4530e9f8fca",
+              "pcm_sha256": "b678295aa00e962afcc1aef23432c93733e1d4236631d3f08a689797946f8b98",
+              "wav_bytes_exact": true
+            },
+            {
+              "encode_ns": 72129307,
+              "decode_ns": 2223084,
+              "archive_bytes": 79479,
+              "archive_sha256": "a149613cefa9b0f0d6d14fe702724005ac99bbf218f390e46827d4530e9f8fca",
+              "pcm_sha256": "b678295aa00e962afcc1aef23432c93733e1d4236631d3f08a689797946f8b98",
+              "wav_bytes_exact": true
+            },
+            {
+              "encode_ns": 78972590,
+              "decode_ns": 2244152,
+              "archive_bytes": 79479,
+              "archive_sha256": "a149613cefa9b0f0d6d14fe702724005ac99bbf218f390e46827d4530e9f8fca",
+              "pcm_sha256": "b678295aa00e962afcc1aef23432c93733e1d4236631d3f08a689797946f8b98",
+              "wav_bytes_exact": true
+            }
+          ],
+          "median_encode_ns": 71569719,
+          "median_decode_ns": 2244152,
+          "archive_bytes": 79479,
+          "pcm_ratio": 2.4833981303237334,
+          "encode_min_max_ns": [
+            70544091,
+            78972590
+          ],
+          "decode_min_max_ns": [
+            2223084,
+            2353312
+          ],
+          "median_roundtrip_ns": 73803072,
+          "encode_pcm_mib_per_second": 2.6300833907652033,
+          "decode_pcm_mib_per_second": 83.87770936355149
+        },
+        {
+          "method": {
+            "name": "zlib",
+            "settings": "level 9, zlib frame",
+            "suffix": ".zlib",
+            "encode": [
+              "python",
+              "-I",
+              "-c",
+              "from pathlib import Path; import sys, zlib; data = Path(sys.argv[2]).read_bytes(); out = zlib.compress(data, 9) if sys.argv[1] == 'encode' else zlib.decompress(data); Path(sys.argv[3]).write_bytes(out)",
+              "encode",
+              "{input}",
+              "{archive}"
+            ],
+            "decode": [
+              "python",
+              "-I",
+              "-c",
+              "from pathlib import Path; import sys, zlib; data = Path(sys.argv[2]).read_bytes(); out = zlib.compress(data, 9) if sys.argv[1] == 'encode' else zlib.decompress(data); Path(sys.argv[3]).write_bytes(out)",
+              "decode",
+              "{archive}",
+              "{decoded}"
+            ],
+            "backend": null,
+            "writes_stdout": false
+          },
+          "results": [
+            {
+              "encode_ns": 58848154,
+              "decode_ns": 24267038,
+              "archive_bytes": 87668,
+              "archive_sha256": "cb65639a7f90663cda510f0eca73698fa4e1b6054777b043190055fe195e7a5c",
+              "pcm_sha256": "b678295aa00e962afcc1aef23432c93733e1d4236631d3f08a689797946f8b98",
+              "wav_bytes_exact": true
+            },
+            {
+              "encode_ns": 59168250,
+              "decode_ns": 23412704,
+              "archive_bytes": 87668,
+              "archive_sha256": "cb65639a7f90663cda510f0eca73698fa4e1b6054777b043190055fe195e7a5c",
+              "pcm_sha256": "b678295aa00e962afcc1aef23432c93733e1d4236631d3f08a689797946f8b98",
+              "wav_bytes_exact": true
+            },
+            {
+              "encode_ns": 58625321,
+              "decode_ns": 24887046,
+              "archive_bytes": 87668,
+              "archive_sha256": "cb65639a7f90663cda510f0eca73698fa4e1b6054777b043190055fe195e7a5c",
+              "pcm_sha256": "b678295aa00e962afcc1aef23432c93733e1d4236631d3f08a689797946f8b98",
+              "wav_bytes_exact": true
+            },
+            {
+              "encode_ns": 58929612,
+              "decode_ns": 22766260,
+              "archive_bytes": 87668,
+              "archive_sha256": "cb65639a7f90663cda510f0eca73698fa4e1b6054777b043190055fe195e7a5c",
+              "pcm_sha256": "b678295aa00e962afcc1aef23432c93733e1d4236631d3f08a689797946f8b98",
+              "wav_bytes_exact": true
+            },
+            {
+              "encode_ns": 60812619,
+              "decode_ns": 27849993,
+              "archive_bytes": 87668,
+              "archive_sha256": "cb65639a7f90663cda510f0eca73698fa4e1b6054777b043190055fe195e7a5c",
+              "pcm_sha256": "b678295aa00e962afcc1aef23432c93733e1d4236631d3f08a689797946f8b98",
+              "wav_bytes_exact": true
+            }
+          ],
+          "median_encode_ns": 58929612,
+          "median_decode_ns": 24267038,
+          "archive_bytes": 87668,
+          "pcm_ratio": 2.2514258338276223,
+          "encode_min_max_ns": [
+            58625321,
+            60812619
+          ],
+          "decode_min_max_ns": [
+            22766260,
+            27849993
+          ],
+          "median_roundtrip_ns": 83115192,
+          "encode_pcm_mib_per_second": 3.1942231220465667,
+          "decode_pcm_mib_per_second": 7.756790475361385
+        },
+        {
+          "method": {
+            "name": "xz",
+            "settings": "-9e, one thread",
+            "suffix": ".xz",
+            "encode": [
+              "xz",
+              "-9e",
+              "--threads=1",
+              "-c",
+              "{input}"
+            ],
+            "decode": [
+              "xz",
+              "-d",
+              "--threads=1",
+              "-c",
+              "{archive}"
+            ],
+            "backend": null,
+            "writes_stdout": true
+          },
+          "results": [
+            {
+              "encode_ns": 63774948,
+              "decode_ns": 5059114,
+              "archive_bytes": 71028,
+              "archive_sha256": "9e4d596b798ae8caf55238eb085184e96b8d0503146d0dfca9109ac53825dc8b",
+              "pcm_sha256": "b678295aa00e962afcc1aef23432c93733e1d4236631d3f08a689797946f8b98",
+              "wav_bytes_exact": true
+            },
+            {
+              "encode_ns": 64312335,
+              "decode_ns": 5070867,
+              "archive_bytes": 71028,
+              "archive_sha256": "9e4d596b798ae8caf55238eb085184e96b8d0503146d0dfca9109ac53825dc8b",
+              "pcm_sha256": "b678295aa00e962afcc1aef23432c93733e1d4236631d3f08a689797946f8b98",
+              "wav_bytes_exact": true
+            },
+            {
+              "encode_ns": 72841925,
+              "decode_ns": 5139132,
+              "archive_bytes": 71028,
+              "archive_sha256": "9e4d596b798ae8caf55238eb085184e96b8d0503146d0dfca9109ac53825dc8b",
+              "pcm_sha256": "b678295aa00e962afcc1aef23432c93733e1d4236631d3f08a689797946f8b98",
+              "wav_bytes_exact": true
+            },
+            {
+              "encode_ns": 64213831,
+              "decode_ns": 5075806,
+              "archive_bytes": 71028,
+              "archive_sha256": "9e4d596b798ae8caf55238eb085184e96b8d0503146d0dfca9109ac53825dc8b",
+              "pcm_sha256": "b678295aa00e962afcc1aef23432c93733e1d4236631d3f08a689797946f8b98",
+              "wav_bytes_exact": true
+            },
+            {
+              "encode_ns": 65198204,
+              "decode_ns": 5183573,
+              "archive_bytes": 71028,
+              "archive_sha256": "9e4d596b798ae8caf55238eb085184e96b8d0503146d0dfca9109ac53825dc8b",
+              "pcm_sha256": "b678295aa00e962afcc1aef23432c93733e1d4236631d3f08a689797946f8b98",
+              "wav_bytes_exact": true
+            }
+          ],
+          "median_encode_ns": 64312335,
+          "median_decode_ns": 5075806,
+          "archive_bytes": 71028,
+          "pcm_ratio": 2.778875936250493,
+          "encode_min_max_ns": [
+            63774948,
+            72841925
+          ],
+          "decode_min_max_ns": [
+            5059114,
+            5183573
+          ],
+          "median_roundtrip_ns": 69383202,
+          "encode_pcm_mib_per_second": 2.9268775457092766,
+          "decode_pcm_mib_per_second": 37.08461852632524
+        }
+      ]
+    },
+    {
+      "input": "codec_cli_pcm16.wav",
+      "wav_sha256": "b69158e44515c595a3167f215807b0156ca98fc173bda0020c6e8fe213452d72",
+      "wav_bytes": 384044,
+      "prepared_wav_sha256": "0931f024b85da4ef7c46742b33924cf84d249e59e1fc5a0142d4e620a9c679dd",
+      "prepared_wav_bytes": 384068,
+      "pcm_sha256": "3027721f685cb15c25e01f0d4bc8a58bd7e5375ebde6172603effbb54d328038",
+      "pcm_bytes": 384000,
+      "rows": 48000,
+      "channels": 4,
+      "rate_hz": 24000,
+      "methods": [
+        {
+          "method": {
+            "name": "Framed WFC2",
+            "settings": "lossless / python",
+            "suffix": ".sc-codec",
+            "encode": [
+              "sc-neurocore",
+              "codec",
+              "encode",
+              "{input}",
+              "{archive}",
+              "--codec",
+              "waveform",
+              "--variant",
+              "lossless",
+              "--backend",
+              "python",
+              "--frame-rows",
+              "4096"
+            ],
+            "decode": [
+              "sc-neurocore",
+              "codec",
+              "decode",
+              "{archive}",
+              "{decoded}",
+              "--field",
+              "waveform",
+              "--backend",
+              "python"
+            ],
+            "backend": "python",
+            "writes_stdout": false
+          },
+          "results": [
+            {
+              "encode_ns": 3491664947,
+              "decode_ns": 3309236352,
+              "archive_bytes": 176141,
+              "archive_sha256": "a3ac7a0fb36bfd8e6f30a08d8dbdff026282c9babe3933988d93e266b3fb5865",
+              "pcm_sha256": "3027721f685cb15c25e01f0d4bc8a58bd7e5375ebde6172603effbb54d328038",
+              "wav_bytes_exact": null
+            },
+            {
+              "encode_ns": 3496562764,
+              "decode_ns": 3330845857,
+              "archive_bytes": 176141,
+              "archive_sha256": "a3ac7a0fb36bfd8e6f30a08d8dbdff026282c9babe3933988d93e266b3fb5865",
+              "pcm_sha256": "3027721f685cb15c25e01f0d4bc8a58bd7e5375ebde6172603effbb54d328038",
+              "wav_bytes_exact": null
+            },
+            {
+              "encode_ns": 3553252726,
+              "decode_ns": 3325822885,
+              "archive_bytes": 176141,
+              "archive_sha256": "a3ac7a0fb36bfd8e6f30a08d8dbdff026282c9babe3933988d93e266b3fb5865",
+              "pcm_sha256": "3027721f685cb15c25e01f0d4bc8a58bd7e5375ebde6172603effbb54d328038",
+              "wav_bytes_exact": null
+            },
+            {
+              "encode_ns": 3515521959,
+              "decode_ns": 3286918278,
+              "archive_bytes": 176141,
+              "archive_sha256": "a3ac7a0fb36bfd8e6f30a08d8dbdff026282c9babe3933988d93e266b3fb5865",
+              "pcm_sha256": "3027721f685cb15c25e01f0d4bc8a58bd7e5375ebde6172603effbb54d328038",
+              "wav_bytes_exact": null
+            },
+            {
+              "encode_ns": 3514480645,
+              "decode_ns": 3314130892,
+              "archive_bytes": 176141,
+              "archive_sha256": "a3ac7a0fb36bfd8e6f30a08d8dbdff026282c9babe3933988d93e266b3fb5865",
+              "pcm_sha256": "3027721f685cb15c25e01f0d4bc8a58bd7e5375ebde6172603effbb54d328038",
+              "wav_bytes_exact": null
+            }
+          ],
+          "median_encode_ns": 3514480645,
+          "median_decode_ns": 3314130892,
+          "archive_bytes": 176141,
+          "pcm_ratio": 2.1800716471463204,
+          "encode_min_max_ns": [
+            3491664947,
+            3553252726
+          ],
+          "decode_min_max_ns": [
+            3286918278,
+            3330845857
+          ],
+          "median_roundtrip_ns": 6827408621,
+          "encode_pcm_mib_per_second": 0.10420058452192728,
+          "decode_pcm_mib_per_second": 0.1104998412657746
+        },
+        {
+          "method": {
+            "name": "Framed WFC2",
+            "settings": "lossless / rust",
+            "suffix": ".sc-codec",
+            "encode": [
+              "sc-neurocore",
+              "codec",
+              "encode",
+              "{input}",
+              "{archive}",
+              "--codec",
+              "waveform",
+              "--variant",
+              "lossless",
+              "--backend",
+              "rust",
+              "--frame-rows",
+              "4096"
+            ],
+            "decode": [
+              "sc-neurocore",
+              "codec",
+              "decode",
+              "{archive}",
+              "{decoded}",
+              "--field",
+              "waveform",
+              "--backend",
+              "rust"
+            ],
+            "backend": "rust",
+            "writes_stdout": false
+          },
+          "results": [
+            {
+              "encode_ns": 518025880,
+              "decode_ns": 500421639,
+              "archive_bytes": 176141,
+              "archive_sha256": "a3ac7a0fb36bfd8e6f30a08d8dbdff026282c9babe3933988d93e266b3fb5865",
+              "pcm_sha256": "3027721f685cb15c25e01f0d4bc8a58bd7e5375ebde6172603effbb54d328038",
+              "wav_bytes_exact": null
+            },
+            {
+              "encode_ns": 504939672,
+              "decode_ns": 501713571,
+              "archive_bytes": 176141,
+              "archive_sha256": "a3ac7a0fb36bfd8e6f30a08d8dbdff026282c9babe3933988d93e266b3fb5865",
+              "pcm_sha256": "3027721f685cb15c25e01f0d4bc8a58bd7e5375ebde6172603effbb54d328038",
+              "wav_bytes_exact": null
+            },
+            {
+              "encode_ns": 513594746,
+              "decode_ns": 494213183,
+              "archive_bytes": 176141,
+              "archive_sha256": "a3ac7a0fb36bfd8e6f30a08d8dbdff026282c9babe3933988d93e266b3fb5865",
+              "pcm_sha256": "3027721f685cb15c25e01f0d4bc8a58bd7e5375ebde6172603effbb54d328038",
+              "wav_bytes_exact": null
+            },
+            {
+              "encode_ns": 533434427,
+              "decode_ns": 494225696,
+              "archive_bytes": 176141,
+              "archive_sha256": "a3ac7a0fb36bfd8e6f30a08d8dbdff026282c9babe3933988d93e266b3fb5865",
+              "pcm_sha256": "3027721f685cb15c25e01f0d4bc8a58bd7e5375ebde6172603effbb54d328038",
+              "wav_bytes_exact": null
+            },
+            {
+              "encode_ns": 520646984,
+              "decode_ns": 511882486,
+              "archive_bytes": 176141,
+              "archive_sha256": "a3ac7a0fb36bfd8e6f30a08d8dbdff026282c9babe3933988d93e266b3fb5865",
+              "pcm_sha256": "3027721f685cb15c25e01f0d4bc8a58bd7e5375ebde6172603effbb54d328038",
+              "wav_bytes_exact": null
+            }
+          ],
+          "median_encode_ns": 518025880,
+          "median_decode_ns": 500421639,
+          "archive_bytes": 176141,
+          "pcm_ratio": 2.1800716471463204,
+          "encode_min_max_ns": [
+            504939672,
+            533434427
+          ],
+          "decode_min_max_ns": [
+            494213183,
+            511882486
+          ],
+          "median_roundtrip_ns": 1018447519,
+          "encode_pcm_mib_per_second": 0.7069356023293661,
+          "decode_pcm_mib_per_second": 0.731804760145474
+        },
+        {
+          "method": {
+            "name": "Framed WFC2",
+            "settings": "lossless_rice / python",
+            "suffix": ".sc-codec",
+            "encode": [
+              "sc-neurocore",
+              "codec",
+              "encode",
+              "{input}",
+              "{archive}",
+              "--codec",
+              "waveform",
+              "--variant",
+              "lossless_rice",
+              "--backend",
+              "python",
+              "--frame-rows",
+              "4096"
+            ],
+            "decode": [
+              "sc-neurocore",
+              "codec",
+              "decode",
+              "{archive}",
+              "{decoded}",
+              "--field",
+              "waveform",
+              "--backend",
+              "python"
+            ],
+            "backend": "python",
+            "writes_stdout": false
+          },
+          "results": [
+            {
+              "encode_ns": 791830146,
+              "decode_ns": 533779841,
+              "archive_bytes": 186398,
+              "archive_sha256": "df2660509aa0967371be84d48e1b940d6b7f8f74d15251db7a1cae66ecdd02d2",
+              "pcm_sha256": "3027721f685cb15c25e01f0d4bc8a58bd7e5375ebde6172603effbb54d328038",
+              "wav_bytes_exact": null
+            },
+            {
+              "encode_ns": 761089139,
+              "decode_ns": 517703593,
+              "archive_bytes": 186398,
+              "archive_sha256": "df2660509aa0967371be84d48e1b940d6b7f8f74d15251db7a1cae66ecdd02d2",
+              "pcm_sha256": "3027721f685cb15c25e01f0d4bc8a58bd7e5375ebde6172603effbb54d328038",
+              "wav_bytes_exact": null
+            },
+            {
+              "encode_ns": 756683729,
+              "decode_ns": 519209256,
+              "archive_bytes": 186398,
+              "archive_sha256": "df2660509aa0967371be84d48e1b940d6b7f8f74d15251db7a1cae66ecdd02d2",
+              "pcm_sha256": "3027721f685cb15c25e01f0d4bc8a58bd7e5375ebde6172603effbb54d328038",
+              "wav_bytes_exact": null
+            },
+            {
+              "encode_ns": 765943463,
+              "decode_ns": 520470491,
+              "archive_bytes": 186398,
+              "archive_sha256": "df2660509aa0967371be84d48e1b940d6b7f8f74d15251db7a1cae66ecdd02d2",
+              "pcm_sha256": "3027721f685cb15c25e01f0d4bc8a58bd7e5375ebde6172603effbb54d328038",
+              "wav_bytes_exact": null
+            },
+            {
+              "encode_ns": 774128809,
+              "decode_ns": 510413165,
+              "archive_bytes": 186398,
+              "archive_sha256": "df2660509aa0967371be84d48e1b940d6b7f8f74d15251db7a1cae66ecdd02d2",
+              "pcm_sha256": "3027721f685cb15c25e01f0d4bc8a58bd7e5375ebde6172603effbb54d328038",
+              "wav_bytes_exact": null
+            }
+          ],
+          "median_encode_ns": 765943463,
+          "median_decode_ns": 519209256,
+          "archive_bytes": 186398,
+          "pcm_ratio": 2.0601079410723293,
+          "encode_min_max_ns": [
+            756683729,
+            791830146
+          ],
+          "decode_min_max_ns": [
+            510413165,
+            533779841
+          ],
+          "median_roundtrip_ns": 1284541974,
+          "encode_pcm_mib_per_second": 0.4781174527760151,
+          "decode_pcm_mib_per_second": 0.7053243625148315
+        },
+        {
+          "method": {
+            "name": "Framed WFC2",
+            "settings": "lossless_rice / rust",
+            "suffix": ".sc-codec",
+            "encode": [
+              "sc-neurocore",
+              "codec",
+              "encode",
+              "{input}",
+              "{archive}",
+              "--codec",
+              "waveform",
+              "--variant",
+              "lossless_rice",
+              "--backend",
+              "rust",
+              "--frame-rows",
+              "4096"
+            ],
+            "decode": [
+              "sc-neurocore",
+              "codec",
+              "decode",
+              "{archive}",
+              "{decoded}",
+              "--field",
+              "waveform",
+              "--backend",
+              "rust"
+            ],
+            "backend": "rust",
+            "writes_stdout": false
+          },
+          "results": [
+            {
+              "encode_ns": 534642222,
+              "decode_ns": 479738606,
+              "archive_bytes": 186398,
+              "archive_sha256": "df2660509aa0967371be84d48e1b940d6b7f8f74d15251db7a1cae66ecdd02d2",
+              "pcm_sha256": "3027721f685cb15c25e01f0d4bc8a58bd7e5375ebde6172603effbb54d328038",
+              "wav_bytes_exact": null
+            },
+            {
+              "encode_ns": 509795667,
+              "decode_ns": 503448028,
+              "archive_bytes": 186398,
+              "archive_sha256": "df2660509aa0967371be84d48e1b940d6b7f8f74d15251db7a1cae66ecdd02d2",
+              "pcm_sha256": "3027721f685cb15c25e01f0d4bc8a58bd7e5375ebde6172603effbb54d328038",
+              "wav_bytes_exact": null
+            },
+            {
+              "encode_ns": 510001625,
+              "decode_ns": 482725826,
+              "archive_bytes": 186398,
+              "archive_sha256": "df2660509aa0967371be84d48e1b940d6b7f8f74d15251db7a1cae66ecdd02d2",
+              "pcm_sha256": "3027721f685cb15c25e01f0d4bc8a58bd7e5375ebde6172603effbb54d328038",
+              "wav_bytes_exact": null
+            },
+            {
+              "encode_ns": 516235917,
+              "decode_ns": 484523285,
+              "archive_bytes": 186398,
+              "archive_sha256": "df2660509aa0967371be84d48e1b940d6b7f8f74d15251db7a1cae66ecdd02d2",
+              "pcm_sha256": "3027721f685cb15c25e01f0d4bc8a58bd7e5375ebde6172603effbb54d328038",
+              "wav_bytes_exact": null
+            },
+            {
+              "encode_ns": 514143066,
+              "decode_ns": 480160659,
+              "archive_bytes": 186398,
+              "archive_sha256": "df2660509aa0967371be84d48e1b940d6b7f8f74d15251db7a1cae66ecdd02d2",
+              "pcm_sha256": "3027721f685cb15c25e01f0d4bc8a58bd7e5375ebde6172603effbb54d328038",
+              "wav_bytes_exact": null
+            }
+          ],
+          "median_encode_ns": 514143066,
+          "median_decode_ns": 482725826,
+          "archive_bytes": 186398,
+          "pcm_ratio": 2.0601079410723293,
+          "encode_min_max_ns": [
+            509795667,
+            534642222
+          ],
+          "decode_min_max_ns": [
+            479738606,
+            503448028
+          ],
+          "median_roundtrip_ns": 1000759202,
+          "encode_pcm_mib_per_second": 0.7122743876506933,
+          "decode_pcm_mib_per_second": 0.7586313343425715
+        },
+        {
+          "method": {
+            "name": "FLAC",
+            "settings": "-8, no padding or seek table",
+            "suffix": ".flac",
+            "encode": [
+              "flac",
+              "--silent",
+              "-8",
+              "--no-padding",
+              "--no-seektable",
+              "-o",
+              "{archive}",
+              "{input}"
+            ],
+            "decode": [
+              "flac",
+              "--silent",
+              "-d",
+              "-o",
+              "{decoded}",
+              "{archive}"
+            ],
+            "backend": null,
+            "writes_stdout": false
+          },
+          "results": [
+            {
+              "encode_ns": 6961084,
+              "decode_ns": 3707438,
+              "archive_bytes": 169239,
+              "archive_sha256": "86b07f9f610b0491f1ec8b5e90c4367e6ebcf0ea6e37e17d567c87cc82fdad39",
+              "pcm_sha256": "3027721f685cb15c25e01f0d4bc8a58bd7e5375ebde6172603effbb54d328038",
+              "wav_bytes_exact": true
+            },
+            {
+              "encode_ns": 7150336,
+              "decode_ns": 3798601,
+              "archive_bytes": 169239,
+              "archive_sha256": "86b07f9f610b0491f1ec8b5e90c4367e6ebcf0ea6e37e17d567c87cc82fdad39",
+              "pcm_sha256": "3027721f685cb15c25e01f0d4bc8a58bd7e5375ebde6172603effbb54d328038",
+              "wav_bytes_exact": true
+            },
+            {
+              "encode_ns": 7083348,
+              "decode_ns": 4187565,
+              "archive_bytes": 169239,
+              "archive_sha256": "86b07f9f610b0491f1ec8b5e90c4367e6ebcf0ea6e37e17d567c87cc82fdad39",
+              "pcm_sha256": "3027721f685cb15c25e01f0d4bc8a58bd7e5375ebde6172603effbb54d328038",
+              "wav_bytes_exact": true
+            },
+            {
+              "encode_ns": 7273187,
+              "decode_ns": 3999269,
+              "archive_bytes": 169239,
+              "archive_sha256": "86b07f9f610b0491f1ec8b5e90c4367e6ebcf0ea6e37e17d567c87cc82fdad39",
+              "pcm_sha256": "3027721f685cb15c25e01f0d4bc8a58bd7e5375ebde6172603effbb54d328038",
+              "wav_bytes_exact": true
+            },
+            {
+              "encode_ns": 7284384,
+              "decode_ns": 4457499,
+              "archive_bytes": 169239,
+              "archive_sha256": "86b07f9f610b0491f1ec8b5e90c4367e6ebcf0ea6e37e17d567c87cc82fdad39",
+              "pcm_sha256": "3027721f685cb15c25e01f0d4bc8a58bd7e5375ebde6172603effbb54d328038",
+              "wav_bytes_exact": true
+            }
+          ],
+          "median_encode_ns": 7150336,
+          "median_decode_ns": 3999269,
+          "archive_bytes": 169239,
+          "pcm_ratio": 2.268980554127595,
+          "encode_min_max_ns": [
+            6961084,
+            7284384
+          ],
+          "decode_min_max_ns": [
+            3707438,
+            4457499
+          ],
+          "median_roundtrip_ns": 11270913,
+          "encode_pcm_mib_per_second": 51.21590614762719,
+          "decode_pcm_mib_per_second": 91.5694686954041
+        },
+        {
+          "method": {
+            "name": "WavPack",
+            "settings": "-hh -x6, lossless",
+            "suffix": ".wv",
+            "encode": [
+              "wavpack",
+              "-q",
+              "-hh",
+              "-x6",
+              "{input}",
+              "-o",
+              "{archive}"
+            ],
+            "decode": [
+              "wvunpack",
+              "-q",
+              "{archive}",
+              "-o",
+              "{decoded}"
+            ],
+            "backend": null,
+            "writes_stdout": false
+          },
+          "results": [
+            {
+              "encode_ns": 536242798,
+              "decode_ns": 9024825,
+              "archive_bytes": 170796,
+              "archive_sha256": "60aaf592a0f27ce03728ca5ecc115a533ad7993701c690130a9bb769ce7c7814",
+              "pcm_sha256": "3027721f685cb15c25e01f0d4bc8a58bd7e5375ebde6172603effbb54d328038",
+              "wav_bytes_exact": true
+            },
+            {
+              "encode_ns": 537487403,
+              "decode_ns": 9246602,
+              "archive_bytes": 170796,
+              "archive_sha256": "60aaf592a0f27ce03728ca5ecc115a533ad7993701c690130a9bb769ce7c7814",
+              "pcm_sha256": "3027721f685cb15c25e01f0d4bc8a58bd7e5375ebde6172603effbb54d328038",
+              "wav_bytes_exact": true
+            },
+            {
+              "encode_ns": 537393685,
+              "decode_ns": 8961803,
+              "archive_bytes": 170796,
+              "archive_sha256": "60aaf592a0f27ce03728ca5ecc115a533ad7993701c690130a9bb769ce7c7814",
+              "pcm_sha256": "3027721f685cb15c25e01f0d4bc8a58bd7e5375ebde6172603effbb54d328038",
+              "wav_bytes_exact": true
+            },
+            {
+              "encode_ns": 536192653,
+              "decode_ns": 9114544,
+              "archive_bytes": 170796,
+              "archive_sha256": "60aaf592a0f27ce03728ca5ecc115a533ad7993701c690130a9bb769ce7c7814",
+              "pcm_sha256": "3027721f685cb15c25e01f0d4bc8a58bd7e5375ebde6172603effbb54d328038",
+              "wav_bytes_exact": true
+            },
+            {
+              "encode_ns": 535227115,
+              "decode_ns": 9090312,
+              "archive_bytes": 170796,
+              "archive_sha256": "60aaf592a0f27ce03728ca5ecc115a533ad7993701c690130a9bb769ce7c7814",
+              "pcm_sha256": "3027721f685cb15c25e01f0d4bc8a58bd7e5375ebde6172603effbb54d328038",
+              "wav_bytes_exact": true
+            }
+          ],
+          "median_encode_ns": 536242798,
+          "median_decode_ns": 9090312,
+          "archive_bytes": 170796,
+          "pcm_ratio": 2.248296213026066,
+          "encode_min_max_ns": [
+            535227115,
+            537487403
+          ],
+          "decode_min_max_ns": [
+            8961803,
+            9246602
+          ],
+          "median_roundtrip_ns": 545307197,
+          "encode_pcm_mib_per_second": 0.6829200109835322,
+          "decode_pcm_mib_per_second": 40.285849099568864
+        },
+        {
+          "method": {
+            "name": "Zstandard",
+            "settings": "-19, single thread",
+            "suffix": ".zst",
+            "encode": [
+              "zstd",
+              "-q",
+              "-19",
+              "--single-thread",
+              "-o",
+              "{archive}",
+              "{input}"
+            ],
+            "decode": [
+              "zstd",
+              "-q",
+              "-d",
+              "-o",
+              "{decoded}",
+              "{archive}"
+            ],
+            "backend": null,
+            "writes_stdout": false
+          },
+          "results": [
+            {
+              "encode_ns": 38605812,
+              "decode_ns": 2510920,
+              "archive_bytes": 352147,
+              "archive_sha256": "f9e6e2e100e56a0c7a9e8fd4a04252a0d0b59b4688edcde4f4ae01f965ef43b9",
+              "pcm_sha256": "3027721f685cb15c25e01f0d4bc8a58bd7e5375ebde6172603effbb54d328038",
+              "wav_bytes_exact": true
+            },
+            {
+              "encode_ns": 45580051,
+              "decode_ns": 2482296,
+              "archive_bytes": 352147,
+              "archive_sha256": "f9e6e2e100e56a0c7a9e8fd4a04252a0d0b59b4688edcde4f4ae01f965ef43b9",
+              "pcm_sha256": "3027721f685cb15c25e01f0d4bc8a58bd7e5375ebde6172603effbb54d328038",
+              "wav_bytes_exact": true
+            },
+            {
+              "encode_ns": 40950255,
+              "decode_ns": 2497518,
+              "archive_bytes": 352147,
+              "archive_sha256": "f9e6e2e100e56a0c7a9e8fd4a04252a0d0b59b4688edcde4f4ae01f965ef43b9",
+              "pcm_sha256": "3027721f685cb15c25e01f0d4bc8a58bd7e5375ebde6172603effbb54d328038",
+              "wav_bytes_exact": true
+            },
+            {
+              "encode_ns": 37965014,
+              "decode_ns": 2524487,
+              "archive_bytes": 352147,
+              "archive_sha256": "f9e6e2e100e56a0c7a9e8fd4a04252a0d0b59b4688edcde4f4ae01f965ef43b9",
+              "pcm_sha256": "3027721f685cb15c25e01f0d4bc8a58bd7e5375ebde6172603effbb54d328038",
+              "wav_bytes_exact": true
+            },
+            {
+              "encode_ns": 42042877,
+              "decode_ns": 2582003,
+              "archive_bytes": 352147,
+              "archive_sha256": "f9e6e2e100e56a0c7a9e8fd4a04252a0d0b59b4688edcde4f4ae01f965ef43b9",
+              "pcm_sha256": "3027721f685cb15c25e01f0d4bc8a58bd7e5375ebde6172603effbb54d328038",
+              "wav_bytes_exact": true
+            }
+          ],
+          "median_encode_ns": 40950255,
+          "median_decode_ns": 2510920,
+          "archive_bytes": 352147,
+          "pcm_ratio": 1.0904537025730732,
+          "encode_min_max_ns": [
+            37965014,
+            45580051
+          ],
+          "decode_min_max_ns": [
+            2482296,
+            2582003
+          ],
+          "median_roundtrip_ns": 43447773,
+          "encode_pcm_mib_per_second": 8.942824348712847,
+          "decode_pcm_mib_per_second": 145.8473139327418
+        },
+        {
+          "method": {
+            "name": "zlib",
+            "settings": "level 9, zlib frame",
+            "suffix": ".zlib",
+            "encode": [
+              "python",
+              "-I",
+              "-c",
+              "from pathlib import Path; import sys, zlib; data = Path(sys.argv[2]).read_bytes(); out = zlib.compress(data, 9) if sys.argv[1] == 'encode' else zlib.decompress(data); Path(sys.argv[3]).write_bytes(out)",
+              "encode",
+              "{input}",
+              "{archive}"
+            ],
+            "decode": [
+              "python",
+              "-I",
+              "-c",
+              "from pathlib import Path; import sys, zlib; data = Path(sys.argv[2]).read_bytes(); out = zlib.compress(data, 9) if sys.argv[1] == 'encode' else zlib.decompress(data); Path(sys.argv[3]).write_bytes(out)",
+              "decode",
+              "{archive}",
+              "{decoded}"
+            ],
+            "backend": null,
+            "writes_stdout": false
+          },
+          "results": [
+            {
+              "encode_ns": 33454090,
+              "decode_ns": 23784204,
+              "archive_bytes": 352911,
+              "archive_sha256": "ba093e5fff6692057b9f19cc9af0faa9fbeb9caacabc7cbb79789975de9a9122",
+              "pcm_sha256": "3027721f685cb15c25e01f0d4bc8a58bd7e5375ebde6172603effbb54d328038",
+              "wav_bytes_exact": true
+            },
+            {
+              "encode_ns": 34145507,
+              "decode_ns": 24682149,
+              "archive_bytes": 352911,
+              "archive_sha256": "ba093e5fff6692057b9f19cc9af0faa9fbeb9caacabc7cbb79789975de9a9122",
+              "pcm_sha256": "3027721f685cb15c25e01f0d4bc8a58bd7e5375ebde6172603effbb54d328038",
+              "wav_bytes_exact": true
+            },
+            {
+              "encode_ns": 33502231,
+              "decode_ns": 25427991,
+              "archive_bytes": 352911,
+              "archive_sha256": "ba093e5fff6692057b9f19cc9af0faa9fbeb9caacabc7cbb79789975de9a9122",
+              "pcm_sha256": "3027721f685cb15c25e01f0d4bc8a58bd7e5375ebde6172603effbb54d328038",
+              "wav_bytes_exact": true
+            },
+            {
+              "encode_ns": 34029730,
+              "decode_ns": 23917651,
+              "archive_bytes": 352911,
+              "archive_sha256": "ba093e5fff6692057b9f19cc9af0faa9fbeb9caacabc7cbb79789975de9a9122",
+              "pcm_sha256": "3027721f685cb15c25e01f0d4bc8a58bd7e5375ebde6172603effbb54d328038",
+              "wav_bytes_exact": true
+            },
+            {
+              "encode_ns": 33500499,
+              "decode_ns": 23661130,
+              "archive_bytes": 352911,
+              "archive_sha256": "ba093e5fff6692057b9f19cc9af0faa9fbeb9caacabc7cbb79789975de9a9122",
+              "pcm_sha256": "3027721f685cb15c25e01f0d4bc8a58bd7e5375ebde6172603effbb54d328038",
+              "wav_bytes_exact": true
+            }
+          ],
+          "median_encode_ns": 33502231,
+          "median_decode_ns": 23917651,
+          "archive_bytes": 352911,
+          "pcm_ratio": 1.0880930319542321,
+          "encode_min_max_ns": [
+            33454090,
+            34145507
+          ],
+          "decode_min_max_ns": [
+            23661130,
+            25427991
+          ],
+          "median_roundtrip_ns": 57947381,
+          "encode_pcm_mib_per_second": 10.930941808024665,
+          "decode_pcm_mib_per_second": 15.311325409840622
+        },
+        {
+          "method": {
+            "name": "xz",
+            "settings": "-9e, one thread",
+            "suffix": ".xz",
+            "encode": [
+              "xz",
+              "-9e",
+              "--threads=1",
+              "-c",
+              "{input}"
+            ],
+            "decode": [
+              "xz",
+              "-d",
+              "--threads=1",
+              "-c",
+              "{archive}"
+            ],
+            "backend": null,
+            "writes_stdout": true
+          },
+          "results": [
+            {
+              "encode_ns": 120957464,
+              "decode_ns": 18486463,
+              "archive_bytes": 243820,
+              "archive_sha256": "e7f53a1f5d1c1c8b9438e11897f2f26bfe0cb33d6a1c46e524d8dd4009a75ac3",
+              "pcm_sha256": "3027721f685cb15c25e01f0d4bc8a58bd7e5375ebde6172603effbb54d328038",
+              "wav_bytes_exact": true
+            },
+            {
+              "encode_ns": 122691621,
+              "decode_ns": 18368592,
+              "archive_bytes": 243820,
+              "archive_sha256": "e7f53a1f5d1c1c8b9438e11897f2f26bfe0cb33d6a1c46e524d8dd4009a75ac3",
+              "pcm_sha256": "3027721f685cb15c25e01f0d4bc8a58bd7e5375ebde6172603effbb54d328038",
+              "wav_bytes_exact": true
+            },
+            {
+              "encode_ns": 122909072,
+              "decode_ns": 18434735,
+              "archive_bytes": 243820,
+              "archive_sha256": "e7f53a1f5d1c1c8b9438e11897f2f26bfe0cb33d6a1c46e524d8dd4009a75ac3",
+              "pcm_sha256": "3027721f685cb15c25e01f0d4bc8a58bd7e5375ebde6172603effbb54d328038",
+              "wav_bytes_exact": true
+            },
+            {
+              "encode_ns": 122036257,
+              "decode_ns": 18555377,
+              "archive_bytes": 243820,
+              "archive_sha256": "e7f53a1f5d1c1c8b9438e11897f2f26bfe0cb33d6a1c46e524d8dd4009a75ac3",
+              "pcm_sha256": "3027721f685cb15c25e01f0d4bc8a58bd7e5375ebde6172603effbb54d328038",
+              "wav_bytes_exact": true
+            },
+            {
+              "encode_ns": 123408454,
+              "decode_ns": 18738119,
+              "archive_bytes": 243820,
+              "archive_sha256": "e7f53a1f5d1c1c8b9438e11897f2f26bfe0cb33d6a1c46e524d8dd4009a75ac3",
+              "pcm_sha256": "3027721f685cb15c25e01f0d4bc8a58bd7e5375ebde6172603effbb54d328038",
+              "wav_bytes_exact": true
+            }
+          ],
+          "median_encode_ns": 122691621,
+          "median_decode_ns": 18486463,
+          "archive_bytes": 243820,
+          "pcm_ratio": 1.5749323271265687,
+          "encode_min_max_ns": [
+            120957464,
+            123408454
+          ],
+          "decode_min_max_ns": [
+            18368592,
+            18738119
+          ],
+          "median_roundtrip_ns": 141060213,
+          "encode_pcm_mib_per_second": 2.9848080456936827,
+          "decode_pcm_mib_per_second": 19.80968114343993
+        }
+      ]
+    }
+  ],
+  "source_base_sha": "3cef5c3ee0e9b980f4c43a9866b3872ec486dfa1",
+  "source_hashes": {
+    "benchmarks/bench_waveform_lossless_files.py": "4b30eeeca5436b14436be7c29a827af5ac1643958a2df97dc776c4e42c66035a",
+    "benchmarks/waveform_lossless_file_commands.py": "d48f281c0bc9a7ba977a9ca36f55a5a0e8d54dc135e88456bfc7d15b641aa107"
+  },
+  "dependency_lock_sha256": "831ce1ee9b69f61b013ed6741bb5d050851c7f8a07ca85644a7a39f4f86e0fcb",
+  "native_build": {
+    "source_sha": "3b07701654b98aa8c9375ecfc2d2a0dcaf129ec0",
+    "build": "release",
+    "toolchain": "Rust 1.100.1",
+    "features": [
+      "z3",
+      "waveform-zstd"
+    ]
+  },
+  "measurement": {
+    "host_id": "MSI",
+    "processor_topology": {
+      "Architecture": "x86_64",
+      "Vendor ID": "GenuineIntel",
+      "Model name": "Intel(R) Core(TM) i7-8750H CPU @ 2.20GHz",
+      "CPU family": "6",
+      "Model": "158",
+      "Stepping": "10",
+      "Socket(s)": "1",
+      "Core(s) per socket": "6",
+      "Thread(s) per core": "2"
+    },
+    "memory_bytes": 33480052736,
+    "logical_cpu": 4,
+    "physical_cpu_pair": [
+      4,
+      10
+    ],
+    "cpu_governor": "powersave",
+    "elapsed_seconds": 106.7,
+    "process_peak_rss_bytes": 186486784,
+    "other_cpu_busy_fraction": 0.02820993439550142,
+    "cooling_before": {
+      "cooler_boost": true,
+      "cpu_temperature_c": 43
+    },
+    "cooling_after": {
+      "cooler_boost": true,
+      "cpu_temperature_c": 60
+    }
+  }
+}

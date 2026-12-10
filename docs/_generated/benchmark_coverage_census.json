@@ -1,11 +1,11 @@
 {
   "all_record_currency_totals": {
-    "current": 40,
+    "current": 41,
     "outdated": 127,
     "reviewed": 0,
     "unbound": 175
   },
-  "all_records": 342,
+  "all_records": 343,
   "attribution_totals": {
     "bound_script": 62,
     "class_name": 26
@@ -3418,6 +3418,10 @@
     {
       "currency": "current",
       "name": "waveform_container_backends.json"
+    },
+    {
+      "currency": "current",
+      "name": "waveform_lossless_files.json"
     },
     {
       "currency": "current",

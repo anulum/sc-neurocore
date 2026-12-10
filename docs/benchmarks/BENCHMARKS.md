@@ -1586,6 +1586,52 @@ Choose an available logical CPU and a work volume with room for the
 temporary files. The benchmark reports its actual affinity.
 
 
+## Lossless waveform file baselines
+
+The two inputs are the mono challenge WAV with 98,689 PCM16 samples at
+19,531 Hz and the four-channel synthetic WAV with 48,000 rows at 24 kHz.
+The runner supplies the same file to every encoder. The four-channel WAV
+uses an extensible PCM header with the original interleaved sample order.
+Header preparation and decoded-sample verification are outside the timings.
+
+Each encode and decode starts a new process and includes file I/O. The
+WFC2 commands write a framed recording with 4,096 rows per frame and
+decode to NPY. The external tools restore WAV files. Every method restores
+the exact PCM16 values, shape and rate. The compression ratio divides
+uncompressed PCM bytes by the entire compressed file size.
+
+MSI Linux used Intel(R) Core(TM) i7-8750H CPU @ 2.20GHz,
+31.18 GiB visible RAM, CPython 3.12.16 and the
+matching Rust release wheel built with Rust 1.100.1. All codecs used the
+same logical CPU 4 of the 4 / 10 physical sibling pair. Cooler Boost was
+enabled. Other activity averaged 2.8% of one logical CPU.
+Each row is the median of five measured samples after one warmup.
+
+| Input | Method | Settings | File bytes | PCM ratio | Encode / decode (ms) | Encode / decode (PCM MiB/s) |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| Mono challenge | Framed WFC2 | lossless / python | 57,095 | 3.457× | 1,605.997 / 1,530.646 | 0.12 / 0.12 |
+| Mono challenge | Framed WFC2 | lossless / rust | 57,095 | 3.457× | 495.523 / 486.501 | 0.38 / 0.39 |
+| Mono challenge | Framed WFC2 | lossless_rice / python | 64,608 | 3.055× | 571.142 / 491.404 | 0.33 / 0.38 |
+| Mono challenge | Framed WFC2 | lossless_rice / rust | 64,608 | 3.055× | 500.441 / 486.426 | 0.38 / 0.39 |
+| Mono challenge | FLAC | -8, no padding or seek table | 129,075 | 1.529× | 4.163 / 2.398 | 45.21 / 78.49 |
+| Mono challenge | WavPack | -hh -x6, lossless | 129,074 | 1.529× | 126.630 / 3.086 | 1.49 / 61.00 |
+| Mono challenge | Zstandard | -19, single thread | 79,479 | 2.483× | 71.570 / 2.244 | 2.63 / 83.88 |
+| Mono challenge | zlib | level 9, zlib frame | 87,668 | 2.251× | 58.930 / 24.267 | 3.19 / 7.76 |
+| Mono challenge | xz | -9e, one thread | 71,028 | 2.779× | 64.312 / 5.076 | 2.93 / 37.08 |
+| Four-channel synthetic | Framed WFC2 | lossless / python | 176,141 | 2.180× | 3,514.481 / 3,314.131 | 0.10 / 0.11 |
+| Four-channel synthetic | Framed WFC2 | lossless / rust | 176,141 | 2.180× | 518.026 / 500.422 | 0.71 / 0.73 |
+| Four-channel synthetic | Framed WFC2 | lossless_rice / python | 186,398 | 2.060× | 765.943 / 519.209 | 0.48 / 0.71 |
+| Four-channel synthetic | Framed WFC2 | lossless_rice / rust | 186,398 | 2.060× | 514.143 / 482.726 | 0.71 / 0.76 |
+| Four-channel synthetic | FLAC | -8, no padding or seek table | 169,239 | 2.269× | 7.150 / 3.999 | 51.22 / 91.57 |
+| Four-channel synthetic | WavPack | -hh -x6, lossless | 170,796 | 2.248× | 536.243 / 9.090 | 0.68 / 40.29 |
+| Four-channel synthetic | Zstandard | -19, single thread | 352,147 | 1.090× | 40.950 / 2.511 | 8.94 / 145.85 |
+| Four-channel synthetic | zlib | level 9, zlib frame | 352,911 | 1.088× | 33.502 / 23.918 | 10.93 / 15.31 |
+| Four-channel synthetic | xz | -9e, one thread | 243,820 | 1.575× | 122.692 / 18.486 | 2.98 / 19.81 |
+
+[Raw runs and provenance](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/waveform_lossless_files.json)
+include presets, executable and wheel hashes, individual timings and output
+digests. [Reproduction commands](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/README.md#lossless-waveform-file-baselines).
+
 ## Recorded spike-event streams
 
 Both installed backends read the same ADC samples and produced the same packet
