@@ -10,6 +10,8 @@
 
 from __future__ import annotations
 
+import re
+
 from pathlib import Path
 import sys
 from typing import Any, cast
@@ -58,7 +60,9 @@ def test_studio_extra_installs_what_the_canvas_nir_export_imports() -> None:
     """
     optional_dependencies = _optional_dependencies()
 
-    nir_pins = [pin for pin in optional_dependencies["nir"] if pin.startswith("nir")]
+    nir_pins = [
+        pin for pin in optional_dependencies["nir"] if re.split(r"[<>=!~\[; ]", pin)[0] == "nir"
+    ]
     assert nir_pins == ["nir>=1.0,<1.0.9"]
     assert "nir>=1.0,<1.0.9" in optional_dependencies["studio"]
 
