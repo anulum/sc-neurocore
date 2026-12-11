@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — PyPI advisories on CI-only locks without a released fix
+
+# orjson 3.13.0 is pinned only by requirements/ci-optics.txt, where gdsfactory requires it for
+# the optics CI lane. The four advisories below were published on 2026-12-08 and 2026-12-10
+# with no fixed release; 3.13.0 is the latest orjson on PyPI. sc_neurocore does not import
+# orjson, and no installation, release, build or workstation lock pins it. Owner decision,
+# 2026-12-11: a time-boxed exception, reviewed after seven days. Each record lapses at its
+# review date, when pip-audit lists a fixed release for its advisory, or when a non-CI lock
+# pins orjson; any of these blocks the audit again.
+
+[[exception]]
+lock = "requirements/ci-optics.txt"
+package = "orjson"
+version = "3.13.0"
+advisory = "PYSEC-2026-4403"
+reason = "ci_only_fix_unreleased"
+review_by = "2026-12-18"
+rationale = "Hash collisions in orjson.loads; no fixed release; CI-only optics lane input."
+
+[[exception]]
+lock = "requirements/ci-optics.txt"
+package = "orjson"
+version = "3.13.0"
+advisory = "PYSEC-2026-4404"
+reason = "ci_only_fix_unreleased"
+review_by = "2026-12-18"
+rationale = "Heap overflow in orjson.dumps of strings before numbers; no fixed release; CI-only."
+
+[[exception]]
+lock = "requirements/ci-optics.txt"
+package = "orjson"
+version = "3.13.0"
+advisory = "PYSEC-2026-4405"
+reason = "ci_only_fix_unreleased"
+review_by = "2026-12-18"
+rationale = "Use-after-free in orjson.loads of a released memoryview; no fixed release; CI-only."
+
+[[exception]]
+lock = "requirements/ci-optics.txt"
+package = "orjson"
+version = "3.13.0"
+advisory = "PYSEC-2026-4406"
+reason = "ci_only_fix_unreleased"
+review_by = "2026-12-18"
+rationale = "Heap overflow in orjson.dumps closing nested arrays; no fixed release; CI-only."

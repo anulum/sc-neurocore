@@ -27,6 +27,12 @@ from packaging.version import Version
 if __package__ in {None, ""}:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+from tools.security_scan.python_advisory_exceptions import (
+    EXCEPTION_FILE,
+    apply_python_exceptions,
+    load_python_exceptions,
+    unaccepted_findings,
+)
 from tools.security_scan.python_dependency_profiles import (
     CONSTRAINT_INPUT,
     dependency_batches,
@@ -109,7 +115,10 @@ def run_dependency_audit(
     dict
         Aggregate dependencies, profiles and explicit coverage_complete/passed.
         Unreadable inputs, tool errors, stale reports and incomplete coverage fail
-        closed. All findings remain blocking; no package is installed or upgraded.
+        closed. Every finding blocks unless a reviewed record in
+        ``tools/security_scan/python_advisory_exceptions.toml`` accepts it under the
+        rules of :mod:`tools.security_scan.python_advisory_exceptions`; an invalid or
+        stale record blocks too. No package is installed or upgraded.
     """
     security = output_dir / "security"
     security.mkdir(parents=True, exist_ok=True)
@@ -242,8 +251,21 @@ def run_dependency_audit(
         and not report["errors"]
         and all(p["coverage_complete"] for p in report["profiles"])
     )
-    report["passed"] = report["coverage_complete"] and not any(
-        d["vulns"] for d in dependencies.values()
+    try:
+        exception_path = repo_root / EXCEPTION_FILE
+        records = load_python_exceptions(exception_path) if exception_path.exists() else ()
+    except (OSError, ValueError, UnicodeError):
+        records = ()
+        report["exception_errors"] = ["Python advisory exceptions are invalid."]
+    else:
+        report["exception_errors"] = []
+    accepted, exception_errors = apply_python_exceptions(report["dependencies"], records)
+    report["exception_errors"].extend(exception_errors)
+    report["accepted_advisories"] = accepted
+    report["passed"] = (
+        report["coverage_complete"]
+        and not report["exception_errors"]
+        and not unaccepted_findings(report["dependencies"], accepted)
     )
     (security / "pip_audit.json").write_text(
         json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8"

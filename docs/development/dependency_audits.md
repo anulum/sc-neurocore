@@ -139,6 +139,27 @@ report explicitly records both identities. Other local version suffixes are
 refused. This checks upstream package advisories; it does not attest that a
 particular CPU wheel has no build-specific vulnerability.
 
+### PyPI advisories on CI-only locks without a released fix
+
+`tools/security_scan/python_advisory_exceptions.toml` names pip-audit advisories
+that the Python lock audit and the security packet accept for at most two weeks
+per review. An advisory is accepted only when all of the following hold:
+
+- a record names its lock, package, locked version and advisory identifier
+  (`PYSEC`, `GHSA` or `CVE`), with the reason `ci_only_fix_unreleased` and a
+  review date no more than two weeks ahead;
+- the record's lock is a CI-only `requirements/ci-*.txt` lock, and every lock
+  that pins the package is one too, so no installation, release, build or
+  workstation profile carries it;
+- pip-audit reports that advisory, by identifier or alias, for that package and
+  version, with no fixed version.
+
+Every other finding still blocks the audit. A record that matches no finding, a
+record whose advisory now lists a fixed version and a record whose package also
+appears in a non-CI lock block it too, so a stale or widened record cannot stay.
+An invalid table blocks the audit. The report lists each accepted finding with its
+review date. Each record lapses at its review date and must be renewed or removed.
+
 ### Conda inventory and vulnerability matching
 
 The Pixi lane installs its committed Mojo environment with `pixi install --locked`.

@@ -1,0 +1,224 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — PyPI advisories on CI-only locks without a released fix
+
+"""Accept a named PyPI advisory only on a CI-only lock while no fixed release exists.
+
+One reason exists. ``ci_only_fix_unreleased`` accepts one pip-audit advisory on one
+package of one lock, until its review date and for at most two weeks per review, when:
+
+- every committed lock that pins the package is a CI-only ``requirements/ci-*.txt``
+  lock, so no installation, release, build or workstation profile carries it;
+- the record names that exact locked version, and its lock is one of those locks;
+- pip-audit reports the advisory, by identifier or alias, with no fixed version.
+
+Every other finding still blocks the audit. A record that matches no finding, a
+record whose advisory now lists a fixed version, and a record whose package also
+appears in a non-CI lock block it too, so a stale or widened record cannot stay.
+"""
+
+from __future__ import annotations
+
+import re
+import tomllib
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any
+
+from packaging.utils import canonicalize_name
+
+EXCEPTION_FILE = Path("tools/security_scan/python_advisory_exceptions.toml")
+REVIEW_WINDOW = timedelta(days=14)
+_REASON = "ci_only_fix_unreleased"
+_FIELDS = frozenset({"lock", "package", "version", "advisory", "reason", "review_by", "rationale"})
+_ADVISORY = re.compile(
+    r"PYSEC-[0-9]{4}-[0-9]+|GHSA(?:-[23456789cfghjmpqrvwx]{4}){3}|CVE-[0-9]{4}-[0-9]{4,}"
+)
+_CI_LOCK = re.compile(r"requirements/ci-[a-z0-9]+(?:-[a-z0-9]+)*\.txt")
+
+
+@dataclass(frozen=True)
+class PythonAdvisoryException:
+    """One reviewed advisory on one locked package of one CI-only lock."""
+
+    lock: str
+    package: str
+    version: str
+    advisory: str
+    review_by: date
+    rationale: str
+
+
+def ci_only_lock(path: str) -> bool:
+    """Tell whether a committed lock path names a CI-only profile.
+
+    Parameters
+    ----------
+    path : str
+        Repository-relative lock path.
+
+    Returns
+    -------
+    bool
+        True for ``requirements/ci-*.txt``.
+    """
+    return _CI_LOCK.fullmatch(path) is not None
+
+
+def load_python_exceptions(
+    path: Path, *, today: date | None = None
+) -> tuple[PythonAdvisoryException, ...]:
+    """Read and validate the reviewed exception records.
+
+    Parameters
+    ----------
+    path : pathlib.Path
+        The exception table.
+    today : datetime.date, optional
+        Review reference date; the current UTC date by default.
+
+    Returns
+    -------
+    tuple of PythonAdvisoryException
+        Validated records, in file order.
+
+    Raises
+    ------
+    ValueError
+        The table, a field, the reason, the lock, the advisory, the package name or
+        the review date is invalid, or a record is duplicated.
+    """
+    current = today if today is not None else datetime.now(timezone.utc).date()
+    payload = tomllib.loads(path.read_text(encoding="utf-8"))
+    rows = payload.get("exception")
+    if set(payload) != {"exception"} or not isinstance(rows, list):
+        raise ValueError("Python advisory exception table is invalid.")
+    records: list[PythonAdvisoryException] = []
+    seen: set[tuple[str, str, str, str]] = set()
+    for row in rows:
+        if (
+            not isinstance(row, dict)
+            or set(row) != _FIELDS
+            or any(not isinstance(value, str) or not value.strip() for value in row.values())
+        ):
+            raise ValueError("Python advisory exception fields are invalid.")
+        if row["reason"] != _REASON:
+            raise ValueError("Python advisory exception reason is unsupported.")
+        if not ci_only_lock(row["lock"]):
+            raise ValueError("Python advisory exception lock must be a CI-only lock.")
+        if _ADVISORY.fullmatch(row["advisory"]) is None:
+            raise ValueError("Python advisory identifier is invalid.")
+        if canonicalize_name(row["package"]) != row["package"]:
+            raise ValueError("Python advisory exception package must be canonical.")
+        review_by = date.fromisoformat(row["review_by"])
+        if not current <= review_by <= current + REVIEW_WINDOW:
+            raise ValueError("Python advisory exception requires renewed review.")
+        key = (row["lock"], row["package"], row["version"], row["advisory"])
+        if key in seen:
+            raise ValueError("Python advisory exception is duplicated.")
+        seen.add(key)
+        records.append(
+            PythonAdvisoryException(
+                lock=row["lock"],
+                package=row["package"],
+                version=row["version"],
+                advisory=row["advisory"],
+                review_by=review_by,
+                rationale=row["rationale"],
+            )
+        )
+    return tuple(records)
+
+
+def apply_python_exceptions(
+    dependencies: list[dict[str, Any]], records: tuple[PythonAdvisoryException, ...]
+) -> tuple[list[dict[str, str]], list[str]]:
+    """Match each record to exactly one unfixed finding of a CI-only locked package.
+
+    Parameters
+    ----------
+    dependencies : list of dict
+        Aggregated pip-audit dependencies with ``name``, ``version``, ``vulns`` and
+        the ``profiles`` (lock paths) that pin them.
+    records : tuple of PythonAdvisoryException
+        Validated exception records.
+
+    Returns
+    -------
+    tuple of list
+        The accepted findings, and one blocking error for each record that matches
+        no finding, matches a fixed advisory or covers a package in a non-CI lock.
+    """
+    accepted: list[dict[str, str]] = []
+    errors: list[str] = []
+    for record in records:
+        label = f"{record.package} {record.version} {record.advisory}"
+        matches = [
+            dependency
+            for dependency in dependencies
+            if canonicalize_name(str(dependency["name"])) == record.package
+            and dependency["version"] == record.version
+            and record.lock in dependency["profiles"]
+        ]
+        if not matches:
+            errors.append(f"Python advisory exception matches no locked finding: {label}.")
+            continue
+        dependency = matches[0]
+        if not all(ci_only_lock(profile) for profile in dependency["profiles"]):
+            errors.append(f"Python advisory exception covers a package outside CI locks: {label}.")
+            continue
+        findings = [
+            vuln
+            for vuln in dependency["vulns"]
+            if vuln["id"] == record.advisory or record.advisory in vuln.get("aliases", [])
+        ]
+        if not findings:
+            errors.append(f"Python advisory exception matches no locked finding: {label}.")
+            continue
+        if any(vuln["fix_versions"] for vuln in findings):
+            errors.append(f"Python advisory now lists a fixed release: {label}.")
+            continue
+        accepted.extend(
+            {
+                "lock": record.lock,
+                "package": record.package,
+                "version": record.version,
+                "advisory": record.advisory,
+                "finding": str(vuln["id"]),
+                "review_by": record.review_by.isoformat(),
+            }
+            for vuln in findings
+        )
+    return accepted, errors
+
+
+def unaccepted_findings(
+    dependencies: list[dict[str, Any]], accepted: list[dict[str, str]]
+) -> list[str]:
+    """List every reported finding that no accepted record covers.
+
+    Parameters
+    ----------
+    dependencies : list of dict
+        Aggregated pip-audit dependencies.
+    accepted : list of dict
+        Findings accepted by :func:`apply_python_exceptions`.
+
+    Returns
+    -------
+    list of str
+        ``package version identifier`` of each blocking finding.
+    """
+    covered = {(entry["package"], entry["version"], entry["finding"]) for entry in accepted}
+    return [
+        f"{canonicalize_name(str(dependency['name']))} {dependency['version']} {vuln['id']}"
+        for dependency in dependencies
+        for vuln in dependency["vulns"]
+        if (canonicalize_name(str(dependency["name"])), dependency["version"], vuln["id"])
+        not in covered
+    ]
