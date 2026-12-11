@@ -306,6 +306,31 @@ wheel tag you intend to distribute.
 [Select and verify a backend](spike_codec_cli.md#select-an-installed-backend).
 [Measured installation and hardware profiles](../benchmarks/BENCHMARKS.md#installed-codec-catalogue).
 
+### Cross-build a Linux ARM64 engine wheel
+
+On an x86-64 Linux build host, use the pinned Rust toolchain, its
+`aarch64-unknown-linux-gnu` standard-library target, and the AArch64 GNU
+C and C++ cross-compilers. Create and activate a virtual environment
+using the CPython minor version you want the wheel to support, then run
+these commands from the checkout.
+
+```bash
+interpreter=$(python -c 'import sys; print(f"python{sys.version_info.major}.{sys.version_info.minor}")')
+python -m pip install --require-hashes -r requirements/maturin.txt
+(
+  cd bridge
+  CMAKE_POLICY_VERSION_MINIMUM=3.5 \
+    CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc \
+    python -m maturin build --release --locked --target aarch64-unknown-linux-gnu \
+    --interpreter "$interpreter" --out ../dist-arm64
+)
+```
+
+Repeat for each required CPython minor version. For each resulting wheel,
+run the [wheel-pair verification](#verify-a-wheel-pair-before-release) in
+a Linux ARM64 environment with the matching CPython minor version.
+The release workflow runs that check on a native ARM64 runner.
+
 ## Optional extras
 
 | Install command | Use when | Adds |
