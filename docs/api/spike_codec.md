@@ -237,6 +237,8 @@ packets in all five modes. The Python and Rust backends write byte-identical
 packets in the matched dependency profiles. See the
 [paired container measurements](../benchmarks/BENCHMARKS.md#whole-waveform-containers)
 and the [recorded compression ratios](../guides/bci_codec.md#measured-on-the-neuralink-compression-challenge-data).
+Use the [reconstruction recipe](../guides/spike_codec_cli.md#measure-waveform-reconstruction)
+to check sample error and file size for your own recording.
 The codec validates inputs
 before telemetry sections are built: raw samples must be a finite, non-empty
 `(time, channel)` matrix, `snippet_samples` must fit the one-byte header

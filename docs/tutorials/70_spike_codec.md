@@ -240,7 +240,8 @@ interoperability need their own adapters and execution evidence.
 `lossless` and `lossless_rice` recover every int16 sample from a complete
 packet. The `full` mode recovers lossy snippets and background, `waveform`
 recovers snippets on a zero baseline, and `spike` recovers the detected
-spike raster.
+spike raster. The [reconstruction recipe](../guides/spike_codec_cli.md#measure-waveform-reconstruction)
+compares file sizes and per-channel sample error on the same recording.
 
 ```python
 from sc_neurocore.spike_codec import WaveformCodec

@@ -204,6 +204,73 @@ not given use the public API defaults.
 | Lossless waveform stream | `adc_bits`, `groups` |
 | Spike events | `bin_samples`, `power_bins`, `groups` |
 
+## Measure waveform reconstruction
+
+Use a representative PCM16 excerpt saved as `samples.npy`, with one row per
+sample time and one column per channel. Keep the saved input, frame size,
+codec options and installed compression profile together with your results.
+The `waveform` variant reconstructs spike snippets on a zero baseline.
+The `full` variant reconstructs snippets together with a lossy background.
+The `spike` variant returns only a detection raster. Both lossless variants
+preserve every PCM16 sample.
+
+Run the following in a directory with the input and no previous outputs.
+Use `BACKEND=rust` in the same shell to select the installed Rust engine.
+The fixed frame size makes the window boundaries repeatable. Frame-local
+detection can change if you change this size.
+
+```bash
+backend=${BACKEND:-python}
+for variant in waveform full lossless lossless_rice; do
+  sc-neurocore codec encode samples.npy "$variant.sc-codec" --codec waveform \
+    --variant "$variant" --backend "$backend" --frame-rows 4096
+  sc-neurocore codec decode "$variant.sc-codec" "$variant.npy" \
+    --backend "$backend" --field waveform
+done
+sc-neurocore codec encode samples.npy spike.sc-codec --codec waveform \
+  --variant spike --backend "$backend" --frame-rows 4096
+sc-neurocore codec decode spike.sc-codec spikes.npy --backend "$backend" --field spikes
+```
+
+Measure sample error in ADC counts. Use floating-point subtraction to avoid
+overflow on int16 differences. The arrays printed below have one value per
+channel. File sizes include the recording header and all frame overhead.
+
+```python
+from pathlib import Path
+
+import numpy as np
+
+source = np.load("samples.npy", allow_pickle=False)
+if source.ndim == 1:
+    source = source[:, None]
+for variant in ("waveform", "full", "lossless", "lossless_rice"):
+    restored = np.load(f"{variant}.npy", allow_pickle=False)
+    assert restored.shape == source.shape
+    if variant in ("lossless", "lossless_rice"):
+        np.testing.assert_array_equal(restored, source)
+    error = restored.astype(np.float64) - source.astype(np.float64)
+    rmse = np.sqrt(np.mean(error**2, axis=0))
+    peak = np.max(np.abs(error), axis=0)
+    size = Path(f"{variant}.sc-codec").stat().st_size
+    print(f"{variant}: {size} bytes, RMSE {rmse}, peak error {peak}")
+
+spikes = np.load("spikes.npy", allow_pickle=False)
+assert spikes.shape == source.shape
+print(f"spike: {Path('spike.sc-codec').stat().st_size} bytes, detections {spikes.sum(axis=0)}")
+```
+
+Use RMSE to compare typical sample deviation and peak error to see the
+largest deviation. Choose a lossless variant when the downstream consumer
+requires exact amplitudes. For lossy waveforms, validate the analysis that
+will consume the signal, such as a comparison of band power on the original
+and reconstructed data. If you only need events, compare detection times
+with your reference event annotations. The event count describes the codec
+detector's output and cannot establish detection accuracy.
+
+See [paired measurements on recorded signals](../benchmarks/BENCHMARKS.md#whole-waveform-containers)
+for the tested input geometries, compression profiles and timing scope.
+
 ## Measure both backends
 
 ```bash
