@@ -24,6 +24,7 @@ from sc_neurocore.studio.platform.jobs_context import StudioJobContext
 from sc_neurocore.studio.platform.jobs_worker_limits import apply_worker_limits
 from sc_neurocore.studio.platform.jobs_worker_refusals import (
     WORKER_FAILURE_SCHEMA,
+    SpikeLogWireRefused,
     worker_refusal_code,
 )
 
@@ -106,7 +107,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             context=context,
         )
     except Exception as exc:  # noqa: BLE001 - persisted as job failure state.
-        _write_failure_result(result_path, str(exc), refusal_code=worker_refusal_code(exc))
+        _write_failure_result(
+            result_path,
+            str(exc),
+            refusal_code=worker_refusal_code(exc),
+            wire_byte_offset=exc.offset if isinstance(exc, SpikeLogWireRefused) else None,
+        )
         return 1
     return 0
 
@@ -153,7 +159,11 @@ def _load_task(task_path: str) -> _ProcessTask:
 
 
 def _write_failure_result(
-    result_path: Path, error: str, *, refusal_code: str | None = None
+    result_path: Path,
+    error: str,
+    *,
+    refusal_code: str | None = None,
+    wire_byte_offset: int | None = None,
 ) -> None:
     _write_result(
         result_path,
@@ -162,6 +172,7 @@ def _write_failure_result(
         error=error,
         context=None,
         refusal_code=refusal_code,
+        wire_byte_offset=wire_byte_offset,
     )
 
 
@@ -173,6 +184,7 @@ def _write_result(
     error: str | None,
     context: StudioJobContext | None,
     refusal_code: str | None = None,
+    wire_byte_offset: int | None = None,
 ) -> None:
     """Publish the result whole: a worker killed while writing leaves no result.
 
@@ -191,6 +203,7 @@ def _write_result(
                 "refusal_code": refusal_code,
                 "result": result,
                 "status": status,
+                **({"wire_byte_offset": wire_byte_offset} if wire_byte_offset is not None else {}),
             },
             indent=2,
             sort_keys=True,

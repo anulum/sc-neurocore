@@ -19,9 +19,9 @@ from __future__ import annotations
 
 import contextlib
 import os
-from pathlib import Path
 import signal
 import subprocess  # nosec B404 - fixed argument vector, no shell.
+from pathlib import Path
 
 from sc_neurocore.refusals import AuthoredRefusal
 from sc_neurocore.studio.platform.storage_launcher_configuration import LauncherConfiguration
@@ -172,7 +172,7 @@ def _bootstrap_environment(config: LauncherConfiguration) -> dict[str, str]:
     -------
     dict[str, str]
         A system PATH, the configured import roots, no bytecode, a UTF-8 locale and
-        the event input's own variables.
+        the operator-selected recording, evidence and approval inputs.
     """
     environment = {
         "PATH": "/usr/bin:/bin",
@@ -182,7 +182,46 @@ def _bootstrap_environment(config: LauncherConfiguration) -> dict[str, str]:
     }
     if config.event_input is not None:
         environment.update(config.event_input.environment())
+    if config.spike_log_input is not None:
+        environment.update(config.spike_log_input.environment())
+    if config.dataset_approval_input is not None:
+        environment.update(config.dataset_approval_input.environment())
     return environment
+
+
+def _require_spike_log_worker() -> None:
+    """Refuse a configured Spike Log worker with missing provider or catalogue access."""
+    from sc_neurocore.studio.platform.storage_spike_log_worker_configuration import (
+        authority_from_environment,
+        check_spike_log_catalogue,
+    )
+    from sc_neurocore.studio.spike_log_recording import spike_log_available
+
+    if not spike_log_available():
+        raise WorkerInterpreterRefused("configured Spike Log provider is unavailable")
+    try:
+        check_spike_log_catalogue(authority_from_environment(os.environ))
+    except (KeyError, ValueError, OSError):
+        raise WorkerInterpreterRefused(
+            "configured Spike Log catalogue is unreadable or differs from its selected identity"
+        ) from None
+
+
+def _require_dataset_export_worker() -> None:
+    """Refuse an isolated export worker that lacks its pinned approval catalogue."""
+    from sc_neurocore.studio.platform.storage_dataset_approval_configuration import (
+        approval_from_environment,
+    )
+    from sc_neurocore.studio.project_dataset_export import dataset_export_available
+
+    try:
+        approval_from_environment(os.environ).check_catalogue()
+    except (KeyError, OSError, ValueError):
+        raise WorkerInterpreterRefused(
+            "configured dataset approval catalogue is unreadable or differs from its selected identity"
+        ) from None
+    if not dataset_export_available():
+        raise WorkerInterpreterRefused("configured dataset export provider is unavailable")
 
 
 def check_worker_interpreter(
@@ -198,7 +237,9 @@ def check_worker_interpreter(
     it would let every launch fail before the worker asks for its grant. The
     check imports the bootstrap once, with the worker's flags, environment and,
     for a privileged launcher, its identity, so the launcher can refuse to start
-    and say why.
+    and say why. When the operator enables Spike Log, the same process also
+    checks its installed provider and reads the pinned catalogue index.
+    Enabled dataset export also checks its pinned approval index.
 
     Parameters
     ----------
@@ -230,6 +271,11 @@ def check_worker_interpreter(
     if status != 0:
         lines = [line.strip() for line in error_output.splitlines() if line.strip()]
         reason = lines[-1] if lines else f"exit status {status}"
+        if config.spike_log_input is not None:
+            raise WorkerInterpreterRefused(
+                f"worker interpreter {interpreter} failed configured Spike Log startup checks "
+                f"with -s: {reason}"
+            )
         raise WorkerInterpreterRefused(
             f"worker interpreter {interpreter} cannot import the worker bootstrap with -s: {reason}"
         )
@@ -264,8 +310,21 @@ def _import_bootstrap(
     subprocess.TimeoutExpired
         The import did not finish in time; the session has been killed.
     """
+    startup = f"import {BOOTSTRAP_MODULE}"
+    if config.spike_log_input is not None:
+        startup += (
+            "\nfrom sc_neurocore.studio.platform.storage_worker_spawn"
+            " import _require_spike_log_worker\n"
+            "_require_spike_log_worker()\n"
+        )
+    if config.dataset_approval_input is not None:
+        startup += (
+            "\nfrom sc_neurocore.studio.platform.storage_worker_spawn"
+            " import _require_dataset_export_worker\n"
+            "_require_dataset_export_worker()\n"
+        )
     with subprocess.Popen(
-        [str(config.python_executable), "-s", "-B", "-c", f"import {BOOTSTRAP_MODULE}"],
+        [str(config.python_executable), "-s", "-B", "-c", startup],
         env=_bootstrap_environment(config),
         cwd="/",
         stdin=subprocess.DEVNULL,

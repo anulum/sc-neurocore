@@ -232,6 +232,28 @@
         "title": "AnalysisJobRequest",
         "type": "object"
       },
+      "AttachDatasetRequest": {
+        "additionalProperties": false,
+        "description": "Choose only the already admitted job and the revision it should attach to.",
+        "properties": {
+          "expected_revision": {
+            "exclusiveMinimum": 0.0,
+            "title": "Expected Revision",
+            "type": "integer"
+          },
+          "job_id": {
+            "pattern": "^sj_[0-9a-f]{16}$",
+            "title": "Job Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id",
+          "expected_revision"
+        ],
+        "title": "AttachDatasetRequest",
+        "type": "object"
+      },
       "AuthoredEquationModel": {
         "additionalProperties": false,
         "description": "Serializable constructor inputs of a native-compilable equation model.\n\nAttributes\n----------\nequations, initial_state, parameters, constants, reset : list\n    Ordered declarations. Repeated names refuse before dictionary conversion.\n    An empty initial state selects the public constructor's default.\n    Numeric partial states retain their supplied values; omitted equation\n    states start at zero. Additional initial-state names declare held words.\n    Strict units require an explicit initial value for every equation state.\ndt : EquationValue\n    Positive inner timestep, with an explicit time unit in strict mode.\nmethod : str\n    Maintained integrator; order is retained for Gauss\u2013Seidel updates.\nthreshold, rate_expression, probability_expression, spike_value : str or None\n    Authored event condition, stochastic threshold and graded-spike rules.\ndetection, threshold_rng : str\n    Maintained event detection and threshold random generator.\nsubsteps : int\n    Positive inner steps per macro timestep.\nrng_seed : str\n    Canonical decimal unsigned 64-bit key; strings avoid JavaScript loss.\nrandom_stream : int\n    Unsigned 32-bit counter-based random stream.\nunits : str\n    Explicit dimensional-validation mode.\ninput_unit : EquationValue or None\n    Authored quantity declaring the drive's physical dimension.\n\nNotes\n-----\nA live Python noise_rng object is not a serializable native compiler input.\nNo such object is reconstructed or substituted from this request.",
@@ -787,6 +809,156 @@
           "high"
         ],
         "title": "ConstraintBody",
+        "type": "object"
+      },
+      "DatasetApproval": {
+        "additionalProperties": false,
+        "description": "One exact conversion, its authenticated manifest and the selected authority scope.",
+        "properties": {
+          "conversion": {
+            "$ref": "#/components/schemas/DatasetBlobRef"
+          },
+          "current_eligibility": {
+            "enum": [
+              "eligible",
+              "refused"
+            ],
+            "title": "Current Eligibility",
+            "type": "string"
+          },
+          "evaluation_mode": {
+            "enum": [
+              "current",
+              "historical"
+            ],
+            "title": "Evaluation Mode",
+            "type": "string"
+          },
+          "evaluation_time": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Evaluation Time",
+            "type": "string"
+          },
+          "inventory": {
+            "$ref": "#/components/schemas/DatasetBlobRef"
+          },
+          "manifest": {
+            "$ref": "#/components/schemas/DatasetBlobRef"
+          },
+          "policy": {
+            "$ref": "#/components/schemas/DatasetBlobRef"
+          },
+          "signature": {
+            "$ref": "#/components/schemas/DatasetBlobRef"
+          },
+          "source": {
+            "$ref": "#/components/schemas/DatasetBlobRef"
+          },
+          "target": {
+            "$ref": "#/components/schemas/DatasetBlobRef"
+          },
+          "verdict": {
+            "enum": [
+              "lossless-verified",
+              "loss-quantified",
+              "infeasible"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "target",
+          "verdict",
+          "conversion",
+          "inventory",
+          "manifest",
+          "signature",
+          "policy",
+          "evaluation_mode",
+          "evaluation_time",
+          "current_eligibility"
+        ],
+        "title": "DatasetApproval",
+        "type": "object"
+      },
+      "DatasetBlobRef": {
+        "additionalProperties": false,
+        "description": "Preserve a complete observed content reference without resolving it.",
+        "properties": {
+          "byte_length": {
+            "pattern": "^(0|[1-9][0-9]{0,18})$",
+            "title": "Byte Length",
+            "type": "string"
+          },
+          "digest": {
+            "pattern": "^sha256:[0-9a-f]{64}$",
+            "title": "Digest",
+            "type": "string"
+          },
+          "digest_basis": {
+            "enum": [
+              "raw_bytes",
+              "jcs_content"
+            ],
+            "title": "Digest Basis",
+            "type": "string"
+          },
+          "media_type": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Media Type",
+            "type": "string"
+          },
+          "schema_id": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Schema Id"
+          }
+        },
+        "required": [
+          "digest",
+          "byte_length",
+          "media_type",
+          "digest_basis"
+        ],
+        "title": "DatasetBlobRef",
+        "type": "object"
+      },
+      "DatasetExportRequest": {
+        "additionalProperties": false,
+        "description": "Select the immutable saved dataset revision and supported export format.",
+        "properties": {
+          "expected_revision": {
+            "exclusiveMinimum": 0.0,
+            "title": "Expected Revision",
+            "type": "integer"
+          },
+          "format": {
+            "enum": [
+              "npz",
+              "npy",
+              "csv"
+            ],
+            "title": "Format",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_revision",
+          "format"
+        ],
+        "title": "DatasetExportRequest",
         "type": "object"
       },
       "DclsEvaluateRequest": {
@@ -3200,6 +3372,63 @@
         "title": "PresetDefaultFlowVerifyRequest",
         "type": "object"
       },
+      "ProjectDataset": {
+        "additionalProperties": false,
+        "description": "Server-created association of an actor-owned import with a saved project revision.",
+        "properties": {
+          "artifact": {
+            "$ref": "#/components/schemas/DatasetApproval"
+          },
+          "dataset_id": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Dataset Id",
+            "type": "string"
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "project": {
+            "title": "Project",
+            "type": "string"
+          },
+          "revision": {
+            "exclusiveMinimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "revision_digest": {
+            "pattern": "^sha256:[0-9a-f]{64}$",
+            "title": "Revision Digest",
+            "type": "string"
+          },
+          "source_kind": {
+            "default": "nwb",
+            "enum": [
+              "nwb",
+              "aedat4",
+              "nmnist",
+              "prophesee_raw",
+              "prophesee_hdf5",
+              "aedat2",
+              "aedat31",
+              "tabular_dvs"
+            ],
+            "title": "Source Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dataset_id",
+          "project",
+          "revision",
+          "revision_digest",
+          "job_id",
+          "artifact"
+        ],
+        "title": "ProjectDataset",
+        "type": "object"
+      },
       "RecordingBody": {
         "additionalProperties": false,
         "description": "One stimulus and the observed response.",
@@ -3251,7 +3480,8 @@
               "inspect",
               "encode",
               "verify",
-              "export"
+              "export",
+              "import"
             ],
             "title": "Action",
             "type": "string"
@@ -3727,7 +3957,16 @@
               "wav",
               "csv",
               "legacy-rle",
-              "sc-codec"
+              "sc-codec",
+              "slog",
+              "nwb",
+              "aedat2",
+              "aedat31",
+              "tabular_dvs",
+              "aedat4",
+              "nmnist",
+              "prophesee_raw",
+              "prophesee_hdf5"
             ],
             "title": "Kind",
             "type": "string"
@@ -8539,6 +8778,208 @@
           }
         },
         "summary": "Api Project Comments"
+      }
+    },
+    "/api/project/{name}/datasets": {
+      "get": {
+        "description": "List durable dataset attachments for the authenticated actor.",
+        "operationId": "list_datasets_api_project__name__datasets_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ProjectDataset"
+                  },
+                  "title": "Response List Datasets Api Project  Name  Datasets Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Datasets"
+      },
+      "post": {
+        "description": "Verify and persist an owned event recording in an existing revision.",
+        "operationId": "attach_api_project__name__datasets_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttachDatasetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectDataset"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Attach"
+      }
+    },
+    "/api/project/{name}/datasets/{dataset_id}/export": {
+      "post": {
+        "description": "Submit a verified DVS export of the actor's exact approved recording.",
+        "operationId": "export_dataset_api_project__name__datasets__dataset_id__export_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "dataset_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{64}$",
+              "title": "Dataset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DatasetExportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Export Dataset Api Project  Name  Datasets  Dataset Id  Export Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Dataset"
+      }
+    },
+    "/api/project/{name}/datasets/{dataset_id}/recording": {
+      "get": {
+        "description": "Stream the verified target Spike Log for an actor-owned dataset.",
+        "operationId": "recording_api_project__name__datasets__dataset_id__recording_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "dataset_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{64}$",
+              "title": "Dataset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Recording"
       }
     },
     "/api/project/{name}/export": {

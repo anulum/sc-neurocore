@@ -33,7 +33,7 @@ Model     info, compile, compile-nir, compile-ir, evidence-packet, hardware-path
           map-nir
 Hardware  deploy, collect-synthesis, resource-check, scnir, formal, hub-init
 Studio    studio and studio-* operator commands
-Data      dataset manifest, dataset verify, dataset split, codec
+Data      dataset manifest, dataset verify, dataset split, dataset verify-dvs-projection, codec
 Maintain  benchmark, preflight
 ```
 
@@ -655,6 +655,12 @@ share. `verify` lists missing, changed and unlisted files and exits with status
 1 when there are any. `split` assigns whole groups to the new parts and prints
 the share each part received. Refused input exits with status 2 and writes no
 file. The formats are described in [Neuromorphic Datasets](datasets.md).
+
+Use `sc-neurocore dataset verify-dvs-projection` to admit ordered dense camera batches
+from Spike Format Bridge. Supply the independently selected receipt SHA-256,
+the total input budget and private scratch directory. The command emits a
+complete consumer receipt after every batch passes. See the
+[DVS recording guide](../guides/dvs_pipeline.md#read-a-verified-bridge-projection).
 
 ### Train mode
 

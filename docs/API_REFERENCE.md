@@ -8605,7 +8605,7 @@ int
 ## Module `cli.commands.dataset`
 
 ### Function `add_dataset_command(subparsers)`
-Register ``dataset manifest``, ``dataset verify`` and ``dataset split``.
+Register manifest, dataset and camera projection verification commands.
 
 Parameters
 ----------
@@ -8702,6 +8702,16 @@ bool
     route, bitstream packing) succeeded. A later step whose tool is not
     installed is skipped with a message. ``False`` when Yosys is not
     installed, or when any step that ran failed or exceeded its time limit.
+
+---
+
+## Module `cli.commands.dvs_projection`
+
+### Function `add_dvs_projection_command(actions)`
+Register verification of a pinned Bridge camera projection.
+
+### Function `run_dvs_projection_verify(args)`
+Return a whole-recording consumer receipt, or return a typed refusal.
 
 ---
 
@@ -21134,6 +21144,92 @@ Simple CLI dashboard for monitoring SC simulation rates.
   - Create a dashboard with one rolling history per neuron.
 - **update**(firing_rates, step)
   - Append one frame of firing rates and render the dashboard.
+
+---
+
+## Module `datasets.dvs_projection`
+
+### Class `DvsProjectionRecording`
+An operator-pinned projection that admits and decodes each batch on demand.
+
+- **batches**()
+  - Yield ordered, individually verified and decoded camera batches.
+
+### Function `open_dvs_projection(directory, *, expected_receipt_digest, limits, scratch, backend)`
+Open Bridge's ordered camera export for bounded SC-NeuroCore replay.
+
+Select the SHA-256 of the physical projection receipt independently.
+The original Bridge export remains authoritative for upstream signature
+and conversion verification.
+
+Parameters
+----------
+directory
+    Projection directory published by the verified Bridge command.
+expected_receipt_digest
+    Raw SHA-256 of projection.json from the trusted producer.
+limits
+    Bounds for the receipt, all input bytes and an individual file.
+scratch
+    Existing private parent for each verified NPY snapshot.
+backend
+    Dense camera backend selected with the standard SC-NeuroCore rules.
+
+Returns
+-------
+DvsProjectionRecording
+    Bound camera metadata and an iterator over verified dense batches.
+
+Raises
+------
+ValueError
+    Invalid directory, backend, digest, receipt or declared extent.
+OSError
+    The selected directory or receipt cannot be opened.
+
+---
+
+## Module `datasets.dvs_projection_receipt`
+
+### Class `DvsProjectionLimits`
+Bound staged batches, the total physical input and the receipt in bytes.
+
+- **__post_init__**()
+  - Require positive resource limits that fit a signed 64-bit count.
+
+### Class `DvsProjectionBatch`
+Record the ordered file name, raw hash, byte extent and occurrence count.
+
+
+### Class `DvsProjectionReceipt`
+Describe the selected camera, clock, complete batch order and ancestry.
+
+
+### Function `verify_projection_receipt(raw, *, expected_digest, limits)`
+Bind a physical receipt to its independent hash and validate its declared inventory.
+
+The digest must come from the operator's verified projection delivery.
+The receipt carries Bridge's evidence identities. This parser does not
+authenticate the upstream recording or select a trust registry.
+
+Parameters
+----------
+raw
+    Complete physical projection receipt.
+expected_digest
+    Independently selected raw SHA-256 with the sha256 prefix.
+limits
+    Maximum receipt size and the physical file inventory bounds.
+
+Returns
+-------
+DvsProjectionReceipt
+    Parsed camera fields, upstream identities and ordered raw batch pins.
+
+Raises
+------
+ValueError
+    The raw receipt, declared layout or any physical extent is refused.
 
 ---
 
@@ -51236,6 +51332,17 @@ Build the preset and default-flow router over shared Studio runtime state.
 
 ---
 
+## Module `studio.api.project_datasets`
+
+### Class `AttachDatasetRequest`
+Choose only the already admitted job and the revision it should attach to.
+
+
+### Function `build_project_dataset_router(context)`
+Route signed project attachments through the actor-owned Studio job service.
+
+---
+
 ## Module `studio.api.recordings`
 
 ### Function `build_recordings_router(context)`
@@ -53458,6 +53565,16 @@ source_policy : str
 
 ---
 
+## Module `studio.event_recording`
+
+### Function `event_recording_available(kind)`
+Report whether this installation has the reader and importer.
+
+### Function `run_event_recording(context, source, request, kind, maximum)`
+Return a pinned preview or a verified downloadable import bundle.
+
+---
+
 ## Module `studio.event_training_budget`
 
 ### Function `admit_event_training_input(contract, batch_size)`
@@ -54218,7 +54335,7 @@ app_module_file : str
 Returns
 -------
 tuple of pathlib.Path
-    Packaged interface, source-layout build and flat-layout build candidates.
+    Packaged interface followed by the checkout candidates that have ancestor paths.
 
 ### Function `studio_frontend_dir(candidates)`
 Return the first candidate containing an interface entry file.
@@ -58517,6 +58634,12 @@ but a zombie thread-group leader can still have running threads.
 
 ## Module `studio.platform.jobs_worker_refusals`
 
+### Class `SpikeLogWireRefused`
+Signal a wire-reader refusal with its observed bounded byte position.
+
+- **__init__**(offset)
+  - Retain the position from the native wire cursor.
+
 ### Function `worker_refusal_code(error)`
 Encode only a typed authored refusal in the reviewed worker vocabulary.
 
@@ -58534,7 +58657,8 @@ str or None
 Retain worker diagnostics and render a known code from the versioned contract.
 
 A code conveys a worker's reported reason, not proof of the incident. Public
-text is always a source-owned constant, even if the worker forges the code.
+wording always comes from source, even if the worker forges the code. A
+Spike Log wire fault may include one bounded integer cursor position.
 A worker ``public_error`` field is deliberately ignored.
 
 Parameters
@@ -58868,6 +58992,13 @@ int
     ``0`` when the imported task completed and wrote a result; ``1`` when
     the task failed and the result file retains private diagnostics with a
     finite refusal code for the supervisor's public projection.
+
+---
+
+## Module `studio.platform.recording_archive`
+
+### Function `archive_recording(work, archive, maximum, checkpoint, *, roots, compressed, max_uncompressed_bytes)`
+Stream a verified package under independent decoded and download ceilings.
 
 ---
 
@@ -59630,6 +59761,23 @@ No path, credential or UID is accepted from a worker request.
 
 ---
 
+## Module `studio.platform.storage_dataset_approval_configuration`
+
+### Class `DatasetApprovalWorkerConfiguration`
+Pin the operator-selected approval catalogue used by dataset exports.
+
+- **validate_root**()
+  - Require an ordinary absolute catalogue directory.
+- **environment**()
+  - Give the fixed worker bootstrap only the catalogue path and digest.
+- **check_catalogue**()
+  - Confirm that the compute identity can open the exact pinned catalogue index.
+
+### Function `approval_from_environment(environment)`
+Read the configured approval identity without consulting any job request.
+
+---
+
 ## Module `studio.platform.storage_dispatch`
 
 ### Class `StorageServices`
@@ -60372,6 +60520,9 @@ reading any request data. ``max_records`` bounds retained generation
 records used to answer lost-reply status queries.
 ``event_input`` declares local recordings and native runtimes separately
 from the API environment; job requests cannot set these paths.
+``spike_log_input`` selects the exact detached evidence catalogue
+and closure budget for uploaded Spike Log recordings.
+``dataset_approval_input`` pins the signed catalogue for verified exports.
 
 - **validate_paths**()
   - Require absolute normalised paths and at least one worker import root.
@@ -60716,7 +60867,7 @@ Constructing this value does not authorize or execute the task.
 
 - **owner_for**(principal_id)
   - Derive actor custody from the authenticated delegation when required.
-- **validate_admission**(\*, authorized_route, payload, admission)
+- **validate_admission**(\*, authorized_route, payload, admission, requester)
   - Bind the registered operation and input custody before allocation.
 
 ### Function `resolve_named_studio_task(name, *, authorized_route)`
@@ -61722,6 +61873,65 @@ StudioJobRecord
 
 ---
 
+## Module `studio.platform.storage_spike_log_worker_configuration`
+
+### Class `SpikeLogWorkerConfiguration`
+Select the approved catalogue identity and the per-recording closure budget.
+
+- **validate_root**()
+  - Require an existing absolute normalised directory planned for worker reads.
+- **environment**()
+  - Build only the declared inputs for the worker's fixed bootstrap.
+
+### Function `authority_from_environment(environment)`
+Read the closed operator input without consulting the submitted request.
+
+### Function `check_spike_log_catalogue(authority)`
+Check the configured catalogue from the compute role before starting the launcher.
+
+Parameters
+----------
+authority : SpikeLogWorkerConfiguration
+    Operator-selected directory, catalogue identity and byte ceiling.
+
+Raises
+------
+ValueError
+    The catalogue exceeds its budget or fails identity or schema admission.
+OSError
+    The configured directory or file cannot be read under this identity.
+
+### Function `stage_spike_log_evidence(authority, *, raw_sha256, scratch)`
+Stage a private verified copy of the exact controls and resolver originals.
+
+The catalogue's independently configured digest identifies the index.
+The selected entry binds the closure descriptor and each listed file.
+Verification can write to the staged copy.
+
+Parameters
+----------
+authority : SpikeLogWorkerConfiguration
+    Operator-selected catalogue location, hash and aggregate byte limit.
+raw_sha256 : str
+    SHA-256 of the admitted recording used to select the catalogue entry.
+scratch : Path
+    Worker-owned directory under which the copy is created.
+
+Yields
+------
+Path
+    Verified temporary closure directory, removed when the caller exits.
+
+Raises
+------
+ValueError
+    The current platform, file types, identities, sizes or catalogue
+    structure fail admission.
+OSError
+    A selected file is unavailable or private staging cannot be written.
+
+---
+
 ## Module `studio.platform.storage_spool_staging`
 
 ### Class `StagedGeneration`
@@ -62397,7 +62607,9 @@ and with only the configured import roots. An interpreter that cannot import
 it would let every launch fail before the worker asks for its grant. The
 check imports the bootstrap once, with the worker's flags, environment and,
 for a privileged launcher, its identity, so the launcher can refuse to start
-and say why.
+and say why. When the operator enables Spike Log, the same process also
+checks its installed provider and reads the pinned catalogue index.
+Enabled dataset export also checks its pinned approval index.
 
 Parameters
 ----------
@@ -63465,6 +63677,62 @@ Create a workspace from an exported document.
 
 ---
 
+## Module `studio.project_dataset_approval`
+
+### Class `DatasetApprovalUnavailable`
+No signed conversion approval is configured for this Studio installation.
+
+
+### Function `approved_datasets_available()`
+Advertise dataset attachment only with an optional verifier and configured selection.
+
+### Function `attach_recording_dataset(project, revision, *, actor, is_admin, job)`
+Attach only a completed owned import whose exact approved signature verifies.
+
+---
+
+## Module `studio.project_dataset_export`
+
+### Function `dataset_export_available()`
+Advertise the optional export implementation and operator-selected inputs.
+
+### Function `run_dataset_export(context, payload)`
+Verify and export one immutable dataset under the supervised recording budget.
+
+---
+
+## Module `studio.project_dataset_export_request`
+
+### Class `DatasetExportRequest`
+Select the immutable saved dataset revision and supported export format.
+
+
+### Class `DatasetExportTask`
+Select the actor, project revision, proof and recording bound by admission.
+
+- **require_approved_input**()
+  - Require an eligible exact recording within the admitted byte ceiling.
+- **admission**()
+  - Bind the approved physical recording to the job's recording budget.
+
+---
+
+## Module `studio.project_dataset_record`
+
+### Class `DatasetBlobRef`
+Preserve a complete observed content reference without resolving it.
+
+
+### Class `DatasetApproval`
+One exact conversion, its authenticated manifest and the selected authority scope.
+
+
+### Class `ProjectDataset`
+Server-created association of an actor-owned import with a saved project revision.
+
+
+---
+
 ## Module `studio.project_manifest`
 
 ### Class `StudioProjectSaveManifest`
@@ -63652,6 +63920,9 @@ Select a sealed source and the work to run in a supervised process.
 ### Class `RecordingTask`
 Bind operator-selected work to the authority's own recording limit.
 
+
+### Function `is_event_recording_kind(value)`
+Identify the recording formats that publish a verified event import.
 
 ---
 
@@ -64275,6 +64546,44 @@ Raises
 ------
 ValueError
     If request or result payloads cannot be encoded as portable JSON.
+
+---
+
+## Module `studio.spike_log_evidence`
+
+### Function `verify_detached_recording(source, *, scratch, declaration, toolkit_error)`
+Verify the selected detached Common closure for an admitted upload.
+
+Parameters
+----------
+source : Path
+    Studio's staged recording, whose raw hash and size must match the upload.
+scratch : Path
+    Worker-owned directory for a temporary copy of the selected closure.
+declaration : SourceDeclaration
+    The admitted upload identity used to select and check the evidence.
+toolkit_error : type of Exception
+    The optional installed Toolkit's verification error class.
+
+Returns
+-------
+dict of str to object
+    Unsigned reproduction scope and the verified manifest, registry and policy.
+
+Raises
+------
+StudioJobRefused
+    The verifier is unavailable or the selected evidence fails verification.
+
+---
+
+## Module `studio.spike_log_recording`
+
+### Function `spike_log_available()`
+Report whether installed inputs support native and detached verification.
+
+### Function `inspect_spike_log(source, *, scratch, declaration)`
+Return the admitted original in its verified unsigned reproduction scope.
 
 ---
 
@@ -65484,6 +65793,40 @@ a different split boundary or a different sample layout, and it does not
 detect a change confined to the middle of a large corpus. Hashing every
 sample of a full dataset on every run would cost more than the training
 step it protects, so the boundary is stated rather than implied.
+
+---
+
+## Module `studio.workspace_datasets`
+
+### Class `DatasetStorageConflict`
+The persisted record conflicts with the independently selected attachment.
+
+
+### Class `DatasetExportLimitExceeded`
+The selected stored recording exceeds the operator's export limit.
+
+
+### Class `DatasetStage`
+Private storage and the exact project identity observed before verification.
+
+
+### Function `project_dataset_stage(project, revision, *, actor, is_admin)`
+Check the selected revision and allocate an isolated same-volume staging directory.
+
+### Function `publish_project_dataset(project, revision, *, actor, is_admin, job_id, source_kind, approval, stage)`
+Publish the staged bundle only if the authorized revision is still current.
+
+Identical conversions on the same revision share a stable actor-owned
+record. The existing project lock serializes publication, saves and deletion.
+
+### Function `list_project_datasets(project, actor, *, is_admin)`
+Read the actor's server-owned associations even after saving another revision.
+
+### Function `select_project_dataset_export(project, actor, dataset_id, revision, max_bytes, *, is_admin)`
+Verify the actor's exact saved revision and stored recording before admission.
+
+### Function `download_project_dataset(project, actor, dataset_id, max_bytes, *, is_admin)`
+Verify and spool one owned dataset target before returning any bytes.
 
 ---
 

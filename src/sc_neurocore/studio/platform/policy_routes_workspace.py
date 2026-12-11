@@ -68,6 +68,30 @@ WORKSPACE_ROUTES: tuple[tuple[str, str, RouteVisibility, str], ...] = (
         "studio.project.load",
     ),
     (
+        "GET",
+        "/api/project/{name}/datasets",
+        RouteVisibility.AUTHENTICATED,
+        "studio.project.datasets",
+    ),
+    (
+        "POST",
+        "/api/project/{name}/datasets",
+        RouteVisibility.AUTHENTICATED,
+        "studio.project.dataset_attach",
+    ),
+    (
+        "GET",
+        "/api/project/{name}/datasets/{dataset_id}/recording",
+        RouteVisibility.AUTHENTICATED,
+        "studio.project.dataset_recording",
+    ),
+    (
+        "POST",
+        "/api/project/{name}/datasets/{dataset_id}/export",
+        RouteVisibility.AUTHENTICATED,
+        "studio.project.dataset_export",
+    ),
+    (
         "POST",
         "/api/project/save",
         RouteVisibility.AUTHENTICATED,

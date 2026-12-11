@@ -12,8 +12,8 @@ from __future__ import annotations
 
 import math
 import os
-import shutil
 import secrets
+import shutil
 import threading
 from collections.abc import Mapping
 from contextlib import ExitStack
@@ -41,6 +41,10 @@ from sc_neurocore.studio.platform.jobs_process_protocol import (
 )
 from sc_neurocore.studio.platform.jobs_refusals import job_refusal
 from sc_neurocore.studio.platform.recording_uploads import RecordingUploads
+from sc_neurocore.studio.project_dataset_export_request import (
+    DATASET_EXPORT_TASK_PATH,
+    DatasetExportTask,
+)
 from sc_neurocore.studio.recording_request import RECORDING_TASK_PATH, RecordingTask
 
 
@@ -77,6 +81,18 @@ def _submit_process_job(
         recording = RecordingTask.model_validate(dict(payload))
         if recordings is None or recording.max_bytes != recordings.limits.max_bytes or seed_inputs:
             raise StudioJobRefused("Recording admission does not match the storage configuration.")
+    if task_path == DATASET_EXPORT_TASK_PATH:
+        export = DatasetExportTask.model_validate(dict(payload))
+        if (
+            export.actor != owner
+            or admission != export.admission()
+            or seed_inputs
+            or recordings is None
+            or export.max_bytes != recordings.limits.max_bytes
+        ):
+            raise StudioJobRefused(
+                "Dataset export admission differs from the authorized recording."
+            )
     payload_json = _json_payload(payload, "Studio process job payload must be JSON.")
     if training_config is not None:
         if kind != "training":

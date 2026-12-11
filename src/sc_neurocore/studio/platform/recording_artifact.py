@@ -23,12 +23,22 @@ from sc_neurocore.studio.platform.jobs_models import (
     StudioJobRecord,
 )
 from sc_neurocore.studio.platform.recording_limits import MAX_RECORDING_BYTES, RECORDING_CHUNK_BYTES
+from sc_neurocore.studio.project_dataset_export_request import (
+    DATASET_EXPORT_ACTION,
+    DATASET_EXPORT_ARTIFACT,
+)
 from sc_neurocore.studio.recording_request import (
     RECORDING_CODEC_ARTIFACT,
     RECORDING_EXPORT_ARTIFACT,
+    RECORDING_IMPORT_ARTIFACTS,
+    is_event_recording_kind,
 )
 
-_OUTPUT_BY_ACTION = {"encode": RECORDING_CODEC_ARTIFACT, "export": RECORDING_EXPORT_ARTIFACT}
+_OUTPUT_BY_ACTION = {
+    "encode": RECORDING_CODEC_ARTIFACT,
+    "export": RECORDING_EXPORT_ARTIFACT,
+    DATASET_EXPORT_ACTION: DATASET_EXPORT_ARTIFACT,
+}
 
 
 def recording_job_limit(record: StudioJobRecord) -> int | None:
@@ -37,7 +47,7 @@ def recording_job_limit(record: StudioJobRecord) -> int | None:
     bound = record.admission.get("recording_max_bytes")
     if (
         record.kind != "analysis"
-        or action not in ("inspect", "encode", "verify", "export")
+        or action not in ("inspect", "encode", "verify", "export", "import", DATASET_EXPORT_ACTION)
         or type(bound) is not int
         or not 0 < bound <= MAX_RECORDING_BYTES
     ):
@@ -52,9 +62,19 @@ def recording_artifact_for(record: StudioJobRecord, actor: str) -> StudioJobArti
         raise KeyError(record.job_id)
     action = record.admission.get("recording_action")
     name = _OUTPUT_BY_ACTION.get(action) if isinstance(action, str) else None
+    receipt = record.result
+    if action == "import" and isinstance(receipt, dict):
+        kind = receipt.get("source_kind")
+        if is_event_recording_kind(kind):
+            name = RECORDING_IMPORT_ARTIFACTS[kind]
+    if (
+        action == DATASET_EXPORT_ACTION
+        and isinstance(receipt, dict)
+        and receipt.get("format", "npz") != record.admission.get("recording_export_format", "npz")
+    ):
+        raise StudioJobArtifactRefused("The export format does not match its verified receipt.")
     if record.status != "completed" or name is None:
         raise StudioJobArtifactRefused("This recording job has no completed download.")
-    receipt = record.result
     for artifact in record.artifacts:
         if (
             artifact.relative_path == name

@@ -16,6 +16,17 @@ import RecordingsPanel from "./RecordingsPanel";
 const standard = { name: "standard", backends: ["cpu"], fidelity: "bit_exact", notes: [] };
 const compact = { name: "compact", backends: ["cpu", "native"], fidelity: "bounded_error", notes: ["Measured error"] };
 const catalogue: api.RecordingCatalogue = {
+  spike_log_available: false,
+  nwb_available: false,
+  aedat2_available: false,
+  aedat31_available: false,
+  tabular_dvs_available: false,
+  aedat4_available: false,
+  nmnist_available: false,
+  prophesee_raw_available: false,
+  prophesee_hdf5_available: false,
+  dataset_attachment_available: false,
+  dataset_export_available: false,
   max_bytes: 32, chunk_bytes: 4, codecs: [
     { name: "numeric", input_kind: "numeric_waveform", variants: [standard] },
     { name: "pcm", input_kind: "int16_waveform", variants: [standard, compact] },

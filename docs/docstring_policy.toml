@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5528
+expected_file_count = 5555
 
 [[file]]
 path = "src/sc_neurocore/studio/equation_hardware_path.py"
@@ -2107,7 +2107,7 @@ rationale = "Public equation and NIR compilation command handlers."
 
 [[file]]
 path = "src/sc_neurocore/cli/commands/dataset.py"
-rationale = "Public dataset manifest, verify and split commands."
+rationale = "Public dataset manifest, verify, split and camera projection commands."
 
 [[file]]
 path = "src/sc_neurocore/cli/commands/deploy.py"
@@ -22144,3 +22144,111 @@ rationale = "Compare complete installed waveform file operations and validate th
 [[file]]
 path = "benchmarks/waveform_lossless_file_commands.py"
 rationale = "Specify the measured encoder and decoder commands and their subprocess contract."
+
+[[file]]
+path = "src/sc_neurocore/datasets/dvs_projection.py"
+rationale = "Document digest-pinned camera projection replay and batch snapshot semantics."
+
+[[file]]
+path = "src/sc_neurocore/datasets/dvs_projection_receipt.py"
+rationale = "Document camera clock, ordered batch inventory and physical limits."
+
+[[file]]
+path = "src/sc_neurocore/cli/commands/dvs_projection.py"
+rationale = "Document the dataset camera projection command and complete consumer receipt."
+
+[[file]]
+path = "tests/test_dvs_projection_consumer.py"
+rationale = "Describe exact Bridge camera metadata, public decoding and corruption refusals."
+
+[[file]]
+path = "src/sc_neurocore/studio/api/project_datasets.py"
+rationale = "Describe the authenticated API for registered project datasets and exports."
+
+[[file]]
+path = "src/sc_neurocore/studio/event_recording.py"
+rationale = "Document the admitted external event recording formats and independent provenance."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/policy_routes_workspace.py"
+rationale = "Document the workspace route policy catalogue and dataset authority paths."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/recording_archive.py"
+rationale = "Describe streamed archive ownership, verified paths and closed recording contents."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/storage_dataset_approval_configuration.py"
+rationale = "Describe operator-owned configuration for signed dataset approvals."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/storage_launcher_configuration.py"
+rationale = "Describe isolated recording worker launch settings and their validation."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/storage_spike_log_worker_configuration.py"
+rationale = "Describe worker-local Spike Log registry, limits and evidence selection."
+
+[[file]]
+path = "src/sc_neurocore/studio/project_dataset_approval.py"
+rationale = "Document the signed dataset approval contract and its runtime bindings."
+
+[[file]]
+path = "src/sc_neurocore/studio/project_dataset_export.py"
+rationale = "Document registered dataset export and its independently verified provenance."
+
+[[file]]
+path = "src/sc_neurocore/studio/project_dataset_export_request.py"
+rationale = "Describe authentication and conversion limits carried by a dataset export request."
+
+[[file]]
+path = "src/sc_neurocore/studio/project_dataset_record.py"
+rationale = "Describe canonical records for saved captures and immutable project datasets."
+
+[[file]]
+path = "src/sc_neurocore/studio/spike_log_evidence.py"
+rationale = "Document verification of native capture evidence and its referenced bytes."
+
+[[file]]
+path = "src/sc_neurocore/studio/spike_log_recording.py"
+rationale = "Describe admitted Spike Log inputs and bounded native recording delivery."
+
+[[file]]
+path = "src/sc_neurocore/studio/workspace_datasets.py"
+rationale = "Document the saved workspace dataset lifecycle and identity bindings."
+
+[[file]]
+path = "tests/test_studio_spike_log_catalogue_custody.py"
+rationale = "Verify pinned operator catalogue custody and refusal of invalid inputs."
+
+[[file]]
+path = "tests/test_studio_event_recording_bridge.py"
+rationale = "Drive event recording previews, imports and refusals through a typed Bridge boundary."
+
+[[file]]
+path = "tests/test_studio_spike_log_verification.py"
+rationale = "Verify Spike Log wire inspection and detached evidence scope through typed stand-ins."
+
+[[file]]
+path = "tests/test_studio_project_dataset_storage.py"
+rationale = "Attach, list, select and download signed datasets in a real project store."
+
+[[file]]
+path = "tests/test_studio_project_dataset_export.py"
+rationale = "Run the signed DVS dataset export job and the project dataset routes."
+
+[[file]]
+path = "tests/test_studio_recordings_routes.py"
+rationale = "Reach every recording route outcome and error mapping over a stand-in job service."
+
+[[file]]
+path = "tests/test_studio_storage_worker_spawn_inputs.py"
+rationale = "Check worker startup with the Spike Log and dataset approval inputs selected."
+
+[[file]]
+path = "tests/test_studio_storage_admission_digest.py"
+rationale = "Check that every admission input and staged seed is bound to the durable replay digest."
+
+[[file]]
+path = "tests/test_studio_recording_archive.py"
+rationale = "Verify real archive contents and independent decoded and download limits."

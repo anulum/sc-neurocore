@@ -94,6 +94,10 @@ export function createStudioWorkspaceActions(
       void get().runSimulation();
       return;
     }
+    if (!selectedModelName) {
+      set({ modelDetail: null });
+      return;
+    }
     void fetchModelDetail(selectedModelName).then((detail) => {
       if (version !== modelSelectionVersion) return;
       set({ modelDetail: detail, ...restoreModelCompilerChoices(saved, detail, sourceMode) });

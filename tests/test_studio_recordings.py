@@ -35,6 +35,10 @@ from sc_neurocore.studio.platform.settings import (
     StudioRuntimeSettings,
     build_default_studio_runtime_settings,
 )
+from sc_neurocore.studio.project_dataset_export_request import (
+    DATASET_EXPORT_TASK_PATH,
+    DatasetExportTask,
+)
 from sc_neurocore.studio.recording_job import run_recording_job
 from sc_neurocore.studio.recording_request import (
     RECORDING_TASK_PATH,
@@ -143,6 +147,11 @@ def _refused_operation(client: TestClient, spec: dict[str, object], reason: str)
             "GPU selection is only supported for encoding",
             id="inspect-rejects-gpu",
         ),
+        pytest.param(
+            {"action": "import"},
+            "recording import requires a supported event recording",
+            id="sample-matrix-is-not-an-event-import",
+        ),
     ],
 )
 def test_recording_rejects_an_incompatible_operation_and_keeps_the_upload(
@@ -161,6 +170,41 @@ def test_recording_rejects_an_incompatible_operation_and_keeps_the_upload(
     assert inspected["result"]["rows"] == samples.shape[0]
     assert inspected["result"]["channels"] == samples.shape[1]
     assert inspected["result"]["source_dtype"] == "int8"
+
+
+@pytest.mark.parametrize(
+    ("kind", "selection", "reason"),
+    [
+        pytest.param(
+            "slog",
+            {"action": "encode", "codec": "aer"},
+            "Spike Log accepts wire inspection without sample or codec options",
+            id="spike-log-is-inspection-only",
+        ),
+        pytest.param(
+            "nwb",
+            {"action": "import", "backend": "rust"},
+            "Event recordings accept inspection and approved import with the Python backend",
+            id="nwb-import-uses-its-configured-reader",
+        ),
+        pytest.param(
+            "nmnist",
+            {"action": "inspect", "sample_rate_hz": 1000},
+            "Event recordings use the source events and their recorded clock",
+            id="event-clock-cannot-be-overridden",
+        ),
+    ],
+)
+def test_recording_rejects_options_outside_the_native_format(
+    client: TestClient, kind: str, selection: dict[str, str | int], reason: str
+) -> None:
+    """Enforce format-specific operation constraints before checking upload custody."""
+    request: dict[str, object] = {
+        "upload_id": "0" * 48,
+        "source": {"kind": kind, "size": 1, "sha256": "0" * 64},
+        **selection,
+    }
+    _refused_operation(client, request, reason)
 
 
 @pytest.mark.parametrize(
@@ -683,3 +727,91 @@ def test_recording_cancel_reaps_active_worker_and_withholds_artifact(client: Tes
     assert job["status"] == "cancelled", job
     assert job["artifacts"] == []
     assert client.get(url + "/artifact").status_code == 409
+
+
+def _export_task(max_bytes: int) -> DatasetExportTask:
+    """Build an export task of an approved recording within the job ceiling.
+
+    Parameters
+    ----------
+    max_bytes : int
+        Recording ceiling of the job service.
+
+    Returns
+    -------
+    DatasetExportTask
+        Validated export task for the actor ``alice``.
+    """
+
+    def ref(data: bytes, basis: str = "raw_bytes") -> dict[str, str]:
+        """Describe exact bytes as a content reference."""
+        return {
+            "digest": "sha256:" + hashlib.sha256(data).hexdigest(),
+            "byte_length": str(len(data)),
+            "media_type": "application/octet-stream",
+            "digest_basis": basis,
+        }
+
+    approval = {
+        "source": ref(b"source"),
+        "target": ref(b"target"),
+        "verdict": "lossless-verified",
+        "conversion": ref(b"conversion", "jcs_content"),
+        "inventory": ref(b"inventory", "jcs_content"),
+        "manifest": ref(b"manifest", "jcs_content"),
+        "signature": ref(b"signature"),
+        "policy": ref(b"policy", "jcs_content"),
+        "evaluation_mode": "current",
+        "evaluation_time": "2026-12-11T00:00:00Z",
+        "current_eligibility": "eligible",
+    }
+    return DatasetExportTask.model_validate(
+        {
+            "actor": "alice",
+            "project": "Owned session",
+            "dataset_id": "d" * 64,
+            "revision": 1,
+            "revision_digest": "sha256:" + "e" * 64,
+            "approval": approval,
+            "max_bytes": max_bytes,
+            "format": "npz",
+        }
+    )
+
+
+def test_dataset_export_admission_matches_the_authorized_recording(client: TestClient) -> None:
+    """The job service admits an export only for its actor, admission and seedless ceiling."""
+    app = client.app
+    assert isinstance(app, FastAPI)
+    manager = app.state.studio_job_manager
+    ceiling = client.get("/api/recordings/catalogue").json()["max_bytes"]
+    task = _export_task(ceiling)
+    admission = task.admission()
+    refusals: list[dict[str, Any]] = [
+        {"owner": "mallory", "admission": admission},
+        {"owner": "alice", "admission": {**admission, "recording_export_format": "csv"}},
+        {"owner": "alice", "admission": admission, "seed_inputs": {"extra.bin": b"x"}},
+        {"owner": "alice", "admission": admission, "payload": _export_task(ceiling - 1)},
+    ]
+    for refused in refusals:
+        selected = refused.pop("payload", task)
+        with pytest.raises(StudioJobRefused, match="Dataset export admission differs"):
+            manager.submit_process_task(
+                kind="analysis",
+                request_id=None,
+                task_path=DATASET_EXPORT_TASK_PATH,
+                payload=selected.model_dump(mode="json"),
+                **refused,
+            )
+    assert manager.list_records(actor="alice") == ()
+    record = manager.submit_process_task(
+        kind="analysis",
+        owner="alice",
+        request_id=None,
+        task_path=DATASET_EXPORT_TASK_PATH,
+        payload=task.model_dump(mode="json"),
+        admission=admission,
+    )
+    assert record.owner == "alice"
+    final = terminal_record(client, f"/api/recordings/jobs/{record.job_id}")
+    assert final["status"] in {"failed", "completed"}

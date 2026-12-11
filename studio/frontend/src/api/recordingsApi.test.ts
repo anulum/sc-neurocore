@@ -12,10 +12,23 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { setStudioAuthToken } from "./http";
 import {
   cancelRecording, discardRecording, downloadRecording, loadRecordingCatalogue,
-  recordingStatus, stageRecording, submitRecording, type RecordingJob,
+  recordingStatus, stageRecording, submitRecording, type RecordingCatalogue, type RecordingJob,
 } from "./recordingsApi";
 
-const limits = { codecs: [], max_bytes: 5, chunk_bytes: 2 };
+const limits: RecordingCatalogue = {
+  codecs: [], max_bytes: 5, chunk_bytes: 2,
+  spike_log_available: false,
+  nwb_available: false,
+  aedat2_available: false,
+  aedat31_available: false,
+  tabular_dvs_available: false,
+  aedat4_available: false,
+  nmnist_available: false,
+  prophesee_raw_available: false,
+  prophesee_hdf5_available: false,
+  dataset_attachment_available: false,
+  dataset_export_available: false,
+};
 const sourceFile = new File(["hello"], "trace.npy");
 const digest = createHash("sha256").update("hello").digest("hex");
 const source = { kind: "npy", size: 5, sha256: digest } as const;
@@ -161,12 +174,20 @@ it.each([
 
 it.each([
   ["server refusal", completed, () => Response.json({ detail: "Artifact expired" }, { status: 410 }), "Artifact expired"],
-  ["missing receipt", { ...completed, result: null }, () => new Response("hello"), "does not match"],
   ["digest header mismatch", completed, () => new Response("hello"), "does not match"],
   ["short body", completed, () => new Response("hi", { headers: { "X-Studio-Artifact-SHA256": digest } }), "incomplete"],
 ] as const)("refuses to initiate a download on %s", async (_, job, reply, error) => {
   const click = vi.spyOn(HTMLAnchorElement.prototype, "click");
   transport.mockResolvedValue(reply());
   await expect(downloadRecording(job)).rejects.toThrow(error);
+  expect(click).not.toHaveBeenCalled();
+});
+
+it("refuses a missing receipt before fetching an artifact", async () => {
+  const click = vi.spyOn(HTMLAnchorElement.prototype, "click");
+  await expect(downloadRecording({ ...completed, result: null })).rejects.toThrow(
+    "The recording job has no downloadable artifact.",
+  );
+  expect(transport).not.toHaveBeenCalled();
   expect(click).not.toHaveBeenCalled();
 });

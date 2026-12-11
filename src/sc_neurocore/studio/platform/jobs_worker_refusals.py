@@ -21,13 +21,65 @@ from sc_neurocore.studio.platform.jobs_failures import (
     GENERIC_JOB_FAILURE,
     StudioJobError,
 )
+from sc_neurocore.studio.platform.jobs_models import StudioJobRefused
+from sc_neurocore.studio.platform.recording_limits import MAX_RECORDING_BYTES
 
 WORKER_FAILURE_SCHEMA = "studio.worker.failure.v1"
+SPIKE_LOG_UNAVAILABLE = "Spike Log inspection is unavailable in this Studio installation."
+SPIKE_LOG_WIRE_FAILED = "Spike Log wire inspection failed."
+SPIKE_LOG_EVIDENCE_REFUSED = "Spike Log detached evidence could not be verified."
+NWB_UNAVAILABLE = "NWB processing is unavailable in this Studio installation."
+NWB_IMPORT_REFUSED = "Studio could not verify the selected NWB recording or import evidence."
+AEDAT4_UNAVAILABLE = "AEDAT 4.0 processing is unavailable in this Studio installation."
+AEDAT4_IMPORT_REFUSED = (
+    "Studio could not verify the selected AEDAT 4.0 recording or import evidence."
+)
+NMNIST_UNAVAILABLE = "N-MNIST processing is unavailable in this Studio installation."
+NMNIST_IMPORT_REFUSED = (
+    "Studio could not verify the selected N-MNIST sample or its import evidence."
+)
+PROPHESEE_RAW_UNAVAILABLE = "Prophesee RAW processing is unavailable in this Studio installation."
+PROPHESEE_RAW_IMPORT_REFUSED = (
+    "Studio could not verify the selected Prophesee RAW recording or its import evidence."
+)
+PROPHESEE_HDF5_UNAVAILABLE = "Prophesee HDF5 processing is unavailable in this Studio installation."
+PROPHESEE_HDF5_IMPORT_REFUSED = (
+    "Studio could not verify the selected Prophesee HDF5 recording or its import evidence."
+)
+TABULAR_DVS_UNAVAILABLE = "DVS event table processing is unavailable in this Studio installation."
+TABULAR_DVS_IMPORT_REFUSED = (
+    "DVS event table import requires the exact selected original and its format and clock profile."
+)
+AEDAT31_UNAVAILABLE = "AEDAT 3.1 processing is unavailable in this Studio installation."
+AEDAT31_IMPORT_REFUSED = "AEDAT 3.1 import requires an exact selected recording and packet profile."
+AEDAT2_UNAVAILABLE = "AEDAT 2.0 processing is unavailable in this Studio installation."
+AEDAT2_IMPORT_REFUSED = (
+    "Studio could not verify the selected AEDAT 2.0 recording or its import evidence."
+)
 HEATMAP_INCOMPLETE_MESSAGE = (
     "The heatmap could not measure every requested point. Check both sweep parameters and ranges."
 )
 _MESSAGES = {
     "heatmap_incomplete": HEATMAP_INCOMPLETE_MESSAGE,
+    "aedat2_unavailable": AEDAT2_UNAVAILABLE,
+    "aedat31_unavailable": AEDAT31_UNAVAILABLE,
+    "tabular_dvs_unavailable": TABULAR_DVS_UNAVAILABLE,
+    "aedat2_import": AEDAT2_IMPORT_REFUSED,
+    "aedat31_import": AEDAT31_IMPORT_REFUSED,
+    "tabular_dvs_import": TABULAR_DVS_IMPORT_REFUSED,
+    "prophesee_hdf5_unavailable": PROPHESEE_HDF5_UNAVAILABLE,
+    "prophesee_hdf5_import": PROPHESEE_HDF5_IMPORT_REFUSED,
+    "prophesee_raw_unavailable": PROPHESEE_RAW_UNAVAILABLE,
+    "prophesee_raw_import": PROPHESEE_RAW_IMPORT_REFUSED,
+    "nmnist_unavailable": NMNIST_UNAVAILABLE,
+    "nmnist_import": NMNIST_IMPORT_REFUSED,
+    "aedat4_unavailable": AEDAT4_UNAVAILABLE,
+    "aedat4_import": AEDAT4_IMPORT_REFUSED,
+    "spike_log_unavailable": SPIKE_LOG_UNAVAILABLE,
+    "spike_log_wire": SPIKE_LOG_WIRE_FAILED,
+    "spike_log_evidence": SPIKE_LOG_EVIDENCE_REFUSED,
+    "nwb_unavailable": NWB_UNAVAILABLE,
+    "nwb_import": NWB_IMPORT_REFUSED,
     "graph_json_size": "Graph job JSON exceeds its byte limit.",
     "graph_json": "Graph job requires finite UTF-8 JSON.",
     "graph_portability": "Graph job request cannot be sealed portably.",
@@ -63,6 +115,15 @@ _MESSAGES = {
 _CODES = {message: code for code, message in _MESSAGES.items()}
 
 
+class SpikeLogWireRefused(StudioJobRefused):
+    """Signal a wire-reader refusal with its observed bounded byte position."""
+
+    def __init__(self, offset: int) -> None:
+        """Retain the position from the native wire cursor."""
+        super().__init__(SPIKE_LOG_WIRE_FAILED)
+        self.offset = offset
+
+
 def worker_refusal_code(error: BaseException) -> str | None:
     """Encode only a typed authored refusal in the reviewed worker vocabulary.
 
@@ -83,7 +144,8 @@ def worker_job_error(payload: dict[object, object], *, diagnostic: str) -> Studi
     """Retain worker diagnostics and render a known code from the versioned contract.
 
     A code conveys a worker's reported reason, not proof of the incident. Public
-    text is always a source-owned constant, even if the worker forges the code.
+    wording always comes from source, even if the worker forges the code. A
+    Spike Log wire fault may include one bounded integer cursor position.
     A worker ``public_error`` field is deliberately ignored.
 
     Parameters
@@ -103,4 +165,7 @@ def worker_job_error(payload: dict[object, object], *, diagnostic: str) -> Studi
     message = GENERIC_JOB_FAILURE
     if payload.get("failure_schema") == WORKER_FAILURE_SCHEMA and isinstance(code, str):
         message = _MESSAGES.get(code, GENERIC_JOB_FAILURE)
+        offset = payload.get("wire_byte_offset")
+        if code == "spike_log_wire" and type(offset) is int and 0 <= offset <= MAX_RECORDING_BYTES:
+            message = f"Spike Log wire inspection stopped at byte {offset}."
     return StudioJobError(diagnostic, public_message=message)

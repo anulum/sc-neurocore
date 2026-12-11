@@ -20,8 +20,8 @@ from __future__ import annotations
 
 import math
 import time
-from dataclasses import replace
 from collections.abc import Mapping
+from dataclasses import replace
 
 from pydantic import TypeAdapter, ValidationError
 
@@ -36,6 +36,10 @@ from sc_neurocore.studio.platform.jobs_models import (
     StudioProcessJobPayload,
 )
 from sc_neurocore.studio.platform.jobs_process_protocol import _json_payload
+from sc_neurocore.studio.platform.recording_artifact import (
+    RecordingArtifact,
+    recording_artifact_for,
+)
 from sc_neurocore.studio.platform.storage_artifact_client import artifact_request, exchange_artifact
 from sc_neurocore.studio.platform.storage_artifact_protocol import ArtifactRoute
 from sc_neurocore.studio.platform.storage_cancel_client import cancel_request, exchange_cancel
@@ -46,17 +50,13 @@ from sc_neurocore.studio.platform.storage_purge_client import exchange_purge, pu
 from sc_neurocore.studio.platform.storage_query_client import QueryReader
 from sc_neurocore.studio.platform.storage_record_client import read_storage_record
 from sc_neurocore.studio.platform.storage_record_protocol import StorageRecordRequest
-from sc_neurocore.studio.platform.storage_requester import Delegation, current_delegation
-
-from sc_neurocore.studio.platform.recording_artifact import (
-    RecordingArtifact,
-    recording_artifact_for,
-)
 from sc_neurocore.studio.platform.storage_recording_artifact_client import (
     download_recording_from_storage,
 )
-from sc_neurocore.studio.recording_request import RECORDING_ARTIFACT_ROUTE, RECORDING_TASK_PATH
 from sc_neurocore.studio.platform.storage_recording_client import IsolatedRecordingUploads
+from sc_neurocore.studio.platform.storage_requester import Delegation, current_delegation
+from sc_neurocore.studio.project_dataset_export_request import DATASET_EXPORT_ROUTE
+from sc_neurocore.studio.recording_request import RECORDING_ARTIFACT_ROUTE, RECORDING_TASK_PATH
 
 _ARTIFACT_ROUTE: TypeAdapter[ArtifactRoute] = TypeAdapter(ArtifactRoute)
 
@@ -208,6 +208,7 @@ class IsolatedJobManager:
                 else "/api/recordings/jobs/{job_id}"
                 if _delegation().route
                 in {
+                    DATASET_EXPORT_ROUTE,
                     "/api/recordings/jobs",
                     "/api/recordings/jobs/{job_id}",
                     "/api/recordings/jobs/{job_id}/cancel",

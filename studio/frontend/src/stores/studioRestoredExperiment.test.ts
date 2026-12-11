@@ -27,13 +27,14 @@ afterEach(() => {
 
 const DETAIL = { name: "LIF" } as unknown as ModelDetail;
 
-/** Saved sessions, one per source: an ODE, and a catalogue model with inputs of its own. */
+/** Saved sessions for an ODE, a catalogue model and a workspace without a selected model. */
 const SESSIONS: StudioState["savedSessions"] = [
   { name: "ode run", state: { sourceMode: "ode", duration: 80 } },
   { name: "LIF run", state: { sourceMode: "model", selectedModelName: "LIF", duration: 300 } },
+  { name: "dataset workspace", state: { sourceMode: "model", selectedModelName: "" } },
 ];
 
-/** A store with every real action, its simulation recorded instead of run, and the two sessions saved. */
+/** A store with every real action, its simulation recorded instead of run, and the sessions saved. */
 function restoringStore() {
   const store = createStore<StudioState>((set, get) => ({
     ...studioInitialData, ...createStudioStoreActions(set, get), ...createStudioEquationIrActions(set, get),
@@ -57,6 +58,15 @@ describe("showing a restored experiment", () => {
     store.getState().loadSession("ode run");
     expect(runSimulation).toHaveBeenCalledOnce();
     expect(fetchModelDetail).not.toHaveBeenCalled();
+  });
+
+  it("restores a workspace with no selected model without requesting catalogue details", () => {
+    const { store, runSimulation } = restoringStore();
+    store.setState({ modelDetail: DETAIL, selectedModelName: "LIF" });
+    store.getState().loadSession("dataset workspace");
+    expect(store.getState().modelDetail).toBeNull();
+    expect(fetchModelDetail).not.toHaveBeenCalled();
+    expect(runSimulation).not.toHaveBeenCalled();
   });
 
   it("loads a restored model's details, keeps the restored inputs, and then runs it", async () => {

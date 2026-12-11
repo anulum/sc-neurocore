@@ -18,7 +18,13 @@ from typing import Annotated
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from typing_extensions import Self
 
+from sc_neurocore.studio.platform.storage_dataset_approval_configuration import (
+    DatasetApprovalWorkerConfiguration,
+)
 from sc_neurocore.studio.platform.storage_event_worker_configuration import EventWorkerConfiguration
+from sc_neurocore.studio.platform.storage_spike_log_worker_configuration import (
+    SpikeLogWorkerConfiguration,
+)
 
 _Positive = Annotated[int, Field(gt=0)]
 _Uid = Annotated[int, Field(ge=0, lt=0xFFFFFFFF)]
@@ -33,6 +39,9 @@ class LauncherConfiguration(BaseModel):
     records used to answer lost-reply status queries.
     ``event_input`` declares local recordings and native runtimes separately
     from the API environment; job requests cannot set these paths.
+    ``spike_log_input`` selects the exact detached evidence catalogue
+    and closure budget for uploaded Spike Log recordings.
+    ``dataset_approval_input`` pins the signed catalogue for verified exports.
     """
 
     model_config = ConfigDict(extra="forbid", strict=True, frozen=True, allow_inf_nan=False)
@@ -53,6 +62,8 @@ class LauncherConfiguration(BaseModel):
     stop_rounds: _Positive
     transfer_timeout_seconds: Annotated[float, Field(gt=0, le=60)]
     event_input: EventWorkerConfiguration | None = None
+    spike_log_input: SpikeLogWorkerConfiguration | None = None
+    dataset_approval_input: DatasetApprovalWorkerConfiguration | None = None
 
     @model_validator(mode="after")
     def validate_paths(self) -> Self:
@@ -68,6 +79,10 @@ class LauncherConfiguration(BaseModel):
                 raise ValueError("launcher paths must be absolute and normalised")
         if not self.python_path:
             raise ValueError("launcher needs at least one worker import root")
+        if self.dataset_approval_input is not None and self.spike_log_input is None:
+            raise ValueError(
+                "dataset export requires an independently selected Spike Log catalogue"
+            )
         return self
 
 

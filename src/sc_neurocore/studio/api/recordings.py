@@ -23,6 +23,10 @@ from starlette.responses import Response, StreamingResponse
 
 from sc_neurocore.spike_codec import list_codec_descriptors, probe_codec
 from sc_neurocore.studio.api.runtime import StudioApiContext
+from sc_neurocore.studio.event_recording import (
+    EVENT_RECORDING_UNAVAILABLE,
+    event_recording_available,
+)
 from sc_neurocore.studio.platform.jobs_admission import StudioJobQueueFull
 from sc_neurocore.studio.platform.jobs_models import (
     STUDIO_JOB_ID_PATTERN,
@@ -31,14 +35,17 @@ from sc_neurocore.studio.platform.jobs_models import (
     StudioJobRecord,
     StudioJobRejected,
 )
+from sc_neurocore.studio.platform.jobs_worker_refusals import SPIKE_LOG_UNAVAILABLE
 from sc_neurocore.studio.platform.policy_models import Principal
-from sc_neurocore.studio.platform.recording_limits import RECORDING_CHUNK_BYTES
+from sc_neurocore.studio.platform.recording_limits import RECORDING_CHUNK_BYTES, RecordingKind
 from sc_neurocore.studio.platform.recording_upload_state import RecordingConflict, RecordingQuota
 from sc_neurocore.studio.platform.storage_recording_protocol import (
     OPEN_UPLOAD_ROUTE,
     SEAL_UPLOAD_ROUTE,
     UPLOAD_ROUTE,
 )
+from sc_neurocore.studio.project_dataset_approval import approved_datasets_available
+from sc_neurocore.studio.project_dataset_export import dataset_export_available
 from sc_neurocore.studio.recording_request import (
     RECORDING_ARTIFACT_ROUTE,
     RECORDING_SUBMIT_ROUTE,
@@ -46,7 +53,9 @@ from sc_neurocore.studio.recording_request import (
     RecordingRequest,
     RecordingTask,
     SourceDeclaration,
+    is_event_recording_kind,
 )
+from sc_neurocore.studio.spike_log_recording import spike_log_available
 
 _UPLOAD_ID = re.compile(r"[0-9a-f]{48}")
 
@@ -61,6 +70,14 @@ def _require_upload_id(upload_id: str) -> None:
     """Do not forward unrecognised capabilities to either storage service."""
     if not _UPLOAD_ID.fullmatch(upload_id):
         raise HTTPException(404, "Recording upload not found.")
+
+
+def _require_available(kind: RecordingKind) -> None:
+    """Refuse optional formats absent from the installed Studio runtime."""
+    if kind == "slog" and not spike_log_available():
+        raise HTTPException(503, SPIKE_LOG_UNAVAILABLE)
+    if is_event_recording_kind(kind) and not event_recording_available(kind):
+        raise HTTPException(503, EVENT_RECORDING_UNAVAILABLE[kind])
 
 
 @contextmanager
@@ -122,11 +139,27 @@ def build_recordings_router(context: StudioApiContext) -> APIRouter:
     @router.get("/api/recordings/catalogue")
     def recording_catalogue() -> dict[str, object]:
         """Return installed routes and active upload bounds."""
-        return {"codecs": _catalogue(), "max_bytes": max_bytes, "chunk_bytes": chunk_bytes}
+        return {
+            "codecs": _catalogue(),
+            "max_bytes": max_bytes,
+            "chunk_bytes": chunk_bytes,
+            "spike_log_available": spike_log_available(),
+            "nwb_available": event_recording_available("nwb"),
+            "aedat2_available": event_recording_available("aedat2"),
+            "aedat31_available": event_recording_available("aedat31"),
+            "tabular_dvs_available": event_recording_available("tabular_dvs"),
+            "aedat4_available": event_recording_available("aedat4"),
+            "nmnist_available": event_recording_available("nmnist"),
+            "prophesee_raw_available": event_recording_available("prophesee_raw"),
+            "prophesee_hdf5_available": event_recording_available("prophesee_hdf5"),
+            "dataset_attachment_available": approved_datasets_available(),
+            "dataset_export_available": dataset_export_available(),
+        }
 
     @router.post(OPEN_UPLOAD_ROUTE, status_code=201)
     def open_upload(source: SourceDeclaration, request: Request) -> dict[str, object]:
         """Reserve an upload for the operator's declared bytes and digest."""
+        _require_available(source.kind)
         with _recording_errors():
             return asdict(uploads.open(_actor(request), source.recording()))
 
@@ -171,6 +204,7 @@ def build_recordings_router(context: StudioApiContext) -> APIRouter:
         """Submit a digest-bound source by reference to the actual process supervisor."""
         if spec.source.size > max_bytes:
             raise HTTPException(413, "Recording source exceeds its byte limit.")
+        _require_available(spec.source.kind)
         task = RecordingTask(request=spec, max_bytes=max_bytes)
         digest = hashlib.sha256(task.model_dump_json().encode("utf-8")).hexdigest()
         with _recording_errors():
@@ -182,7 +216,11 @@ def build_recordings_router(context: StudioApiContext) -> APIRouter:
                 payload=task.model_dump(mode="json"),
                 idempotency_key=idempotency_key,
                 experiment_sha256=digest,
-                admission={"recording_action": spec.action, "recording_max_bytes": max_bytes},
+                admission={
+                    "recording_action": spec.action,
+                    "recording_max_bytes": max_bytes,
+                    "recording_source_sha256": spec.source.sha256,
+                },
             )
         if record.experiment_sha256 != digest:
             raise HTTPException(409, "The job replay key belongs to another request.")

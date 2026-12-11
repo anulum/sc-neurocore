@@ -20,6 +20,12 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from sc_neurocore.studio.platform.jobs_models import StudioJobRefused
+from sc_neurocore.studio.project_dataset_export_request import (
+    DATASET_EXPORT_NAMED_TASK,
+    DATASET_EXPORT_ROUTE,
+    DATASET_EXPORT_TASK_PATH,
+    DatasetExportTask,
+)
 from sc_neurocore.studio.recording_request import (
     RECORDING_NAMED_TASK,
     RECORDING_SUBMIT_ROUTE,
@@ -63,6 +69,7 @@ class NamedStudioTask:
         authorized_route: str,
         payload: Mapping[str, object],
         admission: Mapping[str, object] | None,
+        requester: str | None = None,
     ) -> None:
         """Bind the registered operation and input custody before allocation.
 
@@ -77,8 +84,33 @@ class NamedStudioTask:
                 or admission.get("recording_action") != recording.request.action
                 or admission.get("recording_max_bytes") != recording.max_bytes
                 or recording.request.source.size > recording.max_bytes
+                or (
+                    (
+                        recording.request.source.kind
+                        in (
+                            "aedat2",
+                            "aedat31",
+                            "tabular_dvs",
+                            "aedat4",
+                            "nmnist",
+                            "prophesee_raw",
+                            "prophesee_hdf5",
+                        )
+                        or "recording_source_sha256" in admission
+                    )
+                    and admission.get("recording_source_sha256") != recording.request.source.sha256
+                )
             ):
                 raise StudioJobRefused("recording action and size must match storage admission")
+            return
+        if self.name == DATASET_EXPORT_NAMED_TASK:
+            export = DatasetExportTask.model_validate(dict(payload))
+            if (
+                authorized_route != DATASET_EXPORT_ROUTE
+                or export.actor != self.owner_for(requester)
+                or admission != export.admission()
+            ):
+                raise StudioJobRefused("dataset export identity and bounds must match admission")
             return
         if self.name == "graph.run":
             if (
@@ -133,6 +165,14 @@ _TASKS = (
         "",
         RECORDING_TASK_PATH,
         (RECORDING_SUBMIT_ROUTE,),
+        requester_owned=True,
+    ),
+    NamedStudioTask(
+        DATASET_EXPORT_NAMED_TASK,
+        "analysis",
+        "",
+        DATASET_EXPORT_TASK_PATH,
+        (DATASET_EXPORT_ROUTE,),
         requester_owned=True,
     ),
     NamedStudioTask(

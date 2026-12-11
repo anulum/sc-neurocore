@@ -15,13 +15,19 @@ single-user profile may act as the local administrator without a principal.
 
 from __future__ import annotations
 
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from fastapi import HTTPException
+from fastapi import FastAPI, HTTPException
+from fastapi.testclient import TestClient
 
 from sc_neurocore.studio.api.design import _project_access
+from sc_neurocore.studio.api.project_datasets import build_project_dataset_router
+from sc_neurocore.studio.api.runtime import build_studio_api_context
+from sc_neurocore.studio.app import create_app
+from sc_neurocore.studio.platform.settings import StudioRuntimeSettings
 
 
 def _request(principal: Any, settings: Any) -> Any:
@@ -91,3 +97,58 @@ def test_an_authenticated_principal_acts_as_itself(roles: frozenset[str], admin:
     principal = SimpleNamespace(principal_id="operator-a", roles=roles)
     request = _request(principal, SimpleNamespace(enforce_route_policies=True))
     assert _project_access(request) == ("operator-a", admin)
+
+
+def test_project_dataset_routes_refuse_missing_principal(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Enforce project ownership at each dataset handler even without gateway middleware.
+
+    Parameters
+    ----------
+    monkeypatch : pytest.MonkeyPatch
+        Restricts the live context's project storage to this test.
+    tmp_path : pathlib.Path
+        Discardable project directory for the real API context.
+    """
+    monkeypatch.setenv("SC_NEUROCORE_STUDIO_PROJECT_ROOT", str(tmp_path / "projects"))
+    app = FastAPI()
+    settings = StudioRuntimeSettings(enforce_route_policies=True)
+    context = build_studio_api_context(app, settings)
+    app.include_router(build_project_dataset_router(context))
+    collection = "/api/project/example/datasets"
+    dataset = f"{collection}/{('a' * 64)}"
+    with TestClient(app) as client:
+        responses = [
+            client.get(collection),
+            client.post(collection, json={"job_id": "sj_0123456789abcdef", "expected_revision": 1}),
+            client.get(f"{dataset}/recording"),
+            client.post(f"{dataset}/export", json={"expected_revision": 1, "format": "npy"}),
+        ]
+    for response in responses:
+        assert (response.status_code, response.json()) == (401, {"detail": "missing_principal"})
+
+
+def test_project_dataset_listing_requires_workspace_access(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Apply workspace access rules before listing an actor's attachments."""
+    monkeypatch.setenv("SC_NEUROCORE_STUDIO_PROJECT_ROOT", str(tmp_path / "projects"))
+    settings = StudioRuntimeSettings(
+        enforce_route_policies=True,
+        job_root_path=str(tmp_path / "jobs"),
+        audit_log_path=str(tmp_path / "audit.jsonl"),
+    )
+    headers = {"sec-fetch-site": "none", "x-studio-principal": "workspace-owner"}
+    with TestClient(create_app(settings), base_url="http://127.0.0.1", headers=headers) as client:
+        created = client.post("/api/project/save", json={"name": "Owned session", "state": {}})
+        assert created.status_code == 200, created.text
+        route = "/api/project/Owned%20session/datasets"
+        own_datasets = client.get(route)
+        assert own_datasets.status_code == 200
+        assert own_datasets.json() == []
+        unrelated = {"x-studio-principal": "other-operator"}
+        refused = client.get(route, headers=unrelated)
+        missing = client.get("/api/project/Unknown%20session/datasets", headers=unrelated)
+        assert refused.status_code == missing.status_code == 404
+        assert refused.json() == missing.json()

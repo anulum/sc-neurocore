@@ -10,9 +10,12 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+import hashlib
+import io
+import json
 from dataclasses import replace
-from typing import TypedDict, cast
+from pathlib import Path
+from typing import BinaryIO, TypedDict, cast
 
 import pytest
 
@@ -23,10 +26,12 @@ from sc_neurocore.studio.platform.jobs_models import StudioJobRejected
 from sc_neurocore.studio.platform.jobs_shared_admission import SharedJobAdmission
 from sc_neurocore.studio.platform.policy_models import Principal
 from sc_neurocore.studio.platform.storage_admission_digest import derive_storage_admission_replay
+from sc_neurocore.studio.platform.storage_seed_files import ReceivedStorageSeedFile
 from sc_neurocore.studio.platform.storage_named_tasks import (
     NamedStudioTask,
     resolve_named_studio_task,
 )
+from tests.test_studio_training_config_storage import _configuration as event_configuration
 
 
 class _DigestArgs(TypedDict):
@@ -162,6 +167,8 @@ def test_changed_content_rejects_same_mutation_in_sqlite(
         {"payload_json": b'{"voltage":NaN}'},
         {"payload_json": b"[]"},
         {"payload_json": b"\xff"},
+        {"payload_json": b""},
+        {"payload_json": b'{"model":"' + b"x" * 4100 + b'"}'},
         {"payload_json": b"{" + b"a" * 4096 + b"}"},
         {"seed_inputs": {"bad\nname": b"x"}},
         {"seed_inputs": {"good": bytearray(b"x")}},
@@ -193,3 +200,91 @@ def test_invalid_content_refuses_before_replay_identity(change: dict[str, object
     """Malformed JSON, seeds and limits never produce a durable mutation key."""
     with pytest.raises(ValueError):
         derive_storage_admission_replay(**_content(**change))
+
+
+def _seed_file(name: str, data: bytes | str, size: int) -> ReceivedStorageSeedFile:
+    """Describe a received seed stream with a declared size.
+
+    Parameters
+    ----------
+    name : str
+        Logical seed name the receipt records.
+    data : bytes or str
+        Stream content; text makes a deliberately non-binary stream.
+    size : int
+        Size recorded at receipt.
+
+    Returns
+    -------
+    ReceivedStorageSeedFile
+        The receipt with its stream.
+    """
+    # A text stream violates the declared binary type on purpose: the digest must refuse it.
+    stream = cast(BinaryIO, io.StringIO(data)) if isinstance(data, str) else io.BytesIO(data)
+    return ReceivedStorageSeedFile(name, stream, size, hashlib.sha256(b"x").hexdigest())
+
+
+@pytest.mark.parametrize(
+    ("seed", "message"),
+    [
+        (_seed_file("other", b"x", 1), "identity is invalid"),
+        (_seed_file("a", b"x", 9), "aggregate limit"),
+        (_seed_file("a", "x", 1), "not binary"),
+        (_seed_file("a", b"x" * 9, 1), "aggregate limit"),
+    ],
+    ids=["name", "declared-size", "text", "longer-than-declared"],
+)
+def test_received_seed_streams_are_checked_while_hashing(
+    seed: ReceivedStorageSeedFile, message: str
+) -> None:
+    """A staged seed must keep its name, stay binary and fit the aggregate budget."""
+    with pytest.raises(ValueError, match=message):
+        derive_storage_admission_replay(**_content(seed_inputs={"a": seed}))
+
+
+def test_a_recording_seed_must_be_the_declared_source() -> None:
+    """A staged recording seed must be exactly the declared source bytes."""
+    route = "/api/recordings/jobs"
+    task = resolve_named_studio_task("recording.run", authorized_route=route)
+    request = {
+        "upload_id": "a" * 48,
+        "source": {"kind": "sc-codec", "size": 4, "sha256": "b" * 64},
+        "action": "verify",
+    }
+    payload = json.dumps({"request": request, "max_bytes": 8}).encode()
+    admission = {"recording_action": "verify", "recording_max_bytes": 8}
+    with pytest.raises(ValueError, match="does not match its declaration"):
+        derive_storage_admission_replay(
+            **_content(
+                task=task,
+                authorized_route=route,
+                payload_json=payload,
+                admission=admission,
+                seed_inputs={"recording.bin": b"abcd"},
+            )
+        )
+
+
+def test_large_event_declarations_keep_their_compact_content(tmp_path: Path) -> None:
+    """The legacy content form is used only when it fits the metadata limit."""
+    config = event_configuration(tmp_path / "recordings", count=120)
+    route = "/api/training/start"
+    payload = json.dumps({"config": config}).encode()
+    task = resolve_named_studio_task("training.start", authorized_route=route)
+    compact, legacy = (
+        derive_storage_admission_replay(
+            **_content(
+                task=task,
+                authorized_route=route,
+                payload_json=payload,
+                seed_inputs={},
+                admission=None,
+                training_config=config,
+                max_seed_bytes=0,
+                max_seed_entries=0,
+                max_metadata_bytes=limit,
+            )
+        )
+        for limit in (len(payload), 4 * len(payload))
+    )
+    assert compact.payload_sha256 != legacy.payload_sha256

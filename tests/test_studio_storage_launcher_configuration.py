@@ -16,6 +16,7 @@ import signal
 import subprocess
 import sys
 from collections.abc import Iterator
+from hashlib import sha256
 from pathlib import Path
 
 import pytest
@@ -120,6 +121,43 @@ def test_configuration_fields_are_validated(
     path.write_text(json.dumps(configuration(base, **changes)))
     with pytest.raises(ValueError, match=match):
         load_launcher_configuration(path)
+
+
+def test_dataset_export_configuration_requires_pinned_native_and_approval_inputs(
+    base: Path,
+) -> None:
+    """An isolated export needs both catalogues and refuses a changed approval index."""
+    approval = base / "approvals"
+    approval.mkdir()
+    index = approval / "catalogue.json"
+    original = b'{"registry":{},"entries":{}}'
+    index.write_bytes(original)
+    selected = {"root": str(approval), "catalogue_sha256": sha256(original).hexdigest()}
+    path = base / "launcher.json"
+    path.write_text(json.dumps(configuration(base, dataset_approval_input=selected)))
+    with pytest.raises(ValueError, match="independently selected Spike Log catalogue"):
+        load_launcher_configuration(path)
+    native = base / "native-evidence"
+    native.mkdir()
+    path.write_text(
+        json.dumps(
+            configuration(
+                base,
+                dataset_approval_input=selected,
+                spike_log_input={
+                    "root": str(native),
+                    "catalogue_sha256": "a" * 64,
+                    "closure_max_bytes": 1 << 20,
+                },
+            )
+        )
+    )
+    launcher = load_launcher_configuration(path)
+    assert launcher.dataset_approval_input is not None
+    launcher.dataset_approval_input.check_catalogue()
+    index.write_bytes(original + b" ")
+    with pytest.raises(ValueError, match="differs from its selected identity"):
+        launcher.dataset_approval_input.check_catalogue()
 
 
 def test_foreign_spool_owner_refuses_before_any_spawn(base: Path) -> None:

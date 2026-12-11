@@ -11,8 +11,16 @@ import {
   cancelRecording, discardRecording, downloadRecording, loadRecordingCatalogue,
   recordingStatus, stageRecording, submitRecording,
   type RecordingAction, type RecordingCatalogue, type RecordingFormat, type RecordingJob,
-  type RecordingOptions, type RecordingResult,
+  type RecordingOptions, type SampleRecordingResult,
 } from "../api/recordingsApi";
+import { attachProjectDataset } from "../api/projectDatasetsApi";
+import { useStudioStore } from "../stores/studio";
+import Aedat2RecordingDetails from "./Aedat2RecordingDetails";
+import Aedat31RecordingDetails from "./Aedat31RecordingDetails";
+import TabularDvsRecordingDetails from "./TabularDvsRecordingDetails";
+import ProjectDatasets from "./ProjectDatasets";
+import PropheseeRecordingDetails from "./PropheseeRecordingDetails";
+import SpikeLogReceipt from "./SpikeLogReceipt";
 
 /** State needed to cancel either staging or an admitted run. */
 interface RecordingRun {
@@ -39,7 +47,37 @@ const LABELS: Record<RecordingFormat, string> = {
   csv: "Sorted event CSV",
   "legacy-rle": "Legacy BCI RLE",
   "sc-codec": "Saved recording (.sc-codec)",
+  slog: "Spike Log (.slog)",
+  nwb: "Neurodata Without Borders (.nwb)",
+  aedat2: "AEDAT 2.0 recording (.aedat, .aedat2)",
+  aedat31: "AEDAT 3.1 recording (.aedat, .aedat31)",
+  tabular_dvs: "DVS event table (.csv, .npy, .npz)",
+  aedat4: "AEDAT 4.0 (.aedat4)",
+  nmnist: "N-MNIST sample (.bin)",
+  prophesee_raw: "Prophesee RAW recording (.raw)",
+  prophesee_hdf5: "Prophesee HDF5 recording (.hdf5, .h5)",
 };
+
+const EVENT_FORMATS = {
+  nwb: "NWB Units",
+  aedat2: "AEDAT 2.0 recording",
+  aedat31: "AEDAT 3.1 recording",
+  tabular_dvs: "DVS event table",
+  aedat4: "AEDAT 4.0 DVS events",
+  nmnist: "N-MNIST sample",
+  prophesee_raw: "Prophesee RAW recording",
+  prophesee_hdf5: "Prophesee HDF5 recording",
+};
+
+/**
+ * Identify formats imported through the event-recording bridge.
+ *
+ * @param value - Current recording format.
+ * @returns Whether the format uses an event import.
+ */
+function eventFormat(value: string): value is keyof typeof EVENT_FORMATS {
+  return Object.hasOwn(EVENT_FORMATS, value);
+}
 
 /**
  * Infer an unambiguous format from the file name.
@@ -49,8 +87,12 @@ const LABELS: Record<RecordingFormat, string> = {
  */
 function fileFormat(file: File): RecordingFormat | "" {
   const suffix = file.name.toLowerCase().split(".").at(-1);
-  if (suffix === "rle" || suffix === "bin") return "";
-  if (suffix === "wav" || suffix === "csv" || suffix === "sc-codec") return suffix;
+  if (suffix === "npz") return "tabular_dvs";
+  if (suffix === "raw") return "prophesee_raw";
+  if (suffix === "hdf5" || suffix === "h5") return "prophesee_hdf5";
+  if (suffix === "aedat2" || suffix === "aedat31") return suffix;
+  if (suffix === "rle" || suffix === "bin" || suffix === "aedat") return "";
+  if (suffix === "wav" || suffix === "csv" || suffix === "sc-codec" || suffix === "slog" || suffix === "nwb" || suffix === "aedat4") return suffix;
   return "npy";
 }
 
@@ -81,7 +123,7 @@ function seconds(value: number): string {
  *
  * @returns The recording receipt.
  */
-function RecordingReceipt({ result }: { result: RecordingResult }) {
+function RecordingReceipt({ result }: { result: SampleRecordingResult }) {
   return (
     <section aria-label="Recording result">
       <dl>
@@ -127,6 +169,8 @@ function RecordingReceipt({ result }: { result: RecordingResult }) {
  * @returns The standalone recording panel.
  */
 export default function RecordingsPanel() {
+  const projectRevision = useStudioStore(state => state.projectRevision);
+  const [datasetRefresh, setDatasetRefresh] = useState(0);
   const [catalogue, setCatalogue] = useState<RecordingCatalogue | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [format, setFormat] = useState<RecordingFormat | "">("npy");
@@ -138,7 +182,7 @@ export default function RecordingsPanel() {
   const [codecName, setCodecName] = useState("");
   const [variantName, setVariantName] = useState("");
   const [backendName, setBackendName] = useState("");
-  const [profile, setProfile] = useState<RecordingResult | null>(null);
+  const [profile, setProfile] = useState<SampleRecordingResult | null>(null);
   const [job, setJob] = useState<RecordingJob | null>(null);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -158,6 +202,11 @@ export default function RecordingsPanel() {
 
   const explicitGeometry = format === "csv" || format === "legacy-rle";
   const saved = format === "sc-codec";
+  const spikeLog = format === "slog";
+  const eventImport = eventFormat(format);
+  const eventLabel = eventImport ? EVENT_FORMATS[format] : "";
+  const eventUnavailable = eventImport && catalogue?.[`${format}_available`] !== true;
+  const spikeLogUnavailable = spikeLog && catalogue?.spike_log_available !== true;
   const compatible = (catalogue?.codecs ?? []).filter(codec => {
     if (explicitGeometry || binaryRaster) return codec.input_kind === "binary_raster";
     if (codec.input_kind === "binary_raster") return false;
@@ -167,7 +216,7 @@ export default function RecordingsPanel() {
   const codec = compatible.find(item => item.name === codecName) ?? compatible[0];
   const variant = codec?.variants.find(item => item.name === variantName) ?? codec?.variants[0];
   const backend = variant?.backends.includes(backendName) ? backendName : variant?.backends[0];
-  const geometryReady = format !== "" && (
+  const geometryReady = format !== "" && !spikeLogUnavailable && !eventUnavailable && (
     !explicitGeometry || !!(positiveInteger(rows) && positiveInteger(channels))
   );
 
@@ -178,6 +227,7 @@ export default function RecordingsPanel() {
    */
   async function run(action: RecordingAction) {
     if (file === null || format === "" || catalogue === null || active.current !== null || !geometryReady) return;
+    const target = action === "import" && catalogue.dataset_attachment_available ? projectRevision : null;
     const controller = new AbortController();
     const runState: RecordingRun = { controller, jobId: null, submitting: false, cancelRequested: false };
     active.current = runState;
@@ -196,7 +246,7 @@ export default function RecordingsPanel() {
         options.rows = positiveInteger(rows);
         options.channels = positiveInteger(channels);
       }
-      if (positiveInteger(sampleRate) !== undefined) options.sample_rate_hz = positiveInteger(sampleRate);
+      if (!spikeLog && !eventImport && positiveInteger(sampleRate) !== undefined) options.sample_rate_hz = positiveInteger(sampleRate);
       if (action === "encode" && codec && variant && backend) {
         Object.assign(options, { codec: codec.name, variant: variant.name, backend });
         if (positiveInteger(frameRows) !== undefined) options.frame_rows = positiveInteger(frameRows);
@@ -216,8 +266,19 @@ export default function RecordingsPanel() {
       }
       setJob(current);
       if (current.status === "completed" && current.result !== null) {
-        if (action === "inspect") setProfile(current.result);
-        setMessage(action === "inspect" ? "Recording inspected." : "Recording verified.");
+        if (action === "inspect" && !("spike_log" in current.result) &&
+            !("nwb" in current.result) && !("aedat4" in current.result) && !("nmnist" in current.result) &&
+            !("aedat2" in current.result) && !("aedat31" in current.result) && !("tabular_dvs" in current.result) && !("prophesee_raw" in current.result) && !("prophesee_hdf5" in current.result)) {
+          setProfile(current.result);
+        }
+        if (target !== null && !runState.cancelRequested) {
+          setMessage("Verifying the signed project dataset…");
+          await attachProjectDataset(target.name, target.revision, current.job_id, controller.signal);
+          setDatasetRefresh(refresh => refresh + 1);
+          setMessage("Recording verified and attached to the project.");
+        } else {
+          setMessage(action === "inspect" ? "Recording inspected." : "Recording verified.");
+        }
       } else {
         setMessage(current.status === "cancelled" ? "Recording job cancelled." : "");
         if (current.status !== "cancelled") setError(current.error ?? "Recording job failed.");
@@ -251,7 +312,7 @@ export default function RecordingsPanel() {
         <legend>Source</legend>
         <label>
           Recording file
-          <input type="file" accept=".npy,.wav,.csv,.rle,.bin,.sc-codec" onChange={event => {
+          <input type="file" accept={".npy,.wav,.csv,.rle,.bin,.sc-codec" + (catalogue?.spike_log_available ? ",.slog" : "") + (catalogue?.nwb_available ? ",.nwb" : "") + (catalogue?.aedat2_available || catalogue?.aedat31_available ? ",.aedat" : "") + (catalogue?.aedat2_available ? ",.aedat2" : "") + (catalogue?.aedat31_available ? ",.aedat31" : "") + (catalogue?.tabular_dvs_available ? ",.npz" : "") + (catalogue?.aedat4_available ? ",.aedat4" : "") + (catalogue?.prophesee_raw_available ? ",.raw" : "") + (catalogue?.prophesee_hdf5_available ? ",.hdf5,.h5" : "")} onChange={event => {
             const selected = event.target.files?.[0] ?? null;
             setFile(selected);
             if (selected !== null) setFormat(fileFormat(selected));
@@ -265,22 +326,38 @@ export default function RecordingsPanel() {
             resetSource();
           }}>
             <option value="" disabled>Choose a format</option>
-            {Object.entries(LABELS).map(([name, label]) => <option key={name} value={name}>{label}</option>)}
+            {Object.entries(LABELS).map(([name, label]) => (
+              <option key={name} value={name} disabled={(name === "slog" && !catalogue?.spike_log_available) || (eventFormat(name) && !catalogue?.[`${name}_available`])}>
+                {label}
+              </option>
+            ))}
           </select>
         </label>
         {explicitGeometry && <>
           <label>Samples <input type="number" min="1" value={rows} onChange={e => { setRows(e.target.value); }} /></label>
           <label>Channels <input type="number" min="1" value={channels} onChange={e => { setChannels(e.target.value); }} /></label>
         </>}
-        {format !== "" && format !== "wav" && !saved && (
+        {format !== "" && format !== "wav" && !saved && !spikeLog && !eventImport && (
           <label>Sample rate (Hz) <input type="number" min="1" value={sampleRate} onChange={e => { setSampleRate(e.target.value); }} /></label>
         )}
         {format === "npy" && (
           <label><input type="checkbox" checked={binaryRaster} onChange={e => { setBinaryRaster(e.target.checked); }} /> Binary spike raster</label>
         )}
         <button type="button" disabled={!file || !geometryReady} onClick={() => { void run("inspect"); }}>Inspect</button>
+        {eventImport && (
+          <button type="button" disabled={!file || !geometryReady} onClick={() => { void run("import"); }}>
+            {catalogue?.dataset_attachment_available && projectRevision !== null
+              ? "Import " + eventLabel + " into project" : "Import " + eventLabel}
+          </button>
+        )}
       </fieldset>
-      {!saved && format !== "" && file !== null && (
+      {spikeLogUnavailable && catalogue !== null && (
+        <p role="alert">Spike Log inspection is unavailable in this Studio installation.</p>
+      )}
+      {eventUnavailable && catalogue !== null && (
+        <p role="alert">{eventLabel} processing is unavailable in this Studio installation.</p>
+      )}
+      {!saved && !spikeLog && !eventImport && format !== "" && file !== null && (
         <fieldset disabled={busy || catalogue === null || !geometryReady}>
           <legend>Codec</legend>
           <label>Family <select value={codec?.name ?? ""} onChange={e => { setCodecName(e.target.value); }}>
@@ -307,18 +384,75 @@ export default function RecordingsPanel() {
         <button type="button" onClick={() => { void run("verify"); }}>Verify</button>
         <button type="button" onClick={() => { void run("export"); }}>Export decoded arrays</button>
       </fieldset>}
-      {busy && <button type="button" onClick={() => {
+      {busy && job === null && <button type="button" onClick={() => {
         if (active.current !== null) {
           void stopRun(active.current).catch((error: unknown) => { setError(String(error)); });
         }
       }}>Cancel</button>}
       <p role="status">{message}</p>
       {error && <p role="alert">{error}</p>}
-      {job?.result && <RecordingReceipt result={job.result} />}
-      {job?.result?.artifact_sha256 && (
+      {job?.result && ("spike_log" in job.result
+        ? <SpikeLogReceipt result={job.result} />
+        : "nwb" in job.result
+          ? <section aria-label="NWB Units result">
+            <dl>
+              <dt>Spikes</dt><dd>{job.result.nwb.spike_count}</dd>
+              {job.result.nwb.unit_count !== undefined && <><dt>Units</dt><dd>{job.result.nwb.unit_count}</dd></>}
+              {job.result.nwb.epoch !== undefined && <><dt>Reference time</dt><dd>{job.result.nwb.epoch}</dd></>}
+              {job.result.nwb.ticks_per_second !== null && <><dt>Ticks per second</dt><dd>{job.result.nwb.ticks_per_second}</dd></>}
+              {job.result.nwb.conversion !== undefined && <><dt>Conversion report</dt><dd>{job.result.nwb.conversion.digest}</dd></>}
+            </dl>
+            {job.result.nwb.clock_reason && <p>{job.result.nwb.clock_reason}</p>}
+            {job.result.nwb.other_members && job.result.nwb.other_members.length > 0 && (
+              <details><summary>Other members in the original file</summary>
+                <ul>{job.result.nwb.other_members.map(path => <li key={path}>{path}</li>)}</ul>
+              </details>
+            )}
+          </section>
+          : "aedat4" in job.result
+            ? <section aria-label="AEDAT 4.0 result">
+              <dl>
+                <dt>DVS events</dt><dd>{job.result.aedat4.spike_count}</dd>
+                <dt>Ticks per second</dt><dd>{job.result.aedat4.ticks_per_second}</dd>
+                <dt>Source compression</dt><dd>{job.result.aedat4.compression}</dd>
+                {job.result.aedat4.conversion !== undefined &&
+                  <><dt>Conversion report</dt><dd>{job.result.aedat4.conversion.digest}</dd></>}
+              </dl>
+              <ul aria-label="Original streams">
+                {job.result.aedat4.streams.map(stream => <li key={stream.stream_id}>
+                  {stream.kind} · {stream.records} records · {stream.selected ? "DVS conversion scope" : "Retained in original"}
+                </li>)}
+              </ul>
+            </section>
+            : "nmnist" in job.result
+              ? <section aria-label="N-MNIST sample result">
+                <dl>
+                  <dt>Sample</dt><dd>{job.result.nmnist.sample_id}</dd>
+                  <dt>Digit label</dt><dd>{job.result.nmnist.label}</dd>
+                  <dt>DVS events</dt><dd>{job.result.nmnist.spike_count}</dd>
+                  <dt>Clock markers</dt><dd>{job.result.nmnist.clock_markers}</dd>
+                  <dt>Timestamp interpretation</dt>
+                  <dd>{job.result.nmnist.timestamp_mode === "orchard-y240" ? "Orchard clock markers" : "Plain microseconds"}</dd>
+                  {job.result.nmnist.conversion !== undefined &&
+                    <><dt>Conversion report</dt><dd>{job.result.nmnist.conversion.digest}</dd></>}
+                </dl>
+              </section>
+              : "prophesee_raw" in job.result || "prophesee_hdf5" in job.result
+                ? <PropheseeRecordingDetails result={job.result} />
+                : "aedat2" in job.result
+                  ? <Aedat2RecordingDetails detail={job.result.aedat2} />
+                  : "aedat31" in job.result
+                    ? <Aedat31RecordingDetails detail={job.result.aedat31} />
+                    : "tabular_dvs" in job.result
+                      ? <TabularDvsRecordingDetails detail={job.result.tabular_dvs} />
+                      : <RecordingReceipt result={job.result} />)}
+      {job?.result && !("spike_log" in job.result) && job.result.artifact_sha256 && (
         <button type="button" onClick={() => {
           void downloadRecording(job).catch((error: unknown) => { setError(String(error)); });
         }}>Download verified recording</button>
+      )}
+      {projectRevision !== null && (
+        <ProjectDatasets key={projectRevision.name} name={projectRevision.name} refresh={datasetRefresh} exportAvailable={catalogue?.dataset_export_available === true} />
       )}
     </section>
   );

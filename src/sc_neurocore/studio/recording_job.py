@@ -28,6 +28,7 @@ from sc_neurocore.cli.codec.recording import (
 )
 from sc_neurocore.cli.codec.routes import decoded_fields
 from sc_neurocore.cli.codec.samples import Samples
+from sc_neurocore.studio.event_recording import run_event_recording
 from sc_neurocore.studio.platform.jobs_context import StudioJobContext
 from sc_neurocore.studio.platform.jobs_models import StudioJobRefused
 from sc_neurocore.studio.platform.recording_limits import RECORDING_SUFFIX
@@ -36,7 +37,9 @@ from sc_neurocore.studio.recording_request import (
     RECORDING_EXPORT_ARTIFACT,
     RecordingRequest,
     RecordingTask,
+    is_event_recording_kind,
 )
+from sc_neurocore.studio.spike_log_recording import inspect_spike_log
 
 RECORDING_RESULT_SCHEMA = "studio.recording.result.v1"
 RECORDING_PREVIEW_ROWS = 32
@@ -148,6 +151,18 @@ def run_recording_job(
         "action": request.action,
         "source_bytes": request.source.size,
     }
+    kind = request.source.kind
+    if is_event_recording_kind(kind):
+        result.update(run_event_recording(context, source, request, kind, max_bytes))
+        return result
+    if request.source.kind == "slog":
+        scratch = context.recording_output_path("spike-log-spool").parent
+        result.update(
+            source_kind="slog",
+            spike_log=inspect_spike_log(source, scratch=scratch, declaration=request.source),
+        )
+        context.check_cancelled()
+        return result
     if request.action == "inspect":
         result.update(_profile(source, request, max_bytes))
         return result

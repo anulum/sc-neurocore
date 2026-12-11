@@ -1,0 +1,126 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Commercial license available
+// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// ORCID: 0009-0009-3560-0851
+// Contact: www.anulum.li | protoscience@anulum.li
+// SC-NeuroCore — Project dataset proof list
+
+import { useEffect, useRef, useState } from "react";
+import { downloadProjectDataset, exportProjectDataset, listProjectDatasets, type DatasetExportFormat, type ProjectDataset } from "../api/projectDatasetsApi";
+
+const EXPORT_FORMATS: readonly DatasetExportFormat[] = ["npz", "npy", "csv"];
+
+const SOURCE_LABELS: Record<ProjectDataset["source_kind"], string> = {
+  nwb: "NWB",
+  aedat2: "AEDAT 2.0",
+  aedat31: "AEDAT 3.1",
+  tabular_dvs: "DVS event table",
+  aedat4: "AEDAT 4.0",
+  nmnist: "N-MNIST",
+  prophesee_raw: "Prophesee RAW",
+  prophesee_hdf5: "Prophesee HDF5",
+};
+
+/**
+ * Apply the response only while the view still owns the request.
+ *
+ * @param signal - Cancellation of the view's request.
+ * @param apply - State update for the live view.
+ */
+function applyWhileActive(signal: AbortSignal, apply: () => void): void {
+  if (!signal.aborted) apply();
+}
+
+/**
+ * Render the signed datasets attached to a saved project by the current actor.
+ *
+ * @param props - Saved project and last successful attachment.
+ * @param props.name - Saved project name.
+ * @param props.refresh - Changes when a new conversion has been attached.
+ * @param props.exportAvailable - Whether the installation can produce verified DVS exports.
+ * @returns The project dataset section.
+ */
+export default function ProjectDatasets({ name, refresh, exportAvailable }: { name: string; refresh: number; exportAvailable: boolean }) {
+  const [datasets, setDatasets] = useState<ProjectDataset[]>([]);
+  const [error, setError] = useState("");
+  const [exporting, setExporting] = useState<{ datasetId: string; format: DatasetExportFormat } | null>(null);
+  const [exportStatus, setExportStatus] = useState("");
+  const exportRequest = useRef<AbortController | null>(null);
+
+  useEffect(() => () => { exportRequest.current?.abort(); }, []);
+
+  /**
+   * Export the selected saved dataset.
+   *
+   * @param dataset - Exact actor-owned receipt.
+   * @param format - Selected event table representation.
+   */
+  async function runExport(dataset: ProjectDataset, format: DatasetExportFormat): Promise<void> {
+    if (exportRequest.current !== null) return;
+    const request = new AbortController();
+    exportRequest.current = request;
+    setError("");
+    setExportStatus("");
+    setExporting({ datasetId: dataset.dataset_id, format });
+    try {
+      await exportProjectDataset(dataset, format, request.signal);
+      applyWhileActive(request.signal, () => {
+        setExportStatus(`Verified ${format.toUpperCase()} export downloaded.`);
+      });
+    } catch (failure) {
+      applyWhileActive(request.signal, () => { setError(String(failure)); });
+    } finally {
+      exportRequest.current = null;
+      applyWhileActive(request.signal, () => { setExporting(null); });
+    }
+  }
+
+  useEffect(() => {
+    const request = new AbortController();
+    listProjectDatasets(name, request.signal).then(rows => {
+      applyWhileActive(request.signal, () => { setDatasets(rows); });
+    }, (failure: unknown) => {
+      applyWhileActive(request.signal, () => { setError(String(failure)); });
+    });
+    return () => { request.abort(); };
+  }, [name, refresh]);
+
+  return (
+    <section aria-labelledby="project-datasets-heading">
+      <h3 id="project-datasets-heading">Project datasets</h3>
+      {error && <p role="alert">{error}</p>}
+      {exportStatus && <p role="status">{exportStatus}</p>}
+      {datasets.length === 0 ? <p>No signed datasets attached.</p> : (
+        <ul>
+          {datasets.map(dataset => (
+            <li key={dataset.dataset_id}>
+              <p>{SOURCE_LABELS[dataset.source_kind]} to Spike Log · Revision {dataset.revision} · Verified lossless</p>
+              <details>
+                <summary>Signed conversion evidence</summary>
+                <dl>
+                  <dt>Conversion report</dt><dd><code>{dataset.artifact.conversion.digest}</code></dd>
+                  <dt>Signed manifest</dt><dd><code>{dataset.artifact.manifest.digest}</code></dd>
+                  <dt>Signature evaluated at</dt><dd>{dataset.artifact.evaluation_time}</dd>
+                </dl>
+              </details>
+              <button type="button" onClick={() => {
+                void downloadProjectDataset(dataset).catch((failure: unknown) => { setError(String(failure)); });
+              }}>Download Spike Log</button>
+              {exportAvailable && dataset.source_kind !== "nwb" && EXPORT_FORMATS.map(format => {
+                const active = exporting?.datasetId === dataset.dataset_id && exporting.format === format;
+                const label = format.toUpperCase();
+                return (
+                  <button key={format} type="button" disabled={exporting !== null}
+                    onClick={() => { void runExport(dataset, format); }}>
+                    {active ? `Preparing ${label} export` : `Export ${label} with evidence`}
+                  </button>
+                );
+              })}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}

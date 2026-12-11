@@ -124,6 +124,14 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 - The evidence-packet verifier accepts an independently recorded manifest
   SHA-256 through the CLI and Python API. It checks the expected export
   identity alongside the integrity of each packet member.
+- Verify camera batches produced by Spike Format Bridge with the
+  `dataset verify-dvs-projection` command or the `open_dvs_projection` Python
+  API. A selected receipt binds the batch order, digests, camera geometry and
+  clock. The consumer checks each batch before passing it to the chosen reader.
+- Studio can import supported original camera recordings and NWB Units into
+  Spike Log using operator-selected evidence. Signed recordings can be
+  attached to a saved project revision. Approved DVS datasets can be exported
+  as NPZ, NPY or CSV with their conversion evidence.
 
 - The README links the Software Heritage archive of the repository with its origin badge; Software Heritage
   has archived the repository since before 4.3.0 (origin `swh:1:ori:593dbe9f07591496fcffafd7a723286081608022`).

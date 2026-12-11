@@ -104,6 +104,278 @@ projects to a different directory, set the same environment variable before
 relaunching and check the saved-project list. Browser session storage remains
 separate from server projects.
 
+## Import NWB Units
+
+Open **Recordings** and select an original Neurodata Without Borders (`.nwb`)
+file. **Inspect** shows the Units count, spike count, epoch and exact tick rate
+when available. It also reports other source members outside the Units conversion.
+Studio needs the Spike Format Bridge and its HDF5 runtime installed in the
+environment that runs the Studio worker. If either provider is unavailable,
+Studio refuses the request before reserving an upload.
+
+Choose **Import NWB Units** to convert the selected Units to Spike Log.
+Studio looks up the uploaded file's SHA-256 in the operator-pinned evidence
+catalogue. The entry supplies the manifest, selection, verification declaration,
+registry and referenced evidence for that exact original. You can inspect a
+supported recording before its evidence is configured. A missing or nonmatching
+entry prevents import. In the supervised launcher, select the catalogue with
+`spike_log_input`. Its `root` contains `catalogue.json` and the selected
+per-source closures. Pin the catalogue's SHA-256 with `catalogue_sha256` and
+set `closure_max_bytes` to cover the exact controls and referenced objects,
+including original bytes when cited by the manifest. Set the Studio recording
+byte ceiling separately for upload and ZIP download.
+
+After a successful import, **Download verified recording** serves a ZIP with
+the native Spike Log package in `native/` and the conversion report in
+`conversion/`. The report verifies the selected Units event payload and
+includes its source verification scope. The ZIP is accessible through the
+owner's recording job.
+
+With a saved project open and signed approvals configured, **Import NWB Units
+into project** also attaches the verified evidence to the revision selected
+when you start the import. **Project datasets** lists the recording owner's
+attachments with the signed manifest and conversion identities. **Download
+Spike Log** checks the saved native file against the signed target reference
+before sending it. Saving a later project revision keeps the earlier
+attachments. A competing save before attachment asks you to retry against
+the current revision. If the signature or approval is unavailable, the job
+still offers its verified import ZIP.
+
+Dataset actions require access to the saved project. Within an accessible
+project, attachments and their downloads stay scoped to the actor who attached
+the recording.
+
+Select the operator-prepared approval catalogue with
+`SC_NEUROCORE_STUDIO_DATASET_APPROVALS_ROOT` and pin the raw SHA-256 of
+`catalogue.json` with `SC_NEUROCORE_STUDIO_DATASET_APPROVALS_SHA256`. The Bridge
+catalogue uses the independently selected registry and each conversion's
+policy, trust context and signed inventory digest. The app needs read access
+to the selected evidence store and write access to the Studio project root.
+Dataset evidence is stored beside the workspace revisions. Project backup
+must include that directory. Project JSON export transfers the workspace
+state. The stored evidence retains the evaluation time and eligibility from
+the selected verification policy.
+
+## Export a signed DVS dataset
+
+Choose **Export NPZ with evidence**, **Export NPY with evidence** or
+**Export CSV with evidence** next to an attached DVS dataset. Studio
+checks the actor's saved revision and stored recording before submitting the
+job. The worker verifies the selected source approval and replays the native
+Spike Log before making the ZIP available. The result records the exact
+revision digest that was checked at admission.
+
+For isolated deployments, configure both `spike_log_input` and
+`dataset_approval_input` in the launcher JSON. Set the latter's `root` and
+`catalogue_sha256` to the same approval catalogue selected for the API by
+`SC_NEUROCORE_STUDIO_DATASET_APPROVALS_ROOT` and
+`SC_NEUROCORE_STUDIO_DATASET_APPROVALS_SHA256`. Both catalogues must be
+readable by the compute identity. Project files stay with the API. The worker
+uses the admitted recording receipt and the operator-pinned catalogues.
+
+The ZIP contains `recording.npz`, a `conversion/` directory with the sealed
+lossless report and its objects, and `source-approval/` with the separately
+signed input conversion. NPZ preserves the exact tick values, geometry,
+original occurrence order and repeated events. The export verifier
+reconstructs the complete native Spike Log byte for byte.
+
+The NPY ZIP contains `recording.npy` and uses the standalone structured
+NPY 1.0 layout. Its `conversion/` closure proves NPY-to-NPZ recovery, and
+its `native-conversion/` closure proves recovery of the exact Spike Log.
+The attached `source-approval/` applies to the original recording. Studio
+binds the requested format to the admitted job and its download receipt.
+
+The CSV ZIP contains `recording.csv` and the same two conversion closures.
+It uses signed decimal integer ticks in the columns
+`t,x,y,p,stream,kind,side_payload`. The evidence includes the exact rational
+tick period, stream geometry, polarity and coordinate origins. The approved
+original stays in `source-approval/` with its auxiliary records. Decode
+ticks using the sealed clock profile to preserve their exact values.
+
+After extracting the ZIP, Spike Format Bridge's `verify-npz-csv-bundle`
+command can check the downloaded CSV against the included NPZ and
+`conversion/` closure. For the structured NPY download, use
+`verify-npz-npy-export` with the included NPZ, `recording.npy` and that
+export's `conversion/` directory. Select the expected NPZ and inventory
+digests from the trusted export receipt and use its corresponding Toolkit
+registry. Both commands check the physical download and reconstruct the
+exact NPZ.
+
+`SC_NEUROCORE_STUDIO_RECORDING_MAX_BYTES` bounds both the signed input and
+the compressed download. Each conversion closure can use twice that
+allowance for the exact source, output and decoded evidence together.
+Studio also bounds total decoded ZIP entries. Provision worker scratch for
+the candidates and configure the job timeout for the selected recording
+size.
+
+## Import a DVS event table
+
+Choose **DVS event table** for a selected event CSV, structured DVS NPY or
+stored DVS NPZ. Studio retains the ordinary CSV and NPY sample options.
+A stored NPZ selects the DVS event table format directly.
+
+The deployment must select a profile pinned to the exact original digest.
+The preview shows the physical format, source time unit, exact tick rate
+and origin, per-stream geometry and retained CSV IMU rows. Import opens
+the event table with its selected schema and converts its clock exactly.
+The conversion retains occurrence order and duplicates. The original
+retains any selected CSV IMU records and all five NPZ context members.
+
+Download the verified conversion ZIP or attach the result to a saved project
+using the selected signing authority. An attached dataset exposes its signed
+evidence and exact Spike Log download.
+
+## Import an AEDAT 2.0 recording
+
+Choose **AEDAT 2.0 recording** after uploading a legacy `.aedat` file.
+The extension can identify several AEDAT versions. The file's SHA-256
+selects the independently configured DAVIS240C, DVS128 specification or
+DVS128 jAER profile. **Inspect** displays the selected layout, lower-left
+coordinates, counts and retained stream inventory.
+
+**Import AEDAT 2.0 recording** verifies every DVS occurrence in its
+original order at the signed microsecond clock. The package retains the
+complete original, including any explicitly selected APS, IMU or trigger
+words, alongside the native Spike Log and closed conversion report.
+Attach the conversion to a saved project revision using the matching
+signed approval.
+
+The evidence descriptor pins `aedat2.json` with the manifest, selection,
+registry, declaration and limits. The profile specifies `address_layout`,
+`header_bytes` and `stream_id`, along with a unique list of
+`retained_streams` selected from `aps`, `imu` and `trigger` for the camera.
+Use an empty list for a DVS-only original. It also pins
+`maximum_source_bytes`, `maximum_source_records`, `maximum_header_bytes`,
+`block_records`, `elapsed_ns`, `maximum_replay_bytes` and
+`maximum_audit_bytes`.
+
+## Import an AEDAT 3.1 recording
+
+Select **AEDAT 3.1 recording** for an original `.aedat` file. The file extension
+is shared with earlier versions, so Studio asks for a version when it receives
+`.aedat`. Studio recognizes `.aedat31` directly.
+
+Inspect the file to see the camera sources, packet counts, per-stream geometry
+and the original side streams. The Studio deployment must supply a selected
+profile bound to the original file's digest, including its source and packet
+mapping and invalid-slot disposition. Import preserves valid polarity events
+in physical order with the packet's exact microsecond epoch and upper-left
+coordinates.
+
+The available conversion ZIP contains the native Spike Log and independently
+verified conversion evidence. The source audit and original recording retain
+all selected frame, IMU, special, hardware spike and invalid records. A saved
+project can attach the result when the selected signing authority approves its
+complete conversion. The signed dataset then exposes the verified Spike Log
+download.
+
+## Import AEDAT 4.0 DVS events
+
+In **Recordings**, select an original `.aedat4` file. **Inspect** shows the
+source compression, the recorded microsecond tick rate and the complete stream
+roster, including empty streams. **Import AEDAT 4.0 DVS events** converts the
+ordered DVS occurrences to Spike Log, preserving timestamps, pixel coordinates,
+polarity, stream identity and duplicates. The conversion retains the original
+file, including frame, IMU and trigger data. Those streams remain outside the
+native DVS replay. Compressed input also requires the host LZ4 or Zstandard
+library used by the recording.
+
+Use the same `spike_log_input` catalogue as for NWB, with a separate closure for
+each selected original. In the AEDAT 4.0 closure, add the raw SHA-256 of
+`aedat4.json` as `controls.aedat4`. This operator-selected JSON object has
+`source_limits` (the complete `Aedat4Limits` fields), `block_records`,
+`elapsed_ns`, `maximum_replay_bytes` and `maximum_audit_bytes`. Select the
+same limits that produced the approved conversion evidence. The recording
+ceiling must accommodate both the selected byte bounds and the complete ZIP.
+An original without a matching catalogue entry is available for inspection.
+
+**Download verified recording** serves the native package and conversion
+report. With a saved project open and signed approval for the exact
+conversion, **Import AEDAT 4.0 DVS events into project** also attaches it
+to the selected revision. **Project datasets** identifies its source format
+and serves the verified Spike Log file.
+
+## Import a labeled N-MNIST sample
+
+Open **Recordings**, select the original `.bin` file and choose
+**N-MNIST sample (.bin)** in **Format**. A `.bin` extension is also used by
+other formats, so the selection is explicit. The upload's SHA-256 selects
+the sample identifier, digit label, stream ID and timestamp interpretation
+from the operator's evidence catalogue. **Inspect** shows the selected
+sample and the verified event and clock-marker counts. A recording without
+a matching sample selection cannot be inspected or imported as N-MNIST.
+
+Add the raw SHA-256 of the selected profile file `nmnist.json` as
+`controls.nmnist` in the per-source `spike_log_input` closure. The profile
+contains `sample_id`, `label` (0 through 9), `stream_id`, `timestamp_mode`
+(`plain` or `orchard-y240`), `maximum_source_bytes`,
+`maximum_decoded_bytes`, `block_records`, `elapsed_ns`,
+`maximum_replay_bytes` and `maximum_audit_bytes`. Use the original values
+from approved conversion evidence and include its exact native manifest,
+selection, verification declaration and associated object store in the
+closure.
+
+**Import N-MNIST sample** verifies the ordered DVS payload and retains the
+original file and selected label in the evidence. For a saved project,
+**Import N-MNIST sample into project** also attaches the dataset to the
+selected revision if the signed approval catalogue admits that exact
+conversion. A verified import without signed approval remains available
+as a ZIP download.
+
+## Import a Prophesee RAW recording
+
+In **Recordings**, select an original `.raw` file and choose
+**Prophesee RAW recording (.raw)**. The pinned evidence catalogue uses the
+upload's SHA-256 to select its EVT2 or EVT3 profile. **Inspect** displays
+the encoding, sensor geometry, DVS event count, clock wraps, unclocked words
+and stream roster.
+
+Include the SHA-256 of `prophesee_raw.json` as `controls.prophesee_raw` in the
+per-source Spike Log evidence closure. Use the exact `encoding`, `geometry`
+(a width/height pair or `null` for header geometry), `byte_order` and
+`retain_external_triggers` from the approved conversion. The profile also
+requires `maximum_source_bytes`, `maximum_header_bytes`, `maximum_words`,
+`block_words`, `block_records`, `elapsed_ns`, `maximum_replay_bytes` and
+`maximum_audit_bytes`. Include the matching native manifest, selection,
+verification declaration, limits and object store.
+
+**Import Prophesee RAW recording** verifies contrast events in original
+occurrence order, including repeated timestamps. The recording evidence
+retains the original RAW and accounts for trigger edges and unclocked words.
+The Spike Log stores the clock-resolved DVS events. Download the complete
+native package and conversion report as a compressed ZIP. The import can
+also attach a signed dataset to a saved project revision if the approval
+catalogue admits the exact conversion.
+
+For large approved inputs, set `SC_NEUROCORE_STUDIO_RECORDING_MAX_BYTES` to
+cover the selected native package and the compressed download, up to 1 GiB.
+Set `SC_NEUROCORE_STUDIO_SPIKE_LOG_CLOSURE_MAX_BYTES` to cover the supplied
+evidence and `SC_NEUROCORE_STUDIO_JOB_TIMEOUT_SECONDS` to allow native
+conversion, independent replay and packaging to finish.
+
+## Import a Prophesee HDF5 recording
+
+Select **Prophesee HDF5 recording** and upload a Prophesee event recording
+with the `.hdf5` or `.h5` extension. The optional Bridge HDF5 runtime must
+be available. Studio selects the HDF5 profile by the exact uploaded SHA-256.
+**Inspect** shows the layout, sensor geometry, DVS events, trigger edges
+and stream census. **Import Prophesee HDF5 recording** independently
+replays the contrast events at the native microsecond clock, retaining
+repeat occurrences and the complete HDF5 original with its indexes.
+The ZIP contains the native package and its closed conversion report.
+Attach it to a saved project revision through a matching signed approval.
+
+The evidence inventory pins `prophesee_hdf5.json` alongside the native
+manifest, selection, registry, verification declaration and limits.
+The profile specifies `geometry` as two integer dimensions and
+`retain_external_triggers` as a boolean. If trigger edges are present, set
+it to true to retain the edges in the original. The lossless native
+conversion covers the DVS contrast dataset. The profile also pins
+`maximum_source_bytes`, `maximum_source_records`, `maximum_source_indexes`,
+`maximum_source_chunks`, `maximum_source_chunk_bytes`,
+`maximum_source_decoded_bytes`, `block_records`, `elapsed_ns`,
+`maximum_replay_bytes` and `maximum_audit_bytes`.
+
 ## Two Modes
 
 ### Model Mode

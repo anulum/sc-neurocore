@@ -25,14 +25,14 @@ def studio_frontend_candidates(app_module_file: str) -> tuple[Path, ...]:
     Returns
     -------
     tuple of pathlib.Path
-        Packaged interface, source-layout build and flat-layout build candidates.
+        Packaged interface followed by the checkout candidates that have ancestor paths.
     """
     anchor = Path(app_module_file).resolve().parent
-    return (
-        Path(__file__).resolve().parent / "frontend_dist",
-        anchor.parents[2] / "studio" / "frontend" / "dist",
-        anchor.parents[3] / "studio" / "frontend" / "dist",
+    packaged = Path(__file__).resolve().parent / "frontend_dist"
+    checkout_paths = tuple(
+        parent / "studio" / "frontend" / "dist" for parent in anchor.parents[2:4]
     )
+    return (packaged, *checkout_paths)
 
 
 def studio_frontend_dir(candidates: Sequence[Path]) -> Path | None:

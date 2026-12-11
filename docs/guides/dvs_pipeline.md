@@ -569,3 +569,63 @@ The SPI clock rate determines the maximum event throughput:
 - [Hardware Profiles Guide](hardware_profiles.md) — 175 platform profiles
 - [Deployment Guide](deployment_guide.md) — Constraints, bitstream automation
 - [Thermal Deployment Guide](thermal_deployment.md) — Power-aware deployment
+
+## Read a verified Bridge projection
+
+The Bridge command `project-npz-npy-for-dvs` replays the exact stored NPZ and
+structured NPY proof before publishing dense batches for one selected camera.
+Run it with the independently selected source and inventory digests, Toolkit
+registry, output byte budget and camera ID. The resulting `projection.json`
+gives the camera dimensions, millisecond origin, ordered filenames and their
+digests. Retain the original export for complete multi-stream ancestry.
+
+At the trusted producer, retain the raw SHA-256 of the completed
+projection receipt with your acquisition evidence. Use that digest to
+admit the projection before replaying it on another host.
+
+```sh
+sc-neurocore dataset verify-dvs-projection dense-camera \
+  --receipt-digest "$PROJECTION_DIGEST" --max-bytes 1073741824 \
+  --scratch "$SCRATCH" --backend numpy
+```
+
+The command checks the receipt, every ordered batch hash and byte extent,
+camera bounds, polarity and clock continuity. It prints a receipt only
+after the last batch passes. The dense digest covers the complete decoded
+row-major little-endian float64 stream in batch order. The original
+Bridge export supplies upstream signing and conversion evidence.
+
+For programmatic replay, pass the same digest, `DvsProjectionLimits` and
+private scratch location to
+`sc_neurocore.datasets.dvs_projection.open_dvs_projection`. Exhaust
+`recording.batches()` before making a whole-recording decision. Each batch
+has columns `(x, y, polarity, milliseconds)` with one continuous clock.
+`DVSInputLayer.process_events` accepts `(x, y, milliseconds, polarity)`
+tuples. Choose the desired processing windows because the layer applies
+its decay once per processing call.
+
+### Measured Active Marker replay
+
+A SC-NeuroCore 4.3.0 development wheel was measured on 10 December 2026 with
+the Prophesee Active Marker projection. Each run opened all 22 NPY batches
+and verified 22,316,758 ordered events against the same OpenEB reference.
+Timings include CLI startup, physical reads, validation, native reader
+startup where applicable and digest calculation. The measured wheel had
+SHA-256 `fb5e479dbda315e28224ff8930dbae21d850c8e01f2b454b2e9fdd52cc29c3f9`.
+
+The test host used an Intel Core i7-8750H, NVMe ext4 storage, Linux
+7.0.0-44 and CPython 3.13.18. Each run used logical CPUs 0–5, one numerical
+worker thread and the same 256-of-1024 utilisation clamp with Cooler Boost
+enabled. Each backend had one warm-up and five timed runs in rotating order.
+
+| Reader | Median (s) | Range (s) |
+| --- | ---: | ---: |
+| NumPy 2.5.5 | 4.87 | 4.82–4.87 |
+| Rust 1.100.1 | 6.98 | 6.98–7.03 |
+| Go 1.27.4 | 7.83 | 7.78–7.88 |
+| Julia 1.13.4 | 32.28 | 32.18–32.38 |
+| Mojo 1.0.0 | 8.08 | 7.98–8.08 |
+
+Use the command above with the same projection and backend selection to
+repeat the workload. The result describes the complete replay on this
+machine and storage configuration.

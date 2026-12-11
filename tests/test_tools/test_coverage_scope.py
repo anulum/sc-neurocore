@@ -170,7 +170,6 @@ def test_the_committed_validation_document_states_the_current_scope() -> None:
     for pattern in (
         "*/neurons/models/hindmarsh_rose.py",
         "*/training/*",
-        "*/src/sc_neurocore/studio/[_abcdefghmprst]*.py",
         "*/conversion/*",
     ):
         assert f"| `{pattern}` |" in block
@@ -181,10 +180,14 @@ def test_the_committed_validation_document_states_the_current_scope() -> None:
         "| `*/neurons/models/*` |",
         "| `*/studio/*` |",
         "| `*/src/sc_neurocore/studio/*.py` |",
+        "| `*/src/sc_neurocore/studio/[_abcdefghmprst]*.py` |",
     ):
         assert stale not in block
     scope = read_scope(ROOT)
     matcher = GlobMatcher([row.pattern for row in scope.omissions], "omit")
+    studio = ROOT / "src/sc_neurocore/studio"
+    retained = studio / "app.py"
+    assert retained.is_file() and matcher.match(str(retained))
     for source in (
         "api/host_jobs.py",
         "platform/jobs_ledger.py",
@@ -197,8 +200,22 @@ def test_the_committed_validation_document_states_the_current_scope() -> None:
         "api/security.py",
         "platform/identity.py",
         "platform/bootstrap.py",
+        "api/project_datasets.py",
+        "api/recordings.py",
+        "event_recording.py",
+        "project_dataset_approval.py",
+        "project_dataset_export.py",
+        "spike_log_evidence.py",
+        "spike_log_recording.py",
+        "workspace_datasets.py",
+        "platform/recording_archive.py",
+        "platform/storage_dataset_approval_configuration.py",
+        "platform/storage_spike_log_worker_configuration.py",
+        "platform/storage_worker_spawn.py",
+        "recording_job.py",
     ):
-        assert not matcher.match(str(ROOT / "src/sc_neurocore/studio" / source))
+        measured = studio / source
+        assert measured.is_file() and not matcher.match(str(measured))
 
 
 def test_in_a_work_tree_only_tracked_files_are_counted(tmp_path: Path) -> None:

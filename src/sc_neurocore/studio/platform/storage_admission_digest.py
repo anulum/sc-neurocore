@@ -16,16 +16,16 @@ import math
 from collections.abc import Mapping
 
 from sc_neurocore.studio.platform.jobs_admission_replay import StorageAdmissionReplay
-from sc_neurocore.studio.platform.storage_event_admission import compact_event_admission
-from sc_neurocore.studio.platform.training_config_storage import EVENT_DATA_MAX_BYTES
 from sc_neurocore.studio.platform.policy_models import Principal
 from sc_neurocore.studio.platform.recording_limits import RECORDING_SUFFIX
-from sc_neurocore.studio.platform.storage_seed_files import ReceivedStorageSeedFile
-from sc_neurocore.studio.recording_request import RECORDING_NAMED_TASK, RecordingTask
+from sc_neurocore.studio.platform.storage_event_admission import compact_event_admission
 from sc_neurocore.studio.platform.storage_named_tasks import (
     NamedStudioTask,
     resolve_named_studio_task,
 )
+from sc_neurocore.studio.platform.storage_seed_files import ReceivedStorageSeedFile
+from sc_neurocore.studio.platform.training_config_storage import EVENT_DATA_MAX_BYTES
+from sc_neurocore.studio.recording_request import RECORDING_NAMED_TASK, RecordingTask
 
 
 def _unique_fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
@@ -159,7 +159,12 @@ def derive_storage_admission_replay(
         raise ValueError("invalid storage admission payload JSON") from exc
     if not isinstance(payload, dict):
         raise ValueError("storage admission payload must be an object")
-    task.validate_admission(authorized_route=authorized_route, payload=payload, admission=admission)
+    task.validate_admission(
+        authorized_route=authorized_route,
+        payload=payload,
+        admission=admission,
+        requester=requester.principal_id,
+    )
     original_payload = payload
     payload, training_snapshot, event_content = compact_event_admission(
         payload, None if training_config is None else dict(training_config)

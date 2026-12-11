@@ -15,13 +15,15 @@ import json
 from pathlib import Path
 from typing import Any
 
+from .dvs_projection import add_dvs_projection_command
+
 _MANIFEST_DATASETS = ("nmnist", "shd", "dvs_cifar10")
 
 
 def add_dataset_command(
     subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
 ) -> None:
-    """Register ``dataset manifest``, ``dataset verify`` and ``dataset split``.
+    """Register manifest, dataset and camera projection verification commands.
 
     Parameters
     ----------
@@ -84,6 +86,8 @@ def add_dataset_command(
     split.add_argument("--seed", type=int, default=0, help="Seed of the group order")
     split.add_argument("--output", "-o", required=True, help="Split plan JSON to write")
     split.set_defaults(handler=run_dataset_split)
+
+    add_dvs_projection_command(actions)
 
 
 def _read_json(path: str) -> Any:

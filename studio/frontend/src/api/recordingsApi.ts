@@ -9,9 +9,9 @@
 import { authHeaders, json } from "./http";
 
 /** Format of an uploaded source or saved recording. */
-export type RecordingFormat = "npy" | "wav" | "csv" | "legacy-rle" | "sc-codec";
+export type RecordingFormat = "npy" | "wav" | "csv" | "legacy-rle" | "sc-codec" | "slog" | "nwb" | "aedat2" | "aedat31" | "tabular_dvs" | "aedat4" | "nmnist" | "prophesee_raw" | "prophesee_hdf5";
 /** Operation requested of the recording worker. */
-export type RecordingAction = "inspect" | "encode" | "verify" | "export";
+export type RecordingAction = "inspect" | "encode" | "verify" | "export" | "import";
 
 /** A codec variant and its usable backends and fidelity notes. */
 export interface RecordingVariant {
@@ -33,6 +33,17 @@ export interface RecordingCatalogue {
   codecs: RecordingCodec[];
   max_bytes: number;
   chunk_bytes: number;
+  spike_log_available: boolean;
+  nwb_available: boolean;
+  aedat2_available: boolean;
+  aedat31_available: boolean;
+  tabular_dvs_available: boolean;
+  aedat4_available: boolean;
+  nmnist_available: boolean;
+  prophesee_raw_available: boolean;
+  prophesee_hdf5_available: boolean;
+  dataset_attachment_available: boolean;
+  dataset_export_available: boolean;
 }
 
 /** Byte identity declared before opening an upload. */
@@ -54,7 +65,7 @@ export interface RecordingOptions {
 }
 
 /** Verified result fields displayed for a completed worker. */
-export interface RecordingResult {
+export interface SampleRecordingResult {
   rows: number;
   channels: number;
   sample_rate_hz: number | null;
@@ -69,6 +80,202 @@ export interface RecordingResult {
   decode_seconds?: number;
   preview?: Record<string, (number | null)[][]>;
 }
+
+/** Detached Common verification of the original Spike Log recording. */
+export interface SpikeLogRecordingResult {
+  source_kind: "slog";
+  source_bytes: number;
+  spike_log: {
+    scope: "common";
+    verification: {
+      authenticity: "unsigned";
+      common: "eligible";
+      current: "refused";
+      domain: "not_evaluated";
+      manifest: { digest: string };
+      registry: { digest: string };
+      policy: { digest: string };
+    };
+    raw_digest: string;
+    event_count: string;
+    chunk_count: string;
+    index_digest: string;
+    chain_root: string;
+    declared_header: {
+      capture_lane: string;
+      declared_order: string;
+      timebase: {
+        origin_ticks: string;
+        ticks_per_second: string;
+        source_unit: string;
+      };
+      run_plan_ref: { digest: string } | null;
+      capture_provenance_ref: { digest: string } | null;
+    } | null;
+  };
+}
+
+/** Complete result of a selected NWB preview or verified import. */
+export interface NwbRecordingResult {
+  source_kind: "nwb";
+  source_bytes: number;
+  artifact_bytes?: number;
+  artifact_sha256?: string;
+  nwb: {
+    spike_count: string;
+    unit_count?: string;
+    epoch?: string;
+    ticks_per_second: string | null;
+    clock_reason?: string | null;
+    other_members?: string[];
+    conversion?: { digest: string };
+  };
+}
+
+/** Scope and stream roster from an AEDAT 4.0 inspection or conversion. */
+export interface Aedat4RecordingResult {
+  source_kind: "aedat4";
+  source_bytes: number;
+  artifact_bytes?: number;
+  artifact_sha256?: string;
+  aedat4: {
+    spike_count: string;
+    ticks_per_second: string;
+    compression: string;
+    streams: { stream_id: string; kind: string; records: string; selected: boolean }[];
+    conversion?: { digest: string };
+  };
+}
+
+/** Scope of an independently selected N-MNIST sample. */
+export interface NmnistRecordingResult {
+  source_kind: "nmnist";
+  source_bytes: number;
+  artifact_bytes?: number;
+  artifact_sha256?: string;
+  nmnist: {
+    sample_id: string;
+    label: number;
+    timestamp_mode: "plain" | "orchard-y240";
+    spike_count: string;
+    clock_markers: string;
+    ticks_per_second: string;
+    conversion?: { digest: string };
+  };
+}
+
+/** Preview or verified conversion of the exact selected EVT2 or EVT3 recording. */
+export interface PropheseeRawRecordingResult {
+  source_kind: "prophesee_raw";
+  source_bytes: number;
+  artifact_bytes?: number;
+  artifact_sha256?: string;
+  prophesee_raw: {
+    encoding: "EVT2" | "EVT3";
+    geometry: [string, string];
+    spike_count: string;
+    ticks_per_second: string;
+    clock_wraps: string;
+    unclocked_words: string;
+    streams: { stream_id: string; kind: string; records: string; selected: boolean }[];
+    conversion?: { digest: string };
+  };
+}
+
+/** Preview or verified conversion of an independently selected Prophesee HDF5 recording. */
+export interface PropheseeHdf5RecordingResult {
+  source_kind: "prophesee_hdf5";
+  source_bytes: number;
+  artifact_bytes?: number;
+  artifact_sha256?: string;
+  prophesee_hdf5: Pick<PropheseeRawRecordingResult["prophesee_raw"],
+    "geometry" | "spike_count" | "ticks_per_second" | "streams" | "conversion"> & {
+    layout: "prophesee-events-1.0";
+    trigger_count: string;
+  };
+}
+
+/** Preview or verified conversion of an independently selected AEDAT 2.0 recording. */
+export interface Aedat2RecordingResult {
+  source_kind: "aedat2";
+  source_bytes: number;
+  artifact_bytes?: number;
+  artifact_sha256?: string;
+  aedat2: {
+    layout: "aedat-2.0-davis240c" | "aedat-2.0-dvs128-specification" | "aedat-2.0-dvs128-jaer";
+    geometry: [string, string];
+    coordinate_origin: "lower_left";
+    ticks_per_second: string;
+    spike_count: string;
+    physical_records: string;
+    timestamp_decreases: string;
+    streams: {
+      kind: "dvs" | "aps" | "imu" | "trigger";
+      stream_id: string | null;
+      records: string;
+      selected: boolean;
+    }[];
+    conversion?: { digest: string };
+  };
+}
+
+/** Preview or verified conversion of an independently selected AEDAT 3.1 recording. */
+export interface Aedat31RecordingResult {
+  source_kind: "aedat31";
+  source_bytes: number;
+  artifact_bytes?: number;
+  artifact_sha256?: string;
+  aedat31: {
+    layout: "aedat-3.1-raw";
+    coordinate_origin: "upper_left";
+    ticks_per_second: string;
+    spike_count: string;
+    physical_records: string;
+    packet_count: string;
+    invalid_records_retained: boolean;
+    streams: {
+      source_id: string;
+      stream_id: string;
+      device: string;
+      kind: "dvs" | "frame" | "special" | "imu6" | "imu9" | "spike";
+      geometry: [string, string] | null;
+      records: string;
+      valid_records: string;
+      selected: boolean;
+    }[];
+    conversion?: { digest: string };
+  };
+}
+
+/** Selected polarity rows and preserved context of a verified DVS event table. */
+export interface TabularDvsRecordingResult {
+  source_kind: "tabular_dvs";
+  source_bytes: number;
+  artifact_bytes?: number;
+  artifact_sha256?: string;
+  tabular_dvs: {
+    format: "CSV" | "NPY" | "NPZ";
+    layout: string;
+    coordinate_origin: "upper_left" | "lower_left";
+    source_unit: string;
+    ticks_per_second: string;
+    origin_ticks: string;
+    spike_count: string;
+    retained_csv_rows: Record<string, string>;
+    streams: {
+      stream_id: string;
+      geometry: [string, string];
+      records: string;
+      source_polarity: "zero_one" | "minus_plus";
+    }[];
+    conversion?: { digest: string };
+  };
+}
+
+/** Complete result of an accepted recording action. */
+export type RecordingResult = SampleRecordingResult | SpikeLogRecordingResult |
+  NwbRecordingResult | Aedat4RecordingResult | NmnistRecordingResult | PropheseeRawRecordingResult |
+  PropheseeHdf5RecordingResult | Aedat2RecordingResult | Aedat31RecordingResult | TabularDvsRecordingResult;
 
 /** Public state and result of one recording job. */
 export interface RecordingJob {
@@ -232,22 +439,33 @@ export async function cancelRecording(jobId: string): Promise<RecordingJob> {
  * @param job - Completed job and its verified size and digest.
  */
 export async function downloadRecording(job: RecordingJob): Promise<void> {
+  const result = job.result;
+  if (result === null || "spike_log" in result || result.artifact_sha256 === undefined) {
+    throw new Error("The recording job has no downloadable artifact.");
+  }
   const response = await fetch(BASE + "/jobs/" + job.job_id + "/artifact", {
     headers: authHeaders(),
   });
   if (!response.ok) await json<never>(response);
-  if (job.result?.artifact_sha256 !== response.headers.get("X-Studio-Artifact-SHA256")) {
+  if (result.artifact_sha256 !== response.headers.get("X-Studio-Artifact-SHA256")) {
     throw new Error("The download does not match the verified recording receipt.");
   }
   const body = await response.blob();
-  if (body.size !== job.result.artifact_bytes) {
+  if (body.size !== result.artifact_bytes) {
     throw new Error("The download is incomplete.");
   }
   const url = URL.createObjectURL(body);
   const link = document.createElement("a");
   link.href = url;
-  link.download = response.headers.get("Content-Disposition")?.includes(".npz")
-    ? "recording.npz" : "recording.sc-codec";
+  link.download = "aedat2" in result ? "recording.aedat2-import.zip" :
+    "aedat31" in result ? "recording.aedat31-import.zip" :
+    "tabular_dvs" in result ? "recording.dvs-table-import.zip" :
+    "prophesee_hdf5" in result ? "recording.prophesee-hdf5-import.zip" :
+    "prophesee_raw" in result ? "recording.prophesee-raw-import.zip" :
+    "nmnist" in result ? "recording.nmnist-import.zip" :
+    "aedat4" in result ? "recording.aedat4-import.zip" :
+    "nwb" in result ? "recording.nwb-import.zip" :
+    response.headers.get("Content-Disposition")?.includes(".npz") ? "recording.npz" : "recording.sc-codec";
   link.click();
   setTimeout(() => { URL.revokeObjectURL(url); }, 0);
 }

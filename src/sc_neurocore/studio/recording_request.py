@@ -10,7 +10,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Annotated, Final, Literal, Self
+from typing import TYPE_CHECKING, Annotated, Final, Literal, Self, TypeGuard
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -21,7 +21,7 @@ if TYPE_CHECKING:
     from sc_neurocore.cli.codec.recording import RecordingOptions
 
 
-RecordingAction = Literal["inspect", "encode", "verify", "export"]
+RecordingAction = Literal["inspect", "encode", "verify", "export", "import"]
 RecordingBackend = Literal["auto", "python", "rust", "gpu"]
 RECORDING_NAMED_TASK = "recording.run"
 RECORDING_TASK_PATH = "sc_neurocore.studio.recording_job:run_recording_job"
@@ -29,6 +29,24 @@ RECORDING_SUBMIT_ROUTE = "/api/recordings/jobs"
 RECORDING_ARTIFACT_ROUTE: Final = "/api/recordings/jobs/{job_id}/artifact"
 RECORDING_CODEC_ARTIFACT = "recording.sc-codec"
 RECORDING_EXPORT_ARTIFACT = "recording.npz"
+EventRecordingKind = Literal[
+    "nwb", "aedat4", "nmnist", "prophesee_raw", "prophesee_hdf5", "aedat2", "aedat31", "tabular_dvs"
+]
+RECORDING_IMPORT_ARTIFACTS: Final[dict[EventRecordingKind, str]] = {
+    "nwb": "recording.nwb-import.zip",
+    "aedat2": "recording.aedat2-import.zip",
+    "aedat31": "recording.aedat31-import.zip",
+    "tabular_dvs": "recording.dvs-table-import.zip",
+    "aedat4": "recording.aedat4-import.zip",
+    "nmnist": "recording.nmnist-import.zip",
+    "prophesee_raw": "recording.prophesee-raw-import.zip",
+    "prophesee_hdf5": "recording.prophesee-hdf5-import.zip",
+}
+
+
+def is_event_recording_kind(value: object) -> TypeGuard[EventRecordingKind]:
+    """Identify the recording formats that publish a verified event import."""
+    return isinstance(value, str) and value in RECORDING_IMPORT_ARTIFACTS
 
 
 class SourceDeclaration(BaseModel):
@@ -67,6 +85,45 @@ class RecordingRequest(BaseModel):
     @model_validator(mode="after")
     def check_operation(self) -> Self:
         """Enforce format-specific operations before allocation."""
+        if self.source.kind == "slog" and (
+            self.action != "inspect"
+            or self.backend != "auto"
+            or any(
+                value is not None
+                for value in (
+                    self.codec,
+                    self.variant,
+                    self.frame_rows,
+                    self.sample_rate_hz,
+                    self.rows,
+                    self.channels,
+                )
+            )
+            or self.codec_options
+        ):
+            raise ValueError("Spike Log accepts wire inspection without sample or codec options")
+        if is_event_recording_kind(self.source.kind):
+            if self.action not in ("inspect", "import") or self.backend not in ("auto", "python"):
+                raise ValueError(
+                    "Event recordings accept inspection and approved import with the Python backend"
+                )
+            if (
+                any(
+                    value is not None
+                    for value in (
+                        self.codec,
+                        self.variant,
+                        self.rows,
+                        self.channels,
+                        self.frame_rows,
+                        self.sample_rate_hz,
+                    )
+                )
+                or self.codec_options
+            ):
+                raise ValueError("Event recordings use the source events and their recorded clock")
+        elif self.action == "import":
+            raise ValueError("recording import requires a supported event recording")
         if self.action == "encode" and (self.source.kind == "sc-codec" or self.codec is None):
             raise ValueError("encode requires a source recording and a codec")
         if self.action in {"verify", "export"} and self.source.kind != "sc-codec":

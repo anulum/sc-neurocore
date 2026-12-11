@@ -186,6 +186,7 @@ def submit_named(
         authorized_route=delegation.route,
         payload=payload,
         admission=admission,
+        requester=None if claim is None else claim.principal_id,
     )
     payload_json = _json_payload(payload, "Studio process job payload must be JSON.")
     if training_config is not None:

@@ -15,7 +15,22 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Final, Literal, get_args
 
-RecordingKind = Literal["npy", "wav", "csv", "legacy-rle", "sc-codec"]
+RecordingKind = Literal[
+    "npy",
+    "wav",
+    "csv",
+    "legacy-rle",
+    "sc-codec",
+    "slog",
+    "nwb",
+    "aedat2",
+    "aedat31",
+    "tabular_dvs",
+    "aedat4",
+    "nmnist",
+    "prophesee_raw",
+    "prophesee_hdf5",
+]
 
 RECORDING_KINDS: Final = frozenset(get_args(RecordingKind))
 RECORDING_SUFFIX: Final[dict[RecordingKind, str]] = {
@@ -24,6 +39,15 @@ RECORDING_SUFFIX: Final[dict[RecordingKind, str]] = {
     "csv": ".csv",
     "legacy-rle": ".rle",
     "sc-codec": ".sc-codec",
+    "slog": ".slog",
+    "nwb": ".nwb",
+    "aedat2": ".aedat",
+    "aedat31": ".aedat",
+    "tabular_dvs": ".dvs-table",
+    "aedat4": ".aedat4",
+    "nmnist": ".bin",
+    "prophesee_raw": ".raw",
+    "prophesee_hdf5": ".hdf5",
 }
 RECORDING_CHUNK_BYTES: Final = 256 * 1024
 DEFAULT_RECORDING_MAX_BYTES: Final = 256 * 1024 * 1024
