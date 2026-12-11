@@ -273,6 +273,36 @@ installed native catalogue against each engine wheel from the release
 matrix on its matching platform and Python version. These reports are
 stored as `installed-engine-codecs-<platform>-py<version>` artifacts.
 
+### Verify a wheel pair before release
+
+Run this from the matching source checkout in a fresh virtual environment
+for the Python version on the engine wheel tag. Set `BASE_WHEEL` and
+`ENGINE_WHEEL` to absolute paths. Set `REPORT_DIR` to an existing directory
+outside the checkout.
+
+```bash
+checkout=$(pwd -P)
+python -m pip install --require-hashes -r requirements/wheels-test.txt
+python -m pip install --no-deps "$BASE_WHEEL" "$ENGINE_WHEEL"
+python -m pip check
+
+(
+  cd "$REPORT_DIR"
+  python -I -B "$checkout/tools/installed_codec_acceptance.py" \
+    --checkout "$checkout" --profile native --base-wheel "$BASE_WHEEL" \
+    --engine-wheel "$ENGINE_WHEEL" --output engine-codec-acceptance.json
+  python -I -B "$checkout/tools/installed_codec_wire.py" \
+    --checkout "$checkout" --acceptance engine-codec-acceptance.json \
+    --output engine-codec-wire-replay.json
+)
+```
+
+The acceptance report binds the imported modules to the supplied wheel
+bytes and exercises all 18 variants. The replay report checks that the
+Python and Rust decoders reconstruct the historical packets and records
+the exact acceptance report it used. Repeat the procedure for each
+wheel tag you intend to distribute.
+
 [Select and verify a backend](spike_codec_cli.md#select-an-installed-backend).
 [Measured installation and hardware profiles](../benchmarks/BENCHMARKS.md#installed-codec-catalogue).
 
