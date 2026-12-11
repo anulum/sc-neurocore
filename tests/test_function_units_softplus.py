@@ -158,7 +158,7 @@ def test_unit_domain_arity_and_old_lowering_are_explicit() -> None:
             fu.evaluate("softplus", code, 16, 8)
     with pytest.raises(ValueError, match="exactly 1"):
         fu.evaluate("softplus", 0, 16, 8, additional_inputs=(1,))
-    with pytest.raises(ValueError, match="words of 2 to 32"):
+    with pytest.raises(ValueError, match="no wide v2 unit for 'softplus'"):
         fu.evaluate("softplus", 0, 64, 32)
     with pytest.raises(ValueError, match="no lut-v1 table"):
         measure("softplus", 16, 8)

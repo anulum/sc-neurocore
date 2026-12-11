@@ -225,6 +225,6 @@ def test_sinh_needs_v2() -> None:
 
 def test_wide_words_are_refused_for_v2() -> None:
     """A function without a wide implementation keeps an explicit refusal."""
-    neuron = EquationNeuron(equations={"v": "log(I)"}, state={"v": 0.0}, dt=1.0, method="map")
-    with pytest.raises(ValueError, match="no wide v2 unit for 'log'"):
+    neuron = EquationNeuron(equations={"v": "softplus(I)"}, state={"v": 0.0}, dt=1.0, method="map")
+    with pytest.raises(ValueError, match="no wide v2 unit for 'softplus'"):
         compile_to_verilog(neuron, "m", 64, 32, function_lowering="v2")

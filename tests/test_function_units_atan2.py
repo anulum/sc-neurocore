@@ -96,7 +96,7 @@ def test_binary_arity_and_domain_are_explicit() -> None:
     for y, x in [(-(1 << 15) - 1, 0), (1 << 15, 0), (0, -(1 << 15) - 1), (0, 1 << 15)]:
         with pytest.raises(ValueError, match="outside signed 16-bit domain"):
             fu.evaluate("atan2", y, 16, 8, additional_inputs=(x,))
-    with pytest.raises(ValueError, match="words of 2 to 32"):
+    with pytest.raises(ValueError, match="no wide v2 unit for 'atan2'"):
         fu.evaluate("atan2", 0, 64, 32, additional_inputs=(1,))
 
 

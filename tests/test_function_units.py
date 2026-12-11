@@ -194,11 +194,17 @@ class TestDomainStatements:
 class TestFormats:
     """Formats the 64-bit units cannot mirror are refused."""
 
-    @pytest.mark.parametrize(("dw", "fr"), [(33, 16), (1, 0), (16, 16), (32, 30)])
+    @pytest.mark.parametrize(("dw", "fr"), [(1, 0), (16, 16), (32, 30)])
     def test_refused(self, dw: int, fr: int) -> None:
-        """Words above 32 bits, fractions not below the width, and ``dw + fr > 61``."""
+        """Words below 2 bits, fractions not below the width, and ``dw + fr > 61``."""
         with pytest.raises(ValueError):
             fu.evaluate("exp", 0, dw, fr)
+
+    def test_wide_word_without_a_wide_unit_is_refused(self) -> None:
+        """A word above 32 bits needs a wide program; a function without one is refused."""
+        assert fu.evaluate("exp", 0, 33, 16) == 1 << 16
+        with pytest.raises(ValueError, match="no wide v2 unit for 'softplus'"):
+            fu.evaluate("softplus", 0, 33, 16)
 
     def test_unknown_function_is_refused(self) -> None:
         """A name outside the unit registry has no v2 unit."""
