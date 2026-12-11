@@ -5655,7 +5655,7 @@
         "cross_language_comparison": false,
         "performance_promotion_claimed": false,
         "hardware_measurement_claimed": false,
-        "native_sha256": "d62da07fbad3abb88d1197f2d52eac9a3d1f2909e5181a0898bcef0492c8f047"
+        "native_sha256": "56cc73e7ddb3a28ce27f03c61083eb3d513abbf6afbed587182f72c70583d042"
       },
       "required_numbers": [
         "cases.bench_euler.median_ms",
@@ -6004,13 +6004,26 @@
         "src/sc_neurocore/neurons/equation_refusals.py": "source_sha256.src/sc_neurocore/neurons/equation_refusals.py",
         "src/sc_neurocore/neurons/equation_safety.py": "source_sha256.src/sc_neurocore/neurons/equation_safety.py",
         "src/sc_neurocore/neurons/equation_units_runtime.py": "source_sha256.src/sc_neurocore/neurons/equation_units_runtime.py",
-        "src/sc_neurocore/neurons/expression_derivative.py": "source_sha256.src/sc_neurocore/neurons/expression_derivative.py"
+        "src/sc_neurocore/neurons/expression_derivative.py": "source_sha256.src/sc_neurocore/neurons/expression_derivative.py",
+        "src/sc_neurocore/compiler/intelligence/wide_kernel_preamble.py": "source_sha256.src/sc_neurocore/compiler/intelligence/wide_kernel_preamble.py",
+        "src/sc_neurocore/compiler/wide_function_accuracy.py": "source_sha256.src/sc_neurocore/compiler/wide_function_accuracy.py",
+        "src/sc_neurocore/compiler/wide_function_units.py": "source_sha256.src/sc_neurocore/compiler/wide_function_units.py",
+        "src/sc_neurocore/neurons/model_schemas/adaptive_threshold_if.toml": "source_sha256.src/sc_neurocore/neurons/model_schemas/adaptive_threshold_if.toml",
+        "src/sc_neurocore/neurons/model_schemas/brunel_wang.toml": "source_sha256.src/sc_neurocore/neurons/model_schemas/brunel_wang.toml",
+        "src/sc_neurocore/neurons/model_schemas/lapicque.toml": "source_sha256.src/sc_neurocore/neurons/model_schemas/lapicque.toml",
+        "src/sc_neurocore/neurons/model_schemas/medvedev_map.toml": "source_sha256.src/sc_neurocore/neurons/model_schemas/medvedev_map.toml",
+        "src/sc_neurocore/neurons/model_schemas/morris_lecar.toml": "source_sha256.src/sc_neurocore/neurons/model_schemas/morris_lecar.toml",
+        "src/sc_neurocore/neurons/model_schemas/resonate_fire.toml": "source_sha256.src/sc_neurocore/neurons/model_schemas/resonate_fire.toml",
+        "src/sc_neurocore/neurons/model_schemas/sc_lapicque_lif.toml": "source_sha256.src/sc_neurocore/neurons/model_schemas/sc_lapicque_lif.toml",
+        "src/sc_neurocore/neurons/model_schemas/sigmoid_rate.toml": "source_sha256.src/sc_neurocore/neurons/model_schemas/sigmoid_rate.toml",
+        "src/sc_neurocore/neurons/model_schemas/terman_wang.toml": "source_sha256.src/sc_neurocore/neurons/model_schemas/terman_wang.toml",
+        "src/sc_neurocore/neurons/universal_dsl.py": "source_sha256.src/sc_neurocore/neurons/universal_dsl.py"
       }
     },
     {
       "artefact": "benchmarks/results/local_python_2026-12-10_native_denominator_equation_ir.json",
       "id": "equation-ir-initial-and-held-state",
-      "description": "Complete native compilation, replay and SV/MLIR emission, including native quotient admission, wide exprel, wide elementary functions and the Morris–Lecar recurrence.",
+      "description": "Complete native compilation, replay and SV/MLIR emission in the authored equation catalogue. Includes encoded quotient admission and the Medvedev fast return.",
       "expected_values": {
         "schema_version": 1,
         "samples_per_case": 11,
@@ -6018,7 +6031,7 @@
         "cross_language_comparison": false,
         "performance_promotion_claimed": false,
         "hardware_measurement_claimed": false,
-        "native_sha256": "08e1cba02bf079feabdd6a9836547fcf0200bddba13b24f4175798f80f520106"
+        "native_sha256": "56cc73e7ddb3a28ce27f03c61083eb3d513abbf6afbed587182f72c70583d042"
       },
       "required_numbers": [
         "cases.bench_lapicque_lut.median_ms",
@@ -6128,7 +6141,19 @@
         "cases.bench_rsqrt.median_ms",
         "cases.bench_rsqrt.operations",
         "cases.bench_rsqrt.clocks_per_timestep",
-        "cases.bench_rsqrt.pipeline_registers"
+        "cases.bench_rsqrt.pipeline_registers",
+        "cases.bench_medvedev_map_lut.median_ms",
+        "cases.bench_medvedev_map_lut.operations",
+        "cases.bench_medvedev_map_lut.clocks_per_timestep",
+        "cases.bench_medvedev_map_lut.pipeline_registers",
+        "cases.bench_medvedev_map_structured.median_ms",
+        "cases.bench_medvedev_map_structured.operations",
+        "cases.bench_medvedev_map_structured.clocks_per_timestep",
+        "cases.bench_medvedev_map_structured.pipeline_registers",
+        "cases.bench_wide_medvedev_map.median_ms",
+        "cases.bench_wide_medvedev_map.operations",
+        "cases.bench_wide_medvedev_map.clocks_per_timestep",
+        "cases.bench_wide_medvedev_map.pipeline_registers"
       ],
       "source_hashes": {
         "src/sc_neurocore/neurons/model_schemas/sigmoid_rate.toml": "source_sha256.src/sc_neurocore/neurons/model_schemas/sigmoid_rate.toml",
@@ -6447,18 +6472,19 @@
         "src/sc_neurocore/neurons/expression_derivative.py": "source_sha256.src/sc_neurocore/neurons/expression_derivative.py",
         "src/sc_neurocore/compiler/intelligence/wide_kernel_preamble.py": "source_sha256.src/sc_neurocore/compiler/intelligence/wide_kernel_preamble.py",
         "src/sc_neurocore/compiler/wide_function_accuracy.py": "source_sha256.src/sc_neurocore/compiler/wide_function_accuracy.py",
-        "src/sc_neurocore/compiler/wide_function_units.py": "source_sha256.src/sc_neurocore/compiler/wide_function_units.py"
+        "src/sc_neurocore/compiler/wide_function_units.py": "source_sha256.src/sc_neurocore/compiler/wide_function_units.py",
+        "src/sc_neurocore/neurons/model_schemas/medvedev_map.toml": "source_sha256.src/sc_neurocore/neurons/model_schemas/medvedev_map.toml"
       }
     },
     {
       "id": "compound-ir-public-compile",
       "artefact": "benchmarks/results/local_rust_2026-11-20_fpga_compound_ir.json",
-      "description": "Default-feature debug Cargo compiler transaction baseline, bound to both exact outputs and a complete paired-wheel direct RTL/CIRCT corpus.",
+      "description": "Default-feature release compiler transaction, bound to both exact outputs and a paired direct RTL/CIRCT corpus.",
       "expected_values": {
         "schema_version": 1,
         "language": "Rust",
-        "debug_assertions": true,
-        "build_scope": "Cargo default-feature debug example",
+        "debug_assertions": false,
+        "build_scope": "Cargo default-feature release example",
         "iterations": 10,
         "repeats": 7,
         "case_count": 144,

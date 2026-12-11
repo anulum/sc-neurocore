@@ -98,6 +98,9 @@ def test_native_equation_source_uses_initial_state_and_preserves_live_state() ->
         "I / v if v > I else 0",
         "I / v if v > -I else 0",
         "I / v if v > 1j else 0",
+        "I / (v + 0.5) if -2 < v and v < -3 else 0",
+        "I / (v + 0.5) if v == -0.5 else 0",
+        "I / (v + 0.5) if v else 0",
     ],
 )
 def test_native_equation_refuses_unproven_zero_divisors(expression: str) -> None:

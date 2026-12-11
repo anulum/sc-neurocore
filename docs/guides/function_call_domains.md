@@ -122,10 +122,10 @@ the table gives the median of seven samples.
 
 | Model | First collector call (ms) | Cached median per call (µs) |
 | --- | ---: | ---: |
-| Paired exponentials | 5.12 | 286.31 |
-| Clipped hypot | 244.73 | 388.30 |
-| Literal and dynamic powers | 2134.41 | 542.42 |
-| Exponential Euler with events | 16.24 | 689.32 |
+| Paired exponentials | 9.96 | 448.74 |
+| Clipped hypot | 497.42 | 654.89 |
+| Literal and dynamic powers | 3204.30 | 835.53 |
+| Exponential Euler with events | 28.56 | 982.09 |
 
 These are local measurements on a shared host, with CPU, memory, affinity,
 versions and load recorded in the result. Source hashes are checked before and
@@ -134,7 +134,7 @@ They measure Python analysis cost, not generated hardware throughput. No native
 implementation of this metadata analysis is asserted; generated C, Rust and RTL
 remain separate numerical validation targets.
 
-The [native equation IR measurement](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/local_python_2026-12-10_graph_proof_call_domain_equation_ir.json) records eleven transactions after two warmups for each of ten call-domain workloads from the [complete twelve-workload result](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/local_python_2026-12-10_graph_proof_equation_ir.json). It includes source replay, both native emitters and per-sample output checks. That capture pairs the compiler source with the released 4.3.0 native engine.
+The [native equation IR measurement](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/local_python_2026-12-10_graph_proof_call_domain_equation_ir.json) records eleven transactions after two warmups for each of ten call-domain workloads from the [complete thirty-workload result](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/local_python_2026-12-10_native_denominator_equation_ir.json). It includes source replay, both native emitters and per-sample output checks. The capture binds the compiler source to the measured 4.3.0 native engine build.
 
 The [refresh after the wide-function change](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/local_python_2026-12-10_wide_function_equation_ir.json) keeps the output checksums of the twelve existing workloads and adds three
 Q32.32 workloads. AdaptiveThresholdIF produces 1,907 native graph operations
@@ -150,20 +150,21 @@ The exponential term in Brunel–Wang is bounded over the complete signed input
 word, so the proof does not depend on reachable voltage states.
 
 The [current native equation IR benchmark](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/local_python_2026-12-10_native_denominator_equation_ir.json)
-measures all 27 workloads with the native engine built from the measured
-source. The intermediate graph and operation count agree with the previous
-capture in every case. The wide shift lowering updates 13 SystemVerilog
-outputs and 13 MLIR outputs. The medians include compilation, source
-replay, emission and output checksums on a shared host.
+measures 30 workloads with a source-bound native engine build. The 27
+previous workloads retain their native graph operation counts. The
+64-bit shift-count correction updates the combined output checksum in
+9 of those workloads. The capture adds three Medvedev configurations.
+The medians include compilation, source replay, emission and output
+checksums on a shared host.
 
 | Q32.32 workload | Native graph operations | Median (ms) |
 | --- | ---: | ---: |
-| Cube-root map | 2,016 | 330.66 |
-| SC Lapicque LIF with `exprel` | 1,035 | 79.95 |
-| Sigmoid Rate with `sigmoid` | 1,530 | 127.48 |
-| Terman–Wang with `tanh` | 2,478 | 321.44 |
-| Natural logarithm map | 539 | 31.79 |
-| Morris–Lecar with `cosh` | 7,019 | 2059.17 |
+| Cube-root map | 2,016 | 235.24 |
+| SC Lapicque LIF with `exprel` | 1,035 | 75.43 |
+| Sigmoid Rate with `sigmoid` | 1,530 | 91.45 |
+| Terman–Wang with `tanh` | 2,478 | 294.34 |
+| Natural logarithm map | 539 | 30.49 |
+| Morris–Lecar with `cosh` | 7,019 | 1836.14 |
 
 Wide `sigmoid` and `tanh` share a stable exponential and an exact rounded
 quotient. Q32.32 simulations match state and event codes across native and
@@ -175,7 +176,7 @@ Q32.32 state and spike codes through the first source crossing at step 140.
 The native SystemVerilog trace executes in Icarus and with the default
 optimisation in Verilator 5.020.
 
-For data words wider than 64 bits, native SystemVerilog checks the full
+For data words at least 64 bits wide, native SystemVerilog checks the full
 shift count and carries an out-of-range flag alongside its low bits. A
 shift at or above the word width produces zeros for logical shifts and sign
 fill for arithmetic right shifts. The MLIR emitter implements wide
@@ -184,19 +185,45 @@ with the input sign. CIRCT keeps that behaviour when exporting SystemVerilog.
 
 Wide `log` follows the same signed-minimum convention for nonpositive codes
 as the narrow structured unit. DPI Neuron and Medvedev Map preserve their
-Q32.32 state and event traces across direct Verilog, C and Rust. Their native
-profiles still encounter denominator expressions that may encode zero.
-The native logarithm map exercises the shared unit in a graph with a
-single function call.
+Q32.32 state and event traces across direct Verilog, C and Rust. The native
+compiler also admits the original Medvedev map. Its fast return is selected
+only between two encoded cutoffs. Within that branch the accumulated
+denominator stays positive after fixed-point rounding. Both cutoffs are
+evaluated in the same wide comparison context as the emitted equations.
+The native output port remains `u_out`, the name used by the direct
+Verilog compiler. The Q16.16 graph applies the bounded shift-count encoding
+to its 64-bit intermediate products for default Verilator 5.020 simulation.
+
+For 100 steps at constant input 2, direct Verilog, native SystemVerilog
+and the CIRCT export produce identical state and event codes within each
+format. Both native outputs were run with the default Verilator optimiser.
+All three formats and lowering combinations match the 75 authored
+events. The compilation benchmark includes graph replay and both
+hardware emissions on the shared host.
+
+| Medvedev format | Native graph operations | Median transaction (ms) |
+| --- | ---: | ---: |
+| Q16.16 with `lut-v1` | 2,023 | 290.92 |
+| Q16.16 with `v2` | 8,696 | 2187.24 |
+| Q32.32 with `v2` | 1,356 | 137.97 |
+
+The proof starts from the whole signed word for each live state and input.
+It intersects bounds when conditions must hold together and takes a
+conservative interval covering all alternatives otherwise. The encoded
+cutoff and comparison direction determine whether equality is included.
+DPI still refuses a native quotient when the selected branch can reach a
+zero denominator, such as `i_mem = -1` with its default gain and clear
+refractory timer. The native logarithm map exercises the shared unit in a
+graph with a single function call.
 
 The conditional threshold remains a predicate in Lapicque. Its comparison against the earlier
 graphs yielded the same 8,000 state and event rows across both lowering modes.
 
 | Model and format | LUT median (ms) | Structured median (ms) |
 | --- | ---: | ---: |
-| Lapicque Q32.32 | 149.22 | 51.25 |
-| ResonateAndFire Q32.32 | 2163.23 | 496.58 |
-| Brunel–Wang Q16.16 | 391.93 | 2584.14 |
+| Lapicque Q32.32 | 142.83 | 51.36 |
+| ResonateAndFire Q32.32 | 2060.80 | 513.04 |
+| Brunel–Wang Q16.16 | 336.55 | 2305.21 |
 
 For wide `exprel` in a denominator, the native compiler uses
 `exprel(-t) >= 1 / (1 + t)` for nonnegative `t` and includes the unit's

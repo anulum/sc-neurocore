@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 41,
-    "outdated": 127,
+    "current": 43,
+    "outdated": 125,
     "reviewed": 0,
     "unbound": 175
   },
@@ -2813,6 +2813,7 @@
         "engine/src/ir/emit_sv/probability.rs",
         "engine/src/ir/emit_sv/word.rs",
         "engine/src/ir/graph.rs",
+        "engine/src/ir/identifiers.rs",
         "engine/src/ir/mod.rs",
         "engine/src/ir/source.rs",
         "engine/src/ir/stream_contract.rs",
@@ -2882,6 +2883,7 @@
         "engine/src/ir/emit_sv/probability.rs",
         "engine/src/ir/emit_sv/word.rs",
         "engine/src/ir/graph.rs",
+        "engine/src/ir/identifiers.rs",
         "engine/src/ir/mod.rs",
         "engine/src/ir/source.rs",
         "engine/src/ir/stream_contract.rs",
@@ -2910,6 +2912,7 @@
         "engine/src/ir/emit_sv/probability.rs",
         "engine/src/ir/emit_sv/word.rs",
         "engine/src/ir/graph.rs",
+        "engine/src/ir/identifiers.rs",
         "engine/src/ir/mod.rs",
         "engine/src/ir/source.rs",
         "engine/src/ir/stream_contract.rs",
@@ -2972,6 +2975,7 @@
         "engine/src/ir/emit_sv.rs",
         "engine/src/ir/emit_sv/word.rs",
         "engine/src/ir/ice40_estimate.rs",
+        "engine/src/ir/identifiers.rs",
         "engine/src/ir/mod.rs",
         "src/sc_neurocore/compiler/__init__.py",
         "src/sc_neurocore/compiler/_ir_equivalence_models.py",
@@ -3026,6 +3030,7 @@
         "engine/src/ir/emit_sv.rs",
         "engine/src/ir/emit_sv/word.rs",
         "engine/src/ir/ice40_estimate.rs",
+        "engine/src/ir/identifiers.rs",
         "engine/src/ir/mod.rs",
         "src/sc_neurocore/compiler/__init__.py",
         "src/sc_neurocore/compiler/_ir_equivalence_models.py",
@@ -3075,6 +3080,7 @@
         "engine/Cargo.toml",
         "engine/src/ir/emit_mlir/word.rs",
         "engine/src/ir/emit_sv/word.rs",
+        "engine/src/ir/identifiers.rs",
         "src/sc_neurocore/compiler/_ir_equivalence_models.py",
         "src/sc_neurocore/compiler/_ir_equivalence_reference.py",
         "src/sc_neurocore/compiler/_verilog_neuron_core.py",
@@ -3113,6 +3119,7 @@
         "engine/Cargo.toml",
         "engine/src/ir/emit_mlir/word.rs",
         "engine/src/ir/emit_sv/word.rs",
+        "engine/src/ir/identifiers.rs",
         "src/sc_neurocore/compiler/_ir_equivalence_models.py",
         "src/sc_neurocore/compiler/_ir_equivalence_reference.py",
         "src/sc_neurocore/compiler/_verilog_neuron_core.py",
@@ -3157,6 +3164,7 @@
         "benchmarks/bench_equation_ir.py",
         "engine/src/ir/emit_mlir/word.rs",
         "engine/src/ir/emit_sv/word.rs",
+        "engine/src/ir/identifiers.rs",
         "src/sc_neurocore/compiler/_verilog_neuron_core.py",
         "src/sc_neurocore/compiler/c_fixed_emitter.py",
         "src/sc_neurocore/compiler/equivalence_check.py",
@@ -3180,28 +3188,7 @@
       "name": "local_python_2026-12-10_equation_ir_signed_division.json"
     },
     {
-      "changed": [
-        "benchmarks/bench_equation_ir.py",
-        "engine/src/ir/emit_mlir/word.rs",
-        "engine/src/ir/emit_sv/word.rs",
-        "src/sc_neurocore/compiler/_verilog_neuron_core.py",
-        "src/sc_neurocore/compiler/c_fixed_emitter.py",
-        "src/sc_neurocore/compiler/fixed_expression_ranges.py",
-        "src/sc_neurocore/compiler/function_call_accuracy.py",
-        "src/sc_neurocore/compiler/function_unit_hardware.py",
-        "src/sc_neurocore/compiler/function_unit_ir.py",
-        "src/sc_neurocore/compiler/function_unit_programs.py",
-        "src/sc_neurocore/compiler/function_units.py",
-        "src/sc_neurocore/compiler/intelligence/bit_true_kernel.py",
-        "src/sc_neurocore/compiler/lut_accuracy.py",
-        "src/sc_neurocore/compiler/magnitude_function_programs.py",
-        "src/sc_neurocore/compiler/native_equation/division.py",
-        "src/sc_neurocore/compiler/native_equation/expressions.py",
-        "src/sc_neurocore/compiler/native_equation/functions.py",
-        "src/sc_neurocore/compiler/native_program.py",
-        "src/sc_neurocore/compiler/verilog_expr_emitter.py"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "local_python_2026-12-10_graph_proof_call_domain_equation_ir.json"
     },
     {
@@ -3209,6 +3196,7 @@
         "benchmarks/bench_equation_ir.py",
         "engine/src/ir/emit_mlir/word.rs",
         "engine/src/ir/emit_sv/word.rs",
+        "engine/src/ir/identifiers.rs",
         "src/sc_neurocore/compiler/_verilog_neuron_core.py",
         "src/sc_neurocore/compiler/c_fixed_emitter.py",
         "src/sc_neurocore/compiler/fixed_expression_ranges.py",
@@ -3238,6 +3226,7 @@
         "benchmarks/bench_equation_ir.py",
         "engine/src/ir/emit_mlir/word.rs",
         "engine/src/ir/emit_sv/word.rs",
+        "engine/src/ir/identifiers.rs",
         "src/sc_neurocore/compiler/_verilog_neuron_core.py",
         "src/sc_neurocore/compiler/c_fixed_emitter.py",
         "src/sc_neurocore/compiler/fixed_expression_ranges.py",
@@ -3260,6 +3249,7 @@
         "engine/Cargo.toml",
         "engine/src/ir/emit_mlir/word.rs",
         "engine/src/ir/emit_sv/word.rs",
+        "engine/src/ir/identifiers.rs",
         "tests/test_ir_sv_target_report.py",
         "tools/fpga_calibration_observations.py"
       ],
@@ -3354,6 +3344,7 @@
         "engine/src/ir/emit_sv/probability.rs",
         "engine/src/ir/emit_sv/word.rs",
         "engine/src/ir/graph.rs",
+        "engine/src/ir/identifiers.rs",
         "engine/src/ir/mod.rs",
         "engine/src/ir/source.rs",
         "engine/src/ir/stream_contract.rs",
@@ -3373,6 +3364,7 @@
         "engine/src/ir/emit_sv.rs",
         "engine/src/ir/emit_sv/word.rs",
         "engine/src/ir/ice40_estimate.rs",
+        "engine/src/ir/identifiers.rs",
         "engine/src/ir/mod.rs",
         "hdl/sc_dense_matrix_layer.v",
         "src/sc_neurocore/hdl/primitives/sc_dense_matrix_layer.v",
@@ -3382,13 +3374,7 @@
       "name": "local_rust_2026-10-29_compound_ir.json"
     },
     {
-      "changed": [
-        "Cargo.lock",
-        "engine/Cargo.toml",
-        "engine/src/ir/emit_mlir/word.rs",
-        "engine/src/ir/emit_sv/word.rs"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "local_rust_2026-11-20_fpga_compound_ir.json"
     },
     {

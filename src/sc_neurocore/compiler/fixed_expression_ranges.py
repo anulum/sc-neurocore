@@ -124,7 +124,12 @@ def expression_code_range(
 
 
 def native_denominator_range(
-    node: ast.AST, q: Q88, values: Mapping[str, float], variables: frozenset[str]
+    node: ast.AST,
+    q: Q88,
+    values: Mapping[str, float],
+    variables: frozenset[str],
+    *,
+    variable_ranges: Mapping[str, Bounds] | None = None,
 ) -> Bounds | None:
     """Bound a native quotient operand at its full signed intermediate width.
 
@@ -139,6 +144,9 @@ def native_denominator_range(
         Fixed parameters and constants before Q encoding.
     variables : frozenset of str
         Live bindings, each initially bounded by the full signed word.
+    variable_ranges : mapping of str to tuple of int, optional
+        Inclusive signed-code bounds established by the selected source branch
+        for live bindings.
 
     Returns
     -------
@@ -150,7 +158,15 @@ def native_denominator_range(
         return None
     if not _proof_arithmetic(node):
         return None
-    analysis = _Ranges(q.data_width, q.fraction, values, variables, q.rounding, q.function_lowering)
+    analysis = _Ranges(
+        q.data_width,
+        q.fraction,
+        values,
+        variables,
+        q.rounding,
+        q.function_lowering,
+        variable_ranges,
+    )
     try:
         bounds = analysis.infer(node)
     except (ValueError, OverflowError):
@@ -201,11 +217,13 @@ class _Ranges:
         variables: frozenset[str],
         rounding: str,
         lowering: str,
+        variable_ranges: Mapping[str, Bounds] | None = None,
     ) -> None:
         self.width, self.fraction = width, fraction
         self.scale = 1 << fraction
         self.word = (-(1 << (width - 1)), (1 << (width - 1)) - 1)
         self.values, self.variables = values, variables
+        self.variable_ranges = {} if variable_ranges is None else variable_ranges
         self.rounding, self.lowering = rounding, lowering
         self.notes: set[str] = set()
 
@@ -243,7 +261,7 @@ class _Ranges:
             return self.encode(float(node.value))
         if isinstance(node, ast.Name):
             if node.id in self.variables:
-                return self.word
+                return self.variable_ranges.get(node.id, self.word)
             if node.id in self.values:
                 return self.encode(self.values[node.id])
             if node.id in expr_lut_tables.NAMED_CONSTANTS:

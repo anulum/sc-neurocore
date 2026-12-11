@@ -228,16 +228,16 @@ def test_wide_log_standalone_tracks_binary_reduction_and_domain(
 
 
 @pytest.mark.parametrize(
-    ("profile", "current", "steps", "equation"),
+    ("profile", "current", "steps"),
     (
-        ("dpi_neuron", 5.0, 512, "i_mem"),
-        ("medvedev_map", 2.0, 100, "u"),
+        ("dpi_neuron", 5.0, 512),
+        ("medvedev_map", 2.0, 100),
     ),
 )
 def test_wide_log_preserves_authored_state_and_event_trace(
-    profile: str, current: float, steps: int, equation: str, tmp_path: Path
+    profile: str, current: float, steps: int, tmp_path: Path
 ) -> None:
-    """Execute the real log-dependent recurrence and retain its native division guard."""
+    """Execute both log-dependent recurrences and retain the DPI division refusal."""
     model = UniversalNeuron.from_schema(profile).to_equation_neuron()
     direct, c_model = _traces(model, current, 64, 32, steps)
     rust = _rust_trace(model, current, 64, 32, steps, tmp_path)
@@ -248,10 +248,10 @@ def test_wide_log_preserves_authored_state_and_event_trace(
         first = events[0]
         assert int(direct[first][3]) == 2 << 32
         assert 0 < int(direct[first + 1][3]) < 2 << 32
+        with pytest.raises(ValueError, match=r"equation i_mem: divisor .* may encode zero"):
+            compile_to_ir(model, profile, 64, 32, function_lowering="v2")
     else:
         assert len(events) == 75
-    with pytest.raises(ValueError, match=rf"equation {equation}: divisor .* may encode zero"):
-        compile_to_ir(model, profile, 64, 32, function_lowering="v2")
 
 
 @pytest.mark.parametrize(
@@ -393,6 +393,22 @@ def test_wide_morris_lecar_matches_optimized_verilator(tmp_path: Path) -> None:
     rows = _verilator_trace(native.graph.emit_sv(), stimulus, profile, tmp_path)
     direct, c_model = _traces(model, current, 64, 32, steps)
     assert len(rows) == steps and rows == direct == c_model
+
+
+@_requires_verilator
+@pytest.mark.skipif(not HAS_COSIM, reason="iverilog and gcc are required for the reference trace")
+def test_medvedev_q1616_matches_optimized_verilator(tmp_path: Path) -> None:
+    """Keep the signed 64-bit product shifts inside the authored fast return."""
+    profile, current, steps = "medvedev_map", 2.0, 100
+    model = UniversalNeuron.from_schema(profile).to_equation_neuron()
+    native = compile_to_ir(model, profile, 32, 16, function_lowering="v2")
+    stimulus = _testbench(
+        model, profile, current, steps, 32, 16, clocks_per_step=native.clocks_per_timestep
+    )
+    rows = _verilator_trace(native.graph.emit_sv(), stimulus, profile, tmp_path)
+    direct, c_model = _traces(model, current, 32, 16, steps)
+    assert len(rows) == steps and rows == direct == c_model
+    assert sum(int(row[0]) for row in rows) == 75
 
 
 @_requires_verilator

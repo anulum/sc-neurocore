@@ -82,7 +82,8 @@ fn samples(w: u32) -> Vec<(u128, u128)> {
         (m, sign),
         (1, m),
     ];
-    if w > 64 {
+    if w >= 64 {
+        values.push((0x03a1_e628, 16));
         let negative_product = sign | (sign >> 1);
         let positive_word = (1u128 << (w - 2)) | 3;
         for amount in [31, 32, 63, 64, u128::from(w - 1), u128::from(w), sign | 32] {

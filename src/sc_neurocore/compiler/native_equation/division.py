@@ -12,12 +12,41 @@ from __future__ import annotations
 
 import ast
 import math
+from dataclasses import dataclass, field
 
 from ...neurons.equation_builder import EquationNeuron
 from ..equation_lowering import equation_expressions
-from ..fixed_expression_ranges import native_denominator_range
+from ..fixed_expression_ranges import Bounds, native_denominator_range
 from ..signed_literals import signed_numeric_literal
 from ..verilog_compiler_config import Q88
+
+
+@dataclass(frozen=True, slots=True)
+class _BranchFacts:
+    """Signed-code interval and separate zero exclusion at a source branch."""
+
+    ranges: dict[str, Bounds] = field(default_factory=dict)
+    nonzero: frozenset[str] = frozenset()
+
+
+def _combine(facts: list[_BranchFacts], *, all_hold: bool) -> _BranchFacts:
+    """Intersect facts on conjunction and take an interval hull on disjunction."""
+    if all_hold:
+        names = set().union(*(item.ranges for item in facts))
+        nonzero = frozenset().union(*(item.nonzero for item in facts))
+        lower, upper = max, min
+    else:
+        names = set(facts[0].ranges).intersection(*(item.ranges for item in facts[1:]))
+        nonzero = facts[0].nonzero.intersection(*(item.nonzero for item in facts[1:]))
+        lower, upper = min, max
+    ranges = {}
+    for name in names:
+        bounds = [item.ranges[name] for item in facts if name in item.ranges]
+        lo, hi = lower(bound[0] for bound in bounds), upper(bound[1] for bound in bounds)
+        # A contradictory guard need not make an otherwise unsupported node admissible.
+        if lo <= hi:
+            ranges[name] = (lo, hi)
+    return _BranchFacts(ranges, nonzero)
 
 
 def validate_division(neuron: EquationNeuron, q: Q88) -> None:
@@ -38,9 +67,10 @@ def validate_division(neuron: EquationNeuron, q: Q88) -> None:
     """
     fixed = {**neuron.parameters, **neuron.constants}
     changing = frozenset({*neuron.equations, *(f"{name}_prev" for name in neuron.equations), "I"})
-    nonzero = {
+    nonzero = frozenset(
         name for name, value in fixed.items() if name not in changing and q.encode(value) != 0
-    }
+    )
+    rail = 1 << (q.data_width - 1)
 
     def literal_code(node: ast.AST) -> int | None:
         value = signed_numeric_literal(node)
@@ -51,71 +81,77 @@ def validate_division(neuron: EquationNeuron, q: Q88) -> None:
             return code - (1 << q.data_width)
         return code
 
-    def guarded(node: ast.AST, truth: bool) -> set[str]:
-        if isinstance(node, ast.Compare) and len(node.ops) > 1:
-            lefts = [node.left, *node.comparators[:-1]]
-            branches = [
-                guarded(ast.Compare(left=left, ops=[op], comparators=[right]), truth)
-                for left, op, right in zip(lefts, node.ops, node.comparators, strict=True)
-            ]
-            return set().union(*branches) if truth else set.intersection(*branches)
-        if isinstance(node, ast.Compare) and len(node.ops) == 1:
-            left, right, operation = node.left, node.comparators[0], node.ops[0]
-            if isinstance(right, ast.Name) and literal_code(left) is not None:
-                left, right = right, left
-                operation = {
-                    ast.Lt: ast.Gt,
-                    ast.LtE: ast.GtE,
-                    ast.Gt: ast.Lt,
-                    ast.GtE: ast.LtE,
-                }.get(type(operation), ast.Eq)()
-            if isinstance(left, ast.Name):
-                code = literal_code(right)
-                if code is not None:
-                    positive = (
-                        isinstance(operation, ast.Gt)
-                        and code >= 0
-                        or isinstance(operation, ast.GtE)
-                        and code > 0
-                    )
-                    negative = (
-                        isinstance(operation, ast.Lt)
-                        and code <= 0
-                        or isinstance(operation, ast.LtE)
-                        and code < 0
-                    )
-                    false_positive = (
-                        isinstance(operation, ast.Lt)
-                        and code > 0
-                        or isinstance(operation, ast.LtE)
-                        and code >= 0
-                    )
-                    false_negative = (
-                        isinstance(operation, ast.Gt)
-                        and code < 0
-                        or isinstance(operation, ast.GtE)
-                        and code <= 0
-                    )
-                    if positive or negative if truth else false_positive or false_negative:
-                        return {left.id}
-        if isinstance(node, ast.BoolOp):
-            branches = [guarded(child, truth) for child in node.values]
-            if isinstance(node.op, ast.And) == truth:
-                return set().union(*branches)
-            return set.intersection(*branches)
-        return set()
+    def comparison(
+        left: ast.expr, operation: ast.cmpop, right: ast.expr, truth: bool
+    ) -> _BranchFacts:
+        """Limit a live signed word using a comparison operand's encoded bounds."""
+        order = type(operation)
+        if not (isinstance(left, ast.Name) and left.id in changing):
+            left, right = right, left
+            order = {
+                ast.Lt: ast.Gt,
+                ast.LtE: ast.GtE,
+                ast.Gt: ast.Lt,
+                ast.GtE: ast.LtE,
+            }.get(order, order)
+        if not isinstance(left, ast.Name) or left.id not in changing:
+            return _BranchFacts()
+        if not truth:
+            order = {
+                ast.Lt: ast.GtE,
+                ast.LtE: ast.Gt,
+                ast.Gt: ast.LtE,
+                ast.GtE: ast.Lt,
+            }.get(order, order)
+        if order not in (ast.Lt, ast.LtE, ast.Gt, ast.GtE):
+            return _BranchFacts()
+        literal = literal_code(right)
+        cutoff = (
+            (literal, literal)
+            if literal is not None
+            else native_denominator_range(right, q, fixed, changing)
+        )
+        if cutoff is None:
+            return _BranchFacts()
+        lo, hi = -rail, rail - 1
+        if order in (ast.Lt, ast.LtE):
+            hi = min(hi, cutoff[1] - int(order is ast.Lt))
+        else:
+            lo = max(lo, cutoff[0] + int(order is ast.Gt))
+        proven = frozenset({left.id}) if lo > 0 or hi < 0 else frozenset()
+        return _BranchFacts({left.id: (lo, hi)} if lo <= hi else {}, proven)
 
-    def visit(node: ast.AST, known: set[str], where: str) -> None:
+    def guarded(node: ast.AST, truth: bool) -> _BranchFacts:
+        """Combine the necessary facts for selecting one outcome of a predicate."""
+        if isinstance(node, ast.Compare):
+            lefts = [node.left, *node.comparators[:-1]]
+            return _combine(
+                [
+                    comparison(left, op, right, truth)
+                    for left, op, right in zip(lefts, node.ops, node.comparators, strict=True)
+                ],
+                all_hold=truth,
+            )
+        if isinstance(node, ast.BoolOp):
+            return _combine(
+                [guarded(child, truth) for child in node.values],
+                all_hold=isinstance(node.op, ast.And) == truth,
+            )
+        return _BranchFacts()
+
+    def visit(node: ast.AST, facts: _BranchFacts, where: str) -> None:
+        """Prove quotients in each expression, using the facts of its selected path."""
         if isinstance(node, ast.IfExp):
-            visit(node.test, known, where)
-            visit(node.body, known | guarded(node.test, True), where)
-            visit(node.orelse, known | guarded(node.test, False), where)
+            visit(node.test, facts, where)
+            visit(node.body, _combine([facts, guarded(node.test, True)], all_hold=True), where)
+            visit(node.orelse, _combine([facts, guarded(node.test, False)], all_hold=True), where)
             return
         if isinstance(node, ast.BoolOp):
-            active = set(known)
+            active = facts
+            truth = isinstance(node.op, ast.And)
             for child in node.values:
                 visit(child, active, where)
-                active.update(guarded(child, isinstance(node.op, ast.And)))
+                active = _combine([active, guarded(child, truth)], all_hold=True)
             return
         if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
             denominator = node.right
@@ -126,7 +162,7 @@ def validate_division(neuron: EquationNeuron, q: Q88) -> None:
                 and math.isfinite(denominator.value)
                 and denominator.value != 0
             )
-            bound = isinstance(denominator, ast.Name) and denominator.id in known
+            bound = isinstance(denominator, ast.Name) and denominator.id in facts.nonzero
             unary = isinstance(denominator, ast.UnaryOp) and literal_code(denominator) not in (
                 None,
                 0,
@@ -142,19 +178,21 @@ def validate_division(neuron: EquationNeuron, q: Q88) -> None:
                 and any(
                     literal_code(coordinate) not in (None, 0)
                     or isinstance(coordinate, ast.Name)
-                    and coordinate.id in known
+                    and coordinate.id in facts.nonzero
                     for coordinate in denominator.args
                 )
             )
             if not literal and not bound and not unary and not norm:
-                interval = native_denominator_range(denominator, q, fixed, changing)
+                interval = native_denominator_range(
+                    denominator, q, fixed, changing, variable_ranges=facts.ranges
+                )
                 if interval is None or interval[0] <= 0 <= interval[1]:
                     raise ValueError(
                         f"{where}: divisor {ast.unparse(denominator)!r} may encode zero; "
                         "provide an encoded nonzero denominator or preserve an explicit nonzero branch"
                     )
         for descendant in ast.iter_child_nodes(node):
-            visit(descendant, known, where)
+            visit(descendant, facts, where)
 
     for where, expression in equation_expressions(neuron):
-        visit(ast.parse(expression, mode="eval").body, nonzero, where)
+        visit(ast.parse(expression, mode="eval").body, _BranchFacts(nonzero=nonzero), where)

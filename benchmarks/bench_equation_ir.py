@@ -69,6 +69,7 @@ def _cases() -> tuple[Case, ...]:
         ("lapicque", 64, 32),
         ("resonate_fire", 64, 32),
         ("brunel_wang", 32, 16),
+        ("medvedev_map", 32, 16),
     )
     quotient_cases = tuple(
         Case(
@@ -211,6 +212,12 @@ def _cases() -> tuple[Case, ...]:
             data_width=64,
             fraction=32,
         ),
+        Case(
+            "bench_wide_medvedev_map",
+            UniversalNeuron.from_schema("medvedev_map").to_equation_neuron(),
+            data_width=64,
+            fraction=32,
+        ),
         *quotient_cases,
     )
 
@@ -299,6 +306,7 @@ def run_benchmark(samples: int, warmup: int, command: str) -> dict[str, object]:
         ROOT / "src/sc_neurocore/neurons/model_schemas/sigmoid_rate.toml",
         ROOT / "src/sc_neurocore/neurons/model_schemas/terman_wang.toml",
         ROOT / "src/sc_neurocore/neurons/model_schemas/morris_lecar.toml",
+        ROOT / "src/sc_neurocore/neurons/model_schemas/medvedev_map.toml",
         *ROOT.glob("engine/src/ir/**/*.rs"),
         ROOT / "engine/src/ir/ice40_qualified.tsv",
         ROOT / "bridge/sc_neurocore_engine/ir.py",

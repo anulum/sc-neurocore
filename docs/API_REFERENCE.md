@@ -11072,7 +11072,7 @@ ValueError
 SyntaxError
     If the expression cannot be parsed.
 
-### Function `native_denominator_range(node, q, values, variables)`
+### Function `native_denominator_range(node, q, values, variables, *, variable_ranges)`
 Bound a native quotient operand at its full signed intermediate width.
 
 Parameters
@@ -11086,6 +11086,9 @@ values : mapping of str to float
     Fixed parameters and constants before Q encoding.
 variables : frozenset of str
     Live bindings, each initially bounded by the full signed word.
+variable_ranges : mapping of str to tuple of int, optional
+    Inclusive signed-code bounds established by the selected source branch
+    for live bindings.
 
 Returns
 -------

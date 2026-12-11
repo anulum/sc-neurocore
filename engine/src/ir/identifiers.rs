@@ -27,7 +27,11 @@ fn generated(name: &str) -> bool {
         || name.starts_with("encode_")
         || name.starts_with("decode_")
         || name.starts_with("dense_")
-        || name.starts_with("u_")
+        // Instance names end in an index; states such as u expose a u_out port.
+        || (name.starts_with("u_")
+            && name.rsplit_once('_').is_some_and(|(_, index)| {
+                !index.is_empty() && index.bytes().all(|byte| byte.is_ascii_digit())
+            }))
         || ((name.starts_with('v') || name.starts_with('c'))
             && name.as_bytes().get(1).is_some_and(u8::is_ascii_digit))
 }

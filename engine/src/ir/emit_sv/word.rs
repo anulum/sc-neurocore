@@ -79,7 +79,7 @@ pub(super) fn emit(
                 WordBinaryOp::Shl | WordBinaryOp::LShr | WordBinaryOp::AShr
             ) {
                 let amount = format!("$unsigned({})", wire(*rhs));
-                if w > 64 {
+                if w >= 64 {
                     // Verilator 5.020 can miscompile shifts with a wide count.
                     // Keep out-of-range counts distinct from their truncated values.
                     let bits = (w - 1).ilog2() + 1;

@@ -358,3 +358,25 @@ fn dense_probability_bus_cannot_capture_a_public_port_name() {
     b.output("spikes", y);
     reject(b.build(), "reserved generated namespace");
 }
+
+/// Authored state ports coexist with the indexed SystemVerilog instance namespace.
+#[test]
+fn state_named_u_keeps_its_public_output_port() {
+    let ty = ScType::SInt { width: 16 };
+    let mut b = ScGraphBuilder::new("state_port");
+    let x = b.input("current", ty.clone());
+    b.output("u_out", x);
+    let graph = b.build();
+    assert!(verify::verify(&graph).is_ok());
+    assert!(emit_sv::emit(&graph)
+        .expect("state port SystemVerilog")
+        .contains("u_out"));
+    assert!(emit_mlir::emit(&graph)
+        .expect("state port MLIR")
+        .contains("u_out"));
+
+    let mut b = ScGraphBuilder::new("instance_port");
+    let x = b.input("current", ty);
+    b.output("u_enc_0", x);
+    reject(b.build(), "reserved generated namespace");
+}
