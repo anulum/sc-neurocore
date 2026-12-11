@@ -238,6 +238,9 @@ jobs:
             --base-wheel "$GITHUB_WORKSPACE"/source-wheel/*.whl \
             --engine-wheel "$GITHUB_WORKSPACE"/dist/*.whl \
             --output "$RUNNER_TEMP/codecs-native.json"
+          python -I -B "$GITHUB_WORKSPACE/tools/installed_codec_stream_reset.py" \
+            --checkout "$GITHUB_WORKSPACE" --acceptance "$RUNNER_TEMP/codecs-native.json" \
+            --output "$RUNNER_TEMP/codecs-native-reset.json"
 
           python -m venv "$RUNNER_TEMP/codecs-python"
           if [[ "$RUNNER_OS" == Windows ]]; then
@@ -251,6 +254,9 @@ jobs:
             --checkout "$GITHUB_WORKSPACE" --profile python \
             --base-wheel "$GITHUB_WORKSPACE"/source-wheel/*.whl \
             --output "$RUNNER_TEMP/codecs-python.json"
+          "$consumer" -I -B "$GITHUB_WORKSPACE/tools/installed_codec_stream_reset.py" \
+            --checkout "$GITHUB_WORKSPACE" --acceptance "$RUNNER_TEMP/codecs-python.json" \
+            --output "$RUNNER_TEMP/codecs-python-reset.json"
 
           for reader in python "$consumer"; do
             "$reader" -I -B - "$GITHUB_WORKSPACE" <<'PY'

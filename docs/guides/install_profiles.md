@@ -265,7 +265,7 @@ both environments when comparing the optional compression profile.
 The GitHub Release and PyPI builds verify their base wheel on Linux with
 CPython 3.12. Each build runs every catalogue variant in a base-only environment
 and in an installation with its matching Rust engine wheel. The build
-stores both wheel-bound reports and the installed CLI backend inspection
+stores the wheel-bound reports and the installed CLI backend inspection
 in the `installed-release-codecs` workflow artifact.
 
 Before publishing the Rust wheel, the PyPI workflow also runs the full
@@ -294,14 +294,19 @@ python -m pip check
   python -I -B "$checkout/tools/installed_codec_wire.py" \
     --checkout "$checkout" --acceptance engine-codec-acceptance.json \
     --output engine-codec-wire-replay.json
+  python -I -B "$checkout/tools/installed_codec_stream_reset.py" \
+    --checkout "$checkout" --acceptance engine-codec-acceptance.json \
+    --output engine-codec-stream-reset.json
 )
 ```
 
 The acceptance report binds the imported modules to the supplied wheel
 bytes and exercises all 18 variants. The replay report checks that the
 Python and Rust decoders reconstruct the historical packets and records
-the exact acceptance report it used. Repeat the procedure for each
-wheel tag you intend to distribute.
+the exact acceptance report it used. The stream reset report verifies
+that a new capture after reset matches fresh endpoints for both stateful
+families, including mixed Python and Rust directions when installed.
+Repeat the procedure for each wheel tag you intend to distribute.
 
 [Select and verify a backend](spike_codec_cli.md#select-an-installed-backend).
 [Measured installation and hardware profiles](../benchmarks/BENCHMARKS.md#installed-codec-catalogue).

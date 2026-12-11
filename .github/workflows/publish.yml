@@ -315,6 +315,7 @@ jobs:
             requirements/wheels-test.txt
             tools/installed_codec_acceptance.py
             tools/installed_codec_cases.py
+            tools/installed_codec_stream_reset.py
             tools/installed_codec_wire.py
             tools/installed_codec_wire_v4_3.json
           sparse-checkout-cone-mode: false
@@ -380,6 +381,9 @@ jobs:
           python -I -B "$checkout/tools/installed_codec_wire.py" \
             --checkout "$checkout" --acceptance engine-codec-acceptance.json \
             --output engine-codec-wire-replay.json
+          python -I -B "$checkout/tools/installed_codec_stream_reset.py" \
+            --checkout "$checkout" --acceptance engine-codec-acceptance.json \
+            --output engine-codec-stream-reset.json
 
       - name: Preserve installed engine codec evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -388,6 +392,7 @@ jobs:
           path: |
             ${{ runner.temp }}/engine-codec-acceptance.json
             ${{ runner.temp }}/engine-codec-wire-replay.json
+            ${{ runner.temp }}/engine-codec-stream-reset.json
           if-no-files-found: error
           retention-days: 30
 
