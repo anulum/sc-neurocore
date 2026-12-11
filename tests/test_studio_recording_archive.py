@@ -8,6 +8,7 @@
 
 """Exercise real ZIP output and its independent decoded and download limits."""
 
+import os
 from pathlib import Path
 from random import Random
 from zipfile import ZipFile
@@ -131,4 +132,23 @@ def test_a_member_replaced_by_a_link_after_the_check_is_refused(
     monkeypatch.setattr(Path, "is_symlink", checked_before_replacement)
     monkeypatch.setattr(Path, "is_file", ordinary_before_replacement)
     with pytest.raises(OSError):
+        archive_recording(work, tmp_path / "out.zip", 4096, lambda: None, roots=("native",))
+
+
+def test_a_member_replaced_by_a_fifo_after_the_check_is_refused_without_waiting(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A FIFO swapped in after the check is opened without blocking and refused."""
+    work = tmp_path / "work"
+    (work / "native").mkdir(parents=True)
+    member = work / "native" / "recording.slog"
+    os.mkfifo(member)
+    real_is_file = Path.is_file
+
+    def ordinary_before_replacement(path: Path) -> bool:
+        """Report the member as the ordinary file it was when it was checked."""
+        return True if path == member else real_is_file(path)
+
+    monkeypatch.setattr(Path, "is_file", ordinary_before_replacement)
+    with pytest.raises(ValueError, match="not an ordinary file"):
         archive_recording(work, tmp_path / "out.zip", 4096, lambda: None, roots=("native",))

@@ -16,7 +16,8 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 - Studio's recording archive opened each verified member through a path after checking that it was not a link,
   so a member replaced by a link between the check and the open would have been followed. Each member is now
-  opened without following a link, and a replaced member stops the package with an error.
+  opened without following a link or waiting on a FIFO, and the opened member must be an ordinary file, so a
+  replaced member stops the package with an error.
 
 - The locked-dependency audit of the Mojo environment refused CVE-2026-124249 (`http.cookiejar`) on 2026-12-10.
   Grype now lists the CPython 3.14.11 and 3.15.3 backports beside 3.16.0a2 as its fixes, and the reviewed

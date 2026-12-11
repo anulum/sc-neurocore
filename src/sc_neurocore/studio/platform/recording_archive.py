@@ -9,9 +9,12 @@
 """Package verified recording outputs with byte ceilings and cooperative cancellation."""
 
 import os
+import stat
 from collections.abc import Callable
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
+
+_MEMBER_OPEN_FLAGS = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
 
 
 def archive_recording(
@@ -52,23 +55,24 @@ def archive_recording(
                     continue
                 if not file.is_file():
                     raise ValueError("Event import output is not an ordinary file")
-                # Open without following a link, so a member replaced after the check is refused.
-                descriptor = os.open(file, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
-                with (
-                    os.fdopen(descriptor, "rb") as source,
-                    zip_file.open(file.relative_to(work).as_posix(), "w") as member,
-                ):
-                    while chunk := source.read(64 << 10):
-                        checkpoint()
-                        consumed += len(chunk)
-                        if consumed > input_limit:
-                            raise ValueError(
-                                "Event import package exceeds its uncompressed byte budget"
-                            )
-                        if not compressed and output.tell() + len(chunk) > maximum:
-                            raise ValueError("Event import package exceeds its download budget")
-                        member.write(chunk)
-                        if compressed and output.tell() > maximum:
-                            raise ValueError("Event import package exceeds its download budget")
+                # Open without following a link or waiting on a FIFO, and require the opened
+                # member to be an ordinary file, so a replacement after the check is refused.
+                descriptor = os.open(file, _MEMBER_OPEN_FLAGS)
+                with os.fdopen(descriptor, "rb") as source:
+                    if not stat.S_ISREG(os.fstat(source.fileno()).st_mode):
+                        raise ValueError("Event import output is not an ordinary file")
+                    with zip_file.open(file.relative_to(work).as_posix(), "w") as member:
+                        while chunk := source.read(64 << 10):
+                            checkpoint()
+                            consumed += len(chunk)
+                            if consumed > input_limit:
+                                raise ValueError(
+                                    "Event import package exceeds its uncompressed byte budget"
+                                )
+                            if not compressed and output.tell() + len(chunk) > maximum:
+                                raise ValueError("Event import package exceeds its download budget")
+                            member.write(chunk)
+                            if compressed and output.tell() > maximum:
+                                raise ValueError("Event import package exceeds its download budget")
     if archive.stat().st_size > maximum:
         raise ValueError("Event import package exceeds its download budget")
