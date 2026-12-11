@@ -8,6 +8,7 @@
 
 """Package verified recording outputs with byte ceilings and cooperative cancellation."""
 
+import os
 from collections.abc import Callable
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
@@ -51,8 +52,10 @@ def archive_recording(
                     continue
                 if not file.is_file():
                     raise ValueError("Event import output is not an ordinary file")
+                # Open without following a link, so a member replaced after the check is refused.
+                descriptor = os.open(file, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
                 with (
-                    file.open("rb") as source,
+                    os.fdopen(descriptor, "rb") as source,
                     zip_file.open(file.relative_to(work).as_posix(), "w") as member,
                 ):
                     while chunk := source.read(64 << 10):

@@ -105,3 +105,30 @@ def test_recording_archive_refuses_links(tmp_path: Path, linked: str) -> None:
         (work / "native" / "recording.slog").symlink_to(outside)
     with pytest.raises(ValueError, match="unexpected link"):
         archive_recording(work, tmp_path / "out.zip", 4096, lambda: None, roots=("native",))
+
+
+def test_a_member_replaced_by_a_link_after_the_check_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The member is opened without following a link, so a late replacement cannot be read."""
+    outside = tmp_path / "outside"
+    outside.write_bytes(b"not part of the package")
+    work = tmp_path / "work"
+    (work / "native").mkdir(parents=True)
+    member = work / "native" / "recording.slog"
+    member.symlink_to(outside)
+    real_is_symlink = Path.is_symlink
+    real_is_file = Path.is_file
+
+    def checked_before_replacement(path: Path) -> bool:
+        """Report the member as the ordinary file it was when it was checked."""
+        return False if path == member else real_is_symlink(path)
+
+    def ordinary_before_replacement(path: Path) -> bool:
+        """Report the member as an ordinary file at check time."""
+        return True if path == member else real_is_file(path)
+
+    monkeypatch.setattr(Path, "is_symlink", checked_before_replacement)
+    monkeypatch.setattr(Path, "is_file", ordinary_before_replacement)
+    with pytest.raises(OSError):
+        archive_recording(work, tmp_path / "out.zip", 4096, lambda: None, roots=("native",))
