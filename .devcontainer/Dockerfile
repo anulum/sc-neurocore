@@ -17,8 +17,8 @@ ARG RUSTUP_VERSION=1.29.3
 ARG RUSTUP_SHA256=b1c8cb14e30889e7e2999e6b69e62d9e9b9ffc0f4df8180564d306d9680e6c55
 ARG NODE_VERSION=26.14.0
 ARG NODE_SHA256=9d71dc178e15eb59247e7acfc863b1ad501d0c8feffbec81ff775d43cfb0e8f1
-ARG GO_VERSION=1.27.4
-ARG GO_SHA256=7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840
+ARG GO_VERSION=1.27.5
+ARG GO_SHA256=174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
         build-essential ca-certificates clang cmake curl git libclang-dev pkg-config xz-utils \

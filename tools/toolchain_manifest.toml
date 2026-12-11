@@ -51,7 +51,7 @@ stable = "1.100.1"
 nightly = "nightly-2026-12-06"
 
 [go]
-version = "1.27.4"
+version = "1.27.5"
 
 [node]
 version = "26.14.0"

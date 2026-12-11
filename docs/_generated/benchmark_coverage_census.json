@@ -108,7 +108,8 @@
             ".github/workflows/ci.yml",
             "Cargo.lock",
             "engine/Cargo.toml",
-            "pyproject.toml"
+            "pyproject.toml",
+            "src/sc_neurocore/accel/go/go.mod"
           ],
           "currency": "outdated",
           "name": "bench_alpha.json",

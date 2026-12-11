@@ -196,7 +196,7 @@ def test_the_scan_finds_every_kind_of_declaration() -> None:
             "mojo '==1.2.0'",
         ),
         ("requirements-dev.txt", "mojo==1.0.0", "mojo==1.2.0", "requirements-dev.txt"),
-        ("src/sc_neurocore/accel/go/go.mod", "go 1.27.4", "go 1.27.3", "go '1.27.3'"),
+        ("src/sc_neurocore/accel/go/go.mod", "go 1.27.5", "go 1.27.3", "go '1.27.3'"),
     ],
 )
 def test_each_kind_of_drift_is_named(repo: Path, rel: str, old: str, new: str, named: str) -> None:
@@ -567,7 +567,7 @@ def test_the_host_check_runs_each_tool_and_compares_its_line(tmp_path: Path) -> 
     answers = {
         "python": "echo 'Python 3.12.16'",
         "rustc": "echo 'rustc 1.100.1 (20ddd0171 2026-11-25)'",
-        "go": "echo 'go version go1.27.4 linux/amd64'",
+        "go": "echo 'go version go1.27.5 linux/amd64'",
         "node": "echo v26.14.0",
         "npm": "echo 12.2.3",
         "julia": "echo 'julia version 1.13.4'",
