@@ -273,6 +273,30 @@ installed native catalogue against each engine wheel from the release
 matrix on its matching platform and Python version. These reports are
 stored as `installed-engine-codecs-<platform>-py<version>` artifacts.
 
+### Check historical decoding in wheel CI
+
+The [wheel workflow](https://github.com/anulum/sc-neurocore/blob/main/.github/workflows/v3-wheels.yml)
+runs on pushes to `main` and on manual dispatch. Each platform and Python
+version in its wheel test matrix replays 28 historical workloads from
+version 4.3.0. The base installation uses the Python decoder. The matched
+installation checks both Python and Rust against the same packets and
+expected decoded fields. This checks whether new readers can still open
+existing recordings. It does not require new encoders to produce identical
+bytes.
+
+Download `installed-codecs-<os>-py<version>` from the workflow run.
+Compare `acceptance_sha256` in each replay report with the SHA-256 of
+the corresponding acceptance file. Both replay reports should have the
+same `fixture_sha256`.
+
+| Installation | Acceptance file | Replay report |
+| --- | --- | --- |
+| Base wheel | `codecs-python.json` | `codecs-python-wire.json` |
+| Base and engine wheels | `codecs-native.json` | `codecs-native-wire.json` |
+
+A replay failure stops that wheel test. To reproduce it, use the same
+wheel files and the matching checkout with the commands below.
+
 ### Verify a wheel pair before release
 
 Run this from the matching source checkout in a fresh virtual environment

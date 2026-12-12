@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5749
+    "test_files": 5750
   },
   "documentation": {
     "public_pages": [
@@ -5648,6 +5648,7 @@
       "tests/test_identity_substrate_trace_encoder.py",
       "tests/test_ih_neuron_backends.py",
       "tests/test_industrial_applications.py",
+      "tests/test_installed_codec_workflow.py",
       "tests/test_integration/test_cross_module_adaptive_loop.py",
       "tests/test_integration/test_cross_module_core_types.py",
       "tests/test_integration/test_cross_module_export_pipeline.py",
