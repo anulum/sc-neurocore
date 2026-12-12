@@ -15953,6 +15953,21 @@ str
 
 ## Module `compiler.narrow_exponential_ranges`
 
+### Function `q88_exponential_bounds(function, codes)`
+Bound a signed Q8.8 input interval by scanning its exact output codes.
+
+Parameters
+----------
+function : {'exp', 'exprel'}
+    Structured exponential unit.
+codes : tuple of int
+    Inclusive signed input codes after narrowing.
+
+Returns
+-------
+tuple of int
+    Smallest and largest result codes, or the full word on program drift.
+
 ### Function `narrow_exponential_bounds(function, codes)`
 Bound one Q16.16 structured exponential unit's inclusive codes.
 
@@ -15968,6 +15983,21 @@ Returns
 tuple of int
     Conservative inclusive result bounds. An unsupported table returns
     the entire signed word so it cannot establish nonzero admission.
+
+### Function `finite_offset_exp_fourths(fraction, lowering)`
+Check every possible exponential output of a finite grid.
+
+Parameters
+----------
+fraction : int
+    Half the signed word width, between 1 and 32.
+lowering : str
+    Table lowering, or structured lowering for the Q8.8 image.
+
+Returns
+-------
+bool
+    Whether all truncating fourth powers of one plus the output exclude zero.
 
 ### Function `q1616_offset_exp_fourth_power_excludes_zero()`
 Prove the truncating Q16.16 fourth power of one plus a structured exponential.

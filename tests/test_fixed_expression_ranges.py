@@ -22,6 +22,12 @@ from sc_neurocore.compiler.fixed_expression_ranges import (
     native_denominator_range,
 )
 from sc_neurocore.compiler.function_unit_programs import program
+from sc_neurocore.compiler.function_units import evaluate
+from sc_neurocore.compiler.lut_accuracy import lut_read_int
+from sc_neurocore.compiler.narrow_exponential_ranges import (
+    finite_offset_exp_fourths,
+    q88_exponential_bounds,
+)
 from sc_neurocore.compiler.intelligence.bit_true_kernel import generate_bittrue_kernel_from_neuron
 from sc_neurocore.compiler.verilog_compiler_config import Q88
 from sc_neurocore.compiler.verilog_compiler import compile_to_verilog
@@ -409,3 +415,65 @@ def test_exponential_range_contains_shared_integer_program(
         assert interval[0] <= result <= interval[1], (function, width, code, result, interval)
     if low == 20 << fraction or low == 32 << fraction:
         assert interval[0] >= (1 << (width - 1)) - 2
+
+
+@pytest.mark.parametrize("name", ("exp", "exprel"))
+@pytest.mark.parametrize("fraction", (2, 8, 16, 32))
+def test_exponential_table_intervals_include_clamped_tails(name: str, fraction: int) -> None:
+    """Check every grid transition from both sides with the integer table reader."""
+    scale = 1 << fraction
+    q = Q88(max(16, 2 * fraction), fraction, function_lowering="lut-v1")
+    rail = 1 << (q.data_width - 1)
+    node = ast.parse(f"{name}(I)", mode="eval").body
+    for i in range(-129, 130):
+        centre = i * scale // 8
+        low, high = centre - 1, centre + 1
+        interval = native_denominator_range(
+            node, q, {}, frozenset({"I"}), variable_ranges={"I": (low, high)}
+        )
+        expected = [
+            lut_read_int(name, code, q.data_width, fraction) for code in range(low, high + 1)
+        ]
+        assert interval == (min(expected), max(expected))
+    full = native_denominator_range(node, q, {}, frozenset({"I"}))
+    assert full == (
+        lut_read_int(name, -rail, q.data_width, fraction),
+        lut_read_int(name, rail - 1, q.data_width, fraction),
+    )
+
+
+@pytest.mark.parametrize("name", ("exp", "exprel"))
+def test_q88_range_matches_every_encoded_result(name: str) -> None:
+    """Check short intervals and both rails across the entire signed Q8.8 word."""
+    node = ast.parse(f"{name}(I)", mode="eval").body
+    q = Q88(16, 8, function_lowering="v2")
+    for low in range(-32768, 32768, 256):
+        interval = native_denominator_range(
+            node, q, {}, frozenset({"I"}), variable_ranges={"I": (low, low + 255)}
+        )
+        values = [evaluate(name, code, 16, 8) for code in range(low, low + 256)]
+        assert interval == (min(values), max(values))
+    if name == "exprel":
+        assert native_denominator_range(node, q, {}, frozenset({"I"})) == (2, 32767)
+
+
+def test_finite_exponential_proofs_refuse_unverified_formats() -> None:
+    """A Q4.4 table cell for exp(0) produces a wrapped zero fourth power."""
+    assert lut_read_int("exp", 0, 8, 4) == 16
+    assert not finite_offset_exp_fourths(4, "lut-v1")
+    assert not finite_offset_exp_fourths(16, "v2")
+    assert q88_exponential_bounds("exp", (-32769, 0)) == (-32768, 32767)
+
+
+def test_reported_relative_exponential_bound_depends_on_the_binary_point() -> None:
+    """Distinguish the signed Q8.8 nonzero guarantee from other 16-bit formats."""
+    encoded = expression_code_range("exprel(-I)", 16, 8).to_public_dict(8)
+    assert encoded["codes"] == [2, 32767]
+    assert encoded["values"] == [2 / 256, 32767 / 256]
+    node = ast.parse("exprel(-I)", mode="eval").body
+    other = Q88(16, 3, function_lowering="v2")
+    bounds = native_denominator_range(node, other, {}, frozenset({"I"}))
+    assert bounds is not None and bounds[0] <= 0 <= bounds[1]
+    assert evaluate("exprel", -32767, 16, 3) == 0
+    tail = expression_code_range("exp(-I)", 16, 3)
+    assert tail.minimum == evaluate("exp", -32767, 16, 3) == 0

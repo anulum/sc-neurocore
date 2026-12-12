@@ -122,10 +122,10 @@ the table gives the median of seven samples.
 
 | Model | First collector call (ms) | Cached median per call (µs) |
 | --- | ---: | ---: |
-| Paired exponentials | 5.06 | 263.24 |
-| Clipped hypot | 222.93 | 373.13 |
-| Literal and dynamic powers | 1978.59 | 487.68 |
-| Exponential Euler with events | 14.93 | 639.42 |
+| Paired exponentials | 5.06 | 254.45 |
+| Clipped hypot | 226.82 | 372.80 |
+| Literal and dynamic powers | 1973.19 | 493.59 |
+| Exponential Euler with events | 15.57 | 642.22 |
 
 These are local measurements on a shared host, with CPU, memory, affinity,
 versions and load recorded in the result. Source hashes are checked before and
@@ -158,12 +158,12 @@ emitters and output checksums on a shared host.
 
 | Q32.32 workload | Native graph operations | Median (ms) |
 | --- | ---: | ---: |
-| Cube-root map | 2,016 | 39.04 |
-| SC Lapicque LIF with `exprel` | 1,035 | 25.31 |
-| Sigmoid Rate with `sigmoid` | 1,530 | 34.34 |
-| Terman–Wang with `tanh` | 2,478 | 61.71 |
-| Natural logarithm map | 539 | 12.56 |
-| Morris–Lecar with `cosh` | 7,019 | 164.39 |
+| Cube-root map | 2,016 | 39.85 |
+| SC Lapicque LIF with `exprel` | 1,035 | 25.64 |
+| Sigmoid Rate with `sigmoid` | 1,530 | 34.59 |
+| Terman–Wang with `tanh` | 2,478 | 62.35 |
+| Natural logarithm map | 539 | 12.57 |
+| Morris–Lecar with `cosh` | 7,019 | 165.32 |
 
 Wide `sigmoid` and `tanh` share a stable exponential and an exact rounded
 quotient. Q32.32 simulations match state and event codes across native and
@@ -202,9 +202,9 @@ hardware emissions on the shared host.
 
 | Medvedev format | Native graph operations | Median transaction (ms) |
 | --- | ---: | ---: |
-| Q16.16 with `lut-v1` | 2,023 | 49.08 |
-| Q16.16 with `v2` | 8,696 | 147.17 |
-| Q32.32 with `v2` | 1,356 | 43.01 |
+| Q16.16 with `lut-v1` | 2,023 | 49.10 |
+| Q16.16 with `v2` | 8,696 | 147.14 |
+| Q32.32 with `v2` | 1,356 | 43.46 |
 
 The proof starts from the whole signed word for each live state and input.
 It intersects bounds when conditions must hold together and takes a
@@ -241,9 +241,18 @@ graphs yielded the same 8,000 state and event rows across both lowering modes.
 
 | Model and format | LUT median (ms) | Structured median (ms) |
 | --- | ---: | ---: |
-| Lapicque Q32.32 | 31.74 | 20.85 |
-| ResonateAndFire Q32.32 | 102.05 | 83.86 |
-| Brunel–Wang Q16.16 | 78.41 | 214.23 |
+| Lapicque Q32.32 | 32.04 | 20.85 |
+| ResonateAndFire Q32.32 | 101.74 | 83.83 |
+| Brunel–Wang Q16.16 | 79.23 | 217.41 |
+
+For table-based `exp` and `exprel`, the compiler examines every cell
+between the two endpoint indices after clamping. In structured Q8.8 it
+evaluates the integer reference on all 65,536 signed input codes once
+per process and checks the active program against an independent build.
+The full `exprel` range is 2 through 32,767. The minimum `exp` code is
+zero, so a quotient involving `exp` still needs a proof for its own
+input interval. At smaller fractional precisions even `exprel` can
+round to zero.
 
 For wide `exp` and `exprel` the native compiler bounds the mathematical
 reference with rational inequalities and includes the wide unit's
@@ -257,8 +266,8 @@ split the signed code interval and prove each resulting interval separately.
 An exact integer product retains its power-of-two divisibility after
 signed narrowing. When the other term has a fixed different residue,
 the sum or difference cannot be zero. This proves the original
-Wang–Buzsáki sodium-activation denominator in structured Q16.16 and
-Q32.32 lowering, including input codes at which the exponential product
+Wang–Buzsáki sodium-activation denominator for both table and structured
+lowering at Q8.8, Q16.16 and Q32.32, including codes where the product
 wraps. The subdivision has a bounded compile-time cost. The compiler
 refuses cases the available bounds cannot resolve.
 
@@ -296,10 +305,12 @@ Q32.32 to retain the authored clip limit and a nonzero recovery term.
 The A-current equation divides by `(1 + exp(x)) ** 4`. A mathematical
 lower bound of one does not rule out a zero after fixed-point wrapping.
 The compiler checks the left-associated products with signed narrowing
-after each multiplication. This proof applies to the structured `v2`
-exponential, an encoded literal offset of one, the integer exponent four
-and truncating signed products. Other formulas and rounding policies
-require independent bounds.
+after each multiplication. This proof requires an encoded literal offset
+of one, the integer exponent four and truncating signed products from
+the same sample. It checks all 256 exponential table entries for
+`lut-v1` and the entire signed input range for structured Q8.8.
+At Q4.4 the table returns one for an input of zero, and the fourth
+power of two wraps to zero. That quotient is refused.
 
 In Q16.16 the compiler evaluates each of the 1,638,401 codes from
 −13 through 12, including both endpoints. Outside that interval the
@@ -361,7 +372,7 @@ and that each interval starts one code after the previous interval ends.
 
 | Model and format | Native graph operations | Median transaction (ms) |
 | --- | ---: | ---: |
-| Connor–Stevens Q16.16 | 219,254 | 5430.30 |
-| Connor–Stevens Q32.32 | 35,495 | 988.04 |
-| Wang–Buzsáki Q16.16 | 30,555 | 617.11 |
-| Wang–Buzsáki Q32.32 | 5,157 | 218.95 |
+| Connor–Stevens Q16.16 | 219,254 | 5555.15 |
+| Connor–Stevens Q32.32 | 35,495 | 1030.93 |
+| Wang–Buzsáki Q16.16 | 30,555 | 639.70 |
+| Wang–Buzsáki Q32.32 | 5,157 | 218.59 |

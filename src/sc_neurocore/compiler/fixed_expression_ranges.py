@@ -25,7 +25,7 @@ from fractions import Fraction
 
 from . import expr_lut_tables, function_units
 from .lut_accuracy import GEOMETRY, lut_read_int
-from .narrow_exponential_ranges import narrow_exponential_bounds
+from .narrow_exponential_ranges import narrow_exponential_bounds, q88_exponential_bounds
 from .power_units import power_code
 from .signed_literals import signed_numeric_literal
 from .verilog_compiler_config import Q88
@@ -422,6 +422,26 @@ class _Ranges:
 
     def unit(self, name: str, args: list[Bounds]) -> Bounds:
         words = [_wrap(arg, self.width) for arg in args]
+        if name in {"exp", "exprel"}:
+            if self.lowering == "lut-v1":
+                # Read the same cells as the graph, including the two clamped tails.
+                # A table change must invalidate a proof even after a cached lookup.
+                generate = (
+                    expr_lut_tables.exp_lut_entries
+                    if name == "exp"
+                    else expr_lut_tables.exprel_lut_entries
+                )
+                entries = generate(self.width, self.fraction)
+
+                def index(code: int) -> int:
+                    """Map a signed code to the symmetric grid starting at -16 in eighths."""
+                    return max(0, min(len(entries) - 1, 128 + (code * 8 // self.scale)))
+
+                low, high = words[0]
+                cells = entries[index(low) : index(high) + 1]
+                return min(cells), max(cells)
+            if (self.width, self.fraction) == (16, 8):
+                return q88_exponential_bounds(name, words[0])
         if all(low == high for low, high in words):
             if self.lowering == "v2" or name in expr_lut_tables.EXACT_FUNCTIONS:
                 result = function_units.evaluate(
@@ -436,7 +456,7 @@ class _Ranges:
                 result = lut_read_int(name, words[0][0], self.width, self.fraction)
                 return (result, result)
             self.notes.add(f"{name} has no legacy table; no narrower bound")
-        if name in {"exp", "exprel"} and self.lowering == "v2":
+        if name in {"exp", "exprel"}:
             if self.width > function_units.MAX_WIDTH:
                 return wide_exponential_bounds(name, words[0], self.width, self.fraction)
             if (self.width, self.fraction) == (32, 16):

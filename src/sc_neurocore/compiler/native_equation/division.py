@@ -17,7 +17,10 @@ from dataclasses import dataclass, field
 from ...neurons.equation_builder import EquationNeuron
 from ..equation_lowering import equation_expressions
 from ..fixed_expression_ranges import Bounds, native_denominator_range
-from ..narrow_exponential_ranges import q1616_offset_exp_fourth_power_excludes_zero
+from ..narrow_exponential_ranges import (
+    finite_offset_exp_fourths,
+    q1616_offset_exp_fourth_power_excludes_zero,
+)
 from ..signed_literals import signed_numeric_literal
 from ..verilog_compiler_config import Q88
 from ..wide_exponential_ranges import q3232_offset_exp_fourth_power_excludes_zero
@@ -191,9 +194,10 @@ def validate_division(neuron: EquationNeuron, q: Q88, *, correlate_products: boo
         """Require the exact signed offset, power, rounding and unit of the finite proof."""
         if (
             not q.signed
-            or (q.data_width, q.fraction) not in {(32, 16), (64, 32)}
+            or q.data_width != 2 * q.fraction
+            or (q.function_lowering != "lut-v1" and q.fraction not in {8, 16, 32})
             or q.rounding != "truncate"
-            or q.function_lowering != "v2"
+            or not correlate_products
         ):
             return False
         if not (
@@ -217,6 +221,8 @@ def validate_division(neuron: EquationNeuron, q: Q88, *, correlate_products: boo
             ):
                 continue
             if literal_code(offset) == 1 << q.fraction:
+                if q.function_lowering == "lut-v1" or q.data_width == 16:
+                    return finite_offset_exp_fourths(q.fraction, q.function_lowering)
                 if q.data_width == 64:
                     return q3232_offset_exp_fourth_power_excludes_zero()
                 return q1616_offset_exp_fourth_power_excludes_zero()

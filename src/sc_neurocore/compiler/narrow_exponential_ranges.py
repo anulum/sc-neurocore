@@ -4,12 +4,14 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Q16.16 structured exponential range proofs
+# SC-NeuroCore — Narrow structured exponential range proofs
 
-"""Conservative code bounds from the Q16.16 integer exponential programs."""
+"""Conservative code bounds from the narrow integer exponential programs."""
 
+from collections.abc import Iterable
 from functools import cache
 
+from . import expr_lut_tables
 from . import function_units as units
 from .function_unit_ir import Program
 from .function_unit_programs import program
@@ -17,6 +19,38 @@ from .function_unit_programs import program
 _FRACTION = 16
 _SCALE = 1 << _FRACTION
 _RAIL = (1 << 31) - 1
+
+
+@cache
+def _q88_reference(function: str) -> tuple[Program, tuple[int, ...]]:
+    """Keep the exhaustive integer image separate from the active program."""
+    evaluate = units.exp if function == "exp" else units.exprel
+    outputs = tuple(evaluate(code, 16, 8) for code in range(-32768, 32768))
+    return program.__wrapped__(function, 16, 8), outputs
+
+
+def q88_exponential_bounds(function: str, codes: tuple[int, int]) -> tuple[int, int]:
+    """Bound a signed Q8.8 input interval by scanning its exact output codes.
+
+    Parameters
+    ----------
+    function : {'exp', 'exprel'}
+        Structured exponential unit.
+    codes : tuple of int
+        Inclusive signed input codes after narrowing.
+
+    Returns
+    -------
+    tuple of int
+        Smallest and largest result codes, or the full word on program drift.
+    """
+    if function not in {"exp", "exprel"} or not -32768 <= codes[0] <= codes[1] <= 32767:
+        return (-32768, 32767)
+    reference, outputs = _q88_reference(function)
+    if program(function, 16, 8) != reference:
+        return (-32768, 32767)
+    cells = outputs[codes[0] + 32768 : codes[1] + 32769]
+    return min(cells), max(cells)
 
 
 @cache
@@ -95,22 +129,52 @@ def narrow_exponential_bounds(function: str, codes: tuple[int, int]) -> tuple[in
     return (lower, _RAIL)
 
 
-@cache
-def _nonzero_interior(low: int, high: int) -> bool:
-    """Scan the fixed reference once, independently of the mutable program."""
-    mask = (1 << 32) - 1
+def _nonzero_fourths(outputs: Iterable[int], fraction: int) -> bool:
+    """Check wide addition followed by three left-associated signed products."""
+    scale = 1 << fraction
+    rail = 1 << (2 * fraction - 1)
+    mask = 2 * rail - 1
 
     def multiply(left: int, right: int) -> int:
-        """Truncate then narrow one signed product to the output word."""
-        word = (left * right) >> _FRACTION
-        return ((word + _RAIL + 1) & mask) - _RAIL - 1
+        """Truncate and wrap after every product."""
+        return ((((left * right) >> fraction) + rail) & mask) - rail
 
-    def fourth_power(code: int) -> int:
-        """Keep the widened sum intact until the first product."""
-        base = _SCALE + units.exp(code, 32, _FRACTION)
-        return multiply(multiply(multiply(base, base), base), base)
+    for output in outputs:
+        base = scale + output
+        if multiply(multiply(multiply(base, base), base), base) == 0:
+            return False
+    return True
 
-    return all(fourth_power(code) != 0 for code in range(low, high + 1))
+
+@cache
+def _nonzero_interior(low: int, high: int) -> bool:
+    """Scan the Q16.16 reference independently of the mutable program."""
+    return _nonzero_fourths(
+        (units.exp(code, 32, _FRACTION) for code in range(low, high + 1)), _FRACTION
+    )
+
+
+def finite_offset_exp_fourths(fraction: int, lowering: str) -> bool:
+    """Check every possible exponential output of a finite grid.
+
+    Parameters
+    ----------
+    fraction : int
+        Half the signed word width, between 1 and 32.
+    lowering : str
+        Table lowering, or structured lowering for the Q8.8 image.
+
+    Returns
+    -------
+    bool
+        Whether all truncating fourth powers of one plus the output exclude zero.
+    """
+    if lowering == "lut-v1" and 1 <= fraction <= 32:
+        return _nonzero_fourths(expr_lut_tables.exp_lut_entries(2 * fraction, fraction), fraction)
+    if lowering != "v2" or fraction != 8:
+        return False
+    reference, outputs = _q88_reference("exp")
+    return program("exp", 16, 8) == reference and _nonzero_fourths(outputs, 8)
 
 
 def q1616_offset_exp_fourth_power_excludes_zero() -> bool:
