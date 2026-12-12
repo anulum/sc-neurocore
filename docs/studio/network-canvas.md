@@ -334,10 +334,22 @@ Each population is a group of identical neurons of one catalogue model:
 | drive | `{"kind": "none"}` | External input: `none`, `constant` (`current`), or `poisson` (`rate_hz`, `weight`, optional `seed`) |
 | position | auto | Canvas x, y coordinates |
 
-The graph timestep `dt` is passed to every model constructor. A model that
-cannot take it (fixed step attribute, no timestep field) rejects the graph.
-Models with an integer drive or a `seed` constructor field are not admitted
-(every neuron of a population would share the seed and its noise).
+Each population uses the same graph timestep in milliseconds. Where the
+model exposes a timestep input, Studio sets it from the graph. A fixed step
+must match the graph clock. The picker requires a known timebase.
+
+A population receives floating-point currents and reports one binary spike
+flag per neuron per step. Continuous rates, signed events, multiple flags
+and vector membrane voltages need different recording or routing rules.
+The picker also excludes integer drives, models with a constructor `seed`
+field and models whose random draws escape the graph seed.
+
+When saving a Studio graph, an explicitly blank label stays blank. A
+population without a label uses its identifier when the graph reopens.
+
+When a saved graph contains an incompatible model, validation identifies
+the population and explains the restriction before simulation or export.
+Use the single-model simulator to inspect the native output where supported.
 
 Excitatory populations are shown with rounded blue borders, inhibitory ones
 with square red borders; the node shows model × count and the drive.

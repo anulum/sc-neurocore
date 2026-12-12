@@ -32,13 +32,16 @@ from starlette.testclient import TestClient
 
 from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.model_run_contract import DT_OVERRIDE_REASON
+from sc_neurocore.studio.model_simulate import simulate_model
 from sc_neurocore.studio.network_graph import (
     POPULATION_MODEL_CONTRACT_VERSION,
     available_models,
+    envelope_to_graph,
+    graph_to_envelope,
     population_model_admission,
     population_model_contract,
 )
-from sc_neurocore.studio.network_graph_spec import graph_issues
+from sc_neurocore.studio.network_graph_spec import graph_issues, resolve_graph
 
 MODEL = "SCLapicqueLIFNeuron"
 
@@ -248,3 +251,124 @@ class TestOverHttp:
         assert listed
         for name in listed[:5]:
             assert client.get(f"/api/graph/models/{name}").status_code == 200
+
+
+@pytest.mark.parametrize(
+    ("model", "dt", "current", "reason"),
+    [
+        ("ThresholdLinearRateNeuron", 0.1, 10.0, "binary"),
+        ("AmariNeuralField", 0.5, 1.0, "binary"),
+        ("LeakyCompeteFireNeuron", 1.0, 15.0, "binary"),
+        ("ComplementaryLIFNeuron", 1.0, -0.6, "signed"),
+        ("SCSigmaDeltaAccumulatorNeuron", 0.1, -0.6, "signed"),
+        ("RallCableNeuron", 0.1, 1.0, "scalar membrane"),
+        ("GalvesLocherbachNeuron", 1.0, 0.0, "random"),
+    ],
+)
+def test_saved_population_cannot_lose_events_or_invent_spikes(
+    client: TestClient, model: str, dt: float, current: float, reason: str
+) -> None:
+    """Reject incompatible saved models before simulation, job admission or export."""
+    graph = graph_with({})
+    graph.update(dt=dt, duration=10.0)
+    graph["populations"][0].update(
+        model=model, count=1, drive={"kind": "constant", "current": current}
+    )
+    response = client.post("/api/graph/validate", json=graph)
+    assert response.status_code == 200
+    issues = response.json()["issues"]
+    assert len(issues) == 1
+    assert issues[0]["field"] == "populations[0].model"
+    message = issues[0]["message"]
+    assert model in message and reason in message
+    refusal = population_model_admission(model)
+    assert refusal is not None and refusal in message
+    assert client.get(f"/api/graph/models/{model}").status_code == 404
+    simulation = client.post("/api/graph/simulate", json=graph)
+    assert simulation.status_code == 200
+    assert simulation.json() == {"success": False, "errors": [message]}
+    job = client.post("/api/graph/jobs/validate", json=graph)
+    assert job.status_code == 422
+    assert job.json()["detail"] == {
+        "error": "graph_rejected",
+        "field": "populations[0].model",
+        "reason": message,
+    }
+    submitted = client.post("/api/graph/jobs", json=graph)
+    assert submitted.status_code == 422
+    assert submitted.json() == job.json()
+    assert client.get("/api/graph/jobs").json()["jobs"] == []
+    saved = {
+        "dt": dt,
+        "duration": 10.0,
+        "nodes": {"p1": {"type": model, "count": 1}},
+        "edges": [],
+    }
+    restored = client.post("/api/graph/import-nir", json=saved)
+    assert restored.status_code == 422
+    assert refusal in restored.json()["detail"]["reason"]
+    exported = client.post("/api/graph/export-nir", json=graph)
+    assert exported.status_code == 422
+    assert reason in exported.json()["detail"]["reason"]
+
+
+def test_picker_only_offers_models_with_an_executable_clock(client: TestClient) -> None:
+    """A missing timebase may not leave an unusable model in the population menu."""
+    response = client.get("/api/graph/models")
+    assert response.status_code == 200
+    models = response.json()
+    assert "LearnableNeuronModel" not in models
+    assert "ThresholdLinearRateNeuron" not in models
+    assert "RallCableNeuron" not in models
+    assert "ComplementaryLIFNeuron" not in models
+    assert "SigmaDeltaNeuron" in models
+    assert "timestep profile" in str(population_model_admission("LearnableNeuronModel"))
+    assert client.get("/api/graph/models/LearnableNeuronModel").status_code == 404
+
+
+def test_binary_population_preserves_the_single_neuron_spike_train(client: TestClient) -> None:
+    """Compare every population event with the native trace on the same clock."""
+    graph = graph_with({})
+    graph["duration"] = 10.0
+    graph["populations"][0].update(count=1, drive={"kind": "constant", "current": 20.0})
+    native = simulate_model(MODEL, current=20.0, dt=0.1, duration=10.0, use_fast_path=False)
+    assert native["spike_count"] == 9
+    response = client.post("/api/graph/simulate", json=graph)
+    assert response.status_code == 200
+    result = response.json()
+    assert result["success"] is True
+    assert result["n_steps"] == native["n_steps"] == 100
+    assert result["n_spikes"] == native["spike_count"]
+    assert result["spike_neurons"] == [0] * 9
+    assert result["spike_times"] == pytest.approx([step * 0.1 for step in native["spikes"]])
+
+
+def test_population_restore_retains_a_deliberately_blank_label() -> None:
+    """A blank display label must survive saving without changing the graph digest."""
+    graph = graph_with({})
+    graph["populations"][0]["label"] = ""
+    before = resolve_graph(graph)
+    saved = graph_to_envelope(graph)
+    restored = envelope_to_graph(saved)
+    assert restored["populations"][0]["label"] == ""
+    assert resolve_graph(restored).to_public_dict() == before.to_public_dict()
+    del graph["populations"][0]["label"]
+    anonymous = envelope_to_graph(graph_to_envelope(graph))
+    assert anonymous["populations"][0]["label"] == "p1"
+
+
+def test_a_renamed_legacy_projection_cannot_silently_duplicate_events(client: TestClient) -> None:
+    """Two copies of one invalid legacy edge ID must still be rejected as duplicates."""
+    edge = {"id": "axons 1", "source": "first", "target": "second"}
+    saved = {"nodes": {"first": {"count": 1}, "second": {"count": 1}}, "edges": [edge, edge]}
+    result = client.post("/api/graph/import-nir", json=saved)
+    assert result.status_code == 422
+    assert "Projection proj_0 id is duplicated" in result.json()["detail"]["reason"]
+
+
+def test_population_import_reports_a_malformed_label(client: TestClient) -> None:
+    """Keep an invalid saved label distinguishable from an absent one."""
+    saved = {"nodes": {"source": {"count": 1, "label": 7}}, "edges": []}
+    response = client.post("/api/graph/import-nir", json=saved)
+    assert response.status_code == 422
+    assert "Population source label must be a string" in response.json()["detail"]["reason"]

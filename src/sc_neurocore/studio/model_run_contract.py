@@ -29,13 +29,13 @@ from typing import Any, Literal
 
 import numpy as np
 
-from sc_neurocore.refusals import AuthoredRefusal
 from sc_neurocore.neurons.model_catalogue import load_descriptor
 from sc_neurocore.neurons.model_descriptor import ModelDescriptor
 from sc_neurocore.neurons.model_identity import ModelIdentityError, schema_for_class
 from sc_neurocore.neurons.model_profile import resolve_profile
 from sc_neurocore.neurons.model_registry import MODEL_MODULES
 from sc_neurocore.neurons.universal_dsl import load_schema
+from sc_neurocore.refusals import AuthoredRefusal
 from sc_neurocore.studio.model_introspection import _fixed_step_attribute, _load_class
 from sc_neurocore.studio.simulation import _make_current_trace, _requested_steps, _step_limit
 
@@ -211,12 +211,15 @@ class DriveContract:
         Whether the parameter must be passed positionally.
     has_discrete_step_result : bool
         Whether the model declares scalar or per-unit event flags.
+    has_scalar_event_result : bool
+        Whether the declared event is one integer or boolean per step.
     """
 
     parameter: str
     kind: NumericKind
     positional_only: bool
     has_discrete_step_result: bool = False
+    has_scalar_event_result: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -434,6 +437,7 @@ def model_drive_contract(model: str, cls: type) -> DriveContract:
         parameter=drive.name,
         kind=kind,
         positional_only=drive.kind is inspect.Parameter.POSITIONAL_ONLY,
+        has_scalar_event_result=output in (bool, int),
         has_discrete_step_result=output in (bool, int, list[bool], list[int]),
     )
 

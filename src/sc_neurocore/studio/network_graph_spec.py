@@ -36,16 +36,16 @@ import numpy as np
 
 from sc_neurocore.neurons.model_registry import MODEL_MODULES
 from sc_neurocore.refusals import AuthoredRefusal
+from sc_neurocore.studio.experiment_spec import JOB_MAX_STEPS
 from sc_neurocore.studio.model_run_contract import (
+    DriveContract,
     ModelInputError,
+    ModelParameterContracts,
     ModelRunInputs,
     macro_step_refusal,
-    model_drive_contract,
-    model_parameter_contracts,
     resolve_model_run_inputs,
 )
 from sc_neurocore.studio.simulation import MAX_STEPS
-from sc_neurocore.studio.experiment_spec import JOB_MAX_STEPS
 
 GRAPH_SCHEMA_VERSION = "studio.network-graph.v1"
 GRAPH_SPEC_SCHEMA_VERSION = "studio.network-graph-spec.v1"
@@ -598,20 +598,45 @@ def _validate_drive(
     return DriveSpec("poisson", None, rate, weight, seed, seed_source)
 
 
-def _model_admissible(model: str, cls: type) -> str | None:
-    """Return why ``model`` cannot form a population, or ``None`` when it can."""
-    drive = model_drive_contract(model, cls)
+# The step annotation alone cannot express polarity, state shape or RNG ownership.
+_SIGNED_EVENT_REASON = "signed events would lose their polarity in a binary population"
+_POPULATION_LIMITS = {
+    "ComplementaryLIFNeuron": _SIGNED_EVENT_REASON,
+    "SCSigmaDeltaAccumulatorNeuron": _SIGNED_EVENT_REASON,
+    "RallCableNeuron": "the population recorder needs a scalar membrane voltage per neuron",
+    "GalvesLocherbachNeuron": "the graph seed does not control this model's global random draws",
+}
+
+
+def population_model_refusal(
+    model: str, drive: DriveContract, contracts: ModelParameterContracts
+) -> str | None:
+    """Check whether the graph can preserve a model's inputs and event stream.
+
+    Parameters
+    ----------
+    model : str
+        Registered catalogue name.
+    drive : DriveContract
+        Declared step input and output.
+    contracts : ModelParameterContracts
+        Constructor fields for the same model.
+
+    Returns
+    -------
+    str or None
+        The reason for refusal, or None for a compatible population.
+    """
     if drive.kind == "int":
-        return (
-            "integer-drive model: the public Network injects float currents and would truncate them"
-        )
-    contracts = model_parameter_contracts(cls)
+        return "integer-drive model: the public Network injects float currents"
     if "seed" in contracts.overridable:
-        return (
-            "the model draws randomness from a seed field and every neuron of a "
-            "population would share it (perfectly correlated noise); not admitted"
-        )
-    return macro_step_refusal(model)
+        return "seed field: Studio cannot rule out perfectly correlated noise for this model"
+    clock = macro_step_refusal(model)
+    if clock is not None:
+        return clock
+    if not drive.has_scalar_event_result:
+        return "a population requires one binary spike flag per neuron per step"
+    return _POPULATION_LIMITS.get(model)
 
 
 def _validate_populations(
@@ -696,7 +721,7 @@ def _validate_populations(
                         f"Population {label_text} {exc.field}: {refusal_reason}",
                     )
                 else:
-                    reason = _model_admissible(model, inputs.cls)
+                    reason = population_model_refusal(model, inputs.drive, inputs.contracts)
                     if reason is not None:
                         collector.add(
                             f"{field}.model", f"Population {label_text} model {model}: {reason}"

@@ -55243,6 +55243,8 @@ positional_only : bool
     Whether the parameter must be passed positionally.
 has_discrete_step_result : bool
     Whether the model declares scalar or per-unit event flags.
+has_scalar_event_result : bool
+    Whether the declared event is one integer or boolean per step.
 
 
 ### Class `ModelRunInputs`
@@ -55659,9 +55661,8 @@ are not converted into this type with their original diagnostic text.
 ### Function `population_model_admission(name)`
 Return why catalogue model ``name`` cannot form a population, or ``None``.
 
-A population is admissible when the model has a float drive ``step`` that
-the Studio protocol can satisfy and no ``seed`` constructor field (every
-neuron of a population would otherwise share the seed and its noise).
+Discovery checks the population protocol and the model's timebase.
+Validation also checks the specific graph timestep and constructor values.
 
 ### Function `population_model_contract(name)`
 Return the contract a population of model ``name`` is validated against.
@@ -55844,6 +55845,23 @@ The seed is spawned from ``numpy.random.SeedSequence(graph_seed,
 spawn_key=(kind, index))`` so projections and drives draw from independent
 streams that a direct public-runtime script can reproduce from the graph
 seed alone.
+
+### Function `population_model_refusal(model, drive, contracts)`
+Check whether the graph can preserve a model's inputs and event stream.
+
+Parameters
+----------
+model : str
+    Registered catalogue name.
+drive : DriveContract
+    Declared step input and output.
+contracts : ModelParameterContracts
+    Constructor fields for the same model.
+
+Returns
+-------
+str or None
+    The reason for refusal, or None for a compatible population.
 
 ### Function `graph_issues(graph, *, execution_mode)`
 Return every graph validation issue in request order.

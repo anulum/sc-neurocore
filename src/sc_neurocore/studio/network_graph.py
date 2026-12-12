@@ -20,8 +20,8 @@ and drives it declares, or is rejected with the field and reason.
 from __future__ import annotations
 
 import secrets
-from copy import deepcopy
 from collections.abc import Mapping
+from copy import deepcopy
 from typing import Any
 
 from sc_neurocore.neurons.model_registry import MODEL_MODULES
@@ -30,9 +30,9 @@ from sc_neurocore.studio.model_introspection import _load_class
 from sc_neurocore.studio.model_run_contract import (
     DT_OVERRIDE_REASON,
     ModelInputError,
-    macro_step_refusal,
     model_drive_contract,
     model_parameter_contracts,
+    model_timestep_parameter,
 )
 from sc_neurocore.studio.models import list_models
 from sc_neurocore.studio.network_execution import simulate_graph_spec
@@ -41,10 +41,10 @@ from sc_neurocore.studio.network_graph_spec import (
     GraphRejected,
     graph_issues,
     is_graph_id,
+    population_model_refusal,
     resolve_graph,
     validate_graph,
 )
-
 
 #: What this interchange actually is: a Studio network graph, whose node
 #: ``type`` is a catalogue model name and whose edges carry a weight and a
@@ -95,22 +95,21 @@ class GraphEnvelopeRefusal(AuthoredRefusal):
 def population_model_admission(name: str) -> str | None:
     """Return why catalogue model ``name`` cannot form a population, or ``None``.
 
-    A population is admissible when the model has a float drive ``step`` that
-    the Studio protocol can satisfy and no ``seed`` constructor field (every
-    neuron of a population would otherwise share the seed and its noise).
+    Discovery checks the population protocol and the model's timebase.
+    Validation also checks the specific graph timestep and constructor values.
     """
     if name not in MODEL_MODULES:
         return "not a catalogue model"
     cls = _load_class(name)
     try:
         drive = model_drive_contract(name, cls)
+        contracts = model_parameter_contracts(cls)
+        reason = population_model_refusal(name, drive, contracts)
+        if reason is None:
+            model_timestep_parameter(name, contracts)
+        return reason
     except ModelInputError as exc:
         return exc.reason
-    if drive.kind == "int":
-        return "integer-drive model: the public Network injects float currents"
-    if "seed" in model_parameter_contracts(cls).overridable:
-        return "seed field: every neuron of a population would share its noise"
-    return macro_step_refusal(name)
 
 
 def population_model_contract(name: str) -> dict[str, Any] | None:
@@ -292,10 +291,7 @@ def graph_to_envelope(graph: object) -> dict[str, Any]:
         }
         # The label is what a reader named the population. Dropping it replaced
         # every name with its identifier on the way back in.
-        label = pop.get("label")
-        if isinstance(label, str) and label:
-            node["label"] = label
-        for field in ("position", "drive"):
+        for field in ("label", "position", "drive"):
             if field in pop:
                 node[field] = deepcopy(pop[field])
         nodes[pop["id"]] = node
@@ -440,18 +436,13 @@ def envelope_to_graph(nir_data: object, *, notes: list[str] | None = None) -> di
             {
                 "id": node_id,
                 "type": "population",
-                "label": key,
+                "label": node.get("label", key),
                 "model": model,
                 "count": node.get("count", 1),
                 "neuron_type": node.get("neuron_type", "excitatory"),
                 "position": deepcopy(node.get("position", {"x": x_offset, "y": 0})),
                 "params": deepcopy(node.get("params", {})),
                 "drive": deepcopy(node.get("drive", {"kind": "none"})),
-                **(
-                    {"label": node["label"]}
-                    if isinstance(node.get("label"), str) and node["label"]
-                    else {}
-                ),
             }
         )
         x_offset += 200

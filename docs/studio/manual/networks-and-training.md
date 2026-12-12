@@ -31,8 +31,11 @@ graph timesteps. A `0.05 ms` delay with `dt = 0.1 ms` is refused, not rounded.
 A spike at step `t` reaches its targets at `t + 1 + delay_steps` in the public
 reference loop. Account for this latency when interpreting network activity.
 
-Only graph-admissible models appear in its model picker. A neuron available for
-single-model simulation is not automatically a supported population model.
+The [population picker](../network-canvas.md#populations) lists models that
+accept floating-point currents and can report one binary spike flag per
+neuron per step on a supported clock. If an older graph contains a model
+with signed events or a continuous rate, validation identifies the affected
+population. Choose a compatible model before running the graph.
 The graph uses its declared timestep, drives, constructor inputs, connectivity
 and seeds; moving a node changes layout, not the simulated specification.
 
