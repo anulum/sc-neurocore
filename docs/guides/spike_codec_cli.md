@@ -668,11 +668,44 @@ Send the two files in `capture` together. The receiver needs no copy of
 The header records 500 Hz. For a 3 ms step the integer rate is absent
 and `capture/context.json` retains the exact step in seconds.
 
+Both commands read the decoded frames directly into the rows needed
+to reconstruct the datastream. They keep the full set of rows in memory
+and no longer write a temporary raster file. The final checksum and
+the reconstructed datastream must match before either command publishes
+its output. If the checksum fails, restore both files from the same
+capture before retrying.
+
 The companion retains the full probability array and oscillator parameters.
 Only the raster is compressed. The combined files can be larger than
 the source JSON. Keep both files stable during conversion. The digests
 detect mismatched contents and provide no proof of origin.
 
+
+### SCPN exchange time and memory
+
+The table compares the script at `21f028327` with direct frame collection.
+Each entry shows the median before and after the change. Wall time
+includes starting the command and checking the complete recording.
+
+| Backend | Command | Wall time (ms) | Peak RSS (MiB) | Filesystem output (blocks) |
+| --- | --- | ---: | ---: | ---: |
+| Python | `pack` | 3190.0 → 3170.5 | 152.5 → 138.1 | 5,552 → 5,288 |
+| Python | `unpack` | 2731.2 → 2729.0 | 152.0 → 151.8 | 9,648 → 9,384 |
+| Rust | `pack` | 3103.8 → 3080.9 | 180.6 → 168.3 | 5,552 → 5,288 |
+| Rust | `unpack` | 2674.0 → 2664.6 | 179.8 → 179.9 | 9,648 → 9,384 |
+
+To repeat this comparison, use the example above with `n_steps=8192`
+and the same seed and time step. The generated source contained 70,416
+spikes across 16 layers. Run both commands with the same `--backend`
+and new output paths each time. Alternate script order over six pairs
+for each backend. Compare the bytes of the two capture files and the
+restored JSON after each run.
+
+Measurements on 12 December 2026 used an Intel Core i7-8750H, Linux
+7.0.0-44, ext4 on NVMe, CPython 3.12.16 and SC-NeuroCore 4.3.0 with
+the optional 4.3.0 engine for Rust. OpenBLAS, OpenMP and Rayon used
+one thread each. GNU time `%O` counts filesystem output blocks.
+These figures include JSON processing and describe this generated input.
 
 ## Encode spikes from a simulation
 

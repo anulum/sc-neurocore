@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import argparse
+from collections.abc import Mapping
 import hashlib
 import json
 from pathlib import Path
@@ -18,6 +19,7 @@ from tempfile import TemporaryDirectory
 from typing import Any
 
 import numpy as np
+from numpy.typing import NDArray
 
 from sc_neurocore.cli.codec.file import CodecFileHeader, read_codec_header
 from sc_neurocore.cli.codec.recording import decode_recording, encode_recording_windows
@@ -58,9 +60,8 @@ def _canonical(value: dict[str, Any]) -> bytes:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
 
 
-def _manifest(stream: SCPNDatastream, header: CodecFileHeader, digest: str) -> dict[str, Any]:
+def _manifest(payload: dict[str, Any], header: CodecFileHeader, digest: str) -> dict[str, Any]:
     """Keep the independent source fields and bind both the raster and complete stream."""
-    payload = stream.to_json_dict()
     return {
         "schema_version": SCHEMA,
         "datastream_sha256": hashlib.sha256(_canonical(payload)).hexdigest(),
@@ -73,7 +74,7 @@ def _manifest(stream: SCPNDatastream, header: CodecFileHeader, digest: str) -> d
     }
 
 
-def _restore(directory: Path, scratch: Path, backend: str) -> SCPNDatastream:
+def _restore(directory: Path, backend: str) -> SCPNDatastream:
     """Reconstruct the canonical stream only after checking the full paired recording."""
     manifest = _read(directory / "context.json")
     context = manifest["context"]
@@ -95,12 +96,17 @@ def _restore(directory: Path, scratch: Path, backend: str) -> SCPNDatastream:
         or header.sample_rate_hz != integer_sample_rate(context["dt_s"])
     ):
         raise ValueError("recording geometry or clock mismatch")
-    raster = scratch / "restored.npy"
-    decoded = decode_recording(packet, raster, backend=backend, field_name="raster")
+    spikes: list[list[int]] = []
+
+    def collect(_offset: int, fields: Mapping[str, NDArray[np.generic]]) -> None:
+        """Copy each consecutive frame into the JSON rows without retaining its array."""
+        spikes.extend(fields["raster"].tolist())
+
+    decoded = decode_recording(packet, backend=backend, preview=collect)
     np.testing.assert_equal((decoded.backend, decoded.header), (backend, header))
-    spikes = np.load(raster, allow_pickle=False)
-    stream = SCPNDatastream.from_json_dict({**context, "spike_train": spikes.tolist()})
-    if _canonical(_manifest(stream, header, digest)) != _canonical(manifest):
+    stream = SCPNDatastream.from_json_dict({**context, "spike_train": spikes})
+    spikes.clear()
+    if _canonical(_manifest(stream.to_json_dict(), header, digest)) != _canonical(manifest):
         raise ValueError("restored datastream does not match the recording context")
     return stream
 
@@ -137,9 +143,10 @@ def pack(source: Path, destination: Path, *, codec: str, backend: str) -> None:
         np.testing.assert_equal(encoded.backend, backend)
         with packet.open("rb") as file:
             digest = hashlib.file_digest(file, "sha256").hexdigest()
-        manifest = _manifest(stream, header, digest)
+        manifest = _manifest(payload, header, digest)
         (staged / "context.json").write_bytes(_canonical(manifest))
-        _restore(staged, scratch, backend)
+        del manifest, payload, windows, stream
+        _restore(staged, backend)
         staged.rename(destination)
 
 
@@ -147,7 +154,7 @@ def unpack(source: Path, destination: Path, *, backend: str) -> None:
     """Write a fresh standard datastream from a recording without its original JSON."""
     with TemporaryDirectory(dir=destination.parent) as directory:
         scratch = Path(directory)
-        stream = _restore(source, scratch, backend)
+        stream = _restore(source, backend)
         result = scratch / "datastream.json"
         write_scpn_datastream(result, stream)
         destination.hardlink_to(result)

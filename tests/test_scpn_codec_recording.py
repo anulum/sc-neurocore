@@ -225,3 +225,26 @@ def test_reject_valid_packet_with_changed_final_cell(source: Path) -> None:
     with pytest.raises(ValueError, match="restored datastream"):
         unpack(folder, output, backend="python")
     assert not output.exists()
+
+
+def test_reject_damaged_trailer_after_collecting_frames(source: Path) -> None:
+    """Discard all decoded rows on a final checksum error and allow a clean retry."""
+    folder = source.parent / "transfer"
+    pack(source, folder, codec="aer/lossless", backend="python")
+    packet = folder / "spikes.sc-codec"
+    manifest = folder / "context.json"
+    original = packet.read_bytes()
+    context = manifest.read_bytes()
+    damaged = original[:-1] + bytes([original[-1] ^ 1])
+    packet.write_bytes(damaged)
+    fields = json.loads(context)
+    fields["codec_sha256"] = hashlib.sha256(damaged).hexdigest()
+    manifest.write_text(json.dumps(fields), encoding="utf-8")
+    output = source.parent / "restored.json"
+    with pytest.raises(ValueError, match="codec file checksum mismatch"):
+        unpack(folder, output, backend="python")
+    assert set(source.parent.iterdir()) == {source, folder}
+    packet.write_bytes(original)
+    manifest.write_bytes(context)
+    unpack(folder, output, backend="python")
+    assert output.read_bytes() == source.read_bytes()
