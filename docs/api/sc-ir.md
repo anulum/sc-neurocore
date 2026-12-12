@@ -180,6 +180,15 @@ and output digests, build profile and host scheduling context. The command
 above uses the debug profile. Select `--release` for optimized compiler
 measurements and reserve isolated CPUs before making throughput claims.
 
+## Ordered scalar simulation
+
+For a graph of scalar words, call `graph.emit_simulation_sv()` in Python or
+`ir::emit_sv::emit_simulation(&graph)` in Rust. The simulator evaluates
+combinational words in definition order. Clocked stores and delays retain their
+original reset and sample edges. Compare settled outputs at each clock.
+Vector ports, stream operators and compound kernels require the ordinary
+emitter. See [native equation graphs](equation-native-ir.md) for an example.
+
 ## Device targets and resource reports
 
 `ScGraph.emit_sv_with_report(target, clock_mhz)` returns target SystemVerilog and

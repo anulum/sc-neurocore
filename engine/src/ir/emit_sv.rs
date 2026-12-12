@@ -23,6 +23,7 @@ mod dense;
 mod divide;
 mod probability;
 mod runtime_check;
+mod simulation;
 mod state;
 mod word;
 
@@ -85,7 +86,7 @@ pub fn emit_systemverilog_with_target(
     target: SvTarget,
 ) -> Result<(String, ResourceReport), String> {
     let header = target.header_comment();
-    let sv = emit_systemverilog_body(graph, &target, &header, false)?;
+    let sv = emit_systemverilog_body(graph, &target, &header, Mode::Hardware)?;
     Ok((sv, target.estimate_graph(graph)))
 }
 
@@ -117,7 +118,12 @@ pub fn emit_systemverilog_for_ice40_up5k(
     clock_mhz: u32,
 ) -> Result<(String, Ice40Report), String> {
     let report = crate::ir::ice40_estimate::report(graph, clock_mhz)?;
-    let sv = emit_systemverilog_body(graph, &SvTarget::Generic, &report.header_comment(), true)?;
+    let sv = emit_systemverilog_body(
+        graph,
+        &SvTarget::Generic,
+        &report.header_comment(),
+        Mode::Ice40,
+    )?;
     Ok((sv, report))
 }
 
@@ -148,14 +154,25 @@ pub(super) fn emit_ecp5_rtl(graph: &ScGraph, clock_mhz: u32) -> Result<String, S
     }
     let device = CalibrationDevice::Ecp5.device_part();
     let header = format!("// Target: Lattice ECP5, part={device}, clock={clock_mhz} MHz\n\n");
-    emit_systemverilog_body(graph, &SvTarget::Generic, &header, false)
+    emit_systemverilog_body(graph, &SvTarget::Generic, &header, Mode::Hardware)
 }
 
+/// Select the scheduling and lookup rules without mixing simulation and device options.
+#[derive(Clone, Copy)]
+enum Mode {
+    Hardware,
+    Ice40,
+    Simulation,
+}
+
+pub use simulation::emit_simulation;
+
+/// Lower a verified graph with the requested device or simulation semantics.
 fn emit_systemverilog_body(
     graph: &ScGraph,
     target: &SvTarget,
     header: &str,
-    ice40_current_lookup: bool,
+    mode: Mode,
 ) -> Result<String, String> {
     crate::ir::verify::verify(graph).map_err(|errors| {
         errors
@@ -165,6 +182,11 @@ fn emit_systemverilog_body(
             .join("\n")
     })?;
     let mut sv = String::new();
+    let mut ordered = matches!(mode, Mode::Simulation).then(String::new);
+    let slots = ordered
+        .as_ref()
+        .map(|_| simulation::allocate(graph))
+        .unwrap_or_default();
 
     // Header
     sv.push_str(&format!(
@@ -218,11 +240,15 @@ fn emit_systemverilog_body(
             }
             ScOp::Store { .. } | ScOp::Check { .. } => {}
             ScOp::Word { id, op } => {
-                let declaration = if matches!(op, crate::ir::word::WordOp::Delay { .. }) {
-                    "reg"
-                } else {
-                    "wire"
-                };
+                if slots.get(id).is_some_and(|slot| slot != id) {
+                    continue;
+                }
+                let declaration =
+                    if ordered.is_some() || matches!(op, crate::ir::word::WordOp::Delay { .. }) {
+                        "reg"
+                    } else {
+                        "wire"
+                    };
                 sv.push_str(&format!(
                     "    {declaration} [{}:0] v{};\n",
                     op.result_type().bit_width() - 1,
@@ -335,7 +361,7 @@ fn emit_systemverilog_body(
                 kind,
                 ..
             } => runtime_check::emit(&mut sv, graph, *condition, *enable, *kind),
-            ScOp::Word { id, op } => word::emit(&mut sv, graph, *id, op)?,
+            ScOp::Word { id, op } => word::emit(&mut sv, ordered.as_mut(), &slots, graph, *id, op)?,
             ScOp::Encode { id, prob, seed, .. } => {
                 let prob_wire = format!("encode_{inst_idx}_probability");
                 probability::emit(&mut sv, graph, *prob, 1, &prob_wire)?;
@@ -438,7 +464,7 @@ fn emit_systemverilog_body(
                     params,
                     dense::Lowering {
                         target,
-                        ice40_current_lookup,
+                        ice40_current_lookup: matches!(mode, Mode::Ice40),
                     },
                 )?;
                 inst_idx += 1;
@@ -578,6 +604,12 @@ fn emit_systemverilog_body(
         }
     }
 
+    if let Some(body) = ordered.filter(|body| !body.is_empty()) {
+        // Unlike always @*, always_comb evaluates constant-only graphs at time zero.
+        sv.push_str("    always_comb begin\n");
+        sv.push_str(&body);
+        sv.push_str("    end\n");
+    }
     sv.push_str("\nendmodule\n");
     Ok(sv)
 }

@@ -135,6 +135,7 @@ def _word_trace(
     *,
     clocks_per_step: int = 1,
     simulation_timeout: int = 60,
+    compile_timeout: int | None = None,
 ) -> list[list[str]]:
     """Run the generated input and state ports at the requested word geometry."""
     source, bench, binary = (tmp_path / name for name in ("top.sv", "tb.sv", "run"))
@@ -146,7 +147,7 @@ def _word_trace(
         ["iverilog", "-g2012", "-o", str(binary), str(source), str(bench)],
         check=True,
         capture_output=True,
-        timeout=90 if clocks_per_step > 1 else 30,
+        timeout=compile_timeout or (90 if clocks_per_step > 1 else 30),
     )
     output = subprocess.run(
         ["vvp", str(binary)], check=True, text=True, capture_output=True, timeout=simulation_timeout
@@ -320,9 +321,9 @@ def test_nonlinear_catalogue_models_match_their_compiled_kernels(
     native = compile_to_ir(model, profile, width, width // 2, function_lowering="v2")
     assert native.clocks_per_timestep == model.substeps
     # The wide channel model expands to 100 clocks per sample. Run both
-    # independent simulations together and retain every clock and output.
+    # native schedules alongside the direct RTL and retain every clock and output.
     timeout = 1800 if width == 64 else 600
-    with ThreadPoolExecutor(max_workers=1) as pool:
+    with ThreadPoolExecutor(max_workers=2) as pool:
         reference = pool.submit(
             _traces,
             model,
@@ -333,19 +334,32 @@ def test_nonlinear_catalogue_models_match_their_compiled_kernels(
             rtl_clocks_per_step=model.substeps,
             rtl_timeout=timeout,
         )
-        rows = _word_trace(
-            native.graph.emit_sv(),
-            model,
-            profile,
-            current,
-            steps,
-            width,
-            width // 2,
-            tmp_path,
-            clocks_per_step=native.clocks_per_timestep,
-            simulation_timeout=timeout,
-        )
+        clocks = steps * native.clocks_per_timestep
+
+        def trace(rtl: str, directory: Path) -> list[list[str]]:
+            """Keep every substep, including the clocks between spike observations."""
+            directory.mkdir()
+            return _word_trace(
+                rtl,
+                model,
+                profile,
+                current,
+                clocks,
+                width,
+                width // 2,
+                directory,
+                compile_timeout=90,
+                simulation_timeout=timeout,
+            )
+
+        hardware = pool.submit(trace, native.graph.emit_sv(), tmp_path / "hardware")
+        ordered = trace(native.graph.emit_simulation_sv(), tmp_path / "ordered")
+        baseline = hardware.result()
         direct, c_kernel = reference.result()
+    assert len(baseline) == clocks
+    assert all(len(row) == 1 + len(model.equations) for row in baseline)
+    assert ordered == baseline
+    rows = baseline[native.clocks_per_timestep - 1 :: native.clocks_per_timestep]
     assert len(rows) == steps
     assert rows == direct == c_kernel
     if profile == "connor_stevens":

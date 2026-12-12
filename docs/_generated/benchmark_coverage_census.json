@@ -3159,7 +3159,10 @@
       "changed": [
         "Cargo.lock",
         "benchmarks/bench_equation_ir.py",
+        "bridge/sc_neurocore_engine/_ir_native.py",
+        "bridge/sc_neurocore_engine/ir.py",
         "engine/Cargo.toml",
+        "engine/src/ir/bindings.rs",
         "engine/src/ir/emit_mlir.rs",
         "engine/src/ir/emit_mlir/word.rs",
         "engine/src/ir/emit_sv.rs",
@@ -3220,7 +3223,10 @@
       "changed": [
         "Cargo.lock",
         "benchmarks/bench_equation_ir.py",
+        "bridge/sc_neurocore_engine/_ir_native.py",
+        "bridge/sc_neurocore_engine/ir.py",
         "engine/Cargo.toml",
+        "engine/src/ir/bindings.rs",
         "engine/src/ir/emit_mlir.rs",
         "engine/src/ir/emit_mlir/word.rs",
         "engine/src/ir/emit_sv.rs",
@@ -3280,7 +3286,10 @@
     {
       "changed": [
         "Cargo.lock",
+        "bridge/sc_neurocore_engine/_ir_native.py",
+        "bridge/sc_neurocore_engine/ir.py",
         "engine/Cargo.toml",
+        "engine/src/ir/bindings.rs",
         "engine/src/ir/emit_sv.rs"
       ],
       "currency": "outdated",
@@ -3290,7 +3299,10 @@
       "changed": [
         "Cargo.lock",
         "benchmarks/bench_equation_ir.py",
+        "bridge/sc_neurocore_engine/_ir_native.py",
+        "bridge/sc_neurocore_engine/ir.py",
         "engine/Cargo.toml",
+        "engine/src/ir/bindings.rs",
         "engine/src/ir/emit_mlir.rs",
         "engine/src/ir/emit_mlir/word.rs",
         "engine/src/ir/emit_sv.rs",
@@ -3348,7 +3360,10 @@
       "changed": [
         "Cargo.lock",
         "benchmarks/bench_equation_ir.py",
+        "bridge/sc_neurocore_engine/_ir_native.py",
+        "bridge/sc_neurocore_engine/ir.py",
         "engine/Cargo.toml",
+        "engine/src/ir/bindings.rs",
         "engine/src/ir/emit_mlir.rs",
         "engine/src/ir/emit_mlir/word.rs",
         "engine/src/ir/emit_sv.rs",
@@ -3404,7 +3419,10 @@
       "changed": [
         "Cargo.lock",
         "benchmarks/bench_equation_ir.py",
+        "bridge/sc_neurocore_engine/_ir_native.py",
+        "bridge/sc_neurocore_engine/ir.py",
         "engine/Cargo.toml",
+        "engine/src/ir/bindings.rs",
         "engine/src/ir/emit_mlir.rs",
         "engine/src/ir/emit_mlir/word.rs",
         "engine/src/ir/emit_sv.rs",
@@ -3453,7 +3471,10 @@
     {
       "changed": [
         "Cargo.lock",
+        "bridge/sc_neurocore_engine/_ir_native.py",
+        "bridge/sc_neurocore_engine/ir.py",
         "engine/Cargo.toml",
+        "engine/src/ir/bindings.rs",
         "engine/src/ir/emit_mlir.rs",
         "engine/src/ir/emit_mlir/word.rs",
         "engine/src/ir/emit_sv.rs",
@@ -3602,7 +3623,10 @@
     {
       "changed": [
         "Cargo.lock",
+        "bridge/sc_neurocore_engine/_ir_native.py",
+        "bridge/sc_neurocore_engine/ir.py",
         "engine/Cargo.toml",
+        "engine/src/ir/bindings.rs",
         "engine/src/ir/emit_sv.rs"
       ],
       "currency": "outdated",

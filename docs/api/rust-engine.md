@@ -173,14 +173,21 @@ maturin develop --release
 ```
 
 ```python
-import sc_neurocore_engine as engine
+from sc_neurocore_engine.ir import ScGraphBuilder
 
-# Compile an IR graph
-graph = engine.IRGraph()
-graph.add_encode(0, 1024, 0xACE1)
-graph.verify()
+builder = ScGraphBuilder("double_sample")
+sample = builder.input("sample", "i16")
+builder.output("result", builder.word_binary("add", sample, sample, "i16"))
+graph = builder.build()
+assert graph.verify() is None
 sv_code = graph.emit_sv()
+simulation = graph.emit_simulation_sv()
 ```
+
+Rust callers can use `ir::emit_sv::emit_simulation(&graph)` for the
+[ordered scalar simulation path](equation-native-ir.md). The function
+returns an error for unsupported operators. Use `ir::emit_sv::emit(&graph)`
+for the continuous assignments used in hardware generation.
 
 ## Predictive codec components
 

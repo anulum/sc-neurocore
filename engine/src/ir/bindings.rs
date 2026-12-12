@@ -24,6 +24,7 @@ pub(crate) fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(ir_print, m)?)?;
     m.add_function(wrap_pyfunction!(ir_parse, m)?)?;
     m.add_function(wrap_pyfunction!(ir_emit_sv, m)?)?;
+    m.add_function(wrap_pyfunction!(ir_emit_simulation_sv, m)?)?;
     m.add_function(wrap_pyfunction!(ir_emit_sv_with_target, m)?)?;
     m.add_function(wrap_pyfunction!(ir_emit_mlir, m)?)?;
     Ok(())
@@ -595,6 +596,12 @@ fn ir_parse(text: &str) -> PyResult<PyScGraph> {
 #[pyfunction]
 fn ir_emit_sv(graph: PyRef<'_, PyScGraph>) -> PyResult<String> {
     ir::emit_sv::emit(&graph.inner).map_err(PyValueError::new_err)
+}
+
+/// Emit ordered scalar logic for event simulation.
+#[pyfunction]
+fn ir_emit_simulation_sv(graph: PyRef<'_, PyScGraph>) -> PyResult<String> {
+    ir::emit_sv::emit_simulation(&graph.inner).map_err(PyValueError::new_err)
 }
 
 /// Emit SystemVerilog for a device target with that target's report.

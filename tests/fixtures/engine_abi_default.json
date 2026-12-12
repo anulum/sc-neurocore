@@ -35016,6 +35016,15 @@
               "signature": "(self) -> 'str'",
               "signature_error": null
             },
+            "emit_simulation_sv": {
+              "__module__": "sc_neurocore_engine.ir",
+              "__name__": "emit_simulation_sv",
+              "__qualname__": "ScGraph.emit_simulation_sv",
+              "__text_signature__": null,
+              "kind": "function",
+              "signature": "(self) -> 'str'",
+              "signature_error": null
+            },
             "emit_sv": {
               "__module__": "sc_neurocore_engine.ir",
               "__name__": "emit_sv",
@@ -104947,6 +104956,22 @@
           "__text_signature__": "(graph)",
           "aliases": [
             "sc_neurocore_engine.sc_neurocore_engine.ir_emit_mlir"
+          ],
+          "global_reference": {
+            "error": null,
+            "same_object": true
+          },
+          "kind": "builtin_function_or_method",
+          "signature": "(graph)",
+          "signature_error": null
+        },
+        "ir_emit_simulation_sv": {
+          "__module__": "sc_neurocore_engine.sc_neurocore_engine",
+          "__name__": "ir_emit_simulation_sv",
+          "__qualname__": "ir_emit_simulation_sv",
+          "__text_signature__": "(graph)",
+          "aliases": [
+            "sc_neurocore_engine.sc_neurocore_engine.ir_emit_simulation_sv"
           ],
           "global_reference": {
             "error": null,

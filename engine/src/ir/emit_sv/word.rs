@@ -9,14 +9,17 @@
 use super::value_to_wire;
 use crate::ir::{graph::*, stream_contract, word::*, word_contract::is_signed};
 
+/// Emit declarations and clocked logic at module scope, collecting ordered assignments when requested.
 pub(super) fn emit(
     s: &mut String,
+    mut ordered: Option<&mut String>,
+    slots: &std::collections::HashMap<ValueId, ValueId>,
     graph: &ScGraph,
     id: ValueId,
     op: &WordOp,
 ) -> Result<(), String> {
     let out = format!("v{}", id.0);
-    let wire = |v| value_to_wire(graph, v);
+    let wire = |v| value_to_wire(graph, slots.get(&v).copied().unwrap_or(v));
     let ty = op.result_type();
     let w = ty.bit_width();
     let cast = |v: String| {
@@ -46,8 +49,6 @@ pub(super) fn emit(
             divide(
                 s,
                 &out,
-                &wire(*lhs),
-                &wire(*rhs),
                 w,
                 is_signed(ty),
                 matches!(
@@ -58,7 +59,7 @@ pub(super) fn emit(
                     }
                 ),
             );
-            return Ok(());
+            format!("{out}_divide({}, {})", wire(*lhs), wire(*rhs))
         }
         WordOp::Binary { kind, lhs, rhs, .. } => {
             let token = match kind {
@@ -140,8 +141,26 @@ pub(super) fn emit(
         WordOp::Round {
             input, shift, mode, ..
         } => {
-            round(s, &out, &wire(*input), w, *shift, *mode, is_signed(ty));
-            return Ok(());
+            let input = wire(*input);
+            let cast = if is_signed(ty) {
+                "$signed"
+            } else {
+                "$unsigned"
+            };
+            let floor = format!("{cast}({input}) >>> {shift}");
+            let residue = format!("{input}[{}:0]", shift - 1);
+            for (suffix, high, value) in [
+                ("floor", w - 1, floor),
+                ("residue", *shift as usize - 1, residue),
+            ] {
+                if let Some(body) = ordered.as_deref_mut() {
+                    s.push_str(&format!("    reg [{high}:0] {out}_{suffix};\n"));
+                    body.push_str(&format!("        {out}_{suffix} = {value};\n"));
+                } else {
+                    s.push_str(&format!("    wire [{high}:0] {out}_{suffix} = {value};\n"));
+                }
+            }
+            round(&out, &input, w, *shift, *mode, is_signed(ty))
         }
         WordOp::Clamp {
             input, min, max, ..
@@ -159,11 +178,16 @@ pub(super) fn emit(
             format!("({x} < {lo}) ? {lo} : (({x} > {hi}) ? {hi} : {x})")
         }
     };
-    s.push_str(&format!("    assign {out} = {expression};\n"));
+    if let Some(body) = ordered {
+        body.push_str(&format!("        {} = {expression};\n", wire(id)));
+    } else {
+        s.push_str(&format!("    assign {out} = {expression};\n"));
+    }
     Ok(())
 }
 
-fn divide(s: &mut String, p: &str, lhs: &str, rhs: &str, w: usize, signed: bool, modulo: bool) {
+/// Define the exact divider at module scope for either assignment schedule.
+fn divide(s: &mut String, p: &str, w: usize, signed: bool, modulo: bool) {
     let sign_a = if signed {
         format!("a[{}]", w - 1)
     } else {
@@ -201,22 +225,13 @@ fn divide(s: &mut String, p: &str, lhs: &str, rhs: &str, w: usize, signed: bool,
             {p}_divide = (b == 0) ? {w}'d0 : ({negative} ? -{result} : {result});
         end
     endfunction
-    assign {p} = {p}_divide({lhs}, {rhs});
 "#,
         high = w - 1
     ));
 }
 
-fn round(
-    s: &mut String,
-    p: &str,
-    input: &str,
-    w: usize,
-    shift: u32,
-    mode: WordRounding,
-    signed: bool,
-) {
-    let cast = if signed { "$signed" } else { "$unsigned" };
+/// Form the rounded value using the floor and residue at the original word width.
+fn round(p: &str, input: &str, w: usize, shift: u32, mode: WordRounding, signed: bool) -> String {
     let negative = if signed {
         format!("{input}[{}]", w - 1)
     } else {
@@ -235,5 +250,5 @@ fn round(
             format!("(({residue} > {half}) || (({residue} == {half}) && !{negative}))")
         }
     };
-    s.push_str(&format!("    wire [{hi}:0] {p}_floor = {cast}({input}) >>> {shift};\n    wire [{lo}:0] {residue} = {input}[{lo}:0];\n    assign {p} = {p}_floor + {increment};\n", hi=w-1, lo=shift-1));
+    format!("{p}_floor + {increment}")
 }

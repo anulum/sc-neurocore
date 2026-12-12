@@ -151,6 +151,11 @@ finite-period distribution, see [the native IR contract](../api/sc-ir.md).
 
 ### Co-Simulation
 
+The stream graph above uses `emit_sv()`. For scalar equation graphs a matching
+engine wheel also exposes [`emit_simulation_sv()`](../api/equation-native-ir.md).
+That method evaluates word operations in dependency order and rejects stream
+operators.
+
 When Verilator is installed, co-sim tests compile HDL and compare
 against the Rust golden model bit-by-bit. Without Verilator,
 tests skip gracefully.

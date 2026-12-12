@@ -356,6 +356,10 @@ class NativeIR(Protocol):
         """Emit synthesizable SystemVerilog or raise ValueError."""
         ...
 
+    def ir_emit_simulation_sv(self, graph: NativeGraph) -> str:
+        """Emit ordered scalar simulation SystemVerilog or raise ValueError."""
+        ...
+
     def ir_emit_sv_with_target(
         self, graph: NativeGraph, target: str, clock_mhz: int
     ) -> tuple[str, Ice40ResourceReport | Ecp5ResourceReport | HeuristicResourceReport]:

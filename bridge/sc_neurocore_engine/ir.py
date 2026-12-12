@@ -600,6 +600,14 @@ class ScGraph:
         """Emit SystemVerilog from this graph."""
         return _native.ir_emit_sv(self._inner)
 
+    def emit_simulation_sv(self) -> str:
+        """Emit ordered SystemVerilog for scalar word simulation.
+
+        State and delay registers retain their clock and reset behaviour.
+        Non-scalar operations raise ValueError. Use emit_sv for synthesis.
+        """
+        return _native.ir_emit_simulation_sv(self._inner)
+
     @overload
     def emit_sv_with_report(
         self, target: Literal["ice40:UP5K"], clock_mhz: int

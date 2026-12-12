@@ -5657,7 +5657,7 @@
         "cross_language_comparison": false,
         "performance_promotion_claimed": false,
         "hardware_measurement_claimed": false,
-        "native_sha256": "92e960df094b008c77b528e61369a7240d586f9cd7773850acde0644d201b69a"
+        "native_sha256": "9bf3e31f2df993f3446ee520e085ec43d588912fd1ff497b7f517e19ab1876ec"
       },
       "required_numbers": [
         "cases.bench_euler.median_ms",
@@ -5737,6 +5737,7 @@
         "engine/src/ir/emit_sv/divide.rs": "source_sha256.engine/src/ir/emit_sv/divide.rs",
         "engine/src/ir/emit_sv/probability.rs": "source_sha256.engine/src/ir/emit_sv/probability.rs",
         "engine/src/ir/emit_sv/runtime_check.rs": "source_sha256.engine/src/ir/emit_sv/runtime_check.rs",
+        "engine/src/ir/emit_sv/simulation.rs": "source_sha256.engine/src/ir/emit_sv/simulation.rs",
         "engine/src/ir/emit_sv/state.rs": "source_sha256.engine/src/ir/emit_sv/state.rs",
         "engine/src/ir/emit_sv/word.rs": "source_sha256.engine/src/ir/emit_sv/word.rs",
         "engine/src/ir/fpga_calibration_data.rs": "source_sha256.engine/src/ir/fpga_calibration_data.rs",
@@ -6038,7 +6039,7 @@
         "cross_language_comparison": false,
         "performance_promotion_claimed": false,
         "hardware_measurement_claimed": false,
-        "native_sha256": "92e960df094b008c77b528e61369a7240d586f9cd7773850acde0644d201b69a"
+        "native_sha256": "9bf3e31f2df993f3446ee520e085ec43d588912fd1ff497b7f517e19ab1876ec"
       },
       "required_numbers": [
         "cases.bench_lapicque_lut.median_ms",
@@ -6223,6 +6224,7 @@
         "engine/src/ir/emit_sv/divide.rs": "source_sha256.engine/src/ir/emit_sv/divide.rs",
         "engine/src/ir/emit_sv/probability.rs": "source_sha256.engine/src/ir/emit_sv/probability.rs",
         "engine/src/ir/emit_sv/runtime_check.rs": "source_sha256.engine/src/ir/emit_sv/runtime_check.rs",
+        "engine/src/ir/emit_sv/simulation.rs": "source_sha256.engine/src/ir/emit_sv/simulation.rs",
         "engine/src/ir/emit_sv/state.rs": "source_sha256.engine/src/ir/emit_sv/state.rs",
         "engine/src/ir/emit_sv/word.rs": "source_sha256.engine/src/ir/emit_sv/word.rs",
         "engine/src/ir/fpga_calibration_data.rs": "source_sha256.engine/src/ir/fpga_calibration_data.rs",
@@ -6998,6 +7000,7 @@
         "engine/src/ir/emit_sv/divide.rs": "source_sha256.engine/src/ir/emit_sv/divide.rs",
         "engine/src/ir/emit_sv/probability.rs": "source_sha256.engine/src/ir/emit_sv/probability.rs",
         "engine/src/ir/emit_sv/runtime_check.rs": "source_sha256.engine/src/ir/emit_sv/runtime_check.rs",
+        "engine/src/ir/emit_sv/simulation.rs": "source_sha256.engine/src/ir/emit_sv/simulation.rs",
         "engine/src/ir/emit_sv/state.rs": "source_sha256.engine/src/ir/emit_sv/state.rs",
         "engine/src/ir/emit_sv/word.rs": "source_sha256.engine/src/ir/emit_sv/word.rs",
         "engine/src/ir/fpga_calibration_data.rs": "source_sha256.engine/src/ir/fpga_calibration_data.rs",

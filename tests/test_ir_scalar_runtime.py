@@ -76,26 +76,12 @@ def test_public_scalar_pipeline_matches_encoded_reference(tmp_path: Path) -> Non
         output = -word if word < 0 else min(quotient, 32767)
         expected.append(f"OBS {output & 65535:04x}")
         drives.append(f'x=16\'h{word & 65535:x}; #1; $display("OBS %h",result);')
-    top = tmp_path / "top.sv"
-    top.write_text(graph.emit_sv(), encoding="utf-8")
-    bench = tmp_path / "tb.sv"
-    bench.write_text(
+    bench = (
         "module tb; reg clk=0,rst_n=1; reg [15:0] x=0; wire [15:0] result; "
-        "python_scalar dut(.*); initial begin " + "\n".join(drives) + "$finish; end endmodule",
-        encoding="utf-8",
+        "python_scalar dut(.*); initial begin " + "\n".join(drives) + "$finish; end endmodule"
     )
-    binary = tmp_path / "scalar.vvp"
-    subprocess.run(
-        ["iverilog", "-g2012", "-s", "tb", "-o", str(binary), str(top), str(bench)],
-        capture_output=True,
-        text=True,
-        check=True,
-        timeout=30,
-    )
-    trace = subprocess.run(
-        ["vvp", str(binary)], capture_output=True, text=True, check=True, timeout=30
-    )
-    assert [line for line in trace.stdout.splitlines() if line.startswith("OBS ")] == expected
+    assert _rtl_observations(tmp_path, graph.emit_sv(), bench) == expected
+    assert _rtl_observations(tmp_path, restored.emit_simulation_sv(), bench) == expected
 
 
 @pytest.mark.parametrize("kind", ["plus", "", "signed_divide"])
@@ -110,7 +96,7 @@ def test_public_scalar_builder_rejects_unknown_operation(kind: str) -> None:
 
 
 def test_public_scalar_emission_refuses_implicit_type_coercion() -> None:
-    """Both emitters retain the verifier's mismatch instead of silently resizing a word."""
+    """All emission paths reject mismatched operand widths."""
     b = ScGraphBuilder("invalid_word_type")
     x = b.input("x", "i16")
     b.output("value", b.word_binary("add", x, x, "i32"))
@@ -118,6 +104,8 @@ def test_public_scalar_emission_refuses_implicit_type_coercion() -> None:
     assert graph.verify()
     with pytest.raises(ValueError, match="requires i32, got i16"):
         graph.emit_sv()
+    with pytest.raises(ValueError, match="requires i32, got i16"):
+        graph.emit_simulation_sv()
     with pytest.raises(ValueError, match="requires i32, got i16"):
         graph.emit_mlir()
 
@@ -181,7 +169,8 @@ def test_public_binary_kind_reaches_its_integer_circuit(
         "wire [7:0] value; python_binary dut(.*); initial begin #1; "
         '$display("OBS %h",value); $finish; end endmodule'
     )
-    assert _rtl_observations(tmp_path, graph.emit_sv(), bench) == [f"OBS {expected:02x}"]
+    for source in (graph.emit_sv(), graph.emit_simulation_sv()):
+        assert _rtl_observations(tmp_path, source, bench) == [f"OBS {expected:02x}"]
 
 
 @pytest.mark.parametrize(("kind", "word", "expected"), [("neg", 7, 249), ("not", 0x55, 0xAA)])
@@ -247,7 +236,9 @@ def test_public_round_modes_preserve_signed_ties(tmp_path: Path) -> None:
         "module tb; reg clk=0,rst_n=1; reg [15:0] x=0; wire [15:0] o0,o1,o2,o3,o4; "
         "python_round_modes dut(.*); initial begin " + "\n".join(drive) + "$finish; end endmodule"
     )
-    assert _rtl_observations(tmp_path, b.build().emit_sv(), bench) == expected
+    graph = b.build()
+    for source in (graph.emit_sv(), graph.emit_simulation_sv()):
+        assert _rtl_observations(tmp_path, source, bench) == expected
 
 
 def test_public_clamp_preserves_both_signed_literal_bounds(tmp_path: Path) -> None:
@@ -319,3 +310,98 @@ def test_public_text_parser_refuses_exhausted_value_allocator() -> None:
     """A maximum SSA identifier produces a located Python error instead of wrapping or aborting."""
     with pytest.raises(ValueError, match="line 2.*value ID overflow"):
         parse_ir('sc.graph @max_id {\n  %4294967295 = sc.input "x" : u8\n}\n')
+
+
+def test_ordered_simulation_initialises_constant_arithmetic(tmp_path: Path) -> None:
+    """A graph without changing inputs produces a known result before the first clock."""
+    b = ScGraphBuilder("constant_sum")
+    x = b.constant_i64(21, "i8")
+    b.output("value", b.word_binary("add", x, x, "i8"))
+    bench = (
+        "module tb; reg clk=0,rst_n=1; wire [7:0] value; constant_sum dut(.*); "
+        'initial begin #1; $display("OBS %0d",value); $finish; end endmodule'
+    )
+    assert _rtl_observations(tmp_path, b.build().emit_simulation_sv(), bench) == ["OBS 42"]
+
+
+def test_ordered_simulation_preserves_feedback_and_delay(tmp_path: Path) -> None:
+    """Check live inputs, atomic feedback, delayed samples and asynchronous reset."""
+    b = ScGraphBuilder("feedback")
+    sample = b.input("sample", "i8")
+    state = b.state(b.constant_i64(3, "i8"), "i8")
+    total = b.word_binary("add", sample, state, "i8")
+    delayed = b.word_delay(total, "i8")
+    b.store(state, total)
+    b.output("total", total)
+    b.output("previous", delayed)
+    graph = parse_ir(b.build().to_text())
+    reference = graph.emit_sv()
+    ordered = graph.emit_simulation_sv()
+    assert ordered.count("always_comb begin") == 1
+    assert graph.emit_sv() == reference
+    bench = """
+module tb;
+reg clk=0,rst_n=1; reg [7:0] sample=5; wire [7:0] total,previous;
+feedback dut(.*);
+task observe; begin #1; $display("OBS %0d %0d", total, previous); end endtask
+initial begin
+    #1; rst_n=0; observe();
+    rst_n=1; #1; clk=1; observe();
+    sample=2; observe();
+    clk=0; #1; clk=1; observe();
+    rst_n=0; observe(); $finish;
+end endmodule
+"""
+    expected = ["OBS 8 0", "OBS 13 8", "OBS 10 8", "OBS 12 10", "OBS 5 0"]
+    for source in (reference, ordered):
+        assert _rtl_observations(tmp_path, source, bench) == expected
+
+
+def test_ordered_simulation_refuses_stream_operators() -> None:
+    """The scalar scheduler cannot silently replace a clocked stream encoder."""
+    b = ScGraphBuilder("stream_encoder")
+    b.output("bits", b.encode(b.input("rate_in")))
+    graph = b.build()
+    assert graph.verify() is None
+    with pytest.raises(ValueError, match="scalar word graph"):
+        graph.emit_simulation_sv()
+
+
+def test_ordered_simulation_refuses_vector_passthrough() -> None:
+    """A vector port alone must not bypass scalar graph admission."""
+    b = ScGraphBuilder("vector_passthrough")
+    b.output("samples", b.input("values_in", "vec<i16,2>"))
+    graph = b.build()
+    assert graph.verify() is None
+    with pytest.raises(ValueError, match="scalar word graph"):
+        graph.emit_simulation_sv()
+
+
+def test_simulation_reuses_only_dead_words(tmp_path: Path) -> None:
+    """Keep live values and early outputs intact when later operands share a width."""
+    b = ScGraphBuilder("reuse_words")
+    x = b.input("sample", "i16")
+    one = b.constant_i64(1, "i16")
+    first = b.word_binary("add", x, one, "i16")
+    b.output("early", first)
+    live = b.word_binary("mul", first, first, "i16")
+    value = x
+    for _ in range(64):
+        value = b.word_binary("add", value, one, "i16")
+    b.output("result", b.word_binary("sub", value, live, "i16"))
+    graph = b.build()
+    ordered = graph.emit_simulation_sv()
+    # Two retained results, one live square and two alternating temporaries.
+    assert ordered.count("reg [15:0]") <= 5
+    bench = """
+module tb;
+reg clk=0,rst_n=1; reg [15:0] sample=2; wire [15:0] early,result;
+reuse_words dut(.*);
+initial begin
+    #1; $display("OBS %0d %0d", $signed(early), $signed(result));
+    sample=-4; #1; $display("OBS %0d %0d", $signed(early), $signed(result));
+    $finish;
+end endmodule
+"""
+    for source in (graph.emit_sv(), ordered):
+        assert _rtl_observations(tmp_path, source, bench) == ["OBS 3 57", "OBS -3 51"]

@@ -39,12 +39,28 @@ compiled = compile_to_ir(
     rounding="nearest", overflow="wrap",
 )
 system_verilog = compiled.graph.emit_sv()
+simulation = compiled.graph.emit_simulation_sv()
 circt_mlir = compiled.graph.emit_mlir()
 saved = compiled.graph.to_text()
 restored = recompile_ir(saved)
 assert restored.graph.to_text() == saved
 assert restored.output_widths == compiled.output_widths
 ```
+
+For event simulation of a large scalar graph, `emit_simulation_sv()` groups
+word calculations in one SystemVerilog `always_comb` block in verified
+dependency order. This avoids repeated evaluation as intermediate signals
+settle. Internal words of equal width share temporary storage only after
+their last use. Compiling the block can take longer, so measure compilation and
+execution together for short traces. Constant expressions run at time zero.
+Stores and delays still sample on the rising edge with asynchronous active-low
+reset. Drive inputs between edges and sample after the outputs settle.
+Intermediate signal transitions can differ from the continuous assignments.
+
+The simulation emitter accepts inputs, constants, word operations, state,
+stores, runtime checks and outputs. Other operators raise `ValueError`.
+Use `emit_sv()` for synthesis and `emit_sv_with_report()` for target estimates.
+Selecting simulation leaves the saved graph and those hardware paths unchanged.
 
 The functions are also exported by
 `sc_neurocore.compiler.equation_compiler`. Native graphs can be saved and loaded
