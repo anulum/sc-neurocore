@@ -210,10 +210,31 @@ The proof starts from the whole signed word for each live state and input.
 It intersects bounds when conditions must hold together and takes a
 conservative interval covering all alternatives otherwise. The encoded
 cutoff and comparison direction determine whether equality is included.
-DPI still refuses a native quotient when the selected branch can reach a
-zero denominator, such as `i_mem = -1` with its default gain and clear
-refractory timer. The native logarithm map exercises the shared unit in a
-graph with a single function call.
+The native logarithm map exercises the shared unit in a graph with a single
+function call.
+
+The native compiler rejects the DPI Neuron quotient even from the default
+reset state. With signed inputs, structured `v2` functions and truncating
+products, a single step can set `i_mem = -1` without a spike. The default
+gain is one and the refractory timer stays at zero. The next step would
+therefore evaluate `(i_rest + I) / (1.0 + i_mem / i_g)` with a zero
+denominator, regardless of the second input.
+
+| Format | First input code | Last input code | Consecutive codes |
+| --- | ---: | ---: | ---: |
+| Q16.16 | −1368995045 | −1368974361 | 20,685 |
+| Q32.32 | −87621997335554 | −87621997315355 | 20,200 |
+
+To reproduce either interval, divide the signed input code by two raised
+to the number of fractional bits. Start each trial from reset and stop
+after **one** update. The generated C kernel reached the singular state
+for every code in the two inclusive intervals. At both ends, direct
+Verilog and generated Rust matched all C state and event outputs. One
+code below and above each interval produced a next divisor of −1 and +1
+in encoded units, respectively. The test
+`test_dpi_reset_reaches_zero_divisor` checks these four points per format
+and the native compiler's refusal. The signed input port admits these
+drives. A restricted physical current range would need its own proof.
 
 The conditional threshold remains a predicate in Lapicque. Its comparison against the earlier
 graphs yielded the same 8,000 state and event rows across both lowering modes.

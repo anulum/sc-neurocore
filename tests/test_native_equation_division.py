@@ -33,6 +33,7 @@ from tests.test_cosim_resonate_and_fire import (
     _configured_schema,
     _q3232_rtl_trace,
 )
+from tests.test_function_lowering_atan2_cosim import _rust_trace
 from tests.test_function_lowering_v2_cosim import _traces
 
 require_engine()
@@ -232,6 +233,39 @@ def test_wang_buzsaki_wide_native_divisor_matches_the_authored_model(tmp_path: P
         == [index for index in range(steps) if hand.step(current)]
         == [3, 10, 17]
     )
+
+
+@pytest.mark.parametrize(
+    "fraction,first,last,adaptation",
+    (
+        (16, -1_368_995_045, -1_368_974_361, 654),
+        (32, -87_621_997_335_554, -87_621_997_315_355, 42_906_723),
+    ),
+)
+@pytest.mark.parametrize("edge", ("below", "first", "last", "above"))
+def test_dpi_reset_reaches_zero_divisor(
+    fraction: int, first: int, last: int, adaptation: int, edge: str, tmp_path: Path
+) -> None:
+    """Reach the singular membrane state from reset without executing its next division."""
+    model = UniversalNeuron.from_schema("dpi_neuron").to_equation_neuron()
+    width = 2 * fraction
+    unit = 1 << fraction
+    drive, offset = {
+        "below": (first - 1, -1),
+        "first": (first, 0),
+        "last": (last, 0),
+        "above": (last + 1, 1),
+    }[edge]
+    current = drive / unit
+    direct, c_model = _traces(model, current, width, fraction, 1)
+    rust = _rust_trace(model, current, width, fraction, 1, tmp_path)
+    assert direct == c_model == rust == [["0", str(-unit + offset), str(adaptation), "0"]]
+    # With unit gain and no refractory pulse the next divisor is exactly this offset.
+    assert model.parameters["i_g"] == 1.0
+    with pytest.raises(
+        ValueError, match=r"equation i_mem: divisor '1\.0 \+ i_mem / i_g' may encode zero"
+    ):
+        compile_to_ir(model, "dpi_neuron", width, fraction, function_lowering="v2")
 
 
 def test_modular_cancellation_with_an_actual_zero_is_refused(tmp_path: Path) -> None:
