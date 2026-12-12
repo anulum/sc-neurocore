@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5609
+expected_file_count = 5611
 
 [[file]]
 path = "src/scpn_neurocore/datastream.py"
@@ -22469,3 +22469,11 @@ rationale = "Audit router and reproducible export of an exact saved project revi
 [[file]]
 path = "tests/test_studio_jobs_shared_queue.py"
 rationale = "Concurrent queue ownership and cross-process consistency of terminal capacity."
+
+[[file]]
+path = "tools/compiler_benchmark_samples.py"
+rationale = "Check the retained compiler timings and the units used by both benchmark producers."
+
+[[file]]
+path = "tests/test_tools/test_compiler_benchmark_samples.py"
+rationale = "Exercise the evidence gate with complete and inconsistent compiler timing records."

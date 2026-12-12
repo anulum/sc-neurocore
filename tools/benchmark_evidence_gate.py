@@ -31,6 +31,7 @@ from tools.benchmark_variant_source_hashes import (
     VARIANT_REVISION_MODE,
     variant_source_hash_failures,
 )
+from tools.compiler_benchmark_samples import compiler_timing_failures
 
 BENCHMARK_EVIDENCE_GATE_SCHEMA_VERSION = "sc-neurocore.benchmark-evidence-gate.v1"
 
@@ -89,7 +90,10 @@ def _path_value(payload: Any, dotted_path: str) -> Any:
 
 
 def _is_finite_number(value: Any) -> bool:
-    return isinstance(value, int | float) and not isinstance(value, bool) and math.isfinite(value)
+    """Reject numbers outside the finite range used by timing and ratio calculations."""
+    if type(value) is int:
+        return abs(value) <= sys.float_info.max
+    return isinstance(value, float) and math.isfinite(value)
 
 
 def _sha256(path: Path) -> str:
@@ -648,6 +652,8 @@ def evaluate_benchmark_evidence_gate(
             expected_values=dict(gate.get("expected_values", {})),
             failures=failures,
         )
+        for reason, path in compiler_timing_failures(gate_id, gate, payload):
+            _fail(failures, gate_id, reason, path)
         record_commit = _check_source_hashes(
             repo_root=root,
             gate_id=gate_id,

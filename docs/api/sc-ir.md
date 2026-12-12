@@ -180,6 +180,13 @@ and output digests, build profile and host scheduling context. The command
 above uses the debug profile. Select `--release` for optimized compiler
 measurements and reserve isolated CPUs before making throughput claims.
 
+Run `python tools/benchmark_evidence_gate.py --output /tmp/compiler-evidence.json`
+from the repository root to verify the committed records. The gate checks
+the exact case set and recomputes each median. Compound IR retains seven
+positive per-iteration durations in nanoseconds. Equation IR retains eleven
+positive integer nanosecond readings per case and reports milliseconds.
+Both checks apply to saved measurements without rerunning the compiler.
+
 ## Ordered scalar simulation
 
 For a graph of scalar words, call `graph.emit_simulation_sv()` in Python or
