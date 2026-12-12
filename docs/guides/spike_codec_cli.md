@@ -299,6 +299,42 @@ source. The installed codec artifacts include both conversion reports
 results (`codecs-shd-python-rust.json` and `codecs-shd-rust-python.json`).
 The tests need no dataset download.
 
+## Exchange an SCPN datastream
+
+Use this example when a receiver needs a standard
+[SCPN datastream](../api/scpn_datastream.md) and another consumer
+needs its spike raster. Run the example from the checkout with
+SC-NeuroCore installed. Start with a complete JSON document from
+`write_scpn_datastream`.
+
+```bash
+python -I -B - <<'PY'
+from sc_neurocore.scpn import generate_scpn_datastream, write_scpn_datastream
+
+stream = generate_scpn_datastream(n_steps=130, dt_s=0.002, seed=1729)
+write_scpn_datastream("source.json", stream)
+PY
+python -I -B examples/scpn_codec_recording.py pack source.json capture --codec aer/lossless
+python -I -B examples/scpn_codec_recording.py unpack capture restored.json --backend rust
+```
+
+Both commands default to Python. Select `--backend rust` with the matching
+engine installed. Run `pack --help` for the installed lossless raster
+choices. Use new output names on a local filesystem supporting hard links.
+
+Send the two files in `capture` together. The receiver needs no copy of
+`source.json`. The ordinary codec decoder can also read
+`capture/spikes.sc-codec` alone. It contains the 16 layer columns in
+127-row frames, with three rows in the final frame of this example.
+The header records 500 Hz. For a 3 ms step the integer rate is absent
+and `capture/context.json` retains the exact step in seconds.
+
+The companion retains the full probability array and oscillator parameters.
+Only the raster is compressed. The combined files can be larger than
+the source JSON. Keep both files stable during conversion. The digests
+detect mismatched contents and provide no proof of origin.
+
+
 ## Encode spikes from a simulation
 
 Attach a `SpikeMonitor` before the first run for a complete capture.
