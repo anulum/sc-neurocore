@@ -35,6 +35,7 @@ from sc_neurocore.studio.model_run_contract import DT_OVERRIDE_REASON
 from sc_neurocore.studio.model_simulate import simulate_model
 from sc_neurocore.studio.network_graph import (
     POPULATION_MODEL_CONTRACT_VERSION,
+    ModelDiscoveryError,
     available_models,
     envelope_to_graph,
     graph_to_envelope,
@@ -324,6 +325,27 @@ def test_picker_only_offers_models_with_an_executable_clock(client: TestClient) 
     assert "SigmaDeltaNeuron" in models
     assert "timestep profile" in str(population_model_admission("LearnableNeuronModel"))
     assert client.get("/api/graph/models/LearnableNeuronModel").status_code == 404
+
+
+def test_host_inventory_intersects_the_executable_population_menu(client: TestClient) -> None:
+    """Keep catalogue order and never widen a host's selection or change the global menu."""
+    before = client.get("/api/graph/models").json()
+    inventory = ["SigmaDeltaNeuron", "ThresholdLinearRateNeuron", MODEL, MODEL, "host-only"]
+    assert available_models(candidates=iter(inventory)) == [MODEL, "SigmaDeltaNeuron"]
+    assert available_models(candidates=MODEL) == [MODEL]
+    assert client.get("/api/graph/models").json() == before
+
+
+@pytest.mark.parametrize(
+    "inventory",
+    [[], ["ThresholdLinearRateNeuron", "RallCableNeuron"], "not-SCLapicqueLIFNeuron"],
+)
+def test_incompatible_host_inventory_cannot_fall_back_to_local_models(
+    inventory: list[str] | str,
+) -> None:
+    """An empty intersection must stop a host before it creates an unusable graph."""
+    with pytest.raises(ModelDiscoveryError, match="no admissible models"):
+        available_models(candidates=inventory)
 
 
 def test_binary_population_preserves_the_single_neuron_spike_train(client: TestClient) -> None:

@@ -28,6 +28,7 @@ from sc_neurocore.studio.network_nir import (
 )
 from sc_neurocore.studio.nir_dependency import require_studio_nir
 from sc_neurocore.studio.network_graph import (
+    GraphEnvelopeFormatTypeError,
     GraphEnvelopeRefusal,
     GraphRejected,
     available_models as graph_available_models,
@@ -491,7 +492,10 @@ def build_design_router(context: StudioApiContext) -> APIRouter:
                     renames: list[str] = []
                     graph = envelope_to_graph(data, notes=renames)
                 except (LookupError, TypeError, ValueError, AttributeError) as exc:
-                    if isinstance(exc, GraphEnvelopeRefusal):
+                    # Keep the original HTTP type-error response for older clients.
+                    if isinstance(exc, GraphEnvelopeRefusal) and not isinstance(
+                        exc, GraphEnvelopeFormatTypeError
+                    ):
                         raise
                     raise HTTPException(
                         status_code=422,

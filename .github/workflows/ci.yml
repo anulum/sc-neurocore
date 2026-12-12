@@ -1592,6 +1592,31 @@ jobs:
               --timings="$RUNNER_TEMP/pytest-timings/pytest-durations.json"
           fi
 
+      - name: Studio population graph exact coverage
+        if: matrix.coverage && matrix.shard-index == 7
+        shell: bash
+        env:
+          COVERAGE_RCFILE: ${{ github.workspace }}/tests/studio_graph.coveragerc
+          COVERAGE_FILE: ${{ runner.temp }}/studio-graph/.coverage
+          OPENBLAS_NUM_THREADS: "1"
+          OMP_NUM_THREADS: "1"
+        run: |
+          mkdir -p "$RUNNER_TEMP/studio-graph"
+          python -m coverage run -m pytest --no-cov -q \
+            tests/test_studio_network_graph_spec.py \
+            tests/test_studio_graph_model_contract.py \
+            tests/test_studio_network_graph_envelopes.py \
+            tests/test_studio_network_graph_input_contracts.py \
+            tests/test_studio_network_interchange_fidelity.py \
+            tests/test_studio_network_canvas_validation.py \
+            tests/test_studio_network_canvas_graph_simulation.py \
+            tests/test_studio_graph_validation_locations.py \
+            tests/test_studio_graph_id_boundary.py \
+            tests/test_studio_network_canvas_nir.py
+          for module in network_graph.py network_graph_spec.py; do
+            python -m coverage report --include="src/sc_neurocore/studio/$module" --fail-under=100
+          done
+
       - name: Studio hosted job API and worker exact coverage
         # Shard 7 finished fastest among the successful 3.12 coverage jobs.
         if: matrix.coverage && matrix.shard-index == 7
@@ -2588,7 +2613,8 @@ jobs:
           for module in api/host_jobs.py api/host_jobs_schema.py api/host_job_tasks.py \
             platform/jobs_ledger.py platform/jobs_shared_admission.py \
             codegen.py experiment_spec.py model_capabilities.py model_catalogue.py \
-            model_run_contract.py model_simulate.py replay_notebook.py replay_pack.py \
+            model_run_contract.py model_simulate.py network_graph.py network_graph_spec.py \
+            replay_notebook.py replay_pack.py \
             simulation.py state_layout.py; do
             python -m coverage report --rcfile="$profile" \
               --include="src/sc_neurocore/studio/$module" --fail-under=100 --show-missing

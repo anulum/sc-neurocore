@@ -116,6 +116,23 @@ changing the model clears the previous model's overrides, which mean nothing to
 the new one and which the graph would refuse. A model this canvas cannot
 execute answers `404` and is not offered in the model list at all.
 
+A Python host can restrict its population picker to the models it supports.
+Pass the host's model names to `available_models` before creating a population.
+
+```python
+from sc_neurocore.studio.network_graph import available_models, create_population
+
+supported = ["ThresholdLinearRateNeuron", "SCLapicqueLIFNeuron"]
+choices = available_models(candidates=supported)
+population = create_population(model=choices[0])
+```
+
+Here the rate model cannot supply binary spikes, so the picker offers only
+`SCLapicqueLIFNeuron`. Names match exactly. If none qualify, discovery raises
+`ModelDiscoveryError`. Show the incompatibility and leave population creation
+disabled until the host supplies a compatible model. This selection is local
+to the call. It leaves the browser catalogue unchanged.
+
 The external input follows the specification's shapes: a drive of kind `none`
 carries no fields, `constant` carries a current, `poisson` carries a rate, an
 event weight and an optional seed. Changing the kind replaces the drive with
@@ -624,13 +641,18 @@ its spike raster equals the Studio's own run.
   would import a different network. The graph takes the default timestep,
   and the notes state the threshold difference and any latency the file's
   instantaneous edge lacks.
-- **A `.json` file** is read as the Studio graph envelope that earlier builds
-  exported under the NIR name
-  (`format: "sc-neurocore.studio.network-graph"`, versions `"1"` and `"2"`).
-  Version 1 carried neither labels nor connectivity and still means
-  all-to-all; version 2 carries both. A version-1 file therefore reads back
-  as the wrong network: every `random` projection becomes `all_to_all` and
-  every population is renamed to its identifier.
+- **A `.json` file** contains a Studio graph envelope. The current format
+  `sc-neurocore.studio.network-graph` uses version `"3"`. It preserves the
+  timestep, duration, graph seed, drives, projection identifiers and layout
+  in addition to the labels and connectivity introduced in version `"2"`.
+  Version `"1"` lacked labels and connectivity rules. Its populations take
+  their identifiers as labels and its projections connect all to all.
+  Check these defaults before rerunning an older project.
+
+The Python importer `envelope_to_graph` raises `GraphEnvelopeFormatTypeError`
+when a non-null format is supplied with the wrong JSON type. Catch its parent
+`GraphEnvelopeRefusal` to handle all envelope refusals together. The HTTP
+endpoint keeps its existing response for a type error.
 
 A refusal answers `422` with `{"detail": {"reason": "<why>"}}`.
 

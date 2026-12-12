@@ -20,7 +20,7 @@ and drives it declares, or is rejected with the field and reason.
 from __future__ import annotations
 
 import secrets
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from copy import deepcopy
 from typing import Any
 
@@ -90,6 +90,10 @@ class GraphEnvelopeRefusal(AuthoredRefusal):
     The message describes an envelope rule. Interpreter and library errors
     are not converted into this type with their original diagnostic text.
     """
+
+
+class GraphEnvelopeFormatTypeError(GraphEnvelopeRefusal):
+    """The declared interchange format has the wrong JSON type."""
 
 
 def population_model_admission(name: str) -> str | None:
@@ -173,15 +177,30 @@ def population_model_contract(name: str) -> dict[str, Any] | None:
     }
 
 
-def available_models() -> list[str]:
+def available_models(*, candidates: Iterable[str] | None = None) -> list[str]:
     """Return the names of the catalogue models admissible for populations.
+
+    Parameters
+    ----------
+    candidates : iterable of str, optional
+        Limit discovery to exact model names supported by a host. A single
+        string names one model. Omit this argument to use the full catalogue.
+
+    Returns
+    -------
+    list of str
+        Admissible names in catalogue order, independent of input order and
+        duplicates. Unknown names do not match.
 
     Raises
     ------
     ModelDiscoveryError
-        When the catalogue yields no admissible model.
+        When no admissible model remains, including for an empty selection.
     """
     names = [m["name"] for m in list_models()]
+    if candidates is not None:
+        selected = {candidates} if isinstance(candidates, str) else set(candidates)
+        names = [name for name in names if name in selected]
     admitted = [name for name in names if population_model_admission(name) is None]
     if not admitted:
         raise ModelDiscoveryError("Studio model discovery returned no admissible models")
@@ -369,6 +388,8 @@ def envelope_to_graph(nir_data: object, *, notes: list[str] | None = None) -> di
     if not isinstance(nir_data, Mapping):
         raise GraphEnvelopeRefusal("Network graph payload must be an object")
     declared = nir_data.get("format")
+    if declared is not None and not isinstance(declared, str):
+        raise GraphEnvelopeFormatTypeError("Graph envelope format must be a string")
     if declared is not None and declared not in ACCEPTED_GRAPH_ENVELOPE_FORMATS:
         raise GraphEnvelopeRefusal(
             f"unreadable interchange format {declared!r}: this loader reads the "
@@ -492,6 +513,7 @@ def envelope_to_graph(nir_data: object, *, notes: list[str] | None = None) -> di
 
 
 __all__ = [
+    "GraphEnvelopeFormatTypeError",
     "GraphEnvelopeRefusal",
     "GraphRejected",
     "ModelDiscoveryError",

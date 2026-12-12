@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 33,
-    "outdated": 136,
+    "current": 44,
+    "outdated": 125,
     "reviewed": 0,
     "unbound": 175
   },
@@ -2441,11 +2441,7 @@
   },
   "uncited_bound_records": [
     {
-      "changed": [
-        "Cargo.lock",
-        "engine/Cargo.toml"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "address_event_backends.json"
     },
     {
@@ -2604,27 +2600,15 @@
       "name": "bench_verilog_compiler.json"
     },
     {
-      "changed": [
-        "Cargo.lock",
-        "engine/Cargo.toml"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "codec_cli_backends.json"
     },
     {
-      "changed": [
-        "Cargo.lock",
-        "engine/Cargo.toml"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "codec_file_workflows.json"
     },
     {
-      "changed": [
-        "Cargo.lock",
-        "engine/Cargo.toml"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "delta_codec_backends.json"
     },
     {
@@ -2728,19 +2712,11 @@
       "name": "formal/sc_chialvo_map_z3memory64/review.json"
     },
     {
-      "changed": [
-        "Cargo.lock",
-        "engine/Cargo.toml"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "installed_codec_backends.json"
     },
     {
-      "changed": [
-        "Cargo.lock",
-        "engine/Cargo.toml"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "isi_codec_backends.json"
     },
     {
@@ -3530,35 +3506,19 @@
       "name": "mnist_conv_accuracy_reproducibility.json"
     },
     {
-      "changed": [
-        "Cargo.lock",
-        "engine/Cargo.toml"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "predictive_codec_backends.json"
     },
     {
-      "changed": [
-        "Cargo.lock",
-        "engine/Cargo.toml"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "raster_stream_backends.json"
     },
     {
-      "changed": [
-        "Cargo.lock",
-        "engine/Cargo.toml"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "spike_event_stream_backends.json"
     },
     {
-      "changed": [
-        "Cargo.lock",
-        "engine/Cargo.toml"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "waveform_container_backends.json"
     },
     {
@@ -3566,11 +3526,7 @@
       "name": "waveform_lossless_files.json"
     },
     {
-      "changed": [
-        "Cargo.lock",
-        "engine/Cargo.toml"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "waveform_stream_backends.json"
     }
   ],

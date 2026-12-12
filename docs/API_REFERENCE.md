@@ -55698,6 +55698,10 @@ The message describes an envelope rule. Interpreter and library errors
 are not converted into this type with their original diagnostic text.
 
 
+### Class `GraphEnvelopeFormatTypeError`
+The declared interchange format has the wrong JSON type.
+
+
 ### Function `population_model_admission(name)`
 Return why catalogue model ``name`` cannot form a population, or ``None``.
 
@@ -55728,13 +55732,25 @@ dict or None
     the reason each is not an input, and the ``drive`` parameter the
     Studio protocol delivers the current through.
 
-### Function `available_models()`
+### Function `available_models(*, candidates)`
 Return the names of the catalogue models admissible for populations.
+
+Parameters
+----------
+candidates : iterable of str, optional
+    Limit discovery to exact model names supported by a host. A single
+    string names one model. Omit this argument to use the full catalogue.
+
+Returns
+-------
+list of str
+    Admissible names in catalogue order, independent of input order and
+    duplicates. Unknown names do not match.
 
 Raises
 ------
 ModelDiscoveryError
-    When the catalogue yields no admissible model.
+    When no admissible model remains, including for an empty selection.
 
 ### Function `create_population(label, model, count, neuron_type, x, y, params, drive)`
 Create a population node for the network canvas.

@@ -14,16 +14,31 @@ import pytest
 
 from sc_neurocore.refusals import AuthoredRefusal
 from sc_neurocore.studio.network_graph import (
+    GraphEnvelopeFormatTypeError,
     GraphEnvelopeRefusal,
     envelope_to_graph,
     graph_to_envelope,
 )
 
 
+@pytest.mark.parametrize("declared", [["nir"], {"name": "nir"}, 3, False])
+def test_envelope_format_requires_a_name(declared: object) -> None:
+    """A malformed format has a field-specific diagnosis even for a valid graph."""
+    with pytest.raises(
+        GraphEnvelopeFormatTypeError, match="Graph envelope format must be a string"
+    ):
+        envelope_to_graph({"format": declared, "nodes": {"p": {}}, "edges": []})
+
+
 @pytest.mark.parametrize(
     ("payload", "reason"),
     [
         ([], "Network graph payload must be an object"),
+        (
+            {"nodes": {"p": {"type": "LIF"}}},
+            "Graph envelope node 'p' type 'LIF' is not a catalogue model",
+        ),
+        ({"edges": [{"target": "p"}]}, "Graph envelope edge 0 source must be a non-empty string"),
         ({"nodes": []}, "Graph envelope nodes must be an object"),
         ({"edges": {}}, "Graph envelope edges must be a list"),
         ({"nodes": {"": {}}}, "Graph envelope node ids must be non-empty strings"),
