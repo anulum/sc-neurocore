@@ -115,7 +115,7 @@ def read_scope(root: Path) -> Scope:
     )
 
 
-def source_files(root: Path, directory: str) -> list[Path]:
+def source_files(root: Path, directory: str, *, include_untracked: bool = False) -> list[Path]:
     """List the Python source files of the package that belong to the repository.
 
     Parameters
@@ -124,14 +124,16 @@ def source_files(root: Path, directory: str) -> list[Path]:
         Repository root.
     directory : str
         Source directory of the package, relative to the root.
+    include_untracked : bool, optional
+        Include new, non-ignored files for the inline exclusion audit. Leave
+        this off for the published counts, which describe the Git index.
 
     Returns
     -------
     list of Path
         When the root is the top of its own Git work tree, the tracked ``.py``
-        files under the directory, so that build products and local leftovers
-        do not change the counts between one checkout and another; none when
-        nothing there is tracked. Otherwise, including a root that lies inside
+        files under the directory plus any requested untracked files. Ignore
+        rules never remove tracked files. Outside a checkout, even inside
         another repository's work tree, every ``.py`` file under the directory
         except interpreter caches.
     """
@@ -145,8 +147,9 @@ def source_files(root: Path, directory: str) -> list[Path]:
         top.returncode == 0 and Path(top.stdout.decode("utf-8").strip()).resolve() == root.resolve()
     )
     if own_work_tree:
+        selection = ["--cached", "--others", "--exclude-standard"] if include_untracked else []
         listed = subprocess.run(
-            ["git", "-C", str(root), "ls-files", "-z", "--", directory],
+            ["git", "-C", str(root), "ls-files", "-z", *selection, "--", directory],
             capture_output=True,
             check=True,
             timeout=60,

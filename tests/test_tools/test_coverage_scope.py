@@ -269,3 +269,31 @@ def test_a_tree_inside_another_work_tree_counts_its_files(tmp_path: Path) -> Non
     root = _tree(tmp_path / "nested")
     scope = read_scope(root)
     assert (scope.files, scope.lines) == (4, 16)
+
+
+def test_inventory_includes_pending_sources_but_not_ignored_environments(tmp_path: Path) -> None:
+    """Audit new Python inputs without counting an ignored runtime as package source.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        A Git checkout with Studio sources, a pending module and a local environment.
+    """
+    subprocess.run(["git", "init", "--quiet", str(tmp_path)], check=True, timeout=30)
+    studio = tmp_path / "src/sc_neurocore/studio"
+    studio.mkdir(parents=True)
+    (tmp_path / ".gitignore").write_text(".pixi/\n", encoding="utf-8")
+    tracked = studio / "model_simulate.py"
+    pending = studio / "model_run_contract.py"
+    for source in (tracked, pending):
+        source.write_bytes((ROOT / source.relative_to(tmp_path)).read_bytes())
+    runtime = studio / ".pixi/envs/default/lib/python3.15"
+    runtime.mkdir(parents=True)
+    (runtime / "_colorize.py").write_text("lazy from typing import IO\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(tmp_path), "add", str(tracked)], check=True, timeout=30)
+    assert source_files(tmp_path, "src") == [tracked]
+    assert source_files(tmp_path, "src", include_untracked=True) == [pending, tracked]
+
+    # A new ignore rule must never hide a file that is already in the index.
+    (tmp_path / ".gitignore").write_text(".pixi/\nmodel_simulate.py\n", encoding="utf-8")
+    assert source_files(tmp_path, "src", include_untracked=True) == [pending, tracked]

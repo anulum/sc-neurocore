@@ -26,6 +26,8 @@ import tomllib
 from pathlib import Path
 from typing import Any
 
+from tools.coverage_scope import source_files
+
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "tests/fixtures/coverage_exclusions.json"
 PRAGMA = re.compile(r"#\s*pragma:\s*no\s*(?:cover|branch)")
@@ -49,11 +51,12 @@ def _inventory() -> list[dict[str, str]]:
         innermost enclosing function or class (``<module>`` outside one) and the sha256 of the
         line's code before the pragma.
     """
+    # Audit pending sources before staging, without parsing ignored local runtimes.
     rows = []
-    for path in sorted((ROOT / "src").rglob("*.py")):
+    for path in source_files(ROOT, "src", include_untracked=True):
         text = path.read_text(encoding="utf-8")
         owners: dict[int, str] = {}
-        for node in ast.walk(ast.parse(text)):
+        for node in ast.walk(ast.parse(text, filename=str(path))):
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
                 for number in range(node.lineno, (node.end_lineno or node.lineno) + 1):
                     owners[number] = node.name
