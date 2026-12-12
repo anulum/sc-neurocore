@@ -229,7 +229,11 @@ def _rust_draw_trace(
         capture_output=True,
         timeout=300,
     )
-    return _rows(subprocess.run([str(tmp / "r")], capture_output=True, text=True).stdout)
+    return _rows(
+        subprocess.run(
+            [str(tmp / "r")], check=True, capture_output=True, text=True, timeout=60
+        ).stdout
+    )
 
 
 @pytest.mark.skipif(not HAS_COSIM, reason="Icarus Verilog / gcc not available")
@@ -261,7 +265,9 @@ def test_the_exact_unit_lowers_xi_too() -> None:
             capture_output=True,
             timeout=120,
         )
-        out = subprocess.run(["vvp", str(tmp / "s")], capture_output=True, text=True, timeout=120)
+        out = subprocess.run(
+            ["vvp", str(tmp / "s")], check=True, capture_output=True, text=True, timeout=120
+        )
     rows = _rows(out.stdout)
     reference = [
         str(2 * xn.normal_code_exact(*ru.draw(XI_SITE, step, 0, _SEED)[:2], 32, 28))

@@ -124,7 +124,11 @@ def _rust_trace(
         capture_output=True,
         timeout=300,
     )
-    return _rows(subprocess.run([str(tmp / "r")], capture_output=True, text=True).stdout)
+    return _rows(
+        subprocess.run(
+            [str(tmp / "r")], check=True, capture_output=True, text=True, timeout=60
+        ).stdout
+    )
 
 
 def _targets(

@@ -62,7 +62,9 @@ def _run_c(source: str, main: str) -> subprocess.CompletedProcess[str]:
             capture_output=True,
             timeout=120,
         )
-        return subprocess.run([str(tmp / "k")], capture_output=True, text=True, timeout=60)
+        return subprocess.run(
+            [str(tmp / "k")], check=True, capture_output=True, text=True, timeout=60
+        )
 
 
 def _run_rust(source: str, main: str) -> subprocess.CompletedProcess[str]:
@@ -78,7 +80,9 @@ def _run_rust(source: str, main: str) -> subprocess.CompletedProcess[str]:
             capture_output=True,
             timeout=300,
         )
-        return subprocess.run([str(tmp / "r")], capture_output=True, text=True, timeout=60)
+        return subprocess.run(
+            [str(tmp / "r")], check=True, capture_output=True, text=True, timeout=60
+        )
 
 
 _C_MAIN = (
@@ -254,7 +258,7 @@ def test_folded_pe_carries_the_crossing_history(initial: float) -> None:
         )
         rows = _rows(
             subprocess.run(
-                ["vvp", str(tmp / "s")], capture_output=True, text=True, timeout=120
+                ["vvp", str(tmp / "s")], check=True, capture_output=True, text=True, timeout=120
             ).stdout
         )
     model = []

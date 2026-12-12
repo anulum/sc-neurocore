@@ -112,7 +112,7 @@ def _rtl_and_c(
         )
         rtl = _rows(
             subprocess.run(
-                ["vvp", str(tmp / "s")], capture_output=True, text=True, timeout=120
+                ["vvp", str(tmp / "s")], check=True, capture_output=True, text=True, timeout=120
             ).stdout
         )
         kernel = generate_bittrue_kernel_from_neuron(neuron, "m")
@@ -134,7 +134,9 @@ def _rtl_and_c(
             timeout=120,
         )
         c = _rows(
-            subprocess.run([str(tmp / "k")], capture_output=True, text=True, timeout=60).stdout
+            subprocess.run(
+                [str(tmp / "k")], check=True, capture_output=True, text=True, timeout=60
+            ).stdout
         )
     return rtl, c
 
@@ -184,7 +186,9 @@ def test_rust_kernel_equals_c() -> None:
             timeout=300,
         )
         rust = _rows(
-            subprocess.run([str(tmp / "r")], capture_output=True, text=True, timeout=60).stdout
+            subprocess.run(
+                [str(tmp / "r")], check=True, capture_output=True, text=True, timeout=60
+            ).stdout
         )
     _rtl, c = _rtl_and_c(_neuron(), 3.53, 40)
     assert rust == c

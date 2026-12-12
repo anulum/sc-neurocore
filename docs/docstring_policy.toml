@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5608
+expected_file_count = 5609
 
 [[file]]
 path = "src/scpn_neurocore/datastream.py"
@@ -5338,6 +5338,10 @@ rationale = "Test module with maintained docstrings and strict typing (RIGOR QA 
 [[file]]
 path = "tests/test_bit_true_cosim_rust_matches_c.py"
 rationale = "Test module with maintained docstrings and strict typing (RIGOR QA debt)."
+
+[[file]]
+path = "tests/test_bit_true_cosim_trace.py"
+rationale = "Document trace integrity checks for failed programs and corrupt samples."
 
 [[file]]
 path = "tests/test_bit_true_kernel_neuron_kernel_c.py"

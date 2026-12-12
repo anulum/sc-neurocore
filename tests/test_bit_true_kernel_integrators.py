@@ -85,7 +85,7 @@ def _traces(
         )
         rtl = _rows(
             subprocess.run(
-                ["vvp", str(tmp / "s")], capture_output=True, text=True, timeout=120
+                ["vvp", str(tmp / "s")], check=True, capture_output=True, text=True, timeout=120
             ).stdout
         )
         kernel = generate_bittrue_kernel_from_neuron(
@@ -107,7 +107,9 @@ def _traces(
             timeout=120,
         )
         c = _rows(
-            subprocess.run([str(tmp / "k")], capture_output=True, text=True, timeout=60).stdout
+            subprocess.run(
+                [str(tmp / "k")], check=True, capture_output=True, text=True, timeout=60
+            ).stdout
         )
     return rtl, c
 
@@ -179,7 +181,9 @@ def test_rust_kernel_equals_c(method: str) -> None:
             timeout=300,
         )
         rust = _rows(
-            subprocess.run([str(tmp / "r")], capture_output=True, text=True, timeout=60).stdout
+            subprocess.run(
+                [str(tmp / "r")], check=True, capture_output=True, text=True, timeout=60
+            ).stdout
         )
     _rtl, c = _traces(neuron, 0.6, 200, 16, 8)
     assert rust == c
@@ -271,7 +275,7 @@ def _macro_rows(
         )
         rtl = _rows(
             subprocess.run(
-                ["vvp", str(tmp / "s")], capture_output=True, text=True, timeout=120
+                ["vvp", str(tmp / "s")], check=True, capture_output=True, text=True, timeout=120
             ).stdout
         )
         (tmp / "m.c").write_text(generate_bittrue_kernel_from_neuron(neuron, "m") + "\n" + main)
@@ -290,7 +294,9 @@ def _macro_rows(
             timeout=120,
         )
         c = _rows(
-            subprocess.run([str(tmp / "k")], capture_output=True, text=True, timeout=60).stdout
+            subprocess.run(
+                [str(tmp / "k")], check=True, capture_output=True, text=True, timeout=60
+            ).stdout
         )
     return rtl[substeps - 1 :: substeps], c
 
@@ -381,7 +387,7 @@ class TestSubsteps:
                 )
                 rust = _rows(
                     subprocess.run(
-                        [str(tmp / "r")], capture_output=True, text=True, timeout=60
+                        [str(tmp / "r")], check=True, capture_output=True, text=True, timeout=60
                     ).stdout
                 )
             assert rust == python

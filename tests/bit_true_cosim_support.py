@@ -25,6 +25,7 @@ they never gate a coverage run; the pure-Python structural coverage of the
 generators lives in ``tests/test_c_fixed_emitter.py`` and
 ``tests/test_bit_true_kernel.py``.
 """
+import re
 import shutil
 import subprocess
 import tempfile
@@ -142,11 +143,35 @@ def _rust_main(neuron: EquationNeuron, module: str, i_q: int, n_steps: int, dw: 
 
 
 def _rows(text: str) -> list[list[str]]:
-    rows = []
-    for line in text.strip().splitlines():
-        toks = line.split()
-        if toks and all(t.lstrip("-").isdigit() for t in toks):
-            rows.append(toks)
+    """Require a rectangular signed decimal trace, allowing a final simulator notice."""
+    rows: list[list[str]] = []
+    lines = text.rstrip().splitlines()
+    if lines and re.fullmatch(
+        r".+:[0-9]+: \$finish called at [0-9]+ \([0-9]+[fpnum]?s\)"
+        r"|- .+:[0-9]+: Verilog \$finish",
+        lines[-1],
+    ):
+        lines.pop()
+    for number, line in enumerate(lines, 1):
+        words = line.split()
+        if not words or not all(re.fullmatch(r"-?[0-9]+", word) for word in words):
+            raise ValueError(f"invalid trace observation at line {number}: {line!r}")
+        if rows and len(words) != len(rows[0]):
+            raise ValueError(f"inconsistent trace width at line {number}")
+        rows.append(words)
+    if not rows:
+        raise ValueError("empty co-simulation trace")
+    return rows
+
+
+def _run_trace(command: list[str], steps: int, states: int) -> list[list[str]]:
+    """Check process success and require the spike and every state at every step."""
+    result = subprocess.run(command, check=True, capture_output=True, text=True, timeout=60)
+    rows = _rows(result.stdout)
+    if len(rows) != steps or len(rows[0]) != states + 1:
+        raise ValueError(
+            f"expected {steps} rows of {states + 1} words, got {len(rows)} by {len(rows[0])}"
+        )
     return rows
 
 
@@ -170,8 +195,7 @@ def _verilog_trace(
         capture_output=True,
         timeout=60,
     )
-    out = subprocess.run(["vvp", str(tmp / "sim")], capture_output=True, text=True, timeout=60)
-    return _rows(out.stdout)
+    return _run_trace(["vvp", str(tmp / "sim")], n_steps, len(neuron.equations))
 
 
 def _c_trace(
@@ -200,9 +224,7 @@ def _c_trace(
         capture_output=True,
         timeout=60,
     )
-    return _rows(
-        subprocess.run([str(tmp / "cker")], capture_output=True, text=True, timeout=60).stdout
-    )
+    return _run_trace([str(tmp / "cker")], n_steps, len(neuron.equations))
 
 
 def _rust_trace(
@@ -233,9 +255,7 @@ def _rust_trace(
         capture_output=True,
         timeout=120,
     )
-    return _rows(
-        subprocess.run([str(tmp / "rker")], capture_output=True, text=True, timeout=60).stdout
-    )
+    return _run_trace([str(tmp / "rker")], n_steps, len(neuron.equations))
 
 
 def _lif(dt: float = 1.0) -> EquationNeuron:

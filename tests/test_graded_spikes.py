@@ -78,7 +78,7 @@ def _rtl(neuron: EquationNeuron, clocks: int) -> list[list[str]]:
         )
         return _rows(
             subprocess.run(
-                ["vvp", str(tmp / "s")], capture_output=True, text=True, timeout=120
+                ["vvp", str(tmp / "s")], check=True, capture_output=True, text=True, timeout=120
             ).stdout
         )
 
@@ -107,7 +107,9 @@ def _rtl_and_c(neuron: EquationNeuron, steps: int) -> tuple[list[list[str]], lis
             timeout=120,
         )
         c = _rows(
-            subprocess.run([str(tmp / "k")], capture_output=True, text=True, timeout=60).stdout
+            subprocess.run(
+                [str(tmp / "k")], check=True, capture_output=True, text=True, timeout=60
+            ).stdout
         )
     return rtl, c
 
@@ -212,7 +214,9 @@ def test_rust_kernel_equals_c() -> None:
             timeout=300,
         )
         rust = _rows(
-            subprocess.run([str(tmp / "r")], capture_output=True, text=True, timeout=60).stdout
+            subprocess.run(
+                [str(tmp / "r")], check=True, capture_output=True, text=True, timeout=60
+            ).stdout
         )
     _rtl, c = _rtl_and_c(_ramp(), 20)
     assert rust == c
@@ -265,7 +269,7 @@ def test_folded_pe_sends_the_module_value() -> None:
             timeout=120,
         )
         out = subprocess.run(
-            ["vvp", str(tmp / "s")], capture_output=True, text=True, timeout=120
+            ["vvp", str(tmp / "s")], check=True, capture_output=True, text=True, timeout=120
         ).stdout
     match = re.search(r"MISMATCHES=(\d+) SPIKES=(\d+)", out)
     assert match, out

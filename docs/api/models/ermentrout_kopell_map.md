@@ -161,7 +161,8 @@ synthesis/formal object. Neither result is a device timing or PPA claim.
 
 - `tests/test_reference_ermentrout_kopell_map_neuron.py`
 - `tests/test_cosim_ermentrout_kopell_map_neuron.py`
-- `tests/test_bit_true_cosim.py`
+- `tests/test_bit_true_cosim_bit_true_cosim.py`
+- `tests/test_bit_true_cosim_rust_matches_c.py`
 - `src/sc_neurocore/neurons/reference_receipts/ermentrout_kopell_1986.json`
 - `hdl/formal/catalogue/sc_ermentrout_kopell_map_neuron.sby`
 - `hdl/reports/yosys_ermentrout_kopell_map_q88_2026-08-28.json`

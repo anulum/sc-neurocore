@@ -536,6 +536,12 @@ iverilog -g2012 -o tb_sc_fhn sc_fhn_rk4.v tb_sc_fhn_rk4.v
 vvp tb_sc_fhn
 ```
 
+The bit-true test runners check that the simulator and generated C and Rust
+programs exit successfully. Each step must produce a spike word and one
+signed decimal word per state. An unknown value such as `X` or `Z`, a missing
+sample or an extra column invalidates the trace. Icarus and Verilator may print a final
+`$finish` notice after the last sample.
+
 Repository co-simulation tests compare Python state/event sequences with
 registered and folded RTL, including pipelines, macro substeps, stochastic
 full-period streams, map semantics, and candidate-based resets:
@@ -544,6 +550,7 @@ full-period streams, map semantics, and candidate-based resets:
 python -m pytest \
   tests/test_bit_true_cosim_bit_true_cosim.py \
   tests/test_bit_true_cosim_rust_matches_c.py \
+  tests/test_bit_true_cosim_trace.py \
   tests/test_cosim_emitters_co_simulation.py \
   tests/test_cosim_emitters_exp_euler_emitter.py \
   tests/test_cosim_emitters_macro_step_substep_emitter.py \

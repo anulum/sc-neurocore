@@ -77,7 +77,9 @@ def test_rtl_events_equal_the_model(probability: float, data_width: int, fractio
             capture_output=True,
             timeout=60,
         )
-        out = subprocess.run(["vvp", str(tmp / "s")], capture_output=True, text=True, timeout=60)
+        out = subprocess.run(
+            ["vvp", str(tmp / "s")], check=True, capture_output=True, text=True, timeout=60
+        )
     events = [int(row[0]) for row in _rows(out.stdout)]
     assert events == expected
     if 0.0 < probability < 1.0:

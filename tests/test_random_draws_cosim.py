@@ -53,7 +53,7 @@ def _traces(
         )
         rtl = _rows(
             subprocess.run(
-                ["vvp", str(tmp / "s")], capture_output=True, text=True, timeout=120
+                ["vvp", str(tmp / "s")], check=True, capture_output=True, text=True, timeout=120
             ).stdout
         )
         kernel = generate_bittrue_kernel_from_neuron(neuron, "m", data_width=dw, fraction=fr)
@@ -73,7 +73,9 @@ def _traces(
             timeout=120,
         )
         c = _rows(
-            subprocess.run([str(tmp / "k")], capture_output=True, text=True, timeout=60).stdout
+            subprocess.run(
+                [str(tmp / "k")], check=True, capture_output=True, text=True, timeout=60
+            ).stdout
         )
     return rtl, c
 
@@ -186,7 +188,9 @@ def test_rust_kernel_draws_what_the_c_kernel_draws() -> None:
             timeout=300,
         )
         rust = _rows(
-            subprocess.run([str(tmp / "r")], capture_output=True, text=True, timeout=60).stdout
+            subprocess.run(
+                [str(tmp / "r")], check=True, capture_output=True, text=True, timeout=60
+            ).stdout
         )
     rtl, c = _traces(neuron, 32, 16, 80)
     assert rust == c == rtl
@@ -236,7 +240,7 @@ def test_folded_pe_draws_what_the_module_draws() -> None:
             timeout=120,
         )
         out = subprocess.run(
-            ["vvp", str(tmp / "s")], capture_output=True, text=True, timeout=120
+            ["vvp", str(tmp / "s")], check=True, capture_output=True, text=True, timeout=120
         ).stdout
     match = re.search(r"MISMATCHES=(\d+) SPIKES=(\d+)", out)
     assert match, out
@@ -257,7 +261,7 @@ def _rtl(neuron: EquationNeuron, source: str, clocks: int, dw: int, fr: int) -> 
         )
         return _rows(
             subprocess.run(
-                ["vvp", str(tmp / "s")], capture_output=True, text=True, timeout=120
+                ["vvp", str(tmp / "s")], check=True, capture_output=True, text=True, timeout=120
             ).stdout
         )
 
