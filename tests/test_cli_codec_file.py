@@ -148,19 +148,26 @@ def test_cancelled_console_write_preserves_destination(tmp_path: Path) -> None:
     package = Path(sc_neurocore.__file__).resolve().parent.parent
     child = """import signal
 import sys
-import threading
 from pathlib import Path
 
 sys.path.insert(0, sys.argv[1])
 from sc_neurocore.cli import main
 
 output = Path(sys.argv[3])
-def interrupt_at_staging():
-    while not tuple(output.parent.glob(".sc-neurocore-codec-*/output")):
-        threading.Event().wait(0.01)
-    signal.raise_signal(signal.SIGINT)
 
-threading.Thread(target=interrupt_at_staging, daemon=True).start()
+
+def interrupt_before_publish(event, args):
+    '''Send a real interrupt after the writer closes the staged file.'''
+    if event == "os.rename" and Path(args[1]) == output:
+        staged = Path(args[0])
+        assert staged.parent.parent == output.parent
+        assert staged.stat().st_size > 0
+        assert output.read_bytes() == b"previous recording"
+        signal.raise_signal(signal.SIGINT)
+
+
+# os.replace emits os.rename synchronously before changing the destination.
+sys.addaudithook(interrupt_before_publish)
 raise SystemExit(main([
     "codec", "encode", sys.argv[2], sys.argv[3], "--codec", "lossless_stream",
     "--frame-rows", "4096", "--backend", "python", "--force",
