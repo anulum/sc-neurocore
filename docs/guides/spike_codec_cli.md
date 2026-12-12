@@ -133,12 +133,13 @@ nothing. Keep the input unchanged during conversion.
 
 Run these commands from the checkout with `SHD_FILE` set to your
 `shd_test.h5`. Choose a new output name in a writable directory on a
-filesystem that supports hard links.
+filesystem that supports hard links. Use a fresh report path because
+shell redirection replaces an existing file.
 
 ```bash
 python -m pip install h5py
 python -I -B examples/shd_codec_recording.py "$SHD_FILE" digit.sc-codec \
-  --index 0 --rows 1000
+  --index 0 --rows 1000 > digit.json
 sc-neurocore codec verify digit.sc-codec --backend python
 sc-neurocore codec decode digit.sc-codec digit.npy --field raster --backend python
 ```
@@ -184,6 +185,30 @@ python -I -B examples/shd_codec_recording.py "$SHD_FILE" digit-stream.sc-codec \
 
 For the same sample and window, compare `raster_sha256` across codecs.
 Compare `file_sha256` only with the same codec, variant and framing.
+
+### Check a saved SHD recording against its source
+
+Keep the split, recording and JSON report together.
+To check that the saved result belongs to the expected sample, supply
+the original split, the index and the window length again.
+
+```bash
+python -I -B examples/shd_codec_recording.py "$SHD_FILE" digit.sc-codec \
+  --index 0 --rows 1000 --verify-report digit.json --decoder python
+```
+
+This command recomputes the label, cell counts, timing losses and hashes.
+It checks the file header and compares every decoded frame with the
+source raster. It writes no output files. Success prints JSON with `"verified": true`,
+the replay decoder and the original report. A mismatch returns a
+nonzero exit status. A valid recording can still belong to a different
+sample, so use this check alongside `sc-neurocore codec verify`.
+
+Use `--decoder rust` to replay with the installed engine. The saved
+`encoder` and `decoder` fields describe the original conversion. The check
+validates their names but cannot infer which implementation produced
+identical bytes. The report is unsigned. Keep a trusted copy when you
+need to establish provenance.
 
 ## Encode spikes from a simulation
 

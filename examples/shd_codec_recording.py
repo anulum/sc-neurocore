@@ -6,11 +6,12 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Spiking Heidelberg Digits recording conversion
 
-"""Convert one indexed SHD sample to a verified, millisecond-resolution raster file."""
+"""Convert an indexed SHD sample or check a saved raster and report against its source."""
 
 from __future__ import annotations
 
 import argparse
+from collections.abc import Mapping
 import hashlib
 import json
 from pathlib import Path
@@ -20,12 +21,14 @@ import numpy as np
 from numpy.typing import NDArray
 
 from sc_neurocore.accel.shd_recordings import read_shd_recording
+from sc_neurocore.cli.codec.file import CodecFileHeader, read_codec_header
 from sc_neurocore.cli.codec.recording import RecordingOptions, decode_recording, encode_recording
 from sc_neurocore.spike_codec import list_codec_descriptors
 
 CHANNELS = 700
 RATE_HZ = 1000
 MAX_ROWS = 65_535
+FRAME_ROWS = 127
 
 
 def digest(path: Path) -> str:
@@ -51,6 +54,26 @@ def rasterize(events: NDArray[np.float64], rows: int) -> tuple[NDArray[np.int8],
     return raster, int(np.count_nonzero(times != bins))
 
 
+def _project(source: Path, index: int, rows: int) -> tuple[NDArray[np.int8], dict[str, object]]:
+    """Read one SHD sample and describe its millisecond projection independently of the codec."""
+    events, label = read_shd_recording(source, index, backend="numpy")
+    raster, off_grid = rasterize(events, rows)
+    occupied = int(np.count_nonzero(raster))
+    return raster, {
+        "source_sha256": digest(source),
+        "index": index,
+        "label": label,
+        "channels": CHANNELS,
+        "rows": rows,
+        "sample_rate_hz": RATE_HZ,
+        "source_events": len(events),
+        "off_grid_events": off_grid,
+        "merged_events": len(events) - occupied,
+        "occupied_cells": occupied,
+        "raster_sha256": hashlib.sha256(raster.tobytes()).hexdigest(),
+    }
+
+
 def convert(
     source: Path,
     index: int,
@@ -63,10 +86,8 @@ def convert(
 ) -> dict[str, object]:
     """Publish only after decoding every frame and checking the source raster."""
     name, variant = codec.split("/")
-    events, label = read_shd_recording(source, index, backend="numpy")
-    raster, off_grid = rasterize(events, rows)
-    occupied = int(np.count_nonzero(raster))
-    options = RecordingOptions(name, variant, frame_rows=127, sample_rate_hz=RATE_HZ)
+    raster, report = _project(source, index, rows)
+    options = RecordingOptions(name, variant, frame_rows=FRAME_ROWS, sample_rate_hz=RATE_HZ)
     with TemporaryDirectory(dir=destination.parent) as directory:
         work = Path(directory)
         samples, packet, restored = (
@@ -81,55 +102,118 @@ def convert(
         np.testing.assert_equal(decoded.header, encoded.header)
         np.testing.assert_equal(decoded.header.sample_rate_hz, RATE_HZ)
         np.testing.assert_array_equal(np.load(restored, allow_pickle=False), raster)
-        report = {
-            "source_sha256": digest(source),
-            "index": index,
-            "label": label,
-            "channels": CHANNELS,
-            "rows": rows,
-            "sample_rate_hz": RATE_HZ,
-            "source_events": len(events),
-            "off_grid_events": off_grid,
-            "merged_events": len(events) - occupied,
-            "occupied_cells": occupied,
-            "codec": codec,
-            "encoder": encoded.backend,
-            "decoder": decoded.backend,
-            "raster_sha256": hashlib.sha256(raster.tobytes()).hexdigest(),
-            "file_sha256": digest(packet),
-        }
+        report.update(
+            codec=codec,
+            encoder=encoded.backend,
+            decoder=decoded.backend,
+            file_sha256=digest(packet),
+        )
         destination.hardlink_to(packet)
     return report
 
 
-def main() -> None:
-    """Select an installed lossless raster variant and print the conversion report."""
-    variants = [
+def _variants() -> list[str]:
+    """Return the installed raster variants that can preserve every cell."""
+    return [
         f"{codec.name}/{variant.name}"
         for codec in list_codec_descriptors()
         if codec.input_kind == "binary_raster"
         for variant in codec.variants
         if variant.fidelity != "lossy"
     ]
+
+
+def _unique_fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    """Reject duplicate report fields instead of choosing a value by order."""
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError("duplicate SHD report field")
+    return fields
+
+
+def verify_report(
+    source: Path, index: int, rows: int, recording: Path, report_path: Path, *, decoder: str
+) -> dict[str, object]:
+    """Check a saved report, header and every decoded frame without writing any files."""
+    report = json.loads(report_path.read_text(encoding="utf-8"), object_pairs_hook=_unique_fields)
+    if not isinstance(report, dict):
+        raise ValueError("expected an SHD report object")
+    for key in ("encoder", "decoder"):
+        if report.get(key) not in ("python", "rust"):
+            raise ValueError(f"invalid recorded {key}")
+    codec = report.get("codec")
+    if not isinstance(codec, str) or codec not in _variants():
+        raise ValueError("expected a lossless SHD raster codec")
+    raster, expected = _project(source, index, rows)
+    expected.update(
+        codec=codec,
+        encoder=report["encoder"],
+        decoder=report["decoder"],
+        file_sha256=digest(recording),
+    )
+    if report.keys() != expected.keys():
+        raise ValueError("unexpected or missing SHD report fields")
+    for field, value in expected.items():
+        if type(report[field]) is not type(value) or report[field] != value:
+            raise ValueError(f"SHD report mismatch for {field}")
+    name, variant = codec.split("/")
+    header = CodecFileHeader(name, variant, rows, CHANNELS, FRAME_ROWS, RATE_HZ, {})
+    with recording.open("rb") as stream:
+        if read_codec_header(stream)[0] != header:
+            raise ValueError("recording header differs from the SHD report")
+
+    def compare(offset: int, fields: Mapping[str, NDArray[np.generic]]) -> None:
+        """Compare the decoded window at the absolute offset supplied by the file reader."""
+        window = fields["raster"]
+        if not np.array_equal(window, raster[offset : offset + len(window)]):
+            raise ValueError(f"SHD raster mismatch in frame at row {offset}")
+
+    decoded = decode_recording(recording, backend=decoder, preview=compare)
+    np.testing.assert_equal((decoded.header, decoded.backend), (header, decoder))
+    return {"verified": True, "replay_decoder": decoder, "report": expected}
+
+
+def main() -> None:
+    """Write a conversion report or replay an existing source, recording and report."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path, help="local SHD HDF5 split")
-    parser.add_argument("destination", type=Path, help="new recording file")
+    parser.add_argument(
+        "destination", type=Path, help="new recording file or existing file to verify"
+    )
     parser.add_argument("--index", type=int, required=True, help="zero-based recording number")
     parser.add_argument("--rows", type=int, required=True, help="capture duration in milliseconds")
-    parser.add_argument("--codec", choices=variants, default="aer/lossless")
-    parser.add_argument("--encoder", choices=("python", "rust"), default="python")
+    parser.add_argument("--codec", choices=_variants())
+    parser.add_argument("--encoder", choices=("python", "rust"))
+    parser.add_argument(
+        "--verify-report",
+        type=Path,
+        metavar="JSON",
+        help="check a saved report and recording without writing",
+    )
     parser.add_argument("--decoder", choices=("python", "rust"), default="python")
     args = parser.parse_args()
     try:
-        report = convert(
-            args.source,
-            args.index,
-            args.rows,
-            args.destination,
-            codec=args.codec,
-            encoder=args.encoder,
-            decoder=args.decoder,
-        )
+        if args.verify_report is not None:
+            if args.encoder or args.codec:
+                parser.error("--encoder and --codec are conversion options")
+            report = verify_report(
+                args.source,
+                args.index,
+                args.rows,
+                args.destination,
+                args.verify_report,
+                decoder=args.decoder,
+            )
+        else:
+            report = convert(
+                args.source,
+                args.index,
+                args.rows,
+                args.destination,
+                codec=args.codec or "aer/lossless",
+                encoder=args.encoder or "python",
+                decoder=args.decoder,
+            )
     except (KeyError, OSError, ValueError) as error:
         parser.error(str(error))
     print(json.dumps(report, indent=2))

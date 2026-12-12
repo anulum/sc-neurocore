@@ -20,7 +20,7 @@ import h5py
 import numpy as np
 import pytest
 
-from examples.shd_codec_recording import convert
+from examples.shd_codec_recording import convert, verify_report
 from sc_neurocore.cli.codec.recording import decode_recording
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples/shd_codec_recording.py"
@@ -127,3 +127,116 @@ def test_invalid_coordinate_or_extent_publishes_nothing(
     with pytest.raises(ValueError, match=message):
         convert(source, 1, rows, output, codec="aer/lossless", encoder="python", decoder="python")
     assert list(source.parent.iterdir()) == [source]
+
+
+@pytest.fixture
+def saved(source: Path) -> tuple[Path, Path]:
+    """Save a real conversion report and the two-frame file it describes."""
+    packet = source.with_suffix(".sc-codec")
+    report = source.with_suffix(".json")
+    fields = convert(
+        source, 1, 130, packet, codec="streaming/lossless", encoder="python", decoder="python"
+    )
+    report.write_text(json.dumps(fields), encoding="utf-8")
+    return packet, report
+
+
+def test_replay_command_is_read_only(
+    source: Path,
+    saved: tuple[Path, Path],
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Replay both frames and reject accidental conversion flags without rewriting files."""
+    packet, report = saved
+    before = {p: p.read_bytes() for p in source.parent.iterdir()}
+    args = [
+        str(EXAMPLE),
+        str(source),
+        str(packet),
+        "--index",
+        "1",
+        "--rows",
+        "130",
+        "--verify-report",
+        str(report),
+    ]
+    monkeypatch.setattr(sys, "argv", args)
+    runpy.run_path(str(EXAMPLE), run_name="__main__")
+    assert json.loads(capsys.readouterr().out) == {
+        "verified": True,
+        "replay_decoder": "python",
+        "report": json.loads(before[report]),
+    }
+    for option in (["--codec", "aer/lossless"], ["--encoder", "python"]):
+        monkeypatch.setattr(sys, "argv", args + option)
+        with pytest.raises(SystemExit) as failure:
+            runpy.run_path(str(EXAMPLE), run_name="__main__")
+        assert failure.value.code == 2
+        assert "conversion options" in capsys.readouterr().err
+    assert {p: p.read_bytes() for p in source.parent.iterdir()} == before
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "message"),
+    [
+        ("index", True, "index"),
+        ("label", 7, "label"),
+        ("merged_events", 0, "merged_events"),
+        ("source_sha256", "0" * 64, "source_sha256"),
+        ("file_sha256", "0" * 64, "file_sha256"),
+        ("raster_sha256", "0" * 64, "raster_sha256"),
+        ("rows", 130.0, "rows"),
+        ("codec", "aer/lossless", "header"),
+        ("codec", "isi/lossy", "lossless"),
+        ("encoder", "auto", "encoder"),
+        ("decoder", None, "decoder"),
+        ("extra", 0, "fields"),
+    ],
+)
+def test_report_disagreement(
+    source: Path, saved: tuple[Path, Path], field: str, value: object, message: str
+) -> None:
+    """Reject unsupported declarations and mismatched metadata, including numeric aliases."""
+    packet, report = saved
+    fields = json.loads(report.read_bytes())
+    fields[field] = value
+    report.write_text(json.dumps(fields), encoding="utf-8")
+    with pytest.raises(ValueError, match=message):
+        verify_report(source, 1, 130, packet, report, decoder="python")
+
+
+@pytest.mark.parametrize("payload", ['{"label": 4, "label": 4}', "[]", "{}"])
+def test_malformed_report(source: Path, saved: tuple[Path, Path], payload: str) -> None:
+    """Require a single unambiguous conversion record."""
+    packet, report = saved
+    report.write_text(payload, encoding="utf-8")
+    with pytest.raises(ValueError, match="report|encoder"):
+        verify_report(source, 1, 130, packet, report, decoder="python")
+
+
+def test_substituted_second_frame(source: Path, saved: tuple[Path, Path]) -> None:
+    """A valid packet and an updated file hash cannot hide a changed late event."""
+    _, report = saved
+    other = source.with_name("alternate.h5")
+    other.write_bytes(source.read_bytes())
+    with h5py.File(other, "r+") as split:
+        split["spikes/units"][1] = np.array([698, 3, 3, 3], dtype=np.float64)
+    replacement = other.with_suffix(".sc-codec")
+    actual = convert(
+        other, 1, 130, replacement, codec="streaming/lossless", encoder="python", decoder="python"
+    )
+    fields = json.loads(report.read_bytes())
+    fields["file_sha256"] = actual["file_sha256"]
+    report.write_text(json.dumps(fields), encoding="utf-8")
+    with pytest.raises(ValueError, match="frame at row 127"):
+        verify_report(source, 1, 130, replacement, report, decoder="python")
+
+
+def test_source_label_change_with_unchanged_raster(source: Path, saved: tuple[Path, Path]) -> None:
+    """Bind even unprojected metadata to the original split."""
+    packet, report = saved
+    with h5py.File(source, "r+") as split:
+        split["labels"][0] = 5
+    with pytest.raises(ValueError, match="source_sha256"):
+        verify_report(source, 1, 130, packet, report, decoder="python")
