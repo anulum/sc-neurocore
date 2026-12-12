@@ -89,8 +89,8 @@ exception. Publish the pair and its packet together only after success.
 ```python
 import json
 import numpy as np
-from sc_neurocore.spike_codec import AERSpikeCodec, WaveformCodec
-from scpn_neurocore import build_datastream_packet, validate_datastream_payload
+from sc_neurocore.spike_codec import WaveformCodec
+from scpn_neurocore import build_datastream_packet, decode_datastream_payload
 
 samples = np.arange(32, dtype=np.int16).reshape(8, 4)
 raster = (samples % 5 == 0).astype(np.int8)
@@ -105,10 +105,9 @@ packet = build_datastream_packet(
 )
 payload = json.loads(json.dumps(packet.to_bridge_dict()))
 pair, = streams
-validate_datastream_payload(payload, encoded_streams=pair)
-waveform, events = pair
-np.testing.assert_array_equal(WaveformCodec.decompress(waveform).waveform, samples)
-np.testing.assert_array_equal(AERSpikeCodec().decompress(events), raster)
+decoded, activity = decode_datastream_payload(payload, encoded_streams=pair, max_samples=32)
+np.testing.assert_array_equal(decoded.waveform, samples)
+np.testing.assert_array_equal(activity, raster)
 ```
 
 Keep the pair outside the JSON document. At the receiver, pass both
@@ -117,9 +116,27 @@ encoded lengths, including headers. `waveform_metrics.compressed_bytes`
 counts bytes and `aer_metrics.compressed_bits` counts bits, including
 for a silent raster. Both must be positive integers. The receiver checks
 each stream against its declared length and SHA-256 digest before decoding
-or forwarding the AER bytes to `send_aer_packet`. Omitting the pair
-validates only the packet. Matching digests bind the bytes to that
+or forwarding the AER bytes to `send_aer_packet`. Use `validate_datastream_payload(payload)`
+for packet-only checks. Matching digests bind the bytes to that
 packet. Source authentication and decoder checks remain separate.
+
+### Decode both streams together
+
+Use `decode_datastream_payload` when you need the decoded arrays. It requires
+both byte strings and checks the packet and stream digests before decoding.
+Set `backend="python"` or `backend="rust"` to select the same implementation
+for both streams. The default is `"auto"`. Set `max_samples` to the largest
+allowed product of time steps and channels per stream. The default is
+268,435,456 cells. This limit counts cells, not memory bytes.
+
+The first result preserves the waveform codec mode. For spike-only mode,
+its waveform is absent. The second result is the independent AER raster.
+Do not substitute the waveform detector's spikes for that raster.
+For dense activity, AER can store silent cells, so the stored event count
+can differ from the spike count. The receiver checks both counts as well
+as the waveform mode and dimensions. A mismatch raises `ValueError` before
+either result is returned. Matching counts alone cannot establish that
+the two inputs came from the same acquisition.
 
 ## API Reference
 
@@ -128,5 +145,9 @@ packet. Source authentication and decoder checks remain separate.
       show_root_heading: true
 
 ::: scpn_neurocore.datastream
+    options:
+      show_root_heading: true
+
+::: scpn_neurocore.receiver
     options:
       show_root_heading: true

@@ -24,6 +24,7 @@ from scpn_neurocore import (
     DatastreamValidationError,
     SCNeuroCoreDatastreamPacket,
     build_datastream_packet,
+    decode_datastream_payload,
     validate_datastream_payload,
 )
 
@@ -276,13 +277,13 @@ def paired_receipt(folder: Path, backend: str, *, writing: bool) -> dict[str, di
             else:
                 pair = wave.read_bytes(), aer.read_bytes()
                 payload = json.loads(evidence.read_bytes())
-                validate_datastream_payload(payload, encoded_streams=pair)
+                decoded, raster = decode_datastream_payload(
+                    payload, encoded_streams=pair, backend=backend
+                )
                 assert payload["source_name"] == case and payload["waveform_mode"] == mode
                 assert payload["metadata"] == {"sample_period_ns": 1000, "first_tick": 17}
-                decoded = WaveformCodec.decompress(pair[0], backend=backend)
                 assert decoded.mode == mode and decoded.waveform is not None
                 samples = decoded.waveform
-                raster = events.decompress(pair[1])
             assert samples.shape == raster.shape == (65, 4)
             assert sorted(p.name for p in directory.iterdir()) == [
                 "events.bin",

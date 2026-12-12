@@ -35,6 +35,8 @@ _DATASTREAM_EXPORTS = frozenset(
 
 
 def __getattr__(name: str) -> Any:
+    if name == "decode_datastream_payload":
+        return import_module(".receiver", __name__).decode_datastream_payload
     if name in _DATASTREAM_EXPORTS:
         datastream = import_module(".datastream", __name__)
         value = getattr(datastream, name)
@@ -51,6 +53,7 @@ if TYPE_CHECKING:
         build_datastream_packet,
         validate_datastream_payload,
     )
+    from .receiver import decode_datastream_payload
 
 __all__ = [
     "SC_NEUROCORE_DATASTREAM_SCHEMA_VERSION",
@@ -59,6 +62,7 @@ __all__ = [
     "QPUBridgeArtifact",
     "SourceDataUnavailable",
     "build_datastream_packet",
+    "decode_datastream_payload",
     "load_connectome",
     "load_live_stream",
     "load_power_grid",
