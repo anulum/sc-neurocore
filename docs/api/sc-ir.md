@@ -152,33 +152,42 @@ they do not establish a continuous-model approximation bound.
 For these three kernels, `F64Vec` and `I64Vec` entries denote real-unit
 numbers, which the kernel quantizes to signed Q8.16.
 
-`engine/tests/test_ir_compound_runtime.rs` exercises the public builder,
-text roundtrip and actual RTL against independent integer trajectories.
-With `SCN_IR_CIRCT_RECEIPT_DIR` set, the same tests retain MLIR, stimuli and
-expected observations for `tools/check_ir_circt.py`. The maintained corpus
-includes runtime operand changes, midstream reset, wide fractions, signed
-endpoints, composition, degree cancellation and every sine grid index.
+The release benchmark uses 144 circuits from three Rust integration suites.
+`test_ir_compound_runtime` supplies 118 circuits, including degree cancellation
+and every sine grid index. `test_ir_streaming` adds 25 encoder, packed word
+and temporal cases. `test_ir_type_geometry` adds the nested vector at the
+supported depth limit. Each suite checks the public graph roundtrip and
+compares simulated RTL with independent integer results.
 
-From a source checkout, save the actual compiler outputs and compare their
-complete RTL traces before timing the public compiler transaction:
+Run the following from the repository root with Icarus Verilog and
+`circt-opt` on the path. The subshell removes its temporary corpus on exit
+and leaves the raw timing report in `compound-ir-benchmark.json`.
 
 ```bash
-corpus_dir="$(mktemp -d)"
-SCN_IR_CIRCT_RECEIPT_DIR="$corpus_dir" \
-  cargo test --locked --manifest-path engine/Cargo.toml \
-  --test test_ir_compound_runtime -- --test-threads=1
-python tools/check_ir_circt.py "$corpus_dir"
-cargo run --locked --manifest-path engine/Cargo.toml \
-  --example bench_compound_ir -- "$corpus_dir" 10 7 > compound-ir-benchmark.json
+(
+  set -e
+  corpus_dir="$(mktemp -d)"
+  trap 'rm -rf -- "$corpus_dir"' EXIT
+  SCN_IR_CIRCT_RECEIPT_DIR="$corpus_dir" \
+    cargo test --release --locked --manifest-path engine/Cargo.toml \
+    --test test_ir_compound_runtime --test test_ir_streaming \
+    --test test_ir_type_geometry -- --test-threads=1
+  test "$(find "$corpus_dir" -name graph.scir -type f | wc -l)" -eq 144
+  python3 tools/check_ir_circt.py "$corpus_dir"
+  cargo run --release --locked --manifest-path engine/Cargo.toml \
+    --example bench_compound_ir -- "$corpus_dir" 10 7 > compound-ir-benchmark.json
+)
 ```
 
-The benchmark requires canonical graph text and exact agreement with both
-saved compiler outputs before timing. Each sample includes parsing,
-verification, text roundtrip and both emitters; filesystem input and CIRCT
-execution are outside the timed region. The JSON retains all samples, source
-and output digests, build profile and host scheduling context. The command
-above uses the debug profile. Select `--release` for optimized compiler
-measurements and reserve isolated CPUs before making throughput claims.
+Expect `Checked 144 circuits, 10730 exact observations` and a report
+with `case_count` equal to 144. A smaller corpus can pass its own trace
+checks. The benchmark compiles every graph in the supplied directory and
+requires canonical graph text and exact agreement with both saved outputs
+before timing. Each of seven samples averages ten compilations including
+parsing, verification, text roundtrip and both emitters. File input and
+CIRCT execution are outside the timed region. The report retains the samples,
+source and output digests, build profile and host scheduling context.
+Reserve isolated CPUs before making throughput claims.
 
 Run `python tools/benchmark_evidence_gate.py --output /tmp/compiler-evidence.json`
 from the repository root to verify the committed records. The gate checks
