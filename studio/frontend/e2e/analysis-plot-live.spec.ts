@@ -70,3 +70,28 @@ test("shows the network raster and both population rates before a single-cell tr
     await page.unrouteAll({ behavior: "wait" });
   }
 });
+
+test("inspecting a completed simulation returns to Trace without starting a second run", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("sc-studio-onboarding-dismissed", "true");
+  });
+  const submissions: string[] = [];
+  page.on("request", request => {
+    if (new URL(request.url()).pathname === "/api/models/simulate") submissions.push(request.method());
+  });
+  const [run] = await Promise.all([
+    page.waitForResponse(response => new URL(response.url()).pathname === "/api/models/simulate" && response.ok()),
+    page.goto("./"),
+  ]);
+  const card = page.locator('[data-card="simulation"]');
+  const inspect = card.getByRole("button", { name: "Inspect trace" });
+  await expect(inspect).toBeVisible();
+  const trace = page.getByRole("tab", { name: "Trace", exact: true });
+  await page.getByRole("tab", { name: "E-I network", exact: true }).click();
+  await expect(trace).toHaveAttribute("aria-selected", "false");
+  await inspect.click();
+  await expect(trace).toHaveAttribute("aria-selected", "true");
+  const result = await run.json() as { spike_count: number };
+  await expect(card).toContainText(`${result.spike_count} spikes`);
+  expect(submissions).toEqual(["POST"]);
+});

@@ -88,6 +88,14 @@ session lists. Confirm the origin and configured project root first.
 | Scoped project/compile/synthesis bundle | Reviewing the artifacts for that operation | Keep manifest, artifacts and receipts together |
 | Evidence cart export | Collecting selected simulation and analysis outcomes | Only queued items and their retained payloads are included |
 
+To collect a trace and a firing-rate curve together, start with a selected
+model and no trace. Choose **Run simulation** on the Simulation card.
+When the cart shows one simulation, use **Inspect trace** to review it,
+then choose **Run f-I analysis** in the guided controls. Wait for the cart
+to show one analysis as well, then export it. Check that the downloaded
+JSON contains both entries and that its bundle digest starts with the
+prefix shown in the cart.
+
 Open the saved file to check it exists and is readable. A queued item or a
 browser download acknowledgement does not independently prove disk persistence.
 If a bundle artifact download fails its declared size/SHA-256 check, no verified

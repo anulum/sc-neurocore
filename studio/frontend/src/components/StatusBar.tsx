@@ -69,7 +69,7 @@ export default function StatusBar() {
       background: "var(--bg-secondary)", borderTop: "1px solid var(--border)",
       fontSize: "var(--fs-meta)", fontFamily: "var(--font-mono)", color: "var(--text-muted)",
     }}>
-      <span role="status" style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
+      <span id="studio-run-status" tabIndex={-1} role="status" style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
         {parts.map((p, i) => (
           <span key={i}>{i > 0 && <span className="visually-hidden">, </span>}{p}</span>
         ))}

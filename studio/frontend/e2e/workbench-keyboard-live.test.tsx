@@ -12,6 +12,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import App from "../src/App";
+import { verifyEvidenceCartExportRoundTrip, type EvidenceCartExportBundle } from "../src/evidenceCart";
 import SimulationPlot from "../src/components/SimulationPlot";
 import { drewNonFinite, mockPlotContext } from "../src/plots/mockPlotContext";
 import { startCandidateTestServer } from "../src/candidateTestServer";
@@ -205,6 +206,104 @@ it("draws a standalone network, then follows the selected cell into phase and in
     host.remove();
     useStudioStore.setState(initial, true);
     dom.happyDOM.settings.fetch.requestHeaders = headers;
+    vi.unstubAllGlobals();
+    await server.stop();
+  }
+}, 65_000);
+
+it("inspects the original run without resubmission and exports its trace with the guided f-I curve", async () => {
+  const server = await startCandidateTestServer();
+  const dom = window as unknown as Window;
+  const settings = dom.happyDOM.settings.fetch;
+  const headers = settings.requestHeaders;
+  const previous = settings.interceptor;
+  const get = useStudioStore.getState;
+  const initial = get();
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const urls = vi.spyOn(URL, "createObjectURL");
+  const responses: number[] = [];
+  try {
+    dom.happyDOM.setURL(server.origin);
+    settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/,
+      headers: { "sec-fetch-site": "same-origin" } }];
+    localStorage.setItem("sc-studio-onboarding-dismissed", "true");
+    await get().selectModel("PerfectIntegratorNeuron");
+    await expect.poll(() => get().result?.model_name, { timeout: 15_000 }).toBe("PerfectIntegratorNeuron");
+    // Start with a selected model and no trace, as before the first manual run.
+    useStudioStore.setState({ result: null, resultExperimentKey: null });
+    settings.interceptor = {
+      afterAsyncResponse: ({ request, response }) => {
+        if (new URL(request.url).pathname === "/api/models/simulate") responses.push(response.status);
+        return Promise.resolve();
+      },
+    };
+    act(() => { root.render(<App />); });
+    expect(get().capabilities).toHaveLength(0);
+    const pending = host.querySelector<HTMLButtonElement>('[data-card="simulation"] button');
+    if (!pending) throw new Error("Missing simulation card during startup");
+    act(() => { pending.click(); });
+    expect(get().isSimulating).toBe(false);
+    await act(async () => {
+      await expect.poll(() => get().capabilities.length, { timeout: 15_000 }).toBeGreaterThan(0);
+    });
+    const card = host.querySelector<HTMLButtonElement>('[data-card="simulation"] button');
+    const strip = host.querySelector('[data-testid="evidence-cart-strip"]');
+    const download = strip?.querySelector("button");
+    if (!card || !download) throw new Error("Missing operator controls");
+    expect(card.textContent).toBe("Run simulation");
+    expect(download.disabled).toBe(true);
+    act(() => { card.click(); });
+    expect(card.textContent).toBe("Inspect progress");
+    act(() => { card.click(); });
+    expect(document.activeElement?.id).toBe("studio-run-status");
+    expect(document.activeElement?.textContent).toContain("Simulation running");
+    await act(async () => {
+      await expect.poll(() => get().isSimulating, { timeout: 15_000 }).toBe(false);
+      await dom.happyDOM.waitUntilComplete();
+    });
+    const trace = get().result;
+    if (!trace) throw new Error("Missing manual simulation");
+    expect(strip?.textContent).toContain("simulation:1");
+    expect(card.textContent).toBe("Inspect trace");
+    act(() => { get().setActiveTab("fi-curve"); });
+    await act(async () => { card.click(); await dom.happyDOM.waitUntilComplete(); });
+    expect(responses).toEqual([200]);
+    expect(get().result).toBe(trace);
+    expect(get().activeTab).toBe("trace");
+
+    const next = host.querySelector<HTMLButtonElement>('button[aria-label="Run next guided step"]');
+    if (!next) throw new Error("Missing guided controls");
+    expect(next.textContent).toContain("Run f-I analysis");
+    await act(async () => {
+      next.click();
+      await expect.poll(() => get().fiResult, { timeout: 20_000 }).not.toBeNull();
+      await dom.happyDOM.waitUntilComplete();
+    });
+    expect(strip?.textContent).toContain("analysis:1");
+    await act(async () => {
+      download.click();
+      await expect.poll(() => urls.mock.calls.length).toBe(1);
+    });
+    const file = urls.mock.calls[0]?.[0];
+    if (!(file instanceof Blob)) throw new Error("Missing exported cart");
+    const bundle = JSON.parse(await file.text()) as EvidenceCartExportBundle;
+    expect(bundle.entry_count).toBe(2);
+    expect(bundle.kind_counts).toEqual({ simulation: 1, analysis: 1 });
+    expect(bundle.entries[0]?.payload).toEqual({ ...trace, source_mode: "model" });
+    expect(bundle.entries[1]?.payload).toEqual({ analysis_kind: "fi_curve", result: get().fiResult,
+      source_mode: "model", source_name: "PerfectIntegratorNeuron" });
+    expect(await verifyEvidenceCartExportRoundTrip(bundle)).toMatchObject({ ok: true });
+    expect(strip?.textContent).toContain(bundle.bundle_sha256.slice(0, 12));
+  } finally {
+    urls.mockRestore();
+    await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });
+    settings.interceptor = previous;
+    settings.requestHeaders = headers;
+    host.remove();
+    useStudioStore.setState(initial, true);
     vi.unstubAllGlobals();
     await server.stop();
   }

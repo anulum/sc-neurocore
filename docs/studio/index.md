@@ -87,6 +87,11 @@ Selecting the same device again without switching keeps the current result.
 Pending resource estimates also expire when you switch devices or invalidate
 the intermediate representation used for the estimate.
 
+On the Simulation card, **Run simulation** starts a run and queues its
+result. **Inspect progress** moves focus to the running status. **Inspect
+trace** returns to the completed trace without submitting another run.
+To run again, use the simulation controls or the Space shortcut.
+
 Simulation entries in the evidence cart retain the complete returned response:
 run metadata, resolved experiment, raw scalar/vector traces, display projection,
 and initial/final snapshots when supplied. Raw-data omission markers and reasons

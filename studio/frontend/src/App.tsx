@@ -665,10 +665,9 @@ export default function App() {
               onSaveProject={promptSaveProject}
               onShowSource={() => { focusSection(s.sourceMode === "model" ? "model-search" : "equations-heading"); }}
               onRunSimulation={() => {
-                if (s.isSimulating || panelUnavailable("trace")) {
-                  return;
-                }
-                void evidenceSession.runSimulationIntoCart();
+                if (s.isSimulating) focusSection("studio-run-status");
+                else if (s.result !== null) activatePanel("trace");
+                else if (!panelUnavailable("trace")) void evidenceSession.runSimulationIntoCart();
               }}
               state={operatorWorkbench}
             />
