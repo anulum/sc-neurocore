@@ -619,6 +619,11 @@ sc-neurocore compile "dv/dt = -(v - E_L)/tau_m + I/C" \
   -o build/my_lif
 ```
 
+If the CLI reports `Q8.8: literal equation v=140.0 becomes -116.0`,
+increase the integer range before generating hardware. Try
+`--data-width 32 --fraction 16` and check the simulated trajectory.
+A successful format check does not bound the trajectory.
+
 To compile coupled states, pass one quoted model such as
 `"dv/dt = I; du/dt = v - u"` and supply initial values with `--init "v=1,u=0"`.
 Use `--threshold "v >= 3" --reset "v = 0; u = u + v"` to update both states

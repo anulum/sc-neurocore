@@ -263,6 +263,13 @@ and reset assignments. The CLI keeps declaration order and rejects duplicate
 derivatives and repeated assignments within an option. See the
 [CLI simulation example](cli.md) for a two-state reset.
 
+The CLI rejects quantities that wrap when encoded, and nonzero parameters,
+initial states, reset constants, integration steps, literal reciprocals and
+modulo periods that quantize to zero. Ordinary small literals may round to
+zero. A map does not multiply by the timestep. These checks cover the
+encoded inputs only. Intermediate arithmetic can still overflow at runtime.
+The lower-level Verilog API retains its raw word encoding behaviour.
+
 ### 3.2 CLI Flags
 
 | Flag | Default | Description |

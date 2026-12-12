@@ -15,9 +15,12 @@ import json
 import math
 import re
 import shutil
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from .deploy import TARGET_CONFIGS, run_auto_synthesis
+
+if TYPE_CHECKING:
+    from sc_neurocore.neurons.equation_builder import EquationNeuron
 
 
 def add_compile_commands(
@@ -419,6 +422,44 @@ def _numeric_assignments(source: str | None, option: str) -> dict[str, float] | 
     return result
 
 
+def _checked_format(args: argparse.Namespace, neuron: EquationNeuron) -> tuple[int, int]:
+    """Check encoded quantities for each datapath and return the external word format."""
+    from sc_neurocore.compiler.equation_lowering import prepare_neuron
+    from sc_neurocore.compiler.hardware_numeric_contract import _quantities
+    from sc_neurocore.compiler.validation import _coerce_precision
+
+    formats: list[tuple[str, int, int]] = [("", args.data_width, args.fraction)]
+    if args.adaptive_precision:
+        formats = []
+        for tag, precision, width, fraction in (
+            ("lp", args.lp_precision, args.lp_width, args.lp_frac),
+            ("hp", args.hp_precision, args.hp_width, args.hp_frac),
+        ):
+            bits, frac, *_ = _coerce_precision(
+                precision, default_width=width, default_frac=fraction, tag=tag
+            )
+            formats.append((tag.upper() + " ", bits, frac))
+
+    # Use only the encoding pass. Generating kernels and measuring function
+    # approximation errors is unnecessary for checking the input words.
+    lowered = prepare_neuron(neuron)
+    for label, bits, frac in formats:
+        if bits < 1 or not 0 <= frac <= bits:
+            raise ValueError("Expected a positive data width and 0 <= fraction <= data width")
+        for quantity in _quantities(
+            lowered,
+            data_width=bits,
+            fraction=frac,
+            rounding="truncate",
+            function_lowering=args.function_lowering,
+        ):
+            if quantity.kind == "time_step" and neuron.method == "map":
+                continue
+            if quantity.blocking:
+                raise ValueError(f"{label}Q{bits - frac}.{frac}: {quantity.describe()}")
+    return formats[-1][1:]
+
+
 def _hls_companion(
     args: argparse.Namespace, equations: dict[str, str], width: int, fraction: int
 ) -> str:
@@ -463,8 +504,8 @@ def run_compile(args: argparse.Namespace) -> int:
     Returns
     -------
     int
-        Zero after emission, one for an invalid stimulus, refused HLS
-        export or failed synthesis.
+        Zero after emission, one for an unrepresentable equation, invalid
+        stimulus, refused HLS export or failed synthesis.
         Invalid equations propagate their typed error.
 
     Notes
@@ -543,6 +584,12 @@ def run_compile(args: argparse.Namespace) -> int:
     if len(neuron.equations) != len(equations):
         raise EquationRefusal("Remove duplicate state derivatives from the model")
 
+    try:
+        width, fraction = _checked_format(args, neuron)
+    except ValueError as exc:
+        print(f"Error: equation format: {exc}")
+        return 1
+
     # Auto pipeline: compute from ODE critical path
     if pipeline_stages == -1:
         from sc_neurocore.compiler.static_analysis import (
@@ -598,13 +645,6 @@ def run_compile(args: argparse.Namespace) -> int:
 
     # Resolve one input format for both companions before touching existing files.
     want_bench = args.testbench or args.testbench_current is not None
-    width, fraction = args.data_width, args.fraction
-    if args.adaptive_precision and (args.emit_hls or want_bench):
-        from sc_neurocore.compiler.validation import _coerce_precision
-
-        width, fraction, *_ = _coerce_precision(
-            args.hp_precision, default_width=args.hp_width, default_frac=args.hp_frac, tag="hp"
-        )
     hls_src = None
     if args.emit_hls:
         try:

@@ -8552,8 +8552,8 @@ args : argparse.Namespace
 Returns
 -------
 int
-    Zero after emission, one for an invalid stimulus, refused HLS
-    export or failed synthesis.
+    Zero after emission, one for an unrepresentable equation, invalid
+    stimulus, refused HLS export or failed synthesis.
     Invalid equations propagate their typed error.
 
 Notes

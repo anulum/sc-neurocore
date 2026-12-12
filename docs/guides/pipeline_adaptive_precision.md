@@ -424,6 +424,9 @@ sc-neurocore compile "dv/dt = -(v-E_L)/tau_m + I/C" \
 Keep both derivatives inside the same quoted argument. The second example
 uses Q16.16 because the constant 140 exceeds the signed Q8.8 range. The
 third registers only the timestep product of the voltage equation.
+The CLI reports the original and encoded values if a quantity would wrap.
+For adaptive precision the diagnostic identifies the LP or HP datapath.
+Widen the failing format even if the other datapath already fits.
 
 With `--testbench`, the CLI uses the latency assigned by the generated module.
 For example, `dv/dt = I * 0.5` with `--pipeline 1` registers both the product

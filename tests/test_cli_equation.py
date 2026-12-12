@@ -420,3 +420,86 @@ def test_hls_threshold_accepts_signed_endpoints(tmp_path: Path, threshold: str) 
     text = (tmp_path / "endpoint.hls.cpp").read_text()
     assert f"V_THRESH = fp_t({float(threshold)});" in text
     assert not (tmp_path / "tb_endpoint.v").exists()
+
+
+@pytest.mark.parametrize(
+    ("expression", "options", "format_label", "quantity"),
+    [
+        ("140", (), "Q8.8", "140.0 becomes -116.0"),
+        ("I", ("--fraction", "-1"), "equation format", "fraction"),
+        ("I", ("--data-width", "0"), "equation format", "data width"),
+        ("-129", ("--pipeline", "1"), "Q8.8", "-129.0 becomes 127.0"),
+        ("I", ("--init", "v=128"), "Q8.8", "initial state v"),
+        ("gain * I", ("--params", "gain=0.0001"), "Q8.8", "parameter gain"),
+        ("I", ("--threshold", "v > 200"), "Q8.8", "200.0"),
+        ("I", ("--threshold", "v > 1", "--reset", "v=-140"), "Q8.8", "-140.0"),
+        ("I", ("--threshold", "v > 1", "--spike-value", "150"), "Q8.8", "150.0"),
+        ("I", ("--method", "rk4", "--dt", "0.01"), "Q8.8", "dt/6"),
+        ("I / 1024", (), "Q8.8", "literal divisor"),
+        ("10", ("--adaptive-precision", "--lp-precision", "Q4.4"), "LP Q4.4", "10.0"),
+        (
+            "1",
+            (
+                "--adaptive-precision",
+                "--lp-precision",
+                "Q4.4",
+                "--hp-precision",
+                "BFP16E3X32",
+                "--method",
+                "map",
+            ),
+            "HP Q1.15",
+            "1.0",
+        ),
+        ("1", ("--data-width", "64", "--fraction", "63", "--method", "map"), "Q1.63", "1.0"),
+    ],
+)
+def test_cli_refuses_unrepresentable_equations(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    expression: str,
+    options: tuple[str, ...],
+    format_label: str,
+    quantity: str,
+) -> None:
+    """Diagnose the actual encoded word before any requested file can be replaced."""
+    previous = tmp_path / "trial.v"
+    previous.write_text("existing RTL")
+    assert (
+        run_cli(
+            "compile",
+            f"dv/dt = {expression}",
+            "--module-name",
+            "trial",
+            *options,
+            "--testbench-current",
+            "0.5",
+            "--emit-hls",
+            "-o",
+            str(tmp_path),
+        )
+        == 1
+    )
+    diagnostic = capsys.readouterr().out
+    assert format_label in diagnostic and quantity in diagnostic
+    assert list(tmp_path.iterdir()) == [previous]
+    assert previous.read_text() == "existing RTL"
+
+
+@pytest.mark.parametrize(
+    ("expression", "options"),
+    [
+        ("-128", ()),
+        ("127.99609375", ()),
+        ("140", ("--data-width", "32", "--fraction", "16")),
+        ("I + 0.0001", ()),
+        ("I / 256", ()),
+        ("I", ("--method", "map", "--data-width", "16", "--fraction", "15")),
+    ],
+)
+def test_cli_accepts_representable_equations(
+    tmp_path: Path, expression: str, options: tuple[str, ...]
+) -> None:
+    """Allow signed limits, wider words, rounded guards, reciprocals and maps without dt."""
+    assert run_cli("compile", f"dv/dt = {expression}", *options, "-o", str(tmp_path)) == 0
+    assert (tmp_path / "sc_equation_neuron.v").is_file()

@@ -96,6 +96,12 @@ sc-neurocore compile \
   --output build/lif
 ```
 
+Before writing any output, `compile` checks the encoded quantities in
+the selected format. For adaptive RTL it checks both datapaths. For
+example, a Q8.8 word would turn the constant 140 into −116. The command
+reports that change and exits with status 1. Use a wider format such as
+`--data-width 32 --fraction 16` for that model.
+
 For coupled states, quote the whole system as one argument. Separate
 derivatives and reset assignments with semicolons or newlines. Use commas
 for finite parameter and initial values. Declare each derivative once and
