@@ -373,6 +373,27 @@ Repeat the procedure for each wheel tag you intend to distribute.
 [Select and verify a backend](spike_codec_cli.md#select-an-installed-backend).
 [Measured installation and hardware profiles](../benchmarks/BENCHMARKS.md#installed-codec-catalogue).
 
+### Exchange camera recordings between wheels
+
+The wheel test job runs the [camera recording example](spike_codec_cli.md#record-a-camera-crop-with-separate-polarities)
+in two installations before adding HDF5. One contains the base wheel alone.
+The other pairs it with the Rust engine. Each installation writes a
+recording and the other replays it against the original projection and
+report. Both recordings must match byte for byte.
+
+A synthetic camera fixture spans two NPY batches. Two events of the same
+polarity occupy one cell across the batch boundary. Another event at the
+same pixel has the opposite polarity. A final event lands in the one-row
+tail of the second codec frame. The crop selects four occurrences and
+keeps three occupied cells. Both installations also run the damaged-batch
+test, including a silent selection that ends before the damaged batch.
+
+The installed codec artifact contains `codecs-dvs-python.json` and
+`codecs-dvs-rust.json` from the writers, plus `codecs-dvs-python-rust.json`
+and `codecs-dvs-rust-python.json` from the readers. The job compares all
+four reports, including the source digest, clock, crop, event counts,
+raster digest and file digest.
+
 ### Verify simulation recordings through Studio
 
 Both Linux release builds repeat the AER check through Studio in the

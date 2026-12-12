@@ -315,6 +315,7 @@ jobs:
                   "test_cli_codec_samples.py",
                   "test_codec_recording.py",
                   "test_spike_log_recording.py",
+                  "test_dvs_codec_recording.py",
               )
           ]
           raise SystemExit(pytest.main([
@@ -330,11 +331,15 @@ jobs:
           from pathlib import Path
 
           sys.path.insert(0, sys.argv[1])
+          from tests.test_dvs_codec_recording import camera
           from tests.test_spike_log_recording import delivery
 
           capture = Path("logical")
           capture.mkdir()
           delivery(capture)
+          projection = Path("camera")
+          projection.mkdir()
+          Path("camera.pin").write_bytes(camera(projection, -1).encode("ascii"))
           PY
           replay="$GITHUB_WORKSPACE/examples/spike_log_recording.py"
           "$consumer" -I -B "$replay" logical logical/plan.json log-python.sc-codec \
@@ -346,6 +351,23 @@ jobs:
           "$consumer" -I -B "$replay" logical logical/plan.json log-rust.sc-codec \
             --verify-report "$RUNNER_TEMP/codecs-log-rust.json" --decoder python > "$RUNNER_TEMP/codecs-log-rust-python.json"
           cmp log-python.sc-codec log-rust.sc-codec
+
+          # Replay both camera files across installations before adding HDF5.
+          dvs="$GITHUB_WORKSPACE/examples/dvs_codec_recording.py"
+          camera_pin=$(cat camera.pin)
+          window=(--receipt-digest "$camera_pin" --crop 1 1 2 2 --ms 1 129)
+          "$consumer" -I -B "$dvs" camera dvs-python.sc-codec "${window[@]}" \
+            --encoder python --decoder python > "$RUNNER_TEMP/codecs-dvs-python.json"
+          python -I -B "$dvs" camera dvs-python.sc-codec "${window[@]}" \
+            --verify-report "$RUNNER_TEMP/codecs-dvs-python.json" --decoder rust > "$RUNNER_TEMP/codecs-dvs-python-rust.json"
+          python -I -B "$dvs" camera dvs-rust.sc-codec "${window[@]}" \
+            --encoder rust --decoder rust > "$RUNNER_TEMP/codecs-dvs-rust.json"
+          "$consumer" -I -B "$dvs" camera dvs-rust.sc-codec "${window[@]}" \
+            --verify-report "$RUNNER_TEMP/codecs-dvs-rust.json" --decoder python > "$RUNNER_TEMP/codecs-dvs-rust-python.json"
+          cmp dvs-python.sc-codec dvs-rust.sc-codec
+          cmp "$RUNNER_TEMP/codecs-dvs-python.json" "$RUNNER_TEMP/codecs-dvs-rust.json"
+          cmp "$RUNNER_TEMP/codecs-dvs-python.json" "$RUNNER_TEMP/codecs-dvs-python-rust.json"
+          cmp "$RUNNER_TEMP/codecs-dvs-rust.json" "$RUNNER_TEMP/codecs-dvs-rust-python.json"
 
           # Keep optional HDF5 support out of both baseline installations until they pass.
           tr -d '\r' < "$GITHUB_WORKSPACE/requirements/hub.txt" | sed -n '/^h5py==/,/[^\\]$/p' > shd-requirements.txt

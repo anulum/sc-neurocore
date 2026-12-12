@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Installed codec wheel workflow contracts
 
-"""Check historical packet, Spike Log and SHD replay in the installed wheel test matrix."""
+"""Check historical packet, Spike Log, camera and SHD replay in the installed wheel test matrix."""
 
 from __future__ import annotations
 
@@ -82,6 +82,7 @@ def test_wheel_replay_uses_the_accepted_interpreter_and_retains_both_reports(
 @pytest.mark.parametrize(
     ("script_var", "example", "prefix", "source", "options"),
     [
+        ("dvs", "dvs_codec_recording", "dvs", ["camera"], ["${window[@]}"]),
         ("shd", "shd_codec_recording", "shd", ["digits.h5"], ["--index", "0", "--rows", "130"]),
         ("replay", "spike_log_recording", "log", ["logical", "logical/plan.json"], []),
     ],
@@ -108,7 +109,15 @@ def test_reports_cross_installed_environments(
         assert script.index("cmp log-python.sc-codec log-rust.sc-codec") < script.index(
             "shd-requirements.txt"
         )
-    stem = "log-" if prefix == "log" else ""
+    if prefix == "dvs":
+        assert '"test_dvs_codec_recording.py"' in script
+        assert script.index("camera(projection, -1)") < script.index(assignment)
+        assert "camera_pin=$(cat camera.pin)" in script
+        assert 'window=(--receipt-digest "$camera_pin" --crop 1 1 2 2 --ms 1 129)' in script
+        assert script.index("cmp dvs-python.sc-codec dvs-rust.sc-codec") < script.index(
+            "shd-requirements.txt"
+        )
+    stem = "" if prefix == "shd" else f"{prefix}-"
     packet = f"{stem}{sender}.sc-codec"
     report = f"$RUNNER_TEMP/codecs-{prefix}-{sender}.json"
     receipt = f"$RUNNER_TEMP/codecs-{prefix}-{sender}-{receiver}.json"
@@ -125,5 +134,11 @@ def test_reports_cross_installed_environments(
     assert write[end:] == ["--encoder", sender, "--decoder", sender, ">", report]
     assert replay[end:] == ["--verify-report", report, "--decoder", receiver, ">", receipt]
     assert f"cmp {stem}python.sc-codec {stem}rust.sc-codec" in script
+    if prefix == "dvs":
+        assert f'cmp "{report}" "{receipt}"' in script
+        assert (
+            'cmp "$RUNNER_TEMP/codecs-dvs-python.json" "$RUNNER_TEMP/codecs-dvs-rust.json"'
+            in script
+        )
     for path in (report, receipt):
         assert fnmatchcase(path.replace("$RUNNER_TEMP", "${{ runner.temp }}"), pattern)
