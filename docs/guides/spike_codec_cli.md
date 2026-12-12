@@ -124,6 +124,57 @@ fields and packet streams are written to temporary files beside the
 destination. A failed encode, decode or integrity check leaves a previously
 published destination intact.
 
+## Convert a Spike Log logical delivery
+
+Use [the conversion example](https://github.com/anulum/sc-neurocore/blob/main/examples/spike_log_recording.py)
+after Spike Log has completed a local replay of an original logical
+simulation capture. Keep the original capture plan, the replay directory
+containing `receipt.json` and `events.jsonl`, and the resulting report
+together. The example needs only the installed SC-NeuroCore package.
+Spike Log owns verification and replay of the native recording.
+
+Run from the matching checkout. Set `DELIVERY` to the replay directory
+and `PLAN` to its original conversion plan. Choose fresh filenames for
+both the recording and redirected JSON. The recording directory must
+support hard links.
+
+```bash
+python -I -B examples/spike_log_recording.py "$DELIVERY" "$PLAN" replay.sc-codec > replay.json
+sc-neurocore codec verify replay.sc-codec
+sc-neurocore codec decode replay.sc-codec replay.npy --field raster --backend python
+```
+
+The default is lossless AER in Python. Use `--help` for installed lossless
+raster variants. With the matching Rust engine, this command converts
+source steps 5 through 14 of a capture that spans those steps.
+
+```bash
+python -I -B examples/spike_log_recording.py "$DELIVERY" "$PLAN" window.sc-codec \
+  --steps 5 15 --codec streaming/lossless --encoder rust --decoder python > window.json
+```
+
+The example checks the complete delivery before selecting rows. It uses
+the plan's half-open window and ordered unit inventory, including silent
+units. An interval without events still produces all its rows. A cell
+at row `i`, column `j` represents tick `first_tick + i * ticks_per_row`
+and unit `unit_ids[j]` in the report. Read occupied cells in row-major
+order to recover the selected sequence. The recording has no sample rate.
+For modeled seconds, consult the original timebase. Ordinal steps have no
+implied duration in seconds.
+
+Only unsigned historical deliveries on logical stream zero are supported.
+The receipt must report eligible common verification, refused current
+eligibility and an unevaluated domain verdict. The example checks the
+plan and event digests, count, consecutive ordinals, grid alignment and
+population order. It refuses repeated cells and reordered events because
+a binary raster would lose that information. It decodes and compares
+every selected cell before publishing a new file. Keep a trusted copy
+of the inputs. Matching unsigned hashes cannot authenticate a producer.
+
+The example accepts up to 1 MiB each for the receipt and plan, 8 MiB of
+event lines, 65,535 channels and 1,048,576 selected cells. For a smaller
+interval, use `--steps START STOP` on the original complete delivery.
+
 ## Convert a Spiking Heidelberg Digits recording
 
 Use [the SHD conversion example](https://github.com/anulum/sc-neurocore/blob/main/examples/shd_codec_recording.py)

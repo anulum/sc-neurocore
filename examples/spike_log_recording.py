@@ -1,0 +1,249 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — Spike Log logical replay to framed raster
+
+"""Convert a complete local Spike Log logical delivery or a window within it."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+from io import BytesIO
+import json
+from pathlib import Path
+import re
+from tempfile import TemporaryDirectory
+
+import numpy as np
+from numpy.typing import NDArray
+
+from sc_neurocore.cli.codec.recording import RecordingOptions, decode_recording, encode_recording
+from sc_neurocore.spike_codec import list_codec_descriptors
+
+
+def _read(path: Path, limit: int) -> bytes:
+    """Read one bounded snapshot for both identity checks and parsing."""
+    with path.open("rb") as stream:
+        data = stream.read(limit + 1)
+    if len(data) > limit:
+        raise ValueError(f"{path.name} exceeds the example's input limit")
+    return data
+
+
+def _unique(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    """Refuse ambiguous duplicate fields at every level."""
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError("duplicate JSON field")
+    return result
+
+
+def _object(value: object) -> dict[str, object]:
+    """Require an object before accessing a nested field."""
+    if not isinstance(value, dict):
+        raise ValueError("expected a JSON object")
+    return value
+
+
+def _unsigned(value: object) -> int:
+    """Accept unsigned 64-bit integers without boolean or float coercion."""
+    if type(value) is not int or not 0 <= value < 1 << 64:
+        raise ValueError("expected an unsigned integer")
+    return value
+
+
+def _decimal(value: object) -> int:
+    """Read exact unsigned decimal strings from the capture plan."""
+    if not isinstance(value, str) or not re.fullmatch(r"0|[1-9][0-9]{0,19}", value):
+        raise ValueError("expected a decimal string")
+    return _unsigned(int(value))
+
+
+def _check_delivery(receipt: dict[str, object], plan: bytes, events: bytes) -> int:
+    """Bind the original plan and the complete unsigned event stream to its receipt."""
+    scope = _object(receipt["source_verification"])
+    if (
+        receipt["authenticity"] != "unsigned"
+        or scope["authenticity"] != "unsigned"
+        or scope["common"] != "eligible"
+        or scope["current"] != "refused"
+        or scope["domain"] != "not_evaluated"
+    ):
+        raise ValueError("expected an unsigned historical replay")
+    capture = _object(receipt["capture_window"])
+    ref = _object(capture["plan_ref"])
+    if (
+        ref["digest_basis"] != "raw_bytes"
+        or ref["byte_length"] != str(len(plan))
+        or ref["digest"] != "sha256:" + hashlib.sha256(plan).hexdigest()
+        or receipt["output_digest"] != "sha256:" + hashlib.sha256(events).hexdigest()
+    ):
+        raise ValueError("delivery digest or plan length mismatch")
+    count = _unsigned(receipt["acknowledged"])
+    if (
+        (events and not events.endswith(b"\n"))
+        or count != _unsigned(capture["timed_event_count"])
+        or events.count(b"\n") != count
+    ):
+        raise ValueError("expected a complete delivery of the original capture")
+    return count
+
+
+def _coordinate(line: bytes, ordinal: int) -> tuple[int, int]:
+    """Read a single logical event on stream zero in delivery order."""
+    row = _object(json.loads(line.decode("utf-8"), object_pairs_hook=_unique))
+    record = _object(row["record"])
+    event = _object(record["event"])
+    if (
+        row["authenticity"] != "unsigned"
+        or _unsigned(row["ordinal"]) != ordinal
+        or _unsigned(record["stream_id"]) != 0
+        or set(event) != {"tick", "unit_id"}
+    ):
+        raise ValueError("expected consecutive unsigned logical events on stream zero")
+    return _unsigned(event["tick"]), _unsigned(event["unit_id"])
+
+
+def _raster(
+    plan: dict[str, object], events: bytes, steps: tuple[int, int] | None
+) -> tuple[NDArray[np.int8], dict[str, object]]:
+    """Check the full capture before selecting an optional half-open source interval."""
+    if plan["plan_version"] != "logical-spike-capture-plan.author-r2":
+        raise ValueError("unsupported logical capture plan")
+    raw_units = _object(plan["population"])["unit_ids"]
+    if not isinstance(raw_units, list) or not 1 <= len(raw_units) <= 65535:
+        raise ValueError("invalid unit inventory")
+    units = [_decimal(unit) for unit in raw_units]
+    columns = {unit: i for i, unit in enumerate(units)}
+    if len(columns) != len(units):
+        raise ValueError("duplicate unit ID")
+    clock = _object(plan["time_mapping"])
+    if clock["kind"] not in ("modeled_seconds", "ordinal_convention"):
+        raise ValueError("unknown capture clock")
+    stride = _decimal(clock["ticks_per_source_step"])
+    origin = _decimal(clock["native_tick_origin"])
+    zero = _decimal(clock["source_step_origin"])
+    window = _object(plan["window"])
+    first, end = _decimal(window["start_step"]), _decimal(window["stop_step"])
+    start, stop = (first, end) if steps is None else steps
+    if not stride or not first <= start < stop <= end or (stop - start) * len(units) > 1 << 20:
+        raise ValueError("invalid stride, window or raster size")
+    _unsigned(origin + (first - zero) * stride)
+    _unsigned(origin + (end - 1 - zero) * stride)
+    raster = np.zeros((stop - start, len(units)), dtype=np.int8)
+    previous = (-1, -1)
+    for ordinal, line in enumerate(BytesIO(events)):
+        tick, unit = _coordinate(line, ordinal)
+        offset, remainder = divmod(tick - origin, stride)
+        step = zero + offset
+        if remainder or not first <= step < end or unit not in columns:
+            raise ValueError("event outside the declared clock or inventory")
+        column = columns[unit]
+        if (step, column) <= previous:
+            raise ValueError("repeated or out-of-order cell cannot preserve the event sequence")
+        previous = (step, column)
+        if start <= step < stop:
+            raster[step - start, column] = 1
+    return raster, {
+        "start_step": start,
+        "stop_step": stop,
+        "unit_ids": units,
+        "clock_kind": clock["kind"],
+        "first_tick": origin + (start - zero) * stride,
+        "ticks_per_row": stride,
+        "selected_events": int(raster.sum()),
+    }
+
+
+def _variants() -> list[str]:
+    """List the installed lossless raster choices."""
+    return [
+        f"{codec.name}/{variant.name}"
+        for codec in list_codec_descriptors()
+        if codec.input_kind == "binary_raster"
+        for variant in codec.variants
+        if variant.fidelity != "lossy"
+    ]
+
+
+def convert(
+    delivery: Path,
+    plan: Path,
+    destination: Path,
+    *,
+    steps: tuple[int, int] | None = None,
+    codec: str = "aer/lossless",
+    encoder: str = "python",
+    decoder: str = "python",
+) -> dict[str, object]:
+    """Publish a new recording only after a matching decode of every selected cell."""
+    if codec not in _variants():
+        raise ValueError("a lossless raster codec is required")
+    receipt = _read(delivery / "receipt.json", 1 << 20)
+    source = _read(plan, 1 << 20)
+    events = _read(delivery / "events.jsonl", 8 << 20)
+    count = _check_delivery(_object(json.loads(receipt, object_pairs_hook=_unique)), source, events)
+    raster, report = _raster(_object(json.loads(source, object_pairs_hook=_unique)), events, steps)
+    name, variant = codec.split("/")
+    options = RecordingOptions(name, variant, frame_rows=min(127, len(raster)))
+    with TemporaryDirectory(dir=destination.parent) as directory:
+        work = Path(directory)
+        samples, packet, restored = (
+            work / "input.npy",
+            work / "recording.sc-codec",
+            work / "output.npy",
+        )
+        np.save(samples, raster, allow_pickle=False)
+        encoded = encode_recording(samples, packet, options, backend=encoder)
+        decoded = decode_recording(packet, restored, field_name="raster", backend=decoder)
+        np.testing.assert_equal((encoded.backend, decoded.backend), (encoder, decoder))
+        np.testing.assert_equal(decoded.header, encoded.header)
+        np.testing.assert_equal(decoded.header.sample_rate_hz, None)
+        np.testing.assert_array_equal(np.load(restored, allow_pickle=False), raster)
+        with packet.open("rb") as stream:
+            report.update(
+                codec=codec,
+                encoder=encoder,
+                decoder=decoder,
+                source_events=count,
+                authenticity="unsigned",
+                receipt_sha256=hashlib.sha256(receipt).hexdigest(),
+                plan_sha256=hashlib.sha256(source).hexdigest(),
+                file_sha256=hashlib.file_digest(stream, "sha256").hexdigest(),
+            )
+        destination.hardlink_to(packet)
+    return report
+
+
+def main() -> None:
+    """Convert an installed replay delivery and print its companion clock and unit map."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("delivery", type=Path)
+    parser.add_argument("plan", type=Path)
+    parser.add_argument("destination", type=Path)
+    parser.add_argument("--steps", type=int, nargs=2, metavar=("START", "STOP"))
+    parser.add_argument("--codec", choices=_variants(), default="aer/lossless")
+    parser.add_argument("--encoder", choices=("python", "rust"), default="python")
+    parser.add_argument("--decoder", choices=("python", "rust"), default="python")
+    args = parser.parse_args()
+    try:
+        report = convert(
+            args.delivery,
+            args.plan,
+            args.destination,
+            steps=args.steps,
+            codec=args.codec,
+            encoder=args.encoder,
+            decoder=args.decoder,
+        )
+    except (KeyError, OSError, ValueError, RecursionError) as error:
+        parser.error(str(error))
+    print(json.dumps(report, indent=2))
+
+
+if __name__ == "__main__":
+    main()

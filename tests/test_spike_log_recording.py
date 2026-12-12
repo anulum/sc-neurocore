@@ -1,0 +1,209 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — Spike Log logical replay to framed raster
+
+"""Check the Spike Log example at the delivery and standalone codec file boundaries."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+import runpy
+import sys
+from typing import Any
+
+import numpy as np
+import pytest
+
+from examples.spike_log_recording import convert
+from sc_neurocore.cli.codec.recording import decode_recording
+
+EXAMPLE = Path(__file__).resolve().parents[1] / "examples/spike_log_recording.py"
+EVENTS = ((101, 9), (101, 2), (107, 2), (488, 9))
+
+
+def delivery(
+    root: Path,
+    events: tuple[tuple[int, int], ...] = EVENTS,
+    *,
+    plan_changes: dict[str, Any] | None = None,
+    row_changes: dict[str, Any] | None = None,
+) -> Path:
+    """Write a nonzero source clock and a silent channel in declared population order."""
+    plan = root / "plan.json"
+    description = {
+        "plan_version": "logical-spike-capture-plan.author-r2",
+        "window": {"start_step": "5", "stop_step": "135"},
+        "population": {"unit_ids": ["9", "4", "2"]},
+        "time_mapping": {
+            "kind": "ordinal_convention",
+            "native_tick_origin": "98",
+            "source_step_origin": "4",
+            "ticks_per_source_step": "3",
+        },
+    }
+    description.update(plan_changes or {})
+    plan.write_bytes(json.dumps(description).encode())
+    lines = []
+    for ordinal, (tick, unit) in enumerate(events):
+        row = {
+            "authenticity": "unsigned",
+            "ordinal": ordinal,
+            "record": {"stream_id": 0, "event": {"tick": tick, "unit_id": unit}},
+        }
+        row.update(row_changes or {})
+        lines.append(json.dumps(row).encode() + b"\n")
+    data = b"".join(lines)
+    (root / "events.jsonl").write_bytes(data)
+    receipt = {
+        "authenticity": "unsigned",
+        "acknowledged": len(events),
+        "source_verification": {
+            "authenticity": "unsigned",
+            "common": "eligible",
+            "current": "refused",
+            "domain": "not_evaluated",
+        },
+        "capture_window": {
+            "timed_event_count": len(events),
+            "plan_ref": {
+                "digest_basis": "raw_bytes",
+                "byte_length": str(plan.stat().st_size),
+                "digest": "sha256:" + hashlib.sha256(plan.read_bytes()).hexdigest(),
+            },
+        },
+        "output_digest": "sha256:" + hashlib.sha256(data).hexdigest(),
+    }
+    (root / "receipt.json").write_bytes(json.dumps(receipt).encode())
+    return plan
+
+
+def test_command_reopens_every_absolute_event(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Check the final partial frame and nonnumeric ordering of simultaneous unit IDs."""
+    plan = delivery(tmp_path)
+    packet = tmp_path / "spikes.sc-codec"
+    args = [str(EXAMPLE), str(tmp_path), str(plan), str(packet)]
+    monkeypatch.setattr(sys, "argv", args)
+    runpy.run_path(str(EXAMPLE), run_name="__main__")
+    report = json.loads(capsys.readouterr().out)
+    output = tmp_path / "restored.npy"
+    decoded = decode_recording(packet, output, field_name="raster", backend="python")
+    assert decoded.header.sample_rate_hz is None
+    assert list(decoded.header.frame_sizes()) == [127, 3]
+    raster = np.load(output, allow_pickle=False)
+    assert raster.shape == (130, 3)
+    assert report["unit_ids"] == [9, 4, 2]
+    assert report["clock_kind"] == "ordinal_convention"
+    assert report["authenticity"] == "unsigned"
+    assert report["source_events"] == report["selected_events"] == 4
+    assert report["file_sha256"] == hashlib.sha256(packet.read_bytes()).hexdigest()
+    assert [
+        (report["first_tick"] + int(i) * report["ticks_per_row"], report["unit_ids"][j])
+        for i, j in np.argwhere(raster)
+    ] == list(EVENTS)
+    original = packet.read_bytes()
+    with pytest.raises(SystemExit) as refused:
+        runpy.run_path(str(EXAMPLE), run_name="__main__")
+    assert refused.value.code == 2
+    assert not capsys.readouterr().out
+    assert packet.read_bytes() == original
+
+
+@pytest.mark.parametrize("events", [(), EVENTS])
+def test_empty_window_preserves_geometry(
+    tmp_path: Path, events: tuple[tuple[int, int], ...]
+) -> None:
+    """Distinguish a selected quiet interval from a missing capture."""
+    plan = delivery(tmp_path, events)
+    packet = tmp_path / "silent.sc-codec"
+    report = convert(tmp_path, plan, packet, steps=(8, 20), codec="streaming/lossless")
+    assert report["selected_events"] == 0
+    assert report["source_events"] == len(events)
+    assert report["first_tick"] == 110
+    output = tmp_path / "silent.npy"
+    decode_recording(packet, output, field_name="raster", backend="python")
+    np.testing.assert_array_equal(np.load(output, allow_pickle=False), np.zeros((12, 3)))
+
+
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [
+        ({"plan_version": "other"}, "unsupported"),
+        ({"window": None}, "JSON object"),
+        ({"population": {"unit_ids": []}}, "inventory"),
+        ({"population": {"unit_ids": ["2", "2"]}}, "duplicate unit"),
+        ({"population": {"unit_ids": ["-1"]}}, "decimal string"),
+        ({"time_mapping": {"kind": "other"}}, "clock"),
+        ({"window": {"start_step": "5", "stop_step": "400000"}}, "raster size"),
+    ],
+)
+def test_incompatible_plan(tmp_path: Path, changes: dict[str, Any], message: str) -> None:
+    """Refuse invalid geometry and clocks even when the plan digest matches."""
+    plan = delivery(tmp_path, plan_changes=changes)
+    with pytest.raises(ValueError, match=message):
+        convert(tmp_path, plan, tmp_path / "bad")
+
+
+@pytest.mark.parametrize(
+    ("events", "message"),
+    [
+        (((102, 9),), "clock"),
+        (((98, 2),), "clock"),
+        (((491, 2),), "clock"),
+        (((101, 0),), "inventory"),
+        (((101, 2), (101, 9)), "order"),
+        (((101, 9), (101, 9)), "repeated"),
+        (((107, 2), (101, 2)), "order"),
+        (((101, True),), "unsigned integer"),
+    ],
+)
+def test_invalid_events_outside_selection(
+    tmp_path: Path, events: tuple[tuple[int, int], ...], message: str
+) -> None:
+    """Reject bad coordinates or lossy ordering anywhere in a digest-matched input."""
+    plan = delivery(tmp_path, events)
+    with pytest.raises(ValueError, match=message):
+        convert(tmp_path, plan, tmp_path / "bad", steps=(8, 20))
+    assert not (tmp_path / "bad").exists()
+
+
+def test_refuse_changed_inputs_and_bad_requests(tmp_path: Path) -> None:
+    """Hold the destination absent after a failed integrity, scope or resource check."""
+    plan = delivery(tmp_path, row_changes={"ordinal": 1})
+    packet = tmp_path / "bad"
+    with pytest.raises(ValueError, match="consecutive"):
+        convert(tmp_path, plan, packet)
+    delivery(tmp_path)
+    with pytest.raises(ValueError, match="lossless"):
+        convert(tmp_path, plan, packet, codec="waveform/lossy")
+    with pytest.raises(ValueError, match="window"):
+        convert(tmp_path, plan, packet, steps=(4, 8))
+    path = tmp_path / "receipt.json"
+    receipt = json.loads(path.read_bytes())
+    cases: list[tuple[dict[str, object], str]] = [
+        ({"authenticity": "signed"}, "historical"),
+        ({"output_digest": "sha256:" + "0" * 64}, "digest"),
+        ({"acknowledged": 2}, "complete delivery"),
+    ]
+    for updates, message in cases:
+        path.write_bytes(json.dumps({**receipt, **updates}).encode())
+        with pytest.raises(ValueError, match=message):
+            convert(tmp_path, plan, packet)
+    path.write_bytes(b'{"acknowledged":4,"acknowledged":4}')
+    with pytest.raises(ValueError, match="duplicate JSON"):
+        convert(tmp_path, plan, packet)
+    delivery(tmp_path)
+    plan.write_bytes(plan.read_bytes().replace(b"135", b"136"))
+    with pytest.raises(ValueError, match="digest"):
+        convert(tmp_path, plan, packet)
+    plan.write_bytes(b" " * ((1 << 20) + 1))
+    with pytest.raises(ValueError, match="input limit"):
+        convert(tmp_path, plan, packet)
+    assert not packet.exists()
