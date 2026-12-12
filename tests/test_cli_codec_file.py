@@ -166,6 +166,8 @@ def interrupt_before_publish(event, args):
         signal.raise_signal(signal.SIGINT)
 
 
+# A background shell can pass SIG_IGN to this non-interactive process.
+signal.signal(signal.SIGINT, signal.default_int_handler)
 # os.replace emits os.rename synchronously before changing the destination.
 sys.addaudithook(interrupt_before_publish)
 raise SystemExit(main([
