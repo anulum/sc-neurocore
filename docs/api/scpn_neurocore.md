@@ -112,7 +112,11 @@ np.testing.assert_array_equal(AERSpikeCodec().decompress(events), raster)
 ```
 
 Keep the pair outside the JSON document. At the receiver, pass both
-non-empty byte strings to check their SHA-256 digests before decoding
+non-empty byte strings. The builder and receiver check the complete
+encoded lengths, including headers. `waveform_metrics.compressed_bytes`
+counts bytes and `aer_metrics.compressed_bits` counts bits, including
+for a silent raster. Both must be positive integers. The receiver checks
+each stream against its declared length and SHA-256 digest before decoding
 or forwarding the AER bytes to `send_aer_packet`. Omitting the pair
 validates only the packet. Matching digests bind the bytes to that
 packet. Source authentication and decoder checks remain separate.

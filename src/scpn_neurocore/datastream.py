@@ -147,6 +147,8 @@ def build_datastream_packet(
         ),
         metadata={} if metadata is None else dict(metadata),
     )
+    _check_stream_size("waveform", waveform_bytes, packet.waveform_metrics)
+    _check_stream_size("aer", aer_bytes, packet.aer_metrics)
     if on_encoded is not None:
         validate_datastream_payload(packet.to_bridge_dict())
         on_encoded((waveform_bytes, aer_bytes))
@@ -156,7 +158,7 @@ def build_datastream_packet(
 def validate_datastream_payload(
     payload: dict[str, Any], *, encoded_streams: tuple[bytes, bytes] | None = None
 ) -> None:
-    """Validate packet evidence and optionally match both original streams.
+    """Validate packet evidence and optionally match both stream sizes and digests.
 
     Pass the waveform bytes first and the AER bytes second. Without a pair,
     validation checks only the metadata and packet digest. Matching hashes
@@ -228,10 +230,21 @@ def validate_datastream_payload(
         if not isinstance(encoded_streams, tuple) or len(encoded_streams) != 2:
             raise DatastreamValidationError("expected a (waveform, AER) byte pair")
         for name, stream in zip(("waveform", "aer"), encoded_streams, strict=True):
-            if not isinstance(stream, bytes) or not stream:
-                raise DatastreamValidationError(f"{name} stream must be non-empty bytes")
+            _check_stream_size(
+                name, stream, waveform_metrics if name == "waveform" else aer_metrics
+            )
             if _hash_bytes(stream) != hashes[f"{name}_bytes_sha256"]:
                 raise DatastreamValidationError(f"{name} stream does not match packet digest")
+
+
+def _check_stream_size(name: str, stream: bytes, metrics: dict[str, Any]) -> None:
+    """Match the complete encoded length in the units emitted by each codec."""
+    if not isinstance(stream, bytes) or not stream:
+        raise DatastreamValidationError(f"{name} stream must be non-empty bytes")
+    field, scale = ("compressed_bytes", 1) if name == "waveform" else ("compressed_bits", 8)
+    expected = _positive_int_from_mapping(metrics, field, f"{name}_metrics")
+    if len(stream) * scale != expected:
+        raise DatastreamValidationError(f"{name} stream does not match {field}")
 
 
 def _validate_waveform(waveform: np.ndarray[Any, Any], *, lossless: bool) -> np.ndarray[Any, Any]:

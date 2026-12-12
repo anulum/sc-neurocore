@@ -191,6 +191,10 @@ def test_original_streams_follow_packet_across_json(mode: str, silent: bool) -> 
     np.testing.assert_array_equal(AERSpikeCodec(backend="python").decompress(aer), raster)
 
     for invalid, reason in (
+        (
+            (waveform[:-1] + bytes([waveform[-1] ^ 1]), aer),
+            "waveform stream does not match packet digest",
+        ),
         ((aer, waveform), "waveform stream does not match"),
         ((waveform, aer[:-1]), "aer stream does not match"),
         ((b"", aer), "waveform stream must be non-empty bytes"),
@@ -307,3 +311,37 @@ def test_paired_receipt_after_relocation(tmp_path: Path) -> None:
     (case / "events.bin").write_bytes((received / "lossless-silent" / "events.bin").read_bytes())
     with pytest.raises(DatastreamValidationError, match="aer stream does not match"):
         paired_receipt(received, "python", writing=False)
+
+
+@pytest.mark.parametrize("stream", ["waveform", "aer"])
+def test_recomputed_packet_digest_does_not_certify_encoded_size(stream: str) -> None:
+    """Reject a contradictory metric even with valid packet and stream hashes."""
+    samples = np.arange(32, dtype=np.int16).reshape(8, 4)
+    captured: list[tuple[bytes, bytes]] = []
+    packet = build_datastream_packet(
+        waveform=samples,
+        spike_raster=np.zeros_like(samples),
+        source_name="silent",
+        source_mode="fixture",
+        on_encoded=captured.append,
+    )
+    (pair,) = captured
+    if stream == "waveform":
+        field = "compressed_bytes"
+        size = len(pair[0])
+        metrics: dict[str, Any] = packet.waveform_metrics
+    else:
+        field = "compressed_bits"
+        size = len(pair[1]) * 8
+        metrics = packet.aer_metrics
+    assert metrics[field] == size
+    for wrong in (size + 1, float(size), True, 0):
+        metrics[field] = wrong
+        payload = json.loads(json.dumps(packet.to_bridge_dict()))
+        with pytest.raises(DatastreamValidationError, match=field):
+            validate_datastream_payload(payload, encoded_streams=pair)
+    del metrics[field]
+    with pytest.raises(DatastreamValidationError, match=field):
+        validate_datastream_payload(packet.to_bridge_dict(), encoded_streams=pair)
+    metrics[field] = size
+    validate_datastream_payload(packet.to_bridge_dict(), encoded_streams=pair)
