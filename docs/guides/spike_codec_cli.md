@@ -98,6 +98,13 @@ underlying buffer alive. To retain just a few samples from each window,
 copy that slice in the callback. The decoder still maintains any state
 required by the codec and checks the final digest and end of input.
 
+A single-field NPZ export writes directly into the pending archive.
+For multiple fields the writer streams the first field and temporarily
+stores the others beside the destination. Allow space for the finished
+archive plus the remaining arrays. NPY writes the selected array directly.
+A failed decode leaves an existing destination untouched even with
+`--force`. See [export measurements](../benchmarks/BENCHMARKS.md#decoded-array-export).
+
 Waveform codecs also accept uncompressed signed 16-bit PCM WAV. Use
 `--sample-rate` for NPY input to the spike-event codec. WAV supplies its
 own sample rate. Encode a continuous lossless recording or extract events

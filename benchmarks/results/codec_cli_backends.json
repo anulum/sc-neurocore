@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "recorded_at_utc": "2026-12-12T20:05:30.332347+00:00",
+  "recorded_at_utc": "2026-12-12T20:36:51.661250+00:00",
   "runner_sha256": "1b438a7ae48fe4feb2709f8e0f0cd7d253269ece8d7972a789748d824ef0dace",
-  "reference_sha256": "9c06521705cf01175f32a2d3aeec62186827a553be94492c096846eec1a50b4f",
+  "reference_sha256": "5be9240322124775eb0ba1729141fc5d40952bc1b28c900ef227a392b71eeeff",
   "repetitions": 5,
   "host": {
     "processor": "Intel(R) Core(TM) i7-8750H CPU @ 2.20GHz",
@@ -19,9 +19,9 @@
       4
     ],
     "load_averages": [
-      0.90625,
-      0.52490234375,
-      0.56787109375
+      0.90380859375,
+      0.404296875,
+      0.49609375
     ],
     "threads": {
       "OPENBLAS_NUM_THREADS": "1",
@@ -42,15 +42,15 @@
     },
     "hardware_control_before": {
       "cooler_boost": true,
-      "cpu_rpm_estimate": 5311,
-      "gpu_rpm_estimate": 7029,
-      "cpu_temperature_c": 51
+      "cpu_rpm_estimate": 5252,
+      "gpu_rpm_estimate": 6927,
+      "cpu_temperature_c": 43
     },
     "hardware_control_after": {
       "cooler_boost": true,
-      "cpu_rpm_estimate": 5252,
-      "gpu_rpm_estimate": 7029,
-      "cpu_temperature_c": 51
+      "cpu_rpm_estimate": 5311,
+      "gpu_rpm_estimate": 6927,
+      "cpu_temperature_c": 58
     },
     "numpy": "2.5.4",
     "thread_environment": {
@@ -63,16 +63,16 @@
       "VECLIB_MAXIMUM_THREADS": "1"
     },
     "host_load_averages": [
-      0.90625,
-      0.52490234375,
-      0.56787109375
+      0.90380859375,
+      0.404296875,
+      0.49609375
     ]
   },
   "installation": {
     "base_version": "4.3.0",
     "requires_python": ">=3.11",
     "base_wheel": "sc_neurocore-4.3.0-py3-none-any.whl",
-    "base_sha256": "a75deeada804ae7dfd41cb0c14992caff305f35052594ea8fd187fea6f23c9c0",
+    "base_sha256": "2376af6490f36448a0cb0ce274c81c91892bd790667d451ada63ce25b2013a17",
     "base_modules": {
       "sc_neurocore": {
         "member": "sc_neurocore/__init__.py",
@@ -134,7 +134,7 @@
       }
     }
   },
-  "console_sha256": "1222fb4a594f35093b2cef8eb950b638ec033562fc451f38e24de3486b547ced",
+  "console_sha256": "f8cb43b910ec3bc4f974f24266286339cfe426d0145540a245e9d10ca01a4127",
   "cli_module": {
     "member": "sc_neurocore/cli/commands/codec.py",
     "sha256": "a645349c74de5dd32978f62b2bef4a724a12af93986a2744f88532c2e720b239"
@@ -146,10 +146,10 @@
       "runs": [
         {
           "backend": "python",
-          "decode_ns": 289116,
+          "decode_ns": 278625,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 196686,
+          "encode_ns": 191132,
           "file": {
             "channels": 3,
             "codec": "aer",
@@ -165,10 +165,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 17663,
+          "decode_ns": 17272,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 161137,
+          "encode_ns": 163261,
           "file": {
             "channels": 3,
             "codec": "aer",
@@ -184,10 +184,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 7551,
+          "decode_ns": 7988,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 25549,
+          "encode_ns": 26008,
           "file": {
             "channels": 3,
             "codec": "aer",
@@ -203,10 +203,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 274690,
+          "decode_ns": 265792,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 144597,
+          "encode_ns": 141334,
           "file": {
             "channels": 3,
             "codec": "aer",
@@ -222,10 +222,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 264564,
+          "decode_ns": 255191,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 137602,
+          "encode_ns": 134596,
           "file": {
             "channels": 3,
             "codec": "aer",
@@ -241,10 +241,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 7488,
+          "decode_ns": 7530,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 25185,
+          "encode_ns": 24007,
           "file": {
             "channels": 3,
             "codec": "aer",
@@ -260,10 +260,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 7225,
+          "decode_ns": 7181,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 24075,
+          "encode_ns": 23703,
           "file": {
             "channels": 3,
             "codec": "aer",
@@ -279,10 +279,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 268284,
+          "decode_ns": 259613,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 137635,
+          "encode_ns": 134031,
           "file": {
             "channels": 3,
             "codec": "aer",
@@ -298,10 +298,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 264482,
+          "decode_ns": 254770,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 138542,
+          "encode_ns": 134943,
           "file": {
             "channels": 3,
             "codec": "aer",
@@ -317,10 +317,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 7409,
+          "decode_ns": 7287,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 24896,
+          "encode_ns": 24625,
           "file": {
             "channels": 3,
             "codec": "aer",
@@ -338,12 +338,12 @@
       "recording": "lif-raster.npy",
       "median_ns": {
         "python": {
-          "encode_ns": 138542,
-          "decode_ns": 268284
+          "encode_ns": 134943,
+          "decode_ns": 259613
         },
         "rust": {
-          "encode_ns": 25185,
-          "decode_ns": 7488
+          "encode_ns": 24625,
+          "decode_ns": 7530
         }
       }
     },
@@ -353,10 +353,10 @@
       "runs": [
         {
           "backend": "python",
-          "decode_ns": 373245,
+          "decode_ns": 373887,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 389659,
+          "encode_ns": 436488,
           "file": {
             "channels": 3,
             "codec": "delta",
@@ -372,10 +372,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 46159,
+          "decode_ns": 47032,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 202180,
+          "encode_ns": 209290,
           "file": {
             "channels": 3,
             "codec": "delta",
@@ -391,10 +391,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 36018,
+          "decode_ns": 35871,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 57062,
+          "encode_ns": 57758,
           "file": {
             "channels": 3,
             "codec": "delta",
@@ -410,10 +410,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 349075,
+          "decode_ns": 346370,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 267947,
+          "encode_ns": 269656,
           "file": {
             "channels": 3,
             "codec": "delta",
@@ -429,10 +429,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 341741,
+          "decode_ns": 342875,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 248829,
+          "encode_ns": 250625,
           "file": {
             "channels": 3,
             "codec": "delta",
@@ -448,10 +448,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 34657,
+          "decode_ns": 35516,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 56405,
+          "encode_ns": 56994,
           "file": {
             "channels": 3,
             "codec": "delta",
@@ -467,10 +467,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 34863,
+          "decode_ns": 34867,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 64331,
+          "encode_ns": 55459,
           "file": {
             "channels": 3,
             "codec": "delta",
@@ -486,10 +486,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 340925,
+          "decode_ns": 339987,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 243985,
+          "encode_ns": 245897,
           "file": {
             "channels": 3,
             "codec": "delta",
@@ -505,10 +505,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 342864,
+          "decode_ns": 348658,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 244742,
+          "encode_ns": 246995,
           "file": {
             "channels": 3,
             "codec": "delta",
@@ -524,10 +524,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 35016,
+          "decode_ns": 35551,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 56789,
+          "encode_ns": 57344,
           "file": {
             "channels": 3,
             "codec": "delta",
@@ -545,12 +545,12 @@
       "recording": "lif-raster.npy",
       "median_ns": {
         "python": {
-          "encode_ns": 248829,
-          "decode_ns": 342864
+          "encode_ns": 250625,
+          "decode_ns": 346370
         },
         "rust": {
-          "encode_ns": 57062,
-          "decode_ns": 35016
+          "encode_ns": 57344,
+          "decode_ns": 35551
         }
       }
     },
@@ -560,10 +560,10 @@
       "runs": [
         {
           "backend": "python",
-          "decode_ns": 366250,
+          "decode_ns": 379977,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 392103,
+          "encode_ns": 386993,
           "file": {
             "channels": 3,
             "codec": "delta",
@@ -579,10 +579,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 45196,
+          "decode_ns": 46354,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 200600,
+          "encode_ns": 201296,
           "file": {
             "channels": 3,
             "codec": "delta",
@@ -598,10 +598,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 35649,
+          "decode_ns": 36477,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 56005,
+          "encode_ns": 58561,
           "file": {
             "channels": 3,
             "codec": "delta",
@@ -617,10 +617,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 341048,
+          "decode_ns": 355334,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 301429,
+          "encode_ns": 264642,
           "file": {
             "channels": 3,
             "codec": "delta",
@@ -636,10 +636,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 333698,
+          "decode_ns": 349025,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 290685,
+          "encode_ns": 261582,
           "file": {
             "channels": 3,
             "codec": "delta",
@@ -655,10 +655,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 34165,
+          "decode_ns": 36330,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 55460,
+          "encode_ns": 57148,
           "file": {
             "channels": 3,
             "codec": "delta",
@@ -674,10 +674,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 34476,
+          "decode_ns": 35604,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 54428,
+          "encode_ns": 55274,
           "file": {
             "channels": 3,
             "codec": "delta",
@@ -693,10 +693,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 377159,
+          "decode_ns": 341975,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 239606,
+          "encode_ns": 248714,
           "file": {
             "channels": 3,
             "codec": "delta",
@@ -712,10 +712,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 334988,
+          "decode_ns": 347993,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 240773,
+          "encode_ns": 300379,
           "file": {
             "channels": 3,
             "codec": "delta",
@@ -731,10 +731,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 34693,
+          "decode_ns": 35911,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 54721,
+          "encode_ns": 56455,
           "file": {
             "channels": 3,
             "codec": "delta",
@@ -752,12 +752,12 @@
       "recording": "lif-raster.npy",
       "median_ns": {
         "python": {
-          "encode_ns": 290685,
-          "decode_ns": 341048
+          "encode_ns": 264642,
+          "decode_ns": 349025
         },
         "rust": {
-          "encode_ns": 55460,
-          "decode_ns": 34693
+          "encode_ns": 57148,
+          "decode_ns": 36330
         }
       }
     },
@@ -767,10 +767,10 @@
       "runs": [
         {
           "backend": "python",
-          "decode_ns": 165712,
+          "decode_ns": 163718,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 205129,
+          "encode_ns": 202225,
           "file": {
             "channels": 3,
             "codec": "isi",
@@ -786,10 +786,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 25075,
+          "decode_ns": 24175,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 183724,
+          "encode_ns": 181943,
           "file": {
             "channels": 3,
             "codec": "isi",
@@ -805,10 +805,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 14340,
+          "decode_ns": 14236,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 37342,
+          "encode_ns": 37614,
           "file": {
             "channels": 3,
             "codec": "isi",
@@ -824,10 +824,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 141811,
+          "decode_ns": 144473,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 140590,
+          "encode_ns": 136112,
           "file": {
             "channels": 3,
             "codec": "isi",
@@ -843,10 +843,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 132861,
+          "decode_ns": 133514,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 124380,
+          "encode_ns": 124560,
           "file": {
             "channels": 3,
             "codec": "isi",
@@ -862,10 +862,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 14304,
+          "decode_ns": 13957,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 35649,
+          "encode_ns": 35811,
           "file": {
             "channels": 3,
             "codec": "isi",
@@ -881,10 +881,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 13894,
+          "decode_ns": 13432,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 34444,
+          "encode_ns": 34652,
           "file": {
             "channels": 3,
             "codec": "isi",
@@ -900,10 +900,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 133563,
+          "decode_ns": 132749,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 125750,
+          "encode_ns": 126725,
           "file": {
             "channels": 3,
             "codec": "isi",
@@ -919,10 +919,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 133231,
+          "decode_ns": 138122,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 125394,
+          "encode_ns": 131838,
           "file": {
             "channels": 3,
             "codec": "isi",
@@ -938,10 +938,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 14177,
+          "decode_ns": 14095,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 36302,
+          "encode_ns": 35951,
           "file": {
             "channels": 3,
             "codec": "isi",
@@ -959,12 +959,12 @@
       "recording": "lif-raster.npy",
       "median_ns": {
         "python": {
-          "encode_ns": 125750,
-          "decode_ns": 133563
+          "encode_ns": 131838,
+          "decode_ns": 138122
         },
         "rust": {
-          "encode_ns": 36302,
-          "decode_ns": 14304
+          "encode_ns": 35951,
+          "decode_ns": 14095
         }
       }
     },
@@ -974,10 +974,10 @@
       "runs": [
         {
           "backend": "python",
-          "decode_ns": 165908,
+          "decode_ns": 166377,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 206252,
+          "encode_ns": 209915,
           "file": {
             "channels": 3,
             "codec": "isi",
@@ -993,10 +993,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 24990,
+          "decode_ns": 25169,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 180552,
+          "encode_ns": 183020,
           "file": {
             "channels": 3,
             "codec": "isi",
@@ -1012,10 +1012,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 14835,
+          "decode_ns": 15117,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 37267,
+          "encode_ns": 37899,
           "file": {
             "channels": 3,
             "codec": "isi",
@@ -1031,10 +1031,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 147734,
+          "decode_ns": 138611,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 139732,
+          "encode_ns": 133800,
           "file": {
             "channels": 3,
             "codec": "isi",
@@ -1050,10 +1050,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 133963,
+          "decode_ns": 139272,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 125532,
+          "encode_ns": 124395,
           "file": {
             "channels": 3,
             "codec": "isi",
@@ -1069,10 +1069,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 14806,
+          "decode_ns": 14904,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 35515,
+          "encode_ns": 36231,
           "file": {
             "channels": 3,
             "codec": "isi",
@@ -1088,10 +1088,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 14200,
+          "decode_ns": 14258,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 35019,
+          "encode_ns": 35379,
           "file": {
             "channels": 3,
             "codec": "isi",
@@ -1107,10 +1107,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 133845,
+          "decode_ns": 134326,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 125927,
+          "encode_ns": 126631,
           "file": {
             "channels": 3,
             "codec": "isi",
@@ -1126,10 +1126,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 134487,
+          "decode_ns": 138391,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 126084,
+          "encode_ns": 125469,
           "file": {
             "channels": 3,
             "codec": "isi",
@@ -1145,10 +1145,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 14628,
+          "decode_ns": 15156,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 36456,
+          "encode_ns": 36684,
           "file": {
             "channels": 3,
             "codec": "isi",
@@ -1166,12 +1166,12 @@
       "recording": "lif-raster.npy",
       "median_ns": {
         "python": {
-          "encode_ns": 126084,
-          "decode_ns": 134487
+          "encode_ns": 126631,
+          "decode_ns": 138611
         },
         "rust": {
-          "encode_ns": 36456,
-          "decode_ns": 14806
+          "encode_ns": 36684,
+          "decode_ns": 15117
         }
       }
     },
@@ -1181,10 +1181,10 @@
       "runs": [
         {
           "backend": "python",
-          "decode_ns": 3072196156,
+          "decode_ns": 2987335537,
           "decoded_sha256": "510b9bbea16ed1e6135f80c3d45fba8e47634a72e28e71947e7b9e3775fa857e",
           "decoder_backend": "python",
-          "encode_ns": 3203224026,
+          "encode_ns": 3143108117,
           "file": {
             "channels": 4,
             "codec": "lossless_stream",
@@ -1200,10 +1200,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 12811340,
+          "decode_ns": 13010878,
           "decoded_sha256": "510b9bbea16ed1e6135f80c3d45fba8e47634a72e28e71947e7b9e3775fa857e",
           "decoder_backend": "rust",
-          "encode_ns": 15276927,
+          "encode_ns": 15532740,
           "file": {
             "channels": 4,
             "codec": "lossless_stream",
@@ -1219,10 +1219,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 12814292,
+          "decode_ns": 12611244,
           "decoded_sha256": "510b9bbea16ed1e6135f80c3d45fba8e47634a72e28e71947e7b9e3775fa857e",
           "decoder_backend": "rust",
-          "encode_ns": 15021214,
+          "encode_ns": 14884549,
           "file": {
             "channels": 4,
             "codec": "lossless_stream",
@@ -1238,10 +1238,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 2971333604,
+          "decode_ns": 2972658083,
           "decoded_sha256": "510b9bbea16ed1e6135f80c3d45fba8e47634a72e28e71947e7b9e3775fa857e",
           "decoder_backend": "python",
-          "encode_ns": 3195345220,
+          "encode_ns": 3224746198,
           "file": {
             "channels": 4,
             "codec": "lossless_stream",
@@ -1257,10 +1257,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 2962360403,
+          "decode_ns": 2995993084,
           "decoded_sha256": "510b9bbea16ed1e6135f80c3d45fba8e47634a72e28e71947e7b9e3775fa857e",
           "decoder_backend": "python",
-          "encode_ns": 3184366003,
+          "encode_ns": 3208862499,
           "file": {
             "channels": 4,
             "codec": "lossless_stream",
@@ -1276,10 +1276,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 12777960,
+          "decode_ns": 12655320,
           "decoded_sha256": "510b9bbea16ed1e6135f80c3d45fba8e47634a72e28e71947e7b9e3775fa857e",
           "decoder_backend": "rust",
-          "encode_ns": 15038603,
+          "encode_ns": 15134620,
           "file": {
             "channels": 4,
             "codec": "lossless_stream",
@@ -1295,10 +1295,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 14104553,
+          "decode_ns": 12511766,
           "decoded_sha256": "510b9bbea16ed1e6135f80c3d45fba8e47634a72e28e71947e7b9e3775fa857e",
           "decoder_backend": "rust",
-          "encode_ns": 16001561,
+          "encode_ns": 15038640,
           "file": {
             "channels": 4,
             "codec": "lossless_stream",
@@ -1314,10 +1314,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 2978514202,
+          "decode_ns": 2960575548,
           "decoded_sha256": "510b9bbea16ed1e6135f80c3d45fba8e47634a72e28e71947e7b9e3775fa857e",
           "decoder_backend": "python",
-          "encode_ns": 3185616679,
+          "encode_ns": 3235116172,
           "file": {
             "channels": 4,
             "codec": "lossless_stream",
@@ -1333,10 +1333,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 3047250360,
+          "decode_ns": 3003538850,
           "decoded_sha256": "510b9bbea16ed1e6135f80c3d45fba8e47634a72e28e71947e7b9e3775fa857e",
           "decoder_backend": "python",
-          "encode_ns": 3193911562,
+          "encode_ns": 3140501143,
           "file": {
             "channels": 4,
             "codec": "lossless_stream",
@@ -1352,10 +1352,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 13259209,
+          "decode_ns": 12336541,
           "decoded_sha256": "510b9bbea16ed1e6135f80c3d45fba8e47634a72e28e71947e7b9e3775fa857e",
           "decoder_backend": "rust",
-          "encode_ns": 15702604,
+          "encode_ns": 14818641,
           "file": {
             "channels": 4,
             "codec": "lossless_stream",
@@ -1373,12 +1373,12 @@
       "recording": "synthetic-pcm16.wav",
       "median_ns": {
         "python": {
-          "encode_ns": 3193911562,
-          "decode_ns": 2978514202
+          "encode_ns": 3208862499,
+          "decode_ns": 2987335537
         },
         "rust": {
-          "encode_ns": 15276927,
-          "decode_ns": 12814292
+          "encode_ns": 15038640,
+          "decode_ns": 12611244
         }
       }
     },
@@ -1388,10 +1388,10 @@
       "runs": [
         {
           "backend": "python",
-          "decode_ns": 3718289,
+          "decode_ns": 3643866,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 4569392,
+          "encode_ns": 4594101,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -1407,10 +1407,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 34245,
+          "decode_ns": 33753,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 255972,
+          "encode_ns": 249984,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -1426,10 +1426,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 30263,
+          "decode_ns": 29363,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 99810,
+          "encode_ns": 87602,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -1445,10 +1445,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 3623488,
+          "decode_ns": 3634106,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 4416204,
+          "encode_ns": 4454033,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -1464,10 +1464,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 3603506,
+          "decode_ns": 3622746,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 4466148,
+          "encode_ns": 4449025,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -1483,10 +1483,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 29134,
+          "decode_ns": 28764,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 86887,
+          "encode_ns": 85183,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -1502,10 +1502,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 29271,
+          "decode_ns": 28469,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 85141,
+          "encode_ns": 83063,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -1521,10 +1521,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 3616225,
+          "decode_ns": 3625197,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 4449380,
+          "encode_ns": 4383525,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -1540,10 +1540,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 3602094,
+          "decode_ns": 3638816,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 4368117,
+          "encode_ns": 4447164,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -1559,10 +1559,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 29386,
+          "decode_ns": 28430,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 87481,
+          "encode_ns": 85555,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -1580,12 +1580,12 @@
       "recording": "lif-raster.npy",
       "median_ns": {
         "python": {
-          "encode_ns": 4449380,
-          "decode_ns": 3616225
+          "encode_ns": 4449025,
+          "decode_ns": 3634106
         },
         "rust": {
-          "encode_ns": 87481,
-          "decode_ns": 29386
+          "encode_ns": 85555,
+          "decode_ns": 28764
         }
       }
     },
@@ -1595,10 +1595,10 @@
       "runs": [
         {
           "backend": "python",
-          "decode_ns": 6175183,
+          "decode_ns": 6501746,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 7371941,
+          "encode_ns": 9866117,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -1614,10 +1614,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 37490,
+          "decode_ns": 38778,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 264895,
+          "encode_ns": 274419,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -1633,10 +1633,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 33181,
+          "decode_ns": 34593,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 97039,
+          "encode_ns": 101074,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -1652,10 +1652,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 6061317,
+          "decode_ns": 6384878,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 6785660,
+          "encode_ns": 7269078,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -1671,10 +1671,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 6119096,
+          "decode_ns": 6360657,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 7106756,
+          "encode_ns": 7222187,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -1690,10 +1690,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 32820,
+          "decode_ns": 33806,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 98189,
+          "encode_ns": 98930,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -1709,10 +1709,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 32388,
+          "decode_ns": 33379,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 92888,
+          "encode_ns": 96125,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -1728,10 +1728,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 6093600,
+          "decode_ns": 6546589,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 6792049,
+          "encode_ns": 8431998,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -1747,10 +1747,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 6176509,
+          "decode_ns": 6744272,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 6791414,
+          "encode_ns": 8585959,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -1766,10 +1766,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 32625,
+          "decode_ns": 37354,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 97159,
+          "encode_ns": 129445,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -1787,12 +1787,12 @@
       "recording": "lif-raster.npy",
       "median_ns": {
         "python": {
-          "encode_ns": 6792049,
-          "decode_ns": 6119096
+          "encode_ns": 8431998,
+          "decode_ns": 6501746
         },
         "rust": {
-          "encode_ns": 97159,
-          "decode_ns": 32820
+          "encode_ns": 101074,
+          "decode_ns": 34593
         }
       }
     },
@@ -1802,10 +1802,10 @@
       "runs": [
         {
           "backend": "python",
-          "decode_ns": 2745107,
+          "decode_ns": 2798064,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 3016811,
+          "encode_ns": 3025584,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -1821,10 +1821,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 84819,
+          "decode_ns": 83863,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 306053,
+          "encode_ns": 300439,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -1840,10 +1840,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 80703,
+          "decode_ns": 79012,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 146241,
+          "encode_ns": 140666,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -1859,10 +1859,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 2716570,
+          "decode_ns": 2770383,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 2828228,
+          "encode_ns": 2898807,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -1878,10 +1878,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 2697193,
+          "decode_ns": 2804710,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 2864947,
+          "encode_ns": 2868210,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -1897,10 +1897,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 79774,
+          "decode_ns": 78622,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 138977,
+          "encode_ns": 135176,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -1916,10 +1916,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 78810,
+          "decode_ns": 77812,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 136847,
+          "encode_ns": 132957,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -1935,10 +1935,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 2692163,
+          "decode_ns": 2682367,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 2821396,
+          "encode_ns": 2851667,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -1954,10 +1954,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 2691864,
+          "decode_ns": 2725623,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 2815193,
+          "encode_ns": 2920988,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -1973,10 +1973,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 79091,
+          "decode_ns": 80208,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 139295,
+          "encode_ns": 138530,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -1994,12 +1994,12 @@
       "recording": "lif-raster.npy",
       "median_ns": {
         "python": {
-          "encode_ns": 2828228,
-          "decode_ns": 2697193
+          "encode_ns": 2898807,
+          "decode_ns": 2770383
         },
         "rust": {
-          "encode_ns": 139295,
-          "decode_ns": 79774
+          "encode_ns": 138530,
+          "decode_ns": 79012
         }
       }
     },
@@ -2009,10 +2009,10 @@
       "runs": [
         {
           "backend": "python",
-          "decode_ns": 25162733,
+          "decode_ns": 25268255,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 33001725,
+          "encode_ns": 31235044,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -2028,10 +2028,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 19898189,
+          "decode_ns": 19137366,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 21970502,
+          "encode_ns": 20614716,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -2047,10 +2047,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 19682559,
+          "decode_ns": 19084983,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 20944053,
+          "encode_ns": 20202810,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -2066,10 +2066,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 25407459,
+          "decode_ns": 26266924,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 27261600,
+          "encode_ns": 27429109,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -2085,10 +2085,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 24610485,
+          "decode_ns": 25324882,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 26960742,
+          "encode_ns": 29260883,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -2104,10 +2104,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 18783572,
+          "decode_ns": 19288491,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 20665810,
+          "encode_ns": 20861811,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -2123,10 +2123,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 19003717,
+          "decode_ns": 20062818,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 20402908,
+          "encode_ns": 20540364,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -2142,10 +2142,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 24494077,
+          "decode_ns": 25419552,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 26421201,
+          "encode_ns": 27826422,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -2161,10 +2161,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 24566396,
+          "decode_ns": 25154566,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 26051773,
+          "encode_ns": 26880828,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -2180,10 +2180,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 19002155,
+          "decode_ns": 19262238,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 20621311,
+          "encode_ns": 21104678,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -2201,12 +2201,12 @@
       "recording": "lif-raster.npy",
       "median_ns": {
         "python": {
-          "encode_ns": 26960742,
-          "decode_ns": 24610485
+          "encode_ns": 27826422,
+          "decode_ns": 25324882
         },
         "rust": {
-          "encode_ns": 20665810,
-          "decode_ns": 19003717
+          "encode_ns": 20614716,
+          "decode_ns": 19262238
         }
       }
     },
@@ -2216,10 +2216,10 @@
       "runs": [
         {
           "backend": "python",
-          "decode_ns": 4072292,
+          "decode_ns": 4236922,
           "decoded_sha256": "c94c41caf79289bcc08e3aaf83b220070b1f0d4de0270e2f6a657668f8936b32",
           "decoder_backend": "python",
-          "encode_ns": 413944321,
+          "encode_ns": 412467638,
           "file": {
             "channels": 4,
             "codec": "spike_events",
@@ -2235,10 +2235,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 137617,
+          "decode_ns": 132416,
           "decoded_sha256": "c94c41caf79289bcc08e3aaf83b220070b1f0d4de0270e2f6a657668f8936b32",
           "decoder_backend": "rust",
-          "encode_ns": 2821332,
+          "encode_ns": 2889352,
           "file": {
             "channels": 4,
             "codec": "spike_events",
@@ -2254,10 +2254,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 131147,
+          "decode_ns": 116865,
           "decoded_sha256": "c94c41caf79289bcc08e3aaf83b220070b1f0d4de0270e2f6a657668f8936b32",
           "decoder_backend": "rust",
-          "encode_ns": 2573160,
+          "encode_ns": 2671385,
           "file": {
             "channels": 4,
             "codec": "spike_events",
@@ -2273,10 +2273,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 4362892,
+          "decode_ns": 4031926,
           "decoded_sha256": "c94c41caf79289bcc08e3aaf83b220070b1f0d4de0270e2f6a657668f8936b32",
           "decoder_backend": "python",
-          "encode_ns": 426793464,
+          "encode_ns": 408441602,
           "file": {
             "channels": 4,
             "codec": "spike_events",
@@ -2292,10 +2292,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 4136936,
+          "decode_ns": 4236462,
           "decoded_sha256": "c94c41caf79289bcc08e3aaf83b220070b1f0d4de0270e2f6a657668f8936b32",
           "decoder_backend": "python",
-          "encode_ns": 422521699,
+          "encode_ns": 413124253,
           "file": {
             "channels": 4,
             "codec": "spike_events",
@@ -2311,10 +2311,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 117282,
+          "decode_ns": 126641,
           "decoded_sha256": "c94c41caf79289bcc08e3aaf83b220070b1f0d4de0270e2f6a657668f8936b32",
           "decoder_backend": "rust",
-          "encode_ns": 2507224,
+          "encode_ns": 2682165,
           "file": {
             "channels": 4,
             "codec": "spike_events",
@@ -2330,10 +2330,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 117047,
+          "decode_ns": 121923,
           "decoded_sha256": "c94c41caf79289bcc08e3aaf83b220070b1f0d4de0270e2f6a657668f8936b32",
           "decoder_backend": "rust",
-          "encode_ns": 2509396,
+          "encode_ns": 2712416,
           "file": {
             "channels": 4,
             "codec": "spike_events",
@@ -2349,10 +2349,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 4053511,
+          "decode_ns": 3963644,
           "decoded_sha256": "c94c41caf79289bcc08e3aaf83b220070b1f0d4de0270e2f6a657668f8936b32",
           "decoder_backend": "python",
-          "encode_ns": 416970587,
+          "encode_ns": 411986726,
           "file": {
             "channels": 4,
             "codec": "spike_events",
@@ -2368,10 +2368,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 4083185,
+          "decode_ns": 3929865,
           "decoded_sha256": "c94c41caf79289bcc08e3aaf83b220070b1f0d4de0270e2f6a657668f8936b32",
           "decoder_backend": "python",
-          "encode_ns": 413155182,
+          "encode_ns": 409467890,
           "file": {
             "channels": 4,
             "codec": "spike_events",
@@ -2387,10 +2387,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 121786,
+          "decode_ns": 118074,
           "decoded_sha256": "c94c41caf79289bcc08e3aaf83b220070b1f0d4de0270e2f6a657668f8936b32",
           "decoder_backend": "rust",
-          "encode_ns": 2564832,
+          "encode_ns": 2560211,
           "file": {
             "channels": 4,
             "codec": "spike_events",
@@ -2408,12 +2408,12 @@
       "recording": "synthetic-pcm16.wav",
       "median_ns": {
         "python": {
-          "encode_ns": 416970587,
-          "decode_ns": 4083185
+          "encode_ns": 411986726,
+          "decode_ns": 4031926
         },
         "rust": {
-          "encode_ns": 2564832,
-          "decode_ns": 121786
+          "encode_ns": 2682165,
+          "decode_ns": 121923
         }
       }
     },
@@ -2423,10 +2423,10 @@
       "runs": [
         {
           "backend": "python",
-          "decode_ns": 4245226,
+          "decode_ns": 4333929,
           "decoded_sha256": "9f733b06ebbc6846043363fabae61d8af66fac2dbb89fd571e54cde7b50fc533",
           "decoder_backend": "python",
-          "encode_ns": 414857095,
+          "encode_ns": 422595504,
           "file": {
             "channels": 4,
             "codec": "spike_events",
@@ -2442,10 +2442,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 148695,
+          "decode_ns": 154789,
           "decoded_sha256": "9f733b06ebbc6846043363fabae61d8af66fac2dbb89fd571e54cde7b50fc533",
           "decoder_backend": "rust",
-          "encode_ns": 2953584,
+          "encode_ns": 2874630,
           "file": {
             "channels": 4,
             "codec": "spike_events",
@@ -2461,10 +2461,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 131604,
+          "decode_ns": 136837,
           "decoded_sha256": "9f733b06ebbc6846043363fabae61d8af66fac2dbb89fd571e54cde7b50fc533",
           "decoder_backend": "rust",
-          "encode_ns": 2683752,
+          "encode_ns": 2563998,
           "file": {
             "channels": 4,
             "codec": "spike_events",
@@ -2480,10 +2480,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 4321331,
+          "decode_ns": 4181911,
           "decoded_sha256": "9f733b06ebbc6846043363fabae61d8af66fac2dbb89fd571e54cde7b50fc533",
           "decoder_backend": "python",
-          "encode_ns": 407109039,
+          "encode_ns": 410816438,
           "file": {
             "channels": 4,
             "codec": "spike_events",
@@ -2499,10 +2499,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 4187064,
+          "decode_ns": 4085761,
           "decoded_sha256": "9f733b06ebbc6846043363fabae61d8af66fac2dbb89fd571e54cde7b50fc533",
           "decoder_backend": "python",
-          "encode_ns": 411094198,
+          "encode_ns": 411535260,
           "file": {
             "channels": 4,
             "codec": "spike_events",
@@ -2518,10 +2518,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 140555,
+          "decode_ns": 135663,
           "decoded_sha256": "9f733b06ebbc6846043363fabae61d8af66fac2dbb89fd571e54cde7b50fc533",
           "decoder_backend": "rust",
-          "encode_ns": 2790288,
+          "encode_ns": 2537323,
           "file": {
             "channels": 4,
             "codec": "spike_events",
@@ -2537,10 +2537,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 135123,
+          "decode_ns": 130792,
           "decoded_sha256": "9f733b06ebbc6846043363fabae61d8af66fac2dbb89fd571e54cde7b50fc533",
           "decoder_backend": "rust",
-          "encode_ns": 2735914,
+          "encode_ns": 2539390,
           "file": {
             "channels": 4,
             "codec": "spike_events",
@@ -2556,10 +2556,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 4320740,
+          "decode_ns": 4129721,
           "decoded_sha256": "9f733b06ebbc6846043363fabae61d8af66fac2dbb89fd571e54cde7b50fc533",
           "decoder_backend": "python",
-          "encode_ns": 410249355,
+          "encode_ns": 414480226,
           "file": {
             "channels": 4,
             "codec": "spike_events",
@@ -2575,10 +2575,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 4230530,
+          "decode_ns": 4208258,
           "decoded_sha256": "9f733b06ebbc6846043363fabae61d8af66fac2dbb89fd571e54cde7b50fc533",
           "decoder_backend": "python",
-          "encode_ns": 410367582,
+          "encode_ns": 419772700,
           "file": {
             "channels": 4,
             "codec": "spike_events",
@@ -2594,10 +2594,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 139995,
+          "decode_ns": 140399,
           "decoded_sha256": "9f733b06ebbc6846043363fabae61d8af66fac2dbb89fd571e54cde7b50fc533",
           "decoder_backend": "rust",
-          "encode_ns": 2614044,
+          "encode_ns": 2601798,
           "file": {
             "channels": 4,
             "codec": "spike_events",
@@ -2615,12 +2615,12 @@
       "recording": "synthetic-pcm16.wav",
       "median_ns": {
         "python": {
-          "encode_ns": 410367582,
-          "decode_ns": 4245226
+          "encode_ns": 414480226,
+          "decode_ns": 4181911
         },
         "rust": {
-          "encode_ns": 2735914,
-          "decode_ns": 139995
+          "encode_ns": 2563998,
+          "decode_ns": 136837
         }
       }
     },
@@ -2630,10 +2630,10 @@
       "runs": [
         {
           "backend": "python",
-          "decode_ns": 2453361,
+          "decode_ns": 2388961,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 693798,
+          "encode_ns": 667912,
           "file": {
             "channels": 3,
             "codec": "streaming",
@@ -2649,10 +2649,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 19698,
+          "decode_ns": 20906,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 170045,
+          "encode_ns": 173069,
           "file": {
             "channels": 3,
             "codec": "streaming",
@@ -2668,10 +2668,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 10843,
+          "decode_ns": 10845,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 37143,
+          "encode_ns": 36521,
           "file": {
             "channels": 3,
             "codec": "streaming",
@@ -2687,10 +2687,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 2411777,
+          "decode_ns": 2229642,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 600954,
+          "encode_ns": 562930,
           "file": {
             "channels": 3,
             "codec": "streaming",
@@ -2706,10 +2706,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 2347066,
+          "decode_ns": 2228074,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 601059,
+          "encode_ns": 557091,
           "file": {
             "channels": 3,
             "codec": "streaming",
@@ -2725,10 +2725,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 10683,
+          "decode_ns": 10715,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 35627,
+          "encode_ns": 35611,
           "file": {
             "channels": 3,
             "codec": "streaming",
@@ -2744,10 +2744,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 10435,
+          "decode_ns": 10292,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 35355,
+          "encode_ns": 34539,
           "file": {
             "channels": 3,
             "codec": "streaming",
@@ -2763,10 +2763,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 2408882,
+          "decode_ns": 2231864,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 600637,
+          "encode_ns": 556365,
           "file": {
             "channels": 3,
             "codec": "streaming",
@@ -2782,10 +2782,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 2359175,
+          "decode_ns": 2230218,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 597403,
+          "encode_ns": 560309,
           "file": {
             "channels": 3,
             "codec": "streaming",
@@ -2801,10 +2801,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 14889,
+          "decode_ns": 10503,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 41277,
+          "encode_ns": 35176,
           "file": {
             "channels": 3,
             "codec": "streaming",
@@ -2822,12 +2822,12 @@
       "recording": "lif-raster.npy",
       "median_ns": {
         "python": {
-          "encode_ns": 600954,
-          "decode_ns": 2408882
+          "encode_ns": 560309,
+          "decode_ns": 2230218
         },
         "rust": {
-          "encode_ns": 37143,
-          "decode_ns": 10843
+          "encode_ns": 35611,
+          "decode_ns": 10715
         }
       }
     },
@@ -2837,10 +2837,10 @@
       "runs": [
         {
           "backend": "python",
-          "decode_ns": 7262674,
+          "decode_ns": 7853240,
           "decoded_sha256": "5f5ca98698290bc214c3885e7fdf6a6f37d64b336318db3fca87f92b32887035",
           "decoder_backend": "python",
-          "encode_ns": 100829187,
+          "encode_ns": 102179224,
           "file": {
             "channels": 4,
             "codec": "waveform",
@@ -2856,10 +2856,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 765164,
+          "decode_ns": 778956,
           "decoded_sha256": "5f5ca98698290bc214c3885e7fdf6a6f37d64b336318db3fca87f92b32887035",
           "decoder_backend": "rust",
-          "encode_ns": 3622363,
+          "encode_ns": 3625611,
           "file": {
             "channels": 4,
             "codec": "waveform",
@@ -2875,10 +2875,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 707878,
+          "decode_ns": 801114,
           "decoded_sha256": "5f5ca98698290bc214c3885e7fdf6a6f37d64b336318db3fca87f92b32887035",
           "decoder_backend": "rust",
-          "encode_ns": 3706408,
+          "encode_ns": 3778029,
           "file": {
             "channels": 4,
             "codec": "waveform",
@@ -2894,10 +2894,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 7115251,
+          "decode_ns": 7568525,
           "decoded_sha256": "5f5ca98698290bc214c3885e7fdf6a6f37d64b336318db3fca87f92b32887035",
           "decoder_backend": "python",
-          "encode_ns": 61740845,
+          "encode_ns": 63894377,
           "file": {
             "channels": 4,
             "codec": "waveform",
@@ -2913,10 +2913,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 7070352,
+          "decode_ns": 7546221,
           "decoded_sha256": "5f5ca98698290bc214c3885e7fdf6a6f37d64b336318db3fca87f92b32887035",
           "decoder_backend": "python",
-          "encode_ns": 61316624,
+          "encode_ns": 62834276,
           "file": {
             "channels": 4,
             "codec": "waveform",
@@ -2932,10 +2932,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 735540,
+          "decode_ns": 741809,
           "decoded_sha256": "5f5ca98698290bc214c3885e7fdf6a6f37d64b336318db3fca87f92b32887035",
           "decoder_backend": "rust",
-          "encode_ns": 3436388,
+          "encode_ns": 3470003,
           "file": {
             "channels": 4,
             "codec": "waveform",
@@ -2951,10 +2951,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 703893,
+          "decode_ns": 720493,
           "decoded_sha256": "5f5ca98698290bc214c3885e7fdf6a6f37d64b336318db3fca87f92b32887035",
           "decoder_backend": "rust",
-          "encode_ns": 3333280,
+          "encode_ns": 3432095,
           "file": {
             "channels": 4,
             "codec": "waveform",
@@ -2970,10 +2970,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 6983754,
+          "decode_ns": 7539701,
           "decoded_sha256": "5f5ca98698290bc214c3885e7fdf6a6f37d64b336318db3fca87f92b32887035",
           "decoder_backend": "python",
-          "encode_ns": 61788259,
+          "encode_ns": 62971543,
           "file": {
             "channels": 4,
             "codec": "waveform",
@@ -2989,10 +2989,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 7735458,
+          "decode_ns": 7695885,
           "decoded_sha256": "5f5ca98698290bc214c3885e7fdf6a6f37d64b336318db3fca87f92b32887035",
           "decoder_backend": "python",
-          "encode_ns": 63018866,
+          "encode_ns": 62708098,
           "file": {
             "channels": 4,
             "codec": "waveform",
@@ -3008,10 +3008,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 711510,
+          "decode_ns": 763954,
           "decoded_sha256": "5f5ca98698290bc214c3885e7fdf6a6f37d64b336318db3fca87f92b32887035",
           "decoder_backend": "rust",
-          "encode_ns": 3363793,
+          "encode_ns": 3413067,
           "file": {
             "channels": 4,
             "codec": "waveform",
@@ -3029,12 +3029,12 @@
       "recording": "synthetic-pcm16.wav",
       "median_ns": {
         "python": {
-          "encode_ns": 61788259,
-          "decode_ns": 7115251
+          "encode_ns": 62971543,
+          "decode_ns": 7568525
         },
         "rust": {
-          "encode_ns": 3436388,
-          "decode_ns": 711510
+          "encode_ns": 3470003,
+          "decode_ns": 763954
         }
       }
     },
@@ -3044,10 +3044,10 @@
       "runs": [
         {
           "backend": "python",
-          "decode_ns": 1223833,
+          "decode_ns": 1260283,
           "decoded_sha256": "f0a122fa5463f94770d9f7016b16b7d952ac26506499e9413cdc7d1da07ac222",
           "decoder_backend": "python",
-          "encode_ns": 75792367,
+          "encode_ns": 80613695,
           "file": {
             "channels": 4,
             "codec": "waveform",
@@ -3063,10 +3063,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 417417,
+          "decode_ns": 433384,
           "decoded_sha256": "f0a122fa5463f94770d9f7016b16b7d952ac26506499e9413cdc7d1da07ac222",
           "decoder_backend": "rust",
-          "encode_ns": 2452860,
+          "encode_ns": 2413955,
           "file": {
             "channels": 4,
             "codec": "waveform",
@@ -3082,10 +3082,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 394019,
+          "decode_ns": 405594,
           "decoded_sha256": "f0a122fa5463f94770d9f7016b16b7d952ac26506499e9413cdc7d1da07ac222",
           "decoder_backend": "rust",
-          "encode_ns": 2170753,
+          "encode_ns": 2181567,
           "file": {
             "channels": 4,
             "codec": "waveform",
@@ -3101,10 +3101,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 1137330,
+          "decode_ns": 1122566,
           "decoded_sha256": "f0a122fa5463f94770d9f7016b16b7d952ac26506499e9413cdc7d1da07ac222",
           "decoder_backend": "python",
-          "encode_ns": 36348491,
+          "encode_ns": 36981496,
           "file": {
             "channels": 4,
             "codec": "waveform",
@@ -3120,10 +3120,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 1434012,
+          "decode_ns": 1119033,
           "decoded_sha256": "f0a122fa5463f94770d9f7016b16b7d952ac26506499e9413cdc7d1da07ac222",
           "decoder_backend": "python",
-          "encode_ns": 40364588,
+          "encode_ns": 37016348,
           "file": {
             "channels": 4,
             "codec": "waveform",
@@ -3139,10 +3139,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 412835,
+          "decode_ns": 408507,
           "decoded_sha256": "f0a122fa5463f94770d9f7016b16b7d952ac26506499e9413cdc7d1da07ac222",
           "decoder_backend": "rust",
-          "encode_ns": 2216417,
+          "encode_ns": 2184538,
           "file": {
             "channels": 4,
             "codec": "waveform",
@@ -3158,10 +3158,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 410867,
+          "decode_ns": 405919,
           "decoded_sha256": "f0a122fa5463f94770d9f7016b16b7d952ac26506499e9413cdc7d1da07ac222",
           "decoder_backend": "rust",
-          "encode_ns": 2166310,
+          "encode_ns": 2178192,
           "file": {
             "channels": 4,
             "codec": "waveform",
@@ -3177,10 +3177,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 1119745,
+          "decode_ns": 1095448,
           "decoded_sha256": "f0a122fa5463f94770d9f7016b16b7d952ac26506499e9413cdc7d1da07ac222",
           "decoder_backend": "python",
-          "encode_ns": 36951585,
+          "encode_ns": 37103192,
           "file": {
             "channels": 4,
             "codec": "waveform",
@@ -3196,10 +3196,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 1133029,
+          "decode_ns": 1202383,
           "decoded_sha256": "f0a122fa5463f94770d9f7016b16b7d952ac26506499e9413cdc7d1da07ac222",
           "decoder_backend": "python",
-          "encode_ns": 36947065,
+          "encode_ns": 40129990,
           "file": {
             "channels": 4,
             "codec": "waveform",
@@ -3215,10 +3215,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 406008,
+          "decode_ns": 535782,
           "decoded_sha256": "f0a122fa5463f94770d9f7016b16b7d952ac26506499e9413cdc7d1da07ac222",
           "decoder_backend": "rust",
-          "encode_ns": 2183552,
+          "encode_ns": 2566455,
           "file": {
             "channels": 4,
             "codec": "waveform",
@@ -3236,12 +3236,12 @@
       "recording": "synthetic-pcm16.wav",
       "median_ns": {
         "python": {
-          "encode_ns": 36951585,
-          "decode_ns": 1137330
+          "encode_ns": 37103192,
+          "decode_ns": 1122566
         },
         "rust": {
-          "encode_ns": 2183552,
-          "decode_ns": 410867
+          "encode_ns": 2184538,
+          "decode_ns": 408507
         }
       }
     },
@@ -3251,10 +3251,10 @@
       "runs": [
         {
           "backend": "python",
-          "decode_ns": 499787,
+          "decode_ns": 529101,
           "decoded_sha256": "bb4e78c81071e08db51647e276b63e95acb72a29b652098930a2ea5ec045cfda",
           "decoder_backend": "python",
-          "encode_ns": 74008088,
+          "encode_ns": 76163888,
           "file": {
             "channels": 4,
             "codec": "waveform",
@@ -3270,10 +3270,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 257450,
+          "decode_ns": 256710,
           "decoded_sha256": "bb4e78c81071e08db51647e276b63e95acb72a29b652098930a2ea5ec045cfda",
           "decoder_backend": "rust",
-          "encode_ns": 1569627,
+          "encode_ns": 1629606,
           "file": {
             "channels": 4,
             "codec": "waveform",
@@ -3289,10 +3289,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 226127,
+          "decode_ns": 274174,
           "decoded_sha256": "bb4e78c81071e08db51647e276b63e95acb72a29b652098930a2ea5ec045cfda",
           "decoder_backend": "rust",
-          "encode_ns": 1406012,
+          "encode_ns": 1495885,
           "file": {
             "channels": 4,
             "codec": "waveform",
@@ -3308,10 +3308,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 458518,
+          "decode_ns": 474995,
           "decoded_sha256": "bb4e78c81071e08db51647e276b63e95acb72a29b652098930a2ea5ec045cfda",
           "decoder_backend": "python",
-          "encode_ns": 35816127,
+          "encode_ns": 36351275,
           "file": {
             "channels": 4,
             "codec": "waveform",
@@ -3327,10 +3327,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 483523,
+          "decode_ns": 472833,
           "decoded_sha256": "bb4e78c81071e08db51647e276b63e95acb72a29b652098930a2ea5ec045cfda",
           "decoder_backend": "python",
-          "encode_ns": 36424093,
+          "encode_ns": 36036046,
           "file": {
             "channels": 4,
             "codec": "waveform",
@@ -3346,10 +3346,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 233674,
+          "decode_ns": 237864,
           "decoded_sha256": "bb4e78c81071e08db51647e276b63e95acb72a29b652098930a2ea5ec045cfda",
           "decoder_backend": "rust",
-          "encode_ns": 1480619,
+          "encode_ns": 1449746,
           "file": {
             "channels": 4,
             "codec": "waveform",
@@ -3365,10 +3365,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 226219,
+          "decode_ns": 231936,
           "decoded_sha256": "bb4e78c81071e08db51647e276b63e95acb72a29b652098930a2ea5ec045cfda",
           "decoder_backend": "rust",
-          "encode_ns": 1399259,
+          "encode_ns": 1445995,
           "file": {
             "channels": 4,
             "codec": "waveform",
@@ -3384,10 +3384,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 456651,
+          "decode_ns": 478355,
           "decoded_sha256": "bb4e78c81071e08db51647e276b63e95acb72a29b652098930a2ea5ec045cfda",
           "decoder_backend": "python",
-          "encode_ns": 35577685,
+          "encode_ns": 36129473,
           "file": {
             "channels": 4,
             "codec": "waveform",
@@ -3403,10 +3403,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 455666,
+          "decode_ns": 507552,
           "decoded_sha256": "bb4e78c81071e08db51647e276b63e95acb72a29b652098930a2ea5ec045cfda",
           "decoder_backend": "python",
-          "encode_ns": 35909030,
+          "encode_ns": 37468960,
           "file": {
             "channels": 4,
             "codec": "waveform",
@@ -3422,10 +3422,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 249910,
+          "decode_ns": 238891,
           "decoded_sha256": "bb4e78c81071e08db51647e276b63e95acb72a29b652098930a2ea5ec045cfda",
           "decoder_backend": "rust",
-          "encode_ns": 1517470,
+          "encode_ns": 1460252,
           "file": {
             "channels": 4,
             "codec": "waveform",
@@ -3443,12 +3443,12 @@
       "recording": "synthetic-pcm16.wav",
       "median_ns": {
         "python": {
-          "encode_ns": 35909030,
-          "decode_ns": 458518
+          "encode_ns": 36351275,
+          "decode_ns": 478355
         },
         "rust": {
-          "encode_ns": 1480619,
-          "decode_ns": 233674
+          "encode_ns": 1460252,
+          "decode_ns": 238891
         }
       }
     },
@@ -3458,10 +3458,10 @@
       "runs": [
         {
           "backend": "python",
-          "decode_ns": 3170332702,
+          "decode_ns": 3198281059,
           "decoded_sha256": "510b9bbea16ed1e6135f80c3d45fba8e47634a72e28e71947e7b9e3775fa857e",
           "decoder_backend": "python",
-          "encode_ns": 3364835602,
+          "encode_ns": 3414606555,
           "file": {
             "channels": 4,
             "codec": "waveform",
@@ -3477,10 +3477,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 16245559,
+          "decode_ns": 15945580,
           "decoded_sha256": "510b9bbea16ed1e6135f80c3d45fba8e47634a72e28e71947e7b9e3775fa857e",
           "decoder_backend": "rust",
-          "encode_ns": 21499118,
+          "encode_ns": 21489195,
           "file": {
             "channels": 4,
             "codec": "waveform",
@@ -3496,10 +3496,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 17139655,
+          "decode_ns": 15941276,
           "decoded_sha256": "510b9bbea16ed1e6135f80c3d45fba8e47634a72e28e71947e7b9e3775fa857e",
           "decoder_backend": "rust",
-          "encode_ns": 22742417,
+          "encode_ns": 21105775,
           "file": {
             "channels": 4,
             "codec": "waveform",
@@ -3515,10 +3515,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 3236122922,
+          "decode_ns": 3193656764,
           "decoded_sha256": "510b9bbea16ed1e6135f80c3d45fba8e47634a72e28e71947e7b9e3775fa857e",
           "decoder_backend": "python",
-          "encode_ns": 3323950802,
+          "encode_ns": 3322917038,
           "file": {
             "channels": 4,
             "codec": "waveform",
@@ -3534,10 +3534,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 3140007137,
+          "decode_ns": 3131726973,
           "decoded_sha256": "510b9bbea16ed1e6135f80c3d45fba8e47634a72e28e71947e7b9e3775fa857e",
           "decoder_backend": "python",
-          "encode_ns": 3335270851,
+          "encode_ns": 3306534809,
           "file": {
             "channels": 4,
             "codec": "waveform",
@@ -3553,10 +3553,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 15725034,
+          "decode_ns": 15975681,
           "decoded_sha256": "510b9bbea16ed1e6135f80c3d45fba8e47634a72e28e71947e7b9e3775fa857e",
           "decoder_backend": "rust",
-          "encode_ns": 20955709,
+          "encode_ns": 21150956,
           "file": {
             "channels": 4,
             "codec": "waveform",
@@ -3572,10 +3572,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 15759341,
+          "decode_ns": 15650831,
           "decoded_sha256": "510b9bbea16ed1e6135f80c3d45fba8e47634a72e28e71947e7b9e3775fa857e",
           "decoder_backend": "rust",
-          "encode_ns": 20843791,
+          "encode_ns": 20801975,
           "file": {
             "channels": 4,
             "codec": "waveform",
@@ -3591,10 +3591,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 3190176296,
+          "decode_ns": 3165938163,
           "decoded_sha256": "510b9bbea16ed1e6135f80c3d45fba8e47634a72e28e71947e7b9e3775fa857e",
           "decoder_backend": "python",
-          "encode_ns": 3354463351,
+          "encode_ns": 3313600379,
           "file": {
             "channels": 4,
             "codec": "waveform",
@@ -3610,10 +3610,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 3211150847,
+          "decode_ns": 3182362112,
           "decoded_sha256": "510b9bbea16ed1e6135f80c3d45fba8e47634a72e28e71947e7b9e3775fa857e",
           "decoder_backend": "python",
-          "encode_ns": 3340695651,
+          "encode_ns": 3313124296,
           "file": {
             "channels": 4,
             "codec": "waveform",
@@ -3629,10 +3629,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 16265014,
+          "decode_ns": 16291798,
           "decoded_sha256": "510b9bbea16ed1e6135f80c3d45fba8e47634a72e28e71947e7b9e3775fa857e",
           "decoder_backend": "rust",
-          "encode_ns": 21102360,
+          "encode_ns": 21565947,
           "file": {
             "channels": 4,
             "codec": "waveform",
@@ -3650,12 +3650,12 @@
       "recording": "synthetic-pcm16.wav",
       "median_ns": {
         "python": {
-          "encode_ns": 3340695651,
-          "decode_ns": 3190176296
+          "encode_ns": 3313600379,
+          "decode_ns": 3182362112
         },
         "rust": {
-          "encode_ns": 21102360,
-          "decode_ns": 16245559
+          "encode_ns": 21150956,
+          "decode_ns": 15945580
         }
       }
     },
@@ -3665,10 +3665,10 @@
       "runs": [
         {
           "backend": "python",
-          "decode_ns": 19398105,
+          "decode_ns": 19145946,
           "decoded_sha256": "510b9bbea16ed1e6135f80c3d45fba8e47634a72e28e71947e7b9e3775fa857e",
           "decoder_backend": "python",
-          "encode_ns": 308225040,
+          "encode_ns": 304078798,
           "file": {
             "channels": 4,
             "codec": "waveform",
@@ -3684,10 +3684,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 5561368,
+          "decode_ns": 5732794,
           "decoded_sha256": "510b9bbea16ed1e6135f80c3d45fba8e47634a72e28e71947e7b9e3775fa857e",
           "decoder_backend": "rust",
-          "encode_ns": 32951890,
+          "encode_ns": 33397378,
           "file": {
             "channels": 4,
             "codec": "waveform",
@@ -3703,10 +3703,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 5842626,
+          "decode_ns": 5539454,
           "decoded_sha256": "510b9bbea16ed1e6135f80c3d45fba8e47634a72e28e71947e7b9e3775fa857e",
           "decoder_backend": "rust",
-          "encode_ns": 33962509,
+          "encode_ns": 32682104,
           "file": {
             "channels": 4,
             "codec": "waveform",
@@ -3722,10 +3722,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 19166539,
+          "decode_ns": 19769284,
           "decoded_sha256": "510b9bbea16ed1e6135f80c3d45fba8e47634a72e28e71947e7b9e3775fa857e",
           "decoder_backend": "python",
-          "encode_ns": 264345567,
+          "encode_ns": 273235813,
           "file": {
             "channels": 4,
             "codec": "waveform",
@@ -3741,10 +3741,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 19152606,
+          "decode_ns": 20132166,
           "decoded_sha256": "510b9bbea16ed1e6135f80c3d45fba8e47634a72e28e71947e7b9e3775fa857e",
           "decoder_backend": "python",
-          "encode_ns": 260043499,
+          "encode_ns": 272698109,
           "file": {
             "channels": 4,
             "codec": "waveform",
@@ -3760,10 +3760,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 5387526,
+          "decode_ns": 5628691,
           "decoded_sha256": "510b9bbea16ed1e6135f80c3d45fba8e47634a72e28e71947e7b9e3775fa857e",
           "decoder_backend": "rust",
-          "encode_ns": 31996794,
+          "encode_ns": 33641803,
           "file": {
             "channels": 4,
             "codec": "waveform",
@@ -3779,10 +3779,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 5489893,
+          "decode_ns": 5485721,
           "decoded_sha256": "510b9bbea16ed1e6135f80c3d45fba8e47634a72e28e71947e7b9e3775fa857e",
           "decoder_backend": "rust",
-          "encode_ns": 32396411,
+          "encode_ns": 32206451,
           "file": {
             "channels": 4,
             "codec": "waveform",
@@ -3798,10 +3798,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 19491822,
+          "decode_ns": 19098570,
           "decoded_sha256": "510b9bbea16ed1e6135f80c3d45fba8e47634a72e28e71947e7b9e3775fa857e",
           "decoder_backend": "python",
-          "encode_ns": 262802680,
+          "encode_ns": 261408686,
           "file": {
             "channels": 4,
             "codec": "waveform",
@@ -3817,10 +3817,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 19977548,
+          "decode_ns": 18819904,
           "decoded_sha256": "510b9bbea16ed1e6135f80c3d45fba8e47634a72e28e71947e7b9e3775fa857e",
           "decoder_backend": "python",
-          "encode_ns": 264751732,
+          "encode_ns": 261139701,
           "file": {
             "channels": 4,
             "codec": "waveform",
@@ -3836,10 +3836,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 5401709,
+          "decode_ns": 5474111,
           "decoded_sha256": "510b9bbea16ed1e6135f80c3d45fba8e47634a72e28e71947e7b9e3775fa857e",
           "decoder_backend": "rust",
-          "encode_ns": 32339429,
+          "encode_ns": 32932325,
           "file": {
             "channels": 4,
             "codec": "waveform",
@@ -3857,12 +3857,12 @@
       "recording": "synthetic-pcm16.wav",
       "median_ns": {
         "python": {
-          "encode_ns": 264345567,
-          "decode_ns": 19398105
+          "encode_ns": 272698109,
+          "decode_ns": 19145946
         },
         "rust": {
-          "encode_ns": 32396411,
-          "decode_ns": 5489893
+          "encode_ns": 32932325,
+          "decode_ns": 5539454
         }
       }
     }
@@ -3874,10 +3874,10 @@
       "runs": [
         {
           "backend": "python",
-          "decode_ns": 282016,
+          "decode_ns": 273544,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 202184,
+          "encode_ns": 185350,
           "file": {
             "channels": 3,
             "codec": "aer",
@@ -3893,10 +3893,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 17341,
+          "decode_ns": 21450,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 182232,
+          "encode_ns": 170040,
           "file": {
             "channels": 3,
             "codec": "aer",
@@ -3912,10 +3912,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 7803,
+          "decode_ns": 7361,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 38665,
+          "encode_ns": 37001,
           "file": {
             "channels": 3,
             "codec": "aer",
@@ -3931,10 +3931,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 265224,
+          "decode_ns": 258964,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 143675,
+          "encode_ns": 132558,
           "file": {
             "channels": 3,
             "codec": "aer",
@@ -3950,10 +3950,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 262232,
+          "decode_ns": 254376,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 142883,
+          "encode_ns": 128781,
           "file": {
             "channels": 3,
             "codec": "aer",
@@ -3969,10 +3969,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 7603,
+          "decode_ns": 7216,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 36560,
+          "encode_ns": 34315,
           "file": {
             "channels": 3,
             "codec": "aer",
@@ -3988,10 +3988,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 7193,
+          "decode_ns": 6772,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 35217,
+          "encode_ns": 32630,
           "file": {
             "channels": 3,
             "codec": "aer",
@@ -4007,10 +4007,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 265383,
+          "decode_ns": 247356,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 139166,
+          "encode_ns": 125519,
           "file": {
             "channels": 3,
             "codec": "aer",
@@ -4026,10 +4026,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 260186,
+          "decode_ns": 248360,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 134324,
+          "encode_ns": 127284,
           "file": {
             "channels": 3,
             "codec": "aer",
@@ -4045,10 +4045,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 7383,
+          "decode_ns": 7038,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 37075,
+          "encode_ns": 39414,
           "file": {
             "channels": 3,
             "codec": "aer",
@@ -4066,12 +4066,12 @@
       "recording": "legacy-telemetry.bin",
       "median_ns": {
         "python": {
-          "encode_ns": 142883,
-          "decode_ns": 265224
+          "encode_ns": 128781,
+          "decode_ns": 254376
         },
         "rust": {
-          "encode_ns": 37075,
-          "decode_ns": 7603
+          "encode_ns": 37001,
+          "decode_ns": 7216
         }
       }
     },
@@ -4081,10 +4081,10 @@
       "runs": [
         {
           "backend": "python",
-          "decode_ns": 373371,
+          "decode_ns": 390290,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 499473,
+          "encode_ns": 514846,
           "file": {
             "channels": 3,
             "codec": "delta",
@@ -4100,10 +4100,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 45448,
+          "decode_ns": 47175,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 225761,
+          "encode_ns": 227468,
           "file": {
             "channels": 3,
             "codec": "delta",
@@ -4119,10 +4119,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 35074,
+          "decode_ns": 35898,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 69851,
+          "encode_ns": 70785,
           "file": {
             "channels": 3,
             "codec": "delta",
@@ -4138,10 +4138,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 348219,
+          "decode_ns": 355888,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 255125,
+          "encode_ns": 267895,
           "file": {
             "channels": 3,
             "codec": "delta",
@@ -4157,10 +4157,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 341328,
+          "decode_ns": 349246,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 240782,
+          "encode_ns": 268533,
           "file": {
             "channels": 3,
             "codec": "delta",
@@ -4176,10 +4176,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 34521,
+          "decode_ns": 35820,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 68623,
+          "encode_ns": 68618,
           "file": {
             "channels": 3,
             "codec": "delta",
@@ -4195,10 +4195,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 34504,
+          "decode_ns": 35450,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 64407,
+          "encode_ns": 66864,
           "file": {
             "channels": 3,
             "codec": "delta",
@@ -4214,10 +4214,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 341806,
+          "decode_ns": 349454,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 247195,
+          "encode_ns": 250576,
           "file": {
             "channels": 3,
             "codec": "delta",
@@ -4233,10 +4233,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 339925,
+          "decode_ns": 347302,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 241359,
+          "encode_ns": 252230,
           "file": {
             "channels": 3,
             "codec": "delta",
@@ -4252,10 +4252,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 34690,
+          "decode_ns": 36056,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 68147,
+          "encode_ns": 74070,
           "file": {
             "channels": 3,
             "codec": "delta",
@@ -4273,12 +4273,12 @@
       "recording": "legacy-telemetry.bin",
       "median_ns": {
         "python": {
-          "encode_ns": 247195,
-          "decode_ns": 341806
+          "encode_ns": 267895,
+          "decode_ns": 349454
         },
         "rust": {
-          "encode_ns": 68623,
-          "decode_ns": 34690
+          "encode_ns": 70785,
+          "decode_ns": 35898
         }
       }
     },
@@ -4288,10 +4288,10 @@
       "runs": [
         {
           "backend": "python",
-          "decode_ns": 373444,
+          "decode_ns": 372000,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 498614,
+          "encode_ns": 489816,
           "file": {
             "channels": 3,
             "codec": "delta",
@@ -4307,10 +4307,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 47413,
+          "decode_ns": 45801,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 221702,
+          "encode_ns": 255129,
           "file": {
             "channels": 3,
             "codec": "delta",
@@ -4326,10 +4326,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 36089,
+          "decode_ns": 35158,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 70447,
+          "encode_ns": 66953,
           "file": {
             "channels": 3,
             "codec": "delta",
@@ -4345,10 +4345,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 355998,
+          "decode_ns": 340475,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 257384,
+          "encode_ns": 253822,
           "file": {
             "channels": 3,
             "codec": "delta",
@@ -4364,10 +4364,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 385760,
+          "decode_ns": 335531,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 242336,
+          "encode_ns": 239410,
           "file": {
             "channels": 3,
             "codec": "delta",
@@ -4383,10 +4383,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 35710,
+          "decode_ns": 39848,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 68832,
+          "encode_ns": 65516,
           "file": {
             "channels": 3,
             "codec": "delta",
@@ -4402,10 +4402,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 35513,
+          "decode_ns": 34824,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 67253,
+          "encode_ns": 64277,
           "file": {
             "channels": 3,
             "codec": "delta",
@@ -4421,10 +4421,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 348409,
+          "decode_ns": 333529,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 250039,
+          "encode_ns": 240670,
           "file": {
             "channels": 3,
             "codec": "delta",
@@ -4440,10 +4440,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 346608,
+          "decode_ns": 334605,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 241632,
+          "encode_ns": 240374,
           "file": {
             "channels": 3,
             "codec": "delta",
@@ -4459,10 +4459,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 35929,
+          "decode_ns": 35339,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 67408,
+          "encode_ns": 66062,
           "file": {
             "channels": 3,
             "codec": "delta",
@@ -4480,12 +4480,12 @@
       "recording": "legacy-telemetry.bin",
       "median_ns": {
         "python": {
-          "encode_ns": 250039,
-          "decode_ns": 355998
+          "encode_ns": 240670,
+          "decode_ns": 335531
         },
         "rust": {
-          "encode_ns": 68832,
-          "decode_ns": 35929
+          "encode_ns": 66062,
+          "decode_ns": 35339
         }
       }
     },
@@ -4495,10 +4495,10 @@
       "runs": [
         {
           "backend": "python",
-          "decode_ns": 289584,
+          "decode_ns": 170456,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 471196,
+          "encode_ns": 319218,
           "file": {
             "channels": 3,
             "codec": "isi",
@@ -4514,10 +4514,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 34876,
+          "decode_ns": 24996,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 316180,
+          "encode_ns": 194883,
           "file": {
             "channels": 3,
             "codec": "isi",
@@ -4533,10 +4533,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 20842,
+          "decode_ns": 14014,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 58185,
+          "encode_ns": 40245,
           "file": {
             "channels": 3,
             "codec": "isi",
@@ -4552,10 +4552,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 305844,
+          "decode_ns": 152419,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 204954,
+          "encode_ns": 128400,
           "file": {
             "channels": 3,
             "codec": "isi",
@@ -4571,10 +4571,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 244639,
+          "decode_ns": 133485,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 263006,
+          "encode_ns": 121087,
           "file": {
             "channels": 3,
             "codec": "isi",
@@ -4590,10 +4590,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 13696,
+          "decode_ns": 13911,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 40018,
+          "encode_ns": 37936,
           "file": {
             "channels": 3,
             "codec": "isi",
@@ -4609,10 +4609,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 13054,
+          "decode_ns": 13294,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 36831,
+          "encode_ns": 36950,
           "file": {
             "channels": 3,
             "codec": "isi",
@@ -4628,10 +4628,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 136094,
+          "decode_ns": 132335,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 175086,
+          "encode_ns": 115652,
           "file": {
             "channels": 3,
             "codec": "isi",
@@ -4647,10 +4647,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 132666,
+          "decode_ns": 131853,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 114664,
+          "encode_ns": 115102,
           "file": {
             "channels": 3,
             "codec": "isi",
@@ -4666,10 +4666,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 13888,
+          "decode_ns": 13476,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 39429,
+          "encode_ns": 38116,
           "file": {
             "channels": 3,
             "codec": "isi",
@@ -4687,12 +4687,12 @@
       "recording": "legacy-telemetry.bin",
       "median_ns": {
         "python": {
-          "encode_ns": 204954,
-          "decode_ns": 244639
+          "encode_ns": 121087,
+          "decode_ns": 133485
         },
         "rust": {
-          "encode_ns": 40018,
-          "decode_ns": 13888
+          "encode_ns": 38116,
+          "decode_ns": 13911
         }
       }
     },
@@ -4702,10 +4702,10 @@
       "runs": [
         {
           "backend": "python",
-          "decode_ns": 171987,
+          "decode_ns": 249077,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 308298,
+          "encode_ns": 475080,
           "file": {
             "channels": 3,
             "codec": "isi",
@@ -4721,10 +4721,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 24827,
+          "decode_ns": 26698,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 190270,
+          "encode_ns": 200217,
           "file": {
             "channels": 3,
             "codec": "isi",
@@ -4740,10 +4740,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 14541,
+          "decode_ns": 15217,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 40097,
+          "encode_ns": 44751,
           "file": {
             "channels": 3,
             "codec": "isi",
@@ -4759,10 +4759,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 138904,
+          "decode_ns": 143395,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 124888,
+          "encode_ns": 187922,
           "file": {
             "channels": 3,
             "codec": "isi",
@@ -4778,10 +4778,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 131878,
+          "decode_ns": 133522,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 115060,
+          "encode_ns": 116486,
           "file": {
             "channels": 3,
             "codec": "isi",
@@ -4797,10 +4797,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 14491,
+          "decode_ns": 14842,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 39199,
+          "encode_ns": 39998,
           "file": {
             "channels": 3,
             "codec": "isi",
@@ -4816,10 +4816,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 13621,
+          "decode_ns": 14806,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 35761,
+          "encode_ns": 42265,
           "file": {
             "channels": 3,
             "codec": "isi",
@@ -4835,10 +4835,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 133441,
+          "decode_ns": 188532,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 129119,
+          "encode_ns": 124116,
           "file": {
             "channels": 3,
             "codec": "isi",
@@ -4854,10 +4854,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 131732,
+          "decode_ns": 132761,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 113895,
+          "encode_ns": 116104,
           "file": {
             "channels": 3,
             "codec": "isi",
@@ -4873,10 +4873,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 14430,
+          "decode_ns": 14500,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 38069,
+          "encode_ns": 39555,
           "file": {
             "channels": 3,
             "codec": "isi",
@@ -4894,12 +4894,12 @@
       "recording": "legacy-telemetry.bin",
       "median_ns": {
         "python": {
-          "encode_ns": 124888,
-          "decode_ns": 133441
+          "encode_ns": 124116,
+          "decode_ns": 143395
         },
         "rust": {
-          "encode_ns": 39199,
-          "decode_ns": 14491
+          "encode_ns": 42265,
+          "decode_ns": 14842
         }
       }
     },
@@ -4909,10 +4909,10 @@
       "runs": [
         {
           "backend": "python",
-          "decode_ns": 3580702,
+          "decode_ns": 3477024,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 4547523,
+          "encode_ns": 4498556,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -4928,10 +4928,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 34245,
+          "decode_ns": 33485,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 244719,
+          "encode_ns": 284365,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -4947,10 +4947,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 29982,
+          "decode_ns": 28500,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 170278,
+          "encode_ns": 79984,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -4966,10 +4966,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 3712737,
+          "decode_ns": 3428693,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 5122510,
+          "encode_ns": 4157942,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -4985,10 +4985,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 3695061,
+          "decode_ns": 3464338,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 4492504,
+          "encode_ns": 4311573,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -5004,10 +5004,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 29376,
+          "decode_ns": 27223,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 87487,
+          "encode_ns": 79590,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -5023,10 +5023,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 27894,
+          "decode_ns": 27105,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 76881,
+          "encode_ns": 75348,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -5042,10 +5042,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 3565856,
+          "decode_ns": 3440158,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 4415006,
+          "encode_ns": 4314621,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -5061,10 +5061,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 3542616,
+          "decode_ns": 3457154,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 4328965,
+          "encode_ns": 4238461,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -5080,10 +5080,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 28115,
+          "decode_ns": 28307,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 79741,
+          "encode_ns": 78555,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -5101,12 +5101,12 @@
       "recording": "legacy-telemetry.bin",
       "median_ns": {
         "python": {
-          "encode_ns": 4492504,
-          "decode_ns": 3580702
+          "encode_ns": 4311573,
+          "decode_ns": 3457154
         },
         "rust": {
-          "encode_ns": 87487,
-          "decode_ns": 29376
+          "encode_ns": 79590,
+          "decode_ns": 28307
         }
       }
     },
@@ -5116,10 +5116,10 @@
       "runs": [
         {
           "backend": "python",
-          "decode_ns": 6201552,
+          "decode_ns": 5974381,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 7324132,
+          "encode_ns": 6912180,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -5135,10 +5135,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 36747,
+          "decode_ns": 41749,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 256187,
+          "encode_ns": 292637,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -5154,10 +5154,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 31622,
+          "decode_ns": 32185,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 91042,
+          "encode_ns": 88568,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -5173,10 +5173,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 6247147,
+          "decode_ns": 6089021,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 7063193,
+          "encode_ns": 6930884,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -5192,10 +5192,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 6899488,
+          "decode_ns": 5993399,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 6930225,
+          "encode_ns": 6814961,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -5211,10 +5211,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 35103,
+          "decode_ns": 31737,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 209074,
+          "encode_ns": 88882,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -5230,10 +5230,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 31742,
+          "decode_ns": 47716,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 91166,
+          "encode_ns": 169176,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -5249,10 +5249,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 6516652,
+          "decode_ns": 6527840,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 7899151,
+          "encode_ns": 7699426,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -5268,10 +5268,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 6235032,
+          "decode_ns": 6223930,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 7074739,
+          "encode_ns": 7258692,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -5287,10 +5287,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 33504,
+          "decode_ns": 33391,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 97348,
+          "encode_ns": 97066,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -5308,12 +5308,12 @@
       "recording": "legacy-telemetry.bin",
       "median_ns": {
         "python": {
-          "encode_ns": 7074739,
-          "decode_ns": 6247147
+          "encode_ns": 6930884,
+          "decode_ns": 6089021
         },
         "rust": {
-          "encode_ns": 97348,
-          "decode_ns": 33504
+          "encode_ns": 97066,
+          "decode_ns": 33391
         }
       }
     },
@@ -5323,10 +5323,10 @@
       "runs": [
         {
           "backend": "python",
-          "decode_ns": 2706134,
+          "decode_ns": 2657911,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 3001058,
+          "encode_ns": 3045993,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -5342,10 +5342,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 83807,
+          "decode_ns": 83517,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 294896,
+          "encode_ns": 296041,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -5361,10 +5361,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 78034,
+          "decode_ns": 77328,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 136958,
+          "encode_ns": 132675,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -5380,10 +5380,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 2654905,
+          "decode_ns": 2678074,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 2953608,
+          "encode_ns": 2788161,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -5399,10 +5399,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 2746692,
+          "decode_ns": 2645716,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 2881204,
+          "encode_ns": 2794964,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -5418,10 +5418,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 76838,
+          "decode_ns": 77516,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 130829,
+          "encode_ns": 142076,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -5437,10 +5437,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 76994,
+          "decode_ns": 115030,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 127145,
+          "encode_ns": 199792,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -5456,10 +5456,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 2660985,
+          "decode_ns": 3028626,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 2898469,
+          "encode_ns": 3249191,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -5475,10 +5475,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 2626050,
+          "decode_ns": 2913294,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 2749491,
+          "encode_ns": 3454571,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -5494,10 +5494,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 77188,
+          "decode_ns": 85413,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 129899,
+          "encode_ns": 144064,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -5515,12 +5515,12 @@
       "recording": "legacy-telemetry.bin",
       "median_ns": {
         "python": {
-          "encode_ns": 2898469,
-          "decode_ns": 2660985
+          "encode_ns": 3045993,
+          "decode_ns": 2678074
         },
         "rust": {
-          "encode_ns": 130829,
-          "decode_ns": 77188
+          "encode_ns": 144064,
+          "decode_ns": 83517
         }
       }
     },
@@ -5530,10 +5530,10 @@
       "runs": [
         {
           "backend": "python",
-          "decode_ns": 24909976,
+          "decode_ns": 24986345,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 30614716,
+          "encode_ns": 31425090,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -5549,10 +5549,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 20935004,
+          "decode_ns": 21969722,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 20567664,
+          "encode_ns": 20909958,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -5568,10 +5568,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 19605885,
+          "decode_ns": 20563116,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 21261767,
+          "encode_ns": 21414704,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -5587,10 +5587,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 32072338,
+          "decode_ns": 25675323,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 32455108,
+          "encode_ns": 28272580,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -5606,10 +5606,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 25624185,
+          "decode_ns": 25121015,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 26806184,
+          "encode_ns": 27788791,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -5625,10 +5625,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 19109240,
+          "decode_ns": 21204335,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 21075956,
+          "encode_ns": 21629242,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -5644,10 +5644,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 19374568,
+          "decode_ns": 20536439,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 20547965,
+          "encode_ns": 21448138,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -5663,10 +5663,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 25603895,
+          "decode_ns": 28160238,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 26790990,
+          "encode_ns": 30063457,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -5682,10 +5682,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 27269840,
+          "decode_ns": 25503582,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 33602333,
+          "encode_ns": 27826716,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -5701,10 +5701,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 19590305,
+          "decode_ns": 19650923,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 21436660,
+          "encode_ns": 20328494,
           "file": {
             "channels": 3,
             "codec": "predictive",
@@ -5722,12 +5722,12 @@
       "recording": "legacy-telemetry.bin",
       "median_ns": {
         "python": {
-          "encode_ns": 30614716,
-          "decode_ns": 25624185
+          "encode_ns": 28272580,
+          "decode_ns": 25503582
         },
         "rust": {
-          "encode_ns": 21075956,
-          "decode_ns": 19590305
+          "encode_ns": 21414704,
+          "decode_ns": 20563116
         }
       }
     },
@@ -5737,10 +5737,10 @@
       "runs": [
         {
           "backend": "python",
-          "decode_ns": 2345742,
+          "decode_ns": 2271579,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 669801,
+          "encode_ns": 631528,
           "file": {
             "channels": 3,
             "codec": "streaming",
@@ -5756,10 +5756,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 20622,
+          "decode_ns": 20677,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 168145,
+          "encode_ns": 168647,
           "file": {
             "channels": 3,
             "codec": "streaming",
@@ -5775,10 +5775,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 10090,
+          "decode_ns": 10194,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 33268,
+          "encode_ns": 32528,
           "file": {
             "channels": 3,
             "codec": "streaming",
@@ -5794,10 +5794,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 2379353,
+          "decode_ns": 2207935,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 565427,
+          "encode_ns": 577385,
           "file": {
             "channels": 3,
             "codec": "streaming",
@@ -5813,10 +5813,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 2229552,
+          "decode_ns": 2235390,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 572803,
+          "encode_ns": 563979,
           "file": {
             "channels": 3,
             "codec": "streaming",
@@ -5832,10 +5832,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 10677,
+          "decode_ns": 10513,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 31922,
+          "encode_ns": 31656,
           "file": {
             "channels": 3,
             "codec": "streaming",
@@ -5851,10 +5851,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 9479,
+          "decode_ns": 9407,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 30954,
+          "encode_ns": 30157,
           "file": {
             "channels": 3,
             "codec": "streaming",
@@ -5870,10 +5870,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 2245478,
+          "decode_ns": 2296143,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 575754,
+          "encode_ns": 551865,
           "file": {
             "channels": 3,
             "codec": "streaming",
@@ -5889,10 +5889,10 @@
         },
         {
           "backend": "python",
-          "decode_ns": 2276035,
+          "decode_ns": 2366112,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "python",
-          "encode_ns": 575519,
+          "encode_ns": 678447,
           "file": {
             "channels": 3,
             "codec": "streaming",
@@ -5908,10 +5908,10 @@
         },
         {
           "backend": "rust",
-          "decode_ns": 10632,
+          "decode_ns": 35407,
           "decoded_sha256": "da62d7798160967fd76ea84db2f246b034a0741497f3cf9ffa6e011388e4b507",
           "decoder_backend": "rust",
-          "encode_ns": 33555,
+          "encode_ns": 43865,
           "file": {
             "channels": 3,
             "codec": "streaming",
@@ -5929,12 +5929,12 @@
       "recording": "legacy-telemetry.bin",
       "median_ns": {
         "python": {
-          "encode_ns": 575519,
-          "decode_ns": 2276035
+          "encode_ns": 577385,
+          "decode_ns": 2271579
         },
         "rust": {
-          "encode_ns": 33268,
-          "decode_ns": 10632
+          "encode_ns": 32528,
+          "decode_ns": 10513
         }
       }
     }
@@ -5944,10 +5944,10 @@
       {
         "iteration": 0,
         "backend": "python",
-        "export_ns": 37546740,
-        "verify_ns": 564550,
-        "decode_ns": 32255474,
-        "elapsed_ns": 70366764,
+        "export_ns": 33921681,
+        "verify_ns": 596019,
+        "decode_ns": 35029181,
+        "elapsed_ns": 69546881,
         "codec_bytes": 27157,
         "codec_sha256": "2960319d985b2714268c0b47554f3f551837771bb4a7ab78315290101ea76ae3",
         "decoded_sha256": "4e4e88234bd3d228643587ba47e576e3d3999ec3fdf03fc44dcd9138dcdd5e93"
@@ -5955,10 +5955,10 @@
       {
         "iteration": 0,
         "backend": "rust",
-        "export_ns": 16658733,
-        "verify_ns": 388047,
-        "decode_ns": 7424648,
-        "elapsed_ns": 24471428,
+        "export_ns": 16050583,
+        "verify_ns": 358111,
+        "decode_ns": 6962770,
+        "elapsed_ns": 23371464,
         "codec_bytes": 27157,
         "codec_sha256": "2960319d985b2714268c0b47554f3f551837771bb4a7ab78315290101ea76ae3",
         "decoded_sha256": "4e4e88234bd3d228643587ba47e576e3d3999ec3fdf03fc44dcd9138dcdd5e93"
@@ -5966,10 +5966,10 @@
       {
         "iteration": 1,
         "backend": "rust",
-        "export_ns": 19892164,
-        "verify_ns": 401800,
-        "decode_ns": 7357031,
-        "elapsed_ns": 27650995,
+        "export_ns": 16076270,
+        "verify_ns": 346000,
+        "decode_ns": 7143450,
+        "elapsed_ns": 23565720,
         "codec_bytes": 27157,
         "codec_sha256": "2960319d985b2714268c0b47554f3f551837771bb4a7ab78315290101ea76ae3",
         "decoded_sha256": "4e4e88234bd3d228643587ba47e576e3d3999ec3fdf03fc44dcd9138dcdd5e93"
@@ -5977,10 +5977,10 @@
       {
         "iteration": 1,
         "backend": "python",
-        "export_ns": 23062693,
-        "verify_ns": 379258,
-        "decode_ns": 33729449,
-        "elapsed_ns": 57171400,
+        "export_ns": 22602680,
+        "verify_ns": 389030,
+        "decode_ns": 31141034,
+        "elapsed_ns": 54132744,
         "codec_bytes": 27157,
         "codec_sha256": "2960319d985b2714268c0b47554f3f551837771bb4a7ab78315290101ea76ae3",
         "decoded_sha256": "4e4e88234bd3d228643587ba47e576e3d3999ec3fdf03fc44dcd9138dcdd5e93"
@@ -5988,10 +5988,10 @@
       {
         "iteration": 2,
         "backend": "python",
-        "export_ns": 22896852,
-        "verify_ns": 354458,
-        "decode_ns": 50599459,
-        "elapsed_ns": 73850769,
+        "export_ns": 22514645,
+        "verify_ns": 374015,
+        "decode_ns": 30257527,
+        "elapsed_ns": 53146187,
         "codec_bytes": 27157,
         "codec_sha256": "2960319d985b2714268c0b47554f3f551837771bb4a7ab78315290101ea76ae3",
         "decoded_sha256": "4e4e88234bd3d228643587ba47e576e3d3999ec3fdf03fc44dcd9138dcdd5e93"
@@ -5999,10 +5999,10 @@
       {
         "iteration": 2,
         "backend": "rust",
-        "export_ns": 15905050,
-        "verify_ns": 347450,
-        "decode_ns": 7028455,
-        "elapsed_ns": 23280955,
+        "export_ns": 16224191,
+        "verify_ns": 427324,
+        "decode_ns": 7649898,
+        "elapsed_ns": 24301413,
         "codec_bytes": 27157,
         "codec_sha256": "2960319d985b2714268c0b47554f3f551837771bb4a7ab78315290101ea76ae3",
         "decoded_sha256": "4e4e88234bd3d228643587ba47e576e3d3999ec3fdf03fc44dcd9138dcdd5e93"
@@ -6010,10 +6010,10 @@
       {
         "iteration": 3,
         "backend": "rust",
-        "export_ns": 15720719,
-        "verify_ns": 330689,
-        "decode_ns": 7358531,
-        "elapsed_ns": 23409939,
+        "export_ns": 15640900,
+        "verify_ns": 329529,
+        "decode_ns": 7414030,
+        "elapsed_ns": 23384459,
         "codec_bytes": 27157,
         "codec_sha256": "2960319d985b2714268c0b47554f3f551837771bb4a7ab78315290101ea76ae3",
         "decoded_sha256": "4e4e88234bd3d228643587ba47e576e3d3999ec3fdf03fc44dcd9138dcdd5e93"
@@ -6021,10 +6021,10 @@
       {
         "iteration": 3,
         "backend": "python",
-        "export_ns": 22745796,
-        "verify_ns": 379820,
-        "decode_ns": 31695713,
-        "elapsed_ns": 54821329,
+        "export_ns": 21894748,
+        "verify_ns": 403936,
+        "decode_ns": 36220345,
+        "elapsed_ns": 58519029,
         "codec_bytes": 27157,
         "codec_sha256": "2960319d985b2714268c0b47554f3f551837771bb4a7ab78315290101ea76ae3",
         "decoded_sha256": "4e4e88234bd3d228643587ba47e576e3d3999ec3fdf03fc44dcd9138dcdd5e93"
@@ -6032,10 +6032,10 @@
       {
         "iteration": 4,
         "backend": "python",
-        "export_ns": 22556140,
-        "verify_ns": 609390,
-        "decode_ns": 38322407,
-        "elapsed_ns": 61487937,
+        "export_ns": 21757221,
+        "verify_ns": 383848,
+        "decode_ns": 30476092,
+        "elapsed_ns": 52617161,
         "codec_bytes": 27157,
         "codec_sha256": "2960319d985b2714268c0b47554f3f551837771bb4a7ab78315290101ea76ae3",
         "decoded_sha256": "4e4e88234bd3d228643587ba47e576e3d3999ec3fdf03fc44dcd9138dcdd5e93"
@@ -6043,10 +6043,10 @@
       {
         "iteration": 4,
         "backend": "rust",
-        "export_ns": 16694133,
-        "verify_ns": 378933,
-        "decode_ns": 7284738,
-        "elapsed_ns": 24357804,
+        "export_ns": 15564879,
+        "verify_ns": 327456,
+        "decode_ns": 7654453,
+        "elapsed_ns": 23546788,
         "codec_bytes": 27157,
         "codec_sha256": "2960319d985b2714268c0b47554f3f551837771bb4a7ab78315290101ea76ae3",
         "decoded_sha256": "4e4e88234bd3d228643587ba47e576e3d3999ec3fdf03fc44dcd9138dcdd5e93"
@@ -6063,9 +6063,9 @@
         "4": "4,10"
       },
       "host_load_averages": [
-        0.90625,
-        0.52490234375,
-        0.56787109375
+        0.90380859375,
+        0.404296875,
+        0.49609375
       ],
       "thread_environment": {
         "OPENBLAS_NUM_THREADS": "1",
@@ -6085,8 +6085,8 @@
     "rate_hz": 1000,
     "variant": "streaming lossless"
   },
-  "source_base_sha": "01346c3c7ae54b15df14c616ef25c9de1ae268da",
-  "source_tree": "69377fdcecdd201f236bd3c7284c28412c18c80f",
+  "source_base_sha": "b0d365ddee520e66def8a7ff6dff4ac2f474ed26",
+  "source_tree": "ec7c351d1274f9c73d51d6e0070abcafc0de3e64",
   "source_hashes": {
     "Cargo.lock": "5a725a6aaf4128b6a136139ebefef23a3baff7b3a0d71b35f0d0e370a84f0501",
     "Cargo.toml": "7d28e2c778189f4e90d13c7665199e08f630dbff00f79f3dad9fe7b4f3266827",
@@ -6142,7 +6142,7 @@
     "src/sc_neurocore/cli/codec/legacy_rle.py": "b857690c94dbc0072006ee7102afa4c3a877fc38e0a0933c78310b0cb14c3ca9",
     "src/sc_neurocore/cli/codec/recording.py": "f130a9c58f8c9d0dbdbf0d6d45486c57c89f55fc568ab084a5b5b2ddcccc75ec",
     "src/sc_neurocore/cli/codec/routes.py": "2aefee4b99f456742692891b9832dcfefbaec1e3c3a2ec519f6124ba2a765b80",
-    "src/sc_neurocore/cli/codec/samples.py": "d11ac669a3a58cf7cc1f86957350b7775fa44876ef477abbeb56b7f73240f64c",
+    "src/sc_neurocore/cli/codec/samples.py": "d39f17514cef8f173b0a896c983ae52784e607227ce9904071a7e8b33e25b8b9",
     "src/sc_neurocore/cli/commands/codec.py": "a645349c74de5dd32978f62b2bef4a724a12af93986a2744f88532c2e720b239",
     "src/sc_neurocore/cli/parser.py": "a6ded75d050b076d599453418d634895ac65d48a35f629bb1263665e80d4e285",
     "src/sc_neurocore/network/_spike_capture.py": "ae2c4cea98b33bc0f3e8f53253a818645772ed7b1c7e8f930dd7fe5347fa0e15",
@@ -6177,12 +6177,12 @@
     "tools/installed_codec_cases.py": "7d960ba25ea76a74841b29ec0b9230d93395aae832c9e94db396a03b68db4588"
   },
   "historical_record": {
-    "commit": "01346c3c7ae54b15df14c616ef25c9de1ae268da",
-    "sha256": "9c06521705cf01175f32a2d3aeec62186827a553be94492c096846eec1a50b4f"
+    "commit": "b0d365ddee520e66def8a7ff6dff4ac2f474ed26",
+    "sha256": "5be9240322124775eb0ba1729141fc5d40952bc1b28c900ef227a392b71eeeff"
   },
   "base_wheel": {
     "name": "sc_neurocore-4.3.0-py3-none-any.whl",
-    "sha256": "a75deeada804ae7dfd41cb0c14992caff305f35052594ea8fd187fea6f23c9c0"
+    "sha256": "2376af6490f36448a0cb0ce274c81c91892bd790667d451ada63ce25b2013a17"
   },
   "engine_wheel": {
     "name": "sc_neurocore_engine-4.3.0-cp312-cp312-manylinux_2_39_x86_64.whl",
@@ -6202,20 +6202,20 @@
     "native_extension": "843a2f64d5a16d891888d5cfb4f4bf34dcbb43ff8143c0d5d16cf9a94b049bde"
   },
   "run_receipt": {
-    "sha256": "8ea370500b59b6ee471efe0af9336bbef091d6d6fe24aee5e82ec24b766d3916",
+    "sha256": "de34d1405cb2d307ca494b981b18c58776a472838a98e54c0d81d479286da93d",
     "physical_cpu_pair": [
       4,
       10
     ],
-    "sibling_busy_fraction": 0.010216867469879487,
+    "sibling_busy_fraction": 0.01015179348351547,
     "sibling_tick_deltas": [
-      68,
+      50,
       1,
-      24,
-      10252,
-      17,
+      44,
+      10238,
       0,
-      13,
+      0,
+      10,
       0
     ],
     "clock_ticks_per_second": 100

@@ -15,9 +15,10 @@ from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from tempfile import TemporaryDirectory
-from typing import BinaryIO, TextIO
-from zipfile import ZIP_STORED, ZipFile
+from shutil import copyfileobj
+from tempfile import TemporaryFile
+from typing import IO, TextIO
+from zipfile import ZIP_STORED, ZIP64_LIMIT, ZipFile
 
 import numpy as np
 from numpy.typing import NDArray
@@ -145,7 +146,7 @@ class OutputField:
 
 def _write_fields(
     fields: tuple[OutputField, ...],
-    files: tuple[BinaryIO, ...],
+    files: tuple[IO[bytes], ...],
     windows: Iterable[Mapping[str, Samples]],
 ) -> None:
     counts = dict.fromkeys((field.name for field in fields), 0)
@@ -162,7 +163,10 @@ def _write_fields(
             counts[field.name] += data.shape[0]
             if counts[field.name] > field.rows:
                 raise ValueError(f"decoded {field.name} exceeds its declared row count")
-            stream.write(data.astype(field.dtype, copy=False).tobytes(order="C"))
+            contiguous = np.ascontiguousarray(data, dtype=field.dtype)
+            stream.write(memoryview(contiguous.reshape(-1)).cast("B"))
+            del contiguous, data
+        del window
     for field in fields:
         if counts[field.name] != field.rows:
             raise ValueError(f"decoded {field.name} has an incomplete row count")
@@ -180,11 +184,25 @@ def write_decoded_samples(
         with path.open("xb") as stream:
             _write_fields(fields, (stream,), windows)
         return
-    with TemporaryDirectory(prefix="arrays-", dir=path.parent) as directory:
-        members = tuple(Path(directory) / f"{field.name}.npy" for field in fields)
-        with ExitStack() as stack:
-            streams = tuple(stack.enter_context(member.open("xb")) for member in members)
-            _write_fields(fields, streams, windows)
-        with ZipFile(path, "x", compression=ZIP_STORED, allowZip64=True) as output:
-            for member in members:
-                output.write(member, member.name)
+    first, *remaining = fields
+    with ExitStack() as rollback:
+        with path.open("xb") as destination:
+            rollback.callback(path.unlink, missing_ok=True)
+            with ZipFile(destination, "w", compression=ZIP_STORED) as output, ExitStack() as stack:
+                # ZIP permits one active member. Only subsequent fields need staging.
+                staged = tuple(
+                    stack.enter_context(TemporaryFile(dir=path.parent)) for _ in remaining
+                )
+                with _open_member(output, first) as direct:
+                    _write_fields(fields, (direct, *staged), windows)
+                for field, spool in zip(remaining, staged, strict=True):
+                    spool.seek(0)
+                    with _open_member(output, field) as member:
+                        copyfileobj(spool, member)
+        rollback.pop_all()
+
+
+def _open_member(output: ZipFile, field: OutputField) -> IO[bytes]:
+    """Reserve a ZIP64 header when the array and its NPY header may cross the limit."""
+    size = field.rows * field.channels * np.dtype(field.dtype).itemsize
+    return output.open(f"{field.name}.npy", "w", force_zip64=size + 4096 >= ZIP64_LIMIT)

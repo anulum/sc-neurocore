@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 import json
 import wave
 from pathlib import Path
@@ -18,7 +19,7 @@ import numpy as np
 import pytest
 
 from sc_neurocore.cli import main
-from sc_neurocore.cli.codec.samples import OutputField, write_decoded_samples
+from sc_neurocore.cli.codec.samples import OutputField, Samples, write_decoded_samples
 from sc_neurocore.spike_codec import WaveformCodec
 from tools.installed_codec_cases import acquisition
 
@@ -183,3 +184,74 @@ def test_decoded_array_writer_checks_committed_layout(
         write_decoded_samples(
             tmp_path / "unpublished.npy", (field,), ({"waveform": restored},), archive=False
         )
+
+
+@pytest.mark.parametrize("archive", [False, True])
+def test_export_strided_and_empty_frames(tmp_path: Path, archive: bool) -> None:
+    """Preserve byte order and row order through empty, strided and partial windows."""
+    path = tmp_path / ("samples.npz" if archive else "samples.npy")
+    data = np.arange(30, dtype=">i4").reshape(5, 6)[:, ::-2]
+    fields = (OutputField("events", 5, 3, "<i2"),)
+
+    def frames() -> Iterator[dict[str, Samples]]:
+        """Check that no separate array file is needed for a single field."""
+        yield {"events": data[:0]}
+        yield {"events": data[:4]}
+        assert list(tmp_path.iterdir()) == [path]
+        yield {"events": data[4:]}
+
+    write_decoded_samples(path, fields, frames(), archive=archive)
+    if archive:
+        with np.load(path, allow_pickle=False) as saved:
+            assert saved.files == ["events"]
+            actual = saved["events"]
+    else:
+        actual = np.load(path, allow_pickle=False)
+    assert actual.dtype.str == "<i2"
+    np.testing.assert_array_equal(actual, data)
+
+
+def test_archive_discards_late_failure_and_preserves_existing_file(tmp_path: Path) -> None:
+    """Never publish a partial archive or remove an existing destination."""
+    path = tmp_path / "events.npz"
+    fields = (OutputField("events", 2, 1, "|u1"), OutputField("power", 1, 1, "<i4"))
+    frame: dict[str, Samples] = {
+        "events": np.ones((2, 1), dtype=np.uint8),
+        "power": np.empty((0, 1), dtype=np.int32),
+    }
+    with pytest.raises(ValueError, match="power has an incomplete row count"):
+        write_decoded_samples(path, fields, [frame], archive=True)
+    assert not list(tmp_path.iterdir())
+    path.write_bytes(b"original")
+    with pytest.raises(FileExistsError):
+        write_decoded_samples(path, fields, [frame], archive=True)
+    assert path.read_bytes() == b"original"
+
+
+def test_archive_preserves_destination_after_final_checksum_failure(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Preserve an existing NPZ on late failure and publish a valid retry."""
+    source = tmp_path / "input.npy"
+    packet = tmp_path / "input.sc-codec"
+    output = tmp_path / "output.npz"
+    raster = np.eye(13, dtype=np.int8)
+    np.save(source, raster)
+    assert (
+        main(["codec", "encode", str(source), str(packet), "--codec", "aer", "--frame-rows", "4"])
+        == 0
+    )
+    original = packet.read_bytes()
+    np.savez(output, prior=raster[:2])
+    prior = output.read_bytes()
+    packet.write_bytes(original[:-1] + bytes([original[-1] ^ 1]))
+    command = ["codec", "decode", str(packet), str(output), "--force"]
+    assert main(command) == 1
+    assert "checksum mismatch" in json.loads(capsys.readouterr().err)["error"]
+    assert output.read_bytes() == prior
+    assert set(tmp_path.iterdir()) == {source, packet, output}
+    packet.write_bytes(original)
+    assert main(command) == 0
+    with np.load(output, allow_pickle=False) as saved:
+        assert saved.files == ["raster"]
+        np.testing.assert_array_equal(saved["raster"], raster)
