@@ -175,6 +175,34 @@ The example accepts up to 1 MiB each for the receipt and plan, 8 MiB of
 event lines, 65,535 channels and 1,048,576 selected cells. For a smaller
 interval, use `--steps START STOP` on the original complete delivery.
 
+### Check a saved Spike Log recording against its source
+
+On the receiving machine, keep the recording and its JSON report with
+the original replay directory and plan. Repeat the same `--steps` bounds
+for a selected interval. Omit them for the complete capture.
+
+```bash
+python -I -B examples/spike_log_recording.py "$DELIVERY" "$PLAN" replay.sc-codec \
+  --verify-report replay.json --decoder rust
+python -I -B examples/spike_log_recording.py "$DELIVERY" "$PLAN" window.sc-codec \
+  --steps 5 15 --verify-report window.json --decoder python
+```
+
+Use the Rust decoder with the engine wheel or the Python decoder with
+the base package. The receiver reads the codec from the report. It
+reconstructs the requested raster from the original events, checks the
+clock, unit map, counts, digests and recording header, then compares
+every decoded frame. It writes only a JSON result to standard output.
+Check for exit status zero and `verified` set to `true`. The result records
+the receiver in `replay_decoder`. The original encoder and decoder names
+are declarations by the sender. The report size limit is 2 MiB.
+
+The wheel tests exchange a synthetic 130-row logical capture between
+the two installations in both directions before installing optional
+HDF5 support. They compare the recordings byte for byte and retain both
+conversion reports and both verification results as installed codec
+artifacts.
+
 ## Convert a Spiking Heidelberg Digits recording
 
 Use [the SHD conversion example](https://github.com/anulum/sc-neurocore/blob/main/examples/shd_codec_recording.py)

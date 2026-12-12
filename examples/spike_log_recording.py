@@ -6,11 +6,12 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Spike Log logical replay to framed raster
 
-"""Convert a complete local Spike Log logical delivery or a window within it."""
+"""Convert or verify a Spike Log logical delivery or a window within it."""
 
 from __future__ import annotations
 
 import argparse
+from collections.abc import Mapping
 import hashlib
 from io import BytesIO
 import json
@@ -21,6 +22,7 @@ from tempfile import TemporaryDirectory
 import numpy as np
 from numpy.typing import NDArray
 
+from sc_neurocore.cli.codec.file import CodecFileHeader, read_codec_header
 from sc_neurocore.cli.codec.recording import RecordingOptions, decode_recording, encode_recording
 from sc_neurocore.spike_codec import list_codec_descriptors
 
@@ -170,6 +172,30 @@ def _variants() -> list[str]:
     ]
 
 
+def _project(
+    delivery: Path, plan: Path, steps: tuple[int, int] | None
+) -> tuple[NDArray[np.int8], dict[str, object]]:
+    """Derive geometry, event counts and input identities from the original capture."""
+    receipt = _read(delivery / "receipt.json", 1 << 20)
+    source = _read(plan, 1 << 20)
+    events = _read(delivery / "events.jsonl", 8 << 20)
+    count = _check_delivery(_object(json.loads(receipt, object_pairs_hook=_unique)), source, events)
+    raster, report = _raster(_object(json.loads(source, object_pairs_hook=_unique)), events, steps)
+    report.update(
+        source_events=count,
+        authenticity="unsigned",
+        receipt_sha256=hashlib.sha256(receipt).hexdigest(),
+        plan_sha256=hashlib.sha256(source).hexdigest(),
+    )
+    return raster, report
+
+
+def _digest(packet: Path) -> str:
+    """Identify the complete recording, including its framing and checksum."""
+    with packet.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
 def convert(
     delivery: Path,
     plan: Path,
@@ -183,11 +209,7 @@ def convert(
     """Publish a new recording only after a matching decode of every selected cell."""
     if codec not in _variants():
         raise ValueError("a lossless raster codec is required")
-    receipt = _read(delivery / "receipt.json", 1 << 20)
-    source = _read(plan, 1 << 20)
-    events = _read(delivery / "events.jsonl", 8 << 20)
-    count = _check_delivery(_object(json.loads(receipt, object_pairs_hook=_unique)), source, events)
-    raster, report = _raster(_object(json.loads(source, object_pairs_hook=_unique)), events, steps)
+    raster, report = _project(delivery, plan, steps)
     name, variant = codec.split("/")
     options = RecordingOptions(name, variant, frame_rows=min(127, len(raster)))
     with TemporaryDirectory(dir=destination.parent) as directory:
@@ -204,42 +226,92 @@ def convert(
         np.testing.assert_equal(decoded.header, encoded.header)
         np.testing.assert_equal(decoded.header.sample_rate_hz, None)
         np.testing.assert_array_equal(np.load(restored, allow_pickle=False), raster)
-        with packet.open("rb") as stream:
-            report.update(
-                codec=codec,
-                encoder=encoder,
-                decoder=decoder,
-                source_events=count,
-                authenticity="unsigned",
-                receipt_sha256=hashlib.sha256(receipt).hexdigest(),
-                plan_sha256=hashlib.sha256(source).hexdigest(),
-                file_sha256=hashlib.file_digest(stream, "sha256").hexdigest(),
-            )
+        report.update(codec=codec, encoder=encoder, decoder=decoder, file_sha256=_digest(packet))
         destination.hardlink_to(packet)
     return report
 
 
+def verify_report(
+    delivery: Path,
+    plan: Path,
+    recording: Path,
+    report_path: Path,
+    *,
+    steps: tuple[int, int] | None = None,
+    decoder: str = "python",
+) -> dict[str, object]:
+    """Reconstruct the requested source window and check a saved report and every frame."""
+    report = _object(json.loads(_read(report_path, 2 << 20), object_pairs_hook=_unique))
+    for key in ("encoder", "decoder"):
+        if report.get(key) not in ("python", "rust"):
+            raise ValueError(f"invalid recorded {key}")
+    codec = report.get("codec")
+    if not isinstance(codec, str) or codec not in _variants():
+        raise ValueError("expected a lossless raster codec")
+    raster, expected = _project(delivery, plan, steps)
+    expected.update(
+        codec=codec,
+        encoder=report["encoder"],
+        decoder=report["decoder"],
+        file_sha256=_digest(recording),
+    )
+    # JSON distinguishes nested booleans and floats from integer unit IDs.
+    if json.dumps(report, sort_keys=True) != json.dumps(expected, sort_keys=True):
+        raise ValueError("report differs from the requested capture or recording")
+    name, variant = codec.split("/")
+    rows, channels = raster.shape
+    header = CodecFileHeader(name, variant, rows, channels, min(127, rows), None, {})
+    with recording.open("rb") as stream:
+        if read_codec_header(stream)[0] != header:
+            raise ValueError("recording header differs from the report")
+
+    def compare(offset: int, fields: Mapping[str, NDArray[np.generic]]) -> None:
+        """Require exact agreement with the source cells at this frame's row offset."""
+        frame = fields["raster"]
+        if not np.array_equal(frame, raster[offset : offset + len(frame)]):
+            raise ValueError(f"raster mismatch in frame at row {offset}")
+
+    decoded = decode_recording(recording, backend=decoder, preview=compare)
+    np.testing.assert_equal((decoded.header, decoded.backend), (header, decoder))
+    return {"verified": True, "replay_decoder": decoder, "report": expected}
+
+
 def main() -> None:
-    """Convert an installed replay delivery and print its companion clock and unit map."""
+    """Convert a delivery or replay a saved recording against the same source window."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("delivery", type=Path)
     parser.add_argument("plan", type=Path)
-    parser.add_argument("destination", type=Path)
+    parser.add_argument("destination", type=Path, help="new recording or existing file to verify")
     parser.add_argument("--steps", type=int, nargs=2, metavar=("START", "STOP"))
-    parser.add_argument("--codec", choices=_variants(), default="aer/lossless")
-    parser.add_argument("--encoder", choices=("python", "rust"), default="python")
+    parser.add_argument("--codec", choices=_variants())
+    parser.add_argument("--encoder", choices=("python", "rust"))
     parser.add_argument("--decoder", choices=("python", "rust"), default="python")
+    parser.add_argument(
+        "--verify-report", type=Path, metavar="JSON", help="check an existing recording and report"
+    )
     args = parser.parse_args()
     try:
-        report = convert(
-            args.delivery,
-            args.plan,
-            args.destination,
-            steps=args.steps,
-            codec=args.codec,
-            encoder=args.encoder,
-            decoder=args.decoder,
-        )
+        if args.verify_report is not None:
+            if args.encoder or args.codec:
+                parser.error("--encoder and --codec are conversion options")
+            report = verify_report(
+                args.delivery,
+                args.plan,
+                args.destination,
+                args.verify_report,
+                steps=args.steps,
+                decoder=args.decoder,
+            )
+        else:
+            report = convert(
+                args.delivery,
+                args.plan,
+                args.destination,
+                steps=args.steps,
+                codec=args.codec or "aer/lossless",
+                encoder=args.encoder or "python",
+                decoder=args.decoder,
+            )
     except (KeyError, OSError, ValueError, RecursionError) as error:
         parser.error(str(error))
     print(json.dumps(report, indent=2))

@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Installed codec wheel workflow contracts
 
-"""Check historical packet and SHD report replay in the installed wheel test matrix."""
+"""Check historical packet, Spike Log and SHD replay in the installed wheel test matrix."""
 
 from __future__ import annotations
 
@@ -79,26 +79,51 @@ def test_wheel_replay_uses_the_accepted_interpreter_and_retains_both_reports(
     ("sender", "receiver", "writer", "reader"),
     [("python", "rust", "$consumer", "python"), ("rust", "python", "python", "$consumer")],
 )
-def test_shd_reports_cross_installed_environments(
-    sender: str, receiver: str, writer: str, reader: str
+@pytest.mark.parametrize(
+    ("script_var", "example", "prefix", "source", "options"),
+    [
+        ("shd", "shd_codec_recording", "shd", ["digits.h5"], ["--index", "0", "--rows", "130"]),
+        ("replay", "spike_log_recording", "log", ["logical", "logical/plan.json"], []),
+    ],
+)
+def test_reports_cross_installed_environments(
+    sender: str,
+    receiver: str,
+    writer: str,
+    reader: str,
+    script_var: str,
+    example: str,
+    prefix: str,
+    source: list[str],
+    options: list[str],
 ) -> None:
     """Bind each source, packet and report to a replay in the other installation."""
     script, pattern = _codec_step()
     assert script.index("pytest.main") < script.index("shd-requirements.txt")
-    assert 'shd="$GITHUB_WORKSPACE/examples/shd_codec_recording.py"' in script
-    packet = f"{sender}.sc-codec"
-    report = f"$RUNNER_TEMP/codecs-shd-{sender}.json"
-    receipt = f"$RUNNER_TEMP/codecs-shd-{sender}-{receiver}.json"
+    assignment = f'{script_var}="$GITHUB_WORKSPACE/examples/{example}.py"'
+    assert assignment in script
+    if prefix == "log":
+        assert '"test_spike_log_recording.py"' in script
+        assert script.index("delivery(capture)") < script.index(assignment)
+        assert script.index("cmp log-python.sc-codec log-rust.sc-codec") < script.index(
+            "shd-requirements.txt"
+        )
+    stem = "log-" if prefix == "log" else ""
+    packet = f"{stem}{sender}.sc-codec"
+    report = f"$RUNNER_TEMP/codecs-{prefix}-{sender}.json"
+    receipt = f"$RUNNER_TEMP/codecs-{prefix}-{sender}-{receiver}.json"
     write, replay = [
         shlex.split(line)
         for line in script.replace("\\\n", " ").splitlines()
-        if '"$shd"' in line and packet in line
+        if f'"${script_var}"' in line and packet in line
     ]
-    assert write[:4] == [writer, "-I", "-B", "$shd"]
-    assert replay[:4] == [reader, "-I", "-B", "$shd"]
-    assert write[4:10] == replay[4:10] == ["digits.h5", packet, "--index", "0", "--rows", "130"]
-    assert write[10:] == ["--encoder", sender, "--decoder", sender, ">", report]
-    assert replay[10:] == ["--verify-report", report, "--decoder", receiver, ">", receipt]
-    assert "cmp python.sc-codec rust.sc-codec" in script
+    assert write[:4] == [writer, "-I", "-B", f"${script_var}"]
+    assert replay[:4] == [reader, "-I", "-B", f"${script_var}"]
+    inputs = [*source, packet, *options]
+    end = 4 + len(inputs)
+    assert write[4:end] == replay[4:end] == inputs
+    assert write[end:] == ["--encoder", sender, "--decoder", sender, ">", report]
+    assert replay[end:] == ["--verify-report", report, "--decoder", receiver, ">", receipt]
+    assert f"cmp {stem}python.sc-codec {stem}rust.sc-codec" in script
     for path in (report, receipt):
         assert fnmatchcase(path.replace("$RUNNER_TEMP", "${{ runner.temp }}"), pattern)

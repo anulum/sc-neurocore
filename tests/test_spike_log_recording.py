@@ -20,7 +20,7 @@ from typing import Any
 import numpy as np
 import pytest
 
-from examples.spike_log_recording import convert
+from examples.spike_log_recording import convert, verify_report
 from sc_neurocore.cli.codec.recording import decode_recording
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples/spike_log_recording.py"
@@ -207,3 +207,81 @@ def test_refuse_changed_inputs_and_bad_requests(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="input limit"):
         convert(tmp_path, plan, packet)
     assert not packet.exists()
+
+
+@pytest.mark.parametrize("steps", [None, (5, 8), (8, 20)])
+def test_read_only_replay(
+    tmp_path: Path,
+    steps: tuple[int, int] | None,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Replay a source window without overwriting any input, even for a silent selection."""
+    plan = delivery(tmp_path)
+    packet = tmp_path / "source.sc-codec"
+    report = convert(tmp_path, plan, packet, steps=steps, codec="streaming/lossless")
+    saved = tmp_path / "source.json"
+    saved.write_text(json.dumps(report, sort_keys=True), encoding="utf-8")
+    before = {p.name: p.read_bytes() for p in tmp_path.iterdir()}
+    args = [str(EXAMPLE), str(tmp_path), str(plan), str(packet), "--verify-report", str(saved)]
+    if steps:
+        args.extend(["--steps", *map(str, steps)])
+    monkeypatch.setattr(sys, "argv", args)
+    runpy.run_path(str(EXAMPLE), run_name="__main__")
+    assert json.loads(capsys.readouterr().out) == {
+        "verified": True,
+        "replay_decoder": "python",
+        "report": report,
+    }
+    for flag, value in (("--encoder", "python"), ("--codec", "aer/lossless")):
+        monkeypatch.setattr(sys, "argv", [*args, flag, value])
+        with pytest.raises(SystemExit) as refused:
+            runpy.run_path(str(EXAMPLE), run_name="__main__")
+        assert refused.value.code == 2
+        assert not capsys.readouterr().out
+    assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == before
+
+
+def test_replay_requires_the_original_window_and_map(tmp_path: Path) -> None:
+    """Reject a changed interval, report field, digest or type even with a valid packet."""
+    plan = delivery(tmp_path)
+    packet, saved = tmp_path / "source.sc-codec", tmp_path / "source.json"
+    report = convert(tmp_path, plan, packet, steps=(8, 20))
+    saved.write_text(json.dumps(report), encoding="utf-8")
+    for steps in (None, (9, 21)):
+        with pytest.raises(ValueError, match="report differs"):
+            verify_report(tmp_path, plan, packet, saved, steps=steps)
+    for changes, message in (
+        ({"encoder": False}, "recorded encoder"),
+        ({"decoder": "auto"}, "recorded decoder"),
+        ({"codec": "unknown"}, "lossless"),
+        ({"codec": "streaming/lossless"}, "header"),
+        ({"first_tick": 111}, "report differs"),
+        ({"unit_ids": [9, 4.0, 2]}, "report differs"),
+        ({"selected_events": False}, "report differs"),
+        ({"receipt_sha256": "0" * 64}, "report differs"),
+        ({"file_sha256": "0" * 64}, "report differs"),
+        ({"extra": 1}, "report differs"),
+    ):
+        saved.write_text(json.dumps({**report, **changes}), encoding="utf-8")
+        with pytest.raises(ValueError, match=message):
+            verify_report(tmp_path, plan, packet, saved, steps=(8, 20))
+    saved.write_bytes(b'{"first_tick":110,"first_tick":110}')
+    with pytest.raises(ValueError, match="duplicate JSON"):
+        verify_report(tmp_path, plan, packet, saved, steps=(8, 20))
+
+
+def test_replay_checks_the_final_frame_even_if_the_file_digest_matches(tmp_path: Path) -> None:
+    """Catch another valid packet with the same geometry, count and a different last cell."""
+    plan = delivery(tmp_path)
+    packet, saved = tmp_path / "source.sc-codec", tmp_path / "source.json"
+    report = convert(tmp_path, plan, packet)
+    other = tmp_path / "other"
+    other.mkdir()
+    other_plan = delivery(other, (*EVENTS[:-1], (488, 2)))
+    substitute = other / "other.sc-codec"
+    other_report = convert(other, other_plan, substitute)
+    report["file_sha256"] = other_report["file_sha256"]
+    saved.write_text(json.dumps(report), encoding="utf-8")
+    with pytest.raises(ValueError, match="raster mismatch in frame at row 127"):
+        verify_report(tmp_path, plan, substitute, saved)

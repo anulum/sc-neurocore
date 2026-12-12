@@ -314,6 +314,7 @@ jobs:
                   "test_cli_codec_routes.py",
                   "test_cli_codec_samples.py",
                   "test_codec_recording.py",
+                  "test_spike_log_recording.py",
               )
           ]
           raise SystemExit(pytest.main([
@@ -322,6 +323,29 @@ jobs:
           ]))
           PY
           done
+
+          # Use the same logical capture for both writers, including the short final frame.
+          python -I -B - "$GITHUB_WORKSPACE" <<'PY'
+          import sys
+          from pathlib import Path
+
+          sys.path.insert(0, sys.argv[1])
+          from tests.test_spike_log_recording import delivery
+
+          capture = Path("logical")
+          capture.mkdir()
+          delivery(capture)
+          PY
+          replay="$GITHUB_WORKSPACE/examples/spike_log_recording.py"
+          "$consumer" -I -B "$replay" logical logical/plan.json log-python.sc-codec \
+            --encoder python --decoder python > "$RUNNER_TEMP/codecs-log-python.json"
+          python -I -B "$replay" logical logical/plan.json log-python.sc-codec \
+            --verify-report "$RUNNER_TEMP/codecs-log-python.json" --decoder rust > "$RUNNER_TEMP/codecs-log-python-rust.json"
+          python -I -B "$replay" logical logical/plan.json log-rust.sc-codec \
+            --encoder rust --decoder rust > "$RUNNER_TEMP/codecs-log-rust.json"
+          "$consumer" -I -B "$replay" logical logical/plan.json log-rust.sc-codec \
+            --verify-report "$RUNNER_TEMP/codecs-log-rust.json" --decoder python > "$RUNNER_TEMP/codecs-log-rust-python.json"
+          cmp log-python.sc-codec log-rust.sc-codec
 
           # Keep optional HDF5 support out of both baseline installations until they pass.
           tr -d '\r' < "$GITHUB_WORKSPACE/requirements/hub.txt" | sed -n '/^h5py==/,/[^\\]$/p' > shd-requirements.txt
