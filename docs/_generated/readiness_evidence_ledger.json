@@ -422,8 +422,8 @@
       "none": 114
     },
     "verified_silicon_tiers": {
-      "H1": 4,
-      "none": 181
+      "H1": 2,
+      "none": 183
     },
     "facet_statuses": {
       "dynamics_faithful": {
@@ -466,9 +466,10 @@
         "not-declared": 114
       },
       "cosim": {
-        "bound": 4,
+        "bound": 2,
         "located": 64,
-        "not-declared": 117
+        "not-declared": 117,
+        "stale": 2
       },
       "synthesis": {
         "located": 34,
@@ -995,7 +996,7 @@
           "declared": true,
           "status": "bound",
           "evidence_field": "silicon.cosim_evidence",
-          "receipt": "AdaptiveThresholdIFNeuron__cosim__20261212T061841Z__adaptive_threshold_if.json",
+          "receipt": "AdaptiveThresholdIFNeuron__cosim__20261212T065543Z__adaptive_threshold_if.json",
           "changed_subjects": [],
           "problems": []
         },
@@ -2070,7 +2071,7 @@
           "declared": true,
           "status": "bound",
           "evidence_field": "silicon.cosim_evidence",
-          "receipt": "AmariNeuralField__cosim__20261212T061854Z__amari_field.json",
+          "receipt": "AmariNeuralField__cosim__20261212T065554Z__amari_field.json",
           "changed_subjects": [],
           "problems": []
         },
@@ -4141,8 +4142,8 @@
       "verified": {
         "science_tier": 3,
         "science_label": "S3",
-        "silicon_tier": 1,
-        "silicon_label": "H1"
+        "silicon_tier": null,
+        "silicon_label": "none"
       },
       "evidence": {
         "validation.evidence": [
@@ -4263,10 +4264,12 @@
         {
           "facet": "cosim",
           "declared": true,
-          "status": "bound",
+          "status": "stale",
           "evidence_field": "silicon.cosim_evidence",
-          "receipt": "BrunelWangNeuron__cosim__20261212T061924Z__brunel_wang.json",
-          "changed_subjects": [],
+          "receipt": "BrunelWangNeuron__cosim__20261212T065615Z__brunel_wang.json",
+          "changed_subjects": [
+            "validator:tests/test_native_equation_division.py"
+          ],
           "problems": []
         },
         {
@@ -22515,8 +22518,8 @@
       "verified": {
         "science_tier": 3,
         "science_label": "S3",
-        "silicon_tier": 1,
-        "silicon_label": "H1"
+        "silicon_tier": null,
+        "silicon_label": "none"
       },
       "evidence": {
         "validation.evidence": [
@@ -22623,10 +22626,12 @@
         {
           "facet": "cosim",
           "declared": true,
-          "status": "bound",
+          "status": "stale",
           "evidence_field": "silicon.cosim_evidence",
-          "receipt": "ResonateAndFireNeuron__cosim__20261212T062014Z__resonate_fire.json",
-          "changed_subjects": [],
+          "receipt": "ResonateAndFireNeuron__cosim__20261212T065650Z__resonate_fire.json",
+          "changed_subjects": [
+            "validator:tests/test_native_equation_division.py"
+          ],
           "problems": []
         },
         {

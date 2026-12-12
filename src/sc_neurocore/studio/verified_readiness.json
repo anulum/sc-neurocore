@@ -510,7 +510,7 @@
      ],
      "facet": "cosim",
      "problems": [],
-     "receipt": "AdaptiveThresholdIFNeuron__cosim__20261212T061841Z__adaptive_threshold_if.json",
+     "receipt": "AdaptiveThresholdIFNeuron__cosim__20261212T065543Z__adaptive_threshold_if.json",
      "status": "bound"
     },
     {
@@ -1580,7 +1580,7 @@
      ],
      "facet": "cosim",
      "problems": [],
-     "receipt": "AmariNeuralField__cosim__20261212T061854Z__amari_field.json",
+     "receipt": "AmariNeuralField__cosim__20261212T065554Z__amari_field.json",
      "status": "bound"
     },
     {
@@ -3646,7 +3646,9 @@
      "status": "located"
     },
     {
-     "changed_subjects": [],
+     "changed_subjects": [
+      "validator:tests/test_native_equation_division.py"
+     ],
      "declared": true,
      "evidence": [
       {
@@ -3659,8 +3661,8 @@
      ],
      "facet": "cosim",
      "problems": [],
-     "receipt": "BrunelWangNeuron__cosim__20261212T061924Z__brunel_wang.json",
-     "status": "bound"
+     "receipt": "BrunelWangNeuron__cosim__20261212T065615Z__brunel_wang.json",
+     "status": "stale"
     },
     {
      "changed_subjects": [],
@@ -3720,8 +3722,8 @@
    "profile": "brunel_wang",
    "science_label": "S3",
    "science_tier": 3,
-   "silicon_label": "H1",
-   "silicon_tier": 1
+   "silicon_label": "none",
+   "silicon_tier": null
   },
   "ButeraRespiratoryNeuron": {
    "facets": [
@@ -14308,7 +14310,9 @@
      "status": "located"
     },
     {
-     "changed_subjects": [],
+     "changed_subjects": [
+      "validator:tests/test_native_equation_division.py"
+     ],
      "declared": true,
      "evidence": [
       {
@@ -14321,8 +14325,8 @@
      ],
      "facet": "cosim",
      "problems": [],
-     "receipt": "LapicqueNeuron__cosim__20261212T061945Z__lapicque.json",
-     "status": "bound"
+     "receipt": "LapicqueNeuron__cosim__20261212T065631Z__lapicque.json",
+     "status": "stale"
     },
     {
      "changed_subjects": [],
@@ -14390,8 +14394,8 @@
    "profile": "lapicque",
    "science_label": "S5",
    "science_tier": 5,
-   "silicon_label": "H1",
-   "silicon_tier": 1
+   "silicon_label": "none",
+   "silicon_tier": null
   },
   "LarterBreakspearNeuron": {
    "facets": [
@@ -21516,7 +21520,9 @@
      "status": "located"
     },
     {
-     "changed_subjects": [],
+     "changed_subjects": [
+      "validator:tests/test_native_equation_division.py"
+     ],
      "declared": true,
      "evidence": [
       {
@@ -21529,8 +21535,8 @@
      ],
      "facet": "cosim",
      "problems": [],
-     "receipt": "ResonateAndFireNeuron__cosim__20261212T062014Z__resonate_fire.json",
-     "status": "bound"
+     "receipt": "ResonateAndFireNeuron__cosim__20261212T065650Z__resonate_fire.json",
+     "status": "stale"
     },
     {
      "changed_subjects": [],
@@ -21590,8 +21596,8 @@
    "profile": "resonate_fire",
    "science_label": "S3",
    "science_tier": 3,
-   "silicon_label": "H1",
-   "silicon_tier": 1
+   "silicon_label": "none",
+   "silicon_tier": null
   },
   "RulkovMapNeuron": {
    "facets": [

@@ -51,6 +51,48 @@ def _combine(facts: list[_BranchFacts], *, all_hold: bool) -> _BranchFacts:
     return _BranchFacts(ranges, nonzero)
 
 
+def _clipped_map_ranges(
+    neuron: EquationNeuron, q: Q88, fixed: dict[str, float], changing: frozenset[str]
+) -> dict[str, tuple[Bounds, ...]]:
+    """Bound register reads by the initial word and every possible map write.
+
+    An outer clip compares wide values before the map commits the new word.
+    Its limits must each resolve to a single code and fit without narrowing.
+    A reset can bypass that clip, and a clipped derivative cannot bound a sum.
+    """
+    if neuron.method != "map":
+        return {}
+    rail = 1 << (q.data_width - 1)
+    ranges: dict[str, tuple[Bounds, ...]] = {}
+    for name, expression in neuron.equations.items():
+        node = ast.parse(expression, mode="eval").body
+        if not (
+            name not in neuron.reset_rules
+            and isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "clip"
+            and len(node.args) == 3
+            and not node.keywords
+        ):
+            continue
+        lower = native_denominator_range(node.args[1], q, fixed, changing)
+        upper = native_denominator_range(node.args[2], q, fixed, changing)
+        if (
+            lower is None
+            or upper is None
+            or not -rail <= lower[0] == lower[1] <= upper[0] == upper[1] < rail
+        ):
+            continue
+        initial = q.encode(neuron.initial_state[name])
+        if initial >= rail:
+            initial -= 2 * rail
+        ranges[name] = ((lower[0], upper[0]),)
+        # No register read can fall in the gap between reset and the first write.
+        if not lower[0] <= initial <= upper[0]:
+            ranges[name] += ((initial, initial),)
+    return ranges
+
+
 def validate_division(neuron: EquationNeuron, q: Q88, *, correlate_products: bool = True) -> None:
     """Require a denominator whose encoded value excludes zero.
 
@@ -72,6 +114,7 @@ def validate_division(neuron: EquationNeuron, q: Q88, *, correlate_products: boo
     """
     fixed = {**neuron.parameters, **neuron.constants}
     changing = frozenset({*neuron.equations, *(f"{name}_prev" for name in neuron.equations), "I"})
+    clipped = _clipped_map_ranges(neuron, q, fixed, changing) if correlate_products else {}
     nonzero = frozenset(
         name for name, value in fixed.items() if name not in changing and q.encode(value) != 0
     )
@@ -179,7 +222,7 @@ def validate_division(neuron: EquationNeuron, q: Q88, *, correlate_products: boo
                 return q1616_offset_exp_fourth_power_excludes_zero()
         return False
 
-    def prove_nonlinear(denominator: ast.expr, facts: _BranchFacts) -> bool:
+    def prove_nonlinear(denominator: ast.expr, facts: _BranchFacts, where: str) -> bool:
         """Split one live code range and test interval and modular zero exclusion."""
         if not correlate_products:
             return False
@@ -191,11 +234,21 @@ def validate_division(neuron: EquationNeuron, q: Q88, *, correlate_products: boo
             and part.func.id in {"exp", "exprel"}
             for part in descendants
         )
-        if len(names) != 1 or not uses_exponential:
+        if len(names) != 1:
             return False
         name = names.pop()
+        writes = clipped.get(name) if where.startswith("equation ") else None
+        if not uses_exponential and writes is None:
+            return False
         ranges = dict(facts.ranges)
-        pending = [ranges.get(name, (-rail, rail - 1))]
+        lo, hi = ranges.get(name, (-rail, rail - 1))
+        pending = [
+            (max(lo, start), min(hi, end))
+            for start, end in writes or ((lo, hi),)
+            if lo <= end and hi >= start
+        ]
+        if not pending:
+            return False
         scale = 1 << q.fraction
 
         def infer(part: ast.AST) -> Bounds | None:
@@ -293,7 +346,7 @@ def validate_division(neuron: EquationNeuron, q: Q88, *, correlate_products: boo
                     denominator, q, fixed, changing, variable_ranges=facts.ranges
                 )
                 if (interval is None or interval[0] <= 0 <= interval[1]) and not (
-                    finite_fourth_power(denominator) or prove_nonlinear(denominator, facts)
+                    finite_fourth_power(denominator) or prove_nonlinear(denominator, facts, where)
                 ):
                     raise ValueError(
                         f"{where}: divisor {ast.unparse(denominator)!r} may encode zero; "

@@ -158,12 +158,12 @@ emitters and output checksums on a shared host.
 
 | Q32.32 workload | Native graph operations | Median (ms) |
 | --- | ---: | ---: |
-| Cube-root map | 2,016 | 38.25 |
-| SC Lapicque LIF with `exprel` | 1,035 | 24.60 |
-| Sigmoid Rate with `sigmoid` | 1,530 | 33.93 |
-| Terman–Wang with `tanh` | 2,478 | 60.78 |
-| Natural logarithm map | 539 | 12.47 |
-| Morris–Lecar with `cosh` | 7,019 | 161.46 |
+| Cube-root map | 2,016 | 42.65 |
+| SC Lapicque LIF with `exprel` | 1,035 | 27.58 |
+| Sigmoid Rate with `sigmoid` | 1,530 | 37.54 |
+| Terman–Wang with `tanh` | 2,478 | 67.71 |
+| Natural logarithm map | 539 | 13.67 |
+| Morris–Lecar with `cosh` | 7,019 | 179.42 |
 
 Wide `sigmoid` and `tanh` share a stable exponential and an exact rounded
 quotient. Q32.32 simulations match state and event codes across native and
@@ -202,9 +202,9 @@ hardware emissions on the shared host.
 
 | Medvedev format | Native graph operations | Median transaction (ms) |
 | --- | ---: | ---: |
-| Q16.16 with `lut-v1` | 2,023 | 47.17 |
-| Q16.16 with `v2` | 8,696 | 142.97 |
-| Q32.32 with `v2` | 1,356 | 41.96 |
+| Q16.16 with `lut-v1` | 2,023 | 53.61 |
+| Q16.16 with `v2` | 8,696 | 160.31 |
+| Q32.32 with `v2` | 1,356 | 47.36 |
 
 The proof starts from the whole signed word for each live state and input.
 It intersects bounds when conditions must hold together and takes a
@@ -241,9 +241,9 @@ graphs yielded the same 8,000 state and event rows across both lowering modes.
 
 | Model and format | LUT median (ms) | Structured median (ms) |
 | --- | ---: | ---: |
-| Lapicque Q32.32 | 30.96 | 20.16 |
-| ResonateAndFire Q32.32 | 98.88 | 81.39 |
-| Brunel–Wang Q16.16 | 76.79 | 209.96 |
+| Lapicque Q32.32 | 34.51 | 22.35 |
+| ResonateAndFire Q32.32 | 111.16 | 91.89 |
+| Brunel–Wang Q16.16 | 85.35 | 238.79 |
 
 For wide `exp` and `exprel` the native compiler bounds the mathematical
 reference with rational inequalities and includes the wide unit's
@@ -261,6 +261,35 @@ Wang–Buzsáki sodium-activation denominator in structured Q16.16 and
 Q32.32 lowering, including input codes at which the exponential product
 wraps. The subdivision has a bounded compile-time cost. The compiler
 refuses cases the available bounds cannot resolve.
+
+### Clipped rational recovery
+
+In a discrete map, an outer `clip` bounds every write to a state register
+when both limits resolve to ordered, representable codes. The compiler
+checks the initial word separately when it falls outside that interval.
+For a divisor controlled by one register it intersects each possible
+range with the selected branch. A reset that can write
+the register invalidates this reasoning. The compiler also excludes
+pipelined products and integrated derivatives from this proof.
+
+In `sc_clipped_rational_recovery_map`, division by `1 + alpha*x` occurs
+only for nonnegative `x`. With `alpha = 3`, the product narrows to the
+signed word before the wide addition. In each format below, the first
+nonnegative code that cancels the unit is
+`(2**data_width - 2**fraction) / 3`. Splitting the interval at product
+wraps lets the compiler exclude that code.
+
+| Format | Largest stored x | First nonnegative x with a zero divisor |
+| --- | ---: | ---: |
+| Q8.8 | 64 | 85 |
+| Q16.16 | 16960 | 21845 |
+| Q32.32 | 1000000 | 1431655765 |
+
+These are decoded register values. The authored bound of one million
+wraps during parameter encoding in the two narrower formats. In Q8.8
+the recovery coefficient `beta = 0.001` also rounds to zero. A successful
+division check establishes safety of the encoded quotient only. Use
+Q32.32 to retain the authored clip limit and a nonzero recovery term.
 
 ### Fourth powers in Connor–Stevens
 
@@ -332,7 +361,7 @@ and that each interval starts one code after the previous interval ends.
 
 | Model and format | Native graph operations | Median transaction (ms) |
 | --- | ---: | ---: |
-| Connor–Stevens Q16.16 | 219,254 | 5500.03 |
-| Connor–Stevens Q32.32 | 35,495 | 1087.05 |
-| Wang–Buzsáki Q16.16 | 30,555 | 671.74 |
-| Wang–Buzsáki Q32.32 | 5,157 | 218.80 |
+| Connor–Stevens Q16.16 | 219,254 | 5438.31 |
+| Connor–Stevens Q32.32 | 35,495 | 975.23 |
+| Wang–Buzsáki Q16.16 | 30,555 | 600.17 |
+| Wang–Buzsáki Q32.32 | 5,157 | 216.70 |

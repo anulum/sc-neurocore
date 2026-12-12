@@ -379,3 +379,96 @@ def test_replay_rejects_a_changed_exponential_program(width: int) -> None:
     finally:
         exp.output = saved
     assert recompile_ir(original).graph.to_text() == original
+
+
+@pytest.mark.parametrize(
+    "fraction,limit,drive", [(8, 64, 100), (16, 16960, 25000), (32, 1000000, 2000000)]
+)
+def test_clipped_recovery_map_native_replay(
+    fraction: int, limit: int, drive: int, tmp_path: Path
+) -> None:
+    """Compare every state and spike at both encoded limits and in the interior."""
+    model = UniversalNeuron.from_schema("sc_clipped_rational_recovery_map").to_equation_neuron()
+    module, width, steps = "recovery", 2 * fraction, 128
+    graphs = [_native_rtl(model, module, width, fraction, mode) for mode in ("lut-v1", "v2")]
+    for current in (drive, -drive, 0):
+        direct, c_kernel = _traces(model, current, width, fraction, steps)
+        rust = _rust_trace(model, current, width, fraction, steps, tmp_path)
+        assert len(direct) == steps and direct == c_kernel == rust
+        if current:
+            assert int(direct[0][1]) == (limit if current > 0 else -limit) << fraction
+        for rtl in graphs:
+            assert (
+                _word_trace(rtl, model, module, current, steps, width, fraction, tmp_path) == direct
+            )
+
+
+def test_clipped_map_last_safe_word(tmp_path: Path) -> None:
+    """Stop one quantum below the first nonnegative Q8.8 root of 1 + 3*x."""
+    model = EquationNeuron(
+        {"x": "clip(I, 0, 84.99609375)", "y": "1 / (1 + 3*x)"},
+        state={"x": -0.25, "y": 0.0},
+        method="map",
+    )
+    rtl = _native_rtl(model, "recovery_edge", 16, 8, "v2")
+    rows = _word_trace(rtl, model, "recovery_edge", 85, 2, 16, 8, tmp_path)
+    assert rows == [["0", "21759", "1024"], ["0", "21759", "-21845"]]
+
+
+@pytest.mark.parametrize(
+    "expression,initial,reset,method,stages",
+    [
+        ("clip(I, 0, 85)", 0, False, "map", 0),
+        ("clip(I, 0, 84)", 85, False, "map", 0),
+        ("clip(I, 0, 84)", 0, True, "map", 0),
+        ("clip(I, 0, I)", 0, False, "map", 0),
+        ("clip(I, 0, 84)", 0, False, "euler", 0),
+        ("clip(I, 0, 84)", 0, False, "map", 1),
+    ],
+)
+def test_clip_bound_cannot_rule_out_zero(
+    expression: str, initial: int, reset: bool, method: str, stages: int
+) -> None:
+    """A reachable singularity or an unproven update must still stop admission."""
+    model = EquationNeuron(
+        {"x": expression, "y": "1 / (1 + 3*x)"},
+        state={"x": float(initial), "y": 0.0},
+        threshold="I > 0",
+        reset={"x": "85"} if reset else None,
+        method=method,
+    )
+    with pytest.raises(ValueError, match="equation y: divisor .* may encode zero"):
+        compile_to_ir(model, pipeline_stages=stages)
+
+
+@pytest.mark.parametrize(
+    "quotient",
+    [
+        "1 / x if x == 0 else 0",
+        "1 / x if x + 1 > 0 else 0",
+        "1 / x if x > min(I, -1) else 0",
+        "1 / x if not (I > 0) else 0",
+        "1 / (x + 1) if x < 0 else 0",
+        "1 / (x - 1) if x > 1 and x < 0 else 0",
+        "1 / (x - x + 0.00390625)",
+    ],
+)
+def test_clipped_map_requires_a_resolved_proof(quotient: str) -> None:
+    """Reject unsafe guards, contradictory intervals and exhausted subdivision."""
+    model = EquationNeuron({"x": "clip(I, 0, 84)", "y": quotient}, method="map")
+    with pytest.raises(ValueError, match="equation y: divisor .* may encode zero"):
+        compile_to_ir(model)
+
+
+def test_clipped_map_initial_word_is_separate(tmp_path: Path) -> None:
+    """The root at -0.5 lies between the initial word and all subsequent writes."""
+    model = EquationNeuron(
+        {"x": "clip(I, 0, 8)", "y": "1 / (1 + 2*x)"},
+        state={"x": -1.0, "y": 0.0},
+        method="map",
+    )
+    rtl = _native_rtl(model, "gap_map", 16, 8, "v2")
+    assert _word_trace(rtl, model, "gap_map", 1, 2, 16, 8, tmp_path) == [
+        ["0", "256", "-256"],
+        ["0", "256", "85"],
+    ]
