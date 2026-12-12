@@ -52,6 +52,7 @@ from .intelligence.bit_true_kernel import (
 )
 from .intelligence.kernel_threshold import _describe_trial
 from .q_format import QFormat
+from .verilog_compiler_config import Q88
 from .power_accuracy import measure_power
 from .power_units import power_code
 from .function_call_domains import FunctionCallContract, function_call_contracts
@@ -270,8 +271,8 @@ class HardwareNumericContract:
 
     @property
     def max_value(self) -> float:
-        """Return the most positive representable value."""
-        return ((1 << (self.data_width - 1)) - 1) / (1 << self.fraction)
+        """Return the greatest binary64 input within the signed interval."""
+        return Q88(self.data_width, self.fraction).max_value
 
     @property
     def blocking(self) -> tuple[EncodedQuantity, ...]:

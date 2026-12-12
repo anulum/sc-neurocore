@@ -1584,39 +1584,39 @@ per case plus source/output hashes, affinity, governor, and load context.
 
 | Workload | Median compile time | Output lines |
 | --- | ---: | ---: |
-| Euler registered | 0.365201 ms | 50 |
-| Euler folded with parameter port | 0.355287 ms | 38 |
-| RK4 registered | 0.900380 ms | 92 |
-| Four-substep RK4 registered | 1.710818 ms | 136 |
-| Escape-rate registered | 3.014156 ms | 902 |
-| Square-root map registered | 0.300123 ms | 65 |
-| Negative half-LSB nearest map registered | 0.249121 ms | 45 |
-| Quadrant-aware angle map registered | 2.462976 ms | 1875 |
-| Softplus exponential Euler registered | 11.558991 ms | 11290 |
-| Ties-to-even round map registered | 0.311198 ms | 64 |
-| Heaviside map registered | 0.388091 ms | 62 |
-| Euclidean norm map registered | 0.699131 ms | 210 |
-| Reciprocal square-root map registered | 1.158758 ms | 410 |
-| Constant power map registered | 4.032994 ms | 1692 |
-| Dynamic power map registered | 4.100521 ms | 1698 |
-| Partial initial state with powers, registered | 8.335128 ms | 3356 |
-| Partial initial state with powers, folded | 8.242230 ms | 3342 |
-| Held-state RK4 registered | 1.174249 ms | 100 |
-| DPI Neuron Q32.32, Verilog | 6.667241 ms | 1730 |
-| DPI Neuron Q32.32, C | 6.968391 ms | 1671 |
-| DPI Neuron Q32.32, Rust | 6.820687 ms | 1656 |
-| Medvedev Map Q32.32, Verilog | 4.977767 ms | 918 |
-| Medvedev Map Q32.32, C | 5.206347 ms | 866 |
-| Medvedev Map Q32.32, Rust | 5.110037 ms | 851 |
-| Morris–Lecar Q32.32, Verilog | 16.453235 ms | 5689 |
-| Morris–Lecar Q32.32, C | 16.750983 ms | 5508 |
-| Morris–Lecar Q32.32, Rust | 16.179491 ms | 5493 |
-| Escape Rate Q32.32, Verilog | 5.326100 ms | 1873 |
-| Escape Rate Q32.32, C | 5.654809 ms | 1846 |
-| Escape Rate Q32.32, Rust | 5.497653 ms | 1831 |
-| Poisson Q32.32, Verilog | 1.593335 ms | 512 |
-| Poisson Q32.32, C | 1.737092 ms | 519 |
-| Poisson Q32.32, Rust | 1.682870 ms | 504 |
+| Euler registered | 0.342441 ms | 50 |
+| Euler folded with parameter port | 0.327440 ms | 38 |
+| RK4 registered | 0.809712 ms | 92 |
+| Four-substep RK4 registered | 1.564666 ms | 136 |
+| Escape-rate registered | 2.712448 ms | 902 |
+| Square-root map registered | 0.276993 ms | 65 |
+| Negative half-LSB nearest map registered | 0.216516 ms | 45 |
+| Quadrant-aware angle map registered | 2.257992 ms | 1875 |
+| Softplus exponential Euler registered | 10.664776 ms | 11290 |
+| Ties-to-even round map registered | 0.283813 ms | 64 |
+| Heaviside map registered | 0.364541 ms | 62 |
+| Euclidean norm map registered | 0.634993 ms | 210 |
+| Reciprocal square-root map registered | 1.069870 ms | 410 |
+| Constant power map registered | 3.684199 ms | 1692 |
+| Dynamic power map registered | 3.761379 ms | 1698 |
+| Partial initial state with powers, registered | 7.614010 ms | 3356 |
+| Partial initial state with powers, folded | 7.637910 ms | 3342 |
+| Held-state RK4 registered | 1.105200 ms | 100 |
+| DPI Neuron Q32.32, Verilog | 6.056914 ms | 1730 |
+| DPI Neuron Q32.32, C | 6.275315 ms | 1671 |
+| DPI Neuron Q32.32, Rust | 6.152530 ms | 1656 |
+| Medvedev Map Q32.32, Verilog | 4.443664 ms | 918 |
+| Medvedev Map Q32.32, C | 4.805093 ms | 866 |
+| Medvedev Map Q32.32, Rust | 4.600100 ms | 851 |
+| Morris–Lecar Q32.32, Verilog | 15.001251 ms | 5689 |
+| Morris–Lecar Q32.32, C | 15.240420 ms | 5508 |
+| Morris–Lecar Q32.32, Rust | 14.657565 ms | 5493 |
+| Escape Rate Q32.32, Verilog | 5.003334 ms | 1873 |
+| Escape Rate Q32.32, C | 5.164435 ms | 1846 |
+| Escape Rate Q32.32, Rust | 5.029330 ms | 1831 |
+| Poisson Q32.32, Verilog | 1.465532 ms | 512 |
+| Poisson Q32.32, C | 1.588223 ms | 519 |
+| Poisson Q32.32, Rust | 1.524629 ms | 504 |
 
 The run used Intel Xeon E5-2640 processors with 24 logical CPUs and Python 3.12.16. The affinity mask allowed all 24 logical CPUs. The records capture the shared host's load before and after the run. These are local regression measurements.
 
@@ -1687,10 +1687,16 @@ print('Multi-target: PASS')
 
 ### 8.3 Quantizer Test
 
+For signed formats, the integer width includes the sign bit. The maximum
+reported by `QFormat.max_value` is a safe binary64 input. For wide words,
+keep the saturated integer code to preserve the exact endpoint. See
+[Wide words and saturation](../guides/precision_modes.md#wide-words-and-saturation).
+
 ```bash
 python -c "
 from sc_neurocore.compiler.quantizer import quantize_weights
-q = quantize_weights([1.0, -0.5, 0.25], data_width=16, fraction=8)
+import numpy as np
+q = quantize_weights(np.array([1.0, -0.5, 0.25]), fmt='Q8.8')
 assert q[0] == 256   # 1.0 * 256
 assert q[1] == -128   # -0.5 * 256
 assert q[2] == 64     # 0.25 * 256

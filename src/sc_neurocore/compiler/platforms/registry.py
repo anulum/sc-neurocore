@@ -53,6 +53,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Literal
 
+from ..verilog_compiler_config import Q88
+
 try:
     import tomllib
 except ModuleNotFoundError:  # pragma: no cover - exercised on Python < 3.11
@@ -128,10 +130,8 @@ class HardwareProfile:
 
     @property
     def max_value(self) -> float:
-        """Maximum representable positive value."""
-        if self.signed:
-            return ((1 << (self.data_width - 1)) - 1) / (1 << self.fraction)
-        return ((1 << self.data_width) - 1) / (1 << self.fraction)
+        """Maximum binary64 input within the platform word range."""
+        return Q88(self.data_width, self.fraction, self.signed).max_value
 
     @property
     def min_value(self) -> float:

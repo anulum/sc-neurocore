@@ -21,12 +21,11 @@ claims.  Any production performance claim must be rerun on reserved isolated
 cores, with CPU affinity, host-load, governor, and frequency evidence recorded
 in the raw artefact.
 
-The 2026-06-05 refreshed mixed-dense, block-floating, and precision-envelope
-artefacts were executed with process affinity pinned to CPUs `8-9`.  The raw
-JSON records host load, affinity, CPU governor, and sampled frequency context,
-but the workstation still did not expose kernel-reserved isolated cores to this
-user session.  Treat the refreshed medians as local regression evidence and the
-proof fields as the authoritative contract evidence.
+On 2026-12-12 the mixed-dense, block-floating, precision-trap and
+precision-envelope runs used CPUs `8-9` on a shared Xeon E5-2640 server.
+The filenames retain the original campaign date. Use the raw JSON timestamps
+and CPU context when comparing measurements. These timings can vary with
+host load. The output codes and overflow counts establish numerical parity.
 
 The 2026-07-14 live-control AXI4-Lite/PCIe-MMIO rerun was executed with
 process affinity pinned to CPUs `8-9`, and the raw artefact records that the
@@ -234,7 +233,7 @@ as of 2026-07-14. Cross-language comparison therefore means Python control
 contract generation versus SystemVerilog RTL simulation for AXI4-Lite and
 PCIe-MMIO.
 
-### Mixed Q8.8/Q16.16 Dense Contract (2026-06-04)
+### Mixed Q8.8/Q16.16 Dense Contract (2026-12-12)
 
 This benchmark covers the deterministic dense mixed-precision contract: stored
 Q8.8 weights, Q16.16 inputs and outputs, signed arithmetic product scaling, and
@@ -246,10 +245,10 @@ arithmetic contract instead of Python-only per-tensor rescaling.
 
 | Path | Workload | Median | Raw evidence |
 |------|----------|-------:|--------------|
-| Python `CompiledMixedDense.forward_accumulator_codes` | 64×32 dense, 2,000 calls × 7 repeats | 51.934 µs/call | `benchmarks/results/local_python_2026-06-04_mixed_dense.json` |
-| Python `CompiledMixedDense.forward_with_overflow` | Same deterministic matrix/vector | 51.104 µs/call | `benchmarks/results/local_python_2026-06-04_mixed_dense.json` |
-| NumPy float64 dot baseline | Same deterministic matrix/vector | 1.656 µs/call | `benchmarks/results/local_python_2026-06-04_mixed_dense.json` |
-| Rust `mixed_dense_q88_q1616` | 64×32 dense, 20,000 calls × 7 repeats | 2.659 µs/call | `benchmarks/results/local_rust_2026-06-04_mixed_dense.json` |
+| Python `CompiledMixedDense.forward_accumulator_codes` | 64×32 dense, 2,000 calls × 7 repeats | 112.466 µs/call | `benchmarks/results/local_python_2026-06-04_mixed_dense.json` |
+| Python `CompiledMixedDense.forward_with_overflow` | Same deterministic matrix/vector | 114.899 µs/call | `benchmarks/results/local_python_2026-06-04_mixed_dense.json` |
+| NumPy float64 dot baseline | Same deterministic matrix/vector | 5.104 µs/call | `benchmarks/results/local_python_2026-06-04_mixed_dense.json` |
+| Rust `mixed_dense_q88_q1616` | 64×32 dense, 20,000 calls × 7 repeats | 7.513 µs/call | `benchmarks/results/local_rust_2026-06-04_mixed_dense.json` |
 | HDL `sc_mixed_precision_dense` Yosys RTLIL stat | Default 64×32 parameters | 12,708 cells, 2,048 multipliers | `hdl/reports/yosys_mixed_precision_dense_2026-06-04.json` |
 
 The Python mixed path reconstructed the float64 dot product with maximum
@@ -266,7 +265,7 @@ total bits, `5` Q16.16 integer bits, and has `11` bits of headroom; the
 saturating probe requires `45` signed total bits and `29` Q16.16 integer bits,
 has `-13` bits of headroom, and records `saturation_required=true`.
 
-### Block-Floating Dense Contract (2026-06-04)
+### Block-Floating Dense Contract (2026-12-12)
 
 This benchmark covers dense `BFP16E3X32` weights with Q16.16 inputs and
 saturated Q16.16 outputs.  The shared exponent path preserves larger dynamic
@@ -275,10 +274,10 @@ the HDL datapath.
 
 | Path | Workload | Median | Raw evidence |
 |------|----------|-------:|--------------|
-| Python `CompiledBlockFloatingDense.forward_accumulator_codes` | 64×32 dense, 2,000 calls × 7 repeats | 38.760 µs/call | `benchmarks/results/local_python_2026-06-04_block_floating_dense.json` |
-| Python `CompiledBlockFloatingDense.forward_with_overflow` | Same deterministic matrix/vector | 42.356 µs/call | `benchmarks/results/local_python_2026-06-04_block_floating_dense.json` |
-| NumPy float64 dot baseline | Same deterministic matrix/vector | 1.029 µs/call | `benchmarks/results/local_python_2026-06-04_block_floating_dense.json` |
-| Rust `block_floating_dense_q16` | 64×32 dense, 20,000 calls × 7 repeats | 11.471 µs/call | `benchmarks/results/local_rust_2026-06-04_block_floating_dense.json` |
+| Python `CompiledBlockFloatingDense.forward_accumulator_codes` | 64×32 dense, 2,000 calls × 7 repeats | 112.521 µs/call | `benchmarks/results/local_python_2026-06-04_block_floating_dense.json` |
+| Python `CompiledBlockFloatingDense.forward_with_overflow` | Same deterministic matrix/vector | 114.030 µs/call | `benchmarks/results/local_python_2026-06-04_block_floating_dense.json` |
+| NumPy float64 dot baseline | Same deterministic matrix/vector | 5.131 µs/call | `benchmarks/results/local_python_2026-06-04_block_floating_dense.json` |
+| Rust `block_floating_dense_q16` | 64×32 dense, 20,000 calls × 7 repeats | 43.081 µs/call | `benchmarks/results/local_rust_2026-06-04_block_floating_dense.json` |
 | HDL `sc_block_floating_dense` Yosys RTLIL stat | Parameterised 2×2, `BLOCK_SIZE=2` elaboration copy | 96 cells, 4 multipliers | `hdl/reports/yosys_block_floating_dense_2026-06-04.json` |
 
 The deterministic block-floating workload recorded maximum absolute error
@@ -313,7 +312,7 @@ saturation probe requires `52` signed total bits and `36` Q16.16 integer bits
 with `-20` bits of headroom, proving that max shared-exponent payloads trap
 rather than silently wrapping.
 
-### Precision Trap Reports (2026-06-04)
+### Precision Trap Reports (2026-12-12)
 
 This benchmark covers the saturation telemetry path for mixed Q8.8/Q16.16 and
 block-floating dense outputs.  The workload intentionally saturates all 32
@@ -322,21 +321,21 @@ rather than only a collapsed Boolean.
 
 | Path | Workload | Median | Raw evidence |
 |------|----------|-------:|--------------|
-| Python mixed `precision_trap_report` | 64×32 dense, 2,000 calls × 7 repeats | 44.744 µs/call | `benchmarks/results/local_python_2026-06-04_precision_traps.json` |
-| Python BFP `precision_trap_report` | 64×32 dense, 2,000 calls × 7 repeats | 45.906 µs/call | `benchmarks/results/local_python_2026-06-04_precision_traps.json` |
-| Rust mixed `PrecisionTrapReport` | 64×32 dense, 20,000 calls × 7 repeats | 2.506 µs/call | `benchmarks/results/local_rust_2026-06-04_precision_traps.json` |
-| Rust BFP `PrecisionTrapReport` | 64×32 dense, 20,000 calls × 7 repeats | 8.777 µs/call | `benchmarks/results/local_rust_2026-06-04_precision_traps.json` |
+| Python mixed `precision_trap_report` | 64×32 dense, 2,000 calls × 7 repeats | 160.831 µs/call | `benchmarks/results/local_python_2026-06-04_precision_traps.json` |
+| Python BFP `precision_trap_report` | 64×32 dense, 2,000 calls × 7 repeats | 161.611 µs/call | `benchmarks/results/local_python_2026-06-04_precision_traps.json` |
+| Rust mixed `PrecisionTrapReport` | 64×32 dense, 20,000 calls × 7 repeats | 5.745 µs/call | `benchmarks/results/local_rust_2026-06-04_precision_traps.json` |
+| Rust BFP `PrecisionTrapReport` | 64×32 dense, 20,000 calls × 7 repeats | 30.621 µs/call | `benchmarks/results/local_rust_2026-06-04_precision_traps.json` |
 | HDL `sc_precision_overflow_trap` Yosys stat | Default `TRAP_WIDTH=1` | 3 cells, 8 wire bits | `hdl/reports/yosys_precision_overflow_trap_2026-06-04.json` |
 
 The committed Python and Rust trap workloads both report
 `mixed_overflow_count=32` and `bfp_overflow_count=32`, matching the number of
 output channels.  The HDL trap primitive synthesises to one `$adff`, one
 `$mux`, and one `$or` cell at the default width.
-The 2026-06-05 rerun also records matched sub-LSB underflow probes:
+The 2026-12-12 rerun also records matched sub-LSB underflow probes:
 `mixed_underflow_count=32` and `bfp_underflow_count=32` in both Python and
 Rust, while the saturating overflow workloads retain `underflow_count=0`.
 
-### Precision Envelope Reports (2026-06-04)
+### Precision Envelope Reports (2026-12-12)
 
 This benchmark covers the conservative predeployment envelope path for mixed
 Q8.8/Q16.16 and block-floating dense outputs.  The Python and Rust workloads
@@ -346,10 +345,10 @@ workload.
 
 | Path | Workload | Median | Raw evidence |
 |------|----------|-------:|--------------|
-| Python mixed `precision_envelope_report` | 64×32 dense, 2,000 calls × 7 repeats | 87.578 µs/call | `benchmarks/results/local_python_2026-06-04_precision_envelopes.json` |
-| Python BFP `precision_envelope_report` | 64×32 dense, 2,000 calls × 7 repeats | 90.475 µs/call | `benchmarks/results/local_python_2026-06-04_precision_envelopes.json` |
-| Rust mixed `PrecisionEnvelopeReport` | 64×32 dense, 20,000 calls × 7 repeats | 2.991 µs/call | `benchmarks/results/local_rust_2026-06-04_precision_envelopes.json` |
-| Rust BFP `PrecisionEnvelopeReport` | 64×32 dense, 20,000 calls × 7 repeats | 9.874 µs/call | `benchmarks/results/local_rust_2026-06-04_precision_envelopes.json` |
+| Python mixed `precision_envelope_report` | 64×32 dense, 2,000 calls × 7 repeats | 297.029 µs/call | `benchmarks/results/local_python_2026-06-04_precision_envelopes.json` |
+| Python BFP `precision_envelope_report` | 64×32 dense, 2,000 calls × 7 repeats | 295.845 µs/call | `benchmarks/results/local_python_2026-06-04_precision_envelopes.json` |
+| Rust mixed `PrecisionEnvelopeReport` | 64×32 dense, 20,000 calls × 7 repeats | 5.891 µs/call | `benchmarks/results/local_rust_2026-06-04_precision_envelopes.json` |
+| Rust BFP `PrecisionEnvelopeReport` | 64×32 dense, 20,000 calls × 7 repeats | 30.643 µs/call | `benchmarks/results/local_rust_2026-06-04_precision_envelopes.json` |
 | HDL `sc_precision_envelope_guard` Yosys stat | Default `N_OUTPUTS=32` | 67 cells, 1,701 wire bits | `hdl/reports/yosys_precision_envelope_guard_2026-06-04.json` |
 
 Both Python and Rust envelope reports returned
@@ -1786,7 +1785,7 @@ context at 100 MHz.
 
 The equation benchmark measures 12 compilation workloads with the installed
 native package. It records 11 samples per workload after two warmups. The
-compound benchmark measures 144 public Rust compiler workloads with the
+compound benchmark was repeated on 2026-12-12 for 144 public Rust compiler workloads with the
 default-feature release example. The direct SystemVerilog and CIRCT comparison
 covers 10,730 simulation observations. Raw repetitions, output digests and
 source digests are in `benchmarks/results/local_python_2026-11-20_fpga_equation_ir.json`

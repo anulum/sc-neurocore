@@ -580,24 +580,24 @@ governor, and host load.
 
 | Workload | Median compile time |
 | --- | ---: |
-| Euler registered | 0.365201 ms |
-| Euler folded with parameter port | 0.355287 ms |
-| RK4 registered | 0.900380 ms |
-| Four-substep RK4 registered | 1.710818 ms |
-| Escape-rate registered | 3.014156 ms |
-| Square-root map registered | 0.300123 ms |
-| Negative half-LSB nearest map registered | 0.249121 ms |
-| Quadrant-aware angle map registered | 2.462976 ms |
-| Softplus exponential Euler registered | 11.558991 ms |
-| DPI Neuron Q32.32, Verilog | 6.667241 ms |
-| Medvedev Map Q32.32, Verilog | 4.977767 ms |
-| Morris–Lecar Q32.32, Verilog | 16.453235 ms |
-| Escape Rate Q32.32, Verilog | 5.326100 ms |
-| Escape Rate Q32.32, C | 5.654809 ms |
-| Escape Rate Q32.32, Rust | 5.497653 ms |
-| Poisson Q32.32, Verilog | 1.593335 ms |
-| Poisson Q32.32, C | 1.737092 ms |
-| Poisson Q32.32, Rust | 1.682870 ms |
+| Euler registered | 0.342441 ms |
+| Euler folded with parameter port | 0.327440 ms |
+| RK4 registered | 0.809712 ms |
+| Four-substep RK4 registered | 1.564666 ms |
+| Escape-rate registered | 2.712448 ms |
+| Square-root map registered | 0.276993 ms |
+| Negative half-LSB nearest map registered | 0.216516 ms |
+| Quadrant-aware angle map registered | 2.257992 ms |
+| Softplus exponential Euler registered | 10.664776 ms |
+| DPI Neuron Q32.32, Verilog | 6.056914 ms |
+| Medvedev Map Q32.32, Verilog | 4.443664 ms |
+| Morris–Lecar Q32.32, Verilog | 15.001251 ms |
+| Escape Rate Q32.32, Verilog | 5.003334 ms |
+| Escape Rate Q32.32, C | 5.164435 ms |
+| Escape Rate Q32.32, Rust | 5.029330 ms |
+| Poisson Q32.32, Verilog | 1.465532 ms |
+| Poisson Q32.32, C | 1.588223 ms |
+| Poisson Q32.32, Rust | 1.524629 ms |
 
 The run used Intel Xeon E5-2640 processors with 24 logical CPUs, 251.85 GiB RAM
 and Python 3.12.16. The affinity mask allowed all 24 logical CPUs. The workload ran on the shared host. The artifact records

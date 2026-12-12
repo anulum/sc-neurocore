@@ -251,3 +251,53 @@ class TestFixedPointQuantizationGuards:
             np.full(32, 128.5 / 256.0), fmt="Q8.8", rounding="stochastic", rng=11
         )
         assert s1 == s2
+
+
+@pytest.mark.parametrize("width", [54, 55, 56, 63, 64])
+def test_probability_conversion_preserves_boundary_codes(width: int) -> None:
+    """Compare integer limits before any binary64 conversion can merge adjacent codes."""
+    from sc_neurocore.compiler.quantizer import QFormat, q_weights_to_sc_probabilities
+
+    fmt = QFormat(1, width - 1)
+    limit = 1 << (width - 1)
+    for value in (limit, -limit - 1, float(limit)):
+        with pytest.raises(ValueError, match="within"):
+            q_weights_to_sc_probabilities(np.array([value]), fmt)
+    codes = np.array([-limit, -limit + 1, limit - 1], dtype=np.int64)
+    actual = q_weights_to_sc_probabilities(codes, fmt)
+    np.testing.assert_array_equal(actual, [0.0, 1 / (2 * limit - 1), 1.0])
+
+
+@pytest.mark.parametrize("rounding", ["nearest", "floor", "stochastic"])
+def test_wide_clipping_keeps_the_last_code(rounding: str) -> None:
+    """Saturating to an integer endpoint differs from clipping to the last host float."""
+    from sc_neurocore.compiler.quantizer import QFormat, QFormatMixed, quantize_weights
+
+    fmt = QFormat(1, 63)
+    mixed = QFormatMixed(fmt, fmt, scale_per_tensor=False)
+    inputs = np.array([np.nextafter(1.0, 0.0), 1.0, 2.0, -2.0])
+    expected = [(1 << 63) - 1024, (1 << 63) - 1, (1 << 63) - 1, -(1 << 63)]
+    with np.errstate(all="raise"):
+        direct = quantize_weights(inputs, fmt, rounding=rounding, rng=1)
+        result = quantize_weights(inputs, mixed, rounding=rounding, rng=1)
+    assert isinstance(result, tuple)
+    np.testing.assert_array_equal(direct, expected)
+    np.testing.assert_array_equal(result[0], expected)
+
+
+def test_scalar_and_object_codes_preserve_shape_and_range() -> None:
+    """Keep exact Python and NumPy codes including the code above the negative rail."""
+    from sc_neurocore.compiler.quantizer import q_weights_to_sc_probabilities
+
+    limit = 1 << 63
+    scalar = q_weights_to_sc_probabilities(np.array(-limit + 1), "Q1.63")
+    assert isinstance(scalar, np.ndarray) and scalar.shape == ()
+    assert scalar.item() == 1 / (2 * limit - 1)
+    codes = np.array([[np.int64(-limit + 1), limit - 1, "0"]], dtype=object)
+    np.testing.assert_array_equal(
+        q_weights_to_sc_probabilities(codes, "Q1.63"), [[scalar.item(), 1.0, 0.5]]
+    )
+    with pytest.raises(ValueError, match="within"):
+        q_weights_to_sc_probabilities(np.array([float(limit)]), "Q1.63")
+    with pytest.raises(ValueError, match="within"):
+        q_weights_to_sc_probabilities(np.array([limit], dtype=np.uint64), "Q1.63")

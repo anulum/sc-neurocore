@@ -12596,7 +12596,7 @@ function_calls:
 - **min_value**()
   - Return the most negative representable value.
 - **max_value**()
-  - Return the most positive representable value.
+  - Return the greatest binary64 input within the signed interval.
 - **blocking**()
   - Return the quantities that make the format unrepresentable.
 - **representable**()
@@ -16916,7 +16916,7 @@ notes : str
 - **q_format_label**()
   - Human-readable Q-format string (e.g. ``'Q9.9'`` or ``'UQ8.8'``).
 - **max_value**()
-  - Maximum representable positive value.
+  - Maximum binary64 input within the platform word range.
 - **min_value**()
   - Minimum representable value (most negative or zero).
 - **resolution**()
@@ -17351,7 +17351,7 @@ signed:
 - **int_bits**()
   - Integer magnitude bits available above the configured fraction.
 - **max_value**()
-  - Largest fixed-point value representable by this configuration.
+  - Largest binary64 input within the configured interval.
 - **min_value**()
   - Smallest fixed-point value representable by this configuration.
 - **resolution**()
@@ -17371,9 +17371,9 @@ signed:
 - **manifest**()
   - Return a deterministic fixed-point manifest for compilers and telemetry.
 - **can_represent**(value)
-  - Return whether ``value`` lies inside the fixed-point dynamic range.
+  - Return whether the input is in range before rounding.
 - **encode**(value)
-  - Quantise ``value`` to the nearest clamped fixed-point integer code.
+  - Quantise to the nearest clamped integer code with ties to even.
 
 ### Function `encode_scalar_value(config, value, *, variable, consumer)`
 Encode one scalar value or reject precision modes requiring exponent metadata.
@@ -17548,11 +17548,11 @@ fraction_bits:
 - **min_val**()
   - Smallest representable signed fixed-point value.
 - **max_val**()
-  - Largest representable signed fixed-point value.
+  - Largest binary64 input inside the signed fixed-point interval.
 - **min_value**()
   - Minimum representable fixed-point value.
 - **max_value**()
-  - Maximum representable fixed-point value.
+  - Maximum binary64 input within the fixed-point range.
 - **q_label**()
   - Canonical Q-format label.
 - **from_string**(fmt)

@@ -208,7 +208,7 @@ def kernel_arithmetic_contract(
         "signed": True,
         "resolution": 1.0 / scale,
         "min_value": min_word / scale,
-        "max_value": max_word / scale,
+        "max_value": q.max_value,
         "value_encoding": (
             f"round(value * 2**{fraction}) to nearest (ties to even), two's-complement "
             f"wrapped to {data_width} bits; parameters, constants, initial state, the "

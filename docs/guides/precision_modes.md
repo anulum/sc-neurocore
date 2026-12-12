@@ -16,25 +16,24 @@ and **hardware resource cost** (DSP/gate utilisation).
 
 ## Quick Reference — All 11 Modes
 
-| # | Mode | CLI Key | Bits | Integer Range | Resolution | Example use |
+| # | Mode | CLI Key | Bits | Exact range | Resolution | Example use |
 |---|------|---------|:----:|--------------|-----------|----------|
-| 1 | **Q1.7** | `q17` | 8 | [-1, +0.99] | 1/128 | Compact event-driven profiles |
-| 2 | **Q8.8** | `q88` | 16 | [-128, +127.996] | 1/256 | mV-scale models (default) |
-| 3 | **Q4.12** | `q412` | 16 | [-8, +7.9998] | 1/4096 | Normalised dynamics (FHN, Theta) |
-| 4 | **Q1.15** | `q115` | 16 | [-1, +1.0] | 1/32768 | ARM CMSIS-DSP standard |
-| 5 | **Q9.9** | `q99` | 18 | [-256, +255.998] | 1/512 | DSP48-native (Xilinx/Intel/Lattice) |
-| 6 | **Q12.12** | `q1212` | 24 | [-2048, +2047.999] | 1/4096 | Loihi-2 native / audio-grade |
-| 7 | **Q14.13** | `q1413` | 27 | [-8192, +8191.999] | 1/8192 | Intel Stratix 27×27 DSP |
-| 8 | **Q20.12** | `q2012` | 32 | [-524288, +524287] | 1/4096 | Network-level accumulation |
-| 9 | **Q16.16** | `q1616` | 32 | [-32768, +32767] | 1/65536 | General 32-bit fixed point |
-| 10 | **Q8.24** | `q824` | 32 | [-128, +128] | 1/16.7M | Fine-resolution EP training |
-| 11 | **Q18.18** | `q1818` | 36 | [-131072, +131072] | 1/262144 | UltraScale DSP48E2-native |
+| 1 | **Q1.7** | `q17` | 8 | [−1, 1 − 1/128] | 1/128 | Compact event-driven profiles |
+| 2 | **Q8.8** | `q88` | 16 | [−128, 128 − 1/256] | 1/256 | mV-scale models (default) |
+| 3 | **Q4.12** | `q412` | 16 | [−8, 8 − 1/4096] | 1/4096 | Normalised dynamics (FHN, Theta) |
+| 4 | **Q1.15** | `q115` | 16 | [−1, 1 − 1/32768] | 1/32768 | ARM CMSIS-DSP standard |
+| 5 | **Q9.9** | `q99` | 18 | [−256, 256 − 1/512] | 1/512 | DSP48-native (Xilinx/Intel/Lattice) |
+| 6 | **Q12.12** | `q1212` | 24 | [−2048, 2048 − 1/4096] | 1/4096 | Loihi-2 native / audio-grade |
+| 7 | **Q14.13** | `q1413` | 27 | [−8192, 8192 − 1/8192] | 1/8192 | Intel Stratix 27×27 DSP |
+| 8 | **Q20.12** | `q2012` | 32 | [−524288, 524288 − 1/4096] | 1/4096 | Network-level accumulation |
+| 9 | **Q16.16** | `q1616` | 32 | [−32768, 32768 − 1/65536] | 1/65536 | General 32-bit fixed point |
+| 10 | **Q8.24** | `q824` | 32 | [−128, 128 − 1/16777216] | 1/16777216 | Fine-resolution EP training |
+| 11 | **Q18.18** | `q1818` | 36 | [−131072, 131072 − 1/262144] | 1/262144 | UltraScale DSP48E2-native |
 
 ## Mathematical Foundation
 
 A Q*m*.*n* fixed-point number uses:
-- **1 sign bit** (two's complement)
-- ***m* integer bits** (determining range)
+- ***m* integer bits**, including the sign bit in two’s complement
 - ***n* fractional bits** (determining resolution)
 
 The value of a raw integer `r` in Q*m*.*n* format is:
@@ -53,8 +52,24 @@ raw = round(value × 2^n)
 
 ```
 min = -2^(m+n-1) / 2^n = -2^(m-1)
-max = (2^(m+n-1) - 1) / 2^n ≈ 2^(m-1) - 2^(-n)
+max = (2^(m+n-1) - 1) / 2^n = 2^(m-1) - 2^(-n)
 ```
+
+### Wide words and saturation
+
+A signed Q1.63 word has codes from −2⁶³ through 2⁶³ − 1. Its exact maximum
+is 1 − 2⁻⁶³. Converting that number to binary64 rounds it to 1.0, which is
+outside the format. Python and Rust report the greatest binary64 input that
+fits, **1 − 2⁻⁵³**. The Rust format constructor accepts signed widths through
+64 bits. Individual hardware targets can impose narrower limits.
+
+Use `PrecisionConfig.can_represent` to check the input before rounding.
+`PrecisionConfig.encode` and fixed-point weight quantization saturate at the
+integer limits. For Q1.63 they map 1.0 to 2⁶³ − 1. Keep the integer code for
+exact comparisons because decoding that last code to binary64 can return
+1.0. When mapping integer codes to stochastic probabilities, the quantizer
+checks the bounds and computes the offset from the minimum before converting
+to binary64. This preserves the first nonzero probability.
 
 ## Tier-by-Tier Guide
 
@@ -227,7 +242,7 @@ path:
   per-output conservative absolute-bound telemetry (`abs_bounds_q1616`),
   aggregate overflow, and saturated Q16.16 outputs.
 
-Benchmark and synthesis evidence from 2026-06-04 is committed under
+The 2026-12-12 benchmarks and 2026-06-04 synthesis report are available under
 `benchmarks/results/local_python_2026-06-04_block_floating_dense.json`,
 `benchmarks/results/local_rust_2026-06-04_block_floating_dense.json`, and
 `hdl/reports/yosys_block_floating_dense_2026-06-04.json`.
@@ -287,7 +302,7 @@ This path is wired across three implementation surfaces:
   telemetry (`abs_bounds_q1616`), aggregate overflow, and saturated Q16.16
   outputs.
 
-Benchmark and synthesis evidence from 2026-06-04 is committed under
+The 2026-12-12 benchmarks and 2026-06-04 synthesis report are available under
 `benchmarks/results/local_python_2026-06-04_mixed_dense.json`,
 `benchmarks/results/local_rust_2026-06-04_mixed_dense.json`, and
 `hdl/reports/yosys_mixed_precision_dense_2026-06-04.json`.
@@ -334,7 +349,7 @@ overflow lines emitted by `sc_mixed_precision_dense` and
 concurrent overflow pulse, so software can acknowledge an anomaly without a
 stale vector immediately reappearing in the same cycle.
 
-Trap benchmark and synthesis evidence from 2026-06-04 is committed under
+The 2026-12-12 trap benchmarks and 2026-06-04 synthesis report are available under
 `benchmarks/results/local_python_2026-06-04_precision_traps.json`,
 `benchmarks/results/local_rust_2026-06-04_precision_traps.json`, and
 `hdl/reports/yosys_precision_overflow_trap_2026-06-04.json`.
@@ -365,7 +380,7 @@ the MAC offline.  The HDL side additionally provides
 `hdl/sc_precision_envelope_guard.v`, a synchronous per-output guard that checks
 absolute bounds against the output Q-domain and reports a violation vector.
 
-Envelope benchmark and synthesis evidence from 2026-06-04 is committed under
+The 2026-12-12 envelope benchmarks and 2026-06-04 synthesis report are available under
 `benchmarks/results/local_python_2026-06-04_precision_envelopes.json`,
 `benchmarks/results/local_rust_2026-06-04_precision_envelopes.json`, and
 `hdl/reports/yosys_precision_envelope_guard_2026-06-04.json`.

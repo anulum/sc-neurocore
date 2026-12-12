@@ -3,12 +3,19 @@
   "benchmark_contract": "canonical_q88_weight_q1616_input",
   "scale_per_tensor": false,
   "language": "Python",
-  "timestamp_utc": "2026-06-05T02:47:14+00:00",
+  "timestamp_utc": "2026-12-12T16:42:27+00:00",
   "command": "taskset -c 8-9 env PYTHONPATH=src .venv/bin/python benchmarks/bench_mixed_precision_dense.py",
-  "python": "3.12.3",
-  "platform": "Linux-6.17.0-29-generic-x86_64-with-glibc2.39",
+  "python": "3.12.16",
+  "platform": "Linux-6.8.0-149-generic-x86_64-with-glibc2.39",
   "processor": "x86_64",
   "measurement_context": {
+    "architecture": "x86_64",
+    "cpu_model": "Intel(R) Xeon(R) CPU E5-2640 0 @ 2.50GHz",
+    "logical_cpu_count": 24,
+    "ram_bytes": 270423326720,
+    "operating_system": "Linux-6.8.0-149-generic-x86_64-with-glibc2.39",
+    "python_version": "3.12.16",
+    "numpy_version": "2.5.5",
     "host_load": "workstation under concurrent load during capture",
     "cpu_isolation": "taskset affinity only when launched with taskset; no kernel-reserved isolated cores were detected on this workstation",
     "cpu_affinity": [
@@ -16,22 +23,22 @@
       9
     ],
     "load_average_before": [
-      6.89208984375,
-      5.40966796875,
-      4.34130859375
+      3.38134765625,
+      4.5048828125,
+      7.3076171875
     ],
     "load_average_after": [
-      6.89208984375,
-      5.40966796875,
-      4.34130859375
+      3.43115234375,
+      4.49609375,
+      7.28955078125
     ],
     "cpu_governor": [
-      "powersave"
+      "schedutil"
     ],
     "cpu_frequency_mhz": {
-      "min_observed_mhz": 800.0,
-      "max_observed_mhz": 3900.071,
-      "sampled_cpu_count": 12.0
+      "min_observed_mhz": 1200.0,
+      "max_observed_mhz": 2793.157,
+      "sampled_cpu_count": 24.0
     },
     "concurrent_load_status": "non-exclusive workstation run; other heavy jobs may have been active",
     "timing_interpretation": "use timing medians as local regression context only, not final throughput claims",
@@ -41,15 +48,15 @@
   "n_outputs": 32,
   "iterations": 2000,
   "repeats": 7,
-  "mixed_median_ns_per_call": 51934.1525,
-  "mixed_min_ns_per_call": 48250.314,
-  "mixed_max_ns_per_call": 55273.1725,
-  "forward_with_overflow_median_ns_per_call": 51104.156,
-  "forward_with_overflow_min_ns_per_call": 47677.028,
-  "forward_with_overflow_max_ns_per_call": 57471.742,
-  "float_dot_median_ns_per_call": 1656.061,
-  "float_dot_min_ns_per_call": 1518.537,
-  "float_dot_max_ns_per_call": 1902.3825,
+  "mixed_median_ns_per_call": 112465.5305,
+  "mixed_min_ns_per_call": 112350.5035,
+  "mixed_max_ns_per_call": 114020.3665,
+  "forward_with_overflow_median_ns_per_call": 114899.2575,
+  "forward_with_overflow_min_ns_per_call": 114634.4315,
+  "forward_with_overflow_max_ns_per_call": 117310.9425,
+  "float_dot_median_ns_per_call": 5103.5875,
+  "float_dot_min_ns_per_call": 5100.119,
+  "float_dot_max_ns_per_call": 5249.528,
   "max_abs_error_vs_float_dot": 0.0,
   "safe_overflow_count": 0,
   "safe_max_abs_bound_code": 531400,
@@ -89,98 +96,98 @@
   },
   "mixed_results": [
     {
-      "ns_per_call": 55273.1725,
+      "ns_per_call": 112716.5905,
       "checksum": 0
     },
     {
-      "ns_per_call": 55057.397,
+      "ns_per_call": 112440.006,
       "checksum": 0
     },
     {
-      "ns_per_call": 53165.581,
+      "ns_per_call": 112902.884,
       "checksum": 0
     },
     {
-      "ns_per_call": 51934.1525,
+      "ns_per_call": 112465.5305,
       "checksum": 0
     },
     {
-      "ns_per_call": 48250.314,
+      "ns_per_call": 114020.3665,
       "checksum": 0
     },
     {
-      "ns_per_call": 50602.1025,
+      "ns_per_call": 112350.5035,
       "checksum": 0
     },
     {
-      "ns_per_call": 49803.1,
+      "ns_per_call": 112394.131,
       "checksum": 0
     }
   ],
   "forward_with_overflow_results": [
     {
-      "ns_per_call": 51104.156,
+      "ns_per_call": 114650.9825,
       "checksum": 0,
       "overflow_count": 0
     },
     {
-      "ns_per_call": 47677.028,
+      "ns_per_call": 115708.951,
       "checksum": 0,
       "overflow_count": 0
     },
     {
-      "ns_per_call": 54268.117,
+      "ns_per_call": 114899.2575,
       "checksum": 0,
       "overflow_count": 0
     },
     {
-      "ns_per_call": 57471.742,
+      "ns_per_call": 114712.7045,
       "checksum": 0,
       "overflow_count": 0
     },
     {
-      "ns_per_call": 48088.808,
+      "ns_per_call": 114634.4315,
       "checksum": 0,
       "overflow_count": 0
     },
     {
-      "ns_per_call": 49361.8575,
+      "ns_per_call": 116408.545,
       "checksum": 0,
       "overflow_count": 0
     },
     {
-      "ns_per_call": 51194.092,
+      "ns_per_call": 117310.9425,
       "checksum": 0,
       "overflow_count": 0
     }
   ],
   "float_dot_results": [
     {
-      "ns_per_call": 1591.15,
+      "ns_per_call": 5100.119,
       "checksum": -4574.40185546875
     },
     {
-      "ns_per_call": 1799.563,
+      "ns_per_call": 5103.5875,
       "checksum": -4574.40185546875
     },
     {
-      "ns_per_call": 1606.405,
+      "ns_per_call": 5249.528,
       "checksum": -4574.40185546875
     },
     {
-      "ns_per_call": 1518.537,
+      "ns_per_call": 5145.8795,
       "checksum": -4574.40185546875
     },
     {
-      "ns_per_call": 1902.3825,
+      "ns_per_call": 5100.1625,
       "checksum": -4574.40185546875
     },
     {
-      "ns_per_call": 1656.061,
+      "ns_per_call": 5101.059,
       "checksum": -4574.40185546875
     },
     {
-      "ns_per_call": 1744.184,
+      "ns_per_call": 5112.09,
       "checksum": -4574.40185546875
     }
   ]

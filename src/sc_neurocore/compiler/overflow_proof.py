@@ -18,6 +18,8 @@ import ast
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from .verilog_compiler_config import Q88
+
 
 @dataclass
 class Interval:
@@ -312,12 +314,9 @@ def prove_no_overflow(
     evaluator = _IntervalEvaluator(bounds)
     result_interval = evaluator.visit(tree.body)
 
-    if signed:
-        q_max = ((1 << (data_width - 1)) - 1) / (1 << fraction)
-        q_min = -(1 << (data_width - 1)) / (1 << fraction)
-    else:
-        q_max = ((1 << data_width) - 1) / (1 << fraction)
-        q_min = 0.0
+    word = Q88(data_width, fraction, signed)
+    q_max = word.max_value
+    q_min = word.min_value
 
     margin_lo = result_interval.lo - q_min
     margin_hi = q_max - result_interval.hi

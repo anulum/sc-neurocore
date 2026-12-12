@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import math
+from fractions import Fraction
 from typing import Any
 
 import numpy as np
@@ -109,7 +110,9 @@ def _quantize_fixed_array(
     w = _finite_float_array(weights, label="weights")
 
     if clip:
-        w = np.clip(w, q.min_value, q.max_value)
+        # Bound scaling by exact powers of two. Clamp the positive endpoint in
+        # integer space so the last code survives even above binary64 precision.
+        w = np.clip(w, q.min_value, -q.min_value)
 
     min_int, max_int = _fixed_integer_bounds(q)
     scaled = w * q.scale
@@ -147,7 +150,7 @@ def _quantize_mixed_precision_weights(
         raise ValueError("per-tensor scale must be finite and positive")
 
     if clip and not fmt.scale_per_tensor:
-        w = np.clip(w, fmt.weight_fmt.min_value, fmt.weight_fmt.max_value)
+        w = np.clip(w, fmt.weight_fmt.min_value, -fmt.weight_fmt.min_value)
 
     min_int, max_int = _fixed_integer_bounds(fmt.weight_fmt)
     quantized = _round_scaled(
@@ -237,9 +240,34 @@ def q_weights_to_sc_probabilities(
     """Convert fixed-point quantized weights to SC probabilities in [0, 1]."""
     q = _coerce_q_format(fmt)
     min_int, max_int = _fixed_integer_bounds(q)
-    q_arr = _finite_float_array(quantized, label="quantized")
-    if np.any((q_arr < min_int) | (q_arr > max_int)):
-        raise ValueError(f"quantised values must lie within [{min_int}, {max_int}] for {q.q_label}")
+    codes = np.asarray(quantized)
+    error = f"quantised values must lie within [{min_int}, {max_int}] for {q.q_label}"
+    if codes.dtype.kind in "iu" and q.total_bits <= 64:
+        if codes.size and (int(codes.min()) < min_int or int(codes.max()) > max_int):
+            raise ValueError(error)
+        # Offset in unsigned word arithmetic before conversion. Even the first
+        # code above INT64_MIN must have a strictly positive probability.
+        offsets = np.add(codes.astype(np.uint64), np.uint64(-min_int))
+        return np.asarray(offsets / np.float64(max_int - min_int), dtype=np.float64)
+    q_arr = _finite_float_array(codes, label="quantized")
+    if codes.dtype.kind == "O" or (codes.dtype.kind == "f" and codes.itemsize > 8):
+        # Object arrays can contain integers below INT64_MIN, and extended
+        # floats can represent the final code even when binary64 cannot.
+        result = np.empty_like(q_arr)
+        for index, value in enumerate(codes.flat):
+            if isinstance(value, np.integer):
+                value = int(value)
+            exact = (
+                Fraction(*value.as_integer_ratio())
+                if hasattr(value, "as_integer_ratio")
+                else Fraction(value)
+            )
+            if not min_int <= exact <= max_int:
+                raise ValueError(error)
+            result.flat[index] = float((exact - min_int) / (max_int - min_int))
+        return result
+    if np.any((q_arr < min_int) | (q_arr > max_int) | (q_arr >= -min_int)):
+        raise ValueError(error)
     return np.asarray((q_arr - min_int) / (max_int - min_int), dtype=np.float64)
 
 

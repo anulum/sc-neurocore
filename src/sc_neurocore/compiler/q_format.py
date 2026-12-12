@@ -14,6 +14,8 @@ import re
 from dataclasses import dataclass
 from typing import Literal
 
+from .verilog_compiler_config import Q88
+
 RoundingMode = Literal["nearest", "stochastic", "floor"]
 _ROUNDING_MODES: set[str] = {"nearest", "stochastic", "floor"}
 
@@ -61,8 +63,8 @@ class QFormat:
 
     @property
     def max_val(self) -> float:
-        """Largest representable signed fixed-point value."""
-        return ((1 << (self.total_bits - 1)) - 1) / self.scale
+        """Largest binary64 input inside the signed fixed-point interval."""
+        return Q88(self.total_bits, self.fraction_bits).max_value
 
     @property
     def min_value(self) -> float:
@@ -71,7 +73,7 @@ class QFormat:
 
     @property
     def max_value(self) -> float:
-        """Maximum representable fixed-point value."""
+        """Maximum binary64 input within the fixed-point range."""
         return self.max_val
 
     @property

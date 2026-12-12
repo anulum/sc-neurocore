@@ -11,8 +11,8 @@ All measurements via Criterion 0.8, single-threaded, pure CPU.
 Hardware: 11th Gen Intel Core i5-11600K @ 3.90 GHz (6C/12T), DDR4-2400, Ubuntu 24.04.
 Verified via `lscpu` on 2026-05-31.
 
-Last updated: 2026-07-13 for the DPI row; other rows retain their stated
-historical measurement dates.
+Dense precision timings were refreshed on 2026-12-12. The DPI row dates from
+2026-07-13. Other rows retain their stated measurement dates.
 
 ## How to Run
 
@@ -55,26 +55,26 @@ cargo bench --bench analysis_bench -- --quick
 | Benchmark | Median |
 |-----------|-------:|
 | dense_forward_64x32 | 993 µs |
-| mixed_dense_q88_q1616_64x32 | 2.245 µs |
-| block_floating_dense_q16_64x32 | 10.056 µs |
-| mixed_dense_q88_q1616_trap_64x32 | 2.325 µs |
-| block_floating_dense_q16_trap_64x32 | 8.669 µs |
-| mixed_dense_q88_q1616_envelope_64x32 | 2.322 µs |
-| block_floating_dense_q16_envelope_64x32 | 8.748 µs |
+| mixed_dense_q88_q1616_64x32 | 7.513 µs |
+| block_floating_dense_q16_64x32 | 43.081 µs |
+| mixed_dense_q88_q1616_trap_64x32 | 5.745 µs |
+| block_floating_dense_q16_trap_64x32 | 30.621 µs |
+| mixed_dense_q88_q1616_envelope_64x32 | 5.891 µs |
+| block_floating_dense_q16_envelope_64x32 | 30.643 µs |
 | dcls_q88_tent_kernel_16tap | 40.184 ns/sample |
 | ultrascale_plus_target_contract_64x32 | 2945.496 µs/emit |
 | ultrascale_plus_dense_fold_plan_64x32 | 6.661 ns/plan |
 | attention_10x16_20x32 | 88.5 µs |
 | gnn_20x8_forward | 85.3 µs |
 
-The 2026-06-04 dense precision rows were captured on a workstation under
+The 2026-12-12 dense precision rows were captured on a shared server under
 concurrent load and without exclusive CPU core isolation.  Use the medians as
 local regression context and parity evidence.  Before citing them as production
 throughput, rerun the benchmark on isolated cores and record CPU affinity,
 host-load, governor, and frequency evidence in the raw JSON artefact.
 
-`mixed_dense_q88_q1616_64x32` was measured on 2026-06-04 with
-`taskset -c 10-11 cargo run --manifest-path engine/Cargo.toml --release --example bench_mixed_dense`.
+`mixed_dense_q88_q1616_64x32` was measured on 2026-12-12 with
+`taskset -c 8-9 cargo run --manifest-path engine/Cargo.toml --release --example bench_mixed_dense`.
 The committed raw artefact is
 `benchmarks/results/local_rust_2026-06-04_mixed_dense.json`; the matching Python
 reference artefact is `benchmarks/results/local_python_2026-06-04_mixed_dense.json`.
@@ -86,8 +86,8 @@ and saturating-probe max bound `17454214414336`.  The Python benchmark uses
 `QFormatMixed(scale_per_tensor=False)` here so the comparison is the same raw
 Q8.8/Q16.16 physical contract implemented by Rust and HDL.
 
-`block_floating_dense_q16_64x32` was measured on 2026-06-04 with
-`taskset -c 10-11 cargo run --manifest-path engine/Cargo.toml --release --example bench_block_floating_dense`.
+`block_floating_dense_q16_64x32` was measured on 2026-12-12 with
+`taskset -c 8-9 cargo run --manifest-path engine/Cargo.toml --release --example bench_block_floating_dense`.
 The committed raw artefact is
 `benchmarks/results/local_rust_2026-06-04_block_floating_dense.json`; the
 matching Python reference artefact is
@@ -100,8 +100,8 @@ the same physical BFP workload: mantissa checksum `-15`, exponent checksum `0`,
 safe max absolute bound `610816`, and saturating-probe max bound
 `1125865547104256`.
 
-The precision trap rows were measured on 2026-06-04 with
-`taskset -c 10-11 cargo run --manifest-path engine/Cargo.toml --release --example bench_precision_traps`.
+The precision trap rows were measured on 2026-12-12 with
+`taskset -c 8-9 cargo run --manifest-path engine/Cargo.toml --release --example bench_precision_traps`.
 The committed raw artefact is
 `benchmarks/results/local_rust_2026-06-04_precision_traps.json`; the matching
 Python reference artefact is
@@ -109,8 +109,8 @@ Python reference artefact is
 trap workloads reported 32 saturated outputs on the deterministic 64×32
 overflow workload.
 
-The precision envelope rows were measured on 2026-06-04 with
-`taskset -c 10-11 cargo run --manifest-path engine/Cargo.toml --release --example bench_precision_envelopes`.
+The precision envelope rows were measured on 2026-12-12 with
+`taskset -c 8-9 cargo run --manifest-path engine/Cargo.toml --release --example bench_precision_envelopes`.
 The committed raw artefact is
 `benchmarks/results/local_rust_2026-06-04_precision_envelopes.json`; the
 matching Python reference artefact is

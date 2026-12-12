@@ -1,12 +1,19 @@
 {
   "benchmark": "precision_envelope_reports_64x32",
   "language": "Python",
-  "timestamp_utc": "2026-06-05T02:48:56+00:00",
+  "timestamp_utc": "2026-12-12T16:43:12+00:00",
   "command": "taskset -c 8-9 env PYTHONPATH=src .venv/bin/python benchmarks/bench_precision_envelopes.py",
-  "python": "3.12.3",
-  "platform": "Linux-6.17.0-29-generic-x86_64-with-glibc2.39",
+  "python": "3.12.16",
+  "platform": "Linux-6.8.0-149-generic-x86_64-with-glibc2.39",
   "processor": "x86_64",
   "measurement_context": {
+    "architecture": "x86_64",
+    "cpu_model": "Intel(R) Xeon(R) CPU E5-2640 0 @ 2.50GHz",
+    "logical_cpu_count": 24,
+    "ram_bytes": 270423326720,
+    "operating_system": "Linux-6.8.0-149-generic-x86_64-with-glibc2.39",
+    "python_version": "3.12.16",
+    "numpy_version": "2.5.5",
     "host_load": "workstation under concurrent load during capture",
     "cpu_isolation": "taskset affinity only when launched with taskset; no kernel-reserved isolated cores were detected on this workstation",
     "cpu_affinity": [
@@ -14,22 +21,22 @@
       9
     ],
     "load_average_before": [
-      5.70849609375,
-      5.51220703125,
-      4.49462890625
+      4.55615234375,
+      4.66259765625,
+      7.2412109375
     ],
     "load_average_after": [
-      5.4111328125,
-      5.45361328125,
-      4.48095703125
+      4.62451171875,
+      4.67431640625,
+      7.216796875
     ],
     "cpu_governor": [
-      "powersave"
+      "schedutil"
     ],
     "cpu_frequency_mhz": {
-      "min_observed_mhz": 2730.277,
-      "max_observed_mhz": 4566.812,
-      "sampled_cpu_count": 12.0
+      "min_observed_mhz": 1200.0,
+      "max_observed_mhz": 2793.742,
+      "sampled_cpu_count": 24.0
     },
     "concurrent_load_status": "non-exclusive workstation run; other heavy jobs may have been active",
     "timing_interpretation": "use timing medians as local regression context only, not final throughput claims",
@@ -39,9 +46,9 @@
   "n_outputs": 32,
   "iterations": 2000,
   "repeats": 7,
-  "mixed_envelope_median_ns_per_call": 87578.4055,
-  "mixed_envelope_min_ns_per_call": 84780.5575,
-  "mixed_envelope_max_ns_per_call": 95934.1605,
+  "mixed_envelope_median_ns_per_call": 297029.413,
+  "mixed_envelope_min_ns_per_call": 296470.9545,
+  "mixed_envelope_max_ns_per_call": 306471.2445,
   "mixed_conservative_overflow_free": true,
   "mixed_observed_underflow_free": true,
   "mixed_max_abs_bound_code": 132850,
@@ -51,9 +58,9 @@
   "mixed_saturation_required": false,
   "mixed_static_overflow_proven_safe": true,
   "mixed_underflow_count": 32,
-  "bfp_envelope_median_ns_per_call": 90474.5315,
-  "bfp_envelope_min_ns_per_call": 86330.3585,
-  "bfp_envelope_max_ns_per_call": 114233.8715,
+  "bfp_envelope_median_ns_per_call": 295844.656,
+  "bfp_envelope_min_ns_per_call": 295094.477,
+  "bfp_envelope_max_ns_per_call": 307773.3555,
   "bfp_conservative_overflow_free": true,
   "bfp_observed_underflow_free": true,
   "bfp_max_abs_bound_code": 78032768,
@@ -145,43 +152,43 @@
   },
   "mixed_results": [
     {
-      "ns_per_call": 95934.1605,
+      "ns_per_call": 297353.0355,
       "checksum": 0,
       "conservative_safe": true,
       "underflow_free": true
     },
     {
-      "ns_per_call": 85147.148,
+      "ns_per_call": 296985.9495,
       "checksum": 0,
       "conservative_safe": true,
       "underflow_free": true
     },
     {
-      "ns_per_call": 90349.934,
+      "ns_per_call": 306471.2445,
       "checksum": 0,
       "conservative_safe": true,
       "underflow_free": true
     },
     {
-      "ns_per_call": 93878.6415,
+      "ns_per_call": 297029.413,
       "checksum": 0,
       "conservative_safe": true,
       "underflow_free": true
     },
     {
-      "ns_per_call": 87578.4055,
+      "ns_per_call": 296470.9545,
       "checksum": 0,
       "conservative_safe": true,
       "underflow_free": true
     },
     {
-      "ns_per_call": 85918.8975,
+      "ns_per_call": 296988.218,
       "checksum": 0,
       "conservative_safe": true,
       "underflow_free": true
     },
     {
-      "ns_per_call": 84780.5575,
+      "ns_per_call": 302179.0115,
       "checksum": 0,
       "conservative_safe": true,
       "underflow_free": true
@@ -189,43 +196,43 @@
   ],
   "bfp_results": [
     {
-      "ns_per_call": 90127.249,
+      "ns_per_call": 296335.412,
       "checksum": 0,
       "conservative_safe": true,
       "underflow_free": true
     },
     {
-      "ns_per_call": 90831.8815,
+      "ns_per_call": 295094.477,
       "checksum": 0,
       "conservative_safe": true,
       "underflow_free": true
     },
     {
-      "ns_per_call": 86330.3585,
+      "ns_per_call": 295489.319,
       "checksum": 0,
       "conservative_safe": true,
       "underflow_free": true
     },
     {
-      "ns_per_call": 90474.5315,
+      "ns_per_call": 295095.6025,
       "checksum": 0,
       "conservative_safe": true,
       "underflow_free": true
     },
     {
-      "ns_per_call": 88011.7455,
+      "ns_per_call": 295844.656,
       "checksum": 0,
       "conservative_safe": true,
       "underflow_free": true
     },
     {
-      "ns_per_call": 92551.608,
+      "ns_per_call": 307773.3555,
       "checksum": 0,
       "conservative_safe": true,
       "underflow_free": true
     },
     {
-      "ns_per_call": 114233.8715,
+      "ns_per_call": 297266.3555,
       "checksum": 0,
       "conservative_safe": true,
       "underflow_free": true

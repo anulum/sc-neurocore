@@ -11,11 +11,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from fractions import Fraction
 from typing import Any, NoReturn
 
 import numpy as np
 
 from .block_floating import BlockExponentLayout, BlockFloatingMode
+from .verilog_compiler_config import Q88
 
 
 class BlockFloatingScalarEncodingError(ValueError):
@@ -268,10 +270,8 @@ class PrecisionConfig:
 
     @property
     def max_value(self) -> float:
-        """Largest fixed-point value representable by this configuration."""
-        if self.signed:
-            return ((1 << (self.data_width - 1)) - 1) / (1 << self.fraction)
-        return ((1 << self.data_width) - 1) / (1 << self.fraction)
+        """Largest binary64 input within the configured interval."""
+        return Q88(self.data_width, self.fraction, self.signed).max_value
 
     @property
     def min_value(self) -> float:
@@ -341,20 +341,28 @@ class PrecisionConfig:
             "datapath_contract": "fixed_point_twos_complement",
         }
 
-    def can_represent(self, value: float) -> bool:
-        """Return whether ``value`` lies inside the fixed-point dynamic range."""
-        return self.min_value <= value <= self.max_value
+    def _code_bounds(self) -> tuple[int, int]:
+        """Return the exact inclusive integer limits of the configured word."""
+        limit = 1 << (self.data_width - int(self.signed))
+        return (-limit if self.signed else 0), limit - 1
 
-    def encode(self, value: float) -> int:
-        """Quantise ``value`` to the nearest clamped fixed-point integer code."""
-        raw = round(value * (1 << self.fraction))
-        if self.signed:
-            lo = -(1 << (self.data_width - 1))
-            hi = (1 << (self.data_width - 1)) - 1
-        else:
-            lo = 0
-            hi = (1 << self.data_width) - 1
-        return max(lo, min(hi, raw))
+    def _scaled(self, value: float | np.integer[Any] | np.floating[Any]) -> Fraction:
+        """Scale without narrowing extended floats or overflowing NumPy integers."""
+        if isinstance(value, np.integer):
+            value = int(value)
+        return Fraction(*value.as_integer_ratio()) * (1 << self.fraction)
+
+    def can_represent(self, value: float | np.integer[Any] | np.floating[Any]) -> bool:
+        """Return whether the input is in range before rounding."""
+        if isinstance(value, (float, np.floating)) and not np.isfinite(value):
+            return False
+        lo, hi = self._code_bounds()
+        return lo <= self._scaled(value) <= hi
+
+    def encode(self, value: float | np.integer[Any] | np.floating[Any]) -> int:
+        """Quantise to the nearest clamped integer code with ties to even."""
+        lo, hi = self._code_bounds()
+        return max(lo, min(hi, round(self._scaled(value))))
 
 
 PrecisionSpecLike = str | PrecisionConfig | BlockFloatingPrecisionConfig
