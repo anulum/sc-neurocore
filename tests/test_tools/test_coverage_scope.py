@@ -195,6 +195,7 @@ def test_the_committed_validation_document_states_the_current_scope() -> None:
         "platform/jobs_ledger.py",
         "platform/jobs_shared_admission.py",
         # Measured since the omit contraction of 2026-12-09.
+        "network_execution.py",
         "network_graph.py",
         "network_graph_spec.py",
         "network_nir.py",

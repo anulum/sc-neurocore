@@ -15,11 +15,13 @@ from typing import Any
 
 import numpy as np
 import pytest
+from starlette.testclient import TestClient
 
 import sc_neurocore.neurons.models as models
 from sc_neurocore.network import Network, PoissonInput, Population, Projection, SpikeMonitor
 from sc_neurocore.network import StepCurrent
 from sc_neurocore.network.topology import random_connectivity
+from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.network_execution import (
     GraphExecutionFailure,
     connectivity_arrays,
@@ -38,28 +40,35 @@ DT = 0.1
 
 
 def _period_steps(current: float, tau: float = 20.0) -> int:
+    """Derive the threshold crossing time in integer integration steps."""
     return math.ceil(tau / DT * math.log(current / (current - 1.0)))
 
 
 def _expected_spike_steps(current: float, n_steps: int, tau: float = 20.0) -> list[int]:
+    """Enumerate spike indices from repeated reset cycles."""
     period = _period_steps(current, tau)
     return [step for step in range(period - 1, n_steps, period)]
 
 
 def _pop(pid: str, count: int, neuron_type: str = "excitatory", **kw: Any) -> dict[str, Any]:
+    """Create a Studio population with a stable graph identifier."""
     pop = create_population(label=pid, count=count, neuron_type=neuron_type, **kw)
     pop["id"] = pid
     return pop
 
 
 def _proj(pid: str, source: str, target: str, **kw: Any) -> dict[str, Any]:
+    """Assign a stable edge identifier to a public projection."""
     proj = create_projection(source, target, **kw)
     proj["id"] = pid
     return proj
 
 
 class TestAnalyticControls:
+    """Compare spike trains with closed-form and causal controls."""
+
     def test_constant_drive_spikes_at_the_exact_flow_period(self) -> None:
+        """Check the first crossing and every reset interval under fixed current."""
         graph = {
             "populations": [_pop("e", 3, drive={"kind": "constant", "current": 1.2})],
             "projections": [],
@@ -76,6 +85,7 @@ class TestAnalyticControls:
         assert result["spike_neurons"][:3] == [0, 1, 2]
 
     def test_changing_tau_changes_the_result(self) -> None:
+        """Recompute the expected spike period for a different membrane time constant."""
         graph = {
             "populations": [
                 _pop("e", 1, drive={"kind": "constant", "current": 1.2}, params={"tau": 10.0})
@@ -92,6 +102,7 @@ class TestAnalyticControls:
         assert result["spec"]["populations"][0]["overrides_applied"] == ["tau"]
 
     def test_delay_shifts_arrival_by_exactly_delay_plus_one_step(self) -> None:
+        """Account for the propagation step in addition to the configured delay."""
         for delay_ms, expected_offset in ((0.0, 1), (0.2, 3), (1.0, 11)):
             graph = {
                 "populations": [
@@ -112,6 +123,7 @@ class TestAnalyticControls:
             assert result["execution"]["projection_latency_steps"] == 1
 
     def test_disconnected_and_undriven_populations_stay_silent(self) -> None:
+        """Check that an isolated passive cell receives no implicit input."""
         graph = {
             "populations": [
                 _pop("e", 4, drive={"kind": "constant", "current": 1.2}),
@@ -127,7 +139,10 @@ class TestAnalyticControls:
         assert result["populations"][1]["mean_rate_hz"] == 0.0
 
     def test_two_projections_between_the_same_pair_sum_their_currents(self) -> None:
+        """Verify that parallel subthreshold edges jointly trigger a spike."""
+
         def run(edges: list[dict[str, Any]]) -> list[int]:
+            """Collect target spikes for a chosen set of parallel edges."""
             graph = {
                 "populations": [
                     _pop("e", 1, drive={"kind": "constant", "current": 1.2}),
@@ -145,6 +160,7 @@ class TestAnalyticControls:
         assert run([one, two]) == [359]
 
     def test_inhibitory_weight_is_subtracted_not_absoluted(self) -> None:
+        """Check that inhibitory input suppresses firing rather than exciting the target."""
         graph = {
             "populations": [
                 _pop("e", 1, drive={"kind": "constant", "current": 1.2}),
@@ -166,8 +182,54 @@ class TestAnalyticControls:
 
 
 class TestTopology:
+    """Verify seeded connectivity, autapse handling and serialized edge identity."""
+
+    def test_sparse_loop_without_diagonal_keeps_empty_rows(self) -> None:
+        """Retain the CSR row for a cell with no sampled self connection."""
+        graph = {
+            "populations": [_pop("e", 1)],
+            "projections": [_proj("loop", "e", "e", weight=1.0, probability=0.0001) | {"seed": 5}],
+            "duration": 1.0,
+        }
+        block = simulate_graph(graph)["topology"]["projections"][0]
+        assert block["autapses_removed"] == block["n_synapses"] == 0
+        assert block["indptr"] == [0, 0]
+        assert block["indices"] == []
+
+    @pytest.mark.parametrize("targets", [500, 501])
+    def test_connectivity_budget_preserves_digest(self, targets: int) -> None:
+        """Keep a reproducible edge identity on either side of the array budget."""
+        graph = {
+            "populations": [_pop("e", 400), _pop("t", targets)],
+            "projections": [_proj("et", "e", "t", weight=1.0, rule="all_to_all")],
+            "duration": DT,
+            "dt": DT,
+        }
+        topology = simulate_graph(graph)["topology"]
+        block = topology["projections"][0]
+        count = 400 * targets
+        assert topology["n_synapses"] == block["n_synapses"] == count
+        rows = np.arange(401) * targets
+        columns = np.tile(np.arange(targets), 400)
+        assert block["csr_sha256"] == csr_digest(rows, columns, np.ones(count))
+        if targets == 500:
+            assert topology["connectivity_included"] is True
+            assert topology["connectivity_omitted_reason"] is None
+            assert block["indptr"] == rows.tolist()
+            assert block["indices"] == columns.tolist()
+        else:
+            assert topology["connectivity_included"] is False
+            assert (
+                topology["connectivity_omitted_reason"]
+                == "200400 synapses exceed the 200000-element budget; digests only"
+            )
+            assert "indptr" not in block and "indices" not in block
+
     def test_probability_and_seed_determine_the_connectivity(self) -> None:
+        """Check reproducibility and sensitivity to both sampling parameters."""
+
         def synapses(probability: float, seed: int | None = None) -> tuple[int, str]:
+            """Return the realized size and digest for the specified sampling conditions."""
             edge = _proj("ee", "e", "e", weight=1.0, probability=probability)
             if seed is not None:
                 edge["seed"] = seed
@@ -186,6 +248,7 @@ class TestTopology:
         assert synapses(0.1, seed=5) != synapses(0.1, seed=6)
 
     def test_self_projection_removes_autapses_unless_declared(self) -> None:
+        """Compare diagonal removal with explicit autapse retention."""
         graph: dict[str, Any] = {
             "populations": [_pop("e", 30)],
             "projections": [_proj("loop", "e", "e", weight=1.0, rule="all_to_all")],
@@ -203,6 +266,7 @@ class TestTopology:
         assert kept.projection.n_synapses == 900
 
     def test_duplicate_edges_draw_independent_derived_seeds(self) -> None:
+        """Require distinct realizations for two edges sharing endpoints."""
         graph = {
             "populations": [_pop("e", 40), _pop("i", 10, "inhibitory")],
             "projections": [
@@ -217,6 +281,7 @@ class TestTopology:
         assert first.csr_sha256 != second.csr_sha256
 
     def test_topology_artefact_carries_csr_arrays_and_digests(self) -> None:
+        """Reconstruct the exported sparse matrix with the public generator."""
         graph = {
             "populations": [_pop("e", 20), _pop("i", 5, "inhibitory")],
             "projections": [_proj("ei", "e", "i", weight=2.0, probability=0.5, delay=0.3)],
@@ -235,7 +300,10 @@ class TestTopology:
 
 
 class TestPublicRuntimeIdentity:
+    """Compare Studio execution with the standalone network API."""
+
     def test_graph_events_equal_a_direct_public_network_script(self) -> None:
+        """Replay the graph through a manually assembled network and compare events."""
         graph = {
             "populations": [
                 _pop("e1", 30, drive={"kind": "constant", "current": 2.0}),
@@ -314,7 +382,10 @@ class TestPublicRuntimeIdentity:
 
 
 class TestCustody:
+    """Check result provenance and explicit failures across interfaces."""
+
     def test_payload_reports_semantics_rates_and_offsets(self) -> None:
+        """Reconcile population rates and event indices with the simulation clock."""
         graph = {
             "populations": [
                 _pop("e", 4, drive={"kind": "constant", "current": 1.2}),
@@ -340,34 +411,60 @@ class TestCustody:
         assert result["contract"]["units"]["mean_rate_hz"] == "Hz per neuron"
         assert result["spec"]["graph_sha256"]
 
+    @pytest.mark.parametrize(
+        ("model", "dt", "duration", "current", "reason"),
+        [
+            (
+                "GatedLIFNeuron",
+                1.0,
+                2.0,
+                -1e308,
+                "population e ended with a non-finite membrane voltage",
+            ),
+            ("DCNNeuron", 0.5, 5.0, -1e6, "graph execution could not produce a finite result"),
+        ],
+    )
     def test_execution_failures_are_reported_not_zeroed(
-        self, monkeypatch: pytest.MonkeyPatch
+        self, model: str, dt: float, duration: float, current: float, reason: str
     ) -> None:
-        """Keep non-finite-state rules and replace generated faults with fixed reasons."""
-        spec = resolve_graph({"populations": [_pop("e", 2)], "projections": [], "duration": 1.0})
+        """Distinguish terminal voltage divergence from a step overflow on both interfaces."""
+        graph: dict[str, Any] = {
+            "populations": [
+                _pop("e", 1, model=model, drive={"kind": "constant", "current": current})
+            ],
+            "projections": [],
+            "dt": dt,
+            "duration": duration,
+        }
+        spec = resolve_graph(graph)
         lowered = lower_graph(spec)
-
-        def poison(self: Network, **_: Any) -> None:
-            lowered.populations[0]._voltages[:] = np.nan
-
-        monkeypatch.setattr(Network, "run", poison)
-        with pytest.raises(GraphExecutionFailure, match="non-finite membrane voltage"):
+        expected = {"error": "graph_execution_failed", "reason": reason}
+        with pytest.raises(GraphExecutionFailure) as failure:
             run_lowered_graph(lowered)
-
-        def explode(self: Network, **_: Any) -> None:
-            raise ArithmeticError("overflow in step")
-
-        monkeypatch.setattr(Network, "run", explode)
+        assert failure.value.to_public_detail() == expected
+        if model == "GatedLIFNeuron":
+            assert np.isneginf(lowered.populations[0].voltages).all()
+        else:
+            assert isinstance(failure.value.__cause__, OverflowError)
         with pytest.raises(GraphExecutionFailure) as info:
             simulate_graph_spec(spec)
-        assert info.value.to_public_detail() == {
-            "error": "graph_execution_failed",
-            "reason": "graph execution could not produce a finite result",
-        }
         assert isinstance(info.value, RuntimeError)
-        assert isinstance(info.value.__cause__, ArithmeticError)
+        assert info.value.to_public_detail() == expected
+
+        with TestClient(
+            create_app(), base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"}
+        ) as client:
+            response = client.post("/api/graph/simulate", json=graph)
+            assert response.status_code == 422
+            assert response.json() == {"detail": expected}
+            graph["populations"][0]["drive"]["current"] = 0.0
+            recovered = client.post("/api/graph/simulate", json=graph)
+            assert recovered.status_code == 200
+            assert recovered.json()["success"] is True
+            assert recovered.json()["populations"] == simulate_graph(graph)["populations"]
 
     def test_connectivity_arrays_all_to_all_matches_public_generator(self) -> None:
+        """Verify row pointers, destinations and weights for a complete projection."""
         spec = resolve_graph(
             {
                 "populations": [_pop("e", 3), _pop("i", 2, "inhibitory")],

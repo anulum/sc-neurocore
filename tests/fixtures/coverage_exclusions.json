@@ -709,7 +709,6 @@
   "*/src/sc_neurocore/studio/s[vy]*.py",
   "*/src/sc_neurocore/studio/simulation_manifest.py",
   "*/src/sc_neurocore/studio/network.py",
-  "*/src/sc_neurocore/studio/network_execution.py",
   "*/src/sc_neurocore/studio/network_hardware*.py",
   "*/src/sc_neurocore/studio/network_notebook.py",
   "*/src/sc_neurocore/studio/nir_*.py",

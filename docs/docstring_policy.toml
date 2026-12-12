@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5600
+expected_file_count = 5601
 
 [[file]]
 path = "src/sc_neurocore/compiler/validation.py"
@@ -22433,3 +22433,7 @@ rationale = "Derive offline SCPN Control feature fractions from simulated spikes
 [[file]]
 path = "tests/test_scpn_aer_observation.py"
 rationale = "Verify channel counts, absolute event times and exact observation clock conversion."
+
+[[file]]
+path = "tests/test_studio_network_execution.py"
+rationale = "Verify graph execution against analytic and direct network results."
