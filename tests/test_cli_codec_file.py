@@ -22,6 +22,7 @@ import pytest
 
 import sc_neurocore
 from sc_neurocore.cli import main
+from sc_neurocore.spike_codec import probe_codec
 from tools.installed_codec_cases import acquisition
 
 
@@ -82,6 +83,7 @@ def test_console_refuses_overwrite_and_alias(
         (b"", None, "header size"),
         (b"{}", None, "metadata fields"),
         (None, 0, "packet size"),
+        (None, None, "truncated codec file"),
     ],
 )
 def test_codec_file_rejects_invalid_framing(
@@ -102,6 +104,8 @@ def test_codec_file_rejects_invalid_framing(
         packet.write_bytes(data[:9] + struct.pack("!I", len(metadata)) + metadata + data[offset:])
     elif packet_size is not None:
         packet.write_bytes(data[:offset] + struct.pack("!I", packet_size) + data[offset + 4 :])
+    else:
+        packet.write_bytes(data[: offset + 3])
     assert main(["codec", "verify", str(packet)]) == 1
     assert reason in json.loads(capsys.readouterr().err)["error"]
 
@@ -145,6 +149,27 @@ def test_cancelled_console_write_preserves_destination(tmp_path: Path) -> None:
     source, output = tmp_path / "input.npy", tmp_path / "encoded"
     np.save(source, np.tile(waveform[:, :1], (40, 1)), allow_pickle=False)
     output.write_bytes(b"previous recording")
+    _interrupt_publication(
+        [
+            "codec",
+            "encode",
+            str(source),
+            str(output),
+            "--codec",
+            "lossless_stream",
+            "--frame-rows",
+            "4096",
+            "--backend",
+            "python",
+            "--force",
+        ]
+    )
+    assert output.read_bytes() == b"previous recording"
+
+
+def _interrupt_publication(command: list[str]) -> None:
+    """Interrupt the real CLI at the last step before linking or replacing its output."""
+    output = Path(command[3])
     package = Path(sc_neurocore.__file__).resolve().parent.parent
     child = """import signal
 import sys
@@ -153,35 +178,86 @@ from pathlib import Path
 sys.path.insert(0, sys.argv[1])
 from sc_neurocore.cli import main
 
-output = Path(sys.argv[3])
+command = sys.argv[2:]
+output = Path(command[3])
+publication = "os.rename" if "--force" in command else "os.link"
+previous = output.read_bytes() if "--force" in command else None
 
 
 def interrupt_before_publish(event, args):
     '''Send a real interrupt after the writer closes the staged file.'''
-    if event == "os.rename" and Path(args[1]) == output:
+    if event == publication and Path(args[1]) == output:
         staged = Path(args[0])
         assert staged.parent.parent == output.parent
         assert staged.stat().st_size > 0
-        assert output.read_bytes() == b"previous recording"
+        assert (output.read_bytes() if output.exists() else None) == previous
         signal.raise_signal(signal.SIGINT)
 
 
 # A background shell can pass SIG_IGN to this non-interactive process.
 signal.signal(signal.SIGINT, signal.default_int_handler)
-# os.replace emits os.rename synchronously before changing the destination.
 sys.addaudithook(interrupt_before_publish)
-raise SystemExit(main([
-    "codec", "encode", sys.argv[2], sys.argv[3], "--codec", "lossless_stream",
-    "--frame-rows", "4096", "--backend", "python", "--force",
-]))
+raise SystemExit(main(command))
 """
     result = subprocess.run(
-        [sys.executable, "-B", "-c", child, str(package), str(source), str(output)],
+        [sys.executable, "-I", "-B", "-c", child, str(package), *command],
         capture_output=True,
         text=True,
         timeout=25,
     )
     assert result.returncode == 130, result.stderr
     assert json.loads(result.stderr)["error"] == "codec command interrupted"
-    assert output.read_bytes() == b"previous recording"
+    assert not tuple(output.parent.glob(".sc-neurocore-codec-*"))
+
+
+@pytest.mark.parametrize("suffix", (".npy", ".npz"))
+@pytest.mark.parametrize("overwrite", (False, True))
+def test_interrupted_array_export_retries(
+    tmp_path: Path, suffix: str, overwrite: bool, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Preserve the destination on cancellation and recover all frames on retry."""
+    raster, _, _ = acquisition(None)
+    source, packet = tmp_path / "source.npy", tmp_path / "capture"
+    output = tmp_path / ("decoded samples" + suffix)
+    np.save(source, raster, allow_pickle=False)
+    assert (
+        main(
+            [
+                "codec",
+                "encode",
+                str(source),
+                str(packet),
+                "--codec",
+                "aer",
+                "--frame-rows",
+                "127",
+                "--backend",
+                "python",
+            ]
+        )
+        == 0
+    )
+    capsys.readouterr()
+    original = packet.read_bytes()
+    backend = "rust" if "rust" in probe_codec("aer").backend_choices else "python"
+    command = ["codec", "decode", str(packet), str(output), "--backend", backend]
+    if overwrite:
+        output.write_bytes(b"previous export")
+        command.append("--force")
+    _interrupt_publication(command)
+    assert packet.read_bytes() == original
+    if overwrite:
+        assert output.read_bytes() == b"previous export"
+    else:
+        assert not output.exists()
+
+    assert main(command) == 0
+    assert json.loads(capsys.readouterr().out)["backend"] == backend
+    if suffix == ".npz":
+        with np.load(output, allow_pickle=False) as archive:
+            assert archive.files == ["raster"]
+            decoded = archive["raster"]
+    else:
+        decoded = np.load(output, allow_pickle=False)
+    np.testing.assert_array_equal(decoded, raster, strict=True)
     assert not tuple(tmp_path.glob(".sc-neurocore-codec-*"))

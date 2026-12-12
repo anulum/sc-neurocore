@@ -138,6 +138,12 @@ fields and packet streams are written to temporary files beside the
 destination. A failed encode, decode or integrity check leaves a previously
 published destination intact.
 
+If you press Ctrl+C before publication, the command exits with status 130
+and removes the staged output. A new NPY or NPZ file remains absent and an
+existing file keeps its previous contents. Retry the same decode command
+to read the recording from the beginning. If the interruption came after
+publication, check the destination before deciding whether to use `--force`.
+
 ## Verify several recordings in one process
 
 Use `verify-many` to avoid restarting Python between files. Supply 1 to
