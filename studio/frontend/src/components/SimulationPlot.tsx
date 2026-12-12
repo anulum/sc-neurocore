@@ -21,6 +21,7 @@ import type {
   SensitivityResponse,
 } from "../api/client";
 import { buildAnalysisEvidenceItems, buildSimulationEvidenceItems } from "../plotEvidence";
+import { at } from "../arrayAt";
 import { displayPositionAtTime, rawStepAtTime } from "../simulationRaw";
 import { PLOT_AXIS as AXIS } from "../simulationPlotCanvas";
 import {
@@ -37,7 +38,7 @@ import {
   drawMultiModelView,
   drawPrecisionView,
 } from "../plots/comparisonViews";
-import { preparePlotCanvas } from "../plots/plotFrame";
+import { PLOT_LEFT, PLOT_RIGHT, preparePlotCanvas } from "../plots/plotFrame";
 import {
   drawCharacterizeView,
   drawNetworkView,
@@ -89,7 +90,7 @@ export default function SimulationPlot() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const zoomRef = useRef({ xMin: NaN, xMax: NaN, yMin: NaN, yMax: NaN });
-  const dragRef = useRef<{ startX: number; startY: number; origXMin: number; origXMax: number; origYMin: number; origYMax: number } | null>(null);
+  const dragRef = useRef<{ startX: number; origXMin: number; origXMax: number } | null>(null);
   const [tooltip, setTooltip] = useState<{ x: number; y: number; text: string } | null>(null);
   const [traceShown, setTraceShown] = useState(false);
   const [dataTableShown, setDataTableShown] = useState(false);
@@ -179,22 +180,25 @@ export default function SimulationPlot() {
    * @param e - The wheel event.
    */
   function handleWheel(e: React.WheelEvent) {
-    if (activeTab !== "trace" || !result) return;
-    e.preventDefault();
+    if (activeTab !== "trace" || !result || !e.deltaY) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const width = rect.width - PLOT_LEFT - PLOT_RIGHT;
+    const offset = e.clientX - rect.left - PLOT_LEFT;
+    if (width <= 0 || offset < 0 || offset > width) return;
     const z = zoomRef.current;
     const time = result.time;
-    if (isNaN(z.xMin)) { z.xMin = time[0] ?? 0; z.xMax = time[time.length - 1] ?? 0; }
-    const range = z.xMax - z.xMin;
+    const left = isNaN(z.xMin) ? time[0] : z.xMin;
+    const right = isNaN(z.xMax) ? time.at(-1) : z.xMax;
+    if (left === undefined || right === undefined || right <= left) return;
+    const anchor = left + (right - left) * (offset / width);
     const factor = e.deltaY > 0 ? 1.2 : 0.8;
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const rect = canvas.getBoundingClientRect();
-    const mouseX = (e.clientX - rect.left) / rect.width;
-    const center = z.xMin + range * mouseX;
-    const newRange = range * factor;
-    z.xMin = center - newRange * mouseX;
-    z.xMax = center + newRange * (1 - mouseX);
-    draw();
+    const min = anchor + (left - anchor) * factor;
+    const max = anchor + (right - anchor) * factor;
+    if (!Number.isFinite(max - min) || max - min < result.dt) return;
+    e.preventDefault();
+    z.xMin = min;
+    z.xMax = max;
+    clearInteractionAndDraw();
   }
 
   /**
@@ -206,7 +210,7 @@ export default function SimulationPlot() {
     if (activeTab !== "trace" || !result) return;
     const z = zoomRef.current;
     if (isNaN(z.xMin)) return;
-    dragRef.current = { startX: e.clientX, startY: e.clientY, origXMin: z.xMin, origXMax: z.xMax, origYMin: z.yMin, origYMax: z.yMax };
+    dragRef.current = { startX: e.clientX, origXMin: z.xMin, origXMax: z.xMax };
   }
 
   /**
@@ -214,11 +218,15 @@ export default function SimulationPlot() {
    *
    * @param e - The movement.
    */
-  function handleMouseMove(e: React.MouseEvent) {
+  function handleMouseMove(e: React.MouseEvent<HTMLCanvasElement>) {
+    if (activeTab !== "trace" || !result) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const width = rect.width - PLOT_LEFT - PLOT_RIGHT;
+    if (width <= 0) return;
     const d = dragRef.current;
-    if (d && canvasRef.current) {
-      const rect = canvasRef.current.getBoundingClientRect();
-      const dx = (e.clientX - d.startX) / rect.width;
+    if (d) {
+      const dx = (e.clientX - d.startX) / width;
+      crosshairRef.current = null;
       const xRange = d.origXMax - d.origXMin;
       zoomRef.current.xMin = d.origXMin - dx * xRange;
       zoomRef.current.xMax = d.origXMax - dx * xRange;
@@ -226,54 +234,65 @@ export default function SimulationPlot() {
       draw();
       return;
     }
-    // Tooltip on trace view
-    if (activeTab === "trace" && result && canvasRef.current) {
-      const rect = canvasRef.current.getBoundingClientRect();
-      const L = 52, pw = rect.width - L - 12;
-      const fracX = (e.clientX - rect.left - L) / pw;
-      if (fracX < 0 || fracX > 1) { setTooltip(null); return; }
-      const z = zoomRef.current;
-      const t0 = isNaN(z.xMin) ? result.time[0] ?? 0 : z.xMin;
-      const t1 = isNaN(z.xMax) ? result.time[result.time.length - 1] ?? 0 : z.xMax;
-      const tAt = t0 + fracX * (t1 - t0);
-      // Display arrays are a projection of the raw steps: read them at the
-      // display position nearest to the cursor time and report the raw step.
-      const position = displayPositionAtTime(result, tAt);
-      const step = rawStepAtTime(result, tAt);
-      const vars = Object.keys(result.states);
-      const vals = vars.map((v) => {
-        const arr = result.states[v] ?? [];
-        const i = Math.min(Math.max(position, 0), arr.length - 1);
-        return `${v}=${(arr[i] ?? 0).toFixed(2)}`;
-      }).join(" ");
-      crosshairRef.current = e.clientX - rect.left;
-      setTooltip({
-        x: e.clientX - rect.left,
-        y: e.clientY - rect.top,
-        text: `t=${(result.time[position] ?? 0).toFixed(1)} step=${step} ${vals}`,
-      });
-      draw();
-    } else {
-      crosshairRef.current = null;
-      setTooltip(null);
+    const fracX = (e.clientX - rect.left - PLOT_LEFT) / width;
+    if (fracX < 0 || fracX > 1) {
+      clearInteractionAndDraw();
+      return;
     }
+    const z = zoomRef.current;
+    const first = result.time[0];
+    const last = result.time.at(-1);
+    if (first === undefined || last === undefined) return;
+    const t0 = isNaN(z.xMin) ? first : z.xMin;
+    const t1 = isNaN(z.xMax) ? last : z.xMax;
+    const tAt = t0 + fracX * (t1 - t0);
+    if (tAt < first || tAt > last) {
+      clearInteractionAndDraw();
+      return;
+    }
+    // Use the selected display sample for both the raw step and all values.
+    const position = displayPositionAtTime(result, tAt);
+    const sampleTime = at(result.time, position);
+    const step = rawStepAtTime(result, sampleTime);
+    const vals = Object.entries(result.states).map(([name, values]) =>
+      `${name}=${values[position]?.toFixed(2) ?? "unavailable"}`,
+    ).join(" ");
+    crosshairRef.current = e.clientX - rect.left;
+    setTooltip({
+      x: e.clientX - rect.left,
+      y: e.clientY - rect.top,
+      text: `t=${sampleTime.toFixed(1)} step=${step} ${vals}`,
+    });
+    draw();
   }
 
   /** End a pan. */
   function handleMouseUp() { dragRef.current = null; }
-  /** End a pan and clear the crosshair when the pointer leaves the canvas. */
-  function handleMouseLeave() { dragRef.current = null; crosshairRef.current = null; setTooltip(null); draw(); }
+  /** Discard pointer state whenever its coordinate system changes. */
+  const clearInteraction = useCallback(() => {
+    dragRef.current = null;
+    crosshairRef.current = null;
+    setTooltip(null);
+  }, []);
+
+  /** Remove the old reading from both the DOM and canvas. */
+  function clearInteractionAndDraw() {
+    clearInteraction();
+    draw();
+  }
 
   /** Return the trace to the whole run. */
   function resetZoom() {
     zoomRef.current = { xMin: NaN, xMax: NaN, yMin: NaN, yMax: NaN };
-    draw();
+    clearInteractionAndDraw();
   }
 
   // Reset zoom when result changes
   useEffect(() => {
     zoomRef.current = { xMin: NaN, xMax: NaN, yMin: NaN, yMax: NaN };
   }, [result]);
+
+  useEffect(clearInteraction, [clearInteraction, result, activeTab]);
 
   const draw = useCallback(() => {
     const canvas = canvasRef.current;
@@ -376,13 +395,14 @@ export default function SimulationPlot() {
   useEffect(() => {
     draw();
     const onResize = () => {
+      clearInteraction();
       draw();
     };
     window.addEventListener("resize", onResize);
     return () => {
       window.removeEventListener("resize", onResize);
     };
-  }, [draw]);
+  }, [clearInteraction, draw]);
 
   return (
     <div ref={containerRef} style={{
@@ -467,7 +487,7 @@ export default function SimulationPlot() {
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
-        onMouseLeave={handleMouseLeave}
+        onMouseLeave={clearInteractionAndDraw}
         onDoubleClick={resetZoom}
         style={{
           position: "absolute", top: 0, left: 0, width: "100%", height: "100%",

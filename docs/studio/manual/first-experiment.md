@@ -50,7 +50,7 @@ result to investigate, not an automatic software failure.
 
 ## Read the trace
 
-- Scroll over the trace to zoom in time, drag to pan and double-click to reset.
+- Scroll inside the time axis to zoom around the sample under the pointer. Drag a zoomed trace to pan. Double-click to reset the time range.
 - Use the crosshair to inspect samples.
 - Open **Data table** for a text/table representation of the displayed result.
 - Check which variables are recorded and whether raw traces are included.

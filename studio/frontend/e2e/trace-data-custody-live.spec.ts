@@ -118,8 +118,12 @@ test("a long trace retains raw sample custody through reduction, pointer interac
   };
   await page.mouse.move(x, y);
   const originalCursor = await readCursor();
-  await page.mouse.move(bounds.x + 52 + width * 0.75, y);
+  await page.mouse.move(Math.round(bounds.x + 52 + width * 0.75), y);
+  const anchor = await readCursor();
   await page.mouse.wheel(0, -100);
+  await expect(tooltip).toBeHidden();
+  await page.mouse.move(Math.round(bounds.x + 52 + width * 0.75), y + 1);
+  expect(await readCursor()).toBe(anchor);
   await page.mouse.move(x, y);
   await expect(tooltip).not.toHaveText(originalCursor);
   const zoomedCursor = await readCursor();

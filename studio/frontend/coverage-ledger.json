@@ -530,10 +530,10 @@
       "branches": 100
     },
     "src/components/SimulationPlot.tsx": {
-      "statements": 43.91,
-      "branches": 51.29,
-      "reason": "The default frontend cohort leaves 106 statements and 94 branches unexercised.",
-      "todo": "Render real traces from a saved simulation and cover missing series, zoom, trace selection and export through the browser."
+      "statements": 80.09,
+      "branches": 76.84,
+      "reason": "The default frontend cohort leaves 40 statements and 47 branches unexercised.",
+      "todo": "Exercise analysis tab switching, empty-state actions and data tables through the workbench with real analysis results."
     },
     "src/components/SpikeLogReceipt.tsx": {
       "statements": 100,
