@@ -17,7 +17,9 @@ from ..neurons.equation_builder import EquationNeuron
 from .diffusion_noise import lower_diffusion_noise
 from .equation_state import lower_held_state
 from .expr_lut_tables import check_call_bindings
+from .fixed_expression_ranges import native_denominator_range
 from .philox_threshold import lower_philox_threshold
+from .verilog_compiler_config import Q88
 
 
 def equation_expressions(neuron: EquationNeuron) -> Iterator[tuple[str, str]]:
@@ -50,13 +52,46 @@ def equation_expressions(neuron: EquationNeuron) -> Iterator[tuple[str, str]]:
         yield "spike value", neuron.spike_value_expr
 
 
-def prepare_neuron(neuron: EquationNeuron) -> EquationNeuron:
+def _check_divisors(
+    node: ast.expr,
+    where: str,
+    q: Q88,
+    fixed: dict[str, float],
+    changing: frozenset[str],
+) -> None:
+    """Reject a proven zero in the emitted wide divide before generating source."""
+    for part in ast.walk(node):
+        if not isinstance(part, ast.BinOp) or not isinstance(part.op, ast.Div):
+            continue
+        divisor = part.right
+        if isinstance(divisor, ast.Constant):
+            # A source literal becomes a reciprocal multiply. Even if the
+            # literal rounds to zero, its reciprocal may be representable.
+            if divisor.value != 0:
+                continue
+        elif native_denominator_range(divisor, q, fixed, changing) != (0, 0):
+            continue
+        raise ValueError(
+            f"{where}: divisor {ast.unparse(divisor)!r} encodes zero in "
+            f"Q{q.data_width - q.fraction}.{q.fraction}; "
+            "use a nonzero divisor or a format that preserves it"
+        )
+
+
+def prepare_neuron(
+    neuron: EquationNeuron, *, q: Q88 | None = None, param_ports: tuple[str, ...] = ()
+) -> EquationNeuron:
     """Check authored bindings, then lower held state, noise and Philox thresholds.
 
     Parameters
     ----------
     neuron : EquationNeuron
         Original model supplied to a compiler entry point.
+    q : Q88 or None, optional
+        Direct emission format. Analysis clients omit it to inspect unsafe
+        expressions. Native IR performs its own branch-sensitive proof.
+    param_ports : tuple of str, optional
+        Parameters supplied through live folded datapath ports.
 
     Returns
     -------
@@ -67,7 +102,8 @@ def prepare_neuron(neuron: EquationNeuron) -> EquationNeuron:
     Raises
     ------
     ValueError
-        If an authored call names a numeric state, parameter or constant.
+        If an authored call names a numeric binding or a divisor is proven
+        to encode zero in the requested emission format.
 
     Notes
     -----
@@ -75,6 +111,11 @@ def prepare_neuron(neuron: EquationNeuron) -> EquationNeuron:
     ``exprel`` for exponential Euler, are independent of numeric model bindings.
     """
     bound = {*neuron.equations, *neuron.initial_state, *neuron.parameters, *neuron.constants}
-    for _where, expression in equation_expressions(neuron):
-        check_call_bindings(ast.parse(expression, mode="eval"), bound)
+    fixed = {**neuron.parameters, **neuron.constants}
+    changing = frozenset({"I", *neuron.initial_state, *neuron.equations, *param_ports})
+    for where, expression in equation_expressions(neuron):
+        node = ast.parse(expression, mode="eval")
+        check_call_bindings(node, bound)
+        if q is not None and "/" in expression:
+            _check_divisors(node.body, where, q, fixed, changing)
     return lower_held_state(lower_philox_threshold(lower_diffusion_noise(neuron)))

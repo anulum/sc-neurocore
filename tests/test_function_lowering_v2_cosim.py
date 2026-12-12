@@ -111,6 +111,7 @@ def _traces(
     rtl_clocks_per_step: int = 1,
     rtl_timeout: int = 120,
 ) -> tuple[list[list[str]], list[list[str]]]:
+    """Compare complete numeric traces and propagate simulator or sanitizer failures."""
     module = "fu_v2"
     with tempfile.TemporaryDirectory() as d:
         tmp = Path(d)
@@ -135,9 +136,14 @@ def _traces(
         )
         rtl = _rows(
             subprocess.run(
-                ["vvp", str(tmp / "sim")], capture_output=True, text=True, timeout=rtl_timeout
+                ["vvp", str(tmp / "sim")],
+                check=True,
+                capture_output=True,
+                text=True,
+                timeout=rtl_timeout,
             ).stdout
         )
+        assert len(rtl) == steps, "incomplete or nonnumeric RTL trace"
         kernel = generate_bittrue_kernel_from_neuron(
             neuron, module, data_width=dw, fraction=fr, function_lowering="v2"
         )
@@ -159,8 +165,11 @@ def _traces(
             timeout=120,
         )
         c = _rows(
-            subprocess.run([str(tmp / "k")], capture_output=True, text=True, timeout=60).stdout
+            subprocess.run(
+                [str(tmp / "k")], check=True, capture_output=True, text=True, timeout=60
+            ).stdout
         )
+    assert len(c) == steps, "incomplete C trace"
     return rtl, c
 
 

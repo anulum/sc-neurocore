@@ -2,7 +2,7 @@
   "cases": {
     "bench_euler": {
       "clocks_per_timestep": 1,
-      "median_ms": 2.577443,
+      "median_ms": 2.336088,
       "model_source": {
         "model": {
           "base_state_units": {},
@@ -68,22 +68,22 @@
       "output_sha256": "3e7c8d2ffbddb05afaf9bac7039746a0c87ce2e40937452b19ea9e2d1626687f",
       "pipeline_registers": 0,
       "samples_ns": [
-        2892235,
-        2790273,
-        2611086,
-        2292618,
-        2577443,
-        2804938,
-        2631956,
-        2293110,
-        2327207,
-        2289444,
-        2290743
+        2594244,
+        2336088,
+        2312005,
+        2359694,
+        2330921,
+        2900188,
+        2323288,
+        2344579,
+        2307906,
+        2331619,
+        2437775
       ]
     },
     "bench_heaviside": {
       "clocks_per_timestep": 1,
-      "median_ms": 2.75712,
+      "median_ms": 2.515021,
       "model_source": {
         "model": {
           "base_state_units": {},
@@ -152,22 +152,22 @@
       "output_sha256": "3155602379dc252c1f8133fd2ec60306cc3c03c2fade5f5b8ef856016bce292b",
       "pipeline_registers": 0,
       "samples_ns": [
-        3441084,
-        3045263,
-        2817502,
-        2453378,
-        2821498,
-        2769415,
-        2757120,
-        2462933,
-        2454884,
-        2486312,
-        2458704
+        2780603,
+        2511971,
+        2447136,
+        2537186,
+        2523429,
+        2772089,
+        2459936,
+        2506879,
+        2515432,
+        2515021,
+        2500114
       ]
     },
     "bench_hypot": {
       "clocks_per_timestep": 1,
-      "median_ms": 5.877304,
+      "median_ms": 5.865509,
       "model_source": {
         "model": {
           "base_state_units": {},
@@ -228,22 +228,22 @@
       "output_sha256": "8c1e562cc913a356b287cd6d70daa26cbe89ebcdc23d2185075524843502d3af",
       "pipeline_registers": 0,
       "samples_ns": [
-        6625654,
-        6938448,
-        6411168,
-        5877304,
-        6582885,
-        6499216,
-        5753364,
-        5758483,
-        5765891,
-        5683881,
-        5682730
+        6516082,
+        5810114,
+        5773768,
+        5877177,
+        5979617,
+        6337477,
+        5865509,
+        5785169,
+        5851167,
+        5918886,
+        5752511
       ]
     },
     "bench_macro": {
       "clocks_per_timestep": 3,
-      "median_ms": 4.330804,
+      "median_ms": 4.051754,
       "model_source": {
         "model": {
           "base_state_units": {},
@@ -312,22 +312,22 @@
       "output_sha256": "9ed71eccc810c2975c167ed4e75015f905b55cff944b93bd7e3eedc34698d1a4",
       "pipeline_registers": 0,
       "samples_ns": [
-        4856992,
-        4495224,
-        4744426,
-        3877591,
-        4330804,
-        4917852,
-        4378416,
-        3878865,
-        3906546,
-        3865137,
-        4215620
+        4401244,
+        3979722,
+        4245361,
+        4027495,
+        4079860,
+        4315950,
+        4051754,
+        4001033,
+        3907582,
+        3975564,
+        4439144
       ]
     },
     "bench_power_dynamic": {
       "clocks_per_timestep": 1,
-      "median_ms": 36.296257,
+      "median_ms": 36.601239,
       "model_source": {
         "model": {
           "base_state_units": {},
@@ -388,22 +388,22 @@
       "output_sha256": "7c8870fdc83fd8ee1b4a5b4ec59bdc262127b6ac2541d7b3fdfcd60dc5df1d7b",
       "pipeline_registers": 0,
       "samples_ns": [
-        42264539,
-        43272884,
-        40247405,
-        36296257,
-        44563550,
-        44385569,
-        35544942,
-        35614148,
-        35681637,
-        35522833,
-        35310422
+        40534125,
+        36413901,
+        35989529,
+        36305606,
+        37193120,
+        36936178,
+        36601239,
+        35891267,
+        36861113,
+        37038218,
+        36026465
       ]
     },
     "bench_power_literal": {
       "clocks_per_timestep": 1,
-      "median_ms": 37.719451,
+      "median_ms": 35.873483,
       "model_source": {
         "model": {
           "base_state_units": {},
@@ -464,22 +464,22 @@
       "output_sha256": "33c89fa999900a0d6fe4e0ec484687f54d8772d9b44a8c05c4e6a1f6fada76e2",
       "pipeline_registers": 0,
       "samples_ns": [
-        42674904,
-        43584918,
-        39561798,
-        37719451,
-        43087350,
-        39744103,
-        35227697,
-        35181531,
-        35025279,
-        34901485,
-        34857780
+        39748844,
+        36197151,
+        36137873,
+        35765597,
+        36820528,
+        35873483,
+        35665503,
+        35124795,
+        36414881,
+        35859053,
+        35315898
       ]
     },
     "bench_random": {
       "clocks_per_timestep": 1,
-      "median_ms": 9.466737,
+      "median_ms": 8.614386,
       "model_source": {
         "model": {
           "base_state_units": {},
@@ -550,22 +550,22 @@
       "output_sha256": "0483bf773da92db9f7ff321688df657a7b34842db1faf5dc5e1334f2781f5e72",
       "pipeline_registers": 0,
       "samples_ns": [
-        11547619,
-        9862486,
-        9517693,
-        8671253,
-        9487034,
-        10300929,
-        9466737,
-        8347927,
-        8384689,
-        8359166,
-        8367833
+        9681056,
+        8534813,
+        8490111,
+        8784056,
+        8725792,
+        9238918,
+        8612563,
+        8687792,
+        8480937,
+        8545048,
+        8614386
       ]
     },
     "bench_rk4": {
       "clocks_per_timestep": 5,
-      "median_ms": 11.034272,
+      "median_ms": 9.98088,
       "model_source": {
         "model": {
           "base_state_units": {},
@@ -653,22 +653,22 @@
       "output_sha256": "62d20072f11f4790bb3cb391472be1aae656efc836f50149050f94cbeb969a82",
       "pipeline_registers": 4,
       "samples_ns": [
-        12425831,
-        11451475,
-        11376367,
-        9951649,
-        11254122,
-        13204825,
-        11034272,
-        9773904,
-        9763307,
-        9710681,
-        9911253
+        11256492,
+        9898639,
+        9748547,
+        9836432,
+        9980880,
+        10395517,
+        9924831,
+        10207836,
+        10056948,
+        9843185,
+        10106220
       ]
     },
     "bench_round": {
       "clocks_per_timestep": 1,
-      "median_ms": 2.38634,
+      "median_ms": 2.226119,
       "model_source": {
         "model": {
           "base_state_units": {},
@@ -729,22 +729,22 @@
       "output_sha256": "3913f00a015c9f746a0fd7ff414973c265246ec1c5165b032c72ec531fc15e9c",
       "pipeline_registers": 0,
       "samples_ns": [
-        2545945,
-        2619923,
-        2386340,
-        2133821,
-        2400812,
-        2413519,
-        2431449,
-        2132249,
-        2121909,
-        2119269,
-        2136283
+        2431940,
+        2156046,
+        2166194,
+        2226119,
+        2252005,
+        2591515,
+        2239593,
+        2154814,
+        2224413,
+        2282954,
+        2131059
       ]
     },
     "bench_rsqrt": {
       "clocks_per_timestep": 1,
-      "median_ms": 10.281464,
+      "median_ms": 10.449333,
       "model_source": {
         "model": {
           "base_state_units": {},
@@ -805,31 +805,31 @@
       "output_sha256": "6f783aaad2ffe2e690da1f538cf899e789b8303644258285ab841002874d4015",
       "pipeline_registers": 0,
       "samples_ns": [
-        11874960,
-        13264577,
-        11409032,
-        10281464,
-        11291626,
-        11351061,
-        10006378,
-        10135184,
-        10004113,
-        10031408,
-        9940513
+        11825312,
+        10470909,
+        10310100,
+        10449333,
+        10564118,
+        10453377,
+        10395795,
+        10361410,
+        10434736,
+        10532838,
+        10343782
       ]
     }
   },
   "command": "python benchmarks/bench_equation_ir.py --samples 11 --warmup 2 --json measurements/checked-equation-compilation.json",
   "cross_language_comparison": false,
   "full_record": "local_python_2026-12-10_native_denominator_equation_ir.json",
-  "generated_at": "2026-12-12T07:01:21.413539+00:00",
+  "generated_at": "2026-12-12T07:46:49.746799+00:00",
   "hardware_measurement_claimed": false,
   "implementation_scope": "Python model frontend with maintained Rust graph backend",
   "isolation": "shared loaded host; no exclusive core reservation",
   "load_average_after": [
-    8.32373046875,
-    13.029296875,
-    13.76025390625
+    11.53125,
+    13.51025390625,
+    12.85107421875
   ],
   "measurement_context": {
     "architecture": "x86_64",
@@ -861,7 +861,7 @@
       23
     ],
     "cpu_frequency_mhz": {
-      "max_observed_mhz": 2795.263,
+      "max_observed_mhz": 2793.792,
       "min_observed_mhz": 1200.0,
       "sampled_cpu_count": 24.0
     },
@@ -872,14 +872,14 @@
     "cpu_model": "Intel(R) Xeon(R) CPU E5-2640 0 @ 2.50GHz",
     "host_load": "workstation under concurrent load during capture",
     "load_average_after": [
-      8.32373046875,
-      13.029296875,
-      13.76025390625
+      11.53125,
+      13.51025390625,
+      12.85107421875
     ],
     "load_average_before": [
-      14.14013671875,
-      15.216796875,
-      14.46337890625
+      13.244140625,
+      14.2880859375,
+      12.99755859375
     ],
     "logical_cpu_count": 24,
     "numpy_version": "2.5.5",
@@ -891,10 +891,10 @@
   },
   "native_sha256": "8f3c48b63b59b79380fa908c3b358df32ced33f5670cc87b1ffbd36b4d2b4307",
   "performance_promotion_claimed": false,
-  "raw_full_report_sha256": "f856bd8e865bdf3dfac360388737466cb3abc9a00594c48aa0a71dbf86540ad5",
+  "raw_full_report_sha256": "027172ee342366107c7d220fa9c27ddcc2d1127495d74f8e56c7bfb2e5cdde06",
   "samples_per_case": 11,
   "schema_version": 1,
-  "source_base_sha": "bbd287a0ecadefd0fe8f4c8c99fd93899a9fe135",
+  "source_base_sha": "e52a5841d00104c9102c9636c8d71ce106b552bc",
   "source_sha256": {
     "Cargo.lock": "29e985b91b574c2f418436026aeee2d5e46055a839fbff970efbcc407337001d",
     "benchmarks/_benchmark_context.py": "0efcfdb16171cbdc0915ddde5f50dd4067f3bbab70195fb5440fb3b7b27680cf",
@@ -969,10 +969,10 @@
     "src/sc_neurocore/compiler/_ir_equivalence_models.py": "a1c5a3491b22900b2d2d5c326b3733647f6a01ce4fec9ab1fea090269056e533",
     "src/sc_neurocore/compiler/_ir_equivalence_reference.py": "38ef4f46f4ebe500f63faa46fb156d5c0806f1195dfb4dc01ca4bdd6a8b5b6ab",
     "src/sc_neurocore/compiler/_sby_runner.py": "a4dd87328a3d47d41c33ffbd634b2f6e8d1928c05d62fad7596f012df17380f1",
-    "src/sc_neurocore/compiler/_verilog_folded_datapath.py": "ceac657ad2b2d22968b89f43b5f838999f56d7a01dc44c9e96abefec2e1ce5ba",
+    "src/sc_neurocore/compiler/_verilog_folded_datapath.py": "406865c6bd06602b0436ef95b712bcbbb86174487c1404e4480f138977fe4e89",
     "src/sc_neurocore/compiler/_verilog_integrators.py": "39d74be919d7e80e009ee32c0e6b3a6e534ee4b94c140e1d6d8373ad14ff4f2b",
     "src/sc_neurocore/compiler/_verilog_neuron_core.py": "bc5876554e06d33d6e8a0bf1829926650a0ec5e161fd5a0e4936ab8a89b7666f",
-    "src/sc_neurocore/compiler/_verilog_registered_module.py": "83686edf6c575f71c2b7e6e707c09dc0e675bc2b19cf5211bd8e089c5c56f812",
+    "src/sc_neurocore/compiler/_verilog_registered_module.py": "a6e4b333242b3ae8724474f0a35ef04ca3a9e20ad08bc2a37d818a3946fc6935",
     "src/sc_neurocore/compiler/_word_equivalence.py": "60206bb094703ae5d5d15c5f5444b4dda9d502ef20d57b52bbd9f2bdb1dae3df",
     "src/sc_neurocore/compiler/adaptive_precision.py": "cc30a86672df225fbbc9321b3060237b767e405d02dc326d70efac301654acb5",
     "src/sc_neurocore/compiler/adaptive_runtime_precision/__init__.py": "6e2d41a14129e14a2dcea7c1cacf2269fb5a782f5e9f61c796944165ae109748",
@@ -995,7 +995,7 @@
     "src/sc_neurocore/compiler/discrete_function_units.py": "1142cb671eee89091343e9fa22fb47749373fc91db64eeb641e211ebd3f0a952",
     "src/sc_neurocore/compiler/equation_compiler.py": "ad79489e7a07648dcd9013711c6b08c165d1e1e72e46f89fab0f8d09a5b60318",
     "src/sc_neurocore/compiler/equation_ir_compiler.py": "329ca0c54eb8a08c7c1f69ceee402657023ade4f931ee907b64d8120c70db1ee",
-    "src/sc_neurocore/compiler/equation_lowering.py": "7bf4659b3be9c4d793f237f5b70d6635806559d7ca0ab9dc63ad743359d51c4a",
+    "src/sc_neurocore/compiler/equation_lowering.py": "c6fcf68c5d113a768db761b529a011e51216f13837ea739b0e146ef406a45158",
     "src/sc_neurocore/compiler/equation_state.py": "5958e8824f343c5f79cf1d7345d83fc211f9ee174645231b65f8fa1f370de69e",
     "src/sc_neurocore/compiler/equivalence_check.py": "a06706c1bee73937692fc76cf0c702f13810465effbd8045ee55517bf0546741",
     "src/sc_neurocore/compiler/equivalence_miter.py": "694e4555a9f85a4ff9c5021ba00fcdc19c1e4251dbf86a7681eba021283bdbdf",
@@ -1021,7 +1021,7 @@
     "src/sc_neurocore/compiler/intelligence/aging_reliability.py": "1998ca7a327ae6e0a157576e991ad7b3f8c356c2f514b9152b6e9a968631e893",
     "src/sc_neurocore/compiler/intelligence/approximate_computing.py": "8097386bee8a7348cdf8b7eed38eac417ac64e9cd36d14d995aa638fd3310d27",
     "src/sc_neurocore/compiler/intelligence/auto_quantization.py": "28d01234c9ecf412d3715d698621dc9cb1103c4afc8d53a57fd0116bb7300eed",
-    "src/sc_neurocore/compiler/intelligence/bit_true_kernel.py": "44d592061d523b144df0b929ec0cfa02053572ab061bfc9573d791552c0d24d9",
+    "src/sc_neurocore/compiler/intelligence/bit_true_kernel.py": "0e0af4a407deed855faa52b7d8838f330b0b53170331e2f057b9f0f77b06509b",
     "src/sc_neurocore/compiler/intelligence/bitstream_encryption.py": "1c1c57d16a8349c1f8c8697274e657784eafd032992ac34095e25d6fe9e7db9d",
     "src/sc_neurocore/compiler/intelligence/bitstream_flow.py": "e80534a2764bd1eead7ba12433bb34a6c1850517ccb14c7a46c4197315555897",
     "src/sc_neurocore/compiler/intelligence/bram_array.py": "ef3c64b1fd87bfe35707b02028238dd41444a03e38f5e89b67de1e0ba55a2107",

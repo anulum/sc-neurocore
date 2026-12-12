@@ -10,13 +10,23 @@
 
 from __future__ import annotations
 
+import subprocess
+from pathlib import Path
+
 import pytest
 
 from sc_neurocore.compiler.c_fixed_emitter import emit_c_fixed_expr
+from sc_neurocore.compiler.equation_compiler import compile_to_datapath, compile_to_verilog
+from sc_neurocore.compiler.equation_ir_compiler import compile_to_ir
+from sc_neurocore.compiler.hardware_numeric_contract import hardware_numeric_contract
 from sc_neurocore.compiler.intelligence.bit_true_kernel import generate_bittrue_kernel_from_neuron
-from sc_neurocore.compiler.verilog_compiler import compile_to_verilog
+from sc_neurocore.compiler.q_format import QFormat
 from sc_neurocore.compiler.verilog_compiler_config import Q88
 from sc_neurocore.neurons.equation_builder import EquationNeuron
+from sc_neurocore.neurons.universal_dsl import UniversalNeuron
+from tests.test_function_lowering_atan2_cosim import _rust_trace
+from tests.test_function_lowering_v2_cosim import _traces
+from tests.test_native_equation_division import _native_rtl, _word_trace
 
 
 def _map(expression: str) -> EquationNeuron:
@@ -123,3 +133,94 @@ def test_operators_neither_lowering_supports_are_refused() -> None:
     """Shift operators are refused by both lowerings."""
     with pytest.raises(ValueError, match="Unsupported binary op: LShift"):
         emit_c_fixed_expr("x << 1", {"x": "s->x"}, {}, Q88(data_width=16, fraction=8))
+
+
+@pytest.mark.parametrize("mode", ("lut-v1", "v2"))
+def test_alpha_default_inhibitory_divisor_underflows(mode: str) -> None:
+    """In Q8.8, the two reciprocal codes differ by 13 and 13 squared shifts to zero."""
+    model = UniversalNeuron.from_schema("alpha").to_equation_neuron()
+    message = r"equation v: divisor .*tau_inh.*encodes zero in Q8\.8"
+    for emit in (compile_to_verilog, compile_to_datapath):
+        with pytest.raises(ValueError, match=message):
+            emit(model, function_lowering=mode)
+    for language in ("c", "rust"):
+        with pytest.raises(ValueError, match=message):
+            generate_bittrue_kernel_from_neuron(model, language=language, function_lowering=mode)
+    with pytest.raises(ValueError, match="equation v: divisor .*tau_inh.*may encode zero"):
+        compile_to_ir(model, function_lowering=mode)
+    report = hardware_numeric_contract(model, QFormat.from_string("Q8.8"), function_lowering=mode)
+    assert report.arithmetic is None
+    assert "encodes zero in Q8.8" in report.mirror_refusal
+
+
+@pytest.mark.parametrize("fraction", (16, 32))
+def test_alpha_retains_complete_state_and_spike_rows(fraction: int, tmp_path: Path) -> None:
+    """The default alpha filter remains executable once its squared divisor survives."""
+    model = UniversalNeuron.from_schema("alpha").to_equation_neuron()
+    width, steps = 2 * fraction, 16
+    direct, kernel = _traces(model, 1.0, width, fraction, steps)
+    rust = _rust_trace(model, 1.0, width, fraction, steps, tmp_path)
+    native = _native_rtl(model, "alpha_safe", width, fraction, "v2")
+    replay = _word_trace(native, model, "alpha_safe", 1.0, steps, width, fraction, tmp_path)
+    assert len(direct) == steps
+    assert all(len(row) == 6 for row in direct)
+    assert direct == kernel == rust == replay
+
+
+@pytest.mark.parametrize("expression", ("I / 0", "I / tiny", "I / (a - a)", "I / (-tiny)"))
+def test_encoded_zero_divisor_is_reported_before_emission(expression: str) -> None:
+    """Refuse raw zero, lost constants, and cancellation at the exact source location."""
+    model = EquationNeuron(
+        {"v": expression}, parameters={"a": 1.0}, constants={"tiny": 0.0001}, method="map"
+    )
+    with pytest.raises(ValueError, match="equation v: divisor .* encodes zero"):
+        compile_to_verilog(model)
+
+
+def test_reset_divisor_is_checked() -> None:
+    """Apply the same validation to event expressions and identify the reset target."""
+    model = EquationNeuron(
+        {"v": "I"}, threshold="v > 0", reset={"v": "1 / a"}, parameters={"a": 0.0}, method="map"
+    )
+    with pytest.raises(ValueError, match="reset v: divisor 'a' encodes zero"):
+        generate_bittrue_kernel_from_neuron(model)
+
+
+def test_literal_reciprocal_and_wide_sum_preserve_their_context() -> None:
+    """The literal reciprocal and wide sum both survive a zero narrow encoding."""
+    model = EquationNeuron(
+        {"x": "I / 0.001", "y": "I / (a + a)"}, parameters={"a": -128.0}, method="map"
+    )
+    rtl, kernel = _traces(model, 1.0, 16, 8, 2)
+    assert rtl == kernel == [["0", "-6144", "-1"]] * 2
+
+
+def test_folded_divisor_can_be_streamed(tmp_path: Path) -> None:
+    """Use a real port value for the folded divisor instead of the zero default."""
+    model = EquationNeuron({"v": "I / gain"}, parameters={"gain": 0.0}, method="map")
+    with pytest.raises(ValueError, match="divisor 'gain' encodes zero"):
+        compile_to_datapath(model)
+    rtl = compile_to_datapath(model, "live_gain", param_ports=("gain",))
+    bench = """
+module tb;
+wire signed [15:0] next_v;
+live_gain uut(.I_t(16'sd768), .P_GAIN(16'sd512), .v_reg(16'sd0), .v_next_out(next_v));
+initial begin
+    #1;
+    $display("%0d", next_v);
+end
+endmodule
+"""
+    source = tmp_path / "live.sv"
+    source.write_text(rtl + "\n" + bench)
+    binary = tmp_path / "live"
+    subprocess.run(["iverilog", "-g2012", "-o", binary, source], check=True, timeout=30)
+    result = subprocess.run(["vvp", binary], check=True, capture_output=True, text=True, timeout=30)
+    assert result.stdout.strip() == "384"
+
+
+def test_cosimulation_cannot_discard_unknown_voltage() -> None:
+    """An unsafe live input yields an unknown RTL word and must fail trace collection."""
+    model = EquationNeuron({"v": "1 / I"}, method="map")
+    with pytest.raises(AssertionError, match="incomplete or nonnumeric RTL trace"):
+        _traces(model, 0.0, 16, 8, 2)

@@ -97,7 +97,9 @@ def compile_to_datapath(
     if len(normalised_param_ports) != len(set(normalised_param_ports)):
         raise ValueError("param_ports must not contain duplicates")
     q = Q88(data_width, fraction, signed, overflow, rounding, function_lowering, random_precision)
-    neuron = prepare_neuron(neuron)  # draws -> rand()/randn()
+    neuron = prepare_neuron(
+        neuron, q=q, param_ports=normalised_param_ports
+    )  # draws -> rand()/randn()
 
     if neuron.dt != 0.0:
         q.check_time_step(neuron.dt, neuron.method)  # a wrapped dt runs another step

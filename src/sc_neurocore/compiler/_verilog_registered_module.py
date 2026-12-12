@@ -76,7 +76,7 @@ def compile_to_verilog(
             "unsigned equation-to-Verilog emission is not supported; signed must be True"
         )
     q = Q88(data_width, fraction, signed, overflow, rounding, function_lowering, random_precision)
-    neuron = prepare_neuron(neuron)  # draws -> rand()/randn()
+    neuron = prepare_neuron(neuron, q=q)  # draws -> rand()/randn()
 
     if neuron.dt != 0.0:
         q.check_time_step(neuron.dt, neuron.method)  # a wrapped dt runs another step

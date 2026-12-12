@@ -10401,13 +10401,18 @@ Yields
 tuple of str
     Location and expression, including exponential-Euler Jacobians and events.
 
-### Function `prepare_neuron(neuron)`
+### Function `prepare_neuron(neuron, *, q, param_ports)`
 Check authored bindings, then lower held state, noise and Philox thresholds.
 
 Parameters
 ----------
 neuron : EquationNeuron
     Original model supplied to a compiler entry point.
+q : Q88 or None, optional
+    Direct emission format. Analysis clients omit it to inspect unsafe
+    expressions. Native IR performs its own branch-sensitive proof.
+param_ports : tuple of str, optional
+    Parameters supplied through live folded datapath ports.
 
 Returns
 -------
@@ -10418,7 +10423,8 @@ EquationNeuron
 Raises
 ------
 ValueError
-    If an authored call names a numeric state, parameter or constant.
+    If an authored call names a numeric binding or a divisor is proven
+    to encode zero in the requested emission format.
 
 Notes
 -----

@@ -196,6 +196,26 @@ both bounds, or a second argument to a one-argument function. The Verilog, C++
 Before 2026-10-18 these calls were lowered silently: `max`/`min` used only
 their first two arguments, and `clip(x)`/`max(x)` returned `x`.
 
+### Choosing a format for a quotient
+
+The default Alpha-Synapse model divides by the squared difference
+`(1 / tau_v - 1 / tau_inh) * (1 / tau_v - 1 / tau_inh)`. With truncation
+in Q8.8, the reciprocal codes are 12 and 25. Their difference squared is
+169, which shifts right by eight bits to zero. The compiler rejects that
+format. Q16.16 retains a nonzero divisor.
+
+```python
+from sc_neurocore.neurons.universal_dsl import UniversalNeuron
+
+alpha = UniversalNeuron.from_schema("alpha")
+rtl = alpha.to_verilog(
+    "alpha_filter", data_width=32, fraction=16, function_lowering="v2"
+)
+```
+
+Check the [equation compiler contract](../api/compiler.md#41-equation-compiler)
+when a divisor depends on a live input or a streamed parameter.
+
 ### Transcendental tables
 
 The table geometry is explicit and shared with the integer C/Rust expression
@@ -523,24 +543,24 @@ governor, and host load.
 
 | Workload | Median compile time |
 | --- | ---: |
-| Euler registered | 0.479670 ms |
-| Euler folded with parameter port | 0.517287 ms |
-| RK4 registered | 1.441854 ms |
-| Four-substep RK4 registered | 2.698436 ms |
-| Escape-rate registered | 4.707993 ms |
-| Square-root map registered | 0.456641 ms |
-| Negative half-LSB nearest map registered | 0.361824 ms |
-| Quadrant-aware angle map registered | 4.220326 ms |
-| Softplus exponential Euler registered | 20.044409 ms |
-| DPI Neuron Q32.32, Verilog | 10.313839 ms |
-| Medvedev Map Q32.32, Verilog | 7.481453 ms |
-| Morris–Lecar Q32.32, Verilog | 26.889875 ms |
-| Escape Rate Q32.32, Verilog | 8.826270 ms |
-| Escape Rate Q32.32, C | 10.020465 ms |
-| Escape Rate Q32.32, Rust | 9.658228 ms |
-| Poisson Q32.32, Verilog | 2.629780 ms |
-| Poisson Q32.32, C | 2.907219 ms |
-| Poisson Q32.32, Rust | 2.813355 ms |
+| Euler registered | 0.314545 ms |
+| Euler folded with parameter port | 0.306459 ms |
+| RK4 registered | 0.777500 ms |
+| Four-substep RK4 registered | 1.494280 ms |
+| Escape-rate registered | 2.634983 ms |
+| Square-root map registered | 0.259982 ms |
+| Negative half-LSB nearest map registered | 0.211106 ms |
+| Quadrant-aware angle map registered | 2.216974 ms |
+| Softplus exponential Euler registered | 10.421655 ms |
+| DPI Neuron Q32.32, Verilog | 5.919006 ms |
+| Medvedev Map Q32.32, Verilog | 4.421193 ms |
+| Morris–Lecar Q32.32, Verilog | 14.733679 ms |
+| Escape Rate Q32.32, Verilog | 4.772005 ms |
+| Escape Rate Q32.32, C | 5.092898 ms |
+| Escape Rate Q32.32, Rust | 4.906760 ms |
+| Poisson Q32.32, Verilog | 1.433515 ms |
+| Poisson Q32.32, C | 1.541573 ms |
+| Poisson Q32.32, Rust | 1.494605 ms |
 
 The run used Intel Xeon E5-2640 processors with 24 logical CPUs, 251.85 GiB RAM
 and Python 3.12.16. The affinity mask allowed all 24 logical CPUs. The workload ran on the shared host. The artifact records

@@ -820,7 +820,7 @@ def generate_bittrue_kernel_from_neuron(
         )
 
     # Counter-based draws: xi and a Philox threshold become ordinary rand()/randn().
-    neuron = prepare_neuron(neuron)
+    neuron = prepare_neuron(neuron, q=q)
     if neuron.substeps > 1 and not (
         neuron.threshold_expr and getattr(neuron, "_edge_detection", False)
     ):
