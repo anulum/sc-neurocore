@@ -28,6 +28,8 @@ from sc_neurocore.datasets.dvs_projection_receipt import DvsProjectionLimits
 
 FRAME_ROWS = 127
 RATE_HZ = 1000
+# Allow JSON escaping of a clock identity from a 1 MiB UTF-8 receipt.
+MAX_REPORT_BYTES = 4 << 20
 
 
 @dataclass(frozen=True)
@@ -131,6 +133,32 @@ def check_frames(packet: Path, raster: NDArray[np.int8], decoder: str) -> str:
     return digest
 
 
+def _saved_report(path: Path, digest: str, window: Window) -> bytes:
+    """Read one bounded snapshot and refuse unrelated selections before batch I/O."""
+    with path.open("rb") as stream:
+        raw = stream.read(MAX_REPORT_BYTES + 1)
+    if len(raw) > MAX_REPORT_BYTES:
+        raise ValueError("saved camera report exceeds 4 MiB")
+    try:
+        saved = json.loads(raw.decode("utf-8"))
+    except RecursionError as error:
+        raise ValueError("saved camera report nesting is too deep") from error
+    if not isinstance(saved, dict) or saved.get("receipt_digest") != digest:
+        raise ValueError("saved camera report differs from the projection receipt")
+    for key, expected in (
+        ("crop_xywh", [window.left, window.top, window.width, window.height]),
+        ("interval_ms", [window.start, window.stop]),
+    ):
+        values = saved.get(key)
+        if (
+            not isinstance(values, list)
+            or values != expected
+            or any(type(item) is not int for item in values)
+        ):
+            raise ValueError(f"saved camera report differs for {key}")
+    return raw
+
+
 def main() -> None:
     """Publish a verified file or reproduce its original report without replacing it."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -147,6 +175,12 @@ def main() -> None:
     parser.add_argument("--decoder", choices=("python", "rust"), default="python")
     args = parser.parse_args()
     try:
+        window = Window(*args.crop, *args.ms)
+        saved = (
+            None
+            if args.verify_report is None
+            else _saved_report(args.verify_report, args.receipt_digest, window)
+        )
         with TemporaryDirectory(dir=args.recording.parent) as directory:
             scratch = Path(directory)
             source = open_dvs_projection(
@@ -156,9 +190,9 @@ def main() -> None:
                 scratch=scratch,
                 backend="numpy",
             )
-            raster, report = project(source, Window(*args.crop, *args.ms))
+            raster, report = project(source, window)
             packet = args.recording
-            if args.verify_report is None:
+            if saved is None:
                 samples = scratch / "crop.npy"
                 np.save(samples, raster, allow_pickle=False)
                 packet = scratch / "crop.sc-codec"
@@ -169,16 +203,10 @@ def main() -> None:
                 np.testing.assert_equal(encoded.backend, args.encoder)
             report["file_sha256"] = check_frames(packet, raster, args.decoder)
             text = json.dumps(report, sort_keys=True)
-            if args.verify_report is None:
+            if saved is None:
                 args.recording.hardlink_to(packet)
-            else:
-                with args.verify_report.open("rb") as saved:
-                    if saved.read(len(text) + 3) not in (
-                        text.encode(),
-                        (text + "\n").encode(),
-                        (text + "\r\n").encode(),
-                    ):
-                        raise ValueError("saved camera report differs")
+            elif saved not in (text.encode(), (text + "\n").encode(), (text + "\r\n").encode()):
+                raise ValueError("saved camera report differs")
     except (OSError, ValueError) as error:
         parser.error(str(error))
     print(text)

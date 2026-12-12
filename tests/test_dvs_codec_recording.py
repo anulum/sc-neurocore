@@ -11,6 +11,7 @@
 import hashlib
 import json
 from pathlib import Path
+import runpy
 import sys
 
 import numpy as np
@@ -96,7 +97,10 @@ def test_camera_replay(
         "129",
     ]
     monkeypatch.setattr(sys, "argv", args)
-    main()
+    runpy.run_path(
+        str(Path(__file__).resolve().parents[1] / "examples" / "dvs_codec_recording.py"),
+        run_name="__main__",
+    )
     text = capsys.readouterr().out
     saved = tmp_path / "report.json"
     saved.write_text(text, encoding="utf8")
@@ -122,6 +126,19 @@ def test_camera_replay(
     with pytest.raises(SystemExit, match="2"):
         main()
     assert "saved camera report differs" in capsys.readouterr().err
+    for ending in (b"", b"\r\n"):
+        saved.write_bytes(text.rstrip("\n").encode() + ending)
+        main()
+        assert capsys.readouterr().out == text
+    saved.write_bytes(text.encode() + b" ")
+    with pytest.raises(SystemExit, match="2"):
+        main()
+    assert "saved camera report differs" in capsys.readouterr().err
+    saved.write_bytes(text.encode())
+    (tmp_path / "batch-000001.npy").write_bytes(b"damaged")
+    with pytest.raises(SystemExit, match="2"):
+        main()
+    assert "batch-000001" in capsys.readouterr().err
     with pytest.raises(ValueError, match="header"):
         check_frames(path, expected[:-1], "python")
     expected[-1, 6] = 0
@@ -148,3 +165,51 @@ def test_full_source_required(tmp_path: Path) -> None:
     (tmp_path / "batch-000001.npy").write_bytes(b"damaged")
     with pytest.raises(ValueError, match="batch-000001"):
         project(source, silent)
+
+
+def test_saved_selection_before_projection(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Reject a stale selection without a mounted camera projection or recording."""
+    report = tmp_path / "saved.json"
+    pin = "sha256:" + "1" * 64
+    args = [
+        "camera",
+        str(tmp_path / "offline"),
+        str(tmp_path / "missing"),
+        "--receipt-digest",
+        pin,
+        "--crop",
+        "1",
+        "1",
+        "2",
+        "2",
+        "--ms",
+        "1",
+        "129",
+        "--verify-report",
+        str(report),
+    ]
+    monkeypatch.setattr(sys, "argv", args)
+    fields = {"receipt_digest": pin, "crop_xywh": [1, 1, 2, 2], "interval_ms": [1, 129]}
+    for change, reason in (
+        ({"receipt_digest": "sha256:" + "2" * 64}, "projection receipt"),
+        ({"crop_xywh": [0, 1, 2, 2]}, "crop_xywh"),
+        ({"crop_xywh": [True, 1, 2, 2]}, "crop_xywh"),
+        ({"interval_ms": [1, 130]}, "interval_ms"),
+        ({"interval_ms": [1.0, 129]}, "interval_ms"),
+    ):
+        report.write_text(json.dumps({**fields, **change}), encoding="utf-8")
+        with pytest.raises(SystemExit) as failure:
+            main()
+        assert failure.value.code == 2
+        assert reason in capsys.readouterr().err
+    for raw, reason in (
+        (b"[" * 16000 + b"]" * 16000, "nesting"),
+        (b" " * ((4 << 20) + 1), "exceeds"),
+    ):
+        report.write_bytes(raw)
+        with pytest.raises(SystemExit, match="2"):
+            main()
+        assert reason in capsys.readouterr().err
+    assert list(tmp_path.iterdir()) == [report]

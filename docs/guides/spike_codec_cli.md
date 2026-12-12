@@ -210,6 +210,13 @@ python -I -B examples/dvs_codec_recording.py dense-camera crop.sc-codec \
   --verify-report crop.json --decoder rust
 ```
 
+Replay reads the saved report once, up to 4 MiB including the line ending.
+It checks the receipt digest, crop and millisecond interval before opening
+the projection or recording. If any differ, repeat the original selection
+with the corresponding report. Keep its exact JSON formatting. A final
+LF, CRLF or no line ending is accepted. Matching the selection still
+requires every batch, frame and report field to agree.
+
 The example reads up to 1 GiB across the receipt and batches. It permits
 up to 4,096 batches of at most 64 MiB each and a 1 MiB receipt. The raster
 is limited to 65,535 rows, 4,096 channels and 8,388,608 cells in total.

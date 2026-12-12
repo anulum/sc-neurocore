@@ -607,7 +607,10 @@ its decay once per processing call.
 To save a bounded region as a binary raster, use the
 [camera recording example](spike_codec_cli.md#record-a-camera-crop-with-separate-polarities).
 It keeps the two polarities in separate channels and reports how many
-events share a pixel, polarity and millisecond.
+events share a pixel, polarity and millisecond. Save the original JSON
+report with the recording. Replay checks the pinned receipt, rectangle
+and time interval before reading batches, then verifies the entire
+projection and every recorded frame.
 
 ### Measured Active Marker replay
 
