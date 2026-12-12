@@ -17,6 +17,7 @@ from io import BytesIO
 import json
 from pathlib import Path
 import re
+import struct
 from tempfile import TemporaryDirectory
 
 import numpy as np
@@ -107,7 +108,10 @@ def _coordinate(line: bytes, ordinal: int) -> tuple[int, int]:
         or set(event) != {"tick", "unit_id"}
     ):
         raise ValueError("expected consecutive unsigned logical events on stream zero")
-    return _unsigned(event["tick"]), _unsigned(event["unit_id"])
+    tick = _unsigned(event["tick"])
+    if tick >= 1 << 63:
+        raise ValueError("logical event tick exceeds signed 64-bit range")
+    return tick, _unsigned(event["unit_id"])
 
 
 def _raster(
@@ -239,6 +243,7 @@ def verify_report(
     *,
     steps: tuple[int, int] | None = None,
     decoder: str = "python",
+    logical_payload: Path | None = None,
 ) -> dict[str, object]:
     """Reconstruct the requested source window and check a saved report and every frame."""
     report = _object(json.loads(_read(report_path, 2 << 20), object_pairs_hook=_unique))
@@ -265,15 +270,36 @@ def verify_report(
         if read_codec_header(stream)[0] != header:
             raise ValueError("recording header differs from the report")
 
+    payload = bytearray()
+    units = expected["unit_ids"]
+    assert isinstance(units, list)
+    first_tick = _unsigned(expected["first_tick"])
+    stride = _unsigned(expected["ticks_per_row"])
+
     def compare(offset: int, fields: Mapping[str, NDArray[np.generic]]) -> None:
         """Require exact agreement with the source cells at this frame's row offset."""
         frame = fields["raster"]
         if not np.array_equal(frame, raster[offset : offset + len(frame)]):
             raise ValueError(f"raster mismatch in frame at row {offset}")
 
+        if logical_payload is not None:
+            for row, column in zip(*np.nonzero(frame), strict=True):
+                tick = first_tick + (offset + int(row)) * stride
+                payload.extend(struct.pack("<qQ", tick, units[column]))
+
     decoded = decode_recording(recording, backend=decoder, preview=compare)
     np.testing.assert_equal((decoded.header, decoded.backend), (header, decoder))
-    return {"verified": True, "replay_decoder": decoder, "report": expected}
+    result: dict[str, object] = {"verified": True, "replay_decoder": decoder, "report": expected}
+    if logical_payload is not None:
+        if not payload:
+            raise ValueError("a silent window has no timed logical payload")
+        np.testing.assert_equal(len(payload), 16 * _unsigned(expected["selected_events"]))
+        with TemporaryDirectory(dir=logical_payload.parent) as directory:
+            staged = Path(directory) / "logical.bin"
+            staged.write_bytes(payload)
+            result["logical_payload_sha256"] = _digest(staged)
+            logical_payload.hardlink_to(staged)
+    return result
 
 
 def main() -> None:
@@ -289,6 +315,12 @@ def main() -> None:
     parser.add_argument(
         "--verify-report", type=Path, metavar="JSON", help="check an existing recording and report"
     )
+    parser.add_argument(
+        "--logical-payload",
+        type=Path,
+        metavar="FILE",
+        help="write a new Spike Log timed payload after successful verification",
+    )
     args = parser.parse_args()
     try:
         if args.verify_report is not None:
@@ -301,8 +333,11 @@ def main() -> None:
                 args.verify_report,
                 steps=args.steps,
                 decoder=args.decoder,
+                logical_payload=args.logical_payload,
             )
         else:
+            if args.logical_payload is not None:
+                parser.error("--logical-payload requires --verify-report")
             report = convert(
                 args.delivery,
                 args.plan,

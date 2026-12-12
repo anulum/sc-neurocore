@@ -14,6 +14,7 @@ import hashlib
 import json
 from pathlib import Path
 import runpy
+import struct
 import sys
 from typing import Any
 
@@ -284,4 +285,79 @@ def test_replay_checks_the_final_frame_even_if_the_file_digest_matches(tmp_path:
     report["file_sha256"] = other_report["file_sha256"]
     saved.write_text(json.dumps(report), encoding="utf-8")
     with pytest.raises(ValueError, match="raster mismatch in frame at row 127"):
-        verify_report(tmp_path, plan, substitute, saved)
+        verify_report(tmp_path, plan, substitute, saved, logical_payload=tmp_path / "bad.bin")
+    assert not (tmp_path / "bad.bin").exists()
+
+
+@pytest.mark.parametrize(
+    ("steps", "events"),
+    [(None, EVENTS), ((6, 135), EVENTS[2:])],
+)
+def test_return_logical_payload(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    steps: tuple[int, int] | None,
+    events: tuple[tuple[int, int], ...],
+) -> None:
+    """Recover absolute ticks, tied units and a tail-frame event from verified cells."""
+    plan = delivery(tmp_path)
+    packet, saved, output = (
+        tmp_path / name for name in ("capture.sc-codec", "report.json", "events.bin")
+    )
+    report = convert(tmp_path, plan, packet, steps=steps)
+    saved.write_text(json.dumps(report), encoding="utf-8")
+    args = [str(EXAMPLE), str(tmp_path), str(plan), str(packet), "--logical-payload", str(output)]
+    if steps:
+        args.extend(["--steps", *map(str, steps)])
+    monkeypatch.setattr(sys, "argv", args)
+    with pytest.raises(SystemExit) as refused:
+        runpy.run_path(str(EXAMPLE), run_name="__main__")
+    assert refused.value.code == 2
+    assert "--logical-payload requires --verify-report" in capsys.readouterr().err
+    assert not output.exists()
+    monkeypatch.setattr(sys, "argv", [*args, "--verify-report", str(saved)])
+    runpy.run_path(str(EXAMPLE), run_name="__main__")
+    result = json.loads(capsys.readouterr().out)
+    data = output.read_bytes()
+    assert tuple(struct.iter_unpack("<qQ", data)) == events
+    assert result["logical_payload_sha256"] == hashlib.sha256(data).hexdigest()
+    assert result["report"] == report
+    output.write_bytes(b"prior result")
+    with pytest.raises(FileExistsError):
+        verify_report(tmp_path, plan, packet, saved, steps=steps, logical_payload=output)
+    assert output.read_bytes() == b"prior result"
+
+
+def test_logical_field_widths(tmp_path: Path) -> None:
+    """Keep the largest signed tick and unsigned unit exact and refuse the next tick."""
+    last = (1 << 63) - 1
+    unit = (1 << 64) - 1
+    timing = {
+        "kind": "ordinal_convention",
+        "native_tick_origin": str(last - 129),
+        "source_step_origin": "5",
+        "ticks_per_source_step": "1",
+    }
+    changes = {"population": {"unit_ids": [str(unit)]}, "time_mapping": timing}
+    plan = delivery(tmp_path, ((last, unit),), plan_changes=changes)
+    packet, saved, output = tmp_path / "packet", tmp_path / "report", tmp_path / "payload"
+    saved.write_text(json.dumps(convert(tmp_path, plan, packet)), encoding="utf-8")
+    verify_report(tmp_path, plan, packet, saved, logical_payload=output)
+    assert output.read_bytes() == b"\xff" * 7 + b"\x7f" + b"\xff" * 8
+    timing["native_tick_origin"] = str(last - 128)
+    plan = delivery(tmp_path, ((last + 1, unit),), plan_changes=changes)
+    with pytest.raises(ValueError, match="signed 64-bit"):
+        convert(tmp_path, plan, tmp_path / "invalid", steps=(5, 6))
+    assert not (tmp_path / "invalid").exists()
+
+
+def test_silent_replay_has_no_timed_payload(tmp_path: Path) -> None:
+    """Verify silence without publishing a misleading empty timed file."""
+    plan = delivery(tmp_path)
+    packet, saved, output = tmp_path / "packet", tmp_path / "report", tmp_path / "payload"
+    report = convert(tmp_path, plan, packet, steps=(8, 20))
+    saved.write_text(json.dumps(report), encoding="utf-8")
+    with pytest.raises(ValueError, match="silent window"):
+        verify_report(tmp_path, plan, packet, saved, steps=(8, 20), logical_payload=output)
+    assert not output.exists()

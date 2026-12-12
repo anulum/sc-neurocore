@@ -240,7 +240,7 @@ Use the Rust decoder with the engine wheel or the Python decoder with
 the base package. The receiver reads the codec from the report. It
 reconstructs the requested raster from the original events, checks the
 clock, unit map, counts, digests and recording header, then compares
-every decoded frame. It writes only a JSON result to standard output.
+every decoded frame. By default it writes only a JSON result to standard output.
 Check for exit status zero and `verified` set to `true`. The result records
 the receiver in `replay_decoder`. The original encoder and decoder names
 are declarations by the sender. The report size limit is 2 MiB.
@@ -250,6 +250,56 @@ the two installations in both directions before installing optional
 HDF5 support. They compare the recordings byte for byte and retain both
 conversion reports and both verification results as installed codec
 artifacts.
+
+### Read verified events with Spike Log
+
+Add `--logical-payload FILE` to a verification command to recover the
+ordered events from the decoded frames. The following example uses the
+complete recording from above. For a window, repeat the original
+`--steps START STOP` and use its matching recording and report.
+
+```bash
+python -I -B examples/spike_log_recording.py "$DELIVERY" "$PLAN" replay.sc-codec \
+  --verify-report replay.json --decoder python --logical-payload events.bin > verified.json
+```
+
+After successful verification, open the result in an environment with the
+Spike Log Python package installed. Pass the entire original unit inventory,
+including units that did not fire.
+
+```python
+import hashlib
+import json
+from pathlib import Path
+
+from spike_log import decode_logical_records
+
+verified = json.loads(Path("verified.json").read_bytes())
+report = verified["report"]
+payload = Path("events.bin").read_bytes()
+assert hashlib.sha256(payload).hexdigest() == verified["logical_payload_sha256"]
+events = decode_logical_records(
+    payload,
+    event_count=report["selected_events"],
+    unit_ids=tuple(report["unit_ids"]),
+    max_events=1 << 20,
+    max_payload_bytes=16 << 20,
+    max_units=65535,
+)
+print(events[0].tick, events[0].unit_id)
+```
+
+Each 16-byte record holds a little-endian signed 64-bit absolute tick
+followed by an unsigned 64-bit unit ID. This simulation adapter accepts
+nonnegative ticks up to `2**63 - 1`. Equal ticks retain population order.
+The raw payload carries no header, timebase or source identity. Keep the
+plan, report and delivery alongside it. Spike Log owns container creation
+and verification.
+
+The destination must be new. A failed verification leaves it untouched.
+Spike Log requires at least one timed event, so for a silent selection
+omit `--logical-payload` and retain the recording and report with their
+full window and inventory.
 
 ## Convert a Spiking Heidelberg Digits recording
 
