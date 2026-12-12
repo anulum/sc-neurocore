@@ -1,0 +1,150 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — Verified camera occupancy recording checks
+
+"""Exercise the camera example with genuine files and independent cell expectations."""
+
+import hashlib
+import json
+from pathlib import Path
+import sys
+
+import numpy as np
+import pytest
+
+from examples.dvs_codec_recording import Window, check_frames, main, project
+from sc_neurocore.datasets.dvs_projection import open_dvs_projection
+from sc_neurocore.datasets.dvs_projection_receipt import DvsProjectionLimits
+
+
+def camera(root: Path, negative: int) -> str:
+    """Write two ordered Bridge batches with a collision across the boundary."""
+    files = []
+    for i, rows in enumerate(
+        (
+            [[1, 1, 1, 0.5], [1, 1, negative, 1], [1, 1, 1, 1]],
+            [[1, 1, 1, 1.9], [3, 1, 1, 2], [1, 3, 1, 3], [2, 2, negative, 128], [1, 1, 1, 129]],
+        )
+    ):
+        batch = root / f"batch-{i:06d}.npy"
+        np.save(batch, np.array(rows, dtype="<f8"), allow_pickle=False)
+        raw = batch.read_bytes()
+        files.append(
+            {
+                "path": batch.name,
+                "digest": "sha256:" + hashlib.sha256(raw).hexdigest(),
+                "digest_basis": "raw_bytes",
+                "media_type": "application/x-npy",
+                "byte_length": str(len(raw)),
+                "records": str(len(rows)),
+            }
+        )
+    ref = {"digest": "sha256:" + "3" * 64, "digest_basis": "raw_bytes"}
+    receipt = json.dumps(
+        {
+            "scope": "verified_npy_dvs_projection",
+            "status": "projected",
+            "columns": ["x", "y", "polarity", "milliseconds_from_origin"],
+            "inventory_ref": ref,
+            "source_ref": ref,
+            "target_ref": ref,
+            "conversion_ref": dict(ref, digest_basis="jcs_content"),
+            "stream_id": 5,
+            "width": 4,
+            "height": 4,
+            "origin_ticks": "-7",
+            "clock_identity": "camera clock",
+            "source_unit": "ticks",
+            "milliseconds_per_tick": "1/1000",
+            "polarity": "zero_one" if negative == 0 else "minus_plus",
+            "source_records": "8",
+            "projected_records": "8",
+            "files": files,
+        }
+    ).encode()
+    (root / "projection.json").write_bytes(receipt)
+    return "sha256:" + hashlib.sha256(receipt).hexdigest()
+
+
+@pytest.mark.parametrize("negative", [0, -1])
+def test_camera_replay(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    negative: int,
+) -> None:
+    """Retain edge pixels, both signs and exact half-open bounds across two frames."""
+    pin = camera(tmp_path, negative)
+    path = tmp_path / "video.sc-codec"
+    args = [
+        "camera",
+        str(tmp_path),
+        str(path),
+        "--receipt-digest",
+        pin,
+        "--crop",
+        "1",
+        "1",
+        "2",
+        "2",
+        "--ms",
+        "1",
+        "129",
+    ]
+    monkeypatch.setattr(sys, "argv", args)
+    main()
+    text = capsys.readouterr().out
+    saved = tmp_path / "report.json"
+    saved.write_text(text, encoding="utf8")
+    report = json.loads(text)
+    assert (
+        report["selected_events"],
+        report["off_grid_events"],
+        report["merged_events"],
+        report["occupied_cells"],
+    ) == (4, 1, 1, 3)
+    expected = np.zeros((128, 8), dtype=np.int8)
+    expected[0, :2] = 1
+    expected[127, 6] = 1
+    assert report["raster_sha256"] == hashlib.sha256(expected.tobytes()).hexdigest()
+    assert report["origin_ticks"] == "-7"
+    assert check_frames(path, expected, "python") == report["file_sha256"]
+    with pytest.raises(SystemExit, match="2"):
+        main()
+    args.extend(["--verify-report", str(saved)])
+    main()
+    assert capsys.readouterr().out == text
+    saved.write_text(text.replace('"merged_events": 1', '"merged_events": 0'), encoding="utf8")
+    with pytest.raises(SystemExit, match="2"):
+        main()
+    assert "saved camera report differs" in capsys.readouterr().err
+    with pytest.raises(ValueError, match="header"):
+        check_frames(path, expected[:-1], "python")
+    expected[-1, 6] = 0
+    with pytest.raises(ValueError, match="row 127"):
+        check_frames(path, expected, "python")
+
+
+def test_full_source_required(tmp_path: Path) -> None:
+    """Refuse invalid regions and a damaged later batch even after a silent selection."""
+    source = open_dvs_projection(
+        tmp_path,
+        expected_receipt_digest=camera(tmp_path, 0),
+        limits=DvsProjectionLimits(1 << 20),
+        scratch=tmp_path,
+        backend="numpy",
+    )
+    with pytest.raises(ValueError, match="crop"):
+        project(source, Window(3, 0, 2, 1, 0, 1))
+    with pytest.raises(ValueError, match="time window"):
+        project(source, Window(0, 0, 2, 1, 1, 65537))
+    silent = Window(0, 0, 1, 1, 0, 1)
+    raster, report = project(source, silent)
+    assert raster.tolist() == [[0, 0]] and report["selected_events"] == 0
+    (tmp_path / "batch-000001.npy").write_bytes(b"damaged")
+    with pytest.raises(ValueError, match="batch-000001"):
+        project(source, silent)

@@ -124,6 +124,54 @@ fields and packet streams are written to temporary files beside the
 destination. A failed encode, decode or integrity check leaves a previously
 published destination intact.
 
+## Record a camera crop with separate polarities
+
+Start with a [verified Bridge projection](dvs_pipeline.md#read-a-verified-bridge-projection)
+and its independently retained receipt digest. The
+[camera example](https://github.com/anulum/sc-neurocore/blob/main/examples/dvs_codec_recording.py)
+uses the installed NumPy reader and the lossless streaming raster codec.
+Run it from the matching checkout. Choose fresh output paths on a filesystem
+with hard links. Keep the original projection and the printed JSON together.
+
+```sh
+python -I -B examples/dvs_codec_recording.py dense-camera crop.sc-codec \
+  --receipt-digest "$PROJECTION_DIGEST" --crop 710 280 16 16 --ms 0 4000 > crop.json
+sc-neurocore codec verify crop.sc-codec
+sc-neurocore codec decode crop.sc-codec crop.npy --field raster --backend python
+```
+
+The four crop arguments are left, top, width and height in pixels. The
+example selects columns 710 through 725 and rows 280 through 295. Times
+are milliseconds from the projection origin. The start is included and
+the end excluded. Choose bounds appropriate to the camera and capture.
+The interval defines the output length even when some bins are silent.
+
+Each output row spans one millisecond. For a pixel at crop-relative
+coordinates `(x, y)`, channel `2 * (y * width + x)` holds the low polarity
+(0 or −1) and the next channel holds +1. The example counts events with
+fractional milliseconds in `off_grid_events`. It rounds their times down.
+Repeated events in the same cell become one occupied cell, including
+repeats across batch boundaries. The report counts these in `merged_events`.
+The codec reproduces this binary raster exactly. To recover event order,
+multiplicity or sub-millisecond timing, use the original projection.
+
+With the Rust engine installed, replay the same file through a different
+decoder. The replay checks every source batch, header, decoded frame and
+the original report. Keep the JSON as written. Use `--decoder python` for
+a Python-only installation. Both codec switches default to Python.
+Use `--encoder rust` on the initial conversion to write with Rust.
+
+```sh
+python -I -B examples/dvs_codec_recording.py dense-camera crop.sc-codec \
+  --receipt-digest "$PROJECTION_DIGEST" --crop 710 280 16 16 --ms 0 4000 \
+  --verify-report crop.json --decoder rust
+```
+
+The example reads up to 1 GiB across the receipt and batches. It permits
+up to 4,096 batches of at most 64 MiB each and a 1 MiB receipt. The raster
+is limited to 65,535 rows, 4,096 channels and 8,388,608 cells in total.
+Use a writable recording directory for temporary batch snapshots.
+
 ## Convert a Spike Log logical delivery
 
 Use [the conversion example](https://github.com/anulum/sc-neurocore/blob/main/examples/spike_log_recording.py)

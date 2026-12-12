@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5601
+expected_file_count = 5603
 
 [[file]]
 path = "src/sc_neurocore/compiler/validation.py"
@@ -22437,3 +22437,11 @@ rationale = "Verify channel counts, absolute event times and exact observation c
 [[file]]
 path = "tests/test_studio_network_execution.py"
 rationale = "Verify graph execution against analytic and direct network results."
+
+[[file]]
+path = "examples/dvs_codec_recording.py"
+rationale = "Convert verified camera events into polarity-specific occupancy and replay the recording against its source."
+
+[[file]]
+path = "tests/test_dvs_codec_recording.py"
+rationale = "Check event selection, polarity, batch continuity and rejection of mismatched recordings."

@@ -604,6 +604,11 @@ has columns `(x, y, polarity, milliseconds)` with one continuous clock.
 tuples. Choose the desired processing windows because the layer applies
 its decay once per processing call.
 
+To save a bounded region as a binary raster, use the
+[camera recording example](spike_codec_cli.md#record-a-camera-crop-with-separate-polarities).
+It keeps the two polarities in separate channels and reports how many
+events share a pixel, polarity and millisecond.
+
 ### Measured Active Marker replay
 
 A SC-NeuroCore 4.3.0 development wheel was measured on 10 December 2026 with
