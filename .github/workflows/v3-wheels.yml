@@ -249,6 +249,12 @@ jobs:
             --base-wheel "$GITHUB_WORKSPACE"/source-wheel/*.whl \
             --engine-wheel "$GITHUB_WORKSPACE"/dist/*.whl \
             --output "$RUNNER_TEMP/codecs-native-simulation.json"
+          python -I -B "$GITHUB_WORKSPACE/examples/simulation_aer_loopback.py" \
+            --sender python --receiver rust > "$RUNNER_TEMP/codecs-aer-python-rust.json"
+          python -I -B "$GITHUB_WORKSPACE/examples/simulation_aer_loopback.py" \
+            --sender rust --receiver python > "$RUNNER_TEMP/codecs-aer-rust-python.json"
+          python -I -B "$GITHUB_WORKSPACE/examples/simulation_aer_loopback.py" \
+            --sender rust --receiver rust > "$RUNNER_TEMP/codecs-aer-rust-rust.json"
 
           python -m venv "$RUNNER_TEMP/codecs-python"
           if [[ "$RUNNER_OS" == Windows ]]; then
@@ -272,6 +278,8 @@ jobs:
             --checkout "$GITHUB_WORKSPACE" --acceptance "$RUNNER_TEMP/codecs-python.json" \
             --base-wheel "$GITHUB_WORKSPACE"/source-wheel/*.whl \
             --output "$RUNNER_TEMP/codecs-python-simulation.json"
+          "$consumer" -I -B "$GITHUB_WORKSPACE/examples/simulation_aer_loopback.py" \
+            --sender python --receiver python > "$RUNNER_TEMP/codecs-aer-python-python.json"
 
           for reader in python "$consumer"; do
             "$reader" -I -B - "$GITHUB_WORKSPACE" <<'PY'

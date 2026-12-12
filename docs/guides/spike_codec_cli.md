@@ -178,6 +178,50 @@ have zero events. Under MPI, export on the aggregate rank. Pass
 `overwrite=True` to replace a descriptor after the new codec file is
 complete. Older codec files remain available to their other descriptors.
 
+### Send a saved simulation over AER loopback
+
+Run [the simulation example](https://github.com/anulum/sc-neurocore/blob/main/examples/simulation_aer_loopback.py)
+from the matching checkout with the base wheel installed. The isolated
+interpreter imports SC-NeuroCore from the installed environment.
+
+```bash
+python -I -B examples/simulation_aer_loopback.py
+```
+
+With the matching engine wheel installed, try each direction and the
+native pair. The flags select the codec implementations. The simulator
+runs in Python in every case.
+
+```bash
+python -I -B examples/simulation_aer_loopback.py --sender python --receiver rust
+python -I -B examples/simulation_aer_loopback.py --sender rust --receiver python
+python -I -B examples/simulation_aer_loopback.py --sender rust --receiver rust
+```
+
+The example exports three 20-channel windows with seed 184, reopens the
+descriptor and decodes the framed recording. It compresses each restored
+raster into one AER packet and sends the active events over IPv4 loopback.
+The receiver checks the observed timestamps and channels against the
+monitor. It also reconstructs the packet and checks the entire raster
+against the known stimulus, including the quiet tail.
+
+| Capture | Rows | Start tick | First and last active ticks | Events | Datagrams |
+| --- | ---: | ---: | --- | ---: | ---: |
+| Full | 1,000 | 0 | 100 and 7,500 | 760 | 5 |
+| Late | 11 | 600 | 700 and 700 | 20 | 1 |
+| Silent | 17 | 0 | None | 0 | 0 |
+
+At 30 kHz each step occupies 100 ticks on the 3 MHz clock. Multiply the
+descriptor's `start_step` by 100 to get the origin. The application passes
+the [transfer description](../tutorials/50_aer_communication.md#sending-a-compressed-raster)
+separately so silence retains its shape. The seed stays in the simulation
+descriptor. The UDP datagrams carry events only.
+
+The example removes its temporary recordings on exit and prints JSON.
+Compare `packet_sha256` for the same window across runs. It covers the
+reconstructed AER packet. Wheel CI retains the reports as
+`codecs-aer-<sender>-<receiver>.json` alongside its installation checks.
+
 ## Bound memory and select codec options
 
 The input reader maps NPY and streams WAV and CSV. A codec frame holds at

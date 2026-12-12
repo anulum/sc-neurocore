@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5752
+    "test_files": 5753
   },
   "documentation": {
     "public_pages": [
@@ -7753,6 +7753,7 @@
       "tests/test_sigma_delta_schema_parity.py",
       "tests/test_sigmoid_rate_backend_loading.py",
       "tests/test_sigmoid_rate_backends.py",
+      "tests/test_simulation_aer_loopback.py",
       "tests/test_sk_neuron_backends.py",
       "tests/test_sleep_edge_contracts.py",
       "tests/test_sleep_optimizer_circadian_optimizer.py",

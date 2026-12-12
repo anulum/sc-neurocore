@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5566
+expected_file_count = 5568
 
 [[file]]
 path = "src/sc_neurocore/studio/equation_hardware_path.py"
@@ -6268,6 +6268,14 @@ rationale = "Exact rounding and Heaviside semantics across public model, fixed-p
 [[file]]
 path = "tests/test_equation_units_discrete.py"
 rationale = "Exact rounding and Heaviside semantics across public model, fixed-point program and generated hardware boundaries."
+
+[[file]]
+path = "examples/simulation_aer_loopback.py"
+rationale = "Reopen simulated spike recordings and verify loopback event clocks and raster equality."
+
+[[file]]
+path = "tests/test_simulation_aer_loopback.py"
+rationale = "Exercise the simulation example and the behaviour of its receiver on timeout."
 
 [[file]]
 path = "tests/test_installed_codec_workflow.py"

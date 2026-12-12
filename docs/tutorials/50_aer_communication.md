@@ -99,6 +99,11 @@ raster. The default admits up to 67,108,864 int8 cells. Pass
 `max_raster_cells` with the same application budget on both sides to
 enforce a smaller limit, or choose an explicit larger admitted window.
 
+The [installed simulation example](../guides/spike_codec_cli.md#send-a-saved-simulation-over-aer-loopback)
+reopens a recording and checks every received tick and channel. It also
+shows how to preserve the time origin of a late monitor and the shape of
+a silent capture that sends no datagrams.
+
 ## Packet Format
 
 ```
