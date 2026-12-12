@@ -2,10 +2,10 @@
   "schema": "sc-neurocore.studio-frontend-coverage-ledger.v2",
   "files": {
     "src/App.tsx": {
-      "statements": 71.49,
-      "branches": 79.92,
-      "reason": "The default frontend cohort leaves 61 statements and 53 branches unexercised.",
-      "todo": "Exercise terminal place-and-route refusal, ODE synthesis failure and evidence export through the guided workbench."
+      "statements": 73.95,
+      "branches": 83.01,
+      "reason": "The default frontend cohort leaves 56 statements and 45 branches unexercised.",
+      "todo": "Exercise place-and-route diagnostics and exporting the simulation and analysis cart through the guided workbench."
     },
     "src/HostedExecutionPanel.tsx": {
       "statements": 100,
@@ -176,9 +176,9 @@
       "todo": "Simulate a saved network through the installed service and verify visible status for accepted, cancelled and refused runs."
     },
     "src/api/synthApi.ts": {
-      "statements": 83.33,
+      "statements": 91.66,
       "branches": 100,
-      "reason": "The default frontend cohort leaves 2 statements unexercised.",
+      "reason": "The default frontend cohort leaves 1 statement unexercised.",
       "todo": "Select real synthesis targets and verify that unavailable tools and valid artifacts are distinguished in the synthesis view."
     },
     "src/api/trainingApi.ts": {

@@ -603,3 +603,105 @@ it("keeps a later project load error when changing the failed synthesis target",
   expect(read().stageFailure).toBeNull();
   expect(read().error).toBe(loadError);
 });
+
+it("discards guided ODE synthesis after leaving and returning to its target", async () => {
+  const read = useStudioStore.getState;
+  await act(async () => {
+    useStudioStore.setState({ threshold: "v > 8", reset: "v = 0", current: 1 });
+    await read().runSimulation();
+    await read().runFICurve();
+    await read().runCompile();
+  });
+  expect(read().error).toBeNull();
+  expect(read().compileTraceability).not.toBeNull();
+  await openWorkbench();
+  await act(async () => {
+    await expect.poll(() => read().capabilities.length, { timeout: 20_000 }).toBeGreaterThan(0);
+  });
+  const action = container.querySelector<HTMLButtonElement>('button[aria-label="Run next guided step"]');
+  expect(action?.textContent).toContain("Skip training");
+  await act(async () => { action?.click(); });
+  expect(action?.textContent).toContain("Run synthesis");
+  act(() => { read().setSynthTarget("retired-device"); });
+  await act(async () => {
+    action?.click();
+    await expect.poll(() => read().stageFailure?.message).toContain("unknown synthesis target");
+  });
+  expect(action?.textContent).toContain("Retry: Run synthesis");
+  expect(read().latestSynthesisJobId).toBeNull();
+  act(() => { read().setSynthTarget("ice40"); });
+  expect(read().synthTarget).toBe("ice40");
+  await act(async () => {
+    action?.click();
+    expect(read().isSimulating).toBe(true);
+    read().setSynthTarget("ecp5");
+    read().setSynthTarget("ice40");
+    await expect.poll(() => read().isSimulating, { timeout: 60_000 }).toBe(false);
+  });
+  expect(read().latestSynthesisJobId).toBeNull();
+  expect(read().synthResult).toBeNull();
+  expect(read().stageFailure).toBeNull();
+  expect(action?.textContent).toBe("Run next step: Run synthesis");
+  await act(async () => {
+    action?.click();
+    await expect.poll(() => read().isSimulating, { timeout: 60_000 }).toBe(false);
+  });
+  expect(read().synthResult?.success).toBe(true);
+  const job = read().latestSynthesisJobId;
+  expect(job).toMatch(/^sj_/);
+  expect(action?.textContent).toContain("Export evidence");
+  await act(async () => {
+    action?.click();
+    await expect.poll(() => read().synthesisEvidenceBundleLoading, { timeout: 60_000 }).toBe(false);
+  });
+  const bundle = read().synthesisEvidenceBundle;
+  if (!bundle) throw new Error("Missing synthesis evidence after guided export");
+  const records = bundle.artifact_paths.filter(path => path.endsWith("/record.json"));
+  const path = `evidence/jobs/${String(job)}/record.json`;
+  expect(records).toEqual([path]);
+  const record = await fetchStudioJobArtifact(bundle.job_id, path);
+  expect(JSON.parse(await record.text()) as unknown).toMatchObject({ job_id: job, status: "completed" });
+}, 240_000);
+
+it.each(["ice40", "retired-device"])("retires the %s resource estimate and its errors on device changes", async (target) => {
+  const read = useStudioStore.getState;
+  await act(async () => {
+    await read().runBuildIR();
+    read().setSynthTarget(target);
+    await read().runSynthEstimate();
+  });
+  expect(read().irText).toMatch(/^\s*%/m);
+  if (target === "ice40") {
+    expect(read().synthEstimate).toMatchObject({ target, estimated: true });
+  } else {
+    expect(read().error).toContain("target");
+  }
+  await act(async () => {
+    read().setSynthTarget("ecp5");
+    await read().runBuildIR();
+    expect(read().error).toBeNull();
+    read().setSynthTarget(target);
+    const pending = read().runSynthEstimate();
+    read().setSynthTarget("ecp5");
+    read().setSynthTarget(target);
+    await pending;
+  });
+  expect(read().synthEstimate).toBeNull();
+  expect(read().error).toBeNull();
+}, 60_000);
+
+it("ignores a pending resource estimate after invalidating the compiled IR", async () => {
+  const read = useStudioStore.getState;
+  await act(async () => {
+    await read().runBuildIR();
+    expect(read().irText).toMatch(/^\s*%/m);
+    const pending = read().runSynthEstimate();
+    const config = defaultEquationIrConfiguration();
+    config.model.method = "map";
+    read().setEquationIrConfig(config);
+    await pending;
+  });
+  expect(read().irText).toBe("");
+  expect(read().synthEstimate).toBeNull();
+  expect(read().error).toBeNull();
+}, 60_000);

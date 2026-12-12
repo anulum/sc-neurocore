@@ -11,15 +11,17 @@ import { parseCatalogueCandidate } from "./candidateCatalogue";
 import { startCandidateTestServer, type CandidateTestServer } from "./candidateTestServer";
 
 let server: CandidateTestServer;
+let stopServer: CandidateTestServer["stop"] | undefined;
 let response: Record<string, unknown>;
 beforeAll(async () => {
   server = await startCandidateTestServer();
+  stopServer = server.stop;
   const actual = await fetch(`${server.origin}/api/candidates/from-catalogue/AdExNeuron`,
     { headers: { "sec-fetch-site": "none" } });
   expect(actual.status).toBe(200);
   response = await actual.json() as Record<string, unknown>;
 }, 40_000);
-afterAll(async () => { await server.stop(); });
+afterAll(async () => { await stopServer?.(); });
 
 it("retains the actual canonical response without rewriting candidate JSON", () => {
   const result = parseCatalogueCandidate(response, "AdExNeuron");

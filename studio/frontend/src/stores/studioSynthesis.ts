@@ -19,6 +19,7 @@ import type { StudioState } from "./studioTypes";
 function synthesisKey(state: StudioState): string {
   return canonicalSealText({ source: state.sourceMode,
     verilog: state.svSource || state.verilogSrc, target: state.synthTarget,
+    selection: state.synthTargetRevision,
     compile: state.sourceMode === "model" ? state.compileTraceability : null,
     parity: state.sourceMode === "model" ? state.cosimResult : null });
 }

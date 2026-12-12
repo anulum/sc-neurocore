@@ -22,6 +22,7 @@ import { studioInitialData } from "../stores/studioInitialState";
 import GraphJobsPanel from "./GraphJobsPanel";
 
 let server: CandidateTestServer;
+let stopServer: CandidateTestServer["stop"] | undefined;
 let root: Root;
 let container: HTMLDivElement;
 const dom = window as unknown as Window;
@@ -51,6 +52,7 @@ async function ready(): Promise<void> {
 beforeAll(async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   server = await startCandidateTestServer();
+  stopServer = server.stop;
 }, 65_000);
 beforeEach(async () => {
   dom.happyDOM.setURL(server.origin);
@@ -81,7 +83,7 @@ afterEach(async () => {
   }
   container.remove();
 });
-afterAll(async () => { await server.stop(); });
+afterAll(async () => { await stopServer?.(); });
 
 it("gates the account, runs actual work and exports the exact verified original bytes", async () => {
   expect(button("Run background job").disabled).toBe(true);

@@ -168,6 +168,8 @@ export interface StudioState {
   compiledRtlReplay: CompiledRtlReplay | null;
   cosimResult: ModelCosimReport | null;
   synthTarget: string;
+  /** Local selection generation, never part of a saved project or hardware digest. */
+  synthTargetRevision: number;
   synthResult: SynthResult | null;
   synthEstimate: SynthEstimate | null;
   multiTargetResult: MultiTargetResult | null;

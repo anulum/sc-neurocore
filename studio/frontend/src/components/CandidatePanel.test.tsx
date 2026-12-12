@@ -30,14 +30,16 @@ import { listCandidateJobs } from "../api/candidatesApi";
 let container: HTMLDivElement;
 let root: Root;
 let server: CandidateTestServer;
+let stopServer: CandidateTestServer["stop"] | undefined;
 beforeAll(async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   server = await startCandidateTestServer();
+  stopServer = server.stop;
   const dom = window as unknown as Window;
   dom.happyDOM.setURL(server.origin);
   dom.happyDOM.settings.fetch.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
 }, 40_000);
-afterAll(async () => { await server.stop(); });
+afterAll(async () => { await stopServer?.(); });
 
 beforeEach(async () => {
   useStudioStore.setState({ candidates: [] });

@@ -17,6 +17,7 @@ import { startCandidateTestServer, type CandidateTestServer } from "../candidate
 import CandidateCatalogueStart from "./CandidateCatalogueStart";
 
 let server: CandidateTestServer;
+let stopServer: CandidateTestServer["stop"] | undefined;
 let container: HTMLDivElement;
 let root: Root;
 let adopted: string[];
@@ -24,6 +25,7 @@ const dom = window as unknown as Window;
 beforeAll(async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   server = await startCandidateTestServer();
+  stopServer = server.stop;
   dom.happyDOM.settings.fetch.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/,
     headers: { "sec-fetch-site": "same-origin" } }];
 }, 40_000);
@@ -37,7 +39,7 @@ afterEach(async () => {
   await act(async () => { root.unmount(); });
   container.remove(); await dom.happyDOM.waitUntilComplete();
 });
-afterAll(async () => { await server.stop(); });
+afterAll(async () => { await stopServer?.(); });
 
 /** Render actual selected-identity and current-draft component inputs. */
 async function render(modelName = "AdExNeuron", draft = ""): Promise<void> {

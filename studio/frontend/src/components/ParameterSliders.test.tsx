@@ -63,11 +63,13 @@ const settings = dom.happyDOM.settings.fetch;
 const initialHeaders = settings.requestHeaders;
 const initial = useStudioStore.getState();
 let server: CandidateTestServer;
+let stopServer: CandidateTestServer["stop"] | undefined;
 let container: HTMLDivElement;
 let root: Root;
 
 beforeAll(async () => {
   server = await startCandidateTestServer();
+  stopServer = server.stop;
   dom.happyDOM.setURL(server.origin);
   settings.requestHeaders = [{
     url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/u,
@@ -92,7 +94,7 @@ afterEach(async () => {
 afterAll(async () => {
   settings.requestHeaders = initialHeaders;
   dom.happyDOM.setURL(previous);
-  await server.stop();
+  await stopServer?.();
 });
 
 /** Open the catalogue definition in the real workspace, optionally restoring compiler choices. */

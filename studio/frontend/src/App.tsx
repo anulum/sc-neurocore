@@ -312,7 +312,9 @@ export default function App() {
     },
     recordOutcome: (stage, failure) => {
       // The synthesis owner discards late results. Do not recreate a failure for its replacement.
-      if (stage === "synthesise" && s.synthTarget !== useStudioStore.getState().synthTarget) return;
+      const current = useStudioStore.getState();
+      if (stage === "synthesise" && (s.synthTarget !== current.synthTarget
+        || s.synthTargetRevision !== current.synthTargetRevision)) return;
       s.recordStageOutcome(stage, failure);
     },
     runSimulation: evidenceSession.runSimulationIntoCart,

@@ -61,10 +61,11 @@ export function createStudioHardwareActions(
   runCosim: () => runStoreCompile("cosim", get, studioStageSet("cosim", get, set)),
 
   setSynthTarget: (target) => {
-    const { synthTarget, stageFailure, error } = get();
+    const { synthTarget, synthTargetRevision, stageFailure, error } = get();
     if (target === synthTarget) return;
     set({
       ...synthesisTargetState(target),
+      synthTargetRevision: synthTargetRevision + 1,
       ...(stageFailure?.stage === "synthesise" && {
         stageFailure: null,
         error: error === stageFailure.message ? null : error,
@@ -133,10 +134,16 @@ export function createStudioHardwareActions(
       set(synthesisErrorMessageState("Build IR first to estimate resources"));
       return;
     }
+    // A response for a retired selection or invalidated IR must not replace live feedback.
+    let patch: Partial<StudioState>;
     try {
-      const synthEstimate = await fetchSynthEstimate(irOps, s.synthTarget);
-      set(synthesisEstimateLoadedState(synthEstimate));
-    } catch (e) { set(synthesisErrorState(e, "Synthesis estimate failed")); }
+      patch = synthesisEstimateLoadedState(await fetchSynthEstimate(irOps, s.synthTarget));
+    } catch (e) {
+      patch = synthesisErrorState(e, "Synthesis estimate failed");
+    }
+    const current = get();
+    if (current.synthTargetRevision === s.synthTargetRevision
+      && current.irText === s.irText && current.synthTarget === s.synthTarget) set(patch);
   },
 
   checkSynthTools: async () => {
