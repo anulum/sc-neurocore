@@ -172,6 +172,53 @@ up to 4,096 batches of at most 64 MiB each and a 1 MiB receipt. The raster
 is limited to 65,535 rows, 4,096 channels and 8,388,608 cells in total.
 Use a writable recording directory for temporary batch snapshots.
 
+## Start from a recorded simulation
+
+If you already have a completed logical delivery, go to
+[Convert a Spike Log logical delivery](#convert-a-spike-log-logical-delivery).
+Otherwise use the separately installed `spike-log` command. Start with a
+retained **simulator output**, its original conversion plan and completion
+receipt. A raster or a raw sequence of tick and unit pairs alone cannot
+supply this evidence.
+
+The following Bash commands use paths supplied by the recording owner.
+Set `SOURCE`, `PLAN` and `COMPLETION` to the three original files.
+`SELECTION` identifies the complete logical stream and capture window.
+`REGISTRY` and `SOURCE_OBJECTS` identify the schema registry and offline
+object directory for those inputs. Use the original resource limits,
+wire limits and recording principal. Set `SCRATCH` to a writable directory
+and `CAPTURE` to a fresh output path.
+
+```bash
+bounds=(--limits "$LIMITS" --wire-limits "$WIRE_LIMITS" --scratch "$SCRATCH")
+source_args=(--selection "$SELECTION" --registry "$REGISTRY")
+spike-log record "$SOURCE" "${bounds[@]}" "${source_args[@]}" \
+  --plan "$PLAN" --receipt "$COMPLETION" --objects "$SOURCE_OBJECTS" \
+  --principal "$PRINCIPAL" --output "$CAPTURE"
+```
+
+Keep `recording.slog`, `manifest.json` and `recorded.json` together.
+For historical replay the verifier needs a declaration that admits this
+specific manifest and an object directory containing its references.
+Set `DECLARATION` and `REPLAY_OBJECTS` accordingly. Use fresh paths for
+the verification request and delivery. Set `REPLAY_BYTES` to the allowed
+replay budget in bytes. Run the next command in the same Bash session.
+
+```bash
+spike-log replay "$CAPTURE/recording.slog" "${bounds[@]}" "${source_args[@]}" \
+  --manifest "$CAPTURE/manifest.json" --objects "$REPLAY_OBJECTS" \
+  --declaration "$DECLARATION" --verification-request "$REQUEST" \
+  --mode immediate --max-schedule-ns 0 --max-replay-bytes "$REPLAY_BYTES" \
+  --output "$DELIVERY"
+```
+
+Immediate replay preserves event ticks without waiting between events.
+Use the resulting `DELIVERY` and the original `PLAN` below. The replay
+receipt and the original completion receipt serve different purposes.
+If current eligibility is required, pass `--require-current` to replay.
+An unsigned historical capture with a refused current verdict must stop
+there. Its historical verification cannot establish current eligibility.
+
 ## Convert a Spike Log logical delivery
 
 Use [the conversion example](https://github.com/anulum/sc-neurocore/blob/main/examples/spike_log_recording.py)
