@@ -14,7 +14,15 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5604
+expected_file_count = 5606
+
+[[file]]
+path = "src/scpn_neurocore/datastream.py"
+rationale = "Describe waveform fidelity and the contents of SCPN evidence packets."
+
+[[file]]
+path = "tests/test_scpn_packet_waveform.py"
+rationale = "Check original sample precision and exact lossless packet digests."
 
 [[file]]
 path = "src/sc_neurocore/compiler/overflow_proof.py"

@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5770
+    "test_files": 5771
   },
   "documentation": {
     "public_pages": [
@@ -7714,6 +7714,7 @@
       "tests/test_scpn_neurocore_bridge_payload_validation.py",
       "tests/test_scpn_neurocore_bridge_sources.py",
       "tests/test_scpn_neurocore_datastream.py",
+      "tests/test_scpn_packet_waveform.py",
       "tests/test_security_asimov_governor.py",
       "tests/test_security_digital_immune_system.py",
       "tests/test_security_insights.py",

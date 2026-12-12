@@ -99,17 +99,24 @@ def build_datastream_packet(
     optimiser_observation: BenchmarkObservation | None = None,
     metadata: dict[str, Any] | None = None,
 ) -> SCNeuroCoreDatastreamPacket:
-    """Build one audited datastream packet from raw waveform and AER spikes."""
+    """Build an evidence packet from matching waveform and spike matrices.
+
+    Both lossless modes require finite integer-valued samples in the signed
+    16-bit range before conversion. The packet contains hashes and metrics
+    for the two encoded streams. It does not embed their bytes.
+    """
     if source_mode not in SOURCE_MODES:
         raise DatastreamValidationError(f"unsupported source_mode {source_mode!r}")
-    waveform_array = _validate_waveform(waveform)
+    wave_codec = waveform_codec or WaveformCodec(mode="spike")
+    waveform_array = _validate_waveform(
+        waveform, lossless=wave_codec.mode in ("lossless", "lossless_rice")
+    )
     spikes = _validate_spike_raster(spike_raster)
     if waveform_array.shape != spikes.shape:
         raise DatastreamValidationError(
             f"waveform shape {waveform_array.shape} must match spike_raster shape {spikes.shape}"
         )
 
-    wave_codec = waveform_codec or WaveformCodec(mode="spike")
     event_codec = aer_codec or AERSpikeCodec()
     waveform_bytes, waveform_result = wave_codec.compress(waveform_array)
     aer_bytes, aer_result = event_codec.compress(spikes)
@@ -204,14 +211,22 @@ def validate_datastream_payload(payload: dict[str, Any]) -> None:
         raise DatastreamValidationError("packet_sha256 does not match payload")
 
 
-def _validate_waveform(waveform: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
-    array = np.asarray(waveform, dtype=np.float32)
+def _validate_waveform(waveform: np.ndarray[Any, Any], *, lossless: bool) -> np.ndarray[Any, Any]:
+    """Check lossless source values before any precision-reducing conversion."""
+    array = np.asarray(waveform, dtype=None if lossless else np.float32)
     if array.ndim != 2:
         raise DatastreamValidationError(f"waveform must be two-dimensional, got {array.ndim}D")
     if 0 in array.shape:
         raise DatastreamValidationError("waveform dimensions must be non-empty")
+    if lossless and array.dtype.kind not in "biuf":
+        raise DatastreamValidationError("lossless waveform requires real numeric samples")
     if not np.all(np.isfinite(array)):
         raise DatastreamValidationError("waveform must contain only finite values")
+    if lossless:
+        if array.dtype.kind == "f" and not np.all(array == np.rint(array)):
+            raise DatastreamValidationError("lossless waveform requires integer samples")
+        if array.min() < -32768 or array.max() >= 32768:
+            raise DatastreamValidationError("lossless waveform requires samples in the int16 range")
     return array
 
 
@@ -223,12 +238,7 @@ def _validate_spike_raster(spike_raster: np.ndarray[Any, Any]) -> np.ndarray[Any
         raise DatastreamValidationError("spike_raster dimensions must be non-empty")
     if not np.all((raw == 0) | (raw == 1)):
         raise DatastreamValidationError("spike_raster must contain only binary 0/1 values")
-    spikes = raw.astype(np.int8, copy=False)
-    if spikes.ndim != 2:
-        raise DatastreamValidationError(f"spike_raster must be two-dimensional, got {spikes.ndim}D")
-    if 0 in spikes.shape:
-        raise DatastreamValidationError("spike_raster dimensions must be non-empty")
-    return spikes
+    return raw.astype(np.int8, copy=False)
 
 
 def _telemetry_summary(spikes: np.ndarray[Any, Any], *, layer_id: str) -> dict[str, Any]:

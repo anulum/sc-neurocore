@@ -48,9 +48,21 @@ for interface health checks but are not publication evidence.
 
 ## Datastream Contract
 
-`scpn_neurocore.datastream` builds auditable bridge packets containing waveform
-samples, AER spike rasters, telemetry summaries, optional QPU artifact hashes,
-and optional optimiser observations. The schema version is:
+`scpn_neurocore.build_datastream_packet` takes a waveform and a binary
+spike raster with the same shape. Each row is a time step and each column
+is a channel. The packet contains SHA-256 digests and metrics for both
+compressed streams, telemetry summaries, an optional QPU artifact hash
+and optional optimiser observations. Keep the encoded bytes separately
+if a consumer needs to decode them.
+
+The default waveform mode is `spike`. For exact waveform samples, pass
+`WaveformCodec(mode="lossless")` or `WaveformCodec(mode="lossless_rice")`
+from `sc_neurocore.spike_codec`. Both modes require real, finite integer
+values from −32768 through 32767. Validation uses the original array
+precision. A fractional value that would round to an integer in
+`float32` raises `DatastreamValidationError`.
+
+The packet uses this schema version.
 
 ```text
 scpn_neurocore.datastream.v1
