@@ -23,6 +23,7 @@ import pytest
 
 from examples.spike_log_recording import convert, verify_report
 from sc_neurocore.cli.codec.recording import decode_recording
+from sc_neurocore.spike_codec import list_codec_descriptors
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples/spike_log_recording.py"
 EVENTS = ((101, 9), (101, 2), (107, 2), (488, 9))
@@ -361,3 +362,40 @@ def test_silent_replay_has_no_timed_payload(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="silent window"):
         verify_report(tmp_path, plan, packet, saved, steps=(8, 20), logical_payload=output)
     assert not output.exists()
+
+
+@pytest.mark.parametrize(
+    "codec",
+    [
+        f"{descriptor.name}/{variant.name}"
+        for descriptor in list_codec_descriptors()
+        if descriptor.input_kind == "binary_raster"
+        for variant in descriptor.variants
+        if variant.fidelity != "lossy"
+    ],
+)
+def test_complete_silent_delivery(tmp_path: Path, codec: str) -> None:
+    """Recover every row of an event-free capture and reject a missing source."""
+    plan = delivery(tmp_path, ())
+    events = tmp_path / "events.jsonl"
+    assert events.read_bytes() == b""
+    packet = tmp_path / "complete.sc-codec"
+    report = convert(tmp_path, plan, packet, codec=codec)
+    assert report["source_events"] == report["selected_events"] == 0
+    assert (report["start_step"], report["stop_step"]) == (5, 135)
+    assert (report["first_tick"], report["ticks_per_row"]) == (101, 3)
+    assert report["unit_ids"] == [9, 4, 2]
+    saved = tmp_path / "report.json"
+    saved.write_text(json.dumps(report), encoding="utf-8")
+    verified = verify_report(tmp_path, plan, packet, saved)
+    assert verified["verified"] is True and verified["report"] == report
+    restored = tmp_path / "restored.npy"
+    decode_recording(packet, restored, field_name="raster", backend="python")
+    np.testing.assert_array_equal(np.load(restored, allow_pickle=False), np.zeros((130, 3)))
+    payload = tmp_path / "events.bin"
+    with pytest.raises(ValueError, match="silent window"):
+        verify_report(tmp_path, plan, packet, saved, logical_payload=payload)
+    assert not payload.exists()
+    events.unlink()
+    with pytest.raises(FileNotFoundError):
+        verify_report(tmp_path, plan, packet, saved)

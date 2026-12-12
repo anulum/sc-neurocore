@@ -257,6 +257,14 @@ order to recover the selected sequence. The recording has no sample rate.
 For modeled seconds, consult the original timebase. Ordinal steps have no
 implied duration in seconds.
 
+For a completely silent capture, keep the empty `events.jsonl` file.
+The receipt must acknowledge zero events and bind the empty file's
+SHA-256. The original plan still determines every row and channel. For
+example, 64 steps with four units decode to a 64 × 4 all-zero raster.
+Run the same conversion and verification commands without
+`--logical-payload`. A missing event file fails verification. A timed
+payload cannot represent the duration or channel inventory of silence.
+
 Only unsigned historical deliveries on logical stream zero are supported.
 The receipt must report eligible common verification, refused current
 eligibility and an unevaluated domain verdict. The example checks the
