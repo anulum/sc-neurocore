@@ -80,7 +80,9 @@ def _origin(value: object) -> int:
     return _decimal(value)
 
 
-def _check_delivery(receipt: dict[str, object], plan: bytes, events: bytes) -> int:
+def _check_delivery(
+    receipt: dict[str, object], plan_size: int, plan_digest: str, events: bytes
+) -> int:
     """Bind the original plan and the complete unsigned event stream to its receipt."""
     scope = _object(receipt["source_verification"])
     if (
@@ -95,8 +97,8 @@ def _check_delivery(receipt: dict[str, object], plan: bytes, events: bytes) -> i
     ref = _object(capture["plan_ref"])
     if (
         ref["digest_basis"] != "raw_bytes"
-        or ref["byte_length"] != str(len(plan))
-        or ref["digest"] != "sha256:" + hashlib.sha256(plan).hexdigest()
+        or ref["byte_length"] != str(plan_size)
+        or ref["digest"] != "sha256:" + plan_digest
         or receipt["output_digest"] != "sha256:" + hashlib.sha256(events).hexdigest()
     ):
         raise ValueError("delivery digest or plan length mismatch")
@@ -126,7 +128,7 @@ def _coordinate(line: bytes, ordinal: int) -> tuple[int, int]:
 
 
 def _raster(
-    plan: dict[str, object], events: bytes, steps: tuple[int, int] | None
+    plan: dict[str, object], events: bytes, bounds: tuple[int, int], steps: tuple[int, int]
 ) -> tuple[NDArray[np.int8], dict[str, object]]:
     """Check the full capture before selecting an optional half-open source interval."""
     if plan["plan_version"] != "logical-spike-capture-plan.author-r2":
@@ -144,9 +146,8 @@ def _raster(
     stride = _decimal(clock["ticks_per_source_step"])
     origin = _tick(_origin(clock["native_tick_origin"]))
     zero = _origin(clock["source_step_origin"])
-    window = _object(plan["window"])
-    first, end = _decimal(window["start_step"]), _decimal(window["stop_step"])
-    start, stop = (first, end) if steps is None else steps
+    first, end = bounds
+    start, stop = steps
     if not stride or not first <= start < stop <= end or (stop - start) * len(units) > 1 << 20:
         raise ValueError("invalid stride, window or raster size")
     _tick(origin + (first - zero) * stride)
@@ -188,20 +189,38 @@ def _variants() -> list[str]:
 
 
 def _project(
-    delivery: Path, plan: Path, steps: tuple[int, int] | None
+    delivery: Path,
+    plan: Path,
+    steps: tuple[int, int] | None,
+    *,
+    saved: Mapping[str, object] | None = None,
 ) -> tuple[NDArray[np.int8], dict[str, object]]:
     """Derive geometry, event counts and input identities from the original capture."""
     receipt = _read(delivery / "receipt.json", 1 << 20)
     source = _read(plan, 1 << 20)
+    identities = {
+        "receipt_sha256": hashlib.sha256(receipt).hexdigest(),
+        "plan_sha256": hashlib.sha256(source).hexdigest(),
+    }
+    if saved is not None and any(saved.get(key) != value for key, value in identities.items()):
+        raise ValueError("report differs from the capture receipt or plan")
+    description = _object(json.loads(source, object_pairs_hook=_unique))
+    window = _object(description["window"])
+    bounds = _decimal(window["start_step"]), _decimal(window["stop_step"])
+    selected = bounds if steps is None else steps
+    if saved is not None:
+        for key, step in zip(("start_step", "stop_step"), selected, strict=True):
+            if type(saved.get(key)) is not int or saved[key] != step:
+                raise ValueError("report differs from the requested capture window")
     events = _read(delivery / "events.jsonl", 8 << 20)
-    count = _check_delivery(_object(json.loads(receipt, object_pairs_hook=_unique)), source, events)
-    raster, report = _raster(_object(json.loads(source, object_pairs_hook=_unique)), events, steps)
-    report.update(
-        source_events=count,
-        authenticity="unsigned",
-        receipt_sha256=hashlib.sha256(receipt).hexdigest(),
-        plan_sha256=hashlib.sha256(source).hexdigest(),
+    count = _check_delivery(
+        _object(json.loads(receipt, object_pairs_hook=_unique)),
+        len(source),
+        identities["plan_sha256"],
+        events,
     )
+    raster, report = _raster(description, events, bounds, selected)
+    report.update(source_events=count, authenticity="unsigned", **identities)
     return raster, report
 
 
@@ -264,7 +283,7 @@ def verify_report(
     codec = report.get("codec")
     if not isinstance(codec, str) or codec not in _variants():
         raise ValueError("expected a lossless raster codec")
-    raster, expected = _project(delivery, plan, steps)
+    raster, expected = _project(delivery, plan, steps, saved=report)
     expected.update(
         codec=codec,
         encoder=report["encoder"],

@@ -334,6 +334,12 @@ python -I -B examples/spike_log_recording.py "$DELIVERY" "$PLAN" window.sc-codec
   --steps 5 15 --verify-report window.json --decoder python
 ```
 
+Before opening the event stream or recording, the verifier compares the
+saved receipt and plan hashes with the original files and checks both
+window bounds. If they differ, select the matching delivery, plan and
+report and repeat the original window. A matching report still requires
+the complete event stream, including events outside the selected window.
+
 Use the Rust decoder with the engine wheel or the Python decoder with
 the base package. The receiver reads the codec from the report. It
 reconstructs the requested raster from the original events, checks the

@@ -460,3 +460,36 @@ def test_invalid_silent_clock(tmp_path: Path, origin: str, zero: str, message: s
     with pytest.raises(ValueError, match=message):
         convert(tmp_path, plan, packet, steps=(6, 7))
     assert not packet.exists()
+
+
+def test_stale_replay_precedes_event_and_packet_reads(tmp_path: Path) -> None:
+    """Reject unrelated reports offline, then verify even unselected events on retry."""
+    plan = delivery(tmp_path)
+    packet, saved = tmp_path / "packet", tmp_path / "saved.json"
+    payload, events = tmp_path / "logical.bin", tmp_path / "events.jsonl"
+    steps = (5, 8)
+    report = convert(tmp_path, plan, packet, steps=steps)
+    original = events.read_bytes()
+    events.unlink()
+    offline = tmp_path / "offline"
+    for changes, requested in (
+        ({"receipt_sha256": "0" * 64}, steps),
+        ({"plan_sha256": "0" * 64}, steps),
+        ({"start_step": 5.0}, steps),
+        ({"stop_step": 9}, steps),
+        ({}, None),
+        ({}, (6, 9)),
+    ):
+        saved.write_text(json.dumps({**report, **changes}), encoding="utf-8")
+        with pytest.raises(ValueError, match="report differs"):
+            verify_report(tmp_path, plan, offline, saved, steps=requested, logical_payload=payload)
+        assert not payload.exists()
+    saved.write_text(json.dumps(report), encoding="utf-8")
+    events.write_bytes(original.replace(b"488", b"489"))
+    with pytest.raises(ValueError, match="digest"):
+        verify_report(tmp_path, plan, packet, saved, steps=steps, logical_payload=payload)
+    assert not payload.exists()
+    events.write_bytes(original)
+    result = verify_report(tmp_path, plan, packet, saved, steps=steps, logical_payload=payload)
+    assert result["verified"] is True
+    assert tuple(struct.iter_unpack("<qQ", payload.read_bytes())) == EVENTS[:-1]
