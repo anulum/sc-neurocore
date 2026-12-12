@@ -1512,7 +1512,7 @@ GiB visible RAM, Linux `7.0.0-44-generic`, CPython
 3.12.3, NumPy 2.5.4 and a Rust 1.100.1
 release build. The process used logical CPU 4 on sibling pair 4 / 10
 with one BLAS, OpenMP and Rayon thread and Cooler Boost enabled.
-The sibling CPU was busy 0.8% of the time. The optional PyWavelets and Zstandard
+The sibling CPU was busy 1.0% of the time. The optional PyWavelets and Zstandard
 packages were absent.
 
 The timed sections cover the codec calls. File reads, hashing and output
@@ -1520,24 +1520,24 @@ publication are outside the measurement.
 
 | Codec family | Variant | Python encode / decode (ms) | Rust encode / decode (ms) | Payload bytes |
 | --- | --- | ---: | ---: | ---: |
-| `aer` | `lossless` | 0.139 / 0.256 | 0.025 / 0.008 | 563 |
-| `delta` | `lossless` | 0.293 / 0.356 | 0.097 / 0.037 | 277 |
-| `delta` | `lossy` | 0.253 / 0.348 | 0.057 / 0.036 | 277 |
-| `isi` | `lossless` | 0.134 / 0.134 | 0.036 / 0.014 | 121 |
-| `isi` | `lossy` | 0.129 / 0.143 | 0.037 / 0.015 | 121 |
-| `lossless_stream` | `lossless` | 3,176.708 / 2,973.771 | 15.298 / 12.752 | 167,436 |
-| `predictive` | `ema` | 4.651 / 3.722 | 0.096 / 0.030 | 141 |
-| `predictive` | `lfsr` | 6.867 / 6.108 | 0.096 / 0.033 | 129 |
-| `predictive` | `context` | 2.882 / 2.712 | 0.138 / 0.078 | 126 |
-| `predictive` | `world_model` | 26.967 / 25.012 | 20.579 / 18.896 | 136 |
-| `spike_events` | `bin` | 421.680 / 4.165 | 2.585 / 0.122 | 347 |
-| `spike_events` | `sample` | 417.003 / 4.184 | 2.675 / 0.140 | 347 |
-| `streaming` | `lossless` | 0.549 / 2.246 | 0.035 / 0.011 | 678 |
-| `waveform` | `full` | 63.984 / 7.379 | 3.450 / 0.743 | 9,588 |
-| `waveform` | `waveform` | 38.402 / 1.142 | 2.263 / 0.431 | 792 |
-| `waveform` | `spike` | 36.340 / 0.474 | 1.462 / 0.238 | 576 |
-| `waveform` | `lossless` | 3,349.650 / 3,176.556 | 21.157 / 16.007 | 175,927 |
-| `waveform` | `lossless_rice` | 261.916 / 19.169 | 32.324 / 5.437 | 186,179 |
+| `aer` | `lossless` | 0.139 / 0.268 | 0.025 / 0.007 | 563 |
+| `delta` | `lossless` | 0.249 / 0.343 | 0.057 / 0.035 | 277 |
+| `delta` | `lossy` | 0.291 / 0.341 | 0.055 / 0.035 | 277 |
+| `isi` | `lossless` | 0.126 / 0.134 | 0.036 / 0.014 | 121 |
+| `isi` | `lossy` | 0.126 / 0.134 | 0.036 / 0.015 | 121 |
+| `lossless_stream` | `lossless` | 3,193.912 / 2,978.514 | 15.277 / 12.814 | 167,436 |
+| `predictive` | `ema` | 4.449 / 3.616 | 0.087 / 0.029 | 141 |
+| `predictive` | `lfsr` | 6.792 / 6.119 | 0.097 / 0.033 | 129 |
+| `predictive` | `context` | 2.828 / 2.697 | 0.139 / 0.080 | 126 |
+| `predictive` | `world_model` | 26.961 / 24.610 | 20.666 / 19.004 | 136 |
+| `spike_events` | `bin` | 416.971 / 4.083 | 2.565 / 0.122 | 347 |
+| `spike_events` | `sample` | 410.368 / 4.245 | 2.736 / 0.140 | 347 |
+| `streaming` | `lossless` | 0.601 / 2.409 | 0.037 / 0.011 | 678 |
+| `waveform` | `full` | 61.788 / 7.115 | 3.436 / 0.712 | 9,588 |
+| `waveform` | `waveform` | 36.952 / 1.137 | 2.184 / 0.411 | 792 |
+| `waveform` | `spike` | 35.909 / 0.459 | 1.481 / 0.234 | 576 |
+| `waveform` | `lossless` | 3,340.696 / 3,190.176 | 21.102 / 16.246 | 175,927 |
+| `waveform` | `lossless_rice` | 264.346 / 19.398 | 32.396 / 5.490 | 186,179 |
 
 The ten raster variants also ran with the equivalent legacy BCI RLE
 input. Their packet and decoded digests matched the NumPy input.
@@ -1553,7 +1553,7 @@ for setup.
 [Current command-line results](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/codec_cli_backends.json) retain per-run
 times, input and output digests, wheel and source hashes, hardware
 settings and the effective Rust acceleration scope.
-[Historical CLI and simulation measurements](https://github.com/anulum/sc-neurocore/blob/387b671f28e6f466a91d0f79d4388464692b8a34/benchmarks/results/codec_cli_backends.json).
+[Historical CLI and simulation measurements](https://github.com/anulum/sc-neurocore/blob/01346c3c7ae54b15df14c616ef25c9de1ae268da/benchmarks/results/codec_cli_backends.json).
 
 To reproduce the full normal and legacy CLI matrix and the seeded
 simulation, run the
@@ -1571,8 +1571,8 @@ do not measure an improvement in decoder throughput.
 
 | Backend | Nine processes (ms) | One process (ms) | Wall time ratio | Child CPU seconds, nine / one |
 | --- | ---: | ---: | ---: | ---: |
-| Python | 3,377.84 | 381.20 | 8.86× | 3.365 / 0.380 |
-| Rust | 3,540.55 | 389.20 | 9.10× | 3.527 / 0.388 |
+| Python | 3,347.26 | 379.09 | 8.83× | 3.334 / 0.377 |
+| Rust | 3,500.52 | 388.36 | 9.01× | 3.480 / 0.387 |
 
 Medians cover seven pairs after one warmup pair. The batch ran first
 in the first measured pair. Order alternated thereafter. Wall time
@@ -1585,10 +1585,10 @@ without the engine wheel. Rust used the release engine.
 
 | Backend | Processes | Elapsed milliseconds in measurement order |
 | --- | --- | --- |
-| Python | nine | 3405.333, 3418.496, 3362.233, 3401.767, 3374.689, 3377.841, 3369.837 |
-| Python | one | 366.727, 368.834, 381.303, 396.794, 381.203, 368.443, 388.202 |
-| Rust | nine | 3516.719, 3540.547, 3581.609, 3507.841, 3570.288, 3554.701, 3508.725 |
-| Rust | one | 386.870, 393.716, 394.375, 384.191, 385.205, 389.197, 398.253 |
+| Python | nine | 3346.142, 3343.262, 3369.280, 3347.261, 3327.064, 3429.771, 3370.064 |
+| Python | one | 376.448, 379.095, 373.494, 385.521, 379.392, 381.163, 378.958 |
+| Rust | nine | 3481.778, 3493.723, 3508.515, 3537.839, 3537.534, 3478.836, 3500.517 |
+| Rust | one | 397.710, 393.781, 388.843, 383.120, 384.665, 388.357, 385.828 |
 
 To reproduce the input, for each integer `i` from 0 through 7, save
 `(np.random.default_rng(i).random((129 + i, 4)) < (0, .01, .4, 1)[i % 4]).astype(np.int8)`
@@ -1597,6 +1597,38 @@ and `isi` for odd indices. Pass paths 0 through 7 and then path 0
 again to `codec verify-many`. Compare with nine calls to `codec verify`
 in that order. Set the same explicit backend for every command.
 Reuse the files across runs and exclude encoding from both times.
+
+### Frame lifetime during verification
+
+The reader now drops its references to the previous packet and decoded
+arrays before reading another frame. The comparison uses the same MSI,
+CPU affinity, thread settings and CPython 3.12.16 as the nine-request
+test. Both versions used the installed CLI dispatcher in a warm process
+and verified the same AER bytes. The first number in each pair is the
+[previous reader](https://github.com/anulum/sc-neurocore/tree/01346c3c7ae54b15df14c616ef25c9de1ae268da).
+The second is the reader that releases each frame.
+
+| Raster | Backend | Peak traced allocations, before / after (KiB) | Wall time, before / after (ms) |
+| --- | --- | ---: | ---: |
+| Silent | Python | 2,299.4 / 1,273.2 | 7.64 ± 0.13 / 6.96 ± 0.07 |
+| Silent | Rust | 254.3 / 254.3 | 7.62 ± 0.10 / 7.19 ± 0.15 |
+| Every 32nd value | Python | 2,383.4 / 1,358.4 | 131.29 ± 0.93 / 129.14 ± 0.98 |
+| Every 32nd value | Rust | 433.4 / 336.2 | 9.36 ± 0.12 / 9.18 ± 0.33 |
+
+For each recording, start with a zeroed 49,159 × 64 int8 raster. For
+the second input set every 32nd value to one in row-major order,
+starting at index zero. Encode with `aer` and 16,384 rows per frame.
+This yields three full frames and a seven-row tail. Warm the installed
+`sc_neurocore.cli.main` once per input, then invoke it with
+`codec verify FILE --backend BACKEND` and parse the JSON receipt.
+Alternate version order, starting with the previous version.
+
+Wall time gives the median and median absolute deviation of seven
+untraced runs. Measure allocations separately by starting Python's
+`tracemalloc` after warmup and taking the median of three peaks.
+These numbers include argument parsing. They exclude untracked native
+allocations, so use them to compare versions within a backend.
+Neither the allocator peak nor the decoded frame size bounds process RSS.
 
 ## Cold-process codec file workflows
 
@@ -1633,34 +1665,34 @@ Framed bytes include the recording header, all frame lengths and digest.
 
 | Input | Codec / variant | Python encode / decode (ms) | Rust encode / decode (ms) | Python total (ms) | Rust total (ms) | Python / Rust peak RSS (MiB) | Framed bytes |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| NPY | `aer` / `lossless` | 657.82 / 657.38 | 666.13 / 671.83 | 1,321.98 ± 7.63 | 1,348.21 ± 20.42 | 73.4 / 73.5 | 726 |
-| NPY | `delta` / `lossless` | 673.22 / 678.28 | 657.08 / 653.64 | 1,360.74 ± 8.55 | 1,315.32 ± 3.98 | 74.7 / 73.8 | 442 |
-| NPY | `delta` / `lossy` | 659.55 / 654.68 | 678.24 / 680.68 | 1,312.50 ± 3.99 | 1,364.14 ± 5.21 | 74.6 / 73.7 | 439 |
-| NPY | `isi` / `lossless` | 690.42 / 667.89 | 664.99 / 657.39 | 1,368.29 ± 7.10 | 1,322.37 ± 4.27 | 73.4 / 73.8 | 284 |
-| NPY | `isi` / `lossy` | 660.76 / 665.69 | 666.04 / 668.81 | 1,327.09 ± 2.35 | 1,331.42 ± 6.26 | 73.3 / 73.8 | 281 |
-| PCM16 WAV | `lossless_stream` / `lossless` | 3,805.26 / 3,624.94 | 683.64 / 685.56 | 7,438.03 ± 8.63 | 1,363.31 ± 15.66 | 81.1 / 73.9 | 167,657 |
-| NPY | `predictive` / `ema` | 677.62 / 666.64 | 668.43 / 663.32 | 1,336.44 ± 8.87 | 1,336.49 ± 9.11 | 74.0 / 73.9 | 306 |
-| NPY | `predictive` / `lfsr` | 679.38 / 679.79 | 677.54 / 669.23 | 1,366.24 ± 14.36 | 1,337.69 ± 9.08 | 74.1 / 73.9 | 295 |
-| NPY | `predictive` / `context` | 666.82 / 666.05 | 671.35 / 669.46 | 1,336.16 ± 4.52 | 1,334.75 ± 4.26 | 73.5 / 73.9 | 295 |
-| NPY | `predictive` / `world_model` | 706.83 / 697.73 | 692.40 / 697.47 | 1,391.93 ± 15.15 | 1,397.40 ± 6.55 | 76.6 / 77.1 | 309 |
-| PCM16 WAV | `spike_events` / `bin` | 1,105.90 / 670.83 | 655.31 / 659.80 | 1,783.66 ± 6.93 | 1,321.29 ± 8.65 | 74.3 / 74.0 | 560 |
-| PCM16 WAV | `spike_events` / `sample` | 1,100.06 / 667.92 | 659.51 / 658.07 | 1,760.88 ± 6.40 | 1,323.29 ± 1.21 | 74.1 / 74.2 | 563 |
-| NPY | `streaming` / `lossless` | 668.02 / 672.23 | 674.82 / 663.07 | 1,336.18 ± 12.64 | 1,336.50 ± 2.56 | 73.5 / 73.3 | 847 |
-| PCM16 WAV | `waveform` / `full` | 774.67 / 680.74 | 665.47 / 667.75 | 1,457.41 ± 7.45 | 1,345.67 ± 1.92 | 81.0 / 73.7 | 9,798 |
-| PCM16 WAV | `waveform` / `waveform` | 754.33 / 674.93 | 673.24 / 671.51 | 1,438.33 ± 0.91 | 1,344.75 ± 16.24 | 81.4 / 73.6 | 1,006 |
-| PCM16 WAV | `waveform` / `spike` | 751.89 / 658.81 | 669.45 / 676.49 | 1,425.39 ± 18.04 | 1,339.86 ± 14.02 | 80.9 / 73.7 | 787 |
-| PCM16 WAV | `waveform` / `lossless` | 4,102.73 / 3,855.85 | 696.50 / 686.68 | 7,953.77 ± 8.98 | 1,377.82 ± 4.51 | 84.0 / 73.9 | 176,141 |
-| PCM16 WAV | `waveform` / `lossless_rice` | 984.20 / 693.61 | 692.00 / 687.14 | 1,678.31 ± 9.00 | 1,380.24 ± 3.15 | 83.7 / 73.9 | 186,398 |
-| Legacy RLE | `aer` / `lossless` | 667.54 / 676.32 | 661.22 / 668.59 | 1,352.75 ± 7.98 | 1,331.12 ± 5.41 | 73.4 / 73.4 | 726 |
-| Legacy RLE | `delta` / `lossless` | 670.65 / 673.26 | 674.67 / 662.42 | 1,337.86 ± 4.42 | 1,339.42 ± 4.30 | 74.6 / 73.7 | 442 |
-| Legacy RLE | `delta` / `lossy` | 681.41 / 664.39 | 677.34 / 673.47 | 1,344.94 ± 9.58 | 1,341.41 ± 8.84 | 74.6 / 73.8 | 439 |
-| Legacy RLE | `isi` / `lossless` | 675.56 / 678.15 | 671.09 / 664.98 | 1,349.61 ± 16.07 | 1,343.79 ± 19.50 | 73.3 / 73.9 | 284 |
-| Legacy RLE | `isi` / `lossy` | 678.47 / 680.97 | 670.94 / 668.69 | 1,364.51 ± 16.67 | 1,343.18 ± 15.52 | 73.4 / 73.9 | 281 |
-| Legacy RLE | `predictive` / `ema` | 665.71 / 683.13 | 684.78 / 684.62 | 1,345.04 ± 6.61 | 1,376.67 ± 14.82 | 74.1 / 74.0 | 306 |
-| Legacy RLE | `predictive` / `lfsr` | 679.07 / 684.14 | 671.69 / 659.55 | 1,361.44 ± 6.44 | 1,323.55 ± 8.37 | 74.1 / 74.0 | 295 |
-| Legacy RLE | `predictive` / `context` | 660.27 / 663.60 | 683.51 / 681.90 | 1,322.22 ± 3.25 | 1,372.13 ± 14.28 | 73.5 / 73.9 | 295 |
-| Legacy RLE | `predictive` / `world_model` | 719.28 / 696.82 | 689.70 / 700.25 | 1,414.58 ± 5.67 | 1,390.39 ± 11.76 | 76.6 / 77.1 | 309 |
-| Legacy RLE | `streaming` / `lossless` | 661.64 / 667.01 | 682.00 / 685.87 | 1,326.28 ± 4.78 | 1,367.89 ± 0.22 | 73.5 / 73.5 | 847 |
+| NPY | `aer` / `lossless` | 658.36 / 674.78 | 659.11 / 659.14 | 1,329.91 ± 4.42 | 1,319.90 ± 4.05 | 73.5 / 73.5 | 726 |
+| NPY | `delta` / `lossless` | 661.97 / 661.01 | 663.46 / 677.90 | 1,330.29 ± 6.02 | 1,339.28 ± 4.07 | 74.7 / 73.8 | 442 |
+| NPY | `delta` / `lossy` | 665.33 / 672.04 | 665.68 / 655.58 | 1,338.87 ± 18.00 | 1,321.03 ± 7.97 | 74.7 / 73.8 | 439 |
+| NPY | `isi` / `lossless` | 658.00 / 651.48 | 672.75 / 662.14 | 1,309.47 ± 5.36 | 1,340.85 ± 17.12 | 73.4 / 73.9 | 284 |
+| NPY | `isi` / `lossy` | 660.43 / 659.25 | 659.16 / 657.45 | 1,320.70 ± 11.97 | 1,324.33 ± 4.26 | 73.4 / 73.8 | 281 |
+| PCM16 WAV | `lossless_stream` / `lossless` | 3,807.08 / 3,594.41 | 686.23 / 676.19 | 7,401.83 ± 58.38 | 1,359.77 ± 7.12 | 81.0 / 73.9 | 167,657 |
+| NPY | `predictive` / `ema` | 673.57 / 662.52 | 667.05 / 673.68 | 1,332.27 ± 4.77 | 1,344.97 ± 6.93 | 74.2 / 74.1 | 306 |
+| NPY | `predictive` / `lfsr` | 671.53 / 661.66 | 663.73 / 667.01 | 1,333.18 ± 2.90 | 1,338.17 ± 5.68 | 74.2 / 74.2 | 295 |
+| NPY | `predictive` / `context` | 659.97 / 674.88 | 657.33 / 659.66 | 1,331.83 ± 9.28 | 1,318.83 ± 0.99 | 73.5 / 74.1 | 295 |
+| NPY | `predictive` / `world_model` | 692.90 / 693.19 | 700.95 / 686.84 | 1,377.60 ± 7.44 | 1,385.41 ± 8.74 | 76.7 / 77.1 | 309 |
+| PCM16 WAV | `spike_events` / `bin` | 1,072.36 / 659.86 | 675.90 / 673.01 | 1,729.45 ± 5.08 | 1,339.38 ± 4.51 | 74.0 / 74.0 | 560 |
+| PCM16 WAV | `spike_events` / `sample` | 1,068.09 / 669.89 | 663.40 / 673.10 | 1,739.63 ± 2.03 | 1,334.21 ± 7.06 | 73.6 / 74.0 | 563 |
+| NPY | `streaming` / `lossless` | 668.23 / 672.89 | 663.07 / 657.55 | 1,333.51 ± 13.69 | 1,321.36 ± 9.25 | 73.6 / 73.4 | 847 |
+| PCM16 WAV | `waveform` / `full` | 771.37 / 677.56 | 663.36 / 665.44 | 1,460.10 ± 9.02 | 1,328.79 ± 5.81 | 81.0 / 73.7 | 9,798 |
+| PCM16 WAV | `waveform` / `waveform` | 751.25 / 671.92 | 672.40 / 664.15 | 1,420.54 ± 10.48 | 1,333.61 ± 8.48 | 81.4 / 73.8 | 1,006 |
+| PCM16 WAV | `waveform` / `spike` | 732.93 / 661.35 | 665.95 / 666.58 | 1,392.25 ± 2.94 | 1,332.53 ± 3.36 | 80.9 / 73.7 | 787 |
+| PCM16 WAV | `waveform` / `lossless` | 4,020.54 / 3,841.66 | 682.14 / 691.68 | 7,881.36 ± 13.27 | 1,373.83 ± 12.36 | 84.5 / 74.1 | 176,141 |
+| PCM16 WAV | `waveform` / `lossless_rice` | 966.61 / 674.58 | 702.87 / 669.79 | 1,643.37 ± 9.22 | 1,370.99 ± 8.66 | 83.7 / 73.9 | 186,398 |
+| Legacy RLE | `aer` / `lossless` | 661.77 / 661.45 | 656.55 / 660.13 | 1,322.44 ± 5.80 | 1,315.58 ± 1.44 | 73.4 / 73.5 | 726 |
+| Legacy RLE | `delta` / `lossless` | 661.63 / 659.90 | 664.49 / 664.75 | 1,321.48 ± 1.55 | 1,335.35 ± 8.87 | 74.2 / 74.0 | 442 |
+| Legacy RLE | `delta` / `lossy` | 669.35 / 660.02 | 663.37 / 663.75 | 1,331.45 ± 11.31 | 1,319.76 ± 3.76 | 74.6 / 73.9 | 439 |
+| Legacy RLE | `isi` / `lossless` | 673.19 / 675.41 | 662.74 / 662.99 | 1,352.75 ± 37.45 | 1,326.96 ± 8.29 | 73.4 / 73.9 | 284 |
+| Legacy RLE | `isi` / `lossy` | 656.94 / 662.93 | 676.19 / 672.17 | 1,324.10 ± 5.08 | 1,345.63 ± 2.73 | 73.3 / 73.9 | 281 |
+| Legacy RLE | `predictive` / `ema` | 673.77 / 672.88 | 661.79 / 661.31 | 1,346.65 ± 3.07 | 1,328.05 ± 3.93 | 74.1 / 74.2 | 306 |
+| Legacy RLE | `predictive` / `lfsr` | 670.33 / 668.68 | 659.77 / 672.04 | 1,339.02 ± 9.72 | 1,342.26 ± 13.54 | 74.3 / 74.2 | 295 |
+| Legacy RLE | `predictive` / `context` | 662.07 / 677.93 | 665.42 / 667.09 | 1,338.56 ± 6.48 | 1,331.46 ± 10.94 | 73.7 / 74.2 | 295 |
+| Legacy RLE | `predictive` / `world_model` | 703.74 / 690.38 | 699.57 / 685.06 | 1,409.69 ± 10.56 | 1,395.34 ± 5.03 | 76.5 / 77.0 | 309 |
+| Legacy RLE | `streaming` / `lossless` | 672.06 / 669.15 | 664.20 / 662.71 | 1,335.88 ± 4.00 | 1,329.17 ± 2.26 | 73.6 / 73.5 | 847 |
 
 [Raw samples and provenance](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/codec_file_workflows.json)
 include wall time and RSS for every command, per-case round-trip
@@ -1678,20 +1710,20 @@ Both backends use the Python command-line entry point. A second run
 repeated all 28 inputs after precompiling the same environment. Each
 encode and decode still launched a fresh process. Every framed file
 and decoded export matched the first run. The sibling CPU was busy
-1.0% of the time during the second run.
+1.6% of the time during the second run.
 
 Each column gives the median of the 28 per-case median round trips.
 Each input counts once. The last column counts cases with a lower
 median after precompilation. The CPU started at
-43 °C in the first run and 78 °C in the second, immediately after
-precompilation. The first run ended at 59 °C and the second at 59 °C.
+51 °C in the first run and 91 °C in the second, immediately after
+precompilation. The first run ended at 59 °C and the second at 60 °C.
 The runs were sequential, so
 temperature and filesystem caching could also affect the difference.
 
 | Backend | No precompiled modules (ms) | Precompiled modules (ms) | Cases faster after precompilation |
 | --- | ---: | ---: | ---: |
-| Python | 1,361.09 | 855.62 | 28 / 28 |
-| Rust | 1,342.30 | 845.67 | 28 / 28 |
+| Python | 1,338.72 | 854.82 | 28 / 28 |
+| Rust | 1,333.91 | 844.98 | 28 / 28 |
 
 For the second run, precompile the dedicated benchmark environment
 and repeat the [file workflow commands](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/README.md#cold-process-codec-file-workflows)
@@ -1718,10 +1750,10 @@ digests match the retained reference.
 
 | Operation | Python median (ms) | Rust median (ms) |
 | --- | ---: | ---: |
-| Export and publish | 22.278 | 16.094 |
-| Verify descriptor and file | 0.384 | 0.358 |
-| Decode and write NPY | 29.793 | 7.181 |
-| Complete workflow | 52.365 | 23.678 |
+| Export and publish | 22.897 | 16.659 |
+| Verify descriptor and file | 0.380 | 0.379 |
+| Decode and write NPY | 33.729 | 7.357 |
+| Complete workflow | 61.488 | 24.358 |
 
 Run the same seeded workload with both wheels installed.
 

@@ -125,6 +125,7 @@ def iter_codec_packets(
         digest.update(length)
         digest.update(packet)
         yield rows, packet
+        del packet  # Release this reference before the next bounded read.
     if not hmac.compare_digest(_exact(stream, digest.digest_size), digest.digest()):
         raise ValueError("codec file checksum mismatch")
     if stream.read(1):

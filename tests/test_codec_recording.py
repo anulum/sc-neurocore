@@ -11,6 +11,7 @@
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any, BinaryIO
+import weakref
 
 import numpy as np
 import pytest
@@ -213,3 +214,32 @@ def test_recording_rejects_a_hard_link_to_the_source(tmp_path: Path) -> None:
             source, output, RecordingOptions("streaming"), backend="python", overwrite=True
         )
     assert source.read_bytes() == original == output.read_bytes()
+
+
+def test_verification_releases_unretained_frames_between_previews(tmp_path: Path) -> None:
+    """Keep an explicit preview alive and release all other decoded buffers."""
+    source = tmp_path / "events.npy"
+    recording = tmp_path / "events.sc-codec"
+    events = np.eye(13, dtype=np.int8)
+    np.save(source, events)
+    encode_recording(source, recording, RecordingOptions("aer", frame_rows=4), backend="python")
+    retained: list[Samples] = []
+    previous: list[weakref.ReferenceType[Samples]] = []
+
+    def inspect_window(start: int, fields: Mapping[str, Samples]) -> None:
+        """Observe only the owner of each view without prolonging its lifetime."""
+        raster = fields["raster"]
+        np.testing.assert_array_equal(raster, events[start : start + len(raster)])
+        assert not raster.flags.writeable
+        if not start:
+            retained.append(raster)
+        else:
+            assert all(reference() is None for reference in previous)
+            owner = raster.base
+            assert owner is not None
+            previous.append(weakref.ref(owner))
+
+    decode_recording(recording, backend="python", preview=inspect_window)
+    assert len(previous) == 3
+    assert all(reference() is None for reference in previous)
+    np.testing.assert_array_equal(retained[0], events[:4])

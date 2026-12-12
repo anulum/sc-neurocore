@@ -301,23 +301,29 @@ def decode_recording(
         decoder = make_file_decoder(header, backend)
         fields = decoded_fields(header)
 
+        def decode_window(start: int, rows: int, packet: bytes) -> dict[str, Samples]:
+            """Keep preview references local to a single decoded window."""
+            values = decoder.decode(packet, rows)
+            if preview is not None:
+                views = {name: data.view() for name, data in values.items()}
+                for view in views.values():
+                    view.setflags(write=False)
+                preview(start, views)
+            if progress is not None:
+                progress(start + rows, header.rows)
+            return values
+
         def windows() -> Iterator[dict[str, Samples]]:
+            """Release each packet before requesting another from the stream."""
             processed = 0
             for rows, packet in iter_codec_packets(stream, header, prefix):
-                values = decoder.decode(packet, rows)
-                if preview is not None:
-                    views = {name: data.view() for name, data in values.items()}
-                    for view in views.values():
-                        view.setflags(write=False)
-                    preview(processed, views)
+                yield decode_window(processed, rows, packet)
+                del packet
                 processed += rows
-                if progress is not None:
-                    progress(processed, header.rows)
-                yield values
 
         if destination is None:
-            for _ in windows():
-                pass
+            for frame in windows():
+                del frame  # Do not pin decoded arrays while reading the next frame.
         else:
             if field_name != "all":
                 fields = tuple(field for field in fields if field.name == field_name)

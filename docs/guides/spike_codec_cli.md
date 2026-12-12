@@ -92,6 +92,12 @@ and verify the same files. The recording functions support per-window
 progress and read-only preview callbacks. A preview becomes verified
 when the complete decode operation succeeds.
 
+During verification, the reader releases each packet and decoded frame
+before reading the next packet. Keeping a preview array also keeps its
+underlying buffer alive. To retain just a few samples from each window,
+copy that slice in the callback. The decoder still maintains any state
+required by the codec and checks the final digest and end of input.
+
 Waveform codecs also accept uncompressed signed 16-bit PCM WAV. Use
 `--sample-rate` for NPY input to the spike-event codec. WAV supplies its
 own sample rate. Encode a continuous lossless recording or extract events
