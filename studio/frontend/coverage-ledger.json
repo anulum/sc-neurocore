@@ -2,10 +2,10 @@
   "schema": "sc-neurocore.studio-frontend-coverage-ledger.v2",
   "files": {
     "src/App.tsx": {
-      "statements": 59.9,
-      "branches": 70.38,
-      "reason": "The default frontend cohort leaves 85 statements and 77 branches unexercised.",
-      "todo": "Verify phase-plane, bifurcation and sensitivity shortcuts and the unavailable-simulation state in the running workbench."
+      "statements": 64.45,
+      "branches": 77.3,
+      "reason": "The default frontend cohort leaves 75 statements and 59 branches unexercised.",
+      "todo": "Exercise guided synthesis failures and evidence export from saved projects through the mounted workbench."
     },
     "src/HostedExecutionPanel.tsx": {
       "statements": 100,
@@ -253,8 +253,8 @@
     },
     "src/citation.ts": {
       "statements": 100,
-      "branches": 80,
-      "reason": "The default frontend cohort leaves 3 branches unexercised.",
+      "branches": 86.66,
+      "reason": "The default frontend cohort leaves 2 branches unexercised.",
       "todo": "Export citations for saved simulation and analysis evidence and verify that the downloaded metadata corresponds to the selected run."
     },
     "src/compileEvidenceRequest.ts": {
@@ -531,8 +531,8 @@
     },
     "src/components/SimulationPlot.tsx": {
       "statements": 80.09,
-      "branches": 76.84,
-      "reason": "The default frontend cohort leaves 40 statements and 47 branches unexercised.",
+      "branches": 77.83,
+      "reason": "The default frontend cohort leaves 40 statements and 45 branches unexercised.",
       "todo": "Exercise analysis tab switching, empty-state actions and data tables through the workbench with real analysis results."
     },
     "src/components/SpikeLogReceipt.tsx": {
@@ -1266,15 +1266,15 @@
       "todo": "Run and cancel a model scan from the catalogue and verify that reopening the browser reports the correct retained state."
     },
     "src/useStudioAnalysisJobIntegration.ts": {
-      "statements": 84.37,
-      "branches": 77.27,
-      "reason": "The default frontend cohort leaves 10 statements and 15 branches unexercised.",
+      "statements": 87.5,
+      "branches": 80.3,
+      "reason": "The default frontend cohort leaves 8 statements and 13 branches unexercised.",
       "todo": "Start analyses from different workbench views and verify correct recovery, cancellation and result ownership after navigation."
     },
     "src/viewDescriptions.ts": {
-      "statements": 92.65,
-      "branches": 62.16,
-      "reason": "The default frontend cohort leaves 13 statements and 98 branches unexercised.",
+      "statements": 93.22,
+      "branches": 62.93,
+      "reason": "The default frontend cohort leaves 12 statements and 96 branches unexercised.",
       "todo": "Open all supported views through the built workbench and verify their accessible descriptions follow the current view."
     },
     "src/viewEmptyState.ts": {

@@ -115,6 +115,9 @@ Use **Tab** to reach controls and **Enter** to activate them. In the view
 switcher, **Left/Right** change views; **Home/End** select the first/last enabled
 view. Press **?** for shortcut help and **Esc** to close it. Number shortcuts
 **1–5** select Trace, Phase plane, f-I curve, Bifurcation and Sensitivity when
-applicable. Text fields and the equation editor retain their own editing keys.
+applicable. To leave **Recordings**, choose a view or press its number while
+focus is on the workbench title. This works even for the previously selected
+view. An unavailable shortcut leaves **Recordings** open.
+Text fields and the equation editor retain their own editing keys.
 
 Next: [Choose experiments and analyses](experiments.md).

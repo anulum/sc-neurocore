@@ -201,6 +201,7 @@ export default function App() {
   const activatePanel = (panelKey: ViewTab) => {
     const capabilityState = panelState(panelKey);
     if (!capabilityState.available) return;
+    setRecordingsOpen(false);
     s.setActiveTab(panelKey);
   };
   const exportProjectEvidenceBundle = () => {
@@ -546,7 +547,7 @@ export default function App() {
           active={s.activeTab}
           availability={(view) => ({ available: !panelUnavailable(view), message: panelState(view).message })}
           groups={viewTabGroups({ sourceMode: s.sourceMode, hasPhase, hasIsi: hasISI })}
-          onSelect={(view) => { setRecordingsOpen(false); activatePanel(view); }}
+          onSelect={activatePanel}
         />
         {standaloneRecordings && (
           <button type="button" aria-pressed={recordingsOpen}

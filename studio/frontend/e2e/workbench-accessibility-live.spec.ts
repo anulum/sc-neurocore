@@ -424,3 +424,27 @@ test("native model steps agree across keyboard, simulation, export and project r
     await reopened.close();
   }
 });
+
+test("a view shortcut replaces Recordings even when the requested tab is already selected", async ({ page }) => {
+  await openWorkbench(page);
+  const recordings = page.getByRole("button", { name: "Recordings", exact: true });
+  const title = page.locator("#studio-title");
+  const trace = page.getByRole("tab", { name: "Trace", exact: true });
+  await trace.click();
+  await recordings.click();
+  await expect(page.getByRole("heading", { name: "Recordings", exact: true })).toBeVisible();
+  await title.focus();
+  await page.keyboard.press("Control+1");
+  await expect(recordings).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("1");
+  await expect(recordings).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByRole("tabpanel", { name: "Trace", exact: true })
+    .getByRole("img", { name: /^Trace of / })).toBeVisible();
+
+  await recordings.click();
+  await title.focus();
+  await page.keyboard.press("3");
+  await expect(page.getByRole("tab", { name: "f-I curve", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tabpanel", { name: "f-I curve", exact: true })).toBeVisible();
+  await expect(recordings).toHaveAttribute("aria-pressed", "false");
+});

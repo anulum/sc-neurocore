@@ -302,6 +302,9 @@ workbench. Focus moves to **Close keyboard shortcuts**. Use that button or
 press `Escape` to return to the control that had focus. An open dialogue
 keeps its keyboard controls, so workbench shortcuts such as Space and the
 number keys pause until the dialogue closes.
+With focus on the workbench title, press a number from `1` to `5` to
+show an available view in place of **Recordings**. For example, `1`
+returns to Trace even when its tab was already selected.
 Space starts one simulation per press. The workbench leaves Shift+Space,
 Control, Alt and Command combinations, and text composition available to the
 browser or focused control.
