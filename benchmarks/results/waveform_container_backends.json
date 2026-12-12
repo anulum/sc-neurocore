@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "source_base_sha": "18aa7a99a355018b7914ed109419bf5a2eac9e20",
-  "source_tree": "3545448371ef59358c40da0c285559f66ff8ac04",
+  "source_base_sha": "9e49025d0810074cd8660f60ee4a417e281aadca",
+  "source_tree": "d89f82c8bbe2ba6cfe277a13947d20a3931acd52",
   "source_hashes": {
     "Cargo.lock": "29e985b91b574c2f418436026aeee2d5e46055a839fbff970efbcc407337001d",
     "Cargo.toml": "7d28e2c778189f4e90d13c7665199e08f630dbff00f79f3dad9fe7b4f3266827",
@@ -25,7 +25,7 @@
     "engine/src/codecs/waveform_container/wire.rs": "05986441f288da9ad28b0b85da9b1d170f24af8f2d243ffc91e18563eb2247d1",
     "engine/src/waveform_codec.rs": "5f2e9da2fc4c17c2bf7ba45fadc50742c3ef831fbd46c1ce4ccb1bac4f9257d0",
     "engine/src/waveform_stream.rs": "51180d3ad77eec13f879a63454ca309afa30e9336522034fff011f4d342c84f0",
-    "pyproject.toml": "e278abe5b008184b233b7967f5106d5f7d6e40d5b541cc1b869606d55c79d3c2",
+    "pyproject.toml": "ea09ab912314c1355517220118a4f50fad1d11294dde10fbe5ba94b094e265c9",
     "requirements/build.txt": "9ef17e7fc16d8a5d541511f3e069322b99b60a4a8d9bc27ce0542252bb4063d7",
     "requirements/hub.txt": "e980691eccdc529cde6085e785ad58f9e5d1a20b5299a74ea3df1b1b90e7767f",
     "requirements/maturin.txt": "5ffb4e606ede4b5cae128fef0cb233c05e8126e081c30a20cefe94836153773b",
@@ -49,12 +49,12 @@
     "bundled_zstd": "1.6.0"
   },
   "historical_record": {
-    "commit": "9e26872a8922769390d8ea065e990d2a3860d237",
-    "sha256": "1eff663afc4ef29873762bfaa67c96f1bf5b4777e1773cd6c81fddb28563a913"
+    "commit": "fb0ce5ad5a344718c2a2dc5fe1d64d20e2d18d9f",
+    "sha256": "bbbbb8da739a52cdfd5a3d8abdcfdec442d6b12ac17bdff16d521af87dd14909"
   },
   "profiles": [
     {
-      "recorded_at_utc": "2026-12-10T19:59:20.710486+00:00",
+      "recorded_at_utc": "2026-12-12T04:40:30.615677+00:00",
       "host": {
         "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
         "processor": "Intel(R) Core(TM) i7-8750H CPU @ 2.20GHz",
@@ -66,20 +66,20 @@
           "4": "4,10"
         },
         "host_load_averages": [
-          1.2265625,
-          0.94580078125,
-          0.7470703125
+          1.0302734375,
+          0.98828125,
+          0.77783203125
         ],
         "thread_environment": {
           "OPENBLAS_NUM_THREADS": "1",
           "OMP_NUM_THREADS": "1",
           "MKL_NUM_THREADS": "1"
         },
-        "python": "3.12.16 (main, Oct 26 2026, 14:08:45) [Clang 23.1.3 ]",
+        "python": "3.12.3 (main, Nov 25 2026, 18:13:16) [GCC 13.3.0]",
         "numpy": "2.5.4"
       },
       "rayon_num_threads": "1",
-      "python_zlib_runtime": "1.3.2",
+      "python_zlib_runtime": "1.3",
       "optional_distributions": {
         "zstandard": null,
         "PyWavelets": null
@@ -109,78 +109,78 @@
                 "event_recall": 1.0
               },
               "total_median_ns": {
-                "python": 17691734,
-                "rust": 1037800
+                "python": 17737288,
+                "rust": 921700
               },
               "runs": {
                 "python": [
                   {
-                    "setup_ns": 21970,
-                    "encode_ns": 57052601,
-                    "decode_ns": 99469,
-                    "total_ns": 57174040
+                    "setup_ns": 16732,
+                    "encode_ns": 55878053,
+                    "decode_ns": 95615,
+                    "total_ns": 55990400
                   },
                   {
-                    "setup_ns": 5154,
-                    "encode_ns": 17597960,
-                    "decode_ns": 88620,
-                    "total_ns": 17691734
+                    "setup_ns": 5014,
+                    "encode_ns": 17695701,
+                    "decode_ns": 80629,
+                    "total_ns": 17781344
                   },
                   {
-                    "setup_ns": 6345,
-                    "encode_ns": 17457239,
-                    "decode_ns": 78674,
-                    "total_ns": 17542258
+                    "setup_ns": 5870,
+                    "encode_ns": 17607825,
+                    "decode_ns": 73721,
+                    "total_ns": 17687416
                   },
                   {
-                    "setup_ns": 17983,
-                    "encode_ns": 20143549,
-                    "decode_ns": 90588,
-                    "total_ns": 20252120
+                    "setup_ns": 4201,
+                    "encode_ns": 17659403,
+                    "decode_ns": 73684,
+                    "total_ns": 17737288
                   },
                   {
-                    "setup_ns": 7879,
-                    "encode_ns": 17343726,
-                    "decode_ns": 198583,
-                    "total_ns": 17550188
+                    "setup_ns": 5365,
+                    "encode_ns": 17628019,
+                    "decode_ns": 74522,
+                    "total_ns": 17707906
                   }
                 ],
                 "rust": [
                   {
-                    "setup_ns": 23809,
-                    "encode_ns": 1079427,
-                    "decode_ns": 83262,
-                    "total_ns": 1186498
+                    "setup_ns": 23542,
+                    "encode_ns": 1027854,
+                    "decode_ns": 79100,
+                    "total_ns": 1130496
                   },
                   {
-                    "setup_ns": 11470,
-                    "encode_ns": 893362,
-                    "decode_ns": 67651,
-                    "total_ns": 972483
+                    "setup_ns": 12745,
+                    "encode_ns": 845812,
+                    "decode_ns": 63917,
+                    "total_ns": 922474
                   },
                   {
-                    "setup_ns": 16982,
-                    "encode_ns": 990872,
-                    "decode_ns": 104721,
-                    "total_ns": 1112575
+                    "setup_ns": 13058,
+                    "encode_ns": 838445,
+                    "decode_ns": 70197,
+                    "total_ns": 921700
                   },
                   {
-                    "setup_ns": 10341,
-                    "encode_ns": 856950,
-                    "decode_ns": 88252,
-                    "total_ns": 955543
+                    "setup_ns": 8942,
+                    "encode_ns": 826435,
+                    "decode_ns": 60783,
+                    "total_ns": 896160
                   },
                   {
-                    "setup_ns": 19900,
-                    "encode_ns": 946675,
-                    "decode_ns": 71225,
-                    "total_ns": 1037800
+                    "setup_ns": 13841,
+                    "encode_ns": 840988,
+                    "decode_ns": 64451,
+                    "total_ns": 919280
                   }
                 ]
               },
               "total_median_absolute_deviation_ns": {
-                "python": 149476,
-                "rust": 74775
+                "python": 44056,
+                "rust": 2420
               }
             },
             {
@@ -198,78 +198,78 @@
                 "snr_db": 0.0
               },
               "total_median_ns": {
-                "python": 17149360,
-                "rust": 1172914
+                "python": 19173133,
+                "rust": 1099721
               },
               "runs": {
                 "python": [
                   {
-                    "setup_ns": 7042,
-                    "encode_ns": 19075519,
-                    "decode_ns": 211087,
-                    "total_ns": 19293648
+                    "setup_ns": 6212,
+                    "encode_ns": 18066182,
+                    "decode_ns": 129607,
+                    "total_ns": 18202001
                   },
                   {
-                    "setup_ns": 5552,
-                    "encode_ns": 16767835,
-                    "decode_ns": 145228,
-                    "total_ns": 16918615
+                    "setup_ns": 5359,
+                    "encode_ns": 19015104,
+                    "decode_ns": 152670,
+                    "total_ns": 19173133
                   },
                   {
-                    "setup_ns": 6371,
-                    "encode_ns": 17041463,
-                    "decode_ns": 141894,
-                    "total_ns": 17189728
+                    "setup_ns": 7128,
+                    "encode_ns": 19426178,
+                    "decode_ns": 143468,
+                    "total_ns": 19576774
                   },
                   {
-                    "setup_ns": 5427,
-                    "encode_ns": 17001311,
-                    "decode_ns": 139853,
-                    "total_ns": 17146591
+                    "setup_ns": 5422,
+                    "encode_ns": 20511343,
+                    "decode_ns": 132020,
+                    "total_ns": 20648785
                   },
                   {
-                    "setup_ns": 6072,
-                    "encode_ns": 17010170,
-                    "decode_ns": 133118,
-                    "total_ns": 17149360
+                    "setup_ns": 6467,
+                    "encode_ns": 17828140,
+                    "decode_ns": 125402,
+                    "total_ns": 17960009
                   }
                 ],
                 "rust": [
                   {
-                    "setup_ns": 17651,
-                    "encode_ns": 1017154,
-                    "decode_ns": 180224,
-                    "total_ns": 1215029
+                    "setup_ns": 13738,
+                    "encode_ns": 911019,
+                    "decode_ns": 171599,
+                    "total_ns": 1096356
                   },
                   {
-                    "setup_ns": 10742,
-                    "encode_ns": 986901,
-                    "decode_ns": 175271,
-                    "total_ns": 1172914
+                    "setup_ns": 11023,
+                    "encode_ns": 894682,
+                    "decode_ns": 168737,
+                    "total_ns": 1074442
                   },
                   {
-                    "setup_ns": 16800,
-                    "encode_ns": 983794,
-                    "decode_ns": 184504,
-                    "total_ns": 1185098
+                    "setup_ns": 19170,
+                    "encode_ns": 1000322,
+                    "decode_ns": 175338,
+                    "total_ns": 1194830
                   },
                   {
-                    "setup_ns": 10593,
-                    "encode_ns": 941527,
-                    "decode_ns": 178483,
-                    "total_ns": 1130603
+                    "setup_ns": 10838,
+                    "encode_ns": 955948,
+                    "decode_ns": 169448,
+                    "total_ns": 1136234
                   },
                   {
-                    "setup_ns": 14851,
-                    "encode_ns": 959635,
-                    "decode_ns": 181421,
-                    "total_ns": 1155907
+                    "setup_ns": 15743,
+                    "encode_ns": 911095,
+                    "decode_ns": 172883,
+                    "total_ns": 1099721
                   }
                 ]
               },
               "total_median_absolute_deviation_ns": {
-                "python": 40368,
-                "rust": 17007
+                "python": 971132,
+                "rust": 25279
               }
             },
             {
@@ -287,78 +287,78 @@
                 "snr_db": 16.023066037163932
               },
               "total_median_ns": {
-                "python": 76711484,
-                "rust": 2097224
+                "python": 76960112,
+                "rust": 2111127
               },
               "runs": {
                 "python": [
                   {
-                    "setup_ns": 7942,
-                    "encode_ns": 64764559,
-                    "decode_ns": 11685097,
-                    "total_ns": 76457598
+                    "setup_ns": 6630,
+                    "encode_ns": 64676493,
+                    "decode_ns": 12138356,
+                    "total_ns": 76821479
                   },
                   {
-                    "setup_ns": 6149,
-                    "encode_ns": 65221920,
-                    "decode_ns": 11602264,
-                    "total_ns": 76830333
+                    "setup_ns": 6844,
+                    "encode_ns": 66404307,
+                    "decode_ns": 11010551,
+                    "total_ns": 77421702
                   },
                   {
-                    "setup_ns": 8709,
-                    "encode_ns": 65338734,
-                    "decode_ns": 12130734,
-                    "total_ns": 77478177
+                    "setup_ns": 8095,
+                    "encode_ns": 65087870,
+                    "decode_ns": 11002263,
+                    "total_ns": 76098228
                   },
                   {
-                    "setup_ns": 6262,
-                    "encode_ns": 64228713,
-                    "decode_ns": 12476509,
-                    "total_ns": 76711484
+                    "setup_ns": 6093,
+                    "encode_ns": 67336449,
+                    "decode_ns": 11317353,
+                    "total_ns": 78659895
                   },
                   {
-                    "setup_ns": 8620,
-                    "encode_ns": 64721753,
-                    "decode_ns": 11713456,
-                    "total_ns": 76443829
+                    "setup_ns": 8215,
+                    "encode_ns": 65886810,
+                    "decode_ns": 11065087,
+                    "total_ns": 76960112
                   }
                 ],
                 "rust": [
                   {
-                    "setup_ns": 18610,
-                    "encode_ns": 1521258,
-                    "decode_ns": 535714,
-                    "total_ns": 2075582
+                    "setup_ns": 25466,
+                    "encode_ns": 1783206,
+                    "decode_ns": 591831,
+                    "total_ns": 2400503
                   },
                   {
-                    "setup_ns": 11903,
-                    "encode_ns": 1479157,
-                    "decode_ns": 528958,
-                    "total_ns": 2020018
+                    "setup_ns": 16069,
+                    "encode_ns": 1565380,
+                    "decode_ns": 587106,
+                    "total_ns": 2168555
                   },
                   {
-                    "setup_ns": 19863,
-                    "encode_ns": 1623711,
-                    "decode_ns": 578395,
-                    "total_ns": 2221969
+                    "setup_ns": 18998,
+                    "encode_ns": 1521172,
+                    "decode_ns": 521762,
+                    "total_ns": 2061932
                   },
                   {
-                    "setup_ns": 12981,
-                    "encode_ns": 1518927,
-                    "decode_ns": 572060,
-                    "total_ns": 2103968
+                    "setup_ns": 13098,
+                    "encode_ns": 1534629,
+                    "decode_ns": 563400,
+                    "total_ns": 2111127
                   },
                   {
-                    "setup_ns": 19422,
-                    "encode_ns": 1541408,
-                    "decode_ns": 536394,
-                    "total_ns": 2097224
+                    "setup_ns": 20058,
+                    "encode_ns": 1517029,
+                    "decode_ns": 534954,
+                    "total_ns": 2072041
                   }
                 ]
               },
               "total_median_absolute_deviation_ns": {
-                "python": 253886,
-                "rust": 21642
+                "python": 461590,
+                "rust": 49195
               }
             },
             {
@@ -376,78 +376,78 @@
                 "snr_db": null
               },
               "total_median_ns": {
-                "python": 2180150516,
-                "rust": 9642266
+                "python": 2445258004,
+                "rust": 9653832
               },
               "runs": {
                 "python": [
                   {
-                    "setup_ns": 8755,
-                    "encode_ns": 1139476126,
-                    "decode_ns": 1041836879,
-                    "total_ns": 2181321760
+                    "setup_ns": 7663,
+                    "encode_ns": 1259240275,
+                    "decode_ns": 1174329639,
+                    "total_ns": 2433577577
                   },
                   {
-                    "setup_ns": 7207,
-                    "encode_ns": 1115519987,
-                    "decode_ns": 1063754560,
-                    "total_ns": 2179281754
+                    "setup_ns": 7271,
+                    "encode_ns": 1290856143,
+                    "decode_ns": 1154394590,
+                    "total_ns": 2445258004
                   },
                   {
-                    "setup_ns": 12824,
-                    "encode_ns": 1131350341,
-                    "decode_ns": 1070439748,
-                    "total_ns": 2201802913
+                    "setup_ns": 12170,
+                    "encode_ns": 1260226857,
+                    "decode_ns": 1189248767,
+                    "total_ns": 2449487794
                   },
                   {
-                    "setup_ns": 7540,
-                    "encode_ns": 1109525092,
-                    "decode_ns": 1050035185,
-                    "total_ns": 2159567817
+                    "setup_ns": 7665,
+                    "encode_ns": 1302141791,
+                    "decode_ns": 1155159004,
+                    "total_ns": 2457308460
                   },
                   {
-                    "setup_ns": 13416,
-                    "encode_ns": 1129657386,
-                    "decode_ns": 1050479714,
-                    "total_ns": 2180150516
+                    "setup_ns": 12630,
+                    "encode_ns": 1259631452,
+                    "decode_ns": 1154459722,
+                    "total_ns": 2414103804
                   }
                 ],
                 "rust": [
                   {
-                    "setup_ns": 25037,
-                    "encode_ns": 5291637,
-                    "decode_ns": 4588498,
-                    "total_ns": 9905172
+                    "setup_ns": 26997,
+                    "encode_ns": 5175131,
+                    "decode_ns": 4580490,
+                    "total_ns": 9782618
                   },
                   {
-                    "setup_ns": 17107,
-                    "encode_ns": 4837182,
-                    "decode_ns": 4510457,
-                    "total_ns": 9364746
+                    "setup_ns": 14533,
+                    "encode_ns": 5098006,
+                    "decode_ns": 4541293,
+                    "total_ns": 9653832
                   },
                   {
-                    "setup_ns": 26096,
-                    "encode_ns": 5028987,
-                    "decode_ns": 4587183,
-                    "total_ns": 9642266
+                    "setup_ns": 27687,
+                    "encode_ns": 5162639,
+                    "decode_ns": 4477684,
+                    "total_ns": 9668010
                   },
                   {
-                    "setup_ns": 14222,
-                    "encode_ns": 4963924,
-                    "decode_ns": 4571115,
-                    "total_ns": 9549261
+                    "setup_ns": 15750,
+                    "encode_ns": 5112858,
+                    "decode_ns": 4487074,
+                    "total_ns": 9615682
                   },
                   {
-                    "setup_ns": 27444,
-                    "encode_ns": 5141240,
-                    "decode_ns": 4635338,
-                    "total_ns": 9804022
+                    "setup_ns": 26185,
+                    "encode_ns": 5054511,
+                    "decode_ns": 4361291,
+                    "total_ns": 9441987
                   }
                 ]
               },
               "total_median_absolute_deviation_ns": {
-                "python": 1171244,
-                "rust": 161756
+                "python": 11680427,
+                "rust": 38150
               }
             },
             {
@@ -465,78 +465,78 @@
                 "snr_db": null
               },
               "total_median_ns": {
-                "python": 295758723,
-                "rust": 17296426
+                "python": 74319981,
+                "rust": 17075585
               },
               "runs": {
                 "python": [
                   {
-                    "setup_ns": 10714,
-                    "encode_ns": 357969218,
-                    "decode_ns": 9000814,
-                    "total_ns": 366980746
+                    "setup_ns": 17559,
+                    "encode_ns": 75135444,
+                    "decode_ns": 8608231,
+                    "total_ns": 83761234
                   },
                   {
-                    "setup_ns": 11540,
-                    "encode_ns": 581284144,
-                    "decode_ns": 8759182,
-                    "total_ns": 590054866
+                    "setup_ns": 9793,
+                    "encode_ns": 66007104,
+                    "decode_ns": 8303084,
+                    "total_ns": 74319981
                   },
                   {
-                    "setup_ns": 12958,
-                    "encode_ns": 286763078,
-                    "decode_ns": 8982687,
-                    "total_ns": 295758723
+                    "setup_ns": 13274,
+                    "encode_ns": 64409615,
+                    "decode_ns": 8274508,
+                    "total_ns": 72697397
                   },
                   {
-                    "setup_ns": 10900,
-                    "encode_ns": 146379373,
-                    "decode_ns": 8787701,
-                    "total_ns": 155177974
+                    "setup_ns": 10523,
+                    "encode_ns": 68937485,
+                    "decode_ns": 8416185,
+                    "total_ns": 77364193
                   },
                   {
-                    "setup_ns": 11945,
-                    "encode_ns": 186471701,
-                    "decode_ns": 8701978,
-                    "total_ns": 195185624
+                    "setup_ns": 12298,
+                    "encode_ns": 63958683,
+                    "decode_ns": 8274481,
+                    "total_ns": 72245462
                   }
                 ],
                 "rust": [
                   {
-                    "setup_ns": 27880,
-                    "encode_ns": 14688172,
-                    "decode_ns": 2580374,
-                    "total_ns": 17296426
+                    "setup_ns": 28299,
+                    "encode_ns": 14566682,
+                    "decode_ns": 2545089,
+                    "total_ns": 17140070
                   },
                   {
-                    "setup_ns": 20447,
-                    "encode_ns": 15283701,
-                    "decode_ns": 2572231,
-                    "total_ns": 17876379
+                    "setup_ns": 17898,
+                    "encode_ns": 14524435,
+                    "decode_ns": 2533252,
+                    "total_ns": 17075585
                   },
                   {
-                    "setup_ns": 32029,
-                    "encode_ns": 14723072,
-                    "decode_ns": 2600900,
-                    "total_ns": 17356001
+                    "setup_ns": 28310,
+                    "encode_ns": 14220469,
+                    "decode_ns": 2506424,
+                    "total_ns": 16755203
                   },
                   {
-                    "setup_ns": 23341,
-                    "encode_ns": 14649411,
-                    "decode_ns": 2562334,
-                    "total_ns": 17235086
+                    "setup_ns": 21122,
+                    "encode_ns": 14096832,
+                    "decode_ns": 2448101,
+                    "total_ns": 16566055
                   },
                   {
-                    "setup_ns": 28007,
-                    "encode_ns": 14563464,
-                    "decode_ns": 2552858,
-                    "total_ns": 17144329
+                    "setup_ns": 28286,
+                    "encode_ns": 15641335,
+                    "decode_ns": 2587625,
+                    "total_ns": 18257246
                   }
                 ]
               },
               "total_median_absolute_deviation_ns": {
-                "python": 100573099,
-                "rust": 61340
+                "python": 2074519,
+                "rust": 320382
               }
             }
           ]
@@ -560,78 +560,78 @@
                 "event_recall": 1.0
               },
               "total_median_ns": {
-                "python": 132303183,
-                "rust": 5847873
+                "python": 134501805,
+                "rust": 5473430
               },
               "runs": {
                 "python": [
                   {
-                    "setup_ns": 11072,
-                    "encode_ns": 141430703,
-                    "decode_ns": 580260,
-                    "total_ns": 142022035
+                    "setup_ns": 10940,
+                    "encode_ns": 129925604,
+                    "decode_ns": 546709,
+                    "total_ns": 130483253
                   },
                   {
-                    "setup_ns": 8423,
-                    "encode_ns": 126148589,
-                    "decode_ns": 556548,
-                    "total_ns": 126713560
+                    "setup_ns": 7164,
+                    "encode_ns": 133810202,
+                    "decode_ns": 1091545,
+                    "total_ns": 134908911
                   },
                   {
-                    "setup_ns": 7240,
-                    "encode_ns": 150000587,
-                    "decode_ns": 569897,
-                    "total_ns": 150577724
+                    "setup_ns": 11608,
+                    "encode_ns": 156218632,
+                    "decode_ns": 576806,
+                    "total_ns": 156807046
                   },
                   {
-                    "setup_ns": 9825,
-                    "encode_ns": 131660675,
-                    "decode_ns": 632683,
-                    "total_ns": 132303183
+                    "setup_ns": 8016,
+                    "encode_ns": 132985277,
+                    "decode_ns": 562570,
+                    "total_ns": 133555863
                   },
                   {
-                    "setup_ns": 9618,
-                    "encode_ns": 130696255,
-                    "decode_ns": 563610,
-                    "total_ns": 131269483
+                    "setup_ns": 7490,
+                    "encode_ns": 133951581,
+                    "decode_ns": 542734,
+                    "total_ns": 134501805
                   }
                 ],
                 "rust": [
                   {
-                    "setup_ns": 20450,
-                    "encode_ns": 5455549,
-                    "decode_ns": 368119,
-                    "total_ns": 5844118
+                    "setup_ns": 20502,
+                    "encode_ns": 5015455,
+                    "decode_ns": 348400,
+                    "total_ns": 5384357
                   },
                   {
-                    "setup_ns": 13162,
-                    "encode_ns": 5357943,
-                    "decode_ns": 362172,
-                    "total_ns": 5733277
+                    "setup_ns": 11946,
+                    "encode_ns": 5060331,
+                    "decode_ns": 401153,
+                    "total_ns": 5473430
                   },
                   {
-                    "setup_ns": 20074,
-                    "encode_ns": 5913511,
-                    "decode_ns": 376996,
-                    "total_ns": 6310581
+                    "setup_ns": 21124,
+                    "encode_ns": 5410813,
+                    "decode_ns": 367883,
+                    "total_ns": 5799820
                   },
                   {
-                    "setup_ns": 14889,
-                    "encode_ns": 5584014,
-                    "decode_ns": 376830,
-                    "total_ns": 5975733
+                    "setup_ns": 13347,
+                    "encode_ns": 5287278,
+                    "decode_ns": 364122,
+                    "total_ns": 5664747
                   },
                   {
-                    "setup_ns": 19461,
-                    "encode_ns": 5459626,
-                    "decode_ns": 368786,
-                    "total_ns": 5847873
+                    "setup_ns": 20462,
+                    "encode_ns": 5064625,
+                    "decode_ns": 353557,
+                    "total_ns": 5438644
                   }
                 ]
               },
               "total_median_absolute_deviation_ns": {
-                "python": 5589623,
-                "rust": 114596
+                "python": 945942,
+                "rust": 89073
               }
             },
             {
@@ -649,78 +649,78 @@
                 "snr_db": 0.697830738745654
               },
               "total_median_ns": {
-                "python": 134705710,
-                "rust": 6996787
+                "python": 134884565,
+                "rust": 6854769
               },
               "runs": {
                 "python": [
                   {
-                    "setup_ns": 12384,
-                    "encode_ns": 135662657,
-                    "decode_ns": 3172585,
-                    "total_ns": 138847626
+                    "setup_ns": 10660,
+                    "encode_ns": 136900884,
+                    "decode_ns": 3445637,
+                    "total_ns": 140357181
                   },
                   {
-                    "setup_ns": 9896,
-                    "encode_ns": 135907040,
-                    "decode_ns": 2991203,
-                    "total_ns": 138908139
+                    "setup_ns": 9677,
+                    "encode_ns": 135796208,
+                    "decode_ns": 3068772,
+                    "total_ns": 138874657
                   },
                   {
-                    "setup_ns": 8337,
-                    "encode_ns": 126518385,
-                    "decode_ns": 2965848,
-                    "total_ns": 129492570
+                    "setup_ns": 8724,
+                    "encode_ns": 131892202,
+                    "decode_ns": 2983639,
+                    "total_ns": 134884565
                   },
                   {
-                    "setup_ns": 12745,
-                    "encode_ns": 127181172,
-                    "decode_ns": 2998488,
-                    "total_ns": 130192405
+                    "setup_ns": 9833,
+                    "encode_ns": 131486145,
+                    "decode_ns": 3052076,
+                    "total_ns": 134548054
                   },
                   {
-                    "setup_ns": 8080,
-                    "encode_ns": 131671147,
-                    "decode_ns": 3026483,
-                    "total_ns": 134705710
+                    "setup_ns": 8410,
+                    "encode_ns": 130865290,
+                    "decode_ns": 2916727,
+                    "total_ns": 133790427
                   }
                 ],
                 "rust": [
                   {
+                    "setup_ns": 34839,
+                    "encode_ns": 6524969,
+                    "decode_ns": 1148919,
+                    "total_ns": 7708727
+                  },
+                  {
+                    "setup_ns": 28123,
+                    "encode_ns": 5662433,
+                    "decode_ns": 1185838,
+                    "total_ns": 6876394
+                  },
+                  {
                     "setup_ns": 19425,
-                    "encode_ns": 5780833,
-                    "decode_ns": 1196529,
-                    "total_ns": 6996787
+                    "encode_ns": 5692927,
+                    "decode_ns": 1141764,
+                    "total_ns": 6854116
                   },
                   {
-                    "setup_ns": 17544,
-                    "encode_ns": 5696548,
-                    "decode_ns": 1141755,
-                    "total_ns": 6855847
+                    "setup_ns": 18036,
+                    "encode_ns": 5665480,
+                    "decode_ns": 1139015,
+                    "total_ns": 6822531
                   },
                   {
-                    "setup_ns": 22109,
-                    "encode_ns": 5706884,
-                    "decode_ns": 1148231,
-                    "total_ns": 6877224
-                  },
-                  {
-                    "setup_ns": 16176,
-                    "encode_ns": 6003107,
-                    "decode_ns": 1318669,
-                    "total_ns": 7337952
-                  },
-                  {
-                    "setup_ns": 20830,
-                    "encode_ns": 5959160,
-                    "decode_ns": 1192276,
-                    "total_ns": 7172266
+                    "setup_ns": 20044,
+                    "encode_ns": 5721941,
+                    "decode_ns": 1112784,
+                    "total_ns": 6854769
                   }
                 ]
               },
               "total_median_absolute_deviation_ns": {
-                "python": 4202429,
-                "rust": 140940
+                "python": 1094138,
+                "rust": 21625
               }
             },
             {
@@ -738,78 +738,78 @@
                 "snr_db": 4.247225163080556
               },
               "total_median_ns": {
-                "python": 169929089,
-                "rust": 41990247
+                "python": 168397787,
+                "rust": 41133025
               },
               "runs": {
                 "python": [
                   {
-                    "setup_ns": 18449,
-                    "encode_ns": 180715956,
-                    "decode_ns": 4887276,
-                    "total_ns": 185621681
+                    "setup_ns": 11464,
+                    "encode_ns": 162883649,
+                    "decode_ns": 5502674,
+                    "total_ns": 168397787
                   },
                   {
-                    "setup_ns": 12187,
-                    "encode_ns": 165069022,
-                    "decode_ns": 4847880,
-                    "total_ns": 169929089
+                    "setup_ns": 12161,
+                    "encode_ns": 161736861,
+                    "decode_ns": 7672882,
+                    "total_ns": 169421904
                   },
                   {
-                    "setup_ns": 9333,
-                    "encode_ns": 163216042,
-                    "decode_ns": 4851571,
-                    "total_ns": 168076946
+                    "setup_ns": 12805,
+                    "encode_ns": 167309044,
+                    "decode_ns": 4999022,
+                    "total_ns": 172320871
                   },
                   {
-                    "setup_ns": 11738,
-                    "encode_ns": 164457166,
-                    "decode_ns": 4823005,
-                    "total_ns": 169291909
+                    "setup_ns": 12192,
+                    "encode_ns": 156666908,
+                    "decode_ns": 4718157,
+                    "total_ns": 161397257
                   },
                   {
-                    "setup_ns": 8902,
-                    "encode_ns": 167131471,
-                    "decode_ns": 4935357,
-                    "total_ns": 172075730
+                    "setup_ns": 9473,
+                    "encode_ns": 153547345,
+                    "decode_ns": 4592606,
+                    "total_ns": 158149424
                   }
                 ],
                 "rust": [
                   {
-                    "setup_ns": 24144,
-                    "encode_ns": 40666440,
-                    "decode_ns": 1529437,
-                    "total_ns": 42220021
+                    "setup_ns": 26019,
+                    "encode_ns": 41325305,
+                    "decode_ns": 1514434,
+                    "total_ns": 42865758
                   },
                   {
-                    "setup_ns": 21744,
-                    "encode_ns": 40407112,
-                    "decode_ns": 1617154,
-                    "total_ns": 42046010
+                    "setup_ns": 21970,
+                    "encode_ns": 39588809,
+                    "decode_ns": 1522246,
+                    "total_ns": 41133025
                   },
                   {
-                    "setup_ns": 21557,
-                    "encode_ns": 39644754,
-                    "decode_ns": 1578598,
-                    "total_ns": 41244909
+                    "setup_ns": 29543,
+                    "encode_ns": 39727681,
+                    "decode_ns": 1512636,
+                    "total_ns": 41269860
                   },
                   {
-                    "setup_ns": 22387,
-                    "encode_ns": 40102604,
-                    "decode_ns": 1509361,
-                    "total_ns": 41634352
+                    "setup_ns": 22645,
+                    "encode_ns": 39240982,
+                    "decode_ns": 1489742,
+                    "total_ns": 40753369
                   },
                   {
-                    "setup_ns": 21629,
-                    "encode_ns": 40432089,
-                    "decode_ns": 1536529,
-                    "total_ns": 41990247
+                    "setup_ns": 21345,
+                    "encode_ns": 38774887,
+                    "decode_ns": 1507552,
+                    "total_ns": 40303784
                   }
                 ]
               },
               "total_median_absolute_deviation_ns": {
-                "python": 1852143,
-                "rust": 229774
+                "python": 3923084,
+                "rust": 379656
               }
             },
             {
@@ -827,78 +827,78 @@
                 "snr_db": null
               },
               "total_median_ns": {
-                "python": 15462811710,
-                "rust": 60847165
+                "python": 17150951860,
+                "rust": 58768394
               },
               "runs": {
                 "python": [
                   {
-                    "setup_ns": 11786,
-                    "encode_ns": 7896245499,
-                    "decode_ns": 7516270764,
-                    "total_ns": 15412528049
+                    "setup_ns": 12224,
+                    "encode_ns": 8782774449,
+                    "decode_ns": 8368165187,
+                    "total_ns": 17150951860
                   },
                   {
-                    "setup_ns": 13202,
-                    "encode_ns": 7856670470,
-                    "decode_ns": 7679214316,
-                    "total_ns": 15535897988
+                    "setup_ns": 12691,
+                    "encode_ns": 8729831932,
+                    "decode_ns": 8349930132,
+                    "total_ns": 17079774755
                   },
                   {
-                    "setup_ns": 13797,
-                    "encode_ns": 7901641814,
-                    "decode_ns": 7591951750,
-                    "total_ns": 15493607361
+                    "setup_ns": 14448,
+                    "encode_ns": 8777007946,
+                    "decode_ns": 8308973383,
+                    "total_ns": 17085995777
                   },
                   {
-                    "setup_ns": 12207,
-                    "encode_ns": 7900068177,
-                    "decode_ns": 7562731326,
-                    "total_ns": 15462811710
+                    "setup_ns": 12648,
+                    "encode_ns": 8833338429,
+                    "decode_ns": 8336144040,
+                    "total_ns": 17169495117
                   },
                   {
-                    "setup_ns": 13975,
-                    "encode_ns": 7806345645,
-                    "decode_ns": 7566183993,
-                    "total_ns": 15372543613
+                    "setup_ns": 13390,
+                    "encode_ns": 8801695995,
+                    "decode_ns": 8378027219,
+                    "total_ns": 17179736604
                   }
                 ],
                 "rust": [
                   {
-                    "setup_ns": 27448,
-                    "encode_ns": 33512058,
-                    "decode_ns": 27800896,
-                    "total_ns": 61340402
+                    "setup_ns": 30310,
+                    "encode_ns": 32365307,
+                    "decode_ns": 26659944,
+                    "total_ns": 59055561
                   },
                   {
-                    "setup_ns": 27767,
-                    "encode_ns": 33275139,
-                    "decode_ns": 27438133,
-                    "total_ns": 60741039
+                    "setup_ns": 24148,
+                    "encode_ns": 32000421,
+                    "decode_ns": 26625180,
+                    "total_ns": 58649749
                   },
                   {
-                    "setup_ns": 26739,
-                    "encode_ns": 33424647,
-                    "decode_ns": 27395779,
-                    "total_ns": 60847165
+                    "setup_ns": 29667,
+                    "encode_ns": 32296787,
+                    "decode_ns": 26441940,
+                    "total_ns": 58768394
                   },
                   {
-                    "setup_ns": 25564,
-                    "encode_ns": 33244323,
-                    "decode_ns": 27418703,
-                    "total_ns": 60688590
+                    "setup_ns": 24996,
+                    "encode_ns": 31752558,
+                    "decode_ns": 26491806,
+                    "total_ns": 58269360
                   },
                   {
-                    "setup_ns": 27440,
-                    "encode_ns": 33929375,
-                    "decode_ns": 27491837,
-                    "total_ns": 61448652
+                    "setup_ns": 30603,
+                    "encode_ns": 34261169,
+                    "decode_ns": 26513958,
+                    "total_ns": 60805730
                   }
                 ]
               },
               "total_median_absolute_deviation_ns": {
-                "python": 50283661,
-                "rust": 158575
+                "python": 28784744,
+                "rust": 287167
               }
             },
             {
@@ -916,93 +916,93 @@
                 "snr_db": null
               },
               "total_median_ns": {
-                "python": 425766737,
-                "rust": 115641752
+                "python": 406402629,
+                "rust": 111389775
               },
               "runs": {
                 "python": [
                   {
-                    "setup_ns": 12903,
-                    "encode_ns": 368387241,
-                    "decode_ns": 47259128,
-                    "total_ns": 415659272
+                    "setup_ns": 12352,
+                    "encode_ns": 361150827,
+                    "decode_ns": 45239450,
+                    "total_ns": 406402629
                   },
                   {
-                    "setup_ns": 13633,
-                    "encode_ns": 384770528,
-                    "decode_ns": 48262326,
-                    "total_ns": 433046487
+                    "setup_ns": 13011,
+                    "encode_ns": 366914175,
+                    "decode_ns": 47664763,
+                    "total_ns": 414591949
                   },
                   {
-                    "setup_ns": 17143,
-                    "encode_ns": 372330790,
-                    "decode_ns": 46395069,
-                    "total_ns": 418743002
+                    "setup_ns": 13961,
+                    "encode_ns": 354808147,
+                    "decode_ns": 45044822,
+                    "total_ns": 399866930
                   },
                   {
-                    "setup_ns": 12469,
-                    "encode_ns": 382288053,
-                    "decode_ns": 47993013,
-                    "total_ns": 430293535
+                    "setup_ns": 12225,
+                    "encode_ns": 383660299,
+                    "decode_ns": 46688052,
+                    "total_ns": 430360576
                   },
                   {
-                    "setup_ns": 12947,
-                    "encode_ns": 379248863,
-                    "decode_ns": 46504927,
-                    "total_ns": 425766737
+                    "setup_ns": 13718,
+                    "encode_ns": 350567000,
+                    "decode_ns": 45080475,
+                    "total_ns": 395661193
                   }
                 ],
                 "rust": [
                   {
-                    "setup_ns": 28435,
-                    "encode_ns": 96876185,
-                    "decode_ns": 18743801,
-                    "total_ns": 115648421
+                    "setup_ns": 29852,
+                    "encode_ns": 93340798,
+                    "decode_ns": 18019125,
+                    "total_ns": 111389775
                   },
                   {
-                    "setup_ns": 23459,
-                    "encode_ns": 95621853,
-                    "decode_ns": 19561960,
-                    "total_ns": 115207272
+                    "setup_ns": 19478,
+                    "encode_ns": 94295476,
+                    "decode_ns": 19433274,
+                    "total_ns": 113748228
                   },
                   {
-                    "setup_ns": 30595,
-                    "encode_ns": 97121251,
-                    "decode_ns": 18489906,
-                    "total_ns": 115641752
+                    "setup_ns": 29250,
+                    "encode_ns": 92610706,
+                    "decode_ns": 17747485,
+                    "total_ns": 110387441
                   },
                   {
-                    "setup_ns": 23900,
-                    "encode_ns": 97224857,
-                    "decode_ns": 18578657,
-                    "total_ns": 115827414
+                    "setup_ns": 23635,
+                    "encode_ns": 96542762,
+                    "decode_ns": 18731896,
+                    "total_ns": 115298293
                   },
                   {
-                    "setup_ns": 26935,
-                    "encode_ns": 94832023,
-                    "decode_ns": 18430791,
-                    "total_ns": 113289749
+                    "setup_ns": 28241,
+                    "encode_ns": 93182056,
+                    "decode_ns": 17839731,
+                    "total_ns": 111050028
                   }
                 ]
               },
               "total_median_absolute_deviation_ns": {
-                "python": 7023735,
-                "rust": 185662
+                "python": 8189320,
+                "rust": 1002334
               }
             }
           ]
         }
       ],
       "scheme": "zlib",
-      "raw_receipt_sha256": "ffb474e79594bc7e3024616a869346c3aa3cade74b9d510c45aaf0721f896b94",
-      "measurement_receipt_sha256": "45fe8984786979e26ebce211dd417949b2c9486eab7dd94d6e26d768db4db701",
-      "terminal_receipt_sha256": "dcf02816355eabc4baffbfe00f09657458018bcf4d424d4fe4071fd57ffdbc74",
-      "worker_peak_bytes": 122908672,
+      "raw_receipt_sha256": "34863799daa2f1183fdf387628b2d47d19ba74a74284e6b4c84e0de8c77518e2",
+      "measurement_receipt_sha256": "0f582203c68c767feb62c1632580ca4ec5060452e00c2d904cbd0d9ddd5f91ce",
+      "terminal_receipt_sha256": "69e6ea969721a1a7ad3808c9b57a05c27122b1658758f91a08b935bdc1244b1b",
+      "worker_peak_bytes": 128401408,
       "physical_cpu_pair": [
         4,
         10
       ],
-      "other_cpu_busy_fraction": 0.03501872845091344,
+      "other_cpu_busy_fraction": 0.010959265115609927,
       "machine": {
         "cpu": "Intel(R) Core(TM) i7-8750H CPU @ 2.20GHz",
         "architecture": "x86_64",
@@ -1012,10 +1012,10 @@
         "distribution": "Ubuntu 24.04.5 LTS"
       },
       "native_wheel_sha256": "4375fd52f285236c27be0c52a3f7e91c70e7758cb484b5e5389d45f35f73de84",
-      "python_wheel_sha256": "cd31cbe017f80a39198400de85d4ca57d82db77cecfed8d347296f0f4188c557"
+      "python_wheel_sha256": "5f5ba7027b747847c88594778680a16dbef609766c8ec4ff926a389af44584ac"
     },
     {
-      "recorded_at_utc": "2026-12-10T20:01:06.152424+00:00",
+      "recorded_at_utc": "2026-12-12T04:42:28.555742+00:00",
       "host": {
         "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
         "processor": "Intel(R) Core(TM) i7-8750H CPU @ 2.20GHz",
@@ -1027,20 +1027,20 @@
           "4": "4,10"
         },
         "host_load_averages": [
-          1.05322265625,
-          0.97705078125,
-          0.783203125
+          1.37890625,
+          1.12255859375,
+          0.85595703125
         ],
         "thread_environment": {
           "OPENBLAS_NUM_THREADS": "1",
           "OMP_NUM_THREADS": "1",
           "MKL_NUM_THREADS": "1"
         },
-        "python": "3.12.16 (main, Oct 26 2026, 14:08:45) [Clang 23.1.3 ]",
+        "python": "3.12.3 (main, Nov 25 2026, 18:13:16) [GCC 13.3.0]",
         "numpy": "2.5.4"
       },
       "rayon_num_threads": "1",
-      "python_zlib_runtime": "1.3.2",
+      "python_zlib_runtime": "1.3",
       "optional_distributions": {
         "zstandard": "0.25.0",
         "PyWavelets": "1.10.0"
@@ -1070,78 +1070,78 @@
                 "event_recall": 1.0
               },
               "total_median_ns": {
-                "python": 17305756,
-                "rust": 1031553
+                "python": 18031086,
+                "rust": 922316
               },
               "runs": {
                 "python": [
                   {
-                    "setup_ns": 18381,
-                    "encode_ns": 57817999,
-                    "decode_ns": 112845,
-                    "total_ns": 57949225
+                    "setup_ns": 16830,
+                    "encode_ns": 56500682,
+                    "decode_ns": 97822,
+                    "total_ns": 56615334
                   },
                   {
-                    "setup_ns": 4964,
-                    "encode_ns": 16992852,
-                    "decode_ns": 89394,
-                    "total_ns": 17087210
+                    "setup_ns": 5031,
+                    "encode_ns": 17863867,
+                    "decode_ns": 82759,
+                    "total_ns": 17951657
                   },
                   {
-                    "setup_ns": 6424,
-                    "encode_ns": 17049132,
-                    "decode_ns": 92497,
-                    "total_ns": 17148053
+                    "setup_ns": 5601,
+                    "encode_ns": 17951289,
+                    "decode_ns": 74196,
+                    "total_ns": 18031086
                   },
                   {
-                    "setup_ns": 5951,
-                    "encode_ns": 17207023,
-                    "decode_ns": 92782,
-                    "total_ns": 17305756
+                    "setup_ns": 4367,
+                    "encode_ns": 17540732,
+                    "decode_ns": 73897,
+                    "total_ns": 17618996
                   },
                   {
-                    "setup_ns": 7519,
-                    "encode_ns": 17256830,
-                    "decode_ns": 90791,
-                    "total_ns": 17355140
+                    "setup_ns": 5366,
+                    "encode_ns": 17989378,
+                    "decode_ns": 80108,
+                    "total_ns": 18074852
                   }
                 ],
                 "rust": [
                   {
-                    "setup_ns": 25920,
-                    "encode_ns": 1084380,
-                    "decode_ns": 83278,
-                    "total_ns": 1193578
+                    "setup_ns": 25224,
+                    "encode_ns": 1060733,
+                    "decode_ns": 82254,
+                    "total_ns": 1168211
                   },
                   {
-                    "setup_ns": 12644,
-                    "encode_ns": 891430,
-                    "decode_ns": 66983,
-                    "total_ns": 971057
+                    "setup_ns": 13836,
+                    "encode_ns": 869387,
+                    "decode_ns": 66211,
+                    "total_ns": 949434
                   },
                   {
-                    "setup_ns": 22576,
-                    "encode_ns": 950541,
-                    "decode_ns": 77837,
-                    "total_ns": 1050954
+                    "setup_ns": 14342,
+                    "encode_ns": 843219,
+                    "decode_ns": 64755,
+                    "total_ns": 922316
                   },
                   {
-                    "setup_ns": 12154,
-                    "encode_ns": 898255,
-                    "decode_ns": 70046,
-                    "total_ns": 980455
+                    "setup_ns": 9349,
+                    "encode_ns": 831065,
+                    "decode_ns": 61110,
+                    "total_ns": 901524
                   },
                   {
-                    "setup_ns": 21231,
-                    "encode_ns": 931090,
-                    "decode_ns": 79232,
-                    "total_ns": 1031553
+                    "setup_ns": 14094,
+                    "encode_ns": 837936,
+                    "decode_ns": 64268,
+                    "total_ns": 916298
                   }
                 ]
               },
               "total_median_absolute_deviation_ns": {
-                "python": 157703,
-                "rust": 51098
+                "python": 79429,
+                "rust": 20792
               }
             },
             {
@@ -1159,78 +1159,78 @@
                 "snr_db": 0.0
               },
               "total_median_ns": {
-                "python": 17249872,
-                "rust": 1095728
+                "python": 17995195,
+                "rust": 1031606
               },
               "runs": {
                 "python": [
                   {
-                    "setup_ns": 8901,
-                    "encode_ns": 18881714,
-                    "decode_ns": 154382,
-                    "total_ns": 19044997
+                    "setup_ns": 6497,
+                    "encode_ns": 19262551,
+                    "decode_ns": 141024,
+                    "total_ns": 19410072
                   },
                   {
-                    "setup_ns": 4749,
-                    "encode_ns": 16936957,
-                    "decode_ns": 137722,
-                    "total_ns": 17079428
+                    "setup_ns": 4939,
+                    "encode_ns": 17862162,
+                    "decode_ns": 128094,
+                    "total_ns": 17995195
                   },
                   {
-                    "setup_ns": 5904,
-                    "encode_ns": 17114808,
-                    "decode_ns": 129160,
-                    "total_ns": 17249872
+                    "setup_ns": 5713,
+                    "encode_ns": 17724090,
+                    "decode_ns": 121377,
+                    "total_ns": 17851180
                   },
                   {
-                    "setup_ns": 5014,
-                    "encode_ns": 16870857,
-                    "decode_ns": 141805,
-                    "total_ns": 17017676
+                    "setup_ns": 4573,
+                    "encode_ns": 17584721,
+                    "decode_ns": 119723,
+                    "total_ns": 17709017
                   },
                   {
-                    "setup_ns": 6757,
-                    "encode_ns": 17181974,
-                    "decode_ns": 132049,
-                    "total_ns": 17320780
+                    "setup_ns": 5603,
+                    "encode_ns": 17994967,
+                    "decode_ns": 126660,
+                    "total_ns": 18127230
                   }
                 ],
                 "rust": [
                   {
-                    "setup_ns": 16792,
-                    "encode_ns": 920562,
-                    "decode_ns": 182635,
-                    "total_ns": 1119989
+                    "setup_ns": 15952,
+                    "encode_ns": 858839,
+                    "decode_ns": 171095,
+                    "total_ns": 1045886
                   },
                   {
-                    "setup_ns": 9836,
-                    "encode_ns": 883775,
-                    "decode_ns": 175733,
-                    "total_ns": 1069344
+                    "setup_ns": 9873,
+                    "encode_ns": 881976,
+                    "decode_ns": 167563,
+                    "total_ns": 1059412
                   },
                   {
-                    "setup_ns": 14932,
-                    "encode_ns": 900862,
-                    "decode_ns": 179934,
-                    "total_ns": 1095728
+                    "setup_ns": 13487,
+                    "encode_ns": 848581,
+                    "decode_ns": 169538,
+                    "total_ns": 1031606
                   },
                   {
-                    "setup_ns": 9342,
-                    "encode_ns": 883118,
-                    "decode_ns": 182441,
-                    "total_ns": 1074901
+                    "setup_ns": 9099,
+                    "encode_ns": 834509,
+                    "decode_ns": 166592,
+                    "total_ns": 1010200
                   },
                   {
-                    "setup_ns": 15378,
-                    "encode_ns": 904578,
-                    "decode_ns": 184862,
-                    "total_ns": 1104818
+                    "setup_ns": 13905,
+                    "encode_ns": 837348,
+                    "decode_ns": 173820,
+                    "total_ns": 1025073
                   }
                 ]
               },
               "total_median_absolute_deviation_ns": {
-                "python": 170444,
-                "rust": 20827
+                "python": 144015,
+                "rust": 14280
               }
             },
             {
@@ -1248,78 +1248,78 @@
                 "snr_db": 16.023066122116344
               },
               "total_median_ns": {
-                "python": 78317513,
-                "rust": 2946677
+                "python": 82935881,
+                "rust": 2859792
               },
               "runs": {
                 "python": [
                   {
-                    "setup_ns": 7424,
-                    "encode_ns": 104077477,
-                    "decode_ns": 12423345,
-                    "total_ns": 116508246
+                    "setup_ns": 7180,
+                    "encode_ns": 103627723,
+                    "decode_ns": 12549660,
+                    "total_ns": 116184563
                   },
                   {
-                    "setup_ns": 5972,
-                    "encode_ns": 66309774,
-                    "decode_ns": 11783162,
-                    "total_ns": 78098908
+                    "setup_ns": 6480,
+                    "encode_ns": 69507687,
+                    "decode_ns": 12439487,
+                    "total_ns": 81953654
                   },
                   {
-                    "setup_ns": 8555,
-                    "encode_ns": 66446766,
-                    "decode_ns": 12144373,
-                    "total_ns": 78599694
+                    "setup_ns": 7565,
+                    "encode_ns": 70969523,
+                    "decode_ns": 11958793,
+                    "total_ns": 82935881
                   },
                   {
-                    "setup_ns": 6250,
-                    "encode_ns": 66603746,
-                    "decode_ns": 11707517,
-                    "total_ns": 78317513
+                    "setup_ns": 6059,
+                    "encode_ns": 72309480,
+                    "decode_ns": 12509385,
+                    "total_ns": 84824924
                   },
                   {
-                    "setup_ns": 8447,
-                    "encode_ns": 65965252,
-                    "decode_ns": 11972339,
-                    "total_ns": 77946038
+                    "setup_ns": 9293,
+                    "encode_ns": 68663722,
+                    "decode_ns": 12081276,
+                    "total_ns": 80754291
                   }
                 ],
                 "rust": [
                   {
-                    "setup_ns": 24151,
-                    "encode_ns": 2418109,
-                    "decode_ns": 532762,
-                    "total_ns": 2975022
+                    "setup_ns": 22380,
+                    "encode_ns": 2420575,
+                    "decode_ns": 501035,
+                    "total_ns": 2943990
                   },
                   {
-                    "setup_ns": 12528,
-                    "encode_ns": 2359613,
-                    "decode_ns": 515192,
-                    "total_ns": 2887333
+                    "setup_ns": 12267,
+                    "encode_ns": 2277392,
+                    "decode_ns": 533804,
+                    "total_ns": 2823463
                   },
                   {
-                    "setup_ns": 24051,
-                    "encode_ns": 2397100,
-                    "decode_ns": 525526,
-                    "total_ns": 2946677
+                    "setup_ns": 20790,
+                    "encode_ns": 2335277,
+                    "decode_ns": 516747,
+                    "total_ns": 2872814
                   },
                   {
-                    "setup_ns": 13120,
-                    "encode_ns": 2396978,
-                    "decode_ns": 516903,
-                    "total_ns": 2927001
+                    "setup_ns": 12585,
+                    "encode_ns": 2289035,
+                    "decode_ns": 504543,
+                    "total_ns": 2806163
                   },
                   {
-                    "setup_ns": 21640,
-                    "encode_ns": 2447743,
-                    "decode_ns": 510467,
-                    "total_ns": 2979850
+                    "setup_ns": 20484,
+                    "encode_ns": 2322901,
+                    "decode_ns": 516407,
+                    "total_ns": 2859792
                   }
                 ]
               },
               "total_median_absolute_deviation_ns": {
-                "python": 282181,
-                "rust": 28345
+                "python": 1889043,
+                "rust": 36329
               }
             },
             {
@@ -1337,78 +1337,78 @@
                 "snr_db": null
               },
               "total_median_ns": {
-                "python": 2172787469,
-                "rust": 9656314
+                "python": 2455247016,
+                "rust": 9692996
               },
               "runs": {
                 "python": [
                   {
-                    "setup_ns": 9381,
-                    "encode_ns": 1226097772,
-                    "decode_ns": 1055011612,
-                    "total_ns": 2281118765
+                    "setup_ns": 8226,
+                    "encode_ns": 1282098285,
+                    "decode_ns": 1173140505,
+                    "total_ns": 2455247016
                   },
                   {
-                    "setup_ns": 7632,
-                    "encode_ns": 1140323285,
-                    "decode_ns": 1058128253,
-                    "total_ns": 2198459170
+                    "setup_ns": 7006,
+                    "encode_ns": 1272639196,
+                    "decode_ns": 1170273994,
+                    "total_ns": 2442920196
                   },
                   {
-                    "setup_ns": 12422,
-                    "encode_ns": 1098235020,
-                    "decode_ns": 1057696477,
-                    "total_ns": 2155943919
+                    "setup_ns": 13000,
+                    "encode_ns": 1277691408,
+                    "decode_ns": 1184712412,
+                    "total_ns": 2462416820
                   },
                   {
-                    "setup_ns": 6956,
-                    "encode_ns": 1135984858,
-                    "decode_ns": 1036795655,
-                    "total_ns": 2172787469
+                    "setup_ns": 6155,
+                    "encode_ns": 1257887875,
+                    "decode_ns": 1166815693,
+                    "total_ns": 2424709723
                   },
                   {
-                    "setup_ns": 13040,
-                    "encode_ns": 1104802071,
-                    "decode_ns": 1050488584,
-                    "total_ns": 2155303695
+                    "setup_ns": 13297,
+                    "encode_ns": 1376568856,
+                    "decode_ns": 1440539352,
+                    "total_ns": 2817121505
                   }
                 ],
                 "rust": [
                   {
-                    "setup_ns": 27070,
-                    "encode_ns": 5291731,
-                    "decode_ns": 4936625,
-                    "total_ns": 10255426
+                    "setup_ns": 26722,
+                    "encode_ns": 5075619,
+                    "decode_ns": 4676251,
+                    "total_ns": 9778592
                   },
                   {
-                    "setup_ns": 18097,
-                    "encode_ns": 5024747,
-                    "decode_ns": 4613470,
-                    "total_ns": 9656314
+                    "setup_ns": 14871,
+                    "encode_ns": 4846146,
+                    "decode_ns": 4504683,
+                    "total_ns": 9365700
                   },
                   {
-                    "setup_ns": 26770,
-                    "encode_ns": 5103522,
-                    "decode_ns": 4508907,
-                    "total_ns": 9639199
+                    "setup_ns": 28739,
+                    "encode_ns": 5086098,
+                    "decode_ns": 4578159,
+                    "total_ns": 9692996
                   },
                   {
-                    "setup_ns": 15869,
-                    "encode_ns": 4878513,
-                    "decode_ns": 4485700,
-                    "total_ns": 9380082
+                    "setup_ns": 13986,
+                    "encode_ns": 4953206,
+                    "decode_ns": 4481719,
+                    "total_ns": 9448911
                   },
                   {
-                    "setup_ns": 27321,
-                    "encode_ns": 5154115,
-                    "decode_ns": 4669656,
-                    "total_ns": 9851092
+                    "setup_ns": 30551,
+                    "encode_ns": 5222561,
+                    "decode_ns": 4615560,
+                    "total_ns": 9868672
                   }
                 ]
               },
               "total_median_absolute_deviation_ns": {
-                "python": 17483774,
-                "rust": 194778
+                "python": 12326820,
+                "rust": 175676
               }
             },
             {
@@ -1426,78 +1426,78 @@
                 "snr_db": null
               },
               "total_median_ns": {
-                "python": 99852877,
-                "rust": 17121167
+                "python": 74149227,
+                "rust": 16686284
               },
               "runs": {
                 "python": [
                   {
-                    "setup_ns": 13245,
-                    "encode_ns": 245097991,
-                    "decode_ns": 8853439,
-                    "total_ns": 253964675
+                    "setup_ns": 10076,
+                    "encode_ns": 70969187,
+                    "decode_ns": 8684226,
+                    "total_ns": 79663489
                   },
                   {
-                    "setup_ns": 11304,
-                    "encode_ns": 93032949,
-                    "decode_ns": 9034122,
-                    "total_ns": 102078375
+                    "setup_ns": 12437,
+                    "encode_ns": 67139719,
+                    "decode_ns": 8453406,
+                    "total_ns": 75605562
                   },
                   {
-                    "setup_ns": 18113,
-                    "encode_ns": 91095001,
-                    "decode_ns": 8739763,
-                    "total_ns": 99852877
+                    "setup_ns": 12277,
+                    "encode_ns": 65909955,
+                    "decode_ns": 8226995,
+                    "total_ns": 74149227
                   },
                   {
-                    "setup_ns": 10343,
-                    "encode_ns": 82744300,
-                    "decode_ns": 8531670,
-                    "total_ns": 91286313
+                    "setup_ns": 9856,
+                    "encode_ns": 64393116,
+                    "decode_ns": 8242423,
+                    "total_ns": 72645395
                   },
                   {
-                    "setup_ns": 12060,
-                    "encode_ns": 81038761,
-                    "decode_ns": 8617283,
-                    "total_ns": 89668104
+                    "setup_ns": 12701,
+                    "encode_ns": 65225616,
+                    "decode_ns": 8392751,
+                    "total_ns": 73631068
                   }
                 ],
                 "rust": [
                   {
-                    "setup_ns": 28504,
-                    "encode_ns": 14523168,
-                    "decode_ns": 2569495,
-                    "total_ns": 17121167
+                    "setup_ns": 36588,
+                    "encode_ns": 14246082,
+                    "decode_ns": 2579174,
+                    "total_ns": 16861844
                   },
                   {
-                    "setup_ns": 18919,
-                    "encode_ns": 14585013,
-                    "decode_ns": 2551846,
-                    "total_ns": 17155778
+                    "setup_ns": 20975,
+                    "encode_ns": 14986951,
+                    "decode_ns": 2540933,
+                    "total_ns": 17548859
                   },
                   {
-                    "setup_ns": 27635,
-                    "encode_ns": 14565316,
-                    "decode_ns": 2545312,
-                    "total_ns": 17138263
+                    "setup_ns": 29630,
+                    "encode_ns": 14155109,
+                    "decode_ns": 2501545,
+                    "total_ns": 16686284
                   },
                   {
-                    "setup_ns": 21189,
-                    "encode_ns": 14528081,
-                    "decode_ns": 2541362,
-                    "total_ns": 17090632
+                    "setup_ns": 20526,
+                    "encode_ns": 14151751,
+                    "decode_ns": 2474741,
+                    "total_ns": 16647018
                   },
                   {
-                    "setup_ns": 26043,
-                    "encode_ns": 14257019,
-                    "decode_ns": 2479280,
-                    "total_ns": 16762342
+                    "setup_ns": 28621,
+                    "encode_ns": 13996611,
+                    "decode_ns": 2428298,
+                    "total_ns": 16453530
                   }
                 ]
               },
               "total_median_absolute_deviation_ns": {
-                "python": 8566564,
-                "rust": 30535
+                "python": 1456335,
+                "rust": 175560
               }
             }
           ]
@@ -1521,78 +1521,78 @@
                 "event_recall": 1.0
               },
               "total_median_ns": {
-                "python": 124455041,
-                "rust": 5783753
+                "python": 135751958,
+                "rust": 5738632
               },
               "runs": {
                 "python": [
                   {
-                    "setup_ns": 10995,
-                    "encode_ns": 123281064,
-                    "decode_ns": 603953,
-                    "total_ns": 123896012
+                    "setup_ns": 13153,
+                    "encode_ns": 129137497,
+                    "decode_ns": 576620,
+                    "total_ns": 129727270
                   },
                   {
-                    "setup_ns": 7857,
-                    "encode_ns": 144706124,
-                    "decode_ns": 594923,
-                    "total_ns": 145308904
+                    "setup_ns": 9586,
+                    "encode_ns": 135164116,
+                    "decode_ns": 578256,
+                    "total_ns": 135751958
                   },
                   {
-                    "setup_ns": 8284,
-                    "encode_ns": 123887296,
-                    "decode_ns": 559461,
-                    "total_ns": 124455041
+                    "setup_ns": 8110,
+                    "encode_ns": 137440434,
+                    "decode_ns": 568271,
+                    "total_ns": 138016815
                   },
                   {
-                    "setup_ns": 8352,
-                    "encode_ns": 123634117,
-                    "decode_ns": 547131,
-                    "total_ns": 124189600
+                    "setup_ns": 8223,
+                    "encode_ns": 135064180,
+                    "decode_ns": 561514,
+                    "total_ns": 135633917
                   },
                   {
-                    "setup_ns": 6909,
-                    "encode_ns": 126206532,
-                    "decode_ns": 602288,
-                    "total_ns": 126815729
+                    "setup_ns": 7966,
+                    "encode_ns": 136651273,
+                    "decode_ns": 556003,
+                    "total_ns": 137215242
                   }
                 ],
                 "rust": [
                   {
-                    "setup_ns": 20036,
-                    "encode_ns": 5351363,
-                    "decode_ns": 401962,
-                    "total_ns": 5773361
+                    "setup_ns": 23028,
+                    "encode_ns": 5803110,
+                    "decode_ns": 360825,
+                    "total_ns": 6186963
                   },
                   {
-                    "setup_ns": 12911,
-                    "encode_ns": 5438911,
-                    "decode_ns": 402418,
-                    "total_ns": 5854240
+                    "setup_ns": 15970,
+                    "encode_ns": 5534771,
+                    "decode_ns": 392345,
+                    "total_ns": 5943086
                   },
                   {
-                    "setup_ns": 26907,
-                    "encode_ns": 5375681,
-                    "decode_ns": 368293,
-                    "total_ns": 5770881
+                    "setup_ns": 21337,
+                    "encode_ns": 5349880,
+                    "decode_ns": 367415,
+                    "total_ns": 5738632
                   },
                   {
-                    "setup_ns": 13336,
-                    "encode_ns": 5405803,
-                    "decode_ns": 364614,
-                    "total_ns": 5783753
+                    "setup_ns": 13777,
+                    "encode_ns": 5142062,
+                    "decode_ns": 360965,
+                    "total_ns": 5516804
                   },
                   {
-                    "setup_ns": 19343,
-                    "encode_ns": 5529725,
-                    "decode_ns": 355782,
-                    "total_ns": 5904850
+                    "setup_ns": 21338,
+                    "encode_ns": 5281510,
+                    "decode_ns": 357980,
+                    "total_ns": 5660828
                   }
                 ]
               },
               "total_median_absolute_deviation_ns": {
-                "python": 559029,
-                "rust": 12872
+                "python": 1463284,
+                "rust": 204454
               }
             },
             {
@@ -1610,78 +1610,78 @@
                 "snr_db": 0.697830738745654
               },
               "total_median_ns": {
-                "python": 129719903,
-                "rust": 7437820
+                "python": 133609905,
+                "rust": 7397693
               },
               "runs": {
                 "python": [
                   {
-                    "setup_ns": 17123,
-                    "encode_ns": 125383274,
-                    "decode_ns": 4319506,
-                    "total_ns": 129719903
+                    "setup_ns": 12134,
+                    "encode_ns": 131115517,
+                    "decode_ns": 3004351,
+                    "total_ns": 134132002
                   },
                   {
-                    "setup_ns": 10674,
-                    "encode_ns": 125068382,
-                    "decode_ns": 3042087,
-                    "total_ns": 128121143
+                    "setup_ns": 9046,
+                    "encode_ns": 130678207,
+                    "decode_ns": 2922652,
+                    "total_ns": 133609905
                   },
                   {
-                    "setup_ns": 9418,
-                    "encode_ns": 125919851,
-                    "decode_ns": 2949447,
-                    "total_ns": 128878716
+                    "setup_ns": 8431,
+                    "encode_ns": 130329072,
+                    "decode_ns": 3224287,
+                    "total_ns": 133561790
                   },
                   {
-                    "setup_ns": 11327,
-                    "encode_ns": 128203940,
-                    "decode_ns": 2946968,
-                    "total_ns": 131162235
+                    "setup_ns": 10177,
+                    "encode_ns": 143005041,
+                    "decode_ns": 3051863,
+                    "total_ns": 146067081
                   },
                   {
-                    "setup_ns": 8165,
-                    "encode_ns": 136820044,
-                    "decode_ns": 2944915,
-                    "total_ns": 139773124
+                    "setup_ns": 8760,
+                    "encode_ns": 129149087,
+                    "decode_ns": 2908405,
+                    "total_ns": 132066252
                   }
                 ],
                 "rust": [
                   {
-                    "setup_ns": 22568,
-                    "encode_ns": 6441879,
-                    "decode_ns": 1169118,
-                    "total_ns": 7633565
+                    "setup_ns": 21037,
+                    "encode_ns": 6060361,
+                    "decode_ns": 1134613,
+                    "total_ns": 7216011
                   },
                   {
-                    "setup_ns": 20124,
-                    "encode_ns": 6300527,
-                    "decode_ns": 1160966,
-                    "total_ns": 7481617
+                    "setup_ns": 18528,
+                    "encode_ns": 6034245,
+                    "decode_ns": 1116433,
+                    "total_ns": 7169206
                   },
                   {
-                    "setup_ns": 20415,
-                    "encode_ns": 6207894,
-                    "decode_ns": 1169980,
-                    "total_ns": 7398289
+                    "setup_ns": 21962,
+                    "encode_ns": 7022432,
+                    "decode_ns": 1212683,
+                    "total_ns": 8257077
                   },
                   {
-                    "setup_ns": 18487,
-                    "encode_ns": 6235560,
-                    "decode_ns": 1183773,
-                    "total_ns": 7437820
+                    "setup_ns": 21023,
+                    "encode_ns": 6338144,
+                    "decode_ns": 1148180,
+                    "total_ns": 7507347
                   },
                   {
-                    "setup_ns": 20578,
-                    "encode_ns": 6220813,
-                    "decode_ns": 1158917,
-                    "total_ns": 7400308
+                    "setup_ns": 20385,
+                    "encode_ns": 6233204,
+                    "decode_ns": 1144104,
+                    "total_ns": 7397693
                   }
                 ]
               },
               "total_median_absolute_deviation_ns": {
-                "python": 1442332,
-                "rust": 39531
+                "python": 522097,
+                "rust": 181682
               }
             },
             {
@@ -1699,78 +1699,78 @@
                 "snr_db": 4.1679267690752955
               },
               "total_median_ns": {
-                "python": 158080057,
-                "rust": 27248753
+                "python": 160143938,
+                "rust": 26526861
               },
               "runs": {
                 "python": [
                   {
-                    "setup_ns": 12492,
-                    "encode_ns": 153372557,
-                    "decode_ns": 4695008,
-                    "total_ns": 158080057
+                    "setup_ns": 12483,
+                    "encode_ns": 171928698,
+                    "decode_ns": 5205710,
+                    "total_ns": 177146891
                   },
                   {
-                    "setup_ns": 14832,
-                    "encode_ns": 176831016,
-                    "decode_ns": 4688484,
-                    "total_ns": 181534332
+                    "setup_ns": 11878,
+                    "encode_ns": 156631642,
+                    "decode_ns": 4652136,
+                    "total_ns": 161295656
                   },
                   {
-                    "setup_ns": 9954,
-                    "encode_ns": 148397839,
-                    "decode_ns": 4969196,
-                    "total_ns": 153376989
+                    "setup_ns": 9144,
+                    "encode_ns": 152733120,
+                    "decode_ns": 4598757,
+                    "total_ns": 157341021
                   },
                   {
-                    "setup_ns": 12001,
-                    "encode_ns": 147505675,
-                    "decode_ns": 4594034,
-                    "total_ns": 152111710
+                    "setup_ns": 12067,
+                    "encode_ns": 155502980,
+                    "decode_ns": 4628891,
+                    "total_ns": 160143938
                   },
                   {
-                    "setup_ns": 9486,
-                    "encode_ns": 166721677,
-                    "decode_ns": 4645061,
-                    "total_ns": 171376224
+                    "setup_ns": 8906,
+                    "encode_ns": 154932587,
+                    "decode_ns": 4660950,
+                    "total_ns": 159602443
                   }
                 ],
                 "rust": [
                   {
-                    "setup_ns": 22036,
-                    "encode_ns": 25682393,
-                    "decode_ns": 1421999,
-                    "total_ns": 27126428
+                    "setup_ns": 25910,
+                    "encode_ns": 25934289,
+                    "decode_ns": 1404178,
+                    "total_ns": 27364377
                   },
                   {
-                    "setup_ns": 20783,
-                    "encode_ns": 26631209,
-                    "decode_ns": 1446206,
-                    "total_ns": 28098198
+                    "setup_ns": 22325,
+                    "encode_ns": 25665016,
+                    "decode_ns": 1417767,
+                    "total_ns": 27105108
                   },
                   {
-                    "setup_ns": 24370,
-                    "encode_ns": 25936981,
-                    "decode_ns": 1387768,
-                    "total_ns": 27349119
+                    "setup_ns": 22678,
+                    "encode_ns": 24735567,
+                    "decode_ns": 1412938,
+                    "total_ns": 26171183
                   },
                   {
-                    "setup_ns": 21782,
-                    "encode_ns": 25458967,
-                    "decode_ns": 1397359,
-                    "total_ns": 26878108
+                    "setup_ns": 21409,
+                    "encode_ns": 24903520,
+                    "decode_ns": 1393929,
+                    "total_ns": 26318858
                   },
                   {
-                    "setup_ns": 26699,
-                    "encode_ns": 25790924,
-                    "decode_ns": 1431130,
-                    "total_ns": 27248753
+                    "setup_ns": 22150,
+                    "encode_ns": 25136589,
+                    "decode_ns": 1368122,
+                    "total_ns": 26526861
                   }
                 ]
               },
               "total_median_absolute_deviation_ns": {
-                "python": 5968347,
-                "rust": 122325
+                "python": 1151718,
+                "rust": 355678
               }
             },
             {
@@ -1788,78 +1788,78 @@
                 "snr_db": null
               },
               "total_median_ns": {
-                "python": 15487624876,
-                "rust": 60652845
+                "python": 17317227475,
+                "rust": 59226514
               },
               "runs": {
                 "python": [
                   {
-                    "setup_ns": 12238,
-                    "encode_ns": 7966680767,
-                    "decode_ns": 7647060762,
-                    "total_ns": 15613753767
+                    "setup_ns": 12439,
+                    "encode_ns": 8894708816,
+                    "decode_ns": 8422506220,
+                    "total_ns": 17317227475
                   },
                   {
-                    "setup_ns": 13128,
-                    "encode_ns": 7978183584,
-                    "decode_ns": 7587880935,
-                    "total_ns": 15566077647
+                    "setup_ns": 12934,
+                    "encode_ns": 8777401686,
+                    "decode_ns": 8486849485,
+                    "total_ns": 17264264105
                   },
                   {
-                    "setup_ns": 13898,
-                    "encode_ns": 7913146578,
-                    "decode_ns": 7500104235,
-                    "total_ns": 15413264711
+                    "setup_ns": 13974,
+                    "encode_ns": 8790596202,
+                    "decode_ns": 8423973803,
+                    "total_ns": 17214583979
                   },
                   {
-                    "setup_ns": 13697,
-                    "encode_ns": 7844143639,
-                    "decode_ns": 7469294333,
-                    "total_ns": 15313451669
+                    "setup_ns": 13368,
+                    "encode_ns": 8777482365,
+                    "decode_ns": 8623623898,
+                    "total_ns": 17401119631
                   },
                   {
-                    "setup_ns": 14374,
-                    "encode_ns": 7887599850,
-                    "decode_ns": 7600010652,
-                    "total_ns": 15487624876
+                    "setup_ns": 14960,
+                    "encode_ns": 9110661431,
+                    "decode_ns": 8519189222,
+                    "total_ns": 17629865613
                   }
                 ],
                 "rust": [
                   {
-                    "setup_ns": 29161,
-                    "encode_ns": 32872524,
-                    "decode_ns": 28671993,
-                    "total_ns": 61573678
+                    "setup_ns": 28527,
+                    "encode_ns": 32720717,
+                    "decode_ns": 27553333,
+                    "total_ns": 60302577
                   },
                   {
-                    "setup_ns": 28231,
-                    "encode_ns": 33216548,
-                    "decode_ns": 27408066,
-                    "total_ns": 60652845
+                    "setup_ns": 30231,
+                    "encode_ns": 32349866,
+                    "decode_ns": 26614413,
+                    "total_ns": 58994510
                   },
                   {
-                    "setup_ns": 28801,
-                    "encode_ns": 32661694,
-                    "decode_ns": 27245056,
-                    "total_ns": 59935551
+                    "setup_ns": 29979,
+                    "encode_ns": 32465484,
+                    "decode_ns": 26731051,
+                    "total_ns": 59226514
                   },
                   {
-                    "setup_ns": 25444,
-                    "encode_ns": 33502250,
-                    "decode_ns": 28120846,
-                    "total_ns": 61648540
+                    "setup_ns": 26151,
+                    "encode_ns": 32429225,
+                    "decode_ns": 26646870,
+                    "total_ns": 59102246
                   },
                   {
-                    "setup_ns": 27845,
-                    "encode_ns": 32811096,
-                    "decode_ns": 26919623,
-                    "total_ns": 59758564
+                    "setup_ns": 31489,
+                    "encode_ns": 34107081,
+                    "decode_ns": 27441886,
+                    "total_ns": 61580456
                   }
                 ]
               },
               "total_median_absolute_deviation_ns": {
-                "python": 78452771,
-                "rust": 894281
+                "python": 83892156,
+                "rust": 232004
               }
             },
             {
@@ -1877,93 +1877,93 @@
                 "snr_db": null
               },
               "total_median_ns": {
-                "python": 419556766,
-                "rust": 124523061
+                "python": 417876102,
+                "rust": 117611857
               },
               "runs": {
                 "python": [
                   {
-                    "setup_ns": 13630,
-                    "encode_ns": 376826982,
-                    "decode_ns": 47806261,
-                    "total_ns": 424646873
+                    "setup_ns": 12855,
+                    "encode_ns": 382235594,
+                    "decode_ns": 57077380,
+                    "total_ns": 439325829
                   },
                   {
-                    "setup_ns": 15583,
-                    "encode_ns": 371391483,
-                    "decode_ns": 45822625,
-                    "total_ns": 417229691
+                    "setup_ns": 14002,
+                    "encode_ns": 377110492,
+                    "decode_ns": 48993645,
+                    "total_ns": 426118139
                   },
                   {
-                    "setup_ns": 16506,
-                    "encode_ns": 366593895,
-                    "decode_ns": 46698882,
-                    "total_ns": 413309283
+                    "setup_ns": 14606,
+                    "encode_ns": 365877693,
+                    "decode_ns": 45569684,
+                    "total_ns": 411461983
                   },
                   {
-                    "setup_ns": 13989,
-                    "encode_ns": 373048101,
-                    "decode_ns": 46494676,
-                    "total_ns": 419556766
+                    "setup_ns": 15892,
+                    "encode_ns": 368393179,
+                    "decode_ns": 48958249,
+                    "total_ns": 417367320
                   },
                   {
-                    "setup_ns": 13285,
-                    "encode_ns": 386367905,
-                    "decode_ns": 46661852,
-                    "total_ns": 433043042
+                    "setup_ns": 14337,
+                    "encode_ns": 371137360,
+                    "decode_ns": 46724405,
+                    "total_ns": 417876102
                   }
                 ],
                 "rust": [
                   {
-                    "setup_ns": 30732,
-                    "encode_ns": 109217040,
-                    "decode_ns": 20816309,
-                    "total_ns": 130064081
+                    "setup_ns": 53511,
+                    "encode_ns": 100589322,
+                    "decode_ns": 18847212,
+                    "total_ns": 119490045
                   },
                   {
-                    "setup_ns": 28325,
-                    "encode_ns": 104613544,
-                    "decode_ns": 21725698,
-                    "total_ns": 126367567
+                    "setup_ns": 31259,
+                    "encode_ns": 98968368,
+                    "decode_ns": 18612230,
+                    "total_ns": 117611857
                   },
                   {
-                    "setup_ns": 34346,
-                    "encode_ns": 104613450,
-                    "decode_ns": 19875265,
-                    "total_ns": 124523061
+                    "setup_ns": 31356,
+                    "encode_ns": 94978193,
+                    "decode_ns": 18214660,
+                    "total_ns": 113224209
                   },
                   {
-                    "setup_ns": 28905,
-                    "encode_ns": 98436076,
-                    "decode_ns": 19117525,
-                    "total_ns": 117582506
+                    "setup_ns": 26770,
+                    "encode_ns": 95347798,
+                    "decode_ns": 19347364,
+                    "total_ns": 114721932
                   },
                   {
-                    "setup_ns": 28725,
-                    "encode_ns": 96677346,
-                    "decode_ns": 18695894,
-                    "total_ns": 115401965
+                    "setup_ns": 32996,
+                    "encode_ns": 99712337,
+                    "decode_ns": 18707190,
+                    "total_ns": 118452523
                   }
                 ]
               },
               "total_median_absolute_deviation_ns": {
-                "python": 5090107,
-                "rust": 5541020
+                "python": 6414119,
+                "rust": 1878188
               }
             }
           ]
         }
       ],
       "scheme": "zstd + db4",
-      "raw_receipt_sha256": "e8f56242ac447d0150cc0f731b4477874cc7c10b648a57372c5eb262a6bbb435",
-      "measurement_receipt_sha256": "dc460cce3a78172ab2950e286e66436420515e1b01b3fc01b7cffd308cdb3426",
-      "terminal_receipt_sha256": "63aacbe27f338274cbb96c62976fbaacacfa87ee0a88c6569d4e154d54a6757b",
-      "worker_peak_bytes": 125845504,
+      "raw_receipt_sha256": "b914f1022f1e01129d972fdbb04a6dd78ea64e98a853dbf845b019f8e51a6428",
+      "measurement_receipt_sha256": "31f5abfa3727dc8fe26034498999a080adb2505514da79d9b6aa817f877cc37b",
+      "terminal_receipt_sha256": "1b78f27c227fcd55ff2eeb51c5a0fb8c1f78efe11d3a296f37256e225ff7ad81",
+      "worker_peak_bytes": 127930368,
       "physical_cpu_pair": [
         4,
         10
       ],
-      "other_cpu_busy_fraction": 0.043206599578103425,
+      "other_cpu_busy_fraction": 0.01591446757325423,
       "machine": {
         "cpu": "Intel(R) Core(TM) i7-8750H CPU @ 2.20GHz",
         "architecture": "x86_64",
@@ -1973,7 +1973,7 @@
         "distribution": "Ubuntu 24.04.5 LTS"
       },
       "native_wheel_sha256": "4375fd52f285236c27be0c52a3f7e91c70e7758cb484b5e5389d45f35f73de84",
-      "python_wheel_sha256": "cd31cbe017f80a39198400de85d4ca57d82db77cecfed8d347296f0f4188c557"
+      "python_wheel_sha256": "5f5ba7027b747847c88594778680a16dbef609766c8ec4ff926a389af44584ac"
     }
   ]
 }

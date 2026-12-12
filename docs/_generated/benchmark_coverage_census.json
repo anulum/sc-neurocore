@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 39,
-    "outdated": 130,
+    "current": 44,
+    "outdated": 125,
     "reviewed": 0,
     "unbound": 175
   },
@@ -2440,10 +2440,7 @@
   },
   "uncited_bound_records": [
     {
-      "changed": [
-        "pyproject.toml"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "address_event_backends.json"
     },
     {
@@ -2602,10 +2599,7 @@
       "name": "bench_verilog_compiler.json"
     },
     {
-      "changed": [
-        "pyproject.toml"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "codec_cli_backends.json"
     },
     {
@@ -2717,10 +2711,7 @@
       "name": "formal/sc_chialvo_map_z3memory64/review.json"
     },
     {
-      "changed": [
-        "pyproject.toml"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "installed_codec_backends.json"
     },
     {
@@ -3412,17 +3403,11 @@
       "name": "raster_stream_backends.json"
     },
     {
-      "changed": [
-        "pyproject.toml"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "spike_event_stream_backends.json"
     },
     {
-      "changed": [
-        "pyproject.toml"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "waveform_container_backends.json"
     },
     {
