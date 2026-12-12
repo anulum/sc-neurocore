@@ -242,10 +242,16 @@ def _validate_spike_raster(spike_raster: np.ndarray[Any, Any]) -> np.ndarray[Any
 
 
 def _telemetry_summary(spikes: np.ndarray[Any, Any], *, layer_id: str) -> dict[str, Any]:
+    """Summarize a validated binary raster with bounded rolling history."""
     telemetry = DeviceTelemetry()
-    n_neurons = int(spikes.shape[1])
-    for row in spikes:
-        telemetry.record(layer_id, int(np.sum(row)), n_neurons)
+    layer = telemetry.get_layer(layer_id)
+    # Only the lifetime counters retain observations older than both rings.
+    history = max(layer.spike_rate_ring.capacity, layer.utilization_ring.capacity)
+    prefix = spikes[:-history]
+    layer.tick_count = telemetry.total_ticks = len(prefix)
+    layer.spike_count = telemetry.total_spikes = int(np.count_nonzero(prefix))
+    for count in np.count_nonzero(spikes[-history:], axis=1):
+        telemetry.record(layer_id, int(count), spikes.shape[1])
     return telemetry.summary()
 
 

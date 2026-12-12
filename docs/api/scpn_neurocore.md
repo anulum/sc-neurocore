@@ -62,6 +62,13 @@ values from −32768 through 32767. Validation uses the original array
 precision. A fractional value that would round to an integer in
 `float32` raises `DatastreamValidationError`.
 
+Telemetry totals cover every row, including silence. The layer's
+`mean_spike_rate` counts spikes per row over the last 64 rows or the
+whole recording if shorter. For `mean_utilization`, each row's active
+channel percentage is rounded down before averaging over the same
+window. A recording ending in 64 silent rows can therefore have positive
+`total_spikes` and zero rolling activity.
+
 The packet uses this schema version.
 
 ```text

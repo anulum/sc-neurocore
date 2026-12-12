@@ -16,6 +16,7 @@ from typing import Any
 import numpy as np
 import pytest
 
+from sc_neurocore.edge.telemetry import DeviceTelemetry
 from sc_neurocore.spike_codec import WaveformCodec
 from scpn_neurocore import (
     DatastreamValidationError,
@@ -130,3 +131,32 @@ def test_packet_duration_must_match_both_streams() -> None:
     payload.update(waveform_shape=[9, 4], spike_shape=[9, 4])
     with pytest.raises(DatastreamValidationError, match="total_ticks must match"):
         validate_datastream_payload(payload)
+
+
+@pytest.mark.parametrize("rows", [1, 63, 64, 65, 129, 4097])
+@pytest.mark.parametrize("silent_tail", [True, False])
+def test_packet_telemetry_matches_device_history(rows: int, silent_tail: bool) -> None:
+    """Retain lifetime counts and per-tick rounding across the ring boundary."""
+    raster = np.zeros((rows, 6), dtype=np.int8)[:, ::2]
+    raster[::2, 0] = 1
+    raster[::3, 1] = 1
+    raster[::5, 2] = 1
+    if silent_tail:
+        raster[-64:] = 0
+
+    expected = DeviceTelemetry()
+    for tick in raster:
+        expected.record("sensor", int(tick.sum()), 3)
+
+    packet = build_datastream_packet(
+        waveform=np.zeros_like(raster),
+        spike_raster=raster,
+        layer_id="sensor",
+        source_name="history",
+        source_mode="fixture",
+        waveform_codec=WaveformCodec(mode="lossless_rice", backend="python"),
+    )
+    validate_datastream_payload(packet.to_bridge_dict())
+    assert packet.telemetry == expected.summary()
+    assert packet.telemetry["total_spikes"] == int(raster.sum())
+    assert packet.telemetry["total_ticks"] == rows
