@@ -125,9 +125,9 @@ def _dpi_neuron_verilog_q1616_trace(
     """Return the emitted DPI RTL's committed Q16.16 three-state trace.
 
     Reset is deasserted between clock edges, so the first sampled rising edge is
-    exactly logical step zero. This avoids the generic generated testbench's
-    deliberate uncounted settling edge and makes event timing and state rows
-    directly comparable to consecutive ``DPINeuron.step`` calls.
+    exactly logical step zero. Like the generated testbench, this trace
+    counts the first step and samples after registered outputs settle.
+    It also records each state for comparison with ``DPINeuron.step``.
     """
     neuron = UniversalNeuron.from_schema("dpi_neuron")
     module_name = "sc_dpi_neuron_q1616_trace"

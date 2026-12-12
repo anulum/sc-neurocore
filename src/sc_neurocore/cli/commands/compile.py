@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
 from typing import Any
 
@@ -42,7 +43,14 @@ def add_compile_commands(
     equation.add_argument("--params", default=None, help="Comma-separated parameter assignments")
     equation.add_argument("--init", default=None, help="Comma-separated initial-state assignments")
     equation.add_argument("--module-name", default="sc_equation_neuron")
-    equation.add_argument("--testbench", action="store_true")
+    equation.add_argument(
+        "--testbench", action="store_true", help="Generate a testbench for 200 logical steps"
+    )
+    equation.add_argument(
+        "--testbench-current",
+        type=float,
+        help="Generate a testbench with this constant input current (default: 1.0)",
+    )
     equation.add_argument("--synthesize", action="store_true")
     equation.add_argument("--emit-hls", action="store_true")
     equation.add_argument("--hls-tool", choices=["vitis", "catapult"], default="vitis")
@@ -370,7 +378,7 @@ def run_compile(args: argparse.Namespace) -> int:
     Returns
     -------
     int
-        Zero after artefact emission; one when requested Yosys synthesis fails.
+        Zero after emission, one for an invalid stimulus or failed synthesis.
         Invalid equations propagate their typed error.
 
     Notes
@@ -507,6 +515,32 @@ def run_compile(args: argparse.Namespace) -> int:
     print(f"  State variables: {list(neuron.equations.keys())}")
     print(f"  Parameters: {list(neuron.parameters.keys())}")
 
+    # Validate the stimulus before writing either half of the simulation.
+    tb_src = None
+    if args.testbench or args.testbench_current is not None:
+        width, fraction = args.data_width, args.fraction
+        if args.adaptive_precision:
+            from sc_neurocore.compiler.validation import _coerce_precision
+
+            width, fraction, *_ = _coerce_precision(
+                args.hp_precision, default_width=args.hp_width, default_frac=args.hp_frac, tag="hp"
+            )
+        # The register count depends on the lowered products, not the stage request.
+        latency = re.search(r"^assign latency = \d+'d(\d+);$", verilog, re.MULTILINE)
+        try:
+            tb_src = generate_testbench(
+                neuron,
+                module_name=args.module_name,
+                data_width=width,
+                fraction=fraction,
+                input_current=1.0 if args.testbench_current is None else args.testbench_current,
+                cycles_per_step=1 + (int(latency[1]) if latency else 0),
+                adaptive=args.adaptive_precision,
+            )
+        except ValueError as exc:
+            print(f"Error: --testbench-current: {exc}")
+            return 1
+
     # Write output
     out_dir = args.output
     os.makedirs(out_dir, exist_ok=True)
@@ -532,13 +566,7 @@ def run_compile(args: argparse.Namespace) -> int:
         print(f"      HLS C++ written: {hls_path}")
 
     # Testbench
-    if args.testbench:
-        tb_src = generate_testbench(
-            neuron,
-            module_name=args.module_name,
-            data_width=args.data_width,
-            fraction=args.fraction,
-        )
+    if tb_src is not None:
         tb_path = os.path.join(out_dir, f"tb_{args.module_name}.v")
         with open(tb_path, "w") as f:
             f.write(tb_src)
@@ -573,7 +601,7 @@ def run_compile(args: argparse.Namespace) -> int:
     print(f"  {args.module_name}.v — synthesizable Verilog RTL")
     if args.emit_hls:
         print(f"  {args.module_name}.hls.cpp — synthesisable Vitis/Catapult HLS C++")
-    if args.testbench:
+    if tb_src is not None:
         print(f"  tb_{args.module_name}.v — simulation testbench")
         print(f"  Run: iverilog -o sim {args.module_name}.v tb_{args.module_name}.v && vvp sim")
         print(f"  Add +vcd (vvp sim +vcd) to also write the waveform tb_{args.module_name}.vcd")

@@ -10,6 +10,9 @@
 
 from __future__ import annotations
 
+from fractions import Fraction
+import math
+
 from ..neurons.equation_builder import EquationNeuron
 from .equation_lowering import prepare_neuron
 from .verilog_compiler_config import Q88
@@ -23,6 +26,8 @@ def generate_testbench(
     data_width: int = 16,
     fraction: int = 8,
     cycles_per_step: int = 1,
+    *,
+    adaptive: bool = False,
 ) -> str:
     """Generate a Verilog testbench for a compiled equation neuron.
 
@@ -37,9 +42,9 @@ def generate_testbench(
     module_name : str
         Must match the module name used in compile_to_verilog.
     n_steps : int
-        Number of logical integration steps to drive.
+        Positive number of logical integration steps to drive.
     input_current : float
-        Constant input current (Q-encoded internally).
+        Finite constant current in the signed input range, encoded internally.
     data_width : int
         Bit width matching the compiled module.
     fraction : int
@@ -49,21 +54,39 @@ def generate_testbench(
         step per clock (``1``, the default). A pipelined module advances one
         logical step every ``latency + 1`` clocks and gates ``spike_out`` to pulse
         only on that valid cycle, so pass ``latency + 1`` here to drive ``n_steps``
-        logical steps; the spike count over the run is unchanged by the padding.
+        logical steps. Count from the first rising edge after reset.
+    adaptive : bool
+        For the adaptive wrapper, use the HP port width and fraction and wait
+        one edge for its output register before sampling the first result.
 
     Returns
     -------
     str
         Verilog testbench source code.
+
+    Raises
+    ------
+    ValueError
+        If the clock count is invalid or the current is outside the input range.
     """
-    if cycles_per_step < 1:
+    if type(n_steps) is not int or n_steps < 1:
+        raise ValueError(f"n_steps must be a positive integer, got {n_steps!r}")
+    if type(cycles_per_step) is not int or cycles_per_step < 1:
         raise ValueError(f"cycles_per_step must be >= 1, got {cycles_per_step}")
     fixed_point = Q88(data_width=data_width, fraction=fraction)
+    if not math.isfinite(input_current):
+        raise ValueError("input_current must be finite")
+    # A float upper bound rounds up to 1.0 for Q1.63, which would encode as -1.
+    limit = 1 << (data_width - 1)
+    if not -limit <= Fraction(input_current) * (1 << fraction) <= limit - 1:
+        raise ValueError(
+            f"input_current={input_current} outside signed Q{data_width - fraction}.{fraction}"
+        )
     current_literal = fixed_point.encode_signed_literal(input_current)
     state_vars = list(prepare_neuron(neuron).equations)
     q_format = f"Q{data_width - fraction}.{fraction}"
     lines = _module_header(module_name, state_vars, data_width, current_literal)
-    lines += _stimulus_block(module_name, state_vars, q_format, n_steps, cycles_per_step)
+    lines += _stimulus_block(module_name, state_vars, q_format, n_steps, cycles_per_step, adaptive)
     return "\n".join(lines)
 
 
@@ -102,7 +125,12 @@ def _module_header(
 
 
 def _stimulus_block(
-    module_name: str, state_vars: list[str], q_format: str, n_steps: int, cycles_per_step: int
+    module_name: str,
+    state_vars: list[str],
+    q_format: str,
+    n_steps: int,
+    cycles_per_step: int,
+    adaptive: bool,
 ) -> list[str]:
     """Return the reset, the run, the reports and the end of the testbench.
 
@@ -120,6 +148,8 @@ def _stimulus_block(
         Logical steps to run.
     cycles_per_step : int
         Clock cycles per logical step.
+    adaptive : bool
+        Whether a register delays the HP outputs by one clock.
 
     Returns
     -------
@@ -133,7 +163,9 @@ def _stimulus_block(
         f"        $dumpvars(0, tb_{module_name});",
     ]
     lines += ["    end", "    spike_count = 0;", "", "    // Reset", "    rst_n = 0;", "    #20;"]
-    lines += ["    rst_n = 1;", "    @(posedge clk);  // 1 settling cycle after reset", ""]
+    lines.append("    rst_n = 1;")
+    if adaptive:
+        lines.append("    @(posedge clk);  // HP result reaches the wrapper one clock later")
     lines.append(f"    // Run {n_steps} logical step(s) × {cycles_per_step} cycle(s)/step")
     lines += [f"    repeat ({total_cycles}) begin", "        @(posedge clk);"]
     lines += ["        #1;  // let combinational outputs settle"]

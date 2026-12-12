@@ -523,6 +523,12 @@ with open("tb_sc_fhn_rk4.v", "w", encoding="utf-8") as stream:
     stream.write(testbench)
 ```
 
+The first rising edge after reset starts step one. For pipelined RTL pass
+`cycles_per_step=latency + 1` using the module’s latency output. For an
+adaptive wrapper pass `adaptive=True` and set `data_width` and `fraction` to
+the HP port format. The extra clock for its output register precedes the
+measurement window. The CLI handles these choices automatically.
+
 Compile the real emitted files with Icarus Verilog:
 
 ```bash
@@ -574,24 +580,24 @@ governor, and host load.
 
 | Workload | Median compile time |
 | --- | ---: |
-| Euler registered | 0.305008 ms |
-| Euler folded with parameter port | 0.301573 ms |
-| RK4 registered | 0.774326 ms |
-| Four-substep RK4 registered | 1.497134 ms |
-| Escape-rate registered | 2.605836 ms |
-| Square-root map registered | 0.263389 ms |
-| Negative half-LSB nearest map registered | 0.210248 ms |
-| Quadrant-aware angle map registered | 2.147520 ms |
-| Softplus exponential Euler registered | 10.077550 ms |
-| DPI Neuron Q32.32, Verilog | 5.797974 ms |
-| Medvedev Map Q32.32, Verilog | 4.374934 ms |
-| Morris–Lecar Q32.32, Verilog | 14.528553 ms |
-| Escape Rate Q32.32, Verilog | 4.652654 ms |
-| Escape Rate Q32.32, C | 5.013352 ms |
-| Escape Rate Q32.32, Rust | 4.881623 ms |
-| Poisson Q32.32, Verilog | 1.397747 ms |
-| Poisson Q32.32, C | 1.533990 ms |
-| Poisson Q32.32, Rust | 1.494254 ms |
+| Euler registered | 0.315580 ms |
+| Euler folded with parameter port | 0.303073 ms |
+| RK4 registered | 0.768142 ms |
+| Four-substep RK4 registered | 1.491813 ms |
+| Escape-rate registered | 2.628661 ms |
+| Square-root map registered | 0.261418 ms |
+| Negative half-LSB nearest map registered | 0.210646 ms |
+| Quadrant-aware angle map registered | 2.190024 ms |
+| Softplus exponential Euler registered | 10.367329 ms |
+| DPI Neuron Q32.32, Verilog | 5.947739 ms |
+| Medvedev Map Q32.32, Verilog | 4.378930 ms |
+| Morris–Lecar Q32.32, Verilog | 14.665259 ms |
+| Escape Rate Q32.32, Verilog | 4.783882 ms |
+| Escape Rate Q32.32, C | 5.150206 ms |
+| Escape Rate Q32.32, Rust | 4.981620 ms |
+| Poisson Q32.32, Verilog | 1.429140 ms |
+| Poisson Q32.32, C | 1.545935 ms |
+| Poisson Q32.32, Rust | 1.504865 ms |
 
 The run used Intel Xeon E5-2640 processors with 24 logical CPUs, 251.85 GiB RAM
 and Python 3.12.16. The affinity mask allowed all 24 logical CPUs. The workload ran on the shared host. The artifact records
@@ -613,7 +619,10 @@ sc-neurocore compile "dv/dt = -(v - E_L)/tau_m + I/C" \
   -o build/my_lif
 ```
 
-`--data-width` and `--fraction` set the format (also of the testbench),
+`--testbench-current` generates a bench with a chosen constant input.
+The default of 1.0 must fit the input word. Use 0.5 for Q1.15.
+
+`--data-width` and `--fraction` set the standard and pipelined formats,
 `--method` the integrator, `--function-lowering lut-v1|v2` the transcendental
 lowering, `--rng-seed` and `--random-stream` the key and stream of `rand()`,
 `randn()` and `poisson()`, `--random-precision exact` the exact `randn()`

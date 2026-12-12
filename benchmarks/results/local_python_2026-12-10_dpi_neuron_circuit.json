@@ -10,15 +10,15 @@
         "i_mem": 0.06286757888007447,
         "refractory_time": 0.0
       },
-      "median_call_ms": 14.364549,
-      "minimum_call_ms": 13.350573,
+      "median_call_ms": 14.753065,
+      "minimum_call_ms": 14.096208,
       "parity_max_abs_diff": 1.1102230246251565e-16,
       "parity_max_abs_diff_by_state": {
         "i_ahp": 0.0,
         "i_mem": 1.1102230246251565e-16,
         "refractory_time": 0.0
       },
-      "speedup_vs_python": 43.313225357788816,
+      "speedup_vs_python": 40.53098227385293,
       "trace_sha256": {
         "events_u8": "3ad3712fe2ce56198220045b9a8b042a0d588fe957de9644d50f93e6c759275e",
         "i_ahp_le_f64": "20600c9c8193665094f5bb648aa25eb770cc3ce0b81c4fe130a80756a12f47c6",
@@ -37,15 +37,15 @@
         "i_mem": 0.06286757888007447,
         "refractory_time": 0.0
       },
-      "median_call_ms": 7.414688,
-      "minimum_call_ms": 6.310839,
+      "median_call_ms": 7.198134,
+      "minimum_call_ms": 6.629853,
       "parity_max_abs_diff": 0.0,
       "parity_max_abs_diff_by_state": {
         "i_ahp": 0.0,
         "i_mem": 0.0,
         "refractory_time": 0.0
       },
-      "speedup_vs_python": 83.91114339537954,
+      "speedup_vs_python": 83.07100367956474,
       "trace_sha256": {
         "events_u8": "3ad3712fe2ce56198220045b9a8b042a0d588fe957de9644d50f93e6c759275e",
         "i_ahp_le_f64": "20600c9c8193665094f5bb648aa25eb770cc3ce0b81c4fe130a80756a12f47c6",
@@ -64,15 +64,15 @@
         "i_mem": 0.06286757888007447,
         "refractory_time": 0.0
       },
-      "median_call_ms": 11.577525,
-      "minimum_call_ms": 10.928571,
+      "median_call_ms": 11.077588,
+      "minimum_call_ms": 10.916988,
       "parity_max_abs_diff": 2.567945855957987e-13,
       "parity_max_abs_diff_by_state": {
         "i_ahp": 8.881784197001252e-16,
         "i_mem": 2.567945855957987e-13,
         "refractory_time": 0.0
       },
-      "speedup_vs_python": 53.73989242087579,
+      "speedup_vs_python": 53.978918154385234,
       "trace_sha256": {
         "events_u8": "3ad3712fe2ce56198220045b9a8b042a0d588fe957de9644d50f93e6c759275e",
         "i_ahp_le_f64": "0642997b9a4ea83724d99fc9cb6d5b0c7176025d28d8664e1f6fd507a9162e24",
@@ -91,8 +91,8 @@
         "i_mem": 0.06286757888007447,
         "refractory_time": 0.0
       },
-      "median_call_ms": 622.174948,
-      "minimum_call_ms": 613.238887,
+      "median_call_ms": 597.956216,
+      "minimum_call_ms": 590.196252,
       "parity_max_abs_diff": 0.0,
       "parity_max_abs_diff_by_state": {
         "i_ahp": 0.0,
@@ -118,15 +118,15 @@
         "i_mem": 0.06286757888007447,
         "refractory_time": 0.0
       },
-      "median_call_ms": 24.380232,
-      "minimum_call_ms": 22.890481,
+      "median_call_ms": 24.234141,
+      "minimum_call_ms": 22.834961,
       "parity_max_abs_diff": 0.0,
       "parity_max_abs_diff_by_state": {
         "i_ahp": 0.0,
         "i_mem": 0.0,
         "refractory_time": 0.0
       },
-      "speedup_vs_python": 25.519648377423152,
+      "speedup_vs_python": 24.674124657440924,
       "trace_sha256": {
         "events_u8": "3ad3712fe2ce56198220045b9a8b042a0d588fe957de9644d50f93e6c759275e",
         "i_ahp_le_f64": "20600c9c8193665094f5bb648aa25eb770cc3ce0b81c4fe130a80756a12f47c6",
@@ -160,14 +160,14 @@
     "governor": "powersave",
     "kernel_isolated_cpus": "",
     "load_average_end": [
-      1.9462890625,
-      6.1767578125,
-      6.36669921875
+      1.5654296875,
+      1.21533203125,
+      1.12890625
     ],
     "load_average_start": [
-      1.51171875,
-      6.4736328125,
-      6.46533203125
+      1.3916015625,
+      1.1708984375,
+      1.11376953125
     ],
     "measurement_scope": "single-logical-CPU affinity; kernel isolation and workstation load reported separately",
     "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
@@ -280,9 +280,9 @@
     },
     "src/sc_neurocore/neurons/reference_receipts/dpi_indiveri_stefanini_chicca_2010.json": "48c09e22eb5524920e8ce8e26fb6c7845edb9b39b0df30e1c62e30076c94bafd",
     "tests/cosim_reference_dpi_neuron": {
-      "py": "e958e59976d06ae0a700ddb16a32813b00ca991fc391fc6e1fd183ff3f0ed845"
+      "py": "8cac4813c71de4153bd562554aea791fd037b1551d6df225f64387c5e7fcbcc2"
     },
-    "tests/cosim_reference_dpi_neuron.py": "e958e59976d06ae0a700ddb16a32813b00ca991fc391fc6e1fd183ff3f0ed845",
+    "tests/cosim_reference_dpi_neuron.py": "8cac4813c71de4153bd562554aea791fd037b1551d6df225f64387c5e7fcbcc2",
     "tests/test_cosim_dpi_neuron": {
       "py": "cebbc53d23ffeafb85c981917e67f1a88ad0263cbd517b5ad3cf9a9316c31c69"
     },
@@ -332,6 +332,7 @@
     "rust_safety": {
       "command": "cargo test --release --manifest-path src/sc_neurocore/accel/rust/Cargo.toml dpi_neuron::tests",
       "output_tail": [
+        "test dpi_neuron::tests::non_finite_candidate_does_not_mutate_state ... ok",
         "test dpi_neuron::tests::one_step_matches_coupled_euler_reference ... ok",
         "test dpi_neuron::tests::refractory_pulse_holds_reset_and_drives_adaptation ... ok",
         "test dpi_neuron::tests::reset_preserves_parameters ... ok",
@@ -341,8 +342,7 @@
         "test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 1086 filtered out; finished in 0.00s",
         "",
         "",
-        "   Compiling sc-neurocore-safety v3.12.0 (src/sc_neurocore/accel/rust)",
-        "    Finished `release` profile [optimized] target(s) in 18.47s",
+        "    Finished `release` profile [optimized] target(s) in 0.01s",
         "     Running unittests safety/lib.rs (target/release/build/sc-neurocore-safety/f60eced169c17739/out/sc_neurocore_safety-f60eced169c17739)"
       ],
       "passed": true,

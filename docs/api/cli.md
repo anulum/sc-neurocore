@@ -96,8 +96,11 @@ sc-neurocore compile \
   --output build/lif
 ```
 
-With `--testbench`, `tb_lif_demo.v` drives the module for a fixed number of steps
-and prints its spike count; in `build/lif`, run `iverilog -o sim lif_demo.v tb_lif_demo.v && vvp sim`.
+With `--testbench`, `tb_lif_demo.v` reports the spike count and final state
+after 200 logical steps. In `build/lif`, run `iverilog -o sim lif_demo.v tb_lif_demo.v && vvp sim`.
+The default current is 1.0. Use `--testbench-current -0.5` to generate the
+bench with a different constant input. The current must be finite and fit
+the signed input format. For example, Q1.15 accepts −1 but excludes +1.
 Add the plusarg `+vcd` (`vvp sim +vcd`) to also write the waveform
 `tb_lif_demo.vcd` in the working directory; without it the run writes no file.
 

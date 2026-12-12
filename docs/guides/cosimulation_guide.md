@@ -17,7 +17,7 @@ bounded state trajectories and event vectors.
 The co-simulation framework:
 
 1. Compiles a model schema to Verilog via the equation compiler
-2. Generates a testbench that drives constant current for N clock cycles
+2. Generates a testbench that drives a constant current for N steps at the module’s clock rate
 3. Compiles and runs the simulation via Icarus Verilog (`iverilog` + `vvp`)
 4. Captures the declared observable (spikes or a bounded state trace)
 5. Compares against the Python `UniversalNeuron.step()` reference
@@ -82,16 +82,19 @@ Defined in `tests/test_cosim_emitters_co_simulation.py`; the five models (`lif`,
 
 | Test | Description |
 |------|-------------|
-| `test_lif_q412_spikes` | Q4.12 LIF produces spikes |
-| `test_lif_q412_near_python` | Q4.12 within 5% of Python |
+| `test_lif_q412_spikes` | Reject the raw drive and match the original Python count in scaled units |
+| `test_lif_q412_near_python` | Exact counts at original drives of 2, 5 and 50 |
 | `test_q412_vs_q88_comparison` | Both Q4.12 and Q8.8 within 5% |
 | `test_q412_zero_current_lif_is_range_classified` | LIF zero-current is excluded from Q4.12 parity by range diagnostics |
 
-Q4.12 is a narrow-range, high-resolution mode. It can track driven LIF spike
-counts in the existing test window, but it is not an mV-range LIF mode:
-`v_rest=-65.0`, initial `v=-65.0`, and `tau_m=10.0` exceed the
-[-8, +7.9998] Q4.12 range. Use `python -m sc_neurocore.neurons precision lif`
-before treating any Q4.12 LIF run as a parity claim.
+Q4.12 spans [−8, 7.999755859375]. The LIF resting voltage, initial state,
+time constant and input current of 50 exceed that range. The driven test
+uses voltage units of 16 mV and time units of 2 ms. Dividing voltages by
+16 and times by 2 changes the drive to `50 × 2 / 16 = 6.25`. With the
+schema’s unit resistance and capacitance, the resulting Euler update
+preserves the original dynamics. Both Python and RTL counts are compared
+with the original LIF over the same 200 steps. The counts are 14, 50 and 200
+for the three drives. The unscaled input of 50 is rejected.
 
 ### TestQ1616Precision — Q16.16 (32-bit, 16 fractional)
 
@@ -484,6 +487,7 @@ are schema-only names.
 The generated testbench follows this structure:
 
 ```verilog
+`timescale 1ns / 1ps
 module tb_sc_lif;
     reg clk;
     reg rst_n;
@@ -514,7 +518,6 @@ module tb_sc_lif;
         rst_n = 0;
         #20;
         rst_n = 1;
-        @(posedge clk);        // 1 settling cycle
 
         // Measurement phase
         repeat (200) begin
@@ -539,12 +542,15 @@ Key timing details:
 | Phase | Purpose | Duration |
 |-------|---------|----------|
 | Reset (`rst_n = 0`) | Initialise all registers | 20ns (2 clock periods) |
-| Settling (`@(posedge clk)`) | Allow reset to propagate | 1 clock cycle |
-| `#1` after posedge | Let combinational outputs settle | 1ps (minimal) |
+| First rising edge after reset | Start the first update | At 25 ns |
+| `#1` after each rising edge | Sample after register updates settle | 1 ns |
+| Adaptive wrapper only | Wait for its HP output register before counting | 1 additional clock |
 
-> **Historical note:** The settling cycle and `#1` delay were added in
-> 2026-05-01 to eliminate a 0.5% residual gap caused by sampling `spike_out`
-> before combinational logic had propagated after reset de-assertion.
+The first rising edge can already produce a spike. Skipping it for an ordinary
+registered neuron would count steps 2 through 201. A pipeline with latency
+`L` commits every `L + 1` clocks. The bench counts every spike in that window
+and reads the final state after the last valid edge. For a model with explicit
+substeps, pass the total number of integration substeps to the Python generator.
 
 ## Compiler Correctness: Six Critical Fixes
 

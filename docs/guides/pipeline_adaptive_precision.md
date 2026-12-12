@@ -407,7 +407,7 @@ sc-neurocore compile "dv/dt = -(v-E_L)/tau_m + I/C" \
     --params "E_L=-65,tau_m=10,C=1" --init "v=-65" \
     --pipeline auto
 
-# Force 2 pipeline stages
+# Enable global multiply registers. The emitted latency depends on the equation.
 sc-neurocore compile "dv/dt = 0.04*v*v + 5*v + 140 - u + I; \
     du/dt = a*(b*v - u)" \
     --threshold "v > 30" --reset "v = -65; u = u + 8" \
@@ -420,6 +420,11 @@ sc-neurocore compile "dv/dt = -(v-E_L)/tau_m + I/C" \
     --params "E_L=-65,tau_m=10,C=1" --init "v=-65" \
     --pipeline-points "_mul0,_dt_mul_v"
 ```
+
+With `--testbench`, the CLI uses the latency assigned by the generated module.
+For example, `dv/dt = I * 0.5` with `--pipeline 1` registers both the product
+and its timestep scaling. The bench runs 600 clocks for 200 updates. Selecting
+only `--pipeline-points _mul0` takes 400 clocks for the same updates.
 
 ### 5.2 Adaptive Runtime Precision
 
@@ -442,6 +447,11 @@ sc-neurocore compile "dv/dt = -(v-E_L)/tau_m + I/C" \
 ---
 
 ## 6. Generated Verilog Structure
+
+The adaptive testbench drives and reads the resolved HP word, including
+the mantissa format when the HP selection uses block floating point.
+The output register delays the first result by one edge. Use
+`--testbench-current 0.5` for a Q1.15 port because 1.0 exceeds its range.
 
 ### 6.1 Pipelined Module (LIF, 1 stage)
 

@@ -15,7 +15,10 @@ import subprocess
 import sys
 from sc_neurocore.compiler.equation_compiler import (
     Q88,
+    compile_to_verilog,
+    generate_testbench,
 )
+from sc_neurocore.neurons.equation_builder import from_equations
 from tests.cosim_lif_support import (
     _INPUT_CURRENT,
     _N_STEPS,
@@ -26,7 +29,28 @@ from tests.cosim_support import (
     _verilog_spike_count,
     _verilog_spike_count_q412,
     HAS_IVERILOG,
+    simulate,
 )
+
+
+def _scaled_lif_count(drive: float = _INPUT_CURRENT) -> int:
+    """Run the same LIF in units of 16 mV and 2 ms so all operands fit Q4.12."""
+    neuron = from_equations(
+        "dv/dt = -(v - v_rest) / tau_m + I",
+        params={"v_rest": -65 / 16, "tau_m": 10 / 2},
+        init={"v": -65 / 16},
+        threshold="v > -3.125",
+        reset="v = v_rest",
+        dt=1 / 2,
+    )
+    current = drive * 2 / 16
+    name = "scaled_lif"
+    rtl = compile_to_verilog(neuron, name, data_width=16, fraction=12)
+    tb = generate_testbench(neuron, name, n_steps=_N_STEPS, input_current=current, fraction=12)
+    assert sum(neuron.step(I=current) for _ in range(_N_STEPS)) == _python_spike_count(
+        "lif", _N_STEPS, drive
+    )
+    return simulate(rtl, tb, name)
 
 
 @pytest.mark.skipif(not HAS_IVERILOG, reason="Icarus Verilog not available")
@@ -39,19 +63,19 @@ class TestQ412Precision:
     """
 
     def test_lif_q412_spikes(self) -> None:
-        """Q4.12 LIF should spike reliably."""
-        vlog_spikes = _verilog_spike_count_q412("lif", _N_STEPS, _INPUT_CURRENT)
-        assert vlog_spikes > 0
+        """Reject the raw drive and require the rescaled LIF to spike."""
+        with pytest.raises(ValueError, match="input_current"):
+            _verilog_spike_count_q412("lif", _N_STEPS, _INPUT_CURRENT)
+        vlog_spikes = _scaled_lif_count()
+        assert vlog_spikes == _python_spike_count("lif", _N_STEPS, _INPUT_CURRENT) > 0
 
-    def test_lif_q412_near_python(self) -> None:
-        """Q4.12 should close the LIF quantization gap to <5%.
+    @pytest.mark.parametrize("drive", [2.0, 5.0, _INPUT_CURRENT])
+    def test_lif_q412_near_python(self, drive: float) -> None:
+        """Compare the rescaled Q4.12 spike count with the original Python LIF."""
+        py_spikes = _python_spike_count("lif", _N_STEPS, drive)
+        vlog_spikes = _scaled_lif_count(drive)
 
-        This is the key precision validation: Q8.8 has a ~99% gap,
-        while Q4.12 should be within a few percent of float64.
-        """
-        py_spikes = _python_spike_count("lif", _N_STEPS, _INPUT_CURRENT)
-        vlog_spikes = _verilog_spike_count_q412("lif", _N_STEPS, _INPUT_CURRENT)
-
+        assert py_spikes == vlog_spikes
         gap_pct = abs(py_spikes - vlog_spikes) / max(py_spikes, 1) * 100
         print(
             f"\n  Q4.12 co-sim LIF: Python={py_spikes}, Verilog={vlog_spikes}, "
@@ -72,7 +96,7 @@ class TestQ412Precision:
         """
         py_spikes = _python_spike_count("lif", _N_STEPS, _INPUT_CURRENT)
         q88_spikes = _verilog_spike_count("lif", _N_STEPS, _INPUT_CURRENT)
-        q412_spikes = _verilog_spike_count_q412("lif", _N_STEPS, _INPUT_CURRENT)
+        q412_spikes = _scaled_lif_count()
 
         gap_q88 = abs(py_spikes - q88_spikes)
         gap_q412 = abs(py_spikes - q412_spikes)

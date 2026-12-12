@@ -117,20 +117,11 @@ class TestMultiPrecision:
         ],
     )
     def test_narrow_range_compile_smoke(self, mode_name: str, dw: int, frac: int) -> None:
-        """Narrow-range modes must compile without errors for any model.
-
-        These modes may not match Python due to range overflow, but the
-        compiler and simulator must not crash.
-        """
-        # Use resonate_fire: its initial state is closer to zero
-        spikes = _verilog_spike_count_generic(
-            "resonate_fire",
-            50,
-            10.0,
-            dw,
-            frac,
-        )
-        assert spikes >= 0
+        """Refuse the out-of-range drive and simulate a representable current."""
+        with pytest.raises(ValueError, match="input_current"):
+            _verilog_spike_count_generic("resonate_fire", 50, 10.0, dw, frac)
+        spikes = _verilog_spike_count_generic("resonate_fire", 50, 0.5, dw, frac)
+        assert 0 <= spikes <= 50, mode_name
 
     # ── Angle 7: Precision Report API ────────────────────────────────
     def test_q88_class_all_modes(self) -> None:

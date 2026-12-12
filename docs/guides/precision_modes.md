@@ -88,6 +88,8 @@ For LIF and other millivolt-scale schemas, run `precision lif` before choosing
 Q4.12. The LIF schema has `v_rest=-65.0`, initial `v=-65.0`, and `tau_m=10.0`,
 so the public precision CLI excludes Q4.12 from compatible modes even though
 the compiler can still emit a narrow-range smoke-test RTL module.
+The [Q4.12 co-simulation](cosimulation_guide.md#testq412precision-q412-16-bit-12-fractional)
+rescales the voltage, time and drive together before simulation.
 
 ### 18-Bit Tier: Q9.9 — The Universal DSP Format
 

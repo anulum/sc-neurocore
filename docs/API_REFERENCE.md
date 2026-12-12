@@ -8551,7 +8551,7 @@ args : argparse.Namespace
 Returns
 -------
 int
-    Zero after artefact emission; one when requested Yosys synthesis fails.
+    Zero after emission, one for an invalid stimulus or failed synthesis.
     Invalid equations propagate their typed error.
 
 Notes
@@ -18306,7 +18306,7 @@ total_error_bound:
 
 ## Module `compiler.testbench_gen`
 
-### Function `generate_testbench(neuron, module_name, n_steps, input_current, data_width, fraction, cycles_per_step)`
+### Function `generate_testbench(neuron, module_name, n_steps, input_current, data_width, fraction, cycles_per_step, *, adaptive)`
 Generate a Verilog testbench for a compiled equation neuron.
 
 Drives the module with constant current for ``n_steps`` logical steps and monitors
@@ -18320,9 +18320,9 @@ neuron : EquationNeuron
 module_name : str
     Must match the module name used in compile_to_verilog.
 n_steps : int
-    Number of logical integration steps to drive.
+    Positive number of logical integration steps to drive.
 input_current : float
-    Constant input current (Q-encoded internally).
+    Finite constant current in the signed input range, encoded internally.
 data_width : int
     Bit width matching the compiled module.
 fraction : int
@@ -18332,12 +18332,20 @@ cycles_per_step : int
     step per clock (``1``, the default). A pipelined module advances one
     logical step every ``latency + 1`` clocks and gates ``spike_out`` to pulse
     only on that valid cycle, so pass ``latency + 1`` here to drive ``n_steps``
-    logical steps; the spike count over the run is unchanged by the padding.
+    logical steps. Count from the first rising edge after reset.
+adaptive : bool
+    For the adaptive wrapper, use the HP port width and fraction and wait
+    one edge for its output register before sampling the first result.
 
 Returns
 -------
 str
     Verilog testbench source code.
+
+Raises
+------
+ValueError
+    If the clock count is invalid or the current is outside the input range.
 
 ---
 
