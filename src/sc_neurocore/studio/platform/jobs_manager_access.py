@@ -17,6 +17,7 @@ import time
 from pathlib import Path
 
 from sc_neurocore.studio.platform.jobs_ledger_schema import TERMINAL_STATUSES
+from sc_neurocore.studio.platform.jobs_ledger_writes import transition_job
 from sc_neurocore.studio.platform.jobs_manager_state import _StudioJobManagerState
 from sc_neurocore.studio.platform.jobs_models import (
     StudioJobArtifact,
@@ -179,25 +180,28 @@ def _commit_supervised_update(
     ``cancelling`` status; that rule lives inside the ledger transaction, where
     it cannot race the cancellation it is reconciling with.
     """
-    record = manager._ledger.transition(
-        job_id,
-        status,
-        reason="supervised",
-        started_at_utc=started_at_utc,
-        finished_at_utc=finished_at_utc,
-        error=error,
-        result=result,
-        artifacts=artifacts,
-    )
-    if record.status in TERMINAL_STATUSES:
-        # The job stopped occupying a slot the moment its outcome was
-        # committed, not when the supervisor thread happens to unwind.
-        with manager._lock:
-            unreaped = job_id in manager._unreaped_workers
-        if unreaped:
-            manager._admission.mark_unreaped(job_id=job_id)
-        else:
-            manager._admission.release(job_id=job_id)
+    # Read worker custody before taking the database write lock. A peer must
+    # never see a terminal record with a stale running reservation.
+    with manager._lock:
+        unreaped = job_id in manager._unreaped_workers
+    with manager._ledger.transaction() as connection:
+        record = transition_job(
+            manager._ledger,
+            job_id,
+            status,
+            reason="supervised",
+            connection=connection,
+            started_at_utc=started_at_utc,
+            finished_at_utc=finished_at_utc,
+            error=error,
+            result=result,
+            artifacts=artifacts,
+        )
+        if record.status in TERMINAL_STATUSES:
+            if unreaped:
+                manager._admission.mark_unreaped(job_id=job_id, connection=connection)
+            else:
+                manager._admission.release(job_id=job_id, connection=connection)
 
 
 def _read_declared_artifact(

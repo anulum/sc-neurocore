@@ -19,6 +19,7 @@ from types import FrameType
 
 from sc_neurocore.studio.platform.jobs import StudioJobContext
 from sc_neurocore.studio.platform.jobs_ledger import StudioJobLedger
+from sc_neurocore.studio.platform.jobs_worker_refusals import SpikeLogWireRefused
 
 
 def write_oversized_artifact(
@@ -111,3 +112,8 @@ def restore_record_on_cancellation(
         ledger.close()
     context.write_artifact("restored.txt", "original row restored")
     return {"restored": True}
+
+
+def report_wire_stop(context: StudioJobContext, payload: Mapping[str, object]) -> dict[str, object]:
+    """Send a typed Spike Log stop through the supervised worker protocol."""
+    raise SpikeLogWireRefused(offset=37)

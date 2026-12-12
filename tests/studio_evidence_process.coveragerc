@@ -8,7 +8,10 @@
 
 [run]
 branch = True
-include = src/sc_neurocore/studio/api/evidence_jobs.py
+include =
+    src/sc_neurocore/studio/api/evidence_jobs.py
+    src/sc_neurocore/studio/api/audit.py
+    src/sc_neurocore/studio/api/schemas.py
 patch = subprocess
 parallel = True
 

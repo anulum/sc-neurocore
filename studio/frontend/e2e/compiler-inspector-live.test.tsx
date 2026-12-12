@@ -9,10 +9,11 @@
 
 import { spawn, type ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
-import { createWriteStream, mkdtempSync } from "node:fs";
+import { createWriteStream, mkdtempSync, rmSync } from "node:fs";
 import { get as httpGet } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { Window } from "happy-dom";
 import { loader } from "@monaco-editor/react";
 import * as monaco from "monaco-editor";
 import { act } from "react";
@@ -20,7 +21,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import StandaloneStudioPanel from "../src/StandaloneStudioPanel";
 import CompilerInspector from "../src/components/CompilerInspector";
-import { emitSVDirect, fetchCosimDetail, fetchModelDetail, fetchStudioJobArtifact } from "../src/api/client";
+import { emitSVDirect, fetchCosimDetail, fetchModelDetail, fetchStudioJobArtifact, saveProject } from "../src/api/client";
 import { defaultEquationIrConfiguration } from "../src/equationIrConfig";
 import { useStudioStore } from "../src/stores/studio";
 import { studioBundleIsCurrent } from "../src/studioBundleContext";
@@ -51,7 +52,7 @@ beforeAll(async () => {
   server = running;
   running.stdout.pipe(log, { end: false });
   running.stderr.pipe(log, { end: false });
-  closed = new Promise((resolve) => { running.once("close", () => { log.end(); resolve(); }); });
+  closed = new Promise((resolve) => { running.once("close", () => { log.once("close", resolve); log.end(); }); });
   await vi.waitFor(async () => {
     if (running.exitCode !== null) throw new Error(`Inspector API exited ${String(running.exitCode)}; see ${namespace}`);
     const healthy = await new Promise<boolean>((resolve) => {
@@ -67,10 +68,12 @@ beforeAll(async () => {
 
 afterAll(async () => {
   const running = server;
-  if (running === null) return;
-  running.kill("SIGINT");
-  const deadline = setTimeout(() => { running.kill("SIGKILL"); }, 10_000);
-  try { await closed; } finally { clearTimeout(deadline); }
+  if (running !== null) {
+    running.kill("SIGINT");
+    const deadline = setTimeout(() => { running.kill("SIGKILL"); }, 10_000);
+    try { await closed; } finally { clearTimeout(deadline); }
+  }
+  rmSync(namespace, { recursive: true, force: true });
 });
 
 beforeEach(() => {
@@ -447,4 +450,81 @@ it("keeps direct equation RTL and actual fixed-point comparison available", asyn
   expect(comparison.float_result.states.v).toEqual([7.5, 8]);
   expect(comparison.fixed_result.states.v).toEqual(comparison.float_result.states.v);
   expect(comparison.error.max_error).toBe(0);
+}, 120_000);
+
+it("exports the saved receipt across another write and retires it on opening the new revision", async () => {
+  await openWorkbench();
+  const name = "concurrent-project-evidence";
+  const store = useStudioStore.getState;
+  const button = (label: string) => {
+    const control = container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+    if (!control || control.disabled) throw new Error(`Unavailable project action: ${label}`);
+    return control;
+  };
+  act(() => { button("Save project").click(); });
+  const field = document.querySelector<HTMLInputElement>(".text-prompt-field input");
+  if (!field) throw new Error("Project name prompt missing");
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(field, name);
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => {
+    field.form?.querySelector<HTMLButtonElement>('button[type="submit"]')?.click();
+    await expect.poll(() => store().projectSaveResult?.name, { timeout: 15_000 }).toBe(name);
+  });
+  const saved = store().projectSaveResult;
+  if (!saved) throw new Error("Save receipt missing");
+  const latest = await saveProject(name, {
+    sourceMode: "ode", equations: ["dv/dt = I"], odeInit: { v: 7 }, threshold: "", reset: "",
+    odeParams: {}, dt: 0.5, duration: 1, protocol: "constant", current: 93,
+  }, saved.revision);
+  expect(latest.parent_revision).toBe(saved.revision);
+  await act(async () => {
+    button(`Export ${name} project evidence bundle`).click();
+    await expect.poll(() => store().projectEvidenceBundleLoading, { timeout: 60_000 }).toBe(false);
+  });
+  const bundle = store().projectEvidenceBundle;
+  if (!bundle) throw new Error(store().projectEvidenceBundleError ?? "Missing saved revision");
+  const artifact = await fetchStudioJobArtifact(bundle.job_id, "evidence/project.json");
+  expect(JSON.parse(await artifact.text()) as unknown).toMatchObject({
+    name, revision: saved.revision, state: { odeInit: { v: 7 } },
+  });
+  await act(async () => {
+    button("Refresh projects").click();
+    await expect.poll(() => store().serverProjects.find(p => p.name === name)?.revision).toBe(latest.revision);
+  });
+  const settings = (window as unknown as Window).happyDOM.settings.fetch;
+  const previous = settings.interceptor;
+  let release!: () => void;
+  const delivery = new Promise<void>((resolve) => { release = resolve; });
+  let status: number | undefined;
+  const other = "late-save-receipt";
+  await act(async () => {
+    settings.interceptor = {
+      afterAsyncResponse: async ({ request, response }) => {
+        if (new URL(request.url).pathname === "/api/project/save") {
+          status = response.status;
+          await delivery;
+        }
+      },
+    };
+    const saving = store().saveProjectToServer(other);
+    try {
+      await expect.poll(() => status, { timeout: 15_000 }).toBe(200);
+      button(`Open project ${name} r${String(latest.revision)}`).click();
+      await expect.poll(() => store().projectRevision?.revision).toBe(latest.revision);
+      await expect.poll(() => store().isSimulating, { timeout: 15_000 }).toBe(false);
+      expect(store().projectSaveResult).toBeNull();
+    } finally {
+      release();
+      settings.interceptor = previous;
+      await saving;
+    }
+  });
+  expect(store().current).toBe(93);
+  expect(store().result?.states.v).toEqual([53.5, 100]);
+  expect(store().projectRevision).toEqual({ name, revision: latest.revision });
+  expect(store().projectSaveResult).toBeNull();
+  expect(store().serverProjects.some(p => p.name === other)).toBe(true);
+  expect(container.querySelector('button[aria-label$="project evidence bundle"]')).toBeNull();
 }, 120_000);

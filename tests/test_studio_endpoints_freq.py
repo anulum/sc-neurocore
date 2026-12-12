@@ -56,11 +56,15 @@ def _square_drive_reference(bias: float) -> tuple[float, float, float]:
 class TestFreqResponseEndpoint:
     """Exercise the actual request schema, simulation and public response."""
 
-    def test_freq_response(self, client: TestClient) -> None:
-        """Both signed drives have the reference gain and a half-turn phase difference."""
+    @pytest.mark.parametrize("explicit_null", [False, True], ids=["omitted", "explicit-null"])
+    def test_freq_response(self, client: TestClient, explicit_null: bool) -> None:
+        """A null retired amplitude leaves the signed drive and its measured phase intact."""
         lags: list[float] = []
         for bias in (4.0, -4.0):
-            response = client.post("/api/freq-response", json={**SQUARE_DRIVE, "bias": bias})
+            payload: dict[str, object] = {**SQUARE_DRIVE, "bias": bias}
+            if explicit_null:
+                payload["amplitude"] = None
+            response = client.post("/api/freq-response", json=payload)
             assert response.status_code == 200, response.text
             result = response.json()
             rate, gain, lag = _square_drive_reference(bias)

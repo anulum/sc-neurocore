@@ -70,16 +70,19 @@ export function createStudioProjectActions(
   runRestoredExperiment: (saved: SavedModelCompilerChoices) => void,
 ): StudioProjectActions {
   let projectLoadVersion = 0;
+  // Only a successful open replaces the workspace that submitted a save.
+  let openedWorkspace = 0;
   return {
   saveProjectToServer: async (name) => {
     const { projectRevision, projectSaveNotice, refusedEdit } = get();
+    const workspace = openedWorkspace;
     const expected = studioProjectExpectedRevision(projectRevision, name);
     let submitted: ReturnType<typeof studioProjectSaveState> | undefined;
     try {
       submitted = structuredClone(studioProjectSaveState(get()));
       const projectSaveResult = await apiSaveProject(name, submitted, expected);
       set(current => ({
-        ...studioProjectSavedState(projectSaveResult),
+        ...(workspace === openedWorkspace && studioProjectSavedState(projectSaveResult)),
         projectSaveNotice: remainingFeedback(name, projectSaveNotice, current.projectSaveNotice),
         refusedEdit: remainingFeedback(name, refusedEdit, current.refusedEdit),
       }));
@@ -136,8 +139,10 @@ export function createStudioProjectActions(
       const data = await apiLoadProject(name, revision);
       if (version !== projectLoadVersion) return;
       const projectState = studioProjectStateFromLoadResponse(data, get().trainingConfig);
+      openedWorkspace += 1;
       set({
         ...studioProjectRestoreState(projectState),
+        projectSaveResult: null,
         ...restoreModelCompilerChoices(projectState, null, projectState.sourceMode),
         modelDetail: null,
         ...compilerConfigurationInvalidatedState(),

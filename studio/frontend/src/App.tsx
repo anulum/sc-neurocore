@@ -223,6 +223,7 @@ export default function App() {
       job_ids: [],
       model_scan_results: [],
       project_name: s.projectSaveResult.name,
+      project_revision: s.projectSaveResult.revision,
       simulation_results: [],
       weight_restore_results: [],
       weight_restore_attach_results: [],

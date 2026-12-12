@@ -1180,6 +1180,8 @@ export interface StudioEvidenceBundleRequest {
   job_ids: string[];
   model_scan_results: Record<string, unknown>[];
   project_name: string | null;
+  /** Immutable revision to export. Omission selects the current revision. */
+  project_revision?: number;
   simulation_results: Record<string, unknown>[];
   weight_restore_results: Record<string, unknown>[];
   weight_restore_attach_results: Record<string, unknown>[];

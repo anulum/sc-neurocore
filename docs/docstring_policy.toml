@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5606
+expected_file_count = 5608
 
 [[file]]
 path = "src/scpn_neurocore/datastream.py"
@@ -22457,3 +22457,11 @@ rationale = "Convert verified camera events into polarity-specific occupancy and
 [[file]]
 path = "tests/test_dvs_codec_recording.py"
 rationale = "Check event selection, polarity, batch continuity and rejection of mismatched recordings."
+
+[[file]]
+path = "src/sc_neurocore/studio/api/audit.py"
+rationale = "Audit router and reproducible export of an exact saved project revision."
+
+[[file]]
+path = "tests/test_studio_jobs_shared_queue.py"
+rationale = "Concurrent queue ownership and cross-process consistency of terminal capacity."

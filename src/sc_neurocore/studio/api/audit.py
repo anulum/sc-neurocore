@@ -39,6 +39,7 @@ from sc_neurocore.studio.platform import (
     validate_studio_audit_quarantine_archive,
 )
 from sc_neurocore.studio.project import load_project
+from sc_neurocore.studio.project_manifest import build_project_save_manifest
 
 
 def build_audit_router(context: StudioApiContext) -> APIRouter:
@@ -211,9 +212,26 @@ def build_audit_router(context: StudioApiContext) -> APIRouter:
         project_payload: dict[str, Any] | None = None
         if export_request.project_name is not None:
             project_name = export_request.project_name
-            loaded_project = _safe(lambda: load_project(project_name))
+            loaded_project = _safe(
+                lambda: load_project(project_name, revision=export_request.project_revision)
+            )
             if "error" in loaded_project:
                 raise HTTPException(status_code=404, detail=loaded_project["error"])
+            replay = export_request.command_replay or {}
+            if replay.get("route") == "/api/project/save" and "request_sha256" in replay:
+                # A save receipt hashes the original payload, without history metadata.
+                payload = {
+                    key: loaded_project[key] for key in ("name", "saved_at", "version", "state")
+                }
+                receipt = build_project_save_manifest(
+                    name=project_name,
+                    saved_at=payload["saved_at"],
+                    version=payload["version"],
+                    state=payload["state"],
+                    project_payload=payload,
+                )
+                if receipt.project_sha256 != replay["request_sha256"]:
+                    raise HTTPException(status_code=409, detail="project_receipt_mismatch")
             project_payload = loaded_project
         job_records = []
         for job_id in export_request.job_ids:

@@ -10,6 +10,8 @@
 
 from __future__ import annotations
 
+import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
@@ -117,6 +119,15 @@ def test_queued_timeout_removes_only_its_reservation(tmp_path: Path) -> None:
 
     record = manager.submit(kind="analysis", owner="owner", request_id=None, task=task)
     try:
+        with pytest.raises(ValueError, match="active transaction"):
+            manager._admission.release(
+                job_id=record.job_id, connection=manager._ledger.connection()
+            )
+        with (
+            observer._ledger.transaction() as foreign,
+            pytest.raises(ValueError, match="active transaction"),
+        ):
+            manager._admission.mark_unreaped(job_id=record.job_id, connection=foreign)
         observer._admission.release(job_id=record.job_id)
         assert manager._admission.snapshot().running == 1
         with pytest.raises(StudioJobQueueFull):
@@ -140,3 +151,63 @@ def test_queued_timeout_removes_only_its_reservation(tmp_path: Path) -> None:
     finally:
         release.set()
         assert manager.wait(record.job_id, 2.0).status == "completed"
+
+
+@pytest.mark.parametrize("fail", [False, True], ids=["completed", "failed"])
+def test_terminal_snapshot_releases_capacity_across_processes(tmp_path: Path, fail: bool) -> None:
+    """The first terminal snapshot a peer reads must already have freed the sole slot."""
+    manager = _manager(tmp_path)
+    ready = tmp_path / "reader-ready"
+
+    def task(context: StudioJobContext) -> dict[str, object]:
+        """Finish only after the peer has observed this running reservation."""
+        deadline = time.monotonic() + 10
+        while not ready.exists():
+            if time.monotonic() >= deadline:
+                raise TimeoutError("Peer never observed running capacity")
+            time.sleep(0.005)
+        if fail:
+            raise ValueError("Rejected experiment")
+        return {"measured": 17}
+
+    record = manager.submit(kind="analysis", owner="owner", request_id=None, task=task)
+    # A single SELECT gives a consistent snapshot even if the supervisor commits
+    # between reads. Separate calls to record() and status() can miss the race.
+    observe = """
+import sqlite3, sys, time
+from pathlib import Path
+db = sqlite3.connect(sys.argv[1])
+query = '''SELECT status, state FROM jobs LEFT JOIN admission_reservations USING(job_id)
+           WHERE job_id = ?'''
+deadline = time.monotonic() + 12
+ready = Path(sys.argv[3])
+while time.monotonic() < deadline:
+    status, slot = db.execute(query, (sys.argv[2],)).fetchone()
+    if status == "running" and not ready.exists():
+        print(status, slot)
+        ready.touch()
+    if status in ("completed", "failed"):
+        print(status, slot)
+        break
+"""
+    try:
+        peer = subprocess.run(
+            [
+                sys.executable,
+                "-I",
+                "-c",
+                observe,
+                str(tmp_path / "job_ledger.sqlite3"),
+                record.job_id,
+                str(ready),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=True,
+        )
+        outcome = "failed" if fail else "completed"
+        assert manager.wait(record.job_id, 2).status == outcome
+        assert peer.stdout.splitlines() == ["running running", f"{outcome} None"]
+    finally:
+        manager._ledger.close()

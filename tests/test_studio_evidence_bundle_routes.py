@@ -248,3 +248,40 @@ def test_studio_evidence_bundle_route_requires_configured_audit_export(
 
     assert response.status_code == 409
     assert response.json()["detail"] == "audit_export_unavailable"
+
+
+def test_project_bundle_preserves_the_selected_save(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A later save cannot replace the project in another editor's evidence."""
+    app, client = _client_with_evidence_state(tmp_path, monkeypatch)
+    first = save_project("timing", {"current": 17})
+    second = save_project("timing", {"current": 19}, expected_revision=first["revision"])
+    url = "/api/studio/evidence/bundle"
+    selection = {
+        "project_name": "timing",
+        "project_revision": first["revision"],
+        "include_audit": False,
+    }
+    replay = {
+        "route": "/api/project/save",
+        "method": "POST",
+        "request_sha256": first["project_sha256"],
+    }
+    response = client.post(url, json={**selection, "command_replay": replay})
+    assert response.status_code == 200, response.text
+    job = response.json()["job_id"]
+    project = _json_artifact(_job_manager(app), job, "evidence/project.json")
+    assert project["revision"] == first["revision"]
+    assert project["state"] == {"current": 17}
+    assert _json_artifact(_job_manager(app), job, "evidence/command-replay.json") == replay
+
+    mismatch = client.post(
+        url, json={**selection, "project_revision": second["revision"], "command_replay": replay}
+    )
+    assert mismatch.status_code == 409
+    assert mismatch.json()["detail"] == "project_receipt_mismatch"
+    assert client.post(url, json={**selection, "project_revision": 3}).status_code == 404
+    assert client.post(url, json={"project_revision": 1}).status_code == 422
+    for invalid in (0, -1, True, "1", 1.5):
+        assert client.post(url, json={**selection, "project_revision": invalid}).status_code == 422

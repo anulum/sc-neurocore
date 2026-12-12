@@ -188,6 +188,18 @@ experiment. Otherwise the existing fixed domains are used (first variable
 your model. Current traces with missing, empty or non-finite samples are rejected.
 Historical plots remain visible but do not define a different experiment's grid.
 
+The project evidence button exports the revision on your save receipt, even
+if another editor has saved a newer revision. Opening a project clears the
+previous save receipt. A delayed save still appears in the project list
+without replacing the workspace you opened.
+
+For a specific snapshot, send `project_name` and a positive integer
+`project_revision` to `POST /api/studio/evidence/bundle`. Omitting the
+revision selects the latest save. An unknown revision returns HTTP 404.
+For a replay of `/api/project/save`, the supplied `request_sha256` must
+match the saved project digest or the server returns HTTP 409. No bundle
+is created on a mismatch.
+
 Project, compile and synthesis export indicators require a bundle captured for
 the current surface context, with matching bundle and job identifiers. Changing
 that context withdraws completion without deleting the historical download.

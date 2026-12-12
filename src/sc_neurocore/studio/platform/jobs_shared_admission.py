@@ -13,7 +13,8 @@ from __future__ import annotations
 import math
 import sqlite3
 import time
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 
 from sc_neurocore.studio.platform.jobs_admission import AdmissionSnapshot, StudioJobQueueFull
 from sc_neurocore.studio.platform.jobs_admission_recovery import recover_stopped_reservations
@@ -247,11 +248,34 @@ class SharedJobAdmission:
                 self.release(job_id=job_id, supervisor=owner)
             raise
 
-    def release(self, *, job_id: str, supervisor: str | None = None) -> None:
-        """Release this supervisor's exact reservation; repeated release is a no-op."""
+    @contextmanager
+    def _reservation_transaction(
+        self, connection: sqlite3.Connection | None
+    ) -> Iterator[sqlite3.Connection]:
+        """Join the local job transition or open a standalone reservation write."""
+        if connection is None:
+            with self._ledger.transaction() as active:
+                yield active
+            return
+        if connection is not self._ledger.connection() or not connection.in_transaction:
+            raise ValueError("Reservation update requires this ledger's active transaction.")
+        yield connection
+
+    def release(
+        self,
+        *,
+        job_id: str,
+        supervisor: str | None = None,
+        connection: sqlite3.Connection | None = None,
+    ) -> None:
+        """Release only the named supervisor's stopped job, optionally with its outcome.
+
+        A supplied connection must hold this ledger's active transaction.
+        Repeated releases leave the reservation count unchanged.
+        """
         owner = self._ledger.supervisor if supervisor is None else supervisor
-        with self._ledger.transaction() as connection:
-            connection.execute(
+        with self._reservation_transaction(connection) as active:
+            active.execute(
                 "DELETE FROM admission_reservations WHERE job_id=? AND supervisor=? AND state!='unreaped'",
                 (job_id, owner),
             )
@@ -260,11 +284,21 @@ class SharedJobAdmission:
         """Release only reservations whose stopped work has been proved after job recovery."""
         return recover_stopped_reservations(self._ledger)
 
-    def mark_unreaped(self, *, job_id: str, supervisor: str | None = None) -> None:
-        """Keep capacity occupied when a terminal job's worker has not stopped."""
+    def mark_unreaped(
+        self,
+        *,
+        job_id: str,
+        supervisor: str | None = None,
+        connection: sqlite3.Connection | None = None,
+    ) -> None:
+        """Keep capacity occupied when a terminal job's worker has not stopped.
+
+        Pass this ledger's active connection to publish the reservation and
+        terminal outcome together.
+        """
         owner = self._ledger.supervisor if supervisor is None else supervisor
-        with self._ledger.transaction() as connection:
-            connection.execute(
+        with self._reservation_transaction(connection) as active:
+            active.execute(
                 "UPDATE admission_reservations SET state='unreaped' WHERE job_id=? AND supervisor=?",
                 (job_id, owner),
             )

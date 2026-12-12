@@ -58783,11 +58783,11 @@ establishes root limits; conflicting submission limits are rejected.
 - **__init__**(ledger, \*, max_concurrent, max_queued)
 - **admit**(\*, job_id, kind, actor, workspace, request_id, idempotency_key, experiment_sha256, admission, execution_model, training_config, timeout_seconds, replay, supervisor)
   - Atomically admit capacity and job, or return the existing scoped key.
-- **release**(\*, job_id, supervisor)
-  - Release this supervisor's exact reservation; repeated release is a no-op.
+- **release**(\*, job_id, supervisor, connection)
+  - Release only the named supervisor's stopped job, optionally with its outcome.
 - **reconcile**()
   - Release only reservations whose stopped work has been proved after job recovery.
-- **mark_unreaped**(\*, job_id, supervisor)
+- **mark_unreaped**(\*, job_id, supervisor, connection)
   - Keep capacity occupied when a terminal job's worker has not stopped.
 - **snapshot**()
   - Read one consistent root-wide occupancy and cumulative counter snapshot.

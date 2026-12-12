@@ -28,6 +28,7 @@ from tests.studio_storage_supervision_support import JOB
 @pytest.mark.parametrize(
     ("task", "limit", "public"),
     [
+        ("report_wire_stop", 64, "Spike Log wire inspection stopped at byte 37."),
         ("write_unnameable_artifact", 64, GENERIC_JOB_FAILURE),
         ("write_oversized_artifact", 4, "Studio job artifact exceeds configured size limit."),
     ],
@@ -136,6 +137,7 @@ def test_untrusted_spool_text_stays_private_through_real_storage_finish(
             max_artifact_entries=8,
         )
         assert request.error == diagnostic and request.public_error == public
+        assert payloads == ()
         assert finish(ledger, request, payloads).reply == "sealed"
         record = ledger.record(JOB)
         assert record.error == diagnostic and record.to_public_dict()["error"] == public

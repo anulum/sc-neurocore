@@ -2,10 +2,10 @@
   "schema": "sc-neurocore.studio-frontend-coverage-ledger.v2",
   "files": {
     "src/App.tsx": {
-      "statements": 64.45,
+      "statements": 68.24,
       "branches": 77.3,
-      "reason": "The default frontend cohort leaves 75 statements and 59 branches unexercised.",
-      "todo": "Exercise guided synthesis failures and evidence export from saved projects through the mounted workbench."
+      "reason": "The default frontend cohort leaves 67 statements and 59 branches unexercised.",
+      "todo": "Exercise guided synthesis failures, including terminal diagnostics and fallback messages through the mounted workbench."
     },
     "src/HostedExecutionPanel.tsx": {
       "statements": 100,
@@ -547,8 +547,8 @@
     },
     "src/components/StatusBar.tsx": {
       "statements": 100,
-      "branches": 94.44,
-      "reason": "The default frontend cohort leaves 2 branches unexercised.",
+      "branches": 97.22,
+      "reason": "The default frontend cohort leaves 1 branch unexercised.",
       "todo": "Run a real job and interrupt the backend connection to verify how status and recovery are communicated."
     },
     "src/components/StudioReadinessPanel.tsx": {

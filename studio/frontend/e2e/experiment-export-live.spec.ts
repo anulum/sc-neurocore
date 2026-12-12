@@ -788,6 +788,13 @@ test("the workbench exports the new saved revision after a previous project bund
     saved = await saveEvidenceProject(page, name);
     expect(saved.parent_revision).toBe(original.revision);
     expect(saved.project_sha256).not.toBe(original.project_sha256);
+    // Another editor advances the workspace before this editor requests evidence.
+    const newer = await page.request.post("/api/project/save", {
+      headers: { "Sec-Fetch-Site": "none" },
+      data: { name, expected_revision: saved.revision, state: { current: 93 } },
+    });
+    expect(newer.ok(), await newer.text()).toBe(true);
+    expect(await newer.json()).toMatchObject({ parent_revision: saved.revision });
     await expect(downloadArtifact).toHaveCount(0);
     await expect(action).toHaveText("Export project bundle");
     await action.click();
@@ -805,7 +812,7 @@ test("the workbench exports the new saved revision after a previous project bund
     const reply = await received;
     expect(reply.ok()).toBe(true);
     expect(reply.request().postDataJSON()).toMatchObject({
-      project_name: name, command_replay: { request_sha256: saved.project_sha256 },
+      project_name: name, project_revision: saved.revision, command_replay: { request_sha256: saved.project_sha256 },
     });
     bundle = await reply.json() as StudioEvidenceBundleResponse;
     expect((await Promise.all(refreshes)).map((refresh) => refresh.status())).toEqual([200, 200]);

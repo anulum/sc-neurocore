@@ -4284,6 +4284,18 @@
             ],
             "title": "Project Name"
           },
+          "project_revision": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Revision"
+          },
           "simulation_results": {
             "items": {
               "additionalProperties": true,
