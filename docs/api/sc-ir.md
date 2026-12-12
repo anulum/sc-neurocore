@@ -196,6 +196,58 @@ positive per-iteration durations in nanoseconds. Equation IR retains eleven
 positive integer nanosecond readings per case and reports milliseconds.
 Both checks apply to saved measurements without rerunning the compiler.
 
+### Compare streaming workloads separately
+
+A change that saves time on large lookup tables can hide a slowdown in
+small graphs. Check the nine encoder, six packed word and ten temporal
+cases separately. They exercise the primitive emitters without constructing
+the attention or phase lookup tables.
+
+On Linux, build `bench_compound_ir` at both revisions using the same Rust
+toolchain, features and release settings. Keep `SCN_BENCH_BUILD_SCOPE`
+identical for both builds. The executable embeds this label. Record both
+binary digests and confirm the reports agree on `rustc` and `build_scope`
+with `debug_assertions` false.
+
+Set `BINARIES` to the directory
+containing the executables named `before` and `after`, `REPORTS` to a new
+directory path and `CPU` to one available logical CPU number. Run this Bash
+example from the candidate checkout. Both binaries must reproduce the same
+qualified outputs. Use the full benchmark above to check the other circuits.
+
+```bash
+(
+  set -eu
+  corpus="$(mktemp -d)"
+  trap 'rm -rf -- "$corpus"' EXIT
+  SCN_IR_CIRCT_RECEIPT_DIR="$corpus" \
+    cargo test --release --locked --manifest-path engine/Cargo.toml \
+    --test test_ir_streaming -- --test-threads=1
+  test "$(find "$corpus" -name graph.scir -type f | wc -l)" -eq 25
+  python3 tools/check_ir_circt.py "$corpus"
+  mkdir "$REPORTS"
+  for pair in {1..12}; do
+    order=(before after)
+    if (( pair % 2 == 0 )); then order=(after before); fi
+    for version in "${order[@]}"; do
+      taskset -c "$CPU" "$BINARIES/$version" "$corpus" 50 9 \
+        > "$REPORTS/$pair-$version.json"
+    done
+  done
+)
+```
+
+For each pair, check that case names and source, SystemVerilog and MLIR
+digests match. Sum the `median_ns` values within each family for each
+binary. Divide the before sum by the after sum, then report the median
+and range of the twelve ratios. A ratio below one means the candidate
+took longer. Each case uses nine samples of fifty compilations. Alternating
+order reduces bias from running one version first. CPU affinity still
+allows other processes to share that CPU. If the range crosses one, repeat
+on an isolated CPU before attributing a change to the compiler. To locate a
+slowdown, time parsing, verification, canonical printing and both emitters
+separately. Keep those instrumented times separate from the release ratios.
+
 ## Ordered scalar simulation
 
 For a graph of scalar words, call `graph.emit_simulation_sv()` in Python or
