@@ -190,6 +190,8 @@ def test_the_committed_validation_document_states_the_current_scope() -> None:
     assert retained.is_file() and matcher.match(str(retained))
     for source in (
         "api/host_jobs.py",
+        "api/host_jobs_schema.py",
+        "api/host_job_tasks.py",
         "platform/jobs_ledger.py",
         "platform/jobs_shared_admission.py",
         # Measured since the omit contraction of 2026-12-09.

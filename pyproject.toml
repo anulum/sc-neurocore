@@ -489,8 +489,6 @@ omit = [
     "*/src/sc_neurocore/studio/api/synthesis.py",
     "*/src/sc_neurocore/studio/api/system.py",
     "*/src/sc_neurocore/studio/api/ha*.py",
-    "*/src/sc_neurocore/studio/api/host_job_*.py",
-    "*/src/sc_neurocore/studio/api/host_jobs_*.py",
     "*/src/sc_neurocore/studio/desktop/*",
     "*/src/sc_neurocore/studio/platform/[_acdemnot]*.py",
     "*/src/sc_neurocore/studio/platform/pi*.py",

@@ -1629,14 +1629,19 @@ jobs:
           import sys
           from coverage import CoverageData
 
-          source = "src/sc_neurocore/studio/api/host_jobs.py"
           branch_trace = CoverageData(basename=sys.argv[1])
           branch_trace.read()
-          lines = branch_trace.lines(source)
-          if not branch_trace.has_arcs() or not lines:
-              raise SystemExit(f"Missing verified Studio branch trace for {source}")
+          if not branch_trace.has_arcs():
+              raise SystemExit("Missing Studio hosted job branch trace")
+          observed = {}
+          for module in ("host_jobs.py", "host_jobs_schema.py", "host_job_tasks.py"):
+              source = "src/sc_neurocore/studio/api/" + module
+              lines = branch_trace.lines(source)
+              if not lines:
+                  raise SystemExit(f"Missing verified Studio branch trace for {source}")
+              observed[source] = lines
           statement_trace = CoverageData(basename=sys.argv[2])
-          statement_trace.add_lines({source: lines})
+          statement_trace.add_lines(observed)
           statement_trace.write()
           PY
           test -s "$GITHUB_WORKSPACE/.coverage"
@@ -2549,7 +2554,8 @@ jobs:
           # aggregate's inherited exception-line filters.
           profile="$RUNNER_TEMP/studio-aggregate-statements.ini"
           printf '[run]\nrelative_files = True\n\n[report]\nexclude_lines =\n' > "$profile"
-          for module in api/host_jobs.py platform/jobs_ledger.py platform/jobs_shared_admission.py; do
+          for module in api/host_jobs.py api/host_jobs_schema.py api/host_job_tasks.py \
+            platform/jobs_ledger.py platform/jobs_shared_admission.py; do
             python -m coverage report --rcfile="$profile" \
               --include="src/sc_neurocore/studio/$module" --fail-under=100 --show-missing
           done
