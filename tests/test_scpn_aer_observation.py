@@ -85,3 +85,11 @@ def test_verified_simulation_transfer(start: int, stop: int, drive: int) -> None
     assert transfer.timestamp_origin == start * 1000
     assert transfer.ticks_per_sample == 1000
     assert frequency == 1_000_000
+
+
+def test_quiet_window_after_drive_ends() -> None:
+    """Keep an empty late observation on its original clock after earlier activity."""
+    decoded, transfer, frequency = verified_transfer(8, 9, 4, "python", "python")
+    np.testing.assert_array_equal(decoded, np.zeros((1, 4), dtype=np.int8))
+    assert transfer.packet_count == 0
+    assert event_window(decoded, transfer, frequency) == (8_000_000, 9_000_000, [])

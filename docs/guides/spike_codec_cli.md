@@ -830,8 +830,10 @@ The [SCPN packet builder](../api/scpn_neurocore.md#retain-and-verify-both-compre
 returns evidence for the lossless Rice-coded input and AER streams. The example
 checks both byte strings against that JSON evidence before sending
 events over UDP loopback. The input bytes and clock metadata stay local.
-After reception it verifies the reconstructed AER bytes against the
-original digest and compares both decoded arrays with the simulation.
+After reception the [paired decoder](../api/scpn_neurocore.md#decode-both-streams-together)
+checks both digests, dimensions, waveform mode and event counts.
+The example sets `max_samples` to the local input size (rows × four channels)
+and compares both decoded arrays with the simulation.
 Only then does it pass timed events to the installed SCPN Control
 `AERControlObservation.to_feature_mapping()`. Control receives events,
 not the JSON packet. This offline example uses no actuator or live device.

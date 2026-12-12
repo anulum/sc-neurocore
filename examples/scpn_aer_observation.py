@@ -28,7 +28,11 @@ from sc_neurocore.comm import (
 from sc_neurocore.network import Network, Population, SpikeMonitor, TimedArray
 from sc_neurocore.neurons.equation_builder import EquationNeuron
 from sc_neurocore.spike_codec import AERSpikeCodec, WaveformCodec
-from scpn_neurocore import build_datastream_packet, validate_datastream_payload
+from scpn_neurocore import (
+    build_datastream_packet,
+    decode_datastream_payload,
+    validate_datastream_payload,
+)
 
 
 def monitor_raster(start: int, stop: int, drive: int, step: float) -> NDArray[np.int8]:
@@ -173,10 +177,13 @@ def verified_transfer(
             ticks_per_sample=clock["ticks_per_sample"],
         )
         received = receive_aer_packet(rx, transfer, codec=decoder)
-    validate_datastream_payload(payload, encoded_streams=(waveform, received.packet))
-    recovered = WaveformCodec.decompress(waveform, backend=receiver)
+    recovered, decoded = decode_datastream_payload(
+        payload,
+        encoded_streams=(waveform, received.packet),
+        backend=receiver,
+        max_samples=samples.size,
+    )
     np.testing.assert_array_equal(recovered.waveform, samples)
-    decoded = decoder.decompress(received.packet)
     np.testing.assert_array_equal(decoded, raster)
     return decoded, transfer, int(clock["tick_hz"])
 
