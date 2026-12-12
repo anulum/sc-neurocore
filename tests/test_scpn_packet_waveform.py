@@ -240,73 +240,118 @@ def test_capture_requires_valid_metadata_and_propagates_write_failures() -> None
         )
 
 
+def _publish_window(
+    directory: Path, mode: str, active: bool, backend: str, events: AERSpikeCodec
+) -> None:
+    """Write one bridge packet and its two original streams without raw arrays."""
+    directory.mkdir(parents=True)
+    samples = np.zeros((65, 4), dtype=np.int16)
+    if mode in ("lossless", "lossless_rice"):
+        samples[:] = np.arange(samples.size, dtype=np.int16).reshape(samples.shape)
+        samples[0, :2] = (-32768, 32767)
+    elif active:
+        samples[:, 2] = 7
+        samples[32, 3] = -1024
+    raster = np.zeros(samples.shape, dtype=np.int8)
+    if active:
+        raster[::8, :2] = 1
+    pairs: list[tuple[bytes, bytes]] = []
+    packet = build_datastream_packet(
+        waveform=samples,
+        spike_raster=raster,
+        source_name=directory.name,
+        source_mode="fixture",
+        waveform_codec=WaveformCodec(mode=mode, backend=backend),
+        aer_codec=events,
+        metadata={"sample_period_ns": 1000, "first_tick": 17},
+        on_encoded=pairs.append,
+    )
+    ((wave, aer),) = pairs
+    (directory / "packet.json").write_bytes(
+        json.dumps(packet.to_bridge_dict(), sort_keys=True).encode()
+    )
+    (directory / "waveform.bin").write_bytes(wave)
+    (directory / "events.bin").write_bytes(aer)
+
+
+def _window_report(directory: Path, mode: str, active: bool, backend: str) -> dict[str, str]:
+    """Compare exact event positions and mode-specific outputs after a disk read."""
+    assert sorted(p.name for p in directory.iterdir()) == [
+        "events.bin",
+        "packet.json",
+        "waveform.bin",
+    ]
+    evidence = (directory / "packet.json").read_bytes()
+    pair = (directory / "waveform.bin").read_bytes(), (directory / "events.bin").read_bytes()
+    payload = json.loads(evidence)
+    decoded, raster = decode_datastream_payload(
+        payload, encoded_streams=pair, backend=backend, max_samples=260
+    )
+    assert payload["source_name"] == directory.name
+    assert payload["metadata"] == {"sample_period_ns": 1000, "first_tick": 17}
+    assert payload["waveform_mode"] == decoded.mode == mode
+    expected = np.zeros((65, 4), dtype=np.int8)
+    if active:
+        expected[::8, :2] = 1
+    np.testing.assert_array_equal(raster, expected)
+    report = {
+        "packet": hashlib.sha256(evidence).hexdigest(),
+        "waveform": hashlib.sha256(pair[0]).hexdigest(),
+        "aer": hashlib.sha256(pair[1]).hexdigest(),
+        "raster": hashlib.sha256(raster.tobytes()).hexdigest(),
+    }
+    samples = decoded.waveform
+    if mode in ("lossless", "lossless_rice"):
+        assert decoded.lossless_waveform and decoded.spike_raster is None
+        assert samples is not None
+        original = np.arange(260, dtype=np.int16).reshape(65, 4)
+        original[0, :2] = (-32768, 32767)
+        np.testing.assert_array_equal(samples, original)
+        report["samples"] = hashlib.sha256(samples.astype("<i2", copy=False).tobytes()).hexdigest()
+    else:
+        assert not decoded.lossless_waveform and decoded.spike_raster is not None
+        detected = np.zeros_like(expected)
+        detected[32, 3] = int(active)
+        np.testing.assert_array_equal(decoded.spike_raster, detected)
+        report["detector"] = hashlib.sha256(decoded.spike_raster.tobytes()).hexdigest()
+        if mode == "spike":
+            assert samples is None
+        else:
+            assert samples is not None and np.isfinite(samples).all()
+            assert (samples[32, 3] < 0) == active
+            report["reconstruction"] = hashlib.sha256(
+                samples.astype("<f4", copy=False).tobytes()
+            ).hexdigest()
+    return report
+
+
 def paired_receipt(folder: Path, backend: str, *, writing: bool) -> dict[str, dict[str, str]]:
-    """Compare original arrays with decodes from only the packet and its two streams."""
+    """Verify each installed writer locally and each opposite reader after transfer."""
     reports = {}
     events = AERSpikeCodec(backend=backend)
     assert events.backend == backend
-    for mode in ("lossless", "lossless_rice"):
+    for mode in ("lossless", "lossless_rice", "spike", "waveform", "full"):
         for activity in ("active", "silent"):
             case = f"{mode}-{activity}"
             directory = folder / case
-            evidence = directory / "packet.json"
-            wave = directory / "waveform.bin"
-            aer = directory / "events.bin"
+            active = activity == "active"
             if writing:
-                directory.mkdir(parents=True)
-                samples = np.arange(260, dtype=np.int16).reshape(65, 4)
-                samples[0, :2] = (-32768, 32767)
-                raster = np.zeros(samples.shape, dtype=np.int8)
-                if activity == "active":
-                    raster[::8, :2] = 1
-                pairs: list[tuple[bytes, bytes]] = []
-                packet = build_datastream_packet(
-                    waveform=samples,
-                    spike_raster=raster,
-                    source_name=case,
-                    source_mode="fixture",
-                    waveform_codec=WaveformCodec(mode=mode, backend=backend),
-                    aer_codec=events,
-                    metadata={"sample_period_ns": 1000, "first_tick": 17},
-                    on_encoded=pairs.append,
-                )
-                (pair,) = pairs
-                evidence.write_bytes(json.dumps(packet.to_bridge_dict(), sort_keys=True).encode())
-                wave.write_bytes(pair[0])
-                aer.write_bytes(pair[1])
-            else:
-                pair = wave.read_bytes(), aer.read_bytes()
-                payload = json.loads(evidence.read_bytes())
-                decoded, raster = decode_datastream_payload(
-                    payload, encoded_streams=pair, backend=backend
-                )
-                assert payload["source_name"] == case and payload["waveform_mode"] == mode
-                assert payload["metadata"] == {"sample_period_ns": 1000, "first_tick": 17}
-                assert decoded.mode == mode and decoded.waveform is not None
-                samples = decoded.waveform
-            assert samples.shape == raster.shape == (65, 4)
-            assert sorted(p.name for p in directory.iterdir()) == [
-                "events.bin",
-                "packet.json",
-                "waveform.bin",
-            ]
-            reports[case] = {
-                "packet": hashlib.sha256(evidence.read_bytes()).hexdigest(),
-                "waveform": hashlib.sha256(pair[0]).hexdigest(),
-                "aer": hashlib.sha256(pair[1]).hexdigest(),
-                "samples": hashlib.sha256(samples.astype("<i2", copy=False).tobytes()).hexdigest(),
-                "raster": hashlib.sha256(raster.tobytes()).hexdigest(),
-            }
+                _publish_window(directory, mode, active, backend, events)
+            reports[case] = _window_report(directory, mode, active, backend)
     return reports
 
 
 def test_paired_receipt_after_relocation(tmp_path: Path) -> None:
-    """Reopen four packets without the producer and refuse changed stream bytes."""
+    """Reopen ten packets without the producer and refuse changed stream bytes."""
     source = tmp_path / "source"
     expected = paired_receipt(source, "python", writing=True)
     received = source.rename(tmp_path / "received")
     assert paired_receipt(received, "python", writing=False) == expected
-    assert len(expected) == 4
+    assert len(expected) == 10
+    assert expected["spike-active"]["detector"] != expected["spike-silent"]["detector"]
+    assert (
+        expected["waveform-active"]["reconstruction"] != expected["full-active"]["reconstruction"]
+    )
     assert expected["lossless-active"]["raster"] != expected["lossless-silent"]["raster"]
     case = received / "lossless-active"
     (case / "events.bin").write_bytes((received / "lossless-silent" / "events.bin").read_bytes())

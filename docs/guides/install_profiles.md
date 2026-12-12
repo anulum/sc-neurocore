@@ -428,13 +428,22 @@ and phase applications requires their own installations.
 
 The separate [SCPN bridge](../api/scpn_neurocore.md#retain-and-verify-both-compressed-streams)
 check transfers only `packet.json`, `waveform.bin` and `events.bin` for each
-case. It covers both lossless waveform modes, signed 16-bit extremes, active
-and silent rasters, and simultaneous events in the last row. Each window
-has 65 rows and four channels, starting at tick 17 with a 1 µs period.
+case. It exercises all five waveform modes with active and silent AER
+rasters. Each window has 65 rows and four channels, starting at tick 17
+with a 1 µs period. Active events occur in the first two channels every
+eight rows, including the last row.
 
-The writer hashes its input arrays. The other installation validates the
-packet and stream digests before decoding, then hashes the recovered arrays
-using little-endian signed 16-bit samples and one byte per raster cell.
+Each writer reopens its own files. The other installation then decodes
+the same files. Both verify the packet, clock and event positions.
+The two lossless modes must reproduce every signed 16-bit sample,
+including both extremes. In the other three modes, an active window
+has one waveform detection at row 32 in the fourth channel, independent
+of the AER events. Spike mode returns no waveform. The waveform and
+full modes also report hashes of the finite float32 reconstructions.
+
+Reports use little-endian samples and one byte per raster cell.
+Matching reconstruction hashes establish agreement on these inputs.
+They do not imply lossless sample recovery in either lossy mode.
 The job compares `codecs-paired-python.json` and `codecs-paired-rust.json`
 with each other and with the corresponding `codecs-paired-python-rust.json`
 and `codecs-paired-rust-python.json` readbacks. These reports cover local
