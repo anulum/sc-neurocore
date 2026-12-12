@@ -8541,12 +8541,13 @@ int
     Zero once every artefact has been written.
 
 ### Function `run_compile(args)`
-Compile an ODE equation to Verilog RTL and optional synthesis.
+Compile one equation or a coupled system to Verilog RTL and optional synthesis.
 
 Parameters
 ----------
 args : argparse.Namespace
-    Parsed ``compile`` arguments.
+    Parsed ``compile`` arguments. Separate equations in the model string
+    with semicolons or newlines. Each state has one derivative.
 
 Returns
 -------

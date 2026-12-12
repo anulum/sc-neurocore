@@ -16,6 +16,8 @@ import shutil
 
 import pytest
 
+from sc_neurocore.compiler.equation_compiler import equation_to_fpga
+from sc_neurocore.neurons.equation_refusals import EquationRefusal
 from tests.cli_test_support import run_cli
 
 
@@ -246,3 +248,65 @@ def test_compile_reports_synthesis_it_cannot_run(
     )
     assert rc == 0
     assert message in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("separator", ["; ", ";\n", "\n"])
+def test_compile_equation_system_matches_fpga_api(tmp_path: Path, separator: str) -> None:
+    """Preserve declaration order and parameters across RTL and optional HLS output."""
+    first, second = "dx/dt = gain * y + I", "dy/dt = x - y"
+    _, expected = equation_to_fpga(
+        first,
+        second,
+        params={"gain": 0.5},
+        init={"x": -1, "y": 1},
+        module_name="coupled",
+        dt=0.25,
+    )
+    assert (
+        run_cli(
+            "compile",
+            f" {first}{separator}{second}; ",
+            "--params",
+            "gain=0.5",
+            "--init",
+            "x=-1,y=1",
+            "--dt",
+            "0.25",
+            "--module-name",
+            "coupled",
+            "--emit-hls",
+            "-o",
+            str(tmp_path),
+        )
+        == 0
+    )
+    assert (tmp_path / "coupled.v").read_text() == expected
+    hls = (tmp_path / "coupled.hls.cpp").read_text()
+    assert "spike_out = (x_next > V_THRESH)" in hls
+    assert hls.index("fp_t &x,") < hls.index("fp_t &y,")
+    assert "fp_t d_y =" in hls and "y = y_next;" in hls
+
+
+@pytest.mark.parametrize(
+    ("source", "options", "reason"),
+    [
+        (" ; ; ", (), "at least one"),
+        ("dv/dt=I; du/dt=v", ("--params", "=1"), "params"),
+        ("dv/dt=I; du/dt=v", ("--init", "v=bad"), "number"),
+        ("dv/dt=I; du/dt=v", ("--init", "u=nan"), "finite"),
+        ("dv/dt=I; dv/dt=0", (), "duplicate"),
+        ("dv/dt=I; broken", (), "Cannot parse equation"),
+        ("dv/dt=I; du/dt=v", ("--reset", "v = 0; u"), "reset"),
+        ("dv/dt=I; du/dt=v", ("--reset", "v = 0; v = 1"), "duplicate"),
+        ("dv/dt=I; du/dt=v", ("--init", "u=1,u=2"), "duplicate"),
+        ("dv/dt=I; du/dt=v", ("--params", "k=1,k=2"), "duplicate"),
+    ],
+)
+def test_compile_rejects_ambiguous_system_before_emission(
+    tmp_path: Path, source: str, options: tuple[str, ...], reason: str
+) -> None:
+    """Invalid declarations must not silently drop or overwrite part of a system."""
+    output = tmp_path / "invalid"
+    with pytest.raises(EquationRefusal, match=reason):
+        run_cli("compile", source, *options, "--testbench", "--emit-hls", "-o", str(output))
+    assert not output.exists()

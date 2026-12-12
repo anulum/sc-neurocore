@@ -619,6 +619,11 @@ sc-neurocore compile "dv/dt = -(v - E_L)/tau_m + I/C" \
   -o build/my_lif
 ```
 
+To compile coupled states, pass one quoted model such as
+`"dv/dt = I; du/dt = v - u"` and supply initial values with `--init "v=1,u=0"`.
+Use `--threshold "v >= 3" --reset "v = 0; u = u + v"` to update both states
+on a spike. Both reset expressions read the integrated state before writeback.
+
 `--testbench-current` generates a bench with a chosen constant input.
 The default of 1.0 must fit the input word. Use 0.5 for Q1.15.
 

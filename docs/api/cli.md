@@ -96,6 +96,21 @@ sc-neurocore compile \
   --output build/lif
 ```
 
+For coupled states, quote the whole system as one argument. Separate
+derivatives and reset assignments with semicolons or newlines. Use commas
+for finite parameter and initial values. Declare each derivative once and
+assign each name at most once per option.
+
+```bash
+sc-neurocore compile 'dv/dt = I; du/dt = v - u' \
+  --threshold 'v >= 3' --reset 'v = 0; u = u + v' --init 'v=1,u=0' \
+  --module-name pair --testbench -o build/pair
+```
+
+At the default timestep of 1, the pair spikes 67 times in 200 steps.
+The last reset reads both integrated values, so the final states are
+`v = 0` and `u = 5` (raw Q8.8 words 0 and 1280).
+
 With `--testbench`, `tb_lif_demo.v` reports the spike count and final state
 after 200 logical steps. In `build/lif`, run `iverilog -o sim lif_demo.v tb_lif_demo.v && vvp sim`.
 The default current is 1.0. Use `--testbench-current -0.5` to generate the
@@ -113,6 +128,10 @@ Add the plusarg `+vcd` (`vvp sim +vcd`) to also write the waveform
   width/fraction or named precision options.
 
 Optional `--emit-hls` produces `MODULE.hls.cpp` beside the Verilog source.
+This separate Euler template takes the timestep and free parameters as
+inputs. It applies `--hls-threshold` to the first declared state and
+subtracts it on a spike. The RTL options `--threshold` and `--reset` only
+control the Verilog path.
 `--synthesize` runs Yosys on the `MODULE.v` it wrote, for the open-source
 targets (`ice40`, `ecp5`), and writes `MODULE.json`; when nextpnr is installed
 it also places and routes. A Yosys run that fails exits with status 1; a host

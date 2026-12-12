@@ -401,7 +401,7 @@ for (lp_w, lp_f), (hp_w, hp_f) in PRECISION_PAIRS:
 ### 5.1 Pipeline Stage Insertion
 
 ```bash
-# Auto-pipeline based on target frequency
+# Estimate pipeline stages at the CLI reference frequency of 100 MHz
 sc-neurocore compile "dv/dt = -(v-E_L)/tau_m + I/C" \
     --threshold "v > -50" --reset "v = -65" \
     --params "E_L=-65,tau_m=10,C=1" --init "v=-65" \
@@ -412,14 +412,18 @@ sc-neurocore compile "dv/dt = 0.04*v*v + 5*v + 140 - u + I; \
     du/dt = a*(b*v - u)" \
     --threshold "v > 30" --reset "v = -65; u = u + 8" \
     --params "a=0.02,b=0.2" --init "v=-65,u=-14" \
-    --pipeline 2
+    --data-width 32 --fraction 16 --pipeline 2 --testbench
 
 # Selective pipeline at named signals
 sc-neurocore compile "dv/dt = -(v-E_L)/tau_m + I/C" \
     --threshold "v > -50" --reset "v = -65" \
     --params "E_L=-65,tau_m=10,C=1" --init "v=-65" \
-    --pipeline-points "_mul0,_dt_mul_v"
+    --pipeline-points "_dt_mul_v"
 ```
+
+Keep both derivatives inside the same quoted argument. The second example
+uses Q16.16 because the constant 140 exceeds the signed Q8.8 range. The
+third registers only the timestep product of the voltage equation.
 
 With `--testbench`, the CLI uses the latency assigned by the generated module.
 For example, `dv/dt = I * 0.5` with `--pipeline 1` registers both the product

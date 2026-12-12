@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 import shutil
 from typing import Any
@@ -31,15 +32,17 @@ def add_compile_commands(
     """
     equation = subparsers.add_parser(
         "compile",
-        help="Compile an ODE equation into Verilog and optional HLS C++",
-        description="Lower one differential equation into synthesisable hardware sources.",
+        help="Compile an ODE system into Verilog and optional HLS C++",
+        description="Lower one or more coupled differential equations into hardware sources.",
     )
-    equation.add_argument("model", nargs="?", help="ODE equation string")
+    equation.add_argument(
+        "model", nargs="?", help="Quoted ODEs separated by semicolons or newlines"
+    )
     _add_target_argument(equation)
     _add_output_argument(equation)
     equation.add_argument("--dt", type=float, default=1.0, help="Equation timestep")
     equation.add_argument("--threshold", default=None, help="Spike threshold expression")
-    equation.add_argument("--reset", default=None, help="Reset expression")
+    equation.add_argument("--reset", default=None, help="Semicolon-separated reset assignments")
     equation.add_argument("--params", default=None, help="Comma-separated parameter assignments")
     equation.add_argument("--init", default=None, help="Comma-separated initial-state assignments")
     equation.add_argument("--module-name", default="sc_equation_neuron")
@@ -367,13 +370,54 @@ def _scnir_hierarchy_port_count(document: Any) -> int:
     return sum(len(instance.ports) for instance in document.hierarchy)
 
 
+def _statements(source: str) -> list[str]:
+    """Return nonempty equations or reset rules in declaration order."""
+    return [part.strip() for part in re.split(r"[;\r\n]", source) if part.strip()]
+
+
+def _assignments(pairs: list[str], option: str) -> dict[str, str]:
+    """Keep each assignment intact and refuse repeated targets within an option."""
+    from sc_neurocore.neurons.equation_refusals import EquationRefusal
+
+    result: dict[str, str] = {}
+    for pair in pairs:
+        name, _, expression = pair.partition("=")
+        name = name.strip()
+        if not name.isidentifier() or not expression.strip():
+            raise EquationRefusal(f"Invalid --{option} assignment: {pair!r}")
+        if name in result:
+            raise EquationRefusal(f"--{option}: duplicate assignment for {name!r}")
+        result[name] = expression.strip()
+    return result
+
+
+def _numeric_assignments(source: str | None, option: str) -> dict[str, float] | None:
+    """Parse finite parameter or initial-state values for the equation builder."""
+    from sc_neurocore.neurons.equation_refusals import EquationRefusal
+
+    if not source:
+        return None
+    values = _assignments(source.split(","), option)
+    result = {}
+    for name, value in values.items():
+        try:
+            number = float(value)
+        except ValueError as exc:
+            raise EquationRefusal(f"--{option}: expected a number for {name!r}") from exc
+        if not math.isfinite(number):
+            raise EquationRefusal(f"--{option}: expected a finite value for {name!r}")
+        result[name] = number
+    return result
+
+
 def run_compile(args: argparse.Namespace) -> int:
-    """Compile an ODE equation to Verilog RTL and optional synthesis.
+    """Compile one equation or a coupled system to Verilog RTL and optional synthesis.
 
     Parameters
     ----------
     args : argparse.Namespace
-        Parsed ``compile`` arguments.
+        Parsed ``compile`` arguments. Separate equations in the model string
+        with semicolons or newlines. Each state has one derivative.
 
     Returns
     -------
@@ -413,22 +457,17 @@ def run_compile(args: argparse.Namespace) -> int:
         return 1
     import os
 
-    from sc_neurocore.compiler.equation_compiler import (
-        generate_testbench,
-    )
+    from sc_neurocore.compiler.equation_compiler import compile_to_verilog, generate_testbench
+    from sc_neurocore.neurons.equation_builder import from_equations
+    from sc_neurocore.neurons.equation_refusals import EquationRefusal
 
-    # Parse params/init from comma-separated key=val strings
-    def _parse_kvpairs(s: str | None) -> dict[str, float] | None:
-        if not s:
-            return None
-        result = {}
-        for pair in s.split(","):
-            k, v = pair.strip().split("=")
-            result[k.strip()] = float(v.strip())
-        return result
-
-    params = _parse_kvpairs(args.params)
-    init = _parse_kvpairs(args.init)
+    # Split before the line-oriented builder can discard later derivatives.
+    equations = _statements(args.model)
+    if not equations:
+        raise EquationRefusal("Specify at least one differential equation")
+    resets = _assignments(_statements(args.reset or ""), "reset")
+    params = _numeric_assignments(args.params, "params")
+    init = _numeric_assignments(args.init, "init")
 
     # Pipeline configuration
     pipeline_stages = 0
@@ -444,16 +483,13 @@ def run_compile(args: argparse.Namespace) -> int:
 
     print(f"[1/4] Parsing ODE: {args.model}")
 
-    from sc_neurocore.compiler.equation_compiler import compile_to_verilog
-    from sc_neurocore.neurons.equation_builder import from_equations
-
     random_options: dict[str, Any] = {"random_stream": args.random_stream}
     if args.rng_seed is not None:
         random_options["rng_seed"] = args.rng_seed
     neuron = from_equations(
-        args.model,
+        *equations,
         threshold=args.threshold,
-        reset=args.reset,
+        reset="; ".join(f"{name} = {expr}" for name, expr in resets.items()),
         params=params,
         init=init,
         dt=args.dt,
@@ -461,6 +497,9 @@ def run_compile(args: argparse.Namespace) -> int:
         spike_value=args.spike_value,
         **random_options,
     )
+
+    if len(neuron.equations) != len(equations):
+        raise EquationRefusal("Remove duplicate state derivatives from the model")
 
     # Auto pipeline: compute from ODE critical path
     if pipeline_stages == -1:

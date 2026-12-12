@@ -207,3 +207,52 @@ def test_step_count_must_be_a_positive_integer(steps: int) -> None:
     """Reject empty runs and invalid Verilog repeat counts."""
     with pytest.raises(ValueError, match="n_steps"):
         generate_testbench(EquationNeuron(equations={"v": "I"}), n_steps=steps)
+
+
+@pytest.mark.parametrize(
+    ("mode", "fraction"),
+    [
+        ((), 8),
+        (("--pipeline", "auto"), 8),
+        (("--pipeline", "2"), 8),
+        (("--pipeline-points", "_dt_mul_v"), 8),
+        (("--adaptive-precision",), 16),
+    ],
+)
+def test_coupled_cli_updates_and_resets(
+    tmp_path: Path, mode: tuple[str, ...], fraction: int
+) -> None:
+    """Step 200 spikes. The second reset must read both integrated states before writeback."""
+    model = from_equations(
+        "dv/dt = I",
+        "du/dt = v - u",
+        threshold="v >= 3",
+        reset="v = 0; u = u + v",
+        init={"v": 1, "u": 0},
+        dt=1.0,
+    )
+    spikes = sum(model.step(1.0) for _ in range(200))
+    assert spikes == 67 and model.state == {"v": 0, "u": 5}
+    assert (
+        run_cli(
+            "compile",
+            "dv/dt = I; du/dt = v - u",
+            "--threshold",
+            "v >= 3",
+            "--reset",
+            "v = 0; u = u + v",
+            "--init",
+            "v=1,u=0",
+            "--module-name",
+            "probe",
+            "--testbench",
+            *mode,
+            "-o",
+            str(tmp_path),
+        )
+        == 0
+    )
+    result = _simulate(tmp_path)
+    assert "Simulation complete: 67 spikes in " in result
+    for name, value in model.state.items():
+        assert f"Final {name} = {int(value * (1 << fraction))} (" in result

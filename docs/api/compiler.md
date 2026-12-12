@@ -257,6 +257,12 @@ sc-neurocore compile "dv/dt = -(v-E_L)/tau_m + I/C" \
     --target ice40 --testbench --synthesize -o build/
 ```
 
+Pass a coupled system as one quoted argument, for example
+`"dv/dt = I; du/dt = v - u"`. Semicolons and newlines separate derivatives
+and reset assignments. The CLI keeps declaration order and rejects duplicate
+derivatives and repeated assignments within an option. See the
+[CLI simulation example](cli.md) for a two-state reset.
+
 ### 3.2 CLI Flags
 
 | Flag | Default | Description |
@@ -281,9 +287,15 @@ sc-neurocore compile-nir model.nir --target artix7 -o build/
 
 ### 3.4 Multi-Target Compilation
 
+The CLI accepts one target per invocation. This loop emits RTL in separate
+directories. Use the [deployment API](../guides/multi_target_deployment.md)
+for comparisons across hardware profiles.
+
 ```bash
-sc-neurocore compile "dv/dt = -(v)/tau + I" \
-    --target artix7,ecp5,ice40 --compare -o build/
+for target in artix7 ecp5 ice40; do
+    sc-neurocore compile "dv/dt = -v/tau + I" --params "tau=10" \
+        --target "$target" -o "build/$target"
+done
 ```
 
 ---
