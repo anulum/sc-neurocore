@@ -22,7 +22,7 @@ from numpy.typing import NDArray
 
 from sc_neurocore.accel.shd_recordings import read_shd_recording
 from sc_neurocore.cli.codec.file import CodecFileHeader, read_codec_header
-from sc_neurocore.cli.codec.recording import RecordingOptions, decode_recording, encode_recording
+from sc_neurocore.cli.codec.recording import decode_recording, encode_recording_windows
 from sc_neurocore.spike_codec import list_codec_descriptors
 
 CHANNELS = 700
@@ -75,6 +75,27 @@ def _project(source: Path, index: int, rows: int) -> tuple[NDArray[np.int8], dic
     }
 
 
+def _check_frames(
+    recording: Path,
+    header: CodecFileHeader,
+    raster: NDArray[np.int8],
+    decoder: str,
+) -> None:
+    """Compare every frame with its source rows during conversion and saved replay."""
+    with recording.open("rb") as stream:
+        if read_codec_header(stream)[0] != header:
+            raise ValueError("recording header differs from the SHD report")
+
+    def compare(offset: int, fields: Mapping[str, NDArray[np.generic]]) -> None:
+        """Compare the decoded window at the absolute offset supplied by the file reader."""
+        window = fields["raster"]
+        if not np.array_equal(window, raster[offset : offset + len(window)]):
+            raise ValueError(f"SHD raster mismatch in frame at row {offset}")
+
+    decoded = decode_recording(recording, backend=decoder, preview=compare)
+    np.testing.assert_equal((decoded.header, decoded.backend), (header, decoder))
+
+
 def convert(
     source: Path,
     index: int,
@@ -88,25 +109,18 @@ def convert(
     """Publish only after decoding every frame and checking the source raster."""
     name, variant = codec.split("/")
     raster, report = _project(source, index, rows)
-    options = RecordingOptions(name, variant, frame_rows=FRAME_ROWS, sample_rate_hz=RATE_HZ)
+    header = CodecFileHeader(name, variant, rows, CHANNELS, FRAME_ROWS, RATE_HZ, {})
+    raster.setflags(write=False)
+    windows = (raster[i : i + header.frame_rows] for i in range(0, len(raster), header.frame_rows))
     with TemporaryDirectory(dir=destination.parent) as directory:
-        work = Path(directory)
-        samples, packet, restored = (
-            work / "input.npy",
-            work / "recording.sc-codec",
-            work / "output.npy",
-        )
-        np.save(samples, raster, allow_pickle=False)
-        encoded = encode_recording(samples, packet, options, backend=encoder)
-        decoded = decode_recording(packet, restored, field_name="raster", backend=decoder)
-        np.testing.assert_equal((encoded.backend, decoded.backend), (encoder, decoder))
-        np.testing.assert_equal(decoded.header, encoded.header)
-        np.testing.assert_equal(decoded.header.sample_rate_hz, RATE_HZ)
-        np.testing.assert_array_equal(np.load(restored, allow_pickle=False), raster)
+        packet = Path(directory) / "recording.sc-codec"
+        encoded = encode_recording_windows(packet, header, windows, backend=encoder)
+        np.testing.assert_equal(encoded.backend, encoder)
+        _check_frames(packet, header, raster, decoder)
         report.update(
             codec=codec,
             encoder=encoded.backend,
-            decoder=decoded.backend,
+            decoder=decoder,
             file_sha256=digest(packet),
         )
         destination.hardlink_to(packet)
@@ -180,18 +194,7 @@ def verify_report(
             raise ValueError(f"SHD report mismatch for {field}")
     name, variant = codec.split("/")
     header = CodecFileHeader(name, variant, rows, CHANNELS, FRAME_ROWS, RATE_HZ, {})
-    with recording.open("rb") as stream:
-        if read_codec_header(stream)[0] != header:
-            raise ValueError("recording header differs from the SHD report")
-
-    def compare(offset: int, fields: Mapping[str, NDArray[np.generic]]) -> None:
-        """Compare the decoded window at the absolute offset supplied by the file reader."""
-        window = fields["raster"]
-        if not np.array_equal(window, raster[offset : offset + len(window)]):
-            raise ValueError(f"SHD raster mismatch in frame at row {offset}")
-
-    decoded = decode_recording(recording, backend=decoder, preview=compare)
-    np.testing.assert_equal((decoded.header, decoded.backend), (header, decoder))
+    _check_frames(recording, header, raster, decoder)
     return {"verified": True, "replay_decoder": decoder, "report": expected}
 
 

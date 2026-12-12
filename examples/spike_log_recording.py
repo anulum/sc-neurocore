@@ -24,7 +24,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from sc_neurocore.cli.codec.file import CodecFileHeader, read_codec_header
-from sc_neurocore.cli.codec.recording import RecordingOptions, decode_recording, encode_recording
+from sc_neurocore.cli.codec.recording import decode_recording, encode_recording_windows
 from sc_neurocore.spike_codec import list_codec_descriptors
 
 
@@ -230,6 +230,42 @@ def _digest(packet: Path) -> str:
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+def _check_frames(
+    recording: Path,
+    header: CodecFileHeader,
+    raster: NDArray[np.int8],
+    decoder: str,
+    expected: Mapping[str, object],
+    *,
+    emit_payload: bool,
+) -> bytearray:
+    """Compare every frame with its source rows during conversion and saved replay."""
+    with recording.open("rb") as stream:
+        if read_codec_header(stream)[0] != header:
+            raise ValueError("recording header differs from the report")
+
+    payload = bytearray()
+    units = expected["unit_ids"]
+    assert isinstance(units, list)
+    first_tick = _tick(expected["first_tick"])
+    stride = _unsigned(expected["ticks_per_row"])
+
+    def compare(offset: int, fields: Mapping[str, NDArray[np.generic]]) -> None:
+        """Require exact agreement with the source cells at this frame's row offset."""
+        frame = fields["raster"]
+        if not np.array_equal(frame, raster[offset : offset + len(frame)]):
+            raise ValueError(f"raster mismatch in frame at row {offset}")
+
+        if emit_payload:
+            for row, column in zip(*np.nonzero(frame), strict=True):
+                tick = first_tick + (offset + int(row)) * stride
+                payload.extend(struct.pack("<qQ", tick, units[column]))
+
+    decoded = decode_recording(recording, backend=decoder, preview=compare)
+    np.testing.assert_equal((decoded.header, decoded.backend), (header, decoder))
+    return payload
+
+
 def convert(
     delivery: Path,
     plan: Path,
@@ -245,21 +281,16 @@ def convert(
         raise ValueError("a lossless raster codec is required")
     raster, report = _project(delivery, plan, steps)
     name, variant = codec.split("/")
-    options = RecordingOptions(name, variant, frame_rows=min(127, len(raster)))
+    header = CodecFileHeader(
+        name, variant, raster.shape[0], raster.shape[1], min(127, len(raster)), None, {}
+    )
+    raster.setflags(write=False)
+    windows = (raster[i : i + header.frame_rows] for i in range(0, len(raster), header.frame_rows))
     with TemporaryDirectory(dir=destination.parent) as directory:
-        work = Path(directory)
-        samples, packet, restored = (
-            work / "input.npy",
-            work / "recording.sc-codec",
-            work / "output.npy",
-        )
-        np.save(samples, raster, allow_pickle=False)
-        encoded = encode_recording(samples, packet, options, backend=encoder)
-        decoded = decode_recording(packet, restored, field_name="raster", backend=decoder)
-        np.testing.assert_equal((encoded.backend, decoded.backend), (encoder, decoder))
-        np.testing.assert_equal(decoded.header, encoded.header)
-        np.testing.assert_equal(decoded.header.sample_rate_hz, None)
-        np.testing.assert_array_equal(np.load(restored, allow_pickle=False), raster)
+        packet = Path(directory) / "recording.sc-codec"
+        encoded = encode_recording_windows(packet, header, windows, backend=encoder)
+        np.testing.assert_equal(encoded.backend, encoder)
+        _check_frames(packet, header, raster, decoder, report, emit_payload=False)
         report.update(codec=codec, encoder=encoder, decoder=decoder, file_sha256=_digest(packet))
         destination.hardlink_to(packet)
     return report
@@ -296,29 +327,9 @@ def verify_report(
     name, variant = codec.split("/")
     rows, channels = raster.shape
     header = CodecFileHeader(name, variant, rows, channels, min(127, rows), None, {})
-    with recording.open("rb") as stream:
-        if read_codec_header(stream)[0] != header:
-            raise ValueError("recording header differs from the report")
-
-    payload = bytearray()
-    units = expected["unit_ids"]
-    assert isinstance(units, list)
-    first_tick = _tick(expected["first_tick"])
-    stride = _unsigned(expected["ticks_per_row"])
-
-    def compare(offset: int, fields: Mapping[str, NDArray[np.generic]]) -> None:
-        """Require exact agreement with the source cells at this frame's row offset."""
-        frame = fields["raster"]
-        if not np.array_equal(frame, raster[offset : offset + len(frame)]):
-            raise ValueError(f"raster mismatch in frame at row {offset}")
-
-        if logical_payload is not None:
-            for row, column in zip(*np.nonzero(frame), strict=True):
-                tick = first_tick + (offset + int(row)) * stride
-                payload.extend(struct.pack("<qQ", tick, units[column]))
-
-    decoded = decode_recording(recording, backend=decoder, preview=compare)
-    np.testing.assert_equal((decoded.header, decoded.backend), (header, decoder))
+    payload = _check_frames(
+        recording, header, raster, decoder, expected, emit_payload=logical_payload is not None
+    )
     result: dict[str, object] = {"verified": True, "replay_decoder": decoder, "report": expected}
     if logical_payload is not None:
         if not payload:

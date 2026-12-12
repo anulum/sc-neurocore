@@ -23,7 +23,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from sc_neurocore.cli.codec.file import CodecFileHeader, read_codec_header
-from sc_neurocore.cli.codec.recording import RecordingOptions, decode_recording, encode_recording
+from sc_neurocore.cli.codec.recording import decode_recording, encode_recording_windows
 from sc_neurocore.datasets.dvs_projection import DvsProjectionRecording, open_dvs_projection
 from sc_neurocore.datasets.dvs_projection_receipt import DvsProjectionLimits
 
@@ -208,13 +208,19 @@ def main() -> None:
             raster, report = project(source, window)
             packet = args.recording
             if saved is None:
-                samples = scratch / "crop.npy"
-                np.save(samples, raster, allow_pickle=False)
                 packet = scratch / "crop.sc-codec"
-                options = RecordingOptions(
-                    "streaming", "lossless", frame_rows=FRAME_ROWS, sample_rate_hz=RATE_HZ
+                header = CodecFileHeader(
+                    "streaming",
+                    "lossless",
+                    raster.shape[0],
+                    raster.shape[1],
+                    FRAME_ROWS,
+                    RATE_HZ,
+                    {},
                 )
-                encoded = encode_recording(samples, packet, options, backend=args.encoder)
+                raster.setflags(write=False)
+                windows = (raster[i : i + FRAME_ROWS] for i in range(0, len(raster), FRAME_ROWS))
+                encoded = encode_recording_windows(packet, header, windows, backend=args.encoder)
                 np.testing.assert_equal(encoded.backend, args.encoder)
             report["file_sha256"] = check_frames(packet, raster, args.decoder)
             text = json.dumps(report, sort_keys=True)

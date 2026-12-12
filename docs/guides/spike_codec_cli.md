@@ -167,6 +167,53 @@ On interruption the command exits with status 130. Keep completed lines
 and retry from the first missing index. For larger collections, split the
 paths into batches. Each invocation starts numbering at zero.
 
+## Convert a raster without temporary array files
+
+The camera, Spike Log and Spiking Heidelberg Digits examples pass
+read-only views of the projected raster directly to the encoder. Each
+decodes the staged recording one frame at a time and compares every
+cell with its original row and channel before publishing the file.
+The last frame can be shorter than 127 rows.
+
+Allow memory for the projected raster and space for the staged recording.
+The camera reader also needs space for temporary batch snapshots.
+To save a decoded array separately, use `sc-neurocore codec decode`
+after conversion.
+
+### Recording time and filesystem output
+
+The table compares the scripts at `f1dea02f4` with direct raster
+conversion on 12 December 2026. Each pair shows **before → after**.
+Times include process startup, source validation, encoding and verification.
+Output counts are GNU time `%O` filesystem blocks, not physical disk writes.
+
+| Source | Codec backend | Wall time (ms) | Peak RSS (MiB) | Output (blocks) |
+| --- | --- | ---: | ---: | ---: |
+| Spike Log | Python | 352.0 → 337.7 | 46.2 → 46.2 | 24 → 8 |
+| Spike Log | Rust | 363.2 → 355.1 | 75.6 → 74.9 | 24 → 8 |
+| SHD | Python | 579.0 → 574.8 | 65.8 → 61.8 | 2,832 → 96 |
+| SHD | Rust | 584.9 → 576.0 | 94.2 → 90.0 | 2,832 → 96 |
+| Active Marker | Python | 4348.2 → 4354.1 | 149.3 → 149.3 | 1,399,016 → 1,395,008 |
+| Active Marker | Rust | 4364.6 → 4350.2 | 149.2 → 149.3 | 1,399,016 → 1,395,008 |
+
+SHD showed the largest reduction in filesystem output. Camera batch
+snapshots still dominated writes. Camera wall time changed by less
+than 0.4% in either direction. Treat these as workload measurements.
+
+To repeat the comparison, run the conversion commands below with both
+`--encoder` and `--decoder` set to the listed backend. Use the Active Marker
+crop at (710, 280) over 16 × 16 pixels and the first 4,000 ms, SHD test
+sample 0 with 1,000 rows and 700 channels, and an unsigned Spike Log
+simulation with 109 events over 64 steps and four units. The simulation
+is a workload description for comparison with your own data.
+Use a fresh output path each time. Alternate script order for six pairs
+per backend and report medians. All 24 packets per source matched byte
+for byte. JSON reports were identical within each backend.
+
+The test used an Intel Core i7-8750H, Linux 7.0.0-44, ext4 on NVMe,
+CPython 3.12.16 and SC-NeuroCore 4.3.0 with the optional 4.3.0 engine
+for Rust. OpenBLAS, OpenMP and Rayon each used one thread.
+
 ## Record a camera crop with separate polarities
 
 Start with a [verified Bridge projection](dvs_pipeline.md#read-a-verified-bridge-projection)
