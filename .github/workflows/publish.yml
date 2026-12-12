@@ -318,6 +318,7 @@ jobs:
           sparse-checkout: |
             pyproject.toml
             requirements/wheels-test.txt
+            examples/simulation_aer_loopback.py
             tools/installed_codec_acceptance.py
             tools/installed_codec_cases.py
             tools/installed_codec_stream_reset.py
@@ -394,6 +395,14 @@ jobs:
             --checkout "$checkout" --acceptance engine-codec-acceptance.json \
             --base-wheel "${base_wheels[0]}" --engine-wheel "$checkout"/dist-engine/*.whl \
             --output engine-codec-simulation.json
+          python -I -B "$checkout/examples/simulation_aer_loopback.py" --sender python --receiver python \
+            > "engine-codec-aer-python-python.json"
+          python -I -B "$checkout/examples/simulation_aer_loopback.py" --sender python --receiver rust \
+            > "engine-codec-aer-python-rust.json"
+          python -I -B "$checkout/examples/simulation_aer_loopback.py" --sender rust --receiver python \
+            > "engine-codec-aer-rust-python.json"
+          python -I -B "$checkout/examples/simulation_aer_loopback.py" --sender rust --receiver rust \
+            > "engine-codec-aer-rust-rust.json"
 
       - name: Preserve installed engine codec evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -404,6 +413,10 @@ jobs:
             ${{ runner.temp }}/engine-codec-wire-replay.json
             ${{ runner.temp }}/engine-codec-stream-reset.json
             ${{ runner.temp }}/engine-codec-simulation.json
+            ${{ runner.temp }}/engine-codec-aer-python-python.json
+            ${{ runner.temp }}/engine-codec-aer-python-rust.json
+            ${{ runner.temp }}/engine-codec-aer-rust-python.json
+            ${{ runner.temp }}/engine-codec-aer-rust-rust.json
           if-no-files-found: error
           retention-days: 30
 

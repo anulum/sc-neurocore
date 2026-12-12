@@ -266,7 +266,10 @@ The GitHub Release and PyPI builds verify their base wheel on Linux with
 CPython 3.12. Each build runs every catalogue variant in a base-only environment
 and in an installation with its matching Rust engine wheel. The build
 stores the wheel-bound reports and the installed CLI backend inspection
-in the `installed-release-codecs` workflow artifact.
+in the `installed-release-codecs` workflow artifact. It also saves one
+`codecs-aer-<sender>-<receiver>.json` report for each local UDP transfer
+test. The Python to Python test runs without the engine installed. The
+other three combinations use the matching wheel pair.
 
 Before publishing the Rust wheel, the PyPI workflow also runs the full
 installed native catalogue against each engine wheel from the release
@@ -311,6 +314,7 @@ python -m pip install --no-deps "$BASE_WHEEL" "$ENGINE_WHEEL"
 python -m pip check
 
 (
+  set -e
   cd "$REPORT_DIR"
   python -I -B "$checkout/tools/installed_codec_acceptance.py" \
     --checkout "$checkout" --profile native --base-wheel "$BASE_WHEEL" \
@@ -325,6 +329,14 @@ python -m pip check
     --checkout "$checkout" --acceptance engine-codec-acceptance.json \
     --base-wheel "$BASE_WHEEL" --engine-wheel "$ENGINE_WHEEL" \
     --output engine-codec-simulation.json
+  python -I -B "$checkout/examples/simulation_aer_loopback.py" --sender python --receiver python \
+    > "engine-codec-aer-python-python.json"
+  python -I -B "$checkout/examples/simulation_aer_loopback.py" --sender python --receiver rust \
+    > "engine-codec-aer-python-rust.json"
+  python -I -B "$checkout/examples/simulation_aer_loopback.py" --sender rust --receiver python \
+    > "engine-codec-aer-rust-python.json"
+  python -I -B "$checkout/examples/simulation_aer_loopback.py" --sender rust --receiver rust \
+    > "engine-codec-aer-rust-rust.json"
 )
 ```
 
@@ -343,11 +355,19 @@ nine steps at 3 ms per step, and a silent population. The late window
 keeps its exact step duration and absolute offset in the descriptor.
 The file header leaves the nonintegral sample rate unset.
 
+The four `engine-codec-aer-<sender>-<receiver>.json` reports cover the
+same transfers on each engine wheel. The `simulation_aer_loopback.py`
+example sends a full window, a late window and a silent window over local
+UDP. It compares the received events with the monitor, including absolute
+ticks and channel IDs. The silent window sends no datagrams. Its transfer
+description supplies the duration used to calculate zero firing rates.
+
 The matched wheels exercise all four Python and Rust encoder/decoder
 pairs. To check a base wheel alone, run the acceptance command with
 `--profile python` in an environment without the engine. Omit
 `--engine-wheel "$ENGINE_WHEEL"` from both the acceptance command
-and the simulation check. Keep reports from each profile separate.
+and the simulation check. Run only the Python to Python loopback command
+in that environment. Keep reports from each profile separate.
 Repeat the procedure for each wheel tag you intend to distribute.
 
 [Select and verify a backend](spike_codec_cli.md#select-an-installed-backend).

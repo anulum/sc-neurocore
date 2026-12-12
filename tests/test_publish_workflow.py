@@ -13,6 +13,7 @@ from __future__ import annotations
 import hashlib
 import os
 import re
+import shlex
 import subprocess
 from pathlib import Path
 from typing import Any, cast
@@ -296,6 +297,7 @@ def test_every_uploaded_engine_wheel_is_smoke_tested_on_its_own_platform() -> No
     assert checkout["sparse-checkout"].splitlines() == [
         "pyproject.toml",
         "requirements/wheels-test.txt",
+        "examples/simulation_aer_loopback.py",
         "tools/installed_codec_acceptance.py",
         "tools/installed_codec_cases.py",
         "tools/installed_codec_stream_reset.py",
@@ -331,11 +333,16 @@ def test_every_uploaded_engine_wheel_is_smoke_tested_on_its_own_platform() -> No
         "tools/installed_simulation_recording.py"
     )
     assert "--output engine-codec-simulation.json" in accept["run"]
+    _check_aer_loopbacks(accept["run"], release=False)
     assert evidence["with"]["path"].splitlines() == [
         "${{ runner.temp }}/engine-codec-acceptance.json",
         "${{ runner.temp }}/engine-codec-wire-replay.json",
         "${{ runner.temp }}/engine-codec-stream-reset.json",
         "${{ runner.temp }}/engine-codec-simulation.json",
+        "${{ runner.temp }}/engine-codec-aer-python-python.json",
+        "${{ runner.temp }}/engine-codec-aer-python-rust.json",
+        "${{ runner.temp }}/engine-codec-aer-rust-python.json",
+        "${{ runner.temp }}/engine-codec-aer-rust-rust.json",
     ]
     assert evidence["with"]["if-no-files-found"] == "error"
 
@@ -442,11 +449,37 @@ def test_release_artifacts_follow_successful_codec_acceptance(
         simulation = f'"${interpreter}" -I -B "$simulation"'
         assert script.index(reset) < script.index(simulation)
         assert f'--output "$reports/codecs-{profile}-simulation.json"' in script
+    _check_aer_loopbacks(script, release=True)
     assert receipts["with"]["path"].endswith("/release-codecs/codecs-*.json")
     assert '"$RUNNER_TEMP/installed/bin/python"' in codec["run"]
     assert '"$GITHUB_WORKSPACE"/dist/sc_neurocore-*.whl' in codec["run"]
     assert engine_wheels in codec["run"]
     assert receipts["with"]["if-no-files-found"] == "error"
+
+
+def _check_aer_loopbacks(script: str, *, release: bool) -> None:
+    """Verify both directions, interpreter selection and distinct retained reports."""
+    prefix = "$reports/codecs-aer" if release else "engine-codec-aer"
+    commands = script.replace("\\\n", " ").splitlines()
+    runs = [shlex.split(line) for line in commands if "simulation_aer_loopback.py" in line]
+    assert len(runs) == 4
+    for sender in ("python", "rust"):
+        for receiver in ("python", "rust"):
+            interpreter = "python"
+            if release:
+                interpreter = "$base_python" if sender == receiver == "python" else "$native_python"
+            assert [
+                interpreter,
+                "-I",
+                "-B",
+                "$checkout/examples/simulation_aer_loopback.py",
+                "--sender",
+                sender,
+                "--receiver",
+                receiver,
+                ">",
+                f"{prefix}-{sender}-{receiver}.json",
+            ] in runs
 
 
 def _named_workflow(name: str) -> dict[str, Any]:

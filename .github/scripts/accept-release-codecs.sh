@@ -46,6 +46,12 @@ simulation="$checkout/tools/installed_simulation_recording.py"
     --acceptance "$reports/codecs-native.json" --output "$reports/codecs-native-simulation.json"
 "${native_python%/*}/sc-neurocore" codec inspect waveform --variant lossless \
     > "$reports/codecs-native-cli.json"
+"$native_python" -I -B "$checkout/examples/simulation_aer_loopback.py" --sender python --receiver rust \
+  > "$reports/codecs-aer-python-rust.json"
+"$native_python" -I -B "$checkout/examples/simulation_aer_loopback.py" --sender rust --receiver python \
+  > "$reports/codecs-aer-rust-python.json"
+"$native_python" -I -B "$checkout/examples/simulation_aer_loopback.py" --sender rust --receiver rust \
+  > "$reports/codecs-aer-rust-rust.json"
 
 "$native_python" -I -m venv "$consumer/python-only"
 base_python="$consumer/python-only/bin/python"
@@ -61,3 +67,5 @@ base_python="$consumer/python-only/bin/python"
     --acceptance "$reports/codecs-python.json" --output "$reports/codecs-python-simulation.json"
 "$consumer/python-only/bin/sc-neurocore" codec inspect waveform --variant lossless \
     > "$reports/codecs-python-cli.json"
+"$base_python" -I -B "$checkout/examples/simulation_aer_loopback.py" --sender python --receiver python \
+  > "$reports/codecs-aer-python-python.json"
