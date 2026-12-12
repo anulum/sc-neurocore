@@ -480,6 +480,12 @@ python -I -B examples/shd_codec_recording.py "$SHD_FILE" digit.sc-codec \
   --index 0 --rows 1000 --verify-report digit.json --decoder python
 ```
 
+Use a UTF-8 conversion report of at most 64 KiB, including whitespace.
+The verifier checks the requested sample index and row count, channel count
+and sampling rate before opening the split or recording. If the selection
+differs, locate the original report or correct the command arguments.
+Keep the saved metadata intact so the subsequent checks can detect changes.
+
 This command recomputes the label, cell counts, timing losses and hashes.
 It checks the file header and compares every decoded frame with the
 source raster. It writes no output files. Success prints JSON with `"verified": true`,

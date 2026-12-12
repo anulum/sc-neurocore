@@ -20,7 +20,7 @@ import h5py
 import numpy as np
 import pytest
 
-from examples.shd_codec_recording import convert, verify_report
+from examples.shd_codec_recording import MAX_REPORT_BYTES, convert, verify_report
 from sc_neurocore.cli.codec.recording import decode_recording
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples/shd_codec_recording.py"
@@ -240,3 +240,46 @@ def test_source_label_change_with_unchanged_raster(source: Path, saved: tuple[Pa
         split["labels"][0] = 5
     with pytest.raises(ValueError, match="source_sha256"):
         verify_report(source, 1, 130, packet, report, decoder="python")
+
+
+@pytest.mark.parametrize(("index", "rows", "field"), [(0, 130, "index"), (1, 129, "rows")])
+def test_stale_selection_precedes_data_reads(
+    saved: tuple[Path, Path], index: int, rows: int, field: str
+) -> None:
+    """Diagnose the wrong sample or interval even when neither data file is mounted."""
+    packet, report = saved
+    with pytest.raises(ValueError, match=f"SHD report mismatch for {field}"):
+        verify_report(
+            packet.with_suffix(".missing"),
+            index,
+            rows,
+            packet.with_suffix(".offline"),
+            report,
+            decoder="python",
+        )
+
+
+def test_report_byte_limit_and_recovery(source: Path, saved: tuple[Path, Path]) -> None:
+    """Accept the byte limit, refuse one extra byte and replay the unmodified recording."""
+    packet, report = saved
+    original = report.read_bytes()
+    before = packet.read_bytes()
+    padded = original.ljust(MAX_REPORT_BYTES, b" ")
+    report.write_bytes(padded)
+    expected = verify_report(source, 1, 130, packet, report, decoder="python")
+    assert expected["verified"] is True
+    report.write_bytes(padded + b" ")
+    with pytest.raises(ValueError, match="SHD report exceeds"):
+        verify_report(source, 1, 130, packet, report, decoder="python")
+    assert packet.read_bytes() == before
+    assert report.read_bytes() == padded + b" "
+    report.write_bytes(original)
+    assert verify_report(source, 1, 130, packet, report, decoder="python") == expected
+
+
+def test_excessive_report_nesting(saved: tuple[Path, Path]) -> None:
+    """Surface a JSON recursion failure as a normal report error."""
+    packet, report = saved
+    report.write_bytes(b"[" * 16000 + b"]" * 16000)
+    with pytest.raises(ValueError, match="SHD report nesting"):
+        verify_report(packet.with_suffix(".missing"), 1, 130, packet, report, decoder="python")

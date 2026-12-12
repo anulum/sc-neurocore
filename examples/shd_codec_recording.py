@@ -29,6 +29,7 @@ CHANNELS = 700
 RATE_HZ = 1000
 MAX_ROWS = 65_535
 FRAME_ROWS = 127
+MAX_REPORT_BYTES = 64 * 1024
 
 
 def digest(path: Path) -> str:
@@ -131,16 +132,37 @@ def _unique_fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
     return fields
 
 
-def verify_report(
-    source: Path, index: int, rows: int, recording: Path, report_path: Path, *, decoder: str
-) -> dict[str, object]:
-    """Check a saved report, header and every decoded frame without writing any files."""
-    report = json.loads(report_path.read_text(encoding="utf-8"), object_pairs_hook=_unique_fields)
+def _read_report(path: Path, index: int, rows: int) -> dict[str, object]:
+    """Reject oversized reports and stale selections before opening either data file."""
+    with path.open("rb") as stream:
+        data = stream.read(MAX_REPORT_BYTES + 1)
+    if len(data) > MAX_REPORT_BYTES:
+        raise ValueError(f"SHD report exceeds {MAX_REPORT_BYTES} bytes")
+    try:
+        report = json.loads(data.decode("utf-8"), object_pairs_hook=_unique_fields)
+    except RecursionError as error:
+        raise ValueError("SHD report nesting is too deep") from error
     if not isinstance(report, dict):
         raise ValueError("expected an SHD report object")
     for key in ("encoder", "decoder"):
         if report.get(key) not in ("python", "rust"):
             raise ValueError(f"invalid recorded {key}")
+    for field, value in (
+        ("index", index),
+        ("rows", rows),
+        ("channels", CHANNELS),
+        ("sample_rate_hz", RATE_HZ),
+    ):
+        if type(report.get(field)) is not int or report[field] != value:
+            raise ValueError(f"SHD report mismatch for {field}")
+    return dict(report)
+
+
+def verify_report(
+    source: Path, index: int, rows: int, recording: Path, report_path: Path, *, decoder: str
+) -> dict[str, object]:
+    """Check a saved report, header and every decoded frame without writing any files."""
+    report = _read_report(report_path, index, rows)
     codec = report.get("codec")
     if not isinstance(codec, str) or codec not in _variants():
         raise ValueError("expected a lossless SHD raster codec")
