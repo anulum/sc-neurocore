@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 import hashlib
 import json
@@ -98,12 +99,15 @@ def build_datastream_packet(
     qpu_artifact: QPUBridgeArtifact | None = None,
     optimiser_observation: BenchmarkObservation | None = None,
     metadata: dict[str, Any] | None = None,
+    on_encoded: Callable[[tuple[bytes, bytes]], None] | None = None,
 ) -> SCNeuroCoreDatastreamPacket:
     """Build an evidence packet from matching waveform and spike matrices.
 
     Both lossless modes require finite integer-valued samples in the signed
     16-bit range before conversion. The packet contains hashes and metrics
     for the two encoded streams. It does not embed their bytes.
+    Supply ``on_encoded`` to receive the original (waveform, AER) byte pair
+    once the packet validates. Callback exceptions propagate to the caller.
     """
     if source_mode not in SOURCE_MODES:
         raise DatastreamValidationError(f"unsupported source_mode {source_mode!r}")
@@ -124,7 +128,7 @@ def build_datastream_packet(
     waveform_shape = (int(waveform_array.shape[0]), int(waveform_array.shape[1]))
     spike_shape = (int(spikes.shape[0]), int(spikes.shape[1]))
 
-    return SCNeuroCoreDatastreamPacket(
+    packet = SCNeuroCoreDatastreamPacket(
         source_name=source_name,
         source_mode=source_mode,
         waveform_shape=waveform_shape,
@@ -143,10 +147,21 @@ def build_datastream_packet(
         ),
         metadata={} if metadata is None else dict(metadata),
     )
+    if on_encoded is not None:
+        validate_datastream_payload(packet.to_bridge_dict())
+        on_encoded((waveform_bytes, aer_bytes))
+    return packet
 
 
-def validate_datastream_payload(payload: dict[str, Any]) -> None:
-    """Validate the public shape of a bridge datastream payload."""
+def validate_datastream_payload(
+    payload: dict[str, Any], *, encoded_streams: tuple[bytes, bytes] | None = None
+) -> None:
+    """Validate packet evidence and optionally match both original streams.
+
+    Pass the waveform bytes first and the AER bytes second. Without a pair,
+    validation checks only the metadata and packet digest. Matching hashes
+    establish byte identity, not source authenticity or decodability.
+    """
     if payload.get("schema_version") != SC_NEUROCORE_DATASTREAM_SCHEMA_VERSION:
         raise DatastreamValidationError("unsupported datastream schema_version")
     for key in ("source_name", "waveform_codec", "waveform_mode", "aer_codec"):
@@ -209,6 +224,14 @@ def validate_datastream_payload(payload: dict[str, Any]) -> None:
     expected_hash = _payload_sha256_without_packet_hash(payload)
     if packet_hash != expected_hash:
         raise DatastreamValidationError("packet_sha256 does not match payload")
+    if encoded_streams is not None:
+        if not isinstance(encoded_streams, tuple) or len(encoded_streams) != 2:
+            raise DatastreamValidationError("expected a (waveform, AER) byte pair")
+        for name, stream in zip(("waveform", "aer"), encoded_streams, strict=True):
+            if not isinstance(stream, bytes) or not stream:
+                raise DatastreamValidationError(f"{name} stream must be non-empty bytes")
+            if _hash_bytes(stream) != hashes[f"{name}_bytes_sha256"]:
+                raise DatastreamValidationError(f"{name} stream does not match packet digest")
 
 
 def _validate_waveform(waveform: np.ndarray[Any, Any], *, lossless: bool) -> np.ndarray[Any, Any]:

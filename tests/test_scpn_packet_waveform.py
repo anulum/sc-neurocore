@@ -11,13 +11,14 @@
 from __future__ import annotations
 
 import hashlib
+import json
 from typing import Any
 
 import numpy as np
 import pytest
 
 from sc_neurocore.edge.telemetry import DeviceTelemetry
-from sc_neurocore.spike_codec import WaveformCodec
+from sc_neurocore.spike_codec import AERSpikeCodec, WaveformCodec
 from scpn_neurocore import (
     DatastreamValidationError,
     SCNeuroCoreDatastreamPacket,
@@ -160,3 +161,74 @@ def test_packet_telemetry_matches_device_history(rows: int, silent_tail: bool) -
     assert packet.telemetry == expected.summary()
     assert packet.telemetry["total_spikes"] == int(raster.sum())
     assert packet.telemetry["total_ticks"] == rows
+
+
+@pytest.mark.parametrize("mode", ["lossless", "lossless_rice"])
+@pytest.mark.parametrize("silent", [True, False])
+def test_original_streams_follow_packet_across_json(mode: str, silent: bool) -> None:
+    """Decode the captured bytes and detect substitution of either stream."""
+    samples = np.arange(32, dtype=np.int16).reshape(8, 4)
+    raster = np.zeros_like(samples)
+    if not silent:
+        raster[2:4, 1] = 1
+    captured: list[tuple[bytes, bytes]] = []
+    packet = build_datastream_packet(
+        waveform=samples,
+        spike_raster=raster,
+        source_name="capture",
+        source_mode="fixture",
+        waveform_codec=WaveformCodec(mode=mode, backend="python"),
+        aer_codec=AERSpikeCodec(backend="python"),
+        on_encoded=captured.append,
+    )
+    (pair,) = captured
+    waveform, aer = pair
+    payload = json.loads(json.dumps(packet.to_bridge_dict()))
+    validate_datastream_payload(payload, encoded_streams=pair)
+    decoded = WaveformCodec.decompress(waveform, backend="python")
+    np.testing.assert_array_equal(decoded.waveform, samples)
+    np.testing.assert_array_equal(AERSpikeCodec(backend="python").decompress(aer), raster)
+
+    for invalid, reason in (
+        ((aer, waveform), "waveform stream does not match"),
+        ((waveform, aer[:-1]), "aer stream does not match"),
+        ((b"", aer), "waveform stream must be non-empty bytes"),
+        ((waveform, bytearray(aer)), "aer stream must be non-empty bytes"),
+        ((waveform,), "byte pair"),
+        ([waveform, aer], "byte pair"),
+    ):
+        incoming: Any = invalid
+        with pytest.raises(DatastreamValidationError, match=reason):
+            validate_datastream_payload(payload, encoded_streams=incoming)
+    payload["source_name"] = "changed"
+    with pytest.raises(DatastreamValidationError, match="packet_sha256"):
+        validate_datastream_payload(payload, encoded_streams=pair)
+
+
+def test_capture_requires_valid_metadata_and_propagates_write_failures() -> None:
+    """Keep invalid packets out of the sink and surface a failed delivery."""
+    samples = np.ones((8, 4), dtype=np.int16)
+    captured: list[tuple[bytes, bytes]] = []
+    with pytest.raises(DatastreamValidationError, match="strict finite JSON"):
+        build_datastream_packet(
+            waveform=samples,
+            spike_raster=samples,
+            source_name="capture",
+            source_mode="fixture",
+            on_encoded=captured.append,
+            metadata={"value": float("nan")},
+        )
+    assert captured == []
+
+    def unavailable(pair: tuple[bytes, bytes]) -> None:
+        """Report the unavailable recording destination."""
+        raise OSError("destination unavailable")
+
+    with pytest.raises(OSError, match="destination unavailable"):
+        build_datastream_packet(
+            waveform=samples,
+            spike_raster=samples,
+            source_name="capture",
+            source_mode="fixture",
+            on_encoded=unavailable,
+        )

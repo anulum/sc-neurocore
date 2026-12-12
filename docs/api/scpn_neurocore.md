@@ -79,6 +79,44 @@ This bridge packet is distinct from the internal 16-layer
 `sc_neurocore.scpn.datastream` JSON contract, whose schema remains
 `sc-neurocore.scpn.datastream.v1`.
 
+### Retain and verify both compressed streams
+
+Use `on_encoded` to collect the exact bytes hashed by the builder. The
+callback receives one tuple in waveform, AER order after packet validation.
+It runs synchronously. If the callback raises, the builder propagates the
+exception. Publish the pair and its packet together only after success.
+
+```python
+import json
+import numpy as np
+from sc_neurocore.spike_codec import AERSpikeCodec, WaveformCodec
+from scpn_neurocore import build_datastream_packet, validate_datastream_payload
+
+samples = np.arange(32, dtype=np.int16).reshape(8, 4)
+raster = (samples % 5 == 0).astype(np.int8)
+streams = []
+packet = build_datastream_packet(
+    waveform=samples,
+    spike_raster=raster,
+    source_name="example",
+    source_mode="fixture",
+    waveform_codec=WaveformCodec(mode="lossless"),
+    on_encoded=streams.append,
+)
+payload = json.loads(json.dumps(packet.to_bridge_dict()))
+pair, = streams
+validate_datastream_payload(payload, encoded_streams=pair)
+waveform, events = pair
+np.testing.assert_array_equal(WaveformCodec.decompress(waveform).waveform, samples)
+np.testing.assert_array_equal(AERSpikeCodec().decompress(events), raster)
+```
+
+Keep the pair outside the JSON document. At the receiver, pass both
+non-empty byte strings to check their SHA-256 digests before decoding
+or forwarding the AER bytes to `send_aer_packet`. Omitting the pair
+validates only the packet. Matching digests bind the bytes to that
+packet. Source authentication and decoder checks remain separate.
+
 ## API Reference
 
 ::: scpn_neurocore.bridge
