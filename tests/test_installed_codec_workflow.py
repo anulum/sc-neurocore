@@ -175,3 +175,21 @@ def test_scpn_exchange_crosses_installations(
     )
     for path in (report, replay):
         assert fnmatchcase(path.replace("$RUNNER_TEMP", "${{ runner.temp }}"), pattern)
+
+
+@pytest.mark.parametrize(
+    ("reader", "backend", "sender"),
+    [('"$consumer"', "python", "rust"), ("python", "rust", "python")],
+)
+def test_mixed_batch_recovery_is_mandatory(reader: str, backend: str, sender: str) -> None:
+    """Exercise the opposite writer's two files before optional dependencies are added."""
+    script, pattern = _codec_step()
+    report = f"$RUNNER_TEMP/codecs-batch-{backend}.json"
+    invocation = (
+        f'batch_replay {reader} {backend} log-{sender}.sc-codec dvs-{sender}.sc-codec > "{report}"'
+    )
+    assert "from tests.test_cli_codec import batch_recovery" in script
+    assert "batch_recovery([str(launcher)]" in script
+    assert script.index("cmp dvs-python.sc-codec dvs-rust.sc-codec") < script.index(invocation)
+    assert script.index(invocation) < script.index("shd-requirements.txt")
+    assert fnmatchcase(report.replace("$RUNNER_TEMP", "${{ runner.temp }}"), pattern)

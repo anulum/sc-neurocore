@@ -394,6 +394,19 @@ and `codecs-dvs-rust-python.json` from the readers. The job compares all
 four reports, including the source digest, clock, crop, event counts,
 raster digest and file digest.
 
+### Recover a mixed verification batch
+
+Each installation runs its own [batch verification command](spike_codec_cli.md#verify-several-recordings-in-one-process)
+on a Spike Log recording and a camera recording from the other writer.
+The five requests include a missing file, a copy with a damaged final
+checksum and a repeated path. The command must return status 1, identify
+both failures and finish the remaining requests in order.
+
+The test restores both files and repeats the same command. All five
+receipts must match independent single-file checks and the command must
+return status 0. The wheel job retains `codecs-batch-python.json` and
+`codecs-batch-rust.json` with both input digests and both sets of results.
+
 ### Exchange SCPN datastreams between wheels
 
 The wheel job exercises the [SCPN recording example](spike_codec_cli.md#exchange-an-scpn-datastream)

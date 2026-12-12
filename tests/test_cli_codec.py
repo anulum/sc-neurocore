@@ -10,12 +10,14 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import subprocess
 import sys
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import numpy as np
 import pytest
@@ -248,3 +250,99 @@ raise SystemExit(main(["codec", "verify-many", first, second, third]))
     assert result.returncode == 130, result.stderr
     assert json.loads(result.stdout)["input"] == paths[0]
     assert json.loads(result.stderr)["error"] == "codec command interrupted"
+
+
+def batch_recovery(
+    command: list[str], backend: str, first: Path, second: Path
+) -> dict[str, object]:
+    """Compare mixed-file verification and a repaired retry with fresh single-file reads."""
+    original, alternate = first.read_bytes(), second.read_bytes()
+    assert original != alternate
+    with TemporaryDirectory() as directory:
+        work = Path(directory)
+
+        def run(operation: str, inputs: list[str], status: int) -> list[dict[str, object]]:
+            """Require an exact exit status and one JSON receipt per path."""
+            result = subprocess.run(
+                [*command, "codec", operation, *inputs, "--backend", backend],
+                cwd=work,
+                capture_output=True,
+                text=True,
+                timeout=90,
+                check=False,
+            )
+            assert result.returncode == status and not result.stderr, result
+            lines = result.stdout.splitlines()
+            assert len(lines) == len(inputs)
+            return [json.loads(line) for line in lines]
+
+        a, b = "first.sc-codec", "second.sc-codec"
+        missing, damaged = "missing file", "late error"
+        (work / a).write_bytes(original)
+        (work / b).write_bytes(alternate)
+        (work / damaged).write_bytes(original[:-1] + bytes([original[-1] ^ 1]))
+        (left,) = run("verify", [a], 0)
+        (right,) = run("verify", [b], 0)
+        for single in (left, right):
+            assert single["verified"] is True and single["backend"] == backend
+        paths = [a, missing, damaged, b, a]
+        expected = [
+            dict(reference, input=name, index=index)
+            for index, (name, reference) in enumerate(
+                zip(paths, (left, right, left, right, left), strict=True)
+            )
+        ]
+        initial = run("verify-many", paths, 1)
+        assert [initial[i] for i in (0, 3, 4)] == [expected[i] for i in (0, 3, 4)]
+        for i, reason in ((1, "FileNotFoundError"), (2, "ValueError")):
+            failure = initial[i]
+            assert failure["index"] == i and failure["input"] == paths[i]
+            assert failure["verified"] is False and failure["type"] == reason
+            assert failure["error"]
+        assert initial[2]["error"] == "codec file checksum mismatch"
+        (work / missing).write_bytes(alternate)
+        (work / damaged).write_bytes(original)
+        retry = run("verify-many", paths, 0)
+        assert retry == expected
+    return {
+        "backend": backend,
+        "source_sha256": [hashlib.sha256(item).hexdigest() for item in (original, alternate)],
+        "initial": initial,
+        "retry": retry,
+    }
+
+
+def test_mixed_recordings_recover_through_cli(tmp_path: Path) -> None:
+    """Recover two different raster formats, preserving the original request order."""
+    source = tmp_path / "events.npy"
+    np.save(source, np.eye(17, dtype=np.int8))
+    first, second = tmp_path / "aer", tmp_path / "isi"
+    for path in (first, second):
+        assert (
+            main(
+                [
+                    "codec",
+                    "encode",
+                    str(source),
+                    str(path),
+                    "--codec",
+                    path.name,
+                    "--backend",
+                    "python",
+                ]
+            )
+            == 0
+        )
+    entry = "import sys;sys.path.insert(0,sys.argv.pop(1));from sc_neurocore.cli import main;sys.exit(main())"
+    command = [
+        sys.executable,
+        "-I",
+        "-B",
+        "-c",
+        entry,
+        str(Path(sc_neurocore.__file__).resolve().parent.parent),
+    ]
+    report = batch_recovery(command, "python", first, second)
+    assert report["source_sha256"] == [
+        hashlib.sha256(path.read_bytes()).hexdigest() for path in (first, second)
+    ]

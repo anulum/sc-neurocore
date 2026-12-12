@@ -393,6 +393,30 @@ jobs:
           cmp "$RUNNER_TEMP/codecs-dvs-python.json" "$RUNNER_TEMP/codecs-dvs-python-rust.json"
           cmp "$RUNNER_TEMP/codecs-dvs-rust.json" "$RUNNER_TEMP/codecs-dvs-rust-python.json"
 
+          # Replay the opposite wheel's Spike Log and camera files through the installed launcher.
+          batch_replay() {
+            "$1" -I -B - "$GITHUB_WORKSPACE" "$2" "$3" "$4" <<'PYTHON'
+          import json
+          import sys
+          import sysconfig
+          from pathlib import Path
+
+          import sc_neurocore
+
+          assert Path(sc_neurocore.__file__).resolve().is_relative_to(Path(sys.prefix).resolve())
+          launcher = Path(sysconfig.get_path("scripts")) / (
+              "sc-neurocore.exe" if sys.platform == "win32" else "sc-neurocore"
+          )
+          sys.path.insert(0, sys.argv[1])
+          from tests.test_cli_codec import batch_recovery
+
+          report = batch_recovery([str(launcher)], sys.argv[2], Path(sys.argv[3]), Path(sys.argv[4]))
+          print(json.dumps(report, sort_keys=True))
+          PYTHON
+          }
+          batch_replay "$consumer" python log-rust.sc-codec dvs-rust.sc-codec > "$RUNNER_TEMP/codecs-batch-python.json"
+          batch_replay python rust log-python.sc-codec dvs-python.sc-codec > "$RUNNER_TEMP/codecs-batch-rust.json"
+
           # Exchange only the two recording members after the source directory is gone.
           scpn_exchange() {
             "$1" -I -B - "$GITHUB_WORKSPACE" "$2" "$3" "$4" <<'PY'
