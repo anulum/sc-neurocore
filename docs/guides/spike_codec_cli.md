@@ -610,10 +610,20 @@ reconstructed AER packet. Wheel CI retains the reports as
 ## Send simulation events to SCPN Control
 
 The [offline observation example](https://github.com/anulum/sc-neurocore/blob/main/examples/scpn_aer_observation.py)
-sends four simulated channels over UDP loopback. It decodes the received
-packet and passes the events to the installed SCPN Control
-`AERControlObservation.to_feature_mapping()`. No actuator or live device
-is involved.
+records the input and spikes of four simulated channels in the same
+window. The input uses integer quarter units, so the values 4, 2, 1 and
+0 represent drives of 1, 0.5, 0.25 and 0. The late window starts after
+six simulation steps and preserves the existing neuron state.
+
+The [SCPN packet builder](../api/scpn_neurocore.md#retain-and-verify-both-compressed-streams)
+returns evidence for the lossless Rice-coded input and AER streams. The example
+checks both byte strings against that JSON evidence before sending
+events over UDP loopback. The input bytes and clock metadata stay local.
+After reception it verifies the reconstructed AER bytes against the
+original digest and compares both decoded arrays with the simulation.
+Only then does it pass timed events to the installed SCPN Control
+`AERControlObservation.to_feature_mapping()`. Control receives events,
+not the JSON packet. This offline example uses no actuator or live device.
 
 Install the SC-NeuroCore package and the SCPN Control wheel in the same
 environment. The example was tested with SCPN Control 0.25.0 on Linux.

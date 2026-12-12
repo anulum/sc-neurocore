@@ -13,7 +13,13 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from examples.scpn_aer_observation import event_window, monitor_raster, observe
+from examples.scpn_aer_observation import (
+    event_window,
+    monitor_capture,
+    monitor_raster,
+    observe,
+    verified_transfer,
+)
 from sc_neurocore.comm import AERTransfer
 
 
@@ -64,3 +70,18 @@ def test_refuse_invalid_observation_window() -> None:
     for raster, rate in ((silent, 0), (silent.T[:0], 1000), (silent, 1_000_000_000)):
         with pytest.raises(ValueError, match="positive clock|two nanoseconds"):
             event_window(raster, transfer, rate)
+
+
+@pytest.mark.parametrize("start,stop,drive", [(0, 61, 23), (6, 17, 12), (0, 17, 0)])
+def test_verified_simulation_transfer(start: int, stop: int, drive: int) -> None:
+    """Align lossless input samples and received events on the original clock."""
+    samples, raster = monitor_capture(start, stop, drive, 0.001)
+    expected = np.zeros((stop - start, 4), dtype=np.int16)
+    expected[: drive - start] = (4, 2, 1, 0)
+    np.testing.assert_array_equal(samples, expected)
+    decoded, transfer, frequency = verified_transfer(start, stop, drive, "python", "python")
+    np.testing.assert_array_equal(decoded, raster)
+    assert transfer.packet_count == int(bool(drive))
+    assert transfer.timestamp_origin == start * 1000
+    assert transfer.ticks_per_sample == 1000
+    assert frequency == 1_000_000
