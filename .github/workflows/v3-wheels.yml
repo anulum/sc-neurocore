@@ -317,6 +317,7 @@ jobs:
                   "test_spike_log_recording.py",
                   "test_dvs_codec_recording.py",
                   "test_scpn_codec_recording.py",
+                  "test_scpn_packet_waveform.py",
               )
           ]
           raise SystemExit(pytest.main([
@@ -417,6 +418,34 @@ jobs:
           cmp "$RUNNER_TEMP/codecs-scpn-python.json" "$RUNNER_TEMP/codecs-scpn-python-rust.json"
           cmp "$RUNNER_TEMP/codecs-scpn-rust.json" "$RUNNER_TEMP/codecs-scpn-rust-python.json"
           cmp "$RUNNER_TEMP/codecs-scpn-python.json" "$RUNNER_TEMP/codecs-scpn-rust.json"
+
+          # Compare original and decoded samples across isolated installations.
+          paired_exchange() {
+            "$1" -I -B - "$GITHUB_WORKSPACE" "$2" "$3" "$4" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          import sc_neurocore
+          import scpn_neurocore
+
+          assert Path(sc_neurocore.__file__).resolve().is_relative_to(Path(sys.prefix).resolve())
+          assert Path(scpn_neurocore.__file__).resolve().is_relative_to(Path(sys.prefix).resolve())
+          sys.path.insert(0, sys.argv[1])
+          from tests.test_scpn_packet_waveform import paired_receipt
+
+          backend, action, folder = sys.argv[2:]
+          assert action in {"pack", "unpack"}
+          print(json.dumps(paired_receipt(Path(folder), backend, writing=action == "pack"), sort_keys=True))
+          PY
+          }
+          paired_exchange "$consumer" python pack paired-python > "$RUNNER_TEMP/codecs-paired-python.json"
+          paired_exchange python rust unpack paired-python > "$RUNNER_TEMP/codecs-paired-python-rust.json"
+          paired_exchange python rust pack paired-rust > "$RUNNER_TEMP/codecs-paired-rust.json"
+          paired_exchange "$consumer" python unpack paired-rust > "$RUNNER_TEMP/codecs-paired-rust-python.json"
+          cmp "$RUNNER_TEMP/codecs-paired-python.json" "$RUNNER_TEMP/codecs-paired-python-rust.json"
+          cmp "$RUNNER_TEMP/codecs-paired-rust.json" "$RUNNER_TEMP/codecs-paired-rust-python.json"
+          cmp "$RUNNER_TEMP/codecs-paired-python.json" "$RUNNER_TEMP/codecs-paired-rust.json"
 
           # Keep optional HDF5 support out of both baseline installations until they pass.
           tr -d '\r' < "$GITHUB_WORKSPACE/requirements/hub.txt" | sed -n '/^h5py==/,/[^\\]$/p' > shd-requirements.txt

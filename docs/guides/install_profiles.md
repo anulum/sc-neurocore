@@ -411,6 +411,22 @@ using the reconstructed JSON. The job requires all four reports to match.
 These checks cover NeuroCore's file exchange. Running downstream quantum
 and phase applications requires their own installations.
 
+### Exchange waveform and event packets between wheels
+
+The separate [SCPN bridge](../api/scpn_neurocore.md#retain-and-verify-both-compressed-streams)
+check transfers only `packet.json`, `waveform.bin` and `events.bin` for each
+case. It covers both lossless waveform modes, signed 16-bit extremes, active
+and silent rasters, and simultaneous events in the last row. Each window
+has 65 rows and four channels, starting at tick 17 with a 1 µs period.
+
+The writer hashes its input arrays. The other installation validates the
+packet and stream digests before decoding, then hashes the recovered arrays
+using little-endian signed 16-bit samples and one byte per raster cell.
+The job compares `codecs-paired-python.json` and `codecs-paired-rust.json`
+with each other and with the corresponding `codecs-paired-python-rust.json`
+and `codecs-paired-rust-python.json` readbacks. These reports cover local
+wheel interoperability. They do not establish who produced a packet.
+
 ### Verify simulation recordings through Studio
 
 Both Linux release builds repeat the AER check through Studio in the

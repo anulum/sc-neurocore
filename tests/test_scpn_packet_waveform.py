@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -232,3 +233,77 @@ def test_capture_requires_valid_metadata_and_propagates_write_failures() -> None
             source_mode="fixture",
             on_encoded=unavailable,
         )
+
+
+def paired_receipt(folder: Path, backend: str, *, writing: bool) -> dict[str, dict[str, str]]:
+    """Compare original arrays with decodes from only the packet and its two streams."""
+    reports = {}
+    events = AERSpikeCodec(backend=backend)
+    assert events.backend == backend
+    for mode in ("lossless", "lossless_rice"):
+        for activity in ("active", "silent"):
+            case = f"{mode}-{activity}"
+            directory = folder / case
+            evidence = directory / "packet.json"
+            wave = directory / "waveform.bin"
+            aer = directory / "events.bin"
+            if writing:
+                directory.mkdir(parents=True)
+                samples = np.arange(260, dtype=np.int16).reshape(65, 4)
+                samples[0, :2] = (-32768, 32767)
+                raster = np.zeros(samples.shape, dtype=np.int8)
+                if activity == "active":
+                    raster[::8, :2] = 1
+                pairs: list[tuple[bytes, bytes]] = []
+                packet = build_datastream_packet(
+                    waveform=samples,
+                    spike_raster=raster,
+                    source_name=case,
+                    source_mode="fixture",
+                    waveform_codec=WaveformCodec(mode=mode, backend=backend),
+                    aer_codec=events,
+                    metadata={"sample_period_ns": 1000, "first_tick": 17},
+                    on_encoded=pairs.append,
+                )
+                (pair,) = pairs
+                evidence.write_bytes(json.dumps(packet.to_bridge_dict(), sort_keys=True).encode())
+                wave.write_bytes(pair[0])
+                aer.write_bytes(pair[1])
+            else:
+                pair = wave.read_bytes(), aer.read_bytes()
+                payload = json.loads(evidence.read_bytes())
+                validate_datastream_payload(payload, encoded_streams=pair)
+                assert payload["source_name"] == case and payload["waveform_mode"] == mode
+                assert payload["metadata"] == {"sample_period_ns": 1000, "first_tick": 17}
+                decoded = WaveformCodec.decompress(pair[0], backend=backend)
+                assert decoded.mode == mode and decoded.waveform is not None
+                samples = decoded.waveform
+                raster = events.decompress(pair[1])
+            assert samples.shape == raster.shape == (65, 4)
+            assert sorted(p.name for p in directory.iterdir()) == [
+                "events.bin",
+                "packet.json",
+                "waveform.bin",
+            ]
+            reports[case] = {
+                "packet": hashlib.sha256(evidence.read_bytes()).hexdigest(),
+                "waveform": hashlib.sha256(pair[0]).hexdigest(),
+                "aer": hashlib.sha256(pair[1]).hexdigest(),
+                "samples": hashlib.sha256(samples.astype("<i2", copy=False).tobytes()).hexdigest(),
+                "raster": hashlib.sha256(raster.tobytes()).hexdigest(),
+            }
+    return reports
+
+
+def test_paired_receipt_after_relocation(tmp_path: Path) -> None:
+    """Reopen four packets without the producer and refuse changed stream bytes."""
+    source = tmp_path / "source"
+    expected = paired_receipt(source, "python", writing=True)
+    received = source.rename(tmp_path / "received")
+    assert paired_receipt(received, "python", writing=False) == expected
+    assert len(expected) == 4
+    assert expected["lossless-active"]["raster"] != expected["lossless-silent"]["raster"]
+    case = received / "lossless-active"
+    (case / "events.bin").write_bytes((received / "lossless-silent" / "events.bin").read_bytes())
+    with pytest.raises(DatastreamValidationError, match="aer stream does not match"):
+        paired_receipt(received, "python", writing=False)
