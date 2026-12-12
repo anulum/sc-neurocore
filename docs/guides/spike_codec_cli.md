@@ -584,8 +584,15 @@ python -I -B examples/shd_codec_recording.py "$SHD_FILE" digit.sc-codec \
 
 Use a UTF-8 conversion report of at most 64 KiB, including whitespace.
 The verifier checks the requested sample index and row count, channel count
-and sampling rate before opening the split or recording. If the selection
-differs, locate the original report or correct the command arguments.
+and sampling rate before opening the split or recording. It also checks
+the complete field set, signed 64-bit label, lowercase SHA-256 syntax
+and event counts while the data files are still offline.
+
+Each occupied cell accounts for one event. The rest are merged events.
+Their sum must equal the source event count and fit the reader budget.
+Off-grid events can also be merged, so do not add them to that sum.
+A silent sample has zero events and zero occupied cells.
+If the selection differs, locate the original report or correct the command arguments.
 Keep the saved metadata intact so the subsequent checks can detect changes.
 
 This command recomputes the label, cell counts, timing losses and hashes.
@@ -600,6 +607,26 @@ Use `--decoder rust` to replay with the installed engine. The saved
 validates their names but cannot infer which implementation produced
 identical bytes. The report is unsigned. Keep a trusted copy when you
 need to establish provenance.
+
+The following replay measurements compare the verifier at `83cc10429`
+with early report checks. Each entry shows median milliseconds before
+and after the change, including startup in a fresh process.
+
+| SHD report | Python decoder | Rust decoder |
+| --- | ---: | ---: |
+| Inconsistent merged count | 508.2 → 304.3 | 511.1 → 306.2 |
+| Malformed source digest | 514.1 → 302.1 | 518.1 → 300.9 |
+| Valid report | 557.8 → 553.0 | 558.7 → 562.3 |
+
+On 12 December 2026, six pairs per case ran in alternating order on
+an Intel Core i7-8750H with Linux 7.0.0-44, CPython 3.12.16 and
+SC-NeuroCore 4.3.0 with the optional 4.3.0 Rust engine. Both profiles
+used the same Python AER recording from SHD test sample 0 with 1,000
+rows. To reproduce the two errors, change `merged_events` from 0 to 1
+or set `source_sha256` to 64 copies of the letter x in separate copies
+of the report. Both commands exit with status 2 before decoding.
+The time saved comes from skipping file reads. Valid reports still
+require full verification in both profiles.
 
 The wheel tests run this exchange in both directions after checking the
 base installations. They add the optional HDF5 reader and use a small

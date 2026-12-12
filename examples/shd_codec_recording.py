@@ -15,12 +15,14 @@ from collections.abc import Mapping
 import hashlib
 import json
 from pathlib import Path
+import re
+import sys
 from tempfile import TemporaryDirectory
 
 import numpy as np
 from numpy.typing import NDArray
 
-from sc_neurocore.accel.shd_recordings import read_shd_recording
+from sc_neurocore.accel.shd_recordings import DEFAULT_SHD_EVENT_BYTES, read_shd_recording
 from sc_neurocore.cli.codec.file import CodecFileHeader, read_codec_header
 from sc_neurocore.cli.codec.recording import decode_recording, encode_recording_windows
 from sc_neurocore.spike_codec import list_codec_descriptors
@@ -146,6 +148,50 @@ def _unique_fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
     return fields
 
 
+def _check_metadata(report: Mapping[str, object], index: int, rows: int) -> None:
+    """Reject impossible conversion results before reading either data file."""
+    digests = ("source_sha256", "raster_sha256", "file_sha256")
+    counts = ("source_events", "off_grid_events", "merged_events", "occupied_cells")
+    if report.keys() != {
+        "index",
+        "label",
+        "channels",
+        "rows",
+        "sample_rate_hz",
+        "codec",
+        "encoder",
+        "decoder",
+        *counts,
+        *digests,
+    }:
+        raise ValueError("unexpected or missing SHD report fields")
+    if not 0 <= index <= sys.maxsize or not 1 <= rows <= MAX_ROWS:
+        raise ValueError("invalid SHD report index or rows")
+    for key in digests:
+        value = report[key]
+        if not isinstance(value, str) or not re.fullmatch("[0-9a-f]{64}", value):
+            raise ValueError(f"invalid SHD report {key}")
+    label = report["label"]
+    if type(label) is not int or not -(1 << 63) <= label < (1 << 63):
+        raise ValueError("invalid SHD report label")
+    totals: dict[str, int] = {}
+    for key in counts:
+        count = report[key]
+        if type(count) is not int or count < 0:
+            raise ValueError(f"invalid SHD report {key}")
+        totals[key] = count
+    events = totals["source_events"]
+    if events > DEFAULT_SHD_EVENT_BYTES // 32:
+        raise ValueError("SHD report source_events exceeds the reader budget")
+    occupied = totals["occupied_cells"]
+    if occupied > rows * CHANNELS or (events > 0 and occupied == 0):
+        raise ValueError("invalid SHD report occupied_cells")
+    if totals["off_grid_events"] > events:
+        raise ValueError("invalid SHD report off_grid_events")
+    if occupied + totals["merged_events"] != events:
+        raise ValueError("SHD report occupied_cells and merged_events disagree with source_events")
+
+
 def _read_report(path: Path, index: int, rows: int) -> dict[str, object]:
     """Reject oversized reports and stale selections before opening either data file."""
     with path.open("rb") as stream:
@@ -158,6 +204,7 @@ def _read_report(path: Path, index: int, rows: int) -> dict[str, object]:
         raise ValueError("SHD report nesting is too deep") from error
     if not isinstance(report, dict):
         raise ValueError("expected an SHD report object")
+    _check_metadata(report, index, rows)
     for key in ("encoder", "decoder"):
         if report.get(key) not in ("python", "rust"):
             raise ValueError(f"invalid recorded {key}")
@@ -187,8 +234,6 @@ def verify_report(
         decoder=report["decoder"],
         file_sha256=digest(recording),
     )
-    if report.keys() != expected.keys():
-        raise ValueError("unexpected or missing SHD report fields")
     for field, value in expected.items():
         if type(report[field]) is not type(value) or report[field] != value:
             raise ValueError(f"SHD report mismatch for {field}")

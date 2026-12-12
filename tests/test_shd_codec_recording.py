@@ -52,6 +52,9 @@ def test_command_reports_projection_and_publishes_a_reusable_file(
     )
     runpy.run_path(str(EXAMPLE), run_name="__main__")
     report = json.loads(capsys.readouterr().out)
+    saved_report = source.with_suffix(".json")
+    saved_report.write_text(json.dumps(report), encoding="utf-8")
+    assert verify_report(source, 1, 130, output, saved_report, decoder="python")["report"] == report
     restored = source.with_suffix(".npy")
     decoded = decode_recording(output, restored, backend="python", field_name="raster")
     assert decoded.header.sample_rate_hz == 1000
@@ -93,6 +96,9 @@ def test_silent_recording_keeps_label_and_shape(source: Path) -> None:
     assert report["label"] == 17
     assert report["source_events"] == report["occupied_cells"] == report["merged_events"] == 0
     assert report["off_grid_events"] == 0
+    saved_report = source.with_suffix(".json")
+    saved_report.write_text(json.dumps(report), encoding="utf-8")
+    assert verify_report(source, 0, 9, output, saved_report, decoder="python")["report"] == report
     restored = source.with_suffix(".npy")
     decode_recording(output, restored, backend="python", field_name="raster")
     np.testing.assert_array_equal(
@@ -283,3 +289,43 @@ def test_excessive_report_nesting(saved: tuple[Path, Path]) -> None:
     report.write_bytes(b"[" * 16000 + b"]" * 16000)
     with pytest.raises(ValueError, match="SHD report nesting"):
         verify_report(packet.with_suffix(".missing"), 1, 130, packet, report, decoder="python")
+
+
+@pytest.mark.parametrize(
+    ("updates", "reason"),
+    [
+        ({"source_sha256": None}, "source_sha256"),
+        ({"raster_sha256": "a" * 63}, "raster_sha256"),
+        ({"file_sha256": "F" * 64}, "file_sha256"),
+        ({"label": False}, "label"),
+        ({"label": 2**63}, "label"),
+        ({"index": -1}, "index"),
+        ({"rows": 65536}, "rows"),
+        ({"source_events": 2**21 + 1, "merged_events": 2**21 - 2}, "source_events"),
+        ({"source_events": 4.0}, "source_events"),
+        ({"occupied_cells": True}, "occupied_cells"),
+        ({"merged_events": -1}, "merged_events"),
+        ({"off_grid_events": 5}, "off_grid_events"),
+        ({"occupied_cells": 0, "merged_events": 4}, "occupied_cells"),
+        ({"occupied_cells": 91001, "source_events": 91002}, "occupied_cells"),
+        ({"merged_events": 2}, "merged_events"),
+        ({"extra": 1}, "fields"),
+    ],
+)
+def test_offline_report_consistency(
+    saved: tuple[Path, Path], updates: dict[str, object], reason: str
+) -> None:
+    """Reject impossible results even when both the HDF5 split and recording are offline."""
+    packet, report = saved
+    fields = json.loads(report.read_bytes())
+    fields.update(updates)
+    report.write_text(json.dumps(fields), encoding="utf-8")
+    with pytest.raises(ValueError, match=reason):
+        verify_report(
+            packet.with_suffix(".missing"),
+            fields["index"],
+            fields["rows"],
+            packet.with_suffix(".offline"),
+            report,
+            decoder="python",
+        )
