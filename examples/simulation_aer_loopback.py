@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Simulation recordings over local AER datagrams
 
-"""Export a simulated recording and check the absolute events received over UDP."""
+"""Export a simulated recording and analyse the events received over UDP."""
 
 from __future__ import annotations
 
@@ -18,12 +18,14 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import numpy as np
+from numpy.typing import NDArray
 
 from sc_neurocore.cli.codec.recording import decode_recording
 from sc_neurocore.comm import (
     AERDatagram,
     AERReceiver,
     AERSender,
+    AERTransfer,
     receive_aer_packet,
     send_aer_packet,
 )
@@ -32,6 +34,7 @@ from sc_neurocore.network.spike_recording import export_spike_recording
 from sc_neurocore.network.spike_recording_descriptor import verify_simulation_recording
 from sc_neurocore.neurons.equation_builder import EquationNeuron
 from sc_neurocore.spike_codec import AERSpikeCodec
+from sc_neurocore.spike_train_statistics import firing_rate, spike_times
 
 CHANNELS = 20
 SEED = 184
@@ -78,6 +81,28 @@ def simulate(start: int, stop: int, drive: int) -> tuple[Network, SpikeMonitor]:
     network.add(monitor)
     network.run((stop - start) * DT, dt=DT, backend="python")
     return network, monitor
+
+
+def analyse_window(
+    raster: NDArray[np.int8], transfer: AERTransfer
+) -> tuple[list[list[int]], list[float]]:
+    """Return absolute spike ticks and rates in Hz for every received channel.
+
+    Use the full capture duration, including silence. The origin offsets
+    the local spike times but contributes no extra samples to the rate.
+    """
+    if raster.shape != (transfer.rows, transfer.channels):
+        raise ValueError("received raster shape differs from the AER transfer")
+    dt = transfer.ticks_per_sample / TICKS_PER_SECOND
+    ticks: list[list[int]] = []
+    rates: list[float] = []
+    for train in raster.T:
+        times = spike_times(train, dt=dt)
+        ticks.append(
+            [transfer.timestamp_origin + round(float(t) * TICKS_PER_SECOND) for t in times]
+        )
+        rates.append(firing_rate(train, dt=dt))
+    return ticks, rates
 
 
 def relay(
@@ -130,7 +155,13 @@ def relay(
     )
     np.testing.assert_equal(sorted(rx.events), absolute)
     np.testing.assert_equal(restored.packet, packet)
-    np.testing.assert_array_equal(decoder.decompress(restored.packet), expected)
+    received = decoder.decompress(restored.packet)
+    np.testing.assert_array_equal(received, expected)
+    ticks, rates = analyse_window(received, transfer)
+    observed = sorted((tick, ch, 0) for ch, train in enumerate(ticks) for tick in train)
+    np.testing.assert_equal(observed, absolute)
+    duration = (stop - start) * saved.step_seconds
+    np.testing.assert_allclose(rates, expected.sum(axis=0) / duration, rtol=1e-12, atol=0.0)
     return {
         "window": descriptor.stem,
         "sender": encoder.backend,
@@ -140,6 +171,9 @@ def relay(
         "channels": transfer.channels,
         "origin": transfer.timestamp_origin,
         "ticks_per_sample": transfer.ticks_per_sample,
+        "ticks_per_second": TICKS_PER_SECOND,
+        "channel_spike_ticks": ticks,
+        "channel_rates_hz": rates,
         "events": len(rx.events),
         "first_tick": min((e[0] for e in rx.events), default=None),
         "last_tick": max((e[0] for e in rx.events), default=None),

@@ -313,6 +313,19 @@ the [transfer description](../tutorials/50_aer_communication.md#sending-a-compre
 separately so silence retains its shape. The seed stays in the simulation
 descriptor. The UDP datagrams carry events only.
 
+The receiver analyses the raster it recovered from UDP using
+`spike_train_statistics.spike_times` and `firing_rate`. Its JSON includes
+one list of absolute `channel_spike_ticks` and one `channel_rates_hz` value
+per channel, in channel order. Divide any tick by `ticks_per_second` to
+get seconds from the start of the simulation.
+
+For the late capture, the spike at row 1 occurs at tick 600 + 100 = 700.
+The rate uses only the 11 observed rows, so each channel reports
+30,000 / 11 Hz. The full capture includes its quiet tail and reports
+38 spikes in 1,000 rows, or 1,140 Hz per channel. The silent capture
+keeps 20 empty tick lists and 20 zero rates. The example checks the ticks
+against the monitor and the rates against the simulated stimulus.
+
 The example removes its temporary recordings on exit and prints JSON.
 Compare `packet_sha256` for the same window across runs. It covers the
 reconstructed AER packet. Wheel CI retains the reports as

@@ -231,6 +231,8 @@ payloads are capped at 1500 bytes. UDP delivery and physical device
 interoperability require separate application and device validation.
 See the [simulation loopback example](../guides/spike_codec_cli.md#send-a-saved-simulation-over-aer-loopback)
 for the conversion from absolute monitor steps to transport ticks.
+The receiver derives per-channel spike times and firing rates locally.
+These report fields add no bytes to the packet.
 
 ## WFC2 waveform container and legacy WFCX
 

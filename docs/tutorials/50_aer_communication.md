@@ -102,7 +102,10 @@ enforce a smaller limit, or choose an explicit larger admitted window.
 The [installed simulation example](../guides/spike_codec_cli.md#send-a-saved-simulation-over-aer-loopback)
 reopens a recording and checks every received tick and channel. It also
 shows how to preserve the time origin of a late monitor and the shape of
-a silent capture that sends no datagrams.
+a silent capture that sends no datagrams. When calculating a firing rate,
+use the duration of the observed window in seconds, including quiet rows.
+For the example clock this is `rows * ticks_per_sample / ticks_per_second`.
+Add the origin only when converting a local spike time to an absolute tick.
 
 ## Packet Format
 
