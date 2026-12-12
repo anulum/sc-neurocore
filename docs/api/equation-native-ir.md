@@ -170,3 +170,17 @@ fails if it does not reproduce the graph.
 
 Legacy graphs without equation source metadata remain readable with
 `parse_ir`; they cannot be replayed as equation models.
+
+### Replaying graphs across compiler versions
+
+The recorded `function_lowering` selects the arithmetic for replay. For
+example, the v4.3.0 Q8.8 map `v = exp(I)` replays byte for byte with either
+recorded mode. Removing the field or switching it to the other mode fails
+replay, even with a recomputed source checksum.
+
+A graph can still parse when its compilation has changed. In v4.3.0 the
+map `v = I + -0.5` used a negation of the positive constant. The current
+compiler encodes the signed constant directly. Exact replay rejects the
+older graph because the operations differ. To migrate, compile the original
+model with its recorded numerical settings, compare the state and spike
+traces with the old design, and retain the new graph only after validation.

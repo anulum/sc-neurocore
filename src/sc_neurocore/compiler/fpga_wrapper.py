@@ -29,8 +29,37 @@ def equation_to_fpga(
     fraction: int = 8,
     units: str = "none",
     input_unit: Any | None = None,
+    function_lowering: str = "lut-v1",
 ) -> tuple[EquationNeuron, str]:
-    """One-liner: ODE string → (Python neuron, Verilog RTL)."""
+    """Build an Euler neuron and emit its registered fixed-point Verilog.
+
+    Parameters
+    ----------
+    *equation_strings : str
+        Differential equations supplied separately or separated by semicolons.
+    threshold, reset : str, optional
+        Spike condition and state assignments on a spike.
+    params, init, constants : dict, optional
+        Model parameters, initial state and named constants.
+    dt : float or quantity, optional
+        Euler timestep in the model's units.
+    module_name : str, optional
+        Name of the generated Verilog module.
+    data_width, fraction : int, optional
+        Signed word width and fractional bits. The default is Q8.8.
+    units : str, optional
+        Use "strict" to validate physical dimensions.
+    input_unit : quantity, optional
+        Unit of the external input in strict mode.
+    function_lowering : str, optional
+        Use "lut-v1" (default) for legacy tables or "v2" for structured
+        function units. Python evaluation is unchanged.
+
+    Returns
+    -------
+    tuple of EquationNeuron and str
+        The Python model and the generated Verilog source.
+    """
     from ..neurons.equation_builder import from_equations
 
     expanded: list[str] = []
@@ -53,5 +82,6 @@ def equation_to_fpga(
         module_name=module_name,
         data_width=data_width,
         fraction=fraction,
+        function_lowering=function_lowering,
     )
     return neuron, verilog

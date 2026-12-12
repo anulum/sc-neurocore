@@ -115,6 +115,15 @@ step scaled by sensitivity, and stochastic sampling uses the existing Hoeffding
 bitstream-length helper. Custom sensitivity maps can be supplied after an
 external sensitivity-analysis pass.
 
+## Adaptive runtime precision input
+
+The external input uses the high-precision (HP) format. The wrapper
+converts that signed value to low precision (LP) by shifting the binary
+point and saturating to the LP rails. Discarded fractional bits round
+toward negative infinity. This conversion is independent of the product
+rounding and state overflow options. The `use_hp` flag reports telemetry.
+The HP datapath supplies the output and its initial value.
+
 ## Adaptive runtime precision BFP metadata
 
 `compile_adaptive_precision(...)` accepts fixed Q-format strings such as
@@ -128,6 +137,11 @@ parameter counts fail before RTL emission.
 This metadata is a compiler contract for downstream emitters.  The generated
 adaptive wrapper still emits fixed mantissa-width datapaths; shared exponents
 remain explicit metadata until the target-specific BFP datapath is selected.
+For example, the fixed datapath for `BFP16E3X32` uses Q1.15. An exponent
+layout cannot rescue a parameter divisor that encodes as zero in that
+format. The [normalized LIF example](../guides/pipeline_adaptive_precision.md#33-precision-strings-and-manifest)
+uses 0.5 for both divisors.
+
 Every adaptive manifest carries `adaptive_precision_emitter.v1`, explicit
 `emitted_datapath_width`, `emitted_datapath_fraction`,
 `exponent_stream_width`, and `exponent_vector_width` fields. Fixed Q-format

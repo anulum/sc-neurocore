@@ -16,6 +16,9 @@ from unittest.mock import patch
 import pytest
 
 from sc_neurocore.cli import main
+from sc_neurocore.compiler.adaptive_runtime_precision import compile_adaptive_precision
+from sc_neurocore.compiler.equation_compiler import equation_to_fpga
+from tests.adaptive_runtime_precision_support import _extract_manifest
 
 
 @pytest.mark.parametrize("pipeline", [["--pipeline", "1"], ["--pipeline-points", "mul1"]])
@@ -200,3 +203,32 @@ class TestCompileCLI:
         assert outputs["exact"] != outputs["standard"]
         assert "exact mode: 60-bit internals" in outputs["exact"]
         assert "exact mode" not in outputs["standard"]
+
+
+@pytest.mark.parametrize("adaptive", [False, True], ids=["registered", "adaptive"])
+@pytest.mark.parametrize("mode", [None, "lut-v1", "v2"])
+def test_cli_and_python_select_the_same_function_program(
+    mode: str | None, adaptive: bool, tmp_path: Path
+) -> None:
+    """Require identical modules from both interfaces, including each adaptive datapath."""
+    equation = "dv/dt = exp(I) - v"
+    name = "mode_check"
+    args = ["sc-neurocore", "compile", equation, "--module-name", name, "-o", str(tmp_path)]
+    if mode is not None:
+        args.extend(["--function-lowering", mode])
+    if adaptive:
+        args.append("--adaptive-precision")
+    with patch("sys.argv", args):
+        assert main() == 0
+    actual = (tmp_path / f"{name}.v").read_text(encoding="utf-8")
+    selected = mode or "lut-v1"
+    model, registered = equation_to_fpga(
+        equation, module_name=name, dt=1.0, function_lowering=selected
+    )
+    if adaptive:
+        assert actual == compile_adaptive_precision(model, name, function_lowering=selected)
+        assert _extract_manifest(actual)["function_lowering"] == selected
+        assert f"Q16.16 (32-bit signed), function_lowering={selected}" in actual
+    else:
+        assert actual == registered
+    assert f"Q8.8 (16-bit signed), function_lowering={selected}" in actual

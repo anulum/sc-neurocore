@@ -44,6 +44,19 @@ def lif_neuron() -> EquationNeuron:
 
 
 @pytest.fixture
+def normalized_lif() -> EquationNeuron:
+    """Keep state, threshold and both divisors representable even in Q1.7."""
+    return from_equations(
+        "dv/dt = -(v - E_L)/tau_m + I/C",
+        threshold="v > 0.25",
+        reset="v = -0.5",
+        params=dict(E_L=-0.5, tau_m=0.5, C=0.5),
+        init=dict(v=-0.5),
+        dt=0.125,
+    )
+
+
+@pytest.fixture
 def izhikevich_neuron() -> EquationNeuron:
     """Return a two-state-variable Izhikevich neuron."""
     return from_equations(
@@ -72,6 +85,7 @@ __all__ = [
     "from_equations",
     "json",
     "lif_neuron",
+    "normalized_lif",
     "izhikevich_neuron",
     "_extract_manifest",
 ]

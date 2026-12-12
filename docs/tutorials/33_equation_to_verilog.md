@@ -46,6 +46,30 @@ The generated module has `clk`, active-low `rst_n`, fixed-point `I_t`,
 registered and folded module starts with the repository's seven-line licence
 header.
 
+### Choose the function arithmetic
+
+The helper and the CLI default to `lut-v1`. Pass `v2` to use structured
+function units or to compile a function such as `softplus` that requires them.
+The choice affects the generated hardware. The returned Python model still
+evaluates the original equation.
+
+```python
+neuron, verilog = equation_to_fpga(
+    "dv/dt = exp(I) - v", dt=1.0, module_name="trial", function_lowering="v2"
+)
+```
+
+The equivalent CLI command writes `build/trial.v`.
+
+```bash
+sc-neurocore compile "dv/dt = exp(I) - v" --module-name trial --function-lowering v2 -o build
+```
+
+To see the difference, drive `I_t` with signed code −3 (−3/256 in Q8.8)
+after reset. At the first active clock edge, `v_out` takes code 253 with
+`v2` and 226 with `lut-v1`. Use the same mode when generating a reference
+kernel or compiling the model to native IR.
+
 ## 2. Choose an integration method
 
 `equation_to_fpga()` builds the default simultaneous Euler model. Construct an
@@ -246,7 +270,7 @@ offset, and both the RTL and the C kernel read wrong entries (for example
 
 ### Function lowering v2
 
-`compile_to_verilog(..., function_lowering="v2")` (also `compile_to_datapath`,
+`compile_to_verilog(..., function_lowering="v2")` (also `equation_to_fpga`, `compile_to_datapath`,
 `generate_bittrue_kernel_from_neuron` and `hardware_numeric_contract`) replaces
 the tables with function units that reduce the argument and interpolate:
 
@@ -550,24 +574,24 @@ governor, and host load.
 
 | Workload | Median compile time |
 | --- | ---: |
-| Euler registered | 0.333266 ms |
-| Euler folded with parameter port | 0.322309 ms |
-| RK4 registered | 0.805307 ms |
-| Four-substep RK4 registered | 1.505103 ms |
-| Escape-rate registered | 2.705239 ms |
-| Square-root map registered | 0.271057 ms |
-| Negative half-LSB nearest map registered | 0.209926 ms |
-| Quadrant-aware angle map registered | 2.254986 ms |
-| Softplus exponential Euler registered | 10.859029 ms |
-| DPI Neuron Q32.32, Verilog | 6.285848 ms |
-| Medvedev Map Q32.32, Verilog | 4.586107 ms |
-| Morris–Lecar Q32.32, Verilog | 15.155878 ms |
-| Escape Rate Q32.32, Verilog | 5.226315 ms |
-| Escape Rate Q32.32, C | 5.368987 ms |
-| Escape Rate Q32.32, Rust | 5.217987 ms |
-| Poisson Q32.32, Verilog | 1.516746 ms |
-| Poisson Q32.32, C | 1.619271 ms |
-| Poisson Q32.32, Rust | 1.539761 ms |
+| Euler registered | 0.305008 ms |
+| Euler folded with parameter port | 0.301573 ms |
+| RK4 registered | 0.774326 ms |
+| Four-substep RK4 registered | 1.497134 ms |
+| Escape-rate registered | 2.605836 ms |
+| Square-root map registered | 0.263389 ms |
+| Negative half-LSB nearest map registered | 0.210248 ms |
+| Quadrant-aware angle map registered | 2.147520 ms |
+| Softplus exponential Euler registered | 10.077550 ms |
+| DPI Neuron Q32.32, Verilog | 5.797974 ms |
+| Medvedev Map Q32.32, Verilog | 4.374934 ms |
+| Morris–Lecar Q32.32, Verilog | 14.528553 ms |
+| Escape Rate Q32.32, Verilog | 4.652654 ms |
+| Escape Rate Q32.32, C | 5.013352 ms |
+| Escape Rate Q32.32, Rust | 4.881623 ms |
+| Poisson Q32.32, Verilog | 1.397747 ms |
+| Poisson Q32.32, C | 1.533990 ms |
+| Poisson Q32.32, Rust | 1.494254 ms |
 
 The run used Intel Xeon E5-2640 processors with 24 logical CPUs, 251.85 GiB RAM
 and Python 3.12.16. The affinity mask allowed all 24 logical CPUs. The workload ran on the shared host. The artifact records

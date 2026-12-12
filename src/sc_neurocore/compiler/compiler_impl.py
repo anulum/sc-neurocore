@@ -14,6 +14,7 @@ import json
 
 from ..hdl_gen._ident import sanitize_ident
 from ..neurons.equation_builder import EquationNeuron
+from ._verilog_neuron_core import _commit
 from .equation_compiler import Q88, compile_to_verilog
 from .equation_lowering import prepare_neuron
 from .validation import (
@@ -21,6 +22,19 @@ from .validation import (
     _validate_hysteresis,
     _validate_lp_hp,
 )
+
+
+def _telemetry_input(lp_width: int, lp_frac: int, hp_width: int, hp_frac: int) -> list[str]:
+    """Align the signed input binary point before clamping it to the telemetry word."""
+    shift = lp_frac - hp_frac
+    width = hp_width + max(shift, 0)
+    operator = "<<<" if shift > 0 else ">>>"
+    narrowed = _commit("lp_scaled", "saturate", lp_width, width)
+    return [
+        f"wire signed [{width - 1}:0] lp_extended = I_t;",
+        f"wire signed [{width - 1}:0] lp_scaled = lp_extended {operator} {abs(shift)};",
+        f"wire signed [{lp_width - 1}:0] lp_I_t = {narrowed};",
+    ]
 
 
 def compile_adaptive_precision(
@@ -48,7 +62,11 @@ def compile_adaptive_precision(
     Both datapaths are compiled with the same ``signed``, ``overflow``,
     ``rounding``, ``function_lowering`` and ``random_precision`` as
     :func:`~sc_neurocore.compiler.equation_compiler.compile_to_verilog` takes
-    them, and the manifest records every one.
+    them, and the manifest records every one. The wrapper resets its
+    outputs to the same signed words as the high-precision datapath.
+    The input port uses the high-precision format. The telemetry path
+    shifts its binary point with signed truncation and clamps to the
+    low-precision range before the neuron applies its arithmetic policies.
     """
     lp_width, lp_frac, lp_q_label, lp_metadata, lp_precision_obj = _coerce_precision(
         lp_precision,
@@ -180,7 +198,7 @@ def compile_adaptive_precision(
     lines.append("")
 
     lines.append("// LP datapath signals")
-    lines.append(f"wire signed [{lp_width - 1}:0] lp_I_t = I_t[{lp_width - 1}:0];")
+    lines.extend(_telemetry_input(lp_width, lp_frac, hp_width, hp_frac))
     lines.append("wire lp_spike;")
     for var in state_vars:
         safe_var = sanitize_ident(var, context="state variable")
@@ -265,10 +283,11 @@ def compile_adaptive_precision(
     lines.append("    if (!rst_n) begin")
     lines.append("        spike_out <= 1'b0;")
 
+    q_hp = Q88(hp_width, hp_frac, signed, overflow, rounding, function_lowering, random_precision)
     for var in state_vars:
         safe_var = sanitize_ident(var, context="state variable")
-        init_val = int(round(neuron.initial_state.get(var, 0.0) * (1 << hp_frac)))
-        lines.append(f"        {safe_var}_out <= {hp_width}'sd{init_val};")
+        init_val = q_hp.encode_signed_literal(neuron.initial_state.get(var, 0.0))
+        lines.append(f"        {safe_var}_out <= {init_val};")
 
     lines.append("    end else begin")
     lines.append("        spike_out <= hp_spike;")

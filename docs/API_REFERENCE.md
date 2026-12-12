@@ -10005,7 +10005,11 @@ Compile an EquationNeuron to dual-datapath adaptive-precision Verilog.
 Both datapaths are compiled with the same ``signed``, ``overflow``,
 ``rounding``, ``function_lowering`` and ``random_precision`` as
 :func:`~sc_neurocore.compiler.equation_compiler.compile_to_verilog` takes
-them, and the manifest records every one.
+them, and the manifest records every one. The wrapper resets its
+outputs to the same signed words as the high-precision datapath.
+The input port uses the high-precision format. The telemetry path
+shifts its binary point with signed truncation and clamps to the
+low-precision range before the neuron applies its arithmetic policies.
 
 ---
 
@@ -11261,8 +11265,35 @@ RuntimeError
 
 ## Module `compiler.fpga_wrapper`
 
-### Function `equation_to_fpga(*equation_strings, threshold, reset, params, init, constants, dt, module_name, data_width, fraction, units, input_unit)`
-One-liner: ODE string → (Python neuron, Verilog RTL).
+### Function `equation_to_fpga(*equation_strings, threshold, reset, params, init, constants, dt, module_name, data_width, fraction, units, input_unit, function_lowering)`
+Build an Euler neuron and emit its registered fixed-point Verilog.
+
+Parameters
+----------
+*equation_strings : str
+    Differential equations supplied separately or separated by semicolons.
+threshold, reset : str, optional
+    Spike condition and state assignments on a spike.
+params, init, constants : dict, optional
+    Model parameters, initial state and named constants.
+dt : float or quantity, optional
+    Euler timestep in the model's units.
+module_name : str, optional
+    Name of the generated Verilog module.
+data_width, fraction : int, optional
+    Signed word width and fractional bits. The default is Q8.8.
+units : str, optional
+    Use "strict" to validate physical dimensions.
+input_unit : quantity, optional
+    Unit of the external input in strict mode.
+function_lowering : str, optional
+    Use "lut-v1" (default) for legacy tables or "v2" for structured
+    function units. Python evaluation is unchanged.
+
+Returns
+-------
+tuple of EquationNeuron and str
+    The Python model and the generated Verilog source.
 
 ---
 

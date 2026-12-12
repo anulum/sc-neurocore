@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5592
+expected_file_count = 5593
 
 [[file]]
 path = "src/sc_neurocore/studio/equation_hardware_path.py"
@@ -6136,6 +6136,10 @@ rationale = "Measure complete public equation compilation, replay and both hardw
 [[file]]
 path = "src/sc_neurocore/compiler/equation_compiler.py"
 rationale = "Compile arbitrary ODE neuron equations to synthesizable Verilog."
+
+[[file]]
+path = "src/sc_neurocore/compiler/fpga_wrapper.py"
+rationale = "Explain the Euler model, fixed-point format and function arithmetic of the FPGA helper."
 
 [[file]]
 path = "src/sc_neurocore/compiler/equation_ir_compiler.py"

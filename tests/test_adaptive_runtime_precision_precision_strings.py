@@ -15,6 +15,7 @@ from sc_neurocore.compiler.adaptive_runtime_precision import compile_adaptive_pr
 from tests.adaptive_runtime_precision_support import _extract_manifest
 import pytest
 from tests.adaptive_runtime_precision_support import lif_neuron as lif_neuron
+from tests.adaptive_runtime_precision_support import normalized_lif as normalized_lif
 
 
 class TestPrecisionStrings:
@@ -34,10 +35,10 @@ class TestPrecisionStrings:
         assert manifest["lp_precision"]["label"] == "Q8.8"
         assert manifest["hp_precision"]["label"] == "Q16.16"
 
-    def test_block_floating_precision_metadata(self, lif_neuron: EquationNeuron) -> None:
+    def test_block_floating_precision_metadata(self, normalized_lif: EquationNeuron) -> None:
         """Block-floating precision should emit block metadata and deterministic label."""
         v = compile_adaptive_precision(
-            lif_neuron,
+            normalized_lif,
             module_name="sc_lif_adapt_bfp",
             lp_precision="BFP16E3X32",
             hp_precision="Q16.16",
@@ -74,11 +75,11 @@ class TestPrecisionStrings:
         )
 
     def test_block_floating_precision_metadata_carries_concrete_layout(
-        self, lif_neuron: EquationNeuron
+        self, normalized_lif: EquationNeuron
     ) -> None:
         """BFP manifests must carry exact block layout when parameter count is known."""
         v = compile_adaptive_precision(
-            lif_neuron,
+            normalized_lif,
             module_name="sc_lif_adapt_bfp_layout",
             lp_precision="BFP16E3X32",
             hp_precision="Q16.16",
@@ -99,6 +100,13 @@ class TestPrecisionStrings:
             "last_block_size": 1,
             "exponent_index_formula": "parameter_index // block_size",
         }
+
+    def test_block_exponent_metadata_does_not_rescale_fixed_divisors(
+        self, lif_neuron: EquationNeuron
+    ) -> None:
+        """The emitted Q1.15 mantissa must preserve the denominator on its own."""
+        with pytest.raises(ValueError, match=r"divisor 'tau_m' encodes zero in Q1\.15"):
+            compile_adaptive_precision(lif_neuron, lp_precision="BFP16E3X32", hp_precision="Q16.16")
 
     def test_block_floating_precision_metadata_rejects_bad_parameter_count(
         self, lif_neuron: EquationNeuron

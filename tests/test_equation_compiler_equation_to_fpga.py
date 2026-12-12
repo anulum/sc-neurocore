@@ -10,7 +10,10 @@
 
 from __future__ import annotations
 
+import pytest
+
 from sc_neurocore.compiler.equation_compiler import (
+    compile_to_verilog,
     equation_to_fpga,
 )
 from sc_neurocore.neurons.equation_builder import (
@@ -77,3 +80,26 @@ class TestEquationToFPGA:
         assert "module strict_oneliner_lif" in verilog
         assert "P_V_THRESHOLD" in verilog
         assert str(neuron.get_state()["v"].units) == "millivolt"
+
+
+@pytest.mark.parametrize("mode", ["lut-v1", "v2"])
+def test_fpga_function_program_matches_registered_compiler(mode: str) -> None:
+    """Pass the requested arithmetic through unchanged while preserving the default."""
+    equation = "dv/dt = exp(I) - v"
+    model, rtl = equation_to_fpga(equation, module_name="decay", dt=1.0, function_lowering=mode)
+    assert rtl == compile_to_verilog(model, "decay", function_lowering=mode)
+    _, default = equation_to_fpga(equation, module_name="decay", dt=1.0)
+    assert (default == rtl) == (mode == "lut-v1")
+    assert model.step(I=0.0) == 0
+    assert model.get_state()["v"] == 1.0
+
+
+def test_fpga_function_program_rejects_implicit_fallback() -> None:
+    """A structured-only expression requires an explicit opt-in and a valid mode."""
+    equation = "dv/dt = softplus(I) - v"
+    with pytest.raises(ValueError, match="function_lowering='v2'"):
+        equation_to_fpga(equation)
+    with pytest.raises(ValueError, match="function_lowering"):
+        equation_to_fpga(equation, function_lowering="unrecognised")
+    _, rtl = equation_to_fpga(equation, function_lowering="v2")
+    assert "v2 function unit: softplus" in rtl

@@ -181,10 +181,22 @@ Key design decisions:
 - **No fabric clock gating**: both datapaths receive `clk`.
 - **HP-authoritative output**: `use_hp` is telemetry only until a state-transfer
   or clock-enable design is audited.
+- During **reset**, the output register uses the high-precision datapath's
+  signed fixed-point encoding. For example, a resting voltage of −65
+  starts at code −4,259,840 in Q16.16 in both registers.
 
 ---
 
 ## 3. Supported Configurations
+
+The input port carries a signed HP word. For telemetry the wrapper moves
+the binary point to the LP position, then clamps to the signed LP range.
+An arithmetic right shift rounds toward negative infinity. A left shift
+first widens the word to keep the sign and all significant bits. This
+input conversion precedes the neuron’s product rounding and state
+overflow rules. For example, an input of 0.5 is code 32,768 in Q16.16
+and code 128 in Q8.8. Hysteresis observes the preceding LP state while
+the registered output follows the HP datapath.
 
 ### 3.1 Pipeline Modes
 
@@ -223,17 +235,32 @@ are canonical shortcuts, not limitations.
 
 ### 3.3 Precision Strings and Manifest
 
-Adaptive precision also accepts exact precision strings on both datapaths:
+Both datapaths accept precision strings. Choose values that fit the
+narrower format. For example, a time constant of 10 encodes as zero in
+Q1.7 and Q1.15. The compiler rejects that divisor even if the high-precision
+path can represent it. This normalized example fits all the listed pairs.
 
 ```python
+from sc_neurocore.compiler.adaptive_runtime_precision import compile_adaptive_precision
+from sc_neurocore.neurons.equation_builder import from_equations
+
+normalized = from_equations(
+    "dv/dt = -(v - E_L)/tau_m + I/C",
+    threshold="v > 0.25",
+    reset="v = -0.5",
+    params=dict(E_L=-0.5, tau_m=0.5, C=0.5),
+    init=dict(v=-0.5),
+    dt=0.125,
+)
+
 verilog = compile_adaptive_precision(
-    neuron,
+    normalized,
     lp_precision="Q8.8",
     hp_precision="Q16.16",
 )
 
 verilog = compile_adaptive_precision(
-    neuron,
+    normalized,
     lp_precision="BFP16E3X32",
     hp_precision="Q16.16",
 )
@@ -327,6 +354,9 @@ print(result["v"]["achievable_mhz"])  # max frequency without pipelining
 
 ### 4.3 Adaptive Runtime Precision
 
+Use the `normalized` model from [the precision string example](#33-precision-strings-and-manifest)
+for narrow formats.
+
 ```python
 from sc_neurocore.compiler.adaptive_runtime_precision import (
     compile_adaptive_precision,
@@ -335,13 +365,13 @@ from sc_neurocore.compiler.adaptive_runtime_precision import (
 
 # Default Q8.8 → Q16.16
 verilog = compile_adaptive_precision(
-    neuron,
+    normalized,
     module_name="sc_lif_adaptive",
 )
 
 # Custom pair: Q4.12 → Q8.24 with tight hysteresis
 verilog = compile_adaptive_precision(
-    neuron,
+    normalized,
     module_name="sc_lif_ultra",
     lp_width=16, lp_frac=12,
     hp_width=32, hp_frac=24,
@@ -357,11 +387,11 @@ verilog = compile_adaptive_precision(
 # Iterate over all canonical pairs
 for (lp_w, lp_f), (hp_w, hp_f) in PRECISION_PAIRS:
     v = compile_adaptive_precision(
-        neuron,
+        normalized,
         lp_width=lp_w, lp_frac=lp_f,
         hp_width=hp_w, hp_frac=hp_f,
     )
-    print(f"Q{lp_w-lp_f-1}.{lp_f} → Q{hp_w-hp_f-1}.{hp_f}: {len(v)} chars")
+    print(f"Q{lp_w-lp_f}.{lp_f} → Q{hp_w-hp_f}.{hp_f}: {len(v)} chars")
 ```
 
 ---
@@ -402,8 +432,8 @@ sc-neurocore compile "dv/dt = -(v-E_L)/tau_m + I/C" \
 
 # Custom LP/HP widths
 sc-neurocore compile "dv/dt = -(v-E_L)/tau_m + I/C" \
-    --threshold "v > -50" --reset "v = -65" \
-    --params "E_L=-65,tau_m=10,C=1" --init "v=-65" \
+    --threshold "v > 0.25" --reset "v = -0.5" \
+    --params "E_L=-0.5,tau_m=0.5,C=0.5" --init "v=-0.5" --dt 0.125 \
     --adaptive-precision \
     --lp-width 8 --lp-frac 7 \
     --hp-width 16 --hp-frac 8

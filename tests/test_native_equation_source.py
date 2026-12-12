@@ -12,12 +12,16 @@ from __future__ import annotations
 
 import hashlib
 import json
+from pathlib import Path
 
 import pytest
 
 from sc_neurocore.compiler import compile_to_ir, recompile_ir
+from sc_neurocore.compiler.equation_compiler import equation_to_fpga
 from sc_neurocore.neurons.equation_builder import EquationNeuron
+from tests.bit_true_drive_support import kernel_words
 from tests.engine_requirement import require_engine
+from tests.test_native_equation_division import _word_trace
 
 require_engine()
 
@@ -224,3 +228,67 @@ def test_public_equation_replay_refuses_invalid_display_units(
     altered = json.dumps(raw, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     with pytest.raises(ValueError, match="display units"):
         recompile_ir(_payload(original.graph.to_text(), altered))
+
+
+@pytest.mark.parametrize(("mode", "expected"), [("lut-v1", 226), ("v2", 253)])
+def test_function_choice_survives_replay_and_execution(
+    mode: str, expected: int, tmp_path: Path
+) -> None:
+    """Resolve a negative Q8.8 input where legacy and structured exp differ."""
+    model, rtl = equation_to_fpga(
+        "dv/dt = exp(I) - v", module_name="trial", dt=1.0, function_lowering=mode
+    )
+    original = compile_to_ir(model, "trial", function_lowering=mode).graph.to_text()
+    restored = recompile_ir(original).graph
+    assert restored.to_text() == original
+    assert kernel_words(model, [-3, -3], 16, 8, mode, tmp_path) == [[0, expected]] * 2
+    for module in (rtl, restored.emit_sv()):
+        assert (
+            _word_trace(module, model, "trial", -3 / 256, 2, 16, 8, tmp_path)
+            == [["0", str(expected)]] * 2
+        )
+
+
+@pytest.mark.parametrize(
+    ("mode", "digest"),
+    [
+        ("lut-v1", "1e92142a9e8418f2553d4f811765ad996c67dbb70d9b673f22721b73a0055e07"),
+        ("v2", "42368dd4bbe821d34dd70eabd5672477c2b8e5ebfb90a9c190b2156dfe86fe72"),
+    ],
+)
+def test_exp_graph_retains_released_function_choice(mode: str, digest: str) -> None:
+    """Match v4.3.0 graph bytes and reject even a rehashed change of arithmetic."""
+    model = EquationNeuron({"v": "exp(I)"}, method="map")
+    graph = compile_to_ir(model, "mode_test", function_lowering=mode).graph
+    text = graph.to_text()
+    assert hashlib.sha256(text.encode()).hexdigest() == digest
+    assert recompile_ir(text).graph.to_text() == text
+    if mode == "lut-v1":
+        assert compile_to_ir(model, "mode_test").graph.to_text() == text
+    payload = graph.source_payload
+    assert payload is not None
+    raw = json.loads(payload)
+    assert raw["numeric"]["function_lowering"] == mode
+    raw["numeric"]["function_lowering"] = "v2" if mode == "lut-v1" else "lut-v1"
+    changed = json.dumps(raw, sort_keys=True, separators=(",", ":"))
+    with pytest.raises(ValueError, match="does not match native graph"):
+        recompile_ir(_payload(text, changed))
+    del raw["numeric"]["function_lowering"]
+    missing = json.dumps(raw, sort_keys=True, separators=(",", ":"))
+    with pytest.raises(ValueError):
+        recompile_ir(_payload(text, missing))
+
+
+def test_replay_refuses_changed_signed_literal_graph() -> None:
+    """A valid historical negation graph cannot silently become a signed constant."""
+    fixture = Path(__file__).parent / "fixtures/equation/v4_3_signed_literal.scir"
+    text = fixture.read_text(encoding="utf-8")
+    old = parse_ir(text)
+    assert old.verify() is None
+    model = EquationNeuron({"v": "I + -0.5"}, method="map")
+    fresh = compile_to_ir(model, "mode_test").graph
+    assert old.source_payload == fresh.source_payload
+    assert text != fresh.to_text()
+    with pytest.raises(ValueError, match="does not match native graph"):
+        recompile_ir(text)
+    assert recompile_ir(fresh.to_text()).graph.to_text() == fresh.to_text()
