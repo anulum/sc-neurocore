@@ -164,6 +164,8 @@ def test_incompatible_plan(tmp_path: Path, changes: dict[str, Any], message: str
         (((101, 9), (101, 9)), "repeated"),
         (((107, 2), (101, 2)), "order"),
         (((101, True),), "unsigned integer"),
+        (((True, 9),), "signed 64-bit"),
+        (((-(1 << 63) - 1, 9),), "signed 64-bit"),
     ],
 )
 def test_invalid_events_outside_selection(
@@ -399,3 +401,62 @@ def test_complete_silent_delivery(tmp_path: Path, codec: str) -> None:
     events.unlink()
     with pytest.raises(FileNotFoundError):
         verify_report(tmp_path, plan, packet, saved)
+
+
+@pytest.mark.parametrize(
+    ("origin", "zero", "first", "steps"),
+    [
+        (-(1 << 63), 5, -(1 << 63), None),
+        (-381, 5, -381, None),
+        (0, 7, -6, (6, 9)),
+        (-24, -1, -6, (6, 9)),
+    ],
+)
+def test_signed_capture_clock(
+    tmp_path: Path, origin: int, zero: int, first: int, steps: tuple[int, int] | None
+) -> None:
+    """Preserve absolute ticks across zero, simultaneous events and frame boundaries."""
+    clock = {
+        "kind": "ordinal_convention",
+        "native_tick_origin": str(origin),
+        "source_step_origin": str(zero),
+        "ticks_per_source_step": "3",
+    }
+    events = tuple(
+        (first + row * 3, unit) for row in (0, 1, 2, 3, 126, 127, 129) for unit in (9, 2)
+    )
+    plan = delivery(tmp_path, events, plan_changes={"time_mapping": clock})
+    packet, saved, payload = (tmp_path / name for name in ("capture", "report", "payload"))
+    report = convert(tmp_path, plan, packet, steps=steps)
+    start, stop = steps or (5, 135)
+    assert report["first_tick"] == first + (start - 5) * 3
+    saved.write_text(json.dumps(report), encoding="utf-8")
+    verify_report(tmp_path, plan, packet, saved, steps=steps, logical_payload=payload)
+    expected = [(tick, unit) for tick, unit in events if start <= 5 + (tick - first) // 3 < stop]
+    assert list(struct.iter_unpack("<qQ", payload.read_bytes())) == expected
+
+
+@pytest.mark.parametrize(
+    ("origin", "zero", "message"),
+    [
+        ("-0", "5", "decimal string"),
+        ("-01", "5", "decimal string"),
+        (str(-(1 << 63) - 1), "5", "signed 64-bit"),
+        (str(1 << 63), "135", "signed 64-bit"),
+        (str(-(1 << 63)), "6", "signed 64-bit"),
+        (str((1 << 63) - 129), "5", "signed 64-bit"),
+    ],
+)
+def test_invalid_silent_clock(tmp_path: Path, origin: str, zero: str, message: str) -> None:
+    """Reject an invalid origin or grid endpoint even outside the selected silent rows."""
+    clock = {
+        "kind": "ordinal_convention",
+        "native_tick_origin": origin,
+        "source_step_origin": zero,
+        "ticks_per_source_step": "1",
+    }
+    plan = delivery(tmp_path, (), plan_changes={"time_mapping": clock})
+    packet = tmp_path / "capture"
+    with pytest.raises(ValueError, match=message):
+        convert(tmp_path, plan, packet, steps=(6, 7))
+    assert not packet.exists()

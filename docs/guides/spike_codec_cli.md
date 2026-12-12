@@ -348,8 +348,13 @@ print(events[0].tick, events[0].unit_id)
 ```
 
 Each 16-byte record holds a little-endian signed 64-bit absolute tick
-followed by an unsigned 64-bit unit ID. This simulation adapter accepts
-nonnegative ticks up to `2**63 - 1`. Equal ticks retain population order.
+followed by an unsigned 64-bit unit ID. Native ticks range from
+`-2**63` through `2**63 - 1`. The converter checks both ends of the
+original clock grid, including silent rows outside a selected window.
+A negative origin preserves time before zero. For example, 64 rows
+starting at tick `-32` with stride 1 end at tick `31`. Selecting rows
+16 through 47 keeps ticks `-16` through `15`. Equal ticks retain
+population order. Source window bounds and unit IDs remain unsigned.
 The raw payload carries no header, timebase or source identity. Keep the
 plan, report and delivery alongside it. Spike Log owns container creation
 and verification.

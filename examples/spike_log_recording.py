@@ -66,6 +66,20 @@ def _decimal(value: object) -> int:
     return _unsigned(int(value))
 
 
+def _tick(value: object) -> int:
+    """Require an exact signed 64-bit Spike Log time coordinate."""
+    if type(value) is not int or not -(1 << 63) <= value < 1 << 63:
+        raise ValueError("expected a signed 64-bit logical tick")
+    return value
+
+
+def _origin(value: object) -> int:
+    """Accept canonical negative origins without changing unsigned plan fields."""
+    if isinstance(value, str) and re.fullmatch(r"-[1-9][0-9]{0,18}", value):
+        return _tick(int(value))
+    return _decimal(value)
+
+
 def _check_delivery(receipt: dict[str, object], plan: bytes, events: bytes) -> int:
     """Bind the original plan and the complete unsigned event stream to its receipt."""
     scope = _object(receipt["source_verification"])
@@ -108,10 +122,7 @@ def _coordinate(line: bytes, ordinal: int) -> tuple[int, int]:
         or set(event) != {"tick", "unit_id"}
     ):
         raise ValueError("expected consecutive unsigned logical events on stream zero")
-    tick = _unsigned(event["tick"])
-    if tick >= 1 << 63:
-        raise ValueError("logical event tick exceeds signed 64-bit range")
-    return tick, _unsigned(event["unit_id"])
+    return _tick(event["tick"]), _unsigned(event["unit_id"])
 
 
 def _raster(
@@ -131,15 +142,15 @@ def _raster(
     if clock["kind"] not in ("modeled_seconds", "ordinal_convention"):
         raise ValueError("unknown capture clock")
     stride = _decimal(clock["ticks_per_source_step"])
-    origin = _decimal(clock["native_tick_origin"])
-    zero = _decimal(clock["source_step_origin"])
+    origin = _tick(_origin(clock["native_tick_origin"]))
+    zero = _origin(clock["source_step_origin"])
     window = _object(plan["window"])
     first, end = _decimal(window["start_step"]), _decimal(window["stop_step"])
     start, stop = (first, end) if steps is None else steps
     if not stride or not first <= start < stop <= end or (stop - start) * len(units) > 1 << 20:
         raise ValueError("invalid stride, window or raster size")
-    _unsigned(origin + (first - zero) * stride)
-    _unsigned(origin + (end - 1 - zero) * stride)
+    _tick(origin + (first - zero) * stride)
+    _tick(origin + (end - 1 - zero) * stride)
     raster = np.zeros((stop - start, len(units)), dtype=np.int8)
     previous = (-1, -1)
     for ordinal, line in enumerate(BytesIO(events)):
@@ -273,7 +284,7 @@ def verify_report(
     payload = bytearray()
     units = expected["unit_ids"]
     assert isinstance(units, list)
-    first_tick = _unsigned(expected["first_tick"])
+    first_tick = _tick(expected["first_tick"])
     stride = _unsigned(expected["ticks_per_row"])
 
     def compare(offset: int, fields: Mapping[str, NDArray[np.generic]]) -> None:
