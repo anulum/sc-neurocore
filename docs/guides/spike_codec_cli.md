@@ -221,6 +221,48 @@ The example reads up to 1 GiB across the receipt and batches. It permits
 up to 4,096 batches of at most 64 MiB each and a 1 MiB receipt. The raster
 is limited to 65,535 rows, 4,096 channels and 8,388,608 cells in total.
 Use a writable recording directory for temporary batch snapshots.
+After validating each batch, the example uses the ordered timestamps
+to locate the requested interval. It applies the pixel filter to at most
+32,768 events at once. This bounds the temporary arrays for the crop.
+The decoded batch and output raster still need memory. The dense digest
+covers all events, including batches outside the requested interval.
+
+### Camera replay time and memory
+
+On 12 December 2026 the command above replayed the Active Marker
+projection with 22,316,758 events in 22 batches. The crop selected
+29,481 events across 15,120 occupied cells. A second input concentrated
+1,000,003 selected events into two cells. This tests the cost of
+temporary arrays when almost every event falls inside the crop.
+
+Both versions used SC-NeuroCore 4.3.0 with the same installed wheels.
+The Python environment used the base wheel. The Rust environment added
+the 4.3.0 engine. Both read the dense projection through NumPy 2.5.4.
+Each decoded a recording written by the other environment and had to
+reproduce the entire original JSON report byte for byte.
+
+| Input | Decoder | Whole batch (s) | 32,768-event blocks (s) | Whole batch peak (MiB) | Peak with blocks (MiB) |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Active Marker | Python | 4.935 | 4.336 | 151.5 | 150.0 |
+| Active Marker | Rust | 4.947 | 4.351 | 151.3 | 149.9 |
+| Repeated events | Python | 0.596 | 0.559 | 122.6 | 106.3 |
+| Repeated events | Rust | 0.608 | 0.580 | 122.8 | 106.3 |
+
+The table gives medians of six runs per version on an Intel Core
+i7-8750H with NVMe storage, ext4, Linux 7.0.0-44 and CPython 3.12.16.
+All 12 logical CPUs were available. OpenBLAS, OpenMP and Rayon each used
+one thread. The filesystem cache stayed warm after recording creation.
+Wall time includes fresh process startup, projection validation, cropping,
+frame decoding and report comparison. Peak memory is the maximum resident
+set per process from GNU Time, converted from KiB to MiB.
+
+To repeat the comparison, run the saved-report command with the script
+from commit `84347ccea` and the current example, alternating their order
+on successive pairs. For the repeated-event case, generate the projection
+with `camera(directory, -1, repeats=1_000_000)` from
+`tests/test_dvs_codec_recording.py` in an empty directory. Use its returned
+digest, `--crop 1 1 1 1 --ms 1 2` and the same conversion and replay steps.
+The two workloads measure complete replay. They do not isolate decoder speed.
 
 ## Start from a recorded simulation
 

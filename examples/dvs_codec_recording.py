@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import argparse
+from bisect import bisect_left
 from collections.abc import Mapping
 from dataclasses import dataclass
 import hashlib
@@ -27,6 +28,7 @@ from sc_neurocore.datasets.dvs_projection import DvsProjectionRecording, open_dv
 from sc_neurocore.datasets.dvs_projection_receipt import DvsProjectionLimits
 
 FRAME_ROWS = 127
+CROP_BLOCK_EVENTS = 32_768
 RATE_HZ = 1000
 # Allow JSON escaping of a clock identity from a 1 MiB UTF-8 receipt.
 MAX_REPORT_BYTES = 4 << 20
@@ -42,6 +44,28 @@ class Window:
     height: int
     start: int
     stop: int
+
+
+def _accumulate(
+    block: NDArray[np.float64], window: Window, raster: NDArray[np.int8]
+) -> tuple[int, int]:
+    """Mark occupied cells in a time-selected block and count events before merging."""
+    x, y, polarity, time = block.T
+    keep = (
+        (x >= window.left)
+        & (x < window.left + window.width)
+        & (y >= window.top)
+        & (y < window.top + window.height)
+    )
+    times = time[keep]
+    bins = np.floor(times).astype(np.int64)
+    pixel = (
+        (y[keep].astype(np.int64) - window.top) * window.width
+        + x[keep].astype(np.int64)
+        - window.left
+    )
+    raster[bins - window.start, 2 * pixel + (polarity[keep] == 1)] = 1
+    return len(times), int(np.count_nonzero(times != bins))
 
 
 def project(
@@ -69,26 +93,17 @@ def project(
     selected = off_grid = 0
     dense = hashlib.sha256()
     for batch in source.batches():
-        dense.update(batch.astype("<f8", copy=False).tobytes())
-        x, y, polarity, time = batch.T
-        keep = (
-            (x >= window.left)
-            & (x < right)
-            & (y >= window.top)
-            & (y < bottom)
-            & (time >= window.start)
-            & (time < window.stop)
-        )
-        times = time[keep]
-        bins = np.floor(times).astype(np.int64)
-        selected += len(times)
-        off_grid += int(np.count_nonzero(times != bins))
-        pixel = (
-            (y[keep].astype(np.int64) - window.top) * window.width
-            + x[keep].astype(np.int64)
-            - window.left
-        )
-        raster[bins - window.start, 2 * pixel + (polarity[keep] == 1)] = 1
+        dense.update(memoryview(np.ascontiguousarray(batch, dtype="<f8")))
+        # The projection reader has already verified nondecreasing timestamps.
+        time = batch[:, 3]
+        first = bisect_left(time, window.start)
+        stop = bisect_left(time, window.stop, lo=first)
+        for offset in range(first, stop, CROP_BLOCK_EVENTS):
+            end = min(offset + CROP_BLOCK_EVENTS, stop)
+            count, fractional = _accumulate(batch[offset:end], window, raster)
+            selected += count
+            off_grid += fractional
+        del time, batch
 
     occupied = int(np.count_nonzero(raster))
     return raster, {
@@ -108,7 +123,7 @@ def project(
         "off_grid_events": off_grid,
         "merged_events": selected - occupied,
         "occupied_cells": occupied,
-        "raster_sha256": hashlib.sha256(raster.tobytes()).hexdigest(),
+        "raster_sha256": hashlib.sha256(memoryview(raster)).hexdigest(),
     }
 
 

@@ -17,17 +17,17 @@ import sys
 import numpy as np
 import pytest
 
-from examples.dvs_codec_recording import Window, check_frames, main, project
+from examples.dvs_codec_recording import CROP_BLOCK_EVENTS, Window, check_frames, main, project
 from sc_neurocore.datasets.dvs_projection import open_dvs_projection
 from sc_neurocore.datasets.dvs_projection_receipt import DvsProjectionLimits
 
 
-def camera(root: Path, negative: int) -> str:
+def camera(root: Path, negative: int, *, repeats: int = 0) -> str:
     """Write two ordered Bridge batches with a collision across the boundary."""
     files = []
     for i, rows in enumerate(
         (
-            [[1, 1, 1, 0.5], [1, 1, negative, 1], [1, 1, 1, 1]],
+            [[1, 1, 1, 0.5], [1, 1, negative, 1], [1, 1, 1, 1]] + [[1, 1, 1, 1.25]] * repeats,
             [[1, 1, 1, 1.9], [3, 1, 1, 2], [1, 3, 1, 3], [2, 2, negative, 128], [1, 1, 1, 129]],
         )
     ):
@@ -62,8 +62,8 @@ def camera(root: Path, negative: int) -> str:
             "source_unit": "ticks",
             "milliseconds_per_tick": "1/1000",
             "polarity": "zero_one" if negative == 0 else "minus_plus",
-            "source_records": "8",
-            "projected_records": "8",
+            "source_records": str(8 + repeats),
+            "projected_records": str(8 + repeats),
             "files": files,
         }
     ).encode()
@@ -213,3 +213,32 @@ def test_saved_selection_before_projection(
             main()
         assert reason in capsys.readouterr().err
     assert list(tmp_path.iterdir()) == [report]
+
+
+def test_crop_across_blocks_and_batches(tmp_path: Path) -> None:
+    """Keep half-open bounds, full dense identity and collisions across block edges."""
+    repeats = 2 * CROP_BLOCK_EVENTS + 1
+    source = open_dvs_projection(
+        tmp_path,
+        expected_receipt_digest=camera(tmp_path, -1, repeats=repeats),
+        limits=DvsProjectionLimits(8 << 20),
+        scratch=tmp_path,
+        backend="numpy",
+    )
+    dense = hashlib.sha256()
+    for path in sorted(tmp_path.glob("batch-*.npy")):
+        dense.update(np.load(path, allow_pickle=False).astype("<f8").tobytes())
+    for window, hits, fractional in (
+        (Window(1, 1, 1, 1, 1, 2), repeats + 3, repeats + 1),
+        (Window(1, 1, 1, 1, 0, 1), 1, 1),
+        (Window(0, 0, 1, 1, 1, 2), 0, 0),
+        (Window(1, 1, 1, 1, 130, 131), 0, 0),
+    ):
+        raster, report = project(source, window)
+        expected = [[int(hits > 1), int(hits > 0)]]
+        assert raster.tolist() == expected
+        assert report["dense_digest"] == "sha256:" + dense.hexdigest()
+        assert report["raster_sha256"] == hashlib.sha256(bytes(expected[0])).hexdigest()
+        assert report["selected_events"] == hits
+        assert report["off_grid_events"] == fractional
+        assert report["merged_events"] == hits - sum(expected[0])
