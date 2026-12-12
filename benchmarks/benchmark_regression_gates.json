@@ -5657,7 +5657,7 @@
         "cross_language_comparison": false,
         "performance_promotion_claimed": false,
         "hardware_measurement_claimed": false,
-        "native_sha256": "9bf3e31f2df993f3446ee520e085ec43d588912fd1ff497b7f517e19ab1876ec"
+        "native_sha256": "2c3cc1724df801f2033d288bbedac3bb532d0d7d3fffdc285fcadb9f49bea294"
       },
       "required_numbers": [
         "cases.bench_euler.median_ms",
@@ -6039,7 +6039,7 @@
         "cross_language_comparison": false,
         "performance_promotion_claimed": false,
         "hardware_measurement_claimed": false,
-        "native_sha256": "9bf3e31f2df993f3446ee520e085ec43d588912fd1ff497b7f517e19ab1876ec"
+        "native_sha256": "2c3cc1724df801f2033d288bbedac3bb532d0d7d3fffdc285fcadb9f49bea294"
       },
       "required_numbers": [
         "cases.bench_lapicque_lut.median_ms",

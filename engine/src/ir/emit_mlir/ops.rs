@@ -8,6 +8,8 @@
 
 //! Build compound datapaths from typed HW, Comb and Seq instructions.
 
+use std::fmt::{Arguments, Display, Write};
+
 /// An SSA word with its physical width and arithmetic interpretation.
 #[derive(Clone)]
 pub(super) struct Value {
@@ -36,21 +38,39 @@ impl<'a> Net<'a> {
         }
     }
 
-    /// Emit one typed instruction and return its result word.
-    fn instruction(&mut self, rhs: String, width: usize, signed: bool) -> Value {
-        let name = format!("%{}_{}", self.prefix, self.next);
+    /// Stream a right-hand side directly into the module and return its local SSA number.
+    fn emit(&mut self, rhs: Arguments<'_>) -> usize {
+        let id = self.next;
         self.next += 1;
-        self.text.push_str(&format!("  {name} = {rhs}\n"));
+        writeln!(self.text, "  %{}_{id} = {rhs}", self.prefix)
+            .expect("writing to a String cannot fail");
+        id
+    }
+
+    /// Materialise a name only when the caller needs a standalone word.
+    fn word(&self, id: usize, width: usize, signed: bool) -> Value {
         Value {
-            name,
+            name: format!("%{}_{id}", self.prefix),
             width,
             signed,
         }
     }
 
+    /// Emit one typed instruction and return its result word.
+    fn instruction(&mut self, rhs: Arguments<'_>, width: usize, signed: bool) -> Value {
+        let id = self.emit(rhs);
+        self.word(id, width, signed)
+    }
+
+    /// Emit an encoded constant shared by standalone words and table leaves.
+    fn constant_id(&mut self, number: i64, width: usize) -> usize {
+        self.emit(format_args!("hw.constant {number} : i{width}"))
+    }
+
     /// Materialise an encoded integer, without implicit scaling.
     pub fn constant(&mut self, number: i64, width: usize, signed: bool) -> Value {
-        self.instruction(format!("hw.constant {number} : i{width}"), width, signed)
+        let id = self.constant_id(number, width);
+        self.word(id, width, signed)
     }
 
     /// Preserve low bits when narrowing and extend using the source signedness.
@@ -62,7 +82,7 @@ impl<'a> Net<'a> {
             let extension = if input.signed {
                 let sign = self.extract(input, input.width - 1, 1);
                 self.instruction(
-                    format!("comb.replicate {} : (i1) -> i{pad}", sign.name),
+                    format_args!("comb.replicate {} : (i1) -> i{pad}", sign.name),
                     pad,
                     false,
                 )
@@ -80,7 +100,7 @@ impl<'a> Net<'a> {
     pub fn extract(&mut self, input: &Value, low: usize, width: usize) -> Value {
         assert!(width > 0 && low + width <= input.width);
         self.instruction(
-            format!(
+            format_args!(
                 "comb.extract {} from {low} : (i{}) -> i{width}",
                 input.name, input.width
             ),
@@ -93,7 +113,7 @@ impl<'a> Net<'a> {
     pub fn concat(&mut self, inputs: &[Value]) -> Value {
         let names = inputs
             .iter()
-            .map(|v| v.name.clone())
+            .map(|v| v.name.as_str())
             .collect::<Vec<_>>()
             .join(", ");
         let types = inputs
@@ -102,7 +122,7 @@ impl<'a> Net<'a> {
             .collect::<Vec<_>>()
             .join(", ");
         self.instruction(
-            format!("comb.concat {names} : {types}"),
+            format_args!("comb.concat {names} : {types}"),
             inputs.iter().map(|v| v.width).sum(),
             false,
         )
@@ -112,7 +132,7 @@ impl<'a> Net<'a> {
     pub fn binary(&mut self, op: &str, a: &Value, b: &Value) -> Value {
         assert_eq!(a.width, b.width);
         self.instruction(
-            format!("comb.{op} {}, {} : i{}", a.name, b.name, a.width),
+            format_args!("comb.{op} {}, {} : i{}", a.name, b.name, a.width),
             a.width,
             a.signed,
         )
@@ -122,7 +142,7 @@ impl<'a> Net<'a> {
     pub fn compare(&mut self, predicate: &str, a: &Value, b: &Value) -> Value {
         assert_eq!(a.width, b.width);
         self.instruction(
-            format!(
+            format_args!(
                 "comb.icmp {predicate} {}, {} : i{}",
                 a.name, b.name, a.width
             ),
@@ -131,46 +151,64 @@ impl<'a> Net<'a> {
         )
     }
 
-    /// Select identically sized physical words with a Boolean control.
-    pub fn select(&mut self, condition: &Value, a: &Value, b: &Value) -> Value {
+    /// Use the same mux syntax for named operands and adjacent table entries.
+    fn mux_id(
+        &mut self,
+        condition: &Value,
+        high: impl Display,
+        low: impl Display,
+        width: usize,
+    ) -> usize {
         assert_eq!(condition.width, 1);
-        assert_eq!(a.width, b.width);
-        self.instruction(
-            format!(
-                "comb.mux {}, {}, {} : i{}",
-                condition.name, a.name, b.name, a.width
-            ),
-            a.width,
-            a.signed,
-        )
+        self.emit(format_args!(
+            "comb.mux {}, {high}, {low} : i{width}",
+            condition.name
+        ))
     }
 
-    /// Build a complete power-of-two constant table with explicit Boolean multiplexers.
+    /// Select identically sized physical words with a Boolean control.
+    pub fn select(&mut self, condition: &Value, a: &Value, b: &Value) -> Value {
+        assert_eq!(a.width, b.width);
+        let id = self.mux_id(condition, &a.name, &b.name, a.width);
+        self.word(id, a.width, a.signed)
+    }
+
+    /// Emit each level in ascending address order, selecting the low bit first.
+    ///
+    /// Leaves and muxes within one level have consecutive SSA numbers. Record
+    /// the next base after extracting the selector so its ID never enters a pair.
     pub fn lookup(&mut self, index: &Value, entries: &[i64], width: usize) -> Value {
         assert!(entries.len().is_power_of_two());
-        let mut values = entries
-            .iter()
-            .map(|v| self.constant(*v, width, true))
-            .collect::<Vec<_>>();
-        let mut bit = 0;
-        while values.len() > 1 {
-            let selector = self.extract(index, bit, 1);
-            values = values
-                .as_chunks::<2>()
-                .0
-                .iter()
-                .map(|pair| self.select(&selector, &pair[1], &pair[0]))
-                .collect();
-            bit += 1;
+        let levels = entries.len().ilog2() as usize;
+        assert!(levels <= index.width);
+        let prefix = self.prefix.clone();
+        let mut base = self.next;
+        for &number in entries {
+            self.constant_id(number, width);
         }
-        values[0].clone()
+        for bit in 0..levels {
+            let selector = self.extract(index, bit, 1);
+            let next_base = self.next;
+            for pair in 0..(entries.len() >> (bit + 1)) {
+                let low = base + 2 * pair;
+                let high = low + 1;
+                self.mux_id(
+                    &selector,
+                    format_args!("%{prefix}_{high}"),
+                    format_args!("%{prefix}_{low}"),
+                    width,
+                );
+            }
+            base = next_base;
+        }
+        self.word(base, width, true)
     }
 
     /// Declare an asynchronously reset register whose next word is defined later.
     pub fn register(&mut self, reset: &Value) -> (Value, String) {
         let next = format!("%{}_next_{}", self.prefix, self.next);
         let state = self.instruction(
-            format!(
+            format_args!(
                 "seq.firreg {next} clock %sc_clock reset async %sc_reset, {} : i{}",
                 reset.name, reset.width
             ),
@@ -183,9 +221,51 @@ impl<'a> Net<'a> {
     /// Bind a deferred register input or the enclosing operation's result name.
     pub fn bind(&mut self, name: &str, value: &Value) {
         let zero = self.constant(0, value.width, value.signed);
-        self.text.push_str(&format!(
-            "  {name} = comb.or {}, {} : i{}\n",
+        writeln!(
+            self.text,
+            "  {name} = comb.or {}, {} : i{}",
             value.name, zero.name, value.width
-        ));
+        )
+        .expect("writing to a String cannot fail");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Net;
+
+    /// Compare whole tables with ordinary named operations, including their next consumer.
+    #[test]
+    fn lookup_matches_named_mux_tree_at_nonzero_offsets() {
+        for bits in 0..=8 {
+            let emit = |table: bool| {
+                let mut text = String::new();
+                let mut net = Net::new(&mut text, 17);
+                let index = net.constant(3, 8, false);
+                for width in [12, 24] {
+                    let entries: Vec<_> = (0..1 << bits).map(|i| i64::from(i) - 127).collect();
+                    let result = if table {
+                        net.lookup(&index, &entries, width)
+                    } else {
+                        let mut words: Vec<_> = entries
+                            .iter()
+                            .map(|&x| net.constant(x, width, true))
+                            .collect();
+                        for bit in 0..bits {
+                            let selector = net.extract(&index, bit, 1);
+                            words = words
+                                .chunks_exact(2)
+                                .map(|pair| net.select(&selector, &pair[1], &pair[0]))
+                                .collect();
+                        }
+                        words.pop().unwrap()
+                    };
+                    let extended = net.resize(&result, width + 1, true);
+                    net.bind(&format!("out{width}"), &extended);
+                }
+                text
+            };
+            assert_eq!(emit(true), emit(false));
+        }
     }
 }
