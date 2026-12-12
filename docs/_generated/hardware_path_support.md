@@ -23,7 +23,7 @@ nextpnr is installed and is recorded as not run otherwise; `gowin` and
 `xilinx` are synthesised only. `sc-neurocore hardware-path --list` gives the
 verdict for the host it runs on.
 
-Models: **185**; supported: **41**; refused: **144**.
+Models: **185**; supported: **42**; refused: **143**.
 
 ## Refusal reasons
 
@@ -31,7 +31,7 @@ Models: **185**; supported: **41**; refused: **144**.
 | ---: | --- |
 | 1 | compile: no Studio fixed-point format holds the model; numeric_contracts says why |
 | 120 | compile: the model has no canonical schema with an executable profile for the compiler |
-| 23 | cosimulate: no bit-true C kernel mirrors this model's RTL for any offered integrator |
+| 22 | cosimulate: no bit-true C kernel mirrors this model's RTL for any offered integrator |
 
 ## Models
 
@@ -154,7 +154,7 @@ Models: **185**; supported: **41**; refused: **144**.
 | PersistentNaNeuron | refused | compile: the model has no canonical schema with an executable profile for the compiler |
 | PinskyRinzelNeuron | refused | compile: the model has no canonical schema with an executable profile for the compiler |
 | PlantR15Neuron | refused | compile: the model has no canonical schema with an executable profile for the compiler |
-| PoissonNeuron | refused | cosimulate: no bit-true C kernel mirrors this model's RTL for any offered integrator |
+| PoissonNeuron | supported | euler @ Q16.16 |
 | PospischilNeuron | refused | compile: the model has no canonical schema with an executable profile for the compiler |
 | PredictiveCodingNeuron | refused | compile: the model has no canonical schema with an executable profile for the compiler |
 | PrescottNeuron | refused | compile: the model has no canonical schema with an executable profile for the compiler |
