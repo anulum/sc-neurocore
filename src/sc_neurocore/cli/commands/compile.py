@@ -55,9 +55,18 @@ def add_compile_commands(
         help="Generate a testbench with this constant input current (default: 1.0)",
     )
     equation.add_argument("--synthesize", action="store_true")
-    equation.add_argument("--emit-hls", action="store_true")
+    equation.add_argument(
+        "--emit-hls",
+        action="store_true",
+        help="Also export an Euler HLS kernel using the RTL input format (HP for adaptive RTL)",
+    )
     equation.add_argument("--hls-tool", choices=["vitis", "catapult"], default="vitis")
-    equation.add_argument("--hls-threshold", type=float, default=1.0)
+    equation.add_argument(
+        "--hls-threshold",
+        type=float,
+        default=1.0,
+        help="HLS first-state threshold and subtractive reset amount (default: 1.0)",
+    )
     equation.add_argument("--pipeline", default=None)
     equation.add_argument("--pipeline-points", default=None)
     equation.add_argument("--adaptive-precision", action="store_true")
@@ -410,6 +419,38 @@ def _numeric_assignments(source: str | None, option: str) -> dict[str, float] | 
     return result
 
 
+def _hls_companion(
+    args: argparse.Namespace, equations: dict[str, str], width: int, fraction: int
+) -> str:
+    """Lower an Euler companion with the signed format of the RTL input port."""
+    from fractions import Fraction
+
+    from sc_neurocore.compiler.intelligence.hls_export import generate_hls_cpp
+
+    if args.method != "euler":
+        raise ValueError("HLS integration requires --method euler")
+    threshold = args.hls_threshold
+    limit = 1 << (width - 1)
+    # Compare exact scaled words even when the largest positive value rounds
+    # to the excluded endpoint in binary64 (for example in Q1.63).
+    if (
+        not math.isfinite(threshold)
+        or not -limit <= Fraction(threshold) * (1 << fraction) <= limit - 1
+    ):
+        raise ValueError(
+            f"--hls-threshold must be finite and fit signed Q{width - fraction}.{fraction}"
+        )
+    return generate_hls_cpp(
+        args.module_name,
+        equations,
+        data_width=width,
+        fraction=fraction,
+        hls_tool=args.hls_tool,
+        dt=args.dt,
+        threshold=threshold,
+    )
+
+
 def run_compile(args: argparse.Namespace) -> int:
     """Compile one equation or a coupled system to Verilog RTL and optional synthesis.
 
@@ -422,7 +463,8 @@ def run_compile(args: argparse.Namespace) -> int:
     Returns
     -------
     int
-        Zero after emission, one for an invalid stimulus or failed synthesis.
+        Zero after emission, one for an invalid stimulus, refused HLS
+        export or failed synthesis.
         Invalid equations propagate their typed error.
 
     Notes
@@ -554,16 +596,25 @@ def run_compile(args: argparse.Namespace) -> int:
     print(f"  State variables: {list(neuron.equations.keys())}")
     print(f"  Parameters: {list(neuron.parameters.keys())}")
 
-    # Validate the stimulus before writing either half of the simulation.
-    tb_src = None
-    if args.testbench or args.testbench_current is not None:
-        width, fraction = args.data_width, args.fraction
-        if args.adaptive_precision:
-            from sc_neurocore.compiler.validation import _coerce_precision
+    # Resolve one input format for both companions before touching existing files.
+    want_bench = args.testbench or args.testbench_current is not None
+    width, fraction = args.data_width, args.fraction
+    if args.adaptive_precision and (args.emit_hls or want_bench):
+        from sc_neurocore.compiler.validation import _coerce_precision
 
-            width, fraction, *_ = _coerce_precision(
-                args.hp_precision, default_width=args.hp_width, default_frac=args.hp_frac, tag="hp"
-            )
+        width, fraction, *_ = _coerce_precision(
+            args.hp_precision, default_width=args.hp_width, default_frac=args.hp_frac, tag="hp"
+        )
+    hls_src = None
+    if args.emit_hls:
+        try:
+            hls_src = _hls_companion(args, neuron.equations, width, fraction)
+        except ValueError as exc:
+            print(f"Error: --emit-hls: {exc}")
+            return 1
+
+    tb_src = None
+    if want_bench:
         # The register count depends on the lowered products, not the stage request.
         latency = re.search(r"^assign latency = \d+'d(\d+);$", verilog, re.MULTILINE)
         try:
@@ -588,17 +639,7 @@ def run_compile(args: argparse.Namespace) -> int:
         f.write(verilog)
     print(f"[2/4] Verilog written: {v_path}")
 
-    # Optional synthesisable HLS C++ from the same ODE (Vitis/Catapult ap_fixed).
-    if args.emit_hls:
-        from sc_neurocore.compiler.intelligence.hls_export import generate_hls_cpp
-
-        hls_src = generate_hls_cpp(
-            args.module_name,
-            neuron.equations,
-            hls_tool=args.hls_tool,
-            dt=args.dt,
-            threshold=args.hls_threshold,
-        )
+    if hls_src is not None:
         hls_path = os.path.join(out_dir, f"{args.module_name}.hls.cpp")
         with open(hls_path, "w") as f:
             f.write(hls_src)

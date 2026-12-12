@@ -432,6 +432,11 @@ only `--pipeline-points _mul0` takes 400 clocks for the same updates.
 
 ### 5.2 Adaptive Runtime Precision
 
+When combined with `--emit-hls`, the C++ companion uses the HP input word
+at a single precision. A named HP format overrides the numeric widths.
+For a block format, the companion uses the signed mantissa. Runtime
+precision switching and pipeline registers belong to the RTL.
+
 ```bash
 # Default Q8.8 → Q16.16
 sc-neurocore compile "dv/dt = -(v-E_L)/tau_m + I/C" \

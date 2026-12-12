@@ -74,7 +74,7 @@ preserving the original console-script contract.
 | Command | Purpose | Primary downstream surface |
 | --- | --- | --- |
 | `info` | Report runtime and optional-engine status | package metadata and `sc_neurocore_engine.simd_tier()` |
-| `compile` | Lower one ODE into Verilog and optional HLS C++ | equation builder/compiler, HLS exporter, optional Yosys adapter |
+| `compile` | Lower an ODE system into Verilog and optional HLS C++ | equation builder/compiler, HLS exporter, optional Yosys adapter |
 | `compile-nir` | Lower NIR/ONNX into RTL, SC-NIR metadata, manifests, and optional handoff audit | NIR bridge and SC-NIR writers |
 | `compile-ir` | Emit one IR graph as SystemVerilog with its guarantee summary | engine IR verifier and emitter, `sc_neurocore.compiler.guarantee_summary` |
 | `evidence-packet export`, `evidence-packet verify` | Write or check a hash-bound evidence packet for a supported IR graph | `sc_neurocore.safety_cert.evidence_packet` |
@@ -132,6 +132,23 @@ This separate Euler template takes the timestep and free parameters as
 inputs. It applies `--hls-threshold` to the first declared state and
 subtracts it on a spike. The RTL options `--threshold` and `--reset` only
 control the Verilog path.
+
+The C++ type matches the signed RTL input word. For example, the following
+command emits `ap_fixed<24,14>` with ten fractional bits.
+
+```bash
+sc-neurocore compile 'dv/dt = I - v' --data-width 24 --fraction 10 \
+  --emit-hls --hls-tool vitis --hls-threshold 0.5 -o build/hls
+```
+
+For adaptive RTL, the companion uses the HP input format, including the
+mantissa format for a block precision. The C++ kernel runs at this single
+precision. It does not model switching or pipeline latency. Select
+`--method euler` (the default) and a finite threshold in the signed range.
+For Q1.15, use a threshold such as 0.5 because the default 1.0 is outside
+the range. A refused HLS conversion exits with status 1 before writing RTL,
+C++ or a testbench.
+
 `--synthesize` runs Yosys on the `MODULE.v` it wrote, for the open-source
 targets (`ice40`, `ecp5`), and writes `MODULE.json`; when nextpnr is installed
 it also places and routes. A Yosys run that fails exits with status 1; a host

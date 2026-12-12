@@ -310,3 +310,113 @@ def test_compile_rejects_ambiguous_system_before_emission(
     with pytest.raises(EquationRefusal, match=reason):
         run_cli("compile", source, *options, "--testbench", "--emit-hls", "-o", str(output))
     assert not output.exists()
+
+
+@pytest.mark.parametrize("tool", ["vitis", "catapult"])
+@pytest.mark.parametrize(
+    ("options", "width", "integer"),
+    [
+        (("--data-width", "24", "--fraction", "10"), 24, 14),
+        (("--data-width", "12", "--fraction", "4", "--pipeline", "1"), 12, 8),
+        (("--adaptive-precision", "--hp-width", "24", "--hp-frac", "12"), 24, 12),
+        (("--adaptive-precision", "--hp-precision", "Q20.12"), 32, 20),
+        (("--adaptive-precision", "--lp-precision", "Q4.4", "--hp-precision", "BFP16E3X32"), 16, 1),
+    ],
+)
+def test_hls_uses_the_rtl_interface_word(
+    tmp_path: Path, tool: str, options: tuple[str, ...], width: int, integer: int
+) -> None:
+    """Compare the generated HLS type to the RTL input and its signed test stimulus."""
+    assert (
+        run_cli(
+            "compile",
+            "dv/dt = I",
+            "--module-name",
+            "cell_step",
+            "--dt",
+            "0.25",
+            "--emit-hls",
+            "--hls-tool",
+            tool,
+            "--hls-threshold",
+            "0.5",
+            "--testbench-current",
+            "0.5",
+            *options,
+            "-o",
+            str(tmp_path),
+        )
+        == 0
+    )
+    hls = (tmp_path / "cell_step.hls.cpp").read_text()
+    rtl = (tmp_path / "cell_step.v").read_text()
+    bench = (tmp_path / "tb_cell_step.v").read_text()
+    assert f"typedef ap_fixed<{width},{integer}> fp_t;" in hls
+    assert f"{tool.upper()} HLS export" in hls
+    assert f"[{width - 1}:0] I_t" in rtl
+    assert f"Q{integer}.{width - integer}" in bench
+
+
+@pytest.mark.parametrize(
+    ("model", "options", "reason"),
+    [
+        ("dv/dt = I", ("--method", "map"), "euler"),
+        ("dv/dt = I", ("--hls-threshold", "nan"), "threshold"),
+        ("dv/dt = I", ("--hls-threshold", "-129"), "threshold"),
+        ("dv/dt = I", ("--hls-threshold", "128"), "threshold"),
+        ("dv/dt = I", ("--hls-threshold", "127.999"), "threshold"),
+        ("dv/dt = I", ("--data-width", "64", "--fraction", "63", "--dt", "0.5"), "threshold"),
+        ("dv/dt = rand()", (), "rand"),
+    ],
+)
+def test_hls_refusal_preserves_existing_outputs(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    model: str,
+    options: tuple[str, ...],
+    reason: str,
+) -> None:
+    """A failed companion export must leave a previous RTL build intact."""
+    rtl = tmp_path / "cell_step.v"
+    rtl.write_text("previous build")
+    assert (
+        run_cli(
+            "compile",
+            model,
+            "--module-name",
+            "cell_step",
+            "--emit-hls",
+            "--testbench-current",
+            "0.5",
+            *options,
+            "-o",
+            str(tmp_path),
+        )
+        == 1
+    )
+    diagnostic = capsys.readouterr().out
+    assert "Error: --emit-hls" in diagnostic and reason in diagnostic
+    assert list(tmp_path.iterdir()) == [rtl]
+    assert rtl.read_text() == "previous build"
+
+
+@pytest.mark.parametrize("threshold", ["-128", "127.99609375"])
+def test_hls_threshold_accepts_signed_endpoints(tmp_path: Path, threshold: str) -> None:
+    """Accept both exact ends of Q8.8 when no testbench is requested."""
+    assert (
+        run_cli(
+            "compile",
+            "dv/dt = I",
+            "--emit-hls",
+            "--hls-threshold",
+            threshold,
+            "--module-name",
+            "endpoint",
+            "-o",
+            str(tmp_path),
+        )
+        == 0
+    )
+    text = (tmp_path / "endpoint.hls.cpp").read_text()
+    assert f"V_THRESH = fp_t({float(threshold)});" in text
+    assert not (tmp_path / "tb_endpoint.v").exists()

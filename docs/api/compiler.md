@@ -276,6 +276,9 @@ derivatives and repeated assignments within an option. See the
 | `--module-name` | `sc_equation_neuron` | Generated Verilog module name |
 | `--testbench` | off | Generate `tb_MODULE.v` for 200 logical steps. Run `vvp sim +vcd` to write `tb_MODULE.vcd`. |
 | `--testbench-current` | 1.0 | Generate a bench with this finite constant current. It must fit the signed input word, which uses the HP format for adaptive RTL. |
+| `--emit-hls` | off | Emit an Euler C++ companion with the RTL input format (HP for adaptive precision). |
+| `--hls-tool` | `vitis` | Select `vitis` or `catapult` output directives. |
+| `--hls-threshold` | 1.0 | Finite threshold within the signed input range. The HLS kernel subtracts it from the first state on a spike. |
 | `--synthesize` | off | Run Yosys synthesis (requires Yosys in PATH) |
 | `-o` / `--output` | `build` | Output directory |
 

@@ -636,6 +636,11 @@ both datapaths are compiled with the given `--function-lowering` and
 `--random-precision` (recorded in the manifest); `--pipeline` is refused there,
 since the wrapper times single-cycle datapaths.
 
+Use `--emit-hls` with Euler integration for a C++ companion. The kernel
+matches the RTL input width and fraction. It takes a timestep at runtime
+and subtracts `--hls-threshold` from the first state on a spike. See the
+[CLI example](../api/cli.md) for the adaptive precision and threshold limits.
+
 Hardware profiles provide checked default widths, fractions, overflow modes,
 and rounding modes. They are configuration inputs, not evidence that a design
 meets timing, area, power, or certification requirements. Those claims require
