@@ -111,7 +111,7 @@ class _IntervalEvaluator(ast.NodeVisitor):
         raise KeyError(f"No bounds for variable '{node.id}'")
 
     def visit_Constant(self, node: ast.Constant) -> Interval:
-        """A constant is a point interval [c, c]."""
+        """Represent a constant as the point interval [c, c]."""
         if not isinstance(node.value, (int, float)):
             raise ValueError(f"Unsupported constant: {node.value!r}")
         v = float(node.value)
