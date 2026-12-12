@@ -10,6 +10,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import numpy as np
 import pytest
 
@@ -18,6 +20,7 @@ from examples.scpn_aer_observation import (
     monitor_capture,
     monitor_raster,
     observe,
+    replay_window,
     verified_transfer,
 )
 from sc_neurocore.comm import AERTransfer
@@ -93,3 +96,37 @@ def test_quiet_window_after_drive_ends() -> None:
     np.testing.assert_array_equal(decoded, np.zeros((1, 4), dtype=np.int8))
     assert transfer.packet_count == 0
     assert event_window(decoded, transfer, frequency) == (8_000_000, 9_000_000, [])
+
+
+@pytest.mark.parametrize(
+    "name,start,stop,drive", [("full", 0, 61, 23), ("late", 6, 17, 12), ("silent", 0, 17, 0)]
+)
+def test_replay_preserves_absolute_events(
+    tmp_path: Path, name: str, start: int, stop: int, drive: int
+) -> None:
+    """Keep absolute events after moving all files and reject either damaged stream."""
+    folder = tmp_path / name
+    original = verified_transfer(start, stop, drive, "python", "python", save=folder)
+    moved = tmp_path / "moved"
+    moved.mkdir()
+    folder = folder.rename(moved / name)
+    restored = replay_window(moved, name, "python")
+    assert event_window(*restored) == event_window(*original)
+    for component in ("waveform.bin", "events.bin"):
+        path = folder / component
+        data = path.read_bytes()
+        path.write_bytes(data[:-1])
+        with pytest.raises(ValueError):
+            replay_window(moved, name, "python")
+        path.write_bytes(data)
+
+
+def test_replay_requires_matching_window(tmp_path: Path) -> None:
+    """Refuse stale clock and drive metadata even when the shape and hashes match."""
+    folder = tmp_path / "silent"
+    verified_transfer(3, 20, 0, "python", "python", save=folder)
+    with pytest.raises(ValueError, match="unexpected simulation window"):
+        replay_window(tmp_path, "silent", "python")
+    (folder / "packet.json").write_bytes(b" " * 65537)
+    with pytest.raises(ValueError, match="64 KiB"):
+        replay_window(tmp_path, "silent", "python")

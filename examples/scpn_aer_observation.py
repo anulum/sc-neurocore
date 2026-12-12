@@ -14,6 +14,8 @@ import argparse
 from contextlib import closing
 from importlib import import_module
 import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import numpy as np
 from numpy.typing import NDArray
@@ -33,6 +35,23 @@ from scpn_neurocore import (
     decode_datastream_payload,
     validate_datastream_payload,
 )
+
+
+SEED = 184
+WINDOWS = {"full": (0, 61, 23), "late": (6, 17, 12), "silent": (0, 17, 0)}
+
+
+def capture_metadata(start: int, drive: int) -> dict[str, object]:
+    """Describe the simulation clock, channel order and input stimulus."""
+    return {
+        "network_seed": SEED,
+        "timestamp_origin": start * 1000,
+        "ticks_per_sample": 1000,
+        "tick_hz": 1_000_000,
+        "input_scale": 0.25,
+        "drive_steps": drive,
+        "channels": [f"source_channel_{i}" for i in range(4)],
+    }
 
 
 def monitor_raster(start: int, stop: int, drive: int, step: float) -> NDArray[np.int8]:
@@ -68,7 +87,7 @@ def monitor_capture(
         populations.append(population)
         stimuli.append(stimulus)
     monitors = [SpikeMonitor(population) for population in populations]
-    network = Network(*populations, *stimuli, *monitors, seed=184)
+    network = Network(*populations, *stimuli, *monitors, seed=SEED)
     if start:
         network.run(start * step, dt=step)
         monitors = [SpikeMonitor(population) for population in populations]
@@ -138,7 +157,7 @@ def observe(raster: NDArray[np.int8], transfer: AERTransfer, tick_hz: int) -> di
 
 
 def verified_transfer(
-    start: int, stop: int, drive: int, sender: str, receiver: str
+    start: int, stop: int, drive: int, sender: str, receiver: str, *, save: Path | None = None
 ) -> tuple[NDArray[np.int8], AERTransfer, int]:
     """Verify the simulation input and UDP event bytes before deriving features."""
     samples, raster = monitor_capture(start, stop, drive, 0.001)
@@ -153,12 +172,7 @@ def verified_transfer(
         source_mode="simulation",
         waveform_codec=WaveformCodec(mode="lossless_rice", backend=sender),
         aer_codec=encoder,
-        metadata={
-            "timestamp_origin": start * 1000,
-            "ticks_per_sample": 1000,
-            "tick_hz": 1_000_000,
-            "input_scale": 0.25,
-        },
+        metadata=capture_metadata(start, drive),
         on_encoded=streams.append,
     )
     payload = json.loads(json.dumps(evidence.to_bridge_dict(), allow_nan=False))
@@ -185,7 +199,52 @@ def verified_transfer(
     )
     np.testing.assert_array_equal(recovered.waveform, samples)
     np.testing.assert_array_equal(decoded, raster)
+    if save is not None:
+        save.mkdir()
+        (save / "waveform.bin").write_bytes(waveform)
+        (save / "events.bin").write_bytes(received.packet)
+        (save / "packet.json").write_text(json.dumps(payload, allow_nan=False), encoding="utf-8")
     return decoded, transfer, int(clock["tick_hz"])
+
+
+def read_component(path: Path) -> bytes:
+    """Bound each short example file before parsing it."""
+    with path.open("rb") as stream:
+        data = stream.read(65537)
+    if len(data) > 65536:
+        raise ValueError("observation file exceeds 64 KiB")
+    return data
+
+
+def replay_window(
+    folder: Path, name: str, receiver: str
+) -> tuple[NDArray[np.int8], AERTransfer, int]:
+    """Recover an observation from the three saved files without simulation or UDP."""
+    start, stop, drive = WINDOWS[name]
+    folder = folder / name
+    payload = json.loads(read_component(folder / "packet.json"))
+    rows = stop - start
+    if not isinstance(payload, dict) or (
+        payload.get("source_name") != "simulated_population"
+        or payload.get("source_mode") != "simulation"
+        or payload.get("waveform_mode") != "lossless_rice"
+        or payload.get("spike_shape") != [rows, 4]
+        or json.dumps(payload.get("metadata"), sort_keys=True)
+        != json.dumps(capture_metadata(start, drive), sort_keys=True)
+    ):
+        raise ValueError("unexpected simulation window")
+    _, raster = decode_datastream_payload(
+        payload,
+        encoded_streams=(
+            read_component(folder / "waveform.bin"),
+            read_component(folder / "events.bin"),
+        ),
+        backend=receiver,
+        max_samples=rows * 4,
+    )
+    clock = payload["metadata"]
+    transfer = AERTransfer(rows, 4, 0, 0, clock["timestamp_origin"], clock["ticks_per_sample"])
+    return raster, transfer, int(clock["tick_hz"])
 
 
 def relay(start: int, stop: int, drive: int, sender: str, receiver: str) -> dict[str, object]:
@@ -198,9 +257,31 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     for option in ("--sender", "--receiver"):
         parser.add_argument(option, choices=("python", "rust"), default="python")
+    files = parser.add_mutually_exclusive_group()
+    files.add_argument("--save", type=Path, help="save verified windows in a new directory")
+    files.add_argument("--replay", type=Path, help="read saved windows without simulation or UDP")
     args = parser.parse_args()
-    windows = {"full": (0, 61, 23), "late": (6, 17, 12), "silent": (0, 17, 0)}
-    result = {name: relay(*params, args.sender, args.receiver) for name, params in windows.items()}
+    if args.replay is not None:
+        result = {
+            name: observe(*replay_window(args.replay, name, args.receiver)) for name in WINDOWS
+        }
+    elif args.save is not None:
+        if args.save.exists():
+            parser.error("save directory already exists")
+        with TemporaryDirectory(dir=args.save.parent) as tmp:
+            staging = Path(tmp) / "windows"
+            staging.mkdir()
+            result = {
+                name: observe(
+                    *verified_transfer(*params, args.sender, args.receiver, save=staging / name)
+                )
+                for name, params in WINDOWS.items()
+            }
+            staging.rename(args.save)
+    else:
+        result = {
+            name: relay(*params, args.sender, args.receiver) for name, params in WINDOWS.items()
+        }
     print(json.dumps(result, indent=2, allow_nan=False))
 
 

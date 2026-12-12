@@ -864,6 +864,28 @@ both endpoints, so the example uses the final nanosecond before the
 exclusive end. Both bounds and every event must convert exactly. A tick
 of 700 at 3 MHz would require a fractional nanosecond and is rejected.
 
+### Replay saved observations
+
+Save all three windows to a new directory. Move the whole directory to
+another installation to replay it. Both commands print the same JSON.
+
+```bash
+python -I -B examples/scpn_aer_observation.py --save observations
+python -I -B examples/scpn_aer_observation.py --replay observations --receiver rust
+```
+
+Each of `full`, `late` and `silent` contains `packet.json`, `waveform.bin`
+and `events.bin`. The packet records the simulation seed, drive duration,
+channel order, input scale and clock. The binary files hold the lossless
+input and the AER packet reconstructed after UDP reception. Replay checks
+the expected window and decodes both files before computing features from
+the AER raster. It opens no UDP socket and runs no simulation. Only
+`--receiver` selects a backend during replay.
+
+This example accepts its own three fixed windows and limits each file to
+64 KiB. An existing output directory is refused. Digests check consistency
+within the recording. Use a trusted source for the packet and both files.
+
 ## Bound memory and select codec options
 
 The input reader maps NPY and streams WAV and CSV. A codec frame holds at
