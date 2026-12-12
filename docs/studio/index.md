@@ -928,6 +928,11 @@ place.
 
 #### E-I network model
 
+Open **Network → E-I network** and choose **Run E-I network**. You can run
+the network before simulating an individual neuron. The plot shows spikes
+above the population rate curves. **Data table** lists the number of neurons
+and the mean rate in hertz for each population.
+
 The **E-I network** view runs a Brunel (2000) style network of leaky
 integrate-and-fire neurons (τm = 20 ms, rest and reset −65 mV, threshold
 −50 mV, 2 ms refractory period) with random connections of probability

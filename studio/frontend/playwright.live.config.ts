@@ -48,6 +48,7 @@ export default defineConfig({
   testDir: "./e2e",
   testMatch: [
     "candidate-authoring-live.spec.ts",
+    "analysis-plot-live.spec.ts",
     "candidate-jobs-live.spec.ts",
     "hardware-catalogue-live.spec.ts",
     "catalogue-to-silicon-live.spec.ts",

@@ -170,10 +170,10 @@
       "branches": 100
     },
     "src/api/simulationApi.ts": {
-      "statements": 75,
+      "statements": 91.66,
       "branches": 100,
-      "reason": "The default frontend cohort leaves 3 statements unexercised.",
-      "todo": "Simulate a saved network through the installed service and verify visible status for accepted, cancelled and refused runs."
+      "reason": "The default frontend cohort leaves 1 statement unexercised.",
+      "todo": "Import a recorded voltage trace through the workbench and verify the time axis, overlay and derived statistics against the submitted samples."
     },
     "src/api/synthApi.ts": {
       "statements": 91.66,
@@ -530,9 +530,9 @@
       "branches": 100
     },
     "src/components/SimulationPlot.tsx": {
-      "statements": 80.09,
-      "branches": 77.83,
-      "reason": "The default frontend cohort leaves 40 statements and 45 branches unexercised.",
+      "statements": 86.56,
+      "branches": 84.72,
+      "reason": "The default frontend cohort leaves 27 statements and 31 branches unexercised.",
       "todo": "Exercise analysis tab switching, empty-state actions and data tables through the workbench with real analysis results."
     },
     "src/components/SpikeLogReceipt.tsx": {
@@ -827,8 +827,8 @@
     },
     "src/plotAccessibility.ts": {
       "statements": 100,
-      "branches": 80.85,
-      "reason": "The default frontend cohort leaves 9 branches unexercised.",
+      "branches": 82.97,
+      "reason": "The default frontend cohort leaves 8 branches unexercised.",
       "todo": "Navigate the rendered plot with assistive keys and verify its labels and data summary when a selected series has no samples."
     },
     "src/plotEvidence.ts": {
@@ -1272,9 +1272,9 @@
       "todo": "Start analyses from different workbench views and verify correct recovery, cancellation and result ownership after navigation."
     },
     "src/viewDescriptions.ts": {
-      "statements": 93.22,
-      "branches": 62.93,
-      "reason": "The default frontend cohort leaves 12 statements and 96 branches unexercised.",
+      "statements": 99.43,
+      "branches": 73.74,
+      "reason": "The default frontend cohort leaves 1 statement and 68 branches unexercised.",
       "todo": "Open all supported views through the built workbench and verify their accessible descriptions follow the current view."
     },
     "src/viewEmptyState.ts": {

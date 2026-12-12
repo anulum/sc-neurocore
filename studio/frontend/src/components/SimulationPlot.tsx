@@ -320,22 +320,6 @@ export default function SimulationPlot() {
       return false;
     }
 
-    if (!result) {
-      ctx.fillStyle = AXIS;
-      ctx.font = "13px sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText("Select a model and adjust parameters", frame.width / 2, frame.height / 2);
-      return false;
-    }
-
-    if (activeTab === "phase" && Object.keys(result.states).length >= 2) {
-      drawPhasePortraitView(ctx, frame, result, nullclineResult);
-      return false;
-    }
-    if (activeTab === "isi" && result.stats.isi_histogram) {
-      drawIsiHistogramView(ctx, frame, result);
-      return false;
-    }
     if (activeTab === "bifurcation" && bifResult) {
       drawBifurcationView(ctx, frame, bifResult);
       return false;
@@ -377,6 +361,23 @@ export default function SimulationPlot() {
       return false;
     }
 
+    // Only phase, ISI and the trace itself need a single-cell simulation.
+    if (!result) {
+      ctx.fillStyle = AXIS;
+      ctx.font = "13px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("Select a model and adjust parameters", frame.width / 2, frame.height / 2);
+      return false;
+    }
+
+    if (activeTab === "phase" && Object.keys(result.states).length >= 2) {
+      drawPhasePortraitView(ctx, frame, result, nullclineResult);
+      return false;
+    }
+    if (activeTab === "isi" && result.stats.isi_histogram) {
+      drawIsiHistogramView(ctx, frame, result);
+      return false;
+    }
     drawTraceView(ctx, frame, result, {
       crosshair: crosshairRef.current,
       importedTrace,

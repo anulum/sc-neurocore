@@ -16,6 +16,7 @@ export default defineConfig({
   testIgnore: [
     "accessibility-scan-live.spec.ts",
     "hardware-catalogue-live.spec.ts",
+    "analysis-plot-live.spec.ts",
     "candidate-authoring-live.spec.ts",
     "candidate-jobs-live.spec.ts",
     "characterisation-live.spec.ts",

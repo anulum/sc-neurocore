@@ -82,9 +82,11 @@ assuming framework equivalence.
 ## E-I and delay views
 
 The **E-I network** panel is a parameterised excitatory/inhibitory experiment.
-Inspect population sizes, drive and weights before reading its raster and
-rates. Its optional compiled backend is distinct from the canvas reference
-runner; availability in one panel does not establish parity in another.
+Check population sizes, drive and weights, then choose **Run E-I network**.
+No single-cell trace is required. Use the raster to see when neurons fired
+and **Data table** to compare the mean rates of the two populations.
+The optional compiled backend for this panel is separate from the canvas
+reference runner.
 
 The **Synaptic delays** view is a separate learning experiment. Keep its own
 configuration, seed and result when comparing runs. A learning demo does not

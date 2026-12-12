@@ -12,6 +12,8 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import App from "../src/App";
+import SimulationPlot from "../src/components/SimulationPlot";
+import { drewNonFinite, mockPlotContext } from "../src/plots/mockPlotContext";
 import { startCandidateTestServer } from "../src/candidateTestServer";
 import { useStudioStore } from "../src/stores/studio";
 
@@ -129,6 +131,80 @@ it("keeps shortcuts, visible results and recordings in sync from startup through
     settings.requestHeaders = originalHeaders;
     container.remove();
     useStudioStore.setState(initial, true);
+    vi.unstubAllGlobals();
+    await server.stop();
+  }
+}, 65_000);
+
+it("draws a standalone network, then follows the selected cell into phase and interval views", async () => {
+  const server = await startCandidateTestServer();
+  const dom = window as unknown as Window;
+  const headers = dom.happyDOM.settings.fetch.requestHeaders;
+  const get = useStudioStore.getState;
+  const initial = get();
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  try {
+    dom.happyDOM.setURL(server.origin);
+    dom.happyDOM.settings.fetch.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/,
+      headers: { "sec-fetch-site": "same-origin" } }];
+    act(() => { root.render(<SimulationPlot />); });
+    const canvas = host.querySelector("canvas");
+    if (!canvas?.parentElement) throw new Error("Plot did not mount");
+    // happy-dom has no rasterizer. Record the actual drawing commands here.
+    // The live Chromium journey independently checks the pixels.
+    const drawing = mockPlotContext();
+    const context = vi.spyOn(canvas, "getContext").mockReturnValue(drawing.ctx);
+    const bounds = vi.spyOn(canvas.parentElement, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 600, 400));
+    try {
+      await act(async () => { await get().runNetwork(); });
+      expect(get().result).toBeNull();
+      const net = get().networkResult;
+      if (!net) throw new Error("Network simulation returned no result");
+      expect(drawing.texts.map(({ text }) => text)).toContain(`${String(net.n_spikes)} spikes`);
+      expect(canvas.getAttribute("aria-label")).toContain("E-I network of");
+      const tableButton = Array.from(host.querySelectorAll("button")).find((b) => b.textContent === "Data table");
+      if (!tableButton) throw new Error("Network table unavailable");
+      act(() => { tableButton.click(); });
+      expect(host.querySelector("caption")?.textContent).toBe("E-I network: mean rate per population");
+
+      const models = ["PerfectIntegratorNeuron", "AdExNeuron"];
+      await act(async () => { await get().runMultiSimulate(models); });
+      expect(get().result).toBeNull();
+      expect(host.querySelector("caption")?.textContent).toBe("Overlaid runs");
+      expect(Array.from(host.querySelectorAll("tbody th"), (cell) => cell.textContent)).toEqual(models);
+      for (const name of models) {
+        expect(drawing.texts.some(({ text }) => text.startsWith(name + " · "))).toBe(true);
+      }
+
+      await act(async () => {
+        useStudioStore.setState({ current: 800, duration: 200 });
+        await get().selectModel("AdExNeuron");
+        await expect.poll(() => get().result?.model_name, { timeout: 15_000 }).toBe("AdExNeuron");
+      });
+      const run = get().result;
+      if (!run?.stats.isi_histogram) throw new Error("Expected repeated firing in the driven AdEx cell");
+      act(() => { get().setActiveTab("phase"); });
+      expect(drawing.texts.map(({ text }) => text)).toContain(Object.keys(run.states)[1]);
+      expect(canvas.getAttribute("aria-label")).toContain("Phase portrait");
+      act(() => { get().setActiveTab("isi"); });
+      expect(drawing.texts.map(({ text }) => text)).toContain("ISI (ms)");
+      expect(host.querySelector("caption")?.textContent).toBe("Interspike intervals per bin");
+      const counts = Array.from(host.querySelectorAll("tbody tr td:last-child"), (cell) => Number(cell.textContent));
+      expect(counts).toEqual(run.stats.isi_histogram.counts);
+      expect(counts.reduce((sum, n) => sum + n, 0)).toBe(run.spike_count - 1);
+      expect(drewNonFinite(drawing)).toBe(false);
+    } finally {
+      context.mockRestore();
+      bounds.mockRestore();
+    }
+  } finally {
+    act(() => { root.unmount(); });
+    host.remove();
+    useStudioStore.setState(initial, true);
+    dom.happyDOM.settings.fetch.requestHeaders = headers;
     vi.unstubAllGlobals();
     await server.stop();
   }

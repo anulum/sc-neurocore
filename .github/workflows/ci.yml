@@ -1507,7 +1507,7 @@ jobs:
           npx playwright install --with-deps chromium
           npx playwright test --config playwright.live.config.ts equation-ir-live.spec.ts \
             hardware-catalogue-live.spec.ts catalogue-to-silicon-live.spec.ts \
-            candidate-authoring-live.spec.ts candidate-jobs-live.spec.ts \
+            analysis-plot-live.spec.ts candidate-authoring-live.spec.ts candidate-jobs-live.spec.ts \
             training-preregistration-live.spec.ts training-conversion-live.spec.ts \
             --output="$namespace/playwright"
 

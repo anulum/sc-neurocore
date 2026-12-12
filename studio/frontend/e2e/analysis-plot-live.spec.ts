@@ -1,0 +1,72 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Commercial license available
+// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// ORCID: 0009-0009-3560-0851
+// Contact: www.anulum.li | protoscience@anulum.li
+// SC-NeuroCore — Independent network raster and accessible results
+
+import { expect, test } from "@playwright/test";
+import type { NetworkResult } from "../src/api/types";
+
+test("shows the network raster and both population rates before a single-cell trace exists", async ({ page }) => {
+  // Defer catalogue discovery. The network uses its own inputs and real API.
+  let resume!: () => void;
+  const ready = new Promise<void>((resolve) => { resume = resolve; });
+  await page.route("**/api/models", async (route) => {
+    await ready;
+    await route.continue();
+  });
+  await page.addInitScript(() => {
+    localStorage.setItem("sc-studio-onboarding-dismissed", "true");
+  });
+  try {
+    page.setDefaultTimeout(30_000);
+    await Promise.all([
+      page.waitForRequest("**/api/models"),
+      page.goto("./", { waitUntil: "domcontentloaded" }),
+    ]);
+    await page.getByRole("tab", { name: "E-I network", exact: true }).click();
+    const [response] = await Promise.all([
+      page.waitForResponse((reply) => reply.url().endsWith("/api/network/ei")),
+      page.getByRole("status").filter({ hasText: "No E-I network run yet" })
+        .getByRole("button", { name: "Run E-I network" }).click(),
+    ]);
+    expect(response.ok()).toBe(true);
+    const net = await response.json() as NetworkResult;
+    const plot = page.getByRole("img", { name: /^E-I network of / });
+    await expect(plot).toHaveAccessibleName(new RegExp(`${String(net.n_exc)} excitatory and ${String(net.n_inh)} inhibitory`));
+    await page.getByRole("button", { name: "Data table", exact: true }).click();
+    const table = page.getByRole("table", { name: "E-I network: mean rate per population" });
+    await expect(table.getByRole("row", { name: /^excitatory / }).getByRole("cell"))
+      .toHaveText([String(net.n_exc), String(Number(net.mean_exc_rate.toPrecision(4)))]);
+    await expect(table.getByRole("row", { name: /^inhibitory / }).getByRole("cell"))
+      .toHaveText([String(net.n_inh), String(Number(net.mean_inh_rate.toPrecision(4)))]);
+    expect(net.n_spikes).toBeGreaterThan(0);
+    // Inspect the spike raster below its legend and the two rate curves
+    // separately. The accessible label alone survives a blank plot.
+    await expect.poll(() => plot.evaluate((canvas: HTMLCanvasElement) => {
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("Network plot has no drawing context");
+      const top = Math.floor(canvas.height * 0.12);
+      const bottom = Math.floor(canvas.height * 0.6);
+      const pixels = ctx.getImageData(0, top, canvas.width, canvas.height - top).data;
+      let blueSpikes = 0, redSpikes = 0, blueRates = 0, redRates = 0;
+      const split = (bottom - top) * canvas.width * 4;
+      for (let i = 0; i < pixels.length; i += 4) {
+        const delta = (pixels[i + 2] ?? 0) - (pixels[i] ?? 0);
+        if (i < split) {
+          if (delta > 80) blueSpikes++;
+          if (delta < -80) redSpikes++;
+        } else {
+          if (delta > 80) blueRates++;
+          if (delta < -80) redRates++;
+        }
+      }
+      return Math.min(redSpikes, blueSpikes, redRates, blueRates);
+    })).toBeGreaterThan(10);
+  } finally {
+    resume();
+    await page.unrouteAll({ behavior: "wait" });
+  }
+});

@@ -60,6 +60,12 @@ function run(overrides: Partial<SimulateResponse> = {}): SimulateResponse {
   } as SimulateResponse;
 }
 
+const none: ViewResults = {
+  result: null, fiResult: null, bifResult: null, heatmapResult: null, sensResult: null, staResult: null,
+  freqResult: null, charResult: null, compareResult: null, networkResult: null, nullclineResult: null,
+  precResult: null, multiResults: null,
+};
+
 describe("describeFICurve", () => {
   it("names the first measured firing point and the peak, not an interpolated threshold", () => {
     const fi = { currents: [0, 5, 10, 15], rates: [0, 0, 40, 90] } as FICurveResponse;
@@ -92,6 +98,8 @@ describe("describeBifurcation", () => {
       attractor_kinds: ["fixed_point", "extrema", "insufficient_samples"], variable: "v", protocol: "constant",
     } as unknown as BifurcationResponse;
     const d = describeBifurcation(bif);
+    expect(describeView("bifurcation", { ...none, bifResult: bif }, false)?.table.rows[2])
+      .toEqual(["30", "too few samples", "0", "none", "none"]);
     expect(d.sentence).toBe(
       "Extrema of v swept over g_na from 10 to 30 in 3 points under a constant drive: 1 point settles to a fixed " +
         "point; 1 point shows oscillation extrema; 1 point had too few samples to tell. This is a sampled sweep, " +
@@ -115,6 +123,8 @@ describe("describeHeatmap", () => {
       rates: [[0, 140], [30, 0]], rate_min: 0, rate_max: 140,
     } as unknown as HeatmapResponse;
     const d = describeHeatmap(map);
+    expect(describeView("heatmap", { ...none, heatmapResult: map }, false)?.table.rows[0])
+      .toEqual(["5", "0", "140"]);
     expect(d.sentence).toBe(
       "Firing rate over g_na × g_k, 2 × 2 points: from 0 to 140 Hz, highest at g_na = 40, g_k = 5; 2 points of 4 silent.",
     );
@@ -134,6 +144,8 @@ describe("describeSensitivity", () => {
       ],
     } as unknown as SensitivityResponse;
     const d = describeSensitivity(sens);
+    expect(describeView("sensitivity", { ...none, sensResult: sens }, false)?.sentence)
+      .toContain("largest b (-1.5), a (0.2); 1 undefined");
     expect(d.sentence).toBe("Rate elasticity of 3 parameters around a base rate of 50 Hz: largest b (-1.5), a (0.2); 1 undefined.");
     expect(d.table.rows[2]).toEqual(["c", "none", "none", "none", "parameter is zero"]);
   });
@@ -170,6 +182,7 @@ describe("describeFrequency", () => {
 
   it("marks a frequency with no whole cycle as not measured in its row", () => {
     const table = describeFrequency(sweep).table;
+    expect(describeView("freq", { ...none, freqResult: sweep }, false)?.sentence).toContain("2 measured");
     expect(table.columns).toHaveLength(10);
     expect(table.rows[0]).toEqual(["1", "0", "—", "—", "—", "—", "—", "—", "—", "—"]);
     expect(table.rows[1]).toEqual(["10", "2", "60", "40", "8", "12", "0.3", "—", "—", "—"]);
@@ -215,6 +228,8 @@ describe("describeCharacterization", () => {
       stats: { rate_hz: 90, isi_mean_ms: 11, isi_cv: 0.05, isi_histogram: null },
     } as CharacterizeResponse;
     const d = describeCharacterization(char);
+    expect(describeView("characterize", { ...none, charResult: char }, false)?.table.rows)
+      .toContainEqual(["Current 1 model units", "refused · Drive refused"]);
     expect(d.sentence).toContain("sampled onset: Partial, (0, 2] model units");
     expect(d.table.rows).toContainEqual(["Current 0 model units", "0 Hz · measured"]);
     expect(d.table.rows).toContainEqual(["Current 1 model units", "refused · Drive refused"]);
@@ -239,6 +254,8 @@ describe("describeCharacterization", () => {
 describe("describeCompare", () => {
   it("states both runs' models, spikes, rates and ranges", () => {
     const cmp = { a: run(), b: run({ model_name: "WangBuzsakiNeuron", spike_count: 29, stats: { ...run().stats, rate_hz: 290 } }) } as CompareResponse;
+    expect(describeView("compare", { ...none, compareResult: cmp }, false)?.table.rows[1])
+      .toEqual(["B", "WangBuzsakiNeuron", "29", "290", "v", "-70", "20"]);
     expect(describeCompare(cmp).sentence).toBe(
       "A/B comparison on the same drive. A: AdExNeuron, 1 spike (250 Hz), v from -70 to 20; " +
         "B: WangBuzsakiNeuron, 29 spikes (290 Hz), v from -70 to 20.",
@@ -293,6 +310,8 @@ describe("describePrecision", () => {
       arithmetic: { q_format: "Q8.8", overflow: "saturate", rounding: "nearest" },
       error: { variable: "v", max_error: 0.5, mean_error: 0.1, rms_error: 0.2, first_divergence_step: 120, trace: [] },
     } as unknown as PrecisionResponse;
+    expect(describeView("precision", { ...none, precResult: prec }, false)?.table.rows)
+      .toContainEqual(["First divergence step", "120"]);
     expect(describePrecision(prec).sentence).toBe(
       "Float64 reference against the Q8.8 candidate for v: largest error 0.5, mean 0.1, RMS 0.2; the spike trains " +
         "first diverge at step 120; 5 spikes in float, 4 spikes in Q8.8.",
@@ -301,11 +320,40 @@ describe("describePrecision", () => {
 });
 
 describe("describeView", () => {
-  const none: ViewResults = {
-    result: null, fiResult: null, bifResult: null, heatmapResult: null, sensResult: null, staResult: null,
-    freqResult: null, charResult: null, compareResult: null, networkResult: null, nullclineResult: null,
-    precResult: null, multiResults: null,
-  };
+  it("reports the two populations even when the trace and overlay have never run", () => {
+    const networkResult: NetworkResult = {
+      spike_times: [1, 3], spike_neurons: [0, 2], n_exc: 2, n_inh: 1, n_total: 3, n_spikes: 2,
+      rate_time: [0, 2], exc_rates: [250, 0], inh_rates: [0, 500], duration: 4, dt: 0.5,
+      mean_exc_rate: 125, mean_inh_rate: 250,
+    };
+    const results = { ...none, networkResult };
+    expect(describeView("network", results, false)?.table.rows)
+      .toEqual([["excitatory", "2", "125"], ["inhibitory", "1", "250"]]);
+    expect(describeView("multi", results, false)).toBeNull();
+    expect(describeView("trace", results, true)).toBeNull();
+  });
+
+  it("keeps each overlay's first state, time step and rate together without a separate trace", () => {
+    const second = run({ model_name: "LIF", states: { u: [-60, -45] }, dt: 2 });
+    const results = { ...none, multiResults: [run(), second] };
+    const overlay = describeView("multi", results, false);
+    expect(overlay?.sentence).toContain("Time steps: AdExNeuron 1 ms, LIF 2 ms");
+    expect(overlay?.table.rows).toEqual([
+      ["AdExNeuron", "v", "-70", "20", "1", "250", "1"],
+      ["LIF", "u", "-60", "-45", "1", "250", "2"],
+    ]);
+    expect(describeView("network", results, false)).toBeNull();
+    expect(describeView("multi", { ...results, multiResults: [] }, false)).toBeNull();
+  });
+
+  it("keeps phase, intervals and spike-aligned samples specific to the chosen view", () => {
+    const results = { ...none, result: run(), staResult: { time_ms: [-1, 0], average: [-50, 20], n_spikes: 1 } };
+    expect(describeView("phase", results, false)?.sentence).toContain("nullclines not computed");
+    expect(describeView("isi", results, false)?.table.rows[1]).toEqual(["4", "6", "5"]);
+    expect(describeView("sta", results, false)?.table.rows).toEqual([["-1", "-50"], ["0", "20"]]);
+    expect(describeView("fi-curve", results, false)).toBeNull();
+    expect(describeView("trace", results, false)?.sentence).toMatch(/^Trace of v, w/);
+  });
 
   it("describes the view that is drawn, and the trace only when the trace is drawn", () => {
     const fiResult = { currents: [0, 1], rates: [0, 5] } as FICurveResponse;
