@@ -247,9 +247,12 @@ are declarations by the sender. The report size limit is 2 MiB.
 
 The wheel tests exchange a synthetic 130-row logical capture between
 the two installations in both directions before installing optional
-HDF5 support. They compare the recordings byte for byte and retain both
-conversion reports and both verification results as installed codec
-artifacts.
+HDF5 support. Each receiver exports the logical payload. The tests compare
+the recordings byte for byte and check each recovered tick and unit ID
+against the original JSON lines in order, including events at the same
+tick. They also check the sender report, receiver name and SHA-256 of
+the exported bytes. The installed codec artifacts retain both conversion
+reports and both verification results. The binary payloads are temporary.
 
 ### Read verified events with Spike Log
 

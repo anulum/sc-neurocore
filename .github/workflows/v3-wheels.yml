@@ -346,12 +346,34 @@ jobs:
           "$consumer" -I -B "$replay" logical logical/plan.json log-python.sc-codec \
             --encoder python --decoder python > "$RUNNER_TEMP/codecs-log-python.json"
           python -I -B "$replay" logical logical/plan.json log-python.sc-codec \
-            --verify-report "$RUNNER_TEMP/codecs-log-python.json" --decoder rust > "$RUNNER_TEMP/codecs-log-python-rust.json"
+            --verify-report "$RUNNER_TEMP/codecs-log-python.json" --decoder rust \
+            --logical-payload log-python-rust.bin > "$RUNNER_TEMP/codecs-log-python-rust.json"
           python -I -B "$replay" logical logical/plan.json log-rust.sc-codec \
             --encoder rust --decoder rust > "$RUNNER_TEMP/codecs-log-rust.json"
           "$consumer" -I -B "$replay" logical logical/plan.json log-rust.sc-codec \
-            --verify-report "$RUNNER_TEMP/codecs-log-rust.json" --decoder python > "$RUNNER_TEMP/codecs-log-rust-python.json"
+            --verify-report "$RUNNER_TEMP/codecs-log-rust.json" --decoder python \
+            --logical-payload log-rust-python.bin > "$RUNNER_TEMP/codecs-log-rust-python.json"
           cmp log-python.sc-codec log-rust.sc-codec
+          python -I -B - "$RUNNER_TEMP" <<'PY'
+          import hashlib
+          import json
+          import struct
+          import sys
+          from pathlib import Path
+
+          reports = Path(sys.argv[1])
+          events = [json.loads(line)["record"]["event"] for line in Path("logical/events.jsonl").read_bytes().splitlines()]
+          expected = [(event["tick"], event["unit_id"]) for event in events]
+          assert expected, "empty Spike Log fixture"
+          for sender, receiver in (("python", "rust"), ("rust", "python")):
+              payload = Path(f"log-{sender}-{receiver}.bin").read_bytes()
+              assert list(struct.iter_unpack("<qQ", payload)) == expected, (sender, receiver)
+              original = json.loads((reports / f"codecs-log-{sender}.json").read_bytes())
+              receipt = json.loads((reports / f"codecs-log-{sender}-{receiver}.json").read_bytes())
+              assert receipt["verified"] is True and receipt["report"] == original
+              assert receipt["replay_decoder"] == receiver
+              assert receipt["logical_payload_sha256"] == hashlib.sha256(payload).hexdigest()
+          PY
 
           # Replay both camera files across installations before adding HDF5.
           dvs="$GITHUB_WORKSPACE/examples/dvs_codec_recording.py"

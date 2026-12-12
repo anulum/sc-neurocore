@@ -106,8 +106,11 @@ def test_reports_cross_installed_environments(
     if prefix == "log":
         assert '"test_spike_log_recording.py"' in script
         assert script.index("delivery(capture)") < script.index(assignment)
-        assert script.index("cmp log-python.sc-codec log-rust.sc-codec") < script.index(
-            "shd-requirements.txt"
+        assert (
+            script.index("cmp log-python.sc-codec log-rust.sc-codec")
+            < script.index('struct.iter_unpack("<qQ", payload)')
+            < script.index('receipt["logical_payload_sha256"]')
+            < script.index("shd-requirements.txt")
         )
     if prefix == "dvs":
         assert '"test_dvs_codec_recording.py"' in script
@@ -132,7 +135,8 @@ def test_reports_cross_installed_environments(
     end = 4 + len(inputs)
     assert write[4:end] == replay[4:end] == inputs
     assert write[end:] == ["--encoder", sender, "--decoder", sender, ">", report]
-    assert replay[end:] == ["--verify-report", report, "--decoder", receiver, ">", receipt]
+    export = ["--logical-payload", f"log-{sender}-{receiver}.bin"] if prefix == "log" else []
+    assert replay[end:] == ["--verify-report", report, "--decoder", receiver, *export, ">", receipt]
     assert f"cmp {stem}python.sc-codec {stem}rust.sc-codec" in script
     if prefix == "dvs":
         assert f'cmp "{report}" "{receipt}"' in script
