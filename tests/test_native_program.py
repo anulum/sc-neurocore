@@ -221,3 +221,32 @@ def test_native_program_refuses_invalid_table_coefficients(row: tuple[int, int, 
         lower_program(unit, builder, [source])
     builder.output("result", source)
     assert len(builder.build()) == 2
+
+
+def test_scoped_program_literals_keep_table_identity_and_width(tmp_path: Path) -> None:
+    """Reuse one index and table name with different rows and physical widths."""
+    from sc_neurocore.compiler.native_program import ProgramScope
+
+    builder = ScGraphBuilder("native_program")
+    index = builder.input("arg", "i64")
+    scope = ProgramScope(builder, share=True)
+    first = Program(tables={"coeff": ((7, 0, 0), (-3, 0, 0))})
+    other = Program(tables={"coeff": ((7, 0, 0), (11, 0, 0))})
+    wide = Program(word_bits=128, tables={"coeff": ((-3, 0, 0), (7, 0, 0))})
+    for unit in (first, other, wide):
+        unit.output = unit.lookup("coeff", unit.input(), 0)
+    left = scope.lower(first, [index])
+    right = scope.lower(other, [index])
+    extra = scope.lower(wide, [builder.word_resize(index, "i128")])
+    delta = builder.word_binary("sub", left, right, "i64")
+    builder.output(
+        "result", builder.word_binary("add", delta, builder.word_resize(extra, "i64"), "i64")
+    )
+    _observe(
+        tmp_path,
+        "scoped_tables",
+        builder.build(),
+        ["arg"],
+        [(-1,), (0,), (1,), (2,)],
+        [-3, -3, -7, -7],
+    )

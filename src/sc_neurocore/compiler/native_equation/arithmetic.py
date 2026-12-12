@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from ..native_program import ProgramScope
 from ..verilog_compiler_config import Q88
 
 if TYPE_CHECKING:
@@ -28,10 +29,15 @@ class EquationArithmetic:
     q : Q88
         Word geometry and product-rounding policy. Products wrap before
         rounding, exactly as the maintained Verilog intermediate wires do.
+    share_program_constants : bool, optional
+        Reuse literals between same-width programs in this graph.
     """
 
-    def __init__(self, builder: NativeWordBuilder, q: Q88) -> None:
+    def __init__(
+        self, builder: NativeWordBuilder, q: Q88, *, share_program_constants: bool = True
+    ) -> None:
         self.builder = builder
+        self.programs = ProgramScope(builder, share=share_program_constants)
         self.q = q
         self.constants: dict[tuple[int, int], int] = {}
 

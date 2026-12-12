@@ -63,6 +63,7 @@ def compile_to_ir(
     pipeline_points: list[str] | None = None,
     function_lowering: str = "lut-v1",
     random_precision: str = "standard",
+    share_program_constants: bool = True,
 ) -> EquationIR:
     """Lower an equation model to typed native IR without embedding generated RTL.
 
@@ -93,6 +94,9 @@ def compile_to_ir(
         Existing lut-v1 default or opt-in structured v2 function programs.
     random_precision : str, optional
         Standard or exact normal-draw lowering.
+    share_program_constants : bool, optional
+        Share same-width integer literals across function and random programs
+        within this graph. Set to False for the original per-call layout.
 
     Returns
     -------
@@ -113,13 +117,15 @@ def compile_to_ir(
     """
     from sc_neurocore_engine.ir import ScGraphBuilder
 
+    if not isinstance(share_program_constants, bool):
+        raise TypeError("share_program_constants must be a boolean")
     q = Q88(data_width, fraction, signed, overflow, rounding, function_lowering, random_precision)
     if q.data_width > 64:
         raise NotImplementedError("native equation ports require data_width <= 64")
     validate_division(neuron, q, correlate_products=not (pipeline_stages or pipeline_points))
     name = sanitize_ident(module_name, context="module name")
     builder = ScGraphBuilder(name)
-    arithmetic = EquationArithmetic(builder, q)
+    arithmetic = EquationArithmetic(builder, q, share_program_constants=share_program_constants)
     commits = EquationCommits(arithmetic)
     transaction = lower_neuron(
         neuron,
@@ -130,7 +136,14 @@ def compile_to_ir(
         pipeline_points=() if pipeline_points is None else pipeline_points,
     )
     builder.bind_source(
-        model_source(neuron, q, name, pipeline_stages, tuple(pipeline_points or ()))
+        model_source(
+            neuron,
+            q,
+            name,
+            pipeline_stages,
+            tuple(pipeline_points or ()),
+            shared=arithmetic.programs.shared,
+        )
     )
     graph = builder.build()
     if diagnostics := graph.verify():
@@ -175,13 +188,13 @@ def recompile_ir(text: str) -> EquationIR:
     """
     from sc_neurocore_engine.ir import parse_ir
 
-    from .native_equation.replay import restore_source
+    from .native_equation.replay import _restore_source
 
     original = parse_ir(text)
     payload = original.source_payload
     if payload is None:
         raise ValueError("native graph has no equation source contract")
-    neuron, q, name, stages, points = restore_source(payload)
+    neuron, q, name, stages, points, shared = _restore_source(payload)
     result = compile_to_ir(
         neuron,
         name,
@@ -194,6 +207,7 @@ def recompile_ir(text: str) -> EquationIR:
         pipeline_points=points,
         function_lowering=q.function_lowering,
         random_precision=q.random_precision,
+        share_program_constants=shared,
     )
     if result.graph.to_text() != original.to_text():
         raise ValueError("equation source replay does not match native graph")

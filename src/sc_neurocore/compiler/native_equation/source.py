@@ -23,6 +23,8 @@ def model_source(
     module_name: str,
     pipeline_stages: int,
     pipeline_points: tuple[str, ...],
+    *,
+    shared: bool = False,
 ) -> str:
     """Serialize initial model semantics, retaining declaration and reset order.
 
@@ -39,6 +41,8 @@ def model_source(
         Requested global product-register selection.
     pipeline_points : tuple of str
         Explicit ordered product-register selection.
+    shared : bool, optional
+        Record graph-wide program literal reuse when used by the lowering.
 
     Returns
     -------
@@ -90,6 +94,8 @@ def model_source(
             "rng": "model-seed64-stream32-site-counter",
         },
     }
+    if shared:
+        payload["program_constants"] = "shared"
     return json.dumps(
         payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False
     )

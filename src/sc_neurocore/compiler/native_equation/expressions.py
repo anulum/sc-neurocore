@@ -329,22 +329,19 @@ class EquationExpressions:
             if name == "sqrt":
                 return lower_call(call, a, self.value, self.externs)
             from ..function_unit_programs import program
-            from ..native_program import lower_program
 
             arithmetic = program(name, q.data_width, q.fraction)
             return b.word_resize(
-                lower_program(arithmetic, b, [b.word_resize(argument, f"i{arithmetic.word_bits}")]),
+                a.programs.lower(arithmetic, [b.word_resize(argument, f"i{arithmetic.word_bits}")]),
                 f"i{q.data_width}",
             )
-        from ..native_program import lower_program
 
         arguments = [self.value(node.left, q.data_width)]
         if exponent is None:
             arguments.append(self.value(node.right, q.data_width))
         return b.word_resize(
-            lower_program(
+            a.programs.lower(
                 power_program(q.data_width, q.fraction, exponent),
-                b,
                 [b.word_resize(value, "i64") for value in arguments],
             ),
             f"i{q.data_width}",

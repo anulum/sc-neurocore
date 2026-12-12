@@ -177,10 +177,10 @@ the table gives the median of seven samples.
 
 | Model | First collector call (ms) | Cached median per call (µs) |
 | --- | ---: | ---: |
-| Paired exponentials | 9.55 | 449.48 |
-| Clipped hypot | 342.35 | 663.25 |
-| Literal and dynamic powers | 3063.23 | 854.51 |
-| Exponential Euler with events | 15.17 | 638.23 |
+| Paired exponentials | 5.34 | 285.09 |
+| Clipped hypot | 231.55 | 365.54 |
+| Literal and dynamic powers | 2351.14 | 575.62 |
+| Exponential Euler with events | 17.93 | 759.85 |
 
 These are local measurements on a shared host, with CPU, memory, affinity,
 versions and load recorded in the result. Source hashes are checked before and
@@ -191,9 +191,9 @@ remain separate numerical validation targets.
 
 The [native equation IR measurement](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/local_python_2026-12-10_graph_proof_call_domain_equation_ir.json) records eleven transactions after two warmups for each of ten call-domain workloads from the [complete 34-workload result](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/local_python_2026-12-10_native_denominator_equation_ir.json). It includes source replay, both native emitters and per-sample output checks. The capture binds the compiler source to the measured 4.3.0 native engine build.
 
-The [refresh after the wide-function change](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/local_python_2026-12-10_wide_function_equation_ir.json) keeps the output checksums of the twelve existing workloads and adds three
-Q32.32 workloads. AdaptiveThresholdIF produces 1,907 native graph operations
-with `lut-v1` and 1,142 with `v2`. The wide periodic map exercises both `sin` and
+The [earlier measurement before literal sharing](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/local_python_2026-12-10_wide_function_equation_ir.json) kept the output checksums of the twelve existing workloads and added three
+Q32.32 workloads. AdaptiveThresholdIF produced 1,907 native graph operations
+with `lut-v1` and 1,142 with `v2`. The wide periodic map exercised both `sin` and
 `cos` in a 1,072-operation graph. The measured median transactions were 206.81,
 54.98 and 40.11 ms, respectively. These are shared-host compilation, replay and
 emission times. The operation counts describe the native graphs.
@@ -211,14 +211,21 @@ Q format and function lowering in both hardware headers. Each
 transaction includes compilation, source replay, both native hardware
 emitters and output checksums on a shared host.
 
+The default layout reuses same-width literals across integer programs in
+a single graph. Across these 34 cases, 14 graphs became smaller and 20
+kept their operation counts. For Connor–Stevens Q16.16, the graph shrank
+from 219,254 to 117,712 operations. Setting `share_program_constants=False`
+reproduces the per-call layout for comparison. The graph sizes describe
+compiler output and do not predict the size of a synthesized circuit.
+
 | Q32.32 workload | Native graph operations | Median (ms) |
 | --- | ---: | ---: |
-| Cube-root map | 2,016 | 39.84 |
-| SC Lapicque LIF with `exprel` | 1,035 | 26.09 |
-| Sigmoid Rate with `sigmoid` | 1,530 | 34.68 |
-| Terman–Wang with `tanh` | 2,478 | 62.70 |
-| Natural logarithm map | 539 | 12.86 |
-| Morris–Lecar with `cosh` | 7,019 | 167.04 |
+| Cube-root map | 2,016 | 44.18 |
+| SC Lapicque LIF with `exprel` | 1,035 | 28.23 |
+| Sigmoid Rate with `sigmoid` | 1,420 | 36.95 |
+| Terman–Wang with `tanh` | 2,148 | 64.45 |
+| Natural logarithm map | 539 | 13.96 |
+| Morris–Lecar with `cosh` | 5,767 | 163.71 |
 
 Wide `sigmoid` and `tanh` share a stable exponential and an exact rounded
 quotient. Q32.32 simulations match state and event codes across native and
@@ -257,9 +264,9 @@ hardware emissions on the shared host.
 
 | Medvedev format | Native graph operations | Median transaction (ms) |
 | --- | ---: | ---: |
-| Q16.16 with `lut-v1` | 2,023 | 50.15 |
-| Q16.16 with `v2` | 8,696 | 158.69 |
-| Q32.32 with `v2` | 1,356 | 43.09 |
+| Q16.16 with `lut-v1` | 2,023 | 54.16 |
+| Q16.16 with `v2` | 8,177 | 156.05 |
+| Q32.32 with `v2` | 1,312 | 46.91 |
 
 The proof starts from the whole signed word for each live state and input.
 It intersects bounds when conditions must hold together and takes a
@@ -296,9 +303,9 @@ graphs yielded the same 8,000 state and event rows across both lowering modes.
 
 | Model and format | LUT median (ms) | Structured median (ms) |
 | --- | ---: | ---: |
-| Lapicque Q32.32 | 31.85 | 20.96 |
-| ResonateAndFire Q32.32 | 101.13 | 84.29 |
-| Brunel–Wang Q16.16 | 79.55 | 218.20 |
+| Lapicque Q32.32 | 34.99 | 22.86 |
+| ResonateAndFire Q32.32 | 112.31 | 85.94 |
+| Brunel–Wang Q16.16 | 88.92 | 190.68 |
 
 For table-based `exp` and `exprel`, the compiler examines every cell
 between the two endpoint indices after clamping. In structured Q8.8 it
@@ -427,7 +434,7 @@ and that each interval starts one code after the previous interval ends.
 
 | Model and format | Native graph operations | Median transaction (ms) |
 | --- | ---: | ---: |
-| Connor–Stevens Q16.16 | 219,254 | 5921.88 |
-| Connor–Stevens Q32.32 | 35,495 | 1055.62 |
-| Wang–Buzsáki Q16.16 | 30,555 | 676.83 |
-| Wang–Buzsáki Q32.32 | 5,157 | 226.02 |
+| Connor–Stevens Q16.16 | 117,712 | 3728.35 |
+| Connor–Stevens Q32.32 | 30,123 | 1028.63 |
+| Wang–Buzsáki Q16.16 | 18,144 | 447.79 |
+| Wang–Buzsáki Q32.32 | 4,439 | 233.93 |

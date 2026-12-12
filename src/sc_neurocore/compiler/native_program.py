@@ -149,12 +149,14 @@ def _validate(program: Program, inputs: Sequence[int], externs: Mapping[str, int
 class _ProgramLowering:
     """Append signed integer instructions and share repeated literal/table nodes."""
 
-    def __init__(self, builder: NativeWordBuilder, word_bits: int) -> None:
+    def __init__(
+        self, builder: NativeWordBuilder, word_bits: int, constants: dict[int, int]
+    ) -> None:
         """Bind the destination builder and caches for this program invocation."""
         self.builder = builder
         self.word_bits = word_bits
         self.ty = f"i{word_bits}"
-        self.constants: dict[int, int] = {}
+        self.constants = constants
         self.table_conditions: dict[tuple[int, int], int] = {}
         self.lookups: dict[tuple[str, int, int], int] = {}
 
@@ -297,10 +299,58 @@ def lower_program(
     SystemVerilog and CIRCT backends. This does not select a neuron integrator
     or implement the surrounding state/event transaction.
     """
-    bound = {} if externs is None else externs
-    _validate(program, inputs, bound)
-    lowering = _ProgramLowering(builder, program.word_bits)
-    values: dict[str, int] = {}
-    for step in program.steps:
-        values[step.name] = lowering.emit(step, values, inputs, bound, program.tables)
-    return values[program.output]
+    return ProgramScope(builder, share=False).lower(program, inputs, externs)
+
+
+class ProgramScope:
+    """Keep immutable program literals local to one graph and one word width.
+
+    Parameters
+    ----------
+    builder : NativeWordBuilder
+        Destination graph whose value identifiers the scope owns.
+    share : bool
+        Reuse typed literals across calls. Disable to replay older graphs.
+    """
+
+    def __init__(self, builder: NativeWordBuilder, *, share: bool) -> None:
+        """Bind this scope to a single destination."""
+        self._builder = builder
+        self._share = share
+        self._constants: dict[int, dict[int, int]] = {}
+        self.shared = False
+
+    def lower(
+        self, program: Program, inputs: Sequence[int], externs: Mapping[str, int] | None = None
+    ) -> int:
+        """Lower one program with fresh input, table and comparison bindings.
+
+        Parameters
+        ----------
+        program : Program
+            Integer instruction stream and its own coefficient tables.
+        inputs : sequence of int
+            Native operand identifiers in program order.
+        externs : mapping of str to int, optional
+            Named external identifiers for this invocation.
+
+        Returns
+        -------
+        int
+            Native identifier of the program result.
+
+        Raises
+        ------
+        ValueError
+            The program or its bindings are invalid.
+        """
+        bound = {} if externs is None else externs
+        _validate(program, inputs, bound)
+        constants = self._constants.setdefault(program.word_bits, {}) if self._share else {}
+        if constants:
+            self.shared = True
+        lowering = _ProgramLowering(self._builder, program.word_bits, constants)
+        values: dict[str, int] = {}
+        for step in program.steps:
+            values[step.name] = lowering.emit(step, values, inputs, bound, program.tables)
+        return values[program.output]

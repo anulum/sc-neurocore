@@ -10318,7 +10318,7 @@ output_widths : tuple of tuple of str and int
     Public output port names and physical widths in declaration order.
 
 
-### Function `compile_to_ir(neuron, module_name, data_width, fraction, *, signed, overflow, rounding, pipeline_stages, pipeline_points, function_lowering, random_precision)`
+### Function `compile_to_ir(neuron, module_name, data_width, fraction, *, signed, overflow, rounding, pipeline_stages, pipeline_points, function_lowering, random_precision, share_program_constants)`
 Lower an equation model to typed native IR without embedding generated RTL.
 
 Parameters
@@ -10348,6 +10348,9 @@ function_lowering : str, optional
     Existing lut-v1 default or opt-in structured v2 function programs.
 random_precision : str, optional
     Standard or exact normal-draw lowering.
+share_program_constants : bool, optional
+    Share same-width integer literals across function and random programs
+    within this graph. Set to False for the original per-call layout.
 
 Returns
 -------
@@ -16051,8 +16054,10 @@ builder : NativeWordBuilder
 q : Q88
     Word geometry and product-rounding policy. Products wrap before
     rounding, exactly as the maintained Verilog intermediate wires do.
+share_program_constants : bool, optional
+    Reuse literals between same-width programs in this graph.
 
-- **__init__**(builder, q)
+- **__init__**(builder, q, \*, share_program_constants)
 - **constant**(value, width)
   - Append a width-wrapped constant, including words wider than 64 bits.
 - **literal**(value, width)
@@ -16414,7 +16419,7 @@ The caller supplies native storage, never an executable RTL payload.
 
 ## Module `compiler.native_equation.source`
 
-### Function `model_source(neuron, q, module_name, pipeline_stages, pipeline_points)`
+### Function `model_source(neuron, q, module_name, pipeline_stages, pipeline_points, *, shared)`
 Serialize initial model semantics, retaining declaration and reset order.
 
 Parameters
@@ -16430,6 +16435,8 @@ pipeline_stages : int
     Requested global product-register selection.
 pipeline_points : tuple of str
     Explicit ordered product-register selection.
+shared : bool, optional
+    Record graph-wide program literal reuse when used by the lowering.
 
 Returns
 -------
@@ -16539,6 +16546,21 @@ typed as ``int`` whether or not the optional engine is installed.
   - Select a scalar word using a Boolean condition.
 - **word_clamp**(input, min, max, ty)
   - Saturate an integer word at explicit inclusive bounds.
+
+### Class `ProgramScope`
+Keep immutable program literals local to one graph and one word width.
+
+Parameters
+----------
+builder : NativeWordBuilder
+    Destination graph whose value identifiers the scope owns.
+share : bool
+    Reuse typed literals across calls. Disable to replay older graphs.
+
+- **__init__**(builder, \*, share)
+  - Bind this scope to a single destination.
+- **lower**(program, inputs, externs)
+  - Lower one program with fresh input, table and comparison bindings.
 
 ### Function `lower_program(program, builder, inputs, externs)`
 Append a complete function/RNG integer program to a native graph.

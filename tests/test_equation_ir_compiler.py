@@ -180,3 +180,71 @@ def test_equation_headers_preserve_numeric_identity(mode: str, width: int, fract
     for text in (direct, folded, graph.emit_sv(), restored.emit_sv(), restored.emit_mlir()):
         assert text.splitlines().count(label) == 1
         assert text.index(label) < text.index("module ")
+
+
+def test_shared_program_constants_preserve_legacy_replay() -> None:
+    """Replay both graph layouts without confusing function operands or graph IDs."""
+    from sc_neurocore.compiler.native_equation.replay import restore_source
+
+    neuron = EquationNeuron({"v": "exp(v) + exp(I)"}, method="map")
+    graph = compile_to_ir(neuron, function_lowering="v2").graph
+    text = graph.to_text()
+    words = [
+        line.split(" = ")[1]
+        for line in text.splitlines()
+        if " = sc.constant " in line and line.endswith(" : i64")
+    ]
+    assert words and len(words) == len(set(words))
+    assert graph.source_payload is not None
+    assert json.loads(graph.source_payload)["program_constants"] == "shared"
+    legacy = compile_to_ir(neuron, function_lowering="v2", share_program_constants=False).graph
+    assert legacy.source_payload is not None
+    assert "program_constants" not in json.loads(legacy.source_payload)
+    assert len(legacy) - len(graph) == len(words)
+    for original in (legacy, graph):
+        payload = original.source_payload
+        assert payload is not None
+        model, q, name, stages, points = restore_source(payload)
+        assert model.equations == neuron.equations and q.function_lowering == "v2"
+        assert (name, stages, points) == ("sc_equation_neuron", 0, [])
+        restored = recompile_ir(original.to_text()).graph
+        assert restored.to_text() == original.to_text()
+        assert restored.emit_sv() == original.emit_sv()
+        assert restored.emit_mlir() == original.emit_mlir()
+
+
+@pytest.mark.parametrize("expression", ["exp(v) - exp(I)", "sqrt(v) + sqrt(I)", "rand() - rand()"])
+def test_shared_program_fabric_matches_direct_rtl(expression: str, tmp_path: Path) -> None:
+    """Keep independently driven operands, coefficient lookups and random sites distinct."""
+    from tests.test_native_equation_division import _word_trace
+
+    model = EquationNeuron({"v": expression}, state={"v": 0.75}, method="map", rng_seed=123)
+    name = "sharing_subject"
+    compiled = compile_to_ir(model, name, function_lowering="v2")
+    source = compiled.graph.source_payload
+    assert source is not None and json.loads(source)["program_constants"] == "shared"
+    hardware = recompile_ir(compiled.graph.to_text()).graph.emit_sv()
+    direct = compile_to_verilog(model, name, function_lowering="v2")
+    expected = _word_trace(direct, model, name, 0.125, 5, 16, 8, tmp_path)
+    actual = _word_trace(hardware, model, name, 0.125, 5, 16, 8, tmp_path)
+    assert len(actual) == 5 and actual == expected
+    assert len({int(row[1]) for row in actual}) > 1
+
+
+def test_program_sharing_requires_explicit_boolean_and_exact_graph() -> None:
+    """Reject implicit modes and a correctly rehashed source bound to the wrong layout."""
+    from tests.test_native_equation_source import _payload
+
+    model = EquationNeuron({"v": "sqrt(v) + sqrt(I)"}, method="map")
+    with pytest.raises(TypeError, match="share_program_constants"):
+        compile_to_ir(model, share_program_constants=json.loads("1"))
+    graph = compile_to_ir(model, function_lowering="v2").graph
+    source = graph.source_payload
+    assert source is not None
+    data = json.loads(source)
+    assert data.pop("program_constants") == "shared"
+    legacy = json.dumps(data, sort_keys=True, separators=(",", ":"))
+    with pytest.raises(ValueError, match="does not match native graph"):
+        recompile_ir(_payload(graph.to_text(), legacy))
+    with pytest.raises(ValueError, match="noncanonical"):
+        recompile_ir(_payload(graph.to_text(), source.replace('"shared"', '"invalid"')))

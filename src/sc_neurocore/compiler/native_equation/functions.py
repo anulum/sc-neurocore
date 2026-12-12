@@ -16,7 +16,6 @@ from collections.abc import Callable, Mapping
 
 from .. import expr_lut_tables as tables
 from ..function_unit_programs import program
-from ..native_program import lower_program
 from ..random_unit_programs import program as random_program
 from .arithmetic import EquationArithmetic
 
@@ -118,13 +117,13 @@ def lower_call(
         mean = tables.poisson_mean(node) if name == "poisson" else None
         p = random_program(kind, tables.random_site(name, node), dw, q.fraction, mean)
         arg = value(node.args[0], dw) if name == "poisson_grid" else a.constant(0, dw)
-        return b.word_resize(lower_program(p, b, [b.word_resize(arg, "i64")], externs), f"i{dw}")
+        return b.word_resize(a.programs.lower(p, [b.word_resize(arg, "i64")], externs), f"i{dw}")
     arguments = [value(arg, dw) for arg in node.args]
     unit = tables.V2_UNIT_FOR.get(name)
     if unit is not None and (q.function_lowering == "v2" or name in tables.EXACT_FUNCTIONS):
         p = program(unit, dw, q.fraction)
         return b.word_resize(
-            lower_program(p, b, [b.word_resize(arg, f"i{p.word_bits}") for arg in arguments]),
+            a.programs.lower(p, [b.word_resize(arg, f"i{p.word_bits}") for arg in arguments]),
             f"i{dw}",
         )
     if name in tables.V2_ONLY_FUNCTIONS:
