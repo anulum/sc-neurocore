@@ -446,6 +446,40 @@ Compare `packet_sha256` for the same window across runs. It covers the
 reconstructed AER packet. Wheel CI retains the reports as
 `codecs-aer-<sender>-<receiver>.json` alongside its installation checks.
 
+## Send simulation events to SCPN Control
+
+The [offline observation example](https://github.com/anulum/sc-neurocore/blob/main/examples/scpn_aer_observation.py)
+sends four simulated channels over UDP loopback. It decodes the received
+packet and passes the events to the installed SCPN Control
+`AERControlObservation.to_feature_mapping()`. No actuator or live device
+is involved.
+
+Install the SC-NeuroCore package and the SCPN Control wheel in the same
+environment. The example was tested with SCPN Control 0.25.0 on Linux.
+From the SC-NeuroCore checkout, run the Python pair first. The second
+command requires the matching Rust engine wheel.
+
+```bash
+python -I -B examples/scpn_aer_observation.py
+python -I -B examples/scpn_aer_observation.py --sender python --receiver rust
+```
+
+Both options accept `python` or `rust`. The output gives absolute bounds
+in nanoseconds and each channel's fraction of all events in the window.
+These fractions differ from the per-channel rates in Hz above.
+
+| Window | Start (ms) | Exclusive end (ms) | Events | Counts by channel |
+| --- | ---: | ---: | ---: | --- |
+| Full | 0 | 61 | 18 | 11, 5, 2, 0 |
+| Late | 6 | 17 | 6 | 3, 2, 1, 0 |
+| Silent | 0 | 17 | 0 | 0, 0, 0, 0 |
+
+For example, `late.features.aer_0` is 0.5. Silence produces four zeros.
+Each sample spans 1,000 ticks at 1 MHz. The observation API includes
+both endpoints, so the example uses the final nanosecond before the
+exclusive end. Both bounds and every event must convert exactly. A tick
+of 700 at 3 MHz would require a fractional nanosecond and is rejected.
+
 ## Bound memory and select codec options
 
 The input reader maps NPY and streams WAV and CSV. A codec frame holds at
