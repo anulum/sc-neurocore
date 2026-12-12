@@ -60,13 +60,23 @@ function isFiniteNumber(value: unknown): value is number {
 }
 
 /**
+ * Counts must be represented exactly, including a silent model's zero spikes.
+ *
+ * @param value - A count from the worker.
+ * @returns Whether this is a non-negative safe integer.
+ */
+function isCount(value: unknown): value is number {
+  return isFiniteNumber(value) && Number.isSafeInteger(value) && value >= 0;
+}
+
+/**
  * Whether a value is a string with something in it.
  *
  * @param value - The value.
  * @returns Whether it is one.
  */
 function isNonEmptyString(value: unknown): value is string {
-  return typeof value === "string" && value.length > 0;
+  return typeof value === "string" && value.trim().length > 0;
 }
 
 /**
@@ -133,13 +143,13 @@ export function parseModelBehavior(value: unknown): ValidationResult<ModelBehavi
   if (typeof value.description !== "string") {
     return { ok: false, error: "model_scan_model_description_invalid" };
   }
-  if (!isFiniteNumber(value.rate_hz)) {
+  if (!isFiniteNumber(value.rate_hz) || value.rate_hz < 0) {
     return { ok: false, error: "model_scan_model_rate_hz_invalid" };
   }
-  if (!isFiniteNumber(value.spike_count)) {
+  if (!isCount(value.spike_count)) {
     return { ok: false, error: "model_scan_model_spike_count_invalid" };
   }
-  if (value.error_type !== undefined && typeof value.error_type !== "string") {
+  if (value.pattern === "error" ? !isNonEmptyString(value.error_type) : value.error_type !== undefined) {
     return { ok: false, error: "model_scan_model_error_type_invalid" };
   }
   const model: ModelBehavior = {
@@ -206,14 +216,14 @@ export function parsePatternCounts(
   if (!isRecord(value)) {
     return { ok: false, error: "model_scan_pattern_counts_invalid" };
   }
-  const counts: Record<string, number> = {};
+  const counts = new Map<string, number>();
   for (const [key, count] of Object.entries(value)) {
-    if (!isNonEmptyString(key) || !isFiniteNumber(count)) {
+    if (!isNonEmptyString(key) || !isCount(count)) {
       return { ok: false, error: "model_scan_pattern_counts_entry_invalid" };
     }
-    counts[key] = count;
+    counts.set(key, count);
   }
-  return { ok: true, value: counts };
+  return { ok: true, value: Object.fromEntries(counts) };
 }
 
 /**
@@ -242,13 +252,13 @@ export function parseModelScanMetadata(value: unknown): ValidationResult<ModelSc
   if (!isFiniteNumber(value.current)) {
     return { ok: false, error: "model_scan_metadata_current_invalid" };
   }
-  if (!isFiniteNumber(value.duration)) {
+  if (!isFiniteNumber(value.duration) || value.duration <= 0) {
     return { ok: false, error: "model_scan_metadata_duration_invalid" };
   }
-  if (!isFiniteNumber(value.error_count)) {
+  if (!isCount(value.error_count)) {
     return { ok: false, error: "model_scan_metadata_error_count_invalid" };
   }
-  if (!isFiniteNumber(value.model_count)) {
+  if (!isCount(value.model_count)) {
     return { ok: false, error: "model_scan_metadata_model_count_invalid" };
   }
   if (!isSha256Hex(value.input_sha256)) {
@@ -291,6 +301,44 @@ export function parseModelScanMetadata(value: unknown): ValidationResult<ModelSc
 }
 
 /**
+ * Rebuild the catalogue totals before the browser indexes behaviours by name.
+ * A failed simulation is still a row and must have one matching explanation.
+ * The order of the failure list is immaterial.
+ *
+ * @param models - Parsed catalogue rows.
+ * @param metadata - Summary supplied alongside those rows.
+ * @returns The first inconsistency, or null for a matching summary.
+ */
+function catalogueMismatch(models: ModelBehavior[], metadata: ModelScanMetadata): string | null {
+  if (models.length !== metadata.model_count) return "model_scan_model_count_mismatch";
+  const names = new Set<string>();
+  const histogram = new Map<string, number>();
+  const errors = new Map<string, ModelBehavior>();
+  for (const model of models) {
+    if (names.has(model.name)) return "model_scan_duplicate_model";
+    names.add(model.name);
+    histogram.set(model.pattern, (histogram.get(model.pattern) ?? 0) + 1);
+    if (model.pattern === "error") errors.set(model.name, model);
+  }
+  const counts = Object.entries(metadata.pattern_counts);
+  if (counts.length !== histogram.size || counts.some(([key, n]) => histogram.get(key) !== n)) {
+    return "model_scan_pattern_counts_mismatch";
+  }
+  if (metadata.error_count !== errors.size || metadata.failed_models.length !== errors.size) {
+    return "model_scan_error_count_mismatch";
+  }
+  for (const failure of metadata.failed_models) {
+    const model = errors.get(failure.name);
+    if (model?.category !== failure.category || model.error_type !== failure.error_type
+        || model.description !== failure.error_message) {
+      return "model_scan_failure_mismatch";
+    }
+    errors.delete(failure.name);
+  }
+  return null;
+}
+
+/**
  * Read a completed scan's result.
  *
  * @param result - The result, as it arrived.
@@ -323,6 +371,8 @@ export function validateModelScanJobResult(
   if (!metadata.ok) {
     return metadata;
   }
+  const mismatch = catalogueMismatch(models, metadata.value);
+  if (mismatch) return { ok: false, error: mismatch };
   return {
     ok: true,
     value: {
@@ -361,7 +411,7 @@ export function validateModelScanJobReceipt(
   if (!isNonEmptyString(receipt.job_id)) {
     return { ok: false, error: "model_scan_job_receipt_job_id_invalid" };
   }
-  if (!isNonEmptyString(receipt.status_route)) {
+  if (receipt.status_route !== `/api/studio/jobs/${receipt.job_id}`) {
     return { ok: false, error: "model_scan_job_receipt_status_route_invalid" };
   }
   if (!isRecord(receipt.job)) {
@@ -373,57 +423,16 @@ export function validateModelScanJobReceipt(
   if (receipt.job.job_id !== receipt.job_id) {
     return { ok: false, error: "model_scan_job_receipt_job_id_mismatch" };
   }
-  const jobStatus = receipt.job.status;
-  if (
-    jobStatus !== "pending"
-    && jobStatus !== "running"
-    && jobStatus !== "completed"
-    && jobStatus !== "failed"
-    && jobStatus !== "cancelling"
-    && jobStatus !== "cancelled"
-    && jobStatus !== "timed_out"
-    && jobStatus !== "interrupted"
-    && jobStatus !== "unknown"
-  ) {
+  if (!isJobStatus(receipt.job.status)) {
     return { ok: false, error: "model_scan_job_receipt_status_invalid" };
   }
-  // Reconstruct a minimal typed receipt; nested job fields beyond binding are
-  // re-validated on each poll via validateModelScanPollRecord.
-  const receiptArtifacts = parseJobArtifacts(receipt.job.artifacts);
-  if (!receiptArtifacts.ok) {
-    return receiptArtifacts;
-  }
-  const job: StudioJobRecord = {
-    artifacts: receiptArtifacts.value,
-    created_at_utc:
-      typeof receipt.job.created_at_utc === "string"
-        ? receipt.job.created_at_utc
-        : "",
-    error: typeof receipt.job.error === "string" ? receipt.job.error : null,
-    execution_model:
-      receipt.job.execution_model === "process" ? "process" : "thread",
-    finished_at_utc:
-      typeof receipt.job.finished_at_utc === "string"
-        ? receipt.job.finished_at_utc
-        : null,
-    job_id: receipt.job_id,
-    kind: "model_scan",
-    owner: typeof receipt.job.owner === "string" ? receipt.job.owner : "studio",
-    request_id:
-      typeof receipt.job.request_id === "string" ? receipt.job.request_id : null,
-    result: isRecord(receipt.job.result) ? receipt.job.result : null,
-    started_at_utc:
-      typeof receipt.job.started_at_utc === "string"
-        ? receipt.job.started_at_utc
-        : null,
-    status: jobStatus,
-    training_config: null,
-  };
+  const parsed = readBoundJob(receipt.job, receipt.job_id, receipt.job.status);
+  if (!parsed.ok) return parsed;
   return {
     ok: true,
     value: {
       execution_mode: "async_job",
-      job,
+      job: parsed.value,
       job_id: receipt.job_id,
       schema_version: "studio.model-scan.job.v1",
       status_route: receipt.status_route,
@@ -487,7 +496,22 @@ export function validateModelScanPollRecord(
   if (!isJobStatus(record.status)) {
     return { ok: false, error: "model_scan_poll_status_invalid" };
   }
-  const status = record.status;
+  return readBoundJob(record, record.job_id, record.status);
+}
+
+/**
+ * Decode the same job fields on submission and on subsequent polls.
+ *
+ * @param record - Job object from the response.
+ * @param jobId - Identifier checked against the enclosing receipt or poll.
+ * @param status - Recognised job state.
+ * @returns The job with validated artefacts or an artefact refusal.
+ */
+function readBoundJob(
+  record: Record<string, unknown>,
+  jobId: string,
+  status: StudioJobRecord["status"],
+): ValidationResult<StudioJobRecord> {
   const artifacts = parseJobArtifacts(record.artifacts);
   if (!artifacts.ok) {
     return artifacts;
@@ -502,7 +526,7 @@ export function validateModelScanPollRecord(
       execution_model: record.execution_model === "process" ? "process" : "thread",
       finished_at_utc:
         typeof record.finished_at_utc === "string" ? record.finished_at_utc : null,
-      job_id: record.job_id,
+      job_id: jobId,
       kind: "model_scan",
       owner: typeof record.owner === "string" ? record.owner : "studio",
       request_id: typeof record.request_id === "string" ? record.request_id : null,

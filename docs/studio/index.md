@@ -628,7 +628,10 @@ runtime features:
   The route is bounded by the same synchronous analysis budget as sweeps, using
   the current catalogue size as the projected simulation count. The Model
   Browser renders those labels after a scan completes, so the operator can
-  distinguish a cached scan from an unclassified model list.
+  distinguish a cached scan from an unclassified model list. For asynchronous
+  scans the browser checks the model list against the summary before showing
+  classifications. If the scan reads **invalid**, see the
+  [catalogue scan checks](job-ledger.md#catalogue-scan-checks).
 - Those worker-backed compile, synthesis, PnR, and pipeline routes also write
   `studio.action-evidence.v1` manifests beside the result artifacts. These
   manifests record action kind, replay route, job ID, evidence classification,

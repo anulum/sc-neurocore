@@ -50,9 +50,9 @@
       "todo": "Submit a real analysis and verify that its requested operation and final result remain paired after resuming the same job."
     },
     "src/analysisJobRecordValidation.ts": {
-      "statements": 84.4,
-      "branches": 85.21,
-      "reason": "The default frontend cohort leaves 17 statements and 17 branches unexercised.",
+      "statements": 85.32,
+      "branches": 86.08,
+      "reason": "The default frontend cohort leaves 16 statements and 16 branches unexercised.",
       "todo": "Reopen an analysis record written by the backend and verify that missing or incompatible result metadata is reported at the job view."
     },
     "src/analysisJobRequest.ts": {
@@ -146,9 +146,9 @@
       "todo": "Run a workbench action against the installed backend and verify distinct feedback for transport interruption and a normal service refusal."
     },
     "src/api/modelsApi.ts": {
-      "statements": 89.65,
+      "statements": 93.1,
       "branches": 100,
-      "reason": "The default frontend cohort leaves 3 statements unexercised.",
+      "reason": "The default frontend cohort leaves 2 statements and 0 branches unexercised.",
       "todo": "Search the real model catalogue, open model details and confirm the model view handles an unavailable selection."
     },
     "src/api/progressApi.ts": {
@@ -422,9 +422,9 @@
       "branches": 100
     },
     "src/components/ModelBrowser.tsx": {
-      "statements": 82.35,
-      "branches": 72.59,
-      "reason": "The default frontend cohort leaves 18 statements and 37 branches unexercised.",
+      "statements": 89.21,
+      "branches": 82.22,
+      "reason": "The default frontend cohort leaves 11 statements and 24 branches unexercised.",
       "todo": "Search and filter the real model catalogue, including a no-result query, and verify that the selected model stays consistent."
     },
     "src/components/ModelCapabilities.tsx": {
@@ -772,16 +772,14 @@
       "branches": 100
     },
     "src/modelScanJob.ts": {
-      "statements": 79.85,
-      "branches": 67.85,
-      "reason": "The default frontend cohort leaves 28 statements and 36 branches unexercised.",
+      "statements": 80.57,
+      "branches": 68.75,
+      "reason": "The default frontend cohort leaves 27 statements and 35 branches unexercised.",
       "todo": "Submit a real model scan and verify that recovered and cancelled runs display the correct model and result."
     },
     "src/modelScanJobValidation.ts": {
-      "statements": 73.79,
-      "branches": 68.07,
-      "reason": "The default frontend cohort leaves 38 statements and 53 branches unexercised.",
-      "todo": "Load a recorded model scan through the workbench and verify visible refusal for incomplete result metadata."
+      "statements": 100,
+      "branches": 100
     },
     "src/modelSelectionStoreState.ts": {
       "statements": 100,
@@ -1260,10 +1258,8 @@
       "todo": "Verify cancellation before a receipt, polling during unmount, receipt mismatch, retry after an outage and cancellation errors through real HTTP."
     },
     "src/useModelScanJob.ts": {
-      "statements": 93.33,
-      "branches": 100,
-      "reason": "The default frontend cohort leaves 1 statement unexercised.",
-      "todo": "Run and cancel a model scan from the catalogue and verify that reopening the browser reports the correct retained state."
+      "statements": 100,
+      "branches": 100
     },
     "src/useStudioAnalysisJobIntegration.ts": {
       "statements": 87.5,

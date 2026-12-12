@@ -143,6 +143,20 @@ per-model errors and configuration/result digests. Successful job completion
 does not imply that every model was classified successfully: inspect
 `error_count` and `failed_models`.
 
+<a id="catalogue-scan-checks"></a>
+**Catalogue scan checks**
+
+The Model Browser checks that the receipt points to the submitted job and
+that each poll belongs to it. Before showing results, it counts the unique
+model names and rebuilds the pattern histogram, including the `error` rows.
+Every such row must match one failure by name, category, error type and
+message. A documented model failure still counts toward the catalogue total.
+
+If the rows disagree with the summary, the browser shows **invalid** and
+withholds the scan evidence. Keep the job identifier and compare the stored
+result with its metadata before repeating the scan. These consistency checks
+and the digest format check do not recompute the worker's SHA-256 digests.
+
 Each scan job has its own process-local scan cache; separate asynchronous jobs
 do not reuse the API interpreter's cached classifications. The synchronous
 budgeted scan and its cache are unchanged. Cancellation of a process scan is

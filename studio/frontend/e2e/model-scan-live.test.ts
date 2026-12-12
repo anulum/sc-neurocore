@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Commercial license available
+// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// ORCID: 0009-0009-3560-0851
+// Contact: www.anulum.li | protoscience@anulum.li
+// SC-NeuroCore — Catalogue scan evidence from the process worker
+// @vitest-environment happy-dom
+
+import type { Window } from "happy-dom";
+import { act, createElement } from "react";
+import { createRoot } from "react-dom/client";
+import { expect, it, vi } from "vitest";
+import { startCandidateTestServer } from "../src/candidateTestServer";
+import ModelBrowser from "../src/components/ModelBrowser";
+import { fetchStudioJobAtStatusRoute } from "../src/api/client";
+import { validateModelScanJobResult } from "../src/modelScanJobValidation";
+import { useStudioStore } from "../src/stores/studio";
+
+it("shows the worker's catalogue evidence and refuses a truncated copy of the same run", async () => {
+  const server = await startCandidateTestServer();
+  const dom = window as unknown as Window;
+  const settings = dom.happyDOM.settings.fetch;
+  const headers = settings.requestHeaders;
+  const previous = settings.interceptor;
+  const initial = useStudioStore.getState();
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const polls = new Set<string>();
+  try {
+    dom.happyDOM.setURL(server.origin);
+    settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/,
+      headers: { "sec-fetch-site": "same-origin" } }];
+    settings.interceptor = {
+      afterAsyncResponse: ({ request }) => {
+        const path = new URL(request.url).pathname;
+        if (path.startsWith("/api/studio/jobs/")) polls.add(path);
+        return Promise.resolve();
+      },
+    };
+    act(() => { root.render(createElement(ModelBrowser)); });
+    const button = host.querySelector<HTMLButtonElement>('[data-testid="model-scan-job-button"]');
+    if (!button) throw new Error("Missing catalogue scan button");
+    act(() => { button.click(); });
+    expect(button.disabled).toBe(true);
+    const deadline = Date.now() + 110_000;
+    while (button.disabled && Date.now() < deadline) {
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 200)); });
+    }
+    expect(button.textContent, host.querySelector('[data-testid="model-scan-job-error"]')?.textContent ?? "").toBe("Scanned");
+    expect(polls.size).toBe(1);
+    const [route] = polls;
+    if (!route) throw new Error("Missing job poll");
+    const record = await fetchStudioJobAtStatusRoute(route);
+    expect(record.execution_model).toBe("process");
+    const result = validateModelScanJobResult(record.result);
+    if (!result.ok) throw new Error(result.error);
+    const { models, scan_metadata: metadata } = result.value;
+    expect(models.length).toBeGreaterThan(1);
+    expect(metadata.model_count).toBe(models.length);
+    expect(metadata.error_count).toBe(models.filter(model => model.pattern === "error").length);
+    expect(host.textContent).toContain(metadata.input_sha256.slice(0, 10));
+    expect(host.textContent).toContain(metadata.result_sha256.slice(0, 10));
+    expect(validateModelScanJobResult({ ...result.value, models: models.slice(1) }))
+      .toEqual({ ok: false, error: "model_scan_model_count_mismatch" });
+  } finally {
+    await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });
+    settings.interceptor = previous;
+    settings.requestHeaders = headers;
+    host.remove();
+    useStudioStore.setState(initial, true);
+    vi.unstubAllGlobals();
+    await server.stop();
+  }
+}, 145_000);
