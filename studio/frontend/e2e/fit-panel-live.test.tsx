@@ -12,7 +12,7 @@ import { resolve } from "node:path";
 import type { Window } from "happy-dom";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 
 import { startCandidateTestServer, type CandidateTestServer } from "../src/candidateTestServer";
 import FitPanel from "../src/components/FitPanel";
@@ -109,12 +109,14 @@ async function outcome(text: string): Promise<void> {
 
 beforeAll(async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-  server = await startCandidateTestServer();
-  dom.happyDOM.setURL(server.origin);
-  dom.happyDOM.settings.fetch.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api\//, headers: { "sec-fetch-site": "same-origin" } }];
+  const started = await startCandidateTestServer();
+  server = started;
+  return started.stop;
 }, 65_000);
 
 beforeEach(() => {
+  dom.happyDOM.setURL(server.origin);
+  dom.happyDOM.settings.fetch.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api\//, headers: { "sec-fetch-site": "same-origin" } }];
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -129,7 +131,6 @@ afterEach(async () => {
   useStudioStore.setState(initial, true);
 });
 
-afterAll(async () => { await server.stop(); });
 
 /** Populate the candidate and select a known train and hold-out split. */
 async function prepare(): Promise<void> {

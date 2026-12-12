@@ -310,7 +310,11 @@ export default function App() {
         throw new Error("RTL co-simulation source does not match the current compiled artifact.");
       }
     },
-    recordOutcome: s.recordStageOutcome,
+    recordOutcome: (stage, failure) => {
+      // The synthesis owner discards late results. Do not recreate a failure for its replacement.
+      if (stage === "synthesise" && s.synthTarget !== useStudioStore.getState().synthTarget) return;
+      s.recordStageOutcome(stage, failure);
+    },
     runSimulation: evidenceSession.runSimulationIntoCart,
     runSynthesis: async () => {
       await s.runSynthesis();

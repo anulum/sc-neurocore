@@ -13,7 +13,7 @@ import { createServer, get as getHttp, request as forward } from "node:http";
 import { Window } from "happy-dom";
 import { act, createElement, StrictMode, useLayoutEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterAll, afterEach, beforeAll, beforeEach, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, vi } from "vitest";
 import { cancelGraphJob, getGraphJob, listGraphJobs } from "../src/api/graphJobsApi";
 import { setStudioAuthToken } from "../src/api/http";
 import { graphJobActive } from "../src/graphJobs";
@@ -139,7 +139,9 @@ export async function authorityJobCount(): Promise<number> {
 
 beforeAll(async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-  server = await startCandidateTestServer();
+  const started = await startCandidateTestServer();
+  server = started;
+  return started.stop;
 }, 65_000);
 beforeEach(async () => {
   dom.happyDOM.setURL(server.origin);
@@ -172,7 +174,6 @@ afterEach(async () => {
   }
   container.remove(); observation = null;
 });
-afterAll(async () => { await server.stop(); });
 
 
 /** Hold actual WebCrypto behind bounded native CPU work, observing its real promise without replacing it. */

@@ -2,10 +2,10 @@
   "schema": "sc-neurocore.studio-frontend-coverage-ledger.v2",
   "files": {
     "src/App.tsx": {
-      "statements": 68.24,
-      "branches": 77.3,
-      "reason": "The default frontend cohort leaves 67 statements and 59 branches unexercised.",
-      "todo": "Exercise guided synthesis failures, including terminal diagnostics and fallback messages through the mounted workbench."
+      "statements": 71.49,
+      "branches": 79.92,
+      "reason": "The default frontend cohort leaves 61 statements and 53 branches unexercised.",
+      "todo": "Exercise terminal place-and-route refusal, ODE synthesis failure and evidence export through the guided workbench."
     },
     "src/HostedExecutionPanel.tsx": {
       "statements": 100,
@@ -557,8 +557,8 @@
     },
     "src/components/SynthesisDashboard.tsx": {
       "statements": 78.26,
-      "branches": 73.79,
-      "reason": "The default frontend cohort leaves 15 statements and 38 branches unexercised.",
+      "branches": 74.48,
+      "reason": "The default frontend cohort leaves 15 statements and 37 branches unexercised.",
       "todo": "Select each supported target through the built workbench and verify estimated constraints, refusal and resulting artifact ownership."
     },
     "src/components/SynthesisEvidenceControls.tsx": {

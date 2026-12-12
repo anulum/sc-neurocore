@@ -14,7 +14,7 @@ import { resolve } from "node:path";
 import { Window } from "happy-dom";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { cancelCandidateJob, candidateReviewPacket, getCandidateJob, listCandidateJobs, simulateCandidate } from "../src/api/candidatesApi";
 import { candidateJobActive } from "../src/candidateJobs";
 import { startCandidateTestServer, type CandidateTestServer } from "../src/candidateTestServer";
@@ -113,7 +113,9 @@ async function until(condition: () => boolean): Promise<void> {
 
 beforeAll(async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-  server = await startCandidateTestServer();
+  const started = await startCandidateTestServer();
+  server = started;
+  return started.stop;
 }, 65_000);
 beforeEach(async () => {
   dom.happyDOM.setURL(server.origin);
@@ -138,7 +140,6 @@ afterEach(async () => {
   }
   container.remove(); observation = null;
 });
-afterAll(async () => { await server.stop(); });
 
 describe("real candidate lifecycle", () => {
   it("reports a failed history observation and recovers without submitting work", async () => {

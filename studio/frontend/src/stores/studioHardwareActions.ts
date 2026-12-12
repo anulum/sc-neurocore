@@ -60,7 +60,17 @@ export function createStudioHardwareActions(
 
   runCosim: () => runStoreCompile("cosim", get, studioStageSet("cosim", get, set)),
 
-  setSynthTarget: (t) => { set(synthesisTargetState(t)); },
+  setSynthTarget: (target) => {
+    const { synthTarget, stageFailure, error } = get();
+    if (target === synthTarget) return;
+    set({
+      ...synthesisTargetState(target),
+      ...(stageFailure?.stage === "synthesise" && {
+        stageFailure: null,
+        error: error === stageFailure.message ? null : error,
+      }),
+    });
+  },
 
   runSynthesis: () => runStoreSynthesis(get, studioStageSet("synthesise", get, set), async (s) => {
       const verilog = s.svSource || s.verilogSrc;

@@ -528,3 +528,78 @@ it("exports the saved receipt across another write and retires it on opening the
   expect(store().serverProjects.some(p => p.name === other)).toBe(true);
   expect(container.querySelector('button[aria-label$="project evidence bundle"]')).toBeNull();
 }, 120_000);
+
+it("retries guided synthesis after selecting a routable target without repeating co-simulation", async () => {
+  const detail = await fetchModelDetail("PerfectIntegratorNeuron");
+  const read = useStudioStore.getState;
+  await act(async () => {
+    useStudioStore.setState({ sourceMode: "model", selectedModelName: detail.name, modelDetail: detail,
+      modelParams: { v_threshold: 1 }, modelIntegrator: "map", modelQFormat: "Q8.8", dt: detail.dt,
+      current: 0.5 });
+    await read().runSimulation();
+    await read().runFICurve();
+    await read().runCompile();
+    read().setSynthTarget("gowin");
+  });
+  await openWorkbench();
+  await act(async () => {
+    await expect.poll(() => read().capabilities.length, { timeout: 20_000 }).toBeGreaterThan(0);
+  });
+  const action = container.querySelector<HTMLButtonElement>('button[aria-label="Run next guided step"]');
+  expect(action?.textContent).toContain("Skip training");
+  await act(async () => { action?.click(); });
+  expect(action?.textContent).toContain("Run RTL co-sim");
+  await act(async () => {
+    action?.click();
+    await expect.poll(() => read().isSimulating, { timeout: 45_000 }).toBe(false);
+  });
+  expect(read().error).toBeNull();
+  const parity = read().cosimResult;
+  expect(parity).not.toBeNull();
+  expect(parity?.rtl.source_sha256).toBe(read().compileTraceability?.output.rtl_sha256);
+  expect(action?.textContent).toContain("Run synthesis");
+  await act(async () => { action?.click(); });
+  expect(read().stageFailure?.message).toContain("Target gowin");
+  expect(read().latestSynthesisJobId).toBeNull();
+  act(() => { read().setSynthTarget("gowin"); });
+  expect(action?.textContent).toContain("Retry: Run synthesis");
+  act(() => { read().setSynthTarget("ice40"); });
+  expect(action?.textContent).toBe("Run next step: Run synthesis");
+  expect(read().error).toBeNull();
+  await act(async () => {
+    action?.click();
+    expect(read().isSimulating).toBe(true);
+    read().setSynthTarget("ecp5");
+    await expect.poll(() => read().isSimulating, { timeout: 90_000 }).toBe(false);
+  });
+  expect(read().synthResult).toBeNull();
+  expect(read().latestSynthesisJobId).toBeNull();
+  expect(read().stageFailure).toBeNull();
+  expect(action?.textContent).toBe("Run next step: Run synthesis");
+  act(() => { read().setSynthTarget("ice40"); });
+  await act(async () => {
+    action?.click();
+    await expect.poll(() => read().isSimulating, { timeout: 90_000 }).toBe(false);
+  });
+  expect(read().error).toBeNull();
+  expect(read().cosimResult).toBe(parity);
+  expect(read().synthResult?.silicon_terminal?.success).toBe(true);
+  expect(read().synthResult?.silicon_terminal?.target).toBe("ice40");
+  expect(read().synthResult?.silicon_terminal?.artifacts.routed_design_sha256).toMatch(/^[a-f0-9]{64}$/);
+  expect(read().latestSynthesisJobId).toMatch(/^sj_/);
+}, 240_000);
+
+it("keeps a later project load error when changing the failed synthesis target", async () => {
+  const read = useStudioStore.getState;
+  await act(async () => {
+    await read().runSynthesis();
+    expect(read().stageFailure?.message).toBe("Generate Verilog first");
+    await read().loadProjectFromServer("missing-after-synthesis");
+  });
+  const loadError = read().error;
+  expect(loadError).toBeTruthy();
+  expect(loadError).not.toBe("Generate Verilog first");
+  act(() => { read().setSynthTarget("ecp5"); });
+  expect(read().stageFailure).toBeNull();
+  expect(read().error).toBe(loadError);
+});

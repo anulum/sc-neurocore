@@ -79,6 +79,11 @@ When RTL compilation is refused, the compile step shows the compiler's reason
 and offers a retry. Changing the catalogue integrator or Q-format makes the
 guided step reflect the new configuration.
 
+Changing the synthesis target clears the previous target’s result and retry
+message. The bit-exact co-simulation stays valid for unchanged RTL. If a
+previous run is still finishing, wait for it to settle before starting the
+new target. Its result cannot qualify the new target.
+
 Simulation entries in the evidence cart retain the complete returned response:
 run metadata, resolved experiment, raw scalar/vector traces, display projection,
 and initial/final snapshots when supplied. Raw-data omission markers and reasons
