@@ -1,11 +1,11 @@
 {
   "all_record_currency_totals": {
-    "current": 38,
+    "current": 39,
     "outdated": 130,
     "reviewed": 0,
     "unbound": 175
   },
-  "all_records": 343,
+  "all_records": 344,
   "attribution_totals": {
     "bound_script": 62,
     "class_name": 26
@@ -2607,6 +2607,10 @@
       ],
       "currency": "outdated",
       "name": "codec_cli_backends.json"
+    },
+    {
+      "currency": "current",
+      "name": "codec_file_workflows.json"
     },
     {
       "currency": "current",

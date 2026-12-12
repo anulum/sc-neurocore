@@ -1559,6 +1559,74 @@ simulation, run the
 [benchmark suite](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/README.md#recording-codec-command-line)
 against the same installed wheel pair.
 
+## Cold-process codec file workflows
+
+The installed Python and Rust paths ran every normal file variant and all
+ten equivalent legacy raster inputs. Each run starts a fresh
+`sc-neurocore codec encode` process followed by a fresh
+`sc-neurocore codec decode` process. Wall time includes process startup,
+loading, encoding or decoding, and atomic file publication. The
+filesystem cache follows its normal host state. The measured decoder
+writes all available numeric fields to NPZ.
+
+Each backend completed five round trips per case. The first backend
+alternated on each repetition. Both produced identical framed packets and
+exported arrays. A separate read checked the historical payload and
+decoded-field identities. MSI Linux used the Intel(R) Core(TM) i7-8750H CPU @ 2.20GHz,
+31.18 GiB of visible RAM
+and CPython 3.12.16 with NumPy 2.5.4.
+The installed Rust release wheel ran on the same logical CPU 4,
+with one numerical and Rayon thread and Cooler Boost enabled. The
+sibling logical CPU 10 averaged 1.3% activity over the run.
+
+The stage columns show median milliseconds. Each total is the median
+of the five paired sums ± the median absolute deviation in milliseconds.
+Five samples describe run-to-run variation and cannot establish tail latency.
+Peak RSS is the largest observed MiB
+across the five encoder and five decoder processes for each backend.
+Framed bytes include the recording header, all frame lengths and digest.
+
+| Input | Codec / variant | Python encode / decode (ms) | Rust encode / decode (ms) | Python total (ms) | Rust total (ms) | Python / Rust peak RSS (MiB) | Framed bytes |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| NPY | `aer` / `lossless` | 461.81 / 457.24 | 460.82 / 464.82 | 921.11 ± 2.16 | 922.99 ± 3.77 | 89.2 / 89.2 | 726 |
+| NPY | `delta` / `lossless` | 465.28 / 464.38 | 456.93 / 460.28 | 925.46 ± 0.54 | 924.70 ± 4.88 | 89.3 / 89.7 | 442 |
+| NPY | `delta` / `lossy` | 464.18 / 465.12 | 460.59 / 460.29 | 921.98 ± 7.80 | 928.95 ± 2.85 | 89.3 / 89.6 | 439 |
+| NPY | `isi` / `lossless` | 461.63 / 460.93 | 458.53 / 467.38 | 926.10 ± 5.55 | 925.90 ± 4.11 | 89.1 / 89.7 | 284 |
+| NPY | `isi` / `lossy` | 456.41 / 456.49 | 458.29 / 457.62 | 914.24 ± 1.32 | 918.69 ± 6.59 | 89.1 / 89.6 | 281 |
+| PCM16 WAV | `lossless_stream` / `lossless` | 3,199.95 / 2,989.78 | 473.81 / 475.30 | 6,179.98 ± 9.06 | 951.97 ± 1.69 | 97.6 / 91.0 | 167,657 |
+| NPY | `predictive` / `ema` | 466.45 / 466.01 | 458.65 / 460.45 | 929.81 ± 2.16 | 914.62 ± 2.29 | 89.5 / 89.9 | 306 |
+| NPY | `predictive` / `lfsr` | 468.64 / 465.91 | 459.14 / 467.50 | 934.55 ± 2.86 | 925.87 ± 4.82 | 89.5 / 90.0 | 295 |
+| NPY | `predictive` / `context` | 460.58 / 466.11 | 463.11 / 459.27 | 925.16 ± 9.44 | 919.59 ± 4.75 | 89.3 / 90.1 | 295 |
+| NPY | `predictive` / `world_model` | 491.57 / 489.32 | 482.38 / 488.07 | 984.00 ± 10.28 | 977.98 ± 13.25 | 89.8 / 90.4 | 309 |
+| PCM16 WAV | `spike_events` / `bin` | 835.24 / 469.41 | 465.26 / 462.14 | 1,307.03 ± 2.25 | 928.90 ± 7.05 | 90.0 / 89.9 | 560 |
+| PCM16 WAV | `spike_events` / `sample` | 838.02 / 464.72 | 470.25 / 471.85 | 1,316.42 ± 16.00 | 942.20 ± 8.42 | 90.0 / 89.8 | 563 |
+| NPY | `streaming` / `lossless` | 467.32 / 474.43 | 468.74 / 467.84 | 934.94 ± 9.57 | 938.22 ± 17.39 | 89.3 / 89.4 | 847 |
+| PCM16 WAV | `waveform` / `full` | 523.11 / 467.82 | 466.85 / 468.59 | 990.61 ± 3.53 | 931.42 ± 1.98 | 90.3 / 90.3 | 9,798 |
+| PCM16 WAV | `waveform` / `waveform` | 501.40 / 469.61 | 468.99 / 464.65 | 971.01 ± 1.84 | 933.64 ± 3.14 | 90.0 / 89.9 | 1,006 |
+| PCM16 WAV | `waveform` / `spike` | 493.27 / 466.06 | 461.43 / 464.23 | 959.32 ± 4.68 | 928.83 ± 2.51 | 90.1 / 89.9 | 787 |
+| PCM16 WAV | `waveform` / `lossless` | 3,379.84 / 3,197.93 | 496.39 / 482.83 | 6,570.49 ± 18.57 | 976.62 ± 3.25 | 97.3 / 91.2 | 176,141 |
+| PCM16 WAV | `waveform` / `lossless_rice` | 732.16 / 494.44 | 497.38 / 475.43 | 1,226.34 ± 5.98 | 968.06 ± 4.55 | 93.2 / 90.3 | 186,398 |
+| Legacy RLE | `aer` / `lossless` | 460.78 / 466.46 | 461.77 / 462.09 | 930.79 ± 3.13 | 927.12 ± 5.55 | 89.4 / 89.5 | 726 |
+| Legacy RLE | `delta` / `lossless` | 461.57 / 466.39 | 460.83 / 465.93 | 927.96 ± 7.72 | 926.76 ± 5.73 | 89.4 / 89.9 | 442 |
+| Legacy RLE | `delta` / `lossy` | 461.96 / 468.08 | 468.93 / 459.85 | 930.04 ± 3.60 | 935.15 ± 1.27 | 89.5 / 89.8 | 439 |
+| Legacy RLE | `isi` / `lossless` | 462.42 / 462.61 | 460.48 / 464.61 | 925.03 ± 3.65 | 920.70 ± 5.43 | 89.2 / 89.9 | 284 |
+| Legacy RLE | `isi` / `lossy` | 465.82 / 460.97 | 463.12 / 462.34 | 925.04 ± 12.86 | 922.85 ± 3.83 | 89.2 / 89.8 | 281 |
+| Legacy RLE | `predictive` / `ema` | 466.54 / 464.22 | 461.03 / 461.34 | 932.45 ± 3.35 | 922.37 ± 7.84 | 89.6 / 90.0 | 306 |
+| Legacy RLE | `predictive` / `lfsr` | 469.53 / 467.29 | 465.15 / 464.83 | 934.03 ± 0.94 | 926.31 ± 2.12 | 89.5 / 89.9 | 295 |
+| Legacy RLE | `predictive` / `context` | 460.28 / 459.96 | 463.50 / 465.54 | 920.99 ± 2.81 | 928.76 ± 6.00 | 89.2 / 90.1 | 295 |
+| Legacy RLE | `predictive` / `world_model` | 491.59 / 485.53 | 486.20 / 485.38 | 983.35 ± 11.60 | 971.53 ± 1.05 | 90.0 / 90.5 | 309 |
+| Legacy RLE | `streaming` / `lossless` | 465.43 / 466.35 | 469.16 / 459.01 | 943.57 ± 5.59 | 930.48 ± 5.63 | 89.5 / 89.4 | 847 |
+
+[Raw samples and provenance](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/codec_file_workflows.json)
+include wall time and RSS for every command, per-case round-trip
+throughput, output hashes and the installed wheel identities. The
+file size ratio divides the input file size by the complete framed size.
+Throughput divides input bytes or source rows by median round-trip seconds.
+Run the command below the linked heading to collect fresh samples. For
+each backend, add encode and decode wall times within each repetition
+before computing the median total and its absolute deviations.
+[Reproduction commands](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/README.md#cold-process-codec-file-workflows).
+
 ## Simulation spike recording
 
 On the same MSI, the seeded public simulation produced 10,097 events

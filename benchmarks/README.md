@@ -110,6 +110,30 @@ a quicker parity check. Use an environment without the optional compression
 extras to reproduce the recorded waveform packet bytes. The prior timings
 include the [hardware and timing scope](../docs/benchmarks/BENCHMARKS.md#recording-codec-command-line-benchmarks).
 
+### Cold-process codec file workflows
+
+Install the matching Python and Rust wheels in one Linux environment
+with the runtime lock. Keep the repository and output directory
+separate. Choose a logical CPU on the host and monitor its SMT sibling.
+The runner uses GNU time for per-command peak RSS.
+
+```sh
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 RAYON_NUM_THREADS=1
+cpu=4
+cpu_model=$(awk -F ': ' '/^model name/{print $2; exit}' /proc/cpuinfo)
+cd "$RUN_DIR"
+taskset -c "$cpu" python -I -B "$CHECKOUT/benchmarks/bench_codec_file_workflows.py" \
+    --base-wheel "$BASE_WHEEL" --engine-wheel "$ENGINE_WHEEL" \
+    --processor "$cpu_model" --output cold-file-workflows.json --repetitions 5
+```
+
+Give `CHECKOUT`, `BASE_WHEEL`, `ENGINE_WHEEL` and `RUN_DIR` absolute paths.
+All 18 normal variants and 10 legacy RLE workloads use the same inputs
+and settings as the codec-only matrix. Each measured pair publishes a
+framed recording and an NPZ export. Before retaining a sample, the
+runner checks the historical payload and compares the exported fields.
+[Measured file workflow results and hardware](../docs/benchmarks/BENCHMARKS.md#cold-process-codec-file-workflows).
+
 ### Lossless waveform file baselines
 
 Install matching SC-NeuroCore base and engine wheels with the locked
