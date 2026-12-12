@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5568
+expected_file_count = 5570
 
 [[file]]
 path = "src/sc_neurocore/studio/equation_hardware_path.py"
@@ -6276,6 +6276,14 @@ rationale = "Reopen simulated spike recordings and verify loopback event clocks 
 [[file]]
 path = "tests/test_simulation_aer_loopback.py"
 rationale = "Exercise the simulation example and the behaviour of its receiver on timeout."
+
+[[file]]
+path = "examples/shd_codec_recording.py"
+rationale = "Convert indexed SHD events and report quantisation and coalescing separately from raster fidelity."
+
+[[file]]
+path = "tests/test_shd_codec_recording.py"
+rationale = "Check the installed SHD conversion example with real HDF5 rows and reopened codec files."
 
 [[file]]
 path = "tests/test_installed_codec_workflow.py"

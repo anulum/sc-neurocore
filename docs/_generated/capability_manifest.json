@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5753
+    "test_files": 5754
   },
   "documentation": {
     "public_pages": [
@@ -7734,6 +7734,7 @@
       "tests/test_serve_server_spike_server_step.py",
       "tests/test_sfa_rust_python_parity.py",
       "tests/test_shared_type_templates.py",
+      "tests/test_shd_codec_recording.py",
       "tests/test_shd_driver.py",
       "tests/test_shd_event_axi.py",
       "tests/test_shd_event_core.py",

@@ -124,6 +124,67 @@ fields and packet streams are written to temporary files beside the
 destination. A failed encode, decode or integrity check leaves a previously
 published destination intact.
 
+## Convert a Spiking Heidelberg Digits recording
+
+Use [the SHD conversion example](https://github.com/anulum/sc-neurocore/blob/main/examples/shd_codec_recording.py)
+with a local, uncompressed HDF5 split and a matching SC-NeuroCore
+installation. The example uses the NumPy reader with `h5py`. It downloads
+nothing. Keep the input unchanged during conversion.
+
+Run these commands from the checkout with `SHD_FILE` set to your
+`shd_test.h5`. Choose a new output name in a writable directory on a
+filesystem that supports hard links.
+
+```bash
+python -m pip install h5py
+python -I -B examples/shd_codec_recording.py "$SHD_FILE" digit.sc-codec \
+  --index 0 --rows 1000
+sc-neurocore codec verify digit.sc-codec --backend python
+sc-neurocore codec decode digit.sc-codec digit.npy --field raster --backend python
+```
+
+The example reads one zero-based row and its class label. Here the output
+contains 1,000 one-millisecond rows and all 700 auditory channels. The
+window starts at zero and excludes its end. Choose enough rows to include
+every event and any quiet tail. The example accepts 1 to 65,535 rows and
+refuses an out-of-window time or invalid channel. Empty samples yield a
+silent raster of the declared shape.
+
+The converter writes 127-row frames, decodes the whole file, checks the
+clock and every raster cell, then publishes the verified file without
+replacing an existing destination. Save the printed JSON with the recording.
+It holds the split SHA-256, source index and label, the conversion counts,
+the codec and backend choices, and hashes of the output file and raster.
+The raster hash covers the row-major signed 8-bit cells.
+
+**Lossless applies to the raster.** Each timestamp is rounded down to the
+start of its millisecond. Multiple occurrences in one channel and bin
+become one occupied cell. Keep the original HDF5 split when you need
+sub-millisecond timing, multiplicity or the original event order.
+
+| Report field | Meaning |
+| --- | --- |
+| `source_events` | Number of occurrences in the selected sample |
+| `off_grid_events` | Occurrences whose represented time in milliseconds had a fractional part |
+| `occupied_cells` | Number of ones recovered in the binary raster |
+| `merged_events` | Source occurrences minus occupied cells |
+
+The two loss counts can overlap. For example, events on the same channel
+at 0 and 0.75 ms produce one occupied cell, one off-grid event and one
+merged event.
+
+The default is `aer/lossless` with Python at both ends. Use `--help` for
+the installed raster choices. With the matching Rust engine installed,
+you can cross the two implementations in either direction.
+
+```bash
+python -I -B examples/shd_codec_recording.py "$SHD_FILE" digit-stream.sc-codec \
+  --index 0 --rows 1000 --codec streaming/lossless --encoder rust --decoder python
+```
+
+For the same sample and window, compare `raster_sha256` across codecs.
+Compare `file_sha256` only with the same codec, variant and framing.
+
 ## Encode spikes from a simulation
 
 Attach a `SpikeMonitor` before the first run for a complete capture.
