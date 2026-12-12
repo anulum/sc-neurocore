@@ -27,6 +27,16 @@ if TYPE_CHECKING:
     from ..codec.recording import RecordingOptions
 
 _BACKENDS = ("auto", "python", "rust")
+_MAX_VERIFY_FILES = 256
+_PROCESSING_ERRORS = (
+    OSError,
+    ValueError,
+    RuntimeError,
+    ImportError,
+    EOFError,
+    OverflowError,
+    wave.Error,
+)
 
 
 def _source_options(args: argparse.Namespace) -> RecordingOptions:
@@ -167,23 +177,36 @@ def _benchmark(args: argparse.Namespace) -> dict[str, object]:
     return {"platform": platform.platform(), "input_sha256": input_hash, "runs": runs}
 
 
+def _verify_many(args: argparse.Namespace) -> int:
+    """Emit one ordered receipt per recording without sharing decoder state."""
+    if len(args.inputs) > _MAX_VERIFY_FILES:
+        raise ValueError(f"verify-many accepts at most {_MAX_VERIFY_FILES} files")
+    status = 0
+    for index, path in enumerate(args.inputs):
+        request = argparse.Namespace(input=path, output=None, backend=args.backend)
+        try:
+            result = _read(request)
+        except _PROCESSING_ERRORS as error:
+            status = 1
+            result = {"verified": False, "error": str(error), "type": type(error).__name__}
+        receipt = {"index": index, "input": str(path), **result}
+        print(json.dumps(receipt, sort_keys=True), flush=True)
+    return status
+
+
 def _report(
-    args: argparse.Namespace, execute: Callable[[argparse.Namespace], dict[str, object]]
+    args: argparse.Namespace, execute: Callable[[argparse.Namespace], dict[str, object] | int]
 ) -> int:
+    """Print a single result or preserve the status of a streaming command."""
     try:
-        print(json.dumps(execute(args), sort_keys=True))
+        result = execute(args)
+        if isinstance(result, int):
+            return result
+        print(json.dumps(result, sort_keys=True))
     except KeyboardInterrupt:
         print(json.dumps({"error": "codec command interrupted"}), file=sys.stderr)
         return 130
-    except (
-        OSError,
-        ValueError,
-        RuntimeError,
-        ImportError,
-        EOFError,
-        OverflowError,
-        wave.Error,
-    ) as error:
+    except _PROCESSING_ERRORS as error:
         print(json.dumps({"error": str(error), "type": type(error).__name__}), file=sys.stderr)
         return 1
     return 0
@@ -251,6 +274,13 @@ def add_codec_commands(subparsers: argparse._SubParsersAction[argparse.ArgumentP
     verify.add_argument("input", type=Path)
     verify.add_argument("--backend", choices=_BACKENDS, default="auto")
     verify.set_defaults(handler=lambda args: _report(args, _read), output=None)
+
+    many = commands.add_parser(
+        "verify-many", help=f"verify up to {_MAX_VERIFY_FILES} recordings and emit JSON Lines"
+    )
+    many.add_argument("inputs", type=Path, nargs="+", metavar="FILE")
+    many.add_argument("--backend", choices=_BACKENDS, default="auto")
+    many.set_defaults(handler=lambda args: _report(args, _verify_many))
 
     benchmark = commands.add_parser("benchmark", help="time matched codec round trips")
     _add_source(benchmark)

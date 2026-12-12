@@ -9,8 +9,9 @@
 # Recording codec commands
 
 The installed `sc-neurocore codec` command works with the same catalogue and
-packets as the Python API. It reports JSON on standard output and sends
-processing errors as JSON to standard error with a nonzero status. Use
+packets as the Python API. Single-file commands report JSON on standard
+output and send processing errors as JSON to standard error with a nonzero
+status. Batch verification reports each file on standard output. Use
 `--help` on any action to list its arguments.
 
 ```bash
@@ -123,6 +124,29 @@ command rejects using the same file as both input and output. Decoded
 fields and packet streams are written to temporary files beside the
 destination. A failed encode, decode or integrity check leaves a previously
 published destination intact.
+
+## Verify several recordings in one process
+
+Use `verify-many` to avoid restarting Python between files. Supply 1 to
+256 paths in the order you want to check them. Each recording gets a fresh
+decoder and the same full checks as `verify`. Repeating a path checks it
+again. Use `--backend python` or `--backend rust` to require a specific
+backend for every file. The default is `auto`.
+
+```bash
+sc-neurocore codec verify-many raster.sc-codec events.sc-codec --backend python
+```
+
+The command flushes one JSON line per completed request to standard output.
+Each line gives the zero-based `index`, the `input` path and `verified`.
+Success includes the usual verification fields. A failed file includes
+`error` and `type` instead. The command continues after file errors and
+exits with status 1 if any failed, or 0 if all passed. More than 256 paths
+fail before any file opens. Command errors go to standard error.
+
+On interruption the command exits with status 130. Keep completed lines
+and retry from the first missing index. For larger collections, split the
+paths into batches. Each invocation starts numbering at zero.
 
 ## Record a camera crop with separate polarities
 

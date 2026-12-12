@@ -11,6 +11,8 @@
 from __future__ import annotations
 
 import json
+import subprocess
+import sys
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -18,6 +20,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+import sc_neurocore
 from sc_neurocore.cli import main
 from sc_neurocore.cli.codec import samples
 from sc_neurocore.spike_codec import list_codec_descriptors, probe_codec
@@ -83,6 +86,10 @@ def test_console_all_public_variants(
     assert main(["codec", "verify", str(packet), "--backend", decoder]) == 0
     status = json.loads(capsys.readouterr().out)
     assert status["verified"] and status["backend"] == decoder
+    assert main(["codec", "verify-many", str(packet), str(packet), "--backend", decoder]) == 0
+    assert [json.loads(line) for line in capsys.readouterr().out.splitlines()] == [
+        {"index": index, "input": str(packet), **status} for index in range(2)
+    ]
     assert main(["codec", "decode", str(packet), str(decoded), "--backend", decoder]) == 0
     fields = json.loads(capsys.readouterr().out)["fields"]
     with np.load(decoded, allow_pickle=False) as arrays:
@@ -175,3 +182,69 @@ def test_benchmark_refuses_input_changes_between_passes(
     status = capsys.readouterr()
     assert not status.out
     assert reason in json.loads(status.err)["error"]
+
+
+def test_verify_many_recovers_after_failed_inputs(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Verify the entire file and preserve subsequent results after per-file failures."""
+    source, good = tmp_path / "raster.npy", tmp_path / "signal with spaces"
+    np.save(source, np.eye(9, dtype=np.int8), allow_pickle=False)
+    assert (
+        main(["codec", "encode", str(source), str(good), "--codec", "aer", "--frame-rows", "2"])
+        == 0
+    )
+    capsys.readouterr()
+    damaged = tmp_path / "damaged"
+    damaged.write_bytes(good.read_bytes()[:-1])
+    paths = [str(p) for p in (good, damaged, tmp_path / "missing", good)]
+    assert main(["codec", "verify-many", *paths, "--backend", "python"]) == 1
+    streams = capsys.readouterr()
+    assert not streams.err
+    receipts = [json.loads(line) for line in streams.out.splitlines()]
+    assert [row["input"] for row in receipts] == paths
+    assert [row["index"] for row in receipts] == list(range(len(paths)))
+    assert [row["verified"] for row in receipts] == [True, False, False, True]
+    assert receipts[0] == {**receipts[-1], "index": 0}
+    assert receipts[1]["error"] and receipts[2]["type"] == "FileNotFoundError"
+
+
+def test_verify_many_rejects_oversized_batch(capsys: pytest.CaptureFixture[str]) -> None:
+    """Refuse the entire oversized request before opening any paths."""
+    assert main(["codec", "verify-many", *(["missing"] * 257)]) == 1
+    streams = capsys.readouterr()
+    assert not streams.out
+    assert "at most 256" in json.loads(streams.err)["error"]
+
+
+def test_verify_many_interrupt_stops_after_completed_receipt(tmp_path: Path) -> None:
+    """Interrupt a real second open and never attempt the third request."""
+    child = """import signal
+import sys
+from pathlib import Path
+
+sys.path.insert(0, sys.argv[1])
+from sc_neurocore.cli import main
+
+first, second, third = sys.argv[2:]
+def interrupt(event, args):
+    '''Interrupt the second file in the batch.'''
+    if event == "open" and args[0] == second:
+        signal.raise_signal(signal.SIGINT)
+
+signal.signal(signal.SIGINT, signal.default_int_handler)
+sys.addaudithook(interrupt)
+raise SystemExit(main(["codec", "verify-many", first, second, third]))
+"""
+    package = Path(sc_neurocore.__file__).resolve().parent.parent
+    paths = [str(tmp_path / name) for name in ("first", "second", "third")]
+    result = subprocess.run(
+        [sys.executable, "-B", "-c", child, str(package), *paths],
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    assert result.returncode == 130, result.stderr
+    assert json.loads(result.stdout)["input"] == paths[0]
+    assert json.loads(result.stderr)["error"] == "codec command interrupted"
