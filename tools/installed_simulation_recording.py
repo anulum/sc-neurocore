@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import argparse
+import asyncio
 import hashlib
 import importlib.metadata
 import json
@@ -164,6 +165,11 @@ def main() -> None:
     parser.add_argument("--engine-wheel", type=Path)
     parser.add_argument("--acceptance", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument(
+        "--studio",
+        action="store_true",
+        help="Verify AER exports through the installed Studio worker.",
+    )
     args = parser.parse_args()
     checkout = args.checkout.resolve()
     if not sys.flags.isolated or Path.cwd().resolve().is_relative_to(checkout):
@@ -210,6 +216,13 @@ def main() -> None:
             if variant.fidelity != "lossy"
             for case in _round_trips(Path(scratch), window, codec.name, variant.name, backends)
         ]
+        if args.studio:
+            from installed_studio_recording import verify_studio_exports
+
+            with ZipFile(args.base_wheel) as wheel:
+                for name in ("sc_neurocore.studio.app", "sc_neurocore.studio.recording_job"):
+                    modules[name] = _origin(name, distribution, wheel, checkout)
+            asyncio.run(verify_studio_exports(Path(scratch), cases, backends))
     if not cases:
         raise ValueError("the installed catalogue has no lossless raster variants")
     receipt = {

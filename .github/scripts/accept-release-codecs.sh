@@ -43,7 +43,7 @@ simulation="$checkout/tools/installed_simulation_recording.py"
 "$native_python" -I -B "$reset" --checkout "$checkout" \
     --acceptance "$reports/codecs-native.json" --output "$reports/codecs-native-reset.json"
 "$native_python" -I -B "$simulation" --checkout "$checkout" --base-wheel "$base_wheel" --engine-wheel "$engine_wheel" \
-    --acceptance "$reports/codecs-native.json" --output "$reports/codecs-native-simulation.json"
+    --acceptance "$reports/codecs-native.json" --studio --output "$reports/codecs-native-simulation.json"
 "${native_python%/*}/sc-neurocore" codec inspect waveform --variant lossless \
     > "$reports/codecs-native-cli.json"
 "$native_python" -I -B "$checkout/examples/simulation_aer_loopback.py" --sender python --receiver rust \

@@ -448,7 +448,15 @@ def test_release_artifacts_follow_successful_codec_acceptance(
         assert f'--output "$reports/codecs-{profile}-reset.json"' in script
         simulation = f'"${interpreter}" -I -B "$simulation"'
         assert script.index(reset) < script.index(simulation)
-        assert f'--output "$reports/codecs-{profile}-simulation.json"' in script
+        (command,) = [
+            shlex.split(line)
+            for line in script.replace("\\\n", " ").splitlines()
+            if simulation in line
+        ]
+        assert ("--studio" in command) == (profile == "native")
+        assert (
+            command[command.index("--output") + 1] == f"$reports/codecs-{profile}-simulation.json"
+        )
     _check_aer_loopbacks(script, release=True)
     assert receipts["with"]["path"].endswith("/release-codecs/codecs-*.json")
     assert '"$RUNNER_TEMP/installed/bin/python"' in codec["run"]

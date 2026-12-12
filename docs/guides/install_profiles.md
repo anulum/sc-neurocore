@@ -373,6 +373,37 @@ Repeat the procedure for each wheel tag you intend to distribute.
 [Select and verify a backend](spike_codec_cli.md#select-an-installed-backend).
 [Measured installation and hardware profiles](../benchmarks/BENCHMARKS.md#installed-codec-catalogue).
 
+### Verify simulation recordings through Studio
+
+Both Linux release builds repeat the AER check through Studio in the
+installation with the engine. The release job uses the packaged application
+in process and runs the export in a supervised worker. It uploads the same
+files that passed the simulation check. For each of the three windows and
+four backend pairs, it checks the job receipt, the downloaded NPZ digest
+and every raster cell against the monitor. The seed, absolute step range
+and exact step duration stay in the simulation descriptor.
+
+To reproduce the check, use the Linux wheel pair and native acceptance
+report from the [wheel verification](#verify-a-wheel-pair-before-release).
+In the same environment, run the following from the checkout.
+
+```bash
+checkout=$(pwd -P)
+python -m pip install --require-hashes -r requirements/hub.txt
+(
+  cd "$REPORT_DIR" || exit 1
+  python -I -B "$checkout/tools/installed_simulation_recording.py" \
+    --checkout "$checkout" --acceptance engine-codec-acceptance.json \
+    --base-wheel "$BASE_WHEEL" --engine-wheel "$ENGINE_WHEEL" \
+    --studio --output studio-simulation.json
+)
+```
+
+Inspect `studio_export` on the twelve AER cases in `studio-simulation.json`.
+The release builds retain these fields in `codecs-native-simulation.json`.
+Compare `raster_sha256` across runs. ZIP timestamps can change the digest
+of the NPZ archive even when the raster is identical.
+
 ### Cross-build a Linux ARM64 engine wheel
 
 On an x86-64 Linux build host, use the pinned Rust toolchain, its
