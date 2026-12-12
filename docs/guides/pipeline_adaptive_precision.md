@@ -69,6 +69,11 @@ where $v_{\max}^{\text{LP}} = (2^{W_{\text{LP}}-1} - 1) / 2^{F_{\text{LP}}}$
 is the maximum representable value in the LP format, and $\alpha_{\text{up}} = 0.8$,
 $\alpha_{\text{down}} = 0.5$ by default.
 
+The compiler multiplies each supplied ratio by the largest positive LP
+integer code and truncates the product toward zero. It uses the exact
+binary value of the supplied ratio. Validation and RTL emission use the
+same two integer codes, even when the LP maximum exceeds binary64 precision.
+
 **Telemetry transitions:**
 
 $$

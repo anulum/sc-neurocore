@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import math
 import shutil
 import subprocess
 from pathlib import Path
@@ -21,6 +22,8 @@ from sc_neurocore.compiler.intelligence.bit_true_kernel import generate_bittrue_
 from sc_neurocore.neurons.equation_builder import EquationNeuron
 from tests.bit_true_cosim_support import _c_main, _rows, _rust_main, _testbench
 from tests.engine_requirement import require_engine
+from tests.test_function_lowering_atan2_cosim import _rust_trace
+from tests.test_function_lowering_v2_cosim import _traces
 
 FORMATS = [(8, 4), (16, 12), (16, 8), (32, 16)]
 
@@ -218,3 +221,35 @@ def test_wide_quotient_wraps_at_the_signed_intermediate_limit(tmp_path: Path) ->
     assert _rtl_rows(tmp_path, "native.sv", native.graph.emit_sv()) == expected
     c, rust = _native_rows(tmp_path, neuron, width, frac, "truncate", "saturate", drive=0.0)
     assert c == rust == expected
+
+
+@pytest.mark.parametrize(("width", "frac"), [(56, 55), (64, 63), (64, 32)])
+def test_positive_endpoint_cannot_alias_signed_minimum(
+    tmp_path: Path, width: int, frac: int
+) -> None:
+    """Refuse the sign bit as a positive step and execute the preceding binary64 value."""
+    require_engine()
+    upper = float(1 << (width - frac - 1))
+    neuron = EquationNeuron(equations={"v": "I"}, state={"v": 0.0}, dt=upper, method="euler")
+    with pytest.raises(ValueError, match="Overflow: dt="):
+        compile_to_ir(neuron, "boundary", width, frac, function_lowering="v2")
+    for language in ("c", "rust"):
+        with pytest.raises(ValueError, match="Overflow: dt="):
+            generate_bittrue_kernel_from_neuron(
+                neuron,
+                "boundary",
+                data_width=width,
+                fraction=frac,
+                language=language,
+                function_lowering="v2",
+            )
+
+    neuron.dt = math.nextafter(upper, 0.0)
+    expected = [["0", str(int(neuron.dt * (1 << frac)) // 2)]]
+    direct, c = _traces(neuron, 0.5, width, frac, 1)
+    rust = _rust_trace(neuron, 0.5, width, frac, 1, tmp_path)
+    ir = compile_to_ir(neuron, "boundary", width, frac, function_lowering="v2")
+    bench = _testbench(neuron, "boundary", 0.5, 1, width, frac)
+    (tmp_path / "tb.sv").write_text(bench, encoding="utf-8")
+    native = _rtl_rows(tmp_path, "native.sv", ir.graph.emit_sv())
+    assert direct == c == rust == native == expected

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from fractions import Fraction
+import math
 
 
 # Transcendental lowerings: "lut-v1" (fixed tables, the default) and "v2" (function units).
@@ -126,11 +127,23 @@ class Q88:
         return max(0, self.data_width - self.fraction - (1 if self.signed else 0))
 
     @property
+    def _maximum(self) -> Fraction:
+        """Keep the last code exact even when binary64 rounds it to the next power of two."""
+        bits = self.data_width - int(self.signed)
+        return Fraction((1 << bits) - 1, 1 << self.fraction)
+
+    @property
     def max_value(self) -> float:
-        """Return the largest representable value."""
-        if self.signed:
-            return ((1 << (self.data_width - 1)) - 1) / (1 << self.fraction)
-        return ((1 << self.data_width) - 1) / (1 << self.fraction)
+        """Return the greatest binary64 value within the fixed-point interval."""
+        exact = self._maximum
+        nearest = float(exact)
+        return math.nextafter(nearest, -math.inf) if nearest > exact else nearest
+
+    def _maximum_text(self) -> str:
+        """Show the exact endpoint when four decimal places obscure the final code."""
+        if self.resolution < 0.0001 or self.max_value != self._maximum:
+            return str(self._maximum)
+        return f"{self.max_value:.4f}"
 
     @property
     def min_value(self) -> float:
@@ -212,16 +225,18 @@ class Q88:
         -------
         list[str]
             An empty list for an in-range value, otherwise one overflow or
-            underflow message.
+            underflow message or a diagnostic for NaN.
 
         """
         warnings: list[str] = []
         prefix = "Q" if self.signed else "UQ"
-        if value > self.max_value:
+        if value != value:
+            warnings.append(f"Invalid: {label}={value} is not a number")
+        elif value > self._maximum:
             warnings.append(
                 f"Overflow: {label}={value} exceeds "
                 f"{prefix}{self.data_width - self.fraction}.{self.fraction} "
-                f"max={self.max_value:.4f}"
+                f"max={self._maximum_text()}"
             )
         elif value < self.min_value:
             warnings.append(
@@ -296,17 +311,23 @@ class Q88:
         """
         prefix = "Q" if self.signed else "UQ"
         signedness = "signed" if self.signed else "unsigned"
+        resolution = (
+            str(Fraction(1, 1 << self.fraction))
+            if self.resolution < 0.0001
+            else f"{self.resolution:.6f}"
+        )
         lines = [
             f"Fixed-point format: {prefix}{self.data_width - self.fraction}.{self.fraction} "
             f"({self.data_width}-bit {signedness})",
-            f"  Integer range: [{self.min_value:.4f}, {self.max_value:.4f}]",
-            f"  Resolution: {self.resolution:.6f}",
+            f"  Integer range: [{self.min_value:.4f}, {self._maximum_text()}]",
+            f"  Resolution: {resolution}",
         ]
 
         # dt analysis, in exact arithmetic: a huge finite dt has an exact code
         # (a host-float product would overflow) and is reported out of range.
         dt_raw = self.exact_code(dt)
-        dt_actual = float(Fraction(dt_raw, 1 << self.fraction))
+        actual = Fraction(dt_raw, 1 << self.fraction)
+        dt_actual = str(actual) if self.resolution < 0.000001 else f"{float(actual):.6f}"
         dt_error = (
             self._relative_error_percent(dt_raw, dt)
             if dt != 0 and dt_raw != 0
@@ -321,8 +342,7 @@ class Q88:
         else:
             dt_status = "✓"
         lines.append(
-            f"  dt={dt} → Q-value={dt_raw} (actual={dt_actual:.6f}, "
-            f"error={dt_error:.1f}%) {dt_status}"
+            f"  dt={dt} → Q-value={dt_raw} (actual={dt_actual}, error={dt_error:.1f}%) {dt_status}"
         )
 
         # Parameter analysis

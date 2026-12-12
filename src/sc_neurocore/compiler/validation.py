@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import math
+from fractions import Fraction
 from typing import Any
 
 from .manifest_gen import _precision_label, _precision_manifest
@@ -103,8 +104,8 @@ def _validate_hysteresis(
     threshold_up_pct: float,
     threshold_down_pct: float,
     max_lp_code: int,
-) -> None:
-    """Validate adaptive-precision hysteresis thresholds."""
+) -> tuple[int, int]:
+    """Return validated up and down codes truncated from exact input ratios."""
     if not math.isfinite(threshold_up_pct) or not math.isfinite(threshold_down_pct):
         raise ValueError("Threshold percentages must be finite")
 
@@ -116,7 +117,8 @@ def _validate_hysteresis(
             "threshold_down_pct must satisfy 0 < threshold_down_pct < threshold_up_pct"
         )
 
-    quantized_up = int(threshold_up_pct * max_lp_code)
-    quantized_down = int(threshold_down_pct * max_lp_code)
+    quantized_up = int(Fraction(threshold_up_pct) * max_lp_code)
+    quantized_down = int(Fraction(threshold_down_pct) * max_lp_code)
     if not (1 <= quantized_down < quantized_up < max_lp_code):
         raise ValueError("Quantised threshold codes must satisfy 1 <= down < up < max_lp_code")
+    return quantized_up, quantized_down

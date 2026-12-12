@@ -32,6 +32,7 @@ from collections.abc import Callable
 from pathlib import Path
 import pytest
 from sc_neurocore.compiler.intelligence.bit_true_kernel import (
+    c_word_type,
     generate_bittrue_kernel_from_neuron,
 )
 from sc_neurocore.compiler.verilog_compiler import compile_to_verilog
@@ -107,6 +108,7 @@ def _testbench(
 
 
 def _c_main(neuron: EquationNeuron, module: str, i_q: int, n_steps: int, dw: int) -> str:
+    """Drive the generated C step with its actual storage type, including widened words."""
     svs = list(neuron.equations)
     specifier = "%lld" if dw > 32 else "%d"
     output_type = "long long" if dw > 32 else "int"
@@ -115,13 +117,14 @@ def _c_main(neuron: EquationNeuron, module: str, i_q: int, n_steps: int, dw: int
     input_word = "INT64_MIN" if i_q == -(1 << 63) else str(i_q)
     return (
         "#include <stdio.h>\n"
-        f"int main(void) {{ {module}_state_t st; {module}_reset(&st); int{dw}_t I = {input_word};\n"
+        f"int main(void) {{ {module}_state_t st; {module}_reset(&st); {c_word_type(dw)} I = {input_word};\n"
         f'  for (int k = 0; k < {n_steps}; k++) {{ int spike = {module}_step(&st, I); printf("{fmt}\\n", {args}); }}\n'
         "  return 0; }\n"
     )
 
 
 def _rust_main(neuron: EquationNeuron, module: str, i_q: int, n_steps: int, dw: int) -> str:
+    """Let the generated Rust step signature infer the input storage width."""
     struct = f"{module.capitalize()}State"
     svs = list(neuron.equations)
     tracker = ["thr_prev: 0"] if neuron.threshold_expr and neuron._edge_detection else []
@@ -132,7 +135,7 @@ def _rust_main(neuron: EquationNeuron, module: str, i_q: int, n_steps: int, dw: 
         "fn main() {\n"
         f"    let mut st = {struct} {{ {fields} }};\n"
         "    st.reset();\n"
-        f"    let i: i{dw} = {i_q};\n"
+        f"    let i = {i_q};\n"
         f'    for _ in 0..{n_steps} {{ let spike = st.step(i); println!("{fmt}", {outs}); }}\n'
         "}\n"
     )

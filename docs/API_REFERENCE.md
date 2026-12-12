@@ -18412,7 +18412,7 @@ random_precision : str
 - **integer_bits**()
   - Return the number of magnitude bits above the binary point.
 - **max_value**()
-  - Return the largest representable value.
+  - Return the greatest binary64 value within the fixed-point interval.
 - **min_value**()
   - Return the smallest representable value.
 - **resolution**()

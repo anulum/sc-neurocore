@@ -476,6 +476,14 @@ report = q.precision_report(
 print(report)
 ```
 
+For wide words, `max_value` is the greatest binary64 value in range.
+`check_range()` compares against the exact final code, so an integer such as
+`2**63 - 1` still fits signed Q64.0. In Q1.63 the maximum is
+`(2**63 - 1) / 2**63`. Converting that ratio to binary64 rounds it up to
+`1.0`, which is out of range. Use `q.max_value` for a safe floating-point
+input. The precision report uses fractions when fixed decimal formatting
+would obscure the last code or the size of a step.
+
 Unsigned `Q88` instances support range analysis and `encode()`. The registered
 and folded equation-to-Verilog emitters require `signed=True` because their
 state, derivative, and expression datapaths are signed. They reject

@@ -2866,6 +2866,8 @@
         "src/sc_neurocore/compiler/sby_formal.py",
         "src/sc_neurocore/compiler/synapse_planner.py",
         "src/sc_neurocore/compiler/testbench_gen.py",
+        "src/sc_neurocore/compiler/validation.py",
+        "src/sc_neurocore/compiler/verilog_compiler_config.py",
         "src/sc_neurocore/compiler/verilog_expr_emitter.py",
         "src/sc_neurocore/neurons/_units.py",
         "src/sc_neurocore/neurons/equation_builder.py",
@@ -2967,6 +2969,8 @@
         "src/sc_neurocore/compiler/sby_formal.py",
         "src/sc_neurocore/compiler/synapse_planner.py",
         "src/sc_neurocore/compiler/testbench_gen.py",
+        "src/sc_neurocore/compiler/validation.py",
+        "src/sc_neurocore/compiler/verilog_compiler_config.py",
         "src/sc_neurocore/compiler/verilog_expr_emitter.py",
         "src/sc_neurocore/neurons/equation_builder.py",
         "src/sc_neurocore/neurons/equation_random.py",
@@ -3038,6 +3042,8 @@
         "src/sc_neurocore/compiler/sby_formal.py",
         "src/sc_neurocore/compiler/synapse_planner.py",
         "src/sc_neurocore/compiler/testbench_gen.py",
+        "src/sc_neurocore/compiler/validation.py",
+        "src/sc_neurocore/compiler/verilog_compiler_config.py",
         "src/sc_neurocore/compiler/verilog_expr_emitter.py"
       ],
       "currency": "outdated",
@@ -3104,6 +3110,8 @@
         "src/sc_neurocore/compiler/sby_formal.py",
         "src/sc_neurocore/compiler/synapse_planner.py",
         "src/sc_neurocore/compiler/testbench_gen.py",
+        "src/sc_neurocore/compiler/validation.py",
+        "src/sc_neurocore/compiler/verilog_compiler_config.py",
         "src/sc_neurocore/compiler/verilog_expr_emitter.py"
       ],
       "currency": "outdated",
@@ -3155,6 +3163,8 @@
         "src/sc_neurocore/compiler/native_program.py",
         "src/sc_neurocore/compiler/synapse_planner.py",
         "src/sc_neurocore/compiler/testbench_gen.py",
+        "src/sc_neurocore/compiler/validation.py",
+        "src/sc_neurocore/compiler/verilog_compiler_config.py",
         "src/sc_neurocore/compiler/verilog_expr_emitter.py"
       ],
       "currency": "outdated",
@@ -3206,6 +3216,8 @@
         "src/sc_neurocore/compiler/native_program.py",
         "src/sc_neurocore/compiler/synapse_planner.py",
         "src/sc_neurocore/compiler/testbench_gen.py",
+        "src/sc_neurocore/compiler/validation.py",
+        "src/sc_neurocore/compiler/verilog_compiler_config.py",
         "src/sc_neurocore/compiler/verilog_expr_emitter.py"
       ],
       "currency": "outdated",
@@ -3258,6 +3270,8 @@
         "src/sc_neurocore/compiler/native_equation/functions.py",
         "src/sc_neurocore/compiler/native_program.py",
         "src/sc_neurocore/compiler/testbench_gen.py",
+        "src/sc_neurocore/compiler/validation.py",
+        "src/sc_neurocore/compiler/verilog_compiler_config.py",
         "src/sc_neurocore/compiler/verilog_expr_emitter.py"
       ],
       "currency": "outdated",
@@ -3303,6 +3317,8 @@
         "src/sc_neurocore/compiler/native_equation/functions.py",
         "src/sc_neurocore/compiler/native_program.py",
         "src/sc_neurocore/compiler/testbench_gen.py",
+        "src/sc_neurocore/compiler/validation.py",
+        "src/sc_neurocore/compiler/verilog_compiler_config.py",
         "src/sc_neurocore/compiler/verilog_expr_emitter.py"
       ],
       "currency": "outdated",
@@ -3342,6 +3358,8 @@
         "src/sc_neurocore/compiler/native_equation/division.py",
         "src/sc_neurocore/compiler/native_equation/expressions.py",
         "src/sc_neurocore/compiler/testbench_gen.py",
+        "src/sc_neurocore/compiler/validation.py",
+        "src/sc_neurocore/compiler/verilog_compiler_config.py",
         "src/sc_neurocore/compiler/verilog_expr_emitter.py",
         "src/sc_neurocore/compiler/wide_function_accuracy.py",
         "src/sc_neurocore/compiler/wide_function_units.py"

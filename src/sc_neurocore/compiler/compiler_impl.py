@@ -112,15 +112,11 @@ def compile_adaptive_precision(
         random_precision=random_precision,
     )
 
-    q_lp = Q88(data_width=lp_width, fraction=lp_frac, signed=signed)
-    max_q = int(q_lp.max_value * (1 << lp_frac))
-    _validate_hysteresis(
+    thresh_up, thresh_down = _validate_hysteresis(
         threshold_up_pct=threshold_up_pct,
         threshold_down_pct=threshold_down_pct,
-        max_lp_code=max_q,
+        max_lp_code=(1 << (lp_width - 1)) - 1,
     )
-    thresh_up = int(threshold_up_pct * max_q)
-    thresh_down = int(threshold_down_pct * max_q)
 
     neuron = prepare_neuron(neuron)
     safe_name = sanitize_ident(module_name, context="module name")
