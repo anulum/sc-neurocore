@@ -29,6 +29,7 @@ from tools.toolchain_manifest import (
     check,
     check_host,
     collect,
+    go_module_files,
     load_manifest,
     main,
     workflow_declarations,
@@ -65,9 +66,7 @@ def repo(tmp_path: Path) -> Path:
             shutil.copytree(source, target)
         else:
             shutil.copy2(source, target)
-    for go_mod in (ROOT / "src").rglob("go.mod"):
-        if any(part.startswith(".") for part in go_mod.relative_to(ROOT / "src").parts[:-1]):
-            continue  # a local Go module cache, not a declaration of the repository
+    for go_mod in go_module_files(ROOT):
         target = tmp_path / go_mod.relative_to(ROOT)
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(go_mod, target)
@@ -406,6 +405,50 @@ def test_only_the_npm_action_holds_the_npm_digest(repo: Path) -> None:
         encoding="utf-8",
     )
     assert _problems(repo) == []
+
+
+def test_manifest_does_not_enter_hidden_subtrees(repo: Path) -> None:
+    """Observe directory reads during a real listing, including a visible sibling.
+
+    Parameters
+    ----------
+    repo : Path
+        Repository copy with a local cache and an untracked source module.
+    """
+    parent = repo / "src" / "nested"
+    hidden = parent / ".cache"
+    visible = parent / "service.v2"
+    for folder in (hidden, visible):
+        folder.mkdir(parents=True)
+        (folder / "go.mod").write_text("module sample\n\ngo 1.24\n", encoding="utf-8")
+
+    # An audit hook lasts for the interpreter's lifetime. Keep it in the child.
+    code = """
+from pathlib import Path
+import sys
+from tools.toolchain_manifest import main
+
+def record(event, args):
+    "Report directory reads separately from the command output."
+    if event == "os.scandir":
+        print(args[0], file=sys.stderr)
+
+sys.addaudithook(record)
+sys.exit(main(["--list"], root=Path(sys.argv[1])))
+"""
+    result = subprocess.run(
+        [sys.executable, "-c", code, str(repo)],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert result.returncode == 0, result.stderr
+    visited = result.stderr.splitlines()
+    assert str(visible) in visited
+    assert str(hidden) not in visited
+    assert "src/nested/service.v2/go.mod" in result.stdout
+    assert ".cache/go.mod" not in result.stdout
 
 
 def test_a_go_module_cache_below_src_is_not_a_declaration(repo: Path) -> None:

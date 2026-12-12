@@ -434,7 +434,10 @@ python -m tools.toolchain_manifest --list        # every declaration and where i
 
 - **`--check`** reads the workflows, the composite actions,
   `engine/rust-toolchain.toml`, the `go.mod` files, the Mojo `pixi.toml` and
-  `requirements-dev.txt`. It refuses:
+  `requirements-dev.txt`. Both `--check` and `--list` include untracked Go
+  modules under `src`. They skip hidden directories before entering them,
+  so a local toolchain cache under `.venv` adds no modules to the scan.
+  The check refuses:
   - a value that differs from the manifest;
   - a floating spelling: a `*-latest` runner anywhere, an undated `nightly`, or
     an install of a listed tool without its version, in any spelling of

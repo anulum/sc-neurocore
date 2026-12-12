@@ -29,6 +29,7 @@ from __future__ import annotations
 import argparse
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
+import fnmatch
 import os
 from pathlib import Path
 import re
@@ -417,19 +418,26 @@ def _workflow_files(root: Path) -> list[Path]:
     return sorted(github.glob("workflows/*.yml")) + sorted(github.glob("actions/*/action.yml"))
 
 
-def _go_mod_files(root: Path) -> list[Path]:
-    """Return every ``go.mod`` below ``src`` outside hidden directories.
+def go_module_files(root: Path) -> list[Path]:
+    """Find Go declarations without traversing hidden local caches.
 
-    A local Go module cache, such as ``.venv/go/pkg/mod``, holds the Go
-    toolchain's own ``go.mod`` files; they are not this repository's
-    declarations.
+    Parameters
+    ----------
+    root : Path
+        Repository root, including any untracked source modules.
+
+    Returns
+    -------
+    list[Path]
+        Paths in deterministic order under visible source directories.
     """
-    source = root / "src"
-    return sorted(
-        path
-        for path in source.rglob("go.mod")
-        if not any(part.startswith(".") for part in path.relative_to(source).parts[:-1])
-    )
+    modules = []
+    for directory, children, files in os.walk(root / "src"):
+        # Prune in place before os.walk descends into the next level.
+        children[:] = [name for name in children if not name.startswith(".")]
+        for name in fnmatch.filter(files + children, "go.mod"):
+            modules.append(Path(directory) / name)
+    return sorted(modules)
 
 
 def collect(root: Path) -> list[Declaration]:
@@ -471,7 +479,7 @@ def collect(root: Path) -> list[Declaration]:
     except RustToolchainPinError as error:
         channel = f"unreadable ({error})"
     found.append(Declaration(RUST_TOOLCHAIN_FILE, "rust-stable", channel))
-    for path in _go_mod_files(root):
+    for path in go_module_files(root):
         for version in re.findall(r"(?m)^go (\S+)$", path.read_text(encoding="utf-8")):
             found.append(Declaration(path.relative_to(root).as_posix(), "go", version))
     pixi = tomllib.loads((root / MOJO_PIXI).read_text(encoding="utf-8"))
