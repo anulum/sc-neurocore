@@ -53,6 +53,7 @@ from .. import expr_lut_tables
 from ..function_unit_ir import TABLE_PREFIX
 from ..lut_accuracy import GEOMETRY
 from ..equation_lowering import prepare_neuron
+from .kernel_threshold import _lower_threshold
 from .wide_kernel_preamble import wide_c_preamble, wide_rust_preamble
 from ..verilog_compiler_config import FUNCTION_LOWERINGS, Q88
 
@@ -820,12 +821,6 @@ def generate_bittrue_kernel_from_neuron(
 
     # Counter-based draws: xi and a Philox threshold become ordinary rand()/randn().
     neuron = prepare_neuron(neuron)
-    if getattr(neuron, "_stochastic_threshold_enabled", False):
-        raise ValueError(
-            "bit-true neuron kernel does not mirror stochastic spike detection "
-            f"({neuron.detection!r}) with the LFSR the RTL draws from; "
-            "threshold_rng='philox' compiles on every target"
-        )
     if neuron.substeps > 1 and not (
         neuron.threshold_expr and getattr(neuron, "_edge_detection", False)
     ):
@@ -843,6 +838,10 @@ def generate_bittrue_kernel_from_neuron(
         )
     # A state v owns the struct fields v and v_out; the kernel's own fields must differ.
     own_fields = {"spike_out"}
+    if neuron._stochastic_threshold_enabled:
+        if neuron.stochastic_rng_initial_seed is None:
+            raise ValueError("stochastic threshold has no initial RNG seed")
+        own_fields.add("threshold_lfsr")
     if neuron.threshold_expr and getattr(neuron, "_edge_detection", False):
         own_fields.add("thr_prev")
     state_fields = {
@@ -855,7 +854,7 @@ def generate_bittrue_kernel_from_neuron(
     if clashes:
         raise ValueError(
             f"state fields {clashes} collide with the bit-true kernel's own fields "
-            "(spike_out, and thr_prev for an edge-crossing neuron); rename the state"
+            "for this model; rename the state"
         )
 
     q.check_time_step(neuron.dt, neuron.method)  # a wrapped dt integrates another step
@@ -902,19 +901,9 @@ def generate_bittrue_kernel_from_neuron(
         {v: f"_macro_{safe[v]}" for v in neuron.equations} if neuron.substeps > 1 else state_map
     )
     candidate_map.update({f"{v}_prev": prev_names[v] for v in neuron.equations})
-    threshold_expr = ""
-    threshold_stmts: list[str] = []
-    if neuron.threshold_expr:
-        threshold_expr, threshold_stmts, t, _fv, lut, _used = _emit_c_fixed_expr(
-            neuron.threshold_expr,
-            candidate_map,
-            param_map,
-            q,
-            lang=language,
-            lut_start=lut,
-            condition=True,
-        )
-        tables.update(t)
+    threshold_expr, threshold_stmts, lut = _lower_threshold(
+        neuron, candidate_map, param_map, q, language, tables, lut
+    )
 
     reset_exprs: dict[str, str] = {}
     reset_stmts: list[str] = []
@@ -1232,6 +1221,8 @@ def _emit_neuron_c(ctx: _KernelContext) -> str:
     for var in ctx.neuron.equations:
         lines.append(f"    {ctype} {ctx.safe[var]};")
         lines.append(f"    {ctype} {ctx.safe[var]}_out;")
+    if ctx.neuron._stochastic_threshold_enabled:
+        lines.append("    uint16_t threshold_lfsr;")
     lines.append("    int spike_out;")
     if ctx.spike_value_expr:
         lines.append(f"    {ctype} spike_value_out;")
@@ -1244,6 +1235,8 @@ def _emit_neuron_c(ctx: _KernelContext) -> str:
         initial = kernel_integer_literal(ctx.init_q[var], "c")
         lines.append(f"    s->{ctx.safe[var]} = {initial};")
         lines.append(f"    s->{ctx.safe[var]}_out = {initial};")
+    if ctx.neuron._stochastic_threshold_enabled:
+        lines.append(f"    s->threshold_lfsr = {ctx.neuron.stochastic_rng_initial_seed};")
     lines.append("    s->spike_out = 0;")
     if ctx.spike_value_expr:
         lines.append("    s->spike_value_out = 0;")
@@ -1377,6 +1370,8 @@ def _emit_neuron_rust(ctx: _KernelContext) -> str:
     for var in ctx.neuron.equations:
         lines.append(f"    pub {ctx.safe[var]}: {rtype},")
         lines.append(f"    pub {ctx.safe[var]}_out: {rtype},")
+    if ctx.neuron._stochastic_threshold_enabled:
+        lines.append("    pub threshold_lfsr: u16,")
     lines.append("    pub spike_out: i32,")
     if ctx.spike_value_expr:
         lines.append(f"    pub spike_value_out: {rtype},")
@@ -1389,6 +1384,8 @@ def _emit_neuron_rust(ctx: _KernelContext) -> str:
     for var in ctx.neuron.equations:
         lines.append(f"        self.{ctx.safe[var]} = {ctx.init_q[var]};")
         lines.append(f"        self.{ctx.safe[var]}_out = {ctx.init_q[var]};")
+    if ctx.neuron._stochastic_threshold_enabled:
+        lines.append(f"        self.threshold_lfsr = {ctx.neuron.stochastic_rng_initial_seed};")
     lines.append("        self.spike_out = 0;")
     if ctx.spike_value_expr:
         lines.append("        self.spike_value_out = 0;")

@@ -12,7 +12,7 @@ The 16-bit LFSR of ``detection="poisson"`` / ``"escape_rate"`` stays the default
 (owner decision 2026-10-19: Philox as an optional mode). With
 ``threshold_rng="philox"`` the trial reads the neuron's own counter-based draw of
 the reserved call site, and the compiler lowers it as the level threshold
-``rand(S) < p`` — so the C and Rust kernels, which refuse the LFSR, compile it.
+``rand(S) < p`` on the RTL, C and Rust paths.
 For a probability whose Q-format code is exact, the model, the RTL, the C
 kernel and the Rust kernel fire on the same steps; an escape-rate neuron's RTL,
 C and Rust agree word for word. Default LFSR emission is unchanged and the

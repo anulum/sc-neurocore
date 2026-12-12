@@ -351,13 +351,30 @@ class TestMirrorAndProjection:
         # The RTL the timing statement describes has no pipeline latency port.
         assert "latency" not in _rtl(_lif(), Q1616)
 
-    def test_a_neuron_without_a_mirror_says_why(self) -> None:
-        """A neuron without a bit-true mirror (stochastic detection) states the reason."""
+    def test_trial_stream_is_distinct_from_expression_draws(self) -> None:
+        """The mirror identifies both sources when the integrated state draws noise."""
         contract = hardware_numeric_contract(
             EquationNeuron(
-                equations={"v": "-v + I"},
+                {"v": "-v + I + rand()"},
                 detection="poisson",
                 probability_expression="sigmoid(v)",
+                rng_seed=123,
+                dt=0.5,
+            ),
+            Q88,
+        )
+        assert contract.arithmetic is not None
+        stream = str(contract.arithmetic["randomness"])
+        assert "LFSR16 reset seed 123" in stream and "Philox" in stream
+        assert "poisson: evaluate sigmoid(v)" in str(contract.arithmetic["threshold_detection"])
+
+    def test_a_neuron_without_a_mirror_says_why(self) -> None:
+        """A neuron with a conflicting field states the reason its mirror is unavailable."""
+        contract = hardware_numeric_contract(
+            EquationNeuron(
+                {"threshold_lfsr": "I"},
+                detection="poisson",
+                probability_expression="sigmoid(threshold_lfsr)",
                 dt=0.5,
             ),
             Q88,
@@ -367,9 +384,8 @@ class TestMirrorAndProjection:
         assert mirror == {
             "available": False,
             "refusal": (
-                "bit-true neuron kernel does not mirror stochastic spike detection "
-                "('poisson') with the LFSR the RTL draws from; "
-                "threshold_rng='philox' compiles on every target"
+                "state fields ['threshold_lfsr'] collide with the bit-true kernel's own fields "
+                "for this model; rename the state"
             ),
             "evidence": "",
             "arithmetic": None,

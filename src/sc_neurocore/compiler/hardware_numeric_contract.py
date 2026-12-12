@@ -50,6 +50,7 @@ from .intelligence.bit_true_kernel import (
     generate_bittrue_kernel_from_neuron,
     kernel_arithmetic_contract,
 )
+from .intelligence.kernel_threshold import _describe_trial
 from .q_format import QFormat
 from .power_accuracy import measure_power
 from .power_units import power_code
@@ -411,6 +412,7 @@ def hardware_numeric_contract(
                 (neuron.random_seed, neuron.random_stream) if neuron.uses_random_draws else None
             ),
         )
+        _describe_trial(neuron, arithmetic)
         mirror_refusal = ""
     return HardwareNumericContract(
         q_format=q_format.q_label,

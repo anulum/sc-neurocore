@@ -53,6 +53,12 @@ EXPECTED_CASES = {
     "wide_morris_lecar_registered",
     "wide_morris_lecar_c",
     "wide_morris_lecar_rust",
+    "wide_escape_rate_registered",
+    "wide_escape_rate_c",
+    "wide_escape_rate_rust",
+    "wide_poisson_registered",
+    "wide_poisson_c",
+    "wide_poisson_rust",
 }
 
 

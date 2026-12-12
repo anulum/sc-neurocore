@@ -439,9 +439,12 @@ single crossing at the macro boundary. This mode is restricted to non-resetting
 crossing models without multiplier pipelining. Unsupported combinations raise
 instead of emitting a recurrence that differs from the Python model.
 
-Stochastic Poisson and escape-rate RTL currently requires a signed, unpipelined
-registered datapath. The registered form owns a seeded 16-bit LFSR; the folded
-form receives its sample from the scheduler.
+Poisson and escape-rate trials use a signed datapath. Registered RTL requires
+zero pipeline stages and owns a seeded 16-bit LFSR. The folded form receives
+its sample from the scheduler. Generated C and Rust own the same stream in
+`threshold_lfsr`. Call the generated reset routine before the first step and
+again to replay a run. Each step advances the stream even when the encoded
+probability is zero or one.
 
 `EquationNeuron(..., threshold_rng="philox")` replaces the LFSR by the
 counter-based draws: a step fires when `rand()` of the reserved call site
@@ -449,8 +452,7 @@ counter-based draws: a step fires when `rand()` of the reserved call site
 for an escape rate), keyed by `rng_seed` and `random_stream`, so every neuron
 has its own stream and the trial resolves `p` to `2**-32`. The compiler
 (`compiler.philox_threshold`) lowers it as the level threshold `rand(S) < p`:
-the registered and folded RTL, the C kernel and the Rust kernel all compile it
-(the LFSR form is RTL-only). In a format with `f` fraction bits the comparison
+the registered and folded RTL, the C kernel and the Rust kernel all compile it. In a format with `f` fraction bits the comparison
 is `floor(word0 / 2**(32 - f)) < P`, the model's decision whenever `p` is the
 code `P / 2**f` exactly (`tests/test_philox_threshold.py`). The LFSR stays the
 default.
@@ -521,18 +523,24 @@ governor, and host load.
 
 | Workload | Median compile time |
 | --- | ---: |
-| Euler registered | 0.291380 ms |
-| Euler folded with parameter port | 0.285572 ms |
-| RK4 registered | 0.838148 ms |
-| Four-substep RK4 registered | 1.580475 ms |
-| Escape-rate registered | 2.538507 ms |
-| Square-root map registered | 0.260420 ms |
-| Negative half-LSB nearest map registered | 0.211508 ms |
-| Quadrant-aware angle map registered | 2.242661 ms |
-| Softplus exponential Euler registered | 11.323309 ms |
-| DPI Neuron Q32.32, Verilog | 5.677638 ms |
-| Medvedev Map Q32.32, Verilog | 4.259636 ms |
-| Morris–Lecar Q32.32, Verilog | 14.723860 ms |
+| Euler registered | 0.479670 ms |
+| Euler folded with parameter port | 0.517287 ms |
+| RK4 registered | 1.441854 ms |
+| Four-substep RK4 registered | 2.698436 ms |
+| Escape-rate registered | 4.707993 ms |
+| Square-root map registered | 0.456641 ms |
+| Negative half-LSB nearest map registered | 0.361824 ms |
+| Quadrant-aware angle map registered | 4.220326 ms |
+| Softplus exponential Euler registered | 20.044409 ms |
+| DPI Neuron Q32.32, Verilog | 10.313839 ms |
+| Medvedev Map Q32.32, Verilog | 7.481453 ms |
+| Morris–Lecar Q32.32, Verilog | 26.889875 ms |
+| Escape Rate Q32.32, Verilog | 8.826270 ms |
+| Escape Rate Q32.32, C | 10.020465 ms |
+| Escape Rate Q32.32, Rust | 9.658228 ms |
+| Poisson Q32.32, Verilog | 2.629780 ms |
+| Poisson Q32.32, C | 2.907219 ms |
+| Poisson Q32.32, Rust | 2.813355 ms |
 
 The run used Intel Xeon E5-2640 processors with 24 logical CPUs, 251.85 GiB RAM
 and Python 3.12.16. The affinity mask allowed all 24 logical CPUs. The workload ran on the shared host. The artifact records
@@ -572,9 +580,8 @@ a named synthesis/place-and-route flow and its retained reports.
 
 - The whole-neuron integer C/Rust generator mirrors every integrator
   (`euler`, `map`, `rk4`, `exp_euler`, `gauss_seidel`) and the macro steps of
-  sub-stepped crossing models; it does not mirror the LFSR stochastic spike
-  detection (it compiles `threshold_rng="philox"`) and refuses the rounding
-  modes the RTL alone supports.
+  sub-stepped crossing models. It supports both LFSR16 and Philox trials
+  and refuses the rounding modes the RTL alone supports.
 - The integrator scalings (`dt`, the RK4 stage factors, `dt/6`) round under the
   format's rounding mode like every product; before 2026-10-19 the RTL
   truncated them while the kernel rounded the Euler `dt` product.

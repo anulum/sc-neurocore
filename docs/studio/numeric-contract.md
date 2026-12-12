@@ -125,13 +125,15 @@ The report does not cover a state landing exactly on the threshold, which
 needs a stimulus specific to the model, or any stimulus beyond the two
 schedules.
 
-Studio offers co-simulation for an integrator only when a bit-true kernel
-mirrors the model compiled with it. The kernel mirrors explicit Euler and
-discrete maps. It does not mirror:
+Studio offers co-simulation for Euler and discrete maps when the bit-true
+kernel mirrors the selected configuration. For example, select Poisson,
+Q16.16 and a seed of 123, then run 64 steps at an input of 500 Hz. The
+requested and stress traces compare the event bit on every cycle. The
+16 cycles after the mid-run reset repeat the first 16 requested events.
 
-- stochastic spike detection, because the RTL draws from an LFSR that the
-  kernel does not model;
-- macro-step sub-stepping.
+The numeric contract records the LFSR16 seed and trial rule separately
+from any counter-based draws in the equations. The standalone compiler
+also supports the exponential Euler integrator used by Escape Rate.
 
 ## What the stress schedule found in the RTL
 

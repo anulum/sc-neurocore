@@ -79,12 +79,24 @@ def test_the_kernel_refuses_the_floor_divisors_the_rtl_refuses(
 
 
 def test_the_kernel_refuses_what_it_does_not_mirror() -> None:
-    """Stochastic detection and resetting sub-steps are refused by the kernel."""
+    """A trial owns its RNG field and resetting sub-steps remain unsupported."""
     poisson = EquationNeuron(
         equations={"v": "-v + I"}, detection="poisson", probability_expression="sigmoid(v)"
     )
-    with pytest.raises(ValueError, match="does not mirror stochastic spike detection"):
-        generate_bittrue_kernel_from_neuron(poisson)
+    assert "threshold_lfsr" in generate_bittrue_kernel_from_neuron(poisson)
+    collision = EquationNeuron(
+        {"threshold_lfsr": "I"}, detection="poisson", probability_expression="threshold_lfsr"
+    )
+    with pytest.raises(ValueError, match="threshold_lfsr.*collide"):
+        generate_bittrue_kernel_from_neuron(collision)
+    with pytest.raises(ValueError, match="requires a probability expression"):
+        generate_bittrue_kernel_from_neuron(
+            EquationNeuron({}, detection="poisson", probability_expression="")
+        )
+    with pytest.raises(ValueError, match="requires a rate expression"):
+        generate_bittrue_kernel_from_neuron(
+            EquationNeuron({}, detection="escape_rate", rate_expression="")
+        )
     # Sub-steps are mirrored where the RTL lowers them (crossing, non-resetting) and
     # refused with the RTL's condition otherwise.
     resetting = EquationNeuron(
@@ -96,6 +108,15 @@ def test_the_kernel_refuses_what_it_does_not_mirror() -> None:
     )
     with pytest.raises(ValueError, match="substeps > 1 only for edge-crossing"):
         generate_bittrue_kernel_from_neuron(resetting)
+
+
+@pytest.mark.parametrize("language", ["c", "rust"])
+def test_stochastic_kernel_requires_an_intact_random_stream(language: str) -> None:
+    """Reject damaged model state before emitting an invalid reset literal."""
+    model = EquationNeuron({}, detection="poisson", probability_expression="0.5")
+    model._stochastic_rng = None
+    with pytest.raises(ValueError, match="has no initial RNG seed"):
+        generate_bittrue_kernel_from_neuron(model, language=language)
 
 
 def test_operators_neither_lowering_supports_are_refused() -> None:

@@ -86,11 +86,13 @@ schedule and the fixed-point contract that both sides share.
 
 ## Not established by Studio
 
-Studio does not establish the following, whatever the labels show:
+The Studio report covers only the simulated traces. Its scope excludes
 
-- timing closure, place and route, and behaviour on a board or in silicon;
-- equivalence for unbounded runs or for stimuli that were not simulated;
-- the RTL of RK4, exponential-Euler and Gauss-Seidel integrators or of
-  sub-stepped models against a bit-true kernel, because no such kernel mirrors
-  them;
-- stochastic spike detection, whose LFSR the kernel does not model.
+- timing closure, place and route, and behaviour on a board or in silicon,
+- equivalence for unbounded runs or for stimuli that were not simulated,
+- integrators other than Euler and discrete maps.
+
+For Poisson, the only observed signal is the event bit. The seeded LFSR16
+advances even on a silent cycle. The stress run resets it before replaying
+the selected input. The Escape Rate profile uses exponential Euler, which
+the standalone kernel supports outside this menu.

@@ -19,6 +19,7 @@ import pytest
 from sc_neurocore.neurons.universal_dsl import UniversalNeuron
 from sc_neurocore.studio.model_catalogue import get_model_detail
 from sc_neurocore.studio.model_compile_configuration import resolve_model_compile_configuration
+from sc_neurocore.studio.model_cosim import run_model_cosim
 from sc_neurocore.studio.model_numeric_contracts import (
     STUDIO_Q_FORMATS,
     bit_true_mirrored,
@@ -27,6 +28,7 @@ from sc_neurocore.studio.model_numeric_contracts import (
 
 
 def test_every_candidate_format_has_a_contract_in_order() -> None:
+    """Preserve Studio format ordering across the public numeric contracts."""
     contracts = studio_numeric_contracts(UniversalNeuron.from_schema("adex"))
     assert tuple(contracts) == STUDIO_Q_FORMATS == ("Q8.8", "Q16.16")
     assert [contract.q_format for contract in contracts.values()] == ["Q8.8", "Q16.16"]
@@ -48,6 +50,7 @@ def test_a_model_no_candidate_can_hold_is_offered_no_format() -> None:
 
 
 def test_a_format_studio_does_not_compile_at_is_refused() -> None:
+    """Reject a format outside the Studio compilation menu."""
     with pytest.raises(
         ValueError, match=r"Q4\.12 is not one Studio compiles at \(Q8\.8, Q16\.16\)"
     ):
@@ -55,6 +58,7 @@ def test_a_format_studio_does_not_compile_at_is_refused() -> None:
 
 
 def test_the_compile_refuses_a_format_that_would_wrap_the_model() -> None:
+    """Refuse an AdEx capacitance that cannot be encoded in Q8.8."""
     with pytest.raises(ValueError, match="parameter C=200.0 becomes -56.0"):
         resolve_model_compile_configuration({"model_name": "AdExNeuron", "q_format": "Q8.8"})
 
@@ -68,6 +72,7 @@ def test_parameter_overrides_are_checked_not_the_defaults() -> None:
 
 
 def test_the_compile_evidence_carries_the_contract_it_was_built_under() -> None:
+    """Expose the evaluated capacitance and selected format in the public record."""
     configuration = resolve_model_compile_configuration(
         {"model_name": "AdExNeuron", "q_format": "Q16.16"}
     )
@@ -82,14 +87,32 @@ def test_the_compile_evidence_carries_the_contract_it_was_built_under() -> None:
 
 
 def test_co_simulation_is_offered_only_where_a_bit_true_kernel_mirrors_the_rtl() -> None:
-    """The Poisson neuron draws its spikes from an LFSR the kernel does not model."""
+    """Studio admits the Poisson Euler trial and retains its integrator boundary."""
     detail = get_model_detail("PoissonNeuron")
     assert detail is not None
     configuration = detail["compile_configuration"]
-    assert configuration["q_formats"] and configuration["cosim_integrators"] == []
+    assert configuration["q_formats"] == ["Q16.16"]
+    assert configuration["cosim_integrators"] == ["euler"]
     schema = configuration["schema_name"]
-    assert bit_true_mirrored(schema, "euler", "Q16.16") is False
+    assert bit_true_mirrored(schema, "euler", "Q16.16") is True
+    escape = get_model_detail("EscapeRateNeuron")
+    assert escape is not None
+    assert escape["compile_configuration"]["cosim_integrators"] == []
     assert bit_true_mirrored("adex", "euler", "Q16.16") is True
+
+
+def test_event_only_poisson_replays_the_selected_seed_after_reset() -> None:
+    """Verify both Studio schedules against compiled C, including the mid-run reset."""
+    configuration = resolve_model_compile_configuration(
+        {"model_name": "PoissonNeuron", "q_format": "Q16.16", "params": {"seed": 123}}
+    )
+    execution = run_model_cosim(configuration, current=500.0, n_steps=64)
+    assert execution.report["bit_exact"] is True
+    assert execution.reference_trace == execution.rtl_trace
+    assert execution.stress_reference_trace == execution.stress_rtl_trace
+    assert execution.stress_rtl_trace[32:48] == execution.rtl_trace[:16]
+    assert {tuple(row) for row in execution.rtl_trace} == {(0,), (1,)}
+    assert "RNG_SEED = 16'h007b" in execution.rtl_source
 
 
 def test_a_derived_divisor_the_format_rounds_to_zero_refuses_the_format() -> None:

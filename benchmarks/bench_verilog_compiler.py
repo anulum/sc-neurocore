@@ -67,6 +67,7 @@ SOURCE_PATHS = (
     "src/sc_neurocore/compiler/wide_function_units.py",
     "src/sc_neurocore/compiler/c_fixed_emitter.py",
     "src/sc_neurocore/compiler/intelligence/bit_true_kernel.py",
+    "src/sc_neurocore/compiler/intelligence/kernel_threshold.py",
     "src/sc_neurocore/compiler/intelligence/wide_kernel_preamble.py",
     "src/sc_neurocore/compiler/equation_compiler.py",
     "src/sc_neurocore/compiler/fpga_wrapper.py",
@@ -85,6 +86,7 @@ SOURCE_PATHS = (
     "src/sc_neurocore/neurons/expression_derivative.py",
     "src/sc_neurocore/neurons/model_profile.py",
     "src/sc_neurocore/neurons/model_schemas/escape_rate.toml",
+    "src/sc_neurocore/neurons/model_schemas/poisson.toml",
     "src/sc_neurocore/neurons/model_schemas/dpi_neuron.toml",
     "src/sc_neurocore/neurons/model_schemas/medvedev_map.toml",
     "src/sc_neurocore/neurons/model_schemas/morris_lecar.toml",
@@ -242,7 +244,7 @@ def _cases() -> tuple[CompilerCase, ...]:
         reset={"held": "held + 0.25", "v": "-0.25"},
     )
     wide_model_cases: list[CompilerCase] = []
-    for profile in ("dpi_neuron", "medvedev_map", "morris_lecar"):
+    for profile in ("dpi_neuron", "medvedev_map", "morris_lecar", "escape_rate", "poisson"):
         model = UniversalNeuron.from_schema(profile).to_equation_neuron()
         wide_model_cases.append(
             CompilerCase(

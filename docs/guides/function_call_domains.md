@@ -122,10 +122,10 @@ the table gives the median of seven samples.
 
 | Model | First collector call (ms) | Cached median per call (µs) |
 | --- | ---: | ---: |
-| Paired exponentials | 6.64 | 200.03 |
-| Clipped hypot | 171.07 | 274.04 |
-| Literal and dynamic powers | 1239.06 | 372.10 |
-| Exponential Euler with events | 9.71 | 358.68 |
+| Paired exponentials | 6.58 | 224.93 |
+| Clipped hypot | 162.25 | 273.22 |
+| Literal and dynamic powers | 1126.76 | 246.76 |
+| Exponential Euler with events | 8.05 | 364.02 |
 
 These are local measurements on a shared host, with CPU, memory, affinity,
 versions and load recorded in the result. Source hashes are checked before and
@@ -158,12 +158,12 @@ emitters and output checksums on a shared host.
 
 | Q32.32 workload | Native graph operations | Median (ms) |
 | --- | ---: | ---: |
-| Cube-root map | 2,016 | 71.38 |
-| SC Lapicque LIF with `exprel` | 1,035 | 45.60 |
-| Sigmoid Rate with `sigmoid` | 1,530 | 62.51 |
-| Terman–Wang with `tanh` | 2,478 | 110.05 |
-| Natural logarithm map | 539 | 22.02 |
-| Morris–Lecar with `cosh` | 7,019 | 297.24 |
+| Cube-root map | 2,016 | 38.25 |
+| SC Lapicque LIF with `exprel` | 1,035 | 24.60 |
+| Sigmoid Rate with `sigmoid` | 1,530 | 33.93 |
+| Terman–Wang with `tanh` | 2,478 | 60.78 |
+| Natural logarithm map | 539 | 12.47 |
+| Morris–Lecar with `cosh` | 7,019 | 161.46 |
 
 Wide `sigmoid` and `tanh` share a stable exponential and an exact rounded
 quotient. Q32.32 simulations match state and event codes across native and
@@ -202,9 +202,9 @@ hardware emissions on the shared host.
 
 | Medvedev format | Native graph operations | Median transaction (ms) |
 | --- | ---: | ---: |
-| Q16.16 with `lut-v1` | 2,023 | 84.93 |
-| Q16.16 with `v2` | 8,696 | 256.30 |
-| Q32.32 with `v2` | 1,356 | 75.24 |
+| Q16.16 with `lut-v1` | 2,023 | 47.17 |
+| Q16.16 with `v2` | 8,696 | 142.97 |
+| Q32.32 with `v2` | 1,356 | 41.96 |
 
 The proof starts from the whole signed word for each live state and input.
 It intersects bounds when conditions must hold together and takes a
@@ -241,9 +241,9 @@ graphs yielded the same 8,000 state and event rows across both lowering modes.
 
 | Model and format | LUT median (ms) | Structured median (ms) |
 | --- | ---: | ---: |
-| Lapicque Q32.32 | 54.99 | 35.53 |
-| ResonateAndFire Q32.32 | 180.98 | 149.72 |
-| Brunel–Wang Q16.16 | 128.73 | 372.96 |
+| Lapicque Q32.32 | 30.96 | 20.16 |
+| ResonateAndFire Q32.32 | 98.88 | 81.39 |
+| Brunel–Wang Q16.16 | 76.79 | 209.96 |
 
 For wide `exp` and `exprel` the native compiler bounds the mathematical
 reference with rational inequalities and includes the wide unit's
@@ -332,7 +332,7 @@ and that each interval starts one code after the previous interval ends.
 
 | Model and format | Native graph operations | Median transaction (ms) |
 | --- | ---: | ---: |
-| Connor–Stevens Q16.16 | 219,254 | 9063.42 |
-| Connor–Stevens Q32.32 | 35,495 | 1766.87 |
-| Wang–Buzsáki Q16.16 | 30,555 | 1086.64 |
-| Wang–Buzsáki Q32.32 | 5,157 | 390.11 |
+| Connor–Stevens Q16.16 | 219,254 | 5500.03 |
+| Connor–Stevens Q32.32 | 35,495 | 1087.05 |
+| Wang–Buzsáki Q16.16 | 30,555 | 671.74 |
+| Wang–Buzsáki Q32.32 | 5,157 | 218.80 |
