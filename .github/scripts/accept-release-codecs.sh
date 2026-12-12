@@ -33,6 +33,7 @@ unset PYTHONPATH
 acceptance="$checkout/tools/installed_codec_acceptance.py"
 wire="$checkout/tools/installed_codec_wire.py"
 reset="$checkout/tools/installed_codec_stream_reset.py"
+simulation="$checkout/tools/installed_simulation_recording.py"
 
 "$native_python" -I -B "$acceptance" --checkout "$checkout" --profile native \
     --base-wheel "$base_wheel" --engine-wheel "$engine_wheel" \
@@ -41,6 +42,8 @@ reset="$checkout/tools/installed_codec_stream_reset.py"
     --acceptance "$reports/codecs-native.json" --output "$reports/codecs-native-wire.json"
 "$native_python" -I -B "$reset" --checkout "$checkout" \
     --acceptance "$reports/codecs-native.json" --output "$reports/codecs-native-reset.json"
+"$native_python" -I -B "$simulation" --checkout "$checkout" --base-wheel "$base_wheel" --engine-wheel "$engine_wheel" \
+    --acceptance "$reports/codecs-native.json" --output "$reports/codecs-native-simulation.json"
 "${native_python%/*}/sc-neurocore" codec inspect waveform --variant lossless \
     > "$reports/codecs-native-cli.json"
 
@@ -54,5 +57,7 @@ base_python="$consumer/python-only/bin/python"
     --acceptance "$reports/codecs-python.json" --output "$reports/codecs-python-wire.json"
 "$base_python" -I -B "$reset" --checkout "$checkout" \
     --acceptance "$reports/codecs-python.json" --output "$reports/codecs-python-reset.json"
+"$base_python" -I -B "$simulation" --checkout "$checkout" --base-wheel "$base_wheel" \
+    --acceptance "$reports/codecs-python.json" --output "$reports/codecs-python-simulation.json"
 "$consumer/python-only/bin/sc-neurocore" codec inspect waveform --variant lossless \
     > "$reports/codecs-python-cli.json"

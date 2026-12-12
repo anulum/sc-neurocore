@@ -297,6 +297,10 @@ python -m pip check
   python -I -B "$checkout/tools/installed_codec_stream_reset.py" \
     --checkout "$checkout" --acceptance engine-codec-acceptance.json \
     --output engine-codec-stream-reset.json
+  python -I -B "$checkout/tools/installed_simulation_recording.py" \
+    --checkout "$checkout" --acceptance engine-codec-acceptance.json \
+    --base-wheel "$BASE_WHEEL" --engine-wheel "$ENGINE_WHEEL" \
+    --output engine-codec-simulation.json
 )
 ```
 
@@ -306,6 +310,20 @@ Python and Rust decoders reconstruct the historical packets and records
 the exact acceptance report it used. The stream reset report verifies
 that a new capture after reset matches fresh endpoints for both stateful
 families, including mixed Python and Rust directions when installed.
+
+The simulation report checks each lossless raster variant against the
+events observed by a seeded network. It reopens the saved descriptor,
+verifies the recording and compares each decoded NPY file with the
+monitor. The three windows cover a full run, a monitor attached after
+nine steps at 3 ms per step, and a silent population. The late window
+keeps its exact step duration and absolute offset in the descriptor.
+The file header leaves the nonintegral sample rate unset.
+
+The matched wheels exercise all four Python and Rust encoder/decoder
+pairs. To check a base wheel alone, run the acceptance command with
+`--profile python` in an environment without the engine. Omit
+`--engine-wheel "$ENGINE_WHEEL"` from both the acceptance command
+and the simulation check. Keep reports from each profile separate.
 Repeat the procedure for each wheel tag you intend to distribute.
 
 [Select and verify a backend](spike_codec_cli.md#select-an-installed-backend).

@@ -299,6 +299,7 @@ def test_every_uploaded_engine_wheel_is_smoke_tested_on_its_own_platform() -> No
         "tools/installed_codec_acceptance.py",
         "tools/installed_codec_cases.py",
         "tools/installed_codec_stream_reset.py",
+        "tools/installed_simulation_recording.py",
         "tools/installed_codec_wire.py",
         "tools/installed_codec_wire_v4_3.json",
     ]
@@ -326,10 +327,15 @@ def test_every_uploaded_engine_wheel_is_smoke_tested_on_its_own_platform() -> No
         "tools/installed_codec_stream_reset.py"
     )
     assert "--output engine-codec-stream-reset.json" in accept["run"]
+    assert accept["run"].index("tools/installed_codec_stream_reset.py") < accept["run"].index(
+        "tools/installed_simulation_recording.py"
+    )
+    assert "--output engine-codec-simulation.json" in accept["run"]
     assert evidence["with"]["path"].splitlines() == [
         "${{ runner.temp }}/engine-codec-acceptance.json",
         "${{ runner.temp }}/engine-codec-wire-replay.json",
         "${{ runner.temp }}/engine-codec-stream-reset.json",
+        "${{ runner.temp }}/engine-codec-simulation.json",
     ]
     assert evidence["with"]["if-no-files-found"] == "error"
 
@@ -433,6 +439,9 @@ def test_release_artifacts_follow_successful_codec_acceptance(
         reset = f'"${interpreter}" -I -B "$reset"'
         assert script.index(replay) < script.index(reset)
         assert f'--output "$reports/codecs-{profile}-reset.json"' in script
+        simulation = f'"${interpreter}" -I -B "$simulation"'
+        assert script.index(reset) < script.index(simulation)
+        assert f'--output "$reports/codecs-{profile}-simulation.json"' in script
     assert receipts["with"]["path"].endswith("/release-codecs/codecs-*.json")
     assert '"$RUNNER_TEMP/installed/bin/python"' in codec["run"]
     assert '"$GITHUB_WORKSPACE"/dist/sc_neurocore-*.whl' in codec["run"]
