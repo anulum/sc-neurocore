@@ -131,7 +131,10 @@ allowed product of time steps and channels per stream. The default is
 
 The first result preserves the waveform codec mode. For spike-only mode,
 its waveform is absent. The second result is the independent AER raster.
-Do not substitute the waveform detector's spikes for that raster.
+The receiver compares `waveform_metrics.n_spikes_detected` with the
+number of occupied cells in the decoded detector raster. Both lossless
+modes skip detection and require a count of zero. A silent AER raster
+can accompany a waveform with detected spikes, and vice versa.
 For dense activity, AER can store silent cells, so the stored event count
 can differ from the spike count. The receiver checks both counts as well
 as the waveform mode and dimensions. A mismatch raises `ValueError` before

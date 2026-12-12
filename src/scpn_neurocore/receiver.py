@@ -84,5 +84,10 @@ def decode_datastream_payload(
     for array in (decoded.waveform, decoded.spike_raster):
         if array is not None and array.shape != (rows, channels):
             raise DatastreamValidationError("decoded dimensions disagree with waveform_shape")
+    detected = payload["waveform_metrics"].get("n_spikes_detected")
+    detector = decoded.spike_raster
+    count = 0 if detector is None else np.count_nonzero(detector)
+    if type(detected) is not int or detected != count:
+        raise DatastreamValidationError("waveform detections disagree with n_spikes_detected")
     raster = AERSpikeCodec(backend=backend).decompress(aer)
     return decoded, raster

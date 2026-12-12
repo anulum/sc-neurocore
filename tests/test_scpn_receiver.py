@@ -114,3 +114,24 @@ def test_receiver_public_surface() -> None:
     assert "decode_datastream_payload" in scpn_neurocore.__all__
     assert scpn_neurocore.decode_datastream_payload is decode_datastream_payload
     assert not hasattr(scpn_neurocore, "WaveformCodec")
+
+
+@pytest.mark.parametrize("mode", ["full", "waveform", "spike", "lossless", "lossless_rice"])
+def test_waveform_detection_count_is_independent_of_aer(mode: str) -> None:
+    """Verify a single waveform excursion against a silent external raster."""
+    samples = np.zeros((256, 2), dtype=np.int16)
+    samples[128, 1] = -1000
+    packet, pair = _capture(samples, np.zeros_like(samples), mode)
+    expected = int(mode in ("spike", "waveform", "full"))
+    assert packet.waveform_metrics["n_spikes_detected"] == expected
+    decoded, raster = decode_datastream_payload(packet.to_bridge_dict(), encoded_streams=pair)
+    assert not raster.any()
+    if decoded.spike_raster is not None:
+        assert decoded.spike_raster[128, 1] == 1
+    for wrong in (1 - expected, bool(expected), float(expected)):
+        changed = replace(
+            packet,
+            waveform_metrics={**packet.waveform_metrics, "n_spikes_detected": wrong},
+        )
+        with pytest.raises(DatastreamValidationError, match="n_spikes_detected"):
+            decode_datastream_payload(changed.to_bridge_dict(), encoded_streams=pair)
