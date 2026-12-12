@@ -51,6 +51,7 @@ from sc_neurocore.studio.runtime_state_packet import (
 from sc_neurocore.studio.simulation import MAX_STEPS, _spike_stats
 from sc_neurocore.studio.state_layout import (
     ObservedState,
+    Snapshot,
     StateLayout,
     StateObservationError,
     attribute_fingerprints,
@@ -228,7 +229,16 @@ def _try_rust_simulate(
     return payload
 
 
-def simulate_resolved_model(inputs: ModelRunInputs, trace: DriveTrace) -> dict[str, Any]:
+def _reported_spike(result: object) -> bool:
+    """Count a step once when at least one unit reports a discrete event."""
+    if isinstance(result, list):
+        return any(result)
+    return isinstance(result, (int, np.integer, np.bool_)) and bool(result)
+
+
+def simulate_resolved_model(
+    inputs: ModelRunInputs, trace: DriveTrace, *, legacy_clock: bool = False
+) -> dict[str, Any]:
     """Run the Python reference model step by step under the resolved contract."""
     neuron = inputs.instantiate()
     n_steps = trace.n_steps
@@ -240,16 +250,21 @@ def simulate_resolved_model(inputs: ModelRunInputs, trace: DriveTrace) -> dict[s
     layout = observe_layout(
         neuron, source, stem, declared, n_steps=n_steps, element_budget=RAW_ELEMENT_BUDGET
     )
-    try:
-        initial_state = snapshot(neuron, layout)
-    except StateObservationError as exc:
-        raise ModelSimulationFailure(
-            model=inputs.model,
-            backend="python",
-            step=0,
-            time_ms=0.0,
-            diagnostic=f"initial state {exc.name!r} {exc.reason}",
-        ) from exc
+
+    def endpoint_state(phase: str, step: int) -> Snapshot:
+        """Read either endpoint with the same state checks and sample clock."""
+        try:
+            return snapshot(neuron, layout)
+        except StateObservationError as exc:
+            raise ModelSimulationFailure(
+                model=inputs.model,
+                backend="python",
+                step=step,
+                time_ms=step * dt,
+                diagnostic=f"{phase} state {exc.name!r} {exc.reason}",
+            ) from exc
+
+    initial_state = endpoint_state("initial", 0)
     fingerprints_before = attribute_fingerprints(neuron)
 
     scalar_traces: dict[str, np.ndarray[Any, Any]] = {}
@@ -270,7 +285,7 @@ def simulate_resolved_model(inputs: ModelRunInputs, trace: DriveTrace) -> dict[s
         sample = trace.samples[t]
         value: float | int = int(sample) if drive.kind == "int" else float(sample)
         try:
-            spike = (
+            step_result = (
                 neuron.step(value)
                 if drive.positional_only
                 else neuron.step(**{drive.parameter: value})
@@ -298,19 +313,16 @@ def simulate_resolved_model(inputs: ModelRunInputs, trace: DriveTrace) -> dict[s
                 scalar_traces[variable.name][t] = observed
             else:
                 vector_traces[variable.name][t] = observed
+        # Older packs sealed the truth value of the entire step result.
+        spike = (
+            bool(step_result)
+            if legacy_clock
+            else (drive.has_discrete_step_result and _reported_spike(step_result))
+        )
         if spike:
             spike_indices.append(t)
 
-    try:
-        final_state = snapshot(neuron, layout)
-    except StateObservationError as exc:
-        raise ModelSimulationFailure(
-            model=inputs.model,
-            backend="python",
-            step=n_steps - 1,
-            time_ms=(n_steps - 1) * dt,
-            diagnostic=f"final state {exc.name!r} {exc.reason}",
-        ) from exc
+    final_state = endpoint_state("final", n_steps - 1)
     layout = layout.with_undeclared_mutable(
         undeclared_mutations(fingerprints_before, attribute_fingerprints(neuron), layout)
     )
@@ -352,6 +364,8 @@ def simulate_model(
     use_fast_path: bool = True,
     max_steps: int = MAX_STEPS,
     bias: float = 0.0,
+    *,
+    legacy_clock: bool = False,
 ) -> dict[str, Any]:
     """Simulate a named catalogue model under a fail-closed input contract.
 
@@ -363,7 +377,7 @@ def simulate_model(
         Constructor overrides; every key must be an overridable numeric field of
         the model and every value a finite number of the declared kind.
     dt : float or None
-        Timestep in milliseconds. ``None`` uses the model default. A model whose
+        Native timestep in the unit reported by the catalogue. ``None`` uses the model default. A model whose
         step is a fixed class attribute accepts only that value; a model without
         any timestep accepts only the Studio default of 0.1 ms.
     duration : float
@@ -376,6 +390,8 @@ def simulate_model(
         Current-injection protocol.
     frequency_hz : float
         Sine frequency; must be positive and finite.
+    legacy_clock : bool
+        Restore the sampling and event conventions of a sealed v1 or v2 replay only.
     bias : float
         Level a sine oscillates about; must be finite, and zero for any
         other protocol.
@@ -388,7 +404,7 @@ def simulate_model(
         ``state_layout`` says so. Callers that need complete-state custody pass
         ``False``.
     max_steps : int
-        Step cap of this caller (``MAX_STEPS`` for synchronous routes; a job
+        Positive integer step cap of this caller (``MAX_STEPS`` for synchronous routes; a job
         may pass more). A longer request is truncated and declared as
         ``steps_truncated``; the experiment contract refuses it before
         reaching this point.
@@ -416,7 +432,7 @@ def simulate_model(
         When an available Rust backend fails for a reason other than an
         unsupported model.
     """
-    inputs = resolve_model_run_inputs(name, param_overrides, dt)
+    inputs = resolve_model_run_inputs(name, param_overrides, dt, legacy_clock=legacy_clock)
     trace = resolve_drive_trace(
         inputs,
         protocol=protocol,
@@ -425,9 +441,15 @@ def simulate_model(
         frequency_hz=frequency_hz,
         max_steps=max_steps,
         bias=bias,
+        legacy_clock=legacy_clock,
     )
 
-    if use_fast_path and not inputs.overrides_applied and dt is None:
+    if (
+        use_fast_path
+        and (legacy_clock or inputs.drive.has_discrete_step_result)
+        and not inputs.overrides_applied
+        and dt is None
+    ):
         rust_result = _try_rust_simulate(name, trace.n_steps, trace.samples, inputs.step_ms)
         if rust_result is not None:
             recorded, excluded = _state_recording(_rust_layout(name))
@@ -441,7 +463,7 @@ def simulate_model(
             )
             return rust_result
 
-    return simulate_resolved_model(inputs, trace)
+    return simulate_resolved_model(inputs, trace, legacy_clock=legacy_clock)
 
 
 __all__ = [

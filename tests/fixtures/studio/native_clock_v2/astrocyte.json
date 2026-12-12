@@ -1,0 +1,184 @@
+{
+  "environment": {
+    "machine": "x86_64",
+    "numpy": "2.5.4",
+    "package_version": "4.3.0",
+    "platform": "Linux",
+    "python": "3.12.16"
+  },
+  "expectation": {
+    "drive_sha256": "115e26a03b62555f089a69aa6f069551329d3e67ffe4b4b1985d7d86bc1d7632",
+    "dt": 0.01,
+    "final_state": {
+      "ca": 0.056055722092991436,
+      "h": 0.800299688248128,
+      "ip3": 0.500299580196
+    },
+    "initial_state": {
+      "ca": 0.05,
+      "h": 0.8,
+      "ip3": 0.5
+    },
+    "n_steps": 3,
+    "spike_count": 3,
+    "spikes": [
+      0,
+      1,
+      2
+    ],
+    "spikes_sha256": "ab25350e3e65efebe24584461683ecda68725576e825e550038b90e7b1479946",
+    "states": {
+      "ca": {
+        "first": 0.05195232683060273,
+        "last": 0.056055722092991436,
+        "max": 0.056055722092991436,
+        "min": 0.05195232683060273,
+        "n_samples": 3,
+        "samples": [
+          0.05195232683060273,
+          0.053969876749654255,
+          0.056055722092991436
+        ],
+        "sha256": "47514c217d56a84fbb4565d4e19c6ded419f0ed6ada118dd74eb06ea53d24d87"
+      },
+      "h": {
+        "first": 0.8001031425800195,
+        "last": 0.800299688248128,
+        "max": 0.800299688248128,
+        "min": 0.8001031425800195,
+        "n_samples": 3,
+        "samples": [
+          0.8001031425800195,
+          0.8002030726435165,
+          0.800299688248128
+        ],
+        "sha256": "9f812d1daa44b0f3a5b9ec8f7713758fac70dfff67f7079885aa3d02a6387d9d"
+      },
+      "ip3": {
+        "first": 0.5001,
+        "last": 0.500299580196,
+        "max": 0.500299580196,
+        "min": 0.5001,
+        "n_samples": 3,
+        "samples": [
+          0.5001,
+          0.5001998599999999,
+          0.500299580196
+        ],
+        "sha256": "8abceafa21b39d3b2c0db12017fcc1a682e786397c80a9dea887d82a600d52b6"
+      }
+    },
+    "statistics": {
+      "isi_cv": 0.0,
+      "isi_mean_ms": 0.01,
+      "rate_hz": 100000.0
+    },
+    "trace_source": "raw",
+    "vector_states": {}
+  },
+  "experiment": {
+    "backend": {
+      "rejected": [
+        {
+          "name": "rust-batch",
+          "reason": "transports the soma voltage only, under a declared name or not at all; no initial snapshot, default construction; not admitted for custody runs"
+        }
+      ],
+      "selected": "python"
+    },
+    "cache": {
+      "cacheable": true,
+      "key": "f35e8f84d21004675ded8c59d05917a324b93926b31d8a96a8c5a8eb94bf9a74"
+    },
+    "experiment_sha256": "f35e8f84d21004675ded8c59d05917a324b93926b31d8a96a8c5a8eb94bf9a74",
+    "initial_state": {
+      "ca": 0.05,
+      "h": 0.8,
+      "ip3": 0.5
+    },
+    "initial_state_source": "descriptor-declared; the run reports the constructed snapshot",
+    "model": {
+      "class_name": "AstrocyteModel",
+      "descriptor_contract_digest": "a8adc315deee87002bbb78ba8cc30aab91c29af901c02445705699392d63729a",
+      "descriptor_sha256": "dfd257e154d77e4ad52e9d6b0fee0181a6d826ac5a28f2492a61c6e2af0445e3",
+      "module": "sc_neurocore.neurons.models.astrocyte",
+      "module_sha256": "0c690fca1e1fa3719693e74e0178f6b5e35b85d55062bbd137a201499c217a35",
+      "schema_profile": "",
+      "schema_sha256": ""
+    },
+    "numerical": {
+      "dt": 0.01,
+      "dt_source": "override",
+      "family": "",
+      "method": "euler",
+      "step_ms": 0.01,
+      "substeps": 1,
+      "time_unit": "ms"
+    },
+    "parameters": {
+      "a2": 0.2,
+      "c0": 2.0,
+      "c1": 0.185,
+      "ca": 0.05,
+      "d1": 0.13,
+      "d2": 1.049,
+      "d3": 0.9434,
+      "d5": 0.08234,
+      "dt": 0.01,
+      "h": 0.8,
+      "ip3": 0.5,
+      "ip3_decay": 0.14,
+      "ip3_prod": 0.0,
+      "k_er": 0.15,
+      "leak": 0.01,
+      "v_er": 0.9,
+      "v_serca": 0.4
+    },
+    "protocol": {
+      "current": 0.08,
+      "drive_sha256": "115e26a03b62555f089a69aa6f069551329d3e67ffe4b4b1985d7d86bc1d7632",
+      "drive_unit": "model-defined",
+      "frequency_hz": null,
+      "kind": "constant"
+    },
+    "randomness": {
+      "effective_trial": "replay",
+      "generator": null,
+      "kind": "none",
+      "note": "deterministic model: a fresh trial equals a replay",
+      "seed": null,
+      "seed_source": "none",
+      "trial": "replay"
+    },
+    "runtime": {
+      "equation_builder_sha256": "7176dbc124e431baded9ecd0c8ad1b1b895a39c5dbba05bebef718528d6db9e8",
+      "numpy": "2.5.4",
+      "package_version": "4.3.0",
+      "python": "3.12.16"
+    },
+    "schema_version": "studio.experiment-spec.v1",
+    "source": "model",
+    "steps": {
+      "duration_effective_ms": 0.03,
+      "duration_requested_ms": 0.03,
+      "n_steps": 3,
+      "synchronous_limit": 100000
+    }
+  },
+  "experiment_identity_sha256": "39ac81e4c5067b2998716bc7e03606e7ad5e9655c3ef03df8ce08a17efdfe422",
+  "experiment_sha256": "f35e8f84d21004675ded8c59d05917a324b93926b31d8a96a8c5a8eb94bf9a74",
+  "request": {
+    "current": 0.08,
+    "dt": 0.01,
+    "duration": 0.03,
+    "name": "AstrocyteModel",
+    "trial": "replay"
+  },
+  "runner": {
+    "command": "python -m sc_neurocore.studio.replay_pack <pack.json>",
+    "entrypoint": "sc_neurocore.studio.replay_pack.replay_pack",
+    "module": "sc_neurocore.studio.replay_pack"
+  },
+  "schema_version": "studio.replay-pack.v2",
+  "source": "model"
+}

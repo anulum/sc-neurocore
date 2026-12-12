@@ -19,6 +19,8 @@ import json
 from pathlib import Path
 from typing import Any, cast
 
+import yaml
+
 from tools.ci_workflow_inventory import ci_job
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -37,6 +39,29 @@ def _step_index(steps: list[dict[str, Any]], name: str) -> int:
     matches = [index for index, step in enumerate(steps) if step.get("name") == name]
     assert len(matches) == 1, f"expected one step named {name!r}, found {len(matches)}"
     return matches[0]
+
+
+def test_real_clock_checks_have_their_compiler_and_simulator() -> None:
+    """Run model clock checks only after the engine and RTL runtime are present."""
+    frontend = _frontend_steps()
+    vitest = _step_index(frontend, "Vitest")
+    assert _step_index(frontend, "Install live Studio backend dependencies") < vitest
+    assert _step_index(frontend, "Install the matching engine for live compiler evidence") < vitest
+    checks = [(frontend, vitest)]
+    for filename, job in (("release-build", "build-and-verify"), ("publish", "build-python-dist")):
+        path = ROOT / ".github" / "workflows" / f"{filename}.yml"
+        steps = yaml.safe_load(path.read_text(encoding="utf-8"))["jobs"][job]["steps"]
+        checks.append(
+            (steps, _step_index(steps, "Replay through the installed Studio in a real browser"))
+        )
+    for steps, run in checks:
+        install = _step_index(steps, "Install Icarus Verilog for Studio co-simulation")
+        assert install < run
+        assert "if" not in steps[install] and "continue-on-error" not in steps[install]
+        assert steps[install]["run"].splitlines() == [
+            "sudo apt-get update -qq",
+            "sudo apt-get install -y -qq iverilog=12.0-2build2",
+        ]
 
 
 def test_the_frontend_job_checks_the_ledger_after_installing_and_testing() -> None:

@@ -161,6 +161,10 @@
       "reason": "The default frontend cohort leaves 5 statements unexercised.",
       "todo": "Save and reopen a real project, exercising a conflicting revision alongside a valid save without discarding editor state."
     },
+    "src/api/projectDatasetsApi.ts": {
+      "statements": 100,
+      "branches": 100
+    },
     "src/api/recordingsApi.ts": {
       "statements": 100,
       "branches": 100
@@ -276,6 +280,14 @@
       "branches": 95.23,
       "reason": "The default frontend cohort leaves 2 branches unexercised.",
       "todo": "Complete and cancel an administrator configuration edit and verify how the view displays errors for invalid values."
+    },
+    "src/components/Aedat2RecordingDetails.tsx": {
+      "statements": 100,
+      "branches": 100
+    },
+    "src/components/Aedat31RecordingDetails.tsx": {
+      "statements": 100,
+      "branches": 100
     },
     "src/components/AnalysisJobControl.tsx": {
       "statements": 94.44,
@@ -472,16 +484,18 @@
       "todo": "Use the installed workbench as an operator and verify how active jobs and available actions change after reconnecting."
     },
     "src/components/ParameterSliders.tsx": {
-      "statements": 84.31,
-      "branches": 88.75,
-      "reason": "The default frontend cohort leaves 8 statements and 9 branches unexercised.",
-      "todo": "Adjust real model parameters with pointer and keyboard input, verify on-screen bounds and reproduce the values after reload."
+      "statements": 100,
+      "branches": 100
     },
     "src/components/PopulationEditor.tsx": {
       "statements": 97.67,
       "branches": 95.83,
       "reason": "The default frontend cohort leaves 1 statement and 1 branch unexercised.",
       "todo": "Add and update a population in a saved network, then verify that invalid edits leave the previous population intact."
+    },
+    "src/components/ProjectDatasets.tsx": {
+      "statements": 100,
+      "branches": 100
     },
     "src/components/ProjectEvidenceStrip.tsx": {
       "statements": 100,
@@ -490,6 +504,10 @@
       "todo": "Open project revisions with and without recorded evidence and verify the strip points to the correct run and revision."
     },
     "src/components/ProjectionEditor.tsx": {
+      "statements": 100,
+      "branches": 100
+    },
+    "src/components/PropheseeRecordingDetails.tsx": {
       "statements": 100,
       "branches": 100
     },
@@ -517,6 +535,10 @@
       "reason": "The default frontend cohort leaves 106 statements and 94 branches unexercised.",
       "todo": "Render real traces from a saved simulation and cover missing series, zoom, trace selection and export through the browser."
     },
+    "src/components/SpikeLogReceipt.tsx": {
+      "statements": 100,
+      "branches": 100
+    },
     "src/components/SpikeStats.tsx": {
       "statements": 83.33,
       "branches": 100,
@@ -534,12 +556,16 @@
       "branches": 100
     },
     "src/components/SynthesisDashboard.tsx": {
-      "statements": 76.81,
-      "branches": 65.27,
-      "reason": "The default frontend cohort leaves 16 statements and 50 branches unexercised.",
+      "statements": 78.26,
+      "branches": 70.83,
+      "reason": "The default frontend cohort leaves 15 statements and 42 branches unexercised.",
       "todo": "Select each supported target through the built workbench and verify estimated constraints, refusal and resulting artifact ownership."
     },
     "src/components/SynthesisEvidenceControls.tsx": {
+      "statements": 100,
+      "branches": 100
+    },
+    "src/components/TabularDvsRecordingDetails.tsx": {
       "statements": 100,
       "branches": 100
     },
@@ -552,6 +578,10 @@
       "branches": 93.75,
       "reason": "The default frontend cohort leaves 1 statement and 1 branch unexercised.",
       "todo": "Submit and cancel a keyboard-operated prompt, including empty input, and verify focus returns to the invoking control."
+    },
+    "src/components/TimeStepControl.tsx": {
+      "statements": 100,
+      "branches": 100
     },
     "src/components/TrainingConfiguration.tsx": {
       "statements": 90.47,
@@ -728,10 +758,8 @@
       "branches": 100
     },
     "src/modelCompileConfig.ts": {
-      "statements": 96.15,
-      "branches": 92.85,
-      "reason": "The default frontend cohort leaves 1 statement and 2 branches unexercised.",
-      "todo": "Compile two models with different parameter and output requirements and verify invalid selections are explained."
+      "statements": 100,
+      "branches": 100
     },
     "src/modelCompilerPersistence.ts": {
       "statements": 100,

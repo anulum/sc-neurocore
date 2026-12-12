@@ -62,9 +62,9 @@ from sc_neurocore.studio.experiment_spec import (
 )
 from sc_neurocore.studio.simulation import MAX_STEPS
 
-REPLAY_PACK_SCHEMA_VERSION = "studio.replay-pack.v2"
+REPLAY_PACK_SCHEMA_VERSION = "studio.replay-pack.v3"
 SUPPORTED_REPLAY_PACK_SCHEMA_VERSIONS = frozenset(
-    {REPLAY_PACK_SCHEMA_VERSION, "studio.replay-pack.v1"}
+    {REPLAY_PACK_SCHEMA_VERSION, "studio.replay-pack.v2", "studio.replay-pack.v1"}
 )
 DEFAULT_STATE_TOLERANCE = 0.0
 MAX_PACK_BYTES = 32 * 1024 * 1024
@@ -379,7 +379,7 @@ def build_replay_pack(request: Mapping[str, Any], *, max_steps: int = MAX_STEPS)
     Returns
     -------
     dict
-        A ``studio.replay-pack.v2`` document.
+        A supported Studio replay pack.
 
     Raises
     ------
@@ -435,13 +435,14 @@ def _admit_schema(pack: Mapping[str, Any]) -> None:
             raise ReplayRejected(
                 stage="schema", reason=f"pack field {key!r} is missing or not an object"
             )
-    if version == REPLAY_PACK_SCHEMA_VERSION:
+    if version != "studio.replay-pack.v1":
+        major = version.rsplit(".", 1)[-1]
         expectation = pack["expectation"]
         if expectation.get("trace_source") != "raw":
-            raise ReplayRejected(stage="schema", reason="v2 requires full raw trace evidence")
+            raise ReplayRejected(stage="schema", reason=f"{major} requires full raw trace evidence")
         for group in ("states", "vector_states"):
             if not isinstance(expectation.get(group), Mapping):
-                raise ReplayRejected(stage="schema", reason=f"v2 requires {group}")
+                raise ReplayRejected(stage="schema", reason=f"{major} requires {group}")
             for name, block in expectation[group].items():
                 if not isinstance(block, Mapping) or "samples" not in block:
                     raise ReplayRejected(stage="schema", reason=f"{group}.{name}: missing samples")
@@ -541,7 +542,7 @@ def verify_replay_pack(
     Parameters
     ----------
     pack : mapping
-        A ``studio.replay-pack.v2`` document.
+        A supported Studio replay pack.
     allow_runtime_drift : bool
         Admit a package, interpreter, NumPy or platform difference and report
         it, instead of refusing. Never implicit.
@@ -564,7 +565,12 @@ def verify_replay_pack(
     request = _admit_request(document)
     runtime_differences = _admit_runtime(document, allow_runtime_drift=allow_runtime_drift)
     try:
-        spec = resolve_experiment(request, max_steps=max_steps)
+        spec = resolve_experiment(
+            request,
+            max_steps=max_steps,
+            legacy_clock=document["schema_version"]
+            in {"studio.replay-pack.v1", "studio.replay-pack.v2"},
+        )
     except ExperimentRejected as exc:
         raise ReplayRejected(
             stage="identity",
@@ -775,7 +781,7 @@ def replay_pack(
     Parameters
     ----------
     pack : mapping
-        A ``studio.replay-pack.v2`` document.
+        A supported Studio replay pack.
     allow_runtime_drift : bool
         Admit and report a runtime difference instead of refusing.
     tolerance : float
@@ -853,7 +859,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         prog="python -m sc_neurocore.studio.replay_pack",
         description="Replay a sealed SC-NeuroCore Studio experiment and compare it in full.",
     )
-    parser.add_argument("pack", type=Path, help="path to a studio.replay-pack.v2 JSON file")
+    parser.add_argument("pack", type=Path, help="path to a Studio replay-pack JSON file")
     parser.add_argument(
         "--allow-runtime-drift",
         action="store_true",

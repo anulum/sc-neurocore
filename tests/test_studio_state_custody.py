@@ -24,13 +24,14 @@ import numpy as np
 import pytest
 
 from sc_neurocore.neurons.models.adaptive_threshold_if import AdaptiveThresholdIFNeuron
-from sc_neurocore.studio import model_simulate
-from sc_neurocore.studio.model_introspection import _load_class
+from sc_neurocore.neurons.model_registry import MODEL_MODULES
+from sc_neurocore.neurons.models.amari_field import AmariNeuralField
+from sc_neurocore.neurons.models.dendrify import DendrifyNeuron
+from sc_neurocore.neurons.models.hodgkin_huxley import HodgkinHuxleyNeuron
 from sc_neurocore.studio.model_run_contract import ModelSimulationFailure
 from sc_neurocore.studio.models import simulate_model
 from sc_neurocore.studio.simulation import MAX_PLOT_POINTS, simulate
 from sc_neurocore.studio.state_layout import (
-    DeclaredState,
     StateLayout,
     StateObservationError,
     declared_state,
@@ -60,10 +61,13 @@ def _run(name: str, **kwargs: Any) -> dict[str, Any]:
 
 
 class TestDeclaredLayout:
+    """Compare descriptor declarations with observations from live catalogue models."""
+
     @pytest.mark.parametrize(("name", "expected"), sorted(REPRESENTATIVES.items()))
     def test_layout_follows_the_descriptor_not_name_heuristics(
         self, name: str, expected: tuple[str, ...]
     ) -> None:
+        """Preserve descriptor order, shape and roles in both raw and displayed data."""
         source, _stem, declared = declared_state(name)
         assert source == "descriptor"
         assert tuple(spec.name for spec in declared) == expected
@@ -80,21 +84,24 @@ class TestDeclaredLayout:
         assert layout["complete"] is True, layout["incomplete_reasons"]
 
     def test_parameters_are_not_recorded_as_state(self) -> None:
+        """Keep fixed AdEx coefficients out of the membrane and adaptation traces."""
         result = _run("AdExNeuron", duration=2.0)
         assert list(result["states"]) == ["v", "w"]
         assert "a" not in result["states"] and "b" not in result["states"]
 
     def test_profile_roles_and_units_are_carried(self) -> None:
+        """Compare the declared Lapicque profile with the actual start of the run."""
         result = _run("LapicqueNeuron", duration=2.0)
         layout = result["state_layout"]
         assert layout["source"] == "descriptor"
         assert layout["schema_profile"] == "lapicque"
         by_name = {v["name"]: v for v in layout["variables"]}
         assert by_name["v"]["role"] == "biological"
-        assert by_name["v"]["unit"]
-        assert by_name["v"]["declared_init"] == pytest.approx(by_name["v"]["declared_init"])
+        assert by_name["v"]["unit"] == "normalised polarisation"
+        assert by_name["v"]["declared_init"] == result["initial_state"]["v"] == 0.0
 
     def test_vector_state_keeps_its_shape(self) -> None:
+        """Preserve the complete neural field in raw samples and both snapshots."""
         result = _run("AmariNeuralField", duration=2.0)
         by_name = {v["name"]: v for v in result["state_layout"]["variables"]}
         assert by_name["u"]["kind"] == "vector"
@@ -107,10 +114,13 @@ class TestDeclaredLayout:
         assert result["state_layout"]["complete"] is True
 
     def test_undeclared_layout_is_reported_not_guessed(self) -> None:
+        """Expose incomplete state after two full calcium updates."""
         # AstrocyteNeuron mirrors the wrapped astrocyte's calcium into ``v``, so
         # it declares no state of its own while ``v`` moves. RallCableNeuron
         # stood here until its compartment vector became declarable.
-        result = _run("AstrocyteNeuron", duration=1.0)
+        result = _run("AstrocyteNeuron", duration=20.0)
+        assert result["dt"] == 10.0
+        assert result["n_steps"] == 2
         layout = result["state_layout"]
         assert layout["source"] == "undeclared"
         assert layout["variables"] == []
@@ -122,51 +132,26 @@ class TestDeclaredLayout:
     def test_private_registers_outside_the_declared_layout_make_custody_incomplete(
         self,
     ) -> None:
+        """Report changes to private SRM registers outside the declared state."""
         result = _run("SRM0Neuron", duration=5.0)
         layout = result["state_layout"]
         assert layout["complete"] is False
         assert any(name.startswith("_") for name in layout["undeclared_mutable"])
         assert any("not declared state" in reason for reason in layout["incomplete_reasons"])
 
-    def test_declared_variable_missing_on_the_instance_is_named(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_poisson_register_is_carried_by_the_live_instance(self) -> None:
+        """Compare the declared generator register with its observed initial and final values."""
         result = _run("PoissonNeuron", duration=2.0)
         assert result["state_layout"]["complete"] is True
-
-        # A declaration the instance does not carry is reported, never dropped.
-        # No catalogue model declares such a variable any more — every declared
-        # name is an attribute, held by
-        # tests/test_studio_declared_state_observable.py — so the declaration is
-        # injected here. Pinning this against a model that happened to be broken
-        # would have tied the guarantee to the defect's lifetime.
-        phantom = DeclaredState(
-            name="never_carried",
-            role="auxiliary",
-            unit="ms",
-            meaning="declared register the instance does not carry",
-            declared_init=0.0,
-        )
-        real_declared_state = declared_state
-
-        def _with_phantom(name: str) -> tuple[Any, str, tuple[DeclaredState, ...]]:
-            source, stem, variables = real_declared_state(name)
-            return source, stem, (*variables, phantom)
-
-        monkeypatch.setattr(model_simulate, "declared_state", _with_phantom)
-        result = _run("PoissonNeuron", duration=2.0)
-        by_name = {v["name"]: v for v in result["state_layout"]["variables"]}
-        assert by_name["never_carried"]["observable"] is False
-        assert by_name["never_carried"]["reason"] == "not an attribute of the model instance"
-        assert "never_carried" not in result["states"]
-        assert result["state_layout"]["complete"] is False
-        assert {"name": "never_carried", "reason": "not an attribute of the model instance"} in (
-            result["effective_inputs"]["state_recording"]["excluded"]
-        )
+        assert result["initial_state"]["rng_state"] != result["final_state"]["rng_state"]
+        assert result["raw"]["states"]["rng_state"][-1] == result["final_state"]["rng_state"]
 
 
 class TestObservationClockAndSnapshots:
+    """Check each post-step observation against independently advanced model instances."""
+
     def test_samples_are_post_step_and_snapshots_are_exact(self) -> None:
+        """Match the adaptive threshold trace, reset events and both endpoint states."""
         result = _run(ATIF, param_overrides=ATIF_OVERRIDES, current=20.0, duration=50.0)
         dt = result["dt"]
         n = result["n_steps"]
@@ -196,9 +181,9 @@ class TestObservationClockAndSnapshots:
         assert result["raw"]["spike_times_ms"] == [(t + 1) * dt for t in spikes]
 
     def test_multi_state_final_snapshot_matches_the_instance(self) -> None:
+        """Compare every final Hodgkin-Huxley gate and voltage with direct integration."""
         result = _run("HodgkinHuxleyNeuron", duration=5.0)
-        cls = _load_class("HodgkinHuxleyNeuron")
-        reference = cls()
+        reference = HodgkinHuxleyNeuron()
         for sample in result["raw"]["drive"]:
             reference.step(sample)
         assert result["final_state"] == {
@@ -206,6 +191,7 @@ class TestObservationClockAndSnapshots:
         }
 
     def test_equation_playground_shares_the_contract(self) -> None:
+        """Verify the equation playground uses the same observation clock and snapshots."""
         result = simulate(["dv/dt = I"], init={"v": 0.5}, dt=0.1, duration=1.0, current=1.0)
         assert result["state_layout"]["source"] == "equations"
         assert result["state_layout"]["recorded"] == ["v"]
@@ -218,6 +204,7 @@ class TestObservationClockAndSnapshots:
     def test_equation_playground_non_finite_state_is_a_failure_not_a_nan_trace(
         self,
     ) -> None:
+        """Report the first non-finite equation value at the failing step."""
         with pytest.raises(ModelSimulationFailure) as info:
             simulate(["dv/dt = v*v"], init={"v": 1e200}, dt=1.0, duration=3.0, current=0.0)
         assert info.value.model == "ode"
@@ -228,10 +215,13 @@ class TestObservationClockAndSnapshots:
 
 
 class TestDisplayProjection:
+    """Check display decimation at the plot boundary and across longer recordings."""
+
     @pytest.mark.parametrize("n_steps", [MAX_PLOT_POINTS + 1, 9_999])
     def test_boundaries_keep_the_bound_the_final_sample_and_every_spike_peak(
         self, n_steps: int
     ) -> None:
+        """Retain spike peaks, endpoints and the plot size bound under decimation."""
         result = _run(ATIF, current=20.0, duration=n_steps * 0.1)
         assert result["n_steps"] == n_steps
         display = result["display"]
@@ -250,12 +240,14 @@ class TestDisplayProjection:
         assert result["effective_inputs"]["display_points"] == display["point_count"]
 
     def test_short_run_is_shown_in_full(self) -> None:
+        """Keep every observation when the run fits in the display budget."""
         result = _run(ATIF, duration=10.0)
         assert result["display"]["method"] == "identity"
         assert result["display"]["sample_index"] == list(range(result["n_steps"]))
         assert result["states"] == result["raw"]["states"]
 
     def test_equation_playground_boundaries(self) -> None:
+        """Preserve the terminal sample of a long equation run in its plot."""
         for n_steps in (MAX_PLOT_POINTS + 1, 9_999):
             result = simulate(
                 ["dv/dt = I"], init={"v": 0.0}, dt=0.1, duration=n_steps * 0.1, current=1.0
@@ -267,7 +259,10 @@ class TestDisplayProjection:
 
 
 class TestRawExportAndReplay:
+    """Check full resolution output and its replay independently of the display."""
+
     def test_raw_arrays_survive_json_and_replay_independently(self) -> None:
+        """Reconstruct a driven adaptive neuron from serialized inputs and compare each state."""
         result = _run(ATIF, param_overrides=ATIF_OVERRIDES, protocol="sine", duration=50.0)
         exported = json.loads(json.dumps(result, allow_nan=False))
         receipt = exported["effective_inputs"]
@@ -277,8 +272,8 @@ class TestRawExportAndReplay:
 
         # Independent replay: rebuild the model from the receipt, drive it with
         # the exported raw drive, compare every raw sample and both snapshots.
-        cls = _load_class(receipt["model"])
-        replay = cls(**receipt["parameters"])
+        assert receipt["model"] == ATIF
+        replay = AdaptiveThresholdIFNeuron(**receipt["parameters"])
         assert exported["initial_state"] == {"v": replay.v, "theta": replay.theta}
         replayed: dict[str, list[float]] = {"v": [], "theta": []}
         spikes: list[int] = []
@@ -292,6 +287,7 @@ class TestRawExportAndReplay:
         assert exported["final_state"] == {"v": replay.v, "theta": replay.theta}
 
     def test_raw_block_declares_its_budget(self) -> None:
+        """Account for every raw sample against the advertised element budget."""
         result = _run(ATIF, duration=1.0)
         raw = result["raw"]
         assert raw["schema_version"] == "studio.raw-trace.v1"
@@ -301,105 +297,97 @@ class TestRawExportAndReplay:
 
 
 class TestRustBackendCustody:
-    def test_rust_result_is_never_presented_as_complete_state(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        def _batch(
-            _name: str, n_steps: int, current: np.ndarray[Any, Any]
-        ) -> dict[str, np.ndarray[Any, Any]]:
-            return {
-                "voltages": np.full(n_steps, -65.0) + current * 0.0,
-                "spikes": np.array([3], dtype=np.int64),
-            }
+    """Check the limits of native batch state reporting against actual Rust output."""
 
-        monkeypatch.setattr(model_simulate, "_load_rust_batch_simulate", lambda: _batch)
-        result = simulate_model("AdExNeuron", duration=2.0)
-        layout = result["state_layout"]
+    def test_rust_result_is_never_presented_as_complete_state(self) -> None:
+        """Compare the native AdEx trace and spike bins with the Studio receipt."""
+        from sc_neurocore_engine.studio import get_batch_simulate
+
+        result = simulate_model("AdExNeuron", current=500.0, duration=50.0)
         assert result["effective_inputs"]["backend"] == "rust"
+        drive = np.full(500, 500.0)
+        assert result["raw"]["drive"] == drive.tolist()
+        packet = get_batch_simulate()("AdExNeuron", 500, drive)
+        expected = np.asarray(packet["voltages"])
+        assert expected.shape == (500,)
+        assert np.ptp(expected) > 0
+        assert len(packet["spikes"]) > 0
+        np.testing.assert_array_equal(result["raw"]["spike_indices"], packet["spikes"])
+        assert result["raw"]["states"] == {"v": expected.tolist()}
+        assert result["final_state"] == {"v": expected[-1]}
         assert result["initial_state"] is None
-        assert result["final_state"] == {"v": -65.0}
+        layout = result["state_layout"]
         assert layout["complete"] is False
         by_name = {v["name"]: v for v in layout["variables"]}
         assert by_name["w"]["observable"] is False
         assert by_name["w"]["reason"] == "not exported by the Rust batch backend"
         assert "the Rust batch backend exposes no initial snapshot" in layout["custody_notes"]
-        assert result["raw"]["states"] == {"v": [-65.0] * 20}
         assert result["time"][0] == pytest.approx(0.1)
 
 
 class TestLayoutPrimitives:
-    def test_observe_layout_reports_each_kind(self) -> None:
-        class Model:
-            def __init__(self) -> None:
-                self.v = -65.0
-                self.u = np.zeros(3)
-                self.flag = True
-                self.name = "x"
+    """Validate observable state types and enforce completeness and trace budgets."""
 
-        declared = (
-            DeclaredState("v", "biological", "mV", "", -65.0),
-            DeclaredState("u", "auxiliary", "", "", 0.0),
-            DeclaredState("flag", "unassigned", "", "", None),
-            DeclaredState("name", "unassigned", "", "", None),
-            DeclaredState("absent", "unassigned", "", "", None),
-        )
-        layout = observe_layout(
-            Model(), "descriptor", "stem", declared, n_steps=10, element_budget=100
-        )
+    def test_observe_layout_reports_each_kind(self) -> None:
+        """Classify real scalar and flag fields and diagnose a damaged state mapping."""
+        neuron = DendrifyNeuron()
+        state = vars(neuron).copy()
+        declared = equation_state(["v_s", "d_active", "v_d", "d_timer"], None)
+        state["v_d"] = "unavailable"
+        del state["d_timer"]
+        layout = observe_layout(state, "equations", "", declared, n_steps=10, element_budget=100)
         by_name = {v.name: v for v in layout.variables}
-        assert (by_name["v"].kind, by_name["v"].shape, by_name["v"].trace) == (
-            "scalar",
-            (),
-            "per-step",
-        )
-        assert (by_name["u"].kind, by_name["u"].shape, by_name["u"].trace) == (
-            "vector",
-            (3,),
-            "per-step",
-        )
-        # A declared flag is state and reads as the 0.0/1.0 the schema lowers it
-        # as; a declared string is not a quantity and still cannot be recorded.
-        assert (by_name["flag"].kind, by_name["flag"].shape) == ("scalar", ())
-        assert by_name["flag"].observable is True
-        assert by_name["name"].observable is False
-        assert by_name["absent"].reason == "not an attribute of the model instance"
+        soma = by_name["v_s"]
+        assert (soma.kind, soma.shape, soma.trace) == ("scalar", (), "per-step")
+        flag = by_name["d_active"]
+        assert (flag.kind, flag.shape, flag.observable) == ("scalar", (), True)
+        assert read_variable(state, flag) == float(neuron.d_active)
+        assert by_name["v_d"].observable is False
+        assert by_name["d_timer"].reason == "not an attribute of the model instance"
         assert layout.complete is False
 
-        tight = observe_layout(
-            Model(), "descriptor", "stem", declared[:2], n_steps=10, element_budget=20
+    def test_field_recording_transitions_at_the_element_budget(self) -> None:
+        """Record all ten field updates only when the budget covers every component."""
+        field = AmariNeuralField(n=64)
+        declaration = declared_state("AmariNeuralField")
+        full = observe_layout(field, *declaration, n_steps=10, element_budget=640)
+        (vector,) = full.variables
+        assert (vector.name, vector.kind, vector.shape, vector.trace) == (
+            "u",
+            "vector",
+            (64,),
+            "per-step",
         )
-        assert {v.name: v.trace for v in tight.variables} == {
-            "v": "per-step",
-            "u": "snapshots-only",
-        }
+        tight = observe_layout(field, *declaration, n_steps=10, element_budget=639)
+        assert tight.variables[0].trace == "snapshots-only"
         assert "u: recorded in snapshots only" in tight.incomplete_reasons()
 
     def test_read_variable_enforces_kind_shape_and_finiteness(self) -> None:
-        class Model:
-            v: object = -65.0
-            u: object = np.zeros(2)
-
-        declared = (
-            DeclaredState("v", "unassigned", "", "", None),
-            DeclaredState("u", "unassigned", "", "", None),
-        )
-        layout = observe_layout(Model(), "descriptor", "", declared, n_steps=1, element_budget=10)
-        model = Model()
-        assert snapshot(model, layout)["v"] == -65.0
-        model.v = float("nan")
+        """Refuse corrupted scalar and field snapshots against their original layouts."""
+        neuron = AdaptiveThresholdIFNeuron()
+        layout = observe_layout(neuron, *declared_state(ATIF), n_steps=1, element_budget=10)
+        scalar = next(v for v in layout.variables if v.name == "v")
+        state = snapshot(neuron, layout)
+        assert state["v"] == neuron.v
         with pytest.raises(StateObservationError, match="non-finite"):
-            read_variable(model, layout.variables[0])
-        model.v = np.zeros(2)
+            read_variable({**state, "v": float("nan")}, scalar)
         with pytest.raises(StateObservationError, match="no longer a scalar"):
-            read_variable(model, layout.variables[0])
-        model.u = np.zeros(3)
+            read_variable({**state, "v": np.zeros(2)}, scalar)
+
+        field = AmariNeuralField(n=128)
+        layout = observe_layout(
+            field, *declared_state("AmariNeuralField"), n_steps=1, element_budget=128
+        )
+        (vector,) = layout.variables
         with pytest.raises(StateObservationError, match="changed shape"):
-            read_variable(model, layout.variables[1])
-        model.u = np.array([1.0, np.inf])
+            read_variable(AmariNeuralField(n=64), vector)
+        assert field.u is not None
+        field.u[-1] = np.inf
         with pytest.raises(StateObservationError, match="non-finite"):
-            read_variable(model, layout.variables[1])
+            read_variable(field, vector)
 
     def test_equation_state_and_public_layout(self) -> None:
+        """Respect explicit initial values and publish an empty equation layout consistently."""
         declared = equation_state(["v", "w"], {"v": 1.0})
         assert [(d.name, d.declared_init) for d in declared] == [("v", 1.0), ("w", None)]
         layout = StateLayout(source="equations", schema_profile="", variables=())
@@ -408,24 +396,12 @@ class TestLayoutPrimitives:
         assert public["complete"] is True and public["variables"] == []
 
     def test_descriptor_state_is_declared_for_every_registered_class(self) -> None:
-        from sc_neurocore.neurons.models import _CLASS_TO_MODULE
-
+        """Identify each catalogue model still lacking a state declaration."""
         undeclared = sorted(
-            name for name in _CLASS_TO_MODULE if declared_state(name)[0] == "undeclared"
+            name for name in MODEL_MODULES if declared_state(name)[0] == "undeclared"
         )
-        # Descriptors that declare no state are reported as undeclared, never
-        # guessed. The census is pinned rather than sampled, so the gap shrinks
-        # only by a deliberate test change. Two families remain. Four models
-        # carry their state under a private name
-        # (DISCOVERED-PRIVATE-REGISTERS-OUTSIDE-LAYOUT). The fifth,
-        # InhomogeneousPoissonNeuron, mutates no attribute at all and is still
-        # here on purpose: it draws from the process-wide NumPy generator, so
-        # its run cannot be reproduced from anything recorded and an empty
-        # declaration would publish it as complete
-        # (DISCOVERED-MODELS-DRAW-FROM-THE-GLOBAL-GENERATOR). The two that left
-        # this list, McCullochPittsNeuron and SiegertTransferFunction, now
-        # assert `stateless` in their descriptors and are covered by
-        # tests/test_stateless_declaration.py.
+        # These models still lack declared state. Keep this list exact so a new gap
+        # or an improved declaration requires a review of the observation contract.
         assert undeclared == [
             "AstrocyteNeuron",
             "GLMNeuron",

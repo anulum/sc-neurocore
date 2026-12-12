@@ -6,11 +6,18 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Source/config provenance header
 
+// @vitest-environment happy-dom
+
+import type { Window } from "happy-dom";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { SiliconTerminalResult, SynthesisTargetProvenanceMatrix } from "../api/client";
-import { ProvenanceMatrixSummary, SiliconTerminalSummary } from "./SynthesisDashboard";
+import { startCandidateTestServer } from "../candidateTestServer";
+import { useStudioStore } from "../stores/studio";
+import SynthesisDashboard, { ProvenanceMatrixSummary, SiliconTerminalSummary } from "./SynthesisDashboard";
 import SynthesisEvidenceControls from "./SynthesisEvidenceControls";
 
 const provenanceMatrix: SynthesisTargetProvenanceMatrix = {
@@ -256,3 +263,63 @@ describe("ResourceBar and FitVerdict", () => {
     expect(over).not.toContain("Synthesis produced");
   });
 });
+
+it("restricts catalogue routing to admitted targets and requires generated RTL in both editors", async () => {
+  const server = await startCandidateTestServer();
+  const dom = window as unknown as Window;
+  const previous = dom.location.href;
+  const settings = dom.happyDOM.settings.fetch;
+  const initialHeaders = settings.requestHeaders;
+  const initial = useStudioStore.getState();
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  try {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    dom.happyDOM.setURL(server.origin);
+    settings.requestHeaders = [{
+      url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/u,
+      headers: { "sec-fetch-site": "same-origin" },
+    }];
+    await act(async () => { root.render(<SynthesisDashboard />); });
+    const target = container.querySelector<HTMLSelectElement>('[aria-label="FPGA target"]');
+    if (!target) throw new Error("Missing FPGA selector");
+    await vi.waitFor(() => {
+      expect(target.querySelector('option[value="gowin"]')).not.toBeNull();
+      expect(useStudioStore.getState().toolsAvailable).not.toBeNull();
+    }, { timeout: 20_000 });
+    const available = () => Array.from(target.options).filter((option) => !option.disabled).map((option) => option.value).sort();
+    expect(available()).toEqual(["ecp5", "ice40"]);
+    const buttons = container.querySelectorAll<HTMLButtonElement>("button.btn-simulate");
+    expect(Array.from(buttons, (button) => button.textContent)).toEqual(["Synthesise + Route", "All Targets"]);
+    expect(Array.from(buttons, (button) => button.disabled)).toEqual([true, true]);
+    expect(container.textContent).toContain("Generate Verilog first: “Generate RTL” in the header");
+    await act(async () => {
+      target.value = "ecp5";
+      target.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(useStudioStore.getState().synthTarget).toBe("ecp5");
+
+    await act(async () => {
+      useStudioStore.getState().setSourceMode("ode");
+      await vi.waitFor(() => {
+        const { result, error } = useStudioStore.getState();
+        expect(result?.experiment?.source, error ?? "Waiting for the ODE run").toBe("ode");
+      }, { timeout: 20_000 });
+    });
+    expect(available()).toContain("gowin");
+    expect(target.value).toBe("ecp5");
+    expect(container.textContent).toContain("“Generate RTL” or “Emit SystemVerilog”");
+    expect(buttons[0]?.textContent).toBe("Synthesise");
+    expect(Array.from(buttons, (button) => button.disabled)).toEqual([true, true]);
+    expect(useStudioStore.getState().latestSynthesisJobId).toBeNull();
+  } finally {
+    await act(async () => { root.unmount(); });
+    useStudioStore.setState(initial, true);
+    container.remove();
+    settings.requestHeaders = initialHeaders;
+    dom.happyDOM.setURL(previous);
+    vi.unstubAllGlobals();
+    await server.stop();
+  }
+}, 90_000);

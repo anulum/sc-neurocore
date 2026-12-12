@@ -230,7 +230,7 @@ it("preserves an exact full-domain seed in the downloaded simulation document", 
 
 it("retains exact seed digits in replay pack download bytes", async () => {
   const pack: ReplayPack = {
-    schema_version: "studio.replay-pack.v2", source: "ode",
+    schema_version: "studio.replay-pack.v3", source: "ode",
     request: { seed: 9223372036854775807n }, experiment: { randomness: { seed: 9223372036854775807n } },
     experiment_sha256: "a".repeat(64), experiment_identity_sha256: "b".repeat(64),
     expectation: { spike_count: 0 }, environment: { python: "controlled" },

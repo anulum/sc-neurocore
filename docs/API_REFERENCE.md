@@ -52760,7 +52760,7 @@ Generate a script that replays a saved pack and compares it in full.
 Parameters
 ----------
 pack_filename : str
-    Name of the ``studio.replay-pack.v2`` file the script reads, relative
+    Name of the ``studio.replay-pack.v3`` file the script reads, relative
     to the script's working directory.
 
 Returns
@@ -54301,7 +54301,7 @@ stochastic trial.
 ### Function `run_model_analysis_sample(request)`
 Execute a sweep point with the ordinary model and its validated randomness.
 
-### Function `resolve_model_experiment(request, *, max_steps)`
+### Function `resolve_model_experiment(request, *, max_steps, legacy_clock)`
 Resolve a catalogue-model request into its effective experiment.
 
 Parameters
@@ -54310,8 +54310,10 @@ request : mapping
     Validated request fields: ``name``, ``params``, ``dt``, ``duration``,
     ``current``, ``protocol``, ``frequency_hz``, ``seed``, ``trial``.
 max_steps : int
-    Largest step count this caller executes; a larger run is rejected
+    Positive integer step limit for this caller. A larger run is rejected
     with ``execution_mode = job_required``.
+legacy_clock : bool
+    Restore the sampling convention of a sealed v1 or v2 replay only.
 
 Raises
 ------
@@ -54321,12 +54323,21 @@ ExperimentRejected
     Seed on a deterministic model, seed given twice, no complete step or
     an oversized run.
 
-### Function `resolve_ode_experiment(request, *, max_steps)`
+### Function `resolve_ode_experiment(request, *, max_steps, legacy_clock)`
 Resolve an equation-playground request into its effective experiment.
 
 Initial values without differential equations declare held state. Omitted
 equation variables start at zero; every declared word enters the effective
 specification, cache identity and simulation observation layout.
+
+Parameters
+----------
+request : mapping
+    Studio experiment inputs.
+max_steps : int
+    Positive integer limit on the number of complete time steps.
+legacy_clock : bool
+    Restore the sampling convention of a sealed v1 or v2 replay only.
 
 Raises
 ------
@@ -54334,8 +54345,22 @@ ExperimentRejected
     Unparsable equation, seed on noise-free equations, no complete step
     or an oversized run.
 
-### Function `resolve_experiment(request, *, max_steps)`
+### Function `resolve_experiment(request, *, max_steps, legacy_clock)`
 Resolve a model or equation request into its effective experiment.
+
+Parameters
+----------
+request : mapping
+    Studio experiment inputs.
+max_steps : int
+    Positive integer limit on the number of complete time steps.
+legacy_clock : bool
+    Restore the sampling convention of a sealed v1 or v2 replay only.
+
+Returns
+-------
+ExperimentSpec
+    Validated numerical settings and execution inputs.
 
 ### Function `run_experiment(spec)`
 Execute a resolved experiment and attach its specification to the result.
@@ -55200,6 +55225,8 @@ kind : {"float", "int"}
 default : float or int or None
     Declared default, or ``None`` when the field defaults to ``None``.
 
+- **require_default**(missing)
+  - Return the declared number or reject a request that needs an explicit value.
 
 ### Class `ModelParameterContracts`
 Overridable numeric fields and the reasons other fields are not inputs.
@@ -55216,6 +55243,8 @@ kind : {"float", "int"}
     Declared type of that parameter; ``int`` models require integral samples.
 positional_only : bool
     Whether the parameter must be passed positionally.
+has_discrete_step_result : bool
+    Whether the model declares scalar or per-unit event flags.
 
 
 ### Class `ModelRunInputs`
@@ -55229,6 +55258,12 @@ Validated effective inputs of one model run before any step executes.
 ### Class `DriveTrace`
 Validated current-injection protocol resolved against the run inputs.
 
+
+### Function `validated_model_descriptor(name)`
+Read metadata only if it belongs to the requested registered class and module.
+
+Missing metadata permits introspection. Invalid or misfiled data must not
+determine a run's controls, state layout or reproducibility record.
 
 ### Function `bounded_diagnostic(exc)`
 Return a bounded exception description for local diagnosis only.
@@ -55283,6 +55318,19 @@ tuple of (float, float) or None
     time-subdividing macro step longer than ``dt``; ``None`` when a call
     lasts ``dt`` or the model has no executable profile.
 
+### Function `native_timestep_unit(name)`
+Return the unit used for dt by the model constructor and catalogue.
+
+Parameters
+----------
+name : str
+    Registered model class name.
+
+Returns
+-------
+Literal&#91;"s", "ms"&#93;
+    Seconds for the declared second clocks, milliseconds otherwise.
+
 ### Function `macro_step_refusal(name)`
 Say why a macro-stepping model cannot join a network, or ``None``.
 
@@ -55322,7 +55370,7 @@ ModelInputError
     The profile is unavailable or invalid, or it declares multiple constructor
     timebases or a non-millisecond time unit this adapter cannot convert.
 
-### Function `resolve_model_run_inputs(name, param_overrides, dt)`
+### Function `resolve_model_run_inputs(name, param_overrides, dt, *, legacy_clock)`
 Validate a model-run request against the model's own constructor contract.
 
 Parameters
@@ -55333,9 +55381,11 @@ param_overrides : Mapping&#91;str, object&#93; or None
     Constructor overrides. Every key must be an overridable numeric field;
     every value a finite number of the declared kind.
 dt : object
-    Explicit timestep in milliseconds, or ``None`` for the model default.
+    Explicit timestep in the native constructor unit, or ``None`` for the model default.
     A model whose step is a fixed class attribute accepts only that value;
     a model without any timestep accepts only the Studio default.
+legacy_clock : bool
+    Restore the sampling convention of a sealed v1 or v2 replay only.
 
 Returns
 -------
@@ -55348,13 +55398,16 @@ ModelInputError
     On any unknown, mistyped, non-finite, fractional-integer or
     unsupported input, naming the field and reason.
 
-### Function `resolve_drive_trace(inputs, *, protocol, current, duration, frequency_hz, max_steps, bias)`
+### Function `resolve_drive_trace(inputs, *, protocol, current, duration, frequency_hz, max_steps, bias, legacy_clock)`
 Validate the injection protocol and build the sample trace for the run.
+
+The interval is in milliseconds. Set legacy_clock only for a sealed v1
+or v2 replay that must retain the original binary step count.
 
 Raises
 ------
 ModelInputError
-    On an unsupported protocol, non-finite current, non-positive duration or
+    On an invalid step limit, unsupported protocol, non-finite current, non-positive duration or
     frequency, a duration shorter than one step, or fractional samples for
     a model whose ``step`` declares an integer drive.
 
@@ -55449,10 +55502,10 @@ Raised when the Studio Rust batch-simulation path is unavailable.
 Raised when the Studio Rust batch-simulation path fails at runtime.
 
 
-### Function `simulate_resolved_model(inputs, trace)`
+### Function `simulate_resolved_model(inputs, trace, *, legacy_clock)`
 Run the Python reference model step by step under the resolved contract.
 
-### Function `simulate_model(name, param_overrides, dt, duration, current, protocol, frequency_hz, use_fast_path, max_steps, bias)`
+### Function `simulate_model(name, param_overrides, dt, duration, current, protocol, frequency_hz, use_fast_path, max_steps, bias, *, legacy_clock)`
 Simulate a named catalogue model under a fail-closed input contract.
 
 Parameters
@@ -55463,7 +55516,7 @@ param_overrides : dict&#91;str, float&#93; or None
     Constructor overrides; every key must be an overridable numeric field of
     the model and every value a finite number of the declared kind.
 dt : float or None
-    Timestep in milliseconds. ``None`` uses the model default. A model whose
+    Native timestep in the unit reported by the catalogue. ``None`` uses the model default. A model whose
     step is a fixed class attribute accepts only that value; a model without
     any timestep accepts only the Studio default of 0.1 ms.
 duration : float
@@ -55476,6 +55529,8 @@ protocol : {"constant", "step", "ramp", "pulse", "sine"}
     Current-injection protocol.
 frequency_hz : float
     Sine frequency; must be positive and finite.
+legacy_clock : bool
+    Restore the sampling and event conventions of a sealed v1 or v2 replay only.
 bias : float
     Level a sine oscillates about; must be finite, and zero for any
     other protocol.
@@ -55488,7 +55543,7 @@ use_fast_path : bool
     ``state_layout`` says so. Callers that need complete-state custody pass
     ``False``.
 max_steps : int
-    Step cap of this caller (``MAX_STEPS`` for synchronous routes; a job
+    Positive integer step cap of this caller (``MAX_STEPS`` for synchronous routes; a job
     may pass more). A longer request is truncated and declared as
     ``steps_truncated``; the experiment contract refuses it before
     reaching this point.
@@ -64167,7 +64222,7 @@ max_steps : int
 Returns
 -------
 dict
-    A ``studio.replay-pack.v2`` document.
+    A supported Studio replay pack.
 
 Raises
 ------
@@ -64187,7 +64242,7 @@ executed until every refusal has been ruled out.
 Parameters
 ----------
 pack : mapping
-    A ``studio.replay-pack.v2`` document.
+    A supported Studio replay pack.
 allow_runtime_drift : bool
     Admit a package, interpreter, NumPy or platform difference and report
     it, instead of refusing. Never implicit.
@@ -64239,7 +64294,7 @@ Admit, execute and judge one replay pack.
 Parameters
 ----------
 pack : mapping
-    A ``studio.replay-pack.v2`` document.
+    A supported Studio replay pack.
 allow_runtime_drift : bool
     Admit and report a runtime difference instead of refusing.
 tolerance : float
@@ -64520,7 +64575,7 @@ ForeignRuntimeError
 
 ## Module `studio.simulation`
 
-### Function `simulate(equations, threshold, reset, params, init, dt, duration, current, protocol, frequency_hz, seed, max_steps, bias)`
+### Function `simulate(equations, threshold, reset, params, init, dt, duration, current, protocol, frequency_hz, seed, max_steps, bias, *, legacy_clock)`
 Run an equation-neuron simulation and return its complete raw result.
 
 Parameters
@@ -64535,8 +64590,12 @@ dt, duration : float
     Step in milliseconds and requested run length; capped at
     ``max_steps`` steps (:data:`MAX_STEPS` by default; the experiment
     contract refuses a longer synchronous run instead of shortening it).
+max_steps : int
+    Positive integer limit on the number of complete steps.
 current, protocol, frequency_hz : float, str, float
     Injection protocol.
+legacy_clock : bool
+    Restore the sampling convention of a sealed v1 or v2 replay only.
 bias : float
     Level a sine oscillates about; zero, and refused for any other
     protocol, unless given.
@@ -64559,7 +64618,8 @@ dict&#91;str, Any&#93;
 Raises
 ------
 ValueError
-    When the duration yields no complete step or the equations are invalid.
+    When the step limit is invalid, the duration yields no complete step
+    or the equations are invalid.
 ModelSimulationFailure
     When a step raises or a state variable becomes non-finite (reported
     with the step index and the time that step started, never as a NaN

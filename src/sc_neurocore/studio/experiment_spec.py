@@ -47,7 +47,7 @@ from sc_neurocore.neurons.seed_domain import (
     seed_domain,
 )
 from sc_neurocore.neurons.facet_receipts import descriptor_contract_digest_of
-from sc_neurocore.neurons.model_catalogue import descriptor_path, load_descriptor
+from sc_neurocore.neurons.model_catalogue import descriptor_path
 from sc_neurocore.neurons.model_identity import ModelIdentityError, schema_for_class
 from sc_neurocore.neurons.model_identity import SCHEMA_DIR as _SCHEMA_DIR
 from sc_neurocore.neurons.model_profile import resolve_profile
@@ -58,10 +58,16 @@ from sc_neurocore.studio.model_run_contract import (
     ModelRunInputs,
     DriveTrace,
     resolve_drive_trace,
+    native_timestep_unit,
     resolve_model_run_inputs,
 )
 from sc_neurocore.neurons.equation_random import draws_in
-from sc_neurocore.studio.simulation import MAX_STEPS, _make_current_trace
+from sc_neurocore.studio.simulation import (
+    MAX_STEPS,
+    _make_current_trace,
+    _requested_steps,
+    _step_limit,
+)
 from sc_neurocore.studio.state_layout import declared_state
 
 EXPERIMENT_SCHEMA_VERSION = "studio.experiment-spec.v1"
@@ -236,8 +242,16 @@ def _finish(
     )
 
 
-def _steps(duration: float, dt: float, *, max_steps: int) -> int:
-    requested = int(duration / dt)
+def _experiment_limit(value: object) -> int:
+    """Distinguish a malformed caller limit from a valid job-sized run."""
+    try:
+        return _step_limit(value)
+    except ValueError as exc:
+        raise ExperimentRejected(field="max_steps", reason="must be a positive integer") from exc
+
+
+def _steps(duration: float, dt: float, *, max_steps: int, legacy_clock: bool) -> int:
+    requested = _requested_steps(duration, dt, legacy_clock=legacy_clock)
     if requested < 1:
         raise ExperimentRejected(
             field="duration",
@@ -285,7 +299,7 @@ def _model_revision(inputs: ModelRunInputs) -> tuple[dict[str, Any], dict[str, A
         "schema_sha256": "",
     }
     path = descriptor_path(inputs.model)
-    descriptor = load_descriptor(inputs.model)
+    descriptor = inputs.descriptor
     if descriptor is not None and path.is_file():
         revision["descriptor_sha256"] = _sha256_file(path)
         revision["descriptor_contract_digest"] = descriptor_contract_digest_of(path)
@@ -304,17 +318,17 @@ def _model_revision(inputs: ModelRunInputs) -> tuple[dict[str, Any], dict[str, A
     except (ModelIdentityError, FileNotFoundError, ValueError):
         return revision, numerical
     revision["schema_profile"] = stem
-    for suffix in (".toml", ".json"):
-        candidate = _SCHEMA_DIR / f"{stem}{suffix}"
-        if candidate.is_file():
-            revision["schema_sha256"] = _sha256_file(candidate)
-            break
+    # Match load_schema's precedence. Do not seal an empty digest if a
+    # successfully loaded profile disappears before it can be fingerprinted.
+    candidate = _SCHEMA_DIR / f"{stem}.toml"
+    if not candidate.is_file():
+        candidate = _SCHEMA_DIR / f"{stem}.json"
+    revision["schema_sha256"] = _sha256_file(candidate)
     profile = resolve_profile(schema, stem=stem)
     numerical["family"] = profile.numerical.family
     numerical["substeps"] = profile.numerical.substeps
     numerical["time_unit"] = profile.numerical.time_unit or "ms"
-    if not numerical["method"]:
-        numerical["method"] = profile.numerical.method
+    numerical["method"] = numerical["method"] or profile.numerical.method
     return revision, numerical
 
 
@@ -322,6 +336,13 @@ def _model_randomness(
     inputs: ModelRunInputs, *, seed: int | None, trial: Trial
 ) -> tuple[dict[str, Any], int | None]:
     """Resolve the randomness contract of a catalogue model run."""
+    # The public Wong-Wang step draws two Gaussian samples from the global
+    # generator. A pack cannot reconstruct that stream from the request.
+    if inputs.model == "WongWangUnit" and inputs.effective_parameters()["sigma"] != 0.0:
+        raise ExperimentRejected(
+            field="params.sigma",
+            reason="WongWangUnit uses unrecorded Gaussian noise; set sigma to 0 for a reproducible experiment",
+        )
     contract = inputs.contracts.overridable.get("seed")
     if contract is None:
         if seed is not None:
@@ -382,15 +403,15 @@ def _model_randomness(
             "effective_trial": "replay",
             "generator": "model seed field",
         }, None
-    default = contract.default
-    if default is None:
-        raise ExperimentRejected(
+    default = contract.require_default(
+        ExperimentRejected(
             field="seed",
             reason=(
                 f"{inputs.model} draws independent entropy when no seed is given; pass a "
                 "seed for a replay or request trial=fresh"
             ),
         )
+    )
     return {
         "kind": "seeded-model",
         "seed": int(default),
@@ -402,7 +423,7 @@ def _model_randomness(
 
 
 def _model_execution(
-    request: Mapping[str, Any], max_steps: int
+    request: Mapping[str, Any], max_steps: int, *, legacy_clock: bool = False
 ) -> tuple[ModelRunInputs, dict[str, Any], dict[str, Any], int]:
     """Resolve constructor inputs and the randomness shared by model runs and analysis."""
     name = request["name"]
@@ -413,12 +434,14 @@ def _model_execution(
     current = float(request.get("current", 10.0))
     frequency_hz = float(request.get("frequency_hz", 10.0))
     duration = float(request.get("duration", 100.0))
-    inputs = resolve_model_run_inputs(name, params, request.get("dt"))
+    inputs = resolve_model_run_inputs(name, params, request.get("dt"), legacy_clock=legacy_clock)
     randomness, effective_seed = _model_randomness(inputs, seed=seed, trial=trial)
     run_params = dict(params)
     if effective_seed is not None:
         run_params["seed"] = effective_seed
-        inputs = resolve_model_run_inputs(name, run_params, request.get("dt"))
+        inputs = resolve_model_run_inputs(
+            name, run_params, request.get("dt"), legacy_clock=legacy_clock
+        )
     run_kwargs = {
         "name": name,
         "param_overrides": run_params or None,
@@ -429,8 +452,9 @@ def _model_execution(
         "frequency_hz": frequency_hz,
         "use_fast_path": False,
         "max_steps": max_steps,
+        "legacy_clock": legacy_clock,
     }
-    n_steps = _steps(duration, inputs.step_ms, max_steps=max_steps)
+    n_steps = _steps(duration, inputs.step_ms, max_steps=max_steps, legacy_clock=legacy_clock)
     return inputs, randomness, run_kwargs, n_steps
 
 
@@ -443,6 +467,7 @@ def _model_drive(inputs: ModelRunInputs, run_kwargs: dict[str, Any], n_steps: in
         duration=run_kwargs["duration"],
         frequency_hz=run_kwargs["frequency_hz"],
         max_steps=n_steps,
+        legacy_clock=run_kwargs["legacy_clock"],
     )
 
 
@@ -456,7 +481,7 @@ def run_model_analysis_sample(request: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def resolve_model_experiment(
-    request: Mapping[str, Any], *, max_steps: int = MAX_STEPS
+    request: Mapping[str, Any], *, max_steps: int = MAX_STEPS, legacy_clock: bool = False
 ) -> ExperimentSpec:
     """Resolve a catalogue-model request into its effective experiment.
 
@@ -466,8 +491,10 @@ def resolve_model_experiment(
         Validated request fields: ``name``, ``params``, ``dt``, ``duration``,
         ``current``, ``protocol``, ``frequency_hz``, ``seed``, ``trial``.
     max_steps : int
-        Largest step count this caller executes; a larger run is rejected
+        Positive integer step limit for this caller. A larger run is rejected
         with ``execution_mode = job_required``.
+    legacy_clock : bool
+        Restore the sampling convention of a sealed v1 or v2 replay only.
 
     Raises
     ------
@@ -477,7 +504,10 @@ def resolve_model_experiment(
         Seed on a deterministic model, seed given twice, no complete step or
         an oversized run.
     """
-    inputs, randomness, run_kwargs, n_steps = _model_execution(request, max_steps)
+    max_steps = _experiment_limit(max_steps)
+    inputs, randomness, run_kwargs, n_steps = _model_execution(
+        request, max_steps, legacy_clock=legacy_clock
+    )
     name = run_kwargs["name"]
     duration = run_kwargs["duration"]
     current = run_kwargs["current"]
@@ -485,6 +515,8 @@ def resolve_model_experiment(
     frequency_hz = run_kwargs["frequency_hz"]
     trace = _model_drive(inputs, run_kwargs, n_steps)
     revision, numerical = _model_revision(inputs)
+    if not legacy_clock and native_timestep_unit(name) == "s":
+        numerical["time_unit"] = "s"
     _source, _stem, declared = declared_state(name)
     body: dict[str, Any] = {
         "model": revision,
@@ -553,7 +585,7 @@ def _reset_right_hand_sides(reset: str | None) -> list[str | None]:
 
 
 def resolve_ode_experiment(
-    request: Mapping[str, Any], *, max_steps: int = MAX_STEPS
+    request: Mapping[str, Any], *, max_steps: int = MAX_STEPS, legacy_clock: bool = False
 ) -> ExperimentSpec:
     """Resolve an equation-playground request into its effective experiment.
 
@@ -561,12 +593,22 @@ def resolve_ode_experiment(
     equation variables start at zero; every declared word enters the effective
     specification, cache identity and simulation observation layout.
 
+    Parameters
+    ----------
+    request : mapping
+        Studio experiment inputs.
+    max_steps : int
+        Positive integer limit on the number of complete time steps.
+    legacy_clock : bool
+        Restore the sampling convention of a sealed v1 or v2 replay only.
+
     Raises
     ------
     ExperimentRejected
         Unparsable equation, seed on noise-free equations, no complete step
         or an oversized run.
     """
+    max_steps = _experiment_limit(max_steps)
     equations = list(request.get("equations") or [])
     threshold = request.get("threshold") or None
     reset = request.get("reset") or None
@@ -648,7 +690,7 @@ def resolve_ode_experiment(
             "generator": None,
             "note": "deterministic equations: a fresh trial equals a replay",
         }
-    n_steps = _steps(duration, dt, max_steps=max_steps)
+    n_steps = _steps(duration, dt, max_steps=max_steps, legacy_clock=legacy_clock)
     samples = _make_current_trace(protocol, current, n_steps, dt=dt, frequency_hz=frequency_hz)
     body: dict[str, Any] = {
         "equations": {
@@ -698,6 +740,7 @@ def resolve_ode_experiment(
         "frequency_hz": frequency_hz,
         "seed": effective_seed,
         "max_steps": max_steps,
+        "legacy_clock": legacy_clock,
     }
     return _finish(
         source="ode",
@@ -710,11 +753,28 @@ def resolve_ode_experiment(
     )
 
 
-def resolve_experiment(request: Mapping[str, Any], *, max_steps: int = MAX_STEPS) -> ExperimentSpec:
-    """Resolve a model or equation request into its effective experiment."""
+def resolve_experiment(
+    request: Mapping[str, Any], *, max_steps: int = MAX_STEPS, legacy_clock: bool = False
+) -> ExperimentSpec:
+    """Resolve a model or equation request into its effective experiment.
+
+    Parameters
+    ----------
+    request : mapping
+        Studio experiment inputs.
+    max_steps : int
+        Positive integer limit on the number of complete time steps.
+    legacy_clock : bool
+        Restore the sampling convention of a sealed v1 or v2 replay only.
+
+    Returns
+    -------
+    ExperimentSpec
+        Validated numerical settings and execution inputs.
+    """
     if "equations" in request:
-        return resolve_ode_experiment(request, max_steps=max_steps)
-    return resolve_model_experiment(request, max_steps=max_steps)
+        return resolve_ode_experiment(request, max_steps=max_steps, legacy_clock=legacy_clock)
+    return resolve_model_experiment(request, max_steps=max_steps, legacy_clock=legacy_clock)
 
 
 def run_experiment(spec: ExperimentSpec) -> dict[str, Any]:

@@ -607,3 +607,37 @@ test("legacy large seed reaches the real progress socket exactly and preserves t
   await expect(page.getByRole("alert").filter({ hasText: failure.msg })).toBeVisible();
   await expect(characterize).toBeEnabled();
 });
+
+test("a recurrence keeps its display interval separate from the hardware clock", {
+  tag: "@installed-journey:recurrence-clock",
+}, async ({ page }) => {
+  await openLiveStudio(page);
+  const name = "AiharaMapNeuron";
+  const initial = page.waitForResponse((reply) => new URL(reply.url()).pathname === "/api/models/simulate"
+    && (reply.request().postDataJSON() as { model_name: string }).model_name === name);
+  await selectCatalogueModel(page, name);
+  const simulation = await initial;
+  expect(simulation.request().postDataJSON()).toMatchObject({ dt: 0.1, duration: 100 });
+  expect(simulation.ok(), await simulation.text()).toBe(true);
+  const trace = await simulation.json() as SimulateResponse;
+  expect(trace).toMatchObject({ dt: 0.1, n_steps: 1000, effective_inputs: { dt: 0.1, step_ms: 0.1 } });
+  expect(trace.raw?.drive).toHaveLength(1000);
+  await expect(page.getByTestId("fixed-clock")).toContainText("Display interval · 0.1 ms per sample");
+  await expect(page.getByTestId("slider-dt")).toHaveCount(0);
+  const built = page.waitForResponse((reply) => new URL(reply.url()).pathname === "/api/models/compile");
+  await page.getByRole("button", { name: "Generate RTL", exact: true }).click();
+  const compiled = await built;
+  expect(compiled.ok(), await compiled.text()).toBe(true);
+  expect(compiled.request().postDataJSON()).not.toHaveProperty("dt");
+  const result = await compiled.json() as CompileResponse;
+  expect(result).toMatchObject({ compile_configuration: { model_name: name, dt: 1, integrator: "map" } });
+  const comparison = page.waitForResponse((reply) => new URL(reply.url()).pathname === "/api/models/cosim");
+  await page.getByRole("button", { name: "Run selected model RTL co-simulation" }).click();
+  const compared = await comparison;
+  expect(compared.ok(), await compared.text()).toBe(true);
+  expect(compared.request().postDataJSON()).not.toHaveProperty("dt");
+  expect(await compared.json()).toMatchObject({
+    bit_exact: true, sample_count: 128, first_mismatch: null,
+    rtl: { source_sha256: createHash("sha256").update(result.verilog, "utf8").digest("hex") },
+  });
+});

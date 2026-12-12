@@ -49,9 +49,9 @@ def model_citation(class_name: str) -> str:
     str
         A Markdown sentence naming the model and its source.
     """
-    from sc_neurocore.neurons.model_catalogue import load_descriptor
+    from sc_neurocore.studio.model_run_contract import validated_model_descriptor
 
-    descriptor = load_descriptor(str(class_name))
+    descriptor = validated_model_descriptor(str(class_name))
     if descriptor is None or not descriptor.provenance.is_citeable:
         return f"`{class_name}` from the SC-NeuroCore catalogue; its descriptor names no citeable source."
     # A citeable provenance has authors, a year and a DOI by definition.

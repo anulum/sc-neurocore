@@ -7,78 +7,18 @@
 // SC-NeuroCore — Studio parameter and RTL configuration rendering tests
 // @vitest-environment happy-dom
 
-import { renderToStaticMarkup } from "react-dom/server";
-import { createRoot } from "react-dom/client";
+
+import type { Window } from "happy-dom";
 import { act } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createRoot, type Root } from "react-dom/client";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { ModelDetail, ModelParameter, ModelStateVariable } from "../api/client";
-import type { SimulationSeedInput } from "../simulationSeed";
-
-import { MacroStepRow, sliderBounds } from "./ParameterSliders";
-
-const editorInputs = vi.hoisted<{ sourceMode: "model" | "ode"; modelParams: Record<string, number | bigint> }>(() => ({ sourceMode: "model", modelParams: {} }));
-
-const compileChoices = vi.hoisted(() => ({ modelIntegrator: "rk4", modelQFormat: "Q16.16", modelCompilerNotice: "" }));
-
-const seedInput = vi.hoisted(() => ({ value: null as SimulationSeedInput | null }));
-
-const inputHandlers = vi.hoisted(() => ({
-  setModelParam: vi.fn<(name: string, value: number) => void>(),
-  setSeed: vi.fn<(seed: SimulationSeedInput | null) => void>(),
-}));
-
-/** Declared field metadata supplied to the real parameter component. */
-interface DeclaredControls {
-  params: ModelParameter[];
-  state_vars: ModelStateVariable[];
-  parameter_kinds: ModelDetail["parameter_kinds"];
-  timestep_parameter: string;
-}
-
-const declaredFields = vi.hoisted<DeclaredControls>(() => ({
-  params: [],
-  state_vars: [],
-  parameter_kinds: {},
-  timestep_parameter: "dt",
-}));
-
-vi.mock("../stores/studio", () => ({
-  useStudioStore: () => ({
-    sourceMode: editorInputs.sourceMode,
-    modelDetail: {
-      ...declaredFields,
-      compile_configuration: {
-        schema_name: "adex",
-        default_integrator: "euler",
-        integrators: ["euler", "rk4"],
-        cosim_integrators: ["euler"],
-        default_q_format: "Q8.8",
-        q_formats: ["Q8.8", "Q16.16"],
-        numeric_contracts: {},
-      },
-    },
-    modelParams: editorInputs.modelParams, ...compileChoices,
-    setModelParam: inputHandlers.setModelParam, setSeed: inputHandlers.setSeed, setModelIntegrator: () => undefined,
-    setModelQFormat: () => undefined, odeParams: {}, odeInit: {},
-    setOdeParam: () => undefined, setOdeInit: () => undefined,
-    current: 10, dt: 0.1, duration: 100, protocol: "constant", seed: seedInput.value, trial: "replay",
-    setCurrent: () => undefined, setDt: () => undefined,
-    setDuration: () => undefined, setProtocol: () => undefined,
-  }),
-}));
-
-beforeEach(() => {
-  vi.clearAllMocks();
-  Object.assign(compileChoices, { modelIntegrator: "rk4", modelQFormat: "Q16.16", modelCompilerNotice: "" });
-  seedInput.value = null;
-  editorInputs.sourceMode = "model";
-  editorInputs.modelParams = {};
-  declaredFields.params = [];
-  declaredFields.state_vars = [];
-  declaredFields.parameter_kinds = {};
-  declaredFields.timestep_parameter = "dt";
-});
+import type { ModelDetail } from "../api/client";
+import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
+import { restoreModelCompilerChoices, type SavedModelCompilerChoices } from "../modelCompilerPersistence";
+import { modelDetailLoadedState } from "../modelSelectionStoreState";
+import { useStudioStore } from "../stores/studio";
+import ParameterSliders, { sliderBounds } from "./ParameterSliders";
 
 describe("sliderBounds", () => {
   it("uses the curated range when it is a valid interval", () => {
@@ -106,44 +46,6 @@ describe("sliderBounds", () => {
   });
 });
 
-describe("ParameterSliders model compile configuration", () => {
-  it("surfaces descriptor/schema-backed integrator and Q-format choices", async () => {
-    const { default: ParameterSliders } = await import("./ParameterSliders");
-    const html = renderToStaticMarkup(<ParameterSliders />);
-
-    expect(html).toContain("data-testid=\"model-compile-configuration\"");
-    expect(html).toContain("integrator");
-    expect(html).toContain("rk4");
-    expect(html).toContain("Q-format");
-    expect(html).toContain("Q16.16");
-  });
-});
-
-describe("ParameterSliders accessible names", () => {
-  it("names every slider and states its value, since its visible label is only a sibling", async () => {
-    const { default: ParameterSliders } = await import("./ParameterSliders");
-    const html = renderToStaticMarkup(<ParameterSliders />);
-    const sliders = html.match(/<input type="range"[^>]*>/g) ?? [];
-
-    expect(sliders.length).toBeGreaterThanOrEqual(3);
-    expect(sliders.every((slider) => /aria-label="[^"]+"/.test(slider))).toBe(true);
-    expect(sliders.every((slider) => /aria-valuetext="[^"]+"/.test(slider))).toBe(true);
-    expect(html).toContain('aria-label="T (ms)"');
-    expect(html).toContain('aria-label="dt"');
-  });
-});
-
-describe("MacroStepRow", () => {
-  it("states the fixed sub-step and the macro step instead of offering a dt", () => {
-    // Hodgkin-Huxley: one step() is 100 sub-steps of 0.01 ms, and the server
-    // refuses any other dt for it.
-    const html = renderToStaticMarkup(<MacroStepRow macro={{ sub_step_ms: 0.01, step_ms: 1 }} />);
-
-    expect(html.replace(/\s+/g, " ")).toContain("0.01 ms, fixed: one step is 1 ms of 100 sub-steps");
-    expect(html).not.toContain('type="range"');
-  });
-});
-
 describe("integer constructor slider bounds", () => {
   it("offers integral endpoints and unit steps for declared ranges", () => {
     expect(sliderBounds(3, [0.2, 9.8], "int")).toEqual([1, 9, 1]);
@@ -155,125 +57,203 @@ describe("integer constructor slider bounds", () => {
   });
 });
 
-describe("constructor metadata rendering", () => {
-  it("shows admitted initial state while leaving derived state and separate bindings out of sliders", async () => {
-    declaredFields.params = [
-      { name: "rate_hz", default: 100, unit: "Hz", range: [0, 1000], biological_range: null, meaning: "Event rate" },
-      { name: "seed", default: 44257, unit: "", range: null, biological_range: null, meaning: "Replay seed" },
-      { name: "dt_ms", default: 1, unit: "ms", range: null, biological_range: null, meaning: "Bin width" },
-    ];
-    declaredFields.state_vars = [{ name: "rng_state", default: 44257, unit: "integer", meaning: "LFSR state" }];
-    declaredFields.parameter_kinds = { rate_hz: "float", seed: "int", dt_ms: "float" };
-    declaredFields.timestep_parameter = "dt_ms";
-    const { default: ParameterSliders } = await import("./ParameterSliders");
-    const html = renderToStaticMarkup(<ParameterSliders />);
-    expect(html).toContain('data-testid="slider-rate_hz"');
-    expect(html).toContain('data-testid="read-only-state-rng_state"');
-    expect(html).not.toContain('data-testid="slider-rng_state₀"');
-    expect(html).not.toContain('data-testid="slider-seed"');
-    expect(html).not.toContain('data-testid="slider-dt_ms"');
+const dom = window as unknown as Window;
+const previous = dom.location.href;
+const settings = dom.happyDOM.settings.fetch;
+const initialHeaders = settings.requestHeaders;
+const initial = useStudioStore.getState();
+let server: CandidateTestServer;
+let container: HTMLDivElement;
+let root: Root;
 
-    declaredFields.params = [];
-    declaredFields.state_vars = [{ name: "v", default: 128, unit: "", meaning: "Integer state" }];
-    declaredFields.parameter_kinds = { v: "int" };
-    const writable = renderToStaticMarkup(<ParameterSliders />);
-    expect(writable).toContain('data-testid="slider-v₀"');
-    expect(writable).not.toContain('data-testid="read-only-state-v"');
-  });
+beforeAll(async () => {
+  server = await startCandidateTestServer();
+  dom.happyDOM.setURL(server.origin);
+  settings.requestHeaders = [{
+    url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/u,
+    headers: { "sec-fetch-site": "same-origin" },
+  }];
+}, 60_000);
 
-  it("states that fields are read-only when constructor admission is unavailable", async () => {
-    declaredFields.params = [
-      { name: "rate_hz", default: 100, unit: "Hz", range: [0, 1000], biological_range: null, meaning: "Event rate" },
-    ];
-    declaredFields.state_vars = [{ name: "rng_state", default: 44257, unit: "", meaning: "" }];
-    declaredFields.parameter_kinds = null;
-    const { default: ParameterSliders } = await import("./ParameterSliders");
-    const html = renderToStaticMarkup(<ParameterSliders />);
-    expect(html).toContain("Constructor input metadata unavailable");
-    expect(html).toContain("100.0 Hz (read-only)");
-    expect(html).not.toContain('data-testid="slider-rate_hz"');
-    expect(html).toContain('data-testid="read-only-state-rng_state"');
-  });
+beforeEach(() => {
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 });
 
-/**
- * Enter an input value through the DOM setter and React's native input event.
- *
- * @param input - The rendered input.
- * @param value - The user's value before server validation.
- */
-function enterInput(input: HTMLInputElement, value: string): void {
-  const descriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
-  if (!descriptor?.set) throw new Error("The DOM does not implement input values.");
-  descriptor.set.call(input, value);
-  input.dispatchEvent(new Event("input", { bubbles: true }));
+afterEach(async () => {
+  await act(async () => { root.unmount(); });
+  useStudioStore.setState(initial, true);
+  container.remove();
+  vi.unstubAllGlobals();
+});
+
+afterAll(async () => {
+  settings.requestHeaders = initialHeaders;
+  dom.happyDOM.setURL(previous);
+  await server.stop();
+});
+
+/** Open the catalogue definition in the real workspace, optionally restoring compiler choices. */
+async function openModel(name: string, saved?: SavedModelCompilerChoices) {
+  const response = await fetch(`${server.origin}/api/models/${name}`);
+  expect(response.status).toBe(200);
+  const model = await response.json() as ModelDetail;
+  await act(async () => {
+    useStudioStore.setState({
+      ...modelDetailLoadedState(model), selectedModelName: name,
+      ...(saved && restoreModelCompilerChoices(saved, model, "model")),
+    });
+    root.render(<ParameterSliders />);
+  });
 }
 
-it("binds initial state and seed DOM input without clamping or rounding", async () => {
-  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-  declaredFields.state_vars = [{ name: "v", default: 128, unit: "", meaning: "Integer state" }];
-  declaredFields.parameter_kinds = { v: "int" };
-  const { default: ParameterSliders } = await import("./ParameterSliders");
-  const container = document.createElement("div");
-  document.body.append(container);
-  const root = createRoot(container);
-  try {
-    await act(async () => { root.render(<ParameterSliders />); });
-    const state = container.querySelector('[data-testid="slider-v₀"]');
-    const seed = container.querySelector('[aria-label="seed"]');
-    if (!(state instanceof HTMLInputElement) || !(seed instanceof HTMLInputElement)) {
-      throw new Error("The initial-state or seed input is missing.");
-    }
-    await act(async () => { enterInput(state, "129"); });
-    expect(inputHandlers.setModelParam).toHaveBeenLastCalledWith("v", 129);
-    for (const [value, expected] of [
-      ["1.5", 1.5], ["-1", -1], ["0", 0], ["9007199254740993", 9007199254740993n],
-      ["9223372036854775807", 9223372036854775807n], ["1e3", "1e3"], ["", null],
-    ] as const) {
-      await act(async () => { enterInput(seed, value); });
-      expect(inputHandlers.setSeed).toHaveBeenLastCalledWith(expected);
-      seedInput.value = expected;
-      await act(async () => { root.render(<ParameterSliders />); });
-    }
-  } finally {
-    await act(async () => { root.unmount(); });
-    container.remove();
-    Reflect.deleteProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT");
-  }
-});
+/** Locate an input by its spoken label. */
+function input(label: string) {
+  const control = container.querySelector(`input[aria-label="${label}"]`);
+  if (!(control instanceof HTMLInputElement)) throw new Error(`Missing input: ${label}`);
+  return control;
+}
 
-it("does not display an inactive model seed in the ODE seed editor", async () => {
-  editorInputs.sourceMode = "ode";
-  editorInputs.modelParams = { seed: 9223372036854775807n };
-  const { default: ParameterSliders } = await import("./ParameterSliders");
-  const container = document.createElement("div");
-  container.innerHTML = renderToStaticMarkup(<ParameterSliders />);
-  expect(container.querySelector('[aria-label="seed"]')?.getAttribute("value")).toBe("");
-});
-
-it("renders writable state without inventing a missing unit or description", async () => {
-  declaredFields.state_vars = [{ name: "v", default: 0, unit: "", meaning: "" }];
-  declaredFields.parameter_kinds = { v: "float" };
-  const { default: ParameterSliders } = await import("./ParameterSliders");
-  const container = document.createElement("div");
-  container.innerHTML = renderToStaticMarkup(<ParameterSliders />);
-  const control = container.querySelector('[data-testid="slider-v₀"]');
-  expect(control).not.toBeNull();
-  expect(control?.getAttribute("title")).toBeNull();
-});
-
-it("keeps unavailable restored compiler choices visible with the recovery notice", async () => {
-  Object.assign(compileChoices, {
-    modelIntegrator: "heun", modelQFormat: "Q12.4", modelCompilerNotice: "Choose a supported compiler setting.",
+/** Apply an actual browser edit without bypassing React's input change detection. */
+async function edit(label: string, text: string) {
+  const control = input(label);
+  await act(async () => {
+    Reflect.set(HTMLInputElement.prototype, "value", text, control);
+    control.dispatchEvent(new Event("input", { bubbles: true }));
   });
-  const { default: ParameterSliders } = await import("./ParameterSliders");
-  const panel = document.createElement("div");
-  panel.innerHTML = renderToStaticMarkup(<ParameterSliders />);
-  for (const [name, value] of [["Integrator", "heun"], ["Q-format", "Q12.4"]]) {
-    const option = panel.querySelector<HTMLOptionElement>(`select[aria-label="${name}"] option[selected]`);
-    expect(option?.value).toBe(value);
-    expect(option?.disabled).toBe(true);
-    expect(option?.textContent).toContain("(unavailable)");
+}
+
+/** Locate a selector by its spoken label. */
+function dropdown(label: string) {
+  const control = container.querySelector(`select[aria-label="${label}"]`);
+  if (!(control instanceof HTMLSelectElement)) throw new Error(`Missing select: ${label}`);
+  return control;
+}
+
+/** Select an option and let the workspace consume the change. */
+async function choose(label: string, option: string) {
+  const control = dropdown(label);
+  await act(async () => {
+    control.value = option;
+    control.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+}
+
+/** Wait for the debounced simulation to complete before leaving this workspace. */
+async function simulation() {
+  await act(async () => {
+    await vi.waitFor(() => {
+      const { result, error } = useStudioStore.getState();
+      expect(result, error ?? "Waiting for the simulated trace").not.toBeNull();
+    }, { timeout: 20_000 });
+  });
+  const { result } = useStudioStore.getState();
+  if (!result) throw new Error("Missing simulation");
+  return result;
+}
+
+it("recovers unavailable saved compiler settings with supported choices", async () => {
+  await openModel("AdExNeuron", { modelIntegrator: "heun", modelQFormat: "Q8.8" });
+  for (const [label, value] of [["Integrator", "heun"], ["Q-format", "Q8.8"]] as const) {
+    const selected = dropdown(label).selectedOptions[0];
+    expect(selected?.value).toBe(value);
+    expect(selected?.disabled).toBe(true);
+    expect(selected?.textContent).toContain("(unavailable)");
   }
-  expect(panel.querySelector('[role="status"]')?.textContent).toBe("Choose a supported compiler setting.");
+  expect(container.querySelector('[data-testid="q-format-refusal"]')?.textContent).toContain("Q8.8 not offered");
+  await choose("Integrator", "rk4");
+  await choose("Q-format", "Q16.16");
+  expect(useStudioStore.getState()).toMatchObject({ modelIntegrator: "rk4", modelQFormat: "Q16.16" });
+  expect(container.textContent).not.toContain("(unavailable)");
 });
+
+it("clears the legacy defaults notice when the reader selects a Q-format", async () => {
+  await openModel("FitzHughNagumoNeuron", {});
+  expect(container.querySelector('[role="status"]')?.textContent).toContain("current catalogue defaults");
+  const format = dropdown("Q-format").value === "Q8.8" ? "Q16.16" : "Q8.8";
+  await choose("Q-format", format);
+  expect(useStudioStore.getState().modelQFormat).toBe(format);
+  expect(container.querySelector('[role="status"]')).toBeNull();
+});
+
+it("states the fixed Hodgkin-Huxley macro step without inventing state metadata", async () => {
+  await openModel("HodgkinHuxleyNeuron");
+  const row = container.querySelector('[data-testid="macro-step-row"]');
+  expect(row?.textContent.replace(/\s+/g, " ")).toContain("0.01 ms, fixed: one step is 1 ms of 100 sub-steps");
+  expect(row?.querySelector("input")).toBeNull();
+  expect(input("v₀").closest(".slider-row")?.hasAttribute("title")).toBe(false);
+  expect(input("v₀").getAttribute("aria-valuetext")).toBe("-65.00");
+});
+
+it("binds an edited integer state to the simulated initial condition", async () => {
+  await openModel("IntegerQIFNeuron");
+  expect(input("v₀ (integer)").step).toBe("1");
+  await edit("v₀ (integer)", "129");
+  expect(useStudioStore.getState().modelParams.v).toBe(129);
+  const result = await simulation();
+  expect(result.experiment?.parameters.v).toBe(129);
+  expect(result.initial_state?.v).toBe(129);
+}, 30_000);
+
+it("marks unadmitted state read-only even without a declared unit", async () => {
+  await openModel("AdaptiveThresholdMoENeuron");
+  expect(container.querySelector('[data-testid="read-only-state-v"]')?.textContent).toContain("v (state): read-only");
+  expect(container.querySelector('[data-testid="slider-v₀"]')).toBeNull();
+  expect(useStudioStore.getState().modelParams).not.toHaveProperty("v");
+});
+
+it("keeps the catalogue browsable with unavailable constructor metadata", async () => {
+  await openModel("GLMNeuron");
+  expect(container.textContent).toContain("Constructor input metadata unavailable");
+  expect(container.textContent).toMatch(/n_k: .*\(read-only\)/u);
+  expect(container.querySelector('[data-testid="slider-n_k"]')).toBeNull();
+  expect(container.textContent).toContain("No canonical schema-backed RTL path");
+});
+
+it("preserves seed drafts exactly and replays the chosen Poisson trial", async () => {
+  await openModel("PoissonNeuron");
+  expect(container.querySelector('[data-testid="read-only-state-rng_state"]')?.textContent).toContain("rng_state (integer)");
+  for (const name of ["seed", "dt_ms", "rng_state₀"]) {
+    expect(container.querySelector(`[data-testid="slider-${name}"]`)).toBeNull();
+  }
+  await choose("trial mode", "fresh");
+  expect(useStudioStore.getState().trial).toBe("fresh");
+  await choose("trial mode", "replay");
+  for (const [value, expected] of [
+    ["1.5", 1.5], ["-1", -1], ["0", 0], ["9007199254740993", 9007199254740993n],
+    ["9223372036854775807", 9223372036854775807n], ["1e3", "1e3"], ["", null], ["123", 123],
+  ] as const) {
+    await edit("seed", value);
+    expect(useStudioStore.getState().seed).toBe(expected);
+    expect(input("seed").value).toBe(value);
+  }
+  await edit("rate_hz (Hz)", "85");
+  const result = await simulation();
+  expect(result.experiment?.randomness).toMatchObject({ seed: 123, trial: "replay" });
+  expect(result.experiment?.parameters.rate_hz).toBe(85);
+}, 30_000);
+
+it("runs the edited ODE and its sinusoidal input independently of an inactive model seed", async () => {
+  await act(async () => {
+    useStudioStore.setState({ sourceMode: "ode", modelParams: { seed: 9223372036854775807n } });
+    root.render(<ParameterSliders />);
+  });
+  expect(input("seed").value).toBe("");
+  expect(input("dt").value).toBe("0.1");
+  expect(input("T (ms)").value).toBe("100");
+  expect(container.querySelector('[aria-label="f (Hz)"]')).toBeNull();
+  await choose("Current protocol", "sine");
+  await edit("f (Hz)", "50");
+  await edit("tau_m", "25");
+  await edit("v₀", "-60");
+  for (const slider of container.querySelectorAll('input[type="range"]')) {
+    expect(slider.getAttribute("aria-label")).toBeTruthy();
+    expect(slider.getAttribute("aria-valuetext")).toBeTruthy();
+  }
+  const result = await simulation();
+  expect(result.experiment).toMatchObject({ source: "ode", parameters: { tau_m: 25 }, initial_state: { v: -60 } });
+  expect(result.raw?.drive?.[50]).toBeCloseTo(10);
+  expect(result.raw?.drive?.[150]).toBeCloseTo(-10);
+}, 30_000);

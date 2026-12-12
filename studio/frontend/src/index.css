@@ -1232,6 +1232,17 @@ button:focus-visible {
 .btn-simulate:disabled { opacity: 0.4; cursor: wait; }
 
 /* Slider rows */
+.clock-control input[type="text"] {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono);
+}
+
+.clock-control [role="alert"] {
+  color: var(--text-primary);
+  font-size: 12px;
+}
+
 .slider-row {
   display: flex;
   align-items: center;

@@ -48,8 +48,8 @@ def studio_request(
     model_name : str
         A catalogue model with an RTL path.
     dt : float or None
-        The step to send. None sends the model's own step, which the Studio
-        takes on when the model is selected.
+        Explicit step override. By default a display interval leaves the
+        clock to the schema, and a model step is sent as dt.
     extra : dict of str to float, optional
         Parameters added to the catalogue's, such as a name no side knows.
     q_format : str, optional
@@ -58,25 +58,34 @@ def studio_request(
     Returns
     -------
     dict[str, object]
-        The catalogue defaults, the default integrator and Q-format, and the step.
+        The catalogue defaults, default integrator and Q-format, and any model step.
     """
     detail = get_model_detail(model_name)
     assert detail is not None
     configuration = detail["compile_configuration"]
-    params = {parameter["name"]: parameter["default"] for parameter in detail["params"]}
+    timebase = detail.get("timestep_parameter")
+    params = {
+        parameter["name"]: parameter["default"]
+        for parameter in detail["params"]
+        if parameter["name"] != timebase
+    }
     params.update(extra or {})
-    return {
+    request: dict[str, object] = {
         "model_name": model_name,
-        "dt": detail["dt"] if dt is None else dt,
         "integrator": configuration["default_integrator"],
         "q_format": configuration["default_q_format"] if q_format is None else q_format,
         "params": params,
     }
+    if dt is not None:
+        request["dt"] = dt
+    elif detail.get("clock", {}).get("mode") != "display":
+        request["dt"] = detail["dt"]
+    return request
 
 
 #: One model per kind of refusal: the reason's opening, the step sent (None: the model's own), any
 #: parameter added, and the format asked for (None: the model's default). The map is sent 0.1, a step
-#: other than its declared 1.0, which the reader can set in the Studio; AdEx is sent a parameter name
+#: other than its declared 1.0, as an explicit API override. AdEx is sent a parameter name
 #: neither its catalogue nor its schema knows; the scaled-reset neuron is asked for Q8.8, a format the
 #: reader can choose and that cannot hold its tau_2 = 200.
 REFUSALS = [
@@ -110,7 +119,7 @@ def test_a_refused_compile_answers_422_with_its_reason_and_runs_no_job(
     reason : str
         The opening of the reason the caller must be given.
     dt : float or None
-        The step sent; None sends the model's own.
+        The step override, or None for the Studio default.
     extra : dict of str to float or None
         Parameters added to the catalogue's.
     q_format : str or None
@@ -151,7 +160,7 @@ def test_each_refusal_is_an_authored_compile_refusal(
     reason : str
         The opening of the refusal's message.
     dt : float or None
-        The step sent; None sends the model's own.
+        The step override, or None for the Studio default.
     extra : dict of str to float or None
         Parameters added to the catalogue's.
     q_format : str or None
@@ -240,26 +249,56 @@ def test_a_compile_the_compiler_accepts_still_runs(tmp_path: Path) -> None:
         assert "module sc_" in response.json()["verilog"]
 
 
-def test_a_map_at_its_own_step_compiles(tmp_path: Path) -> None:
-    """A map sent its own step, as the Studio sends it, compiles; only another step is refused.
+@pytest.mark.parametrize("dt", [None, 1.0], ids=["schema-clock", "explicit-clock"])
+def test_a_map_at_its_own_step_compiles(tmp_path: Path, dt: float | None) -> None:
+    """The map compiles at its declared step with or without an explicit override.
 
     Parameters
     ----------
     tmp_path : pathlib.Path
         Test-owned jobs and audit location.
+    dt : float or None
+        The schema step sent explicitly, or None for the Studio default.
     """
     settings = StudioRuntimeSettings(
         job_root_path=str(tmp_path / "jobs"),
         audit_log_path=str(tmp_path / "audit.jsonl"),
     )
-    request = studio_request("RulkovMapNeuron")
-    assert request["dt"] == 1.0
+    request = studio_request("RulkovMapNeuron", dt=dt)
+    if dt is None:
+        assert "dt" not in request
+    else:
+        assert request["dt"] == 1.0
     with TestClient(create_app(settings), base_url="http://127.0.0.1") as client:
         response = client.post(
             "/api/models/compile", json=request, headers={"Origin": "http://127.0.0.1:5173"}
         )
         assert response.status_code == 200, response.text
         assert "module sc_" in response.json()["verilog"]
+        assert response.json()["compile_configuration"]["dt"] == 1.0
+
+
+def test_edited_poisson_clock_compiles_without_a_second_default_step(tmp_path: Path) -> None:
+    """The Poisson constructor alias must not shadow the step selected in Studio."""
+    settings = StudioRuntimeSettings(
+        job_root_path=str(tmp_path / "jobs"),
+        audit_log_path=str(tmp_path / "audit.jsonl"),
+    )
+    request = studio_request("PoissonNeuron", dt=0.25)
+    params = request["params"]
+    assert isinstance(params, dict)
+    assert "dt_ms" not in params
+    assert request["dt"] == 0.25
+    with TestClient(create_app(settings), base_url="http://127.0.0.1") as client:
+        response = client.post(
+            "/api/models/compile", json=request, headers={"Origin": "http://127.0.0.1:5173"}
+        )
+        assert response.status_code == 200, response.text
+        assert "module sc_" in response.json()["verilog"]
+        configuration = response.json()["compile_configuration"]
+        assert configuration["dt"] == 0.25
+        quantities = configuration["numeric_contract"]["quantities"]
+        assert [q["rtl_value"] for q in quantities if q["name"] == "dt_ms"] == [0.25]
 
 
 def test_a_schema_without_a_step_is_a_server_fault(monkeypatch: pytest.MonkeyPatch) -> None:

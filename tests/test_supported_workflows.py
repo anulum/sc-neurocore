@@ -48,7 +48,9 @@ def documented_workflows(page: Path = PAGE) -> dict[str, tuple[str, str]]:
     return {match["name"]: (match["code"], match["output"]) for match in _BLOCK.finditer(text)}
 
 
-def run_workflow(python: str, code: str, directory: Path) -> subprocess.CompletedProcess[str]:
+def run_workflow(
+    python: str, code: str, directory: Path, *, isolated: bool = False
+) -> subprocess.CompletedProcess[str]:
     """Run one code block with the given interpreter in the given directory.
 
     Parameters
@@ -59,6 +61,9 @@ def run_workflow(python: str, code: str, directory: Path) -> subprocess.Complete
         Code block of the page.
     directory : Path
         Working directory of the run.
+    isolated : bool
+        Ignore inherited Python paths and user packages when checking an installed wheel.
+        Source examples may depend on the checkout's import path.
 
     Returns
     -------
@@ -66,7 +71,7 @@ def run_workflow(python: str, code: str, directory: Path) -> subprocess.Complete
         Status and captured output.
     """
     return subprocess.run(
-        [python, "-c", code],
+        [python, *(["-I"] if isolated else []), "-c", code],
         cwd=directory,
         capture_output=True,
         text=True,

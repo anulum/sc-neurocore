@@ -338,14 +338,15 @@ jobs:
         working-directory: studio/frontend
         run: npx tsc -p tsconfig.audited.json --noEmit
 
-      - name: Vitest
-        working-directory: studio/frontend
-        run: npm test
-
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12.16"
           cache: pip
+
+      - name: Install Icarus Verilog for Studio co-simulation
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq iverilog=12.0-2build2
 
       - name: Install live Studio backend dependencies
         run: |
@@ -391,6 +392,10 @@ jobs:
           # step therefore runs in the runner's temporary directory and names the wheel relatively.
           python -m pip install --no-deps engine-wheel/sc_neurocore_engine-*.whl
           python -c "import sc_neurocore_engine.ir"
+
+      - name: Vitest
+        working-directory: studio/frontend
+        run: npm test
 
       # No source file's statement or branch coverage may fall below its value in
       # coverage-ledger.json; a new file must be at 100 %. The checker's own tests
@@ -1726,15 +1731,41 @@ jobs:
           COVERAGE_FILE=.coverage-studio-build python -m coverage combine --rcfile=tests/studio_distribution.coveragerc
           COVERAGE_FILE=.coverage-studio-build python -m coverage report --rcfile=tests/studio_distribution.coveragerc
 
+      - name: Studio Python-only wheel model clocks
+        # The runner checks the installed modules against this checkout before merging.
+        if: matrix.coverage && matrix.shard-index == 2
+        shell: bash
+        run: |
+          namespace=$(mktemp -d "$RUNNER_TEMP/studio-wheel-clock.XXXXXXXX")
+          STUDIO_CLOCK_COVERAGE_DIR="$namespace" python -m pytest --no-cov -q studio/hosted/test_wheel_clock.py
+          test -s "$GITHUB_WORKSPACE/.coverage"
+          COVERAGE_FILE="$GITHUB_WORKSPACE/.coverage" python -m coverage combine \
+            --rcfile=tests/studio_distribution.coveragerc --append --keep "$namespace"
+          # Measure the module entry point in a real replay process as well as its library API.
+          export PYTHONPATH="$GITHUB_WORKSPACE/src${PYTHONPATH:+:$PYTHONPATH}"
+          python - <<'PY' > "$namespace/run.json"
+          import json
+          from sc_neurocore.studio.replay_pack import build_replay_pack
+          print(json.dumps(build_replay_pack({
+              "name": "SCLapicqueLIFNeuron", "dt": 0.25, "duration": 60.0,
+              "current": 1.5, "protocol": "ramp",
+          }), allow_nan=False))
+          PY
+          COVERAGE_FILE="$GITHUB_WORKSPACE/.coverage" python -m coverage run \
+            --rcfile=tests/studio_distribution.coveragerc --append \
+            --include='src/sc_neurocore/studio/replay_pack.py' \
+            -m sc_neurocore.studio.replay_pack "$namespace/run.json" --json > "$namespace/result.json"
+          python -c 'import json, sys; assert json.load(sys.stdin)["verdict"] == "match"' < "$namespace/result.json"
+
       - name: Studio replay exact statement coverage
-        # Studio is excluded from aggregate coverage; replay has its own statement gate.
+        # Verify replay independently of the aggregate gate.
         if: matrix.coverage && matrix.shard-index == 2
         shell: bash
         run: |
           COVERAGE_FILE=.coverage-studio-replay python -m coverage run \
             --rcfile=/dev/null \
             --include='src/sc_neurocore/studio/replay_pack.py' \
-            -m pytest tests/test_studio_replay_pack.py -q
+            -m pytest tests/test_studio_replay_pack.py tests/test_studio_native_clock_replay.py -q
           COVERAGE_FILE=.coverage-studio-replay python -m coverage report \
             --rcfile=/dev/null \
             --include='src/sc_neurocore/studio/replay_pack.py' \
@@ -2555,7 +2586,10 @@ jobs:
           profile="$RUNNER_TEMP/studio-aggregate-statements.ini"
           printf '[run]\nrelative_files = True\n\n[report]\nexclude_lines =\n' > "$profile"
           for module in api/host_jobs.py api/host_jobs_schema.py api/host_job_tasks.py \
-            platform/jobs_ledger.py platform/jobs_shared_admission.py; do
+            platform/jobs_ledger.py platform/jobs_shared_admission.py \
+            codegen.py experiment_spec.py model_capabilities.py model_catalogue.py \
+            model_run_contract.py model_simulate.py replay_notebook.py replay_pack.py \
+            simulation.py state_layout.py; do
             python -m coverage report --rcfile="$profile" \
               --include="src/sc_neurocore/studio/$module" --fail-under=100 --show-missing
           done

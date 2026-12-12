@@ -6,6 +6,7 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Source/config provenance header
 
+import TimeStepControl from "./TimeStepControl";
 import { modelParameterValue } from "../modelInputs";
 import { seedFromInput } from "../simulationSeed";
 import { formatReading } from "../plotAccessibility";
@@ -76,20 +77,15 @@ export function sliderBounds(
  * @param props - The label, value, change handler, bounds, unit and tooltip.
  * @returns The slider.
  */
-function Slider({ label, value, onChange, min, max, step, unit, title }: {
+function Slider({ label, value, onChange, bounds, unit, title }: {
   label: string; value: number;
   onChange: (v: number) => void;
-  min?: number; max?: number; step?: number | "any";
+  bounds?: [number, number, number | "any"];
   unit?: string; title?: string;
 }) {
-  // A caller that sets one bound sets all three; reading them through the
-  // defaults rather than asserting keeps a caller that sets only `min` from
-  // producing a slider with an undefined range.
-  const [lo, hi, st] = min !== undefined
-    ? [min, max ?? min + 1, step ?? 1]
-    : sliderRange(value);
+  const [lo, hi, st] = bounds ?? sliderRange(value);
   return (
-    <div className="slider-row" title={title}>
+    <div className="slider-row" title={title === "" ? undefined : title}>
       <span className="slider-label">{label}</span>
       {/* The visible label is a sibling span, so the slider names itself: a
           range input without a name is announced as "slider" and nothing else. */}
@@ -142,6 +138,7 @@ export default function ParameterSliders() {
     current, dt, duration, protocol, frequencyHz, seed, trial,
     setCurrent, setDt, setDuration, setProtocol, setFrequencyHz, setSeed, setTrial,
   } = useStudioStore();
+  const macro = sourceMode === "model" ? modelDetail?.macro_step : null;
 
   return (
     <>
@@ -168,9 +165,9 @@ export default function ParameterSliders() {
                 <Slider key={p.name} label={p.name}
                   value={modelParameterValue(modelParams, p.name, p.default)}
                   onChange={(v) => { setModelParam(p.name, v); }}
-                  min={lo} max={hi} step={st}
-                  unit={p.unit || undefined}
-                  title={p.meaning || undefined} />
+                  bounds={[lo, hi, st]}
+                  unit={p.unit}
+                  title={p.meaning} />
               );
             })}
           </div>
@@ -192,7 +189,7 @@ export default function ParameterSliders() {
                   <Slider key={`init-${s.name}`} label={`${s.name}₀`}
                     value={modelParameterValue(modelParams, s.name, s.default)}
                     onChange={(v) => { setModelParam(s.name, v); }}
-                    min={lo} max={hi} step={st} unit={s.unit || undefined} title={s.meaning || undefined} />
+                    bounds={[lo, hi, st]} unit={s.unit} title={s.meaning} />
                 );
               })}
             </div>
@@ -270,18 +267,31 @@ export default function ParameterSliders() {
           </select>
         </div>
         <Slider label="I" value={current} onChange={setCurrent}
-          min={-100} max={100} step={0.1} />
-        {sourceMode === "model" && modelDetail?.macro_step ? (
-          <MacroStepRow macro={modelDetail.macro_step} />
+          bounds={[-100, 100, 0.1]} />
+        {macro ? (
+          <>
+            <MacroStepRow macro={macro} />
+            {dt !== macro.sub_step_ms && (
+              <div role="alert">Saved step {dt} ms is incompatible.
+                <button type="button" onClick={() => { setDt(macro.sub_step_ms); }}>
+                  Restore {macro.sub_step_ms} ms
+                </button>
+              </div>
+            )}
+          </>
+        ) : sourceMode === "model" && modelDetail ? (
+          <TimeStepControl key={modelDetail.name} detail={modelDetail} value={dt} onChange={setDt} />
+        ) : sourceMode === "model" ? (
+          <div className="panel-note">Time step metadata unavailable.</div>
         ) : (
           <Slider label="dt" value={dt} onChange={setDt}
-            min={0.001} max={1} step={0.001} />
+            bounds={[0.001, 1, 0.001]} />
         )}
         <Slider label="T (ms)" value={duration} onChange={setDuration}
-          min={10} max={2000} step={10} />
+          bounds={[10, 2000, 10]} />
         {protocol === "sine" && (
           <Slider label="f (Hz)" value={frequencyHz} onChange={setFrequencyHz}
-            min={1} max={500} step={1} />
+            bounds={[1, 500, 1]} />
         )}
       </div>
 

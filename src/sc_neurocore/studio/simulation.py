@@ -16,6 +16,8 @@ projection (:mod:`sc_neurocore.studio.trace_projection`).
 
 from __future__ import annotations
 
+from fractions import Fraction
+from numbers import Integral
 from typing import Any
 
 import numpy as np
@@ -37,6 +39,25 @@ from sc_neurocore.studio.trace_projection import (
 
 MAX_STEPS = 100_000
 ODE_MODEL_NAME = "ode"
+
+
+def _step_limit(value: object) -> int:
+    """Require a positive step count and normalize integer scalars for JSON."""
+    if isinstance(value, bool) or not isinstance(value, Integral) or value < 1:
+        raise ValueError("max_steps must be a positive integer")
+    return int(value)
+
+
+def _requested_steps(duration: float, dt: float, *, legacy_clock: bool) -> int:
+    """Count complete steps on the decimal input grid, preserving old replay counts.
+
+    Dividing the input floats directly can drop the final sample, for example
+    at 0.3 ms with a 0.1 ms clock. Exact ratios avoid admitting a partial
+    step just below the boundary. Only previously sealed packs use truncation.
+    """
+    if legacy_clock:
+        return int(duration / dt)
+    return Fraction(str(duration)) // Fraction(str(dt))
 
 
 def _spike_stats(spike_indices: list[int], dt: float, n_steps: int) -> dict[str, Any]:
@@ -154,6 +175,8 @@ def simulate(
     seed: int | None = None,
     max_steps: int = MAX_STEPS,
     bias: float = 0.0,
+    *,
+    legacy_clock: bool = False,
 ) -> dict[str, Any]:
     """Run an equation-neuron simulation and return its complete raw result.
 
@@ -169,8 +192,12 @@ def simulate(
         Step in milliseconds and requested run length; capped at
         ``max_steps`` steps (:data:`MAX_STEPS` by default; the experiment
         contract refuses a longer synchronous run instead of shortening it).
+    max_steps : int
+        Positive integer limit on the number of complete steps.
     current, protocol, frequency_hz : float, str, float
         Injection protocol.
+    legacy_clock : bool
+        Restore the sampling convention of a sealed v1 or v2 replay only.
     bias : float
         Level a sine oscillates about; zero, and refused for any other
         protocol, unless given.
@@ -193,13 +220,15 @@ def simulate(
     Raises
     ------
     ValueError
-        When the duration yields no complete step or the equations are invalid.
+        When the step limit is invalid, the duration yields no complete step
+        or the equations are invalid.
     ModelSimulationFailure
         When a step raises or a state variable becomes non-finite (reported
         with the step index and the time that step started, never as a NaN
         trace).
     """
-    n_steps = int(duration / dt)
+    max_steps = _step_limit(max_steps)
+    n_steps = _requested_steps(duration, dt, legacy_clock=legacy_clock)
     if n_steps > max_steps:
         n_steps = max_steps
     if n_steps < 1:
@@ -224,34 +253,28 @@ def simulate(
         n_steps=n_steps,
         element_budget=RAW_ELEMENT_BUDGET,
     )
+    # All state reads share one error boundary. Before the first update the
+    # clock is at zero, and the last update owns the final snapshot.
+    t = 0
     try:
         initial_state = snapshot(neuron.state, layout)
-    except StateObservationError as exc:
-        raise _run_failure(0, dt, exc) from exc
-    traces = {v.name: np.empty(n_steps, dtype=np.float64) for v in layout.scalars}
-    spike_indices: list[int] = []
-
-    I_trace = _make_current_trace(
-        protocol, current, n_steps, dt=dt, frequency_hz=frequency_hz, bias=bias
-    )
-
-    for t in range(n_steps):
-        try:
-            spike = neuron.step(I=float(I_trace[t]))
-        except (ArithmeticError, ValueError, TypeError) as exc:
-            raise _run_failure(t, dt, exc) from exc
-        for variable in layout.scalars:
+        traces = {v.name: np.empty(n_steps, dtype=np.float64) for v in layout.scalars}
+        spike_indices: list[int] = []
+        I_trace = _make_current_trace(
+            protocol, current, n_steps, dt=dt, frequency_hz=frequency_hz, bias=bias
+        )
+        for t in range(n_steps):
             try:
-                traces[variable.name][t] = read_variable(neuron.state, variable)
-            except StateObservationError as exc:
+                spike = neuron.step(I=float(I_trace[t]))
+            except (ArithmeticError, ValueError, TypeError) as exc:
                 raise _run_failure(t, dt, exc) from exc
-        if spike:
-            spike_indices.append(t)
-
-    try:
+            for variable in layout.scalars:
+                traces[variable.name][t] = read_variable(neuron.state, variable)
+            if spike:
+                spike_indices.append(t)
         final_state = snapshot(neuron.state, layout)
     except StateObservationError as exc:
-        raise _run_failure(n_steps - 1, dt, exc) from exc
+        raise _run_failure(t, dt, exc) from exc
     stats = _spike_stats(spike_indices, dt, n_steps)
     return custody_payload(
         dt=dt,

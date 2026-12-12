@@ -24,20 +24,25 @@ import types
 import typing
 from collections.abc import Mapping
 from dataclasses import dataclass
+from decimal import Decimal
 from typing import Any, Literal
 
 import numpy as np
 
 from sc_neurocore.refusals import AuthoredRefusal
+from sc_neurocore.neurons.model_catalogue import load_descriptor
+from sc_neurocore.neurons.model_descriptor import ModelDescriptor
 from sc_neurocore.neurons.model_identity import ModelIdentityError, schema_for_class
 from sc_neurocore.neurons.model_profile import resolve_profile
 from sc_neurocore.neurons.model_registry import MODEL_MODULES
 from sc_neurocore.neurons.universal_dsl import load_schema
 from sc_neurocore.studio.model_introspection import _fixed_step_attribute, _load_class
-from sc_neurocore.studio.simulation import _make_current_trace
+from sc_neurocore.studio.simulation import _make_current_trace, _requested_steps, _step_limit
 
 DIAGNOSTIC_LIMIT = 200
 STUDIO_DEFAULT_DT_MS = 0.1
+# These constructors integrate in seconds even though Studio schedules in ms.
+_SECOND_CLOCKS = frozenset({"AstrocyteModel", "AstrocyteNeuron", "JansenRitUnit", "WongWangUnit"})
 SUPPORTED_PROTOCOLS: tuple[str, ...] = ("constant", "step", "ramp", "pulse", "sine")
 RECEIPT_SCHEMA_VERSION = "studio.model-run-inputs.v1"
 
@@ -82,6 +87,23 @@ class ModelInputError(AuthoredRefusal):
             "field": self.field,
             "reason": self.reason,
         }
+
+
+def validated_model_descriptor(name: str) -> ModelDescriptor | None:
+    """Read metadata only if it belongs to the requested registered class and module.
+
+    Missing metadata permits introspection. Invalid or misfiled data must not
+    determine a run's controls, state layout or reproducibility record.
+    """
+    try:
+        descriptor = load_descriptor(name)
+    except (ValueError, TypeError, KeyError, OSError) as exc:
+        raise ModelInputError(model=name, field="name", reason="invalid model descriptor") from exc
+    if descriptor is not None and (
+        descriptor.class_name != name or descriptor.module != MODEL_MODULES[name]
+    ):
+        raise ModelInputError(model=name, field="name", reason="model descriptor identity mismatch")
+    return descriptor
 
 
 class ModelSimulationFailure(RuntimeError, AuthoredRefusal):
@@ -160,6 +182,12 @@ class ParameterContract:
     kind: NumericKind
     default: float | int | None
 
+    def require_default(self, missing: AuthoredRefusal) -> float | int:
+        """Return the declared number or reject a request that needs an explicit value."""
+        if self.default is None:
+            raise missing
+        return self.default
+
 
 @dataclass(frozen=True, slots=True)
 class ModelParameterContracts:
@@ -181,11 +209,14 @@ class DriveContract:
         Declared type of that parameter; ``int`` models require integral samples.
     positional_only : bool
         Whether the parameter must be passed positionally.
+    has_discrete_step_result : bool
+        Whether the model declares scalar or per-unit event flags.
     """
 
     parameter: str
     kind: NumericKind
     positional_only: bool
+    has_discrete_step_result: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -204,6 +235,7 @@ class ModelRunInputs:
     #: of the run's clock. It is ``dt`` except for a model whose profile
     #: declares a macro step made of several ``dt`` sub-steps.
     step_ms: float
+    descriptor: ModelDescriptor | None = None
 
     def effective_parameters(self) -> dict[str, float | int | None]:
         """Return every overridable field with the value the run will use."""
@@ -249,6 +281,9 @@ def _unwrap_optional(annotation: object) -> object:
     origin = typing.get_origin(annotation)
     if origin is typing.Union or origin is types.UnionType:
         members = [arg for arg in typing.get_args(annotation) if arg is not type(None)]
+        # Seed fields accept Python and NumPy integers under one integer contract.
+        if {typing.get_origin(member) or member for member in members} == {int, np.integer}:
+            return int
         return members[0] if len(members) == 1 else object
     return annotation
 
@@ -261,14 +296,12 @@ def _type_label(annotation: object) -> str:
 
 def _numeric_kind(annotation: object, default: object) -> NumericKind | None:
     resolved = _unwrap_optional(annotation)
-    if resolved is bool:
+    if resolved is bool or isinstance(default, bool):
         return None
     if resolved is int:
         return "int"
     if resolved is float:
         return "float"
-    if isinstance(default, bool):
-        return None
     if isinstance(default, int):
         return "int"
     if isinstance(default, float):
@@ -299,6 +332,20 @@ def model_parameter_contracts(cls: type) -> ModelParameterContracts:
     """
     overridable: dict[str, ParameterContract] = {}
     unsupported: dict[str, str] = {}
+
+    def record(name: str, annotation: object, default: object, *, factory: bool = False) -> None:
+        """Apply the same scalar input rules to both kinds of constructor."""
+        if name.startswith("_"):
+            unsupported[name] = "private model state is not an input"
+        elif factory:
+            unsupported[name] = "factory-initialised field is not a scalar parameter"
+        elif (kind := _numeric_kind(annotation, default)) is None:
+            unsupported[name] = f"non-numeric field ({_type_label(annotation)})"
+        else:
+            overridable[name] = ParameterContract(
+                name=name, kind=kind, default=_contract_default(default)
+            )
+
     if dataclasses.is_dataclass(cls):
         hints = _type_hints(cls)
         # A subclass may narrow the inherited fields with its own ``__init__``;
@@ -315,19 +362,11 @@ def model_parameter_contracts(cls: type) -> ModelParameterContracts:
             if not takes_any and field.name not in accepted:
                 unsupported[field.name] = "inherited field this model's constructor does not take"
                 continue
-            if field.name.startswith("_"):
-                unsupported[field.name] = "private model state is not an input"
-                continue
-            if field.default_factory is not dataclasses.MISSING:
-                unsupported[field.name] = "factory-initialised field is not a scalar parameter"
-                continue
-            default = None if field.default is dataclasses.MISSING else field.default
-            kind = _numeric_kind(annotation, default)
-            if kind is None:
-                unsupported[field.name] = f"non-numeric field ({_type_label(annotation)})"
-                continue
-            overridable[field.name] = ParameterContract(
-                name=field.name, kind=kind, default=_contract_default(default)
+            record(
+                field.name,
+                annotation,
+                field.default,
+                factory=field.default_factory is not dataclasses.MISSING,
             )
         return ModelParameterContracts(overridable=overridable, unsupported=unsupported)
 
@@ -339,17 +378,7 @@ def model_parameter_contracts(cls: type) -> ModelParameterContracts:
         ):
             continue
         annotation = hints.get(name, parameter.annotation)
-        if name.startswith("_"):
-            unsupported[name] = "private model state is not an input"
-            continue
-        default = None if parameter.default is inspect.Parameter.empty else parameter.default
-        kind = _numeric_kind(annotation, default)
-        if kind is None:
-            unsupported[name] = f"non-numeric field ({_type_label(annotation)})"
-            continue
-        overridable[name] = ParameterContract(
-            name=name, kind=kind, default=_contract_default(default)
-        )
+        record(name, annotation, parameter.default)
     return ModelParameterContracts(overridable=overridable, unsupported=unsupported)
 
 
@@ -397,12 +426,15 @@ def model_drive_contract(model: str, cls: type) -> DriveContract:
                 + ", ".join(missing)
             ),
         )
-    annotation = _type_hints(step).get(drive.name, drive.annotation)
+    hints = _type_hints(step)
+    annotation = hints.get(drive.name, drive.annotation)
+    output = _unwrap_optional(hints.get("return", signature.return_annotation))
     kind: NumericKind = "int" if _unwrap_optional(annotation) is int else "float"
     return DriveContract(
         parameter=drive.name,
         kind=kind,
         positional_only=drive.kind is inspect.Parameter.POSITIONAL_ONLY,
+        has_discrete_step_result=output in (bool, int, list[bool], list[int]),
     )
 
 
@@ -511,6 +543,22 @@ def declared_macro_step(name: str) -> tuple[float, float] | None:
     return float(numerical.dt), float(macro)
 
 
+def native_timestep_unit(name: str) -> Literal["s", "ms"]:
+    """Return the unit used for dt by the model constructor and catalogue.
+
+    Parameters
+    ----------
+    name : str
+        Registered model class name.
+
+    Returns
+    -------
+    Literal["s", "ms"]
+        Seconds for the declared second clocks, milliseconds otherwise.
+    """
+    return "s" if name in _SECOND_CLOCKS else "ms"
+
+
 def macro_step_refusal(name: str) -> str | None:
     """Say why a macro-stepping model cannot join a network, or ``None``.
 
@@ -528,6 +576,11 @@ def macro_step_refusal(name: str) -> str | None:
     str or None
         The reason, or ``None`` when one call of the model lasts one ``dt``.
     """
+    if native_timestep_unit(name) == "s":
+        return (
+            "the model takes dt in seconds and a graph passes its shared dt in milliseconds; "
+            "run this model as a standalone experiment"
+        )
     declared = declared_macro_step(name)
     if declared is None:
         return None
@@ -538,7 +591,7 @@ def macro_step_refusal(name: str) -> str | None:
     )
 
 
-def _step_duration(name: str, effective_dt: float) -> float:
+def _step_duration(name: str, effective_dt: float, *, legacy_clock: bool) -> float:
     """Return how long one ``step()`` call lasts at ``effective_dt``.
 
     A macro-stepping model's class chooses its own sub-step count from
@@ -555,6 +608,8 @@ def _step_duration(name: str, effective_dt: float) -> float:
     """
     declared = declared_macro_step(name)
     if declared is None:
+        if not legacy_clock and native_timestep_unit(name) == "s":
+            return _positive_finite(name, "dt", float(Decimal(str(effective_dt)) * 1000))
         return effective_dt
     sub_dt, macro = declared
     if not math.isclose(effective_dt, sub_dt):
@@ -621,6 +676,8 @@ def resolve_model_run_inputs(
     name: object,
     param_overrides: Mapping[str, object] | None,
     dt: object,
+    *,
+    legacy_clock: bool = False,
 ) -> ModelRunInputs:
     """Validate a model-run request against the model's own constructor contract.
 
@@ -632,9 +689,11 @@ def resolve_model_run_inputs(
         Constructor overrides. Every key must be an overridable numeric field;
         every value a finite number of the declared kind.
     dt : object
-        Explicit timestep in milliseconds, or ``None`` for the model default.
+        Explicit timestep in the native constructor unit, or ``None`` for the model default.
         A model whose step is a fixed class attribute accepts only that value;
         a model without any timestep accepts only the Studio default.
+    legacy_clock : bool
+        Restore the sampling convention of a sealed v1 or v2 replay only.
 
     Returns
     -------
@@ -653,6 +712,7 @@ def resolve_model_run_inputs(
             field="name",
             reason="unknown model",
         )
+    descriptor = validated_model_descriptor(name)
     cls = _load_class(name)
     contracts = model_parameter_contracts(cls)
     drive = model_drive_contract(name, cls)
@@ -696,13 +756,14 @@ def resolve_model_run_inputs(
                 )
             dt_source = "studio_default"
     elif dt_contract is not None:
-        if dt_contract.default is None:
-            raise ModelInputError(
+        default = dt_contract.require_default(
+            ModelInputError(
                 model=name,
                 field="dt",
                 reason="model declares dt without a default; pass dt explicitly",
             )
-        effective_dt = _positive_finite(name, "dt", dt_contract.default)
+        )
+        effective_dt = _positive_finite(name, "dt", default)
         dt_source = "model_default"
     elif fixed_step is not None:
         effective_dt = fixed_step
@@ -711,6 +772,7 @@ def resolve_model_run_inputs(
         effective_dt = STUDIO_DEFAULT_DT_MS
         dt_source = "studio_default"
     return ModelRunInputs(
+        descriptor=descriptor,
         model=name,
         cls=cls,
         contracts=contracts,
@@ -719,7 +781,7 @@ def resolve_model_run_inputs(
         dt=effective_dt,
         dt_source=dt_source,
         drive=drive,
-        step_ms=_step_duration(name, effective_dt),
+        step_ms=_step_duration(name, effective_dt, legacy_clock=legacy_clock),
     )
 
 
@@ -732,17 +794,27 @@ def resolve_drive_trace(
     frequency_hz: object,
     max_steps: int,
     bias: object = 0.0,
+    legacy_clock: bool = False,
 ) -> DriveTrace:
     """Validate the injection protocol and build the sample trace for the run.
+
+    The interval is in milliseconds. Set legacy_clock only for a sealed v1
+    or v2 replay that must retain the original binary step count.
 
     Raises
     ------
     ModelInputError
-        On an unsupported protocol, non-finite current, non-positive duration or
+        On an invalid step limit, unsupported protocol, non-finite current, non-positive duration or
         frequency, a duration shorter than one step, or fractional samples for
         a model whose ``step`` declares an integer drive.
     """
     model = inputs.model
+    try:
+        max_steps = _step_limit(max_steps)
+    except ValueError as exc:
+        raise ModelInputError(
+            model=model, field="max_steps", reason="must be a positive integer"
+        ) from exc
     if not isinstance(protocol, str) or protocol not in SUPPORTED_PROTOCOLS:
         raise ModelInputError(
             model=model,
@@ -759,7 +831,7 @@ def resolve_drive_trace(
             field="bias",
             reason=f"a bias applies to the sine protocol only, not {protocol!r}",
         )
-    requested_steps = int(duration_value / inputs.step_ms)
+    requested_steps = _requested_steps(duration_value, inputs.step_ms, legacy_clock=legacy_clock)
     if requested_steps < 1:
         raise ModelInputError(
             model=model,
@@ -868,6 +940,7 @@ __all__ = [
     "bounded_diagnostic",
     "declared_macro_step",
     "macro_step_refusal",
+    "native_timestep_unit",
     "model_drive_contract",
     "model_parameter_contracts",
     "resolve_drive_trace",

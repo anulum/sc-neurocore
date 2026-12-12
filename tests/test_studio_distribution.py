@@ -712,13 +712,14 @@ def test_the_documented_workflows_run_from_an_installed_wheel(
     outside = tmp_path / "outside"
     outside.mkdir()
     located = run_workflow(
-        str(python), "import sc_neurocore; print(sc_neurocore.__file__)", outside
+        str(python), "import sc_neurocore; print(sc_neurocore.__file__)", outside, isolated=True
     )
+    assert located.returncode == 0, located.stderr
     assert Path(located.stdout.strip()).is_relative_to(installed), located.stderr
     workflows = documented_workflows()
     assert len(workflows) == 4
     for name, (code, expected) in workflows.items():
-        ran = run_workflow(str(python), code, outside)
+        ran = run_workflow(str(python), code, outside, isolated=True)
         assert ran.returncode == 0, (name, ran.stderr)
         assert ran.stdout == expected, name
 

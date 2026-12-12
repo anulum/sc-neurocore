@@ -67,14 +67,20 @@ export function modelCompileRequest(input: StudioModelCompileInput): ModelCompil
       `Q-format ${qFormat} is not offered for the selected model.${refusal ? ` ${refusal}` : ""}`,
     );
   }
+  // The server binds the selected step to its constructor alias. Sending
+  // the catalogue default as well contradicts a user-edited step.
+  const timebase = input.modelDetail.timestep_parameter;
   const params = Object.fromEntries(
-    input.modelDetail.params.map((parameter) => [
+    input.modelDetail.params.filter((parameter) => parameter.name !== timebase).map((parameter) => [
       parameter.name,
       input.modelParams[parameter.name] ?? parameter.default,
     ]),
   );
+  // The display interval for a recurrence is not a compiler override.
+  // An edited value still goes through the schema's normal admission checks.
+  const useSchemaClock = input.modelDetail.clock?.mode === "display" && input.dt === input.modelDetail.dt;
   return {
-    dt: input.dt,
+    ...(useSchemaClock ? {} : { dt: input.dt }),
     integrator,
     model_name: input.selectedModelName,
     params,
@@ -113,8 +119,8 @@ export function modelCosimRequest(
   stimulus: { current: number; nSteps?: number },
 ): ModelCosimRequest {
   const compileRequest = modelCompileRequest(input);
-  const supported = input.modelDetail?.compile_configuration?.cosim_integrators ?? [];
-  if (!supported.includes(compileRequest.integrator)) {
+  const supported = input.modelDetail?.compile_configuration?.cosim_integrators;
+  if (!supported?.includes(compileRequest.integrator)) {
     throw new Error(
       `Integrator ${compileRequest.integrator} has no bit-exact selected-model co-simulation path.`,
     );

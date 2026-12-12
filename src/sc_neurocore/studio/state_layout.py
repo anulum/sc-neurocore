@@ -24,16 +24,18 @@ from __future__ import annotations
 import math
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from hashlib import sha256
+from types import MemberDescriptorType
 from typing import Any, Literal
 
 import numpy as np
 
-from sc_neurocore.neurons.model_catalogue import load_descriptor
-from sc_neurocore.neurons.model_identity import ModelIdentityError, schema_for_class
+from sc_neurocore.neurons.model_identity import schema_for_class
 from sc_neurocore.neurons.model_profile import resolve_profile
 from sc_neurocore.neurons.universal_dsl import load_schema
 
 LAYOUT_SCHEMA_VERSION = "studio.state-layout.v1"
+# Public upper bound retained for callers sizing stored fingerprints.
 FINGERPRINT_LIMIT = 4096
 
 #: The declared variable through which a model publishes its generator state.
@@ -250,10 +252,8 @@ def _profile_roles(class_name: str) -> tuple[str, dict[str, StateRole]]:
     refractory register, :data:`_REFRACTORY_ALIASES` carries the descriptor's
     word and the profile supplies its own.
     """
-    try:
-        stem = schema_for_class(class_name)
-    except ModelIdentityError:
-        return "", {}
+    # declared_state already verified the registered class and its module.
+    stem = schema_for_class(class_name)
     try:
         schema = load_schema(stem)
     except (FileNotFoundError, ValueError):
@@ -295,7 +295,10 @@ def declared_state(class_name: str) -> tuple[LayoutSource, str, tuple[DeclaredSt
         incomplete. The assertion does not exempt the model from the mutation
         audit — anything that moves is still reported as undeclared state.
     """
-    descriptor = load_descriptor(class_name)
+    # The run contract imports the simulation layer, which uses this module.
+    from sc_neurocore.studio.model_run_contract import validated_model_descriptor
+
+    descriptor = validated_model_descriptor(class_name)
     if descriptor is None:
         return "undeclared", "", ()
     if not descriptor.state:
@@ -540,6 +543,11 @@ def public_snapshot(
     return public
 
 
+def _representation_digest(value: object) -> str:
+    """Keep the fingerprint bounded without dropping the end of a long representation."""
+    return sha256(repr(value).encode("utf-8", errors="surrogatepass")).hexdigest()
+
+
 def _generator_state(value: object) -> str | None:
     """Return the state of a random generator, or ``None`` when it is not one.
 
@@ -553,7 +561,7 @@ def _generator_state(value: object) -> str | None:
         inner = getattr(value, "_rng", None)
         bit_generator = getattr(inner, "bit_generator", None)
     if bit_generator is not None:
-        return f"bitgenerator:{bit_generator.state!r}"[:FINGERPRINT_LIMIT]
+        return f"bitgenerator:{_representation_digest(bit_generator.state)}"
     state = getattr(value, "state", None)
     if isinstance(state, (bool, int, float, np.integer, np.floating)):
         return f"state:{state!r}"
@@ -585,31 +593,24 @@ def _fingerprint(value: object) -> str:
     if isinstance(value, (bool, int, float, np.integer, np.floating)):
         return repr(value)
     if isinstance(value, np.ndarray):
-        return f"ndarray{value.shape}{value.dtype}:{value.tobytes().hex()[:FINGERPRINT_LIMIT]}"
-    if isinstance(value, (str, bytes)):
-        return repr(value)[:FINGERPRINT_LIMIT]
-    if isinstance(value, (list, tuple, dict, set, frozenset)):
-        return repr(value)[:FINGERPRINT_LIMIT]
+        return f"ndarray{value.shape}{value.dtype}:{sha256(value.tobytes()).hexdigest()}"
     generator = _generator_state(value)
     if generator is not None:
         return generator
     if _is_opaque(value):
         return f"opaque:{type(value).__module__}.{type(value).__qualname__}"
-    return repr(value)[:FINGERPRINT_LIMIT]
+    return _representation_digest(value)
 
 
 def _attribute_names(instance: object) -> list[str]:
-    names: list[str] = []
-    if hasattr(instance, "__dict__"):
-        names.extend(vars(instance).keys())
+    """Include the actual storage names of slots, including inherited and private ones."""
+    names = list(vars(instance)) if hasattr(instance, "__dict__") else []
     for klass in type(instance).__mro__:
-        for slot in getattr(klass, "__slots__", ()):
-            if (
-                isinstance(slot, str)
-                and slot not in names
-                and slot not in ("__dict__", "__weakref__")
-            ):
-                names.append(slot)
+        namespace = vars(klass)
+        if "__slots__" in namespace:
+            names.extend(
+                name for name, field in namespace.items() if isinstance(field, MemberDescriptorType)
+            )
     return names
 
 

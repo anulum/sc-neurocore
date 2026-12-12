@@ -36,17 +36,25 @@ def _studio_default_request(model_name: str, q_format: str) -> dict[str, object]
     Returns
     -------
     dict[str, object]
-        The catalogue defaults, the model's own step and the default integrator.
+        The catalogue defaults and the default integrator. Display intervals
+        leave the schema clock intact. Other steps are sent once as dt.
     """
     detail = get_model_detail(model_name)
     assert detail is not None
-    return {
+    timebase = detail.get("timestep_parameter")
+    request: dict[str, object] = {
         "model_name": model_name,
-        "dt": detail["dt"],
         "integrator": detail["compile_configuration"]["default_integrator"],
         "q_format": q_format,
-        "params": {parameter["name"]: parameter["default"] for parameter in detail["params"]},
+        "params": {
+            parameter["name"]: parameter["default"]
+            for parameter in detail["params"]
+            if parameter["name"] != timebase
+        },
     }
+    if detail.get("clock", {}).get("mode") != "display":
+        request["dt"] = detail["dt"]
+    return request
 
 
 def _compiled_models() -> list[str]:

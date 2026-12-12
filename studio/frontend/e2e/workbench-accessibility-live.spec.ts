@@ -330,3 +330,97 @@ test("no model name in the library runs under the badges beside it", async ({ pa
   });
   expect(overlapping).toEqual([]);
 });
+
+test("native model steps agree across keyboard, simulation, export and project reopen", {
+  tag: "@installed-journey:native-model-step",
+}, async ({ page, browser }) => {
+  await openWorkbench(page);
+  /** Observe a real model run before triggering the user action. */
+  function nextRun(target: Page, name: string) {
+    return target.waitForResponse((reply) => new URL(reply.url()).pathname === "/api/models/simulate"
+      && (reply.request().postDataJSON() as { model_name: string }).model_name === name);
+  }
+  /** Compare native inputs, recorded milliseconds and the unabridged trace. */
+  async function checkRun(pending: ReturnType<typeof nextRun>, native: number, ms: number, count: number) {
+    const reply = await pending;
+    expect(reply.ok(), await reply.text()).toBe(true);
+    expect(reply.request().postDataJSON()).toMatchObject({ dt: native, duration: 100 });
+    const result = await reply.json() as { raw: { drive: number[] } };
+    expect(result).toMatchObject({ dt: ms, n_steps: count, effective_inputs: { dt: native, step_ms: ms } });
+    expect(result.raw.drive).toHaveLength(count);
+    return result;
+  }
+  const exact = page.getByRole("textbox", { name: "Exact time step (s)" });
+  const slider = page.getByRole("slider", { name: "dt (s)", exact: true });
+  const jansen = "JansenRitUnit";
+  for (const [name, native, ms, count] of [
+    ["AstrocyteModel", 0.01, 10, 10],
+    ["IntegerQIFNeuron", 1, 1, 100],
+    ["WongWangUnit", 0.0001, 0.1, 1000],
+    [jansen, 0.0001, 0.1, 1000],
+  ] as const) {
+    await page.getByPlaceholder("Search models...").fill(name);
+    const initial = nextRun(page, name);
+    await page.getByTestId(`model-contract-${name}`).locator("..").click();
+    const reply = await initial;
+    if (name === "WongWangUnit" && (reply.request().postDataJSON() as { params: { sigma?: number } }).params.sigma !== 0) {
+      const quiet = nextRun(page, name);
+      await page.getByTestId("slider-sigma").fill("0");
+      expect((await quiet).request().postDataJSON()).toMatchObject({ params: { sigma: 0 } });
+      await checkRun(quiet, native, ms, count);
+    } else {
+      await checkRun(initial, native, ms, count);
+    }
+    if (name === "IntegerQIFNeuron") {
+      await expect(page.getByTestId("fixed-clock")).toContainText("Fixed step · 1 ms per sample");
+      await expect(page.getByTestId("slider-dt")).toHaveCount(0);
+    } else {
+      await expect(exact).toHaveValue(String(native));
+      await expect(slider).toHaveValue(String(native));
+      await expect(slider).toHaveAttribute("aria-valuetext", `${native} s`);
+      await expect(page.getByText(`${native} s · ${ms} ms per sample`, { exact: true })).toBeVisible();
+      if (name !== jansen) await exact.fill("1e-");
+    }
+  }
+  const applied = nextRun(page, jansen);
+  await exact.fill("5e-5");
+  await exact.press("Enter");
+  const accepted = await checkRun(applied, 0.00005, 0.05, 2000);
+  await expect(slider).toHaveValue("0.00005");
+  const unexpected: Request[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/api/models/simulate") unexpected.push(request);
+  });
+  await exact.fill("0");
+  await exact.press("Enter");
+  await expect(exact).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByRole("button", { name: "Apply time step", exact: true })).toBeDisabled();
+  await exact.press("Escape");
+  await expect(exact).toHaveValue("0.00005");
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "JSON", exact: true }).click();
+  expect(parseStudioJson(readFileSync(await (await download).path(), "utf8"))).toMatchObject(accepted);
+  expect(unexpected).toHaveLength(0);
+
+  const project = `native-clock-${Date.now()}`;
+  await page.locator('button[aria-label="Save project"]').click();
+  await page.getByRole("textbox", { name: "Project name" }).fill(project);
+  const saved = page.waitForResponse((reply) => new URL(reply.url()).pathname === "/api/project/save");
+  await page.getByRole("dialog").getByRole("button", { name: "Save", exact: true }).click();
+  expect((await saved).ok()).toBe(true);
+  const reopened = await browser.newPage();
+  try {
+    await openWorkbench(reopened);
+    await reopened.getByRole("button", { name: "Refresh projects" }).click();
+    const repeat = nextRun(reopened, jansen);
+    await reopened.getByRole("button", { name: `Open project ${project} r1` }).click();
+    const replay = await checkRun(repeat, 0.00005, 0.05, 2000);
+    expect(replay.raw).toEqual(accepted.raw);
+    await expect(reopened.getByRole("textbox", { name: "Exact time step (s)" })).toHaveValue("0.00005");
+    const reset = nextRun(reopened, jansen);
+    await reopened.getByRole("button", { name: "Reset time step", exact: true }).click();
+    await checkRun(reset, 0.0001, 0.1, 1000);
+  } finally {
+    await reopened.close();
+  }
+});

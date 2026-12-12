@@ -150,7 +150,7 @@ class TestReplayPackEndpoint:
         )
         assert r.status_code == 200
         pack = r.json()
-        assert pack["schema_version"] == "studio.replay-pack.v2"
+        assert pack["schema_version"] == "studio.replay-pack.v3"
         assert len(pack["experiment_identity_sha256"]) == 64
         assert pack["expectation"]["n_steps"] == 1000
         assert pack["expectation"]["spikes"] == sorted(pack["expectation"]["spikes"])

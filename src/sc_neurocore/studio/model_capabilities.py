@@ -34,7 +34,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from sc_neurocore.neurons.model_catalogue import load_descriptor
+from sc_neurocore.studio.model_run_contract import validated_model_descriptor
 from sc_neurocore.neurons.readiness import REPO_ROOT
 from sc_neurocore.studio.model_catalogue import _compile_configuration
 from sc_neurocore.studio.model_numeric_contracts import bit_true_mirrored
@@ -73,7 +73,7 @@ def model_capabilities(
     dict or None
         ``None`` for a name the catalogue does not hold.
     """
-    descriptor = load_descriptor(name)
+    descriptor = validated_model_descriptor(name)
     if descriptor is None:
         return None
     tools = check_tools() if tool_status is None else tool_status

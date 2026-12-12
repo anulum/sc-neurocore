@@ -15,7 +15,8 @@ const required = [
   "catalogue-draft-reopen", "candidate-import-export", "job-input-identity",
   "job-cancel-reload", "poisson-replay", "compiler-project-replay",
   "compiler-partial-state", "compiler-refusal", "seed-custody-ode",
-  "seed-custody-model", "session-quota-recovery",
+  "seed-custody-model", "seed-custody-huber-braun", "seed-custody-stochastic-if",
+  "session-quota-recovery",
   "frequency-signed-phase", "frequency-clock", "heatmap-coordinate",
   "compiler-settings-reopen", "compiler-unsupported-choice", "notebook-cited-export",
   "network-tutorial-export", "trace-reduction", "csv-overlay",
@@ -23,6 +24,7 @@ const required = [
   "characterisation-stream", "characterisation-delivery", "characterisation-fallback", "characterisation-integral",
   "characterisation-sine", "keyboard-import-dialogue", "keyboard-catalogue-dialogue",
   "keyboard-welcome-dialogue", "refused-edit-recovery",
+  "native-model-step", "recurrence-clock",
 ];
 const prefix = "installed-journey:";
 

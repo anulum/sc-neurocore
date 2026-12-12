@@ -52,6 +52,29 @@ record when a UI default and a model default might differ.
 
 - `dt` is the integration step. A smaller step increases work and can change
   numerical behaviour; compare convergence rather than assuming it is exact.
+  For an adjustable model, type a value in **Exact time step** using the
+  unit shown next to the slider. Press **Enter** or **Apply** to run it.
+  **Escape** discards the draft and **Reset** restores the catalogue step.
+  The readout gives elapsed milliseconds per sample. An invalid draft
+  leaves the last applied value unchanged. Use **Restore** if a saved
+  step conflicts with a fixed clock. The model detail API describes the
+  native unit in `clock.unit` and the control in `clock.mode` (adjustable,
+  fixed or display). A macro step can contain several fixed sub-steps.
+  Models with a fixed clock use their declared step. For a discrete model
+  without a constructor timestep or a fixed clock, Studio schedules one
+  iteration per 0.1 ms. This interval sets the displayed time axis. The
+  model still advances by one discrete update per call. Compilation and
+  co-simulation use the schema clock for that selection. Studio sends
+  edited timesteps to the compiler for validation.
+  Jansen–Rit, Wong–Wang, AstrocyteModel and AstrocyteNeuron take `dt` in
+  seconds. A native step of 0.0001 s advances the Studio clock by 0.1 ms.
+  The result reports the sample interval in milliseconds. Check
+  `effective_inputs.dt` for the native value and `effective_inputs.step_ms`
+  for elapsed time per sample. Run these four models as standalone
+  experiments. The network canvas passes its shared step in milliseconds
+  and refuses populations that would interpret that value as seconds.
+  For Wong–Wang set `sigma` to zero. Studio cannot replay the model’s
+  unrecorded noise and refuses a nonzero value.
 - Duration determines the observed interval. A short run can miss adaptation,
   bursting, slow transients or rare stochastic events.
 - Initial state affects the trajectory. Resetting the UI to defaults is not a
@@ -63,6 +86,11 @@ Large synchronous requests are refused or directed to a job workflow rather
 than silently shortened. Read the returned limit and reduce the requested
 work deliberately. An element budget can also prevent complete raw export
 without making a bounded display plot disappear.
+
+When calling Studio from Python, pass a positive integer for `max_steps`.
+The low-level simulators stop at that limit. Experiment and replay requests
+must fit in full. An invalid limit is a configuration error. Only a valid
+limit that is too small for the requested duration calls for a larger job.
 
 ## Choose a drive
 

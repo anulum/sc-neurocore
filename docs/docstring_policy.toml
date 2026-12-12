@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5575
+expected_file_count = 5587
 
 [[file]]
 path = "src/sc_neurocore/studio/equation_hardware_path.py"
@@ -22332,3 +22332,51 @@ rationale = "Verify installed simulation exports through persisted descriptors a
 [[file]]
 path = "tests/test_studio_model_numeric_contracts.py"
 rationale = "Check format selection, seed replay and event-only Studio co-simulation against the public numeric contract."
+
+[[file]]
+path = "studio/hosted/test_wheel_clock.py"
+rationale = "Verify package isolation and collect measured clock coverage from the installed Studio distribution."
+
+[[file]]
+path = "studio/hosted/wheel_clock_cases.py"
+rationale = "Exercise catalogue admission and simulation using a wheel with and without valid descriptors."
+
+[[file]]
+path = "tests/test_studio_clock_catalogue.py"
+rationale = "Compare catalogue clock controls with the inputs accepted by real model runs."
+
+[[file]]
+path = "tests/test_studio_clock_contract.py"
+rationale = "Document drive signatures, constructor overrides and field-specific refusals."
+
+[[file]]
+path = "tests/test_studio_clock_events.py"
+rationale = "Distinguish emitted events from continuous samples in Studio observations."
+
+[[file]]
+path = "tests/test_studio_clock_experiments.py"
+rationale = "Verify sampling boundaries, replay admission and step limits for catalogue and equation runs."
+
+[[file]]
+path = "tests/test_studio_clock_model_runtime.py"
+rationale = "Check native time steps and sample counts through the model runtime."
+
+[[file]]
+path = "tests/test_studio_clock_state.py"
+rationale = "Detect state mutations across full vectors and identify missing observations."
+
+[[file]]
+path = "tests/test_studio_native_clock_replay.py"
+rationale = "Preserve historical replay timing and verify current experiment clocks."
+
+[[file]]
+path = "tests/test_studio_native_clocks.py"
+rationale = "Document native time units and conversions at the Studio simulation boundary."
+
+[[file]]
+path = "tests/test_studio_seeded_clock_trials.py"
+rationale = "Compare seeded stochastic runs and replay against native model trials."
+
+[[file]]
+path = "tests/test_studio_state_custody.py"
+rationale = "Verify initial and final snapshots, raw samples and declared state coverage."

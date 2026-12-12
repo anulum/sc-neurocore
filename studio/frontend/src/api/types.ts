@@ -538,6 +538,8 @@ export interface ModelDetail extends ModelSummary {
   parameter_kinds?: Record<string, "float" | "int"> | null;
   /** Constructor field controlled by the run timestep, including declared aliases. */
   timestep_parameter?: string | null;
+  /** Constructor units and editability. Older or unresolved catalogues may omit this. */
+  clock?: { unit: "s" | "ms"; mode: "adjustable" | "fixed" | "display" };
   dynamics: Record<string, string>;
   backends: ModelBackendSupport[];
   readiness?: ModelReadiness;
@@ -1721,7 +1723,8 @@ export interface ModelCompileSourcePayload {
 export interface ModelCompileRequest {
   model_name: string;
   params: ModelParameters;
-  dt: number;
+  /** Omit to compile at the schema clock when simulation supplies only display timing. */
+  dt?: number;
   integrator: string;
   q_format: string;
   module_name?: string;
@@ -2746,14 +2749,14 @@ export interface CodegenResponse {
 }
 
 /**
- * A sealed `studio.replay-pack.v2` document from `/api/export/replay-pack`.
+ * A sealed `studio.replay-pack.v3` document from `/api/export/replay-pack`.
  *
  * The fields the UI needs are named; the specification, expectation and
  * environment blocks travel opaquely to the file the user saves, because their
  * contract belongs to the Python replay runner, not to the browser.
  */
 export interface ReplayPack {
-  schema_version: "studio.replay-pack.v2";
+  schema_version: "studio.replay-pack.v3";
   source: "model" | "ode";
   request: Record<string, unknown>;
   experiment: Record<string, unknown>;

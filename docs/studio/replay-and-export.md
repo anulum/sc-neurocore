@@ -85,7 +85,7 @@ experiment.
 ## The replay pack
 
 `POST /api/export/replay-pack`, or the **Replay pack** button, seals a
-`studio.replay-pack.v2` document:
+`studio.replay-pack.v3` document:
 
 | Block | Contents |
 |---|---|
@@ -159,7 +159,20 @@ that number; unchanged endpoints or extrema cannot hide an interior difference. 
 states are compared per variable. A verdict of `match` means the digests agree;
 `match-within-tolerance` means they did not and the deviation was accepted.
 
-Pack v2 carries full samples bound to each trace digest. Missing raw trajectories
+New exports use v3. Studio converts native seconds to milliseconds and counts
+complete steps using decimal inputs. For example, 0.3 ms at 0.1 ms per step
+yields three samples. A step contributes one spike if any unit emits a discrete
+event. Continuous rates, voltages and population activity do not count as
+spikes. Replaying a v1 or v2 pack preserves its original clock, rounding and
+event rules. A new run can therefore differ in sample count, spike times,
+firing rate and experiment identity.
+
+For `HuberBraunNeuron` and `StochasticIFNeuron`, supply a seed from 0 through
+9223372036854775807 or select a fresh trial. The pack records the effective
+seed. A historical run without a recorded seed cannot be reproduced reliably
+and Studio refuses to claim a match.
+
+Both v2 and v3 carry full samples bound to each trace digest. Missing raw trajectories
 or omitted vector histories refuse export, as do packs exceeding the reader's
 32 MiB size limit. Existing v1 packs without samples can establish exact digest
 agreement only: a differing digest is a mismatch, even with a positive tolerance.

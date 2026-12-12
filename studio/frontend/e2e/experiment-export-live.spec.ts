@@ -334,7 +334,7 @@ test("a downloaded pack replays in a separate interpreter and reports tampering"
   // What the browser wrote to disk is what the server sealed.
   const saved = JSON.parse(readFileSync(packPath, "utf-8")) as ReplayPack;
   expect(saved).toEqual(served);
-  expect(saved.schema_version).toBe("studio.replay-pack.v2");
+  expect(saved.schema_version).toBe("studio.replay-pack.v3");
   expect(saved.request).toMatchObject({
     name: MODEL_NAME,
     dt: Number(REQUESTED_DT),
@@ -402,16 +402,23 @@ function exactSeedResponse(response: Response, token: string): boolean {
     && (response.request().postData() ?? "").includes(`"seed":${token}`);
 }
 
-for (const source of ["ode", "model"] as const) {
+for (const [source, selectedModelName] of [
+  ["ode", null],
+  ["model", "SCStochasticRateAdaptationNeuron"],
+  ["huber-braun", "HuberBraunNeuron"],
+  ["stochastic-if", "StochasticIFNeuron"],
+] as const) {
   test(`a full-domain seed survives serialized project custody, editing, local sessions and independent replay (${source})`, { tag: `@installed-journey:seed-custody-${source}` }, async ({ page, request }, testInfo) => {
     const token = "9223372036854775807";
     const alternate = "9007199254740993";
     const name = `exact-seed-${source}-${Date.now()}`;
     const raw = JSON.stringify({ name: `${name}-input`, state: {
       ...DIFFUSION_WORKSPACE,
-      ...(source === "model" ? {
-        sourceMode: "model", selectedModelName: "SCStochasticRateAdaptationNeuron",
-        dt: 0.5, duration: 200, current: 10, protocol: "constant", modelParams: { tau_a: 37 },
+      ...(selectedModelName ? {
+        sourceMode: "model", selectedModelName, protocol: "constant",
+        ...(source === "model"
+          ? { dt: 0.5, duration: 200, current: 10, modelParams: { tau_a: 37 } }
+          : { dt: 0.1, duration: 2, current: 2, modelParams: {} }),
       } : { modelParams: { seed: "__legacy_seed__" } }),
       seed: "__exact_seed__",
     } }).replace('"__exact_seed__"', token).replace('"__legacy_seed__"', alternate);
@@ -426,6 +433,15 @@ for (const source of ["ode", "model"] as const) {
     const first = await initial;
     expect(first.ok(), await first.text()).toBe(true);
     const original = await first.json() as SimulateResponse;
+    if (selectedModelName) {
+      expect(first.request().postDataJSON()).toMatchObject({ model_name: selectedModelName });
+    }
+    if (source === "huber-braun" || source === "stochastic-if") {
+      expect(original).toMatchObject({
+        dt: 0.1, n_steps: 20, experiment: { randomness: { kind: "seeded-model", seed_source: "request" } },
+      });
+      expect(await first.text()).toContain(`"seed":${token}`);
+    }
     if (source === "model") {
       expect(await first.text()).toMatch(new RegExp('"parameters":\\{[^}]*"seed":' + token + '(?:[,}])'));
       expect(original.dt).toBe(0.5);

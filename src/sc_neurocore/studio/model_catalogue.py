@@ -19,7 +19,6 @@ from typing import Any
 
 from sc_neurocore.neurons.descriptor_tiers import SILICON_RUNGS, completeness_tiers, is_perfect
 from sc_neurocore.neurons.equation_builder import SUPPORTED_METHODS
-from sc_neurocore.neurons.model_catalogue import load_descriptor
 from sc_neurocore.neurons.model_identity import identity_registry
 from sc_neurocore.neurons.model_descriptor import (
     ModelDescriptor,
@@ -27,13 +26,15 @@ from sc_neurocore.neurons.model_descriptor import (
 )
 from sc_neurocore.neurons.model_profile import resolve_profile
 from sc_neurocore.neurons.model_registry import MODEL_MODULES
-from sc_neurocore.neurons.schema_module_aliases import schema_for_module
 from sc_neurocore.neurons.universal_dsl import UniversalNeuron, load_schema
 from sc_neurocore.refusals import AuthoredRefusal
 from sc_neurocore.studio.model_run_contract import (
     ModelInputError,
     model_parameter_contracts,
     model_timestep_parameter,
+    native_timestep_unit,
+    validated_model_descriptor as load_descriptor,
+    STUDIO_DEFAULT_DT_MS,
 )
 from sc_neurocore.studio.catalogue_readiness import ReceiptSnapshot, receipt_verified_detail
 from sc_neurocore.studio.model_numeric_contracts import (
@@ -50,6 +51,7 @@ from sc_neurocore.studio.model_introspection import (
     _categorize,
     _classify_fields,
     _extract_dt,
+    _fixed_step_attribute,
     _load_class,
 )
 
@@ -253,12 +255,11 @@ def _macro_step(descriptor: ModelDescriptor) -> dict[str, float] | None:
 
 def _canonical_schema(descriptor: ModelDescriptor) -> tuple[str, dict[str, Any]] | None:
     """Return the class's canonical schema stem and document, if one is bundled."""
-    from sc_neurocore.neurons.model_identity import ModelIdentityError, schema_for_class
+    from sc_neurocore.neurons.model_identity import schema_for_class
 
-    try:
-        schema_name = schema_for_class(descriptor.class_name)
-    except ModelIdentityError:
-        schema_name = schema_for_module(descriptor.module.rsplit(".", 1)[-1])
+    # Only the validated class can select its profile. Several registered
+    # classes can share a module but require different numerical contracts.
+    schema_name = schema_for_class(descriptor.class_name)
     try:
         return schema_name, load_schema(schema_name)
     except (FileNotFoundError, ValueError):
@@ -306,11 +307,13 @@ def _compile_configuration(descriptor: ModelDescriptor) -> dict[str, Any] | None
     if profile.problems or not profile.is_executable:
         return None
     default_integrator = profile.numerical.method
-    if default_integrator not in SUPPORTED_METHODS:
-        return None
     admissible = set(profile.numerical.admissible_methods)
     extensions = schema.get("extensions", {})
+    if not isinstance(extensions, dict):
+        return None
     declared = extensions.get("integrator_options", [default_integrator])
+    if not isinstance(declared, list):
+        return None
     integrators = [
         str(value)
         for value in declared
@@ -405,24 +408,12 @@ def _selected_profile(class_name: str) -> str | None:
     class's canonical schema profile (the one it compiles). A class without a
     bound schema profile is verified under its hand profile.
     """
-    from sc_neurocore.neurons.model_identity import ModelIdentityError, resolve_identity
+    from sc_neurocore.neurons.model_identity import resolve_identity, schema_for_class
 
-    try:
-        identity = resolve_identity(class_name)
-    except ModelIdentityError:
-        return None
+    identity = resolve_identity(class_name)
     stems = {profile.stem for profile in identity.schema_profiles}
-    canonical = _canonical_schema_name(class_name)
+    canonical = schema_for_class(class_name)
     return canonical if canonical in stems else None
-
-
-def _canonical_schema_name(class_name: str) -> str:
-    from sc_neurocore.neurons.model_identity import ModelIdentityError, schema_for_class
-
-    try:
-        return schema_for_class(class_name)
-    except ModelIdentityError:
-        return ""
 
 
 def _verified_summary(
@@ -435,16 +426,6 @@ def _verified_summary(
     still match the repository, so a browse entry always shows both what is
     claimed and what is proven.
     """
-    from sc_neurocore.neurons.model_identity import identity_registry
-
-    if class_name not in identity_registry():
-        return {
-            "verified_science_tier": 0,
-            "verified_science_label": "S0",
-            "verified_silicon_tier": None,
-            "verified_silicon_label": "none",
-            "verified_profile": None,
-        }
     detail = _verified_detail(class_name, snapshot=snapshot)
     return {
         "verified_science_tier": detail["science_tier"],
@@ -742,6 +723,22 @@ def _model_input_detail(name: str) -> dict[str, object]:
     }
 
 
+def _with_clock(detail: dict[str, Any]) -> dict[str, Any]:
+    """Expose editable constructor steps, fixed steps and display-only intervals."""
+    if detail["parameter_kinds"] is None:
+        return detail
+    name = detail["name"]
+    mode = "adjustable"
+    if detail.get("macro_step") is not None:
+        mode = "fixed"
+    elif detail["timestep_parameter"] is None:
+        fixed = _fixed_step_attribute(_load_class(name))
+        detail["dt"] = fixed or STUDIO_DEFAULT_DT_MS
+        mode = "display" if fixed is None else "fixed"
+    detail["clock"] = {"unit": native_timestep_unit(name), "mode": mode}
+    return detail
+
+
 def get_model_detail(name: str) -> dict[str, Any] | None:
     """Return the full declared metadata view for a single model."""
     if name not in MODEL_MODULES:
@@ -751,21 +748,23 @@ def get_model_detail(name: str) -> dict[str, Any] | None:
     except Exception as exc:
         raise ModelMetadataError(f"Failed to load Studio model descriptor for '{name}'") from exc
     if descriptor is not None:
-        return {**_descriptor_detail(descriptor), **_model_input_detail(name)}
+        return _with_clock({**_descriptor_detail(descriptor), **_model_input_detail(name)})
     try:
         cls = _load_class(name)
         state_vars, params = _classify_fields(cls)
         dt_val = _extract_dt(cls)
     except Exception as exc:
         raise ModelMetadataError(f"Failed to classify Studio model metadata for '{name}'") from exc
-    return {
-        **_introspected_summary(name),
-        "docstring": (cls.__doc__ or "").strip().split("\n")[0],
-        "state_vars": state_vars,
-        "params": params,
-        **_model_input_detail(name),
-        "dt": dt_val,
-    }
+    return _with_clock(
+        {
+            **_introspected_summary(name),
+            "docstring": (cls.__doc__ or "").strip().split("\n")[0],
+            "state_vars": state_vars,
+            "params": params,
+            **_model_input_detail(name),
+            "dt": dt_val,
+        }
+    )
 
 
 def model_facets() -> dict[str, Any]:

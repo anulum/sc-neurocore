@@ -1,0 +1,158 @@
+{
+  "environment": {
+    "machine": "x86_64",
+    "numpy": "2.5.4",
+    "package_version": "4.3.0",
+    "platform": "Linux",
+    "python": "3.12.16"
+  },
+  "expectation": {
+    "drive_sha256": "be38aa6d05dbba2ed58cfbd9a331758cf301aba213ed94a71e4f2f685d746d11",
+    "dt": 0.1,
+    "final_state": {
+      "v": -64.99978577433968,
+      "w": 5.36897349974197e-08
+    },
+    "initial_state": {
+      "v": -65.0,
+      "w": 0.0
+    },
+    "n_steps": 2,
+    "spike_count": 0,
+    "spikes": [],
+    "spikes_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "states": {
+      "v": {
+        "first": -64.99989262053,
+        "last": -64.99978577433968,
+        "max": -64.99978577433968,
+        "min": -64.99989262053,
+        "n_samples": 2,
+        "samples": [
+          -64.99989262053,
+          -64.99978577433968
+        ],
+        "sha256": "982d30afb21df46debfe2ae4714c64d3a1890d52687a248a034da4a76300f94b"
+      },
+      "w": {
+        "first": 0.0,
+        "last": 5.36897349974197e-08,
+        "max": 5.36897349974197e-08,
+        "min": 0.0,
+        "n_samples": 2,
+        "samples": [
+          0.0,
+          5.36897349974197e-08
+        ],
+        "sha256": "05d57e56d54b3ad8d5b984edae58ff8085d3208cdb070908cc4bc95bc1417a41"
+      }
+    },
+    "statistics": {
+      "isi_cv": null,
+      "isi_mean_ms": null,
+      "rate_hz": 0.0
+    },
+    "trace_source": "raw",
+    "vector_states": {}
+  },
+  "experiment": {
+    "backend": {
+      "rejected": [
+        {
+          "name": "rust-batch",
+          "reason": "transports the soma voltage only, under a declared name or not at all; no initial snapshot, default construction; not admitted for custody runs"
+        }
+      ],
+      "selected": "python"
+    },
+    "cache": {
+      "cacheable": true,
+      "key": "2aa6e58b367c4b1f1078771cb0fc3a1f8469fae42c167367518f4e64b5deddcf"
+    },
+    "experiment_sha256": "2aa6e58b367c4b1f1078771cb0fc3a1f8469fae42c167367518f4e64b5deddcf",
+    "initial_state": {
+      "v": -65.0,
+      "w": 0.0
+    },
+    "initial_state_source": "descriptor-declared; the run reports the constructed snapshot",
+    "model": {
+      "class_name": "AdExNeuron",
+      "descriptor_contract_digest": "dd471efddab4052e05b47dbdbde01be4ec05fcd2116e514745a69cabffe91660",
+      "descriptor_sha256": "098acc2eca46847584172d00c4c149b8dc1bbdca60e059e01d64729ddc982fc1",
+      "module": "sc_neurocore.neurons.models.adex",
+      "module_sha256": "ce354563f7a0df9db96f632cfd9784b833680e53823c077387c23fa5a122b668",
+      "schema_profile": "adex",
+      "schema_sha256": "98eafef87b845817c12e97b49cbc882eb414a398dd69881beac855a2f4c77513"
+    },
+    "numerical": {
+      "dt": 0.1,
+      "dt_source": "override",
+      "family": "ode",
+      "method": "euler",
+      "step_ms": 0.1,
+      "substeps": 1,
+      "time_unit": "ms"
+    },
+    "parameters": {
+      "a": 0.5,
+      "b": 7.0,
+      "c_m": 200.0,
+      "delta_t": 2.0,
+      "dt": 0.1,
+      "tau": 20.0,
+      "tau_w": 100.0,
+      "v": -65.0,
+      "v_reset": -68.0,
+      "v_rest": -65.0,
+      "v_rh": -55.0,
+      "v_threshold": -50.0,
+      "w": 0.0
+    },
+    "protocol": {
+      "current": 0.08,
+      "drive_sha256": "be38aa6d05dbba2ed58cfbd9a331758cf301aba213ed94a71e4f2f685d746d11",
+      "drive_unit": "model-defined",
+      "frequency_hz": null,
+      "kind": "constant"
+    },
+    "randomness": {
+      "effective_trial": "replay",
+      "generator": null,
+      "kind": "none",
+      "note": "deterministic model: a fresh trial equals a replay",
+      "seed": null,
+      "seed_source": "none",
+      "trial": "replay"
+    },
+    "runtime": {
+      "equation_builder_sha256": "7176dbc124e431baded9ecd0c8ad1b1b895a39c5dbba05bebef718528d6db9e8",
+      "numpy": "2.5.4",
+      "package_version": "4.3.0",
+      "python": "3.12.16"
+    },
+    "schema_version": "studio.experiment-spec.v1",
+    "source": "model",
+    "steps": {
+      "duration_effective_ms": 0.2,
+      "duration_requested_ms": 0.3,
+      "n_steps": 2,
+      "synchronous_limit": 100000
+    }
+  },
+  "experiment_identity_sha256": "d3d9fc84f1db0b7b972ca4d944273a1a6b5dc9a40eb12acdc9d781d34192b5b9",
+  "experiment_sha256": "2aa6e58b367c4b1f1078771cb0fc3a1f8469fae42c167367518f4e64b5deddcf",
+  "request": {
+    "current": 0.08,
+    "dt": 0.1,
+    "duration": 0.3,
+    "name": "AdExNeuron",
+    "trial": "replay"
+  },
+  "runner": {
+    "command": "python -m sc_neurocore.studio.replay_pack <pack.json>",
+    "entrypoint": "sc_neurocore.studio.replay_pack.replay_pack",
+    "module": "sc_neurocore.studio.replay_pack"
+  },
+  "schema_version": "studio.replay-pack.v2",
+  "source": "model"
+}

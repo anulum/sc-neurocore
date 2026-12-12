@@ -102,7 +102,7 @@ def generate_replay_script(pack_filename: str = "replay_pack.json") -> str:
     Parameters
     ----------
     pack_filename : str
-        Name of the ``studio.replay-pack.v2`` file the script reads, relative
+        Name of the ``studio.replay-pack.v3`` file the script reads, relative
         to the script's working directory.
 
     Returns

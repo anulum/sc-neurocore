@@ -321,13 +321,29 @@ class TestRandomnessContract:
         second = resolve_model_experiment({"name": "PoissonNeuron", "trial": "fresh"})
         assert first.public["randomness"]["seed_source"] == "drawn"
         assert first.cacheable is False
-        assert 1 <= first.public["randomness"]["seed"] <= 65_535
+        for trial in (first, second):
+            assert 0 <= trial.public["randomness"]["seed"] <= 65_535
+            assert trial.public["parameters"]["seed"] == trial.public["randomness"]["seed"]
         assert first.experiment_sha256 != second.experiment_sha256 or (
             first.public["randomness"]["seed"] == second.public["randomness"]["seed"]
         )
         deterministic = resolve_model_experiment({"name": "AdExNeuron", "trial": "fresh"})
         assert deterministic.public["randomness"]["effective_trial"] == "replay"
         assert deterministic.cacheable is True
+
+    def test_poisson_zero_seed_replays_the_hardware_fallback(self) -> None:
+        """Preserve the requested zero while reproducing the hardware register sequence."""
+        zero, fallback = (
+            run_experiment(
+                resolve_model_experiment({"name": "PoissonNeuron", "duration": 200.0, "seed": seed})
+            )
+            for seed in (0, 0xACE1)
+        )
+        assert zero["experiment"]["randomness"]["seed"] == 0
+        assert fallback["experiment"]["randomness"]["seed"] == 0xACE1
+        assert len(zero["raw"]["states"]["rng_state"]) == 200
+        assert zero["raw"]["states"]["rng_state"] == fallback["raw"]["states"]["rng_state"]
+        assert zero["spikes"] == fallback["spikes"]
 
     def test_fresh_trials_of_a_seeded_model_are_independent_and_replayable(self) -> None:
         """Replay a fresh Poisson trial exactly and distinguish another generator state."""
