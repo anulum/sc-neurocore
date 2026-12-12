@@ -210,6 +210,16 @@ validates their names but cannot infer which implementation produced
 identical bytes. The report is unsigned. Keep a trusted copy when you
 need to establish provenance.
 
+The wheel tests run this exchange in both directions after checking the
+base installations. They add the optional HDF5 reader and use a small
+synthetic SHD file with a bin collision and a spike at a frame boundary.
+The Python-only installation and the Rust engine must produce identical
+AER files. Each reads the other’s file and checks its report against the
+source. The installed codec artifacts include both conversion reports
+(`codecs-shd-python.json` and `codecs-shd-rust.json`) and the two replay
+results (`codecs-shd-python-rust.json` and `codecs-shd-rust-python.json`).
+The tests need no dataset download.
+
 ## Encode spikes from a simulation
 
 Attach a `SpikeMonitor` before the first run for a complete capture.

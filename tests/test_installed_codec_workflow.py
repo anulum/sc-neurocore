@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Installed codec wheel workflow contracts
 
-"""Check historical packet replay in the installed wheel test matrix."""
+"""Check historical packet and SHD report replay in the installed wheel test matrix."""
 
 from __future__ import annotations
 
@@ -20,13 +20,8 @@ import yaml
 WORKFLOW = Path(__file__).resolve().parents[1] / ".github/workflows/v3-wheels.yml"
 
 
-@pytest.mark.parametrize(
-    ("profile", "interpreter"), [("python", "$consumer"), ("native", "python")]
-)
-def test_wheel_replay_uses_the_accepted_interpreter_and_retains_both_reports(
-    profile: str, interpreter: str
-) -> None:
-    """Require historical decoding and its matching evidence in every wheel test job."""
+def _codec_step() -> tuple[str, str]:
+    """Return the mandatory wheel check and its subsequent evidence glob."""
     job = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))["jobs"]["test-wheels"]
     steps = job["steps"]
     (check,) = [step for step in steps if "installed_codec_acceptance.py" in step.get("run", "")]
@@ -38,9 +33,25 @@ def test_wheel_replay_uses_the_accepted_interpreter_and_retains_both_reports(
     assert steps.index(check) < steps.index(upload)
     assert "if" not in check and not check.get("continue-on-error")
     assert check["shell"] == "bash"
+    assert (
+        upload["with"]["name"] == "installed-codecs-${{ matrix.os }}-py${{ matrix.python-version }}"
+    )
+    assert upload["uses"].startswith("actions/upload-artifact@")
+    assert upload["with"]["if-no-files-found"] == "error"
+    return check["run"], upload["with"]["path"]
+
+
+@pytest.mark.parametrize(
+    ("profile", "interpreter"), [("python", "$consumer"), ("native", "python")]
+)
+def test_wheel_replay_uses_the_accepted_interpreter_and_retains_both_reports(
+    profile: str, interpreter: str
+) -> None:
+    """Require historical decoding and its matching evidence in every wheel test job."""
+    script, pattern = _codec_step()
     commands = [
         shlex.split(line)
-        for line in check["run"].replace("\\\n", " ").splitlines()
+        for line in script.replace("\\\n", " ").splitlines()
         if "installed_codec_" in line
     ]
     acceptance = f"$RUNNER_TEMP/codecs-{profile}.json"
@@ -59,11 +70,35 @@ def test_wheel_replay_uses_the_accepted_interpreter_and_retains_both_reports(
     assert commands.index(producer) < commands.index(reader)
     assert reader[reader.index("--acceptance") + 1] == acceptance
     assert reader[reader.index("--output") + 1] == replay
-    assert (
-        upload["with"]["name"] == "installed-codecs-${{ matrix.os }}-py${{ matrix.python-version }}"
-    )
-    assert upload["uses"].startswith("actions/upload-artifact@")
-    assert upload["with"]["if-no-files-found"] == "error"
     for report in (acceptance, replay):
         artifact_path = report.replace("$RUNNER_TEMP", "${{ runner.temp }}")
-        assert fnmatchcase(artifact_path, upload["with"]["path"])
+        assert fnmatchcase(artifact_path, pattern)
+
+
+@pytest.mark.parametrize(
+    ("sender", "receiver", "writer", "reader"),
+    [("python", "rust", "$consumer", "python"), ("rust", "python", "python", "$consumer")],
+)
+def test_shd_reports_cross_installed_environments(
+    sender: str, receiver: str, writer: str, reader: str
+) -> None:
+    """Bind each source, packet and report to a replay in the other installation."""
+    script, pattern = _codec_step()
+    assert script.index("pytest.main") < script.index("shd-requirements.txt")
+    assert 'shd="$GITHUB_WORKSPACE/examples/shd_codec_recording.py"' in script
+    packet = f"{sender}.sc-codec"
+    report = f"$RUNNER_TEMP/codecs-shd-{sender}.json"
+    receipt = f"$RUNNER_TEMP/codecs-shd-{sender}-{receiver}.json"
+    write, replay = [
+        shlex.split(line)
+        for line in script.replace("\\\n", " ").splitlines()
+        if '"$shd"' in line and packet in line
+    ]
+    assert write[:4] == [writer, "-I", "-B", "$shd"]
+    assert replay[:4] == [reader, "-I", "-B", "$shd"]
+    assert write[4:10] == replay[4:10] == ["digits.h5", packet, "--index", "0", "--rows", "130"]
+    assert write[10:] == ["--encoder", sender, "--decoder", sender, ">", report]
+    assert replay[10:] == ["--verify-report", report, "--decoder", receiver, ">", receipt]
+    assert "cmp python.sc-codec rust.sc-codec" in script
+    for path in (report, receipt):
+        assert fnmatchcase(path.replace("$RUNNER_TEMP", "${{ runner.temp }}"), pattern)
