@@ -8,6 +8,7 @@
 """Check mathematical-domain counts and measured error through the public measurement API."""
 
 import math
+from decimal import Decimal, localcontext
 
 import pytest
 import numpy as np
@@ -168,3 +169,24 @@ def test_nonfinite_reference_is_refused_and_recovers(
         with pytest.raises(ValueError, match="not finite"):
             measure_call("exp", 8, 4, (CodeRange(*bounds),))
     assert measure_call("exp", 8, 4, (CodeRange(*bounds),)).max_error is not None
+
+
+def test_wide_exp_call_retains_sub_binary64_errors() -> None:
+    """Compare successive Q4.60 codes around zero before converting the error to float."""
+    from sc_neurocore.compiler.function_units import evaluate
+
+    scale = 1 << 60
+    accuracy = measure_call("exp", 64, 60, (CodeRange(-3, 4),))
+    with localcontext() as context:
+        context.prec = 105
+        errors = {
+            code: abs(
+                Decimal(evaluate("exp", code, 64, 60)) - (Decimal(code) / scale).exp() * scale
+            )
+            for code in range(-3, 5)
+        }
+    assert accuracy.codes_evaluated == accuracy.domain_cardinality == 8
+    assert accuracy.exhaustive
+    assert accuracy.max_error == float(max(errors.values())) / scale
+    assert 0 < accuracy.max_error < 1 / scale
+    assert accuracy.worst_inputs == (max(errors, key=errors.__getitem__) / scale,)

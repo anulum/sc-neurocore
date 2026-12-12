@@ -264,12 +264,14 @@ def kernel_arithmetic_contract(
 
 
 def _transcendentals(function_lowering: str, data_width: int, fraction: int) -> str:
-    """Describe the transcendental lowering, with the index width of the actual grids."""
+    """Describe the validated lowering using the wide unit registry or actual grid widths."""
     if function_lowering == "v2":
         if data_width > 32:
+            from ..wide_function_units import FUNCTIONS
+
             return (
-                "v2 exp, sin and cos: shared 128-bit integer programs with Q56.72 "
-                "range reduction, polynomial evaluation and rounded word reconstruction"
+                f"v2 functions ({', '.join(sorted(FUNCTIONS))}): shared 128-bit integer "
+                "programs with rounded, saturated signed output codes"
             )
         return (
             "v2 function units: one straight-line 64-bit integer program per function "
@@ -277,8 +279,6 @@ def _transcendentals(function_lowering: str, data_width: int, fraction: int) -> 
             "program in the RTL and the kernel; measured errors in "
             "docs/validation/function_units_v2_accuracy.md"
         )
-    if function_lowering != "lut-v1":
-        raise ValueError(f"unknown function_lowering {function_lowering!r}")
     widths = sorted(
         {
             expr_lut_tables.lut_offset_width(

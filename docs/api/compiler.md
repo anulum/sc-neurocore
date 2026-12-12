@@ -1501,33 +1501,33 @@ per case plus source/output hashes, affinity, governor, and load context.
 
 | Workload | Median compile time | Output lines |
 | --- | ---: | ---: |
-| Euler registered | 0.280759 ms | 50 |
-| Euler folded with parameter port | 0.292475 ms | 38 |
-| RK4 registered | 0.790786 ms | 92 |
-| Four-substep RK4 registered | 1.495665 ms | 136 |
-| Escape-rate registered | 2.542933 ms | 902 |
-| Square-root map registered | 0.264546 ms | 65 |
-| Negative half-LSB nearest map registered | 0.211765 ms | 45 |
-| Quadrant-aware angle map registered | 2.164352 ms | 1875 |
-| Softplus exponential Euler registered | 10.546509 ms | 11290 |
-| Ties-to-even round map registered | 0.272278 ms | 64 |
-| Heaviside map registered | 0.350260 ms | 62 |
-| Euclidean norm map registered | 0.611340 ms | 210 |
-| Reciprocal square-root map registered | 1.054446 ms | 410 |
-| Constant power map registered | 3.623505 ms | 1692 |
-| Dynamic power map registered | 3.724516 ms | 1698 |
-| Partial initial state with powers, registered | 7.685541 ms | 3356 |
-| Partial initial state with powers, folded | 7.702363 ms | 3342 |
-| Held-state RK4 registered | 1.106032 ms | 100 |
-| DPI Neuron Q32.32, Verilog | 5.699768 ms | 1730 |
-| DPI Neuron Q32.32, C | 6.043950 ms | 1671 |
-| DPI Neuron Q32.32, Rust | 5.826124 ms | 1656 |
-| Medvedev Map Q32.32, Verilog | 4.058481 ms | 918 |
-| Medvedev Map Q32.32, C | 4.216320 ms | 866 |
-| Medvedev Map Q32.32, Rust | 4.114290 ms | 851 |
-| Morris–Lecar Q32.32, Verilog | 14.565956 ms | 5689 |
-| Morris–Lecar Q32.32, C | 15.496537 ms | 5508 |
-| Morris–Lecar Q32.32, Rust | 14.750465 ms | 5493 |
+| Euler registered | 0.291380 ms | 50 |
+| Euler folded with parameter port | 0.285572 ms | 38 |
+| RK4 registered | 0.838148 ms | 92 |
+| Four-substep RK4 registered | 1.580475 ms | 136 |
+| Escape-rate registered | 2.538507 ms | 902 |
+| Square-root map registered | 0.260420 ms | 65 |
+| Negative half-LSB nearest map registered | 0.211508 ms | 45 |
+| Quadrant-aware angle map registered | 2.242661 ms | 1875 |
+| Softplus exponential Euler registered | 11.323309 ms | 11290 |
+| Ties-to-even round map registered | 0.288820 ms | 64 |
+| Heaviside map registered | 0.355836 ms | 62 |
+| Euclidean norm map registered | 0.667457 ms | 210 |
+| Reciprocal square-root map registered | 1.115430 ms | 410 |
+| Constant power map registered | 3.931093 ms | 1692 |
+| Dynamic power map registered | 3.985942 ms | 1698 |
+| Partial initial state with powers, registered | 7.995863 ms | 3356 |
+| Partial initial state with powers, folded | 7.740493 ms | 3342 |
+| Held-state RK4 registered | 1.100909 ms | 100 |
+| DPI Neuron Q32.32, Verilog | 5.677638 ms | 1730 |
+| DPI Neuron Q32.32, C | 6.098986 ms | 1671 |
+| DPI Neuron Q32.32, Rust | 6.068997 ms | 1656 |
+| Medvedev Map Q32.32, Verilog | 4.259636 ms | 918 |
+| Medvedev Map Q32.32, C | 4.389655 ms | 866 |
+| Medvedev Map Q32.32, Rust | 4.090941 ms | 851 |
+| Morris–Lecar Q32.32, Verilog | 14.723860 ms | 5689 |
+| Morris–Lecar Q32.32, C | 16.170176 ms | 5508 |
+| Morris–Lecar Q32.32, Rust | 15.665849 ms | 5493 |
 
 The run used Intel Xeon E5-2640 processors with 24 logical CPUs and Python 3.12.16. The affinity mask allowed all 24 logical CPUs. The records capture the shared host's load before and after the run. These are local regression measurements.
 
@@ -1768,7 +1768,13 @@ Active readback is fail-closed as well: invalid bank or entry selections on
 ## Function-unit integer programs
 
 `sc_neurocore.compiler.function_unit_ir.Program` represents shared signed
-64-bit arithmetic for Python evaluation and emission to Verilog, C and Rust.
+arithmetic for Python evaluation and emission to Verilog, C and Rust.
+The default intermediate width is 64 bits. Wide v2 programs use 128-bit
+intermediates for signed input words of 33 to 64 bits. The wide function
+list in `kernel_arithmetic_contract` comes from the implementation registry
+and includes `cbrt`, `cos`, `cosh`, `exp`, `exprel`, `log`, `sigmoid`, `sin`
+and `tanh`. The accuracy report compares integer output codes with a
+high-precision Decimal reference before converting the error to binary64.
 Operands have zero-based indices; repeated references read the same operand.
 The original `input()` and first positional argument retain index zero.
 
@@ -1791,7 +1797,7 @@ intervening indices. Evaluation and emission raise `ValueError` for missing
 or extra operands. A constant program still takes its original single input.
 Named `extern()` bindings, including random seed, stream and step values, are
 separate from indexed operands. Evaluation checks every referenced input and
-intermediate against the existing signed 64-bit invariant, even in unselected
+intermediate against the chosen signed word width, even in unselected
 branches. Generated targets rely on the unit builder to preserve that invariant.
 
 This IR interface does not add equation functions: each function still needs

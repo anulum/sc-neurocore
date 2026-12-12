@@ -521,18 +521,18 @@ governor, and host load.
 
 | Workload | Median compile time |
 | --- | ---: |
-| Euler registered | 0.280759 ms |
-| Euler folded with parameter port | 0.292475 ms |
-| RK4 registered | 0.790786 ms |
-| Four-substep RK4 registered | 1.495665 ms |
-| Escape-rate registered | 2.542933 ms |
-| Square-root map registered | 0.264546 ms |
-| Negative half-LSB nearest map registered | 0.211765 ms |
-| Quadrant-aware angle map registered | 2.164352 ms |
-| Softplus exponential Euler registered | 10.546509 ms |
-| DPI Neuron Q32.32, Verilog | 5.699768 ms |
-| Medvedev Map Q32.32, Verilog | 4.058481 ms |
-| Morris–Lecar Q32.32, Verilog | 14.565956 ms |
+| Euler registered | 0.291380 ms |
+| Euler folded with parameter port | 0.285572 ms |
+| RK4 registered | 0.838148 ms |
+| Four-substep RK4 registered | 1.580475 ms |
+| Escape-rate registered | 2.538507 ms |
+| Square-root map registered | 0.260420 ms |
+| Negative half-LSB nearest map registered | 0.211508 ms |
+| Quadrant-aware angle map registered | 2.242661 ms |
+| Softplus exponential Euler registered | 11.323309 ms |
+| DPI Neuron Q32.32, Verilog | 5.677638 ms |
+| Medvedev Map Q32.32, Verilog | 4.259636 ms |
+| Morris–Lecar Q32.32, Verilog | 14.723860 ms |
 
 The run used Intel Xeon E5-2640 processors with 24 logical CPUs, 251.85 GiB RAM
 and Python 3.12.16. The affinity mask allowed all 24 logical CPUs. The workload ran on the shared host. The artifact records

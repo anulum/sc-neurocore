@@ -9,13 +9,18 @@
 
 from __future__ import annotations
 
+import ast
 import subprocess
 from pathlib import Path
 
 import pytest
 
 from sc_neurocore.compiler.c_fixed_emitter import emit_c_fixed_expr
-from sc_neurocore.compiler.fixed_expression_ranges import CodeRange, expression_code_range
+from sc_neurocore.compiler.fixed_expression_ranges import (
+    CodeRange,
+    expression_code_range,
+    native_denominator_range,
+)
 from sc_neurocore.compiler.intelligence.bit_true_kernel import generate_bittrue_kernel_from_neuron
 from sc_neurocore.compiler.verilog_compiler_config import Q88
 from sc_neurocore.compiler.verilog_compiler import compile_to_verilog
@@ -352,3 +357,15 @@ def test_bankers_intervals_and_point_bounds_match_clocked_verilog(tmp_path: Path
                 text, 6, 3, rounding="bankers", values={"I": x / 8, "y": y / 8}
             )
             assert point.minimum == point.maximum == code, (text, x, y, point, code)
+
+
+def test_native_divisor_bounds_require_supported_signed_arithmetic() -> None:
+    """A rejected arithmetic policy or undefined subexpression provides no proof."""
+    variables = frozenset({"I"})
+    literal = ast.parse("2", mode="eval").body
+    assert native_denominator_range(literal, Q88(), {}, variables) == (512, 512)
+    for policy in (Q88(signed=False), Q88(rounding="stochastic")):
+        assert native_denominator_range(literal, policy, {}, variables) is None
+    for expression in ("I / 0", "1e999"):
+        node = ast.parse(expression, mode="eval").body
+        assert native_denominator_range(node, Q88(), {}, variables) is None

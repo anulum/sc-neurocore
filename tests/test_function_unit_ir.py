@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import subprocess
 from pathlib import Path
-from typing import cast
+from typing import Literal, cast
 
 import pytest
 
@@ -152,12 +152,25 @@ def _v_literal(value: int) -> str:
 
 @pytest.mark.parametrize("lang", ["c", "rust", "verilog"])
 @pytest.mark.parametrize("coefficient", [0, 1, 2])
+@pytest.mark.parametrize("word_bits", [64, 128])
 def test_coefficient_table_endpoints_match_every_target(
-    lang: str, coefficient: int, tmp_path: Path
+    lang: str, coefficient: int, word_bits: Literal[64, 128], tmp_path: Path
 ) -> None:
-    """Clamp actual log2 coefficient indices at both ends on every compiled target."""
+    """Clamp log2 coefficient indices at both ends for each intermediate width.
+
+    Parameters
+    ----------
+    lang : str
+        Backend whose generated program is compiled and executed.
+    coefficient : int
+        Column in each quadratic coefficient triple.
+    word_bits : {64, 128}
+        Signed intermediate width used by the program.
+    tmp_path : Path
+        Isolated source and executable directory.
+    """
     rows = program("log", 16, 8).tables["log2"]
-    p = Program(tables={"log2": rows})
+    p = Program(tables={"log2": rows}, word_bits=word_bits)
     p.output = p.lookup("log2", p.input(), coefficient)
     cases = [-9, -1, 0, 1, len(rows) - 1, len(rows), len(rows) + 9]
     expected = [rows[max(0, min(len(rows) - 1, index))][coefficient] for index in cases]
@@ -226,7 +239,7 @@ def test_coefficient_table_endpoints_match_every_target(
             calls = "\n".join(f'println!("{{}}",unit({index}i64));' for index in cases)
             source = tmp_path / "unit.rs"
             source.write_text(
-                "fn unit(x:i64)->i64{\n"
+                f"fn unit(x:i64)->i{word_bits}{{\n"
                 + tables
                 + "\n"
                 + "\n".join(lines)

@@ -159,12 +159,12 @@ checksums on a shared host.
 
 | Q32.32 workload | Native graph operations | Median (ms) |
 | --- | ---: | ---: |
-| Cube-root map | 2,016 | 235.24 |
-| SC Lapicque LIF with `exprel` | 1,035 | 75.43 |
-| Sigmoid Rate with `sigmoid` | 1,530 | 91.45 |
-| Terman–Wang with `tanh` | 2,478 | 294.34 |
-| Natural logarithm map | 539 | 30.49 |
-| Morris–Lecar with `cosh` | 7,019 | 1836.14 |
+| Cube-root map | 2,016 | 196.43 |
+| SC Lapicque LIF with `exprel` | 1,035 | 45.16 |
+| Sigmoid Rate with `sigmoid` | 1,530 | 73.77 |
+| Terman–Wang with `tanh` | 2,478 | 190.38 |
+| Natural logarithm map | 539 | 18.51 |
+| Morris–Lecar with `cosh` | 7,019 | 1228.88 |
 
 Wide `sigmoid` and `tanh` share a stable exponential and an exact rounded
 quotient. Q32.32 simulations match state and event codes across native and
@@ -203,9 +203,9 @@ hardware emissions on the shared host.
 
 | Medvedev format | Native graph operations | Median transaction (ms) |
 | --- | ---: | ---: |
-| Q16.16 with `lut-v1` | 2,023 | 290.92 |
-| Q16.16 with `v2` | 8,696 | 2187.24 |
-| Q32.32 with `v2` | 1,356 | 137.97 |
+| Q16.16 with `lut-v1` | 2,023 | 184.62 |
+| Q16.16 with `v2` | 8,696 | 1444.73 |
+| Q32.32 with `v2` | 1,356 | 83.47 |
 
 The proof starts from the whole signed word for each live state and input.
 It intersects bounds when conditions must hold together and takes a
@@ -221,9 +221,9 @@ graphs yielded the same 8,000 state and event rows across both lowering modes.
 
 | Model and format | LUT median (ms) | Structured median (ms) |
 | --- | ---: | ---: |
-| Lapicque Q32.32 | 142.83 | 51.36 |
-| ResonateAndFire Q32.32 | 2060.80 | 513.04 |
-| Brunel–Wang Q16.16 | 336.55 | 2305.21 |
+| Lapicque Q32.32 | 89.20 | 30.40 |
+| ResonateAndFire Q32.32 | 1386.74 | 310.02 |
+| Brunel–Wang Q16.16 | 248.49 | 1645.01 |
 
 For wide `exprel` in a denominator, the native compiler uses
 `exprel(-t) >= 1 / (1 + t)` for nonnegative `t` and includes the unit's

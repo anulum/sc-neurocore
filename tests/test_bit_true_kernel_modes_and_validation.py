@@ -26,6 +26,15 @@ from tests.bit_true_kernel_support import (
 )
 
 
+def test_wide_arithmetic_contract_names_the_available_integer_units() -> None:
+    """The receipt lists every wide function and excludes narrow-only implementations."""
+    contract = kernel_arithmetic_contract(data_width=64, fraction=32, function_lowering="v2")
+    assert contract["transcendentals"] == (
+        "v2 functions (cbrt, cos, cosh, exp, exprel, log, sigmoid, sin, tanh): "
+        "shared 128-bit integer programs with rounded, saturated signed output codes"
+    )
+
+
 def test_arithmetic_contract_refuses_an_unknown_function_lowering() -> None:
     """The public receipt validates its function lowering independently of model construction."""
     with pytest.raises(ValueError, match="unknown function_lowering"):

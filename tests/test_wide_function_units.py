@@ -538,3 +538,35 @@ def test_wide_report_compares_codes_before_float_conversion(
     else:
         assert 0 < result.max_error <= result.resolution
     assert result.declared_error_bound == result.resolution
+
+
+def test_wide_unit_rejects_codes_beyond_both_signed_rails() -> None:
+    """Check the two legal extremes and their immediate out-of-domain neighbours."""
+    limit = 1 << 63
+    assert evaluate("exp", -limit, 64, 32) == 0
+    assert evaluate("exp", limit - 1, 64, 32) == limit - 1
+    for code in (-limit - 1, limit):
+        with pytest.raises(ValueError, match="exp input code outside signed 64-bit domain"):
+            evaluate("exp", code, 64, 32)
+
+
+def test_wide_measurement_refuses_a_miswired_unit_output(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Reject a unit that returns the input and recover after restoring its output.
+
+    Parameters
+    ----------
+    monkeypatch : pytest.MonkeyPatch
+        Restore the cached integer program after the wiring fault.
+    """
+    from sc_neurocore.compiler.wide_function_units import wide_program
+
+    unit = wide_program("exp", 41, 17)
+    measure.cache_clear()
+    with monkeypatch.context() as fault:
+        fault.setattr(unit, "output", unit.steps[0].name)
+        assert evaluate("exp", 0, 41, 17) == 0
+        with pytest.raises(ValueError, match="exp measurement exceeds its declared 1 LSB bound"):
+            measure("exp", 41, 17, "v2")
+    assert evaluate("exp", 0, 41, 17) == 1 << 17
+    restored = measure("exp", 41, 17, "v2")
+    assert restored.max_error <= restored.resolution
