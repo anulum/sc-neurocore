@@ -14,24 +14,25 @@ import hashlib
 import json
 import shutil
 import subprocess
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from sc_neurocore.safety_cert import _vivado_route_evidence
 from sc_neurocore.safety_cert._vivado_route_evidence import (
     ZYNQ_TARGETS,
     _clock_measurement,
     _metadata,
     _resources,
-    record_vivado_run,
-    route_result,
 )
-from sc_neurocore.safety_cert.evidence import EvidenceBag, EvidenceItem
+from sc_neurocore.safety_cert._vivado_runner import vivado_arguments
+from sc_neurocore.safety_cert.evidence_packet import export_evidence_packet
 
 from tests.test_evidence_packet import TOOL_TIMEOUT_S, read_json, require_simulator
-from tests.test_formal_replay_integrity import _rebind
-from tests.test_ir_equivalence import _DUAL_ENCODER
+from tests.test_formal_replay_integrity import _bind_route_report, _rebind
+from tests.test_ir_equivalence import _COMPOSED_DENSE, _DUAL_ENCODER
 from tests.test_vivado_route_evidence import ZU3EG, ZYNQ7, _case
 
 _ROUTE = "synthesis/pnr_report.json"
@@ -119,7 +120,20 @@ def test_a_transferred_vivado_packet_reproduces_the_measured_route(
 def recorded_vivado_packet(
     request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactory
 ) -> Path:
-    """Assemble the route members of a packet from the original recorded Vivado files."""
+    """Export a complete packet for the graph that produced each recorded Vivado run.
+
+    Parameters
+    ----------
+    request : pytest.FixtureRequest
+        Recorded part and clock selected by the test.
+    tmp_path_factory : pytest.TempPathFactory
+        Provides a separate directory for each capture.
+
+    Returns
+    -------
+    Path
+        Verified inputs and exported evidence shared by the tamper tests.
+    """
     capture, inputs, reports = _case(request.param)
     directory = tmp_path_factory.mktemp("recorded-vivado-packet")
     _write_recorded_vivado_packet(directory, capture, inputs, reports)
@@ -129,51 +143,54 @@ def recorded_vivado_packet(
 def _write_recorded_vivado_packet(
     directory: Path, capture: dict[str, Any], inputs: dict[str, bytes], reports: dict[str, bytes]
 ) -> None:
-    """Build a transferable fixture from the original vendor inputs and reports."""
-    target, clock, graph = capture["target"], capture["clock_mhz"], capture["top"]
-    part, prefix = ZYNQ_TARGETS[target]
-    route = record_vivado_run(
-        route_result(target, clock, {}),
-        directory / "synthesis",
-        inputs,
-        (None, reports),
-        part=part,
-        prefix=prefix,
-        clock_mhz=clock,
-        replay_top=graph,
-    )
-    (directory / _ROUTE).write_text(json.dumps(route), encoding="utf-8")
-    bag = EvidenceBag()
-    entries = []
-    for member in sorted((directory / "synthesis").iterdir()):
-        data = member.read_bytes()
-        name = member.relative_to(directory).as_posix()
-        digest = hashlib.sha256(data).hexdigest()
-        bag.add(EvidenceItem(name, "report", "Vivado route capture", digest))
-        entries.append(
-            dict(
-                path=name,
-                category="report",
-                description="Vivado route capture",
-                sha256=digest,
-                size=len(data),
-            )
+    """Replay the external process output only for the exact recorded inputs and command."""
+    require_simulator()
+
+    def recorded_run(
+        generated: Mapping[str, bytes],
+        arguments: Sequence[str],
+        requested: Sequence[str],
+        timeout_seconds: float,
+    ) -> tuple[None, dict[str, bytes]]:
+        """Return the captured reports at the Vivado process boundary."""
+        assert timeout_seconds == TOOL_TIMEOUT_S
+        assert generated == inputs
+        for name, data in generated.items():
+            assert hashlib.sha256(data).hexdigest() == capture["files"][name]["recorded"]["sha256"]
+        assert ["vivado", *vivado_arguments(arguments)] == capture["command"]
+        assert capture["exit_status"] == 0 and not capture["timed_out"]
+        assert reports.keys() <= set(requested)
+        for name, data in reports.items():
+            assert hashlib.sha256(data).hexdigest() == capture["files"][name]["sha256"]
+        return None, reports
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(_vivado_route_evidence, "run_vivado", recorded_run)
+        packet = export_evidence_packet(
+            _COMPOSED_DENSE,
+            directory,
+            cycles=20,
+            equivalence_depth=6,
+            synthesis_target=capture["target"],
+            clock_mhz=capture["clock_mhz"],
+            pnr_timeout_s=TOOL_TIMEOUT_S,
         )
-    manifest = {
-        "schema": "sc-neurocore.evidence-packet.v1",
-        "graph": graph,
-        "members": entries,
-        "manifest_sha256": bag.content_sha256(),
-    }
-    (directory / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    assert packet.cosim_agrees
 
 
 def test_recorded_vivado_replay_verifies_without_running_tools(
     recorded_vivado_packet: Path,
 ) -> None:
-    """Verify both captures with their original recipe and measurements at the public CLI."""
+    """Verify both captures with their original recipe and measurements at the public CLI.
+
+    Parameters
+    ----------
+    recorded_vivado_packet : Path
+        Complete export with one of the two recorded Zynq routes.
+    """
     from sc_neurocore.cli import main
 
+    assert read_json(recorded_vivado_packet / _ROUTE)["replay"]["tool"] == "vivado"
     expected = read_json(recorded_vivado_packet / "manifest.json")["manifest_sha256"]
     assert (
         main(
@@ -283,7 +300,15 @@ def test_rebound_vivado_reports_must_support_the_claimed_route(
 def test_earlier_vivado_packets_verify_without_a_replay_recipe(
     recorded_vivado_packet: Path, tmp_path: Path
 ) -> None:
-    """Keep compatibility with older Vivado packets that retained inputs and reports only."""
+    """Verify a legacy packet that retained the route inputs and reports without a recipe.
+
+    Parameters
+    ----------
+    recorded_vivado_packet : Path
+        Complete export containing the route report to convert.
+    tmp_path : Path
+        Isolated directory for the legacy copy.
+    """
     from sc_neurocore.cli import main
 
     copy = tmp_path / "packet"
@@ -291,6 +316,7 @@ def test_earlier_vivado_packets_verify_without_a_replay_recipe(
     report = read_json(copy / _ROUTE)
     report.pop("replay")
     (copy / _ROUTE).write_text(json.dumps(report), encoding="utf-8")
+    _bind_route_report(copy)
     digest = _rebind(copy)
     assert main(["evidence-packet", "verify", str(copy), "--expected-manifest-sha256", digest]) == 0
 
