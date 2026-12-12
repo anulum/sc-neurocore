@@ -52,7 +52,7 @@ def test_installed_model_clocks(distribution_source: Path, tmp_path: Path) -> No
         assert (installed / relative).read_bytes() == (checkout / relative).read_bytes()
 
     # Do not process editable-install path files or inherit the checkout's import path.
-    command = [
+    runner = [
         sys.executable,
         "-I",
         "-S",
@@ -64,7 +64,8 @@ def test_installed_model_clocks(distribution_source: Path, tmp_path: Path) -> No
         "run",
         "--rcfile=/dev/null",
         "--parallel-mode",
-        "--include=" + ",".join(str(installed / "sc_neurocore/studio" / m) for m in modules),
+    ]
+    cases = [
         "-m",
         "pytest",
         "--noconftest",
@@ -77,18 +78,31 @@ def test_installed_model_clocks(distribution_source: Path, tmp_path: Path) -> No
         str(Path(__file__).with_name("wheel_clock_cases.py").resolve()),
     ]
     counters = Path(os.environ.get("STUDIO_CLOCK_COVERAGE_DIR", tmp_path))
-    outcome = subprocess.run(
-        command,
-        cwd=tmp_path,
-        timeout=180,
-        check=False,
-        capture_output=True,
-        text=True,
-        env={
-            **os.environ,
-            "STUDIO_TEST_EXTRACTED_WHEEL": str(installed.resolve()),
-            "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
-            "COVERAGE_FILE": str(counters / ".coverage"),
-        },
-    )
-    assert outcome.returncode == 0, outcome.stdout + outcome.stderr
+    contract = installed / "sc_neurocore/studio/model_run_contract.py"
+    # Branch counters cannot be merged with the statement-only distribution job.
+    # Run the resource mutations in a fresh interpreter each time. Collecting
+    # source tests here can preload classes whose files are removed by the cases.
+    for destination, options in (
+        (counters, ["--include=" + ",".join(str(contract.parent / name) for name in modules)]),
+        (counters / "branches", ["--branch", f"--include={contract}"]),
+    ):
+        destination.mkdir(exist_ok=True)
+        outcome = subprocess.run(
+            [*runner, *options, *cases],
+            cwd=tmp_path,
+            timeout=180,
+            check=False,
+            capture_output=True,
+            text=True,
+            env={
+                **os.environ,
+                "STUDIO_TEST_EXTRACTED_WHEEL": str(installed.resolve()),
+                "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
+                "COVERAGE_FILE": str(destination / ".coverage"),
+            },
+        )
+        assert outcome.returncode == 0, outcome.stdout + outcome.stderr
+        assert (
+            contract.read_bytes()
+            == (checkout / "sc_neurocore/studio/model_run_contract.py").read_bytes()
+        )

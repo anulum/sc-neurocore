@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — Studio model input and clock coverage
+
+[run]
+relative_files = True
+branch = True
+include = src/sc_neurocore/studio/model_run_contract.py
+
+[paths]
+studio =
+    src/sc_neurocore/studio
+    */installed/sc_neurocore/studio
+
+[report]
+exclude_lines =
+show_missing = True

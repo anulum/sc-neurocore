@@ -1782,6 +1782,56 @@ jobs:
             --include='src/sc_neurocore/studio/replay_pack.py' \
             -m sc_neurocore.studio.replay_pack "$namespace/run.json" --json > "$namespace/result.json"
           python -c 'import json, sys; assert json.load(sys.stdin)["verdict"] == "match"' < "$namespace/result.json"
+          # Keep the branch run separate from the statement union above.
+          export COVERAGE_RCFILE="$GITHUB_WORKSPACE/tests/studio_model_contract.coveragerc"
+          export COVERAGE_FILE="$namespace/branches/.coverage"
+          python -m coverage run --parallel-mode -m pytest --no-cov -q \
+            tests/test_studio_clock_contract.py \
+            tests/test_studio_model_run_contract_routes.py \
+            tests/test_studio_model_simulate_contract.py::TestParameterContracts \
+            tests/test_studio_model_simulate_contract.py::TestRejectedRequests \
+            tests/test_studio_clock_experiments.py::test_entropy_backed_model_needs_a_seed_for_replay \
+            tests/test_studio_clock_experiments.py::test_direct_runs_reject_invalid_step_budgets_before_sampling \
+            tests/test_studio_experiment_spec.py::TestRandomnessContract::test_seeded_model_replay_uses_the_request_or_default_seed \
+            tests/test_studio_macro_step_clock.py::test_the_run_clock_is_the_macro_step \
+            tests/test_studio_macro_step_clock.py::test_another_dt_is_refused_because_nothing_declares_its_step \
+            tests/test_studio_macro_step_clock.py::test_a_macro_stepping_model_cannot_join_a_network \
+            tests/test_studio_clock_model_runtime.py::test_native_seconds_survive_batch_fallback \
+            'tests/test_studio_native_clocks.py::test_selected_clock_matches_the_unbound_model_run[ThresholdLinearRateNeuron]'
+          python -m coverage combine "$namespace/branches"
+          python -m coverage report
+          python -m coverage json -o "$namespace/contract.json"
+          python - "$namespace/contract.json" <<'PY'
+          import hashlib
+          import importlib
+          import inspect
+          import json
+          from pathlib import Path
+          import sys
+
+          from sc_neurocore.neurons.model_registry import MODEL_MODULES
+
+          source = "src/sc_neurocore/studio/model_run_contract.py"
+          report = json.loads(Path(sys.argv[1]).read_text())
+          row = report["files"][source]
+          # All registered step methods bind self. Keep the alternate path visible
+          # and require a new review if the source changes or that path is exercised.
+          reviewed = "39820b81b8d2b23f2b75917836d174da427056303b6cab42a84b1542a75cd55f"
+          if hashlib.sha256(Path(source).read_bytes()).hexdigest() != reviewed:
+              raise SystemExit("Review model drive receiver coverage against the changed source")
+          if row["excluded_lines"] or row["missing_lines"] or row["summary"]["covered_lines"] != 352:
+              raise SystemExit("Model input coverage requires every statement without exclusions")
+          if row["missing_branches"] != [[409, 411]] or row["summary"]["covered_branches"] != 121:
+              raise SystemExit(f"Review model drive branches and retire resolved debt: {row['missing_branches']}")
+
+          # Inspect outside coverage so catalogue traversal cannot credit test hits.
+          if not MODEL_MODULES:
+              raise SystemExit("The model catalogue is empty")
+          for name, module in MODEL_MODULES.items():
+              cls = getattr(importlib.import_module(f"sc_neurocore.neurons.models.{module}"), name)
+              if next(iter(inspect.signature(cls.step).parameters), None) != "self":
+                  raise SystemExit(f"Exercise the alternate drive signature with {name} and retire the exception")
+          PY
 
       - name: Studio replay exact statement coverage
         # Verify replay independently of the aggregate gate.
