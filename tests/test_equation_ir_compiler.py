@@ -187,7 +187,7 @@ def test_shared_program_constants_preserve_legacy_replay() -> None:
     from sc_neurocore.compiler.native_equation.replay import restore_source
 
     neuron = EquationNeuron({"v": "exp(v) + exp(I)"}, method="map")
-    graph = compile_to_ir(neuron, function_lowering="v2").graph
+    graph = compile_to_ir(neuron, function_lowering="v2", bit_select_tables=False).graph
     text = graph.to_text()
     words = [
         line.split(" = ")[1]
@@ -248,3 +248,35 @@ def test_program_sharing_requires_explicit_boolean_and_exact_graph() -> None:
         recompile_ir(_payload(graph.to_text(), legacy))
     with pytest.raises(ValueError, match="noncanonical"):
         recompile_ir(_payload(graph.to_text(), source.replace('"shared"', '"invalid"')))
+
+
+def test_table_layout_is_bound_to_exact_replay() -> None:
+    """Preserve both earlier layouts and reject a forged table selector."""
+    from tests.test_native_equation_source import _payload
+
+    neuron = EquationNeuron({"v": "exp(v) + exp(I)"}, method="map")
+    current = compile_to_ir(neuron, function_lowering="v2").graph
+    source = current.source_payload
+    assert source is not None
+    assert json.loads(source)["table_selection"] == "index_bits"
+    previous = compile_to_ir(neuron, function_lowering="v2", bit_select_tables=False).graph
+    legacy = compile_to_ir(neuron, function_lowering="v2", share_program_constants=False).graph
+    independent = compile_to_ir(
+        neuron, function_lowering="v2", share_program_constants=False, bit_select_tables=True
+    ).graph
+    assert independent.source_payload is not None
+    metadata = json.loads(independent.source_payload)
+    assert metadata["table_selection"] == "index_bits" and "program_constants" not in metadata
+    for optimized in (current, independent):
+        assert recompile_ir(optimized.to_text()).graph.to_text() == optimized.to_text()
+    assert len(current) < len(previous) < len(legacy)
+    for graph in (previous, legacy):
+        old = graph.source_payload
+        assert old is not None and "table_selection" not in json.loads(old)
+        assert recompile_ir(graph.to_text()).graph.to_text() == graph.to_text()
+        with pytest.raises(ValueError, match="does not match native graph"):
+            recompile_ir(_payload(current.to_text(), old))
+    with pytest.raises(ValueError, match="noncanonical"):
+        recompile_ir(_payload(current.to_text(), source.replace('"index_bits"', '"unknown"')))
+    with pytest.raises(TypeError, match="bit_select_tables"):
+        compile_to_ir(neuron, bit_select_tables=json.loads("1"))

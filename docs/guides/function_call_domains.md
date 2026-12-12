@@ -177,10 +177,10 @@ the table gives the median of seven samples.
 
 | Model | First collector call (ms) | Cached median per call (µs) |
 | --- | ---: | ---: |
-| Paired exponentials | 5.34 | 285.09 |
-| Clipped hypot | 231.55 | 365.54 |
-| Literal and dynamic powers | 2351.14 | 575.62 |
-| Exponential Euler with events | 17.93 | 759.85 |
+| Paired exponentials | 5.50 | 293.52 |
+| Clipped hypot | 446.98 | 651.56 |
+| Literal and dynamic powers | 3203.58 | 722.61 |
+| Exponential Euler with events | 21.42 | 772.74 |
 
 These are local measurements on a shared host, with CPU, memory, affinity,
 versions and load recorded in the result. Source hashes are checked before and
@@ -211,21 +211,28 @@ Q format and function lowering in both hardware headers. Each
 transaction includes compilation, source replay, both native hardware
 emitters and output checksums on a shared host.
 
-The default layout reuses same-width literals across integer programs in
-a single graph. Across these 34 cases, 14 graphs became smaller and 20
-kept their operation counts. For Connor–Stevens Q16.16, the graph shrank
-from 219,254 to 117,712 operations. Setting `share_program_constants=False`
-reproduces the per-call layout for comparison. The graph sizes describe
-compiler output and do not predict the size of a synthesized circuit.
+The default layout reuses same-width literals within a graph and selects
+coefficients by the bits of a clamped row index for power-of-two tables
+with at least 16 rows. For example, a 512-row table uses nine shared bit
+tests after clamping. Negative indices read the first row and indices
+above 511 read the last. The comparison tree used 511 threshold tests.
+
+Four of the 34 graphs became smaller with bit selection. The other 30
+retained identical serialized graphs and hardware output. Connor–Stevens
+Q16.16 took 219,254 operations with per-call literals, 117,712 with shared
+literals and 91,655 with shared literals and bit selection. To reproduce
+the first layout, pass `share_program_constants=False` to `compile_to_ir`.
+To reproduce the second, pass `bit_select_tables=False`. These counts
+describe compiler output. Circuit size and timing require synthesis.
 
 | Q32.32 workload | Native graph operations | Median (ms) |
 | --- | ---: | ---: |
-| Cube-root map | 2,016 | 44.18 |
-| SC Lapicque LIF with `exprel` | 1,035 | 28.23 |
-| Sigmoid Rate with `sigmoid` | 1,420 | 36.95 |
-| Terman–Wang with `tanh` | 2,148 | 64.45 |
-| Natural logarithm map | 539 | 13.96 |
-| Morris–Lecar with `cosh` | 5,767 | 163.71 |
+| Cube-root map | 2,016 | 39.45 |
+| SC Lapicque LIF with `exprel` | 1,035 | 25.40 |
+| Sigmoid Rate with `sigmoid` | 1,420 | 33.42 |
+| Terman–Wang with `tanh` | 2,148 | 57.21 |
+| Natural logarithm map | 539 | 12.52 |
+| Morris–Lecar with `cosh` | 5,767 | 148.58 |
 
 Wide `sigmoid` and `tanh` share a stable exponential and an exact rounded
 quotient. Q32.32 simulations match state and event codes across native and
@@ -264,9 +271,9 @@ hardware emissions on the shared host.
 
 | Medvedev format | Native graph operations | Median transaction (ms) |
 | --- | ---: | ---: |
-| Q16.16 with `lut-v1` | 2,023 | 54.16 |
-| Q16.16 with `v2` | 8,177 | 156.05 |
-| Q32.32 with `v2` | 1,312 | 46.91 |
+| Q16.16 with `lut-v1` | 2,023 | 48.17 |
+| Q16.16 with `v2` | 6,698 | 107.98 |
+| Q32.32 with `v2` | 1,312 | 42.27 |
 
 The proof starts from the whole signed word for each live state and input.
 It intersects bounds when conditions must hold together and takes a
@@ -303,9 +310,9 @@ graphs yielded the same 8,000 state and event rows across both lowering modes.
 
 | Model and format | LUT median (ms) | Structured median (ms) |
 | --- | ---: | ---: |
-| Lapicque Q32.32 | 34.99 | 22.86 |
-| ResonateAndFire Q32.32 | 112.31 | 85.94 |
-| Brunel–Wang Q16.16 | 88.92 | 190.68 |
+| Lapicque Q32.32 | 31.27 | 20.68 |
+| ResonateAndFire Q32.32 | 102.18 | 76.06 |
+| Brunel–Wang Q16.16 | 78.60 | 138.78 |
 
 For table-based `exp` and `exprel`, the compiler examines every cell
 between the two endpoint indices after clamping. In structured Q8.8 it
@@ -434,7 +441,7 @@ and that each interval starts one code after the previous interval ends.
 
 | Model and format | Native graph operations | Median transaction (ms) |
 | --- | ---: | ---: |
-| Connor–Stevens Q16.16 | 117,712 | 3728.35 |
-| Connor–Stevens Q32.32 | 30,123 | 1028.63 |
-| Wang–Buzsáki Q16.16 | 18,144 | 447.79 |
-| Wang–Buzsáki Q32.32 | 4,439 | 233.93 |
+| Connor–Stevens Q16.16 | 91,655 | 2329.34 |
+| Connor–Stevens Q32.32 | 30,123 | 921.12 |
+| Wang–Buzsáki Q16.16 | 14,227 | 312.30 |
+| Wang–Buzsáki Q32.32 | 4,439 | 217.83 |

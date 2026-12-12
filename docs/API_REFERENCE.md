@@ -10318,7 +10318,7 @@ output_widths : tuple of tuple of str and int
     Public output port names and physical widths in declaration order.
 
 
-### Function `compile_to_ir(neuron, module_name, data_width, fraction, *, signed, overflow, rounding, pipeline_stages, pipeline_points, function_lowering, random_precision, share_program_constants)`
+### Function `compile_to_ir(neuron, module_name, data_width, fraction, *, signed, overflow, rounding, pipeline_stages, pipeline_points, function_lowering, random_precision, share_program_constants, bit_select_tables)`
 Lower an equation model to typed native IR without embedding generated RTL.
 
 Parameters
@@ -10351,6 +10351,10 @@ random_precision : str, optional
 share_program_constants : bool, optional
     Share same-width integer literals across function and random programs
     within this graph. Set to False for the original per-call layout.
+bit_select_tables : bool or None, optional
+    Select power-of-two tables of at least 16 rows by clamped index bits.
+    False preserves threshold comparisons. None follows the literal sharing
+    option so that disabling sharing alone reproduces the original graph.
 
 Returns
 -------
@@ -16056,8 +16060,10 @@ q : Q88
     rounding, exactly as the maintained Verilog intermediate wires do.
 share_program_constants : bool, optional
     Reuse literals between same-width programs in this graph.
+bit_select_tables : bool, optional
+    Use clamped address bits for eligible coefficient tables.
 
-- **__init__**(builder, q, \*, share_program_constants)
+- **__init__**(builder, q, \*, share_program_constants, bit_select_tables)
 - **constant**(value, width)
   - Append a width-wrapped constant, including words wider than 64 bits.
 - **literal**(value, width)
@@ -16419,7 +16425,7 @@ The caller supplies native storage, never an executable RTL payload.
 
 ## Module `compiler.native_equation.source`
 
-### Function `model_source(neuron, q, module_name, pipeline_stages, pipeline_points, *, shared)`
+### Function `model_source(neuron, q, module_name, pipeline_stages, pipeline_points, *, shared, index_bits)`
 Serialize initial model semantics, retaining declaration and reset order.
 
 Parameters
@@ -16437,6 +16443,8 @@ pipeline_points : tuple of str
     Explicit ordered product-register selection.
 shared : bool, optional
     Record graph-wide program literal reuse when used by the lowering.
+index_bits : bool, optional
+    Record selection by clamped address bits when present in the graph.
 
 Returns
 -------
@@ -16556,8 +16564,10 @@ builder : NativeWordBuilder
     Destination graph whose value identifiers the scope owns.
 share : bool
     Reuse typed literals across calls. Disable to replay older graphs.
+bit_select_tables : bool, optional
+    Use clamped index bits for power-of-two tables of at least 16 rows.
 
-- **__init__**(builder, \*, share)
+- **__init__**(builder, \*, share, bit_select_tables)
   - Bind this scope to a single destination.
 - **lower**(program, inputs, externs)
   - Lower one program with fresh input, table and comparison bindings.

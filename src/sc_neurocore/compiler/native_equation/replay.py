@@ -94,11 +94,11 @@ def restore_source(payload: str) -> tuple[EquationNeuron, Q88, str, int, list[st
     ImportError
         A strict-units model requires the optional dimensional-analysis package.
     """
-    neuron, q, name, stages, points, _ = _restore_source(payload)
+    neuron, q, name, stages, points, _, _ = _restore_source(payload)
     return neuron, q, name, stages, points
 
 
-def _restore_source(payload: str) -> tuple[EquationNeuron, Q88, str, int, list[str], bool]:
+def _restore_source(payload: str) -> tuple[EquationNeuron, Q88, str, int, list[str], bool, bool]:
     """Decode the original five model fields together with the graph layout."""
     try:
         raw: object = json.loads(payload)
@@ -183,8 +183,14 @@ def _restore_source(payload: str) -> tuple[EquationNeuron, Q88, str, int, list[s
                 raise ValueError("equation display units must match the state dimensions")
             neuron._display_state_units = display_units
         shared = root.get("program_constants") == "shared"
-        if model_source(neuron, q, name, stages, tuple(points), shared=shared) != payload:
+        index_bits = root.get("table_selection") == "index_bits"
+        if (
+            model_source(
+                neuron, q, name, stages, tuple(points), shared=shared, index_bits=index_bits
+            )
+            != payload
+        ):
             raise ValueError("equation source is noncanonical or contains unsupported fields")
-        return neuron, q, name, stages, points, shared
+        return neuron, q, name, stages, points, shared, index_bits
     except (KeyError, TypeError, json.JSONDecodeError) as exc:
         raise ValueError("invalid equation source contract") from exc

@@ -1,6 +1,6 @@
 {
   "schema_version": "sc-neurocore.function-call-domain-benchmark.v1",
-  "generated_at": "2026-12-12T17:56:53.640931+00:00",
+  "generated_at": "2026-12-12T18:33:15.182672+00:00",
   "evidence_class": "local_regression",
   "production_speed_claimed": false,
   "language": "Python",
@@ -54,21 +54,21 @@
       23
     ],
     "load_average_before": [
-      7.68408203125,
-      9.4365234375,
-      11.13134765625
+      10.068359375,
+      10.828125,
+      11.0595703125
     ],
     "load_average_after": [
-      7.44384765625,
-      9.23974609375,
-      11.02001953125
+      15.42041015625,
+      12.10693359375,
+      11.4814453125
     ],
     "cpu_governor": [
       "schedutil"
     ],
     "cpu_frequency_mhz": {
-      "min_observed_mhz": 1200.0,
-      "max_observed_mhz": 3000.0,
+      "min_observed_mhz": 2492.866,
+      "max_observed_mhz": 2794.891,
       "sampled_cpu_count": 24.0
     },
     "concurrent_load_status": "non-exclusive workstation run; other heavy jobs may have been active",
@@ -80,7 +80,7 @@
     "scipy": "1.18.1",
     "sympy": "1.14.0"
   },
-  "source_head_at_capture": "fbf748420739c628824d5d9201d07a20e34ea286",
+  "source_head_at_capture": "a218ff5c851b98bfa37c75b11c5df77a23be3dd5",
   "source_worktree_dirty": true,
   "source_sha256": {
     "benchmarks/_benchmark_context.py": "0efcfdb16171cbdc0915ddde5f50dd4067f3bbab70195fb5440fb3b7b27680cf",
@@ -112,7 +112,7 @@
     "src/sc_neurocore/compiler/discrete_function_programs.py": "e3efab303c50eccb455c6fc077c8412f5e223acfea4fadbb0c316fa189a0481f",
     "src/sc_neurocore/compiler/discrete_function_units.py": "1142cb671eee89091343e9fa22fb47749373fc91db64eeb641e211ebd3f0a952",
     "src/sc_neurocore/compiler/equation_compiler.py": "ad79489e7a07648dcd9013711c6b08c165d1e1e72e46f89fab0f8d09a5b60318",
-    "src/sc_neurocore/compiler/equation_ir_compiler.py": "edd5129b5877da30e461a09a55cf2c3911909a9fec48905c53e3a5eae37ecac6",
+    "src/sc_neurocore/compiler/equation_ir_compiler.py": "d38d0615d4030a81577aed7ee6ea01a8a91ce0b093a0f318f2b9be429f80e81c",
     "src/sc_neurocore/compiler/equation_lowering.py": "c6fcf68c5d113a768db761b529a011e51216f13837ea739b0e146ef406a45158",
     "src/sc_neurocore/compiler/equation_state.py": "5958e8824f343c5f79cf1d7345d83fc211f9ee174645231b65f8fa1f370de69e",
     "src/sc_neurocore/compiler/equivalence_check.py": "a06706c1bee73937692fc76cf0c702f13810465effbd8045ee55517bf0546741",
@@ -153,7 +153,7 @@
     "src/sc_neurocore/compiler/mlir_emitter.py": "70012768e830577eda9fbe14701c30ffb01b61f42ef5788604072cd0dfddd926",
     "src/sc_neurocore/compiler/multi_target.py": "4b9ca9228250f173801cbb6b8b66be08b09df228c13530d9a5afbee9940820c5",
     "src/sc_neurocore/compiler/narrow_exponential_ranges.py": "7efd6026adfd6aecbe1943275718a852f5cb6f3dc28679c733ae811d93614138",
-    "src/sc_neurocore/compiler/native_program.py": "579a3c74bc908d3ba6374bfc9b611e484fd235e5e3f48f59b371e3539c0d25b0",
+    "src/sc_neurocore/compiler/native_program.py": "fe59055d579b155f646ae517955e95c0a0871b6a0adeae7d1e935411cabced6f",
     "src/sc_neurocore/compiler/operator_abstraction.py": "2e6958b7688de2532243a30ed36a3c1d36bb98aa57146e1f81a63b5b9fd5960b",
     "src/sc_neurocore/compiler/overflow_proof.py": "44b8b8dde9229f4440bc522426fd24b27ea4465c0c91450c0fe9c7d224197f52",
     "src/sc_neurocore/compiler/philox_threshold.py": "bbb3663589361be314b96092de5750abec63a49496d7a4f92b31aac283a7b448",
@@ -248,17 +248,17 @@
   "source_unchanged_during_capture": true,
   "cases": {
     "paired_exponentials": {
-      "first_call_ns": 5337645,
+      "first_call_ns": 5499153,
       "cached_ns_per_call": [
-        270962.63,
-        269923.35,
-        303920.32,
-        293809.84,
-        285090.02,
-        293261.5,
-        282011.54
+        293515.74,
+        359059.5,
+        359968.29,
+        332573.96,
+        262297.17,
+        273197.65,
+        273038.91
       ],
-      "cached_median_ns_per_call": 285090.02,
+      "cached_median_ns_per_call": 293515.74,
       "contract_sha256": "e71e2fa74244bedb3fac4ca8ce0c24cb58e2a70bbe149a5825bdc8717a632109",
       "contracts": [
         {
@@ -359,17 +359,17 @@
       "all_repeats_equal": true
     },
     "clipped_hypot": {
-      "first_call_ns": 231553375,
+      "first_call_ns": 446976363,
       "cached_ns_per_call": [
-        372586.14,
-        368983.61,
-        364772.59,
-        365536.34,
-        365170.47,
-        367166.77,
-        364478.23
+        665253.99,
+        650047.48,
+        651250.49,
+        654281.55,
+        641876.72,
+        653362.81,
+        651564.46
       ],
-      "cached_median_ns_per_call": 365536.34,
+      "cached_median_ns_per_call": 651564.46,
       "contract_sha256": "d22bb710b6b05bbde156185a0b45160601eac7c2ac2ae836d4ed9756858ee3bc",
       "contracts": [
         {
@@ -442,17 +442,17 @@
       "all_repeats_equal": true
     },
     "literal_dynamic_powers": {
-      "first_call_ns": 2351136588,
+      "first_call_ns": 3203578719,
       "cached_ns_per_call": [
-        600086.34,
-        561262.78,
-        565223.85,
-        551194.9,
-        594986.7,
-        575617.94,
-        576030.39
+        777439.38,
+        722202.52,
+        722606.79,
+        720872.19,
+        724894.74,
+        725721.22,
+        714168.75
       ],
-      "cached_median_ns_per_call": 575617.94,
+      "cached_median_ns_per_call": 722606.79,
       "contract_sha256": "9e860995cd851d22cc87477304bb11a7f3c1a348cede95c87d12e440f0c87129",
       "contracts": [
         {
@@ -579,17 +579,17 @@
       "all_repeats_equal": true
     },
     "exponential_euler_events": {
-      "first_call_ns": 17925852,
+      "first_call_ns": 21417185,
       "cached_ns_per_call": [
-        769259.74,
-        760381.37,
-        762080.69,
-        751656.73,
-        759848.99,
-        750663.27,
-        752152.69
+        1055694.3,
+        804046.01,
+        732767.3,
+        743643.03,
+        767707.71,
+        797285.29,
+        772742.38
       ],
-      "cached_median_ns_per_call": 759848.99,
+      "cached_median_ns_per_call": 772742.38,
       "contract_sha256": "4f14282fbb2e1aca132316c0ee881b29599e2bfaf2fc3ca701a0cbbd03ae9637",
       "contracts": [
         {

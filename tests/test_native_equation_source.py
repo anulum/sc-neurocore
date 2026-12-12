@@ -259,9 +259,19 @@ def test_function_choice_survives_replay_and_execution(
 def test_exp_graph_retains_released_function_choice(mode: str, digest: str) -> None:
     """Match v4.3.0 graph bytes and reject even a rehashed change of arithmetic."""
     model = EquationNeuron({"v": "exp(I)"}, method="map")
+    released = compile_to_ir(
+        model, "mode_test", function_lowering=mode, bit_select_tables=False
+    ).graph.to_text()
+    assert hashlib.sha256(released.encode()).hexdigest() == digest
+    assert recompile_ir(released).graph.to_text() == released
     graph = compile_to_ir(model, "mode_test", function_lowering=mode).graph
     text = graph.to_text()
-    assert hashlib.sha256(text.encode()).hexdigest() == digest
+    expected = (
+        "a1d6cb1810e9de23bbece321e666828157e8d7d58162a45c6f9ccccfb0df438e"
+        if mode == "v2"
+        else digest
+    )
+    assert hashlib.sha256(text.encode()).hexdigest() == expected
     assert recompile_ir(text).graph.to_text() == text
     if mode == "lut-v1":
         assert compile_to_ir(model, "mode_test").graph.to_text() == text

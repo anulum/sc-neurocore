@@ -150,13 +150,18 @@ class _ProgramLowering:
     """Append signed integer instructions and share repeated literal/table nodes."""
 
     def __init__(
-        self, builder: NativeWordBuilder, word_bits: int, constants: dict[int, int]
+        self,
+        builder: NativeWordBuilder,
+        word_bits: int,
+        constants: dict[int, int],
+        bit_select_tables: bool,
     ) -> None:
         """Bind the destination builder and caches for this program invocation."""
         self.builder = builder
         self.word_bits = word_bits
         self.ty = f"i{word_bits}"
         self.constants = constants
+        self.index_bits: dict[tuple[int, int], list[int]] | None = {} if bit_select_tables else None
         self.table_conditions: dict[tuple[int, int], int] = {}
         self.lookups: dict[tuple[str, int, int], int] = {}
 
@@ -177,6 +182,30 @@ class _ProgramLowering:
                 lower = b.word_binary("or", middle, self.constant(first), self.ty)
                 self.constants[value] = b.word_binary("or", upper, lower, self.ty)
         return self.constants[value]
+
+    def _select_by_bits(
+        self, rows: tuple[tuple[int, int, int], ...], index: int, coefficient: int
+    ) -> int:
+        """Clamp once, then halve the candidate set with each low-to-high bit."""
+        size = len(rows)
+        b = self.builder
+        assert self.index_bits is not None
+        key = (index, size)
+        if key not in self.index_bits:
+            # Clamp before masking so negative and oversized indices cannot wrap.
+            bounded = b.word_clamp(index, 0, size - 1, self.ty)
+            bits = []
+            for shift in range(size.bit_length() - 1):
+                digit = b.word_binary("and", bounded, self.constant(1 << shift), self.ty)
+                bits.append(b.word_compare("ne", digit, self.constant(0)))
+            self.index_bits[key] = bits
+        values = [self.constant(row[coefficient]) for row in rows]
+        for bit in self.index_bits[key]:
+            values = [
+                low if low == high else b.word_select(bit, high, low, self.ty)
+                for low, high in zip(values[::2], values[1::2], strict=True)
+            ]
+        return values[0]
 
     def lookup(
         self,
@@ -206,7 +235,13 @@ class _ProgramLowering:
                 self.ty,
             )
 
-        result = select(0, len(rows))
+        size = len(rows)
+        # From 16 rows, a clamp and two operations per bit cost less than
+        # one comparison per internal node. Unbalanced trees keep thresholds.
+        if self.index_bits is not None and size >= 16 and size.bit_count() == 1:
+            result = self._select_by_bits(rows, index, coefficient)
+        else:
+            result = select(0, size)
         self.lookups[key] = result
         return result
 
@@ -311,12 +346,18 @@ class ProgramScope:
         Destination graph whose value identifiers the scope owns.
     share : bool
         Reuse typed literals across calls. Disable to replay older graphs.
+    bit_select_tables : bool, optional
+        Use clamped index bits for power-of-two tables of at least 16 rows.
     """
 
-    def __init__(self, builder: NativeWordBuilder, *, share: bool) -> None:
+    def __init__(
+        self, builder: NativeWordBuilder, *, share: bool, bit_select_tables: bool = True
+    ) -> None:
         """Bind this scope to a single destination."""
         self._builder = builder
         self._share = share
+        self._bit_select_tables = bit_select_tables
+        self.used_index_bits = False
         self._constants: dict[int, dict[int, int]] = {}
         self.shared = False
 
@@ -349,8 +390,11 @@ class ProgramScope:
         constants = self._constants.setdefault(program.word_bits, {}) if self._share else {}
         if constants:
             self.shared = True
-        lowering = _ProgramLowering(self._builder, program.word_bits, constants)
+        lowering = _ProgramLowering(
+            self._builder, program.word_bits, constants, self._bit_select_tables
+        )
         values: dict[str, int] = {}
         for step in program.steps:
             values[step.name] = lowering.emit(step, values, inputs, bound, program.tables)
+        self.used_index_bits |= bool(lowering.index_bits)
         return values[program.output]

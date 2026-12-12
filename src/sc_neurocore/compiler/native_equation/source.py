@@ -25,6 +25,7 @@ def model_source(
     pipeline_points: tuple[str, ...],
     *,
     shared: bool = False,
+    index_bits: bool = False,
 ) -> str:
     """Serialize initial model semantics, retaining declaration and reset order.
 
@@ -43,6 +44,8 @@ def model_source(
         Explicit ordered product-register selection.
     shared : bool, optional
         Record graph-wide program literal reuse when used by the lowering.
+    index_bits : bool, optional
+        Record selection by clamped address bits when present in the graph.
 
     Returns
     -------
@@ -96,6 +99,8 @@ def model_source(
     }
     if shared:
         payload["program_constants"] = "shared"
+    if index_bits:
+        payload["table_selection"] = "index_bits"
     return json.dumps(
         payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False
     )

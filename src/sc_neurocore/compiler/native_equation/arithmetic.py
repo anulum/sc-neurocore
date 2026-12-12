@@ -31,13 +31,22 @@ class EquationArithmetic:
         rounding, exactly as the maintained Verilog intermediate wires do.
     share_program_constants : bool, optional
         Reuse literals between same-width programs in this graph.
+    bit_select_tables : bool, optional
+        Use clamped address bits for eligible coefficient tables.
     """
 
     def __init__(
-        self, builder: NativeWordBuilder, q: Q88, *, share_program_constants: bool = True
+        self,
+        builder: NativeWordBuilder,
+        q: Q88,
+        *,
+        share_program_constants: bool = True,
+        bit_select_tables: bool = True,
     ) -> None:
         self.builder = builder
-        self.programs = ProgramScope(builder, share=share_program_constants)
+        self.programs = ProgramScope(
+            builder, share=share_program_constants, bit_select_tables=bit_select_tables
+        )
         self.q = q
         self.constants: dict[tuple[int, int], int] = {}
 

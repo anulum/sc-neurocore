@@ -64,6 +64,7 @@ def compile_to_ir(
     function_lowering: str = "lut-v1",
     random_precision: str = "standard",
     share_program_constants: bool = True,
+    bit_select_tables: bool | None = None,
 ) -> EquationIR:
     """Lower an equation model to typed native IR without embedding generated RTL.
 
@@ -97,6 +98,10 @@ def compile_to_ir(
     share_program_constants : bool, optional
         Share same-width integer literals across function and random programs
         within this graph. Set to False for the original per-call layout.
+    bit_select_tables : bool or None, optional
+        Select power-of-two tables of at least 16 rows by clamped index bits.
+        False preserves threshold comparisons. None follows the literal sharing
+        option so that disabling sharing alone reproduces the original graph.
 
     Returns
     -------
@@ -119,13 +124,22 @@ def compile_to_ir(
 
     if not isinstance(share_program_constants, bool):
         raise TypeError("share_program_constants must be a boolean")
+    if bit_select_tables is None:
+        bit_select_tables = share_program_constants
+    elif not isinstance(bit_select_tables, bool):
+        raise TypeError("bit_select_tables must be a boolean")
     q = Q88(data_width, fraction, signed, overflow, rounding, function_lowering, random_precision)
     if q.data_width > 64:
         raise NotImplementedError("native equation ports require data_width <= 64")
     validate_division(neuron, q, correlate_products=not (pipeline_stages or pipeline_points))
     name = sanitize_ident(module_name, context="module name")
     builder = ScGraphBuilder(name)
-    arithmetic = EquationArithmetic(builder, q, share_program_constants=share_program_constants)
+    arithmetic = EquationArithmetic(
+        builder,
+        q,
+        share_program_constants=share_program_constants,
+        bit_select_tables=bit_select_tables,
+    )
     commits = EquationCommits(arithmetic)
     transaction = lower_neuron(
         neuron,
@@ -143,6 +157,7 @@ def compile_to_ir(
             pipeline_stages,
             tuple(pipeline_points or ()),
             shared=arithmetic.programs.shared,
+            index_bits=arithmetic.programs.used_index_bits,
         )
     )
     graph = builder.build()
@@ -194,7 +209,7 @@ def recompile_ir(text: str) -> EquationIR:
     payload = original.source_payload
     if payload is None:
         raise ValueError("native graph has no equation source contract")
-    neuron, q, name, stages, points, shared = _restore_source(payload)
+    neuron, q, name, stages, points, shared, index_bits = _restore_source(payload)
     result = compile_to_ir(
         neuron,
         name,
@@ -208,6 +223,7 @@ def recompile_ir(text: str) -> EquationIR:
         function_lowering=q.function_lowering,
         random_precision=q.random_precision,
         share_program_constants=shared,
+        bit_select_tables=index_bits,
     )
     if result.graph.to_text() != original.to_text():
         raise ValueError("equation source replay does not match native graph")

@@ -250,3 +250,54 @@ def test_scoped_program_literals_keep_table_identity_and_width(tmp_path: Path) -
         [(-1,), (0,), (1,), (2,)],
         [-3, -3, -7, -7],
     )
+
+
+@pytest.mark.parametrize("width", [64, 128])
+@pytest.mark.parametrize("size", [1, 8, 15, 16, 17, 32, 512])
+def test_table_index_decisions_preserve_all_signed_endpoints(
+    width: int, size: int, tmp_path: Path
+) -> None:
+    """Exhaust every row, three coefficient columns and both tails in real hardware."""
+    rows = tuple((3 * i - 1025, i // 4, 5 - (i % 7)) for i in range(size))
+    unit = Program(tables={"rows": rows}, word_bits=128 if width == 128 else 64)
+    index = unit.input()
+    a, b, c = (unit.lookup("rows", index, k) for k in range(3))
+    unit.output = unit.add(unit.sub(a, b), c)
+    builder = ScGraphBuilder("native_program")
+    arg = builder.input("arg", "i64")
+    value = lower_program(unit, builder, [builder.word_resize(arg, f"i{width}")])
+    builder.output("result", builder.word_resize(value, "i64"))
+    graph = builder.build()
+    text = graph.to_text()
+    if size in (16, 32, 512):
+        assert text.count("sc.word clamp ") == 1
+        assert text.count("sc.word cmp_ne ") == size.bit_length() - 1
+        assert "sc.word cmp_lt " not in text
+    else:
+        assert text.count("sc.word cmp_lt ") == size - 1
+    codes = [-(1 << 63), -size, -1, *range(size), size, 2 * size, (1 << 63) - 1]
+    chosen = [rows[max(0, min(code, size - 1))] for code in codes]
+    _observe(
+        tmp_path,
+        f"index_{size}_{width}",
+        graph,
+        ["arg"],
+        [(x,) for x in codes],
+        [x - y + z for x, y, z in chosen],
+    )
+
+
+def test_table_decisions_separate_bounds_and_inputs(tmp_path: Path) -> None:
+    """Exercise two bounds on one index and two independent indices on one table."""
+    rows = tuple((i, 0, 0) for i in range(32))
+    unit = Program(tables={"short": rows[:16], "long": rows})
+    left, right = unit.input(), unit.input(1)
+    small = unit.lookup("short", left, 0)
+    large = unit.lookup("long", left, 0)
+    other = unit.lookup("long", right, 0)
+    unit.output = unit.sub(unit.add(small, large), other)
+    builder = ScGraphBuilder("native_program")
+    inputs = [builder.input(name, "i64") for name in ("arg", "rhs")]
+    builder.output("result", lower_program(unit, builder, inputs))
+    cases = [(-1, 31), (15, 16), (19, 3), (32, -1)]
+    _observe(tmp_path, "bounds", builder.build(), ["arg", "rhs"], cases, [-31, 14, 31, 46])
