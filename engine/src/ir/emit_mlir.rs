@@ -41,6 +41,8 @@ pub fn emit(graph: &ScGraph) -> Result<String, String> {
         graph.name
     ));
 
+    super::source::append_equation_format(graph, &mut mlir);
+
     // Module header with ports
     let mut ports = Vec::new();
     ports.push("in %clk: i1".to_string());

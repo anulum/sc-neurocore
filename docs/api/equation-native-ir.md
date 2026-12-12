@@ -151,6 +151,14 @@ exact payload and its native checksums. Native text parsing checks both source
 bytes and the canonical graph binding. Checksums do not authenticate an author
 or establish that an untrusted description matches a graph's behavior.
 
+SystemVerilog and MLIR include the declared signed Q format and function
+lowering in a comment before the module. For example, a 64-bit word with
+32 fractional bits and the structured function units gives
+`// Fixed-point: Q32.32 (64-bit signed), function_lowering=v2`.
+The header survives a text round trip. The emitter checks the source binding
+and reads the declaration for the named module. It leaves the header out
+when the declaration is absent or unrecognised.
+
 `recompile_ir(text)` additionally reconstructs the original model and numerical
 configuration, recompiles it, and requires exact canonical graph-text equality.
 Strict-unit models repeat dimensional validation using their base values and

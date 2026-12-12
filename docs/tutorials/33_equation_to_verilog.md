@@ -294,9 +294,16 @@ error follows the function's conditioning, about `(1 + tan² x)·2π·2^-30`: 2.
 at Q16.16 where `|tan x| <= 100`. At 32-bit formats the exponential family is
 limited by the 30-bit internal fraction, a few LSB at the top of the range.
 [The v2 accuracy report](../validation/function_units_v2_accuracy.md) lists every
-unit and format. `lut-v1` remains the default and its RTL is unchanged; `v2` costs
-more logic (64-bit intermediates and coefficient tables) and its synthesis cost is
-not yet measured.
+unit and format. `lut-v1` remains the default. The `v2` units use 64-bit
+intermediates and coefficient tables.
+
+To confirm the selected mode after compilation, look for the fixed-point
+header before the module declaration. With `--data-width 32 --fraction 12`
+and `--function-lowering v2`, the compiler writes the following line.
+
+```verilog
+// Fixed-point: Q20.12 (32-bit signed), function_lowering=v2
+```
 
 `softplus(x)` has no beta or threshold arguments. Its derivative is the stable
 `sigmoid(x)`, including in exponential Euler. The integer error bound is
@@ -543,24 +550,24 @@ governor, and host load.
 
 | Workload | Median compile time |
 | --- | ---: |
-| Euler registered | 0.318416 ms |
-| Euler folded with parameter port | 0.306833 ms |
-| RK4 registered | 0.776696 ms |
-| Four-substep RK4 registered | 1.499726 ms |
-| Escape-rate registered | 2.663935 ms |
-| Square-root map registered | 0.262531 ms |
-| Negative half-LSB nearest map registered | 0.210957 ms |
-| Quadrant-aware angle map registered | 2.199800 ms |
-| Softplus exponential Euler registered | 10.307670 ms |
-| DPI Neuron Q32.32, Verilog | 5.918026 ms |
-| Medvedev Map Q32.32, Verilog | 4.427836 ms |
-| Morris–Lecar Q32.32, Verilog | 14.839490 ms |
-| Escape Rate Q32.32, Verilog | 4.843384 ms |
-| Escape Rate Q32.32, C | 5.180975 ms |
-| Escape Rate Q32.32, Rust | 5.069437 ms |
-| Poisson Q32.32, Verilog | 1.440383 ms |
-| Poisson Q32.32, C | 1.565475 ms |
-| Poisson Q32.32, Rust | 1.518448 ms |
+| Euler registered | 0.333266 ms |
+| Euler folded with parameter port | 0.322309 ms |
+| RK4 registered | 0.805307 ms |
+| Four-substep RK4 registered | 1.505103 ms |
+| Escape-rate registered | 2.705239 ms |
+| Square-root map registered | 0.271057 ms |
+| Negative half-LSB nearest map registered | 0.209926 ms |
+| Quadrant-aware angle map registered | 2.254986 ms |
+| Softplus exponential Euler registered | 10.859029 ms |
+| DPI Neuron Q32.32, Verilog | 6.285848 ms |
+| Medvedev Map Q32.32, Verilog | 4.586107 ms |
+| Morris–Lecar Q32.32, Verilog | 15.155878 ms |
+| Escape Rate Q32.32, Verilog | 5.226315 ms |
+| Escape Rate Q32.32, C | 5.368987 ms |
+| Escape Rate Q32.32, Rust | 5.217987 ms |
+| Poisson Q32.32, Verilog | 1.516746 ms |
+| Poisson Q32.32, C | 1.619271 ms |
+| Poisson Q32.32, Rust | 1.539761 ms |
 
 The run used Intel Xeon E5-2640 processors with 24 logical CPUs, 251.85 GiB RAM
 and Python 3.12.16. The affinity mask allowed all 24 logical CPUs. The workload ran on the shared host. The artifact records

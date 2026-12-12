@@ -9645,13 +9645,12 @@ the folded sequencer provides the one-cycle-per-neuron timing instead. A
 neuron with ``substeps > 1`` is refused: the PE computes one integration
 step per visit and the sequencer has no sub-step loop.
 
-Unsigned emission is rejected because the expression and derivative
-datapaths use signed fixed-point arithmetic. Product rounding accepts
-``"truncate"``, ``"nearest"``, or ``"bankers"``; ``"stochastic"`` is
-rejected because the PE has no caller-owned product-rounding LFSR.
-``function_lowering`` selects ``"lut-v1"`` (default) or the ``"v2"``
-function units, and ``random_precision`` the ``"standard"`` (default) or
-``"exact"`` ``randn()``, as for :func:`compile_to_verilog`.
+The PE requires signed arithmetic. Products support ``"truncate"``,
+``"nearest"`` and ``"bankers"``. Stochastic rounding requires a caller-owned
+LFSR that the PE lacks. The header records the Q format and the selected
+``function_lowering``, either ``"lut-v1"`` (default) or ``"v2"``.
+For ``randn()``, ``random_precision`` selects ``"standard"`` (default)
+or ``"exact"``, as for :func:`compile_to_verilog`.
 
 ---
 
@@ -9687,12 +9686,11 @@ pipeline_points : list&#91;str&#93;, optional
     Unique intermediate multiply names to register instead of enabling the
     global pipeline.
 function_lowering : str, optional
-    ``"lut-v1"`` (default) reads one sample of a fixed table per
-    transcendental call; ``"v2"`` instantiates the function units of
-    :mod:`sc_neurocore.compiler.function_units` (range reduction and
-    quadratic tables). Measured errors: ``docs/validation/lut_accuracy_v1.md``
-    for ``"lut-v1"``, ``docs/validation/function_units_v2_accuracy.md`` for
-    ``"v2"``.
+    The header records the mode and Q format. ``"lut-v1"`` (default) reads
+    a fixed table. ``"v2"`` uses range reduction and quadratic tables from
+    :mod:`sc_neurocore.compiler.function_units`. See the measured errors
+    in ``docs/validation/lut_accuracy_v1.md`` and
+    ``docs/validation/function_units_v2_accuracy.md``, respectively.
 random_precision : str, optional
     ``"standard"`` (default) or ``"exact"`` lowering of ``randn()``
     (:mod:`sc_neurocore.compiler.exact_normal`).

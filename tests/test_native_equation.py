@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Callable
 from pathlib import Path
 import subprocess
 from typing import cast
@@ -343,12 +344,14 @@ def test_native_neuron_transaction_preserves_public_state_spikes_and_reset(
 
 
 @pytest.mark.parametrize("lowering", ("lut-v1", "v2"))
-def test_native_adaptive_threshold_trajectory(lowering: str, tmp_path: Path) -> None:
+def test_native_adaptive_threshold_trajectory(
+    lowering: str, tmp_path: Path, record_testsuite_property: Callable[[str, str], None]
+) -> None:
     """Replay both the changing drive and the reset train at the enrolled Q32.32 point."""
     model = UniversalNeuron.from_schema("adaptive_threshold_if", parameter_overrides=_CONFIG)
     name = "sc_adaptive_threshold_if_q3232"
     neuron = model.to_equation_neuron()
-    native = _native_rtl(neuron, name, 64, 32, lowering)
+    native = _native_rtl(neuron, name, 64, 32, lowering, record_testsuite_property)
     direct = model.to_verilog(name, data_width=64, fraction=32, function_lowering=lowering)
     reset_train = (20.0,) * 512
     for drives in (_DRIVES, reset_train):
@@ -365,13 +368,18 @@ def test_native_adaptive_threshold_trajectory(lowering: str, tmp_path: Path) -> 
 
 @pytest.mark.parametrize("lowering", ("lut-v1", "v2"))
 @pytest.mark.parametrize("current", (-0.5, 0.5))
-def test_native_amari_scalar_field(current: float, lowering: str, tmp_path: Path) -> None:
+def test_native_amari_scalar_field(
+    current: float,
+    lowering: str,
+    tmp_path: Path,
+    record_testsuite_property: Callable[[str, str], None],
+) -> None:
     """Check all four Q16.16 sites under a scalar drive, including the strict zero predicate."""
     model = UniversalNeuron.from_schema("amari_field")
     neuron = model.to_equation_neuron()
     name = "amari"
     steps = 64
-    native = _native_rtl(neuron, name, 32, 16, lowering)
+    native = _native_rtl(neuron, name, 32, 16, lowering, record_testsuite_property)
     replay = _word_trace(native, neuron, name, current, steps, 32, 16, tmp_path)
     drive = _q_input(current, 32, 16)
     if lowering == "v2":

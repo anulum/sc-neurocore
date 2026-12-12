@@ -113,6 +113,12 @@ every sampled state and event against direct Verilog **within each**
 lowering. A match does not imply that `lut-v1` and `v2` give the same
 trajectory.
 
+Compare the `// Fixed-point:` header in the direct Verilog, native
+SystemVerilog and MLIR. The co-simulation receipts for these five profiles
+retain the checked native header value in their JUnit properties under
+`equation.<module_name>`. Each run records its own value, so a receipt
+can include both `function_lowering=lut-v1` and `function_lowering=v2`.
+
 | Model | Format | Trace checked in both modes |
 | --- | --- | --- |
 | AdaptiveThresholdIF | Q32.32 | Voltage, threshold and spike words for 256 varying inputs and 512 steps at current 20 |
@@ -161,10 +167,10 @@ the table gives the median of seven samples.
 
 | Model | First collector call (ms) | Cached median per call (µs) |
 | --- | ---: | ---: |
-| Paired exponentials | 5.06 | 254.45 |
-| Clipped hypot | 226.82 | 372.80 |
-| Literal and dynamic powers | 1973.19 | 493.59 |
-| Exponential Euler with events | 15.57 | 642.22 |
+| Paired exponentials | 11.34 | 410.14 |
+| Clipped hypot | 448.37 | 662.63 |
+| Literal and dynamic powers | 3228.27 | 836.72 |
+| Exponential Euler with events | 28.76 | 1099.84 |
 
 These are local measurements on a shared host, with CPU, memory, affinity,
 versions and load recorded in the result. Source hashes are checked before and
@@ -189,20 +195,20 @@ The exponential term in Brunel–Wang is bounded over the complete signed input
 word, so the proof does not depend on reachable voltage states.
 
 The [current native equation IR benchmark](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/local_python_2026-12-10_native_denominator_equation_ir.json)
-measures 34 workloads. The four new cases cover Connor–Stevens and
-Wang–Buzsáki at two word widths with truncating products. The 30 existing
-cases retain their operation counts and combined output checksums. Each
+measures 34 workloads, including Connor–Stevens and Wang–Buzsáki at two
+word widths with truncating products. The output checksums include the
+Q format and function lowering in both hardware headers. Each
 transaction includes compilation, source replay, both native hardware
 emitters and output checksums on a shared host.
 
 | Q32.32 workload | Native graph operations | Median (ms) |
 | --- | ---: | ---: |
-| Cube-root map | 2,016 | 39.85 |
-| SC Lapicque LIF with `exprel` | 1,035 | 25.64 |
-| Sigmoid Rate with `sigmoid` | 1,530 | 34.59 |
-| Terman–Wang with `tanh` | 2,478 | 62.35 |
-| Natural logarithm map | 539 | 12.57 |
-| Morris–Lecar with `cosh` | 7,019 | 165.32 |
+| Cube-root map | 2,016 | 44.96 |
+| SC Lapicque LIF with `exprel` | 1,035 | 29.95 |
+| Sigmoid Rate with `sigmoid` | 1,530 | 39.78 |
+| Terman–Wang with `tanh` | 2,478 | 70.47 |
+| Natural logarithm map | 539 | 14.71 |
+| Morris–Lecar with `cosh` | 7,019 | 194.09 |
 
 Wide `sigmoid` and `tanh` share a stable exponential and an exact rounded
 quotient. Q32.32 simulations match state and event codes across native and
@@ -241,9 +247,9 @@ hardware emissions on the shared host.
 
 | Medvedev format | Native graph operations | Median transaction (ms) |
 | --- | ---: | ---: |
-| Q16.16 with `lut-v1` | 2,023 | 49.10 |
-| Q16.16 with `v2` | 8,696 | 147.14 |
-| Q32.32 with `v2` | 1,356 | 43.46 |
+| Q16.16 with `lut-v1` | 2,023 | 57.44 |
+| Q16.16 with `v2` | 8,696 | 167.89 |
+| Q32.32 with `v2` | 1,356 | 50.82 |
 
 The proof starts from the whole signed word for each live state and input.
 It intersects bounds when conditions must hold together and takes a
@@ -280,9 +286,9 @@ graphs yielded the same 8,000 state and event rows across both lowering modes.
 
 | Model and format | LUT median (ms) | Structured median (ms) |
 | --- | ---: | ---: |
-| Lapicque Q32.32 | 32.04 | 20.85 |
-| ResonateAndFire Q32.32 | 101.74 | 83.83 |
-| Brunel–Wang Q16.16 | 79.23 | 217.41 |
+| Lapicque Q32.32 | 37.08 | 23.83 |
+| ResonateAndFire Q32.32 | 116.96 | 98.86 |
+| Brunel–Wang Q16.16 | 95.58 | 244.58 |
 
 For table-based `exp` and `exprel`, the compiler examines every cell
 between the two endpoint indices after clamping. In structured Q8.8 it
@@ -411,7 +417,7 @@ and that each interval starts one code after the previous interval ends.
 
 | Model and format | Native graph operations | Median transaction (ms) |
 | --- | ---: | ---: |
-| Connor–Stevens Q16.16 | 219,254 | 5555.15 |
-| Connor–Stevens Q32.32 | 35,495 | 1030.93 |
-| Wang–Buzsáki Q16.16 | 30,555 | 639.70 |
-| Wang–Buzsáki Q32.32 | 5,157 | 218.59 |
+| Connor–Stevens Q16.16 | 219,254 | 6320.11 |
+| Connor–Stevens Q32.32 | 35,495 | 1166.31 |
+| Wang–Buzsáki Q16.16 | 30,555 | 710.57 |
+| Wang–Buzsáki Q32.32 | 5,157 | 253.56 |

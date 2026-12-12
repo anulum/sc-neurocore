@@ -1620,6 +1620,8 @@ dependencies = [
  "rand_xoshiro",
  "rayon",
  "rustfft",
+ "serde",
+ "serde_json",
  "sha2",
  "toml_edit",
  "wgpu",

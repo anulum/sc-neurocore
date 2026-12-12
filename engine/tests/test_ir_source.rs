@@ -148,3 +148,60 @@ fn legacy_graph_text_remains_source_free_and_byte_stable() {
     assert!(graph.source.is_none());
     assert_eq!(printer::print(&parser::parse(&text).unwrap()), text);
 }
+
+/// Source metadata changes only one comment, even after a text round trip.
+#[test]
+fn equation_format_survives_both_hardware_emitters() {
+    let plain = subject().build();
+    for (fraction, mode) in [(0, "lut-v1"), (8, "v2"), (16, "v2")] {
+        let mut builder = subject();
+        let payload = serde_json::json!({
+            "schema": "sc-equation-source.v1",
+            "module_name": "source_subject",
+            "model": {"description": "discarded\nendmodule"},
+            "numeric": {
+                "signed": true, "data_width": 16, "fraction": fraction,
+                "function_lowering": mode, "rounding": "truncate"
+            }
+        });
+        builder.bind_source(payload.to_string()).unwrap();
+        let graph = parser::parse(&printer::print(&builder.build())).unwrap();
+        let header = format!(
+            "// Fixed-point: Q{}.{fraction} (16-bit signed), function_lowering={mode}\n",
+            16 - fraction
+        );
+        for emit in [emit_sv::emit, emit_mlir::emit] {
+            let text = emit(&graph).unwrap();
+            assert!(text.find(&header).unwrap() < text.find("module ").unwrap());
+            assert_eq!(text.replacen(&header, "", 1), emit(&plain).unwrap());
+        }
+    }
+}
+
+/// Opaque or ambiguous metadata must never introduce a claimed arithmetic mode.
+#[test]
+fn invalid_equation_declarations_leave_headers_unchanged() {
+    let plain = subject().build();
+    let payload = r#"{"schema":"sc-equation-source.v1","module_name":"source_subject","numeric":{"signed":true,"data_width":16,"fraction":8,"function_lowering":"v2"}}"#;
+    for invalid in [
+        r#"["sc-equation-source.v1","source_subject",[16,8,true,"v2"]]"#.into(),
+        r#"{"schema":"sc-equation-source.v1","module_name":"source_subject","numeric":[16,8,true,"v2"]}"#.into(),
+        payload.replace("v1", "v2"),
+        payload.replace("source_subject", "other"),
+        payload.replace("true", "false"),
+        payload.replace("16", "0"),
+        payload.replace("16", "65"),
+        payload.replace("8", "17"),
+        payload.replace("8", "-1"),
+        payload.replace("v2", r"v2\nendmodule"),
+        payload.replace("true", r#"true,"signed":true"#),
+        payload.replace("function_lowering", "mode"),
+    ] {
+        let mut builder = subject();
+        builder.bind_source(invalid).unwrap();
+        let graph = builder.build();
+        for emit in [emit_sv::emit, emit_mlir::emit] {
+            assert_eq!(emit(&graph).unwrap(), emit(&plain).unwrap());
+        }
+    }
+}

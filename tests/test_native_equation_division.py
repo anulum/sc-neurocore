@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
+from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
@@ -40,9 +41,14 @@ require_engine()
 
 
 def _native_rtl(
-    neuron: EquationNeuron, module: str, width: int, fraction: int, lowering: str
+    neuron: EquationNeuron,
+    module: str,
+    width: int,
+    fraction: int,
+    lowering: str,
+    record: Callable[[str, str], None] | None = None,
 ) -> str:
-    """Compile, replay and verify a native graph before emitting its RTL."""
+    """Replay the graph and record the verified RTL format in co-simulation evidence."""
     compiled = compile_to_ir(neuron, module, width, fraction, function_lowering=lowering)
     source = compiled.graph.to_text()
     replayed = recompile_ir(source).graph
@@ -50,17 +56,23 @@ def _native_rtl(
     assert not replayed.verify()
     rtl = replayed.emit_sv()
     assert isinstance(rtl, str)
+    label = f"Q{width - fraction}.{fraction} ({width}-bit signed), function_lowering={lowering}"
+    assert rtl.splitlines().count(f"// Fixed-point: {label}") == 1
+    if record is not None:
+        record(f"equation.{module}", label)
     return rtl
 
 
 @pytest.mark.parametrize("lowering", ("lut-v1", "v2"))
-def test_native_lapicque_composite_denominators(lowering: str, tmp_path: Path) -> None:
+def test_native_lapicque_composite_denominators(
+    lowering: str, tmp_path: Path, record_testsuite_property: Callable[[str, str], None]
+) -> None:
     """Replay the RC model at Q32.32 through the first threshold attainment."""
     model = UniversalNeuron.from_schema("lapicque")
     neuron = model.to_equation_neuron()
     module = "lapicque_native"
     direct = model.to_verilog(module, data_width=64, fraction=32, function_lowering=lowering)
-    native = _native_rtl(neuron, module, 64, 32, lowering)
+    native = _native_rtl(neuron, module, 64, 32, lowering, record_testsuite_property)
     # The legacy table selects -0.125 for the exponent -0.01. Preserve
     # its compatibility trace separately from the source-accurate v2 trace.
     expected = (19, 5) if lowering == "lut-v1" else (248, 69)
@@ -77,10 +89,14 @@ def test_native_lapicque_composite_denominators(lowering: str, tmp_path: Path) -
 
 
 @pytest.mark.parametrize("lowering", ("lut-v1", "v2"))
-def test_native_resonate_and_fire_composite_denominator(lowering: str) -> None:
+def test_native_resonate_and_fire_composite_denominator(
+    lowering: str, record_testsuite_property: Callable[[str, str], None]
+) -> None:
     """Compare quantized state and the full reset-event vector on the source drive."""
     model = UniversalNeuron(_configured_schema(_RTL_CONFIG)).to_equation_neuron()
-    native = _native_rtl(model, "sc_resonate_and_fire_q3232", 64, 32, lowering)
+    native = _native_rtl(
+        model, "sc_resonate_and_fire_q3232", 64, 32, lowering, record_testsuite_property
+    )
     direct = _q3232_rtl_trace(_RTL_CONFIG, _DRIVES, lowering)
     replayed = _q3232_rtl_trace(_RTL_CONFIG, _DRIVES, lowering, rtl=native)
     assert len(replayed) == len(_DRIVES)
@@ -89,11 +105,15 @@ def test_native_resonate_and_fire_composite_denominator(lowering: str) -> None:
 
 
 @pytest.mark.parametrize("lowering", ("lut-v1", "v2"))
-def test_native_brunel_wang_state_dependent_denominator(lowering: str) -> None:
+def test_native_brunel_wang_state_dependent_denominator(
+    lowering: str, record_testsuite_property: Callable[[str, str], None]
+) -> None:
     """Run the seven-edge gate protocol through the midpoint and refractory logic."""
     model = UniversalNeuron.from_schema("brunel_wang")
     module = "sc_brunel_wang"
-    native = _native_rtl(model.to_equation_neuron(), module, 32, 16, lowering)
+    native = _native_rtl(
+        model.to_equation_neuron(), module, 32, 16, lowering, record_testsuite_property
+    )
     direct = model.to_verilog(module, data_width=32, fraction=16, function_lowering=lowering)
     normal = _rtl_trace(128, lowering, schema_rtl=direct)
     replayed = _rtl_trace(128, lowering, schema_rtl=native)

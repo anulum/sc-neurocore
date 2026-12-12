@@ -174,6 +174,7 @@ fn emit_systemverilog_body(
         graph.name
     ));
     sv.push_str(header);
+    super::source::append_equation_format(graph, &mut sv);
     sv.push_str("`timescale 1ns / 1ps\n\n");
 
     // Module declaration

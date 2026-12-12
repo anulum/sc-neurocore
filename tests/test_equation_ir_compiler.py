@@ -17,7 +17,8 @@ import subprocess
 
 import pytest
 
-from sc_neurocore.compiler import compile_to_ir
+from sc_neurocore.compiler import compile_to_ir, compile_to_verilog, recompile_ir
+from sc_neurocore.compiler.verilog_compiler import compile_to_datapath
 from sc_neurocore.neurons.equation_builder import EquationNeuron
 from tests.engine_requirement import require_engine
 
@@ -164,3 +165,18 @@ def test_native_equation_preserves_admitted_quotients_and_source_guards(
         ["vvp", str(exe)], capture_output=True, text=True, check=True, timeout=60
     )
     assert "OBS guarded" in observed.stdout
+
+
+@pytest.mark.parametrize("mode", ("lut-v1", "v2"))
+@pytest.mark.parametrize(("width", "fraction"), ((16, 8), (32, 12), (64, 32)))
+def test_equation_headers_preserve_numeric_identity(mode: str, width: int, fraction: int) -> None:
+    """Even a linear equation with no function units must identify the requested mode."""
+    model = EquationNeuron({"v": "I - v"}, dt=0.5)
+    direct = compile_to_verilog(model, "linear", width, fraction, function_lowering=mode)
+    folded = compile_to_datapath(model, "linear", width, fraction, function_lowering=mode)
+    graph = compile_to_ir(model, "linear", width, fraction, function_lowering=mode).graph
+    restored = recompile_ir(graph.to_text()).graph
+    label = f"// Fixed-point: Q{width - fraction}.{fraction} ({width}-bit signed), function_lowering={mode}"
+    for text in (direct, folded, graph.emit_sv(), restored.emit_sv(), restored.emit_mlir()):
+        assert text.splitlines().count(label) == 1
+        assert text.index(label) < text.index("module ")

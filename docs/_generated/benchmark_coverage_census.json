@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 44,
-    "outdated": 125,
+    "current": 33,
+    "outdated": 136,
     "reviewed": 0,
     "unbound": 175
   },
@@ -2440,7 +2440,11 @@
   },
   "uncited_bound_records": [
     {
-      "currency": "current",
+      "changed": [
+        "Cargo.lock",
+        "engine/Cargo.toml"
+      ],
+      "currency": "outdated",
       "name": "address_event_backends.json"
     },
     {
@@ -2599,15 +2603,27 @@
       "name": "bench_verilog_compiler.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "Cargo.lock",
+        "engine/Cargo.toml"
+      ],
+      "currency": "outdated",
       "name": "codec_cli_backends.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "Cargo.lock",
+        "engine/Cargo.toml"
+      ],
+      "currency": "outdated",
       "name": "codec_file_workflows.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "Cargo.lock",
+        "engine/Cargo.toml"
+      ],
+      "currency": "outdated",
       "name": "delta_codec_backends.json"
     },
     {
@@ -2711,11 +2727,19 @@
       "name": "formal/sc_chialvo_map_z3memory64/review.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "Cargo.lock",
+        "engine/Cargo.toml"
+      ],
+      "currency": "outdated",
       "name": "installed_codec_backends.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "Cargo.lock",
+        "engine/Cargo.toml"
+      ],
+      "currency": "outdated",
       "name": "isi_codec_backends.json"
     },
     {
@@ -2990,6 +3014,7 @@
         "engine/src/ir/ice40_estimate.rs",
         "engine/src/ir/identifiers.rs",
         "engine/src/ir/mod.rs",
+        "engine/src/ir/source.rs",
         "engine/src/ir/stream_contract.rs",
         "src/sc_neurocore/compiler/__init__.py",
         "src/sc_neurocore/compiler/_ir_equivalence_models.py",
@@ -3052,6 +3077,7 @@
         "engine/src/ir/ice40_estimate.rs",
         "engine/src/ir/identifiers.rs",
         "engine/src/ir/mod.rs",
+        "engine/src/ir/source.rs",
         "engine/src/ir/stream_contract.rs",
         "src/sc_neurocore/compiler/__init__.py",
         "src/sc_neurocore/compiler/_ir_equivalence_models.py",
@@ -3109,6 +3135,7 @@
         "engine/src/ir/emit_sv/word.rs",
         "engine/src/ir/graph.rs",
         "engine/src/ir/identifiers.rs",
+        "engine/src/ir/source.rs",
         "engine/src/ir/stream_contract.rs",
         "src/sc_neurocore/compiler/_ir_equivalence_models.py",
         "src/sc_neurocore/compiler/_ir_equivalence_reference.py",
@@ -3156,6 +3183,7 @@
         "engine/src/ir/emit_sv/word.rs",
         "engine/src/ir/graph.rs",
         "engine/src/ir/identifiers.rs",
+        "engine/src/ir/source.rs",
         "engine/src/ir/stream_contract.rs",
         "src/sc_neurocore/compiler/_ir_equivalence_models.py",
         "src/sc_neurocore/compiler/_ir_equivalence_reference.py",
@@ -3203,13 +3231,16 @@
     },
     {
       "changed": [
+        "Cargo.lock",
         "benchmarks/bench_equation_ir.py",
+        "engine/Cargo.toml",
         "engine/src/ir/emit_mlir.rs",
         "engine/src/ir/emit_mlir/word.rs",
         "engine/src/ir/emit_sv.rs",
         "engine/src/ir/emit_sv/word.rs",
         "engine/src/ir/graph.rs",
         "engine/src/ir/identifiers.rs",
+        "engine/src/ir/source.rs",
         "engine/src/ir/stream_contract.rs",
         "src/sc_neurocore/compiler/_verilog_folded_datapath.py",
         "src/sc_neurocore/compiler/_verilog_neuron_core.py",
@@ -3244,13 +3275,16 @@
     },
     {
       "changed": [
+        "Cargo.lock",
         "benchmarks/bench_equation_ir.py",
+        "engine/Cargo.toml",
         "engine/src/ir/emit_mlir.rs",
         "engine/src/ir/emit_mlir/word.rs",
         "engine/src/ir/emit_sv.rs",
         "engine/src/ir/emit_sv/word.rs",
         "engine/src/ir/graph.rs",
         "engine/src/ir/identifiers.rs",
+        "engine/src/ir/source.rs",
         "engine/src/ir/stream_contract.rs",
         "src/sc_neurocore/compiler/_verilog_folded_datapath.py",
         "src/sc_neurocore/compiler/_verilog_neuron_core.py",
@@ -3283,13 +3317,16 @@
     },
     {
       "changed": [
+        "Cargo.lock",
         "benchmarks/bench_equation_ir.py",
+        "engine/Cargo.toml",
         "engine/src/ir/emit_mlir.rs",
         "engine/src/ir/emit_mlir/word.rs",
         "engine/src/ir/emit_sv.rs",
         "engine/src/ir/emit_sv/word.rs",
         "engine/src/ir/graph.rs",
         "engine/src/ir/identifiers.rs",
+        "engine/src/ir/source.rs",
         "engine/src/ir/stream_contract.rs",
         "src/sc_neurocore/compiler/_verilog_folded_datapath.py",
         "src/sc_neurocore/compiler/_verilog_neuron_core.py",
@@ -3322,6 +3359,7 @@
         "engine/src/ir/emit_sv/word.rs",
         "engine/src/ir/graph.rs",
         "engine/src/ir/identifiers.rs",
+        "engine/src/ir/source.rs",
         "engine/src/ir/stream_contract.rs",
         "tests/test_ir_sv_target_report.py",
         "tools/fpga_calibration_observations.py"
@@ -3441,6 +3479,7 @@
         "engine/src/ir/ice40_estimate.rs",
         "engine/src/ir/identifiers.rs",
         "engine/src/ir/mod.rs",
+        "engine/src/ir/source.rs",
         "engine/src/ir/stream_contract.rs",
         "hdl/sc_dense_matrix_layer.v",
         "src/sc_neurocore/hdl/primitives/sc_dense_matrix_layer.v",
@@ -3467,19 +3506,35 @@
       "name": "mnist_conv_accuracy_reproducibility.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "Cargo.lock",
+        "engine/Cargo.toml"
+      ],
+      "currency": "outdated",
       "name": "predictive_codec_backends.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "Cargo.lock",
+        "engine/Cargo.toml"
+      ],
+      "currency": "outdated",
       "name": "raster_stream_backends.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "Cargo.lock",
+        "engine/Cargo.toml"
+      ],
+      "currency": "outdated",
       "name": "spike_event_stream_backends.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "Cargo.lock",
+        "engine/Cargo.toml"
+      ],
+      "currency": "outdated",
       "name": "waveform_container_backends.json"
     },
     {
@@ -3487,7 +3542,11 @@
       "name": "waveform_lossless_files.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "Cargo.lock",
+        "engine/Cargo.toml"
+      ],
+      "currency": "outdated",
       "name": "waveform_stream_backends.json"
     }
   ],

@@ -27,6 +27,55 @@ pub struct SourceIdentity {
     pub graph_sha256: String,
 }
 
+/// Project only the declared fixed-point settings from a verified equation binding.
+/// Other source payloads remain opaque. Never interpolate arbitrary source text.
+pub(super) fn append_equation_format(graph: &ScGraph, output: &mut String) {
+    // Flatten the other fields to require named JSON objects at both levels.
+    // A derived struct alone also accepts positional arrays.
+    #[derive(serde::Deserialize)]
+    struct EquationSource {
+        schema: String,
+        module_name: String,
+        numeric: Numeric,
+        #[serde(flatten)]
+        _other: serde::de::IgnoredAny,
+    }
+
+    #[derive(serde::Deserialize)]
+    struct Numeric {
+        data_width: u8,
+        fraction: u8,
+        signed: bool,
+        function_lowering: String,
+        #[serde(flatten)]
+        _other: serde::de::IgnoredAny,
+    }
+
+    let Some(source) = &graph.source else {
+        return;
+    };
+    let Ok(equation) = serde_json::from_str::<EquationSource>(&source.payload) else {
+        return;
+    };
+    let q = equation.numeric;
+    if equation.schema != "sc-equation-source.v1"
+        || equation.module_name != graph.name
+        || !q.signed
+        || !(1..=64).contains(&q.data_width)
+        || q.fraction > q.data_width
+        || !matches!(q.function_lowering.as_str(), "lut-v1" | "v2")
+    {
+        return;
+    }
+    output.push_str(&format!(
+        "// Fixed-point: Q{}.{} ({}-bit signed), function_lowering={}\n",
+        q.data_width - q.fraction,
+        q.fraction,
+        q.data_width,
+        q.function_lowering
+    ));
+}
+
 fn hex(bytes: &[u8]) -> String {
     const DIGITS: &[u8; 16] = b"0123456789abcdef";
     let mut text = String::with_capacity(bytes.len() * 2);
