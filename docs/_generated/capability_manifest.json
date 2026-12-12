@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5766
+    "test_files": 5768
   },
   "documentation": {
     "public_pages": [
@@ -3405,6 +3405,7 @@
       "tests/benchmark_history_support.py",
       "tests/bio_chaos_spatial_learning_support.py",
       "tests/bit_true_cosim_support.py",
+      "tests/bit_true_drive_support.py",
       "tests/bit_true_kernel_support.py",
       "tests/brunel_regression_support.py",
       "tests/brunel_translator_support.py",
@@ -4383,6 +4384,7 @@
       "tests/test_catalogue_formal_other_precision_jobs.py",
       "tests/test_catalogue_formal_q3232_jobs.py",
       "tests/test_catalogue_formal_smoke.py",
+      "tests/test_catalogue_kernel_replay.py",
       "tests/test_causality_engine_binding_runtime.py",
       "tests/test_cazelles_map_backends.py",
       "tests/test_cazelles_map_engine_binding.py",

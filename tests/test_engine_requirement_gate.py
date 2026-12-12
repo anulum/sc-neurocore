@@ -51,6 +51,7 @@ _GUARDED_BINDING_FILES = (
     "tests/test_adex_engine_binding.py",
     "tests/test_alpha_parity.py",
     "tests/test_arcane_neuron_rust_python_parity.py",
+    "tests/test_bit_true_threshold.py",
     "tests/test_bitstream_averager.py",
     "tests/test_bitstream_batch_encode.py",
     "tests/test_bitstream_engine_binding.py",
@@ -60,6 +61,7 @@ _GUARDED_BINDING_FILES = (
     "tests/test_brunel_fixed_point_engine_binding_allocation.py",
     "tests/test_brunel_fixed_point_engine_binding_inputs.py",
     "tests/test_brunel_wang_engine_binding.py",
+    "tests/test_catalogue_kernel_replay.py",
     "tests/test_causality_engine_binding_runtime.py",
     "tests/test_cazelles_map_engine_binding.py",
     "tests/test_chialvo_map_engine_binding.py",
@@ -587,7 +589,7 @@ def test_hosted_ci_exports_the_engine_requirement_at_workflow_level() -> None:
 
 def test_every_pinned_binding_file_gates_before_its_engine_import() -> None:
     """Dominance: an unconditional module-body gate precedes every import."""
-    assert len(_GUARDED_BINDING_FILES) == 230
+    assert len(_GUARDED_BINDING_FILES) == 232
     for relative in _GUARDED_BINDING_FILES:
         analysis = _analyse(_ROOT / relative)
         assert analysis.require_engine_gate_line is not None, (

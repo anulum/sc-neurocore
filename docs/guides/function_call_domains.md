@@ -139,15 +139,25 @@ the 1,000-sample window.
 The Amari equation broadcasts one scalar to all four sites. Its
 integer reference divides by the time constant before applying the
 time step. A separate catalogue circuit takes four independent inputs
-and reports a mean rate. The scalar trace also checks generated C
-and Rust in both modes. The AdaptiveThresholdIF reset train checks
-both kernels in `v2`, which supports 64-bit words.
+and reports a mean rate. The kernel replay tests drive the same signed input words through
+generated C, generated Rust, direct Verilog and replayed SystemVerilog.
+They compare the spike output and every state word after each rising edge,
+then reset each implementation and repeat the drive. This includes the
+intermediate state on all seven Brunel–Wang edges and the varying current
+in AdaptiveThresholdIF.
+
+For the five profiles above, use `v2` to run all four targets at the
+recorded precision. The Q16.16 Amari and Brunel–Wang cases also run with
+`lut-v1` on all four targets. At Q32.32, the legacy C and Rust emitters
+reject the required 128-bit intermediate. The two RTL paths still support
+the legacy mode at that width.
 
 With the native engine, Icarus Verilog, GCC and Rust installed, run
 
 ```bash
 python -m pytest -q tests/test_native_equation.py tests/test_native_equation_division.py \
   -k 'native_adaptive_threshold or native_amari or native_brunel_wang or native_lapicque or native_resonate_and_fire'
+python -m pytest -q tests/test_catalogue_kernel_replay.py
 ```
 
 ## Measuring analysis time
