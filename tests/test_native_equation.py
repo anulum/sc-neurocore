@@ -15,6 +15,7 @@ from pathlib import Path
 import subprocess
 from typing import cast
 
+import numpy as np
 import pytest
 
 from sc_neurocore.compiler.native_equation import EquationArithmetic
@@ -24,7 +25,15 @@ from sc_neurocore.compiler import compile_to_ir
 from sc_neurocore.compiler.verilog_compiler import compile_to_verilog
 from sc_neurocore.compiler.verilog_compiler_config import Q88
 from sc_neurocore.neurons.equation_builder import SUPPORTED_METHODS, EquationNeuron
+from sc_neurocore.neurons.models.amari_field import AmariNeuralField
+from sc_neurocore.neurons.universal_dsl import UniversalNeuron
+from tests.bit_true_cosim_support import _c_trace, _q_input
+from tests.bit_true_cosim_support import _rust_trace as _legacy_rust_trace
 from tests.engine_requirement import require_engine
+from tests.test_cosim_adaptive_threshold_if import _CONFIG, _DRIVES, _q3232_words
+from tests.test_function_lowering_atan2_cosim import _rust_trace
+from tests.test_function_lowering_v2_cosim import _traces
+from tests.test_native_equation_division import _native_rtl, _word_trace
 
 require_engine()
 
@@ -331,3 +340,61 @@ def test_native_neuron_transaction_preserves_public_state_spikes_and_reset(
         (directory / "graph.mlir").write_text(restored.emit_mlir(), encoding="utf-8")
         (directory / "tb.sv").write_text(bench + legacy, encoding="utf-8")
         (directory / "expected.txt").write_text("\n".join(observations) + "\n", encoding="utf-8")
+
+
+@pytest.mark.parametrize("lowering", ("lut-v1", "v2"))
+def test_native_adaptive_threshold_trajectory(lowering: str, tmp_path: Path) -> None:
+    """Replay both the changing drive and the reset train at the enrolled Q32.32 point."""
+    model = UniversalNeuron.from_schema("adaptive_threshold_if", parameter_overrides=_CONFIG)
+    name = "sc_adaptive_threshold_if_q3232"
+    neuron = model.to_equation_neuron()
+    native = _native_rtl(neuron, name, 64, 32, lowering)
+    direct = model.to_verilog(name, data_width=64, fraction=32, function_lowering=lowering)
+    reset_train = (20.0,) * 512
+    for drives in (_DRIVES, reset_train):
+        replay = _q3232_words(drives, native, name)
+        assert replay == _q3232_words(drives, direct, name)
+        assert {event for _, _, event in replay} == {0, 1}
+        assert all(v == -65 * (1 << 32) for v, _, event in replay if event)
+        if lowering == "v2" and drives == reset_train:
+            rtl, c_trace = _traces(neuron, 20.0, 64, 32, len(drives))
+            rust_trace = _rust_trace(neuron, 20.0, 64, 32, len(drives), tmp_path)
+            assert rtl == c_trace == rust_trace
+            assert rtl == [[str(event), str(v), str(theta)] for v, theta, event in replay]
+
+
+@pytest.mark.parametrize("lowering", ("lut-v1", "v2"))
+@pytest.mark.parametrize("current", (-0.5, 0.5))
+def test_native_amari_scalar_field(current: float, lowering: str, tmp_path: Path) -> None:
+    """Check all four Q16.16 sites under a scalar drive, including the strict zero predicate."""
+    model = UniversalNeuron.from_schema("amari_field")
+    neuron = model.to_equation_neuron()
+    name = "amari"
+    steps = 64
+    native = _native_rtl(neuron, name, 32, 16, lowering)
+    replay = _word_trace(native, neuron, name, current, steps, 32, 16, tmp_path)
+    drive = _q_input(current, 32, 16)
+    if lowering == "v2":
+        direct, c_trace = _traces(neuron, current, 32, 16, steps)
+        rust_trace = _rust_trace(neuron, current, 32, 16, steps, tmp_path)
+    else:
+        rtl = model.to_verilog(name, data_width=32, fraction=16, function_lowering=lowering)
+        direct = _word_trace(rtl, neuron, name, current, steps, 32, 16, tmp_path)
+        c_trace = _c_trace(neuron, name, drive, steps, 32, 16, tmp_path)
+        rust_trace = _legacy_rust_trace(neuron, name, drive, steps, 32, 16, tmp_path)
+    assert len(replay) == steps
+    assert replay == direct == c_trace == rust_trace
+
+    # Uniform drive preserves spatial symmetry. The four ring weights are
+    # encoded separately. Divide by tau toward zero before shifting for dt.
+    hand = AmariNeuralField(n=4)
+    state = 0
+    for row in replay:
+        convolution = (49152 + 2 * 6352 - 4778) >> 1 if state > 0 else 0
+        delta = drive + convolution - state
+        derivative = (1 if delta >= 0 else -1) * (abs(delta) // 10)
+        state += derivative >> 1
+        assert list(map(int, row)) == [0, state, state, state, state]
+        assert hand.step(current) == float(state > 0)
+        assert hand.u is not None
+        np.testing.assert_allclose(hand.u, state / 65536, rtol=0.0, atol=0.0025)

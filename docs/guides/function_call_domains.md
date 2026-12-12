@@ -105,6 +105,45 @@ selects between the truth values of its branches. A format such as
 Q1.63 can evaluate these predicates even though it cannot encode a
 numeric `1.0`.
 
+## Replaying catalogue models
+
+The native compiler serialises each equation graph, reconstructs it
+from its recorded source and emits SystemVerilog. The tests compare
+every sampled state and event against direct Verilog **within each**
+lowering. A match does not imply that `lut-v1` and `v2` give the same
+trajectory.
+
+| Model | Format | Trace checked in both modes |
+| --- | --- | --- |
+| AdaptiveThresholdIF | Q32.32 | Voltage, threshold and spike words for 256 varying inputs and 512 steps at current 20 |
+| Amari neural field | Q16.16 | Four site states and the inactive spike output over 64 steps at each of −0.5 and +0.5 |
+| Brunel–Wang | Q16.16 | 128 samples with the seven-edge gate protocol |
+| Lapicque | Q32.32 | 1,000 samples for each of four voltages, including first attainment and the excitation latch |
+| ResonateAndFire | Q32.32 | State and reset events on a 64-step oscillating drive |
+
+For the [Lapicque source model](../api/models/lapicque.md#hardware-boundary),
+choose `function_lowering="v2"` in Q32.32 to reproduce the reference
+event times. The default table selects the exponential at −0.125 for
+an argument near −0.01. That changes the first event even though
+direct and replayed RTL agree. At source voltages 12 and 22, the
+zero-based event indices are 19 and 5 with `lut-v1`, compared with
+248 and 69 with `v2`. Neither mode emits an event at 5.5 or 11 in
+the 1,000-sample window.
+
+The Amari equation broadcasts one scalar to all four sites. Its
+integer reference divides by the time constant before applying the
+time step. A separate catalogue circuit takes four independent inputs
+and reports a mean rate. The scalar trace also checks generated C
+and Rust in both modes. The AdaptiveThresholdIF reset train checks
+both kernels in `v2`, which supports 64-bit words.
+
+With the native engine, Icarus Verilog, GCC and Rust installed, run
+
+```bash
+python -m pytest -q tests/test_native_equation.py tests/test_native_equation_division.py \
+  -k 'native_adaptive_threshold or native_amari or native_brunel_wang or native_lapicque or native_resonate_and_fire'
+```
+
 ## Measuring analysis time
 
 Run the metadata benchmark from the repository root:

@@ -64,6 +64,16 @@ def _q3232_rtl_trace(drives: tuple[float, ...], lowering: str) -> list[tuple[flo
         function_lowering=lowering,
     )
     assert ("v2 function unit: exp" in verilog) == (lowering == "v2")
+    return [
+        (v / _SCALE, theta / _SCALE, event)
+        for v, theta, event in _q3232_words(drives, verilog, module_name)
+    ]
+
+
+def _q3232_words(
+    drives: tuple[float, ...], verilog: str, module_name: str
+) -> list[tuple[int, int, int]]:
+    """Capture exact voltage, threshold and event words before float conversion."""
     quantiser = Q88(data_width=_DATA_WIDTH, fraction=_FRACTION)
     stimuli: list[str] = []
     for drive in drives:
@@ -131,7 +141,7 @@ def _q3232_rtl_trace(drives: tuple[float, ...], lowering: str) -> list[tuple[flo
         re.MULTILINE,
     )
     assert len(rows) == len(drives)
-    return [(int(v) / _SCALE, int(theta) / _SCALE, int(event)) for v, theta, event in rows]
+    return [(int(v), int(theta), int(event)) for v, theta, event in rows]
 
 
 def test_required_cosimulation_tool_is_available() -> None:

@@ -61,15 +61,19 @@ def test_native_lapicque_composite_denominators(lowering: str, tmp_path: Path) -
     module = "lapicque_native"
     direct = model.to_verilog(module, data_width=64, fraction=32, function_lowering=lowering)
     native = _native_rtl(neuron, module, 64, 32, lowering)
-    for voltage, first_event in ((11.0, None), (12.0, 248), (22.0, 69)):
+    # The legacy table selects -0.125 for the exponent -0.01. Preserve
+    # its compatibility trace separately from the source-accurate v2 trace.
+    expected = (19, 5) if lowering == "lut-v1" else (248, 69)
+    for voltage, first_event in zip((5.5, 11.0, 12.0, 22.0), (None, None, *expected), strict=True):
         normal = _lapicque_trace(neuron, module, direct, voltage, 1000, tmp_path)
         replayed = _lapicque_trace(neuron, module, native, voltage, 1000, tmp_path)
         assert len(replayed) == 1000
         assert replayed == normal
         events = [index for index, row in enumerate(replayed) if row[0]]
-        assert len(events) <= 1
-        if lowering == "v2":
-            assert events == ([] if first_event is None else [first_event])
+        assert events == ([] if first_event is None else [first_event])
+        assert [row[2] for row in replayed] == [
+            (1 << 32) if first_event is not None and i >= first_event else 0 for i in range(1000)
+        ]
 
 
 @pytest.mark.parametrize("lowering", ("lut-v1", "v2"))

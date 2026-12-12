@@ -98,6 +98,13 @@ and 69, and maximum state error stays below `7e-8`. Yosys coarse synthesis
 reports 11,511 cells. A depth-20 SymbiYosys/Z3 job proves reset hygiene,
 permanent excitation latch, and absence of repeated events after latching.
 
+When generating RTL from the equation schema, select
+`function_lowering="v2"` at Q32.32 to reproduce those event indices.
+The default `lut-v1` grid approximates `exp(-0.01)` with `exp(-0.125)`
+and emits earlier at indices 19 and 5 for voltages 12 and 22. Both
+lowerings leave the latch clear at 5.5 and 11 over 1,000 samples.
+See the [native replay checks](../../guides/function_call_domains.md#replaying-catalogue-models).
+
 The old `sc_lapicque` Q16.16 path remains the separate SC compatibility core.
 Timing, PPA, target-device, board, physical-silicon, and universal fixed-point
 equivalence evidence remain open; the source profile therefore stays at the
@@ -112,5 +119,6 @@ honest H2 boundary.
 | Five-runtime complete parity | `tests/test_lapicque_backend_parity.py`; `tests/test_lapicque_engine_binding.py` |
 | C-ABI failure atomicity | `tests/test_lapicque_backend_c_abi.py` |
 | Source and SC co-simulation | `tests/test_cosim_lapicque.py` |
+| Generated Q32.32 equation RTL and native replay | `tests/test_cosim_lapicque_v2.py` and `tests/test_native_equation_division.py` |
 | Synthesis and formal | `hdl/reports/yosys_lapicque_1907_q3232_2026-08-30.json`; `hdl/formal/catalogue/sc_lapicque_1907.sby` |
 | Controlled measurement | `benchmarks/results/bench_lapicque.json`; `tests/test_bench_lapicque.py` |
