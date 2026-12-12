@@ -394,6 +394,23 @@ and `codecs-dvs-rust-python.json` from the readers. The job compares all
 four reports, including the source digest, clock, crop, event counts,
 raster digest and file digest.
 
+### Exchange SCPN datastreams between wheels
+
+The wheel job exercises the [SCPN recording example](spike_codec_cli.md#exchange-an-scpn-datastream)
+with all eight lossless raster variants. Each installation writes a 16-layer
+stream at 500 Hz, a stream with a 3 ms step and a silent stream with the
+same 3 ms step. Each has 130 rows, including a final three-row frame.
+The writer removes its temporary source JSON before the other installation
+reconstructs it from `context.json` and `spikes.sc-codec` alone.
+
+In the installed codec artifact, `codecs-scpn-python.json` and
+`codecs-scpn-rust.json` record the SHA-256 digests of the original
+datastream and both transfer files for each case. The receiving wheels
+produce `codecs-scpn-python-rust.json` and `codecs-scpn-rust-python.json`
+using the reconstructed JSON. The job requires all four reports to match.
+These checks cover NeuroCore's file exchange. Running downstream quantum
+and phase applications requires their own installations.
+
 ### Verify simulation recordings through Studio
 
 Both Linux release builds repeat the AER check through Studio in the

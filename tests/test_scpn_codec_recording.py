@@ -16,6 +16,7 @@ import json
 from pathlib import Path
 import runpy
 import sys
+from tempfile import TemporaryDirectory
 
 import numpy as np
 import pytest
@@ -23,6 +24,7 @@ import pytest
 from examples.scpn_codec_recording import pack, unpack
 from sc_neurocore.cli.codec.recording import decode_recording
 from sc_neurocore.scpn import generate_scpn_datastream, read_scpn_datastream, write_scpn_datastream
+from sc_neurocore.spike_codec import list_codec_descriptors
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples/scpn_codec_recording.py"
 
@@ -35,19 +37,72 @@ def source(tmp_path: Path) -> Path:
     return path
 
 
-@pytest.mark.parametrize(
-    "codec",
-    [
-        "aer/lossless",
-        "delta/lossless",
-        "isi/lossless",
-        "predictive/ema",
-        "predictive/lfsr",
-        "predictive/context",
-        "predictive/world_model",
-        "streaming/lossless",
-    ],
+LOSSLESS = (
+    "aer/lossless",
+    "delta/lossless",
+    "isi/lossless",
+    "predictive/ema",
+    "predictive/lfsr",
+    "predictive/context",
+    "predictive/world_model",
+    "streaming/lossless",
 )
+
+
+def exchange_receipt(folder: Path, backend: str, *, writing: bool) -> dict[str, dict[str, str]]:
+    """Hash each original or restored datastream and both members of its transfer."""
+    receipt: dict[str, dict[str, str]] = {}
+    if writing:
+        folder.mkdir()
+    with TemporaryDirectory(dir=folder.parent) as workspace:
+        scratch = Path(workspace)
+        for scenario, step in (("integral", 0.002), ("fractional", 0.003), ("silent", 0.003)):
+            source = scratch / f"{scenario}.json"
+            if writing:
+                stream = generate_scpn_datastream(n_steps=130, dt_s=step, seed=17)
+                if scenario == "silent":
+                    stream = replace(stream, spike_train=np.zeros_like(stream.spike_train))
+                else:
+                    assert stream.spike_train.any()
+                write_scpn_datastream(source, stream)
+            for codec in LOSSLESS:
+                pair = folder / f"{scenario}-{codec.replace('/', '-')}"
+                if writing:
+                    pack(source, pair, codec=codec, backend=backend)
+                    document = source
+                else:
+                    document = scratch / f"{pair.name}.json"
+                    unpack(pair, document, backend=backend)
+                assert sorted(p.name for p in pair.iterdir()) == ["context.json", "spikes.sc-codec"]
+                context = (pair / "context.json").read_bytes()
+                assert json.loads(context)["codec"] == codec
+                receipt[f"{scenario}/{codec}"] = {
+                    "context": hashlib.sha256(context).hexdigest(),
+                    "packet": hashlib.sha256((pair / "spikes.sc-codec").read_bytes()).hexdigest(),
+                    "datastream": hashlib.sha256(document.read_bytes()).hexdigest(),
+                }
+    return receipt
+
+
+def test_exchange_receipt_survives_transfer(tmp_path: Path) -> None:
+    """Require all lossless variants to recover three distinct sources after relocation."""
+    outgoing = tmp_path / "outgoing"
+    sent = exchange_receipt(outgoing, "python", writing=True)
+    assert list(tmp_path.iterdir()) == [outgoing]
+    received = outgoing.rename(tmp_path / "received")
+    assert exchange_receipt(received, "python", writing=False) == sent
+    assert set(LOSSLESS) == {
+        f"{codec.name}/{variant.name}"
+        for codec in list_codec_descriptors()
+        if codec.input_kind == "binary_raster"
+        for variant in codec.variants
+        if variant.fidelity != "lossy"
+    }
+    assert len(sent) == 3 * len(LOSSLESS)
+    assert len({row["datastream"] for row in sent.values()}) == 3
+
+
+@pytest.mark.parametrize("codec", LOSSLESS)
 def test_exchange_without_source(source: Path, codec: str) -> None:
     """Move the two files, read the raster independently and reproduce the full JSON."""
     expected = source.read_bytes()

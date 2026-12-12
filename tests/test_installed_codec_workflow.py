@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Installed codec wheel workflow contracts
 
-"""Check historical packet, Spike Log, camera and SHD replay in the installed wheel test matrix."""
+"""Check historical packet, Spike Log, camera, SCPN and SHD replay in the installed wheel test matrix."""
 
 from __future__ import annotations
 
@@ -141,4 +141,23 @@ def test_reports_cross_installed_environments(
             in script
         )
     for path in (report, receipt):
+        assert fnmatchcase(path.replace("$RUNNER_TEMP", "${{ runner.temp }}"), pattern)
+
+
+@pytest.mark.parametrize(("sender", "receiver"), [("python", "rust"), ("rust", "python")])
+def test_scpn_exchange_crosses_installations(sender: str, receiver: str) -> None:
+    """Check that each writer hands its files to the opposite wheel before adding HDF5."""
+    script, pattern = _codec_step()
+    interpreters = {"python": '"$consumer"', "rust": "python"}
+    report = f"$RUNNER_TEMP/codecs-scpn-{sender}.json"
+    replay = f"$RUNNER_TEMP/codecs-scpn-{sender}-{receiver}.json"
+    writer = f'scpn_exchange {interpreters[sender]} {sender} pack scpn-{sender} > "{report}"'
+    reader = f'scpn_exchange {interpreters[receiver]} {receiver} unpack scpn-{sender} > "{replay}"'
+    assert '"test_scpn_codec_recording.py"' in script
+    assert script.index(writer) < script.index(reader) < script.index(f'cmp "{report}" "{replay}"')
+    assert script.index(f'cmp "{report}" "{replay}"') < script.index("shd-requirements.txt")
+    assert (
+        'cmp "$RUNNER_TEMP/codecs-scpn-python.json" "$RUNNER_TEMP/codecs-scpn-rust.json"' in script
+    )
+    for path in (report, replay):
         assert fnmatchcase(path.replace("$RUNNER_TEMP", "${{ runner.temp }}"), pattern)
