@@ -351,6 +351,36 @@ it("withdraws obsolete Python and keeps the latest generation when responses fin
       await expect.poll(() => get().codeExperimentSha256, { timeout: 15_000 }).toMatch(/^[a-f0-9]{64}$/);
     });
     const original = get().codeExperimentSha256;
+    // Navigation alone must preserve the script. Verify each mounted destination
+    // and the return to Code before changing the actual experiment below.
+    const panel = host.querySelector<HTMLElement>("#studio-view-panel");
+    if (!panel) throw new Error("Missing view panel");
+    const openView = async (view: string, via = "#studio-view-tab-" + view) => {
+      const target = host.querySelector<HTMLButtonElement>(via);
+      if (!target) throw new Error("Missing navigation control " + via);
+      expect(target.disabled).toBe(false);
+      act(() => { target.click(); });
+      await act(async () => { await dom.happyDOM.waitUntilComplete(); });
+      expect(panel.getAttribute("aria-labelledby")).toBe("studio-view-tab-" + view);
+      expect(host.querySelector("#studio-view-tab-" + view)?.getAttribute("aria-selected")).toBe("true");
+    };
+    await openView("canvas");
+    expect(panel.querySelector<HTMLButtonElement>('[aria-label="Undo the last graph edit"]')?.disabled).toBe(true);
+    await openView("delays");
+    expect(panel.textContent).toContain("Learnable synaptic delays");
+    expect(panel.querySelectorAll('input[type="range"]')).toHaveLength(3);
+    await openView("candidate");
+    expect(panel.querySelector('[aria-label="Import candidate package file"]')).not.toBeNull();
+    await openView("fit");
+    expect(panel.textContent).toContain("Selected catalogue model (PerfectIntegratorNeuron)");
+    await openView("train");
+    expect(panel.querySelector('[role="status"]')?.textContent).toContain("Training idle");
+    await openView("review");
+    expect(panel.textContent).toContain("Save or open a project");
+    await openView("admin", '[data-card="evidence"] button');
+    expect(panel.querySelector('[aria-label="Refresh operator status"]')).not.toBeNull();
+    await openView("code");
+    expect(responses).toEqual([200]);
     expect(script()).toContain(original);
     act(() => { get().setCurrent(get().current + 1); });
     expect(script()).toBeUndefined();
