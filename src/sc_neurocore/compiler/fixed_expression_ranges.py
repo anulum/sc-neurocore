@@ -25,9 +25,11 @@ from fractions import Fraction
 
 from . import expr_lut_tables, function_units
 from .lut_accuracy import GEOMETRY, lut_read_int
+from .narrow_exponential_ranges import narrow_exponential_bounds
 from .power_units import power_code
 from .signed_literals import signed_numeric_literal
 from .verilog_compiler_config import Q88
+from .wide_exponential_ranges import wide_exponential_bounds
 
 Bounds = tuple[int, int]
 
@@ -137,7 +139,8 @@ def native_denominator_range(
     ----------
     node : ast.AST
         Authored denominator. The proof admits numeric leaves, unary signs,
-        addition, subtraction, multiplication, division, exp and exprel calls.
+        addition, subtraction, multiplication, division, small integer powers,
+        and exp and exprel calls.
     q : Q88
         Numeric configuration of the native graph.
     values : mapping of str to float
@@ -156,8 +159,6 @@ def native_denominator_range(
     """
     if not q.signed or q.rounding not in {"truncate", "nearest", "bankers"}:
         return None
-    if not _proof_arithmetic(node):
-        return None
     analysis = _Ranges(
         q.data_width,
         q.fraction,
@@ -168,6 +169,8 @@ def native_denominator_range(
         variable_ranges,
     )
     try:
+        if not _proof_arithmetic(node):
+            return None
         bounds = analysis.infer(node)
     except (ValueError, OverflowError):
         return None
@@ -183,6 +186,14 @@ def _proof_arithmetic(node: ast.AST) -> bool:
     if isinstance(node, ast.UnaryOp):
         return isinstance(node.op, (ast.UAdd, ast.USub)) and _proof_arithmetic(node.operand)
     if isinstance(node, ast.BinOp):
+        if isinstance(node.op, ast.Pow):
+            exponent = node.right
+            return (
+                isinstance(exponent, ast.Constant)
+                and type(exponent.value) in {int, float}
+                and expr_lut_tables.classify_power(exponent, "v2")[0] == "multiply"
+                and _proof_arithmetic(node.left)
+            )
         return (
             isinstance(node.op, (ast.Add, ast.Sub, ast.Mult, ast.Div))
             and _proof_arithmetic(node.left)
@@ -425,15 +436,12 @@ class _Ranges:
                 result = lut_read_int(name, words[0][0], self.width, self.fraction)
                 return (result, result)
             self.notes.add(f"{name} has no legacy table; no narrower bound")
+        if name in {"exp", "exprel"} and self.lowering == "v2":
+            if self.width > function_units.MAX_WIDTH:
+                return wide_exponential_bounds(name, words[0], self.width, self.fraction)
+            if (self.width, self.fraction) == (32, 16):
+                return narrow_exponential_bounds(name, words[0])
         if name == "exp":
-            # The legacy table and both structured exponential programs saturate
-            # within the nonnegative half of the signed output word.
+            # The table and structured programs saturate to a nonnegative code.
             return (0, self.word[1])
-        if name == "exprel" and self.lowering == "v2" and self.width > function_units.MAX_WIDTH:
-            # For x = -t, exp(t) >= 1+t gives exprel(x) >= 1/(1+t).
-            # A bound strictly above one encoded unit survives the unit's
-            # one-LSB error. Its output is nonnegative even without that proof.
-            largest_magnitude = max(0, -words[0][0])
-            strictly_positive = self.scale**2 > self.scale + largest_magnitude
-            return (int(strictly_positive), self.word[1])
         return self.word

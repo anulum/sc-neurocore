@@ -17,8 +17,10 @@ from dataclasses import dataclass, field
 from ...neurons.equation_builder import EquationNeuron
 from ..equation_lowering import equation_expressions
 from ..fixed_expression_ranges import Bounds, native_denominator_range
+from ..narrow_exponential_ranges import q1616_offset_exp_fourth_power_excludes_zero
 from ..signed_literals import signed_numeric_literal
 from ..verilog_compiler_config import Q88
+from ..wide_exponential_ranges import q3232_offset_exp_fourth_power_excludes_zero
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,7 +51,7 @@ def _combine(facts: list[_BranchFacts], *, all_hold: bool) -> _BranchFacts:
     return _BranchFacts(ranges, nonzero)
 
 
-def validate_division(neuron: EquationNeuron, q: Q88) -> None:
+def validate_division(neuron: EquationNeuron, q: Q88, *, correlate_products: bool = True) -> None:
     """Require a denominator whose encoded value excludes zero.
 
     Parameters
@@ -58,6 +60,9 @@ def validate_division(neuron: EquationNeuron, q: Q88) -> None:
         Original expressions before introducing totalized compiler intrinsics.
     q : Q88
         Word geometry used to encode constants and comparison boundaries.
+    correlate_products : bool, optional
+        Whether explicit multiplies and their neighbouring operands sample
+        the same clock cycle. Registered products can contain earlier inputs.
 
     Raises
     ------
@@ -139,6 +144,107 @@ def validate_division(neuron: EquationNeuron, q: Q88) -> None:
             )
         return _BranchFacts()
 
+    def finite_fourth_power(denominator: ast.expr) -> bool:
+        """Require the exact signed offset, power, rounding and unit of the finite proof."""
+        if (
+            not q.signed
+            or (q.data_width, q.fraction) not in {(32, 16), (64, 32)}
+            or q.rounding != "truncate"
+            or q.function_lowering != "v2"
+        ):
+            return False
+        if not (
+            isinstance(denominator, ast.BinOp)
+            and isinstance(denominator.op, ast.Pow)
+            and isinstance(denominator.right, ast.Constant)
+            and type(denominator.right.value) is int
+            and denominator.right.value == 4
+            and isinstance(denominator.left, ast.BinOp)
+            and isinstance(denominator.left.op, ast.Add)
+        ):
+            return False
+        left, right = denominator.left.left, denominator.left.right
+        for exp, offset in ((left, right), (right, left)):
+            if not (
+                isinstance(exp, ast.Call)
+                and isinstance(exp.func, ast.Name)
+                and exp.func.id == "exp"
+                and len(exp.args) == 1
+                and not exp.keywords
+            ):
+                continue
+            if literal_code(offset) == 1 << q.fraction:
+                if q.data_width == 64:
+                    return q3232_offset_exp_fourth_power_excludes_zero()
+                return q1616_offset_exp_fourth_power_excludes_zero()
+        return False
+
+    def prove_nonlinear(denominator: ast.expr, facts: _BranchFacts) -> bool:
+        """Split one live code range and test interval and modular zero exclusion."""
+        if not correlate_products:
+            return False
+        descendants = tuple(ast.walk(denominator))
+        names = {part.id for part in descendants if isinstance(part, ast.Name)} & changing
+        uses_exponential = any(
+            isinstance(part, ast.Call)
+            and isinstance(part.func, ast.Name)
+            and part.func.id in {"exp", "exprel"}
+            for part in descendants
+        )
+        if len(names) != 1 or not uses_exponential:
+            return False
+        name = names.pop()
+        ranges = dict(facts.ranges)
+        pending = [ranges.get(name, (-rail, rail - 1))]
+        scale = 1 << q.fraction
+
+        def infer(part: ast.AST) -> Bounds | None:
+            return native_denominator_range(part, q, fixed, changing, variable_ranges=ranges)
+
+        def individual_code(part: ast.AST) -> int | None:
+            bounds = infer(part)
+            return bounds[0] if bounds is not None and bounds[0] == bounds[1] else None
+
+        def excludes_zero_by_residue() -> bool:
+            # A product with an exact integer factor stays a multiple of the
+            # factor's power of two, even after narrowing to the signed word.
+            if not isinstance(denominator, ast.BinOp) or not isinstance(
+                denominator.op, (ast.Add, ast.Sub)
+            ):
+                return False
+            left, right = denominator.left, denominator.right
+            for term, product in ((left, right), (right, left)):
+                if not isinstance(product, ast.BinOp) or not isinstance(product.op, ast.Mult):
+                    continue
+                constant = individual_code(term)
+                if constant is None:
+                    continue
+                for operand in (product.left, product.right):
+                    code = individual_code(operand)
+                    if code is None or code % scale:
+                        continue
+                    factor = code // scale
+                    modulus = min(2 * rail, factor & -factor)
+                    if modulus > 1 and constant % modulus:
+                        return True
+            return False
+
+        for _ in range(256):
+            if not pending:
+                return True
+            lo, hi = pending.pop()
+            ranges[name] = (lo, hi)
+            interval = infer(denominator)
+            if interval is not None and (interval[0] > 0 or interval[1] < 0):
+                continue
+            if excludes_zero_by_residue():
+                continue
+            if lo == hi:
+                return False
+            middle = (lo + hi) // 2
+            pending.extend(((middle + 1, hi), (lo, middle)))
+        return not pending
+
     def visit(node: ast.AST, facts: _BranchFacts, where: str) -> None:
         """Prove quotients in each expression, using the facts of its selected path."""
         if isinstance(node, ast.IfExp):
@@ -186,7 +292,9 @@ def validate_division(neuron: EquationNeuron, q: Q88) -> None:
                 interval = native_denominator_range(
                     denominator, q, fixed, changing, variable_ranges=facts.ranges
                 )
-                if interval is None or interval[0] <= 0 <= interval[1]:
+                if (interval is None or interval[0] <= 0 <= interval[1]) and not (
+                    finite_fourth_power(denominator) or prove_nonlinear(denominator, facts)
+                ):
                     raise ValueError(
                         f"{where}: divisor {ast.unparse(denominator)!r} may encode zero; "
                         "provide an encoded nonzero denominator or preserve an explicit nonzero branch"

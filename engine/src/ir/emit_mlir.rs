@@ -198,18 +198,12 @@ pub fn emit(graph: &ScGraph) -> Result<String, String> {
 }
 
 fn value_wire(graph: &ScGraph, id: ValueId) -> String {
-    for op in &graph.ops {
-        if op.result_id() == id {
-            return match op {
-                ScOp::Input { name, .. } => format!("%{name}"),
-                ScOp::Constant { id, .. } => format!("%c{}", id.0),
-                ScOp::LifStep { id, .. } => format!("%v{}_spike", id.0),
-                ScOp::DenseForward { id, .. } => format!("%v{}", id.0),
-                _ => format!("%v{}", id.0),
-            };
-        }
+    match graph.operation(id) {
+        Some(ScOp::Input { name, .. }) => format!("%{name}"),
+        Some(ScOp::Constant { id, .. }) => format!("%c{}", id.0),
+        Some(ScOp::LifStep { id, .. }) => format!("%v{}_spike", id.0),
+        _ => format!("%v{}", id.0),
     }
-    format!("%v{}", id.0)
 }
 
 #[cfg(test)]

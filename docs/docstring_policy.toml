@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5562
+expected_file_count = 5566
 
 [[file]]
 path = "src/sc_neurocore/studio/equation_hardware_path.py"
@@ -6527,6 +6527,22 @@ rationale = "Authoritative cancellation preserves laboratory actor custody on bo
 [[file]]
 path = "src/sc_neurocore/compiler/fixed_expression_ranges.py"
 rationale = "Encoded argument intervals follow signed narrowing, reciprocal arithmetic and admitted rounding, with conservative bounds for unconstrained inputs."
+
+[[file]]
+path = "src/sc_neurocore/compiler/narrow_exponential_ranges.py"
+rationale = "Document the Q16.16 coefficient bounds, constant tails and finite fourth-power check."
+
+[[file]]
+path = "src/sc_neurocore/compiler/wide_exponential_ranges.py"
+rationale = "Specify the rational bounds, rounding allowance and program identity for wide exponentials."
+
+[[file]]
+path = "tests/test_narrow_exponential_ranges.py"
+rationale = "Verify the series and saturation boundaries and invalidate evidence after a coefficient change."
+
+[[file]]
+path = "tests/test_wide_exponential_ranges.py"
+rationale = "Check extreme fractional widths and compare the generated C kernel with signed narrowing at the proof boundaries."
 
 [[file]]
 path = "src/sc_neurocore/compiler/function_call_accuracy.py"

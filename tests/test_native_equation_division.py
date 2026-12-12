@@ -11,13 +11,16 @@
 from __future__ import annotations
 
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
 import pytest
 
 from sc_neurocore.compiler.equation_ir_compiler import compile_to_ir, recompile_ir
+from sc_neurocore.compiler.function_unit_programs import program
 from sc_neurocore.neurons.equation_builder import EquationNeuron
+from sc_neurocore.neurons.models import ConnorStevensNeuron, WangBuzsakiNeuron
 from sc_neurocore.neurons.universal_dsl import UniversalNeuron
 from tests.bit_true_cosim_support import _rows, _testbench
 from tests.engine_requirement import require_engine
@@ -30,6 +33,7 @@ from tests.test_cosim_resonate_and_fire import (
     _configured_schema,
     _q3232_rtl_trace,
 )
+from tests.test_function_lowering_v2_cosim import _traces
 
 require_engine()
 
@@ -103,19 +107,24 @@ def _word_trace(
     width: int,
     fraction: int,
     tmp_path: Path,
+    *,
+    clocks_per_step: int = 1,
+    simulation_timeout: int = 60,
 ) -> list[list[str]]:
     """Run the generated input and state ports at the requested word geometry."""
     source, bench, binary = (tmp_path / name for name in ("top.sv", "tb.sv", "run"))
     source.write_text(rtl)
-    bench.write_text(_testbench(neuron, module, current, steps, width, fraction))
+    bench.write_text(
+        _testbench(neuron, module, current, steps, width, fraction, clocks_per_step=clocks_per_step)
+    )
     subprocess.run(
         ["iverilog", "-g2012", "-o", str(binary), str(source), str(bench)],
         check=True,
         capture_output=True,
-        timeout=30,
+        timeout=90 if clocks_per_step > 1 else 30,
     )
     output = subprocess.run(
-        ["vvp", str(binary)], check=True, text=True, capture_output=True, timeout=60
+        ["vvp", str(binary)], check=True, text=True, capture_output=True, timeout=simulation_timeout
     )
     return _rows(output.stdout)
 
@@ -190,3 +199,149 @@ def test_native_quotient_refuses_ranges_containing_zero(expression: str) -> None
     neuron = EquationNeuron({"v": expression}, parameters={"a": 2.0, "tiny": 1 / 256}, method="map")
     with pytest.raises(ValueError, match="may encode zero"):
         compile_to_ir(neuron, function_lowering="v2")
+
+
+def test_wang_buzsaki_wide_native_divisor_matches_the_authored_model(tmp_path: Path) -> None:
+    """Run the original Gauss–Seidel state and event trajectory through native RTL."""
+    model = UniversalNeuron.from_schema("wang_buzsaki").to_equation_neuron()
+    name = "wang_buzsaki_native_divisors"
+    steps, current = 20, 10.0
+    native = compile_to_ir(model, name, 64, 32, function_lowering="v2")
+    assert native.clocks_per_timestep == model.substeps == 50
+    assert native.graph.verify() is None
+    rows = _word_trace(
+        native.graph.emit_sv(),
+        model,
+        name,
+        current,
+        steps,
+        64,
+        32,
+        tmp_path,
+        clocks_per_step=native.clocks_per_timestep,
+        simulation_timeout=300,
+    )
+    direct, compiled_c = _traces(
+        model, current, 64, 32, steps, rtl_clocks_per_step=50, rtl_timeout=300
+    )
+    assert len(rows) == steps
+    assert rows == direct == compiled_c
+    hand = WangBuzsakiNeuron()
+    assert (
+        [index for index, row in enumerate(rows) if int(row[0])]
+        == [index for index in range(steps) if hand.step(current)]
+        == [3, 10, 17]
+    )
+
+
+def test_modular_cancellation_with_an_actual_zero_is_refused(tmp_path: Path) -> None:
+    """Observe a genuine zero of a wrapped exponential product plus a code offset."""
+    denominator = "4 * exp(-(I + 60) / 18) + 9.313225746154785e-10"
+    source = EquationNeuron({"v": denominator}, method="map")
+    name = "encoded_zero_divisor"
+    rtl = _native_rtl(source, name, 64, 32, "v2")
+    assert _lapicque_trace(source, name, rtl, -1000.0, 1, tmp_path) == [[0, 0]]
+    ratio = EquationNeuron({"v": f"1 / ({denominator})"}, method="map")
+    with pytest.raises(ValueError, match="may encode zero"):
+        compile_to_ir(ratio, data_width=64, fraction=32, function_lowering="v2")
+
+
+@pytest.mark.parametrize(
+    "profile,current,steps,width",
+    (
+        ("wang_buzsaki", 10.0, 4, 32),
+        ("connor_stevens", 100.0, 2, 32),
+        ("connor_stevens", 100.0, 2, 64),
+    ),
+)
+def test_nonlinear_catalogue_models_match_their_compiled_kernels(
+    profile: str, current: float, steps: int, width: int, tmp_path: Path
+) -> None:
+    """Check original fixed-point integration, gating states and events with all authored divisions."""
+    model = UniversalNeuron.from_schema(profile).to_equation_neuron()
+    native = compile_to_ir(model, profile, width, width // 2, function_lowering="v2")
+    assert native.clocks_per_timestep == model.substeps
+    # The wide channel model expands to 100 clocks per sample. Run both
+    # independent simulations together and retain every clock and output.
+    timeout = 1800 if width == 64 else 600
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        reference = pool.submit(
+            _traces,
+            model,
+            current,
+            width,
+            width // 2,
+            steps,
+            rtl_clocks_per_step=model.substeps,
+            rtl_timeout=timeout,
+        )
+        rows = _word_trace(
+            native.graph.emit_sv(),
+            model,
+            profile,
+            current,
+            steps,
+            width,
+            width // 2,
+            tmp_path,
+            clocks_per_step=native.clocks_per_timestep,
+            simulation_timeout=timeout,
+        )
+        direct, c_kernel = reference.result()
+    assert len(rows) == steps
+    assert rows == direct == c_kernel
+    if profile == "connor_stevens":
+        hand = ConnorStevensNeuron()
+        assert [int(row[0]) for row in rows] == [hand.step(current) for _ in rows] == [1, 0]
+
+
+def test_native_divisor_does_not_correlate_a_registered_product_with_live_input() -> None:
+    """The residue proof requires an alpha and beta from the same input sample."""
+    denominator = "1 / exprel(-(I + 35) / 10) + 4 * exp(-(I + 60) / 18)"
+    model = EquationNeuron({"v": f"1 / ({denominator})"}, method="map")
+    compiled = compile_to_ir(model, data_width=64, fraction=32, function_lowering="v2")
+    assert compiled.graph.verify() is None
+    with pytest.raises(ValueError, match="may encode zero"):
+        compile_to_ir(model, data_width=64, fraction=32, function_lowering="v2", pipeline_stages=1)
+
+
+@pytest.mark.parametrize(
+    "denominator,rounding",
+    [
+        ("(exp(I) + 1.125) ** 4", "truncate"),
+        ("(1 + exp(I)) ** 3", "truncate"),
+        ("(1 + exp(I)) ** 4.0", "truncate"),
+        ("(1 + exp(I)) ** 4", "nearest"),
+        ("(1 + exp(I)) ** 4", "bankers"),
+        ("(1 + exprel(I)) ** 4", "truncate"),
+    ],
+)
+def test_fourth_power_exclusion_is_specific_to_the_proven_arithmetic(
+    denominator: str, rounding: str
+) -> None:
+    """A nearby expression or rounding rule must provide its own proof."""
+    model = EquationNeuron({"v": f"1 / ({denominator})"}, method="map")
+    with pytest.raises(ValueError, match="may encode zero"):
+        compile_to_ir(model, "unproved", 64, 32, rounding=rounding, function_lowering="v2")
+
+
+@pytest.mark.parametrize("width", (32, 64))
+def test_replay_rejects_a_changed_exponential_program(width: int) -> None:
+    """A previously accepted quotient loses its finite proof when the exp output changes."""
+    model = EquationNeuron({"v": "1 / (exp(I) + 1) ** 4"}, method="map")
+    original = compile_to_ir(
+        model, "power", width, width // 2, function_lowering="v2"
+    ).graph.to_text()
+    exp = program("exp", width, width // 2)
+    saved = exp.output
+    try:
+        exp.output = exp.steps[0].name
+        # The altered program now returns -1 at -1, making the divisor zero.
+        assert exp.evaluate(-(1 << (width // 2))) == -(1 << (width // 2))
+        with pytest.raises(ValueError, match="may encode zero"):
+            compile_to_ir(model, "power", width, width // 2, function_lowering="v2")
+        with pytest.raises(ValueError, match="may encode zero"):
+            recompile_ir(original)
+    finally:
+        exp.output = saved
+    assert recompile_ir(original).graph.to_text() == original

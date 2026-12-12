@@ -53,6 +53,8 @@ class Case:
         Number of fractional bits.
     lowering : str
         Function lowering passed to the native compiler.
+    rounding : str
+        Native fixed-point product rounding used by the measured graph.
     """
 
     name: str
@@ -61,6 +63,7 @@ class Case:
     data_width: int = 16
     fraction: int = 8
     lowering: str = "v2"
+    rounding: str = "bankers"
 
 
 def _cases() -> tuple[Case, ...]:
@@ -81,6 +84,21 @@ def _cases() -> tuple[Case, ...]:
         )
         for profile, width, fraction in models
         for suffix, lowering in (("lut", "lut-v1"), ("structured", "v2"))
+    )
+    nonlinear_cases = tuple(
+        Case(
+            f"bench_{profile}_q{fraction}_{fraction}",
+            UniversalNeuron.from_schema(profile).to_equation_neuron(),
+            data_width=2 * fraction,
+            fraction=fraction,
+            rounding="truncate",
+        )
+        for profile, fraction in (
+            ("connor_stevens", 16),
+            ("connor_stevens", 32),
+            ("wang_buzsaki", 16),
+            ("wang_buzsaki", 32),
+        )
     )
     return (
         Case(
@@ -219,6 +237,7 @@ def _cases() -> tuple[Case, ...]:
             fraction=32,
         ),
         *quotient_cases,
+        *nonlinear_cases,
     )
 
 
@@ -228,7 +247,7 @@ def _compile(case: Case) -> tuple[str, int, int, int, str]:
         case.name,
         case.data_width,
         case.fraction,
-        rounding="bankers",
+        rounding=case.rounding,
         function_lowering=case.lowering,
         pipeline_stages=case.stages,
     )
@@ -307,6 +326,8 @@ def run_benchmark(samples: int, warmup: int, command: str) -> dict[str, object]:
         ROOT / "src/sc_neurocore/neurons/model_schemas/terman_wang.toml",
         ROOT / "src/sc_neurocore/neurons/model_schemas/morris_lecar.toml",
         ROOT / "src/sc_neurocore/neurons/model_schemas/medvedev_map.toml",
+        ROOT / "src/sc_neurocore/neurons/model_schemas/connor_stevens.toml",
+        ROOT / "src/sc_neurocore/neurons/model_schemas/wang_buzsaki.toml",
         *ROOT.glob("engine/src/ir/**/*.rs"),
         ROOT / "engine/src/ir/ice40_qualified.tsv",
         ROOT / "bridge/sc_neurocore_engine/ir.py",

@@ -586,67 +586,60 @@ fn type_to_width(ty: &ScType) -> usize {
 }
 
 pub(crate) fn find_value_width(graph: &ScGraph, id: ValueId) -> usize {
-    for op in &graph.ops {
-        if op.result_id() == id {
-            return match op {
-                ScOp::Word { op, .. } => op.result_type().bit_width(),
-                ScOp::Input { ty, .. } => type_to_width(ty),
-                ScOp::Constant { ty, .. } => type_to_width(ty),
-                ScOp::Encode { .. } => 1,
-                ScOp::BitwiseAnd { .. } | ScOp::BitwiseXor { .. } => {
-                    crate::ir::stream_contract::shape(graph, id)
-                        .map(|s| s.width)
-                        .unwrap_or(1)
-                }
-                ScOp::Decode { .. } => 16,
-                ScOp::Popcount { .. } | ScOp::Reduce { .. } => 64,
-                ScOp::LifStep { .. } => 1,
-                ScOp::DenseForward { params, .. } => params.n_neurons,
-                ScOp::DclsLayer { params, .. } => params.data_width as usize,
-                ScOp::GraphForward {
-                    n_nodes,
-                    n_features,
-                    ..
-                } => n_nodes * n_features * GRAPH_DATA_WIDTH,
-                ScOp::KuramotoStep { phases, .. } => kuramoto_osc_count(graph, *phases)
-                    .map(|n| n * KURAMOTO_DATA_WIDTH)
-                    .unwrap_or(64),
-                ScOp::SoftmaxAttention { q, k, v, dim_k, .. } => {
-                    softmax_attention_shape(graph, *q, *k, *v, *dim_k)
-                        .map(|(qr, _, vc)| qr * vc * ATTN_DATA_WIDTH)
-                        .unwrap_or(64)
-                }
-                ScOp::Scale { .. } | ScOp::Offset { .. } | ScOp::DivConst { .. } => 64,
-                ScOp::State { ty, .. } => ty.bit_width(),
-                ScOp::Store { .. } | ScOp::Check { .. } => 0,
-                ScOp::Output { source, .. } => find_value_width(graph, *source),
-            };
+    let Some(op) = graph.operation(id) else {
+        return 16;
+    };
+    match op {
+        ScOp::Word { op, .. } => op.result_type().bit_width(),
+        ScOp::Input { ty, .. } => type_to_width(ty),
+        ScOp::Constant { ty, .. } => type_to_width(ty),
+        ScOp::Encode { .. } => 1,
+        ScOp::BitwiseAnd { .. } | ScOp::BitwiseXor { .. } => {
+            crate::ir::stream_contract::shape(graph, id)
+                .map(|s| s.width)
+                .unwrap_or(1)
         }
+        ScOp::Decode { .. } => 16,
+        ScOp::Popcount { .. } | ScOp::Reduce { .. } => 64,
+        ScOp::LifStep { .. } => 1,
+        ScOp::DenseForward { params, .. } => params.n_neurons,
+        ScOp::DclsLayer { params, .. } => params.data_width as usize,
+        ScOp::GraphForward {
+            n_nodes,
+            n_features,
+            ..
+        } => n_nodes * n_features * GRAPH_DATA_WIDTH,
+        ScOp::KuramotoStep { phases, .. } => kuramoto_osc_count(graph, *phases)
+            .map(|n| n * KURAMOTO_DATA_WIDTH)
+            .unwrap_or(64),
+        ScOp::SoftmaxAttention { q, k, v, dim_k, .. } => {
+            softmax_attention_shape(graph, *q, *k, *v, *dim_k)
+                .map(|(qr, _, vc)| qr * vc * ATTN_DATA_WIDTH)
+                .unwrap_or(64)
+        }
+        ScOp::Scale { .. } | ScOp::Offset { .. } | ScOp::DivConst { .. } => 64,
+        ScOp::State { ty, .. } => ty.bit_width(),
+        ScOp::Store { .. } | ScOp::Check { .. } => 0,
+        ScOp::Output { source, .. } => find_value_width(graph, *source),
     }
-    16
 }
 
 /// Preserve the historical widened LIF spike output port while keeping its internal value Boolean.
 pub(crate) fn find_port_width(graph: &ScGraph, id: ValueId) -> usize {
-    match graph.ops.iter().find(|op| op.result_id() == id) {
+    match graph.operation(id) {
         Some(ScOp::LifStep { params, .. }) => params.data_width as usize,
         _ => find_value_width(graph, id),
     }
 }
 
 fn value_to_wire(graph: &ScGraph, id: ValueId) -> String {
-    for op in &graph.ops {
-        if op.result_id() == id {
-            return match op {
-                ScOp::Input { name, .. } => name.clone(),
-                ScOp::Constant { id, .. } => format!("c{}", id.0),
-                ScOp::LifStep { id, .. } => format!("v{}_spike", id.0),
-                ScOp::DenseForward { id, .. } => format!("v{}_spikes", id.0),
-                _ => format!("v{}", id.0),
-            };
-        }
+    match graph.operation(id) {
+        Some(ScOp::Input { name, .. }) => name.clone(),
+        Some(ScOp::Constant { id, .. }) => format!("c{}", id.0),
+        Some(ScOp::LifStep { id, .. }) => format!("v{}_spike", id.0),
+        Some(ScOp::DenseForward { id, .. }) => format!("v{}_spikes", id.0),
+        _ => format!("v{}", id.0),
     }
-    format!("v{}", id.0)
 }
 
 fn emit_concat_u32(values: &[u32], width: u32) -> Result<String, String> {

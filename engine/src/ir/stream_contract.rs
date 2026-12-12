@@ -44,6 +44,17 @@ pub(crate) fn value_type(graph: &ScGraph, id: ValueId) -> Result<ScType, String>
     Err(format!("{id} has no declared or inferred bit operand type"))
 }
 
+/// Read declared scalar types on a verified graph without rescanning its prefix.
+pub(crate) fn emitted_value_type(graph: &ScGraph, id: ValueId) -> Result<ScType, String> {
+    match graph.operation(id) {
+        Some(ScOp::Input { ty, .. } | ScOp::Constant { ty, .. } | ScOp::State { ty, .. }) => {
+            Ok(ty.clone())
+        }
+        Some(ScOp::Word { op, .. }) => Ok(op.result_type().clone()),
+        _ => value_type(graph, id),
+    }
+}
+
 /// Infer one producer from already defined values, shared by all verification consumers.
 pub(crate) fn result_type(op: &ScOp, types: &HashMap<ValueId, ScType>) -> Option<ScType> {
     match op {

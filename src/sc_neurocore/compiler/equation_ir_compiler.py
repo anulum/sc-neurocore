@@ -116,7 +116,7 @@ def compile_to_ir(
     q = Q88(data_width, fraction, signed, overflow, rounding, function_lowering, random_precision)
     if q.data_width > 64:
         raise NotImplementedError("native equation ports require data_width <= 64")
-    validate_division(neuron, q)
+    validate_division(neuron, q, correlate_products=not (pipeline_stages or pipeline_points))
     name = sanitize_ident(module_name, context="module name")
     builder = ScGraphBuilder(name)
     arithmetic = EquationArithmetic(builder, q)

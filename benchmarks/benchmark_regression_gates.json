@@ -5641,7 +5641,9 @@
         "src/sc_neurocore/neurons/universal_dsl.py": "source_sha256.src/sc_neurocore/neurons/universal_dsl.py",
         "src/sc_neurocore/compiler/signed_literals.py": "source_sha256.src/sc_neurocore/compiler/signed_literals.py",
         "src/sc_neurocore/compiler/wide_function_accuracy.py": "source_sha256.src/sc_neurocore/compiler/wide_function_accuracy.py",
-        "src/sc_neurocore/compiler/wide_function_units.py": "source_sha256.src/sc_neurocore/compiler/wide_function_units.py"
+        "src/sc_neurocore/compiler/wide_function_units.py": "source_sha256.src/sc_neurocore/compiler/wide_function_units.py",
+        "src/sc_neurocore/compiler/narrow_exponential_ranges.py": "source_sha256.src/sc_neurocore/compiler/narrow_exponential_ranges.py",
+        "src/sc_neurocore/compiler/wide_exponential_ranges.py": "source_sha256.src/sc_neurocore/compiler/wide_exponential_ranges.py"
       }
     },
     {
@@ -5655,7 +5657,7 @@
         "cross_language_comparison": false,
         "performance_promotion_claimed": false,
         "hardware_measurement_claimed": false,
-        "native_sha256": "56cc73e7ddb3a28ce27f03c61083eb3d513abbf6afbed587182f72c70583d042"
+        "native_sha256": "8f3c48b63b59b79380fa908c3b358df32ced33f5670cc87b1ffbd36b4d2b4307"
       },
       "required_numbers": [
         "cases.bench_euler.median_ms",
@@ -6017,13 +6019,17 @@
         "src/sc_neurocore/neurons/model_schemas/sc_lapicque_lif.toml": "source_sha256.src/sc_neurocore/neurons/model_schemas/sc_lapicque_lif.toml",
         "src/sc_neurocore/neurons/model_schemas/sigmoid_rate.toml": "source_sha256.src/sc_neurocore/neurons/model_schemas/sigmoid_rate.toml",
         "src/sc_neurocore/neurons/model_schemas/terman_wang.toml": "source_sha256.src/sc_neurocore/neurons/model_schemas/terman_wang.toml",
-        "src/sc_neurocore/neurons/universal_dsl.py": "source_sha256.src/sc_neurocore/neurons/universal_dsl.py"
+        "src/sc_neurocore/neurons/universal_dsl.py": "source_sha256.src/sc_neurocore/neurons/universal_dsl.py",
+        "src/sc_neurocore/compiler/narrow_exponential_ranges.py": "source_sha256.src/sc_neurocore/compiler/narrow_exponential_ranges.py",
+        "src/sc_neurocore/compiler/wide_exponential_ranges.py": "source_sha256.src/sc_neurocore/compiler/wide_exponential_ranges.py",
+        "src/sc_neurocore/neurons/model_schemas/connor_stevens.toml": "source_sha256.src/sc_neurocore/neurons/model_schemas/connor_stevens.toml",
+        "src/sc_neurocore/neurons/model_schemas/wang_buzsaki.toml": "source_sha256.src/sc_neurocore/neurons/model_schemas/wang_buzsaki.toml"
       }
     },
     {
       "artefact": "benchmarks/results/local_python_2026-12-10_native_denominator_equation_ir.json",
       "id": "equation-ir-initial-and-held-state",
-      "description": "Complete native compilation, replay and SV/MLIR emission in the authored equation catalogue. Includes encoded quotient admission and the Medvedev fast return.",
+      "description": "Complete equation compilation, replay and SV/MLIR emission, including the Medvedev fast return and nonlinear denominators in Connor–Stevens and Wang–Buzsáki.",
       "expected_values": {
         "schema_version": 1,
         "samples_per_case": 11,
@@ -6031,7 +6037,7 @@
         "cross_language_comparison": false,
         "performance_promotion_claimed": false,
         "hardware_measurement_claimed": false,
-        "native_sha256": "56cc73e7ddb3a28ce27f03c61083eb3d513abbf6afbed587182f72c70583d042"
+        "native_sha256": "8f3c48b63b59b79380fa908c3b358df32ced33f5670cc87b1ffbd36b4d2b4307"
       },
       "required_numbers": [
         "cases.bench_lapicque_lut.median_ms",
@@ -6153,7 +6159,23 @@
         "cases.bench_wide_medvedev_map.median_ms",
         "cases.bench_wide_medvedev_map.operations",
         "cases.bench_wide_medvedev_map.clocks_per_timestep",
-        "cases.bench_wide_medvedev_map.pipeline_registers"
+        "cases.bench_wide_medvedev_map.pipeline_registers",
+        "cases.bench_connor_stevens_q16_16.median_ms",
+        "cases.bench_connor_stevens_q16_16.operations",
+        "cases.bench_connor_stevens_q16_16.clocks_per_timestep",
+        "cases.bench_connor_stevens_q16_16.pipeline_registers",
+        "cases.bench_connor_stevens_q32_32.median_ms",
+        "cases.bench_connor_stevens_q32_32.operations",
+        "cases.bench_connor_stevens_q32_32.clocks_per_timestep",
+        "cases.bench_connor_stevens_q32_32.pipeline_registers",
+        "cases.bench_wang_buzsaki_q16_16.median_ms",
+        "cases.bench_wang_buzsaki_q16_16.operations",
+        "cases.bench_wang_buzsaki_q16_16.clocks_per_timestep",
+        "cases.bench_wang_buzsaki_q16_16.pipeline_registers",
+        "cases.bench_wang_buzsaki_q32_32.median_ms",
+        "cases.bench_wang_buzsaki_q32_32.operations",
+        "cases.bench_wang_buzsaki_q32_32.clocks_per_timestep",
+        "cases.bench_wang_buzsaki_q32_32.pipeline_registers"
       ],
       "source_hashes": {
         "src/sc_neurocore/neurons/model_schemas/sigmoid_rate.toml": "source_sha256.src/sc_neurocore/neurons/model_schemas/sigmoid_rate.toml",
@@ -6473,7 +6495,11 @@
         "src/sc_neurocore/compiler/intelligence/wide_kernel_preamble.py": "source_sha256.src/sc_neurocore/compiler/intelligence/wide_kernel_preamble.py",
         "src/sc_neurocore/compiler/wide_function_accuracy.py": "source_sha256.src/sc_neurocore/compiler/wide_function_accuracy.py",
         "src/sc_neurocore/compiler/wide_function_units.py": "source_sha256.src/sc_neurocore/compiler/wide_function_units.py",
-        "src/sc_neurocore/neurons/model_schemas/medvedev_map.toml": "source_sha256.src/sc_neurocore/neurons/model_schemas/medvedev_map.toml"
+        "src/sc_neurocore/neurons/model_schemas/medvedev_map.toml": "source_sha256.src/sc_neurocore/neurons/model_schemas/medvedev_map.toml",
+        "src/sc_neurocore/compiler/narrow_exponential_ranges.py": "source_sha256.src/sc_neurocore/compiler/narrow_exponential_ranges.py",
+        "src/sc_neurocore/compiler/wide_exponential_ranges.py": "source_sha256.src/sc_neurocore/compiler/wide_exponential_ranges.py",
+        "src/sc_neurocore/neurons/model_schemas/connor_stevens.toml": "source_sha256.src/sc_neurocore/neurons/model_schemas/connor_stevens.toml",
+        "src/sc_neurocore/neurons/model_schemas/wang_buzsaki.toml": "source_sha256.src/sc_neurocore/neurons/model_schemas/wang_buzsaki.toml"
       }
     },
     {

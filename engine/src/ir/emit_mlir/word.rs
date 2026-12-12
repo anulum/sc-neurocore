@@ -103,13 +103,14 @@ pub(super) fn emit(
             lhs,
             rhs,
         } => {
-            let signed = is_signed(&stream_contract::value_type(graph, *lhs)?);
+            let lhs_type = stream_contract::emitted_value_type(graph, *lhs)?;
+            let signed = is_signed(&lhs_type);
             let prefix = if signed { "s" } else { "u" };
             let comparison = match predicate {
                 WordCompareOp::Eq | WordCompareOp::Ne => predicate.to_string(),
                 _ => format!("{prefix}{predicate}"),
             };
-            let width = stream_contract::value_type(graph, *lhs)?.bit_width();
+            let width = lhs_type.bit_width();
             m.push_str(&format!(
                 "  %{p} = comb.icmp {comparison} {}, {} : i{width}\n",
                 wire(*lhs),
@@ -117,7 +118,7 @@ pub(super) fn emit(
             ));
         }
         WordOp::Resize { input, .. } => {
-            let input_ty = stream_contract::value_type(graph, *input)?;
+            let input_ty = stream_contract::emitted_value_type(graph, *input)?;
             let iw = input_ty.bit_width();
             resize(m, &p, &wire(*input), iw, w, is_signed(&input_ty));
         }

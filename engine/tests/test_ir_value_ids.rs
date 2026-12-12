@@ -10,9 +10,10 @@
 
 use sc_neurocore_engine::ir::{
     builder::ScGraphBuilder,
-    emit_sv,
+    emit_mlir, emit_sv,
     graph::{ScGraph, ScOp, ScType, ValueId, ValueIdExhausted},
     parser, printer, verify,
+    word::WordOp,
 };
 
 fn sparse_graph(id: u32) -> ScGraph {
@@ -90,4 +91,30 @@ fn ordinary_builder_keeps_its_identifiers_and_hardware_contract() {
         emit_sv::emit(&parsed).unwrap(),
         emit_sv::emit(&graph).unwrap()
     );
+}
+
+/// Preserve sign extension and the input port when the producer index is sparse.
+#[test]
+fn sparse_scalar_operands_keep_their_declared_type_and_wire_name() {
+    let mut graph = parser::parse("sc.graph @sparse_scalar {\n%42 = sc.input \"sample\" : i8\n}")
+        .expect("sparse public text must parse");
+    let extended = graph.fresh_id();
+    graph.push(ScOp::Word {
+        id: extended,
+        op: WordOp::Resize {
+            input: ValueId(42),
+            ty: ScType::SInt { width: 16 },
+        },
+    });
+    let output = graph.fresh_id();
+    graph.push(ScOp::Output {
+        id: output,
+        name: "result".into(),
+        source: extended,
+    });
+    verify::verify(&graph).expect("sparse typed operands remain valid");
+    assert!(emit_sv::emit(&graph).unwrap().contains("$signed(sample)"));
+    let mlir = emit_mlir::emit(&graph).unwrap();
+    assert!(mlir.contains("comb.extract %sample from 7 : (i8) -> i1"));
+    assert!(mlir.contains("_padding, %sample : i8, i8"));
 }

@@ -442,19 +442,33 @@ def test_wide_circt_shifts_match_optimized_verilator(function: str, tmp_path: Pa
 def test_connor_stevens_wide_cube_root_matches_generated_kernels(tmp_path: Path) -> None:
     """Compare the authored macro step through the direct RTL and two compiled kernels."""
     model = UniversalNeuron.from_schema("connor_stevens").to_equation_neuron()
-    # This expanded macro step checks the emitted arithmetic. Compile it
-    # without optimization and run it alongside the RTL/C trace.
-    with ThreadPoolExecutor(max_workers=1) as pool:
+    native = compile_to_ir(model, "connor_stevens", 64, 32, function_lowering="v2")
+    assert native.clocks_per_timestep == model.substeps
+    # Compare the same 100-clock macro step across independent simulators
+    # and kernels. Rust uses unoptimized arithmetic with overflow checks.
+    with ThreadPoolExecutor(max_workers=2) as pool:
         rust_trace = pool.submit(
             _rust_trace, model, 0.5, 64, 32, 1, tmp_path, opt_level=0, compile_timeout=360
         )
-        rtl, c_model = _traces(
-            model, 0.5, 64, 32, 1, rtl_clocks_per_step=model.substeps, rtl_timeout=240
+        reference = pool.submit(
+            _traces, model, 0.5, 64, 32, 1, rtl_clocks_per_step=model.substeps, rtl_timeout=900
         )
+        rows = _lapicque_trace(
+            model,
+            "connor_stevens",
+            native.graph.emit_sv(),
+            0.5,
+            1,
+            tmp_path,
+            clocks_per_step=native.clocks_per_timestep,
+            simulation_timeout=900,
+        )
+        rtl, c_model = reference.result()
         rust = rust_trace.result()
     assert len(rtl) == 1 and rtl == c_model == rust
+    assert rows == [[int(code) for code in rtl[0]]]
     with pytest.raises(ValueError, match=r"equation b: divisor .* may encode zero"):
-        compile_to_ir(model, "connor_stevens", 64, 32, function_lowering="v2")
+        compile_to_ir(model, "connor_stevens", 64, 32, rounding="bankers", function_lowering="v2")
 
 
 @pytest.mark.parametrize(

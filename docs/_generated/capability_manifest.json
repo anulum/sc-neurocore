@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5750
+    "test_files": 5752
   },
   "documentation": {
     "public_pages": [
@@ -6759,6 +6759,7 @@
       "tests/test_multi_target.py",
       "tests/test_multihead_attention.py",
       "tests/test_nagumo_sato_map_backends.py",
+      "tests/test_narrow_exponential_ranges.py",
       "tests/test_nas/darts_sc_nas_support.py",
       "tests/test_nas/sc_nas_engine_support.py",
       "tests/test_nas/test_darts_sc_nas_bitstream_candidate.py",
@@ -9058,6 +9059,7 @@
       "tests/test_wheel_shipped_subpackages_import.py",
       "tests/test_whitebox_taps_expose_state_taps.py",
       "tests/test_whitebox_taps_state_tap.py",
+      "tests/test_wide_exponential_ranges.py",
       "tests/test_wide_exprel.py",
       "tests/test_wide_function_units.py",
       "tests/test_wilson_cowan_accel_dispatch_contracts.py",

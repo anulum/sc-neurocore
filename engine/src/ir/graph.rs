@@ -627,6 +627,14 @@ impl ScGraph {
         id
     }
 
+    /// Find a producer without scanning the dense identifiers assigned by the builder.
+    pub(crate) fn operation(&self, id: ValueId) -> Option<&ScOp> {
+        self.ops
+            .get(id.0 as usize)
+            .filter(|op| op.result_id() == id)
+            .or_else(|| self.ops.iter().find(|op| op.result_id() == id))
+    }
+
     /// Number of operations.
     pub fn len(&self) -> usize {
         self.ops.len()

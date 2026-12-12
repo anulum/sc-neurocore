@@ -29,6 +29,7 @@ def _lapicque_trace(
     tmp_path: Path,
     *,
     clocks_per_step: int = 1,
+    simulation_timeout: int = 60,
 ) -> list[list[int]]:
     """Simulate one emitted implementation with the same source-voltage stimulus."""
     source, bench, binary = tmp_path / "top.sv", tmp_path / "tb.sv", tmp_path / "run"
@@ -43,7 +44,7 @@ def _lapicque_trace(
         timeout=90,
     )
     simulated = subprocess.run(
-        ["vvp", str(binary)], check=True, text=True, capture_output=True, timeout=60
+        ["vvp", str(binary)], check=True, text=True, capture_output=True, timeout=simulation_timeout
     )
     return [[int(value) for value in row] for row in _rows(simulated.stdout)]
 

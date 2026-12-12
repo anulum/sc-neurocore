@@ -122,10 +122,10 @@ the table gives the median of seven samples.
 
 | Model | First collector call (ms) | Cached median per call (µs) |
 | --- | ---: | ---: |
-| Paired exponentials | 9.96 | 448.74 |
-| Clipped hypot | 497.42 | 654.89 |
-| Literal and dynamic powers | 3204.30 | 835.53 |
-| Exponential Euler with events | 28.56 | 982.09 |
+| Paired exponentials | 6.64 | 200.03 |
+| Clipped hypot | 171.07 | 274.04 |
+| Literal and dynamic powers | 1239.06 | 372.10 |
+| Exponential Euler with events | 9.71 | 358.68 |
 
 These are local measurements on a shared host, with CPU, memory, affinity,
 versions and load recorded in the result. Source hashes are checked before and
@@ -134,7 +134,7 @@ They measure Python analysis cost, not generated hardware throughput. No native
 implementation of this metadata analysis is asserted; generated C, Rust and RTL
 remain separate numerical validation targets.
 
-The [native equation IR measurement](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/local_python_2026-12-10_graph_proof_call_domain_equation_ir.json) records eleven transactions after two warmups for each of ten call-domain workloads from the [complete thirty-workload result](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/local_python_2026-12-10_native_denominator_equation_ir.json). It includes source replay, both native emitters and per-sample output checks. The capture binds the compiler source to the measured 4.3.0 native engine build.
+The [native equation IR measurement](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/local_python_2026-12-10_graph_proof_call_domain_equation_ir.json) records eleven transactions after two warmups for each of ten call-domain workloads from the [complete 34-workload result](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/local_python_2026-12-10_native_denominator_equation_ir.json). It includes source replay, both native emitters and per-sample output checks. The capture binds the compiler source to the measured 4.3.0 native engine build.
 
 The [refresh after the wide-function change](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/local_python_2026-12-10_wide_function_equation_ir.json) keeps the output checksums of the twelve existing workloads and adds three
 Q32.32 workloads. AdaptiveThresholdIF produces 1,907 native graph operations
@@ -150,21 +150,20 @@ The exponential term in Brunel–Wang is bounded over the complete signed input
 word, so the proof does not depend on reachable voltage states.
 
 The [current native equation IR benchmark](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/local_python_2026-12-10_native_denominator_equation_ir.json)
-measures 30 workloads with a source-bound native engine build. The 27
-previous workloads retain their native graph operation counts. The
-64-bit shift-count correction updates the combined output checksum in
-9 of those workloads. The capture adds three Medvedev configurations.
-The medians include compilation, source replay, emission and output
-checksums on a shared host.
+measures 34 workloads. The four new cases cover Connor–Stevens and
+Wang–Buzsáki at two word widths with truncating products. The 30 existing
+cases retain their operation counts and combined output checksums. Each
+transaction includes compilation, source replay, both native hardware
+emitters and output checksums on a shared host.
 
 | Q32.32 workload | Native graph operations | Median (ms) |
 | --- | ---: | ---: |
-| Cube-root map | 2,016 | 196.43 |
-| SC Lapicque LIF with `exprel` | 1,035 | 45.16 |
-| Sigmoid Rate with `sigmoid` | 1,530 | 73.77 |
-| Terman–Wang with `tanh` | 2,478 | 190.38 |
-| Natural logarithm map | 539 | 18.51 |
-| Morris–Lecar with `cosh` | 7,019 | 1228.88 |
+| Cube-root map | 2,016 | 71.38 |
+| SC Lapicque LIF with `exprel` | 1,035 | 45.60 |
+| Sigmoid Rate with `sigmoid` | 1,530 | 62.51 |
+| Terman–Wang with `tanh` | 2,478 | 110.05 |
+| Natural logarithm map | 539 | 22.02 |
+| Morris–Lecar with `cosh` | 7,019 | 297.24 |
 
 Wide `sigmoid` and `tanh` share a stable exponential and an exact rounded
 quotient. Q32.32 simulations match state and event codes across native and
@@ -203,9 +202,9 @@ hardware emissions on the shared host.
 
 | Medvedev format | Native graph operations | Median transaction (ms) |
 | --- | ---: | ---: |
-| Q16.16 with `lut-v1` | 2,023 | 184.62 |
-| Q16.16 with `v2` | 8,696 | 1444.73 |
-| Q32.32 with `v2` | 1,356 | 83.47 |
+| Q16.16 with `lut-v1` | 2,023 | 84.93 |
+| Q16.16 with `v2` | 8,696 | 256.30 |
+| Q32.32 with `v2` | 1,356 | 75.24 |
 
 The proof starts from the whole signed word for each live state and input.
 It intersects bounds when conditions must hold together and takes a
@@ -221,12 +220,98 @@ graphs yielded the same 8,000 state and event rows across both lowering modes.
 
 | Model and format | LUT median (ms) | Structured median (ms) |
 | --- | ---: | ---: |
-| Lapicque Q32.32 | 89.20 | 30.40 |
-| ResonateAndFire Q32.32 | 1386.74 | 310.02 |
-| Brunel–Wang Q16.16 | 248.49 | 1645.01 |
+| Lapicque Q32.32 | 54.99 | 35.53 |
+| ResonateAndFire Q32.32 | 180.98 | 149.72 |
+| Brunel–Wang Q16.16 | 128.73 | 372.96 |
 
-For wide `exprel` in a denominator, the native compiler uses
-`exprel(-t) >= 1 / (1 + t)` for nonnegative `t` and includes the unit's
-one-LSB error bound. A Q32.32 signed input word gives a strictly positive
-encoded result throughout the word range. Formats whose result may round to
-zero still require a separate denominator proof.
+For wide `exp` and `exprel` the native compiler bounds the mathematical
+reference with rational inequalities and includes the wide unit's
+one-output-LSB error bound. In Q16.16 it takes the coefficient and
+scaling bounds from the narrow integer exponential programs. A wide
+`exprel` denominator can still encode zero when its fractional precision
+is too low.
+
+For a nonlinear denominator controlled by one live word, the compiler can
+split the signed code interval and prove each resulting interval separately.
+An exact integer product retains its power-of-two divisibility after
+signed narrowing. When the other term has a fixed different residue,
+the sum or difference cannot be zero. This proves the original
+Wang–Buzsáki sodium-activation denominator in structured Q16.16 and
+Q32.32 lowering, including input codes at which the exponential product
+wraps. The subdivision has a bounded compile-time cost. The compiler
+refuses cases the available bounds cannot resolve.
+
+### Fourth powers in Connor–Stevens
+
+The A-current equation divides by `(1 + exp(x)) ** 4`. A mathematical
+lower bound of one does not rule out a zero after fixed-point wrapping.
+The compiler checks the left-associated products with signed narrowing
+after each multiplication. This proof applies to the structured `v2`
+exponential, an encoded literal offset of one, the integer exponent four
+and truncating signed products. Other formulas and rounding policies
+require independent bounds.
+
+In Q16.16 the compiler evaluates each of the 1,638,401 codes from
+−13 through 12, including both endpoints. Outside that interval the
+exponential is constant at zero or the positive rail. The scan of
+the reference arithmetic runs once per process. Each subsequent check
+compares the active program with a separately built reference, including
+its result wire and coefficient tables. A mismatch invalidates the bound.
+
+In Q32.32 the proof uses three overlapping intervals.
+
+* Up to 5, the base is at least one and the upper bound on its real
+  fourth power stays below the first signed overflow.
+* From 5 through 22, the complete generated C kernel scan covers
+  73,014,444,033 codes. The compiler checks the digest of the integer
+  exponential program before applying this result.
+* From 22 upward, the exponential can only be the positive rail or the
+  preceding code. The compiler checks both with signed narrowing.
+
+To repeat the middle interval check, generate a map neuron and append
+a driver in the same C translation unit. The driver accepts inclusive
+integer endpoints, so separate processes can check disjoint intervals.
+
+```python
+from pathlib import Path
+
+from sc_neurocore.compiler.intelligence.bit_true_kernel import generate_bittrue_kernel_from_neuron
+from sc_neurocore.neurons.equation_builder import EquationNeuron
+
+model = EquationNeuron({"v": "(1 + exp(I)) ** 4"}, method="map")
+kernel = generate_bittrue_kernel_from_neuron(
+    model, "base", data_width=64, fraction=32, rounding="truncate", function_lowering="v2"
+)
+Path("power.c").write_text(kernel + "\n", encoding="utf-8")
+```
+
+```c
+#include <stdlib.h>
+int main(int argc, char **argv) {
+    if (argc != 3) return 2;
+    char *end;
+    int64_t first = strtoll(argv[1], &end, 10);
+    if (*end || first < (5LL << 32)) return 2;
+    int64_t last = strtoll(argv[2], &end, 10);
+    if (*end || last < first || last > (22LL << 32)) return 2;
+    base_state_t state = {0};
+    for (int64_t code = first; code <= last; ++code) {
+        base_step(&state, code);
+        if (state.v == 0) return 1;
+    }
+    return 0;
+}
+```
+
+Compile the combined file with `cc -std=c11 -O3 -fwrapv power.c -o power`.
+The full invocation is `./power 21474836480 94489280512`. Exit status
+zero means that no input in the specified interval produced zero.
+When running in parallel, verify that the intervals cover both endpoints
+and that each interval starts one code after the previous interval ends.
+
+| Model and format | Native graph operations | Median transaction (ms) |
+| --- | ---: | ---: |
+| Connor–Stevens Q16.16 | 219,254 | 9063.42 |
+| Connor–Stevens Q32.32 | 35,495 | 1766.87 |
+| Wang–Buzsáki Q16.16 | 30,555 | 1086.64 |
+| Wang–Buzsáki Q32.32 | 5,157 | 390.11 |

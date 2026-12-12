@@ -21,6 +21,7 @@ from sc_neurocore.compiler.fixed_expression_ranges import (
     expression_code_range,
     native_denominator_range,
 )
+from sc_neurocore.compiler.function_unit_programs import program
 from sc_neurocore.compiler.intelligence.bit_true_kernel import generate_bittrue_kernel_from_neuron
 from sc_neurocore.compiler.verilog_compiler_config import Q88
 from sc_neurocore.compiler.verilog_compiler import compile_to_verilog
@@ -366,6 +367,45 @@ def test_native_divisor_bounds_require_supported_signed_arithmetic() -> None:
     assert native_denominator_range(literal, Q88(), {}, variables) == (512, 512)
     for policy in (Q88(signed=False), Q88(rounding="stochastic")):
         assert native_denominator_range(literal, policy, {}, variables) is None
-    for expression in ("I / 0", "1e999"):
+    for expression in ("I / 0", "1e999", "I ** 1e999"):
         node = ast.parse(expression, mode="eval").body
         assert native_denominator_range(node, Q88(), {}, variables) is None
+
+
+@pytest.mark.parametrize("function", ("exp", "exprel"))
+@pytest.mark.parametrize(
+    ("width", "fraction", "low", "high"),
+    (
+        (32, 16, -(1 << 30), -(1 << 16)),
+        (32, 16, -(1 << 16), 1 << 16),
+        (32, 16, 1 << 16, 20 << 16),
+        (32, 16, 20 << 16, (1 << 31) - 1),
+        (64, 32, -(1 << 63), -(1 << 32)),
+        (64, 32, -(1 << 32), 1 << 32),
+        (64, 32, 1 << 32, 32 << 32),
+        (64, 32, 32 << 32, (1 << 63) - 1),
+    ),
+)
+def test_exponential_range_contains_shared_integer_program(
+    function: str, width: int, fraction: int, low: int, high: int
+) -> None:
+    """Compare range transfer to the compiled arithmetic at signed intervals and their edges."""
+    expression = ast.parse(f"{function}(I)", mode="eval").body
+    q = Q88(width, fraction, function_lowering="v2")
+    interval = native_denominator_range(
+        expression, q, {}, frozenset({"I"}), variable_ranges={"I": (low, high)}
+    )
+    assert interval is not None
+    source = program(function, width, fraction)
+    codes = {low + (high - low) * i // 32 for i in range(33)}
+    codes.update(
+        code
+        for centre in (-48, -1, 0, 1, 48)
+        for code in range((centre << fraction) - 1, (centre << fraction) + 2)
+        if low <= code <= high
+    )
+    for code in codes:
+        result = source.evaluate(code)
+        assert interval[0] <= result <= interval[1], (function, width, code, result, interval)
+    if low == 20 << fraction or low == 32 << fraction:
+        assert interval[0] >= (1 << (width - 1)) - 2

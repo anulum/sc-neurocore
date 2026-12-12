@@ -102,7 +102,7 @@ pub(super) fn emit(
             lhs,
             rhs,
         } => {
-            let signed = is_signed(&stream_contract::value_type(graph, *lhs)?);
+            let signed = is_signed(&stream_contract::emitted_value_type(graph, *lhs)?);
             let cast = if signed { "$signed" } else { "$unsigned" };
             let token = match predicate {
                 WordCompareOp::Eq => "==",
@@ -115,7 +115,7 @@ pub(super) fn emit(
             format!("{cast}({}) {token} {cast}({})", wire(*lhs), wire(*rhs))
         }
         WordOp::Resize { input, .. } => {
-            let signed = is_signed(&stream_contract::value_type(graph, *input)?);
+            let signed = is_signed(&stream_contract::emitted_value_type(graph, *input)?);
             format!(
                 "{}({})",
                 if signed { "$signed" } else { "$unsigned" },

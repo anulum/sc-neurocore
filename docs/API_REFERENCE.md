@@ -11089,7 +11089,8 @@ Parameters
 ----------
 node : ast.AST
     Authored denominator. The proof admits numeric leaves, unary signs,
-    addition, subtraction, multiplication, division, exp and exprel calls.
+    addition, subtraction, multiplication, division, small integer powers,
+    and exp and exprel calls.
 q : Q88
     Numeric configuration of the native graph.
 values : mapping of str to float
@@ -15944,6 +15945,33 @@ str
 
 ---
 
+## Module `compiler.narrow_exponential_ranges`
+
+### Function `narrow_exponential_bounds(function, codes)`
+Bound one Q16.16 structured exponential unit's inclusive codes.
+
+Parameters
+----------
+function : {'exp', 'exprel'}
+    Unit evaluated by the shared narrow integer program.
+codes : tuple of int
+    Lowest and highest signed input code after narrowing.
+
+Returns
+-------
+tuple of int
+    Conservative inclusive result bounds. An unsupported table returns
+    the entire signed word so it cannot establish nonzero admission.
+
+### Function `q1616_offset_exp_fourth_power_excludes_zero()`
+Prove the truncating Q16.16 fourth power of one plus a structured exponential.
+
+Both constant tails must still refer to the original program on every
+call. Only the exhaustive reference computation is cached. Each signed
+product fits 64 bits before shifting and wrapping.
+
+---
+
 ## Module `compiler.native_equation.arithmetic`
 
 ### Class `EquationArithmetic`
@@ -16052,7 +16080,7 @@ Wide bounds use actual word constants, without an i64-literal restriction.
 
 ## Module `compiler.native_equation.division`
 
-### Function `validate_division(neuron, q)`
+### Function `validate_division(neuron, q, *, correlate_products)`
 Require a denominator whose encoded value excludes zero.
 
 Parameters
@@ -16061,6 +16089,9 @@ neuron : EquationNeuron
     Original expressions before introducing totalized compiler intrinsics.
 q : Q88
     Word geometry used to encode constants and comparison boundaries.
+correlate_products : bool, optional
+    Whether explicit multiplies and their neighbouring operands sample
+    the same clock cycle. Registered products can contain earlier inputs.
 
 Raises
 ------
@@ -18383,6 +18414,36 @@ Raises
 ValueError
     If ``taps`` is empty, a tap port is duplicated or already declared, or the
     module / its ``endmodule`` cannot be located.
+
+---
+
+## Module `compiler.wide_exponential_ranges`
+
+### Function `wide_exponential_bounds(function, codes, width, fraction)`
+Bound a wide exponential unit's inclusive code outputs.
+
+Parameters
+----------
+function : {'exp', 'exprel'}
+    Unit whose monotone mathematical reference is bounded.
+codes : tuple of int
+    Lowest and highest signed input code after narrowing.
+width, fraction : int
+    Supported wide v2 word geometry.
+
+Returns
+-------
+tuple of int
+    The enclosing integer bounds after clipping and the documented
+    one-output-LSB error allowance for the shared wide program.
+
+### Function `q3232_offset_exp_fourth_power_excludes_zero()`
+Check the Q32.32 tails and bind the exhaustive middle to its exact exp program.
+
+The generated truncating kernel for ``(1 + exp(I)) ** 4`` has no zero
+on the inclusive interval &#91;5, 22&#93; (73,014,444,033 input codes). The
+guide describes the replay. A change to any opcode, constant, table,
+output or intermediate width invalidates that finite result.
 
 ---
 

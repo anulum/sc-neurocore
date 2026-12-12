@@ -67,7 +67,11 @@ def test_wide_exprel_catalogue_matches_compiled_kernels(profile: str, tmp_path: 
     assert compiled.graph.verify() is None
     assert compiled.clocks_per_timestep == model.substeps
     steps = 1 if model.substeps > 1 else 8
-    direct, c = _traces(model, 0.5, 64, 32, steps, rtl_clocks_per_step=model.substeps)
+    # The original Hodgkin–Huxley recurrence executes 100 clocks per macro step.
+    timeout = 300 if model.substeps > 1 else 60
+    direct, c = _traces(
+        model, 0.5, 64, 32, steps, rtl_clocks_per_step=model.substeps, rtl_timeout=max(120, timeout)
+    )
     rust = _rust_trace(model, 0.5, 64, 32, steps, tmp_path)
     native = _lapicque_trace(
         model,
@@ -77,6 +81,7 @@ def test_wide_exprel_catalogue_matches_compiled_kernels(profile: str, tmp_path: 
         steps,
         tmp_path,
         clocks_per_step=compiled.clocks_per_timestep,
+        simulation_timeout=timeout,
     )
     assert len(direct) == steps and direct == c == rust
     assert native == [[int(word) for word in row] for row in direct]

@@ -1,0 +1,128 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — Q16.16 structured exponential range proofs
+
+"""Conservative code bounds from the Q16.16 integer exponential programs."""
+
+from functools import cache
+
+from . import function_units as units
+from .function_unit_ir import Program
+from .function_unit_programs import program
+
+_FRACTION = 16
+_SCALE = 1 << _FRACTION
+_RAIL = (1 << 31) - 1
+
+
+@cache
+def _reference_program(function: str) -> Program:
+    """Build a separate copy so a changed cached output cannot reuse the proof."""
+    return program.__wrapped__(function, 32, _FRACTION)
+
+
+@cache
+def _table_has_required_bounds() -> bool:
+    """Check the mantissa and its eighth-scale subintervals before using them."""
+    one = 1 << units.P
+    table = units.table("exp2")
+    eighth = len(table) // 8
+    return (
+        units.P == 30
+        and one <= units._LOG2E_HIGH
+        and units._LOG2E_LOW >= 0
+        and all(a >= one and b >= 0 and c >= 0 and a + b + c <= 2 * one for a, b, c in table)
+        and all(a + b + c <= 31 * one // 16 for a, b, c in table[: 7 * eighth])
+        and table[7 * eighth][0] <= 31 * one // 16
+        and all(a >= 33 * one // 32 for a, _, _ in table[eighth:])
+    )
+
+
+def _exp_output(mantissa: int, power: int) -> int:
+    """Apply the shared exponential scaling and signed output saturation."""
+    shift = power + _FRACTION - units.P
+    if shift < -(units.P + 2):
+        return 0
+    if shift > 62 - (units.P + 1):
+        return _RAIL
+    return min(_RAIL, units.shift_round(mantissa, shift))
+
+
+def narrow_exponential_bounds(function: str, codes: tuple[int, int]) -> tuple[int, int]:
+    """Bound one Q16.16 structured exponential unit's inclusive codes.
+
+    Parameters
+    ----------
+    function : {'exp', 'exprel'}
+        Unit evaluated by the shared narrow integer program.
+    codes : tuple of int
+        Lowest and highest signed input code after narrowing.
+
+    Returns
+    -------
+    tuple of int
+        Conservative inclusive result bounds. An unsupported table returns
+        the entire signed word so it cannot establish nonzero admission.
+    """
+    if (
+        function not in {"exp", "exprel"}
+        or not _table_has_required_bounds()
+        or program(function, 32, _FRACTION) != _reference_program(function)
+    ):
+        return (-_RAIL - 1, _RAIL)
+    low, high = codes
+    low_power = units.exp_parts(low, _FRACTION)[0]
+    if function == "exp":
+        high_power = units.exp_parts(high, _FRACTION)[0]
+        return (_exp_output(1 << units.P, low_power), _exp_output(2 << units.P, high_power))
+    # The Q16.16 program selects its saturated large branch for k > 20.
+    if low_power > 20:
+        return (_RAIL, _RAIL)
+    # At x <= -1 the magnitude of exp(x)-1 is at least 1/2. On the outer
+    # middle interval it is at least 1/32. The origin series is at least
+    # 1/2: z/2 and z^3/24 together subtract less than 1/2 at |z| < 1/8.
+    # At x >= 1 the magnitude is at least one. The emitted ratio scales
+    # these magnitudes by scale squared divided by the absolute input code.
+    lower = _SCALE // 32
+    if low <= -_SCALE:
+        lower = min(lower, (_SCALE * _SCALE) // (-2 * low))
+    if high >= _SCALE:
+        lower = min(lower, (_SCALE * _SCALE) // high)
+    return (lower, _RAIL)
+
+
+@cache
+def _nonzero_interior(low: int, high: int) -> bool:
+    """Scan the fixed reference once, independently of the mutable program."""
+    mask = (1 << 32) - 1
+
+    def multiply(left: int, right: int) -> int:
+        """Truncate then narrow one signed product to the output word."""
+        word = (left * right) >> _FRACTION
+        return ((word + _RAIL + 1) & mask) - _RAIL - 1
+
+    def fourth_power(code: int) -> int:
+        """Keep the widened sum intact until the first product."""
+        base = _SCALE + units.exp(code, 32, _FRACTION)
+        return multiply(multiply(multiply(base, base), base), base)
+
+    return all(fourth_power(code) != 0 for code in range(low, high + 1))
+
+
+def q1616_offset_exp_fourth_power_excludes_zero() -> bool:
+    """Prove the truncating Q16.16 fourth power of one plus a structured exponential.
+
+    Both constant tails must still refer to the original program on every
+    call. Only the exhaustive reference computation is cached. Each signed
+    product fits 64 bits before shifting and wrapping.
+    """
+    low, high = -13 * _SCALE, 12 * _SCALE
+    return (
+        narrow_exponential_bounds("exp", (-_RAIL - 1, low)) == (0, 0)
+        and narrow_exponential_bounds("exp", (high, _RAIL)) == (_RAIL, _RAIL)
+        and _nonzero_interior(low, high)
+    )
