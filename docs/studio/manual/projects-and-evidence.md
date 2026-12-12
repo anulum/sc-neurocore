@@ -82,7 +82,7 @@ session lists. Confirm the origin and configured project root first.
 | **JSON** | Archiving the returned simulation | Includes metadata, snapshots, raw-data availability and display projection |
 | **CSV** | Numeric work in Python/R/MATLAB | Full-resolution trace samples where raw export is admitted; inspect clock and units |
 | **SVG** | A figure or presentation | Visual representation, potentially reduced; keep numeric data separately |
-| **Generate code** / **Code** view | Running the resolved experiment in Python | The generated standalone script checks the experiment digest before execution |
+| **Generate code** / **Python code** tab | Running the resolved experiment in Python | The script checks its digest before execution. Regenerate it after changing inputs |
 | **Notebook** | Interactive replay or exploration in Jupyter | Open the downloaded notebook and run its recorded request and comparison cells |
 | **Replay pack** | Verifying a particular run in another runtime | Compares the recorded expectation under explicit replay rules |
 | Scoped project/compile/synthesis bundle | Reviewing the artifacts for that operation | Keep manifest, artifacts and receipts together |

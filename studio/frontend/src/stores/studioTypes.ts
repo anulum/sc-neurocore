@@ -266,6 +266,8 @@ export interface StudioState {
   /** Hardware profiles a conversion run can be calibrated for; empty until loaded. */
   trainingTargetProfiles: TrainingTargetProfile[];
   trainingConfig: StudioProjectTrainingConfig;
+  /** Local input identity of the generated script, separate from the server digest. */
+  codeExperimentKey: string | null;
   codeScript: string;
   codeOneliner: string;
   /** Script that replays a saved pack and compares the run in full. */

@@ -308,3 +308,88 @@ it("inspects the original run without resubmission and exports its trace with th
     await server.stop();
   }
 }, 65_000);
+
+it("withdraws obsolete Python and keeps the latest generation when responses finish out of order", async () => {
+  const server = await startCandidateTestServer();
+  const dom = window as unknown as Window;
+  const settings = dom.happyDOM.settings.fetch;
+  const headers = settings.requestHeaders;
+  const previous = settings.interceptor;
+  const get = useStudioStore.getState;
+  const initial = get();
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  let release!: () => void;
+  const hold = new Promise<void>(resolve => { release = resolve; });
+  const responses: number[] = [];
+  try {
+    dom.happyDOM.setURL(server.origin);
+    settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/,
+      headers: { "sec-fetch-site": "same-origin" } }];
+    localStorage.setItem("sc-studio-onboarding-dismissed", "true");
+    await get().loadModels();
+    await expect.poll(() => get().isSimulating, { timeout: 20_000 }).toBe(false);
+    await get().selectModel("PerfectIntegratorNeuron");
+    await expect.poll(() => get().result?.model_name, { timeout: 20_000 }).toBe("PerfectIntegratorNeuron");
+    settings.interceptor = {
+      afterAsyncResponse: async ({ request, response }) => {
+        if (new URL(request.url).pathname !== "/api/codegen") return;
+        responses.push(response.status);
+        // Hold only delivery of the second genuine response to the store.
+        if (responses.length === 2) await hold;
+      },
+    };
+    act(() => { root.render(<App />); });
+    await act(async () => { await dom.happyDOM.waitUntilComplete(); });
+    const generate = host.querySelector<HTMLButtonElement>('[data-testid="run-codegen"]');
+    if (!generate) throw new Error("Missing Generate code");
+    const script = () => host.querySelector('[data-testid="codegen-script"]')?.textContent;
+    await act(async () => {
+      generate.click();
+      await expect.poll(() => get().codeExperimentSha256, { timeout: 15_000 }).toMatch(/^[a-f0-9]{64}$/);
+    });
+    const original = get().codeExperimentSha256;
+    expect(script()).toContain(original);
+    act(() => { get().setCurrent(get().current + 1); });
+    expect(script()).toBeUndefined();
+    expect(host.querySelector('[data-testid="codegen-experiment"]')).toBeNull();
+    expect(host.textContent).toContain("Generate code");
+    let earlier!: Promise<void>;
+    await act(async () => {
+      earlier = get().runCodegen();
+      await expect.poll(() => responses.length, { timeout: 15_000 }).toBe(2);
+    });
+    await act(async () => {
+      get().setCurrent(get().current + 1);
+      await get().runCodegen();
+    });
+    const latest = get().codeExperimentSha256;
+    expect(latest).toMatch(/^[a-f0-9]{64}$/);
+    expect(latest).not.toBe(original);
+    expect(script()).toContain(latest);
+    await act(async () => { release(); await earlier; await dom.happyDOM.waitUntilComplete(); });
+    expect(responses).toEqual([200, 200, 200]);
+    expect(get().codeExperimentSha256).toBe(latest);
+    expect(script()).toContain(latest);
+    await act(async () => {
+      const stale = get().runCodegen();
+      get().setCurrent(get().current + 1);
+      await stale;
+      await dom.happyDOM.waitUntilComplete();
+    });
+    expect(responses).toEqual([200, 200, 200, 200]);
+    expect(get().codeExperimentSha256).toBe("");
+    expect(script()).toBeUndefined();
+  } finally {
+    release();
+    await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });
+    settings.interceptor = previous;
+    settings.requestHeaders = headers;
+    host.remove();
+    useStudioStore.setState(initial, true);
+    vi.unstubAllGlobals();
+    await server.stop();
+  }
+}, 95_000);

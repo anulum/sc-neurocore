@@ -47,6 +47,12 @@ certify scientific or hardware readiness, which still requires matching evidence
 | `experiment_sha256` | The digest the script checks before reporting a result |
 | `request` | The pinned request the script carries |
 
+The **Python code** tab shows the script and digest for the selected
+experiment. Changing the inputs hides an earlier script. Choose **Generate
+code** again to resolve the new inputs. If two requests overlap, only the
+latest can update the tab, even when the earlier one finishes last. A fresh
+trial can produce a different digest with the same settings.
+
 The script is short on purpose:
 
 ```python

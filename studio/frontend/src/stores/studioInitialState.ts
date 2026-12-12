@@ -76,7 +76,7 @@ export const studioInitialData = {
     hidden: [128], timesteps: 25, surrogate: "atan_surrogate",
     learn_beta: false, learn_threshold: false,
   },
-  codeScript: "", codeOneliner: "", codeReplayScript: "", codeExperimentSha256: "",
+  codeExperimentKey: null, codeScript: "", codeOneliner: "", codeReplayScript: "", codeExperimentSha256: "",
   savedSessions: readStoredStudioSessions(),
   sessionWriteResult: null,
   resultExperimentKey: null, analysisExperimentKey: null, trainingExperimentKey: null,

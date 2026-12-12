@@ -7,6 +7,7 @@
 // SC-NeuroCore — Studio experiment export actions
 
 import { fetchCodegen, fetchReplayNotebook, fetchReplayPack } from "../api/client";
+import { studioExperimentKey } from "../studioExperimentKey";
 import { studioExperimentExportRequest } from "../studioSimulationConfig";
 import {
   studioAnalysisErrorState,
@@ -44,17 +45,31 @@ export function createStudioExportActions(
   set: (partial: Partial<StudioState> | ((state: StudioState) => Partial<StudioState>)) => void,
   get: () => StudioState,
 ): StudioExportActions {
+  // A fresh trial may generate a different script even with identical inputs.
+  let latestGeneration = 0;
   return {
   runCodegen: async () => {
+    const generation = ++latestGeneration;
     const s = get();
-    set(studioCodegenStartState());
+    set({ ...studioCodegenStartState(), codeExperimentKey: null, ...studioCodegenResultState("", "", "", "") });
+    let codeExperimentKey: string | null = null;
+    let patch: Partial<StudioState>;
+    const input = simulationConfigInput(s);
     try {
       if (s.sourceMode === "model" && s.modelDetail?.name !== s.selectedModelName) {
         throw new Error("Selected model is still loading");
       }
-      const res = await fetchCodegen(studioExperimentExportRequest(simulationConfigInput(s)));
-      set(studioCodegenResultState(res.script, res.oneliner, res.replay_script, res.experiment_sha256));
-    } catch (e) { set(studioAnalysisErrorState(e instanceof Error ? e.message : String(e))); }
+      codeExperimentKey = studioExperimentKey(input);
+      const res = await fetchCodegen(studioExperimentExportRequest(input));
+      patch = { codeExperimentKey, ...studioCodegenResultState(
+        res.script, res.oneliner, res.replay_script, res.experiment_sha256,
+      ) };
+    } catch (e) {
+      patch = studioAnalysisErrorState(e instanceof Error ? e.message : String(e));
+    }
+    if (generation !== latestGeneration) return;
+    if (codeExperimentKey !== null && codeExperimentKey !== studioExperimentKey(simulationConfigInput(get()))) return;
+    set(patch);
   },
 
   exportReplayPack: async () => {

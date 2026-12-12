@@ -6,6 +6,8 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Source/config provenance header
 
+import { studioExperimentKey } from "./studioExperimentKey";
+import { studioSimulationConfigInput } from "./studioSimulationConfigInput";
 import { hasCosimParity } from "./cosimVerdict";
 import RefusedProjectEdit from "./components/RefusedProjectEdit";
 import { useEffect, useState } from "react";
@@ -129,14 +131,10 @@ export default function App() {
   const panelUnavailable = (panelKey: PanelKey) => !panelState(panelKey).available;
   const analysisKind: AnalysisJobKind = s.activeTab === "bifurcation" ? "bifurcation" : s.activeTab === "heatmap" ? "heatmap" : s.activeTab === "sensitivity" ? "sensitivity" : "fi_curve";
   const analysisPanel: PanelKey = analysisKind === "fi_curve" ? "fi-curve" : analysisKind;
+  const simulation = studioSimulationConfigInput(s);
+  const showCode = s.activeTab === "code" && s.codeExperimentKey === studioExperimentKey(simulation);
   const analysisJob = useStudioAnalysisJobIntegration({
-    simulation: {
-      sourceMode: s.sourceMode, selectedModelName: s.selectedModelName,
-      modelParams: s.modelParams, equations: s.equations, threshold: s.threshold,
-      reset: s.reset, odeParams: s.odeParams, odeInit: s.odeInit,
-      dt: s.dt, duration: s.duration, current: s.current, protocol: s.protocol,
-      frequencyHz: s.frequencyHz, seed: s.seed, trial: s.trial,
-    }, analysis: analysisKind, sweepParam: s.sweepParam, sweepParamY: s.sweepParamY,
+    simulation, analysis: analysisKind, sweepParam: s.sweepParam, sweepParamY: s.sweepParamY,
   }, { disabled: s.isSimulating, capabilityEnabled: !panelUnavailable(analysisPanel),
     applyPatch: (patch) => { applyStudioPanelAnalysisPatch(patch, useStudioStore.getState, useStudioStore.setState); } });
 
@@ -885,7 +883,7 @@ export default function App() {
             <ReviewPanel />
           ) : s.activeTab === "code" ? (
             <div style={{ flex: 1, padding: 8, display: "flex", flexDirection: "column", minHeight: 0 }}>
-              {s.codeScript ? (
+              {showCode ? (
                 <pre style={{
                   fontSize: "var(--fs-body)", fontFamily: "var(--font-mono)",
                   color: "var(--text-primary)", background: "var(--bg-secondary)",
@@ -895,7 +893,7 @@ export default function App() {
                   {s.codeScript}
                 </pre>
               ) : null}
-              {s.codeScript ? (
+              {showCode ? (
                 <div style={{ fontSize: "var(--fs-body)", color: "var(--text-muted)", paddingTop: 8 }} data-testid="codegen-experiment">
                   experiment {s.codeExperimentSha256.slice(0, 16)} — "Replay pack" saves the sealed
                   experiment; run it with{" "}
@@ -903,7 +901,7 @@ export default function App() {
                 </div>
               ) : (
                 <div style={{ color: "var(--text-muted)", padding: 20 }}>
-                  Click "Code" to generate a Python script
+                  Choose "Generate code" to create a Python script for the current experiment.
                 </div>
               )}
             </div>

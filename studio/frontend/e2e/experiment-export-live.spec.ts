@@ -947,3 +947,29 @@ test("the workbench exports native graph replay with the originating job", async
     valid: true, source_replay: "passed", source_graph_sha256: built.source_graph_sha256,
   });
 });
+
+test("changing the drive withdraws the script and its digest until regeneration", async ({ page }) => {
+  await openStudioWithTheModel(page);
+  const generate = page.getByTestId("run-codegen");
+  const script = page.getByTestId("codegen-script");
+  const identity = page.getByTestId("codegen-experiment");
+  await generate.click();
+  await expect(identity).toBeVisible();
+  const first = await script.innerText();
+  const current = page.getByTestId("slider-I");
+  const next = Number(await current.inputValue()) === 3 ? 4 : 3;
+  await current.fill(String(next));
+  await page.getByRole("tab", { name: "Python code", exact: true }).click();
+  await expect(script).toHaveCount(0);
+  await expect(identity).toHaveCount(0);
+  await expect(page.getByRole("tabpanel")).toContainText("Generate code");
+  const [reply] = await Promise.all([
+    page.waitForResponse(response => new URL(response.url()).pathname === "/api/codegen" && response.ok()),
+    generate.click(),
+  ]);
+  const result = await reply.json() as CodegenResponse;
+  expect(result.request).toMatchObject({ current: next });
+  await expect(script).toContainText(result.experiment_sha256);
+  expect(await script.innerText()).not.toBe(first);
+  await expect(identity).toContainText(result.experiment_sha256.slice(0, 16));
+});
