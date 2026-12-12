@@ -6,81 +6,90 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Studio RTL preview model-mode tests
 
+// @vitest-environment happy-dom
+
+import type { Window } from "happy-dom";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { compileModelVerilog, cosimModelVerilog } from "../api/compilerApi";
+import { fetchModelDetail } from "../api/modelsApi";
+import { startCandidateTestServer } from "../candidateTestServer";
+import { useStudioStore } from "../stores/studio";
+import VerilogPreview from "./VerilogPreview";
 
-const { mockStore } = vi.hoisted(() => ({
-  mockStore: { current: {} },
-}));
-
+// The editor's worker belongs to the installed browser journey.
 vi.mock("@monaco-editor/react", () => ({ default: () => <div>editor</div> }));
-vi.mock("../stores/studio", () => ({
-  useStudioStore: () => mockStore.current,
-}));
 
 describe("VerilogPreview", () => {
-  beforeEach(() => {
-    mockStore.current = {
-      cosimResult: null,
-      compileEvidenceBundle: null,
-      compileEvidenceBundleError: null,
-      compileEvidenceBundleLoading: false,
-      compileTraceability: null,
-      compiledRtlReplay: null,
-      irResult: null,
-      isSimulating: false,
-      modelDetail: null,
-      modelIntegrator: "",
-      runCosim: vi.fn(),
-      sourceMode: "model",
-      verilogSrc: "",
-    };
-  });
-
-  it("invites compilation of the selected catalogue model", async () => {
-    const { default: VerilogPreview } = await import("./VerilogPreview");
+  it("invites compilation of the selected catalogue model", () => {
     const html = renderToStaticMarkup(<VerilogPreview />);
-
     expect(html).toContain("selected model");
     expect(html).not.toContain("Switch to ODE mode");
   });
 
   it("renders the consumed bit-exact real-tool parity report", async () => {
-    mockStore.current = {
-      ...mockStore.current,
-      cosimResult: {
-        bit_exact: true,
-        configuration: { integrator: "map", q_format: "Q8.8" },
-        first_mismatch: null,
-        rtl: { source_sha256: "b".repeat(64), trace_sha256: "a".repeat(64) },
-        sample_count: 128,
-        signals: ["spike_out", "v_out"],
-        tools: { gcc: "gcc 13", iverilog: "Icarus 12", vvp: "VVP 12" },
-      },
-      compileTraceability: {
-        input_sha256: "c".repeat(64),
-        output: { module_name: "sc_model", rtl_sha256: "b".repeat(64) },
-        source_payload: {
-          model_name: "AdaptiveThresholdIFNeuron", params: {}, dt: 0.1, integrator: "map", q_format: "Q8.8",
-        },
-        traceability_sha256: "d".repeat(64),
-      },
-      isSimulating: false,
-      modelDetail: { compile_configuration: { cosim_integrators: ["map"] } },
-      modelIntegrator: "map",
-      runCosim: vi.fn(),
-      sourceMode: "model",
-      verilogSrc: "module sc_model; endmodule",
-    };
-    const { default: VerilogPreview } = await import("./VerilogPreview");
-    const html = renderToStaticMarkup(<VerilogPreview />);
-
-    expect(html).toContain("RTL = bit-true C kernel");
-    expect(html).not.toContain("BIT-EXACT PASS");
-    expect(html).toContain("128 cycles");
-    expect(html).toContain("GCC + Icarus/VVP");
-    expect(html).toContain("aaaaaaaaaaaa");
-    expect(html).toContain("compiled RTL match");
-    expect(html).toContain("Export compile evidence bundle");
-  });
+    const server = await startCandidateTestServer();
+    const dom = window as unknown as Window;
+    const previous = dom.location.href;
+    const settings = dom.happyDOM.settings.fetch;
+    const headers = settings.requestHeaders;
+    const initial = useStudioStore.getState();
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    try {
+      vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+      dom.happyDOM.setURL(server.origin);
+      settings.requestHeaders = [{
+        url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/u,
+        headers: { "sec-fetch-site": "same-origin" },
+      }];
+      const model = {
+        model_name: "AdaptiveThresholdIFNeuron", integrator: "map",
+        q_format: "Q8.8", params: {},
+      };
+      const detail = await fetchModelDetail(model.model_name);
+      const compiled = await compileModelVerilog(model);
+      const parity = await cosimModelVerilog({ ...model, current: 10, n_steps: 128 });
+      const other = await cosimModelVerilog({ ...model, current: 1, n_steps: 128 });
+      await act(async () => {
+        useStudioStore.setState({
+          sourceMode: "model", modelDetail: detail, modelIntegrator: "map",
+          verilogSrc: compiled.verilog, compileTraceability: compiled.compile_traceability,
+          cosimResult: null,
+        });
+        root.render(<VerilogPreview />);
+      });
+      expect(container.querySelector('[data-testid="cosim-verdict"]')).toBeNull();
+      await act(async () => { useStudioStore.setState({ cosimResult: parity }); });
+      const text = container.textContent;
+      expect(text).toContain("RTL = bit-true C kernel");
+      expect(text).not.toContain("BIT-EXACT PASS");
+      expect(text).toContain("128 requested");
+      expect(text).toContain("GCC + Icarus/VVP");
+      expect(text).toContain(parity.rtl.trace_sha256.slice(0, 12));
+      expect(text).toContain("compiled RTL match");
+      expect(text).toContain("Export compile evidence bundle");
+      await act(async () => {
+        useStudioStore.setState({ cosimResult: { ...parity, rtl: other.rtl } });
+      });
+      expect(container.textContent).toContain("Inconsistent co-simulation evidence");
+      expect(container.textContent).not.toContain("RTL = bit-true C kernel");
+      await act(async () => {
+        useStudioStore.setState({ cosimResult: { ...parity, bit_exact: false,
+          first_mismatch: { cycle: 3, signals: ["v_out"], reference: { v_out: 1 }, rtl: { v_out: 2 } },
+        } });
+      });
+      expect(container.textContent).toContain("cycle 3: v_out");
+      expect(container.textContent).toContain("RTL ≠ bit-true C kernel");
+    } finally {
+      await act(async () => { root.unmount(); });
+      useStudioStore.setState(initial, true);
+      settings.requestHeaders = headers;
+      dom.happyDOM.setURL(previous);
+      vi.unstubAllGlobals();
+      await server.stop();
+    }
+  }, 90_000);
 });

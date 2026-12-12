@@ -316,10 +316,14 @@ Studio compiler routes:
 }
 ```
 
-The backend recomputes the RTL, compile-input, and compile-traceability digests;
-requires model source, completed status, bit-exact parity, matching module and
-configuration fields; and verifies the co-simulated RTL digest before invoking
-EDA tools. The path-free `studio.silicon-terminal.v1` response contains the
+Before invoking EDA tools, the backend checks the compile input and
+traceability digests, source, module, configuration and co-simulated RTL.
+Studio requires a completed bit-exact report. The reference and RTL traces
+must have matching SHA-256 digests for the requested run and separately
+for any reported stress run. A recorded mismatch blocks synthesis even
+when the report claims success.
+
+The path-free `studio.silicon-terminal.v1` response contains the
 validated source-chain digests, exact Yosys resource result, nextpnr timing
 result, target/tool provenance, and SHA-256 digests for the retained Yosys JSON
 netlist and routed design.

@@ -58,6 +58,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from sc_neurocore.studio.compile_traceability import validated_cosim_trace_digest
 from sc_neurocore.studio.model_capabilities import FORMAL_INVENTORY, model_capabilities
 from sc_neurocore.studio.model_catalogue import get_model_detail
 from sc_neurocore.studio.model_compile_configuration import (
@@ -891,6 +892,12 @@ def require_bit_exact(report: Mapping[str, Any], *, model_name: str) -> Mapping[
         schedule.
     """
     if report.get("status") == "completed" and report.get("bit_exact") is True:
+        try:
+            validated_cosim_trace_digest(report)
+        except ValueError as exc:
+            raise HardwarePathRefusal(
+                "cosimulation", "cosim-not-bit-exact", f"{model_name}: {exc}"
+            ) from exc
         return report
     mismatch = report.get("first_mismatch")
     where = "requested run"

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import TypeAlias, cast
@@ -217,3 +218,59 @@ def _sha256_json(payload: Mapping[str, JsonValue]) -> str:
         sort_keys=True,
     ).encode("utf-8")
     return hashlib.sha256(encoded).hexdigest()
+
+
+def _matching_trace_digest(reference: object, rtl: object, run: str) -> str:
+    """Return the shared lowercase SHA-256 of the two traces for one run."""
+    if not isinstance(reference, str) or not re.fullmatch("[0-9a-f]{64}", reference):
+        raise ValueError(f"Invalid {run} reference evidence digest.")
+    if not isinstance(rtl, str) or not re.fullmatch("[0-9a-f]{64}", rtl):
+        raise ValueError(f"Invalid {run} RTL evidence digest.")
+    if reference != rtl:
+        raise ValueError(f"The {run} trace digests disagree.")
+    return reference
+
+
+def validated_cosim_trace_digest(report: Mapping[str, object]) -> str:
+    """Check the internal consistency of a successful co-simulation report.
+
+    Parameters
+    ----------
+    report : Mapping
+        Requested traces and optional stress evidence from the same simulation.
+
+    Returns
+    -------
+    str
+        Common requested trace digest. This check does not replay the simulation.
+
+    Raises
+    ------
+    ValueError
+        If the success claim lacks matching evidence for any reported run.
+    """
+    if report.get("schema_version") != "studio.cosim-parity.v1":
+        raise ValueError("Expected co-simulation schema studio.cosim-parity.v1.")
+    if (
+        report.get("status") != "completed"
+        or report.get("bit_exact") is not True
+        or report.get("first_mismatch") is not None
+    ):
+        raise ValueError("Selected RTL co-simulation is not bit-exact and completed.")
+    if "stress" in report:
+        stress = report["stress"]
+        if (
+            not isinstance(stress, Mapping)
+            or stress.get("bit_exact") is not True
+            or stress.get("first_mismatch") is not None
+        ):
+            raise ValueError("Inconsistent stress evidence.")
+        _matching_trace_digest(
+            stress.get("reference_trace_sha256"), stress.get("rtl_trace_sha256"), "stress"
+        )
+    reference, rtl = report.get("reference"), report.get("rtl")
+    return _matching_trace_digest(
+        reference.get("trace_sha256") if isinstance(reference, Mapping) else None,
+        rtl.get("trace_sha256") if isinstance(rtl, Mapping) else None,
+        "requested",
+    )

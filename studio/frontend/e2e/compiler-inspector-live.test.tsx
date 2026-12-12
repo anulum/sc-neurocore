@@ -301,6 +301,44 @@ it("keeps a real guided compile refusal with the configuration it failed under",
       .toMatchObject({ source_payload: { q_format: "Q16.16", params: { v_threshold: 128 } } });
   });
   expect(action?.textContent).toContain("Run RTL co-sim");
+  await act(async () => {
+    action?.click();
+    await expect.poll(() => useStudioStore.getState().cosimResult?.bit_exact, { timeout: 20_000 }).toBe(true);
+  });
+  const reported = useStudioStore.getState().cosimResult;
+  expect(reported?.rtl.trace_sha256).toBe(reported?.reference.trace_sha256);
+  expect(container.querySelector('[data-step="cosim"]')?.getAttribute("data-status")).toBe("completed");
+}, 90_000);
+
+it("stops guided routing when the current would wrap in the compiled format", async () => {
+  const detail = await fetchModelDetail("PerfectIntegratorNeuron");
+  const state = useStudioStore.getState();
+  await act(async () => {
+    useStudioStore.setState({ sourceMode: "model", selectedModelName: detail.name, modelDetail: detail,
+      modelParams: { v_threshold: 1 }, modelIntegrator: "map", modelQFormat: "Q8.8", dt: detail.dt,
+      current: 1000 });
+    await state.runSimulation();
+    await state.runFICurve();
+    await state.runCompile();
+  });
+  expect(useStudioStore.getState().compileTraceability).not.toBeNull();
+  await openWorkbench();
+  await act(async () => {
+    await expect.poll(() => useStudioStore.getState().capabilities.length, { timeout: 20_000 })
+      .toBeGreaterThan(0);
+  });
+  const action = container.querySelector<HTMLButtonElement>('button[aria-label="Run next guided step"]');
+  expect(action?.textContent).toContain("Skip training");
+  await act(async () => { action?.click(); });
+  expect(action?.textContent).toContain("Run RTL co-sim");
+  await act(async () => {
+    action?.click();
+    await expect.poll(() => useStudioStore.getState().stageFailure?.message, { timeout: 20_000 })
+      .toContain("outside Q8.8");
+  });
+  expect(action?.textContent).toContain("Retry: Run RTL co-sim");
+  expect(useStudioStore.getState().cosimResult).toBeNull();
+  expect(useStudioStore.getState().latestSynthesisJobId).toBeNull();
 }, 90_000);
 
 it.each(["native", "ode", "model"] as const)("opens the live workbench's %s compiler export and downloads its replay", async (compiler) => {

@@ -121,6 +121,11 @@ report's `bit_exact` holds only when both traces agree. `stress` records the
 schedule, its trace digests and its first mismatch, if any. The current must
 lie inside the format's range, because an input word outside it would wrap.
 
+Studio checks that each reported run has matching reference and RTL trace
+digests and no recorded mismatch before accepting a pass. Older reports
+without a stress schedule establish agreement only for the requested run.
+These checks verify consistency within the report. They do not replay it.
+
 The report does not cover a state landing exactly on the threshold, which
 needs a stimulus specific to the model, or any stimulus beyond the two
 schedules.

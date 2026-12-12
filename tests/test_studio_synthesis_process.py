@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import threading
 from pathlib import Path
@@ -17,17 +18,21 @@ from typing import cast
 
 import pytest
 
-from sc_neurocore.studio.platform.jobs import StudioJobContext
+from sc_neurocore.studio.platform.jobs import (
+    DEFAULT_STUDIO_JOB_MAX_ARTIFACT_BYTES,
+    StudioJobContext,
+)
+from sc_neurocore.studio.platform.jobs_models import StudioJobRefused
 from sc_neurocore.studio.platform.synthesis_process import (
     run_multi_target_synthesis_process_task,
     run_pnr_process_task,
     run_synthesis_process_task,
     run_synthesis_terminal_process_task,
 )
-from sc_neurocore.studio.synthesis import SynthesisTerminalExecution
+from tests.test_studio_synthesis_terminal import selected_request
 
 
-def _context(tmp_path: Path, job_id: str) -> StudioJobContext:
+def _context(tmp_path: Path, job_id: str, *, limit: int = 1024 * 1024) -> StudioJobContext:
     """Return a confined job context for direct process-task tests."""
     work_dir = tmp_path / job_id
     work_dir.mkdir()
@@ -35,7 +40,7 @@ def _context(tmp_path: Path, job_id: str) -> StudioJobContext:
         job_id=job_id,
         work_dir=work_dir,
         cancel_event=threading.Event(),
-        max_artifact_bytes=1024 * 1024,
+        max_artifact_bytes=limit,
     )
 
 
@@ -167,45 +172,19 @@ def test_pnr_process_task_writes_result_and_action_evidence(tmp_path: Path) -> N
 
 def test_terminal_process_task_custodies_routed_artifacts_and_evidence(
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Terminal task retains implementation artifacts without returning host paths."""
-    context = _context(tmp_path, "sj_terminal_test")
-    report = {
-        "artifacts": {
-            "netlist_sha256": "a" * 64,
-            "routed_design_sha256": "b" * 64,
-        },
-        "evidence_classification": "synthesis",
-        "place_and_route": {"success": True},
-        "schema_version": "studio.silicon-terminal.v1",
-        "source_chain": {"rtl_sha256": "c" * 64},
-        "status": "completed",
-        "success": True,
-        "synthesis": {"success": True},
-        "target": "ecp5",
-        "target_provenance": {},
+    """Verify persisted routed bytes against their report and action evidence."""
+    context = _context(tmp_path, "sj_terminal_test", limit=DEFAULT_STUDIO_JOB_MAX_ARTIFACT_BYTES)
+    result = run_synthesis_terminal_process_task(context, selected_request())
+    root = tmp_path / "sj_terminal_test" / "synthesis"
+    assert result == json.loads((root / "terminal-result.json").read_bytes())
+    assert result["success"] is True
+    assert result["artifacts"] == {
+        "netlist_sha256": hashlib.sha256((root / "terminal-netlist.json").read_bytes()).hexdigest(),
+        "routed_design_sha256": hashlib.sha256(
+            (root / "terminal-routed.config").read_bytes()
+        ).hexdigest(),
     }
-    monkeypatch.setattr(
-        "sc_neurocore.studio.platform.synthesis_process.run_synthesis_terminal",
-        lambda *_args, **_kwargs: SynthesisTerminalExecution(
-            netlist_json=b'{"modules": {}}',
-            report=report,
-            routed_design=b"routed",
-        ),
-    )
-
-    result = run_synthesis_terminal_process_task(
-        context,
-        {
-            "compile_traceability": {},
-            "cosim_parity": {},
-            "target": "ecp5",
-            "verilog": "module test(); endmodule",
-        },
-    )
-
-    assert result == report
     assert [artifact.relative_path for artifact in context.artifacts] == [
         "synthesis/terminal-netlist.json",
         "synthesis/terminal-routed.config",
@@ -258,3 +237,23 @@ def test_synthesis_process_tasks_reject_invalid_payloads(
         tasks[task_name](context, payload)
 
     assert context.artifacts == ()
+
+
+def test_mixed_traces_publish_no_artifacts(tmp_path: Path) -> None:
+    """A failed parity check leaves the job without published output."""
+    context = _context(tmp_path, "sj_mixed")
+    request = selected_request()
+    request["cosim_parity"]["rtl"] = selected_request(1.0)["cosim_parity"]["rtl"]
+    with pytest.raises(ValueError, match="trace digests disagree"):
+        run_synthesis_terminal_process_task(context, request)
+    assert not context.artifacts
+    assert not list((tmp_path / "sj_mixed").iterdir())
+
+
+def test_terminal_respects_artifact_limit(tmp_path: Path) -> None:
+    """An undersized job cannot publish a successful implementation."""
+    context = _context(tmp_path, "sj_small", limit=1024)
+    with pytest.raises(StudioJobRefused, match="artifact exceeds"):
+        run_synthesis_terminal_process_task(context, selected_request())
+    assert not context.artifacts
+    assert not list((tmp_path / "sj_small").iterdir())

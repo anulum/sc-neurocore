@@ -52902,6 +52902,24 @@ part of the input when the compile carried one, so two seeds never share
 an input digest while their RTL differs; a deterministic model's input,
 and so its digest, has no seed and stays as it was.
 
+### Function `validated_cosim_trace_digest(report)`
+Check the internal consistency of a successful co-simulation report.
+
+Parameters
+----------
+report : Mapping
+    Requested traces and optional stress evidence from the same simulation.
+
+Returns
+-------
+str
+    Common requested trace digest. This check does not replay the simulation.
+
+Raises
+------
+ValueError
+    If the success claim lacks matching evidence for any reported run.
+
 ---
 
 ## Module `studio.compile_work_bound`

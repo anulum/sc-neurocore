@@ -40,13 +40,21 @@ afterEach(() => {
 
 const RTL_SHA = "a".repeat(64);
 
+const PARITY = {
+  schema_version: "studio.cosim-parity.v1",
+  status: "completed",
+  bit_exact: true,
+  reference: { trace_sha256: "c".repeat(64) },
+  rtl: { source_sha256: RTL_SHA, trace_sha256: "c".repeat(64) },
+};
+
 /** A selected catalogue model with Verilog, compiled and co-simulated bit-exactly against that Verilog. */
 const ROUTABLE = {
   sourceMode: "model",
   svSource: "module lif(input clk); endmodule",
   synthTarget: "ice40",
   compileTraceability: { output: { rtl_sha256: RTL_SHA } } as unknown as StudioState["compileTraceability"],
-  cosimResult: { bit_exact: true, rtl: { source_sha256: RTL_SHA } } as unknown as StudioState["cosimResult"],
+  cosimResult: PARITY as unknown as StudioState["cosimResult"],
 } satisfies Partial<StudioState>;
 
 /** A store with every real action over the initial data. */
@@ -81,7 +89,10 @@ describe("routing a selected catalogue model", () => {
       { cosimResult: { bit_exact: false, rtl: { source_sha256: RTL_SHA } } as unknown as StudioState["cosimResult"] },
       "Selected RTL does not have current bit-exact co-simulation parity."],
     ["its co-simulation ran on other RTL",
-      { cosimResult: { bit_exact: true, rtl: { source_sha256: "b".repeat(64) } } as unknown as StudioState["cosimResult"] },
+      { cosimResult: { ...PARITY, rtl: { ...PARITY.rtl, source_sha256: "b".repeat(64) } } as unknown as StudioState["cosimResult"] },
+      "Selected RTL does not have current bit-exact co-simulation parity."],
+    ["its trace digests disagree despite a success flag",
+      { cosimResult: { ...PARITY, rtl: { ...PARITY.rtl, trace_sha256: "d".repeat(64) } } as unknown as StudioState["cosimResult"] },
       "Selected RTL does not have current bit-exact co-simulation parity."],
     ["the target has no place-and-route terminal", { synthTarget: "gowin" },
       "Target gowin has no selected-RTL place-and-route terminal."],

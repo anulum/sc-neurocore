@@ -6,6 +6,7 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — What the store says the guided workflow has accomplished
 
+import { hasCosimParity } from "./cosimVerdict";
 import { studioBundleIsCurrent } from "./studioBundleContext";
 
 /**
@@ -138,7 +139,7 @@ export function studioGuidedFlowFailures(
     && studioResultIsCurrent(state.trainingExperimentKey, studioTrainingKey(state.trainingConfig))) {
     failures.train ??= `Training run ${state.trainingStatus}`;
   }
-  if (state.cosimResult?.bit_exact === false
+  if (state.cosimResult !== null && !hasCosimParity(state.cosimResult)
     && state.compileTraceability !== null
     && state.cosimResult.rtl.source_sha256 === state.compileTraceability.output.rtl_sha256) {
     failures.cosim ??= "RTL co-simulation of the compiled design is not bit-exact";
@@ -203,7 +204,7 @@ export function studioSynthesisComplete(state: StudioGuidedFlowSource): boolean 
  * @returns Whether co-simulation parity holds for the current compile.
  */
 function cosimMatchesCompile(state: StudioGuidedFlowSource): boolean {
-  return state.cosimResult?.bit_exact === true
+  return state.cosimResult !== null && hasCosimParity(state.cosimResult)
     && state.compileTraceability !== null
     && state.cosimResult.rtl.source_sha256 === state.compileTraceability.output.rtl_sha256;
 }

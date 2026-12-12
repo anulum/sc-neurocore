@@ -6,6 +6,7 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Studio hardware compilation and synthesis actions
 
+import { hasCosimParity } from "../cosimVerdict";
 import {
   fetchStudioJobs,
   fetchStudioOperatorStatus,
@@ -69,7 +70,7 @@ export function createStudioHardwareActions(
         if (s.compileTraceability === null || s.cosimResult === null) {
           throw new Error("Compile and bit-exact co-simulate the selected model before routing.");
         }
-        if (!s.cosimResult.bit_exact
+        if (!hasCosimParity(s.cosimResult)
           || s.cosimResult.rtl.source_sha256 !== s.compileTraceability.output.rtl_sha256) {
           throw new Error("Selected RTL does not have current bit-exact co-simulation parity.");
         }

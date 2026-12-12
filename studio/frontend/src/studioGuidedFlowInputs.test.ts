@@ -115,7 +115,10 @@ function cosim(
 ): StudioGuidedFlowSource["cosimResult"] {
   return {
     bit_exact: bitExact,
-    rtl: { source_sha256: sourceSha256 },
+    schema_version: "studio.cosim-parity.v1",
+    status: "completed",
+    reference: { trace_sha256: "c".repeat(64) },
+    rtl: { source_sha256: sourceSha256, trace_sha256: "c".repeat(64) },
   } as unknown as StudioGuidedFlowSource["cosimResult"];
 }
 

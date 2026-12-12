@@ -9,7 +9,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ModelCosimReport } from "./api/client";
-import { cosimVerdict } from "./cosimVerdict";
+import { cosimVerdict, hasCosimParity } from "./cosimVerdict";
 
 /**
  * A completed co-simulation report of the shape the backend serves.
@@ -90,5 +90,39 @@ describe("cosimVerdict", () => {
       "the RTL against the generated bit-true C kernel for the stimulus run "
       + "Not the model's scientific fidelity, and not a proof.",
     );
+  });
+
+  it("withholds success when requested evidence contradicts the flag", () => {
+    const base = report();
+    const verdict = cosimVerdict(report({ rtl: { ...base.rtl, trace_sha256: "f".repeat(64) } }));
+    expect(verdict.pass).toBe(false);
+    expect(verdict.label).toBe("Inconsistent co-simulation evidence");
+    const invalid = "z".repeat(64);
+    expect(cosimVerdict(report({
+      reference: { ...base.reference, trace_sha256: invalid },
+      rtl: { ...base.rtl, trace_sha256: invalid },
+    })).pass).toBe(false);
+    const mismatch = { cycle: 3, reference: {}, rtl: {}, signals: ["v_out"] };
+    expect(cosimVerdict(report({ first_mismatch: mismatch })).pass).toBe(false);
+  });
+
+  it("rejects incomplete and unrecognized evidence before synthesis", () => {
+    const base = report();
+    expect(hasCosimParity(null)).toBe(false);
+    expect(hasCosimParity({ ...base, schema_version: "unknown" })).toBe(false);
+    expect(hasCosimParity({ ...base, status: "pending" })).toBe(false);
+    expect(hasCosimParity({ ...base, reference: undefined })).toBe(false);
+    expect(hasCosimParity({ ...base, rtl: undefined })).toBe(false);
+    expect(hasCosimParity({ ...base, stress: null })).toBe(false);
+  });
+
+  it("checks stress evidence only when supplied", () => {
+    const stress = report().stress;
+    if (!stress) throw new Error("Missing stress fixture");
+    expect(cosimVerdict(report({ stress: undefined })).pass).toBe(true);
+    expect(cosimVerdict(report({ stress: { ...stress, bit_exact: false } })).pass).toBe(false);
+    expect(cosimVerdict(report({ stress: { ...stress, rtl_trace_sha256: "b".repeat(64) } })).pass).toBe(false);
+    const first_mismatch = { cycle: 4, reference: {}, rtl: {}, signals: ["v_out"] };
+    expect(cosimVerdict(report({ stress: { ...stress, first_mismatch } })).pass).toBe(false);
   });
 });

@@ -44,6 +44,7 @@ export default function VerilogPreview() {
 
   const cosimSupported = sourceMode === "model"
     && (modelDetail?.compile_configuration?.cosim_integrators ?? []).includes(modelIntegrator);
+  const verdict = cosimResult && cosimVerdict(cosimResult);
   const cosimMatchesCompile = cosimResult !== null
     && compileTraceability !== null
     && cosimResult.rtl.source_sha256 === compileTraceability.output.rtl_sha256;
@@ -84,16 +85,16 @@ export default function VerilogPreview() {
               Integrator {modelIntegrator} has no bit-exact co-simulation path.
             </span>
           )}
-          {cosimResult && (
+          {cosimResult && verdict && (
             <>
               <strong
                 data-testid="cosim-verdict"
-                title={cosimVerdict(cosimResult).title}
-                style={{ color: cosimResult.bit_exact ? "#7bc67b" : "#ff5252" }}
+                title={verdict.title}
+                style={{ color: verdict.pass ? "#7bc67b" : "#ff5252" }}
               >
-                {cosimVerdict(cosimResult).label}
+                {verdict.label}
               </strong>
-              <span>{cosimVerdict(cosimResult).cycles}</span>
+              <span>{verdict.cycles}</span>
               <span>{cosimResult.configuration.q_format}</span>
               <span>{cosimResult.configuration.integrator}</span>
               <span>{cosimResult.signals.length} signals</span>
@@ -104,8 +105,8 @@ export default function VerilogPreview() {
               <span title={Object.values(cosimResult.tools).join(" | ")}>
                 GCC + Icarus/VVP
               </span>
-              {cosimVerdict(cosimResult).mismatch && (
-                <span style={{ color: "#ff5252" }}>{cosimVerdict(cosimResult).mismatch}</span>
+              {verdict.mismatch && (
+                <span style={{ color: "#ff5252" }}>{verdict.mismatch}</span>
               )}
             </>
           )}

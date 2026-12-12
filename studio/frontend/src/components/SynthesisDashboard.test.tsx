@@ -15,6 +15,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 import type { SiliconTerminalResult, SynthesisTargetProvenanceMatrix } from "../api/client";
+import { compileModelVerilog, cosimModelVerilog } from "../api/compilerApi";
 import { startCandidateTestServer } from "../candidateTestServer";
 import { useStudioStore } from "../stores/studio";
 import SynthesisDashboard, { ProvenanceMatrixSummary, SiliconTerminalSummary } from "./SynthesisDashboard";
@@ -299,6 +300,31 @@ it("restricts catalogue routing to admitted targets and requires generated RTL i
       target.dispatchEvent(new Event("change", { bubbles: true }));
     });
     expect(useStudioStore.getState().synthTarget).toBe("ecp5");
+
+    const model = {
+      model_name: "AdaptiveThresholdIFNeuron", integrator: "map",
+      q_format: "Q8.8", params: { delta_theta: 2 },
+    };
+    const compiled = await compileModelVerilog(model);
+    const first = await cosimModelVerilog({ ...model, current: 10, n_steps: 4 });
+    const second = await cosimModelVerilog({ ...model, current: 1, n_steps: 4 });
+    expect(first.rtl.source_sha256).toBe(second.rtl.source_sha256);
+    expect(first.rtl.trace_sha256).not.toBe(second.rtl.trace_sha256);
+    await act(async () => {
+      useStudioStore.setState({
+        svSource: compiled.verilog, compileTraceability: compiled.compile_traceability,
+        cosimResult: { ...first, rtl: second.rtl },
+      });
+    });
+    expect(buttons[0]?.disabled).toBe(true);
+    await act(async () => { await useStudioStore.getState().runSynthesis(); });
+    expect(useStudioStore.getState().error).toContain("bit-exact co-simulation parity");
+    expect(useStudioStore.getState().latestSynthesisJobId).toBeNull();
+    await act(async () => { useStudioStore.setState({ cosimResult: first, error: null }); });
+    expect(buttons[0]?.disabled).toBe(false);
+    await act(async () => {
+      useStudioStore.setState({ svSource: "", compileTraceability: null, cosimResult: null });
+    });
 
     await act(async () => {
       useStudioStore.getState().setSourceMode("ode");

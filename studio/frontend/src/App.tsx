@@ -6,6 +6,7 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Source/config provenance header
 
+import { hasCosimParity } from "./cosimVerdict";
 import RefusedProjectEdit from "./components/RefusedProjectEdit";
 import { useEffect, useState } from "react";
 import { currentStudioBundle, studioBundleIsCurrent } from "./studioBundleContext";
@@ -300,7 +301,7 @@ export default function App() {
     runCosim: async () => {
       await s.runCosim();
       const latest = useStudioStore.getState();
-      if (latest.cosimResult?.bit_exact !== true) {
+      if (!hasCosimParity(latest.cosimResult)) {
         throw new Error(latest.error ?? "RTL co-simulation did not produce bit-exact parity.");
       }
       if (latest.cosimResult.rtl.source_sha256 !== latest.compileTraceability?.output.rtl_sha256) {

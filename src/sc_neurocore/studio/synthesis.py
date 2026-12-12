@@ -30,6 +30,7 @@ import subprocess  # nosec B404
 import tempfile
 from pathlib import Path
 
+from sc_neurocore.studio.compile_traceability import validated_cosim_trace_digest
 from sc_neurocore.studio.synthesis_capacity import (
     capacity_device_name as capacity_device_name,
     capacity_sentence as capacity_sentence,
@@ -503,10 +504,7 @@ def _validate_selected_rtl_chain(
     if claimed_trace_sha256 != _sha256_json(trace_payload):
         raise ValueError("Selected RTL compile traceability digest is invalid.")
 
-    if cosim_parity.get("schema_version") != "studio.cosim-parity.v1":
-        raise ValueError("Selected RTL terminal requires studio.cosim-parity.v1 evidence.")
-    if cosim_parity.get("status") != "completed" or cosim_parity.get("bit_exact") is not True:
-        raise ValueError("Selected RTL co-simulation is not bit-exact and completed.")
+    trace_digest = validated_cosim_trace_digest(cosim_parity)
     rtl = cosim_parity.get("rtl")
     configuration = cosim_parity.get("configuration")
     if not isinstance(rtl, Mapping) or not isinstance(configuration, Mapping):
@@ -523,8 +521,8 @@ def _validate_selected_rtl_chain(
     return {
         "compile_input_sha256": compile_traceability["input_sha256"],
         "compile_traceability_sha256": claimed_trace_sha256,
-        "cosim_reference_trace_sha256": _nested_string(cosim_parity, "reference", "trace_sha256"),
-        "cosim_rtl_trace_sha256": _nested_string(cosim_parity, "rtl", "trace_sha256"),
+        "cosim_reference_trace_sha256": trace_digest,
+        "cosim_rtl_trace_sha256": trace_digest,
         "model_name": source_payload.get("model_name"),
         "module_name": output.get("module_name"),
         "rtl_sha256": actual_rtl_sha256,
@@ -572,18 +570,6 @@ def _browser_stable_model_source_payload(
         "dt": float(dt),
         "params": canonical_params,
     }
-
-
-def _nested_string(payload: Mapping[str, object], outer: str, inner: str) -> str:
-    nested = payload.get(outer)
-    value = nested.get(inner) if isinstance(nested, Mapping) else None
-    if (
-        not isinstance(value, str)
-        or len(value) != 64
-        or any(character not in "0123456789abcdef" for character in value)
-    ):
-        raise ValueError(f"Selected RTL evidence digest {outer}.{inner} is invalid.")
-    return value
 
 
 def _terminal_report(
