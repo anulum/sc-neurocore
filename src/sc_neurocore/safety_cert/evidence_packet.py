@@ -828,7 +828,6 @@ def verify_evidence_packet(
                 present.add(relative)
     for name in sorted(present - set(listed)):
         problems.append(f"extra file: {name}")
-    formal_report: bytes | None = None
     graph_formal_report: bytes | None = None
     formal_logs: dict[str, bytes] = {}
     formal_jobs: dict[str, bytes] = {}
@@ -844,8 +843,6 @@ def verify_evidence_packet(
         data = path.read_bytes()
         if _sha256(data) != entry["sha256"] or len(data) != entry.get("size"):
             problems.append(f"altered member: {name}")
-        elif name == FORMAL_REPORT:
-            formal_report = data
         elif name == GRAPH_FORMAL_REPORT:
             graph_formal_report = data
         elif name.startswith(REPLAY_PREFIX) and name.endswith(".sby"):
@@ -855,11 +852,12 @@ def verify_evidence_packet(
         elif name == ROUTE_REPORT:
             route_report = data
             summary_members[name] = data
-        elif name in (*SUMMARY_FILES, *COSIM_FILES):
+        elif name in (FORMAL_REPORT, *SUMMARY_FILES, *COSIM_FILES):
             summary_members[name] = data
         elif name in {ICE40_RAW_REPORT, ECP5_RAW_REPORT, *VIVADO_REPLAY_REPORTS}:
             raw_reports[name] = data
     if not problems:
+        formal_report = summary_members[FORMAL_REPORT]
         replay_problem = formal_replay_problem(
             formal_report, graph_formal_report, listed, formal_jobs
         ) or route_replay_problem(route_report, raw_reports, listed, manifest.get("graph"))

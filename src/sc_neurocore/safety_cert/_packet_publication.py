@@ -37,9 +37,6 @@ def _render_boundary(boundary: Mapping[str, Sequence[str]]) -> str:
 
 def _text_boundary_problem(members: Mapping[str, bytes]) -> str | None:
     """Check the placement and order of every established claim and limitation."""
-    if EVIDENCE_SUMMARY not in members:
-        return None
-
     summary = json.loads(members[EVIDENCE_SUMMARY])
     boundary = summary["boundary"]
     if any(not isinstance(boundary[key], list) for key in ("establishes", "does_not_establish")):
@@ -72,18 +69,13 @@ def _formal_headlines(summary: Mapping[str, Any]) -> list[str]:
 
 
 def _formal_publication_problem(
-    report_bytes: bytes | None,
+    report_bytes: bytes,
     graph_bytes: bytes | None,
     members: Mapping[str, bytes],
     logs: Mapping[str, bytes],
     manifest: Mapping[str, Mapping[str, Any]],
 ) -> str | None:
     """Require published formal outcomes to agree with the retained records."""
-    if EVIDENCE_SUMMARY not in members:
-        return None
-    if report_bytes is None:
-        return "evidence summary has no formal report"
-
     library = json.loads(report_bytes)
     graph = json.loads(graph_bytes) if graph_bytes is not None else None
     summary = json.loads(members[EVIDENCE_SUMMARY])

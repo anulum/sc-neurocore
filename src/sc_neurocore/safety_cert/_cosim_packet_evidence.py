@@ -196,8 +196,6 @@ def cosimulation_problem(
     members: Mapping[str, bytes], manifest: Mapping[str, Mapping[str, Any]]
 ) -> str | None:
     """Report the first disagreement between the co-simulation evidence and its summaries."""
-    if not any(name in members for name in (*COSIM_FILES, _EVIDENCE_JSON)):
-        return None
     try:
         record = json.loads(members[_VERDICT])
         if not isinstance(record, dict) or record.get("schema") not in (

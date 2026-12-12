@@ -44792,7 +44792,7 @@ FileExistsError
 ### Function `formal_replay_problem(report_bytes, graph_bytes, manifest, jobs)`
 Return the first inconsistency between verified job metadata and members.
 
-Inspect the verified bytes of each retained SymbiYosys job. Paths in proof
+Check the required library report and each retained SymbiYosys job. Paths in proof
 reports are compared as names and never opened. Legacy reports without
 retained inputs remain valid.
 

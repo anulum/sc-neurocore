@@ -183,8 +183,6 @@ def route_summary_problem(
     graph: object,
 ) -> str | None:
     """Detect disagreements between packet route measurements and the public results."""
-    if not any(name in members for name in (SYNTHESIS_RECORD, EVIDENCE_SUMMARY, EVIDENCE_TEXT)):
-        return None
     try:
         synthesis = _object(members[SYNTHESIS_RECORD])
         evidence = _object(members[EVIDENCE_SUMMARY])

@@ -173,6 +173,33 @@ def test_legacy_formal_hash_records_without_replay_still_verify(
     assert main(["evidence-packet", "verify", str(copy), "--expected-manifest-sha256", digest]) == 0
 
 
+@pytest.mark.parametrize(
+    "member", ["evidence.json", "evidence.txt", "cosim/verdict.json", "synthesis/synthesis.json"]
+)
+def test_one_missing_record_invalidates_a_rehashed_packet(
+    packet: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str], member: str
+) -> None:
+    """Reject each missing record even when all other records and the digest agree.
+
+    Parameters
+    ----------
+    packet : Path
+        Complete Dense export.
+    tmp_path : Path
+        Isolated directory for the modified packet.
+    capsys : pytest.CaptureFixture[str]
+        Console output from the public verifier.
+    member : str
+        Required path omitted from both the directory and its manifest.
+    """
+    copy = tmp_path / "incomplete"
+    shutil.copytree(packet, copy)
+    (copy / member).unlink()
+    digest = _rebind(copy)
+    assert main(["evidence-packet", "verify", str(copy), "--expected-manifest-sha256", digest]) == 1
+    assert f"required member not listed: {member}" in capsys.readouterr().out
+
+
 def test_formal_report_alone_cannot_verify_an_exported_packet(
     packet: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

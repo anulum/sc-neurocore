@@ -210,34 +210,33 @@ def _compare_graph_job(
 
 
 def formal_replay_problem(
-    report_bytes: bytes | None,
+    report_bytes: bytes,
     graph_bytes: bytes | None,
     manifest: Mapping[str, Mapping[str, Any]],
     jobs: Mapping[str, bytes],
 ) -> str | None:
     """Return the first inconsistency between verified job metadata and members.
 
-    Inspect the verified bytes of each retained SymbiYosys job. Paths in proof
+    Check the required library report and each retained SymbiYosys job. Paths in proof
     reports are compared as names and never opened. Legacy reports without
     retained inputs remain valid.
     """
     members = {
         name: entry["sha256"] for name, entry in manifest.items() if name.startswith(REPLAY_PREFIX)
     }
-    if report_bytes is not None:
-        try:
-            report = json.loads(report_bytes.decode("utf-8"))
-        except (UnicodeDecodeError, json.JSONDecodeError):
-            return f"{FORMAL_REPORT} is not valid JSON"
-        if not isinstance(report, dict) or not isinstance(report.get("jobs"), list):
-            return f"{FORMAL_REPORT} must contain a jobs array"
-        for job in report["jobs"]:
-            if not isinstance(job, dict):
-                return "formal job record must be an object"
-            if "replay" in job:
-                problem = _compare_job(job, members, jobs)
-                if problem is not None:
-                    return problem
+    try:
+        report = json.loads(report_bytes.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return f"{FORMAL_REPORT} is not valid JSON"
+    if not isinstance(report, dict) or not isinstance(report.get("jobs"), list):
+        return f"{FORMAL_REPORT} must contain a jobs array"
+    for job in report["jobs"]:
+        if not isinstance(job, dict):
+            return "formal job record must be an object"
+        if "replay" in job:
+            problem = _compare_job(job, members, jobs)
+            if problem is not None:
+                return problem
     if graph_bytes is not None:
         problem = _compare_graph_job(graph_bytes, members, manifest, jobs)
         if problem is not None:
