@@ -35,6 +35,7 @@
     "e2e/federation-host/opaque.ts",
     "e2e/module-federation-opaque.spec.ts",
     "e2e/fit-live.spec.ts",
+    "e2e/fit-panel-live.test.tsx",
     "e2e/frequency-response-live.spec.ts",
     "e2e/federation-host/vite.config.ts",
     "e2e/guided-flow-truth-live.spec.ts",

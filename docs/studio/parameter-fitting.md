@@ -84,14 +84,22 @@ The **Fitting** view fits either the selected catalogue model's canonical schema
 the workspace's candidate draft. Parameters to fit are typed by name with
 their bounds and scale — the names are the schema's, which can differ from the
 catalogue class's constructor arguments, and an unknown name is refused with
-the reason. Fixed values are given as `name=value` lines. Recordings are CSV
-files with a current and an observed value per line (a header line is
-allowed); each is assigned to the training or the hold-out set, and a file
-with a line that is not two numbers is refused with that line. The result
+the reason. Enter each fixed parameter once as `name=value`. Enter both bounds
+and an explicit seed, including zero when intended.
+
+Import UTF-8 CSV recordings with two finite numbers per sample. The optional
+first nonblank line must read `current,observed` (case insensitive). A bad
+sample reports its line number. An unreadable file or duplicate recording
+name rejects the entire selection and keeps the existing split. Assign each
+recording to training or hold-out. The result
 lists each fitted value with its standard error, or *not stated* when a
 parameter combination is unconstrained, names that combination, gives the
 hold-out error per recording and the optimiser's generations, trials and
-failed trials, and can be exported and replayed.
+failed trials, and can be exported and replayed. The saved result identifies
+the model, observed variable, seed and training recordings. Editing the form
+does not change the run used by Export result or Replay. When no feasible,
+finite fit exists, Studio keeps the trial history and diagnostic export.
+It withholds the parameter table and hold-out scores for the rejected point.
 
 `POST /api/fits` takes the problem as JSON: `catalogue_model` **or** `schema`,
 `observable`, `domains`, `fixed`, `train`, `holdout`, `seed`, `generations`

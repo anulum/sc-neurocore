@@ -14,6 +14,7 @@
  * with where it breaks, and nothing is sent.
  */
 
+import { at } from "./arrayAt";
 import type { FitRecording, FitResult } from "./api/fitsApi";
 
 /** A value read, or the reason it could not be. */
@@ -22,8 +23,8 @@ export type Parsed<T> = { ok: true; value: T } | { ok: false; message: string };
 /**
  * Read one recording from CSV text: a current and an observed value per line.
  *
- * A first line that is not two numbers is taken as a header; blank lines are
- * skipped.
+ * Skip blank lines and an optional current,observed header. A malformed
+ * first sample must be reported with its original line number.
  *
  * @param name - The recording's name.
  * @param text - The file's text.
@@ -32,18 +33,21 @@ export type Parsed<T> = { ok: true; value: T } | { ok: false; message: string };
 export function parseRecordingCsv(name: string, text: string): Parsed<FitRecording> {
   const current: number[] = [];
   const observed: number[] = [];
+  let first = true;
   const lines = text.split(/\r?\n/);
   for (const [index, line] of lines.entries()) {
     if (line.trim() === "") continue;
     const cells = line.split(",").map((cell) => cell.trim());
+    const header = first && cells.length === 2 && cells.join(",").toLowerCase() === "current,observed";
+    first = false;
+    if (header) continue;
     const numbers = cells.map(Number);
     const valid = cells.length === 2 && cells.every((cell) => cell !== "") && numbers.every(Number.isFinite);
     if (!valid) {
-      if (index === 0) continue;
       return { ok: false, message: `${name}, line ${index + 1}: expected "current,observed" numbers` };
     }
-    current.push(numbers[0] ?? 0);
-    observed.push(numbers[1] ?? 0);
+    current.push(at(numbers, 0));
+    observed.push(at(numbers, 1));
   }
   if (current.length < 2) {
     return { ok: false, message: `${name}: a recording needs at least two samples` };
@@ -65,6 +69,9 @@ export function parseFixed(text: string): Parsed<Record<string, number>> {
     const number = Number(value);
     if (name === "" || value === "" || rest.length > 0 || !Number.isFinite(number)) {
       return { ok: false, message: `Fixed parameters, line ${index + 1}: expected name=number` };
+    }
+    if (Object.hasOwn(fixed, name)) {
+      return { ok: false, message: `Fixed parameters, line ${index + 1}: ${name} is already set.` };
     }
     fixed[name] = number;
   }

@@ -124,3 +124,20 @@ describe("fitIdentifiabilityNotes", () => {
     ).toEqual(["Not identifiable: the model diverged near the optimum."]);
   });
 });
+
+it("does not drop a malformed first sample or treat swapped columns as a header", () => {
+  for (const first of ["1,", "2,oops", "NaN,0", "observed,current"]) {
+    expect(parseRecordingCsv("trial.csv", first + "\n2,3\n3,4")).toEqual({
+      ok: false, message: 'trial.csv, line 1: expected "current,observed" numbers',
+    });
+  }
+  expect(parseRecordingCsv("trial.csv", "\n Current, OBSERVED\n2,3\n3,4")).toEqual({
+    ok: true, value: { name: "trial.csv", current: [2, 3], observed: [3, 4] },
+  });
+});
+
+it("reports both the name and line instead of overwriting a fixed parameter", () => {
+  expect(parseFixed("C=1\ntau_m=10\n C = 2")).toEqual({
+    ok: false, message: "Fixed parameters, line 3: C is already set.",
+  });
+});

@@ -55,7 +55,13 @@ export interface FitUnconstrainedDirection {
 /** What `POST /api/fits` answers. */
 export interface FitResult {
   schema_version: string;
-  problem: { domains: FitDomain[]; constraints?: FitConstraint[] };
+  problem: {
+    schema: { metadata?: { name?: string } };
+    observable: string;
+    seed: number;
+    domains: FitDomain[];
+    constraints?: FitConstraint[];
+  };
   fitted: Record<string, number>;
   training_loss: number | null;
   training: FitRecordingError[];
@@ -65,6 +71,7 @@ export interface FitResult {
     generations_run: number;
     evaluations: number;
     failed_trials: number;
+    feasible?: boolean;
     converged: boolean;
     message: string;
     history: { generation: number; loss: number | null }[];

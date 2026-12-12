@@ -120,10 +120,10 @@
       "branches": 100
     },
     "src/api/fitsApi.ts": {
-      "statements": 55.55,
+      "statements": 72.22,
       "branches": 100,
-      "reason": "The default frontend cohort leaves 8 statements unexercised.",
-      "todo": "Start a fit against real input data, cancel an active fit and verify an unsuccessful response preserves the chosen model and options."
+      "reason": "The default frontend cohort leaves 5 statements unexercised.",
+      "todo": "Exercise synchronous fit and replay, cohort submission and replay, and measurement comparison against real recordings."
     },
     "src/api/graphApi.ts": {
       "statements": 77.77,
@@ -394,10 +394,10 @@
       "todo": "Open runs with different verified evidence levels and check the badge text and accessible description for each."
     },
     "src/components/FitPanel.tsx": {
-      "statements": 1.78,
-      "branches": 0,
-      "reason": "The default frontend cohort leaves 110 statements and 79 branches unexercised.",
-      "todo": "Complete, cancel and resume fits through the built browser using real data, and verify parameter and result retention across view changes."
+      "statements": 100,
+      "branches": 94.56,
+      "reason": "The default frontend cohort leaves 5 branches unexercised.",
+      "todo": "Verify convergence, divergent hold-out runs and replay disagreement. Review file and acquisition group fallbacks against browser and server contracts."
     },
     "src/components/GraphJobsPanel.tsx": {
       "statements": 100,
@@ -673,9 +673,7 @@
     },
     "src/fitWorkbench.ts": {
       "statements": 100,
-      "branches": 94.59,
-      "reason": "The default frontend cohort leaves 2 branches unexercised.",
-      "todo": "Use real point data to complete a fit, stop a second job and verify the selected configuration and result survive remounting."
+      "branches": 100
     },
     "src/frequencyResponsePresentation.ts": {
       "statements": 100,
@@ -1256,10 +1254,10 @@
       "branches": 100
     },
     "src/useLaboratoryJob.ts": {
-      "statements": 55.93,
-      "branches": 54.28,
-      "reason": "The default frontend cohort leaves 26 statements and 16 branches unexercised.",
-      "todo": "Start fitting and cohort analyses in the laboratory, then reload and verify that stopped and completed receipts attach to the correct run."
+      "statements": 89.83,
+      "branches": 82.85,
+      "reason": "The default frontend cohort leaves 6 statements and 6 branches unexercised.",
+      "todo": "Verify cancellation before a receipt, polling during unmount, receipt mismatch, retry after an outage and cancellation errors through real HTTP."
     },
     "src/useModelScanJob.ts": {
       "statements": 93.33,

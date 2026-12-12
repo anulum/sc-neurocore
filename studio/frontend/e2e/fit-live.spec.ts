@@ -12,6 +12,7 @@
  * Then the ratio-only pair is fitted and reported as unconstrained.
  */
 
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { expect, test, type Page } from "@playwright/test";
@@ -75,6 +76,32 @@ test("a candidate's model is fitted, validated on held-out data and replayed", a
   await expect(fitted).not.toContainText("not stated");
   await expect(page.getByRole("list", { name: "Hold-out error" })).toContainText(/step-plus-8\.csv: RMSE 0\.\d+/);
 
+  // Recompute the held-out voltage independently from the exported fit.
+  await page.getByLabel("Observed variable", { exact: true }).fill("changed");
+  await page.getByLabel("Set of step-plus-8.csv").selectOption("train");
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export result", exact: true }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe("fit-result.json");
+  const saved = JSON.parse(readFileSync(await file.path(), "utf8")) as {
+    fitted: { v_rest: number; tau_m: number };
+    problem: { observable: string; holdout: { name: string }[] };
+    holdout: { rmse: number }[];
+  };
+  expect(saved.problem.observable).toBe("v");
+  expect(saved.problem.holdout.map((row) => row.name)).toEqual(["step-plus-8.csv"]);
+  const samples = readFileSync(fixture("step-plus-8.csv"), "utf8").trim().split("\n").slice(1);
+  let voltage = -65;
+  let squared = 0;
+  for (const sample of samples) {
+    const [current, observed] = sample.split(",");
+    voltage += Number(current) - (voltage - saved.fitted.v_rest) / saved.fitted.tau_m;
+    if (voltage > -50) voltage = saved.fitted.v_rest;
+    squared += (voltage - Number(observed)) ** 2;
+  }
+  const rmse = Math.sqrt(squared / samples.length);
+  expect(saved.holdout[0]?.rmse).toBeCloseTo(rmse, 9);
+  await expect(page.getByRole("list", { name: "Hold-out error" })).toContainText(rmse.toPrecision(4));
   await page.getByRole("button", { name: "Replay", exact: true }).click();
   await expect(page.locator("#fit-outcome")).toContainText("Replay reproduced the result", { timeout: 120_000 });
 });

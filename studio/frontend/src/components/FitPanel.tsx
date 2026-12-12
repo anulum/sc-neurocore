@@ -20,7 +20,6 @@
 import { useState, type CSSProperties } from "react";
 
 import { submitFitReplay, submitFit, type FitReplay, type FitResult, type FitConstraint } from "../api/fitsApi";
-import { StudioRequestError } from "../api/http";
 import { downloadBrowserArtefact } from "../browserArtefactDownload";
 import { parseCandidateText } from "../candidateWorkbench";
 import {
@@ -55,22 +54,6 @@ interface CohortRow {
 }
 
 /**
- * Read a failure into a sentence: the server's own reason when it gave one.
- *
- * @param error - What the request rejected with.
- * @returns The sentence.
- */
-function failureMessage(error: unknown): string {
-  if (error instanceof StudioRequestError) {
-    const detail = error.detail as { message?: unknown } | null;
-    if (detail !== null && typeof detail === "object" && typeof detail.message === "string") {
-      return detail.message;
-    }
-  }
-  return error instanceof Error ? error.message : String(error);
-}
-
-/**
  * The parameter fitting panel.
  *
  * @returns The panel.
@@ -90,7 +73,41 @@ export default function FitPanel() {
   const result = task.result === null ? null : "fitted" in task.result ? task.result : task.result.result;
   const replay = task.result !== null && "reproduced" in task.result ? task.result : null;
   const [message, setMessage] = useState<string | null>(null);
+  const [reading, setReading] = useState(false);
   const busy = task.busy;
+
+  /**
+   * Admit a whole selection together and preserve the existing split on error.
+   *
+   * @param files - The recordings selected in one file picker action.
+   */
+  async function importRecordings(files: File[]): Promise<void> {
+    setReading(true);
+    try {
+      const names = new Set(cohort.map((row) => row.recording.name));
+      const imported: CohortRow[] = [];
+      for (const file of files) {
+        if (names.has(file.name)) {
+          setMessage(`Recording names must be unique: ${file.name}`);
+          return;
+        }
+        names.add(file.name);
+        const text = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer());
+        const entry = parseRecordingCsv(file.name, text);
+        if (!entry.ok) {
+          setMessage(entry.message);
+          return;
+        }
+        imported.push({ recording: { ...entry.value, group: file.name }, split: "train" });
+      }
+      setCohort((rows) => [...rows, ...imported]);
+      setMessage(null);
+    } catch {
+      setMessage("Could not read the selected recordings as UTF-8 CSV. No files were added.");
+    } finally {
+      setReading(false);
+    }
+  }
 
   const updateDomain = (index: number, patch: Partial<DomainRow>) => {
     setDomains((rows) => rows.map((row, at) => (at === index ? { ...row, ...patch } : row)));
@@ -120,32 +137,45 @@ export default function FitPanel() {
       }
       model = { schema: schema as Record<string, unknown> };
     }
-    setMessage(null);
-    try {
-      const constraints = JSON.parse(constraintText) as FitConstraint[];
-      await task.start(() => submitFit({
-        ...model,
-        observable,
-        domains: domains.map((row) => ({
-          name: row.name.trim(),
-          low: Number(row.low),
-          high: Number(row.high),
-          scale: row.log ? "log" : "linear",
-        })),
-        fixed: fixed.value,
-        constraints,
-        train: cohort.filter((row) => row.split === "train").map((row) => row.recording),
-        holdout: cohort.filter((row) => row.split === "holdout").map((row) => row.recording),
-        seed: Number(seed),
-        generations: Number(generations),
-        population: Number(population),
-      }));
-      setMessage(null);
-    } catch (error) {
-      setMessage(failureMessage(error));
+    if (domains.some((row) => [row.low, row.high].some((value) => !value.trim() || !Number.isFinite(Number(value))))) {
+      setMessage("Enter finite low and high bounds for every parameter.");
+      return;
     }
+    if ([seed, generations, population].some((value) => !value || !Number.isInteger(Number(value)))) {
+      setMessage("Enter integers for seed, generations and population.");
+      return;
+    }
+    let constraints: FitConstraint[];
+    try {
+      constraints = JSON.parse(constraintText) as FitConstraint[];
+    } catch {
+      setMessage("Parameter constraints must be valid JSON.");
+      return;
+    }
+    setMessage(null);
+    await task.start(() => submitFit({
+      ...model,
+      observable,
+      domains: domains.map((row) => ({
+        name: row.name.trim(),
+        low: Number(row.low),
+        high: Number(row.high),
+        scale: row.log ? "log" : "linear",
+      })),
+      fixed: fixed.value,
+      constraints,
+      train: cohort.filter((row) => row.split === "train").map((row) => row.recording),
+      holdout: cohort.filter((row) => row.split === "holdout").map((row) => row.recording),
+      seed: Number(seed),
+      generations: Number(generations),
+      population: Number(population),
+    }));
   }
 
+  // The worker may finish normally yet return a rejected point for replay.
+  // The fitting objective reserves losses of 1e150 or more for failed trials.
+  const usable = result !== null && result.optimiser.feasible !== false
+    && result.training_loss !== null && result.training_loss < 1e150;
   const notes = result === null ? [] : fitIdentifiabilityNotes(result);
 
   return (
@@ -209,23 +239,11 @@ export default function FitPanel() {
 
       <div>
         <label htmlFor="fit-recordings">Recordings (CSV: current,observed per step)</label>{" "}
-        <input id="fit-recordings" type="file" multiple accept=".csv,text/csv"
+        <input id="fit-recordings" type="file" disabled={reading} multiple accept=".csv,text/csv"
           onChange={(event) => {
             const files = [...(event.target.files ?? [])];
             event.target.value = "";
-            void Promise.all(files.map(async (file) => parseRecordingCsv(file.name, await file.text())))
-              .then((parsed) => {
-                const imported: CohortRow[] = [];
-                for (const entry of parsed) {
-                  if (!entry.ok) {
-                    setMessage(entry.message);
-                    return;
-                  }
-                  imported.push({ recording: { ...entry.value, group: entry.value.name }, split: "train" });
-                }
-                setCohort((rows) => [...rows, ...imported]);
-                setMessage(null);
-              });
+            void importRecordings(files);
           }} />
       </div>
       {cohort.length > 0 && (
@@ -266,7 +284,7 @@ export default function FitPanel() {
         <input id="fit-generations" type="number" value={generations} onChange={(event) => { setGenerations(event.target.value); }} style={{ width: 60 }} />
         <label htmlFor="fit-population">Population</label>
         <input id="fit-population" type="number" value={population} onChange={(event) => { setPopulation(event.target.value); }} style={{ width: 60 }} />
-        <button type="button" style={button} disabled={busy} onClick={() => { void fit(); }}>Run fit</button>
+        <button type="button" style={button} disabled={busy || reading} onClick={() => { void fit(); }}>Run fit</button>
       </div>
 
       <div id="fit-outcome" role="status">
@@ -276,22 +294,29 @@ export default function FitPanel() {
         {busy && <button type="button" style={button} onClick={() => { void task.cancel(); }}>Cancel fit</button>}
         {result !== null && (
           <div>
-            <table style={{ borderCollapse: "collapse" }}>
-              <caption style={{ captionSide: "top", textAlign: "left" }}>Fitted parameters</caption>
-              <thead>
-                <tr>{["Parameter", "Value", "Standard error", "Effective search domain"].map((column) => <th key={column} scope="col" style={cell}>{column}</th>)}</tr>
-              </thead>
-              <tbody>
-                {fitParameterRows(result).map((row) => (
-                  <tr key={row.name}>
-                    <th scope="row" style={cell}>{row.name}</th>
-                    <td style={cell}>{row.value.toPrecision(6)}</td>
-                    <td style={cell}>{row.standardError === null ? "not stated" : row.standardError.toPrecision(3)}</td>
-                    <td style={cell}>{result.problem.domains.filter((domain) => domain.name === row.name).map((domain) => `${domain.low}…${domain.high} (${domain.scale})`).join(", ")}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <p>
+              Saved run for {result.problem.schema.metadata?.name ?? "unnamed model"}, observed {result.problem.observable},
+              {" "}seed {result.problem.seed} (result {result.result_sha256.slice(0, 16)}…). Training: {result.training.map((row) => row.recording).join(", ")}.
+              {" "}Export and replay use this saved run, independent of form edits.
+            </p>
+            {usable ? (
+              <table style={{ borderCollapse: "collapse" }}>
+                <caption style={{ captionSide: "top", textAlign: "left" }}>Fitted parameters</caption>
+                <thead>
+                  <tr>{["Parameter", "Value", "Standard error", "Effective search domain"].map((column) => <th key={column} scope="col" style={cell}>{column}</th>)}</tr>
+                </thead>
+                <tbody>
+                  {fitParameterRows(result).map((row) => (
+                    <tr key={row.name}>
+                      <th scope="row" style={cell}>{row.name}</th>
+                      <td style={cell}>{row.value.toPrecision(6)}</td>
+                      <td style={cell}>{row.standardError === null ? "not stated" : row.standardError.toPrecision(3)}</td>
+                      <td style={cell}>{result.problem.domains.filter((domain) => domain.name === row.name).map((domain) => `${domain.low}…${domain.high} (${domain.scale})`).join(", ")}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : <p>No usable fit. The exported run retains the rejected trial for diagnosis.</p>}
             {result.uncertainty.reason !== undefined && <p>{result.uncertainty.reason}</p>}
             {notes.map((note) => <p key={note} style={{ margin: 0 }}>{note}</p>)}
             <p style={{ margin: 0 }}>
@@ -302,13 +327,13 @@ export default function FitPanel() {
             <details><summary>Optimiser history</summary><ol aria-label="Optimiser generation losses">
               {result.optimiser.history.map((row) => <li key={row.generation}>Generation {row.generation}: {row.loss ?? "no feasible trial"}</li>)}
             </ol></details>
-            <ul aria-label="Hold-out error" style={{ margin: 0, paddingLeft: 16 }}>
+            {usable && <ul aria-label="Hold-out error" style={{ margin: 0, paddingLeft: 16 }}>
               {result.holdout.map((row) => (
                 <li key={row.recording}>
                   {row.recording}: {row.rmse === null ? "diverged" : `RMSE ${row.rmse.toPrecision(4)}`}
                 </li>
               ))}
-            </ul>
+            </ul>}
             <div style={{ display: "flex", gap: 6 }}>
               <button type="button" style={button} onClick={() => {
                 downloadBrowserArtefact(new Blob([JSON.stringify(result, null, 2)], { type: "application/json" }), "fit-result.json");
