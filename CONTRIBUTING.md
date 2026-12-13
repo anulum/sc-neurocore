@@ -432,7 +432,11 @@ reuses the installed dependencies without the engine wheel. The actual Studio
 ASGI application advertises only analysis, executes a simulation and serves
 the recorded result over loopback HTTP. The test requires separate traces
 from the API and the analysis worker before their data enters the union.
-`tests/studio_host_jobs.coveragerc` requires 100% across all three modules.
+An operator opens the process result after a backend restart. The test verifies
+the recorded artifact size and digest, refuses bytes changed on disk, and
+checks that the original artifact can be downloaded after recovery.
+`tests/studio_host_jobs.coveragerc` requires 100% across the hosted endpoints,
+request schema, worker, and operator job routes.
 The workflow retains the case timings, process traces and JSON coverage report.
 
 ### Equation compiler frontend coverage

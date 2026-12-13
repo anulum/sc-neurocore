@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5620
+expected_file_count = 5621
 
 [[file]]
 path = "src/scpn_neurocore/__init__.py"
@@ -8723,6 +8723,10 @@ rationale = "State which install profiles the package metadata declares and whic
 [[file]]
 path = "tests/test_studio_workspace_review_restart.py"
 rationale = "Review history must keep the original revision, authorship and replies across a real authenticated backend restart."
+
+[[file]]
+path = "studio/hosted/test_operator_jobs.py"
+rationale = "Exercise authenticated Studio operator reads and sealed worker artifact custody across actual backend restarts."
 
 [[file]]
 path = "tools/security_scan/npm_advisory_exceptions.py"

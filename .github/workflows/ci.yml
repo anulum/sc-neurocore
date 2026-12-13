@@ -1639,11 +1639,12 @@ jobs:
           native_status=0
           COVERAGE_FILE="$namespace/native/.coverage" \
             timeout --kill-after=15 420 python -m coverage run -m pytest --no-cov -q \
-            --junitxml="$namespace/native.xml" \
+            --basetemp="$namespace/native-pytest" --junitxml="$namespace/native.xml" \
             tests/test_studio_host_jobs.py \
             tests/test_studio_host_jobs_admission.py \
             tests/test_studio_host_job_tasks.py \
-            tests/test_studio_host_jobs_schema.py || native_status=$?
+            tests/test_studio_host_jobs_schema.py \
+            studio/hosted/test_operator_jobs.py || native_status=$?
           python_status=0
           timeout --kill-after=15 120 python -m pytest --no-cov -q \
             --basetemp="$namespace/python-only" --junitxml="$namespace/python-only.xml" \
@@ -1695,6 +1696,7 @@ jobs:
             ${{ runner.temp }}/studio-hosted-jobs/coverage.json
             ${{ runner.temp }}/studio-hosted-jobs/.coverage
             ${{ runner.temp }}/studio-hosted-jobs/native/.coverage.*
+            ${{ runner.temp }}/studio-hosted-jobs/native-pytest/test_*/*backend.log
             ${{ runner.temp }}/studio-hosted-jobs/python-only/test_*/backend.log
             ${{ runner.temp }}/studio-hosted-jobs/python-only/test_*/process-coverage.txt
             ${{ runner.temp }}/studio-hosted-jobs/python-only/test_*/.coverage.*

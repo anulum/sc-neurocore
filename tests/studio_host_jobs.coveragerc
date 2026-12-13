@@ -21,6 +21,7 @@ include =
     src/sc_neurocore/studio/api/host_jobs.py
     src/sc_neurocore/studio/api/host_jobs_schema.py
     src/sc_neurocore/studio/api/host_job_tasks.py
+    src/sc_neurocore/studio/api/jobs.py
 exclude_lines =
 fail_under = 100
 show_missing = True
