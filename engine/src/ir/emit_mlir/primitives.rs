@@ -8,11 +8,61 @@
 
 //! Lower primitive circuits to real HW/Comb/Seq operations with asynchronous reset.
 
+use std::fmt::Write;
+
 use super::value_wire;
 use crate::ir::constant_words::constant_words;
 use crate::ir::dense_contract::{probability_layout, value_type};
 use crate::ir::graph::{ScGraph, ScOp, ValueId};
 use crate::ir::stream_contract::shape;
+
+/// Write a balanced count tree for a verified nonempty bus and return its root.
+///
+/// Within a level all operands except the last have consecutive indices.
+/// An unpaired rightmost operand retains its original name across as many
+/// levels as needed. Track that name separately to avoid storing every node.
+fn count_tree(m: &mut String, p: &str, source: &str, width: usize) -> String {
+    if width == 1 {
+        writeln!(m, "  %{p}_word0 = comb.concat %{p}_pad, {source} : i63, i1")
+            .expect("writing to a String cannot fail");
+        return format!("%{p}_word0");
+    }
+    for i in 0..width {
+        writeln!(m,
+            "  %{p}_bit{i} = comb.extract {source} from {i} : (i{width}) -> i1\n  %{p}_word{i} = comb.concat %{p}_pad, %{p}_bit{i} : i63, i1"
+        ).expect("writing to a String cannot fail");
+    }
+
+    let mut len = width;
+    let mut kind = "word";
+    let mut base = 0;
+    let mut tail = (kind, width - 1);
+    let mut next = 0;
+    while len > 1 {
+        let start = next;
+        for offset in (0..len - 1).step_by(2) {
+            let left = base + offset;
+            let (right_kind, right) = if offset + 2 == len {
+                tail
+            } else {
+                (kind, left + 1)
+            };
+            writeln!(
+                m,
+                "  %{p}_sum{next} = comb.add %{p}_{kind}{left}, %{p}_{right_kind}{right} : i64"
+            )
+            .expect("writing to a String cannot fail");
+            next += 1;
+        }
+        kind = "sum";
+        if len.is_multiple_of(2) {
+            tail = (kind, next - 1);
+        }
+        base = start;
+        len = len.div_ceil(2);
+    }
+    format!("%{p}_sum{base}")
+}
 
 /// Emit binary observations and return the SSA name of their completed count.
 fn count(
@@ -25,49 +75,19 @@ fn count(
     let layout = shape(g, input)?;
     let p = format!("v{}_observation", id.0);
     let source = value_wire(g, input);
-    m.push_str(&format!(
+    write!(
+        m,
         "  %{p}_zero = hw.constant 0 : i64\n  %{p}_pad = hw.constant 0 : i63\n"
-    ));
-    let mut level = Vec::new();
-    for i in 0..layout.width {
-        let bit = if layout.width == 1 {
-            source.clone()
-        } else {
-            m.push_str(&format!(
-                "  %{p}_bit{i} = comb.extract {source} from {i} : (i{}) -> i1\n",
-                layout.width
-            ));
-            format!("%{p}_bit{i}")
-        };
-        m.push_str(&format!(
-            "  %{p}_word{i} = comb.concat %{p}_pad, {bit} : i63, i1\n"
-        ));
-        level.push(format!("%{p}_word{i}"));
-    }
-    let mut n = 0;
-    while level.len() > 1 {
-        let mut next = Vec::new();
-        for pair in level.chunks(2) {
-            if pair.len() == 1 {
-                next.push(pair[0].clone());
-            } else {
-                m.push_str(&format!(
-                    "  %{p}_sum{n} = comb.add {}, {} : i64\n",
-                    pair[0], pair[1]
-                ));
-                next.push(format!("%{p}_sum{n}"));
-                n += 1;
-            }
-        }
-        level = next;
-    }
+    )
+    .expect("writing to a String cannot fail");
+    let total = count_tree(m, &p, &source, layout.width);
     let result = if decode {
         format!("%v{}_count", id.0)
     } else {
         format!("%v{}", id.0)
     };
     if let Some(window) = layout.window {
-        m.push_str(&format!(
+        write!(m,
             "  %{p}_one = hw.constant 1 : i64\n\
              \x20 %{p}_last = hw.constant {} : i64\n\
              \x20 %{p}_phase = seq.firreg %{p}_next_phase clock %sc_clock reset async %sc_reset, %{p}_zero : i64\n\
@@ -75,17 +95,15 @@ fn count(
              \x20 {result} = seq.firreg %{p}_next_result clock %sc_clock reset async %sc_reset, %{p}_zero : i64\n\
              \x20 %{p}_done = comb.icmp eq %{p}_phase, %{p}_last : i64\n\
              \x20 %{p}_increment = comb.add %{p}_phase, %{p}_one : i64\n\
-             \x20 %{p}_total = comb.add %{p}_acc, {} : i64\n\
+             \x20 %{p}_total = comb.add %{p}_acc, {total} : i64\n\
              \x20 %{p}_next_phase = comb.mux %{p}_done, %{p}_zero, %{p}_increment : i64\n\
              \x20 %{p}_next_acc = comb.mux %{p}_done, %{p}_zero, %{p}_total : i64\n\
              \x20 %{p}_next_result = comb.mux %{p}_done, %{p}_total, {result} : i64\n",
-            window - 1, level[0]
-        ));
+            window - 1
+        ).expect("writing to a String cannot fail");
     } else {
-        m.push_str(&format!(
-            "  {result} = comb.or {}, %{p}_zero : i64\n",
-            level[0]
-        ));
+        writeln!(m, "  {result} = comb.or {total}, %{p}_zero : i64")
+            .expect("writing to a String cannot fail");
     }
     Ok(result)
 }

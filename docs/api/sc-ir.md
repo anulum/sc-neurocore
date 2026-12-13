@@ -450,7 +450,14 @@ buses. AND and XOR preserve the operand type and require identical shapes,
 including identical temporal window lengths.
 
 `sc.popcount %input : u64` counts the actual physical width of a packed word
-combinationally. For a temporal stream, it accumulates samples present immediately
+combinationally. The MLIR emitter adds adjacent bits in a balanced tree.
+At an odd level, the last operand moves to the next level unchanged.
+For example, five bits require two pairwise adds, one add of the two
+sums and one final add of the fifth bit. A single bit needs no adder.
+The emitter writes each level directly with constant auxiliary space
+for the tree, excluding the generated text.
+
+For a temporal stream, `sc.popcount` accumulates samples present immediately
 before rising clock edges over consecutive, non-overlapping windows. The completed
 count becomes visible after the final edge and holds until the next completed
 window. A vector of temporal streams counts all its lanes on each edge.

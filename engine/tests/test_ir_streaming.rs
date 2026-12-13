@@ -255,3 +255,40 @@ fn encoder_formats_match_reference_at_signed_boundaries() {
         );
     }
 }
+
+/// Reconstruct the expected pairs independently, including carries of earlier sums.
+#[test]
+fn packed_count_tree_preserves_every_lane_and_level() {
+    for width in 1..=130 {
+        let mut b = ScGraphBuilder::new("packed_tree");
+        let input = b.input("bits", ScType::UInt { width });
+        let count = b.popcount(input);
+        b.output("ones", count);
+        let mlir = emit_mlir::emit(&b.build()).unwrap();
+        let prefix = format!("%v{}_observation", count.0);
+        let mut level: Vec<_> = (0..width).map(|i| format!("{prefix}_word{i}")).collect();
+        let mut adds = mlir.lines().filter(|line| line.contains(" = comb.add "));
+        let mut index = 0;
+        while level.len() > 1 {
+            let (pairs, remainder) = level.as_chunks::<2>();
+            let mut next = Vec::new();
+            for [left, right] in pairs {
+                let sum = format!("{prefix}_sum{index}");
+                assert_eq!(
+                    adds.next().unwrap().trim(),
+                    format!("{sum} = comb.add {left}, {right} : i64"),
+                    "width {width}"
+                );
+                next.push(sum);
+                index += 1;
+            }
+            next.extend_from_slice(remainder);
+            level = next;
+        }
+        assert!(adds.next().is_none());
+        assert!(mlir.contains(&format!(
+            "%v{} = comb.or {}, {prefix}_zero : i64",
+            count.0, level[0]
+        )));
+    }
+}
