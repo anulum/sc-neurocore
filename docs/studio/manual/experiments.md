@@ -152,6 +152,11 @@ For a **2-D sweep**, choose different parameters for **Sweep X** and **Sweep Y**
 Moving the Y parameter to X clears Y. Choose a new Y before running the sweep.
 Changing X to any other parameter preserves Y.
 
+A measured zero means the model emitted no spikes. If the displayed grid is
+incomplete, unmeasured cells stay blank and the table shows **none**. Only
+measured cells contribute to the range and silent count. Selecting a blank
+cell leaves the experiment unchanged. Run the sweep again to refresh it.
+
 Use **Run async analysis** for offered job-backed sweeps. Watch the job's status;
 changing tabs does not change what it submitted. Changing the experiment makes
 an old completion historical. A failed, cancelled or disconnected operation

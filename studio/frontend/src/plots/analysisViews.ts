@@ -16,7 +16,8 @@
  * directly, which is why they now have cases.
  */
 
-import { fiDomain } from "../plotAccessibility";
+import { heatmapMeasurements, heatmapRate } from "../heatmapMeasurements";
+import { fiDomain, formatReading } from "../plotAccessibility";
 import { at } from "../arrayAt";
 import { frequencyPhaseLabel, unmeasuredFrequencyExplanation } from "../frequencyResponsePresentation";
 import type {
@@ -158,20 +159,28 @@ export function drawBifurcationView(ctx: CanvasRenderingContext2D, frame: PlotFr
  */
 export function drawHeatmapView(ctx: CanvasRenderingContext2D, frame: PlotFrame, heatmapResult: HeatmapResponse): void {
   const ph = frame.height - frame.top - frame.bottom - 16;
-  const { x_values, y_values, rates, rate_min, rate_max } = heatmapResult;
-  const xMin = x_values[0] ?? 0;
-  const xMax = x_values[x_values.length - 1] ?? xMin + 1;
-  const yMin = y_values[0] ?? 0;
-  const yMax = y_values[y_values.length - 1] ?? yMin + 1;
-  const rRange = rate_max - rate_min || 1;
+  const { x_values, y_values } = heatmapResult;
+  const summary = heatmapMeasurements(heatmapResult);
+  if (!summary) {
+    ctx.fillStyle = AXIS;
+    ctx.textAlign = "left";
+    ctx.fillText("No measured firing rates", frame.left + 4, frame.top + 12);
+    return;
+  }
+  const xMin = at(x_values, 0);
+  const xMax = at(x_values, x_values.length - 1);
+  const yMin = at(y_values, 0);
+  const yMax = at(y_values, y_values.length - 1);
+  const rRange = summary.peak.rate - summary.minimum || 1;
 
   drawAxes(ctx, frame.left, frame.top, frame.plotWidth, ph, xMin, xMax, yMin, yMax, heatmapResult.param_x);
   const cellW = frame.plotWidth / x_values.length;
   const cellH = ph / y_values.length;
   for (let j = 0; j < y_values.length; j++) {
-    const row = rates[j] ?? [];
     for (let i = 0; i < x_values.length; i++) {
-      const norm = ((row[i] ?? rate_min) - rate_min) / rRange;
+      const rate = heatmapRate(heatmapResult, i, j);
+      if (rate === null) continue;
+      const norm = (rate - summary.minimum) / rRange;
       const r = Math.floor(norm * 200 + 20);
       const g = Math.floor(norm * 50);
       const b = Math.floor((1 - norm) * 200 + 55);
@@ -182,7 +191,8 @@ export function drawHeatmapView(ctx: CanvasRenderingContext2D, frame: PlotFrame,
     }
   }
   ctx.fillStyle = AXIS; ctx.font = "11px monospace"; ctx.textAlign = "left";
-  ctx.fillText(`${heatmapResult.param_y} vs ${heatmapResult.param_x}  (${rate_min.toFixed(0)}–${rate_max.toFixed(0)} Hz)`, frame.left + 4, frame.top + 12);
+  const range = `${formatReading(summary.minimum)}–${formatReading(summary.peak.rate)} Hz${summary.unavailable}`;
+  ctx.fillText(`${heatmapResult.param_y} vs ${heatmapResult.param_x}  (${range})`, frame.left + 4, frame.top + 12);
 }
 
 /**

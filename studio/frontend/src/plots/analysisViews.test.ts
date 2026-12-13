@@ -192,7 +192,7 @@ describe("drawHeatmapView", () => {
     expect(drewNonFinite(recording)).toBe(false);
   });
 
-  it("draws a row the server did not send as the floor rate rather than NaN", () => {
+  it("distinguishes a missing row from measured silence and labels the measured range", () => {
     const recording = mockPlotContext();
 
     drawHeatmapView(recording.ctx, FRAME, {
@@ -207,7 +207,25 @@ describe("drawHeatmapView", () => {
     });
 
     expect(drewNonFinite(recording)).toBe(false);
-    expect(recording.rects.filter((r) => r.fill.startsWith("rgb("))).toHaveLength(4);
+    expect(recording.rects.filter((r) => r.fill.startsWith("rgb(")).map(r => r.fill))
+      .toEqual(["rgb(20,0,255)", "rgb(220,50,55)"]);
+    expect(recording.texts.map(t => t.text)).toContain("b vs a  (0–10 Hz, 2 unavailable)");
+  });
+
+  it("labels empty maps and preserves sub-Hz constant measurements", () => {
+    const map = {
+      analysis_metadata: METADATA, param_x: "a", param_y: "b",
+      x_values: [1, 2], y_values: [3, 4], rates: [[0.25, 0.25], [0.25, 0.25]],
+      rate_min: 0.25, rate_max: 0.25,
+    };
+    const empty = mockPlotContext();
+    drawHeatmapView(empty.ctx, FRAME, { ...map, x_values: [], rates: [] });
+    expect(empty.texts.map(t => t.text)).toContain("No measured firing rates");
+    expect(empty.rects).toHaveLength(0);
+    const steady = mockPlotContext();
+    drawHeatmapView(steady.ctx, FRAME, map);
+    expect(steady.texts.map(t => t.text)).toContain("b vs a  (0.25–0.25 Hz)");
+    expect(steady.rects.filter(r => r.fill === "rgb(20,0,255)")).toHaveLength(4);
   });
 });
 

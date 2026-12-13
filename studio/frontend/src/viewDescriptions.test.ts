@@ -124,6 +124,31 @@ describe("describeBifurcation", () => {
 });
 
 describe("describeHeatmap", () => {
+  const partial: HeatmapResponse = {
+    analysis_metadata: {
+      analysis_type: "heatmap", evidence_classification: "analysis",
+      input_sha256: "a".repeat(64), result_sha256: "b".repeat(64),
+      output_keys: ["rates"], schema_version: "studio.analysis-result.v1",
+      source: "model", status: "completed",
+    },
+    param_x: "a", x_values: [1, 2, 3], param_y: "b", y_values: [4, 5],
+    rates: [[0, 1.25, -1, 90], [NaN]], rate_min: 0, rate_max: 90,
+  };
+
+  it("reports only measured coordinates, including genuine silence", () => {
+    const view = describeView("heatmap", { ...none, heatmapResult: partial }, false);
+    expect(view?.table.rows).toEqual([["4", "0", "1.25", "none"], ["5", "none", "none", "none"]]);
+    expect(view?.sentence).toContain("from 0 to 1.25 Hz, highest at a = 2, b = 4");
+    expect(view?.sentence).toContain("1 point of 2 silent");
+    expect(view?.sentence).toContain("4 unavailable");
+  });
+
+  it("does not invent a peak, range or silent samples for an unmeasured grid", () => {
+    const view = describeHeatmap({ ...partial, rates: [] });
+    expect(view.sentence).toBe("Firing rate over a × b, 3 × 2 points: no measured rates.");
+    expect(view.table.rows[0]).toEqual(["4", "none", "none", "none"]);
+  });
+
   it("states the range, where the peak is and how many points were silent", () => {
     const map = {
       param_x: "g_na", x_values: [20, 40], param_y: "g_k", y_values: [5, 10],

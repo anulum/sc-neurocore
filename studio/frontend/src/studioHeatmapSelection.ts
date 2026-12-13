@@ -8,6 +8,7 @@
 
 import type { HeatmapResponse } from "./api/client";
 import { compilerConfigurationInvalidatedState } from "./compilerStoreState";
+import { heatmapRate } from "./heatmapMeasurements";
 import { studioExperimentKey } from "./studioExperimentKey";
 import { studioSimulationConfigInput } from "./studioSimulationConfigInput";
 import type { StudioState } from "./stores/studioTypes";
@@ -38,6 +39,9 @@ export async function selectStudioHeatmapPoint(
       || !Number.isFinite(x) || !Number.isFinite(y) || heatmap.param_x === heatmap.param_y
       || !Object.hasOwn(params, heatmap.param_x) || !Object.hasOwn(params, heatmap.param_y)) {
       throw new Error("Heatmap point requires finite values for two existing parameters.");
+    }
+    if (heatmapRate(heatmap, xi, yi) === null) {
+      throw new Error("This cell has no measured firing rate. Run the sweep again.");
     }
     const selected = state.sourceMode === "model"
       ? { modelParams: { ...state.modelParams, [heatmap.param_x]: x, [heatmap.param_y]: y } }

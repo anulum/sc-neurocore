@@ -48,6 +48,7 @@ import {
 } from "./characterisationPresentation";
 import { saturatedPopulations, saturationWarning } from "./networkSaturation";
 import { at } from "./arrayAt";
+import { heatmapMeasurements, heatmapRate } from "./heatmapMeasurements";
 import { fiDomain, formatReading, multiModelDescription, runName, traceDataRows, traceDescription } from "./plotAccessibility";
 import type { SpikeTriggeredAverage } from "./plots/analysisViews";
 
@@ -208,21 +209,15 @@ export function describeBifurcation(bif: BifurcationResponse): ViewDescription {
  * @returns The description.
  */
 export function describeHeatmap(map: HeatmapResponse): ViewDescription {
-  let best = { rate: -Infinity, x: NaN, y: NaN };
-  let silent = 0;
-  map.rates.forEach((row, j) => {
-    row.forEach((rate, i) => {
-      if (rate === 0) silent += 1;
-      if (rate > best.rate) best = { rate, x: map.x_values[i] ?? NaN, y: map.y_values[j] ?? NaN };
-    });
-  });
-  const cells = map.x_values.length * map.y_values.length;
-  const rows = map.y_values.map((y, j) => [r(y), ...map.x_values.map((_, i) => r(map.rates[j]?.[i] ?? null))]);
+  const summary = heatmapMeasurements(map);
+  const rows = map.y_values.map((y, j) => [r(y), ...map.x_values.map((_, i) => r(heatmapRate(map, i, j)))]);
+  const detail = summary
+    ? `from ${r(summary.minimum)} to ${r(summary.peak.rate)} Hz, highest at ${map.param_x} = ${r(summary.peak.x)}, ` +
+      `${map.param_y} = ${r(summary.peak.y)}; ${count(summary.silent, "point")} of ${String(summary.measured)} silent${summary.unavailable}`
+    : "no measured rates";
   return {
     sentence: `Firing rate over ${map.param_x} × ${map.param_y}, ${String(map.x_values.length)} × ` +
-      `${String(map.y_values.length)} points: from ${r(map.rate_min)} to ${r(map.rate_max)} Hz` +
-      (Number.isFinite(best.rate) ? `, highest at ${map.param_x} = ${r(best.x)}, ${map.param_y} = ${r(best.y)}` : "") +
-      `; ${count(silent, "point")} of ${String(cells)} silent.`,
+      `${String(map.y_values.length)} points: ${detail}.`,
     table: {
       caption: `Firing rate (Hz): rows ${map.param_y}, columns ${map.param_x}`,
       columns: [`${map.param_y} \\ ${map.param_x}`, ...map.x_values.map((x) => r(x))],

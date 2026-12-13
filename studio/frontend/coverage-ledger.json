@@ -711,6 +711,10 @@
       "statements": 100,
       "branches": 100
     },
+    "src/heatmapMeasurements.ts": {
+      "statements": 100,
+      "branches": 100
+    },
     "src/hostApi.ts": {
       "statements": 100,
       "branches": 100
@@ -824,9 +828,9 @@
       "branches": 100
     },
     "src/plots/analysisViews.ts": {
-      "statements": 99.03,
-      "branches": 80,
-      "reason": "The default frontend cohort leaves 2 statements and 16 branches unexercised.",
+      "statements": 99.07,
+      "branches": 84.72,
+      "reason": "The default frontend cohort leaves 2 statements and 11 branches unexercised.",
       "todo": "Run representative analyses and verify graph preparation for populated, sparse and unavailable results."
     },
     "src/plots/comparisonViews.ts": {
@@ -1081,8 +1085,8 @@
     },
     "src/studioHeatmapSelection.ts": {
       "statements": 100,
-      "branches": 95.83,
-      "reason": "The default frontend cohort leaves 1 branch unexercised.",
+      "branches": 96.15,
+      "reason": "The default frontend cohort leaves 0 statements and 1 branches unexercised.",
       "todo": "Select ranges in a rendered heatmap with real data and verify that empty or out-of-range selections leave a coherent view."
     },
     "src/studioInputState.ts": {
@@ -1253,8 +1257,8 @@
     },
     "src/viewDescriptions.ts": {
       "statements": 100,
-      "branches": 79.74,
-      "reason": "The default frontend cohort leaves 0 statements and 48 branches unexercised.",
+      "branches": 80.61,
+      "reason": "The default frontend cohort leaves 0 statements and 44 branches unexercised.",
       "todo": "Open all supported views through the built workbench and verify their accessible descriptions follow the current view."
     },
     "src/viewEmptyState.ts": {

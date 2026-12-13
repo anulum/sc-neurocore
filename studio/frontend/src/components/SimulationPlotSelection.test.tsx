@@ -25,14 +25,14 @@ afterEach(async () => {
 });
 
 it.each((["model", "ode"] as const).flatMap((sourceMode) =>
-  (["current", "stale", "busy", "invalid"] as const).map((condition) => ({ sourceMode, condition }))))("handles $sourceMode heatmap click with $condition context", async ({ sourceMode, condition }) => {
+  (["current", "stale", "busy", "invalid", "missing"] as const).map((condition) => ({ sourceMode, condition }))))("handles $sourceMode heatmap click with $condition context", async ({ sourceMode, condition }) => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
   const fetch = vi.fn<typeof globalThis.fetch>().mockRejectedValue(new Error("Controlled simulation failure"));
   vi.stubGlobal("fetch", fetch);
   useStudioStore.setState({ sourceMode, activeTab: "heatmap", modelParams: { x: 1, y: 2 }, odeParams: { x: 1, y: 2 },
     verilogSrc: "module previous; endmodule",
-    heatmapResult: { param_x: "x", param_y: "y", x_values: [3], y_values: [4], rates: [[1]], rate_min: 1, rate_max: 1,
+    heatmapResult: { param_x: "x", param_y: "y", x_values: [3], y_values: [4], rates: condition === "missing" ? [] : [[1]], rate_min: 1, rate_max: 1,
       analysis_metadata: { analysis_type: "heatmap", evidence_classification: "analysis", input_sha256: "a".repeat(64),
         result_sha256: "b".repeat(64), output_keys: ["rates"], schema_version: "studio.analysis-result.v1", source: sourceMode, status: "completed" } },
   });
@@ -68,6 +68,7 @@ it.each((["model", "ode"] as const).flatMap((sourceMode) =>
     expect(fetch).not.toHaveBeenCalled();
     if (condition === "stale") expect(useStudioStore.getState().error).toContain("another experiment");
     if (condition === "invalid") expect(useStudioStore.getState().error).toContain("finite values");
+    if (condition === "missing") expect(useStudioStore.getState().error).toContain("no measured firing rate");
     if (condition === "busy") expect(useStudioStore.getState().isSimulating).toBe(true);
   }
 });
