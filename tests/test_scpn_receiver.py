@@ -156,3 +156,31 @@ def test_reject_inconsistent_aer_metrics(field: str, value: int | float | str) -
     changed = replace(packet, aer_metrics={**packet.aer_metrics, field: value})
     with pytest.raises(DatastreamValidationError, match=field):
         decode_datastream_payload(changed.to_bridge_dict(), encoded_streams=pair)
+
+
+@pytest.mark.parametrize("mode", ["full", "waveform", "spike", "lossless", "lossless_rice"])
+@pytest.mark.parametrize(
+    "field",
+    [
+        "original_bytes",
+        "compression_ratio",
+        "lossless_spikes",
+        "n_templates",
+        "spike_bytes",
+        "snippet_bytes",
+        "background_bytes",
+    ],
+)
+def test_reject_inconsistent_waveform_metrics(mode: str, field: str) -> None:
+    """Rehash altered waveform costs while preserving the two encoded streams."""
+    samples = np.zeros((256, 2), dtype=np.int16)
+    samples[128, 1] = -1000
+    packet, pair = _capture(samples, np.zeros_like(samples), mode)
+    current = packet.waveform_metrics[field]
+    invalid = (
+        (not current, int(current)) if isinstance(current, bool) else (current + 1, bool(current))
+    )
+    for value in invalid:
+        changed = replace(packet, waveform_metrics={**packet.waveform_metrics, field: value})
+        with pytest.raises(DatastreamValidationError, match=field):
+            decode_datastream_payload(changed.to_bridge_dict(), encoded_streams=pair)

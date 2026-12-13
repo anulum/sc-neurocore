@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import struct
 from typing import Any
 
 import numpy as np
@@ -21,9 +22,36 @@ from sc_neurocore.spike_codec.waveform_codec import (
     WAVEFORM_CODEC_MAX_DECODE_SAMPLES,
     WaveformCodec,
     WaveformDecodeResult,
+    _HEADER_FORMAT,
 )
 
 from .datastream import DatastreamValidationError, validate_datastream_payload
+
+
+def _check_waveform_metrics(
+    metrics: dict[str, Any], wave: bytes, cells: int, *, has_detector: bool
+) -> None:
+    """Reconcile costs after the decoder has validated the header and section boundaries."""
+    original = 2 * cells
+    ratio = metrics.get("compression_ratio")
+    if type(ratio) not in (int, float) or ratio != original / len(wave):
+        raise DatastreamValidationError("waveform compression_ratio disagrees with encoded size")
+    if metrics.get("lossless_spikes") is not has_detector:
+        raise DatastreamValidationError("waveform lossless_spikes disagrees with detector presence")
+
+    offset = len(WaveformCodec.HEADER_MAGIC)
+    templates = struct.unpack_from(_HEADER_FORMAT, wave, offset)[2]
+    offset += struct.calcsize(_HEADER_FORMAT)
+    counts = {"original_bytes": original, "n_templates": templates}
+    for field in ("spike_bytes", "snippet_bytes", "background_bytes"):
+        # Lossless modes store a single sample payload outside these three sections.
+        length = struct.unpack_from("!I", wave, offset)[0] if has_detector else 0
+        counts[field] = length
+        offset += 4 + length
+    for field, expected in counts.items():
+        value = metrics.get(field)
+        if type(value) is not int or value != expected:
+            raise DatastreamValidationError(f"waveform {field} disagrees with encoded stream")
 
 
 def decode_datastream_payload(
@@ -55,7 +83,7 @@ def decode_datastream_payload(
     ------
     ValueError
         If the packet or either stream is invalid, exceeds the sample budget
-        or disagrees with the mode, dimensions, event counts or AER metrics.
+        or disagrees with the mode, dimensions, event counts or compression metrics.
     """
     if isinstance(max_samples, bool) or not isinstance(max_samples, int) or max_samples <= 0:
         raise DatastreamValidationError("max_samples must be a positive integer")
@@ -101,6 +129,9 @@ def decode_datastream_payload(
             raise DatastreamValidationError("decoded dimensions disagree with waveform_shape")
     detected = payload["waveform_metrics"].get("n_spikes_detected")
     detector = decoded.spike_raster
+    _check_waveform_metrics(
+        payload["waveform_metrics"], wave, cells, has_detector=detector is not None
+    )
     count = 0 if detector is None else np.count_nonzero(detector)
     if type(detected) is not int or detected != count:
         raise DatastreamValidationError("waveform detections disagree with n_spikes_detected")

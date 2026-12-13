@@ -144,8 +144,15 @@ bits to verify `compression_ratio`. For `bytes_per_event`, it divides the
 container length in bytes by the stored event count, using one as the
 divisor when no events are stored.
 
-A mismatch raises `ValueError` before
-either result is returned. Matching counts alone cannot establish that
+For `waveform_metrics`, the receiver compares `original_bytes` with the
+16-bit sample size and uses the complete container for `compression_ratio`.
+It checks `n_templates` against the header. The `spike_bytes`, `snippet_bytes`
+and `background_bytes` counts exclude their length prefixes. Both lossless
+modes store a single sample payload, so all three counts are zero.
+`lossless_spikes` describes exact detector timing in the three detection
+modes. It is false in both lossless sample modes.
+
+A mismatch raises `ValueError` before either result is returned. Matching counts alone cannot establish that
 the two inputs came from the same acquisition.
 
 ## API Reference
