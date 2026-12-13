@@ -266,29 +266,9 @@ describe("ResourceBar and FitVerdict", () => {
 });
 
 it("restricts catalogue routing to admitted targets and requires generated RTL in both editors", async () => {
-  const server = await startCandidateTestServer();
-  const dom = window as unknown as Window;
-  const previous = dom.location.href;
-  const settings = dom.happyDOM.settings.fetch;
-  const initialHeaders = settings.requestHeaders;
-  const initial = useStudioStore.getState();
-  const container = document.createElement("div");
-  document.body.append(container);
-  const root = createRoot(container);
-  try {
-    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-    dom.happyDOM.setURL(server.origin);
-    settings.requestHeaders = [{
-      url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/u,
-      headers: { "sec-fetch-site": "same-origin" },
-    }];
-    await act(async () => { root.render(<SynthesisDashboard />); });
+  await withSynthesisPanel(null, async container => {
     const target = container.querySelector<HTMLSelectElement>('[aria-label="FPGA target"]');
     if (!target) throw new Error("Missing FPGA selector");
-    await vi.waitFor(() => {
-      expect(target.querySelector('option[value="gowin"]')).not.toBeNull();
-      expect(useStudioStore.getState().toolsAvailable).not.toBeNull();
-    }, { timeout: 20_000 });
     const available = () => Array.from(target.options).filter((option) => !option.disabled).map((option) => option.value).sort();
     expect(available()).toEqual(["ecp5", "ice40"]);
     const buttons = container.querySelectorAll<HTMLButtonElement>("button.btn-simulate");
@@ -339,13 +319,134 @@ it("restricts catalogue routing to admitted targets and requires generated RTL i
     expect(buttons[0]?.textContent).toBe("Synthesise");
     expect(Array.from(buttons, (button) => button.disabled)).toEqual([true, true]);
     expect(useStudioStore.getState().latestSynthesisJobId).toBeNull();
+  });
+}, 90_000);
+
+/**
+ * Mount the dashboard against an isolated Studio job store and real Yosys.
+ *
+ * @param source - RTL for the equation editor, or null to start in the catalogue.
+ * @param exercise - User interactions and assertions against this run.
+ */
+async function withSynthesisPanel(source: string | null, exercise: (panel: HTMLElement) => Promise<void>) {
+  const server = await startCandidateTestServer();
+  const dom = window as unknown as Window;
+  const previous = dom.location.href;
+  const settings = dom.happyDOM.settings.fetch;
+  const headers = settings.requestHeaders;
+  const initial = useStudioStore.getState();
+  const panel = document.createElement("div");
+  document.body.append(panel);
+  const root = createRoot(panel);
+  try {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    dom.happyDOM.setURL(server.origin);
+    settings.requestHeaders = [{
+      url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/u,
+      headers: { "sec-fetch-site": "same-origin" },
+    }];
+    if (source !== null) {
+      useStudioStore.setState({ sourceMode: "ode", svSource: source, synthTarget: "ice40", irText: "%0 = xor %a, %b" });
+    }
+    await act(async () => { root.render(<SynthesisDashboard />); });
+    // Tool discovery and the catalogue update different parts of the mounted panel.
+    await act(async () => { await dom.happyDOM.waitUntilComplete(); });
+    expect(useStudioStore.getState().toolsAvailable).not.toBeNull();
+    expect(panel.querySelector('[aria-label="FPGA target"] option[value="gowin"]')).not.toBeNull();
+    await exercise(panel);
   } finally {
     await act(async () => { root.unmount(); });
     useStudioStore.setState(initial, true);
-    container.remove();
-    settings.requestHeaders = initialHeaders;
+    panel.remove();
+    settings.requestHeaders = headers;
     dom.happyDOM.setURL(previous);
     vi.unstubAllGlobals();
     await server.stop();
   }
+}
+
+/** Click an enabled dashboard action and wait for its real request to settle. */
+async function submitSynthesis(panel: HTMLElement, label: string) {
+  const button = Array.from(panel.querySelectorAll("button")).find(item => item.textContent === label);
+  if (!button || button.disabled) throw new Error(`Unavailable action: ${label}`);
+  await act(async () => {
+    button.click();
+    await vi.waitFor(() => { expect(useStudioStore.getState().isSimulating).toBe(false); }, { timeout: 60_000 });
+  });
+  expect(useStudioStore.getState().error).toBeNull();
+}
+
+it("compares a synthesised XOR across targets and shows a subsequent estimate without losing the job", async () => {
+  await withSynthesisPanel("module parity(input a, b, output y); assign y = a ^ b; endmodule", async panel => {
+    const get = useStudioStore.getState;
+    await submitSynthesis(panel, "Synthesise");
+    expect(get().synthResult?.success, get().synthResult?.error).toBe(true);
+    expect(get().synthResult?.resources.luts).toBe(1);
+    const single = get().latestSynthesisJobId;
+    expect(single).toBeTruthy();
+    expect(panel.textContent).toContain(`job ${single}`);
+    await submitSynthesis(panel, "All Targets");
+    const multi = get().latestMultiTargetSynthesisJobId;
+    expect(multi).toBeTruthy();
+    expect(multi).not.toBe(single);
+    expect(panel.textContent).not.toContain(`job ${single}`);
+    const result = get().multiTargetResult;
+    if (!result) throw new Error("Missing target comparison");
+    expect(result.supported).toContain("ice40");
+    const rows = Array.from(panel.querySelectorAll("table")[0]?.querySelectorAll("tbody tr") ?? []);
+    expect(rows).toHaveLength(result.supported.length);
+    const ice = rows.find(row => row.firstElementChild?.textContent === "ICE40");
+    expect(ice?.children[1]?.textContent).toBe("1 (0%)");
+    await submitSynthesis(panel, "Export");
+    await act(async () => {
+      await vi.waitFor(() => {
+        expect(get().synthesisEvidenceBundle, get().synthesisEvidenceBundleError ?? "Exporting comparison").not.toBeNull();
+      }, { timeout: 20_000 });
+    });
+    expect(get().synthesisEvidenceBundle?.artifact_paths).toContain(
+      `evidence/jobs/${multi}/artifacts/synthesis/multi-target-result.json`,
+    );
+    await submitSynthesis(panel, "Estimate");
+    await act(async () => {
+      await vi.waitFor(() => { expect(get().synthEstimate?.resources.luts).toBe(14); });
+    });
+    expect(panel.textContent).toContain("ICE40 — Resource Estimate");
+    expect(panel.textContent).toContain("14 / 5280");
+    expect(panel.textContent).toContain("Multi-Target Comparison");
+    expect(panel.textContent).toContain(`job ${multi}`);
+    const target = panel.querySelector<HTMLSelectElement>('[aria-label="FPGA target"]');
+    if (!target) throw new Error("Missing target selector");
+    act(() => {
+      target.value = "ecp5";
+      target.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(panel.textContent).not.toContain("Resource Estimate");
+    expect(panel.textContent).not.toContain("Multi-Target Comparison");
+    expect(panel.textContent).not.toContain(`job ${multi}`);
+    expect(get().synthesisEvidenceBundle).toBeNull();
+  });
+}, 150_000);
+
+it("retains the complete synthesis diagnostic in every failed target row", async () => {
+  const missing = "missing_equation_dependency_with_a_long_name_to_identify_the_failed_component";
+  await withSynthesisPanel(`module broken(input a, output y); ${missing} u0(a, y); endmodule`, async panel => {
+    await submitSynthesis(panel, "Synthesise");
+    const single = useStudioStore.getState().synthResult;
+    if (!single?.error || single.success) throw new Error("Missing single target error");
+    expect(single.error).toContain(missing);
+    expect(panel.textContent).toContain(single.error);
+    await submitSynthesis(panel, "All Targets");
+    const result = useStudioStore.getState().multiTargetResult;
+    if (!result) throw new Error("Missing failed comparison");
+    const rows = Array.from(panel.querySelectorAll("table")[0]?.querySelectorAll("tbody tr") ?? []);
+    expect(rows.length).toBeGreaterThan(1);
+    for (const row of rows) {
+      const target = row.firstElementChild?.textContent.toLowerCase();
+      const failure = target && result.targets[target];
+      if (!failure || failure.success || !failure.error) throw new Error("Expected a Yosys diagnostic");
+      expect(failure.error).toContain(missing);
+      expect(row.children).toHaveLength(2);
+      expect(row.querySelector('[role="alert"]')?.textContent).toContain(failure.error);
+    }
+  });
 }, 90_000);

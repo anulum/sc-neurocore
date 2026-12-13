@@ -106,17 +106,18 @@ export function FitVerdict({ verdict, estimate = false }: {
 }
 
 /**
- * The message shown for a target that failed to synthesise.
+ * Keep the failure status visible even without a tool diagnostic.
  *
- * `||` and not `??`: an empty message is no message, and the fallback is what
- * the reader needs to see.
- *
- * @param error - The server's message, if it sent one.
- * @returns The text to show.
+ * @param props - The complete message returned by synthesis.
+ * @returns A wrapping alert for either presentation of the result.
  */
-function failureText(error: string | undefined): string {
-  // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
-  return error?.slice(0, 60) || "Failed";
+function SynthesisFailure({ error }: { error: string | undefined }) {
+  return (
+    <div role="alert" style={{ overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}>
+      <strong>Failed</strong>
+      <div>{error}</div>
+    </div>
+  );
 }
 
 /**
@@ -136,7 +137,7 @@ function TargetComparisonRow({ target, result }: {
       <tr>
         <td style={{ padding: "3px 8px", fontWeight: 600 }}>{target.toUpperCase()}</td>
         <td colSpan={4} style={{ padding: "3px 8px", color: "#ff5252", fontSize: "var(--fs-body)" }}>
-          {failureText(result.error)}
+          <SynthesisFailure error={result.error} />
         </td>
       </tr>
     );
@@ -453,7 +454,7 @@ export default function SynthesisDashboard() {
 
       <div style={{ padding: 12, flex: 1, overflow: "auto" }}>
         {/* Estimate preview */}
-        {synthEstimate && !synthResult && !multiTargetResult && (
+        {synthEstimate && (
           <div style={{ marginBottom: 16 }}>
             <div style={{ fontSize: "var(--fs-body)", fontWeight: 600, color: "#ffcc80", marginBottom: 8 }}>
               {synthEstimate.target.toUpperCase()} — Resource Estimate (heuristic, no Yosys)
@@ -471,7 +472,7 @@ export default function SynthesisDashboard() {
               total={synthEstimate.capacity.dsps} color="rgba(206, 147, 216, 0.5)"
             />
             <div style={{ fontSize: "var(--fs-meta)", color: "var(--text-muted)", marginTop: 4 }}>
-              Heuristic estimate from IR operation count. Run Yosys for exact numbers.
+              Heuristic estimate from IR operation count. Yosys reports synthesised cell counts.
             </div>
             <FitVerdict verdict={synthEstimate} estimate />
           </div>
@@ -524,7 +525,7 @@ export default function SynthesisDashboard() {
                 padding: 12, background: "rgba(255,82,82,0.1)", borderRadius: 4,
                 color: "#ff5252", fontSize: "var(--fs-body)",
               }}>
-                {synthResult.error}
+                <SynthesisFailure error={synthResult.error} />
               </div>
             ) : (
               <>

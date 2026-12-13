@@ -54,10 +54,10 @@ with the real tool result.
 
 ### Multi-Target Comparison
 
-Click **All Targets** to run Yosys synthesis on all four supported targets
-simultaneously. Results appear in a comparison table showing LUTs, FFs,
-BRAMs, and DSPs side-by-side, so you can pick the best target for your
-design.
+For an equation, click **All Targets** to run Yosys on each supported
+target. The table compares LUTs, flip-flops, block RAMs and DSPs. A failed
+row shows the diagnostic returned by the server in place of resource counts.
+Long component names wrap within the row.
 
 ### Resource Estimation (No Yosys Required)
 
@@ -67,7 +67,9 @@ estimator uses a heuristic based on IR operation count:
 - Each IR op maps to ~2 LUTs + 1 FF
 - LIF step op maps to ~12 LUTs + 8 FFs + 1 DSP
 
-This gives a rough sizing before committing to a full synthesis run.
+You can also click **Estimate** after synthesis. The labelled estimate
+appears above the measured counts. The export still refers to the synthesis
+job. Changing the FPGA target clears both results and the export selection.
 
 ### End-to-End Pipeline
 
