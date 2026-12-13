@@ -71,6 +71,11 @@ Comment on the revision itself, in the **Review** view or with
 `POST /api/project/{name}/revisions/{revision}/comments`
 ([Workspaces](workspaces.md#reviewing-a-revision)).
 
+Send your comment before switching projects, saving another revision or
+changing accounts. Each change opens a fresh discussion and clears the unsent
+draft. A refused comment stays in the editor for correction. If the discussion
+cannot load, choose **Retry** to fetch it again without resending a comment.
+
 - **What a comment records:** the revision number, the digest of that
   revision's state, and the author. The author is the authenticated principal,
   or `local` in the single-user lab profile.

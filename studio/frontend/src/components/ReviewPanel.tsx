@@ -15,9 +15,10 @@
  * comment they answer.
  */
 
-import { useCallback, useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 
 import { addReviewComment, listReviewComments, type ReviewComment } from "../api/projectApi";
+import type { StudioProjectRevisionPointer } from "../studioProjectState";
 import { useStudioStore } from "../stores/studio";
 
 const button: CSSProperties = {
@@ -37,24 +38,8 @@ const STATUS_WORDS: Record<ReviewComment["revision_status"], string> = {
  * @returns The panel.
  */
 export default function ReviewPanel() {
-  const { projectRevision } = useStudioStore();
-  const [comments, setComments] = useState<ReviewComment[]>([]);
-  const [draft, setDraft] = useState("");
-  const [replyTo, setReplyTo] = useState<ReviewComment | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
-
-  const refresh = useCallback(async () => {
-    if (projectRevision === null) return;
-    try {
-      const listed = await listReviewComments(projectRevision.name, projectRevision.revision);
-      setComments(listed.comments);
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : String(error));
-    }
-  }, [projectRevision]);
-
-  useEffect(() => { void refresh(); }, [refresh]);
-
+  const projectRevision = useStudioStore(state => state.projectRevision);
+  const principal = useStudioStore(state => state.authSession?.principal_id);
   if (projectRevision === null) {
     return (
       <section aria-label="Review" style={{ padding: "8px 12px", fontSize: "var(--fs-body)" }}>
@@ -64,74 +49,133 @@ export default function ReviewPanel() {
     );
   }
 
-  const roots = comments.filter((comment) => comment.reply_to === null);
-  const repliesTo = (id: string) => comments.filter((comment) => comment.reply_to === id);
+  const { name, revision } = projectRevision;
+  return <RevisionReview key={JSON.stringify([principal, name, revision])} {...projectRevision} />;
+}
 
-  /** Send the draft as a comment, or as a reply. */
-  async function submit(): Promise<void> {
-    if (projectRevision === null) return;
-    try {
-      await addReviewComment(projectRevision.name, projectRevision.revision, draft, replyTo?.comment_id ?? null);
-      setDraft("");
-      setReplyTo(null);
-      setMessage(null);
-      await refresh();
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : String(error));
-    }
-  }
+/** A thread index shared by all levels, with null denoting top-level comments. */
+type Threads = Map<string | null, ReviewComment[]>;
 
-  /**
-   * One comment and the replies under it.
-   *
-   * @param props - The comment.
-   * @returns The list item.
-   */
-  function Comment({ comment }: { comment: ReviewComment }) {
+/**
+ * Render one level of the discussion without remounting it on draft edits.
+ *
+ * @param props - Siblings, their descendants and the current reply action.
+ * @returns The items for this level.
+ */
+function Comments({ items, threads, reply, sending }: {
+  items: ReviewComment[]; threads: Threads; reply: (comment: ReviewComment) => void; sending: boolean;
+}) {
+  return items.map(comment => {
+    const children = threads.get(comment.comment_id);
     return (
-      <li>
+      <li key={comment.comment_id}>
         <strong>{comment.author}</strong>{" "}
         <span style={{ color: "var(--text-muted)" }}>
           {new Date(comment.created_at * 1000).toISOString().replace("T", " ").slice(0, 19)}
           {STATUS_WORDS[comment.revision_status]}
         </span>
         <p style={{ margin: "2px 0" }}>{comment.body}</p>
-        <button type="button" style={button} aria-label={`Reply to ${comment.author}: ${comment.body.slice(0, 40)}`}
-          onClick={() => { setReplyTo(comment); }}>Reply</button>
-        {repliesTo(comment.comment_id).length > 0 && (
+        <button type="button" style={button} disabled={sending}
+          aria-label={`Reply to ${comment.author}: ${comment.body.slice(0, 40)}`}
+          onClick={() => { reply(comment); }}>Reply</button>
+        {children && (
           <ul style={{ paddingLeft: 16 }}>
-            {repliesTo(comment.comment_id).map((reply) => <Comment key={reply.comment_id} comment={reply} />)}
+            <Comments items={children} threads={threads} reply={reply} sending={sending} />
           </ul>
         )}
       </li>
     );
+  });
+}
+
+/**
+ * Keep the draft, reply target and requests local to one saved revision.
+ *
+ * @param props - The workspace and revision being discussed.
+ * @returns The discussion and composer.
+ */
+function RevisionReview({ name, revision }: StudioProjectRevisionPointer) {
+  const [comments, setComments] = useState<ReviewComment[]>([]);
+  const [draft, setDraft] = useState("");
+  const [replyTo, setReplyTo] = useState<ReviewComment | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+  const [load, setLoad] = useState<"loading" | "ready" | "failed">("loading");
+
+  useEffect(() => {
+    if (load !== "loading") return;
+    let current = true;
+    const refresh = async () => {
+      const result = await listReviewComments(name, revision).catch((error: unknown) => ({ error: String(error) }));
+      if (!current) return;
+      if ("error" in result) {
+        setMessage(result.error);
+        setLoad("failed");
+      } else {
+        setComments(result.comments);
+        setMessage(null);
+        setLoad("ready");
+      }
+    };
+    void refresh();
+    return () => { current = false; };
+  }, [name, revision, load]);
+
+  const threads = useMemo(() => {
+    const index: Threads = new Map();
+    for (const comment of comments) {
+      const siblings = index.get(comment.reply_to) ?? [];
+      siblings.push(comment);
+      index.set(comment.reply_to, siblings);
+    }
+    return index;
+  }, [comments]);
+  const roots = threads.get(null);
+
+  /** Post once, retaining a refused draft for correction. */
+  async function submit(): Promise<void> {
+    setSending(true);
+    setMessage(null);
+    try {
+      await addReviewComment(name, revision, draft, replyTo?.comment_id ?? null);
+      setDraft("");
+      setReplyTo(null);
+      setLoad("loading");
+    } catch (error) {
+      setMessage(String(error));
+    } finally {
+      setSending(false);
+    }
   }
 
   return (
     <section aria-label="Review" style={{ flex: 1, overflow: "auto", padding: "8px 12px", fontSize: "var(--fs-body)", display: "flex", flexDirection: "column", gap: 6 }}>
       <h2 style={{ fontSize: 13, margin: 0 }}>
-        Review of {projectRevision.name}, revision {projectRevision.revision}
+        Review of {name}, revision {revision}
       </h2>
-      {roots.length === 0 ? (
-        <p style={{ margin: 0 }}>No comments on this revision yet.</p>
-      ) : (
+      {load === "loading" && <p role="status">Loading comments…</p>}
+      {load === "failed" && (
+        <button type="button" style={button} onClick={() => { setLoad("loading"); }}>Retry</button>
+      )}
+      {load === "ready" && !roots && <p style={{ margin: 0 }}>No comments on this revision yet.</p>}
+      {roots && (
         <ul aria-label="Comments" style={{ margin: 0, paddingLeft: 16 }}>
-          {roots.map((comment) => <Comment key={comment.comment_id} comment={comment} />)}
+          <Comments items={roots} threads={threads} reply={setReplyTo} sending={sending} />
         </ul>
       )}
       <label htmlFor="review-draft">
         {replyTo === null ? "Comment on this revision" : `Reply to ${replyTo.author}`}
       </label>
-      <textarea id="review-draft" rows={3} value={draft} onChange={(event) => { setDraft(event.target.value); }} />
+      <textarea id="review-draft" rows={3} disabled={sending} value={draft} onChange={(event) => { setDraft(event.target.value); }} />
       <div style={{ display: "flex", gap: 6 }}>
-        <button type="button" style={button} onClick={() => { void submit(); }}>
+        <button type="button" style={button} disabled={sending || load !== "ready" || !draft.trim()} onClick={() => { void submit(); }}>
           {replyTo === null ? "Add comment" : "Add reply"}
         </button>
         {replyTo !== null && (
-          <button type="button" style={button} onClick={() => { setReplyTo(null); }}>Cancel reply</button>
+          <button type="button" style={button} disabled={sending} onClick={() => { setReplyTo(null); }}>Cancel reply</button>
         )}
       </div>
-      {message !== null && <p role="status" style={{ margin: 0 }}>{message}</p>}
+      {message !== null && <p role="alert" style={{ margin: 0 }}>{message}</p>}
     </section>
   );
 }

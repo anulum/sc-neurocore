@@ -52,6 +52,7 @@
     "e2e/notebook-export-live.spec.ts",
     "e2e/project-compiler-custody-live.spec.ts", "e2e/refused-edit-live.spec.ts",
     "e2e/review-live.spec.ts",
+    "e2e/review-panel-live.test.tsx",
     "e2e/workbench-accessibility-live.spec.ts",
     "e2e/saved-session-live.test.tsx",
     "e2e/workbench-keyboard-live.test.tsx",

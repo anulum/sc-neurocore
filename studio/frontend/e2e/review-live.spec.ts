@@ -53,4 +53,15 @@ test("a saved revision is reviewed, replied to, and the thread survives reopenin
   await page.getByRole("button", { name: new RegExp(`^Open project ${name}`) }).click();
   await page.getByRole("tab", { name: "Review", exact: true }).click();
   await expect(page.getByRole("list", { name: "Comments" })).toContainText("It resolves the spike upstroke.");
+
+  await page.getByRole("button", { name: /^Reply to local: Why this timestep/ }).click();
+  await page.getByLabel("Reply to local", { exact: true }).fill("Unsent notes on revision one");
+  await page.getByLabel("Save project", { exact: true }).click();
+  await saveDialog.getByLabel("Project name").fill(name);
+  await saveDialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(review.getByRole("heading")).toHaveText(`Review of ${name}, revision 2`);
+  await expect(review).toContainText("No comments on this revision yet.");
+  await expect(review.getByRole("textbox")).toHaveValue("");
+  await expect(review.getByRole("button", { name: "Add comment" })).toBeDisabled();
+  await expect(comments).toHaveCount(0);
 });

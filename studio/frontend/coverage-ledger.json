@@ -150,7 +150,7 @@
       "branches": 100
     },
     "src/api/projectApi.ts": {
-      "statements": 86.95,
+      "statements": 95.65,
       "branches": 100,
       "reason": "The default frontend cohort leaves 3 statements and 0 branches unexercised.",
       "todo": "Save and reopen a real project, exercising a conflicting revision alongside a valid save without discarding editor state."
@@ -512,10 +512,8 @@
       "branches": 100
     },
     "src/components/ReviewPanel.tsx": {
-      "statements": 35,
-      "branches": 16.66,
-      "reason": "The default frontend cohort leaves 26 statements and 20 branches unexercised.",
-      "todo": "Inspect ready and incomplete project evidence in the rendered review view and verify the available actions for each."
+      "statements": 100,
+      "branches": 100
     },
     "src/components/SessionStorageStatus.tsx": {
       "statements": 100,
