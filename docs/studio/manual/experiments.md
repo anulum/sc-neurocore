@@ -139,7 +139,7 @@ demonstrates replay of that run, not a distributional result.
 | **Characterization** | What does a bundled set of measurements report? | Catalogue-model support and each component's validity |
 | **Multi-model** | How do selected models compare under the submitted inputs? | Per-model units, timestep, inputs and failures |
 | **A/B compare** | What differs between two configurations? | Which inputs actually differ and which result is current |
-| **Q8.8 precision** | How does the selected fixed-point kernel differ from float? | Supported equations, selected format, rounding, overflow and compiler tools |
+| **Fixed-point precision** | How does the selected fixed-point kernel differ from float? | Supported equations, selected format, rounding, overflow and compiler tools |
 
 The **f-I curve** uses the model’s own current units. A marker shows a single
 measured current. The data table keeps the order of the sweep. The first firing
@@ -152,6 +152,18 @@ Use **Run async analysis** for offered job-backed sweeps. Watch the job's status
 changing tabs does not change what it submitted. Changing the experiment makes
 an old completion historical. A failed, cancelled or disconnected operation
 has not completed merely because an old plot remains visible.
+
+**Compute STA** averages the first recorded state around spikes. It requires
+at least three spikes in the run and includes only complete windows. For
+a half-window of N steps, the samples run from −N through N−1 relative to
+the spike, including the last sample of the recording when it fits. N is
+the number of whole steps in 10 ms, capped at 200. A step above 10 ms
+leaves no window.
+
+For equations, the precision button shows the word format for the next
+comparison. If the previous model offered no format, the comparison uses
+Q8.8. After a format change, the existing plot and data table retain the
+format that produced them. Run the comparison again for the new format.
 
 A heatmap cell can apply its two values together only while that heatmap
 belongs to the current experiment. A historical heatmap remains a reference,

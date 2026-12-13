@@ -130,6 +130,7 @@ describe("studio analysis state helpers", () => {
     };
 
     expect(studioSimulationResultState(result)).toEqual({
+      staResult: null,
       isSimulating: false,
       result,
     });
@@ -237,4 +238,20 @@ it("does not average a display projection when raw samples were explicitly omitt
     spike_indices: result.spikes, spike_times_ms: [20, 55, 105], vector_snapshots_only: [],
     reason: "Raw traces exceed the data limit." };
   expect(studioSTAResultState(result)).toBeNull();
+});
+
+it("includes a complete spike window ending exactly at the last recorded sample", () => {
+  const result = simulationResult({
+    dt: 5, spikes: [0, 2, 6], n_steps: 8, time: [5, 10, 15, 20, 25, 30, 35, 40],
+    states: { v: [2, 4, 6, 8, 20, 40, 60, 80] },
+  });
+  expect(studioSTAResultState(result)?.staResult).toEqual({
+    n_spikes: 2, time_ms: [-10, -5, 0, 5], average: [11, 22, 33, 44],
+  });
+});
+
+it.each([0, -1, NaN, 11])("refuses an invalid spike window at step %s", (dt) => {
+  expect(studioSTAResultState(simulationResult({
+    dt, spikes: [1, 2, 3], states: { v: [1, 2, 3, 4, 5] },
+  }))).toBeNull();
 });

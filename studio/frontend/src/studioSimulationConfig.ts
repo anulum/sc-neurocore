@@ -209,6 +209,16 @@ export function studioHeatmapRequest(
 export const DEFAULT_PRECISION_Q_FORMAT = "Q8.8";
 
 /**
+ * Resolve the format for equations after a model with no compiler format.
+ *
+ * @param selected - Current word format, empty when the catalogue offered none.
+ * @returns The format used for the request, its evidence key and its controls.
+ */
+export function precisionFormat(selected: string): string {
+  return selected === "" ? DEFAULT_PRECISION_Q_FORMAT : selected;
+}
+
+/**
  * Build the request that compares float64 against bit-true fixed point.
  *
  * The protocol, the sine frequency and the word format are all stated, so the
@@ -235,7 +245,7 @@ export function studioPrecisionRequest(
     current: input.current,
     protocol: input.protocol,
     frequency_hz: input.frequencyHz,
-    q_format: qFormat,
+    q_format: precisionFormat(qFormat),
   };
 }
 

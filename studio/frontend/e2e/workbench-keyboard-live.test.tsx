@@ -10,13 +10,21 @@
 import type { Window } from "happy-dom";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { expect, it, vi } from "vitest";
+import { afterAll, expect, it, vi } from "vitest";
 import App from "../src/App";
 import { verifyEvidenceCartExportRoundTrip, type EvidenceCartExportBundle } from "../src/evidenceCart";
 import SimulationPlot from "../src/components/SimulationPlot";
 import { drewNonFinite, mockPlotContext } from "../src/plots/mockPlotContext";
 import { startCandidateTestServer } from "../src/candidateTestServer";
 import { useStudioStore } from "../src/stores/studio";
+
+// Monaco installs document-level handlers for the lifetime of this DOM.
+// Restore clipboard access only after all workbench interactions have ended.
+const clipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+afterAll(() => {
+  if (clipboard) Object.defineProperty(navigator, "clipboard", clipboard);
+  else Reflect.deleteProperty(navigator, "clipboard");
+});
 
 it("keeps shortcuts, visible results and recordings in sync from startup through a model change", async () => {
   const server = await startCandidateTestServer();
@@ -160,7 +168,13 @@ it("draws a standalone network, then follows the selected cell into phase and in
     const context = vi.spyOn(canvas, "getContext").mockReturnValue(drawing.ctx);
     const bounds = vi.spyOn(canvas.parentElement, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 600, 400));
     try {
-      await act(async () => { await get().runNetwork(); });
+      act(() => { get().setActiveTab("network"); });
+      const start = host.querySelector<HTMLButtonElement>(".view-empty button");
+      expect(start?.textContent).toBe("Run E-I network");
+      await act(async () => {
+        start?.click();
+        await expect.poll(() => get().isSimulating, { timeout: 20_000 }).toBe(false);
+      });
       expect(get().result).toBeNull();
       const net = get().networkResult;
       if (!net) throw new Error("Network simulation returned no result");
@@ -196,6 +210,26 @@ it("draws a standalone network, then follows the selected cell into phase and in
       const counts = Array.from(host.querySelectorAll("tbody tr td:last-child"), (cell) => Number(cell.textContent));
       expect(counts).toEqual(run.stats.isi_histogram.counts);
       expect(counts.reduce((sum, n) => sum + n, 0)).toBe(run.spike_count - 1);
+      act(() => { get().setActiveTab("sta"); });
+      expect(host.querySelector("table")).toBeNull();
+      expect(canvas.getAttribute("aria-label")).toContain("first recorded state");
+      const average = host.querySelector<HTMLButtonElement>(".view-empty button");
+      expect(average?.textContent).toBe("Compute STA");
+      act(() => { average?.click(); });
+      const sta = get().staResult;
+      if (!sta) throw new Error("Expected an average of complete spike windows");
+      expect(sta.time_ms[sta.time_ms.length / 2]).toBe(0);
+      expect(host.querySelector("caption")?.textContent).toContain("by time relative to the spike");
+      expect(drawing.texts.map(({ text }) => text)).toContain(`STA (n=${String(sta.n_spikes)} spikes)`);
+      await act(async () => {
+        useStudioStore.setState({ current: 0 });
+        await get().runSimulation();
+      });
+      expect(get().result?.spike_count).toBe(0);
+      expect(get().staResult).toBeNull();
+      act(() => { get().setActiveTab("sta"); });
+      expect(host.querySelector("table")).toBeNull();
+      expect(canvas.getAttribute("aria-label")).toContain("0 spikes");
       expect(drewNonFinite(drawing)).toBe(false);
     } finally {
       context.mockRestore();
@@ -509,3 +543,179 @@ it("shows why a silent baseline has undefined elasticity after a real sensitivit
     await server.stop();
   }
 }, 145_000);
+
+it("identifies the requested word format from both precision controls through the measured trace", async () => {
+  const server = await startCandidateTestServer();
+  const dom = window as unknown as Window;
+  const initial = useStudioStore.getState();
+  const settings = dom.happyDOM.settings.fetch;
+  const originalInterceptor = settings.interceptor;
+  const originalHeaders = settings.requestHeaders;
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const get = useStudioStore.getState;
+
+  const { loader } = await import("@monaco-editor/react");
+  const monaco = await import("monaco-editor");
+  const lanes = monaco.editor.EditorOptions.overviewRulerLanes;
+  const originalLanes = lanes.defaultValue;
+  try {
+    dom.happyDOM.setURL(server.origin);
+    settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/,
+      headers: { "sec-fetch-site": "same-origin" } }];
+    localStorage.setItem("sc-studio-onboarding-dismissed", "true");
+    // Use the installed editor without its raster-only overview in happy-dom.
+    lanes.defaultValue = 0;
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });
+    loader.config({ monaco });
+    useStudioStore.setState({ sourceMode: "ode", modelQFormat: "Q16.16" });
+    await act(async () => { root.render(<App />); });
+    await act(async () => {
+      await expect.poll(() => get().capabilities.length, { timeout: 20_000 }).toBeGreaterThan(0);
+      await expect.poll(() => get().isSimulating, { timeout: 20_000 }).toBe(false);
+    });
+    act(() => { get().setActiveTab("precision"); });
+    const panel = container.querySelector("main");
+    const canvas = panel?.querySelector("canvas");
+    if (!canvas?.parentElement) throw new Error("Missing precision canvas");
+    const drawing = mockPlotContext();
+    const context = vi.spyOn(canvas, "getContext").mockReturnValue(drawing.ctx);
+    const bounds = vi.spyOn(canvas.parentElement, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 600, 400));
+    try {
+      const check = panel?.querySelector<HTMLButtonElement>(".view-empty button");
+      if (!check) throw new Error("Missing precision action");
+      expect(check.textContent).toBe("Check Q16.16 precision");
+      expect(canvas.getAttribute("aria-label")).toContain("Q16.16");
+      const toolbar = container.querySelector('[aria-label="Code and hardware"]');
+      expect(toolbar?.textContent).toContain("Check Q16.16 precision");
+      await act(async () => {
+        check.click();
+        await expect.poll(() => get().isSimulating, { timeout: 25_000 }).toBe(false);
+      });
+      expect(get().error).toBeNull();
+      expect(get().precResult?.arithmetic?.q_format).toBe("Q16.16");
+      expect(canvas.getAttribute("aria-label")).toContain("Q16.16 candidate");
+      expect(drawing.texts.some(({ text }) => text.includes("Q16.16 kernel"))).toBe(true);
+      const table = Array.from(container.querySelectorAll("button")).find(button => button.textContent === "Data table");
+      act(() => { table?.click(); });
+      expect(panel?.querySelector("caption")?.textContent).toContain("Q16.16 against float64");
+      act(() => { get().setModelQFormat(""); });
+      expect(toolbar?.textContent).toContain("Check Q8.8 precision");
+      expect(panel?.querySelector("caption")?.textContent).toContain("Q16.16 against float64");
+      const rerun = Array.from(container.querySelectorAll("button")).find(button => button.textContent === "Check Q8.8 precision");
+      if (!rerun) throw new Error("Missing default precision action");
+      await act(async () => {
+        rerun.click();
+        await expect.poll(() => get().isSimulating, { timeout: 25_000 }).toBe(false);
+      });
+      expect(get().error).toBeNull();
+      expect(get().precResult?.arithmetic?.q_format).toBe("Q8.8");
+      expect(panel?.querySelector("caption")?.textContent).toContain("Q8.8 against float64");
+      expect(drewNonFinite(drawing)).toBe(false);
+    } finally {
+      context.mockRestore();
+      bounds.mockRestore();
+    }
+  } finally {
+    await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });
+    lanes.defaultValue = originalLanes;
+    settings.interceptor = originalInterceptor;
+    settings.requestHeaders = originalHeaders;
+    container.remove();
+    useStudioStore.setState(initial, true);
+    vi.unstubAllGlobals();
+    await server.stop();
+  }
+}, 110_000);
+it("keeps the plotted measurements and table aligned through sweeps and direct analyses", async () => {
+  const server = await startCandidateTestServer();
+  const dom = window as unknown as Window;
+  const headers = dom.happyDOM.settings.fetch.requestHeaders;
+  const get = useStudioStore.getState;
+  const initial = get();
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  try {
+    dom.happyDOM.setURL(server.origin);
+    dom.happyDOM.settings.fetch.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/,
+      headers: { "sec-fetch-site": "same-origin" } }];
+    act(() => { root.render(<SimulationPlot />); });
+    const canvas = host.querySelector("canvas");
+    if (!canvas?.parentElement) throw new Error("Plot did not mount");
+    // happy-dom has no rasterizer. Record the actual drawing commands here.
+    // The live Chromium journey independently checks the pixels.
+    const drawing = mockPlotContext();
+    const context = vi.spyOn(canvas, "getContext").mockReturnValue(drawing.ctx);
+    const bounds = vi.spyOn(canvas.parentElement, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 600, 400));
+    try {
+      await act(async () => {
+        useStudioStore.setState({ current: 500, duration: 80 });
+        await get().selectModel("Izhikevich2007Neuron");
+        await expect.poll(() => get().result?.model_name, { timeout: 20_000 }).toBe("Izhikevich2007Neuron");
+      });
+      const table = Array.from(host.querySelectorAll("button")).find(button => button.textContent === "Data table");
+      act(() => { table?.click(); });
+      expect(host.querySelector("caption")?.textContent).toContain("Trace data");
+      act(() => {
+        get().setSweepParam("a");
+        get().setSweepParamY("b");
+        get().setActiveTab("bifurcation");
+      });
+      expect(host.querySelector("table")).toBeNull();
+      await act(async () => { await get().runBifurcation(); });
+      expect(get().error).toBeNull();
+      expect(get().bifResult?.param_name).toBe("a");
+      expect(host.querySelector("caption")?.textContent).toContain("at each value of a");
+      await act(async () => { await get().runHeatmap(); });
+      expect(get().error).toBeNull();
+      expect(host.querySelector("caption")?.textContent).toBe("Firing rate (Hz): rows b, columns a");
+      expect(host.querySelectorAll("tbody tr")).toHaveLength(15);
+      expect(drawing.texts.some(({ text }) => text.includes("b vs a"))).toBe(true);
+      await act(async () => { await get().runSensitivity(); });
+      expect(get().error).toBeNull();
+      expect(host.querySelector("caption")?.textContent).toContain("Rate elasticity");
+      expect(canvas.getAttribute("aria-label")).toContain("base rate");
+      await act(async () => {
+        await get().runCompare({ model_name: "AdExNeuron", params: {}, duration: 80, current: 500, protocol: "constant" });
+      });
+      expect(get().error).toBeNull();
+      expect(host.querySelector("caption")?.textContent).toBe("A/B comparison");
+      expect(host.querySelector("table")?.textContent).toContain("AdExNeuron");
+      act(() => { get().setActiveTab("freq"); });
+      const frequency = host.querySelector<HTMLButtonElement>(".view-empty button");
+      expect(frequency?.textContent).toBe("Measure frequency response");
+      await act(async () => {
+        frequency?.click();
+        await expect.poll(() => get().isSimulating, { timeout: 50_000 }).toBe(false);
+      });
+      expect(get().error).toBeNull();
+      expect(host.querySelector("caption")?.textContent).toContain("Response at each drive frequency");
+      act(() => { get().setActiveTab("characterize"); });
+      const characterize = host.querySelector<HTMLButtonElement>(".view-empty button");
+      expect(characterize?.textContent).toBe("Characterize");
+      await act(async () => {
+        characterize?.click();
+        await expect.poll(() => get().isSimulating, { timeout: 50_000 }).toBe(false);
+      });
+      expect(get().error).toBeNull();
+      expect(host.querySelector("caption")?.textContent).toBe("Characterisation");
+      act(() => { get().setActiveTab("heatmap"); });
+      expect(host.querySelector("caption")?.textContent).toBe("Firing rate (Hz): rows b, columns a");
+      expect(drewNonFinite(drawing)).toBe(false);
+    } finally {
+      context.mockRestore();
+      bounds.mockRestore();
+    }
+  } finally {
+    act(() => { root.unmount(); });
+    host.remove();
+    useStudioStore.setState(initial, true);
+    dom.happyDOM.settings.fetch.requestHeaders = headers;
+    vi.unstubAllGlobals();
+    await server.stop();
+  }
+}, 160_000);

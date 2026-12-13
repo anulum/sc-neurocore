@@ -127,6 +127,7 @@ export default function SimulationPlot() {
     hasHeatmap: heatmapResult !== null,
     hasSensitivity: sensResult !== null,
     hasPrecision: precResult !== null,
+    precisionFormat: store.modelQFormat,
     hasCompare: compareResult !== null,
     hasFrequency: freqResult !== null,
     hasSta: staResult !== null && staResult.time_ms.length > 0,

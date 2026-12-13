@@ -17,6 +17,7 @@
  * produces its result.
  */
 
+import { precisionFormat } from "./studioSimulationConfig";
 import { panelTitle } from "./capabilityShell";
 import type { ViewTab } from "./stores/studio";
 
@@ -48,6 +49,7 @@ export interface PlotViewFacts {
   hasHeatmap: boolean;
   hasSensitivity: boolean;
   hasPrecision: boolean;
+  precisionFormat: string;
   hasCompare: boolean;
   hasFrequency: boolean;
   hasSta: boolean;
@@ -100,10 +102,12 @@ export function emptyViewGuidance(view: ViewTab, facts: PlotViewFacts): EmptyVie
       return facts.hasSensitivity
         ? null
         : empty("No sensitivity analysis yet", `To see how the firing rate responds to each parameter, ${RUN_ANALYSIS}.`);
-    case "precision":
-      return facts.hasPrecision
-        ? null
-        : empty("No precision comparison yet", "Compares the float run with its Q8.8 fixed-point version.", "precision", "Check Q8.8 precision");
+    case "precision": {
+      if (facts.hasPrecision) return null;
+      const format = precisionFormat(facts.precisionFormat);
+      return empty("No precision comparison yet", `Compares the float run with its ${format} fixed-point version.`,
+        "precision", `Check ${format} precision`);
+    }
     case "compare":
       return facts.hasCompare
         ? null
@@ -116,7 +120,7 @@ export function emptyViewGuidance(view: ViewTab, facts: PlotViewFacts): EmptyVie
       if (facts.hasSta) return null;
       return facts.spikeCount < 3
         ? empty("No spike-triggered average", `The current run has ${String(facts.spikeCount)} ${facts.spikeCount === 1 ? "spike" : "spikes"}; the average needs at least three. Increase the input current and run again.`)
-        : empty("No spike-triggered average yet", "Averages the input over a window before each spike.", "sta", "Compute STA");
+        : empty("No spike-triggered average yet", "Averages the first recorded state around spikes with complete windows.", "sta", "Compute STA");
     case "characterize":
       return facts.hasCharacterization
         ? null

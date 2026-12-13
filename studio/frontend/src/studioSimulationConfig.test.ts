@@ -6,6 +6,7 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Studio simulation request builder tests
 
+import { studioPrecisionKey } from "./studioExperimentKey";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -159,6 +160,13 @@ describe("Studio simulation request builders", () => {
       q_format: "Q8.8",
     });
     expect(studioPrecisionRequest(input, "Q16.16")).toMatchObject({ q_format: "Q16.16" });
+  });
+
+  it("binds an absent catalogue format to the default equation comparison only", () => {
+    expect(studioPrecisionRequest(input, "").q_format).toBe("Q8.8");
+    expect(studioPrecisionKey(input, "")).toBe(studioPrecisionKey(input, "Q8.8"));
+    expect(studioPrecisionKey(input, "")).not.toBe(studioPrecisionKey(input, "Q16.16"));
+    expect(studioPrecisionRequest(input, "Q40.8").q_format).toBe("Q40.8");
   });
 
   it("builds the nullcline request holding every further variable and stating the input", () => {

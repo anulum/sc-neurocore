@@ -2,9 +2,9 @@
   "schema": "sc-neurocore.studio-frontend-coverage-ledger.v2",
   "files": {
     "src/App.tsx": {
-      "statements": 79.64,
+      "statements": 80.08,
       "branches": 90.49,
-      "reason": "The default frontend cohort leaves 46 statements and 27 branches unexercised.",
+      "reason": "The default frontend cohort leaves 45 statements and 27 branches unexercised.",
       "todo": "Exercise a real placement failure and compare the routing diagnostic with the job artifact. Verify toolbar actions against exported data and active views."
     },
     "src/HostedExecutionPanel.tsx": {
@@ -522,10 +522,10 @@
       "branches": 100
     },
     "src/components/SimulationPlot.tsx": {
-      "statements": 86.56,
-      "branches": 84.72,
-      "reason": "The default frontend cohort leaves 27 statements and 31 branches unexercised.",
-      "todo": "Exercise analysis tab switching, empty-state actions and data tables through the workbench with real analysis results."
+      "statements": 97.01,
+      "branches": 95.07,
+      "reason": "The default frontend cohort leaves 6 statements and 10 branches unexercised.",
+      "todo": "Draw a measured f-I curve and inspect the data table before the first run. Verify heatmap pointer selection and trace panning at resize and unmount boundaries."
     },
     "src/components/SpikeLogReceipt.tsx": {
       "statements": 100,
@@ -830,9 +830,9 @@
       "todo": "Run representative analyses and verify graph preparation for populated, sparse and unavailable results."
     },
     "src/plots/comparisonViews.ts": {
-      "statements": 96.18,
-      "branches": 70.58,
-      "reason": "The default frontend cohort leaves 5 statements and 25 branches unexercised.",
+      "statements": 100,
+      "branches": 78.82,
+      "reason": "The default frontend cohort leaves 0 statements and 18 branches unexercised.",
       "todo": "Compare real runs with different sampling and available channels and verify the visible series and units."
     },
     "src/plots/plotFrame.ts": {
@@ -1008,9 +1008,9 @@
       "branches": 100
     },
     "src/studioAnalysisState.ts": {
-      "statements": 97.5,
-      "branches": 94.44,
-      "reason": "The default frontend cohort leaves 1 statement and 1 branch unexercised.",
+      "statements": 97.87,
+      "branches": 95.83,
+      "reason": "The default frontend cohort leaves 1 statements and 1 branches unexercised.",
       "todo": "Open jobs in progress and after terminal states and verify the displayed result or explanation matches the stored job."
     },
     "src/studioAuthSession.ts": {
@@ -1139,8 +1139,8 @@
     },
     "src/studioSimulationConfig.ts": {
       "statements": 100,
-      "branches": 97.14,
-      "reason": "The default frontend cohort leaves 1 branch unexercised.",
+      "branches": 97.29,
+      "reason": "The default frontend cohort leaves 0 statements and 1 branches unexercised.",
       "todo": "Build and run several real simulation configurations and verify defaulting and validation when options are missing."
     },
     "src/studioSimulationConfigInput.ts": {
@@ -1255,15 +1255,13 @@
     },
     "src/viewDescriptions.ts": {
       "statements": 100,
-      "branches": 76.37,
-      "reason": "The default frontend cohort leaves 0 statements and 56 branches unexercised.",
+      "branches": 78.05,
+      "reason": "The default frontend cohort leaves 0 statements and 52 branches unexercised.",
       "todo": "Open all supported views through the built workbench and verify their accessible descriptions follow the current view."
     },
     "src/viewEmptyState.ts": {
       "statements": 100,
-      "branches": 98.21,
-      "reason": "The default frontend cohort leaves 1 branch unexercised.",
-      "todo": "Open a new project and switch between views with missing and present results, verifying context-specific empty guidance."
+      "branches": 100
     },
     "src/viewTabs.ts": {
       "statements": 95.45,

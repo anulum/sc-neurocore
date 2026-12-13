@@ -75,5 +75,9 @@ export function computeStudioSTA(
     return;
   }
   const state = studioSTAResultState(result);
-  if (state !== null) set(state);
+  if (state !== null) {
+    set(state);
+  } else if (result.spikes.length >= 3) {
+    set(studioAnalysisErrorState("No complete spike window. Check the time step and record a longer trace."));
+  }
 }

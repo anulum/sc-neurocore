@@ -6,6 +6,7 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Source/config provenance header
 
+import { precisionFormat } from "./studioSimulationConfig";
 import { studioExperimentKey } from "./studioExperimentKey";
 import { studioSimulationConfigInput } from "./studioSimulationConfigInput";
 import { hasCosimParity } from "./cosimVerdict";
@@ -508,7 +509,7 @@ export default function App() {
               outline />
             {s.sourceMode === "ode" && (
               <>
-                <Btn label="Check Q8.8 precision" onClick={() => { void s.runPrecision(); }}
+                <Btn label={`Check ${precisionFormat(s.modelQFormat)} precision`} onClick={() => { void s.runPrecision(); }}
                   disabled={s.isSimulating || panelUnavailable("precision")}
                   title={panelState("precision").message} outline />
                 <Btn label="Build IR" onClick={() => { void s.runBuildIR(); }}

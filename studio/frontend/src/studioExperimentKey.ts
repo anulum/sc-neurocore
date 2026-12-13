@@ -30,7 +30,7 @@
 
 import { canonicalSealText } from "./evidenceSeal";
 import type { StudioProjectTrainingConfig } from "./studioProjectState";
-import type { StudioSimulationConfigInput } from "./studioSimulationConfig";
+import { precisionFormat, type StudioSimulationConfigInput } from "./studioSimulationConfig";
 
 /**
  * The identity of the experiment a configuration resolves to.
@@ -77,7 +77,7 @@ export function studioExperimentKey(input: StudioSimulationConfigInput): string 
  * @returns The precision-specific identity.
  */
 export function studioPrecisionKey(input: StudioSimulationConfigInput, qFormat: string): string {
-  return canonicalSealText({ experiment: studioExperimentKey(input), qFormat });
+  return canonicalSealText({ experiment: studioExperimentKey(input), qFormat: precisionFormat(qFormat) });
 }
 
 /**

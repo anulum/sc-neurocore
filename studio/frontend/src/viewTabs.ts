@@ -50,7 +50,7 @@ export interface ViewTabContext {
  * The groups and views for the current source, in display order.
  *
  * Phase plane and ISI need a result that can fill them; characterization
- * works on catalogue models only; Q8.8 precision and the IR inspector work on
+ * works on catalogue models only; fixed-point precision and the IR inspector work on
  * typed equations only. RTL and FPGA synthesis are listed in both modes,
  * because both sources can be compiled and the workbench opens them from
  * either.

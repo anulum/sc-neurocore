@@ -151,3 +151,10 @@ it("exports the completed characterisation and refuses to substitute a previous 
   expect(image.type).toBe("image/svg+xml;charset=utf-8");
   expect(await image.text()).toContain('data-sample-status="measured"');
 });
+
+it("explains why three edge spikes cannot supply a complete window", () => {
+  useStudioStore.setState({ result: { ...trace, spikes: [0, 1, 29] } });
+  useStudioStore.getState().computeSTA();
+  expect(useStudioStore.getState().staResult).toBeNull();
+  expect(useStudioStore.getState().error).toContain("complete spike window");
+});

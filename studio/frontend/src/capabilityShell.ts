@@ -137,7 +137,7 @@ export const PANEL_TITLES: Record<PanelKey, string> = {
   "fi-curve": "f-I curve",
   bifurcation: "Bifurcation",
   sensitivity: "Sensitivity",
-  precision: "Q8.8 precision",
+  precision: "Fixed-point precision",
   heatmap: "2-D sweep",
   verilog: "RTL",
   code: "Python code",

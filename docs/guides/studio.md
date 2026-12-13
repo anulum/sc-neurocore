@@ -442,14 +442,14 @@ current simulation:
 | Bifurcation | Bif | Parameter sweep → voltage attractor scatter |
 | 2D Heatmap | 2D | Two-parameter sweep → firing rate colour map |
 | Sensitivity | Sens | Parameter importance bar chart |
-| Spike-triggered average | STA | Average voltage shape around spikes |
+| Spike-triggered average | STA | Mean first recorded state over complete windows around spikes |
 | Frequency response | Freq | Bode plot: gain and phase lag of the rate vs the frequency of a modulated drive |
 | Characterisation | Char | One-click dashboard: pattern, rheobase, f-I, sensitivity |
 | Multi-model overlay | Multi | Compare 2-4 models in one plot |
 | A/B Comparison | A/B | Split-view of two configurations |
 | E-I Network | E-I | Excitatory-inhibitory network raster + population rates |
 | Code generator | Code | Python script + one-liner for notebooks |
-| Precision | Q8.8 | Float64 vs bit-true fixed-point kernel run + parameter-quantisation run, error traces |
+| Precision | Fixed-point precision | Float64 vs bit-true fixed-point kernel run + parameter-quantisation run, error traces |
 | Verilog RTL | RTL | Generated Verilog from the selected schema-backed model or custom ODE |
 
 ### Trace View

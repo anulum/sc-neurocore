@@ -64,6 +64,7 @@ export interface StudioAnalysisIdleStatePatch {
 
 /** A finished run, with the fields the trace view reads. */
 export interface StudioSimulationResultStatePatch {
+  staResult: null;
   isSimulating: false;
   result: SimulateResponse;
 }
@@ -220,7 +221,7 @@ export function studioAnalysisIdleState(): StudioAnalysisIdleStatePatch {
 export function studioSimulationResultState(
   result: SimulateResponse,
 ): StudioSimulationResultStatePatch {
-  return { isSimulating: false, result };
+  return { isSimulating: false, result, staResult: null };
 }
 
 /**
@@ -410,25 +411,28 @@ export function studioSTAResultState(result: SimulateResponse): StudioSTAResultS
   if (voltage === undefined) {
     return null;
   }
+  if (!Number.isFinite(result.dt) || result.dt <= 0 || result.dt > 10) return null;
   const halfWin = Math.min(Math.floor(10 / result.dt), 200);
-  const snippets: number[][] = [];
+  // Accumulate one window in spike order. The end is exclusive, so a
+  // window ending at the trace length includes its final recorded sample.
+  const sums = new Array<number>(2 * halfWin).fill(0);
+  let count = 0;
   for (const index of result.spikes) {
-    if (index - halfWin >= 0 && index + halfWin < voltage.length) {
-      snippets.push(voltage.slice(index - halfWin, index + halfWin));
+    const start = index - halfWin;
+    if (!Number.isInteger(index) || start < 0 || index + halfWin > voltage.length) continue;
+    for (let offset = 0; offset < sums.length; offset++) {
+      sums[offset] = at(sums, offset) + at(voltage, start + offset);
     }
+    count++;
   }
-  if (snippets.length === 0) {
-    return null;
-  }
-  const average = at(snippets, 0).map((_, index) =>
-    snippets.reduce((sum, snippet) => sum + at(snippet, index), 0) / snippets.length,
-  );
+  if (count === 0) return null;
+  const average = sums.map(sum => sum / count);
   const timeMs = average.map((_, index) => (index - halfWin) * result.dt);
   return {
     activeTab: "sta",
     staResult: {
       average,
-      n_spikes: snippets.length,
+      n_spikes: count,
       time_ms: timeMs,
     },
   };

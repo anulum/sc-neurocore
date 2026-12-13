@@ -924,7 +924,7 @@ place.
 | Network | Synaptic delays | DCLS-max learnable-delay tent kernel and backend parity |
 | Network | Network canvas | Network graph editor |
 | Code and hardware | Python code | Python script generator + clipboard one-liner |
-| Code and hardware | Q8.8 precision | Float vs. fixed-point co-simulation diff (equations) |
+| Code and hardware | Fixed-point precision | Compare float64 with the selected fixed-point kernel (equations) |
 | Code and hardware | IR | SC Intermediate Representation viewer (equations) |
 | Code and hardware | RTL | Equation → Verilog compiler output |
 | Code and hardware | FPGA synthesis | Synthesis resource bars |

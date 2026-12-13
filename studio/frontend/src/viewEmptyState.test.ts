@@ -24,6 +24,7 @@ const NOTHING: PlotViewFacts = {
   hasHeatmap: false,
   hasSensitivity: false,
   hasPrecision: false,
+  precisionFormat: "Q8.8",
   hasCompare: false,
   hasFrequency: false,
   hasSta: false,
