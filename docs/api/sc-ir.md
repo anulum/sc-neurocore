@@ -551,11 +551,18 @@ Word add and subtract graphs within a measured device domain can receive
 calibrated resource bounds. Use synthesis and post-route reports for actual
 utilisation and timing of the complete FPGA design.
 
-Module and port names must be ASCII HDL identifiers and cannot be language
-keywords. Ports are unique across inputs and outputs. `clk`, `rst_n`, `sc_*`,
-`encode_*`, `decode_*`, `dense_*`, `u_*`, and `v`/`c` followed by a digit are reserved for
-compiler-generated signals. Verification and both emitters refuse collisions
-with a diagnostic; public names are never silently changed.
+Module and port names must be ASCII HDL identifiers. SystemVerilog
+keywords match the entire name and are case-sensitive. For example,
+`wire` is invalid, while `WIRE` and `wire_in` are valid. CIRCT reserves
+the exact name `SYNTHESIS` for both modules and ports.
+
+Ports must be unique across inputs and outputs. The compiler reserves
+`clk`, `rst_n`, names starting with `sc_`, `encode_`, `decode_` or `dense_`,
+and names starting with `v` or `c` immediately followed by a digit.
+A name starting with `u_` is reserved when the part after the last
+underscore consists of one or more digits. For example, `u_enc_0` is
+reserved and `u_out` is valid. Verification and both emitters report
+collisions and preserve accepted names.
 
 Clamp bounds use the signed-64-bit literal interface even for a wider data
 word. Bounds above `2**63 - 1` or below `-2**63` cannot be supplied; the Python

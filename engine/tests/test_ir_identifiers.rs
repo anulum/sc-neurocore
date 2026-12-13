@@ -44,3 +44,45 @@ fn predefined_macro_names_cannot_silently_change_modules_or_ports() {
         }
     }
 }
+
+/// Both emitters must reject whole keywords without reserving prefixes or other cases.
+#[test]
+fn hardware_keywords_are_exact_and_case_sensitive() {
+    for keyword in [
+        "accept_on",
+        "always_ff",
+        "endsequence",
+        "endspecify",
+        "wire",
+        "xor",
+    ] {
+        for position in 0..3 {
+            let mut names = ["graph_name", "signal_in", "signal_out"];
+            names[position] = keyword;
+            let mut builder = ScGraphBuilder::new(names[0]);
+            let signal = builder.input(names[1], ScType::Bool);
+            builder.output(names[2], signal);
+            let graph = builder.build();
+            let errors = verify::verify(&graph).unwrap_err();
+            assert_eq!(errors.len(), 1);
+            assert!(errors[0].message.contains(keyword));
+            for result in [emit_sv::emit(&graph), emit_mlir::emit(&graph)] {
+                assert!(result.unwrap_err().contains(&errors[0].message));
+            }
+        }
+
+        let mut builder = ScGraphBuilder::new(keyword.to_ascii_uppercase());
+        let signal = builder.input(format!("{keyword}_in"), ScType::Bool);
+        builder.output(format!("out_{keyword}"), signal);
+        let graph = builder.build();
+        verify::verify(&graph).unwrap();
+        for text in [
+            emit_sv::emit(&graph).unwrap(),
+            emit_mlir::emit(&graph).unwrap(),
+        ] {
+            assert!(text.contains(&keyword.to_ascii_uppercase()));
+            assert!(text.contains(&format!("{keyword}_in")));
+            assert!(text.contains(&format!("out_{keyword}")));
+        }
+    }
+}
