@@ -12,6 +12,9 @@ import runpy
 import sys
 from typing import Any, cast
 
+from packaging.requirements import Requirement
+from packaging.utils import canonicalize_name
+
 import sc_neurocore
 
 from tests.public_api_support import _project_metadata, _repo_root
@@ -46,8 +49,9 @@ def test_install_extras_cover_documented_workflow_groups() -> None:
     assert extras["license"] == ["httpx>=0.27"]
     assert extras["annealing"] == ["dwave-neal", "dimod"]
     assert all(
-        dependency.split(">=", maxsplit=1)[0].split("==", maxsplit=1)[0]
+        canonicalize_name(Requirement(dependency).name)
         not in {
+            "anyio",
             "dimod",
             "dwave-neal",
             "fastapi",
@@ -55,7 +59,9 @@ def test_install_extras_cover_documented_workflow_groups() -> None:
             "jax",
             "jaxlib",
             "pennylane",
+            "pydantic",
             "qiskit",
+            "starlette",
             "torch",
             "uvicorn",
         }
@@ -63,6 +69,14 @@ def test_install_extras_cover_documented_workflow_groups() -> None:
     )
 
     full = set(extras["full"])
+    studio_web = {
+        "fastapi>=0.141.1",
+        "anyio>=4.14.2,<5",
+        "pydantic>=2.12,<3",
+        "starlette>=1.6,<2",
+    }
+    assert studio_web <= full
+    assert studio_web <= set(extras["studio"])
     assert set(extras["hdl"]) <= full
     assert set(extras["annealing"]).isdisjoint(full)
     assert {
@@ -72,7 +86,6 @@ def test_install_extras_cover_documented_workflow_groups() -> None:
         "onnx",
         "torch>=2.0",
         "nir>=1.0,<1.0.9",
-        "fastapi>=0.100",
         "uvicorn[standard]>=0.20",
         "httpx>=0.27",
         "PyWavelets>=1.4",

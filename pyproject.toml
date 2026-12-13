@@ -104,7 +104,13 @@ full = [
   # nir 1.0.8 made Flatten.input_type mandatory. The bridge supplies it explicitly;
   # keep the upper bound fail-closed until the next NIR schema line is validated.
   "nir>=1.0,<1.0.9",
-  "fastapi>=0.100",
+  # The hosted job API needs FastAPI 0.141.1 for its discriminated request schemas and AnyIO
+  # 4.14.2 for its worker threads; the storage protocol needs Pydantic 2.12 for
+  # Field(exclude_if=...). With FastAPI 0.100 the application factory fails at start.
+  "fastapi>=0.141.1",
+  "anyio>=4.14.2,<5",
+  "pydantic>=2.12,<3",
+  "starlette>=1.6,<2",
   # FastAPI 0.165.1 passes its OpenTelemetry logger arguments positionally; opentelemetry-api
   # 1.46.0 made them keyword-only, so every Studio request fails. Keep the bound until FastAPI
   # calls get_logger with keywords.
@@ -143,7 +149,7 @@ interop-sinabs = ["nir==1.0.4", "sinabs==3.1.3", "nirtorch==2.0.2", "torch>=2.0"
 neuroml = ["libNeuroML>=0.6.7,<0.7"]  # write and schema-validate NeuroML 2 documents
 sonata = ["libsonata>=0.2.2,<0.3", "h5py>=3.0,<4"]  # read SONATA circuits through the reference library; h5py: the importer reads the HDF5 tables directly
 mpi = ["mpi4py>=3.0"]
-studio = ["fastapi>=0.100", "anyio>=4.1,<5", "pydantic>=2.9,<3", "starlette>=1.6,<2", "opentelemetry-api>=1.44,<1.46", "uvicorn[standard]>=0.20", "httpx>=0.27", "httpx2>=2.5,<3", "nir>=1.0,<1.0.9", "pint>=0.23", "sympy>=1.12"]  # anyio, pydantic, starlette: Studio imports them directly, not only through fastapi; nir: the canvas exports and imports NIR files; pint and sympy: candidate units and equation diffs
+studio = ["fastapi>=0.141.1", "anyio>=4.14.2,<5", "pydantic>=2.12,<3", "starlette>=1.6,<2", "opentelemetry-api>=1.44,<1.46", "uvicorn[standard]>=0.20", "httpx>=0.27", "httpx2>=2.5,<3", "nir>=1.0,<1.0.9", "pint>=0.23", "sympy>=1.12"]  # fastapi 0.141.1, anyio 4.14.2 and pydantic 2.12 are the lowest versions the hosted job API and the storage protocol start with; anyio, pydantic, starlette: Studio imports them directly, not only through fastapi; nir: the canvas exports and imports NIR files; pint and sympy: candidate units and equation diffs
 desktop = ["PySide6-WebEngine==6.12.0.140"]
 federation = ["scpn-studio-platform>=0.11.3,<0.12"]  # Hub federation vertical (sc_neurocore.federation)
 docs = [

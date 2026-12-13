@@ -541,6 +541,12 @@ The release workflow runs that check on a native ARM64 runner.
 | `pip install "sc-neurocore[docs]"` | Building this documentation locally | `mkdocs`, `mkdocs-material`, `mkdocstrings` |
 | `pip install "sc-neurocore[dev]"` | Contributor lint/test work | `pytest`, `ruff`, `mypy`, `bandit`, docs helpers |
 
+The `studio` and `full` extras require FastAPI 0.141.1 or later, AnyIO 4.14.2 or later
+in the 4.x series, Pydantic 2.12 or later in the 2.x series and Starlette 1.6 or later in
+the 1.x series. The hosted job API uses FastAPI's discriminated request schemas and AnyIO
+worker threads, and the storage protocol uses Pydantic's conditional field omission to
+keep existing request formats. With an older FastAPI the application does not start.
+
 Use `full` only for local research environments where large optional packages
 are acceptable:
 

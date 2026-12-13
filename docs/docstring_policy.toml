@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5618
+expected_file_count = 5619
 
 [[file]]
 path = "src/scpn_neurocore/__init__.py"
@@ -8715,6 +8715,10 @@ rationale = "Explain the installed native runtime and JuliaCall policies checked
 [[file]]
 path = "tests/test_studio_event_worker_environment.py"
 rationale = "Check each operator event worker selection and the worker environment it produces with ordinary files."
+
+[[file]]
+path = "tests/test_public_api_install_profiles.py"
+rationale = "State which install profiles the package metadata declares and which dependencies stay out of the base install."
 
 [[file]]
 path = "tools/security_scan/npm_advisory_exceptions.py"

@@ -339,6 +339,11 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- The `studio` and `full` extras now require the versions Studio starts with: FastAPI 0.141.1, AnyIO 4.14.2 and
+  Pydantic 2.12 as minimums, with Starlette 1.6. The earlier floors admitted FastAPI 0.100, with which the
+  application factory fails before serving, and Pydantic 2.9, which lacks the conditional field omission the
+  storage protocol uses. `full` also declares AnyIO, Pydantic and Starlette, which Studio imports directly.
+
 - Studio's isolated JuliaCall training workers now start OpenBLAS with one thread, which reduces the address space
   reserved before PyTorch loads. Workers without a configured Julia runtime receive no OpenBLAS setting.
 
