@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Iterator
 
 _ENTITIES = str.maketrans({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;"})
 _MAX_SVG_DIMENSION = 16384
@@ -35,6 +36,29 @@ LABEL = "#8b949e"
 """Axis captions, tick labels and the legend, at 6.15:1 on ``BACKGROUND``."""
 
 
+def _plot_indices(values: list[float]) -> Iterator[int]:
+    """Keep endpoints and chronological extrema of 999 interior intervals."""
+    if len(values) <= 2000:
+        yield from range(len(values))
+        return
+    yield 0
+    interior = len(values) - 2
+    start = 1
+    for interval in range(1, 1000):
+        end = 1 + interval * interior // 999
+        low = high = start
+        for i in range(start + 1, end):
+            if values[i] < values[low]:
+                low = i
+            if values[i] > values[high]:
+                high = i
+        yield min(low, high)
+        if low != high:
+            yield max(low, high)
+        start = end
+    yield len(values) - 1
+
+
 def traces_to_svg(
     time: list[float],
     states: dict[str, list[float]],
@@ -45,13 +69,15 @@ def traces_to_svg(
     height: int = 400,
     *,
     spike_times_ms: list[float] | None = None,
+    state_units: dict[str, str] | None = None,
 ) -> str:
     """Generate publication-quality SVG from simulation traces.
 
     Returns a complete SVG string with axes, grid, legend, spike markers,
     and colour-coded polylines. Supply recorded event times in milliseconds for
     a projected trace. The positional spike indices refer to the supplied time
-    series when recorded event times are absent.
+    series when recorded event times are absent. Supply state_units by name
+    to label the common unit of the displayed variables.
     """
     pad_top, pad_right, pad_bottom, pad_left = 20, 20, 40, 60
     if (
@@ -67,6 +93,8 @@ def traces_to_svg(
             f"{_MAX_SVG_DIMENSION}"
         )
     pw = width - pad_left - pad_right
+    columns = max(1, (pw - 180) // 90)
+    extra = 14 * (max(0, len(states) - 1) // columns)
     ph = height - pad_top - pad_bottom
 
     var_names = list(states.keys())
@@ -75,15 +103,17 @@ def traces_to_svg(
 
     if not all(math.isfinite(t) for t in time):
         raise ValueError("time values must be finite")
-    all_y: list[float] = []
+    units = {(state_units or {}).get(name, "").strip() for name in var_names}
+    label = units.pop().translate(_ENTITIES) if len(units) == 1 else ""
+    y_min, y_max = math.inf, -math.inf
     for name in var_names:
         values = states[name]
         if len(values) != len(time):
             raise ValueError(f"state series {name!r} length does not match time length")
         if not all(math.isfinite(v) for v in values):
             raise ValueError(f"state series {name!r} contains non-finite values")
-        all_y.extend(values)
-    y_min, y_max = min(all_y), max(all_y)
+        y_min = min(y_min, min(values))
+        y_max = max(y_max, max(values))
     y_range = y_max - y_min or 1.0
     x_min, x_max = time[0], time[-1]
     x_range = x_max - x_min or 1.0
@@ -97,9 +127,11 @@ def traces_to_svg(
     lines: list[str] = []
     lines.append(
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" '
-        f'height="{height}" viewBox="0 0 {width} {height}">'
+        f'height="{height}" viewBox="0 {-extra} {width} {height + extra}">'
     )
-    lines.append(f'<rect width="{width}" height="{height}" fill="{BACKGROUND}"/>')
+    lines.append(
+        f'<rect y="{-extra}" width="{width}" height="{height + extra}" fill="{BACKGROUND}"/>'
+    )
 
     # Grid lines
     for i in range(5):
@@ -110,12 +142,9 @@ def traces_to_svg(
         )
 
     # Traces (downsampled to <=2000 points)
-    stride = max(1, len(time) // 2000)
     for vi, name in enumerate(var_names):
         values = states[name]
-        pts = " ".join(
-            f"{to_x(time[i]):.1f},{to_y(values[i]):.1f}" for i in range(0, len(time), stride)
-        )
+        pts = " ".join(f"{to_x(time[i]):.1f},{to_y(values[i]):.1f}" for i in _plot_indices(values))
         colour = COLORS[vi % len(COLORS)]
         lines.append(f'<polyline points="{pts}" fill="none" stroke="{colour}" stroke-width="1.5"/>')
 
@@ -147,7 +176,7 @@ def traces_to_svg(
     lines.append(
         f'<text x="12" y="{pad_top + ph / 2}" text-anchor="middle" '
         f'fill="{LABEL}" font-size="11" font-family="sans-serif" '
-        f'transform="rotate(-90,12,{pad_top + ph / 2})">mV</text>'
+        f'transform="rotate(-90,12,{pad_top + ph / 2})">{label or "State value"}</text>'
     )
 
     # Y-axis tick labels
@@ -162,13 +191,14 @@ def traces_to_svg(
 
     # Legend
     for vi, name in enumerate(var_names):
-        x_offset = pad_left + vi * 80
+        x_offset = pad_left + vi % columns * 90
+        row_y = 10 - extra + vi // columns * 14
         colour = COLORS[vi % len(COLORS)]
         safe_name = name.translate(_ENTITIES)
         lines.append(
-            f'<line x1="{x_offset}" y1="10" x2="{x_offset + 15}" y2="10" '
+            f'<line x1="{x_offset}" y1="{row_y}" x2="{x_offset + 15}" y2="{row_y}" '
             f'stroke="{colour}" stroke-width="2"/>'
-            f'<text x="{x_offset + 18}" y="13" fill="{LABEL}" '
+            f'<text x="{x_offset + 18}" y="{row_y + 3}" fill="{LABEL}" '
             f'font-size="10">{safe_name}</text>'
         )
 

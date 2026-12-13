@@ -163,7 +163,7 @@ export function simulationCsvText(result: SimulateResponse): string {
   // Export the full-resolution raw traces (post-step sample times); a legacy
   // result without raw custody exports the arrays it carries.
   const variables = fullStateNames(result);
-  const traces = variables.map((variable) => fullStateTrace(result, variable) ?? []);
+  const traces = variables.map((variable) => fullStateTrace(result, variable));
   const drive = fullDriveTrace(result);
   const times = fullSampleTimes(result);
   const stateHeaders = variables.map((name) => {
@@ -173,7 +173,7 @@ export function simulationCsvText(result: SimulateResponse): string {
   });
   const header = ["time", ...stateHeaders, "current"].join(",");
   const rows = times.map((time, index) => {
-    const values = traces.map((trace) => trace[index] ?? "");
+    const values = traces.map((trace) => trace?.[index] ?? "");
     return [
       time,
       ...values,
@@ -207,6 +207,49 @@ export function simulationCsvExport(result: SimulateResponse): SimulationExportA
 }
 
 /**
+ * Keep endpoints and the chronological extrema of 999 interior intervals.
+ *
+ * @param values - The displayed samples in time order.
+ * @yields {number} Indices of at most 2,000 vertices.
+ */
+function* plotIndices(values: readonly number[]): Generator<number> {
+  if (values.length <= 2000) {
+    yield* values.keys();
+    return;
+  }
+  yield 0;
+  const interior = values.length - 2;
+  let start = 1;
+  for (let interval = 1; interval <= 999; interval++) {
+    const end = 1 + Math.floor(interval * interior / 999);
+    let low = start;
+    let high = start;
+    for (let i = start + 1; i < end; i++) {
+      const sample = at(values, i);
+      if (sample < at(values, low)) low = i;
+      if (sample > at(values, high)) high = i;
+    }
+    yield Math.min(low, high);
+    if (low !== high) yield Math.max(low, high);
+    start = end;
+  }
+  yield values.length - 1;
+}
+
+/**
+ * Label the common physical unit only when every displayed trace declares it.
+ *
+ * @param result - The recorded simulation and its state definitions.
+ * @returns Escaped axis text.
+ */
+function axisUnit(result: SimulateResponse): string {
+  const units = new Map(result.state_layout?.variables.map(v => [v.name, v.unit.trim()]));
+  const labels = new Set(Object.keys(result.states).map(name => units.get(name)));
+  const [label] = labels;
+  return labels.size === 1 && label ? escapeSvgText(label) : "State value";
+}
+
+/**
  * A run as a standalone SVG plot.
  *
  * Self-contained: it carries its own axes, colours and labels, so it opens
@@ -218,32 +261,39 @@ export function simulationCsvExport(result: SimulateResponse): SimulationExportA
 export function simulationSvgText(result: SimulateResponse): string {
   const width = 800;
   const height = 400;
+  const series = Object.entries(result.states);
+  if (series.length === 0 || result.time.length === 0) {
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="#0d1117"/><text x="50%" y="50%" text-anchor="middle" fill="#8b949e">No data</text></svg>`;
+  }
+  const extra = 14 * Math.floor((series.length - 1) / 6);
   const padding = { top: 20, right: 20, bottom: 40, left: 60 };
   const plotWidth = width - padding.left - padding.right;
   const plotHeight = height - padding.top - padding.bottom;
-  const variables = Object.keys(result.states);
-  const values = variables.flatMap((variable) => result.states[variable] ?? []);
-  const yMin = values.length > 0 ? Math.min(...values) : 0;
-  const yMax = values.length > 0 ? Math.max(...values) : 1;
+  let yMin = Infinity;
+  let yMax = -Infinity;
+  for (const [, values] of series) {
+    for (const sample of values) {
+      yMin = Math.min(yMin, sample);
+      yMax = Math.max(yMax, sample);
+    }
+  }
   const yRange = yMax - yMin || 1;
-  const xMin = result.time[0] ?? 0;
-  const xMax = result.time[result.time.length - 1] ?? xMin + result.dt;
+  const xMin = at(result.time, 0);
+  const xMax = at(result.time, result.time.length - 1);
   const xRange = xMax - xMin || 1;
   const toX = (time: number): number => padding.left + ((time - xMin) / xRange) * plotWidth;
   const toY = (value: number): number =>
     padding.top + (1 - (value - yMin) / yRange) * plotHeight;
 
-  let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">\n`;
-  svg += `<rect width="${width}" height="${height}" fill="#0d1117"/>\n`;
+  let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 ${-extra} ${width} ${height + extra}">\n`;
+  svg += `<rect y="${-extra}" width="${width}" height="${height + extra}" fill="#0d1117"/>\n`;
   for (let index = 0; index <= 4; index++) {
     const y = padding.top + (plotHeight * index) / 4;
     svg += `<line x1="${padding.left}" y1="${y}" x2="${padding.left + plotWidth}" y2="${y}" stroke="#1a1f2a" stroke-width="0.5"/>\n`;
   }
-  const stride = Math.max(1, Math.floor(result.time.length / 2000));
-  for (const [variableIndex, variable] of variables.entries()) {
-    const variableValues = result.states[variable] ?? [];
+  for (const [variableIndex, [, variableValues]] of series.entries()) {
     const points: string[] = [];
-    for (let index = 0; index < result.time.length; index += stride) {
+    for (const index of plotIndices(variableValues)) {
       points.push(
         `${toX(at(result.time, index)).toFixed(1)},${toY(at(variableValues, index)).toFixed(1)}`,
       );
@@ -261,15 +311,16 @@ export function simulationSvgText(result: SimulateResponse): string {
   svg += `<line x1="${padding.left}" y1="${padding.top}" x2="${padding.left}" y2="${padding.top + plotHeight}" stroke="${PLOT_AXIS}"/>\n`;
   svg += `<line x1="${padding.left}" y1="${padding.top + plotHeight}" x2="${padding.left + plotWidth}" y2="${padding.top + plotHeight}" stroke="${PLOT_AXIS}"/>\n`;
   svg += `<text x="${padding.left + plotWidth / 2}" y="${height - 5}" text-anchor="middle" fill="#8b949e" font-size="11" font-family="sans-serif">time (ms)</text>\n`;
-  svg += `<text x="12" y="${padding.top + plotHeight / 2}" text-anchor="middle" fill="#8b949e" font-size="11" font-family="sans-serif" transform="rotate(-90,12,${padding.top + plotHeight / 2})">mV</text>\n`;
+  svg += `<text x="12" y="${padding.top + plotHeight / 2}" text-anchor="middle" fill="#8b949e" font-size="11" font-family="sans-serif" transform="rotate(-90,12,${padding.top + plotHeight / 2})">${axisUnit(result)}</text>\n`;
   for (let index = 0; index <= 4; index++) {
     const value = yMin + (yRange * index) / 4;
     svg += `<text x="${padding.left - 5}" y="${toY(value) + 3}" text-anchor="end" fill="#8b949e" font-size="9" font-family="monospace">${value.toFixed(1)}</text>\n`;
   }
-  for (const [variableIndex, variable] of variables.entries()) {
-    const x = padding.left + variableIndex * 80;
+  for (const [variableIndex, [variable]] of series.entries()) {
+    const x = padding.left + (variableIndex % 6) * 90;
+    const y = 10 - extra + Math.floor(variableIndex / 6) * 14;
     const stroke = at(SVG_COLORS as readonly string[], variableIndex % SVG_COLORS.length);
-    svg += `<line x1="${x}" y1="10" x2="${x + 15}" y2="10" stroke="${stroke}" stroke-width="2"/><text x="${x + 18}" y="13" fill="#8b949e" font-size="10">${escapeSvgText(variable)}</text>\n`;
+    svg += `<line x1="${x}" y1="${y}" x2="${x + 15}" y2="${y}" stroke="${stroke}" stroke-width="2"/><text x="${x + 18}" y="${y + 3}" fill="#8b949e" font-size="10">${escapeSvgText(variable)}</text>\n`;
   }
   if (result.model_name) {
     svg += `<text x="${width - padding.right}" y="13" text-anchor="end" fill="${PLOT_AXIS}" font-size="9" font-family="monospace">${escapeSvgText(result.model_name)}</text>\n`;

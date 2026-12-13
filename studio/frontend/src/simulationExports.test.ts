@@ -5,12 +5,14 @@
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Studio simulation export builder tests
+// @vitest-environment happy-dom
 
 import { describe, expect, it } from "vitest";
 
 import type { ReplayPack, SimulateResponse } from "./api/client";
 import {
   replayPackBlob,
+  replayPackExport,
   simulationExportArtefact,
   simulationExportPlan,
   simulationCsvExport,
@@ -153,6 +155,8 @@ describe("Studio simulation export builders", () => {
     };
 
     expect(simulationSvgText(emptyResult)).toContain("<svg");
+    expect(simulationSvgText(emptyResult)).toContain(">No data</text>");
+    expect(simulationSvgText({ ...result, time: [] })).toContain(">No data</text>");
   });
 
   it("selects simulation export artefacts by kind", () => {
@@ -204,6 +208,7 @@ describe("Studio simulation export builders", () => {
       throw new Error("expected unavailable SVG export plan");
     }
 
+    expect(plan.runFallback()).toBe(false);
     let fallbackCount = 0;
     expect(plan.runFallback(() => {
       fallbackCount += 1;
@@ -236,6 +241,10 @@ it("retains exact seed digits in replay pack download bytes", async () => {
     expectation: { spike_count: 0 }, environment: { python: "controlled" },
     runner: { module: "sc_neurocore.studio.replay_pack", command: "python -m sc_neurocore.studio.replay_pack", entrypoint: "main" },
   };
+  expect(replayPackExport(pack).filename).toBe("replay_equations_bbbbbbbbbbbb.json");
+  expect(replayPackExport({ ...pack, source: "model", request: { name: "LIF" } }).filename)
+    .toBe("replay_LIF_bbbbbbbbbbbb.json");
+  expect(replayPackExport({ ...pack, source: "model" }).filename).toBe("replay_custom_bbbbbbbbbbbb.json");
   const blob = replayPackBlob(pack);
   expect(blob.type).toBe("application/json");
   expect(await blob.text()).toContain('"seed": 9223372036854775807');
@@ -261,4 +270,56 @@ it("refuses CSV for declared raw omission while preserving JSON and display SVG"
   if (!json.available || !svg.available) throw new Error("Display documents remain available");
   expect(await json.artefact.blob.text()).toContain('"included": false');
   expect(await svg.artefact.blob.text()).toContain("<svg");
+});
+
+it.each([2000, 2001, 3999, 5000, 150000])("preserves the trace boundaries and narrow extrema over %i samples", length => {
+  const time = Array.from({ length }, (_, i) => i);
+  const v = Array<number>(length).fill(0);
+  v[1] = 10;
+  v[2] = -10;
+  v[6] = 8;
+  v[length - 1] = 5;
+  const svg = simulationSvgText({ ...result, time, states: { v }, dt: 1, n_steps: length, spikes: [] });
+  const points = /<polyline points="([^"]+)"/.exec(svg)?.[1]?.split(" ");
+  if (!points) throw new Error("Missing voltage polyline");
+  expect(points.length).toBeLessThanOrEqual(2000);
+  if (length === 2000) expect(points).toHaveLength(length);
+  expect(points[0]).toBe("60.0,190.0");
+  expect(points.at(-1)).toBe("780.0,105.0");
+  const y = points.map(pair => pair.split(",")[1]);
+  expect(y).toContain("20.0");
+  expect(y.indexOf("360.0")).toBeGreaterThan(y.indexOf("20.0"));
+  if (length === 3999) expect(y).toContain("54.0");
+  expect(svg).toContain(">State value</text>");
+});
+
+it("labels only a declared unit shared by every displayed state", () => {
+  const states = { x: [1, 2, 3], y: [4, 5, 6] };
+  const plot = (units: string[]) => simulationSvgText({ ...result, states, state_layout: {
+    schema_version: "studio.state-layout.v1", source: "equations", schema_profile: "",
+    recorded: ["x", "y"], complete: true, incomplete_reasons: [], undeclared_mutable: [], custody_notes: [],
+    variables: units.map((unit, index) => ({ name: index ? "y" : "x", role: "biological", unit,
+      meaning: "", declared_init: 0, kind: "scalar", shape: [], observable: true, reason: "", trace: "per-step" })),
+  } });
+  expect(plot(["a&b", "a&b"])).toContain(">a&amp;b</text>");
+  expect(plot(["mV", "nA"])).toContain(">State value</text>");
+  expect(plot(["mV"])).toContain(">State value</text>");
+  expect(plot(["", ""])).toContain(">State value</text>");
+});
+
+it("exports a single sample and an unnamed run without invalid coordinates or empty stems", () => {
+  const single = { ...result, time: [0], states: { v: [-65] }, n_steps: 1, spikes: [0], model_name: " " };
+  expect(simulationSvgFilename(single)).toBe("sc_neurocore_custom.svg");
+  expect(simulationJsonFilename({ ...single, model_name: "///" })).toBe("simulation_custom.json");
+  const svg = simulationSvgText({ ...single, model_name: undefined });
+  expect(svg).not.toContain(">undefined<");
+  expect(svg).toContain('points="60.0,360.0"');
+  expect(svg).not.toMatch(/NaN|Infinity/);
+});
+
+it("keeps missing legacy samples blank and projects events by step when their time is absent", () => {
+  const legacy = { ...result, states: { v: [-65, -64] }, current_trace: [10], spikes: [3] };
+  expect(simulationCsvText(legacy)).toBe("time,v,current\n0,-65,10\n0.1,-64,\n0.2,,");
+  const svg = simulationSvgText({ ...result, time: [0, 0.2, 0.4], spikes: [3] });
+  expect(svg).toContain('<line x1="600.0" y1="20" x2="600.0" y2="28" stroke="#ff5252"');
 });

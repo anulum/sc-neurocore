@@ -11,6 +11,7 @@ import type { Window } from "happy-dom";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterAll, expect, it, vi } from "vitest";
+import type { ReplayPack } from "../src/api/types";
 import App from "../src/App";
 import { verifyEvidenceCartExportRoundTrip, type EvidenceCartExportBundle } from "../src/evidenceCart";
 import SimulationPlot from "../src/components/SimulationPlot";
@@ -331,6 +332,30 @@ it("inspects the original run without resubmission and exports its trace with th
       source_mode: "model", source_name: "PerfectIntegratorNeuron" });
     expect(await verifyEvidenceCartExportRoundTrip(bundle)).toMatchObject({ ok: true });
     expect(strip?.textContent).toContain(bundle.bundle_sha256.slice(0, 12));
+
+    const exportFile = async (id: string): Promise<Blob> => {
+      // Happy DOM navigates to downloaded blobs. Keep the application origin as Chromium does.
+      dom.happyDOM.setURL(server.origin);
+      const button = host.querySelector<HTMLButtonElement>(`[data-testid="export-replay-${id}"]`);
+      if (!button) throw new Error("Missing replay control");
+      expect(button.disabled, button.outerHTML).toBe(false);
+      const index = urls.mock.calls.length;
+      await act(async () => {
+        button.click();
+        await expect.poll(() => get().error ?? urls.mock.calls.length, { timeout: 15_000 }).toBe(index + 1);
+      });
+      const blob = urls.mock.calls[index]?.[0];
+      if (!(blob instanceof Blob)) throw new Error("Missing replay document");
+      return blob;
+    };
+    const pack = JSON.parse(await (await exportFile("pack")).text()) as ReplayPack;
+    expect(pack.request.name).toBe("PerfectIntegratorNeuron");
+    expect(pack.experiment_identity_sha256).toMatch(/^[a-f0-9]{64}$/);
+    const notebook = await exportFile("notebook");
+    expect(notebook.type).toBe("application/x-ipynb+json");
+    const documentText = await notebook.text();
+    expect(JSON.parse(documentText)).toMatchObject({ nbformat: 4 });
+    expect(documentText).toContain(pack.experiment_identity_sha256);
   } finally {
     urls.mockRestore();
     await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });

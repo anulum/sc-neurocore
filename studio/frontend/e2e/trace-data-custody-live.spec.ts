@@ -200,10 +200,27 @@ test("omitted raw samples refuse CSV and STA, retain display documents, and reco
   await expect(page.getByRole("tab", { name: "Trace", exact: true })).toHaveAttribute("aria-selected", "true");
   expect(parseStudioJson(await downloadText(page, "JSON"))).toEqual(result);
   const svg = await downloadText(page, "SVG");
-  const markers = await page.evaluate(document => {
+  const { markers, traces, labels } = await page.evaluate(document => {
     const plot = new DOMParser().parseFromString(document, "image/svg+xml");
-    return Array.from(plot.querySelectorAll('line[stroke="#ff5252"]'), line => line.getAttribute("x1"));
+    return {
+      markers: Array.from(plot.querySelectorAll('line[stroke="#ff5252"]'), line => line.getAttribute("x1")),
+      traces: Array.from(plot.querySelectorAll("polyline"), line => ({
+        count: line.points.length, first: line.points[0]?.x, last: line.points[line.points.length - 1]?.x,
+      })),
+      labels: Array.from(plot.querySelectorAll('text[font-size="10"]'), label => ({
+        name: label.textContent, x: Number(label.getAttribute("x")), y: Number(label.getAttribute("y")),
+      })),
+    };
   }, svg);
+  expect(traces).toHaveLength(20);
+  for (const trace of traces) {
+    expect(trace.count).toBeLessThanOrEqual(2000);
+    expect(trace.first).toBe(60);
+    expect(trace.last).toBe(780);
+  }
+  expect(labels.map(label => label.name)).toEqual(Object.keys(result.states));
+  expect(labels.every(label => label.x < 780 && label.y >= -42 && label.y < 20)).toBe(true);
+  expect(svg).toContain(">State value</text>");
   const expectedTimes = result.spikes.slice(0, 200).map(step => (step + 1) * result.dt);
   expect(result.raw?.spike_times_ms.slice(0, 200)).toEqual(expectedTimes);
   expect(markers).toEqual(expectedTimes.map(time =>

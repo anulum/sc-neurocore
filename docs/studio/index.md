@@ -964,8 +964,10 @@ cancel on average. The Rust engine and the NumPy fallback run the same model.
 
 The SVG export produces a dark-themed 800x400 plot with grid lines,
 axis labels, colour-coded state variables, spike markers, and a legend.
-Polylines are downsampled to 2000 points for file-size efficiency
-while preserving trace shape.
+Each polyline keeps up to 2,000 display samples, preserving both endpoints
+and local extrema within each reduction interval. The vertical axis uses
+the shared declared unit or “State value” for mixed or unknown units.
+See [SVG export](svg-export.md) for the limits of the display projection.
 
 In the Characterise view, SVG downloads the f-I plot for the selected drive
 protocol. A measured 0 Hz indicates silence over the specified duration. Refused

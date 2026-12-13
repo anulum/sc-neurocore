@@ -15,8 +15,7 @@ The Studio supports three data export formats:
 | **CSV** | CSV | Full-resolution time, scalar state and drive columns, when available | External tools (MATLAB, R, pandas) |
 | **JSON** | JSON | Complete response, including raw availability and display projection metadata | Reproducibility, archival |
 
-CSV uses every raw sample, with time and drive rounded to four decimal places
-and scalar states to six. A large run may exceed the server's raw-data limit
+CSV writes every raw sample without fixed decimal rounding. A large run may exceed the server's raw-data limit
 while still returning a reduced trace for display. In that case, **CSV** and
 **Compute STA** show the server's explanation and refuse the operation. They
 do not substitute display samples for the full trace. Shorten the simulation
@@ -41,7 +40,9 @@ The generated SVG:
 - Colour-coded polylines: `#4fc3f7` (cyan), `#81c784` (green),
   `#ffb74d` (orange), `#e57373` (red), `#ce93d8` (purple)
 - Spike markers as short red vertical lines at the top
-- X-axis label: "time (ms)", Y-axis label: "mV"
+- The horizontal axis shows time in milliseconds. The vertical axis shows
+  the shared unit when all plotted states declare it. Otherwise it reads
+  "State value". No unit conversion takes place.
 - Monospace Y-axis tick labels (5 ticks)
 - Legend with colour swatches and variable names
 - Model name watermark (top right, subtle)
@@ -49,8 +50,12 @@ The generated SVG:
 ## Downsampling
 
 The polylines use the display projection. Above 5,000 simulation steps the
-server reduces the trace for plotting. The SVG renderer can thin those points
-again, so individual peaks may be absent. Use the raw data in a JSON export
+server reduces the trace for plotting. Both SVG renderers keep up to 2,000
+points per state. For longer display traces they keep the first and last
+samples and divide the interior into 999 consecutive intervals. Each interval
+contributes its minimum and maximum in time order, or one sample if flat.
+This preserves the displayed extremes. Peaks already lost during projection
+cannot be recovered from the figure. Use the raw data in a JSON export
 for numerical measurements. The first 200 spike markers use the recorded
 event times, including when the server omits full-resolution state arrays.
 
@@ -113,6 +118,8 @@ Parameters:
 | `time` | `list[float]` | required | Time points (ms) |
 | `states` | `dict[str, list[float]]` | required | State variable traces |
 | `spikes` | `list[int]` | `None` | Spike indices into time array |
+| `spike_times_ms` | `list[float]` | `None` | Recorded event times, taking precedence over indices |
+| `state_units` | `dict[str, str]` | `None` | Declared unit by state name |
 | `model_name` | `str` | `""` | Watermark text (top right) |
 | `dt` | `float` | `0.1` | Timestep for spike index fallback |
 | `width` | `int` | `800` | SVG width in pixels |
@@ -134,6 +141,6 @@ The generated SVG uses standard elements (`polyline`, `line`, `text`,
 ## Implementation
 
 - `src/sc_neurocore/studio/svg_export.py` — `traces_to_svg()` generator
-- `src/sc_neurocore/studio/app.py` — `POST /api/export/svg` endpoint
-- `studio/frontend/src/stores/studio.ts` — `exportSVG()` action
-- `tests/test_studio_svg_export.py` — 14 tests
+- `src/sc_neurocore/studio/api/export.py` — `POST /api/export/svg` endpoint
+- `studio/frontend/src/simulationExports.ts` — `simulationSvgText()` renderer
+- `tests/test_studio_svg_export.py` — trace and axis tests

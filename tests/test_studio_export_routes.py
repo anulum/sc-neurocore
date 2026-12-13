@@ -62,6 +62,7 @@ def _svg_oracle(client: TestClient, request: dict[str, Any]) -> str:
     return traces_to_svg(
         time=result["time"],
         states=result["raw"]["states"],
+        state_units={v["name"]: v["unit"] for v in result["state_layout"]["variables"]},
         spikes=result["raw"]["spike_indices"],
         model_name=result["model_name"],
         dt=result["dt"],
@@ -136,6 +137,7 @@ def test_svg_export_replays_seeds_and_respects_fresh_trial(
     first = client.post("/api/export/svg", json=replay)
     repeat = client.post("/api/export/svg", json=replay)
     assert first.status_code == repeat.status_code == 200
+    assert ">integer</text>" in first.text
     assert first.text == repeat.text == _svg_oracle(client, replay)
 
     # Supply deterministic entropy at the draw boundary while exercising the
