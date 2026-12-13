@@ -58,6 +58,9 @@ export function createStudioStoreActions(
   const training = createStudioTrainingActions(set, get);
   const workspace = createStudioWorkspaceActions(set, get);
   const { runRestoredExperiment } = workspace;
+  // A pending open supersedes earlier opens. Only a successful open retires
+  // the workspace that submitted a save.
+  const versions = { load: 0, opened: 0 };
 
   return {
   ...workspace.actions,
@@ -84,12 +87,12 @@ export function createStudioStoreActions(
 
   ...createStudioExportActions(set, get),
 
-  ...createStudioProjectActions(set, get, runRestoredExperiment),
+  ...createStudioProjectActions(set, get, runRestoredExperiment, versions),
 
   ...createStudioGraphActions(set, get),
 
   ...training.actions,
 
-  ...createStudioSessionAndShareActions(set, get, runRestoredExperiment),
+  ...createStudioSessionAndShareActions(set, get, runRestoredExperiment, versions),
   };
 }

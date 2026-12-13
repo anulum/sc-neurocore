@@ -41,12 +41,14 @@ export type StudioSessionAndShareActions = Pick<StudioStoreActions,
  * @param get - Reads the store as it stands.
  * @param runRestoredExperiment - Shows a restored experiment: loads the restored model's details
  *   without replacing the restored inputs, then runs the simulation.
+ * @param versions - Per-store counters shared by server projects and local sessions.
  * @returns The actions.
  */
 export function createStudioSessionAndShareActions(
   set: (partial: Partial<StudioState> | ((state: StudioState) => Partial<StudioState>)) => void,
   get: () => StudioState,
   runRestoredExperiment: (saved: SavedModelCompilerChoices) => void,
+  versions = { load: 0, opened: 0 },
 ): StudioSessionAndShareActions {
   let copySequence = 0;
   return {
@@ -62,8 +64,14 @@ export function createStudioSessionAndShareActions(
     if (!session) return;
     try {
       const restored = studioSavedSessionRestoreState(session.state);
+      // Decode before retiring the current workspace. An unreadable session
+      // must leave the current project and its pending requests intact.
+      versions.load += 1;
+      versions.opened += 1;
       set({
         ...restored,
+        projectRevision: null,
+        projectSaveResult: null,
         ...restoreModelCompilerChoices(restored, null, restored.sourceMode),
         modelDetail: null,
         ...compilerConfigurationInvalidatedState(),

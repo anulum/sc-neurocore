@@ -62,14 +62,15 @@ function remainingFeedback<T extends { name: string }>(name: string, before: T |
  * @param get - Reads the store as it stands.
  * @param runRestoredExperiment - Shows a restored experiment: loads the restored model's details
  *   without replacing the restored inputs, then runs the simulation.
+ * @param versions - Per-store counters shared by server projects and local sessions.
  * @returns The actions.
  */
 export function createStudioProjectActions(
   set: (partial: Partial<StudioState> | ((state: StudioState) => Partial<StudioState>)) => void,
   get: () => StudioState,
   runRestoredExperiment: (saved: SavedModelCompilerChoices) => void,
+  versions = { load: 0, opened: 0 },
 ): StudioProjectActions {
-  let projectLoadVersion = 0;
   // Either list can be refreshed independently. A restore or delete supersedes
   // pending reads of both, regardless of the order their responses arrive in.
   let activeListVersion = 0;
@@ -77,19 +78,17 @@ export function createStudioProjectActions(
   const refreshBoth = async (): Promise<void> => {
     await Promise.all([get().listServerProjects(), get().listDeletedServerProjects()]);
   };
-  // Only a successful open replaces the workspace that submitted a save.
-  let openedWorkspace = 0;
   return {
   saveProjectToServer: async (name) => {
     const { projectRevision, projectSaveNotice, refusedEdit } = get();
-    const workspace = openedWorkspace;
+    const workspace = versions.opened;
     const expected = studioProjectExpectedRevision(projectRevision, name);
     let submitted: ReturnType<typeof studioProjectSaveState> | undefined;
     try {
       submitted = structuredClone(studioProjectSaveState(get()));
       const projectSaveResult = await apiSaveProject(name, submitted, expected);
       set(current => ({
-        ...(workspace === openedWorkspace && studioProjectSavedState(projectSaveResult)),
+        ...(workspace === versions.opened && studioProjectSavedState(projectSaveResult)),
         projectSaveNotice: remainingFeedback(name, projectSaveNotice, current.projectSaveNotice),
         refusedEdit: remainingFeedback(name, refusedEdit, current.refusedEdit),
       }));
@@ -141,12 +140,12 @@ export function createStudioProjectActions(
   },
 
   loadProjectFromServer: async (name, revision = null) => {
-    const version = ++projectLoadVersion;
+    const version = ++versions.load;
     try {
       const data = await apiLoadProject(name, revision);
-      if (version !== projectLoadVersion) return;
+      if (version !== versions.load) return;
       const projectState = studioProjectStateFromLoadResponse(data, get().trainingConfig);
-      openedWorkspace += 1;
+      versions.opened += 1;
       set({
         ...studioProjectRestoreState(projectState),
         projectSaveResult: null,
@@ -157,7 +156,7 @@ export function createStudioProjectActions(
       });
       runRestoredExperiment(projectState);
     } catch (e) {
-      if (version === projectLoadVersion) set(studioProjectFailureState(e, "Project load failed"));
+      if (version === versions.load) set(studioProjectFailureState(e, "Project load failed"));
     }
   },
 

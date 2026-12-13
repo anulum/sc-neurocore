@@ -351,4 +351,31 @@ test("downloaded CSV preserves every voltage and timestamp in the trace overlay"
   await expect(page.getByRole("img", { name: /^Phase portrait of v against u:.*u-nullcline 0 points, v-nullcline 0 points/ })).toBeVisible();
   await page.getByRole("button", { name: "Data table", exact: true }).click();
   await expect(page.getByRole("table", { name: /Phase portrait/ }).locator("tbody tr > :first-child")).toHaveText(["u", "v"]);
+
+  // Local snapshots keep the experiment, but have no server revision or receipt.
+  await page.getByLabel("Save session", { exact: true }).click();
+  const local = page.getByRole("dialog", { name: "Save session" });
+  await local.getByLabel("Session name").fill(name);
+  await local.getByRole("button", { name: "Save", exact: true }).click();
+  await page.reload();
+  const openLocal = page.getByRole("button", { name: `Open session ${name}`, exact: true });
+  await expect(openLocal).toBeVisible();
+  await page.getByLabel("Save project", { exact: true }).click();
+  const server = page.getByRole("dialog", { name: "Save project" });
+  await server.getByLabel("Project name").fill(name + "-other");
+  await server.getByRole("button", { name: "Save", exact: true }).click();
+  const receipt = page.getByLabel(`Export ${name}-other project evidence bundle`, { exact: true });
+  await expect(receipt).toBeVisible();
+  const rerun = page.waitForResponse(response =>
+    new URL(response.url()).pathname === "/api/simulate" && response.ok());
+  await openLocal.press("Enter");
+  await expect(receipt).toHaveCount(0);
+  expect(await (await rerun).json()).toMatchObject({ raw: { states: { u: second, v: voltage } } });
+  await expect(page.getByRole("img", { name: /^Trace of / })).toBeVisible();
+  expect(await downloadText(page, "CSV")).toBe(csv);
+  await page.getByLabel(`Delete session ${name}`, { exact: true }).press("Enter");
+  await expect(openLocal).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByLabel("Save session", { exact: true })).toBeVisible();
+  await expect(openLocal).toHaveCount(0);
 });

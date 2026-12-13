@@ -2,9 +2,9 @@
   "schema": "sc-neurocore.studio-frontend-coverage-ledger.v2",
   "files": {
     "src/App.tsx": {
-      "statements": 84.95,
-      "branches": 92.25,
-      "reason": "The default frontend cohort leaves 34 statements and 22 branches unexercised.",
+      "statements": 87.16,
+      "branches": 92.6,
+      "reason": "The default frontend cohort leaves 29 statements and 21 branches unexercised.",
       "todo": "Exercise a real placement failure and compare the routing diagnostic with the job artifact. Verify toolbar actions against exported data and active views."
     },
     "src/HostedExecutionPanel.tsx": {

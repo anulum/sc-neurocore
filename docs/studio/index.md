@@ -205,6 +205,11 @@ and vertical variable order. After a different experiment replaces the trace,
 choose **Nullclines** again to compute its contours. An undefined part of the
 grid has no valid samples there. A valid field may also have no zero crossings.
 
+Use **Save session** to keep a snapshot in this browser. Opening a saved
+session runs its experiment again and clears the current server revision
+and save receipt. A pending server save can still finish and appear in the
+project list. Open that server project to continue its revision history.
+
 Deleting a server project moves it to the recoverable list. After reloading
 Studio, choose **Deleted**, then **restore** beside the project. Open the
 restored revision to resume work. Both lists refresh together after a deletion
