@@ -231,3 +231,60 @@ describe("drawTraceView with gating variables", () => {
     expect(drewNonFinite(recording)).toBe(false);
   });
 });
+
+it("keeps visible imported voltages inside the state panel and outside the drive panel", () => {
+  const recording = mockPlotContext();
+  const importedTrace: ImportedTrace = {
+    time: [-1, 0.1, 0.3, 0.4, 1], voltage: [9999, -120, 45, 0, -9999],
+    dt: 0.1, spikes: [], spike_count: 0,
+    stats: { mean: -15, std: 6324, min: -9999, max: 9999, threshold_estimate: 12633 },
+  };
+  let start = 0;
+  let overlay: string[] = [];
+  recording.ctx.beginPath = () => { start = recording.path.length; };
+  recording.ctx.stroke = () => {
+    if (recording.ctx.strokeStyle === "#ff9800") overlay = recording.path.slice(start);
+  };
+  drawTraceView(recording.ctx, FRAME, run(), { ...PLAIN, importedTrace });
+  const drive = recording.rects.find(rect => rect.y > FRAME.top && rect.height === 40);
+  if (!drive) throw new Error("Missing drive panel");
+  expect(overlay).toHaveLength(3);
+  for (const xMin of [-4, 2]) {
+    const outside = mockPlotContext();
+    drawTraceView(outside.ctx, FRAME, run(), { ...PLAIN, importedTrace, zoom: { xMin, xMax: xMin + 1 } });
+    expect(outside.strokes).not.toContain("#ff9800");
+    expect(outside.texts.map(t => t.text)).not.toContain("imported");
+  }
+  const ys = overlay.map(point => Number(point.split(",")[1]));
+  expect(Math.min(...ys)).toBeGreaterThan(FRAME.top);
+  expect(Math.max(...ys)).toBeLessThan(drive.y);
+  expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(0.8 * (drive.y - FRAME.top));
+});
+
+it("draws a long negative drive inside its own panel without spreading the samples", () => {
+  const recording = mockPlotContext();
+  const time = Array.from({ length: 150000 }, (_, index) => index / 10);
+  const current_trace = time.map((_, i) => i % 2 ? -20 : -21);
+  const ys: number[] = [];
+  recording.ctx.lineTo = (_, y) => { if (recording.ctx.strokeStyle === "#ffb74d") ys.push(y); };
+  drawTraceView(recording.ctx, FRAME, { ...run(), time, current_trace, states: { v: time } }, PLAIN);
+  const drive = recording.rects.find(rect => rect.y > FRAME.top && rect.height === 40);
+  if (!drive) throw new Error("Missing drive panel");
+  expect(ys.length).toBeGreaterThan(1);
+  expect(Math.min(...ys)).toBeGreaterThanOrEqual(drive.y);
+  expect(Math.max(...ys)).toBeLessThanOrEqual(drive.y + drive.height);
+  expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(30);
+});
+
+it("distinguishes sub-millisecond ticks and terminates at adjacent representable times", () => {
+  const fine = mockPlotContext();
+  drawTraceView(fine.ctx, FRAME, run(), { ...PLAIN, zoom: { xMin: 0.11, xMax: 0.12 } });
+  const labels = fine.texts.filter(label => label.y === FRAME.height - 2).map(label => label.text);
+  expect(labels).toContain("0.112");
+  expect(labels).toContain("0.114");
+  expect(labels).toContain("zoom: 0.11–0.12 ms (dbl-click to reset)");
+  const adjacent = mockPlotContext();
+  drawTraceView(adjacent.ctx, FRAME, run(), { ...PLAIN, zoom: { xMin: 1, xMax: 1 + Number.EPSILON } });
+  expect(drewNonFinite(adjacent)).toBe(false);
+  expect(adjacent.texts.length).toBeLessThan(50);
+});

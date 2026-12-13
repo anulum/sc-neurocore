@@ -83,6 +83,9 @@ export function createStudioRunActions(
   set: (partial: Partial<StudioState> | ((state: StudioState) => Partial<StudioState>)) => void,
   get: () => StudioState,
 ): StudioRunActions {
+  // A later paste supersedes even a response already in transit.
+  let importGeneration = 0;
+  let importError: string | null = null;
   return {
   autoSimulate: () => {
     debounceTimer = scheduleStudioAutoSimulation(debounceTimer, () => {
@@ -145,10 +148,18 @@ export function createStudioRunActions(
   },
 
   importCSV: async (csv) => {
+    const generation = ++importGeneration;
     try {
       const importedTrace = await importTrace(studioTraceImportRequest(csv, get().dt));
-      set(studioImportedTraceState(importedTrace));
-    } catch (e) { set(studioAnalysisErrorState(e instanceof Error ? e.message : String(e))); }
+      if (generation !== importGeneration) return;
+      const error = get().error;
+      set({ ...studioImportedTraceState(importedTrace), error: error === importError ? null : error });
+      importError = null;
+    } catch (e) {
+      if (generation !== importGeneration) return;
+      importError = e instanceof Error ? e.message : String(e);
+      set(studioAnalysisErrorState(importError));
+    }
   },
 
   runCompare: (configB) => runStoreDirectAnalysis(get, studioStageSet("analyse", get, set), async (s) => {

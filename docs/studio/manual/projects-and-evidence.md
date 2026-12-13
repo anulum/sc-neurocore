@@ -122,6 +122,12 @@ irregular. A headerless two-column trace is interpreted as time in milliseconds
 followed by voltage. A single voltage column, or a table with a sample index
 in place of a clock, starts at zero with the editor's current timestep.
 
+The overlay uses samples inside the visible time window. Its voltage axis
+includes both the simulated and imported values. Zoom out to see more of the
+comparison. Importing leaves the simulation and its CSV export unchanged.
+When imports overlap, only the latest submission can update the plot or
+report an error. A rejected file leaves the last successful overlay intact.
+
 The importer refuses ambiguous voltage columns, invalid samples and repeated
 or decreasing timestamps. Older Studio CSVs can be imported when their
 timestamps are strictly increasing. If rounding collapsed times or values in

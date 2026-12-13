@@ -2,9 +2,9 @@
   "schema": "sc-neurocore.studio-frontend-coverage-ledger.v2",
   "files": {
     "src/App.tsx": {
-      "statements": 80.97,
-      "branches": 90.49,
-      "reason": "The default frontend cohort leaves 43 statements and 27 branches unexercised.",
+      "statements": 81.85,
+      "branches": 90.84,
+      "reason": "The default frontend cohort leaves 41 statements and 26 branches unexercised.",
       "todo": "Exercise a real placement failure and compare the routing diagnostic with the job artifact. Verify toolbar actions against exported data and active views."
     },
     "src/HostedExecutionPanel.tsx": {
@@ -164,10 +164,8 @@
       "branches": 100
     },
     "src/api/simulationApi.ts": {
-      "statements": 91.66,
-      "branches": 100,
-      "reason": "The default frontend cohort leaves 1 statement unexercised.",
-      "todo": "Import a recorded voltage trace through the workbench and verify the time axis, overlay and derived statistics against the submitted samples."
+      "statements": 100,
+      "branches": 100
     },
     "src/api/synthApi.ts": {
       "statements": 91.66,
@@ -296,9 +294,9 @@
       "todo": "Sign in, expire the session and sign out through the application and verify focus and visible session status."
     },
     "src/components/BackendMatrix.tsx": {
-      "statements": 90,
-      "branches": 62.5,
-      "reason": "The default frontend cohort leaves 1 statement and 3 branches unexercised.",
+      "statements": 100,
+      "branches": 75,
+      "reason": "The default frontend cohort leaves 0 statements and 2 branches unexercised.",
       "todo": "Open the backend matrix with the installed engine and verify labels for available, unsupported and unavailable backends."
     },
     "src/components/BenchmarkContribution.tsx": {
@@ -845,8 +843,8 @@
     },
     "src/plots/traceView.ts": {
       "statements": 100,
-      "branches": 89.41,
-      "reason": "The default frontend cohort leaves 9 branches unexercised.",
+      "branches": 91.34,
+      "reason": "The default frontend cohort leaves 0 statements and 9 branches unexercised.",
       "todo": "Use real simulation traces to exercise zoom, channel selection and coordinates in the built plot."
     },
     "src/projectEvidence.ts": {

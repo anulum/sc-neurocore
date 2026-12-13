@@ -744,3 +744,88 @@ it("keeps the plotted measurements and table aligned through sweeps and direct a
     await server.stop();
   }
 }, 160_000);
+
+it("keeps the latest trace import when older results and refusals arrive late", async () => {
+  const server = await startCandidateTestServer();
+  const dom = window as unknown as Window;
+  const settings = dom.happyDOM.settings.fetch;
+  const headers = settings.requestHeaders;
+  const previous = settings.interceptor;
+  const get = useStudioStore.getState;
+  const initial = get();
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  let release!: () => void;
+  const hold = new Promise<void>(resolve => { release = resolve; });
+  const responses: number[] = [];
+  try {
+    dom.happyDOM.setURL(server.origin);
+    settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/,
+      headers: { "sec-fetch-site": "same-origin" } }];
+    localStorage.setItem("sc-studio-onboarding-dismissed", "true");
+    act(() => { root.render(<App />); });
+    await act(async () => { await dom.happyDOM.waitUntilComplete(); });
+    settings.interceptor = {
+      afterAsyncResponse: async ({ request, response }) => {
+        if (new URL(request.url).pathname !== "/api/import-trace") return;
+        responses.push(response.status);
+        if (responses.length < 3) await hold;
+      },
+    };
+    const samples = Array.from({ length: 12 }, (_, i) => i - 60);
+    const times = samples.map((_, i) => i * i / 10);
+    const original = get().result;
+    let early!: Promise<void>;
+    let refused!: Promise<void>;
+    await act(async () => {
+      early = get().importCSV(samples.join("\n"));
+      await expect.poll(() => responses).toEqual([200]);
+      refused = get().importCSV(samples.map((_, i) => i % 2 ? "1e308" : "-1e308").join("\n"));
+      await expect.poll(() => responses).toEqual([200, 422]);
+    });
+
+    const paste = (csv: string): void => {
+      const open = Array.from(host.querySelectorAll("button")).find(button => button.textContent === "Import trace");
+      if (!open) throw new Error("Missing import action");
+      act(() => { open.click(); });
+      const input = host.querySelector("dialog textarea");
+      const submit = Array.from(host.querySelectorAll<HTMLButtonElement>("dialog button")).find(button => button.textContent === "Import");
+      if (!input || !submit) throw new Error("Missing import form");
+      act(() => {
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(input, csv);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      act(() => { submit.click(); });
+    };
+    paste("0\n1");
+    expect(get().error).toBe("Need at least 10 data points");
+    paste(["time,v", ...samples.map((v, i) => `${String(times[i])},${String(v + 1)}`)].join("\n"));
+    await act(async () => {
+      await expect.poll(() => get().importedTrace?.time).toEqual(times);
+      release();
+      await Promise.all([early, refused]);
+    });
+    expect(responses).toEqual([200, 422, 200]);
+    expect(get().importedTrace).toMatchObject({ time: times, voltage: samples.map(v => v + 1) });
+    expect(get().error).toBeNull();
+    expect(get().result).toBe(original);
+    expect(get().activeTab).toBe("trace");
+    // Another panel's alert must survive an unrelated successful import.
+    await act(async () => { await get().runNullclines(); });
+    expect(get().error).toContain("Nullclines need");
+    await act(async () => { await get().importCSV(samples.join("\n")); });
+    expect(get().error).toContain("Nullclines need");
+    expect(get().importedTrace?.voltage).toEqual(samples);
+  } finally {
+    release();
+    await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });
+    settings.interceptor = previous;
+    settings.requestHeaders = headers;
+    host.remove();
+    useStudioStore.setState(initial, true);
+    vi.unstubAllGlobals();
+    await server.stop();
+  }
+}, 65_000);

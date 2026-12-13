@@ -127,7 +127,7 @@ export function drawTraceView(
   result: SimulateResponse,
   options: TraceViewOptions,
 ): void {
-  const { zoom, crosshair, importedTrace } = options;
+  const { zoom, crosshair } = options;
   const time = result.time;
   const vars = Object.keys(result.states);
   const tMin = time[0] ?? 0;
@@ -137,6 +137,15 @@ export function drawTraceView(
   // Apply zoom viewport if set
   const zTMin = isNaN(zoom.xMin) ? tMin : zoom.xMin;
   const zTMax = isNaN(zoom.xMax) ? tMax : zoom.xMax;
+
+  // Only samples in this time window contribute to the comparison scale.
+  const importedTrace = options.importedTrace;
+  const first = importedTrace?.time.findIndex(t => t >= zTMin) ?? -1;
+  const last = importedTrace?.time.findIndex(t => t > zTMax) ?? -1;
+  const end = last < 0 ? importedTrace?.time.length : last;
+  const overlay = importedTrace && first >= 0 && first !== end
+    ? { time: importedTrace.time.slice(first, end), voltage: importedTrace.voltage.slice(first, end) }
+    : null;
 
   // Layout: voltage 65%, current 15%, raster 8%, x-labels
   const gap = 4;
@@ -171,6 +180,12 @@ export function drawTraceView(
         if (isFinite(val)) { if (val < lo) lo = val; if (val > hi) hi = val; }
       }
     }
+    if (overlay && names === overlayAxis) {
+      for (const sample of overlay.voltage) {
+        lo = Math.min(lo, sample);
+        hi = Math.max(hi, sample);
+      }
+    }
     if (!(lo <= hi)) { lo = -1; hi = 1; }
     const pad = (hi - lo) * 0.06 || 1;
     lo -= pad; hi += pad;
@@ -179,9 +194,9 @@ export function drawTraceView(
       drawLine(ctx, frame.left, top, frame.plotWidth, height, time, result.states[name] ?? [],
         zTMin, zTMax, lo, hi, at(COLORS as readonly string[], vars.indexOf(name) % COLORS.length));
     }
-    if (importedTrace && names === overlayAxis) {
+    if (overlay && names === overlayAxis) {
       ctx.setLineDash([4, 3]);
-      drawLine(ctx, frame.left, top, frame.plotWidth, height, importedTrace.time, importedTrace.voltage,
+      drawLine(ctx, frame.left, top, frame.plotWidth, height, overlay.time, overlay.voltage,
         zTMin, zTMax, lo, hi, "#ff9800", 1.5);
       ctx.setLineDash([]);
     }
@@ -212,7 +227,7 @@ export function drawTraceView(
   });
 
   // Imported trace overlay
-  if (importedTrace) {
+  if (overlay) {
     ctx.fillStyle = "#ff9800"; ctx.font = "11px monospace"; ctx.textAlign = "left";
     ctx.fillText("imported", frame.left + 6 + vars.length * 52, frame.top + 9);
   }
@@ -220,10 +235,15 @@ export function drawTraceView(
   // Current plot
   const curY = frame.top + voltH + gap;
   const I = result.current_trace;
-  let iMin = Math.min(...I), iMax = Math.max(...I);
+  let iMin = I[0] ?? 0, iMax = iMin;
+  for (const sample of I) {
+    iMin = Math.min(iMin, sample);
+    iMax = Math.max(iMax, sample);
+  }
   if (iMin === iMax) { iMin -= 1; iMax += 1; }
-  drawAxes(ctx, frame.left, curY, frame.plotWidth, currentH, zTMin, zTMax, iMin, iMax * 1.1, undefined, false);
-  drawLine(ctx, frame.left, curY, frame.plotWidth, currentH, time, I, zTMin, zTMax, iMin, iMax * 1.1, "#ffb74d", 1.5);
+  iMax += (iMax - iMin) * 0.1;
+  drawAxes(ctx, frame.left, curY, frame.plotWidth, currentH, zTMin, zTMax, iMin, iMax, undefined, false);
+  drawLine(ctx, frame.left, curY, frame.plotWidth, currentH, time, I, zTMin, zTMax, iMin, iMax, "#ffb74d", 1.5);
   ctx.fillStyle = "#ffb74d"; ctx.font = "11px monospace"; ctx.textAlign = "left";
   // No catalogue model declares the unit of its drive (a conductance model
   // reads µA/cm², an integrate-and-fire model pA or a dimensionless input),
@@ -252,9 +272,11 @@ export function drawTraceView(
   // X-axis labels
   ctx.fillStyle = AXIS; ctx.font = "11px monospace"; ctx.textAlign = "center";
   const xs = niceStep(zTMax - zTMin, 6);
+  const digits = Math.min(100, Math.max(0, -Math.floor(Math.log10(xs))));
   for (let v = Math.ceil(zTMin / xs) * xs; v <= zTMax; v += xs) {
+    if (v + xs === v) break;
     const x = frame.left + ((v - zTMin) / (zTMax - zTMin || 1)) * frame.plotWidth;
-    ctx.fillText(v.toFixed(0), x, frame.height - 2);
+    ctx.fillText(v.toFixed(digits), x, frame.height - 2);
   }
   // The unit sits at the left end of the axis: at the right end the view's
   // "Data table" button covered it.
@@ -272,6 +294,6 @@ export function drawTraceView(
   // Zoom indicator
   if (!isNaN(zoom.xMin)) {
     ctx.fillStyle = "#4fc3f7"; ctx.font = "11px monospace"; ctx.textAlign = "right";
-    ctx.fillText(`zoom: ${zTMin.toFixed(1)}–${zTMax.toFixed(1)} ms (dbl-click to reset)`, frame.left + frame.plotWidth - 2, frame.height - 2);
+    ctx.fillText(`zoom: ${Number(zTMin.toFixed(Math.max(1, digits))).toString()}–${Number(zTMax.toFixed(Math.max(1, digits))).toString()} ms (dbl-click to reset)`, frame.left + frame.plotWidth - 2, frame.height - 2);
   }
 }

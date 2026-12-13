@@ -291,12 +291,14 @@ test("downloaded CSV preserves every voltage and timestamp in the trace overlay"
     await dialog.getByRole("button", { name: "Import", exact: true }).click();
   };
 
-  const importReadback = async (text: string, expectedV: number[], expectedT: number[]): Promise<void> => {
+  const importReadback = async (text: string, expectedV: number[], expectedT: number[]): Promise<unknown> => {
     const response = page.waitForResponse((candidate) => new URL(candidate.url()).pathname === "/api/import-trace");
     await submission(text);
     const reply = await response;
     expect(reply.ok(), await reply.text()).toBe(true);
-    expect(await reply.json()).toMatchObject({ time: expectedT, voltage: expectedV });
+    const imported: unknown = await reply.json();
+    expect(imported).toMatchObject({ time: expectedT, voltage: expectedV });
+    return imported;
   };
   await importReadback(csv, voltage, time);
   await expect(page.getByRole("img", { name: /^Trace of / })).toBeVisible();
@@ -308,6 +310,14 @@ test("downloaded CSV preserves every voltage and timestamp in the trace overlay"
   await importReadback(external, voltage, irregular);
   await importReadback(voltage.join("\n"), voltage, voltage.map((_, index) => index * result.dt));
 
+  // Nine resting samples followed by one spike have a population deviation of 18.
+  const measured = [-60, -60, -60, -60, -60, -60, -60, -60, -60, 0];
+  const comparison = await importReadback(measured.join("\n"), measured, measured.map((_, i) => i * result.dt));
+  expect(comparison).toMatchObject({
+    spikes: [8], spike_count: 1,
+    stats: { mean: -54, std: 18, min: -60, max: 0, threshold_estimate: -18 },
+  });
+
   let sent = 0;
   page.on("request", (request) => {
     if (new URL(request.url()).pathname === "/api/import-trace") sent += 1;
@@ -315,4 +325,7 @@ test("downloaded CSV preserves every voltage and timestamp in the trace overlay"
   await submission("time,v,voltage,current\n0,1,2,3");
   await expect(page.getByRole("alert").filter({ hasText: "exactly one voltage column" })).toBeVisible();
   expect(sent).toBe(0);
+  await importReadback(external, voltage, irregular);
+  await expect(page.getByRole("alert").filter({ hasText: "exactly one voltage column" })).toHaveCount(0);
+  expect(await downloadText(page, "CSV")).toBe(csv);
 });
