@@ -16,8 +16,30 @@ status. Batch verification reports each file on standard output. Use
 
 ```bash
 sc-neurocore codec discover
+sc-neurocore codec discover --probe
 sc-neurocore codec inspect waveform --variant lossless
 ```
+
+## Check all installed variants
+
+Use `codec discover` for the static catalogue. Add `--probe` to check
+every variant in one process. The JSON keeps the `codecs` list and adds
+an `availability` list in catalogue order. Each entry has the same fields
+as the `availability` object from `codec inspect` for its `name` and
+`variant`. For example, list the available CPU choices for each variant:
+
+```bash
+sc-neurocore codec discover --probe | python -c '
+import json, sys
+for item in json.load(sys.stdin)["availability"]:
+    print(item["name"], item["variant"], item["backend_choices"])
+'
+```
+
+Read `diagnostics` for missing dependencies or loader errors. A successful
+command reports the checks even when some backends are unavailable.
+Probing checks imports and callable exports. It does not open a GPU
+device or measure codec performance.
 
 ## Select an installed backend
 

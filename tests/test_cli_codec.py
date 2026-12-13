@@ -40,11 +40,28 @@ def test_console_discovery_and_inspection(capsys: pytest.CaptureFixture[str]) ->
     assert main(["codec", "discover"]) == 0
     discovered = json.loads(capsys.readouterr().out)["codecs"]
     assert {item["name"] for item in discovered} == {family for family, _, _ in _VARIANTS}
+    assert main(["codec"]) == 0
+    assert json.loads(capsys.readouterr().out) == {"codecs": discovered}
     assert main(["codec", "inspect", "predictive", "--variant", "world_model"]) == 0
     probe = json.loads(capsys.readouterr().out)["availability"]
     assert probe["variant"] == "world_model" and "python" in probe["backend_choices"]
     assert main(["codec", "inspect", "nonexistent"]) == 1
     assert "error" in json.loads(capsys.readouterr().err)
+
+
+def test_discover_probes_match_individual_inspections(capsys: pytest.CaptureFixture[str]) -> None:
+    """Require complete, ordered availability including optional and missing components."""
+    assert main(["codec", "discover"]) == 0
+    static = json.loads(capsys.readouterr().out)
+    assert set(static) == {"codecs"}
+    assert main(["codec", "discover", "--probe"]) == 0
+    combined = json.loads(capsys.readouterr().out)
+    checks = combined.pop("availability")
+    assert combined == static
+    for (codec, variant, _), check in zip(_VARIANTS, checks, strict=True):
+        assert (check["name"], check["variant"]) == (codec, variant)
+        assert main(["codec", "inspect", codec, "--variant", variant]) == 0
+        assert check == json.loads(capsys.readouterr().out)["availability"]
 
 
 @pytest.mark.parametrize(("codec", "variant", "input_kind"), _VARIANTS)

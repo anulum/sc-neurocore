@@ -63,7 +63,17 @@ def _source_options(args: argparse.Namespace) -> RecordingOptions:
 def _discover(args: argparse.Namespace) -> dict[str, object]:
     from sc_neurocore.spike_codec import list_codec_descriptors
 
-    return {"codecs": [asdict(item) for item in list_codec_descriptors()]}
+    catalogue = list_codec_descriptors()
+    result: dict[str, object] = {"codecs": [asdict(item) for item in catalogue]}
+    if args.probe:
+        from sc_neurocore.spike_codec import probe_codec
+
+        result["availability"] = [
+            asdict(probe_codec(item.name, variant.name))
+            for item in catalogue
+            for variant in item.variants
+        ]
+    return result
 
 
 def _inspect(args: argparse.Namespace) -> dict[str, object]:
@@ -235,10 +245,12 @@ def _add_source(parser: argparse.ArgumentParser) -> None:
 def add_codec_commands(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     """Register the installed recording codec commands and their file options."""
     codec = subparsers.add_parser("codec", help="discover codecs and process recording files")
-    codec.set_defaults(handler=lambda args: _report(args, _discover))
+    codec.set_defaults(handler=lambda args: _report(args, _discover), probe=False)
     commands = codec.add_subparsers(dest="codec_action", metavar="ACTION")
     discover = commands.add_parser("discover", help="list catalogue codecs and their variants")
-    discover.set_defaults(handler=lambda args: _report(args, _discover))
+    discover.add_argument(
+        "--probe", action="store_true", help="check installed backends for every variant"
+    )
 
     inspect = commands.add_parser("inspect", help="inspect catalogue availability or file metadata")
     target = inspect.add_mutually_exclusive_group(required=True)

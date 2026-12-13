@@ -1512,7 +1512,7 @@ GiB visible RAM, Linux `7.0.0-44-generic`, CPython
 3.12.3, NumPy 2.5.4 and a Rust 1.100.1
 release build. The process used logical CPU 4 on sibling pair 4 / 10
 with one BLAS, OpenMP and Rayon thread and Cooler Boost enabled.
-The sibling CPU was busy 1.0% of the time. The optional PyWavelets and Zstandard
+The sibling CPU was busy 0.9% of the time. The optional PyWavelets and Zstandard
 packages were absent.
 
 The timed sections cover the codec calls. File reads, hashing and output
@@ -1520,24 +1520,24 @@ publication are outside the measurement.
 
 | Codec family | Variant | Python encode / decode (ms) | Rust encode / decode (ms) | Payload bytes |
 | --- | --- | ---: | ---: | ---: |
-| `aer` | `lossless` | 0.135 / 0.260 | 0.025 / 0.008 | 563 |
-| `delta` | `lossless` | 0.251 / 0.346 | 0.057 / 0.036 | 277 |
-| `delta` | `lossy` | 0.265 / 0.349 | 0.057 / 0.036 | 277 |
-| `isi` | `lossless` | 0.132 / 0.138 | 0.036 / 0.014 | 121 |
-| `isi` | `lossy` | 0.127 / 0.139 | 0.037 / 0.015 | 121 |
-| `lossless_stream` | `lossless` | 3,208.862 / 2,987.336 | 15.039 / 12.611 | 167,436 |
-| `predictive` | `ema` | 4.449 / 3.634 | 0.086 / 0.029 | 141 |
-| `predictive` | `lfsr` | 8.432 / 6.502 | 0.101 / 0.035 | 129 |
-| `predictive` | `context` | 2.899 / 2.770 | 0.139 / 0.079 | 126 |
-| `predictive` | `world_model` | 27.826 / 25.325 | 20.615 / 19.262 | 136 |
-| `spike_events` | `bin` | 411.987 / 4.032 | 2.682 / 0.122 | 347 |
-| `spike_events` | `sample` | 414.480 / 4.182 | 2.564 / 0.137 | 347 |
-| `streaming` | `lossless` | 0.560 / 2.230 | 0.036 / 0.011 | 678 |
-| `waveform` | `full` | 62.972 / 7.569 | 3.470 / 0.764 | 9,588 |
-| `waveform` | `waveform` | 37.103 / 1.123 | 2.185 / 0.409 | 792 |
-| `waveform` | `spike` | 36.351 / 0.478 | 1.460 / 0.239 | 576 |
-| `waveform` | `lossless` | 3,313.600 / 3,182.362 | 21.151 / 15.946 | 175,927 |
-| `waveform` | `lossless_rice` | 272.698 / 19.146 | 32.932 / 5.539 | 186,179 |
+| `aer` | `lossless` | 0.147 / 0.258 | 0.052 / 0.008 | 563 |
+| `delta` | `lossless` | 0.256 / 0.376 | 0.055 / 0.034 | 277 |
+| `delta` | `lossy` | 0.245 / 0.339 | 0.055 / 0.036 | 277 |
+| `isi` | `lossless` | 0.131 / 0.134 | 0.036 / 0.014 | 121 |
+| `isi` | `lossy` | 0.126 / 0.139 | 0.037 / 0.015 | 121 |
+| `lossless_stream` | `lossless` | 3,166.547 / 2,986.540 | 15.183 / 12.892 | 167,436 |
+| `predictive` | `ema` | 4.401 / 3.626 | 0.087 / 0.029 | 141 |
+| `predictive` | `lfsr` | 6.914 / 6.141 | 0.094 / 0.032 | 129 |
+| `predictive` | `context` | 2.838 / 2.710 | 0.143 / 0.081 | 126 |
+| `predictive` | `world_model` | 26.608 / 24.299 | 20.583 / 19.069 | 136 |
+| `spike_events` | `bin` | 416.280 / 4.092 | 2.595 / 0.121 | 347 |
+| `spike_events` | `sample` | 412.052 / 4.139 | 2.595 / 0.144 | 347 |
+| `streaming` | `lossless` | 0.572 / 2.254 | 0.036 / 0.011 | 678 |
+| `waveform` | `full` | 64.704 / 7.488 | 3.520 / 0.753 | 9,588 |
+| `waveform` | `waveform` | 39.957 / 1.107 | 2.286 / 0.422 | 792 |
+| `waveform` | `spike` | 36.371 / 0.473 | 1.454 / 0.237 | 576 |
+| `waveform` | `lossless` | 3,321.082 / 3,158.034 | 21.448 / 15.991 | 175,927 |
+| `waveform` | `lossless_rice` | 266.480 / 19.194 | 32.272 / 5.464 | 186,179 |
 
 The ten raster variants also ran with the equivalent legacy BCI RLE
 input. Their packet and decoded digests matched the NumPy input.
@@ -1553,7 +1553,7 @@ for setup.
 [Current command-line results](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/codec_cli_backends.json) retain per-run
 times, input and output digests, wheel and source hashes, hardware
 settings and the effective Rust acceleration scope.
-[Historical CLI and simulation measurements](https://github.com/anulum/sc-neurocore/blob/b0d365ddee520e66def8a7ff6dff4ac2f474ed26/benchmarks/results/codec_cli_backends.json).
+[Historical CLI and simulation measurements](https://github.com/anulum/sc-neurocore/blob/d034b97ffd442f0ec5299d29b46eface34660c35/benchmarks/results/codec_cli_backends.json).
 
 To reproduce the full normal and legacy CLI matrix and the seeded
 simulation, run the
@@ -1694,7 +1694,7 @@ decoded-field identities. MSI Linux used the Intel(R) Core(TM) i7-8750H CPU @ 2.
 and CPython 3.12.3 with NumPy 2.5.4.
 The installed Rust release wheel ran on the same logical CPU 4,
 with one numerical and Rayon thread and Cooler Boost. The
-sibling logical CPU 10 averaged 1.2% activity over the run.
+sibling logical CPU 10 averaged 1.4% activity over the run.
 
 The stage columns show median milliseconds. Each total is the median
 of the five paired sums ± the median absolute deviation in milliseconds.
@@ -1705,34 +1705,34 @@ Framed bytes include the recording header, all frame lengths and digest.
 
 | Input | Codec / variant | Python encode / decode (ms) | Rust encode / decode (ms) | Python total (ms) | Rust total (ms) | Python / Rust peak RSS (MiB) | Framed bytes |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| NPY | `aer` / `lossless` | 670.49 / 668.75 | 666.73 / 663.05 | 1,332.51 ± 5.82 | 1,331.00 ± 1.63 | 73.4 / 73.5 | 726 |
-| NPY | `delta` / `lossless` | 669.41 / 669.73 | 657.06 / 665.15 | 1,333.72 ± 6.02 | 1,324.55 ± 10.33 | 74.6 / 74.0 | 442 |
-| NPY | `delta` / `lossy` | 673.82 / 670.84 | 672.12 / 677.70 | 1,341.26 ± 6.47 | 1,350.75 ± 14.83 | 74.7 / 74.0 | 439 |
-| NPY | `isi` / `lossless` | 665.35 / 659.88 | 668.64 / 678.84 | 1,322.44 ± 4.43 | 1,344.95 ± 14.60 | 73.5 / 73.9 | 284 |
-| NPY | `isi` / `lossy` | 669.38 / 670.24 | 659.32 / 661.99 | 1,340.40 ± 1.65 | 1,329.60 ± 3.77 | 73.4 / 73.9 | 281 |
-| PCM16 WAV | `lossless_stream` / `lossless` | 3,788.63 / 3,599.96 | 683.72 / 678.49 | 7,380.60 ± 13.01 | 1,363.86 ± 7.41 | 81.1 / 74.2 | 167,657 |
-| NPY | `predictive` / `ema` | 667.89 / 660.93 | 666.97 / 677.61 | 1,329.96 ± 8.09 | 1,334.97 ± 10.65 | 74.2 / 74.0 | 306 |
-| NPY | `predictive` / `lfsr` | 671.31 / 672.68 | 665.89 / 667.54 | 1,351.23 ± 5.05 | 1,333.50 ± 2.69 | 74.2 / 74.0 | 295 |
-| NPY | `predictive` / `context` | 671.22 / 665.85 | 672.50 / 661.03 | 1,334.96 ± 0.97 | 1,332.46 ± 6.72 | 73.5 / 74.0 | 295 |
-| NPY | `predictive` / `world_model` | 687.25 / 691.70 | 696.69 / 693.41 | 1,380.60 ± 4.03 | 1,386.51 ± 12.76 | 76.7 / 77.1 | 309 |
-| PCM16 WAV | `spike_events` / `bin` | 1,076.08 / 661.67 | 666.55 / 665.72 | 1,739.19 ± 6.33 | 1,326.83 ± 12.80 | 74.3 / 74.3 | 560 |
-| PCM16 WAV | `spike_events` / `sample` | 1,077.56 / 671.27 | 668.67 / 669.72 | 1,746.21 ± 10.38 | 1,334.20 ± 4.19 | 74.1 / 74.2 | 563 |
-| NPY | `streaming` / `lossless` | 659.69 / 661.40 | 663.15 / 663.21 | 1,324.20 ± 4.95 | 1,325.37 ± 2.71 | 73.7 / 73.5 | 847 |
-| PCM16 WAV | `waveform` / `full` | 770.08 / 673.75 | 663.32 / 659.90 | 1,453.51 ± 11.71 | 1,323.23 ± 6.09 | 81.5 / 73.7 | 9,798 |
-| PCM16 WAV | `waveform` / `waveform` | 732.69 / 663.80 | 673.62 / 660.50 | 1,397.54 ± 6.19 | 1,334.12 ± 5.01 | 81.4 / 73.8 | 1,006 |
-| PCM16 WAV | `waveform` / `spike` | 738.87 / 663.25 | 666.54 / 666.35 | 1,407.00 ± 3.25 | 1,350.23 ± 4.25 | 81.4 / 73.8 | 787 |
-| PCM16 WAV | `waveform` / `lossless` | 4,046.84 / 3,820.48 | 677.37 / 680.79 | 7,874.70 ± 13.08 | 1,358.16 ± 6.10 | 84.5 / 74.4 | 176,141 |
-| PCM16 WAV | `waveform` / `lossless_rice` | 972.27 / 685.26 | 699.70 / 675.55 | 1,652.28 ± 4.74 | 1,372.18 ± 1.21 | 83.7 / 74.0 | 186,398 |
-| Legacy RLE | `aer` / `lossless` | 658.29 / 662.56 | 665.11 / 666.82 | 1,322.30 ± 0.72 | 1,335.83 ± 8.91 | 73.5 / 73.6 | 726 |
-| Legacy RLE | `delta` / `lossless` | 667.52 / 666.04 | 659.30 / 668.21 | 1,331.72 ± 1.33 | 1,329.17 ± 4.64 | 74.6 / 73.7 | 442 |
-| Legacy RLE | `delta` / `lossy` | 664.56 / 659.72 | 665.82 / 662.44 | 1,322.39 ± 2.56 | 1,325.98 ± 10.77 | 74.6 / 74.0 | 439 |
-| Legacy RLE | `isi` / `lossless` | 653.33 / 662.88 | 658.08 / 669.78 | 1,318.36 ± 2.73 | 1,327.68 ± 8.30 | 73.6 / 73.7 | 284 |
-| Legacy RLE | `isi` / `lossy` | 662.90 / 668.97 | 667.34 / 658.03 | 1,337.12 ± 2.44 | 1,327.90 ± 7.62 | 73.6 / 74.0 | 281 |
-| Legacy RLE | `predictive` / `ema` | 671.86 / 667.32 | 663.38 / 664.68 | 1,335.64 ± 1.47 | 1,326.39 ± 4.82 | 74.1 / 74.0 | 306 |
-| Legacy RLE | `predictive` / `lfsr` | 674.64 / 671.32 | 664.12 / 659.12 | 1,346.83 ± 3.12 | 1,322.05 ± 2.33 | 74.2 / 74.1 | 295 |
-| Legacy RLE | `predictive` / `context` | 666.60 / 671.88 | 664.83 / 665.38 | 1,341.13 ± 7.38 | 1,330.34 ± 12.49 | 73.6 / 74.1 | 295 |
-| Legacy RLE | `predictive` / `world_model` | 702.47 / 696.56 | 686.45 / 689.39 | 1,399.98 ± 11.66 | 1,380.09 ± 2.68 | 76.7 / 77.2 | 309 |
-| Legacy RLE | `streaming` / `lossless` | 658.65 / 673.02 | 667.90 / 669.75 | 1,336.30 ± 4.13 | 1,344.10 ± 10.88 | 73.6 / 73.6 | 847 |
+| NPY | `aer` / `lossless` | 657.77 / 661.91 | 666.86 / 665.77 | 1,320.14 ± 4.13 | 1,328.26 ± 2.06 | 73.6 / 73.6 | 726 |
+| NPY | `delta` / `lossless` | 672.82 / 661.18 | 659.63 / 655.63 | 1,343.54 ± 11.46 | 1,318.74 ± 8.32 | 74.9 / 74.1 | 442 |
+| NPY | `delta` / `lossy` | 663.13 / 665.35 | 666.71 / 667.93 | 1,330.91 ± 2.88 | 1,332.96 ± 1.69 | 74.8 / 74.1 | 439 |
+| NPY | `isi` / `lossless` | 666.01 / 665.60 | 664.47 / 669.86 | 1,326.90 ± 4.70 | 1,330.50 ± 7.21 | 73.6 / 74.0 | 284 |
+| NPY | `isi` / `lossy` | 661.67 / 666.88 | 657.20 / 658.75 | 1,331.18 ± 8.61 | 1,316.35 ± 7.63 | 73.6 / 74.0 | 281 |
+| PCM16 WAV | `lossless_stream` / `lossless` | 3,770.24 / 3,615.33 | 678.25 / 674.65 | 7,385.57 ± 20.65 | 1,352.90 ± 14.05 | 81.3 / 74.2 | 167,657 |
+| NPY | `predictive` / `ema` | 662.76 / 657.50 | 666.13 / 672.70 | 1,320.25 ± 2.26 | 1,335.49 ± 4.37 | 74.2 / 74.1 | 306 |
+| NPY | `predictive` / `lfsr` | 670.91 / 672.17 | 659.15 / 654.75 | 1,339.18 ± 13.80 | 1,313.62 ± 1.05 | 74.3 / 74.2 | 295 |
+| NPY | `predictive` / `context` | 663.95 / 665.54 | 669.18 / 665.47 | 1,329.80 ± 3.89 | 1,334.65 ± 10.38 | 73.6 / 74.1 | 295 |
+| NPY | `predictive` / `world_model` | 689.74 / 687.03 | 689.32 / 696.84 | 1,381.77 ± 5.15 | 1,390.68 ± 5.75 | 76.7 / 77.2 | 309 |
+| PCM16 WAV | `spike_events` / `bin` | 1,084.09 / 668.88 | 670.49 / 667.67 | 1,755.09 ± 2.50 | 1,338.38 ± 9.09 | 74.2 / 74.3 | 560 |
+| PCM16 WAV | `spike_events` / `sample` | 1,075.99 / 660.40 | 668.15 / 669.17 | 1,736.96 ± 3.84 | 1,339.12 ± 9.41 | 74.1 / 74.3 | 563 |
+| NPY | `streaming` / `lossless` | 662.95 / 660.13 | 655.09 / 661.92 | 1,324.96 ± 10.61 | 1,318.65 ± 1.64 | 73.8 / 73.6 | 847 |
+| PCM16 WAV | `waveform` / `full` | 772.23 / 677.42 | 675.72 / 663.73 | 1,451.38 ± 4.77 | 1,341.52 ± 16.20 | 81.1 / 73.8 | 9,798 |
+| PCM16 WAV | `waveform` / `waveform` | 743.51 / 661.31 | 668.68 / 670.83 | 1,405.08 ± 1.15 | 1,339.51 ± 11.39 | 81.1 / 73.8 | 1,006 |
+| PCM16 WAV | `waveform` / `spike` | 740.63 / 665.74 | 665.82 / 665.06 | 1,404.11 ± 7.63 | 1,335.20 ± 1.79 | 81.0 / 73.8 | 787 |
+| PCM16 WAV | `waveform` / `lossless` | 4,044.58 / 3,816.52 | 688.85 / 690.31 | 7,861.10 ± 18.22 | 1,378.86 ± 9.57 | 84.2 / 74.1 | 176,141 |
+| PCM16 WAV | `waveform` / `lossless_rice` | 969.28 / 680.64 | 691.79 / 661.78 | 1,649.93 ± 2.07 | 1,353.81 ± 2.73 | 83.9 / 74.0 | 186,398 |
+| Legacy RLE | `aer` / `lossless` | 662.94 / 656.19 | 667.38 / 658.67 | 1,328.15 ± 10.02 | 1,329.87 ± 5.25 | 73.6 / 73.6 | 726 |
+| Legacy RLE | `delta` / `lossless` | 661.79 / 658.71 | 658.71 / 668.12 | 1,320.71 ± 4.39 | 1,335.17 ± 2.47 | 74.7 / 74.1 | 442 |
+| Legacy RLE | `delta` / `lossy` | 674.25 / 663.83 | 661.28 / 657.57 | 1,338.08 ± 7.72 | 1,316.49 ± 1.26 | 74.8 / 74.1 | 439 |
+| Legacy RLE | `isi` / `lossless` | 662.26 / 659.47 | 668.81 / 670.16 | 1,323.28 ± 5.15 | 1,340.82 ± 9.05 | 73.5 / 74.1 | 284 |
+| Legacy RLE | `isi` / `lossy` | 664.28 / 666.60 | 655.75 / 659.74 | 1,323.42 ± 5.61 | 1,319.84 ± 4.34 | 73.5 / 74.1 | 281 |
+| Legacy RLE | `predictive` / `ema` | 673.31 / 663.52 | 673.71 / 659.46 | 1,342.95 ± 18.31 | 1,331.34 ± 2.13 | 74.3 / 74.2 | 306 |
+| Legacy RLE | `predictive` / `lfsr` | 670.57 / 668.54 | 659.93 / 669.86 | 1,336.89 ± 10.20 | 1,330.37 ± 4.97 | 74.2 / 74.3 | 295 |
+| Legacy RLE | `predictive` / `context` | 671.57 / 658.68 | 665.45 / 664.85 | 1,344.57 ± 11.77 | 1,332.60 ± 4.75 | 73.7 / 74.1 | 295 |
+| Legacy RLE | `predictive` / `world_model` | 695.08 / 696.64 | 693.61 / 686.14 | 1,395.07 ± 5.90 | 1,379.76 ± 3.53 | 76.7 / 77.2 | 309 |
+| Legacy RLE | `streaming` / `lossless` | 664.01 / 670.51 | 663.97 / 664.76 | 1,336.84 ± 4.12 | 1,323.72 ± 4.41 | 73.8 / 73.7 | 847 |
 
 [Raw samples and provenance](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/codec_file_workflows.json)
 include wall time and RSS for every command, per-case round-trip
@@ -1750,20 +1750,20 @@ Both backends use the Python command-line entry point. A second run
 repeated all 28 inputs after precompiling the same environment. Each
 encode and decode still launched a fresh process. Every framed file
 and decoded export matched the first run. The sibling CPU was busy
-1.5% of the time during the second run.
+1.0% of the time during the second run.
 
 Each column gives the median of the 28 per-case median round trips.
 Each input counts once. The last column counts cases with a lower
 median after precompilation. The CPU started at
-50 °C in the first run and 79 °C in the second, immediately after
-precompilation. The first run ended at 60 °C and the second at 59 °C.
+41 °C in the first run and 79 °C in the second, immediately after
+precompilation. The first run ended at 59 °C and the second at 58 °C.
 The runs were sequential, so
 temperature and filesystem caching could also affect the difference.
 
 | Backend | No precompiled modules (ms) | Precompiled modules (ms) | Cases faster after precompilation |
 | --- | ---: | ---: | ---: |
-| Python | 1,340.76 | 853.48 | 28 / 28 |
-| Rust | 1,332.98 | 849.29 | 28 / 28 |
+| Python | 1,338.63 | 844.41 | 28 / 28 |
+| Rust | 1,333.81 | 838.01 | 28 / 28 |
 
 For the second run, precompile the dedicated benchmark environment
 and repeat the [file workflow commands](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/README.md#cold-process-codec-file-workflows)
@@ -1790,10 +1790,10 @@ digests match the retained reference.
 
 | Operation | Python median (ms) | Rust median (ms) |
 | --- | ---: | ---: |
-| Export and publish | 22.515 | 16.051 |
-| Verify descriptor and file | 0.389 | 0.346 |
-| Decode and write NPY | 31.141 | 7.414 |
-| Complete workflow | 54.133 | 23.547 |
+| Export and publish | 22.307 | 16.259 |
+| Verify descriptor and file | 0.372 | 0.375 |
+| Decode and write NPY | 30.442 | 7.631 |
+| Complete workflow | 53.128 | 24.394 |
 
 Run the same seeded workload with both wheels installed.
 
