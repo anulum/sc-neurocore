@@ -109,18 +109,18 @@ def _read_comment(line: str) -> ReviewComment:
 
 
 def _read(store: WorkspaceStore, name: str) -> list[ReviewComment]:
-    """Read actual review records; a missing file alone means no comments."""
+    """Read LF-delimited JSON review records, treating a missing file as empty."""
     path = _path(store, name)
+    comments: list[ReviewComment] = []
     try:
-        content = path.read_text(encoding="utf-8")
+        with path.open(encoding="utf-8", newline="\n") as handle:
+            for line in handle:
+                if line.strip():
+                    comments.append(_read_comment(line))
     except FileNotFoundError:
         return []
     except (OSError, UnicodeError) as exc:
         raise WorkspaceReviewStorageError("Unreadable workspace review file") from exc
-    comments: list[ReviewComment] = []
-    for line in content.splitlines():
-        if line.strip():
-            comments.append(_read_comment(line))
     return comments
 
 
@@ -179,7 +179,7 @@ def add_comment(
             reply_to=reply_to,
         )
         path = _path(store, name)
-        with path.open("a", encoding="utf-8") as handle:
+        with path.open("a", encoding="utf-8", newline="\n") as handle:
             handle.write(json.dumps(asdict(comment), sort_keys=True, ensure_ascii=False) + "\n")
             handle.flush()
             os.fsync(handle.fileno())

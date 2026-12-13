@@ -29,7 +29,9 @@ from tests.test_studio_graph_jobs import graph
 
 
 @contextmanager
-def server(root: Path, name: str) -> Iterator[tuple[httpx.Client, int]]:
+def server(
+    root: Path, name: str, *, identity_file: Path | None = None
+) -> Iterator[tuple[httpx.Client, int]]:
     """Run one owned public ASGI module on an exclusively bound loopback socket."""
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
@@ -49,8 +51,18 @@ def server(root: Path, name: str) -> Iterator[tuple[httpx.Client, int]]:
                 "SC_NEUROCORE_STUDIO_JOB_ROOT": str(root / "jobs"),
                 "SC_NEUROCORE_STUDIO_AUDIT_LOG_PATH": str(root / "audit.jsonl"),
                 "SC_NEUROCORE_STUDIO_BENCHMARK_DATABANK": str(root / "databank.jsonl"),
+                "XDG_CACHE_HOME": str(root / "cache"),
+                "XDG_CONFIG_HOME": str(root / "config"),
+                "XDG_DATA_HOME": str(root / "data"),
+                "XDG_STATE_HOME": str(root / "state"),
             }
         )
+        if identity_file is not None:
+            environment["SC_NEUROCORE_STUDIO_ALLOW_HEADER_PRINCIPAL"] = "false"
+            environment["SC_NEUROCORE_STUDIO_IDENTITY_FILE"] = str(identity_file)
+        headers = {"sec-fetch-site": "none"}
+        if identity_file is None:
+            headers["x-studio-principal"] = "alice"
         command = [
             sys.executable,
             "-m",
@@ -77,7 +89,7 @@ def server(root: Path, name: str) -> Iterator[tuple[httpx.Client, int]]:
                     base_url=f"http://127.0.0.1:{port}",
                     timeout=5.0,
                     trust_env=False,
-                    headers={"x-studio-principal": "alice", "sec-fetch-site": "none"},
+                    headers=headers,
                 ) as client:
                     deadline = time.monotonic() + 40.0
                     while True:
@@ -92,9 +104,14 @@ def server(root: Path, name: str) -> Iterator[tuple[httpx.Client, int]]:
                     yield client, process.pid
             finally:
                 if process.poll() is None:
-                    process.terminate()
-                process.wait(timeout=15.0)
-                assert process.returncode in (0, -signal.SIGTERM)
+                    process.send_signal(signal.SIGINT)
+                try:
+                    process.wait(timeout=15.0)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait(timeout=5.0)
+                    raise
+                assert process.returncode == 0, (root / (name + ".stderr")).read_text()
 
 
 def completed_graph(client: httpx.Client, route: str) -> dict[str, Any]:

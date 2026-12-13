@@ -1852,6 +1852,25 @@ jobs:
             --include='src/sc_neurocore/studio/replay_pack.py' \
             --fail-under=100 --show-missing
 
+      - name: Studio workspace review statement and branch coverage
+        if: matrix.coverage && matrix.shard-index == 2
+        shell: bash
+        env:
+          COVERAGE_FILE: ${{ runner.temp }}/studio-workspace-review/.coverage
+          COVERAGE_RCFILE: ${{ github.workspace }}/tests/studio_workspace_review.coveragerc
+          OPENBLAS_NUM_THREADS: "1"
+          OMP_NUM_THREADS: "1"
+        run: |
+          namespace="$RUNNER_TEMP/studio-workspace-review"
+          mkdir -p "$namespace"
+          python -m coverage run -m pytest --no-cov -q --durations=5 \
+            tests/test_studio_workspace_review.py \
+            tests/test_studio_workspace_review_refusals.py \
+            tests/test_studio_workspace_review_restart.py \
+            --basetemp="$namespace/pytest"
+          python -m coverage combine
+          python -m coverage report
+
       - name: Hardware catalogue exact coverage
         if: matrix.coverage && matrix.shard-index == 2
         env:

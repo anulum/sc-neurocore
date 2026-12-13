@@ -715,7 +715,6 @@
   "*/src/sc_neurocore/studio/notebook_*.py",
   "*/src/sc_neurocore/studio/nullclines.py",
   "*/src/sc_neurocore/studio/workspace_lock.py",
-  "*/src/sc_neurocore/studio/workspace_review.py",
   "*/src/sc_neurocore/studio/workspace_schema.py",
   "*/src/sc_neurocore/studio/api/[acfgijmt]*.py",
   "*/src/sc_neurocore/studio/api/evidence_jobs.py",
