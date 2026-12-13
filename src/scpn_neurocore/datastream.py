@@ -20,13 +20,19 @@ from typing import Any
 
 import numpy as np
 
-from sc_neurocore.edge.telemetry import DeviceTelemetry
+from sc_neurocore.edge.telemetry import LayerTelemetry
 from sc_neurocore.optimizer.surrogate_sc_optimizer import BenchmarkObservation
 from sc_neurocore.spike_codec.aer_codec import AERCompressionResult, AERSpikeCodec
 from sc_neurocore.spike_codec.waveform_codec import WaveformCodec, WaveformCompressionResult
 from scpn_neurocore.bridge import QPUBridgeArtifact, SOURCE_MODES
 
 SC_NEUROCORE_DATASTREAM_SCHEMA_VERSION = "scpn_neurocore.datastream.v1"
+
+
+_HISTORY = LayerTelemetry(layer_id="input")
+_RATE_TICKS = _HISTORY.spike_rate_ring.capacity
+_UTILIZATION_TICKS = _HISTORY.utilization_ring.capacity
+del _HISTORY
 
 
 class DatastreamValidationError(ValueError):
@@ -277,18 +283,31 @@ def _validate_spike_raster(spike_raster: np.ndarray[Any, Any]) -> np.ndarray[Any
     return raw.astype(np.int8, copy=False)
 
 
+def _rolling_means(spikes: np.ndarray[Any, Any]) -> tuple[float, float]:
+    """Match device rings, including integer utilization rounding before averaging."""
+    tail = spikes[-max(_RATE_TICKS, _UTILIZATION_TICKS) :]
+    counts = tail.sum(axis=1, dtype=np.int64)
+    rates = counts[-_RATE_TICKS:]
+    utilization = counts[-_UTILIZATION_TICKS:] * 100 // spikes.shape[1]
+    return int(rates.sum()) / len(rates), int(utilization.sum()) / len(utilization)
+
+
 def _telemetry_summary(spikes: np.ndarray[Any, Any], *, layer_id: str) -> dict[str, Any]:
-    """Summarize a validated binary raster with bounded rolling history."""
-    telemetry = DeviceTelemetry()
-    layer = telemetry.get_layer(layer_id)
-    # Only the lifetime counters retain observations older than both rings.
-    history = max(layer.spike_rate_ring.capacity, layer.utilization_ring.capacity)
-    prefix = spikes[:-history]
-    layer.tick_count = telemetry.total_ticks = len(prefix)
-    layer.spike_count = telemetry.total_spikes = int(np.count_nonzero(prefix))
-    for count in np.count_nonzero(spikes[-history:], axis=1):
-        telemetry.record(layer_id, int(count), spikes.shape[1])
-    return telemetry.summary()
+    """Summarize a validated binary raster without replaying individual ring writes."""
+    rate, utilization = _rolling_means(spikes)
+    total = int(np.count_nonzero(spikes))
+    layer = {
+        "spike_count": total,
+        "tick_count": len(spikes),
+        "mean_spike_rate": rate,
+        "mean_utilization": utilization,
+    }
+    return {
+        "total_ticks": len(spikes),
+        "total_spikes": total,
+        "error_count": 0,
+        "layers": {layer_id: layer},
+    }
 
 
 def _waveform_metrics(result: WaveformCompressionResult) -> dict[str, int | float | bool]:

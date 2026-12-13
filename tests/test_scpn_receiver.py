@@ -184,3 +184,37 @@ def test_reject_inconsistent_waveform_metrics(mode: str, field: str) -> None:
         changed = replace(packet, waveform_metrics={**packet.waveform_metrics, field: value})
         with pytest.raises(DatastreamValidationError, match=field):
             decode_datastream_payload(changed.to_bridge_dict(), encoded_streams=pair)
+
+
+@pytest.mark.parametrize("field", ["mean_spike_rate", "mean_utilization"])
+@pytest.mark.parametrize("rows", [1, 63, 64, 65, 129])
+def test_reject_false_rolling_telemetry(rows: int, field: str) -> None:
+    """Check per-tick rounding and refuse a plausible mean with valid lifetime counts."""
+    activity = np.zeros((rows, 3), dtype=np.int8)
+    activity[::2, 0] = 1
+    activity[::3, 1] = 1
+    activity[0] = 1
+    packet, pair = _capture(np.zeros_like(activity), activity)
+    payload = json.loads(json.dumps(packet.to_bridge_dict()))
+    _, restored = decode_datastream_payload(payload, encoded_streams=pair)
+    np.testing.assert_array_equal(restored, activity)
+    layer = payload["telemetry"]["layers"]["input"]
+    counts = [int(row.sum()) for row in activity[-64:]]
+    assert layer["mean_spike_rate"] == sum(counts) / len(counts)
+    assert layer["mean_utilization"] == sum(n * 100 // 3 for n in counts) / len(counts)
+    layer[field] = 0.0
+    changed = replace(packet, telemetry=payload["telemetry"])
+    with pytest.raises(DatastreamValidationError, match=field):
+        decode_datastream_payload(changed.to_bridge_dict(), encoded_streams=pair)
+
+
+def test_reject_unmapped_rolling_telemetry() -> None:
+    """Two layer histories cannot be assigned to a single raster without a map."""
+    samples = np.zeros((4, 2), dtype=np.int16)
+    packet, pair = _capture(samples, samples)
+    layer = {**packet.telemetry["layers"]["input"], "tick_count": 2}
+    telemetry = {**packet.telemetry, "layers": {"first": layer, "second": layer}}
+    with pytest.raises(DatastreamValidationError, match="one telemetry layer"):
+        decode_datastream_payload(
+            replace(packet, telemetry=telemetry).to_bridge_dict(), encoded_streams=pair
+        )

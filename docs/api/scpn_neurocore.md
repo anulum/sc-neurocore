@@ -152,7 +152,16 @@ modes store a single sample payload, so all three counts are zero.
 `lossless_spikes` describes exact detector timing in the three detection
 modes. It is false in both lossless sample modes.
 
-A mismatch raises `ValueError` before either result is returned. Matching counts alone cannot establish that
+The paired reader expects the single telemetry layer produced by
+`build_datastream_packet`. A raster carries no mapping for multiple
+layers. The reader checks the last 64 ticks, or the whole recording
+if shorter, against the decoded AER raster. `mean_spike_rate` averages
+the number of spikes per tick. For `mean_utilization`, each tick's
+percentage of active channels is rounded down before averaging.
+The lifetime counters still include all earlier ticks.
+
+A mismatch raises `ValueError` before either result is returned.
+Matching counts alone cannot establish that
 the two inputs came from the same acquisition.
 
 ## API Reference

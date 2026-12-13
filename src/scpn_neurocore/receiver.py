@@ -25,7 +25,7 @@ from sc_neurocore.spike_codec.waveform_codec import (
     _HEADER_FORMAT,
 )
 
-from .datastream import DatastreamValidationError, validate_datastream_payload
+from .datastream import DatastreamValidationError, _rolling_means, validate_datastream_payload
 
 
 def _check_waveform_metrics(
@@ -83,7 +83,8 @@ def decode_datastream_payload(
     ------
     ValueError
         If the packet or either stream is invalid, exceeds the sample budget
-        or disagrees with the mode, dimensions, event counts or compression metrics.
+        or disagrees with the mode, dimensions, event counts, compression metrics
+        or rolling telemetry of the single recorded layer.
     """
     if isinstance(max_samples, bool) or not isinstance(max_samples, int) or max_samples <= 0:
         raise DatastreamValidationError("max_samples must be a positive integer")
@@ -135,5 +136,14 @@ def decode_datastream_payload(
     count = 0 if detector is None else np.count_nonzero(detector)
     if type(detected) is not int or detected != count:
         raise DatastreamValidationError("waveform detections disagree with n_spikes_detected")
+    layers = payload["telemetry"]["layers"]
+    if len(layers) != 1:
+        raise DatastreamValidationError("paired decoding requires one telemetry layer")
+    layer = next(iter(layers.values()))
     raster = AERSpikeCodec(backend=backend).decompress(aer)
+    rate, utilization = _rolling_means(raster)
+    if layer["mean_spike_rate"] != rate:
+        raise DatastreamValidationError("mean_spike_rate disagrees with the AER raster")
+    if layer["mean_utilization"] != utilization:
+        raise DatastreamValidationError("mean_utilization disagrees with the AER raster")
     return decoded, raster
