@@ -154,19 +154,19 @@ feature receipt remains supplementary evidence rather than the primary oracle.
 governor, host load, exact event-vector parity, final states, complete packet
 digests, and both voltage/adaptation trace errors.
 
-The 10 December 2026 record measures 100,000 steps, seven repeats, and
-`I=500` on one logical CPU of an Intel Core i7-8750H. The Rust wheel was
+The 13 December 2026 record measures 100,000 steps, seven repeats, and
+`I=500` on one logical CPU of an Intel Core i5-11600K. The Rust wheel was
 built from the measured source tree. The
 [31 August 2026 report](https://github.com/anulum/sc-neurocore/blob/b574fef5e5fdebf305babb1772aef05f84904af3/benchmarks/results/bench_adex.json)
 preserves the earlier run and its source hashes.
 
 | Backend | Median call time | Speed-up vs Python | Events |
 |---|---:|---:|---:|
-| Rust | `3.195 ms` | `227.01x` | `1065` |
-| Julia | `3.347 ms` | `216.65x` | `1065` |
-| Go | `7.238 ms` | `100.19x` | `1065` |
-| Mojo | `7.754 ms` | `93.53x` | `1065` |
-| Python | `725.205 ms` | `1.00x` | `1065` |
+| Rust | `3.017 ms` | `166.38x` | `1065` |
+| Julia | `3.081 ms` | `162.94x` | `1065` |
+| Go | `5.312 ms` | `94.50x` | `1065` |
+| Mojo | `6.700 ms` | `74.93x` | `1065` |
+| Python | `502.029 ms` | `1.00x` | `1065` |
 
 The host used the powersave governor and shared its cores with other work.
 The timing comparisons apply to that host and workload.

@@ -280,6 +280,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- The AdEx five-backend benchmark record is re-measured on the regenerated catalogue RTL, whose header now names
+  the function lowering. The 13 December 2026 run on one pinned core of an Intel Core i5-11600K keeps the order
+  Rust, Julia, Go, Mojo, Python with 1,065 events in every backend.
+
 - `sc_precision_numerator_bound` (`4·k·(N−k) ≤ N²`) and `sc_add_preserves_range` in
   `src/sc_neurocore/formal/proofs/safety_bounds.lean` are theorems now, proved in core Lean without Mathlib,
   so the file declares no axiom. `FormalProofEngine`'s reviewed axiom allowlist is empty and its theorem

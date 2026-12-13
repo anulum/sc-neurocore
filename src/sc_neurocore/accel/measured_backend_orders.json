@@ -1,7 +1,7 @@
 {
   "entries": [
     {
-      "cpu_model": "Intel(R) Core(TM) i7-8750H CPU @ 2.20GHz",
+      "cpu_model": "11th Gen Intel(R) Core(TM) i5-11600K @ 3.90GHz",
       "currency": "current",
       "isa_level": "unrecorded",
       "kernel": "adex_baseline_euler_simulate",
@@ -13,7 +13,7 @@
         "python"
       ],
       "record": "bench_adex.json",
-      "record_sha256": "b2666a116ade3160389a9be23a5f910c5aea67abe936d93d538b0f1d55597e1d",
+      "record_sha256": "1b5359f406bb5ee4fe5af7ba4a6c7926ee95e48122dbc124db4ff6a527d7e25e",
       "source_digests": {
         "benchmarks/bench_adex.py": "9b10151484fd51b0b41af31c91483a0d734bc001f30dcbda2ce5c98057538810",
         "bridge/sc_neurocore_engine/__init__.py": "6e8cf4262dbb03c44a8826d3c6bad118efab5a1fc134a31ea45ec129051e5a88",
@@ -25,7 +25,7 @@
         "engine/src/neuron/adex/simulation.rs": "23ea4e27f902502eb755c3403d6c91d0ea494a756a35ea18b5042bde1748122d",
         "engine/src/neuron/adex/step.rs": "254029f5b150ed0b98b82f3b50a31cd173673e1fb1f43e36f543d5a9bf8221c5",
         "hdl/formal/catalogue/sc_adex.sby": "1f66fbaf7de689662aff7b6f0d7163ed9a045c213b1fc3435f875a4ab19878c4",
-        "hdl/formal/catalogue/sc_adex.v": "e576f7887f94b5a30c9de36aeb303039a51fabd3fc50ef36d2b09f90015e8580",
+        "hdl/formal/catalogue/sc_adex.v": "c40f5286be7e84bde53b50fb9807fba2c4b3df677ed05fad1976cddf144d237a",
         "hdl/formal/catalogue/sc_adex_formal.v": "6e90d3c689883d6d3afb1c5e21f9a1317a56c7e068fba7697dbdf6c7ea87406b",
         "hdl/reports/yosys_adex_q1616_2026-08-30.json": "c1faf824958d767fb08a547ae8932975fa12a7db4ff42f75408885ee2c9cc27d",
         "src/sc_neurocore/accel/go/neurons/adex/adex.go": "cbfc88e549f8f67dfb50f915122dbf5b9b8d9f1447c513f7f07bddb02c7f9ff7",

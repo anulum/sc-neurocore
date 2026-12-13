@@ -10,9 +10,9 @@
         "v": -52.37869326736922,
         "w": 74.9573115525648
       },
-      "median_call_ms": 7.237943,
-      "minimum_call_ms": 6.92884,
-      "speedup_vs_python": 100.1949396396186,
+      "median_call_ms": 5.312205,
+      "minimum_call_ms": 4.792795,
+      "speedup_vs_python": 94.50489109512905,
       "used": true,
       "v_parity_max_abs_diff": 7.105427357601002e-15,
       "w_parity_max_abs_diff": 0.0
@@ -27,9 +27,9 @@
         "v": -52.37869326736922,
         "w": 74.9573115525648
       },
-      "median_call_ms": 3.3473,
-      "minimum_call_ms": 3.324626,
-      "speedup_vs_python": 216.65379918142978,
+      "median_call_ms": 3.080981,
+      "minimum_call_ms": 2.896226,
+      "speedup_vs_python": 162.9446449036849,
       "used": true,
       "v_parity_max_abs_diff": 0.0,
       "w_parity_max_abs_diff": 0.0
@@ -44,9 +44,9 @@
         "v": -52.37869326736917,
         "w": 74.95731155256478
       },
-      "median_call_ms": 7.75395,
-      "minimum_call_ms": 7.726081,
-      "speedup_vs_python": 93.52720381225053,
+      "median_call_ms": 6.700292,
+      "minimum_call_ms": 6.479596,
+      "speedup_vs_python": 74.92648902465743,
       "used": true,
       "v_parity_max_abs_diff": 7.389644451905042e-13,
       "w_parity_max_abs_diff": 5.684341886080802e-14
@@ -61,8 +61,8 @@
         "v": -52.37869326736922,
         "w": 74.9573115525648
       },
-      "median_call_ms": 725.205262,
-      "minimum_call_ms": 707.438339,
+      "median_call_ms": 502.029355,
+      "minimum_call_ms": 492.453987,
       "speedup_vs_python": 1.0,
       "used": true,
       "v_parity_max_abs_diff": 0.0,
@@ -78,9 +78,9 @@
         "v": -52.37869326736922,
         "w": 74.9573115525648
       },
-      "median_call_ms": 3.194629,
-      "minimum_call_ms": 3.183755,
-      "speedup_vs_python": 227.00766254860892,
+      "median_call_ms": 3.017445,
+      "minimum_call_ms": 2.842544,
+      "speedup_vs_python": 166.37564396368452,
       "used": true,
       "v_parity_max_abs_diff": 0.0,
       "w_parity_max_abs_diff": 0.0
@@ -96,28 +96,28 @@
   ],
   "meta": {
     "affinity": [
-      0
+      5
     ],
-    "cpu": "Intel(R) Core(TM) i7-8750H CPU @ 2.20GHz",
+    "cpu": "11th Gen Intel(R) Core(TM) i5-11600K @ 3.90GHz",
     "governor": "powersave",
     "kernel_isolated_cpus": "",
     "load_average_end": [
-      2.9501953125,
-      8.48828125,
-      7.0478515625
+      6.0224609375,
+      5.78125,
+      6.29736328125
     ],
     "load_average_start": [
-      3.3046875,
-      8.74365234375,
-      7.11376953125
+      6.373046875,
+      5.84521484375,
+      6.32080078125
     ],
     "measurement_scope": "single-logical-CPU affinity; kernel isolation and workstation load reported separately",
     "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
     "runtime_versions": {
-      "go": "go version go1.27.4 linux/amd64",
-      "julia": "julia version 1.13.4",
-      "mojo": "Mojo 1.0.0 (ed45d567)",
-      "numpy": "2.5.5",
+      "go": "go version go1.27.5 linux/amd64",
+      "julia": "julia version 1.11.9",
+      "mojo": "Mojo 1.2.0 (2016d0cd)",
+      "numpy": "2.5.4",
       "python": "3.12.16",
       "rust": "rustc 1.100.1 (20ddd0171 2026-11-25)"
     },
@@ -135,7 +135,7 @@
     "engine/src/neuron/adex/simulation.rs": "23ea4e27f902502eb755c3403d6c91d0ea494a756a35ea18b5042bde1748122d",
     "engine/src/neuron/adex/step.rs": "254029f5b150ed0b98b82f3b50a31cd173673e1fb1f43e36f543d5a9bf8221c5",
     "hdl/formal/catalogue/sc_adex.sby": "1f66fbaf7de689662aff7b6f0d7163ed9a045c213b1fc3435f875a4ab19878c4",
-    "hdl/formal/catalogue/sc_adex.v": "e576f7887f94b5a30c9de36aeb303039a51fabd3fc50ef36d2b09f90015e8580",
+    "hdl/formal/catalogue/sc_adex.v": "c40f5286be7e84bde53b50fb9807fba2c4b3df677ed05fad1976cddf144d237a",
     "hdl/formal/catalogue/sc_adex_formal.v": "6e90d3c689883d6d3afb1c5e21f9a1317a56c7e068fba7697dbdf6c7ea87406b",
     "hdl/reports/yosys_adex_q1616_2026-08-30.json": "c1faf824958d767fb08a547ae8932975fa12a7db4ff42f75408885ee2c9cc27d",
     "src/sc_neurocore/accel/go/neurons/adex/adex.go": "cbfc88e549f8f67dfb50f915122dbf5b9b8d9f1447c513f7f07bddb02c7f9ff7",
