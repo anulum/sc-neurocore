@@ -190,3 +190,59 @@ describe("drawNetworkView", () => {
     expect(recording.texts.map((t) => t.text)).not.toContain("E: 11Hz  I: 21Hz");
   });
 });
+
+describe("phase portrait data custody", () => {
+  it("centres a stationary state and rejects unpaired samples", () => {
+    const recording = mockPlotContext();
+    const markers: number[][] = [];
+    recording.ctx.arc = (x, y, radius) => { markers.push([x, y, radius]); };
+    drawPhasePortraitView(recording.ctx, FRAME, run({ v: [1], w: [] }), null);
+    expect(markers).toEqual([]);
+    drawPhasePortraitView(recording.ctx, FRAME, run({ v: [1], w: [-4] }), null);
+    expect(markers).toEqual([[
+      FRAME.left + FRAME.plotWidth / 2, (FRAME.top + FRAME.height - FRAME.bottom) / 2,
+      4,
+    ]]);
+  });
+
+  it("draws a long orbit without using the sample count as a call argument count", () => {
+    const x = Array.from({ length: 150_000 }, (_, i) => i / 100);
+    const recording = mockPlotContext();
+    let segments = 0;
+    recording.ctx.lineTo = (px, py) => {
+      if (Number.isFinite(px) && Number.isFinite(py)) segments++;
+    };
+    drawPhasePortraitView(recording.ctx, FRAME, run({ x, y: x.map(Math.sin) }), null);
+    expect(segments).toBeGreaterThanOrEqual(x.length - 1);
+    expect(drewNonFinite(recording)).toBe(false);
+  });
+
+  it.each(["partial", "empty", "complete"] as const)("uses the requested axes for a %s field", status => {
+    const recording = mockPlotContext();
+    const field: NullclineResponse = {
+      analysis_metadata: {
+        analysis_type: "nullclines", evidence_classification: "analysis", source: "ode",
+        input_sha256: "a".repeat(64), result_sha256: "b".repeat(64), output_keys: [],
+        schema_version: "studio.analysis-result.v1", status: "completed",
+      },
+      var_names: ["w", "v"],
+      nullcline_0: { variable: "w", points: status === "empty" ? [] : [[0, -60], [99, 99]] },
+      nullcline_1: { variable: "v", points: [] },
+      domain: { status, invalid_fraction: { w: status === "partial" ? 0.25 : Number(status === "empty"), v: Number(status === "empty") } },
+    };
+    drawPhasePortraitView(recording.ctx, FRAME, run({ v: [-65, -60, -20], w: [0, 1, 2] }), field);
+    const labels = recording.texts.map(t => t.text);
+    expect(labels).toContain("dw/dt=0");
+    expect(labels).toContain("dv/dt=0");
+    const dots = recording.rects.filter(rect => rect.fill === "#ff5252");
+    expect(dots).toHaveLength(status === "empty" ? 0 : 1);
+    if (status !== "empty") {
+      expect(dots[0]?.x).toBeCloseTo(FRAME.left + FRAME.plotWidth / 22 - 1);
+      const height = FRAME.height - FRAME.top - FRAME.bottom;
+      expect(dots[0]?.y).toBeCloseTo(FRAME.top + height * (1 - 7.25 / 49.5) - 1);
+    }
+    if (status === "partial") expect(labels.join(" ")).toContain("w 25%");
+    if (status === "empty") expect(labels.join(" ")).toContain("field undefined");
+    if (status === "complete") expect(labels.join(" ")).not.toContain("invalid");
+  });
+});

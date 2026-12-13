@@ -39,6 +39,41 @@ import {
 import type { PlotFrame } from "./plotFrame";
 
 /**
+ * Resolve paired samples in the coordinate order used by the field solver.
+ *
+ * @param result - Trace shown by the workbench.
+ * @param field - Matching solver response, if available.
+ * @returns Axes and aligned samples, or null for an incomplete pair.
+ */
+export function phaseAxes(result: SimulateResponse, field: NullclineResponse | null): {
+  vars: string[]; xData: number[]; yData: number[];
+} | null {
+  const vars = field?.var_names ?? Object.keys(result.states);
+  if (vars.length < 2) return null;
+  const xData = result.states[at(vars, 0)];
+  const yData = result.states[at(vars, 1)];
+  if (!xData?.length || xData.length !== yData?.length) return null;
+  return { vars, xData, yData };
+}
+
+/**
+ * Explain gaps in both the visual and spoken contour legend.
+ *
+ * @param field - Solver response including the optional domain verdict.
+ * @returns Domain warning or an empty string when no gaps are reported.
+ */
+export function phaseDomainWarning(field: NullclineResponse): string {
+  const domain = field.domain;
+  if (!domain || domain.status === "complete") return "";
+  const fractions = Object.entries(domain.invalid_fraction)
+    .map(([name, fraction]) => `${name} ${(fraction * 100).toFixed(0)}%`)
+    .join(", ");
+  return domain.status === "empty"
+    ? `field undefined on the whole grid (${fractions} invalid)`
+    : `partial domain: ${fractions} of samples invalid, no contour there`;
+}
+
+/**
  * Draw the trajectory in state space, with the nullclines over it if there are any.
  *
  * The trajectory fades from its start to its end, so a closed orbit can be
@@ -55,13 +90,19 @@ export function drawPhasePortraitView(ctx: CanvasRenderingContext2D,
   frame: PlotFrame,
   result: SimulateResponse,
   nullclineResult: NullclineResponse | null,): void {
-  const vars = Object.keys(result.states);
-  if (vars.length < 2) return;
+  const axes = phaseAxes(result, nullclineResult);
+  if (!axes) return;
+  const { vars, xData, yData } = axes;
   const ph = frame.height - frame.top - frame.bottom;
-  const xData = result.states[at(vars, 0)] ?? [];
-  const yData = result.states[at(vars, 1)] ?? [];
-  let xMin = Math.min(...xData), xMax = Math.max(...xData);
-  let yMin = Math.min(...yData), yMax = Math.max(...yData);
+  let xMin = Infinity, xMax = -Infinity, yMin = Infinity, yMax = -Infinity;
+  for (const value of xData) {
+    xMin = Math.min(xMin, value);
+    xMax = Math.max(xMax, value);
+  }
+  for (const value of yData) {
+    yMin = Math.min(yMin, value);
+    yMax = Math.max(yMax, value);
+  }
   const xPad = (xMax - xMin) * 0.05 || 1;
   const yPad = (yMax - yMin) * 0.05 || 1;
   xMin -= xPad; xMax += xPad; yMin -= yPad; yMax += yPad;
@@ -93,8 +134,8 @@ export function drawPhasePortraitView(ctx: CanvasRenderingContext2D,
 
   // Nullcline overlay
   if (nullclineResult) {
-    const xRange = xMax - xMin || 1;
-    const yRange = yMax - yMin || 1;
+    const xRange = xMax - xMin;
+    const yRange = yMax - yMin;
     for (const [nc, color] of [
       [nullclineResult.nullcline_0, "#ff5252"],
       [nullclineResult.nullcline_1, "#81c784"],
@@ -114,18 +155,10 @@ export function drawPhasePortraitView(ctx: CanvasRenderingContext2D,
     ctx.fillStyle = "#ff5252"; ctx.fillText(`d${vars[0]}/dt=0`, frame.left + frame.plotWidth - 4, frame.top + ph - 16);
     ctx.fillStyle = "#81c784"; ctx.fillText(`d${vars[1]}/dt=0`, frame.left + frame.plotWidth - 4, frame.top + ph - 4);
     // Invalid part of the field (domain errors, overflow, non-finite values): not zero.
-    const domain = nullclineResult.domain;
-    if (domain && domain.status !== "complete") {
-      const fractions = Object.entries(domain.invalid_fraction)
-        .map(([name, fraction]) => `${name} ${(fraction * 100).toFixed(0)}%`)
-        .join(", ");
+    const warning = phaseDomainWarning(nullclineResult);
+    if (warning) {
       ctx.fillStyle = "#ffb74d"; ctx.textAlign = "left";
-      ctx.fillText(
-        domain.status === "empty"
-          ? `field undefined on the whole grid (${fractions} invalid)`
-          : `partial domain: ${fractions} of samples invalid, no contour there`,
-        frame.left + 4, frame.top + 24,
-      );
+      ctx.fillText(warning, frame.left + 4, frame.top + 24);
     }
   }
 }

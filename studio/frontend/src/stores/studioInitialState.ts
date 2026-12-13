@@ -45,7 +45,7 @@ export const studioInitialData = {
   dt: 0.1, duration: 100, current: 10, protocol: "constant",
   frequencyHz: 10, seed: null, trial: "replay",
   result: null, fiResult: null, bifResult: null, sensResult: null, precResult: null,
-  heatmapResult: null, compareResult: null, nullclineResult: null,
+  heatmapResult: null, compareResult: null, nullclineResult: null, nullclineExperimentKey: null,
   heatmapExperimentKey: null,
   freqResult: null, staResult: null,
   charResult: null, multiResults: null, importedTrace: null, networkResult: null,

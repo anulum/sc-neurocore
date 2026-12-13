@@ -134,6 +134,8 @@ export interface StudioState {
   heatmapExperimentKey: string | null;
   compareResult: CompareResponse | null;
   nullclineResult: NullclineResponse | null;
+  /** Identity of the displayed field, independent of later analyses. */
+  nullclineExperimentKey: string | null;
   freqResult: FreqResponse | null;
   staResult: { time_ms: number[]; average: number[]; n_spikes: number } | null;
   charResult: CharacterizeResponse | null;

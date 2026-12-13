@@ -829,3 +829,80 @@ it("keeps the latest trace import when older results and refusals arrive late", 
     await server.stop();
   }
 }, 65_000);
+
+it("only overlays nullclines on the phase portrait for their own experiment", async () => {
+  const server = await startCandidateTestServer();
+  const dom = window as unknown as Window;
+  const settings = dom.happyDOM.settings.fetch;
+  const headers = settings.requestHeaders;
+  const get = useStudioStore.getState;
+  const initial = get();
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const { loader } = await import("@monaco-editor/react");
+  const monaco = await import("monaco-editor");
+  const lanes = monaco.editor.EditorOptions.overviewRulerLanes;
+  const originalLanes = lanes.defaultValue;
+  try {
+    // Use the installed editor without its raster-only overview in happy-dom.
+    lanes.defaultValue = 0;
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });
+    loader.config({ monaco });
+
+    dom.happyDOM.setURL(server.origin);
+    settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/,
+      headers: { "sec-fetch-site": "same-origin" } }];
+    localStorage.setItem("sc-studio-onboarding-dismissed", "true");
+    act(() => { root.render(<App />); });
+    await act(async () => { await dom.happyDOM.waitUntilComplete(); });
+    const press = (label: string): void => {
+      const button = Array.from(host.querySelectorAll("button")).find(item => item.textContent === label);
+      if (!button || button.disabled) throw new Error("Unavailable button " + label);
+      act(() => { button.click(); });
+    };
+    act(() => {
+      useStudioStore.setState({ equations: ["dv/dt = w", "dw/dt = -v"], odeInit: { w: 0, v: 1 },
+        odeParams: {}, threshold: "", reset: "", dt: 0.01, duration: 5, current: 0, protocol: "constant" });
+    });
+    press("ODE");
+    await act(async () => {
+      await expect.poll(() => get().result?.states.w?.length, { timeout: 15_000 }).toBe(500);
+    });
+    press("Nullclines");
+    await act(async () => {
+      await expect.poll(() => get().nullclineResult?.var_names, { timeout: 15_000 }).toEqual(["w", "v"]);
+    });
+    expect(get().error).toBeNull();
+    expect(get().nullclineResult?.nullcline_0.points.length).toBeGreaterThan(0);
+    expect(get().nullclineResult?.nullcline_1.points.length).toBeGreaterThan(0);
+    const caption = () => host.querySelector("canvas[aria-label]")?.getAttribute("aria-label");
+    expect(caption()).toContain("w-nullcline");
+    press("Data table");
+    expect(host.querySelector("caption")?.textContent).toContain("Phase portrait");
+    const previous = get().result;
+    await act(async () => {
+      get().setOdeInit("v", 2);
+      await expect.poll(() => get().result, { timeout: 15_000 }).not.toBe(previous);
+    });
+    expect(get().result?.states.v?.[0]).toBeCloseTo(2);
+    expect(caption()).toContain("nullclines not computed");
+    press("Nullclines");
+    await act(async () => {
+      await expect.poll(() => get().isSimulating, { timeout: 15_000 }).toBe(false);
+    });
+    expect(caption()).toContain("Phase portrait of v against w");
+    expect(host.querySelector("tbody tr")?.firstElementChild?.textContent).toBe("w");
+    press("Models");
+    expect(get().sourceMode).toBe("model");
+  } finally {
+    await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });
+    lanes.defaultValue = originalLanes;
+    settings.requestHeaders = headers;
+    host.remove();
+    useStudioStore.setState(initial, true);
+    vi.unstubAllGlobals();
+    await server.stop();
+  }
+}, 70_000);

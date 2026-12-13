@@ -23,6 +23,7 @@ import {
   frequencyPointLabel,
   unmeasuredFrequencyExplanation,
 } from "./frequencyResponsePresentation";
+import { phaseAxes, phaseDomainWarning } from "./plots/stateViews";
 import type {
   BifurcationResponse,
   CharacterizeResponse,
@@ -464,10 +465,12 @@ export function describeIsi(result: SimulateResponse): ViewDescription | null {
  * @returns The description, or `null` with fewer than two states.
  */
 export function describePhase(result: SimulateResponse, nullclines: NullclineResponse | null): ViewDescription | null {
+  const axes = phaseAxes(result, nullclines);
+  if (!axes) return null;
   const rows = traceDataRows(result);
-  const x = rows[0];
-  const y = rows[1];
-  if (x === undefined || y === undefined) return null;
+  const x = at(rows, rows.findIndex(row => row.variable === axes.vars[0]));
+  const y = at(rows, rows.findIndex(row => row.variable === axes.vars[1]));
+  const warning = nullclines && phaseDomainWarning(nullclines);
   const nullclineText = nullclines === null
     ? "nullclines not computed"
     : `${nullclines.nullcline_0.variable}-nullcline ${count(nullclines.nullcline_0.points.length, "point")}, ` +
@@ -475,7 +478,7 @@ export function describePhase(result: SimulateResponse, nullclines: NullclineRes
   return {
     sentence: `Phase portrait of ${y.variable} against ${x.variable}: ${x.variable} from ${r(x.minimum)} to ` +
       `${r(x.maximum)}, ${y.variable} from ${r(y.minimum)} to ${r(y.maximum)}, ending at ` +
-      `(${r(x.final)}, ${r(y.final)}); ${nullclineText}.`,
+      `(${r(x.final)}, ${r(y.final)}); ${nullclineText}${warning ? ". " + warning : ""}.`,
     table: {
       caption: "Phase portrait: the two states drawn",
       columns: ["State", "Minimum", "Maximum", "Final"],

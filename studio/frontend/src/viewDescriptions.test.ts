@@ -305,6 +305,18 @@ describe("describePhase", () => {
     expect(describePhase(run(), nullclines)?.sentence).toBe(
       "Phase portrait of w against v: v from -70 to 20, w from 0 to 2, ending at (-68, 1.5); v-nullcline 2 points, w-nullcline 1 point.",
     );
+    const reversed = {
+      ...nullclines, var_names: ["w", "v"],
+      nullcline_0: nullclines.nullcline_1, nullcline_1: nullclines.nullcline_0,
+      domain: { status: "partial" as const, invalid_fraction: { w: 0.25, v: 0 } },
+    };
+    const report = describePhase(run(), reversed);
+    expect(report?.sentence).toContain("ending at (1.5, -68)");
+    expect(report?.sentence).toContain("partial domain: w 25%, v 0%");
+    expect(report?.table.rows.map(row => row[0])).toEqual(["w", "v"]);
+    expect(describePhase(run({ states: { v: [1], w: [] } }), reversed)).toBeNull();
+    expect(describePhase(run({ states: { w: [1], u: [2] } }), reversed)).toBeNull();
+    expect(describePhase(run({ states: { w: [1, 2], v: [3] } }), reversed)).toBeNull();
     expect(describePhase(run(), null)?.sentence).toContain("nullclines not computed");
     expect(describePhase(run({ states: { v: [1] } }), null)).toBeNull();
   });

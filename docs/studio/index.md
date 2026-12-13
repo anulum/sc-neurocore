@@ -200,6 +200,10 @@ experiment. Otherwise the existing fixed domains are used (first variable
 −80…40, second −2…2, in their native units); inspect whether these domains fit
 your model. Current traces with missing, empty or non-finite samples are rejected.
 Historical plots remain visible but do not define a different experiment's grid.
+The portrait, its spoken description and its table follow the solver's horizontal
+and vertical variable order. After a different experiment replaces the trace,
+choose **Nullclines** again to compute its contours. An undefined part of the
+grid has no valid samples there. A valid field may also have no zero crossings.
 
 The project evidence button exports the revision on your save receipt, even
 if another editor has saved a newer revision. Opening a project clears the

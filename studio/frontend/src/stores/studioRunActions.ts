@@ -187,7 +187,10 @@ export function createStudioRunActions(
         gridSize: 60,
       }),
     );
-    return studioNullclineResultState(nullclineResult);
+    return {
+      ...studioNullclineResultState(nullclineResult),
+      nullclineExperimentKey: studioExperimentKey(simulationConfigInput(s)),
+    };
   }, "phase"),
 
   runFreqResponse: () => runStoreDirectAnalysis(get, studioStageSet("analyse", get, set), async (s) => {

@@ -101,9 +101,12 @@ export default function SimulationPlot() {
   const store = useStudioStore();
   const {
     result, activeTab, fiResult, bifResult, sensResult, precResult,
-    heatmapResult, compareResult, nullclineResult, freqResult, staResult,
+    heatmapResult, compareResult, freqResult, staResult,
     charResult, multiResults, importedTrace, networkResult,
   } = store;
+  // Match the plotted trace even when the editor has already moved on.
+  const nullclineResult = store.resultExperimentKey !== null &&
+    store.resultExperimentKey === store.nullclineExperimentKey ? store.nullclineResult : null;
   const analysisMetadata =
     activeTab === "fi-curve" ? resultMetadata(fiResult) :
     activeTab === "bifurcation" ? resultMetadata(bifResult) :

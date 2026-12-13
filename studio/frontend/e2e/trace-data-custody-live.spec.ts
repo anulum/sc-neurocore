@@ -328,4 +328,15 @@ test("downloaded CSV preserves every voltage and timestamp in the trace overlay"
   await importReadback(external, voltage, irregular);
   await expect(page.getByRole("alert").filter({ hasText: "exactly one voltage column" })).toHaveCount(0);
   expect(await downloadText(page, "CSV")).toBe(csv);
+
+  const field = page.waitForResponse(response => new URL(response.url()).pathname === "/api/nullclines");
+  await page.getByRole("button", { name: "Nullclines", exact: true }).click();
+  const reply = await field;
+  expect(reply.ok(), await reply.text()).toBe(true);
+  expect(await reply.json()).toMatchObject({
+    var_names: ["u", "v"], nullcline_0: { points: [] }, nullcline_1: { points: [] },
+  });
+  await expect(page.getByRole("img", { name: /^Phase portrait of v against u:.*u-nullcline 0 points, v-nullcline 0 points/ })).toBeVisible();
+  await page.getByRole("button", { name: "Data table", exact: true }).click();
+  await expect(page.getByRole("table", { name: /Phase portrait/ }).locator("tbody tr > :first-child")).toHaveText(["u", "v"]);
 });
