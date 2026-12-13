@@ -55,7 +55,7 @@ def decode_datastream_payload(
     ------
     ValueError
         If the packet or either stream is invalid, exceeds the sample budget
-        or disagrees with the recorded mode, dimensions or event counts.
+        or disagrees with the mode, dimensions, event counts or AER metrics.
     """
     if isinstance(max_samples, bool) or not isinstance(max_samples, int) or max_samples <= 0:
         raise DatastreamValidationError("max_samples must be a positive integer")
@@ -77,6 +77,21 @@ def decode_datastream_payload(
     spikes = cells - events if header.inverted else events
     if spikes != metrics["n_spikes"]:
         raise DatastreamValidationError("AER activity disagrees with n_spikes")
+
+    if metrics.get("codec_type") != "aer":
+        raise DatastreamValidationError("AER codec_type must be aer")
+    if metrics.get("lossless") is not True:
+        raise DatastreamValidationError("AER lossless must be true")
+    bits = metrics.get("original_bits")
+    if type(bits) is not int or bits != cells:
+        raise DatastreamValidationError("AER original_bits must match the raster size")
+    for field, expected in (
+        ("compression_ratio", cells / (8 * len(aer))),
+        ("bytes_per_event", len(aer) / max(events, 1)),
+    ):
+        value = metrics.get(field)
+        if type(value) not in (int, float) or value != expected:
+            raise DatastreamValidationError(f"AER {field} disagrees with encoded size")
 
     decoded = WaveformCodec.decompress(wave, backend=backend, max_samples=cells)
     if decoded.mode != payload["waveform_mode"]:

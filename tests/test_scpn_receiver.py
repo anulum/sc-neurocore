@@ -135,3 +135,24 @@ def test_waveform_detection_count_is_independent_of_aer(mode: str) -> None:
         )
         with pytest.raises(DatastreamValidationError, match="n_spikes_detected"):
             decode_datastream_payload(changed.to_bridge_dict(), encoded_streams=pair)
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("original_bits", 31),
+        ("original_bits", 32.0),
+        ("codec_type", "delta"),
+        ("lossless", False),
+        ("lossless", 1),
+        ("bytes_per_event", 0.0),
+        ("compression_ratio", 1.0),
+    ],
+)
+def test_reject_inconsistent_aer_metrics(field: str, value: int | float | str) -> None:
+    """Reject a rehashed packet whose coding or byte costs contradict the AER file."""
+    samples = np.zeros((8, 4), dtype=np.int16)
+    packet, pair = _capture(samples, samples)
+    changed = replace(packet, aer_metrics={**packet.aer_metrics, field: value})
+    with pytest.raises(DatastreamValidationError, match=field):
+        decode_datastream_payload(changed.to_bridge_dict(), encoded_streams=pair)

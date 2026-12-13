@@ -137,7 +137,14 @@ modes skip detection and require a count of zero. A silent AER raster
 can accompany a waveform with detected spikes, and vice versa.
 For dense activity, AER can store silent cells, so the stored event count
 can differ from the spike count. The receiver checks both counts as well
-as the waveform mode and dimensions. A mismatch raises `ValueError` before
+as the waveform mode and dimensions. It requires `codec_type="aer"` and
+`lossless=true` in `aer_metrics`. The receiver checks `original_bits` at
+one bit per raster cell and divides it by the full container length in
+bits to verify `compression_ratio`. For `bytes_per_event`, it divides the
+container length in bytes by the stored event count, using one as the
+divisor when no events are stored.
+
+A mismatch raises `ValueError` before
 either result is returned. Matching counts alone cannot establish that
 the two inputs came from the same acquisition.
 
