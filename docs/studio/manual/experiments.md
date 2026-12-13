@@ -165,6 +165,13 @@ comparison. If the previous model offered no format, the comparison uses
 Q8.8. After a format change, the existing plot and data table retain the
 format that produced them. Run the comparison again for the new format.
 
+The first state error above ½ LSB is the first raw step where the absolute
+difference exceeds half the fixed-point resolution. Step 0 counts. An error
+exactly at that limit stays within tolerance. The spike comparison checks
+event steps independently. Equal counts can hide a shift in time, and a
+state error can occur without moving any spike. For older results, “not
+reported” or “not compared” means the measurement is unavailable.
+
 A heatmap cell can apply its two values together only while that heatmap
 belongs to the current experiment. A historical heatmap remains a reference,
 not an authority to alter a different experiment.

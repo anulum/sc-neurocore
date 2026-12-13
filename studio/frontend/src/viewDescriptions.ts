@@ -23,6 +23,7 @@ import {
   frequencyPointLabel,
   unmeasuredFrequencyExplanation,
 } from "./frequencyResponsePresentation";
+import { stateDivergence } from "./plots/comparisonViews";
 import { phaseAxes, phaseDomainWarning } from "./plots/stateViews";
 import type {
   BifurcationResponse,
@@ -495,13 +496,13 @@ export function describePhase(result: SimulateResponse, nullclines: NullclineRes
  */
 export function describePrecision(prec: PrecisionResponse): ViewDescription {
   const format = prec.arithmetic?.q_format ?? prec.encoding?.q_format ?? "fixed-point";
-  const divergence = prec.error.first_divergence_step;
-  const where = divergence === null || divergence === undefined
-    ? "the spike trains never diverge"
-    : `the spike trains first diverge at step ${String(divergence)}`;
+  const divergence = stateDivergence(prec.error.first_divergence_step);
+  const events = prec.comparison?.bit_true.events;
+  const agreement = events ? (events.identical ? "identical" : "different") : "not compared";
+  const timing = events ? `spike trains are ${agreement}` : "spike timing not compared";
   return {
     sentence: `Float64 reference against the ${format} candidate for ${prec.error.variable}: largest error ` +
-      `${r(prec.error.max_error)}, mean ${r(prec.error.mean_error)}, RMS ${r(prec.error.rms_error)}; ${where}; ` +
+      `${r(prec.error.max_error)}, mean ${r(prec.error.mean_error)}, RMS ${r(prec.error.rms_error)}; ${divergence.label}; ${timing}; ` +
       `${count(prec.float_result.spike_count, "spike")} in float, ${count(prec.fixed_result.spike_count, "spike")} in ${format}.`,
     table: {
       caption: `Error of ${prec.error.variable}, ${format} against float64`,
@@ -510,7 +511,8 @@ export function describePrecision(prec: PrecisionResponse): ViewDescription {
         ["Largest error", r(prec.error.max_error)],
         ["Mean error", r(prec.error.mean_error)],
         ["RMS error", r(prec.error.rms_error)],
-        ["First divergence step", divergence === null || divergence === undefined ? "none" : String(divergence)],
+        ["First state error above ½ LSB (step)", divergence.cell],
+        ["Spike trains", agreement],
         ["Spikes, float64", String(prec.float_result.spike_count)],
         [`Spikes, ${format}`, String(prec.fixed_result.spike_count)],
       ],

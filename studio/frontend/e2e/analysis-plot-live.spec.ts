@@ -7,7 +7,7 @@
 // SC-NeuroCore — Independent network raster and accessible results
 
 import { expect, test } from "@playwright/test";
-import type { NetworkResult } from "../src/api/types";
+import type { NetworkResult, PrecisionResponse } from "../src/api/types";
 
 test("shows the network raster and both population rates before a single-cell trace exists", async ({ page }) => {
   // Defer catalogue discovery. The network uses its own inputs and real API.
@@ -94,4 +94,32 @@ test("inspecting a completed simulation returns to Trace without starting a seco
   const result = await run.json() as { spike_count: number };
   await expect(card).toContainText(`${result.spike_count} spikes`);
   expect(submissions).toEqual(["POST"]);
+});
+
+test("keeps state error separate from spike timing in a compiled precision comparison", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("sc-studio-onboarding-dismissed", "true");
+  });
+  await page.goto("./");
+  await page.getByRole("button", { name: "ODE", exact: true }).click();
+  const [response] = await Promise.all([
+    page.waitForResponse(reply => new URL(reply.url()).pathname === "/api/precision"),
+    page.getByRole("button", { name: /^Check Q\d+\.\d+ precision$/ }).click(),
+  ]);
+  expect(response.ok()).toBe(true);
+  const result = await response.json() as PrecisionResponse;
+  const comparison = result.comparison?.bit_true;
+  if (!comparison) throw new Error("Missing bit-true measurements");
+  const state = comparison.variables[result.error.variable];
+  if (!state) throw new Error("Missing primary state");
+  const step = state.trace.findIndex(error => error > state.divergence_tolerance);
+  expect(step).toBeGreaterThanOrEqual(0);
+  const plot = page.getByRole("img", { name: /^Float64 reference against/ });
+  await expect(plot).toHaveAccessibleName(new RegExp(`state error first exceeds ½ LSB at step ${step};`));
+  const agreement = comparison.events.identical ? "identical" : "different";
+  await expect(plot).toHaveAccessibleName(new RegExp(`spike trains are ${agreement}`));
+  await page.getByRole("button", { name: "Data table", exact: true }).click();
+  const table = page.getByRole("table", { name: /^Error of / });
+  await expect(table.getByRole("row", { name: /^First state error above/ }).getByRole("cell")).toHaveText(String(step));
+  await expect(table.getByRole("row", { name: /^Spike trains / }).getByRole("cell")).toHaveText(agreement);
 });

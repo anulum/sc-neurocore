@@ -323,18 +323,58 @@ describe("describePhase", () => {
 });
 
 describe("describePrecision", () => {
-  it("states the format, the errors and where the spike trains diverge", () => {
-    const prec = {
-      float_result: run({ spike_count: 5 }), fixed_result: run({ spike_count: 4 }),
-      arithmetic: { q_format: "Q8.8", overflow: "saturate", rounding: "nearest" },
-      error: { variable: "v", max_error: 0.5, mean_error: 0.1, rms_error: 0.2, first_divergence_step: 120, trace: [] },
-    } as unknown as PrecisionResponse;
-    expect(describeView("precision", { ...none, precResult: prec }, false)?.table.rows)
-      .toContainEqual(["First divergence step", "120"]);
-    expect(describePrecision(prec).sentence).toBe(
-      "Float64 reference against the Q8.8 candidate for v: largest error 0.5, mean 0.1, RMS 0.2; the spike trains " +
-        "first diverge at step 120; 5 spikes in float, 4 spikes in Q8.8.",
+  const prec: PrecisionResponse = {
+    analysis_metadata: {
+      analysis_type: "precision", evidence_classification: "analysis", input_sha256: "", output_keys: [],
+      result_sha256: "", schema_version: "studio.analysis-result.v1", source: "ode", status: "completed",
+    },
+    float_result: run(), fixed_result: run(), quantized_params: {},
+    arithmetic: { q_format: "Q8.8", overflow: "saturate", rounding: "nearest" },
+    error: { variable: "v", max_error: 0.5, mean_error: 0.125, rms_error: 0.25, first_divergence_step: 0, trace: [0.5, 0, 0, 0] },
+  };
+
+  it("allows a state discrepancy on the very first step with identical spikes", () => {
+    const events = { identical: true, reference_count: 1, candidate_count: 1, paired: 1,
+      max_paired_step_offset: 0, first_divergence: null };
+    const candidate = { candidate: "bit_true", variables: {}, events };
+    const precResult = { ...prec, comparison: { bit_true: candidate, parameter_quantisation: {
+      ...candidate, candidate: "parameter_quantisation",
+    } } };
+    const report = describeView("precision", { ...none, precResult }, false);
+    expect(report?.table.rows).toContainEqual(["First state error above ½ LSB (step)", "0"]);
+    expect(report?.sentence).toBe(
+      "Float64 reference against the Q8.8 candidate for v: largest error 0.5, mean 0.125, RMS 0.25; " +
+        "state error first exceeds ½ LSB at step 0; spike trains are identical; 1 spike in float, 1 spike in Q8.8.",
     );
+  });
+
+  it("reports a timing mismatch even with equal counts and state error at the tolerance", () => {
+    const candidate = { candidate: "bit_true", variables: {}, events: {
+      identical: false, reference_count: 1, candidate_count: 1, paired: 1, max_paired_step_offset: 1,
+      first_divergence: { index: 0, reference_step: 2, candidate_step: 3 },
+    } };
+    const tolerance = 1 / 512;
+    const report = describePrecision({
+      ...prec, fixed_result: run({ spikes: [3] }),
+      error: { variable: "v", max_error: tolerance, mean_error: tolerance, rms_error: tolerance,
+        first_divergence_step: null, trace: [tolerance, tolerance, tolerance, tolerance] },
+      comparison: { bit_true: candidate, parameter_quantisation: { ...candidate, candidate: "parameter_quantisation" } },
+    });
+    expect(report.sentence).toContain("state error never exceeds ½ LSB; spike trains are different");
+    expect(report.table.rows).toContainEqual(["First state error above ½ LSB (step)", "none"]);
+    expect(report.table.rows).toContainEqual(["Spike trains", "different"]);
+  });
+
+  it("keeps missing legacy measurements distinct from agreement", () => {
+    const legacy = { ...prec };
+    delete legacy.arithmetic;
+    const report = describePrecision({ ...legacy, error: {
+      variable: "v", max_error: 0.5, mean_error: 0.125, rms_error: 0.25, trace: [0.5, 0, 0, 0],
+    } });
+    expect(report.sentence).toContain("fixed-point candidate");
+    expect(report.sentence).toContain("state divergence step not reported; spike timing not compared");
+    expect(report.table.rows).toContainEqual(["First state error above ½ LSB (step)", "not reported"]);
+    expect(report.table.rows).toContainEqual(["Spike trains", "not compared"]);
   });
 });
 

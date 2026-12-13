@@ -1249,8 +1249,8 @@
     },
     "src/viewDescriptions.ts": {
       "statements": 100,
-      "branches": 78.24,
-      "reason": "The default frontend cohort leaves 0 statements and 52 branches unexercised.",
+      "branches": 79.74,
+      "reason": "The default frontend cohort leaves 0 statements and 48 branches unexercised.",
       "todo": "Open all supported views through the built workbench and verify their accessible descriptions follow the current view."
     },
     "src/viewEmptyState.ts": {

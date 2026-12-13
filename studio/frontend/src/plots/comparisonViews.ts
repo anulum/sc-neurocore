@@ -28,6 +28,18 @@ import { formatReading, multiModelDriveNote, runName } from "../plotAccessibilit
 import type { PlotFrame } from "./plotFrame";
 
 /**
+ * Keep an absent legacy measurement distinct from a measured non-crossing.
+ *
+ * @param step - First raw step above half a least significant bit.
+ * @returns The plot label and the corresponding table value.
+ */
+export function stateDivergence(step: number | null | undefined): { label: string; cell: string } {
+  if (step === undefined) return { label: "state divergence step not reported", cell: "not reported" };
+  if (step === null) return { label: "state error never exceeds ½ LSB", cell: "none" };
+  return { label: `state error first exceeds ½ LSB at step ${String(step)}`, cell: String(step) };
+}
+
+/**
  * Draw the float64 reference, the fixed-point candidate, and their error.
  *
  * Two panels: the traces above, the absolute error below. Each result is drawn
@@ -79,10 +91,10 @@ export function drawPrecisionView(ctx: CanvasRenderingContext2D, frame: PlotFram
     drawLine(ctx, frame.left, errY, frame.plotWidth, errH, time_f, errorSeries, tMin, tMax, 0, errMax * 1.1, "#ffb74d", 1.5);
   }
   ctx.fillStyle = "#ffb74d"; ctx.font = "11px monospace"; ctx.textAlign = "left";
-  const divergence = precResult.error.first_divergence_step;
+  const divergence = stateDivergence(precResult.error.first_divergence_step);
   ctx.fillText(
     `|float64 − bit-true| (max=${precResult.error.max_error.toFixed(4)}, rms=${precResult.error.rms_error.toFixed(4)}`
-      + (divergence === null || divergence === undefined ? ", never beyond ½ LSB)" : `, diverges at step ${divergence})`),
+      + `, ${divergence.label})`,
     frame.left + 6, errY + 12,
   );
   if (paramError) {
