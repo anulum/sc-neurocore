@@ -2,9 +2,9 @@
   "schema": "sc-neurocore.studio-frontend-coverage-ledger.v2",
   "files": {
     "src/App.tsx": {
-      "statements": 79.2,
+      "statements": 79.64,
       "branches": 90.49,
-      "reason": "The default frontend cohort leaves 47 statements and 27 branches unexercised.",
+      "reason": "The default frontend cohort leaves 46 statements and 27 branches unexercised.",
       "todo": "Exercise a real placement failure and compare the routing diagnostic with the job artifact. Verify toolbar actions against exported data and active views."
     },
     "src/HostedExecutionPanel.tsx": {
@@ -68,10 +68,8 @@
       "todo": "Close and reopen an active analysis session, then verify that cancellation and result retrieval stay bound to the correct job."
     },
     "src/analysisJobValidation.ts": {
-      "statements": 75,
-      "branches": 74.13,
-      "reason": "The default frontend cohort leaves 31 statements and 30 branches unexercised.",
-      "todo": "Submit incomplete and complete analysis configurations through the workbench and verify which requests reach the service."
+      "statements": 100,
+      "branches": 100
     },
     "src/analysisRequestMessages.ts": {
       "statements": 100,
@@ -286,10 +284,8 @@
       "branches": 100
     },
     "src/components/AnalysisJobControl.tsx": {
-      "statements": 94.44,
-      "branches": 100,
-      "reason": "The default frontend cohort leaves 1 statement unexercised.",
-      "todo": "Start, cancel and reattach to an actual analysis job through the rendered job controls."
+      "statements": 100,
+      "branches": 100
     },
     "src/components/AnalysisJobWorkbench.tsx": {
       "statements": 100,
@@ -1008,10 +1004,8 @@
       "todo": "Select two real analysis runs in succession and verify that late results leave the current job selected."
     },
     "src/studioAnalysisResultSink.ts": {
-      "statements": 85.41,
-      "branches": 92.42,
-      "reason": "The default frontend cohort leaves 7 statements and 5 branches unexercised.",
-      "todo": "Complete an analysis, replace the active project and verify the result is stored with the project that initiated it."
+      "statements": 100,
+      "branches": 100
     },
     "src/studioAnalysisState.ts": {
       "statements": 97.5,
@@ -1254,15 +1248,15 @@
       "branches": 100
     },
     "src/useStudioAnalysisJobIntegration.ts": {
-      "statements": 87.5,
-      "branches": 80.3,
-      "reason": "The default frontend cohort leaves 8 statements and 13 branches unexercised.",
+      "statements": 89.06,
+      "branches": 81.81,
+      "reason": "The default frontend cohort leaves 7 statements and 12 branches unexercised.",
       "todo": "Start analyses from different workbench views and verify correct recovery, cancellation and result ownership after navigation."
     },
     "src/viewDescriptions.ts": {
       "statements": 100,
-      "branches": 75.94,
-      "reason": "The default frontend cohort leaves 57 branches unexercised.",
+      "branches": 76.37,
+      "reason": "The default frontend cohort leaves 0 statements and 56 branches unexercised.",
       "todo": "Open all supported views through the built workbench and verify their accessible descriptions follow the current view."
     },
     "src/viewEmptyState.ts": {

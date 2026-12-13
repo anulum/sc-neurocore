@@ -8,12 +8,13 @@
 
 /**
  * Maps a completed analysis-job result into the same store patches used by the
- * legacy sync runners. No network, store imports, or second full validators.
+ * legacy sync runners. No network, store imports, or independent parsing rules.
  *
  * Fail-closed and assert-free: structural type predicates only (no `as` / `any`
  * / non-null assertions on the product path).
  */
 
+import { validateAnalysisJobResult } from "./analysisJobValidation";
 import type {
   AnalysisJobKind,
   AnalysisJobResult,
@@ -68,26 +69,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * Whether a value is an array of numbers.
- *
- * @param value - The value.
- * @returns Whether it is one.
- */
-function isNumberArray(value: unknown): value is number[] {
-  return Array.isArray(value) && value.every((item) => typeof item === "number");
-}
-
-/**
- * Whether a value is an array of arrays of numbers.
- *
- * @param value - The value.
- * @returns Whether it is one.
- */
-function isNestedNumberArray(value: unknown): value is number[][] {
-  return Array.isArray(value) && value.every((row) => isNumberArray(row));
-}
-
-/**
  * Read the analysis type a result declares about itself.
  *
  * @param result - The job's result.
@@ -114,13 +95,7 @@ function metadataType(result: AnalysisJobResult): string | null {
  * @returns Whether it is one.
  */
 function isFICurveResponse(result: AnalysisJobResult): result is FICurveResponse {
-  return (
-    isRecord(result)
-    && "currents" in result
-    && isNumberArray(result.currents)
-    && "rates" in result
-    && isNumberArray(result.rates)
-  );
+  return validateAnalysisJobResult(result, "fi_curve").ok;
 }
 
 /**
@@ -132,13 +107,7 @@ function isFICurveResponse(result: AnalysisJobResult): result is FICurveResponse
 function isBifurcationResponse(
   result: AnalysisJobResult,
 ): result is BifurcationResponse {
-  return (
-    isRecord(result)
-    && typeof result.param_name === "string"
-    && result.param_name.length > 0
-    && isNumberArray(result.param_values)
-    && isNestedNumberArray(result.attractors)
-  );
+  return validateAnalysisJobResult(result, "bifurcation").ok;
 }
 
 /**
@@ -148,16 +117,7 @@ function isBifurcationResponse(
  * @returns Whether it is one.
  */
 function isHeatmapResponse(result: AnalysisJobResult): result is HeatmapResponse {
-  return (
-    isRecord(result)
-    && typeof result.param_x === "string"
-    && result.param_x.length > 0
-    && typeof result.param_y === "string"
-    && result.param_y.length > 0
-    && isNumberArray(result.x_values)
-    && isNumberArray(result.y_values)
-    && isNestedNumberArray(result.rates)
-  );
+  return validateAnalysisJobResult(result, "heatmap").ok;
 }
 
 /**
@@ -169,20 +129,7 @@ function isHeatmapResponse(result: AnalysisJobResult): result is HeatmapResponse
 function isSensitivityResponse(
   result: AnalysisJobResult,
 ): result is SensitivityResponse {
-  if (!isRecord(result) || typeof result.base_rate !== "number") {
-    return false;
-  }
-  if (!Array.isArray(result.sensitivities)) {
-    return false;
-  }
-  return result.sensitivities.every(
-    (entry) =>
-      isRecord(entry)
-      && typeof entry.param === "string"
-      && typeof entry.sensitivity === "number"
-      && typeof entry.rate_minus === "number"
-      && typeof entry.rate_plus === "number",
-  );
+  return validateAnalysisJobResult(result, "sensitivity").ok;
 }
 
 /**
@@ -190,6 +137,7 @@ function isSensitivityResponse(
  *
  * @param kind - The job's kind.
  * @returns The tab that displays its result.
+ * @throws {RangeError} If the runtime supplies an unsupported analysis.
  */
 export function studioAnalysisResultViewTab(
   kind: AnalysisJobKind,
@@ -205,7 +153,7 @@ export function studioAnalysisResultViewTab(
       return "sensitivity";
     default: {
       const _exhaustive: never = kind;
-      return _exhaustive;
+      throw new RangeError(`analysis_kind_unsupported:${String(_exhaustive)}`);
     }
   }
 }

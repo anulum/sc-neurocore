@@ -73,7 +73,7 @@ function isFiniteNumber(value: unknown): value is number {
  * @returns Whether it is one.
  */
 function isNonEmptyString(value: unknown): value is string {
-  return typeof value === "string" && value.length > 0;
+  return typeof value === "string" && value.trim().length > 0;
 }
 
 /**
@@ -198,6 +198,9 @@ function parseFiCurve(
   if (!rates.ok) {
     return rates;
   }
+  if (rates.value.some(rate => rate < 0)) {
+    return { ok: false, error: "fi_curve_rates_invalid" };
+  }
   if (currents.value.length !== rates.value.length) {
     return { ok: false, error: "fi_curve_length_mismatch" };
   }
@@ -292,7 +295,7 @@ function parseHeatmap(
   body: Record<string, unknown>,
   metadata: AnalysisResultMetadata,
 ): ValidationResult<HeatmapResponse> {
-  if (!isNonEmptyString(body.param_x) || !isNonEmptyString(body.param_y)) {
+  if (!isNonEmptyString(body.param_x) || !isNonEmptyString(body.param_y) || body.param_x === body.param_y) {
     return { ok: false, error: "heatmap_param_names_invalid" };
   }
   const xValues = parseFiniteNumberArray(body.x_values, "heatmap_x_values_invalid");
@@ -303,7 +306,8 @@ function parseHeatmap(
   if (!yValues.ok) {
     return yValues;
   }
-  if (!isFiniteNumber(body.rate_min) || !isFiniteNumber(body.rate_max)) {
+  if (!isFiniteNumber(body.rate_min) || !isFiniteNumber(body.rate_max)
+    || body.rate_min < 0 || body.rate_max < body.rate_min) {
     return { ok: false, error: "heatmap_rate_bounds_invalid" };
   }
   if (!Array.isArray(body.rates)) {
@@ -317,6 +321,11 @@ function parseHeatmap(
     }
     if (parsed.value.length !== xValues.value.length) {
       return { ok: false, error: "heatmap_rates_width_mismatch" };
+    }
+    for (const rate of parsed.value) {
+      if (rate < body.rate_min || rate > body.rate_max) {
+        return { ok: false, error: "heatmap_rates_invalid" };
+      }
     }
     rates.push(parsed.value);
   }
@@ -349,7 +358,7 @@ function parseSensitivity(
   body: Record<string, unknown>,
   metadata: AnalysisResultMetadata,
 ): ValidationResult<SensitivityResponse> {
-  if (!isFiniteNumber(body.base_rate)) {
+  if (!isFiniteNumber(body.base_rate) || body.base_rate < 0) {
     return { ok: false, error: "sensitivity_base_rate_invalid" };
   }
   if (!Array.isArray(body.sensitivities)) {
@@ -363,18 +372,39 @@ function parseSensitivity(
     if (!isNonEmptyString(entry.param)) {
       return { ok: false, error: "sensitivity_param_invalid" };
     }
-    if (!isFiniteNumber(entry.sensitivity)) {
-      return { ok: false, error: "sensitivity_value_invalid" };
+    if (entry.base_rate !== undefined && entry.base_rate !== body.base_rate) {
+      return { ok: false, error: "sensitivity_base_rate_invalid" };
     }
-    if (!isFiniteNumber(entry.rate_minus) || !isFiniteNumber(entry.rate_plus)) {
+    const row: SensitivityResponse["sensitivities"][number] = { param: entry.param, sensitivity: null };
+    if (entry.base_rate !== undefined) row.base_rate = body.base_rate;
+    if (entry.sensitivity === null) {
+      if (!isNonEmptyString(entry.reason)) {
+        return { ok: false, error: "sensitivity_reason_invalid" };
+      }
+      row.reason = entry.reason;
+      // A zero parameter has no perturbation. A silent baseline can
+      // still have two measured rates, but no defined elasticity.
+      if (entry.rate_minus === undefined && entry.rate_plus === undefined) {
+        sensitivities.push(row);
+        continue;
+      }
+      if (body.base_rate !== 0) {
+        return { ok: false, error: "sensitivity_value_invalid" };
+      }
+    } else {
+      if (!isFiniteNumber(entry.sensitivity) || entry.sensitivity < 0 || body.base_rate === 0
+        || entry.reason !== undefined) {
+        return { ok: false, error: "sensitivity_value_invalid" };
+      }
+      row.sensitivity = entry.sensitivity;
+    }
+    if (!isFiniteNumber(entry.rate_minus) || entry.rate_minus < 0
+      || !isFiniteNumber(entry.rate_plus) || entry.rate_plus < 0) {
       return { ok: false, error: "sensitivity_rates_invalid" };
     }
-    sensitivities.push({
-      param: entry.param,
-      rate_minus: entry.rate_minus,
-      rate_plus: entry.rate_plus,
-      sensitivity: entry.sensitivity,
-    });
+    row.rate_minus = entry.rate_minus;
+    row.rate_plus = entry.rate_plus;
+    sensitivities.push(row);
   }
   return {
     ok: true,

@@ -163,6 +163,11 @@ An analysis can return an undefined or invalid metric with a reason. Preserve
 that reason. Do not turn an undefined rate, singular fit or insufficient spike
 count into zero in a paper or comparison.
 
+Open **Data table** in the sensitivity view to see why an elasticity is
+undefined. A silent baseline can still have two measured rates. A zero
+parameter has no relative perturbation, so both rate cells are empty of
+measurements. Neither case implies zero sensitivity.
+
 Simulation metadata distinguishes initial state at time zero from post-step
 samples. Raw sample `i` is after step `i`, at `(i + 1) * dt`; the corresponding
 drive acts over `[i * dt, (i + 1) * dt)`. Display decimation does not change the

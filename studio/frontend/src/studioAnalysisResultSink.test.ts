@@ -242,3 +242,28 @@ describe("studioAnalysisResultSink fail-closed", () => {
     });
   });
 });
+
+it("keeps undefined elasticity visible and refuses an invented numeric value at zero Hz", () => {
+  const row = { param: "tau", sensitivity: null, reason: "no spikes", rate_minus: 0, rate_plus: 2 };
+  const result = { ...sens, base_rate: 0, sensitivities: [row] };
+  const displayed = studioAnalysisResultSink("sensitivity", result);
+  expect(displayed).toMatchObject({ ok: true, patch: { activeTab: "sensitivity", sensResult: result } });
+  expect(studioAnalysisResultSink("sensitivity", {
+    ...result, sensitivities: [{ param: "tau", sensitivity: 0, rate_minus: 0, rate_plus: 2 }],
+  })).toEqual({ ok: false, error: "analysis_result_sink_sensitivity_shape_invalid" });
+});
+
+it("refuses missing result envelopes at the display boundary", () => {
+  for (const payload of ["null", '{"analysis_metadata":null}', '{"analysis_metadata":{"analysis_type":3}}']) {
+    const result = JSON.parse(payload) as AnalysisJobResult;
+    expect(studioAnalysisResultSink("fi_curve", result))
+      .toEqual({ ok: false, error: "analysis_result_sink_metadata_missing" });
+  }
+});
+
+it("refuses to render an unknown analysis from a newer service", () => {
+  const kind = "future_analysis" as AnalysisJobKind;
+  expect(() => studioAnalysisResultViewTab(kind)).toThrow("analysis_kind_unsupported:future_analysis");
+  expect(studioAnalysisResultSink(kind, { ...fi, analysis_metadata: meta(kind) }))
+    .toEqual({ ok: false, error: "analysis_result_sink_kind_unsupported:future_analysis" });
+});

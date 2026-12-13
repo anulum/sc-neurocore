@@ -431,3 +431,81 @@ it("withdraws obsolete Python and keeps the latest generation when responses fin
     await server.stop();
   }
 }, 95_000);
+
+it("shows why a silent baseline has undefined elasticity after a real sensitivity job", async () => {
+  const server = await startCandidateTestServer();
+  const dom = window as unknown as Window;
+  const initial = useStudioStore.getState();
+  const settings = dom.happyDOM.settings.fetch;
+  const originalInterceptor = settings.interceptor;
+  const originalHeaders = settings.requestHeaders;
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const submitted: number[] = [];
+
+  try {
+    dom.happyDOM.setURL(server.origin);
+    settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/,
+      headers: { "sec-fetch-site": "same-origin" } }];
+    localStorage.setItem("sc-studio-onboarding-dismissed", "true");
+    await useStudioStore.getState().loadModels();
+    await expect.poll(() => useStudioStore.getState().isSimulating, { timeout: 15_000 }).toBe(false);
+    await useStudioStore.getState().selectModel("PerfectIntegratorNeuron");
+    await expect.poll(() => useStudioStore.getState().result?.model_name, { timeout: 15_000 })
+      .toBe("PerfectIntegratorNeuron");
+    useStudioStore.setState({ current: 0, sweepParam: "" });
+    settings.interceptor = {
+      afterAsyncResponse: ({ request, response }) => {
+        if (request.method === "POST" && new URL(request.url).pathname === "/api/analysis/jobs") {
+          submitted.push(response.status);
+        }
+        return Promise.resolve();
+      },
+    };
+
+    act(() => { root.render(<App />); });
+    const heading = container.querySelector<HTMLElement>("#studio-title");
+    if (heading === null) throw new Error("The real workbench heading is missing.");
+    const press = (key: string) => {
+      heading.dispatchEvent(new KeyboardEvent("keydown", {
+        key, code: key === " " ? "Space" : `Digit${key}`, bubbles: true, cancelable: true,
+      }));
+    };
+    await act(async () => { await dom.happyDOM.waitUntilComplete(); });
+    const submit = () => container.querySelector<HTMLButtonElement>('[data-testid="analysis-job-control-submit"]');
+    act(() => { press("4"); });
+    expect(submit()?.disabled).toBe(true);
+    expect(container.querySelector('[data-testid="analysis-job-control-request-error"]')).not.toBeNull();
+    expect(submitted).toEqual([]);
+    act(() => { press("5"); });
+    expect(submit()?.disabled).toBe(false);
+    act(() => { submit()?.click(); });
+    await expect.poll(async () => {
+      await act(async () => { await dom.happyDOM.waitUntilComplete(); });
+      return container.querySelector('[data-testid="analysis-job-control-error"]')?.getAttribute("data-error-code")
+        ?? useStudioStore.getState().sensResult?.analysis_metadata.status;
+    }, { timeout: 25_000, interval: 0 }).toBe("completed");
+    expect(submitted).toHaveLength(1);
+    expect(container.querySelector('[data-testid="analysis-job-control-error"]')?.textContent).toBeUndefined();
+    const result = useStudioStore.getState().sensResult;
+    expect(result?.analysis_metadata.status).toBe("completed");
+    expect(result?.base_rate).toBe(0);
+    const reason = "no spikes at the base configuration; the elasticity is undefined";
+    expect(result?.sensitivities).toContainEqual(expect.objectContaining({ sensitivity: null, reason }));
+    const table = Array.from(container.querySelectorAll("button")).find(button => button.textContent === "Data table");
+    act(() => { table?.click(); });
+    const ranking = Array.from(container.querySelectorAll("table")).find(element =>
+      element.querySelector("caption")?.textContent.startsWith("Rate elasticity per parameter"));
+    expect(ranking?.textContent).toContain(reason);
+  } finally {
+    await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });
+    settings.interceptor = originalInterceptor;
+    settings.requestHeaders = originalHeaders;
+    container.remove();
+    useStudioStore.setState(initial, true);
+    vi.unstubAllGlobals();
+    await server.stop();
+  }
+}, 145_000);

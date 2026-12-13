@@ -287,3 +287,116 @@ describe("receipt and poll binding", () => {
     ).toBe(false);
   });
 });
+
+describe("completed analysis evidence", () => {
+  it("rejects an absent response and missing metadata separately", () => {
+    expect(validateAnalysisJobResult(null, "fi_curve")).toEqual({ ok: false, error: "analysis_result_not_object" });
+    expect(validateAnalysisJobResult({}, "fi_curve")).toEqual({ ok: false, error: "analysis_metadata_missing" });
+  });
+
+  it.each([
+    ["schema_version", "studio.analysis-result.v2", "schema_mismatch"],
+    ["evidence_classification", "simulation", "class_invalid"],
+    ["status", "running", "status_invalid"],
+    ["analysis_type", "sensitivity", "type_mismatch"],
+    ["source", "unverified", "source_invalid"],
+    ["input_sha256", "x".repeat(64), "input_sha256_invalid"],
+    ["result_sha256", "a".repeat(63), "result_sha256_invalid"],
+    ["output_keys", "rates", "output_keys_invalid"],
+    ["output_keys", ["rates", " "], "output_keys_invalid"],
+  ] as const)("rejects invalid %s (%j) before interpreting rates", (key, value, code) => {
+    const result = { ...fiCurve, analysis_metadata: { ...fiCurve.analysis_metadata, [key]: value } };
+    expect(validateAnalysisJobResult(result, "fi_curve")).toEqual({ ok: false, error: `analysis_metadata_${code}` });
+  });
+
+  it.each([
+    [{ currents: null }, "currents_invalid"],
+    [{ rates: [1, NaN, 3] }, "rates_invalid"],
+    [{ rates: [1, -1, 3] }, "rates_invalid"],
+    [{ rates: [1] }, "length_mismatch"],
+  ] as const)("refuses an unplottable current response %j", (change, code) => {
+    expect(validateAnalysisJobResult({ ...fiCurve, ...change }, "fi_curve"))
+      .toEqual({ ok: false, error: `fi_curve_${code}` });
+  });
+
+  it.each([
+    [{ param_name: " " }, "param_name_invalid"],
+    [{ param_values: [Infinity] }, "param_values_invalid"],
+    [{ attractors: null }, "attractors_invalid"],
+    [{ attractors: [[1], [2], [null]] }, "attractors_invalid"],
+    [{ attractors: [[1]] }, "length_mismatch"],
+    [{ protocol: " " }, "protocol_invalid"],
+    [{ variable: 2 }, "variable_invalid"],
+    [{ attractor_kinds: "fixed_point" }, "attractor_kinds_invalid"],
+    [{ attractor_kinds: [] }, "attractor_kinds_invalid"],
+    [{ attractor_kinds: ["fixed_point", "fixed_point", "unknown"] }, "attractor_kinds_invalid"],
+  ] as const)("refuses ambiguous sweep evidence %j", (change, code) => {
+    expect(validateAnalysisJobResult({ ...bifurcation, ...change }, "bifurcation"))
+      .toEqual({ ok: false, error: `bifurcation_${code}` });
+  });
+
+  it.each([
+    [{ param_x: "" }, "param_names_invalid"],
+    [{ param_y: "" }, "param_names_invalid"],
+    [{ param_y: heatmap.param_x }, "param_names_invalid"],
+    [{ x_values: null }, "x_values_invalid"],
+    [{ y_values: ["3", 4] }, "y_values_invalid"],
+    [{ rate_min: null }, "rate_bounds_invalid"],
+    [{ rate_max: Infinity }, "rate_bounds_invalid"],
+    [{ rate_min: -1 }, "rate_bounds_invalid"],
+    [{ rate_max: -1 }, "rate_bounds_invalid"],
+    [{ rates: null }, "rates_invalid"],
+    [{ rates: [[1, null]] }, "rates_invalid"],
+    [{ rates: [[1]] }, "rates_width_mismatch"],
+    [{ rates: [[1, 2]] }, "rates_height_mismatch"],
+    [{ rate_min: 1 }, "rates_invalid"],
+    [{ rate_max: 2 }, "rates_invalid"],
+  ] as const)("rejects inconsistent heatmap coordinates or scale %j", (change, code) => {
+    expect(validateAnalysisJobResult({ ...heatmap, ...change }, "heatmap"))
+      .toEqual({ ok: false, error: `heatmap_${code}` });
+  });
+});
+
+describe("rate elasticity domain", () => {
+  const measured = { param: "tau", sensitivity: 0, rate_minus: 5, rate_plus: 5 };
+  const silent = { param: "tau", sensitivity: null, reason: "no spikes", base_rate: 0, rate_minus: 0, rate_plus: 1 };
+  const zero = { param: "offset", sensitivity: null, reason: "zero parameter" };
+
+  it("keeps measured zero distinct from an undefined perturbation", () => {
+    const result = { ...sensitivity, sensitivities: [measured, zero] };
+    expect(validateAnalysisJobResult(result, "sensitivity")).toEqual({ ok: true, value: result });
+  });
+
+  it("preserves the measured pair and reason when the baseline is silent", () => {
+    const result = { ...sensitivity, base_rate: 0, sensitivities: [silent, zero] };
+    expect(validateAnalysisJobResult(result, "sensitivity")).toEqual({ ok: true, value: result });
+  });
+
+  it.each([
+    [{ base_rate: -1 }, "base_rate_invalid"],
+    [{ base_rate: null }, "base_rate_invalid"],
+    [{ sensitivities: {} }, "list_invalid"],
+    [{ sensitivities: [null] }, "entry_invalid"],
+    [{ sensitivities: [{ ...measured, param: " " }] }, "param_invalid"],
+    [{ sensitivities: [{ ...measured, base_rate: 4 }] }, "base_rate_invalid"],
+    [{ sensitivities: [{ ...measured, sensitivity: -1 }] }, "value_invalid"],
+    [{ sensitivities: [{ ...measured, sensitivity: Infinity }] }, "value_invalid"],
+    [{ sensitivities: [{ ...measured, reason: "undefined" }] }, "value_invalid"],
+    [{ base_rate: 0, sensitivities: [measured] }, "value_invalid"],
+    [{ sensitivities: [{ ...zero, reason: " " }] }, "reason_invalid"],
+    [{ sensitivities: [{ ...silent, base_rate: 5 }] }, "value_invalid"],
+    [{ base_rate: 0, sensitivities: [{ ...zero, rate_plus: 1 }] }, "rates_invalid"],
+    [{ base_rate: 0, sensitivities: [{ ...zero, rate_minus: 1 }] }, "rates_invalid"],
+    [{ sensitivities: [{ ...measured, rate_minus: -1 }] }, "rates_invalid"],
+    [{ sensitivities: [{ ...measured, rate_plus: -1 }] }, "rates_invalid"],
+  ] as const)("refuses inconsistent elasticity evidence %j", (change, code) => {
+    expect(validateAnalysisJobResult({ ...sensitivity, ...change }, "sensitivity"))
+      .toEqual({ ok: false, error: `sensitivity_${code}` });
+  });
+});
+
+it("refuses an unknown job even if a newer service returns matching metadata", () => {
+  const kind = "future_analysis" as AnalysisJobKind;
+  expect(validateAnalysisJobResult({ ...fiCurve, analysis_metadata: metadata(kind, ["rates"]) }, kind))
+    .toEqual({ ok: false, error: "analysis_kind_unsupported:future_analysis" });
+});
