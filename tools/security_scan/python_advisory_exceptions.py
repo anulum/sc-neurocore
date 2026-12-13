@@ -169,7 +169,13 @@ def apply_python_exceptions(
             errors.append(f"Python advisory exception matches no locked finding: {label}.")
             continue
         dependency = matches[0]
-        if not all(ci_only_lock(profile) for profile in dependency["profiles"]):
+        pinned = {
+            profile
+            for candidate in dependencies
+            if canonicalize_name(str(candidate["name"])) == record.package
+            for profile in candidate["profiles"]
+        }
+        if not all(ci_only_lock(profile) for profile in pinned):
             errors.append(f"Python advisory exception covers a package outside CI locks: {label}.")
             continue
         findings = [

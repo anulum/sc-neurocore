@@ -153,6 +153,23 @@ def test_a_record_that_no_longer_applies_blocks(dependency: dict[str, Any], mess
     ]
 
 
+def test_another_version_in_a_runtime_lock_or_another_ci_lock_blocks() -> None:
+    """Every lock pinning the package must be CI-only, and the record must name its lock."""
+    runtime = {**_dependency(), "version": "3.12.0", "profiles": ["requirements/runtime.txt"]}
+    accepted, errors = apply_python_exceptions([_dependency(), runtime], (_RECORD,))
+    assert accepted == [] and len(errors) == 1 and "outside CI locks" in errors[0]
+    other_lock = PythonAdvisoryException(
+        lock="requirements/ci-quantum.txt",
+        package=_RECORD.package,
+        version=_RECORD.version,
+        advisory=_RECORD.advisory,
+        review_by=_RECORD.review_by,
+        rationale=_RECORD.rationale,
+    )
+    accepted, errors = apply_python_exceptions([_dependency()], (other_lock,))
+    assert accepted == [] and len(errors) == 1 and "matches no locked finding" in errors[0]
+
+
 @pytest.mark.parametrize(
     ("changes", "message"),
     [
