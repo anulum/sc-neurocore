@@ -69,3 +69,65 @@ base_python="$consumer/python-only/bin/python"
     > "$reports/codecs-python-cli.json"
 "$base_python" -I -B "$checkout/examples/simulation_aer_loopback.py" --sender python --receiver python \
   > "$reports/codecs-aer-python-python.json"
+
+check_discovery() {
+    local interpreter=$1 profile=$2
+    local launcher="${interpreter%/*}/sc-neurocore"
+    local report="$reports/codecs-$profile-discovery.json"
+    "$launcher" codec discover > "$consumer/catalogue.json"
+    "$launcher" codec discover --probe > "$report"
+    "$interpreter" -I -B - "$report" <<'PY'
+import json
+import sys
+from dataclasses import asdict
+from pathlib import Path
+
+from sc_neurocore.spike_codec import list_codec_descriptors, probe_codec
+
+catalogue = list_codec_descriptors()
+expected = {"codecs": [asdict(item) for item in catalogue]}
+assert len(catalogue) == 8
+assert json.loads(Path("catalogue.json").read_bytes()) == json.loads(json.dumps(expected))
+expected["availability"] = [
+    asdict(probe_codec(item.name, variant.name))
+    for item in catalogue for variant in item.variants
+]
+assert len(expected["availability"]) == 18
+assert json.loads(Path(sys.argv[1]).read_bytes()) == json.loads(json.dumps(expected))
+PY
+}
+
+paired_exchange() {
+    "$1" -I -B - "$checkout" "$2" "$3" "$4" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+import sc_neurocore
+import scpn_neurocore
+
+root = Path(sys.argv[1])
+for module in (sc_neurocore, scpn_neurocore):
+    package = Path(module.__file__).resolve()
+    assert package.is_relative_to(Path(sys.prefix).resolve())
+    assert not package.is_relative_to(root)
+sys.path.insert(0, str(root))
+from tests.scpn_wheel_exchange import paired_receipt
+
+backend, action, folder = sys.argv[2:]
+assert action in {"pack", "unpack"}
+receipt = paired_receipt(Path(folder), backend, writing=action == "pack")
+assert len(receipt) == 10
+print(json.dumps(receipt, sort_keys=True))
+PY
+}
+
+check_discovery "$base_python" python
+check_discovery "$native_python" native
+paired_exchange "$base_python" python pack paired-python > "$reports/codecs-paired-python.json"
+paired_exchange "$native_python" rust unpack paired-python > "$reports/codecs-paired-python-rust.json"
+paired_exchange "$native_python" rust pack paired-rust > "$reports/codecs-paired-rust.json"
+paired_exchange "$base_python" python unpack paired-rust > "$reports/codecs-paired-rust-python.json"
+cmp "$reports/codecs-paired-python.json" "$reports/codecs-paired-python-rust.json"
+cmp "$reports/codecs-paired-rust.json" "$reports/codecs-paired-rust-python.json"
+cmp "$reports/codecs-paired-python.json" "$reports/codecs-paired-rust.json"

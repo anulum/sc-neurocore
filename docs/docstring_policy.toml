@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5614
+expected_file_count = 5615
 
 [[file]]
 path = "src/scpn_neurocore/__init__.py"
@@ -22489,3 +22489,7 @@ rationale = "Check the retained compiler timings and the units used by both benc
 [[file]]
 path = "tests/test_tools/test_compiler_benchmark_samples.py"
 rationale = "Exercise the evidence gate with complete and inconsistent compiler timing records."
+
+[[file]]
+path = "tests/scpn_wheel_exchange.py"
+rationale = "Document the installed packet exchange shared by tests and release builds."

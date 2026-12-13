@@ -207,3 +207,51 @@ def test_installed_discovery_and_paired_receiver_are_mandatory() -> None:
     assert "for module in (sc_neurocore, scpn_neurocore)" in loop[:probe]
     assert "asdict(probe_codec(item.name, variant.name))" in loop[:comparison]
     assert '"test_scpn_receiver.py"' in loop[checkout : loop.index("pytest.main(")]
+
+
+def test_release_wheels_require_discovery_and_cross_decode() -> None:
+    """Require release builds to compare each installed reader with both writers."""
+    script = (WORKFLOW.parents[1] / "scripts/accept-release-codecs.sh").read_text(encoding="utf-8")
+    commands = [
+        shlex.split(line)
+        for line in script.splitlines()
+        if line.startswith(("check_discovery ", "paired_exchange ", "cmp "))
+    ]
+    assert '"$launcher" codec discover --probe > "$report"' in script
+    assert (
+        "assert json.loads(Path(sys.argv[1]).read_bytes()) == json.loads(json.dumps(expected))"
+        in script
+    )
+    assert script.index("for module in (sc_neurocore, scpn_neurocore)") < script.index(
+        "sys.path.insert"
+    )
+    assert "from tests.scpn_wheel_exchange import paired_receipt" in script
+    assert commands[:2] == [
+        ["check_discovery", "$base_python", "python"],
+        ["check_discovery", "$native_python", "native"],
+    ]
+    comparisons = []
+    profiles = (("python", "$base_python"), ("rust", "$native_python"))
+    for index, ((writer, producer), (reader, consumer)) in enumerate((profiles, profiles[::-1])):
+        original = f"$reports/codecs-paired-{writer}.json"
+        received = f"$reports/codecs-paired-{writer}-{reader}.json"
+        assert commands[2 + index * 2] == [
+            "paired_exchange",
+            producer,
+            writer,
+            "pack",
+            f"paired-{writer}",
+            ">",
+            original,
+        ]
+        assert commands[3 + index * 2] == [
+            "paired_exchange",
+            consumer,
+            reader,
+            "unpack",
+            f"paired-{writer}",
+            ">",
+            received,
+        ]
+        comparisons.append(["cmp", original, received])
+    assert commands[6:] == [*comparisons, ["cmp", comparisons[0][1], comparisons[1][1]]]

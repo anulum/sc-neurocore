@@ -271,6 +271,14 @@ in the `installed-release-codecs` workflow artifact. It also saves one
 test. The Python to Python test runs without the engine installed. The
 other three combinations use the matching wheel pair.
 
+Both builds compare the installed `codec discover` and `codec discover --probe`
+output with the Python API in each environment. Download
+`codecs-python-discovery.json` and `codecs-native-discovery.json` to inspect
+the descriptors and variant availability. Each environment also writes
+ten SCPN packets and their original waveform and AER streams. The opposite
+environment reads those bytes. The build compares the four
+`codecs-paired-*.json` reports described below and fails on any difference.
+
 Before publishing the Rust wheel, the PyPI workflow also runs the full
 installed native catalogue against each engine wheel from the release
 matrix on its matching platform and Python version. These reports are

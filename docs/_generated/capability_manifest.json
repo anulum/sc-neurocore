@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5774
+    "test_files": 5775
   },
   "documentation": {
     "public_pages": [
@@ -3719,6 +3719,7 @@
       "tests/scnir_schema_support.py",
       "tests/scpn_l7_symbolic_support.py",
       "tests/scpn_neurocore_bridge_support.py",
+      "tests/scpn_wheel_exchange.py",
       "tests/security_support.py",
       "tests/security_thermal_sc_encoding_support.py",
       "tests/sensors_dvs_support.py",
