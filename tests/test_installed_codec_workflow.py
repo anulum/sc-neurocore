@@ -193,3 +193,17 @@ def test_mixed_batch_recovery_is_mandatory(reader: str, backend: str, sender: st
     assert script.index("cmp dvs-python.sc-codec dvs-rust.sc-codec") < script.index(invocation)
     assert script.index(invocation) < script.index("shd-requirements.txt")
     assert fnmatchcase(report.replace("$RUNNER_TEMP", "${{ runner.temp }}"), pattern)
+
+
+def test_installed_discovery_and_paired_receiver_are_mandatory() -> None:
+    """Run the launcher and paired receiver in both profiles outside checkout imports."""
+    script, _ = _codec_step()
+    loop = script.split('for reader in python "$consumer"; do', 1)[1].split("\ndone", 1)[0]
+    assert '"$reader" -I -B - "$GITHUB_WORKSPACE"' in loop
+    probe = loop.index('[str(launcher), "codec", "discover", "--probe"]')
+    comparison = loop.index("assert json.loads(probed.stdout)")
+    checkout = loop.index("sys.path.insert(0, str(root))")
+    assert probe < comparison < checkout
+    assert "for module in (sc_neurocore, scpn_neurocore)" in loop[:probe]
+    assert "asdict(probe_codec(item.name, variant.name))" in loop[:comparison]
+    assert '"test_scpn_receiver.py"' in loop[checkout : loop.index("pytest.main(")]

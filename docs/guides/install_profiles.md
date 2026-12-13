@@ -426,6 +426,13 @@ and phase applications requires their own installations.
 
 ### Exchange waveform and event packets between wheels
 
+Before adding the checkout to the import path, the wheel job checks
+that both Python packages resolve inside the active environment. It runs
+`sc-neurocore codec discover` with and without `--probe` and compares all
+eight families and 18 ordered availability reports against the installed
+API. Both profiles run the [paired receiver](../api/scpn_neurocore.md#decode-both-streams-together)
+tests, including inconsistent metrics, rolling telemetry and sample limits.
+
 The separate [SCPN bridge](../api/scpn_neurocore.md#retain-and-verify-both-compressed-streams)
 check transfers only `packet.json`, `waveform.bin` and `events.bin` for each
 case. It exercises all five waveform modes with active and silent AER

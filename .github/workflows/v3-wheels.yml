@@ -289,22 +289,41 @@ jobs:
           import subprocess
           import sys
           import sysconfig
+          from dataclasses import asdict
           from pathlib import Path
 
           import pytest
           import sc_neurocore
+          import scpn_neurocore
+          from sc_neurocore.spike_codec import list_codec_descriptors, probe_codec
 
           root = Path(sys.argv[1]).resolve()
-          package = Path(sc_neurocore.__file__).resolve()
-          assert package.is_relative_to(Path(sys.prefix).resolve())
-          assert not package.is_relative_to(root)
+          for module in (sc_neurocore, scpn_neurocore):
+              package = Path(module.__file__).resolve()
+              assert package.is_relative_to(Path(sys.prefix).resolve())
+              assert not package.is_relative_to(root)
           launcher = Path(sysconfig.get_path("scripts")) / (
               "sc-neurocore.exe" if sys.platform == "win32" else "sc-neurocore"
           )
           discovery = subprocess.run(
               [str(launcher), "codec", "discover"], capture_output=True, text=True, check=True
           )
-          assert len(json.loads(discovery.stdout)["codecs"]) == 8
+          catalogue = list_codec_descriptors()
+          assert len(catalogue) == 8
+          descriptors = json.loads(json.dumps([asdict(item) for item in catalogue]))
+          assert json.loads(discovery.stdout) == {"codecs": descriptors}
+          probed = subprocess.run(
+              [str(launcher), "codec", "discover", "--probe"], capture_output=True, text=True, check=True
+          )
+          availability = [
+              asdict(probe_codec(item.name, variant.name))
+              for item in catalogue for variant in item.variants
+          ]
+          assert len(availability) == 18
+          assert json.loads(probed.stdout) == {
+              "codecs": descriptors,
+              "availability": json.loads(json.dumps(availability)),
+          }
           sys.path.insert(0, str(root))
           tests = [
               root / "tests" / name for name in (
@@ -318,6 +337,7 @@ jobs:
                   "test_dvs_codec_recording.py",
                   "test_scpn_codec_recording.py",
                   "test_scpn_packet_waveform.py",
+                  "test_scpn_receiver.py",
               )
           ]
           raise SystemExit(pytest.main([
