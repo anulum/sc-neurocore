@@ -33,17 +33,25 @@ test("heatmap keeps the measured coordinate when a cell is selected", { tag: "@i
   const axes = page.getByRole("group", { name: "Sweep parameters", exact: true }).getByRole("combobox");
   await axes.nth(0).selectOption("a");
   await axes.nth(1).selectOption("b");
+  const submit = page.getByRole("button", { name: "Run async analysis", exact: true });
+  await expect(submit).toBeEnabled();
+  await axes.nth(0).selectOption("b");
+  await expect(axes.nth(1)).toHaveValue("");
+  await axes.nth(0).selectOption("a");
+  await expect(axes.nth(1)).toHaveValue("");
+  await expect(submit).toBeDisabled();
+  await axes.nth(1).selectOption("b");
   const [accepted] = await Promise.all([
     page.waitForResponse((response) => new URL(response.url()).pathname === "/api/analysis/jobs"
       && response.request().method() === "POST"),
-    page.getByRole("button", { name: "Run async analysis", exact: true }).click(),
+    submit.click(),
   ]);
   expect(accepted.ok()).toBe(true);
   const acceptedBody = await accepted.json() as { status_route: string };
   const request = accepted.request().postDataJSON() as {
     payload: { protocol: string; current: number; frequency_hz: number; duration: number };
   };
-  expect(request.payload).toMatchObject({ protocol: "sine", current: 500, frequency_hz: 12.5, duration: 80 });
+  expect(request.payload).toMatchObject({ param_x: "a", param_y: "b", protocol: "sine", current: 500, frequency_hz: 12.5, duration: 80 });
 
   const canvas = page.locator('canvas[role="img"]');
   await expect(canvas).toHaveAttribute("aria-label", /Firing rate over a × b/);

@@ -178,3 +178,56 @@ it("withdraws obsolete Python and keeps the latest generation when responses fin
     await server.stop();
   }
 }, 95_000);
+
+it("requires a fresh Sweep Y after its parameter moves to Sweep X", async () => {
+  const server = await startCandidateTestServer();
+  const dom = window as unknown as Window;
+  const settings = dom.happyDOM.settings.fetch;
+  const headers = settings.requestHeaders;
+  const get = useStudioStore.getState;
+  const initial = get();
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  try {
+    dom.happyDOM.setURL(server.origin);
+    settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/,
+      headers: { "sec-fetch-site": "same-origin" } }];
+    localStorage.setItem("sc-studio-onboarding-dismissed", "true");
+    await get().loadModels();
+    await expect.poll(() => get().isSimulating, { timeout: 20_000 }).toBe(false);
+    await get().selectModel("Izhikevich2007Neuron");
+    await expect.poll(() => get().result?.model_name, { timeout: 20_000 }).toBe("Izhikevich2007Neuron");
+    act(() => { root.render(<App />); });
+    await act(async () => { await dom.happyDOM.waitUntilComplete(); });
+    act(() => { get().setActiveTab("heatmap"); });
+    const [x, y] = host.querySelectorAll<HTMLSelectElement>('[aria-label="Sweep parameters"] select');
+    if (!x || !y) throw new Error("Missing sweep selectors");
+    const choose = (axis: HTMLSelectElement, name: string) => {
+      act(() => {
+        axis.value = name;
+        axis.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      expect(axis.value).toBe(name);
+    };
+    choose(x, "a");
+    choose(y, "b");
+    choose(x, "b");
+    expect(get().sweepParamY).toBe("");
+    choose(x, "a");
+    expect(y.value).toBe("");
+    choose(y, "b");
+    choose(x, "");
+    expect(y.value).toBe("b");
+    choose(x, "a");
+    expect(get().sweepParamY).toBe("b");
+  } finally {
+    await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });
+    settings.requestHeaders = headers;
+    host.remove();
+    useStudioStore.setState(initial, true);
+    vi.unstubAllGlobals();
+    await server.stop();
+  }
+}, 95_000);

@@ -180,7 +180,13 @@ export function createStudioWorkspaceActions(
   setActiveTab: (tab) => { set(activeTabState(tab)); },
   setCandidateDraft: (text) => { set({ candidates: text === "" ? [] : [{ text }] }); },
   setModelFilter: (f) => { set(modelFilterState(f)); },
-  setSweepParam: (p) => { set(sweepParamState(p)); },
+  setSweepParam: (p) => {
+    // Sweep Y excludes X. Clear a displaced choice in the same update so
+    // changing X again cannot silently restore a hidden parameter.
+    set(p === get().sweepParamY
+      ? { ...sweepParamState(p), ...sweepParamYState("") }
+      : sweepParamState(p));
+  },
   setSweepParamY: (p) => { set(sweepParamYState(p)); },
 
   loadTemplates: async () => { set(templatesLoadedState(await fetchTemplates())); },

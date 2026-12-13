@@ -148,6 +148,10 @@ An empty sweep has no measured points. Only a measured zero rate indicates
 silence at that current. The plot and table withhold results when currents and
 rates do not match or a measurement is invalid.
 
+For a **2-D sweep**, choose different parameters for **Sweep X** and **Sweep Y**.
+Moving the Y parameter to X clears Y. Choose a new Y before running the sweep.
+Changing X to any other parameter preserves Y.
+
 Use **Run async analysis** for offered job-backed sweeps. Watch the job's status;
 changing tabs does not change what it submitted. Changing the experiment makes
 an old completion historical. A failed, cancelled or disconnected operation
