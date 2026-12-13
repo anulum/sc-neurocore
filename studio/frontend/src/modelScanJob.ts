@@ -155,10 +155,6 @@ export function modelScanJobPhaseLabel(phase: ModelScanJobPhase): string {
       return "unknown";
     case "malformed":
       return "invalid";
-    default: {
-      const _exhaustive: never = phase;
-      return _exhaustive;
-    }
   }
 }
 
@@ -346,10 +342,6 @@ export function reduceModelScanJob(
         scanMetadata: validated.value.scan_metadata,
       };
     }
-    default: {
-      const _exhaustive: never = event;
-      return _exhaustive;
-    }
   }
 }
 
@@ -404,122 +396,62 @@ export function createModelScanJobSession(
   let timer: ReturnType<typeof setTimeout> | null = null;
   let generation = 0;
 
-  // `disposed` and `state` are read back through these two functions rather
-  // than directly. Both are reassigned from outside the awaiting code -- by
-  // `dispose`, and by every `apply` -- so a direct read is narrowed by the
-  // checker to whatever it was before the `await`, and the guards that follow
-  // an await look dead when they are the only thing keeping a disposed session
-  // from publishing. A call returning a declared type is not narrowed, which is
-  // what makes those guards readable as the live code they are.
-  const isDisposed = (): boolean => disposed;
-  const readState = (): ModelScanJobViewState => state;
-
-  const publish = (next: ModelScanJobViewState) => {
-    state = next;
+  // Every notification can synchronously dispose this session or start a
+  // replacement after a terminal result. Check ownership again before I/O.
+  const owns = (gen: number): boolean => !disposed && gen === generation;
+  const apply = (event: ModelScanJobEvent) => {
+    state = reduceModelScanJob(state, event);
     options.onChange?.(state);
   };
 
-  const apply = (event: ModelScanJobEvent) => {
-    if (isDisposed()) {
+  const poll = async (gen: number, route: string): Promise<void> => {
+    let record: StudioJobRecord;
+    try {
+      record = await options.api.fetchJob(route);
+    } catch (error: unknown) {
+      if (owns(gen)) {
+        const message = error instanceof Error ? error.message : "model_scan_poll_failed";
+        apply({ type: "poll_failed", message });
+      }
       return;
     }
-    publish(reduceModelScanJob(readState(), event));
-  };
-
-  const stopPolling = () => {
-    if (timer !== null) {
-      clearTimeoutFn(timer);
-      timer = null;
+    if (!owns(gen)) return;
+    apply({ type: "poll", record });
+    if (owns(gen) && isModelScanJobBusy(state.phase)) {
+      timer = setTimeoutFn(() => {
+        timer = null;
+        if (owns(gen)) void poll(gen, route);
+      }, pollIntervalMs);
     }
-  };
-
-  const schedulePoll = (gen: number, statusRoute: string) => {
-    stopPolling();
-    timer = setTimeoutFn(() => {
-      void (async () => {
-        if (isDisposed() || gen !== generation) {
-          return;
-        }
-        try {
-          const record = await options.api.fetchJob(statusRoute);
-          if (isDisposed() || gen !== generation) {
-            return;
-          }
-          apply({ type: "poll", record });
-          const phase = readState().phase;
-          if (phase === "pending" || phase === "running" || phase === "unknown") {
-            schedulePoll(gen, statusRoute);
-          } else {
-            stopPolling();
-          }
-        } catch (error: unknown) {
-          if (isDisposed() || gen !== generation) {
-            return;
-          }
-          const message = error instanceof Error ? error.message : "model_scan_poll_failed";
-          apply({ type: "poll_failed", message });
-          stopPolling();
-        }
-      })();
-    }, pollIntervalMs);
   };
 
   return {
     dispose: () => {
       disposed = true;
-      generation += 1;
-      stopPolling();
+      if (timer !== null) {
+        clearTimeoutFn(timer);
+        timer = null;
+      }
     },
-    getState: readState,
+    getState: () => state,
     startScan: async () => {
-      if (isDisposed() || !canSubmitModelScanJob(readState())) {
+      if (disposed || !canSubmitModelScanJob(state)) return;
+      const gen = ++generation;
+      apply({ type: "submit_started" });
+      if (!owns(gen)) return;
+      let receipt: ModelScanJobReceipt;
+      try {
+        receipt = await options.api.submit();
+      } catch (error: unknown) {
+        if (owns(gen)) {
+          const message = error instanceof Error ? error.message : "model_scan_submit_failed";
+          apply({ type: "submit_failed", message });
+        }
         return;
       }
-      generation += 1;
-      const gen = generation;
-      stopPolling();
-      apply({ type: "submit_started" });
-      try {
-        const receipt = await options.api.submit();
-        if (isDisposed() || gen !== generation) {
-          return;
-        }
-        apply({ type: "submit_succeeded", receipt });
-        const submitted = readState();
-        if (submitted.phase === "pending" || submitted.phase === "running") {
-          const route = submitted.statusRoute;
-          if (route !== null) {
-            // Immediate first poll, then interval.
-            try {
-              const record = await options.api.fetchJob(route);
-              if (isDisposed() || gen !== generation) {
-                return;
-              }
-              apply({ type: "poll", record });
-              const afterFirstPoll = readState();
-              if (
-                afterFirstPoll.phase === "pending"
-                || afterFirstPoll.phase === "running"
-                || afterFirstPoll.phase === "unknown"
-              ) {
-                schedulePoll(gen, route);
-              }
-            } catch (error: unknown) {
-              if (isDisposed() || gen !== generation) {
-                return;
-              }
-              const message = error instanceof Error ? error.message : "model_scan_poll_failed";
-              apply({ type: "poll_failed", message });
-            }
-          }
-        }
-      } catch (error: unknown) {
-        if (isDisposed() || gen !== generation) {
-          return;
-        }
-        const message = error instanceof Error ? error.message : "model_scan_submit_failed";
-        apply({ type: "submit_failed", message });
-      }
+      if (!owns(gen)) return;
+      apply({ type: "submit_succeeded", receipt });
+      if (owns(gen) && state.statusRoute !== null) await poll(gen, state.statusRoute);
     },
   };
 }

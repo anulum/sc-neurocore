@@ -65,6 +65,29 @@ it("shows the worker's catalogue evidence and refuses a truncated copy of the sa
     expect(host.textContent).toContain(metadata.result_sha256.slice(0, 10));
     expect(validateModelScanJobResult({ ...result.value, models: models.slice(1) }))
       .toEqual({ ok: false, error: "model_scan_model_count_mismatch" });
+
+    // Cancel a second, distinct process through the real local supervisor.
+    // The previous evidence must disappear as soon as the new run starts.
+    act(() => { button.click(); });
+    expect(button.disabled).toBe(true);
+    expect(host.textContent).not.toContain(metadata.result_sha256.slice(0, 10));
+    await act(async () => {
+      await vi.waitFor(() => { expect(polls.size).toBe(2); }, { timeout: 10_000 });
+      const next = [...polls].find(path => path !== route);
+      if (!next) throw new Error("No replacement scan to cancel");
+      const cancelled = await fetch(next + "/cancel", { method: "POST" });
+      expect(cancelled.status).toBe(200);
+      await cancelled.json();
+    });
+    const cancellationDeadline = Date.now() + 10_000;
+    while (button.disabled && Date.now() < cancellationDeadline) {
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 100)); });
+    }
+    expect(button.textContent).toBe("cancelled");
+    expect(button.disabled).toBe(false);
+    expect(host.querySelector('[data-testid="model-scan-job-error"]')?.textContent)
+      .toBe("model_scan_job_cancelled");
+    expect(host.textContent).not.toContain(metadata.result_sha256.slice(0, 10));
   } finally {
     await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });
     settings.interceptor = previous;

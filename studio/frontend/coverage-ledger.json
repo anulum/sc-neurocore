@@ -768,10 +768,8 @@
       "branches": 100
     },
     "src/modelScanJob.ts": {
-      "statements": 80.57,
-      "branches": 68.75,
-      "reason": "The default frontend cohort leaves 27 statements and 35 branches unexercised.",
-      "todo": "Submit a real model scan and verify that recovered and cancelled runs display the correct model and result."
+      "statements": 100,
+      "branches": 100
     },
     "src/modelScanJobValidation.ts": {
       "statements": 100,

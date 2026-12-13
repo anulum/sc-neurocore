@@ -384,3 +384,159 @@ describe("createModelScanJobSession polling", () => {
     pollFail.dispose();
   });
 });
+
+describe("catalogue scan ownership", () => {
+  it("does not submit work if its observer closes the session on submission", async () => {
+    const sent: string[] = [];
+    const session = createModelScanJobSession({
+      api: {
+        submit: async () => { sent.push("submit"); return receipt(); },
+        fetchJob: async (route) => { sent.push(route); return jobRecord({ status: "cancelled" }); },
+      },
+      onChange: () => { session.dispose(); },
+    });
+    await session.startScan();
+    expect(sent).toEqual([]);
+  });
+
+  it("stops before the first status request if the receipt closes the session", async () => {
+    const sent: string[] = [];
+    const session = createModelScanJobSession({
+      api: {
+        submit: async () => receipt({ job: jobRecord({ status: "running" }) }),
+        fetchJob: async (route) => { sent.push(route); return jobRecord({ status: "cancelled" }); },
+      },
+      onChange: ({ phase }) => { if (phase === "running") session.dispose(); },
+    });
+    await session.startScan();
+    expect(session.getState().jobId).toBe("sj_scan_1");
+    expect(sent).toEqual([]);
+  });
+
+  it("rejects a receipt for another job without consulting its status route", async () => {
+    const routes: string[] = [];
+    const session = createModelScanJobSession({
+      api: {
+        submit: async () => receipt({ status_route: "/api/studio/jobs/other" }),
+        fetchJob: async (route) => { routes.push(route); return jobRecord({ status: "running" }); },
+      },
+    });
+    await session.startScan();
+    expect(routes).toEqual([]);
+    expect(modelScanJobPhaseLabel(session.getState().phase)).toBe("invalid");
+    expect(session.getState().error).toBe("model_scan_job_receipt_status_route_invalid");
+    expect(session.getState().statusRoute).toBeNull();
+  });
+
+  it("clears evidence and permits retry after a rejected submission or a worker deadline", async () => {
+    let attempt = 0;
+    const session = createModelScanJobSession({
+      api: {
+        submit: async () => {
+          attempt++;
+          if (attempt === 2) throw new Error("  ");
+          return receipt();
+        },
+        fetchJob: async () => attempt === 1
+          ? jobRecord({ status: "completed", result: validResult })
+          : jobRecord({ status: "timed_out" }),
+      },
+    });
+    await session.startScan();
+    expect(session.getState().behaviors.LIFNeuron?.pattern).toBe("tonic");
+    await session.startScan();
+    expect(modelScanJobPhaseLabel(session.getState().phase)).toBe("failed");
+    expect(session.getState()).toMatchObject({
+      error: "model_scan_failed", jobId: null, statusRoute: null, behaviors: {}, scanMetadata: null,
+    });
+    await session.startScan();
+    expect(session.getState()).toMatchObject({
+      phase: "timed_out", error: "model_scan_job_timed_out", behaviors: {}, scanMetadata: null,
+    });
+    expect(canSubmitModelScanJob(session.getState())).toBe(true);
+  });
+
+  it("withholds a completed scan returned after the panel closes during a poll", async () => {
+    const phases: string[] = [];
+    const session = createModelScanJobSession({
+      api: {
+        submit: async () => receipt(),
+        fetchJob: async () => {
+          session.dispose();
+          return jobRecord({ status: "completed", result: validResult });
+        },
+      },
+      onChange: ({ phase }) => { phases.push(phase); },
+    });
+    await session.startScan();
+    await session.startScan();
+    expect(phases).toEqual(["submitting", "pending"]);
+    expect(session.getState().scanMetadata).toBeNull();
+  });
+
+  it.each(["receipt", "submission error", "poll error"])(
+    "silences a late %s when the owner leaves during the request",
+    async (outcome) => {
+      const phases: string[] = [];
+      const session = createModelScanJobSession({
+        api: {
+          submit: async () => {
+            if (outcome !== "poll error") session.dispose();
+            if (outcome === "submission error") throw new Error("server offline");
+            return receipt();
+          },
+          fetchJob: async () => {
+            session.dispose();
+            throw new Error("lost connection");
+          },
+        },
+        onChange: ({ phase }) => { phases.push(phase); },
+      });
+      await session.startScan();
+      expect(phases).toEqual(outcome === "poll error" ? ["submitting", "pending"] : ["submitting"]);
+      expect(session.getState().error).toBeNull();
+    },
+  );
+
+  it("distinguishes aborted transport stages from a worker failure without details", async () => {
+    const controller = new AbortController();
+    controller.abort("private reason");
+    let attempt = 0;
+    const session = createModelScanJobSession({
+      api: {
+        submit: async () => {
+          if (++attempt === 1) controller.signal.throwIfAborted();
+          return receipt();
+        },
+        fetchJob: async () => {
+          if (attempt === 2) controller.signal.throwIfAborted();
+          return jobRecord({ status: "failed" });
+        },
+      },
+    });
+    await session.startScan();
+    expect(session.getState().error).toBe("model_scan_submit_failed");
+    await session.startScan();
+    expect(session.getState().error).toBe("model_scan_poll_failed");
+    await session.startScan();
+    expect(session.getState().error).toBe("model_scan_job_failed");
+  });
+
+  it("ignores a queued callback even if the scheduler cannot retract it", async () => {
+    const requests: string[] = [];
+    let cancellations = 0;
+    const session = createModelScanJobSession({
+      api: {
+        submit: async () => receipt(),
+        fetchJob: async (route) => { requests.push(route); return jobRecord({ status: "running" }); },
+      },
+      clearTimeoutFn: () => { cancellations++; },
+      pollIntervalMs: 0,
+    });
+    await session.startScan();
+    session.dispose();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(cancellations).toBe(1);
+    expect(requests).toEqual([receipt().status_route]);
+  });
+});

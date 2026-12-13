@@ -162,6 +162,12 @@ do not reuse the API interpreter's cached classifications. The synchronous
 budgeted scan and its cache are unchanged. Cancellation of a process scan is
 supervisor-enforced, including while a single model is being evaluated.
 
+Starting a new scan clears the previous evidence immediately. The Model
+Browser follows the accepted job until a terminal status arrives. After
+cancellation it shows **cancelled** and allows a retry. Closing the panel
+stops further requests and ignores late replies. A job already submitted
+continues on the server unless cancelled separately.
+
 `POST /api/analysis/jobs` submits a named process task for simulation, F–I
 curves, bifurcation sweeps, heatmaps and sensitivity analysis. The worker
 revalidates the request and executes the same analysis implementation as the
