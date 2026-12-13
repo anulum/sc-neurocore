@@ -107,6 +107,9 @@ export function drawAxes(
   ctx.textAlign = "right";
   const ys = niceStep(yRange, 4);
   for (let v = Math.ceil(yMin / ys) * ys; v <= yMax; v += ys) {
+    // Adjacent representable samples may be closer than one proposed tick
+    // can advance at this magnitude. Never spin on the same grid line.
+    if (v + ys === v) break;
     const y = y0 + ph - ((v - yMin) / yRange) * ph;
     if (y < y0 + 2 || y > y0 + ph - 2) continue;
     ctx.beginPath();
@@ -120,6 +123,7 @@ export function drawAxes(
   ctx.textAlign = "center";
   const xs = niceStep(xRange, 6);
   for (let v = Math.ceil(xMin / xs) * xs; v <= xMax; v += xs) {
+    if (v + xs === v) break;
     const x = x0 + ((v - xMin) / xRange) * pw;
     ctx.beginPath();
     ctx.strokeStyle = PLOT_GRID;

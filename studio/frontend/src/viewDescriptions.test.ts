@@ -71,7 +71,7 @@ describe("describeFICurve", () => {
     const fi = { currents: [0, 5, 10, 15], rates: [0, 0, 40, 90] } as FICurveResponse;
     const d = describeFICurve(fi);
     expect(d.sentence).toBe(
-      "f-I curve over I from 0 to 15 in 4 points: silent up to I = 5; first firing measured at I = 10 (40 Hz); " +
+      "f-I curve over I from 0 to 15 in 4 points: last silent sample before firing at I = 5; first firing measured at I = 10 (40 Hz); " +
         "highest rate 90 Hz at I = 15. Currents are in the model's own units.",
     );
     expect(d.table.rows).toEqual([["0", "0"], ["5", "0"], ["10", "40"], ["15", "90"]]);
@@ -79,7 +79,14 @@ describe("describeFICurve", () => {
 
   it("says so when nothing fired", () => {
     expect(describeFICurve({ currents: [0, 1], rates: [0, 0] } as FICurveResponse).sentence)
-      .toContain("no spikes at any current in the range");
+      .toContain("no spikes at the sampled currents");
+  });
+
+  it("keeps acquisition order in a descending sweep without inferring a threshold", () => {
+    const description = describeFICurve({ currents: [4, 3, 2], rates: [16, 22, 0] } as FICurveResponse);
+    expect(description.sentence).toContain("first firing measured at I = 4 (16 Hz)");
+    expect(description.sentence).toContain("highest rate 22 Hz at I = 3");
+    expect(description.table.rows).toEqual([["4", "16"], ["3", "22"], ["2", "0"]]);
   });
 
   it("caps a long table and counts what it left out", () => {

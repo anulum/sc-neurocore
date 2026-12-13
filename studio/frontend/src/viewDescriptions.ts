@@ -45,7 +45,8 @@ import {
   characterisationThreshold,
 } from "./characterisationPresentation";
 import { saturatedPopulations, saturationWarning } from "./networkSaturation";
-import { formatReading, multiModelDescription, runName, traceDataRows, traceDescription } from "./plotAccessibility";
+import { at } from "./arrayAt";
+import { fiDomain, formatReading, multiModelDescription, runName, traceDataRows, traceDescription } from "./plotAccessibility";
 import type { SpikeTriggeredAverage } from "./plots/analysisViews";
 
 /** A view's numbers, as the Data table shows them. */
@@ -124,34 +125,31 @@ export function describeTrace(result: SimulateResponse): ViewDescription {
 /**
  * The f-I curve.
  *
- * The first current with a non-zero rate is the first *measured* firing
- * point; the true threshold lies between it and the point before, and the
- * sentence says so rather than naming it the threshold.
+ * Report sampled values in acquisition order without inferring a threshold.
  *
  * @param fi - The sweep.
  * @returns The description.
  */
 export function describeFICurve(fi: FICurveResponse): ViewDescription {
-  const n = Math.min(fi.currents.length, fi.rates.length);
-  const rows = Array.from({ length: n }, (_, i) => [r(fi.currents[i] ?? null), r(fi.rates[i] ?? null)]);
-  const span = extent(fi.currents);
-  const range = span === null ? "no currents" : `I from ${r(span.min)} to ${r(span.max)} in ${count(n, "point")}`;
+  const domain = fiDomain(fi);
+  const caption = "f-I curve: firing rate at each constant current";
+  const columns = ["Current", "Rate (Hz)"];
+  if (typeof domain === "string") {
+    return { sentence: "f-I curve: " + domain + ".", table: { caption, columns, rows: [] } };
+  }
+  const { low, high, peak } = domain;
+  const rows = fi.currents.map((current, index) => [r(current), r(at(fi.rates, index))]);
+  const range = `I from ${r(low)} to ${r(high)} in ${count(rows.length, "point")}`;
   const firing = fi.rates.findIndex((rate) => rate > 0);
-  let finding: string;
-  if (n === 0) {
-    finding = "nothing was measured";
-  } else if (firing < 0) {
-    finding = "no spikes at any current in the range";
-  } else {
-    let peak = firing;
-    for (let i = 0; i < n; i += 1) if ((fi.rates[i] ?? -Infinity) > (fi.rates[peak] ?? -Infinity)) peak = i;
-    const before = firing > 0 ? `silent up to I = ${r(fi.currents[firing - 1] ?? null)}; ` : "";
-    finding = `${before}first firing measured at I = ${r(fi.currents[firing] ?? null)} (${r(fi.rates[firing] ?? null)} Hz); ` +
-      `highest rate ${r(fi.rates[peak] ?? null)} Hz at I = ${r(fi.currents[peak] ?? null)}`;
+  let finding = "no spikes at the sampled currents";
+  if (firing >= 0) {
+    const before = firing > 0 ? `last silent sample before firing at I = ${r(at(fi.currents, firing - 1))}; ` : "";
+    finding = `${before}first firing measured at I = ${r(at(fi.currents, firing))} (${r(at(fi.rates, firing))} Hz); ` +
+      `highest rate ${r(at(fi.rates, peak))} Hz at I = ${r(at(fi.currents, peak))}`;
   }
   return {
     sentence: `f-I curve over ${range}: ${finding}. Currents are in the model's own units.`,
-    table: { caption: "f-I curve: firing rate at each constant current", columns: ["Current", "Rate (Hz)"], rows: capped(rows, 2) },
+    table: { caption, columns, rows: capped(rows, 2) },
   };
 }
 

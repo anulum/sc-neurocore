@@ -821,7 +821,7 @@
     },
     "src/plotAccessibility.ts": {
       "statements": 100,
-      "branches": 82.97,
+      "branches": 86.44,
       "reason": "The default frontend cohort leaves 8 branches unexercised.",
       "todo": "Navigate the rendered plot with assistive keys and verify its labels and data summary when a selected series has no samples."
     },
@@ -830,8 +830,8 @@
       "branches": 100
     },
     "src/plots/analysisViews.ts": {
-      "statements": 98.96,
-      "branches": 79.48,
+      "statements": 99.03,
+      "branches": 80,
       "reason": "The default frontend cohort leaves 2 statements and 16 branches unexercised.",
       "todo": "Run representative analyses and verify graph preparation for populated, sparse and unavailable results."
     },
@@ -877,9 +877,7 @@
     },
     "src/simulationPlotCanvas.ts": {
       "statements": 100,
-      "branches": 94.44,
-      "reason": "The default frontend cohort leaves 3 branches unexercised.",
-      "todo": "Draw a real trace with the workbench canvas and use available controls to verify redraw and clipping at the selected viewport."
+      "branches": 100
     },
     "src/simulationRaw.ts": {
       "statements": 96.07,
@@ -1264,9 +1262,9 @@
       "todo": "Start analyses from different workbench views and verify correct recovery, cancellation and result ownership after navigation."
     },
     "src/viewDescriptions.ts": {
-      "statements": 99.43,
-      "branches": 73.74,
-      "reason": "The default frontend cohort leaves 1 statement and 68 branches unexercised.",
+      "statements": 100,
+      "branches": 75.94,
+      "reason": "The default frontend cohort leaves 57 branches unexercised.",
       "todo": "Open all supported views through the built workbench and verify their accessible descriptions follow the current view."
     },
     "src/viewEmptyState.ts": {

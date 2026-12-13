@@ -16,7 +16,7 @@
  * ranges and final values stated here are the run's own, not estimates.
  */
 
-import type { SimulateResponse } from "./api/types";
+import type { FICurveResponse, SimulateResponse } from "./api/types";
 
 /** One variable of a trace, summarised. */
 export interface TraceDataRow {
@@ -166,4 +166,32 @@ export function plotDescription(
   if (showsTrace) return traceDescription(result);
   return `${viewTitle} plot. This view is not put into words; the data table and the CSV and ` +
     "JSON exports hold the trace run, not this view.";
+}
+
+/**
+ * Use the same measured domain for the plotted curve and its accessible table.
+ *
+ * @param fi - Current samples and firing rates in acquisition order.
+ * @returns The measured bounds or a reason the samples cannot form a curve.
+ */
+export function fiDomain(fi: FICurveResponse): string | { low: number; high: number; peak: number } {
+  if (fi.currents.length !== fi.rates.length) return "Unmatched currents and rates";
+  if (fi.currents.length === 0) return "No measured points";
+  let low = Infinity;
+  let high = -Infinity;
+  let peak = 0;
+  let highestRate = -Infinity;
+  for (const [index, current] of fi.currents.entries()) {
+    const rate = fi.rates[index];
+    if (!Number.isFinite(current) || rate === undefined || !Number.isFinite(rate) || rate < 0) {
+      return "Invalid current or firing rate";
+    }
+    low = Math.min(low, current);
+    high = Math.max(high, current);
+    if (rate > highestRate) {
+      peak = index;
+      highestRate = rate;
+    }
+  }
+  return { low, high, peak };
 }

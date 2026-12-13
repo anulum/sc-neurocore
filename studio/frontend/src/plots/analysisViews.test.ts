@@ -56,13 +56,12 @@ describe("drawFICurveView", () => {
     });
 
     expect(recording.texts.map((t) => t.text)).toContain("f (Hz)");
+    expect(recording.texts.map((t) => t.text)).toContain("I (model units)");
     expect(recording.path.length).toBeGreaterThan(0);
     expect(drewNonFinite(recording)).toBe(false);
   });
 
-  it("draws finite geometry for a sweep with a single point", () => {
-    // One current gives a zero-width axis; the fallback puts the right edge
-    // one unit past the left rather than dividing by zero.
+  it("marks a single measured point at its current and rate", () => {
     const recording = mockPlotContext();
 
     drawFICurveView(recording.ctx, FRAME, {
@@ -71,6 +70,11 @@ describe("drawFICurveView", () => {
       rates: [5],
     });
 
+    const marker = recording.rects.find((rect) => rect.fill === "#4fc3f7");
+    if (!marker) throw new Error("Single measurement is invisible");
+    expect(marker.x + marker.width / 2).toBeCloseTo(FRAME.left + FRAME.plotWidth / 2);
+    const height = FRAME.height - FRAME.top - FRAME.bottom - 14;
+    expect(marker.y + marker.height / 2).toBeCloseTo(FRAME.top + height * (1 - 5 / 5.5));
     expect(drewNonFinite(recording)).toBe(false);
   });
 
@@ -83,6 +87,8 @@ describe("drawFICurveView", () => {
       rates: [],
     });
 
+    expect(recording.texts.map((t) => t.text)).toContain("No measured points");
+    expect(recording.path).toHaveLength(0);
     expect(drewNonFinite(recording)).toBe(false);
   });
 });

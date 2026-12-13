@@ -141,6 +141,13 @@ demonstrates replay of that run, not a distributional result.
 | **A/B compare** | What differs between two configurations? | Which inputs actually differ and which result is current |
 | **Q8.8 precision** | How does the selected fixed-point kernel differ from float? | Supported equations, selected format, rounding, overflow and compiler tools |
 
+The **f-I curve** uses the model’s own current units. A marker shows a single
+measured current. The data table keeps the order of the sweep. The first firing
+sample identifies a measurement, so use nearby samples to investigate onset.
+An empty sweep has no measured points. Only a measured zero rate indicates
+silence at that current. The plot and table withhold results when currents and
+rates do not match or a measurement is invalid.
+
 Use **Run async analysis** for offered job-backed sweeps. Watch the job's status;
 changing tabs does not change what it submitted. Changing the experiment makes
 an old completion historical. A failed, cancelled or disconnected operation

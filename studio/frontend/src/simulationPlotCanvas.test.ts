@@ -36,6 +36,15 @@ describe("niceStep", () => {
 });
 
 describe("drawAxes", () => {
+  it("finishes both axes when a tick cannot advance between adjacent samples", () => {
+    const recording = mockPlotContext();
+    const next = 1 + Number.EPSILON;
+    drawAxes(recording.ctx, 10, 20, 200, 100, 1, next, 1, next, "I (model units)");
+    expect(recording.texts.map((text) => text.text)).toEqual(["I (model units)"]);
+    expect(recording.path).toHaveLength(0);
+    expect(drewNonFinite(recording)).toBe(false);
+  });
+
   it("paints the panel, then draws every tick label in the axis colour", () => {
     const recording = mockPlotContext();
     drawAxes(recording.ctx, 10, 20, 200, 100, 0, 10, 0, 5, "t (ms)");
@@ -58,6 +67,22 @@ describe("drawAxes", () => {
 });
 
 describe("drawLine", () => {
+  it("keeps a flat trace on its baseline when all measured voltages agree", () => {
+    const recording = mockPlotContext();
+    drawAxes(recording.ctx, 10, 20, 200, 100, 0, 2, -65, -65);
+    expect(recording.texts.map(({ text }) => text)).toEqual(["0.00", "0.50", "1.00", "1.50", "2.00"]);
+    drawLine(recording.ctx, 10, 20, 200, 100, [0, 1, 2], [-65, -65, -65], 0, 2, -65, -65, "#4fc3f7");
+    expect(recording.path.slice(-3)).toEqual(["M10,120", "L110,120", "L210,120"]);
+    expect(drewNonFinite(recording)).toBe(false);
+  });
+
+  it("preserves both extrema and acquisition order when a single timestamp fills one pixel", () => {
+    const recording = mockPlotContext();
+    drawLine(recording.ctx, 10, 20, 1, 100, [3, 3, 3, 3, 3], [5, 10, 6, 0, 4], 3, 3, 0, 10, "#4fc3f7");
+    expect(recording.path).toEqual(["M10,70", "L10,20", "L10,120", "L10,80"]);
+    expect(drewNonFinite(recording)).toBe(false);
+  });
+
   it("strokes a polyline through scaled data points", () => {
     const recording = mockPlotContext();
     drawLine(recording.ctx, 0, 0, 100, 50, [0, 1], [0, 10], 0, 1, 0, 10, "#4fc3f7", 2);

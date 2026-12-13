@@ -10,7 +10,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { SimulateResponse } from "../api/client";
+import type { AnalysisResultMetadata, SimulateResponse } from "../api/client";
 import { useStudioStore } from "../stores/studio";
 import SimulationPlot from "./SimulationPlot";
 
@@ -151,4 +151,30 @@ it("keeps a one-step interval readable and ignores gestures without a time axis"
   gesture("wheel", 240, 1);
   gesture("mousemove", 240);
   expect(host.textContent).not.toContain("step=");
+});
+
+it("distinguishes a missing f-I measurement from silence and withdraws unmatched rates", () => {
+  const metadata: AnalysisResultMetadata = {
+    analysis_type: "fi_curve", evidence_classification: "analysis", input_sha256: "3".repeat(64),
+    output_keys: ["currents", "rates"], result_sha256: "4".repeat(64),
+    schema_version: "studio.analysis-result.v1", source: "ode", status: "completed",
+  };
+  const show = (currents: number[], rates: number[]) => {
+    act(() => {
+      useStudioStore.setState({ activeTab: "fi-curve",
+        fiResult: { analysis_metadata: metadata, currents, rates } });
+    });
+    return canvas.getAttribute("aria-label");
+  };
+  expect(show([], [])).toContain("No measured points");
+  const open = Array.from(host.querySelectorAll("button")).find((item) => item.textContent === "Data table");
+  if (!open) throw new Error("Missing access to the measurements");
+  act(() => { open.click(); });
+  expect(show([2], [0])).toContain("no spikes at the sampled currents");
+  expect(host.querySelector("tbody td")?.textContent).toBe("0");
+  expect(show([2], [0, 70])).toContain("Unmatched currents and rates");
+  expect(host.querySelector("tbody tr")).toBeNull();
+  expect(show([2], [-1])).toContain("Invalid current or firing rate");
+  expect(show([2, 4], [0, 70])).toContain("first firing measured at I = 4 (70 Hz)");
+  expect(host.querySelector("tbody tr:last-child td")?.textContent).toBe("70");
 });

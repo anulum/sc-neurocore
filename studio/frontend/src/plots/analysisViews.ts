@@ -16,6 +16,7 @@
  * directly, which is why they now have cases.
  */
 
+import { fiDomain } from "../plotAccessibility";
 import { at } from "../arrayAt";
 import { frequencyPhaseLabel, unmeasuredFrequencyExplanation } from "../frequencyResponsePresentation";
 import type {
@@ -51,16 +52,36 @@ export interface SpikeTriggeredAverage {
  * @param fiResult - The measured curve.
  */
 export function drawFICurveView(ctx: CanvasRenderingContext2D, frame: PlotFrame, fiResult: FICurveResponse): void {
-  const ph = frame.height - frame.top - frame.bottom;
-  const xMin = fiResult.currents[0] ?? 0;
-  const xMax = fiResult.currents[fiResult.currents.length - 1] ?? xMin + 1;
-  const yMax = Math.max(...fiResult.rates, 1);
-  drawAxes(ctx, frame.left, frame.top, frame.plotWidth, ph, xMin, xMax, 0, yMax * 1.1, "I (nA)");
-  drawLine(ctx, frame.left, frame.top, frame.plotWidth, ph, fiResult.currents, fiResult.rates, xMin, xMax, 0, yMax * 1.1, "#4fc3f7", 2);
+  // Leave a line under the numeric ticks for the unit label.
+  const ph = frame.height - frame.top - frame.bottom - 14;
+  const domain = fiDomain(fiResult);
+  if (typeof domain === "string") {
+    ctx.fillStyle = AXIS;
+    ctx.textAlign = "center";
+    ctx.fillText(domain, frame.left + frame.plotWidth / 2, frame.top + ph / 2);
+    return;
+  }
+  const { low, high, peak } = domain;
+  const padding = low === high ? Math.max(1, Math.abs(low) * 0.05) : 0;
+  const xMin = low - padding;
+  const xMax = high + padding;
+  const yMax = Math.max(at(fiResult.rates, peak), 1) * 1.1;
+  drawAxes(ctx, frame.left, frame.top, frame.plotWidth, ph, xMin, xMax, 0, yMax);
+  if (low === high) {
+    // A path with only a moveTo paints nothing. Keep each measured rate visible.
+    ctx.fillStyle = "#4fc3f7";
+    for (const rate of fiResult.rates) {
+      ctx.fillRect(frame.left + frame.plotWidth / 2 - 2, frame.top + ph * (1 - rate / yMax) - 2, 4, 4);
+    }
+  } else {
+    drawLine(ctx, frame.left, frame.top, frame.plotWidth, ph, fiResult.currents, fiResult.rates, xMin, xMax, 0, yMax, "#4fc3f7", 2);
+  }
   ctx.fillStyle = AXIS;
   ctx.font = "11px monospace";
   ctx.textAlign = "left";
   ctx.fillText("f (Hz)", frame.left + 4, frame.top + 12);
+  ctx.textAlign = "center";
+  ctx.fillText("I (model units)", frame.left + frame.plotWidth / 2, frame.height - 5);
 }
 
 /**
