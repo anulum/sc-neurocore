@@ -231,9 +231,11 @@ export default function NetworkCanvas() {
     return () => { window.removeEventListener("keydown", onKeyDown); };
   }, [redoGraphEdit, undoGraphEdit]);
 
+  const selected = useMemo(() => new Set(selectedPopulationIds), [selectedPopulationIds]);
   const nodes: Node[] = useMemo(() =>
     graphPopulations.map((p) => ({
       id: p.id,
+      selected: selected.has(p.id),
       type: "population",
       position: p.position,
       data: {
@@ -241,7 +243,7 @@ export default function NetworkCanvas() {
         drive: studioPopulationDriveLabel(p.drive),
       },
     })),
-    [graphPopulations],
+    [graphPopulations, selected],
   );
 
   const edges: Edge[] = useMemo(() =>
@@ -268,7 +270,13 @@ export default function NetworkCanvas() {
   }, [nodes, edges, tableView]);
 
   const onNodesChange: OnNodesChange = useCallback((changes) => {
-    const plan = studioNodeChangePlan(changes, applyNodeChanges(changes, nodes), graphPopulations);
+    const next = applyNodeChanges(changes, nodes);
+    // In a controlled flow selection must be written back along with positions.
+    // Keep the single-object editor separate from the group being duplicated.
+    if (changes.some(change => change.type === "select")) {
+      selectPopulations(next.filter(node => node.selected).map(node => node.id));
+    }
+    const plan = studioNodeChangePlan(changes, next, graphPopulations);
     for (const move of plan.moved) {
       updatePopulation(move.id, { position: move.position });
     }
@@ -277,7 +285,7 @@ export default function NetworkCanvas() {
     for (const id of plan.removed) {
       removePopulation(id);
     }
-  }, [nodes, graphPopulations, removePopulation, updatePopulation]);
+  }, [nodes, graphPopulations, removePopulation, updatePopulation, selectPopulations]);
 
   const onEdgesChange: OnEdgesChange = useCallback((changes) => {
     // The store holds the graph, so the edges ReactFlow would compute here are
@@ -295,13 +303,6 @@ export default function NetworkCanvas() {
     (_event: unknown, edge: { id: string }) => { selectProjection(edge.id); },
     [selectProjection],
   );
-  // The canvas's own selection drives the group operations; the editor's
-  // single selection is separate, because an editor edits exactly one thing.
-  const onSelectionChange = useCallback(
-    ({ nodes }: { nodes: { id: string }[] }) => { selectPopulations(nodes.map((node) => node.id)); },
-    [selectPopulations],
-  );
-
   const onNodeClick = useCallback(
     (_event: unknown, node: { id: string }) => { selectPopulation(node.id); },
     [selectPopulation],
@@ -517,7 +518,6 @@ export default function NetworkCanvas() {
             onConnect={onConnect}
             onEdgeClick={onEdgeClick}
             onNodeClick={onNodeClick}
-            onSelectionChange={onSelectionChange}
             onPaneClick={onPaneClick}
             nodeTypes={nodeTypes}
             fitView

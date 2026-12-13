@@ -1238,6 +1238,12 @@ button:focus-visible {
   font-family: var(--font-mono);
 }
 
+.clock-control button:disabled {
+  color: var(--text-muted);
+  background: var(--bg-tertiary);
+  cursor: not-allowed;
+}
+
 .clock-control [role="alert"] {
   color: var(--text-primary);
   font-size: 12px;

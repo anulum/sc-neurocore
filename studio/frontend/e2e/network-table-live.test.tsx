@@ -140,3 +140,159 @@ it("binds quick simulation totals to the network currently shown in the table", 
     await server.stop();
   }
 }, 90_000);
+
+it("keeps canvas selection on the copied population until undo", async () => {
+  const server = await startCandidateTestServer();
+  const dom = window as unknown as Window;
+  const initial = useStudioStore.getState();
+  const settings = dom.happyDOM.settings.fetch;
+  const previous = settings.interceptor;
+  const headers = settings.requestHeaders;
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const state = useStudioStore.getState;
+  const button = (title: string) => {
+    const control = Array.from(container.querySelectorAll("button")).find(
+      (item) => item.textContent.trim() === title,
+    );
+    if (!control) throw new Error(`Missing ${title}`);
+    return control;
+  };
+  const click = (title: string) => { act(() => { button(title).click(); }); };
+  const wait = async (ready: () => boolean) => {
+    await act(async () => {
+      await expect.poll(() => state().error ?? ready(), { timeout: 15_000 }).toBe(true);
+    });
+  };
+  try {
+    dom.happyDOM.setURL(server.origin);
+    settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/,
+      headers: { "sec-fetch-site": "same-origin" } }];
+    act(() => { root.render(<NetworkCanvas />); });
+    click("+ Exc");
+    await wait(() => state().graphPopulations.length === 1);
+    const source = state().graphPopulations[0];
+    const node = container.querySelector(".react-flow__node");
+    if (!source || !(node instanceof HTMLElement)) throw new Error("Missing population");
+    const key = (value: string) => {
+      act(() => { node.dispatchEvent(new KeyboardEvent("keydown", { key: value, bubbles: true })); });
+    };
+    key("Enter");
+    expect(button("Duplicate").disabled).toBe(false);
+    expect(state().selectedPopulationIds).toEqual([source.id]);
+    expect(node.classList.contains("selected")).toBe(true);
+    const history = state().graphHistory;
+    key("ArrowRight");
+    expect(state().graphPopulations[0]?.position.x).toBeGreaterThan(source.position.x);
+    expect(state().graphHistory).toBe(history);
+    act(() => { node.click(); });
+    expect(state().selectedPopulationId).toBe(source.id);
+    click("Duplicate");
+    await wait(() => state().graphPopulations.length === 2);
+    const copy = state().graphPopulations[1];
+    if (!copy) throw new Error("Missing copy");
+    expect(copy.label).toBe(source.label + " copy");
+    expect(state().selectedPopulationIds).toEqual([copy.id]);
+    expect(container.querySelector(".react-flow__node.selected")?.getAttribute("data-id")).toBe(copy.id);
+    expect(state().selectedPopulationId).toBeNull();
+    click("Undo");
+    expect(state().graphPopulations.map(pop => pop.id)).toEqual([source.id]);
+    expect(button("Duplicate").disabled).toBe(true);
+    click("Redo");
+    expect(state().graphPopulations[1]?.id).toBe(copy.id);
+    expect(button("Duplicate").disabled).toBe(true);
+    key("Enter");
+    const pane = container.querySelector(".react-flow__pane");
+    if (!(pane instanceof HTMLElement)) throw new Error("Missing canvas");
+    act(() => { pane.click(); });
+    expect(button("Duplicate").disabled).toBe(true);
+  } finally {
+    act(() => { root.unmount(); });
+    container.remove();
+    settings.interceptor = previous;
+    settings.requestHeaders = headers;
+    useStudioStore.setState(initial, true);
+    vi.unstubAllGlobals();
+    await server.stop();
+  }
+}, 90_000);
+
+/**
+ * Hold delivery of a real population creation while the user edits the graph.
+ *
+ * @param check - Intervening action and checks after releasing the response.
+ */
+async function withPendingCopy(
+  check: (sourceId: string, finish: () => Promise<void>) => Promise<void>,
+): Promise<void> {
+  const server = await startCandidateTestServer();
+  const dom = window as unknown as Window;
+  const initial = useStudioStore.getState();
+  const settings = dom.happyDOM.settings.fetch;
+  const previous = settings.interceptor;
+  const headers = settings.requestHeaders;
+  const state = useStudioStore.getState;
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => { release = resolve; });
+  try {
+    dom.happyDOM.setURL(server.origin);
+    settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/,
+      headers: { "sec-fetch-site": "same-origin" } }];
+    await state().addPopulation("excitatory");
+    const source = state().graphPopulations[0];
+    if (!source) throw new Error("Missing population");
+    state().selectPopulations([source.id]);
+    let held = false;
+    settings.interceptor = {
+      afterAsyncResponse: async ({ request, response }) => {
+        if (new URL(request.url).pathname === "/api/graph/population" && response.ok) {
+          held = true;
+          await pending;
+        }
+      },
+    };
+    const copy = state().duplicateSelection();
+    await expect.poll(() => held).toBe(true);
+    await check(source.id, async () => { release(); await copy; });
+  } finally {
+    release();
+    settings.interceptor = previous;
+    settings.requestHeaders = headers;
+    useStudioStore.setState(initial, true);
+    await server.stop();
+  }
+}
+
+it("retires a pending copy when its source is deleted and keeps deletion undoable", async () => {
+  await withPendingCopy(async (id, finish) => {
+    const state = useStudioStore.getState;
+    const original = state().graphPopulations;
+    state().removePopulation(id);
+    await finish();
+    expect(state().selectedPopulationIds).toEqual([]);
+    expect(state().graphPopulations).toEqual([]);
+    expect(state().graphNotice).toContain("changed");
+    state().undoGraphEdit();
+    expect(state().graphPopulations).toEqual(original);
+    state().redoGraphEdit();
+    expect(state().graphPopulations).toEqual([]);
+  });
+}, 60_000);
+
+it("leaves a reopened session untouched when a pending copy completes", async () => {
+  await withPendingCopy(async (id, finish) => {
+    const state = useStudioStore.getState;
+    const context = state().graphContextToken;
+    state().saveSession("before duplication");
+    state().loadSession("before duplication");
+    expect(state().graphContextToken).not.toBe(context);
+    await finish();
+    expect(state().graphPopulations.map(pop => pop.id)).toEqual([id]);
+    expect(state().graphHistory.past).toHaveLength(0);
+    expect(state().selectedPopulationIds).toEqual([]);
+    expect(state().graphNotice).toBeNull();
+    state().deleteSession("before duplication");
+  });
+}, 60_000);

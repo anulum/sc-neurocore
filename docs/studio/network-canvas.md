@@ -69,7 +69,8 @@ reinstate work you have already moved past.
 
 ## Duplicating part of a graph
 
-Select one or more populations and press **Duplicate**. The copies carry every
+Focus a population and press Enter to select it. Hold Ctrl (Cmd on macOS)
+when selecting additional populations. Press **Duplicate** to copy the group. The copies carry every
 field the runtime executes — model, count, type, drive and parameter overrides
 — offset so they are visible as copies, and labelled distinguishably (`Exc 0
 copy`, then `Exc 0 copy 2`).
@@ -84,7 +85,9 @@ the other reader. A wrong graph that ran is worse than one that refused.
 Identifiers come from the server, through the same routes that mint them for
 anything else; a duplicate never invents one. The whole operation is a single
 undo step, not one per object created, and the copies are left selected so a
-second duplicate copies the copy.
+second duplicate copies the copy. Undo and redo clear the selection.
+If the graph or selection changes while the server creates the copies, Studio
+abandons the copy and keeps the newer edit. Select the group again to retry.
 
 The projection creation route carries neither `seed` nor `autapses`, so a
 duplicate applies those two from the original after the copy exists — without

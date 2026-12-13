@@ -100,8 +100,16 @@ function studioGraphRestoredState(step: StudioGraphHistoryStep): {
   graphHistory: StudioGraphHistory;
   graphPopulations: PopulationNode[];
   graphProjections: ProjectionEdge[];
+  selectedPopulationIds: string[];
+  selectedPopulationId: null;
+  selectedProjectionId: null;
+  graphNotice: null;
 } {
   return {
+    selectedPopulationIds: [],
+    selectedPopulationId: null,
+    selectedProjectionId: null,
+    graphNotice: null,
     graphHistory: step.history,
     graphPopulations: step.snapshot.populations,
     graphProjections: step.snapshot.projections,
@@ -181,6 +189,7 @@ export function createStudioGraphActions(
         graphProjections: graph.projections,
         // Deleting a population takes its projections with it, and one of
         // them may be the projection the editor is editing.
+        selectedPopulationIds: s.selectedPopulationIds.filter(selected => selected !== id),
         selectedPopulationId: s.selectedPopulationId === id ? null : s.selectedPopulationId,
         selectedProjectionId: survives ? s.selectedProjectionId : null,
       };
@@ -265,7 +274,7 @@ export function createStudioGraphActions(
       set({ graphNotice: null });
       return;
     }
-    const before = studioGraphEditRecordedFrom(s);
+    let patch: Partial<StudioState>;
     try {
       // Identity is the server's: a client that minted ids would be a second
       // implementation of it, free to collide with the first.
@@ -314,16 +323,28 @@ export function createStudioGraphActions(
           ...(copy.seed === undefined ? {} : { seed: copy.seed }),
         });
       }
-      set((prev) => ({
-        graphHistory: before,
+      patch = {
+        graphHistory: studioGraphEditRecordedFrom(s),
+        selectedPopulationId: null,
+        selectedProjectionId: null,
         graphNotice: studioDuplicateSummary(plan),
-        graphPopulations: [...prev.graphPopulations, ...populations],
-        graphProjections: [...prev.graphProjections, ...projections],
+        graphPopulations: [...s.graphPopulations, ...populations],
+        graphProjections: [...s.graphProjections, ...projections],
         selectedPopulationIds: populations.map((population) => population.id),
-      }));
+      };
     } catch (e) {
-      set(studioGraphFailureState(e, "Duplicating the selection failed"));
+      patch = studioGraphFailureState(e, "Duplicating the selection failed");
     }
+    // A response belongs to the graph and selection that requested the copy.
+    // In particular, never replace an intervening edit's undo history.
+    const current = get();
+    if (current.graphContextToken !== s.graphContextToken || current.authSession !== s.authSession) return;
+    if (current.graphPopulations !== s.graphPopulations || current.graphProjections !== s.graphProjections ||
+        current.selectedPopulationIds !== s.selectedPopulationIds) {
+      set({ graphNotice: "The network or selection changed. Select the populations again to duplicate them." });
+      return;
+    }
+    set(patch);
   },
 
   selectPopulation: (id) => {
