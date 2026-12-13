@@ -30,7 +30,7 @@ export default defineConfig({
       {
         test: {
           name: "workbench",
-          include: ["e2e/operator-session-live.test.ts", "e2e/model-scan-live.test.ts", "e2e/saved-session-live.test.tsx", "e2e/workbench-keyboard-live.test.tsx", "e2e/fit-panel-live.test.tsx"],
+          include: ["e2e/operator-session-live.test.ts", "e2e/model-scan-live.test.ts", "e2e/saved-session-live.test.tsx", "e2e/workbench-keyboard-live.test.tsx", "e2e/codegen-workbench-live.test.tsx", "e2e/fit-panel-live.test.tsx"],
           fileParallelism: false,
           maxWorkers: 1,
           sequence: { groupOrder: 2 },

@@ -72,6 +72,7 @@ import {
 } from "./studioGuidedFlowInputs";
 import { Btn, CapabilityUnavailable } from "./appChrome";
 import ViewTabs from "./components/ViewTabs";
+import PythonOneLiner from "./components/PythonOneLiner";
 import TextPromptDialog from "./components/TextPromptDialog";
 import HardwareCatalogueDialog from "./components/HardwareCatalogueDialog";
 import {
@@ -133,7 +134,8 @@ export default function App() {
   const analysisKind: AnalysisJobKind = s.activeTab === "bifurcation" ? "bifurcation" : s.activeTab === "heatmap" ? "heatmap" : s.activeTab === "sensitivity" ? "sensitivity" : "fi_curve";
   const analysisPanel: PanelKey = analysisKind === "fi_curve" ? "fi-curve" : analysisKind;
   const simulation = studioSimulationConfigInput(s);
-  const showCode = s.activeTab === "code" && s.codeExperimentKey === studioExperimentKey(simulation);
+  const currentCode = s.codeExperimentKey !== null && s.codeExperimentKey === studioExperimentKey(simulation);
+  const showCode = s.activeTab === "code" && currentCode;
   const analysisJob = useStudioAnalysisJobIntegration({
     simulation, analysis: analysisKind, sweepParam: s.sweepParam, sweepParamY: s.sweepParamY,
   }, { disabled: s.isSimulating, capabilityEnabled: !panelUnavailable(analysisPanel),
@@ -633,17 +635,8 @@ export default function App() {
         </div>
       )}
 
-      {s.codeOneliner && (
-        <button type="button" style={{
-          display: "block", width: "100%", textAlign: "left", border: 0,
-          padding: "4px 16px", fontSize: "var(--fs-body)", fontFamily: "var(--font-mono)",
-          background: "var(--bg-secondary)", borderBottom: "1px solid var(--border)",
-          color: "var(--text-muted)", cursor: "pointer", overflow: "hidden", whiteSpace: "nowrap",
-          textOverflow: "ellipsis",
-        }} onClick={() => { void navigator.clipboard.writeText(s.codeOneliner); }}
-          title="Copy to the clipboard" aria-label={`Copy the Python one-liner: ${s.codeOneliner}`}>
-          {s.codeOneliner}
-        </button>
+      {currentCode && s.codeOneliner && (
+        <PythonOneLiner key={s.codeExperimentSha256} line={s.codeOneliner} />
       )}
 
       <div className="main-content">

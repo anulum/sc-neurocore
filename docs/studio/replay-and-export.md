@@ -48,7 +48,10 @@ certify scientific or hardware readiness, which still requires matching evidence
 | `request` | The pinned request the script carries |
 
 The **Python code** tab shows the script and digest for the selected
-experiment. Changing the inputs hides an earlier script. Choose **Generate
+experiment. The copy button above the workbench copies the notebook
+command for that same experiment. If clipboard access fails, select and
+copy the full command from the read-only field. Changing the inputs hides
+the old script, digest and notebook command together. Choose **Generate
 code** again to resolve the new inputs. If two requests overlap, only the
 latest can update the tab, even when the earlier one finishes last. A fresh
 trial can produce a different digest with the same settings.

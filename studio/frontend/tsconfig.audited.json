@@ -29,6 +29,8 @@
     "e2e/operator-readiness-live.spec.ts",
     "e2e/model-scan-live.test.ts",
     "e2e/operator-session-live.test.ts",
+    "e2e/codegen-copy-live.spec.ts",
+    "e2e/codegen-workbench-live.test.tsx",
     "e2e/experiment-export-live.spec.ts",
     "e2e/share-link-live.spec.ts",
     "e2e/equation-ir-live.spec.ts",

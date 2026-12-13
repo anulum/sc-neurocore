@@ -23,7 +23,7 @@ export default defineConfig({
     "catalogue-to-silicon-live.spec.ts",
     "equation-ir-live.spec.ts",
     "event-training-live.spec.ts",
-    "experiment-export-live.spec.ts",
+    "experiment-export-live.spec.ts", "codegen-copy-live.spec.ts",
     "fit-live.spec.ts",
     "frequency-response-live.spec.ts",
     "guided-flow-truth-live.spec.ts",

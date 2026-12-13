@@ -955,12 +955,15 @@ test("changing the drive withdraws the script and its digest until regeneration"
   const identity = page.getByTestId("codegen-experiment");
   await generate.click();
   await expect(identity).toBeVisible();
+  const copy = page.getByRole("button", { name: /^Copy the Python one-liner/ });
+  const firstLine = await copy.innerText();
   const first = await script.innerText();
   const current = page.getByTestId("slider-I");
   const next = Number(await current.inputValue()) === 3 ? 4 : 3;
   await current.fill(String(next));
   await page.getByRole("tab", { name: "Python code", exact: true }).click();
   await expect(script).toHaveCount(0);
+  await expect(copy).toHaveCount(0);
   await expect(identity).toHaveCount(0);
   await expect(page.getByRole("tabpanel")).toContainText("Generate code");
   const [reply] = await Promise.all([
@@ -968,6 +971,11 @@ test("changing the drive withdraws the script and its digest until regeneration"
     generate.click(),
   ]);
   const result = await reply.json() as CodegenResponse;
+  expect(result.oneliner).not.toBe(firstLine);
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: new URL(page.url()).origin });
+  await copy.click();
+  await expect(page.getByText("Python one-liner copied", { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(result.oneliner);
   expect(result.request).toMatchObject({ current: next });
   await expect(script).toContainText(result.experiment_sha256);
   expect(await script.innerText()).not.toBe(first);
