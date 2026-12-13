@@ -69,6 +69,7 @@
     "playwright.event.config.ts",
     "e2e/event-training-live.spec.ts",
     "e2e/training-preregistration-live.spec.ts",
+    "e2e/training-checkpoint-live.test.tsx",
     "e2e/training-conversion-live.spec.ts",
     "e2e/hardware-catalogue-live.spec.ts",
     "e2e/nir-installed.spec.ts",

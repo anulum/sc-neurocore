@@ -173,9 +173,20 @@ export async function json<T>(r: Response): Promise<T> {
  * @returns The parsed response body.
  */
 export function post<T>(path: string, body: unknown): Promise<T> {
+  return postJsonText<T>(path, stringifyStudioJson(body));
+}
+
+/**
+ * Send validated JSON without changing numeric tokens covered by a digest.
+ *
+ * @param path - Route below /api.
+ * @param body - Original JSON document.
+ * @returns The decoded response.
+ */
+export function postJsonText<T>(path: string, body: string): Promise<T> {
   return fetch(`${BASE}${path}`, {
     method: "POST", headers: { "Content-Type": "application/json", ...authHeaders() },
-    body: stringifyStudioJson(body),
+    body,
   }).then((r) => json<T>(r));
 }
 

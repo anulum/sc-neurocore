@@ -12,7 +12,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   attachTrainingWeights,
   attachTrainingWeightsLive,
-  exportTrainingCheckpoint,
+  downloadTrainingCheckpoint,
   fetchStudioJobArtifact,
   fetchSurrogates,
   fetchTargetProfiles,
@@ -48,7 +48,7 @@ vi.mock("../api/client", async () => {
     ...actual,
     attachTrainingWeights: vi.fn(),
     attachTrainingWeightsLive: vi.fn(),
-    exportTrainingCheckpoint: vi.fn(),
+    downloadTrainingCheckpoint: vi.fn(),
     fetchStudioJobArtifact: vi.fn(),
     fetchSurrogates: vi.fn(),
     fetchTargetProfiles: vi.fn(),
@@ -504,14 +504,14 @@ describe("checkpoints", () => {
   it("exports nothing without a job, writes the checkpoint of one, and reports a refusal", async () => {
     const { store } = studioStore();
     await store.getState().exportTrainingCheckpoint();
-    expect(exportTrainingCheckpoint).not.toHaveBeenCalled();
+    expect(downloadTrainingCheckpoint).not.toHaveBeenCalled();
     store.setState({ trainingJobId: "sj_1" });
     const writeExport = vi.fn();
-    vi.mocked(exportTrainingCheckpoint).mockResolvedValueOnce(answer(exportTrainingCheckpoint, {}));
+    vi.mocked(downloadTrainingCheckpoint).mockResolvedValueOnce(new Blob(["{}"]));
     vi.mocked(trainingCheckpointExportPlan).mockReturnValueOnce({ writeExport } as unknown as ReturnType<typeof trainingCheckpointExportPlan>);
     await store.getState().exportTrainingCheckpoint();
     expect(writeExport).toHaveBeenCalledOnce();
-    vi.mocked(exportTrainingCheckpoint).mockRejectedValueOnce(new Error(""));
+    vi.mocked(downloadTrainingCheckpoint).mockRejectedValueOnce(new Error(""));
     await store.getState().exportTrainingCheckpoint();
     expect(store.getState().error).toBe("Training checkpoint export failed");
   });

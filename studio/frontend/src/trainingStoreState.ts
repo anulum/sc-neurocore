@@ -112,7 +112,7 @@ export interface TrainingStopResultStatePatch {
 }
 
 /** An imported checkpoint's configuration replaced the current one. */
-export interface TrainingCheckpointImportedStatePatch {
+export interface TrainingCheckpointImportedStatePatch extends Omit<TrainingRecoveredStatePatch, "trainingWeightRestorePlan"> {
   activeTab: "train";
   error: null;
   trainingConfig: StudioProjectTrainingConfig;
@@ -343,14 +343,10 @@ export function trainingCheckpointImportedState(
   imported: TrainingCheckpointImportResponse,
 ): TrainingCheckpointImportedStatePatch {
   return {
+    ...trainingRecoveredState(imported.source_job_id, `checkpoint:${imported.source_status}`, null),
     activeTab: "train",
-    error: null,
     trainingConfig: { ...currentConfig, ...imported.config },
-    trainingEpochs: [],
-    trainingJobId: imported.source_job_id,
-    trainingStatus: `checkpoint:${imported.source_status}`,
     trainingWeightRestorePlan: imported.weight_restore_plan,
-    trainingWeightRestoreVerification: null,
   };
 }
 

@@ -14,7 +14,7 @@ import {
   fetchTrainingStatus as apiFetchTrainingStatus,
   startTraining as apiStartTraining,
   stopTraining as apiStopTraining,
-  exportTrainingCheckpoint as apiExportTrainingCheckpoint,
+  downloadTrainingCheckpoint,
   importTrainingCheckpoint as apiImportTrainingCheckpoint,
   restoreTrainingWeights as apiRestoreTrainingWeights,
   attachTrainingWeights as apiAttachTrainingWeights,
@@ -105,6 +105,7 @@ export function createStudioTrainingActions(
   let trainingStream: StudioTrainingStreamEventSource | null = null;
   let trainingSelectionVersion = 0;
   let trainingListVersion = 0;
+  let importVersion = 0;
 
   const observeTrainingStream = (jobId: string): void => {
     trainingStream?.close();
@@ -292,20 +293,31 @@ export function createStudioTrainingActions(
     const s = get();
     if (!s.trainingJobId) return;
     try {
-      const checkpoint = await apiExportTrainingCheckpoint(s.trainingJobId);
-      trainingCheckpointExportPlan(checkpoint).writeExport();
+      const blob = await downloadTrainingCheckpoint(s.trainingJobId);
+      trainingCheckpointExportPlan({ job_id: s.trainingJobId, blob }).writeExport();
     } catch (e) {
       set(trainingFailureState(e, "Training checkpoint export failed"));
     }
   },
 
   importTrainingCheckpointText: async (checkpointJson) => {
+    // Claim the selection before file I/O. A failed import leaves the current
+    // stream intact, while a successful one retires even a same-job stream.
+    const version = ++importVersion;
+    const selection = trainingSelectionVersion;
+    const current = () => version === importVersion && selection === trainingSelectionVersion;
     try {
-      const parsed = parseTrainingCheckpointPayload(checkpointJson);
-      const imported = await apiImportTrainingCheckpoint(parsed);
+      const text = await checkpointJson;
+      if (!current()) return;
+      parseTrainingCheckpointPayload(text);
+      const imported = await apiImportTrainingCheckpoint(text);
+      if (!current()) return;
+      trainingSelectionVersion++;
+      trainingStream?.close();
+      trainingStream = null;
       set((s) => trainingCheckpointImportedState(s.trainingConfig, imported));
     } catch (e) {
-      set(trainingFailureState(e, "Training checkpoint import failed"));
+      if (current()) set(trainingFailureState(e, "Training checkpoint import failed"));
     }
   },
 

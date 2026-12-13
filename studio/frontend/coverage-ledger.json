@@ -134,9 +134,9 @@
       "branches": 100
     },
     "src/api/http.ts": {
-      "statements": 97.87,
-      "branches": 92.3,
-      "reason": "The default frontend cohort leaves 1 statement and 3 branches unexercised.",
+      "statements": 100,
+      "branches": 94.87,
+      "reason": "The default frontend cohort leaves 0 statements and 2 branches unexercised.",
       "todo": "Run a workbench action against the installed backend and verify distinct feedback for transport interruption and a normal service refusal."
     },
     "src/api/modelsApi.ts": {
@@ -174,9 +174,9 @@
       "todo": "Select real synthesis targets and verify that unavailable tools and valid artifacts are distinguished in the synthesis view."
     },
     "src/api/trainingApi.ts": {
-      "statements": 75,
-      "branches": 0,
-      "reason": "The default frontend cohort leaves 6 statements and 7 branches unexercised.",
+      "statements": 80.76,
+      "branches": 22.22,
+      "reason": "The default frontend cohort leaves 5 statements and 7 branches unexercised.",
       "todo": "Start, resume and stop an actual training job and verify that refused configuration and completed results remain attached to the correct job."
     },
     "src/api/types.ts": {
@@ -590,9 +590,9 @@
       "branches": 100
     },
     "src/components/TrainingMonitor.tsx": {
-      "statements": 80,
-      "branches": 85.06,
-      "reason": "The default frontend cohort leaves 24 statements and 23 branches unexercised.",
+      "statements": 86.66,
+      "branches": 89.74,
+      "reason": "The default frontend cohort leaves 16 statements and 16 branches unexercised.",
       "todo": "Open live training with completed, stopped and restored jobs and verify progress and retained result display."
     },
     "src/components/TrainingPreregistrationInput.tsx": {
@@ -1184,9 +1184,9 @@
       "branches": 100
     },
     "src/trainingCheckpoint.ts": {
-      "statements": 87.91,
-      "branches": 73.33,
-      "reason": "The default frontend cohort leaves 11 statements and 20 branches unexercised.",
+      "statements": 90.1,
+      "branches": 77.33,
+      "reason": "The default frontend cohort leaves 9 statements and 17 branches unexercised.",
       "todo": "Export training checkpoints and reopen their evidence, verifying attribution for the selected and unavailable checkpoint."
     },
     "src/trainingConversion.ts": {

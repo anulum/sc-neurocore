@@ -198,6 +198,16 @@ import control first validates the JSON schema, lowercase SHA-256 digest
 fields, training config shape, and optional weight-artifact paths before
 submitting the checkpoint to the backend.
 
+Keep the downloaded JSON unchanged. Even a formatter that rewrites a decimal
+such as `0.0` as `0` can invalidate its digest. Studio downloads the server
+document directly and submits the original text after validation.
+
+Import restores settings for a later run. It clears the previously observed
+run's metrics, verdict, conversion and weight evidence. To export a retained
+run again, select it in **Retained run**. A failed import leaves the current
+settings intact. If you choose another file before an import finishes, only
+the latest selection can update the monitor.
+
 Completed process-backed training jobs also publish binary model weights as
 job artifacts:
 

@@ -171,6 +171,13 @@ describe("training store state helpers", () => {
       trainingEpochs: [],
       trainingJobId: "sj_training",
       trainingStatus: "checkpoint:completed",
+      trainingObservedConfig: null,
+      trainingExperimentKey: null,
+      trainingConversionResult: null,
+      trainingPreregistrationVerdict: null,
+      trainingWeightMaterialization: null,
+      trainingWeightAttach: null,
+      trainingWeightLiveAttach: null,
       trainingWeightRestorePlan: imported.weight_restore_plan,
       trainingWeightRestoreVerification: null,
     });

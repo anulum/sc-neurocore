@@ -242,7 +242,7 @@ export function TrainingCheckpointControls({
 }: {
   canExport: boolean;
   onExport: () => void;
-  onImportText: (checkpointJson: string) => void;
+  onImportText: (checkpointJson: Promise<string>) => void;
 }) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -284,7 +284,7 @@ export function TrainingCheckpointControls({
         onChange={(event) => {
           const file = event.target.files?.[0];
           if (!file) return;
-          void file.text().then(onImportText);
+          onImportText(file.text());
           event.target.value = "";
         }}
         style={{ display: "none" }}
@@ -543,7 +543,7 @@ export default function TrainingMonitor() {
         </span>
         <TrainingJobPicker
           jobs={trainingJobs}
-          selectedJobId={trainingJobId}
+          selectedJobId={trainingStatus.startsWith("checkpoint:") ? null : trainingJobId}
           loading={trainingJobsLoading}
           error={trainingJobsError}
           onSelect={(jobId) => { void selectTrainingJob(jobId); }}

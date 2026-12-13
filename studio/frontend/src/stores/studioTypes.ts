@@ -486,7 +486,7 @@ export interface StudioState {
   startTraining: () => Promise<void>;
   stopTraining: () => Promise<void>;
   exportTrainingCheckpoint: () => Promise<void>;
-  importTrainingCheckpointText: (checkpointJson: string) => Promise<void>;
+  importTrainingCheckpointText: (checkpointJson: string | Promise<string>) => Promise<void>;
   verifyTrainingWeightRestoreArtifact: () => Promise<void>;
   exportTrainingWeightRestoreVerification: () => void;
   materializeTrainingWeights: () => Promise<void>;

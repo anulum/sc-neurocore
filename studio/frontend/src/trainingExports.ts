@@ -87,7 +87,7 @@ function jsonBlob(value: unknown): Blob {
  * @param checkpoint - The checkpoint.
  * @returns The filename.
  */
-export function trainingCheckpointFilename(checkpoint: TrainingCheckpointPayload): string {
+export function trainingCheckpointFilename(checkpoint: Pick<TrainingCheckpointPayload, "job_id">): string {
   return `training_checkpoint_${safeTrainingExportId(checkpoint.job_id)}.json`;
 }
 
@@ -116,9 +116,11 @@ export function trainingCheckpointExport(
  * @returns The plan.
  */
 export function trainingCheckpointExportPlan(
-  checkpoint: TrainingCheckpointPayload,
+  checkpoint: TrainingCheckpointPayload | { job_id: string; blob: Blob },
 ): StudioTrainingExportReadyPlan {
-  const exported = trainingCheckpointExport(checkpoint);
+  const exported = "blob" in checkpoint
+    ? { blob: checkpoint.blob, filename: trainingCheckpointFilename(checkpoint) }
+    : trainingCheckpointExport(checkpoint);
   return readyTrainingExportPlan(exported);
 }
 

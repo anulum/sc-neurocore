@@ -6,7 +6,7 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Studio frontend API
 // Studio API: training endpoints.
-import { post, get } from "./http";
+import { post, get, getBlob, postJsonText } from "./http";
 import type {
   SurrogateInfo,
   CellTypeInfo,
@@ -92,13 +92,24 @@ export const exportTrainingCheckpoint = (jobId: string) =>
   get<TrainingCheckpointPayload>(`/training/checkpoint/${encodeURIComponent(jobId)}`);
 
 /**
+ * Preserve the original JSON bytes for a portable checkpoint download.
+ *
+ * @param jobId - Retained source job.
+ * @returns The server document with its original numeric tokens.
+ */
+export const downloadTrainingCheckpoint = (jobId: string) =>
+  getBlob(`/training/checkpoint/${encodeURIComponent(jobId)}`);
+
+/**
  * Import a checkpoint document the server did not produce.
  *
  * @param checkpoint - The checkpoint to import.
  * @returns What the server made of it, including anything it refused.
  */
-export const importTrainingCheckpoint = (checkpoint: TrainingCheckpointPayload) =>
-  post<TrainingCheckpointImportResponse>("/training/checkpoint/import", checkpoint);
+export const importTrainingCheckpoint = (checkpoint: TrainingCheckpointPayload | string) =>
+  typeof checkpoint === "string"
+    ? postJsonText<TrainingCheckpointImportResponse>("/training/checkpoint/import", checkpoint)
+    : post<TrainingCheckpointImportResponse>("/training/checkpoint/import", checkpoint);
 
 /**
  * Restore weights from an earlier run into a new one.

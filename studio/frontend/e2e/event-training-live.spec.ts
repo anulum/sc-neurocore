@@ -146,4 +146,20 @@ test("event input reaches real training, checkpoint export and workspace reopeni
   const compared = execFileSync("python", ["e2e/event_training_state.py", ...files], { encoding: "utf-8", timeout: 60_000 });
   expect(compared).toContain("Complete saved training states match");
 
+  // Restore the original portable document while the resumed run is on screen.
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Import checkpoint", exact: true }).click();
+  const imported = page.waitForResponse(r => new URL(r.url()).pathname === "/api/training/checkpoint/import");
+  await (await chooser).setFiles(checkpointPath);
+  const receipt = await imported;
+  expect(receipt.ok(), await receipt.text()).toBe(true);
+  await expect(page.getByLabel("Epochs", { exact: true })).toHaveValue("1");
+  await expect(page.getByText("checkpoint:completed", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("exact_resume", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Export checkpoint", exact: true })).toBeDisabled();
+  const retained = page.getByLabel("Retained run", { exact: true });
+  await expect(retained).toHaveValue("");
+  await retained.selectOption(start.job_id);
+  await expect(retained).toHaveValue(start.job_id);
+  await expect(page.getByRole("button", { name: "Export checkpoint", exact: true })).toBeEnabled();
 });

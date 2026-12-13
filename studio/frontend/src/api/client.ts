@@ -120,6 +120,7 @@ export {
   stopTraining,
   fetchTrainingStatus,
   fetchTrainingJobs,
+  downloadTrainingCheckpoint,
   exportTrainingCheckpoint,
   importTrainingCheckpoint,
   restoreTrainingWeights,
