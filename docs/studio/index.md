@@ -205,6 +205,11 @@ and vertical variable order. After a different experiment replaces the trace,
 choose **Nullclines** again to compute its contours. An undefined part of the
 grid has no valid samples there. A valid field may also have no zero crossings.
 
+Deleting a server project moves it to the recoverable list. After reloading
+Studio, choose **Deleted**, then **restore** beside the project. Open the
+restored revision to resume work. Both lists refresh together after a deletion
+or restoration. Earlier refreshes cannot overwrite the updated lists.
+
 The project evidence button exports the revision on your save receipt, even
 if another editor has saved a newer revision. Opening a project clears the
 previous save receipt. A delayed save still appears in the project list

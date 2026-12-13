@@ -70,6 +70,13 @@ export function createStudioProjectActions(
   runRestoredExperiment: (saved: SavedModelCompilerChoices) => void,
 ): StudioProjectActions {
   let projectLoadVersion = 0;
+  // Either list can be refreshed independently. A restore or delete supersedes
+  // pending reads of both, regardless of the order their responses arrive in.
+  let activeListVersion = 0;
+  let deletedListVersion = 0;
+  const refreshBoth = async (): Promise<void> => {
+    await Promise.all([get().listServerProjects(), get().listDeletedServerProjects()]);
+  };
   // Only a successful open replaces the workspace that submitted a save.
   let openedWorkspace = 0;
   return {
@@ -155,34 +162,36 @@ export function createStudioProjectActions(
   },
 
   listServerProjects: async () => {
+    const version = ++activeListVersion;
     try {
       const serverProjects = await apiListProjects();
-      set(studioProjectListLoadedState(serverProjects));
+      if (version === activeListVersion) set(studioProjectListLoadedState(serverProjects));
     } catch { /* non-critical */ }
   },
 
   deleteServerProject: async (name) => {
     try {
       await apiDeleteProject(name);
-      await get().listServerProjects();
-      // A delete is recoverable, so the trash is refreshed with the list:
-      // the workspace has to be visible somewhere the moment it leaves here.
-      await get().listDeletedServerProjects();
+      await refreshBoth();
     } catch (e) { set(studioProjectFailureState(e, "Project delete failed")); }
   },
 
   listDeletedServerProjects: async () => {
+    const version = ++deletedListVersion;
+    let patch: Partial<StudioState>;
     try {
       const { deleted } = await apiListDeletedProjects();
-      set(studioProjectDeletedListedState(deleted));
-    } catch (e) { set(studioProjectFailureState(e, "Deleted project list failed")); }
+      patch = studioProjectDeletedListedState(deleted);
+    } catch (e) {
+      patch = studioProjectFailureState(e, "Deleted project list failed");
+    }
+    if (version === deletedListVersion) set(patch);
   },
 
   restoreDeletedServerProject: async (token) => {
     try {
       await apiRestoreProject(token);
-      await get().listServerProjects();
-      await get().listDeletedServerProjects();
+      await refreshBoth();
     } catch (e) { set(studioProjectFailureState(e, "Project restore failed")); }
   },
   };

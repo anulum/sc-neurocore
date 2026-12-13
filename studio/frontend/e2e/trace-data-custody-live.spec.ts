@@ -260,9 +260,21 @@ test("downloaded CSV preserves every voltage and timestamp in the trace overlay"
   expect(saved.ok(), await saved.text()).toBe(true);
   await page.goto("./");
   await page.getByRole("button", { name: "Refresh projects", exact: true }).click();
+  // Restore the saved inputs before deriving the independent CSV expectations.
+  const openProject = page.getByRole("button", { name: `Open project ${name} r1`, exact: true });
+  const restoreProject = page.getByRole("button", { name: `Restore ${name}`, exact: true });
+  await expect(openProject).toBeVisible();
+  await page.getByRole("button", { name: `Delete project ${name}`, exact: true }).press("Enter");
+  await expect(openProject).toHaveCount(0);
+  await expect(restoreProject).toBeVisible();
+  await page.reload();
+  await page.getByRole("button", { name: "Show deleted projects", exact: true }).press("Enter");
+  await restoreProject.press("Enter");
+  await expect(restoreProject).toHaveCount(0);
+  await expect(openProject).toBeVisible();
   const simulated = page.waitForResponse((response) =>
     new URL(response.url()).pathname === "/api/simulate" && response.ok());
-  await page.getByRole("button", { name: `Open project ${name} r1`, exact: true }).click();
+  await openProject.press("Enter");
   const result = await (await simulated).json() as SimulateResponse;
   const voltage = result.raw?.states?.v;
   const second = result.raw?.states?.u;

@@ -906,3 +906,82 @@ it("only overlays nullclines on the phase portrait for their own experiment", as
     await server.stop();
   }
 }, 70_000);
+
+it("keeps a restored project visible when earlier project lists arrive late", async () => {
+  const server = await startCandidateTestServer();
+  const dom = window as unknown as Window;
+  const settings = dom.happyDOM.settings.fetch;
+  const headers = settings.requestHeaders;
+  const previous = settings.interceptor;
+  const get = useStudioStore.getState;
+  const initial = get();
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  let release!: () => void;
+  const hold = new Promise<void>(resolve => { release = resolve; });
+  const responses: number[] = [];
+  try {
+    dom.happyDOM.setURL(server.origin);
+    settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/,
+      headers: { "sec-fetch-site": "same-origin" } }];
+    localStorage.setItem("sc-studio-onboarding-dismissed", "true");
+    act(() => { root.render(<App />); });
+    await act(async () => { await dom.happyDOM.waitUntilComplete(); });
+    const name = "restoration-order";
+    const button = (label: string) => Array.from(host.querySelectorAll("button"))
+      .find(item => item.getAttribute("aria-label") === label);
+    const press = (label: string): void => {
+      const control = button(label);
+      if (!control || control.disabled) throw new Error("Unavailable action " + label);
+      act(() => { control.click(); });
+    };
+    const open = "Open project " + name + " r1";
+    const restore = "Restore " + name;
+    await act(async () => { await get().saveProjectToServer(name); });
+    expect(get().error).toBeNull();
+    expect(button(open)).toBeDefined();
+    press("Show deleted projects");
+    await act(async () => { await dom.happyDOM.waitUntilComplete(); });
+    expect(button(restore)).toBeUndefined();
+    press("Delete project " + name);
+    await act(async () => {
+      await expect.poll(() => get().deletedProjects.some(item => item.name === name)).toBe(true);
+      await expect.poll(() => get().serverProjects.some(item => item.name === name)).toBe(false);
+    });
+    expect(button(open)).toBeUndefined();
+    // Delay only delivery. Both snapshots were read from disk before the restore.
+    settings.interceptor = {
+      afterAsyncResponse: async ({ request, response }) => {
+        const path = new URL(request.url).pathname;
+        if (path !== "/api/project/list" && path !== "/api/project/deleted") return;
+        responses.push(response.status);
+        if (responses.length <= 2) await hold;
+      },
+    };
+    const old = Promise.all([get().listServerProjects(), get().listDeletedServerProjects()]);
+    await expect.poll(() => responses.length).toBe(2);
+    press(restore);
+    await act(async () => {
+      await expect.poll(() => get().deletedProjects.some(item => item.name === name)).toBe(false);
+      await expect.poll(() => get().serverProjects.some(item => item.name === name)).toBe(true);
+    });
+    expect(button(open)).toBeDefined();
+    expect(button(restore)).toBeUndefined();
+    await act(async () => { release(); await old; });
+    expect(responses).toEqual([200, 200, 200, 200]);
+    expect.soft(button(restore)).toBeUndefined();
+    expect(button(open)).toBeDefined();
+    expect(get().error).toBeNull();
+  } finally {
+    release();
+    await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });
+    settings.interceptor = previous;
+    settings.requestHeaders = headers;
+    host.remove();
+    useStudioStore.setState(initial, true);
+    vi.unstubAllGlobals();
+    await server.stop();
+  }
+}, 65_000);
