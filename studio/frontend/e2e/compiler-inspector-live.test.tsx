@@ -304,6 +304,27 @@ it("keeps a real guided compile refusal with the configuration it failed under",
       .toMatchObject({ source_payload: { q_format: "Q16.16", params: { v_threshold: 128 } } });
   });
   expect(action?.textContent).toContain("Run RTL co-sim");
+  // Edit the compiler settings while the submitted request still owns the old RTL.
+  await act(async () => {
+    action?.click();
+    expect(useStudioStore.getState().isSimulating).toBe(true);
+    format.value = "Q8.8";
+    format.dispatchEvent(new Event("change", { bubbles: true }));
+    await expect.poll(() => useStudioStore.getState().isSimulating, { timeout: 20_000 }).toBe(false);
+  });
+  expect(useStudioStore.getState().stageFailure).toBeNull();
+  expect(useStudioStore.getState().cosimResult).toBeNull();
+  expect(action?.textContent).toBe("Run next step: Compile RTL");
+  act(() => {
+    format.value = "Q16.16";
+    format.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await act(async () => {
+    action?.click();
+    await expect.poll(() => useStudioStore.getState().compileTraceability, { timeout: 20_000 })
+      .toMatchObject({ source_payload: { q_format: "Q16.16" } });
+  });
+  expect(action?.textContent).toBe("Run next step: Run RTL co-sim");
   await act(async () => {
     action?.click();
     await expect.poll(() => useStudioStore.getState().cosimResult?.bit_exact, { timeout: 20_000 }).toBe(true);
@@ -340,8 +361,36 @@ it("stops guided routing when the current would wrap in the compiled format", as
       .toContain("outside Q8.8");
   });
   expect(action?.textContent).toContain("Retry: Run RTL co-sim");
+  expect(container.querySelector(".error-banner")?.textContent).toContain("outside Q8.8");
   expect(useStudioStore.getState().cosimResult).toBeNull();
   expect(useStudioStore.getState().latestSynthesisJobId).toBeNull();
+  const format = container.querySelector<HTMLSelectElement>('select[aria-label="Q-format"]');
+  if (!format) throw new Error("Missing fixed-point selection");
+  act(() => {
+    format.value = "Q16.16";
+    format.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  expect(container.textContent).not.toContain("outside Q8.8");
+  expect(action?.textContent).toBe("Run next step: Compile RTL");
+  await act(async () => {
+    action?.click();
+    await expect.poll(() => useStudioStore.getState().compileTraceability, { timeout: 20_000 })
+      .toMatchObject({ source_payload: { q_format: "Q16.16" } });
+  });
+  expect(action?.textContent).toBe("Run next step: Run RTL co-sim");
+  expect(container.querySelector('[data-step="cosim"]')?.textContent).not.toContain("outside Q8.8");
+  const read = useStudioStore.getState;
+  const compiled = read().compileTraceability;
+  await act(async () => {
+    action?.click();
+    expect(read().isSimulating).toBe(true);
+    read().setCurrent(0.5);
+    await expect.poll(() => read().isSimulating, { timeout: 20_000 }).toBe(false);
+  });
+  expect(read().compileTraceability).toBe(compiled);
+  expect(read().cosimResult).toBeNull();
+  expect(read().stageFailure).toBeNull();
+  expect(read().latestSynthesisJobId).toBeNull();
 }, 90_000);
 
 it.each(["native", "ode", "model"] as const)("opens the live workbench's %s compiler export and downloads its replay", async (compiler) => {

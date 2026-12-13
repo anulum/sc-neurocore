@@ -67,6 +67,11 @@ You can also work directly in a panel.
 | `not applicable` | The step does not apply to this source |
 
 Changing an input or starting a rerun withdraws the affected completion state.
+For a catalogue model, a compilation, co-simulation or synthesis failure belongs
+to the integrator and fixed-point format that produced it. After changing
+either setting, compile again before checking parity. A late reply for
+the previous design cannot establish failure of the new one.
+
 An older plot may remain visible for comparison. It does not establish success
 for the current experiment. A successful download means the browser accepted
 bytes; check your Downloads directory to confirm that you saved the file.

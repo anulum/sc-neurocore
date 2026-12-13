@@ -58,7 +58,7 @@ export function studioStageExperimentKey(state: StudioSimulationConfigSource): s
 }
 
 /**
- * Identify compile-specific inputs in addition to the experiment being compiled.
+ * Bind failures from the entire RTL workflow to the model compiler settings.
  *
  * @param stage - The operation that produced the outcome.
  * @param state - The current source and compiler settings.
@@ -68,7 +68,8 @@ export function studioStageExperimentKey(state: StudioSimulationConfigSource): s
 function stageInputKey(
   stage: GuidedFlowStepKey, state: StudioStageFailureSource, experimentKey: string | null,
 ): string | null {
-  if (experimentKey === null || stage !== "compile" || state.sourceMode !== "model") return experimentKey;
+  const usesRtl = stage === "compile" || stage === "cosim" || stage === "synthesise";
+  if (experimentKey === null || !usesRtl || state.sourceMode !== "model") return experimentKey;
   return canonicalSealText({ experimentKey, integrator: state.modelIntegrator, qFormat: state.modelQFormat });
 }
 

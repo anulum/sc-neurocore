@@ -18,6 +18,7 @@ import {
 import { studioGuidedFlowInputs } from "./studioGuidedFlowInputs";
 import { trainingConfigUpdatedState } from "./trainingStoreState";
 import type { StudioGuidedFlowSource } from "./studioGuidedFlowSource";
+import { studioStageOutcomeState } from "./stores/studioStageFailure";
 import { studioSimulationConfigInput } from "./studioSimulationConfigInput";
 
 const TRAINING_CONFIG = {
@@ -456,10 +457,18 @@ describe("stage failures", () => {
 
   it("prefers the recorded message over one read from a result for the same stage", () => {
     const state = source({ compileTraceability: COMPILED, cosimResult: cosim(false, RTL_DIGEST) });
-    const key = studioExperimentKey(studioSimulationConfigInput(state));
-    state.stageFailure = { stage: "cosim", message: "Parity mismatch at step 12", experimentKey: key };
+    state.stageFailure = studioStageOutcomeState("cosim", "Parity mismatch at step 12", state).stageFailure;
 
     expect(derive(state).failures).toEqual({ cosim: "Parity mismatch at step 12" });
+  });
+
+  it.each(["cosim", "synthesise"] as const)("binds %s refusals to the original integrator and word format", (stage) => {
+    const state = source();
+    const failure = studioStageOutcomeState(stage, "Cannot use this configuration", state);
+    const refused = { ...state, ...failure };
+    expect(derive(refused).failures).toEqual({ [stage]: "Cannot use this configuration" });
+    expect(derive({ ...refused, modelQFormat: "Q16.16" }).failures).toEqual({});
+    expect(derive({ ...refused, modelIntegrator: "map" }).failures).toEqual({});
   });
 
   it("reads a catalogue synthesis whose terminal reported failure as failed", () => {

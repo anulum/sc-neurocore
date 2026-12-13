@@ -309,9 +309,12 @@ export default function App() {
       }
     },
     recordOutcome: (stage, failure) => {
-      // The synthesis owner discards late results. Do not recreate a failure for its replacement.
+      // A discarded reply leaves no result. Its absence must not become a
+      // new failure on the replacement design when the controller settles.
       const current = useStudioStore.getState();
-      if (stage === "synthesise" && (s.synthTarget !== current.synthTarget
+      if ((stage === "cosim" || stage === "synthesise") && s.compileTraceability !== current.compileTraceability) return;
+      if (stage === "cosim" && s.current !== current.current) return;
+      if (stage === "synthesise" && (s.cosimResult !== current.cosimResult || s.synthTarget !== current.synthTarget
         || s.synthTargetRevision !== current.synthTargetRevision)) return;
       s.recordStageOutcome(stage, failure);
     },
@@ -597,6 +600,7 @@ export default function App() {
       )}
       {(["projectSaveNotice", "error", "shareNotice"] as const).map(field => {
         const message = field === "projectSaveNotice" ? s.projectSaveNotice?.message : s[field];
+        if (field === "error" && s.stageFailure?.message === message && currentStudioStageFailure(s) === null) return null;
         return message && (
           <div className="error-banner" role="alert" key={field}>
             {message}{" "}
