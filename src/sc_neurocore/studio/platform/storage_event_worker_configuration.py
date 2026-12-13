@@ -136,7 +136,8 @@ class EventWorkerConfiguration(BaseModel):
         dict
             Recording root, input limit and selected native runtime settings.
             Neither API request fields nor the launcher's inherited environment
-            participate in this result.
+            participate in this result. Workers configured for JuliaCall start
+            with one OpenBLAS thread to bound address-space use during imports.
         """
         environment = {
             "SC_NEUROCORE_STUDIO_DATASET_ROOT": str(self.dataset_root),
@@ -174,6 +175,7 @@ class EventWorkerConfiguration(BaseModel):
                 PYTHON_JULIACALL_EXE=str(self.julia.executable),
                 PYTHON_JULIACALL_PROJECT=str(self.julia.project),
                 PYTHON_JULIACALL_THREADS="1",
+                OPENBLAS_NUM_THREADS="1",
                 PYTHON_JULIACALL_HANDLE_SIGNALS=self.julia.handle_signals,
             )
         return environment

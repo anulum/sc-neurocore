@@ -339,6 +339,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- Studio's isolated JuliaCall training workers now start OpenBLAS with one thread, which reduces the address space
+  reserved before PyTorch loads. Workers without a configured Julia runtime receive no OpenBLAS setting.
+
 - The accelerator stub triage and the measured backend order table are generated again from the current tree.
   `src/sc_neurocore/optimizer/resource_optimizer.py` changed the operator count and the share its Julia and Mojo
   transcriptions keep, and the `bench_adex.json` record became current, so both committed files had drifted and the

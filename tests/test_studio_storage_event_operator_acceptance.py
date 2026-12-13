@@ -59,19 +59,25 @@ def test_operator_json_preserves_native_nmnist_and_independent_julia_shd(
 
 
 def test_operator_json_preserves_installed_juliacall_runtime_policy(
-    tmp_path: Path, julia_shd_executable: Path
+    tmp_path: Path, julia_shd_executable: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """An explicitly provisioned project retains its CPU-thread and signal declarations."""
+    """Only the configured JuliaCall worker receives its bounded startup settings."""
+    monkeypatch.setenv("OPENBLAS_NUM_THREADS", "24")
+    path = tmp_path / "launcher.json"
+    root = {"dataset_root": str(tmp_path)}
+    path.write_text(json.dumps(configuration(tmp_path, event_input=root)))
+    unconfigured = load_launcher_configuration(path)
+    assert unconfigured.event_input is not None
+    assert "OPENBLAS_NUM_THREADS" not in unconfigured.event_input.environment()
     project = Path(os.environ["PYTHON_JULIACALL_PROJECT"]).resolve(strict=True)
     operator = {
-        "dataset_root": str(tmp_path),
+        **root,
         "julia": {
             "executable": str(julia_shd_executable),
             "project": str(project),
             "handle_signals": "no",
         },
     }
-    path = tmp_path / "launcher.json"
     path.write_text(json.dumps(configuration(tmp_path, event_input=operator)))
     loaded = load_launcher_configuration(path)
     assert loaded.event_input is not None
@@ -80,5 +86,6 @@ def test_operator_json_preserves_installed_juliacall_runtime_policy(
     assert environment["PYTHON_JULIACALL_EXE"] == str(julia_shd_executable)
     assert environment["PYTHON_JULIACALL_PROJECT"] == str(project)
     assert environment["PYTHON_JULIACALL_THREADS"] == "1"
+    assert environment["OPENBLAS_NUM_THREADS"] == "1"
     assert environment["PYTHON_JULIACALL_HANDLE_SIGNALS"] == "no"
     assert "SC_NEUROCORE_SHD_JULIA_EXE" not in environment

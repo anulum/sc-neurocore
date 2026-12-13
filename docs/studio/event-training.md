@@ -249,8 +249,10 @@ runtime variables are not inherited by the worker.
 Optional `rust_library`, `mojo_library` and `go_library` fields name existing
 absolute native library files. To opt into Julia, add a `julia` object with
 `executable`, `project` and `handle_signals` (`"yes"` or `"no"`). The executable
-must be executable and the project must contain `Project.toml`; the worker
-uses one Julia thread. Provision compatible runtime dependencies beforehand.
+must be executable and the project must contain `Project.toml`. These workers
+use one Julia thread and one OpenBLAS thread. The launcher sets both before
+imports so NumPy, JuliaCall and Torch can load within the worker's existing
+address-space limit. Provision compatible runtime dependencies beforehand.
 File existence at launcher startup does not prove compute-identity access,
 runtime compatibility or unchanged file contents. These are checked by the
 actual reader and training execution; the operator must protect the files.

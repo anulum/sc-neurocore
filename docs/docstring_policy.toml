@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5615
+expected_file_count = 5618
 
 [[file]]
 path = "src/scpn_neurocore/__init__.py"
@@ -8703,6 +8703,18 @@ rationale = "A named PyPI advisory passes only on a CI-only lock with no release
 [[file]]
 path = "tests/test_tools/test_python_advisory_exceptions.py"
 rationale = "Committed records, fixed advisories, runtime locks, stale records, invalid fields and the real audit prove when an advisory is accepted."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/storage_event_worker_configuration.py"
+rationale = "Document the trusted recording paths and startup settings for isolated event workers."
+
+[[file]]
+path = "tests/test_studio_storage_event_operator_acceptance.py"
+rationale = "Explain the installed native runtime and JuliaCall policies checked at the operator boundary."
+
+[[file]]
+path = "tests/test_studio_event_worker_environment.py"
+rationale = "Check each operator event worker selection and the worker environment it produces with ordinary files."
 
 [[file]]
 path = "tools/security_scan/npm_advisory_exceptions.py"
