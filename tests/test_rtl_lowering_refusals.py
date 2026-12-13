@@ -222,5 +222,5 @@ endmodule
 def test_cosimulation_cannot_discard_unknown_voltage() -> None:
     """An unsafe live input yields an unknown RTL word and must fail trace collection."""
     model = EquationNeuron({"v": "1 / I"}, method="map")
-    with pytest.raises(AssertionError, match="incomplete or nonnumeric RTL trace"):
+    with pytest.raises(ValueError, match=r"invalid trace observation at line 1: '0 x'"):
         _traces(model, 0.0, 16, 8, 2)

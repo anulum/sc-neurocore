@@ -58,21 +58,26 @@ def cosim_request(
     Returns
     -------
     dict[str, object]
-        The catalogue defaults, the step, integrator and Q-format, the current, 16 steps.
+        The catalogue defaults, the integrator and Q-format, the current, 16 steps, and
+        the step unless the model only has a display interval.
     """
     detail = get_model_detail(model_name)
     assert detail is not None
     configuration = detail["compile_configuration"]
     offered = configuration["cosim_integrators"] or [configuration["default_integrator"]]
-    return {
+    request: dict[str, object] = {
         "model_name": model_name,
-        "dt": detail["dt"],
         "integrator": offered[0] if integrator is None else integrator,
         "q_format": configuration["default_q_format"] if q_format is None else q_format,
         "params": {parameter["name"]: parameter["default"] for parameter in detail["params"]},
         "current": current,
         "n_steps": 16,
     }
+    # A display interval is not a model step: the Studio leaves it out and the
+    # compile uses the schema's own step.
+    if detail["clock"]["mode"] != "display":
+        request["dt"] = detail["dt"]
+    return request
 
 
 def _post(tmp_path: Path, body: dict[str, object]) -> tuple[int, object, int]:

@@ -10,12 +10,17 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from sc_neurocore.compiler.equation_compiler import (
     compile_to_verilog,
 )
 from sc_neurocore.neurons.equation_builder import (
     from_equations,
 )
+
+if TYPE_CHECKING:
+    import pytest
 
 
 class TestDtUnderflowGuard:
@@ -134,12 +139,13 @@ class TestDtUnderflowGuard:
             # Default dt=1.0 → 16'sd256 in Q8.8
             assert "* 16'sd256" in verilog
 
-    def test_cli_explicit_dt_001_raises_via_value_error(self) -> None:
-        """Explicit --dt 0.001 must propagate the ValueError through the CLI."""
+    def test_cli_explicit_dt_001_is_refused_with_exit_one(
+        self, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """Explicit --dt 0.001 is refused by the CLI, which names the lost step and writes nothing."""
+        import os
         import tempfile
         from unittest.mock import patch
-
-        import pytest
 
         from sc_neurocore.cli import main
 
@@ -165,6 +171,8 @@ class TestDtUnderflowGuard:
                     out,
                 ],
             ),
-            pytest.raises(ValueError, match="underflows in Q8.8"),
         ):
-            main()
+            assert main() == 1
+            assert os.listdir(out) == []
+        diagnostic = capsys.readouterr().out
+        assert "Error: equation format: Q8.8: time step dt=0.001 becomes 0.0" in diagnostic

@@ -89,6 +89,7 @@ can change without a deprecation window.
 | `mixed_precision_spec` | internal build tool | Data model behind the mixed-precision facade. |
 | `mlir_emitter` | public facade | Package-level exports provide MLIR bundle emission. |
 | `multi_target` | internal build tool | Multi-target comparison helper reached through `deployment`. |
+| `narrow_exponential_ranges` | internal build tool | Bounds the output codes of the Q8.8 and Q16.16 integer exponential programs; range proofs reach it through `fixed_expression_ranges`. |
 | `native_program` | internal build tool | Lowers function-unit and random-unit integer programs into native graph instructions for the equation IR compiler; defines the `NativeWordBuilder` protocol it lowers into. |
 | `operator_abstraction` | internal build tool | Lifts an internal result to a free input to abstract a multiplier for tractable unbounded proofs. |
 | `overflow_proof` | internal build tool | Static-analysis proof primitive reached through `static_analysis`. |
@@ -129,6 +130,7 @@ can change without a deprecation window.
 | `verilog_compiler_config` | internal build tool | Fixed-point geometry, range diagnostics, and backend policy record for Verilog emission. |
 | `verilog_expr_emitter` | internal build tool | Fixed-point AST lowerer with deterministic product rounding, shared LUT geometry, and fail-closed stochastic rounding. |
 | `whitebox_taps` | internal build tool | Instruments a module to expose internal state as taps for unbounded equivalence proofs. |
+| `wide_exponential_ranges` | internal build tool | Bounds the output codes of the wide exponential programs with rational envelopes; range proofs reach it through `fixed_expression_ranges`. |
 | `wide_function_accuracy` | internal build tool | Checks wide arithmetic against an independent high-precision reference. |
 | `wide_function_units` | internal build tool | Builds the checked 128-bit function programs shared by the native and direct compilers. |
 
