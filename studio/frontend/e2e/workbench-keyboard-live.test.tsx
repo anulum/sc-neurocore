@@ -369,6 +369,14 @@ it("withdraws obsolete Python and keeps the latest generation when responses fin
     await openView("delays");
     expect(panel.textContent).toContain("Learnable synaptic delays");
     expect(panel.querySelectorAll('input[type="range"]')).toHaveLength(3);
+    // The slider evaluation is debounced. Leaving as soon as the controls
+    // appear can cancel the request before a user would see the kernel.
+    await expect.poll(async () => {
+      await act(async () => { await dom.happyDOM.waitUntilComplete(); });
+      return panel.querySelectorAll("svg rect title").length;
+    }, { timeout: 15_000 }).toBe(12);
+    expect(panel.textContent).toContain("tap 3: gate 1.000");
+    expect(panel.textContent).toContain("12 active taps");
     await openView("candidate");
     expect(panel.querySelector('[aria-label="Import candidate package file"]')).not.toBeNull();
     await openView("fit");

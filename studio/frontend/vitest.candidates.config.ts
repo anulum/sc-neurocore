@@ -12,6 +12,7 @@ import { supplementalCoverageSources } from "./scripts/coverage-scope.ts";
 
 /** Native graph cases shared by the focused and frontend ledger checks. */
 export const nativeGraphTests = [
+  "e2e/network-table-live.test.tsx",
   "e2e/graph-jobs-live.test.ts",
   "e2e/graph-workspace-jobs-live.test.tsx",
   "e2e/graph-job-races-live.test.tsx",

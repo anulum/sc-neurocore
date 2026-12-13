@@ -7,7 +7,31 @@
 // SC-NeuroCore — Account-bound graph recovery state
 
 import type { StateCreator } from "zustand";
+import { at } from "./arrayAt";
 import type { StudioState } from "./stores/studioTypes";
+
+const simulationFields = [
+  "graphWorkspaceId", "graphContextToken", "graphProjections", "duration", "dt", "seed",
+] as const;
+
+/**
+ * Detect changes to immutable simulation inputs without hashing the graph on every drag.
+ *
+ * @param before - Snapshot at submission or before applying an edit.
+ * @param patch - Next store values, possibly a partial update.
+ * @returns Whether an existing calculation no longer describes this network.
+ */
+export function graphInputsChanged(before: StudioState, patch: Partial<StudioState>): boolean {
+  if (simulationFields.some((field) => field in patch && patch[field] !== before[field])) return true;
+  const populations = patch.graphPopulations;
+  if (!populations || populations === before.graphPopulations) return false;
+  return populations.length !== before.graphPopulations.length || populations.some((node, index) => {
+    const old = at(before.graphPopulations, index);
+    if (node === old) return false;
+    const keys = Object.keys({ ...old, ...node }) as (keyof typeof node)[];
+    return keys.some((key) => key !== "position" && node[key] !== old[key]);
+  });
+}
 
 /**
  * Clear account-owned graph state before subscribers or saves can observe another account.
@@ -24,7 +48,12 @@ export function withGraphAccountState(initialize: StateCreator<StudioState>): St
       const ownerChanged = before.authSession?.principal_id !== session?.principal_id;
       const recovery = next.graphJobRecovery === undefined ? before.graphJobRecovery : next.graphJobRecovery;
       const foreignRecovery = recovery !== null && recovery.owner !== (session?.principal_id ?? "local");
-      const patch = ownerChanged || foreignRecovery ? { ...next, graphJobRecovery: null, graphSimResult: null } : next;
+      let patch = next;
+      if (ownerChanged || foreignRecovery) {
+        patch = { ...next, graphJobRecovery: null, graphSimResult: null };
+      } else if (before.graphSimResult && graphInputsChanged(before, next)) {
+        patch = { ...next, graphSimResult: null };
+      }
       if (replace === true) set({ ...before, ...patch }, true);
       else set(patch);
     };

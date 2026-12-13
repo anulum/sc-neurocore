@@ -124,9 +124,9 @@
       "todo": "Exercise synchronous fit and replay, cohort submission and replay, and measurement comparison against real recordings."
     },
     "src/api/graphApi.ts": {
-      "statements": 77.77,
+      "statements": 83.33,
       "branches": 100,
-      "reason": "The default frontend cohort leaves 4 statements unexercised.",
+      "reason": "The default frontend cohort leaves 3 statements unexercised.",
       "todo": "Save and compile a valid graph, then confirm validation and version conflicts surface to the editor without losing unsaved edits."
     },
     "src/api/graphJobsApi.ts": {
@@ -452,9 +452,9 @@
       "todo": "Add, replace and remove models in the comparison picker and verify what happens at the allowed selection boundary."
     },
     "src/components/NetworkCanvas.tsx": {
-      "statements": 62.93,
-      "branches": 61.76,
-      "reason": "The default frontend cohort leaves 43 statements and 39 branches unexercised.",
+      "statements": 76.72,
+      "branches": 74.5,
+      "reason": "The default frontend cohort leaves 27 statements and 26 branches unexercised.",
       "todo": "Edit and save a network in the browser, then verify canvas selection, removal and restored topology after reopening."
     },
     "src/components/NetworkControls.tsx": {
@@ -553,8 +553,8 @@
     },
     "src/components/SynthesisDashboard.tsx": {
       "statements": 78.26,
-      "branches": 74.48,
-      "reason": "The default frontend cohort leaves 15 statements and 37 branches unexercised.",
+      "branches": 75.17,
+      "reason": "The default frontend cohort leaves 15 statements and 36 branches unexercised.",
       "todo": "Select each supported target through the built workbench and verify estimated constraints, refusal and resulting artifact ownership."
     },
     "src/components/SynthesisEvidenceControls.tsx": {

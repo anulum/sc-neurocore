@@ -23,6 +23,11 @@ field and the reason.
 5. Click **Simulate** to run the graph
 6. Read the per-population spike counts and rates in the results bar
 
+Changing a population, projection, duration, timestep or seed clears the
+quick simulation summary. If the network changes while a run is in progress,
+the editor discards the outdated reply. Run **Simulate** again to see the new
+counts. Moving a node keeps the summary because only its position changes.
+
 ## Editing the graph
 
 Adding, connecting and moving are what the toolbar and the canvas suggest.

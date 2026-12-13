@@ -6,6 +6,7 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Studio graph-editing actions
 
+import { graphInputsChanged } from "../studioGraphAccountStore";
 import {
   graphEditRecorded,
   graphRedone,
@@ -370,18 +371,23 @@ export function createStudioGraphActions(
     const s = get();
     if (s.isSimulating) return;
     set(studioGraphSimulationStartState());
+    // Check every terminal patch, including refusals and transport errors.
+    const finish = (patch: Partial<StudioState>) => {
+      const current = get();
+      const obsolete = current.authSession?.principal_id !== s.authSession?.principal_id
+        || graphInputsChanged(s, current);
+      set(obsolete ? { isSimulating: false } : patch);
+    };
     try {
       const graph = studioGraphRequest(s.graphPopulations, s.graphProjections, s.duration, s.dt, s.seed);
       const validation = await apiValidateGraph(graph);
       if (!validation.valid) {
-        set(
-          studioGraphValidationLocatedState(validation, s.graphPopulations, s.graphProjections),
-        );
+        finish(studioGraphValidationLocatedState(validation, s.graphPopulations, s.graphProjections));
         return;
       }
       const graphSimResult = await apiSimGraph(graph);
-      set(studioGraphSimulationCompletedState(graphSimResult));
-    } catch (e) { set(studioGraphFailureState(e, "Graph simulation failed", { clearBusy: true })); }
+      finish(studioGraphSimulationCompletedState(graphSimResult));
+    } catch (e) { finish(studioGraphFailureState(e, "Graph simulation failed", { clearBusy: true })); }
   },
 
   exportGraphNIR: async () => {

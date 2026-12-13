@@ -25,6 +25,9 @@ target. It is separate from the single-neuron experiment in the sidebar.
 6. Read validation messages by field before interpreting population rates or
    spike counts. Save the graph as part of a project when it is useful.
 
+After editing the network or its simulation settings, run **Simulate** again.
+Moving nodes without changing their parameters preserves the last result.
+
 An excitatory source requires the corresponding positive weight sign; an
 inhibitory source requires the negative sign. Delays must be a whole number of
 graph timesteps. A `0.05 ms` delay with `dt = 0.1 ms` is refused, not rounded.

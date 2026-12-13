@@ -45,6 +45,7 @@
     "e2e/guided-operator-run.spec.ts",
     "e2e/module-federation-host.spec.ts",
     "e2e/network-canvas-live.spec.ts",
+    "e2e/network-table-live.test.tsx",
     "e2e/network-notebook-live.spec.ts",
     "e2e/notebook-export-live.spec.ts",
     "e2e/project-compiler-custody-live.spec.ts", "e2e/refused-edit-live.spec.ts",
