@@ -254,8 +254,10 @@ mod tests {
                         for bit in 0..bits {
                             let selector = net.extract(&index, bit, 1);
                             words = words
-                                .chunks_exact(2)
-                                .map(|pair| net.select(&selector, &pair[1], &pair[0]))
+                                .as_chunks::<2>()
+                                .0
+                                .iter()
+                                .map(|[low, high]| net.select(&selector, high, low))
                                 .collect();
                         }
                         words.pop().unwrap()
