@@ -109,7 +109,9 @@
             "Cargo.lock",
             "engine/Cargo.toml",
             "pyproject.toml",
-            "src/sc_neurocore/accel/go/go.mod"
+            "src/sc_neurocore/accel/go/go.mod",
+            "src/sc_neurocore/accel/mojo/pixi.lock",
+            "src/sc_neurocore/accel/mojo/pixi.toml"
           ],
           "currency": "outdated",
           "name": "bench_alpha.json",

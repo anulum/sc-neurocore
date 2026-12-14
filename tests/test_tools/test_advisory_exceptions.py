@@ -10,8 +10,9 @@
 
 The fixed-code path is exercised on the last reviewed CVE-2025-15367 record and the verbatim Grype match
 and Syft identity of the hosted audit that accepted it, with the fixed vendor source read from its
-immutable CPython commit. The unreleased-fix path is exercised on each committed record
-(CVE-2026-103995, CVE-2026-107784, CVE-2026-115559, CVE-2026-115791, CVE-2026-116566,
+immutable CPython commit. The unreleased-fix path is exercised on each record of the table as last
+reviewed for Python 3.15.2 (``tests/fixtures/advisory_exceptions_python_3_15_2_reviewed.toml``:
+CVE-2026-103995, CVE-2026-107784, CVE-2026-115559, CVE-2026-115791, CVE-2026-116566,
 CVE-2026-124249, CVE-2026-16052 and CVE-2026-19552), the recorded match that blocked it (hosted,
 or for CVE-2026-107784 a native run with CI's pinned scanners), its immutable CPython 3.15.2
 release file and a recorded conda-forge version list. Repetition of vendor reads is exercised
@@ -42,6 +43,7 @@ import urllib.request
 import pytest
 
 from tests.test_tools.test_pixi_audit_cli import LOCK, ROOT
+from tools.security_scan.conda_dependency_audit import _refusal_summary
 from tools.security_scan.advisory_exceptions import (
     CHANNEL_INDEX_TIMEOUT_SECONDS,
     CONDA_FORGE_PYTHON_INDEX,
@@ -324,11 +326,13 @@ def test_exception_for_an_unaudited_lock_is_refused(tmp_path: Path) -> None:
 
 
 CHANNEL_VERSIONS = ROOT / "tests/fixtures/conda_forge_python_versions_2026_10_31.json"
+# The exception table as last reviewed for Python 3.15.2; the committed table moved on with the lock.
+REVIEWED_3_15_2 = ROOT / "tests/fixtures/advisory_exceptions_python_3_15_2_reviewed.toml"
 RELEASE_COMMIT = (
     "https://raw.githubusercontent.com/python/cpython/5e58eaad7c58df58dfa8ea549c87996e01dd1077"
 )
 UNRELEASED_ARTIFACT_SHA256 = "dd6fdef748df5636029673a834ca3632ce44c86d71e4986d70bcdb2ae5607a25"
-# Each committed unreleased-fix advisory: its hosted finding, release source file and digest.
+# Each unreleased-fix advisory reviewed for 3.15.2: its hosted finding, release source file and digest.
 UNRELEASED = {
     "CVE-2026-103995": (
         ROOT / "tests/fixtures/grype_conda_python_3_15_2_cve_2026_103995.json",
@@ -375,24 +379,24 @@ UNRELEASED_RECORDED, UNRELEASED_SOURCE, UNRELEASED_PROOF_SHA256 = UNRELEASED["CV
 
 
 def unreleased_record(review_by: str, advisory: str = "CVE-2026-103995") -> str:
-    """Return one committed unreleased-fix record, due for review on ``review_by``.
+    """Return one unreleased-fix record reviewed for 3.15.2, due for review on ``review_by``.
 
     Parameters
     ----------
     review_by : str
         ISO date written into the record.
     advisory : str, optional
-        Advisory of the committed record to return.
+        Advisory of the reviewed record to return.
 
     Returns
     -------
     str
-        TOML table with that one record, identical to the committed one apart from the date.
+        TOML table with that one record, identical to the reviewed one apart from the date.
     """
-    committed = (ROOT / EXCEPTION_FILE).read_text()
-    blocks = ["[[exception]]" + block for block in committed.split("[[exception]]")[1:]]
+    reviewed = REVIEWED_3_15_2.read_text(encoding="utf-8")
+    blocks = ["[[exception]]" + block for block in reviewed.split("[[exception]]")[1:]]
     (record,) = [block for block in blocks if f'advisory = "{advisory}"' in block]
-    # Any committed date is replaced, so a renewal changes only the table.
+    # The recorded date has passed; every use writes its own.
     dated, count = re.subn(r'review_by = "\d{4}-\d{2}-\d{2}"', f'review_by = "{review_by}"', record)
     assert count == 1
     return dated
@@ -933,11 +937,15 @@ def test_unreleased_fix_scope_cannot_be_broadened(
         load_exceptions(raw.replace(original, replacement).encode())
 
 
-def test_committed_table_names_each_unreleased_advisory_once() -> None:
-    """The committed table holds exactly one record for each recorded unreleased-fix finding."""
-    records = load_exceptions((ROOT / EXCEPTION_FILE).read_bytes())
-    unreleased = [row["advisory"] for row in records if row["reason"] == "vendor_fix_unreleased"]
-    assert sorted(unreleased) == sorted(UNRELEASED)
+def test_reviewed_and_committed_tables_name_each_unreleased_advisory_once() -> None:
+    """The reviewed table has one record per recorded finding; the committed one adds none."""
+    due = (datetime.now(timezone.utc).date() + timedelta(days=14)).isoformat()
+    reviewed = "".join(unreleased_record(due, advisory) for advisory in sorted(UNRELEASED))
+    assert [row["advisory"] for row in load_exceptions(reviewed.encode())] == sorted(UNRELEASED)
+    committed = load_exceptions((ROOT / EXCEPTION_FILE).read_bytes())
+    unreleased = [row["advisory"] for row in committed if row["reason"] == "vendor_fix_unreleased"]
+    assert len(unreleased) == len(set(unreleased))
+    assert set(unreleased) <= set(UNRELEASED)
 
 
 def test_unreleased_fix_review_cannot_exceed_two_weeks() -> None:
@@ -967,3 +975,272 @@ def test_table_rewritten_during_verification_is_an_error(tmp_path: Path) -> None
             prefix,
             read,
         )
+
+
+BACKPORT_COMMIT = (
+    "https://raw.githubusercontent.com/python/cpython/3c3c05ec04b647b404a16fc93ec6ab8bd2e1e2d3"
+)
+BACKPORT_ARTIFACT_SHA256 = "56dd704093210cbc25ef7a23826f2b767d125e48fe869c1a241e9f22c7ebe0bd"
+# Each advisory CPython 3.15.3 fixes by a backport: installed proof path, release file and digest.
+BACKPORTED = {
+    "CVE-2026-103995": (
+        "lib/python3.15/http/client.py",
+        BACKPORT_COMMIT + "/Lib/http/client.py",
+        "a7cbea0d057eb87747c590e88cbf8a24e2e35ca3bc26b99b69f21c91a0f1c857",
+    ),
+    "CVE-2026-116566": (
+        "lib/python3.15/socket.py",
+        BACKPORT_COMMIT + "/Lib/socket.py",
+        "5505ab72fad4d3f96becab4510cf3c6c9df902078a0b3d170f53cf0bfe641d28",
+    ),
+    "CVE-2026-115559": (
+        "lib/python3.15/imaplib.py",
+        BACKPORT_COMMIT + "/Lib/imaplib.py",
+        "18b47ca17656420e36eeaddcfb172751a6b88478d5761a7b4d733c590a274de9",
+    ),
+    "CVE-2026-115791": (
+        "lib/python3.15/gzip.py",
+        BACKPORT_COMMIT + "/Lib/gzip.py",
+        "6a9f2ca536b1db70a773427952aee435a35fe8a8f4703facabe256918750e1c8",
+    ),
+    "CVE-2026-16052": (
+        "lib/python3.15/http/cookies.py",
+        BACKPORT_COMMIT + "/Lib/http/cookies.py",
+        "bcb82cbcf4002a53d00796de80ff4deadf323990e386e57b8f789db886b05588",
+    ),
+    "CVE-2026-107784": (
+        "lib/python3.15/tarfile.py",
+        BACKPORT_COMMIT + "/Lib/tarfile.py",
+        "f5bcac71ef3ffff786a92fabe16dfd93b9ef9497a39d2843ebecb99179fdaa26",
+    ),
+}
+
+
+def backported_record(review_by: str, advisory: str = "CVE-2026-103995") -> str:
+    """Return one backported-fix record for python 3.15.3, due for review on ``review_by``.
+
+    Parameters
+    ----------
+    review_by : str
+        ISO date written into the record.
+    advisory : str, optional
+        Advisory the record names.
+
+    Returns
+    -------
+    str
+        TOML table with that one record.
+    """
+    proof_path, source, digest = BACKPORTED[advisory]
+    return (
+        "[[exception]]\n"
+        f'lock = "{LOCK}"\n'
+        'package = "python"\n'
+        'version = "3.15.3"\n'
+        f'advisory = "{advisory}"\n'
+        f'artifact_sha256 = "{BACKPORT_ARTIFACT_SHA256}"\n'
+        'reason = "backported_fix_present"\n'
+        'fixed_version = "3.16.0"\n'
+        f'proof_path = "{proof_path}"\n'
+        f'proof_sha256 = "{digest}"\n'
+        f'source = "{source}"\n'
+        f'review_by = "{review_by}"\n'
+        'rationale = "CPython 3.15.3 contains the vendor fix; the database lists only 3.16.0."\n'
+    )
+
+
+def backported_finding(advisory: str) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Return the hosted 3.15.2 finding of an advisory, restated for the 3.15.3 package.
+
+    No Grype match of python 3.15.3 is recorded in this repository. The match and the Syft
+    identity are the recorded ones of 3.15.2 with three fields replaced: the package version
+    in both, and the package digest. Grype reported the same fix list, ``["3.16.0"]``, for
+    3.15.3 when the reviewer of this change ran the hosted audit on 2026-12-14.
+
+    Parameters
+    ----------
+    advisory : str
+        Advisory whose recorded finding is restated.
+
+    Returns
+    -------
+    tuple
+        The match and the artifact identity.
+    """
+    recorded, _source, _digest = UNRELEASED[advisory]
+    data = json.loads(recorded.read_text())
+    match, artifact = copy.deepcopy(data["match"]), copy.deepcopy(data["artifact"])
+    assert match["vulnerability"]["fix"]["versions"] == ["3.16.0"]
+    match["artifact"]["version"] = artifact["version"] = "3.15.3"
+    artifact["metadata"]["sha256"] = BACKPORT_ARTIFACT_SHA256
+    return match, artifact
+
+
+@pytest.mark.parametrize("advisory", sorted(BACKPORTED))
+@pytest.mark.parametrize(
+    "change", ["none", "earlier_release", "bytes", "artifact", "fix", "version", "unused"]
+)
+def test_backported_fix_holds_only_for_the_release_that_carries_it(
+    tmp_path: Path, change: str, advisory: str
+) -> None:
+    """Accept a finding only while the installed file is the one of the fixed release.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Real independent Git checkout and an installed-prefix stand-in.
+    change : str
+        ``none`` keeps the exception valid. The file of the earlier release, which lacks the
+        fix, altered installed bytes, another package, another fix boundary, a finding for
+        another version or a vanished finding each refuse it.
+    advisory : str
+        Advisory whose backported fix the record claims.
+    """
+    proof_path, source, digest = BACKPORTED[advisory]
+    checkout, prefix = tmp_path / "checkout", tmp_path / "prefix"
+    checkout.mkdir()
+    shutil.copytree(ROOT / "requirements", checkout / "requirements")
+    lock = checkout / LOCK
+    lock.parent.mkdir(parents=True)
+    lock.write_bytes((ROOT / LOCK).read_bytes())
+    table = checkout / EXCEPTION_FILE
+    table.parent.mkdir(parents=True)
+    table.write_text(backported_record(due_date(), advisory))
+    for argv in (
+        ["git", "init", "--initial-branch=main", str(checkout)],
+        ["git", "add", "requirements", LOCK],
+    ):
+        subprocess.run(argv, cwd=checkout, capture_output=True, check=True, timeout=30)
+    proof = prefix / proof_path
+    proof.parent.mkdir(parents=True)
+    proof.write_bytes(vendor_source(source, digest))
+    match, artifact = backported_finding(advisory)
+    actual = [match]
+    inventories = {artifact["id"]: artifact}
+    served: list[str] = []
+
+    def read(url: str, limit: int) -> bytes:
+        served.append(url)
+        return read_url(url, limit)
+
+    if change == "earlier_release":
+        _recorded, earlier_source, earlier_digest = UNRELEASED[advisory]
+        proof.write_bytes(vendor_source(earlier_source, earlier_digest))
+    elif change == "bytes":
+        proof.write_bytes(proof.read_bytes() + b"\n")
+    elif change == "artifact":
+        artifact["metadata"]["sha256"] = "0" * 64
+    elif change == "fix":
+        match["vulnerability"]["fix"]["versions"] = ["3.15.4", "3.16.0"]
+    elif change == "version":
+        match["artifact"]["version"] = "3.15.2"
+    elif change == "unused":
+        actual.clear()
+    decision = conda_lock_decision(checkout, LOCK, actual, inventories, prefix, read)
+    if change == "none":
+        # No channel read: a release that carries the fix needs no proof that none is newer.
+        assert served == [source]
+        assert decision["passed"] is True and decision["blocked"] == decision["unused"] == []
+        assert decision["accepted"][0]["reason"] == "backported_fix_present"
+        assert decision["accepted"][0]["evidence"] == {
+            "holds": True,
+            "source": source,
+            "proof_sha256": digest,
+        }
+        return
+    assert decision["passed"] is False and decision["accepted"] == []
+    assert decision["blocked"] or decision["unused"]
+    assert CONDA_FORGE_PYTHON_INDEX not in served
+
+
+@pytest.mark.parametrize(
+    ("original", "replacement", "message"),
+    [
+        (
+            "3c3c05ec04b647b404a16fc93ec6ab8bd2e1e2d3",
+            "5e58eaad7c58df58dfa8ea549c87996e01dd1077",
+            "vendor source",
+        ),
+        ('version = "3.15.3"', 'version = "3.16.0"', "already contains"),
+        ('reason = "backported_fix_present"', 'reason = "fixed_code_present"', "vendor source"),
+        ('advisory = "CVE-2026-103995"', 'advisory = "CVE-2026-19552"', "vendor source"),
+    ],
+    ids=["earlier-release-commit", "at-the-listed-fix", "another-reason", "another-advisory"],
+)
+def test_backported_fix_scope_cannot_be_broadened(
+    original: str, replacement: str, message: str
+) -> None:
+    """A backported-fix record names one advisory, one release commit and a version below the fix.
+
+    Parameters
+    ----------
+    original : str
+        Text of the valid record.
+    replacement : str
+        Text that broadens or mislabels it.
+    message : str
+        A pattern the refusal must match.
+    """
+    raw = backported_record(due_date())
+    assert original in raw and len(load_exceptions(raw.encode())) == 1
+    with pytest.raises(ValueError, match=message):
+        load_exceptions(raw.replace(original, replacement).encode())
+
+
+def test_backported_fix_review_cannot_exceed_two_weeks() -> None:
+    """A backported-fix record lapses within fourteen days, like an unreleased-fix record."""
+    today = datetime.now(timezone.utc).date()
+    assert load_exceptions(backported_record((today + timedelta(days=14)).isoformat()).encode())
+    with pytest.raises(ValueError, match="exceeds two weeks"):
+        load_exceptions(backported_record((today + timedelta(days=15)).isoformat()).encode())
+
+
+def test_the_committed_table_holds_only_known_advisories_bound_to_the_locked_python() -> None:
+    """Every committed record names the locked python package and a tested advisory, once."""
+    lock = (ROOT / LOCK).read_text(encoding="utf-8")
+    records = load_exceptions((ROOT / EXCEPTION_FILE).read_bytes())
+    scopes = [(row["advisory"], row["reason"]) for row in records]
+    assert len(scopes) == len(set(scopes))
+    for row in records:
+        assert row["advisory"] in UNRELEASED
+        assert f"sha256: {row['artifact_sha256']}" in lock
+        assert f"/python-{row['version']}-" in lock
+        if row["reason"] == "backported_fix_present":
+            assert (row["proof_path"], row["source"], row["proof_sha256"]) == BACKPORTED[
+                row["advisory"]
+            ]
+
+
+def test_refusal_summary_names_blocked_findings_and_unused_records() -> None:
+    """A refused lock is reported by advisory, package, version, listed fixes and unused records."""
+    recorded = json.loads(
+        (ROOT / "tests/fixtures/grype_conda_python_3_15_2_cve_2026_19552.json").read_text()
+    )
+    match = recorded["match"]
+    without_fix = {"vulnerability": {"id": "CVE-0000-0000"}, "artifact": {"name": "python"}}
+    decision = {
+        "passed": False,
+        "blocked": [match, without_fix],
+        "unused": [{"advisory": "CVE-2026-103995", "version": "3.15.2"}],
+    }
+    summary = _refusal_summary(LOCK, decision)
+    assert summary == {
+        "lock": LOCK,
+        "blocked": [
+            {
+                "advisory": "CVE-2026-19552",
+                "package": "python",
+                "version": "3.15.2",
+                "fix_versions": match["vulnerability"]["fix"]["versions"],
+            },
+            {
+                "advisory": "CVE-0000-0000",
+                "package": "python",
+                "version": None,
+                "fix_versions": None,
+            },
+        ],
+        "unused": ["CVE-2026-103995"],
+    }
+    assert summary["blocked"][0]["fix_versions"]
+    assert _refusal_summary(LOCK, {"passed": False}) == {"lock": LOCK, "blocked": [], "unused": []}

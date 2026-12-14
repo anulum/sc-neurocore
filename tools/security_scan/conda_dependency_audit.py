@@ -14,6 +14,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import sys
 from tempfile import TemporaryDirectory
 from typing import Any
 
@@ -85,7 +86,43 @@ def run_conda_audit(repo_root: Path, relative: str, directory: Path) -> bool:
         ):
             raise ValueError("Conda project inputs changed during their audit.")
     (directory / "summary.json").write_text(json.dumps(decision, indent=2) + "\n")
+    if decision["passed"] is not True:
+        print(json.dumps(_refusal_summary(relative, decision), sort_keys=True), file=sys.stderr)
     return decision["passed"] is True
+
+
+def _refusal_summary(relative: str, decision: dict[str, Any]) -> dict[str, Any]:
+    """Name what refused a lock: each blocked finding and each record nothing matched.
+
+    Parameters
+    ----------
+    relative : str
+        Repository-relative Pixi lock path.
+    decision : dict
+        The decision `conda_lock_decision` returned.
+
+    Returns
+    -------
+    dict
+        The lock, its blocked findings as advisory, package, version and listed fix
+        versions, and the advisories of unused records. The full decision stays in
+        ``summary.json``; this is the part a job log needs to act on.
+    """
+    blocked = []
+    for match in decision.get("blocked", []):
+        advisory = match.get("vulnerability", {})
+        artifact = match.get("artifact", {})
+        fix = advisory.get("fix")
+        blocked.append(
+            {
+                "advisory": advisory.get("id"),
+                "package": artifact.get("name"),
+                "version": artifact.get("version"),
+                "fix_versions": fix.get("versions") if isinstance(fix, dict) else None,
+            }
+        )
+    unused = [record.get("advisory") for record in decision.get("unused", [])]
+    return {"lock": relative, "blocked": blocked, "unused": unused}
 
 
 def _scan_conda_project(

@@ -8,15 +8,21 @@
 
 """Accept named Grype matches only while their exact installed vendor evidence still holds.
 
-Two reasons exist. ``fixed_code_present`` accepts a finding whose installed file
+Three reasons exist. ``fixed_code_present`` accepts a finding whose installed file
 equals the immutable fixed vendor source. ``vendor_fix_unreleased`` accepts, for at
 most two weeks per review, a finding whose fix the vendor has not released: the
 installed file must equal the immutable source of the installed release, and the
-vendor channel must list no release newer than the installed version. Each reason
-admits only the advisories named here, each bound to its own vendor source file.
-Grype must list exactly the ``fixed_version`` of a ``fixed_code_present`` record. An
-unreleased-fix record must name the first fix Grype lists above the installed version, so
-a backport to the installed release line cannot be passed over.
+vendor channel must list no release newer than the installed version.
+``backported_fix_present`` accepts, for at most two weeks per review, a finding whose
+fix the installed release carries as a backport while the advisory database still
+lists only the fix of a later release line: the installed file must equal the file of
+the one release commit named here, which contains the fix. Each reason admits only
+the advisories named here, each bound to its own vendor source file. Grype must list
+exactly the ``fixed_version`` of a ``fixed_code_present`` record. An unreleased-fix or
+backported-fix record must name the first fix Grype lists above the installed version,
+so a backport the database already knows cannot be passed over; once the database
+lists the installed release, Grype stops reporting the finding and the record, then
+unused, blocks until it is removed.
 """
 
 from __future__ import annotations
@@ -87,6 +93,25 @@ _SOURCES = {
         r"https://raw\.githubusercontent\.com/python/cpython/[0-9a-f]{40}/Lib/tarfile\.py"
     ),
 }
+# The CPython 3.15.3 release commit. A backported-fix record is bound to this one commit, so the
+# file of an earlier release, which lacks the fix, can never satisfy it.
+_CPYTHON_3_15_3 = (
+    r"https://raw\.githubusercontent\.com/python/cpython/3c3c05ec04b647b404a16fc93ec6ab8bd2e1e2d3"
+)
+_SOURCES.update(
+    {
+        ("backported_fix_present", "CVE-2026-103995"): _CPYTHON_3_15_3 + r"/Lib/http/client\.py",
+        # The fix is in the C socket module; the Python front end proves the unmodified release.
+        ("backported_fix_present", "CVE-2026-116566"): _CPYTHON_3_15_3 + r"/Lib/socket\.py",
+        ("backported_fix_present", "CVE-2026-115559"): _CPYTHON_3_15_3 + r"/Lib/imaplib\.py",
+        # The fix changes the gzip, tarfile and zipfile command lines; gzip.py is one of its files.
+        ("backported_fix_present", "CVE-2026-115791"): _CPYTHON_3_15_3 + r"/Lib/gzip\.py",
+        ("backported_fix_present", "CVE-2026-16052"): _CPYTHON_3_15_3 + r"/Lib/http/cookies\.py",
+        ("backported_fix_present", "CVE-2026-107784"): _CPYTHON_3_15_3 + r"/Lib/tarfile\.py",
+    }
+)
+# Reasons whose record names a fix boundary above the installed version and lapses in two weeks.
+_BOUNDED_REASONS = frozenset({"vendor_fix_unreleased", "backported_fix_present"})
 _REASONS = frozenset(reason for reason, _advisory in _SOURCES)
 ReadUrl = Callable[[str, int], bytes]
 _FIELDS = frozenset(
@@ -289,7 +314,7 @@ def load_exceptions(raw: bytes) -> tuple[dict[str, str], ...]:
         unfixed = Version(row["version"]) < Version(row["fixed_version"])
         if row["reason"] == "fixed_code_present" and unfixed:
             raise ValueError("Advisory exception version predates the vendor fix.")
-        if row["reason"] == "vendor_fix_unreleased":
+        if row["reason"] in _BOUNDED_REASONS:
             if not unfixed:
                 raise ValueError("Advisory exception version already contains the vendor fix.")
             if review_by > today + UNRELEASED_FIX_REVIEW_WINDOW:
@@ -369,7 +394,7 @@ def conda_lock_decision(
             and isinstance(fix, dict)
             and (
                 fix_boundary_holds(fix.get("versions"), record["version"], record["fixed_version"])
-                if record["reason"] == "vendor_fix_unreleased"
+                if record["reason"] in _BOUNDED_REASONS
                 else fix.get("versions") == [record["fixed_version"]]
             )
             and native["metadata"]["sha256"] == record["artifact_sha256"]

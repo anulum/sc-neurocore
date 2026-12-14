@@ -217,6 +217,14 @@ source file is refused:
   any final release newer than the installed version blocks the audit, so the
   lock moves as soon as the vendor publishes. The review date may be at most
   14 days ahead.
+- `backported_fix_present`: the installed release carries the fix as a
+  backport, but the advisory database lists only the fix of a later release
+  line, so Grype still reports the installed version. The installed version
+  must be older than that listed fix, the record's fix boundary is the first
+  fix Grype lists above the installed version, and the installed file must
+  equal the file of the one release commit the tool names for the advisory,
+  which contains the fix. The file of an earlier release is refused. No
+  channel index is read. The review date may be at most 14 days ahead.
 
 One audit reads the channel index once for all of its unreleased-fix records.
 A vendor-source read may wait up to 30 seconds between bytes. The channel index,
@@ -230,60 +238,73 @@ the origin behind it fails or does not answer in time. Any other status
 fails at once, and the last failure stops the audit; a partial body is never
 compared or parsed.
 
-The current records cover eight advisories for conda-forge Python 3.15.2 in the
-Mojo lock. CPython fixed each on its main branch, which will become 3.16; some
-fixes are merged into the 3.15 branch as well. CPython 3.15.3 carries the fix
-of CVE-2026-124249, so that record's boundary is 3.15.3; no 3.15 release carries
-the others, and conda-forge lists nothing newer than 3.15.2. A proof file may be at
-most 128 KiB; the largest, `tarfile.py`, is 122,539 bytes.
+The current table holds seven records, all for conda-forge Python 3.15.3 in the
+Mojo lock.
 
-- CVE-2026-103995 (Low, CVSS 4.0 base score 2.0): `http.client` accepted signed,
-  underscored, padded and `0x`-prefixed Content-Length and chunk-size values
-  (gh-150751). The installed `http/client.py` equals the CPython 3.15.2 release
-  file, and the Mojo kernels and runner make no HTTP requests.
-- CVE-2026-116566 (Medium, CVSS 4.0 base score 5.3): `socket.getaddrinfo()`
-  accepted null bytes in its host and port arguments, which could silently
-  truncate them (gh-160898). The fix changes the C module
-  `Modules/socketmodule.c`. The installed `socket.py`, the module's Python front
-  end, equals the CPython 3.15.2 release file; together with the locked package
-  digest, this proves the unmodified release. The Mojo environment takes no host
-  or port from untrusted input.
-- CVE-2026-124249 (Medium, CVSS 4.0 base score 6.3): an expired `Set-Cookie`
-  header could make `http.cookiejar` delete a stored cookie of another domain
-  without consulting the cookie policy (gh-161569). The installed
-  `http/cookiejar.py` equals the CPython 3.15.2 release file, and the Mojo
-  environment keeps no cookie jar and makes no HTTP requests.
-- CVE-2026-115559 (Medium, CVSS 4.0 base score 6.3): `IMAP4.starttls()` kept
-  plaintext bytes read ahead of the handshake and returned them as responses
-  on the protected channel (gh-160369). The installed `imaplib.py` equals the
-  CPython 3.15.2 release file, and the Mojo environment opens no IMAP
-  connection.
-- CVE-2026-115791 (Medium, CVSS 4.0 base score 5.3): the `gzip`, `tarfile` and
-  `zipfile` command lines left the working directory on `sys.path`, so an
-  extracted file could shadow a standard module (gh-161705). The fix changes
-  all three command lines; the installed `gzip.py`, one of its files, equals
-  the CPython 3.15.2 release file. Nothing in the Mojo environment runs these
-  command lines on an archive.
+One record has the reason `vendor_fix_unreleased`:
+
 - CVE-2026-19552 (Negligible, CVSS 4.0 base score 0): `ssl.get_server_certificate()`
-  did not check the host name when `ca_certs` was given (gh-161503). The
-  installed `ssl.py` equals the CPython 3.15.2 release file, and the Mojo
-  environment fetches no server certificate.
-- CVE-2026-16052 (Low, CVSS 4.0 base score 2.3): `http.cookies.Morsel` accepted
-  separator semicolons in attribute values and wrote them verbatim, so a
-  caller-controlled value could relax a cookie's `Domain` or `SameSite`
-  restriction (gh-161707). The 3.15 backport is still open. The installed
-  `http/cookies.py` equals the CPython 3.15.2 release file, and the Mojo
-  environment sets or parses no HTTP cookie.
-- CVE-2026-107784 (Medium, CVSS 4.0 base score 6.3): on Windows, the `tarfile`
-  `tar` and `data` extraction filters did not refuse member names or link
-  targets with a drive but no root, such as `C:foo` (gh-161323). The 3.15
-  backport is merged, but no 3.15 release carries it. The flaw is Windows-only,
-  the Mojo lock resolves linux-64 packages only, the installed `tarfile.py`
-  equals the CPython 3.15.2 release file, and the Mojo environment extracts no
-  tar archive.
+  did not check the host name when `ca_certs` was given (gh-161503). CPython
+  fixed it on its main branch only; `Lib/ssl.py` is the same file in the 3.15.2
+  and 3.15.3 releases. The installed `ssl.py` equals the CPython 3.15.3 release
+  file, conda-forge lists nothing newer than 3.15.3, and the Mojo environment
+  fetches no server certificate.
 
-Each record lapses on its review date, when Grype stops reporting the finding,
-or as soon as conda-forge lists a newer final release.
+Six records have the reason `backported_fix_present`. CPython 3.15.3 carries
+each fix as a backport, but the advisory database still lists only 3.16.0 as
+fixed, so Grype reports 3.15.3. Each record binds the installed file to the
+file of the CPython 3.15.3 release commit
+`3c3c05ec04b647b404a16fc93ec6ab8bd2e1e2d3`, which contains the fix; the file of
+an earlier release cannot satisfy it. No channel check is made: a release that
+carries the fix needs no proof that none is newer.
+
+- CVE-2026-103995 (Low): `http.client` accepted signed, underscored, padded and
+  `0x`-prefixed Content-Length and chunk-size values (gh-150751). Proof:
+  `http/client.py`. The Mojo kernels and runner make no HTTP requests.
+- CVE-2026-116566 (Medium): `socket.getaddrinfo()` accepted null bytes in its
+  host and port arguments (gh-160898). The fix is in `Modules/socketmodule.c`;
+  the installed `socket.py`, its Python front end, with the locked package
+  digest proves the unmodified 3.15.3 release. The Mojo environment takes no
+  host or port from untrusted input.
+- CVE-2026-115559 (Medium): `IMAP4.starttls()` kept plaintext bytes read ahead
+  of the handshake (gh-160369). Proof: `imaplib.py`. The Mojo environment opens
+  no IMAP connection.
+- CVE-2026-115791 (Medium): the `gzip`, `tarfile` and `zipfile` command lines
+  left the working directory on `sys.path` (gh-161705). Proof: `gzip.py`, one of
+  the three changed files. Nothing in the Mojo environment runs these command
+  lines on an archive.
+- CVE-2026-16052 (Low): `http.cookies.Morsel` accepted separator semicolons in
+  attribute values (gh-161707). Proof: `http/cookies.py`. The Mojo environment
+  sets or parses no HTTP cookie.
+- CVE-2026-107784 (Medium): on Windows, the `tarfile` extraction filters did not
+  refuse names with a drive but no root (gh-161323). Proof: `tarfile.py`. The
+  flaw is Windows-only, the Mojo lock resolves linux-64 packages only, and the
+  environment extracts no tar archive.
+
+Every record lapses on its review date, at most fourteen days ahead. A record
+also lapses when Grype stops reporting its finding: once the advisory database
+lists 3.15.3 as fixed, the record is unused, the audit blocks, and the record
+is removed. The unreleased-fix record lapses as well as soon as conda-forge
+lists a newer final release.
+
+On 2026-12-14 the Mojo lock moved from Python 3.15.2 to 3.15.3, after
+conda-forge published 3.15.3 and thereby voided all eight records then held
+for 3.15.2. Grype no longer reports CVE-2026-124249 (gh-161569,
+`http.cookiejar`) for 3.15.3, so its record was removed; the six above changed
+their reason from unreleased to backported. The advisory set for 3.15.3 was
+established by a run of the hosted audit pipeline with its pinned scanners
+(Grype 0.121.2, database built 2026-12-14T06:33:18Z) during the review of the
+change. Python 3.15.3 needs SQLite 3.55.0, so the ICU-enabled SQLite pin moved
+from build `hf739112_1` of 3.54.1 to build `hf739112_0` of 3.55.0. The table as
+last reviewed for 3.15.2 is kept as
+`tests/fixtures/advisory_exceptions_python_3_15_2_reviewed.toml`; the
+unreleased-fix rules stay tested on it, on the recorded hosted Grype matches
+and on the immutable CPython 3.15.2 release files.
+
+When a lock is refused, the audit writes one JSON line to standard error that
+names the lock, each blocked finding (advisory, package, version and the fix
+versions Grype lists) and the advisory of each record nothing matched. The
+complete decision stays in `summary.json` of the audit's evidence.
 
 The previous fixed-code record addressed Grype's generic comparison
 of Python 3.15.0 against its prerelease fix boundary 3.15.0a6 for CVE-2025-15367:
