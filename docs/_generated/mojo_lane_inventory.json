@@ -4028,7 +4028,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/studio/simulation.py",
       "transcription_rule": "stem_by_lines",
-      "verbatim_line_share": "72/121",
+      "verbatim_line_share": "71/121",
       "transcription_candidates": []
     },
     {
@@ -4457,7 +4457,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/studio/svg_export.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "77/101",
+      "verbatim_line_share": "72/101",
       "transcription_candidates": []
     },
     {
