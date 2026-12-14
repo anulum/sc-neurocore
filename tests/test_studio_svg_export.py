@@ -6,6 +6,8 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Tests for SVG vector export
 
+"""The Studio SVG trace export: structure, markers, units and downsampling of a recorded run."""
+
 from __future__ import annotations
 
 import pytest
@@ -26,8 +28,10 @@ def sample_trace() -> Trace:
 
 
 class TestTracesToSVG:
+    """``traces_to_svg`` draws one recorded run as a self-contained SVG document."""
+
     def test_returns_valid_svg(self, sample_trace: Trace) -> None:
-        """Verify returns valid svg."""
+        """The export is one SVG document with its namespace declared."""
         time, states, spikes = sample_trace
         svg = traces_to_svg(time, states, spikes, model_name="LIFNeuron")
         assert svg.startswith("<svg")
@@ -35,39 +39,39 @@ class TestTracesToSVG:
         assert 'xmlns="http://www.w3.org/2000/svg"' in svg
 
     def test_contains_polyline(self, sample_trace: Trace) -> None:
-        """Verify contains polyline."""
+        """The state trace is drawn as a polyline in the trace colour."""
         time, states, spikes = sample_trace
         svg = traces_to_svg(time, states, spikes)
         assert "<polyline" in svg
         assert 'stroke="#4fc3f7"' in svg
 
     def test_contains_axes(self, sample_trace: Trace) -> None:
-        """Verify contains axes."""
+        """The time axis is labelled and the state's unit is shown."""
         time, states, spikes = sample_trace
         svg = traces_to_svg(time, states, spikes, state_units={"v": "mV"})
         assert "time (ms)" in svg
         assert "mV" in svg
 
     def test_contains_spike_markers(self, sample_trace: Trace) -> None:
-        """Verify contains spike markers."""
+        """Recorded events are drawn in the marker colour."""
         time, states, spikes = sample_trace
         svg = traces_to_svg(time, states, spikes)
         assert 'stroke="#ff5252"' in svg
 
     def test_contains_legend(self, sample_trace: Trace) -> None:
-        """Verify contains legend."""
+        """The legend names the plotted state."""
         time, states, spikes = sample_trace
         svg = traces_to_svg(time, states, spikes)
         assert ">v</text>" in svg
 
     def test_model_name_watermark(self, sample_trace: Trace) -> None:
-        """Verify model name watermark."""
+        """A given model name is written into the drawing."""
         time, states, spikes = sample_trace
         svg = traces_to_svg(time, states, spikes, model_name="AdExNeuron")
         assert "AdExNeuron" in svg
 
     def test_no_model_name_omits_watermark(self, sample_trace: Trace) -> None:
-        """Verify no model name omits watermark."""
+        """Without a model name the drawing carries no watermark."""
         time, states, spikes = sample_trace
         svg = traces_to_svg(time, states, spikes, model_name="")
         assert "font-family" in svg  # still has axis labels
@@ -76,7 +80,7 @@ class TestTracesToSVG:
         assert 'text-anchor="end"' not in lines[-2]
 
     def test_multiple_state_variables(self) -> None:
-        """Verify multiple state variables."""
+        """Several states are drawn as separate, named traces."""
         time = [i * 0.1 for i in range(50)]
         states = {
             "v": [float(-65 + i) for i in range(50)],
@@ -88,27 +92,27 @@ class TestTracesToSVG:
         assert ">w</text>" in svg
 
     def test_empty_data_returns_no_data_svg(self) -> None:
-        """Verify empty data returns no data svg."""
+        """An empty run gives a valid document that says there is no data."""
         svg = traces_to_svg([], {})
         assert "No data" in svg
         assert "<svg" in svg
 
     def test_custom_dimensions(self, sample_trace: Trace) -> None:
-        """Verify custom dimensions."""
+        """The requested width and height set the document size."""
         time, states, spikes = sample_trace
         svg = traces_to_svg(time, states, width=1200, height=600)
         assert 'width="1200"' in svg
         assert 'height="600"' in svg
 
     def test_no_spikes_omits_markers(self) -> None:
-        """Verify no spikes omits markers."""
+        """A run without events has no event markers."""
         time = [i * 0.1 for i in range(50)]
         states = {"v": [float(-65) for _ in range(50)]}
         svg = traces_to_svg(time, states, spikes=[])
         assert "#ff5252" not in svg
 
     def test_downsampling_for_large_traces(self) -> None:
-        """Verify downsampling for large traces."""
+        """A long trace is reduced to a bounded number of plotted points."""
         n = 10000
         time = [i * 0.01 for i in range(n)]
         states = {"v": [float(-65 + (i % 100)) for i in range(n)]}
@@ -119,13 +123,13 @@ class TestTracesToSVG:
         assert point_count <= 2000
 
     def test_grid_lines(self, sample_trace: Trace) -> None:
-        """Verify grid lines."""
+        """Five lines are drawn in the grid colour."""
         time, states, spikes = sample_trace
         svg = traces_to_svg(time, states)
         assert svg.count('stroke="#1a1f2a"') == 5
 
     def test_y_axis_ticks(self, sample_trace: Trace) -> None:
-        """Verify y axis ticks."""
+        """Five text labels use the monospace font."""
         time, states, spikes = sample_trace
         svg = traces_to_svg(time, states)
         assert svg.count('font-family="monospace"') == 5

@@ -280,6 +280,14 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Six more Studio files leave the coverage omit list and are measured by the full-suite gate: `api/audit.py`,
+  `api/schemas.py`, `compile_traceability.py`, `hardware_path.py`, `platform/jobs_manager_access.py` and `synthesis.py`.
+  Each had gained lines while it was omitted. New tests reach the refusals of the synthesis module that a healthy
+  host never produces: malformed sources and evidence fields, tools lost after they were resolved, a router that
+  times out or reports success without a routed design, and netlists that grow or cannot be inspected. The omit
+  globs that hid these files are narrowed to the files they already excluded. Two imports used only for type
+  checking are removed instead of being excluded from coverage.
+
 - The AdEx five-backend benchmark record is re-measured on the regenerated catalogue RTL, whose header now names
   the function lowering. The 13 December 2026 run on one pinned core of an Intel Core i5-11600K keeps the order
   Rust, Julia, Go, Mojo, Python with 1,065 events in every backend.

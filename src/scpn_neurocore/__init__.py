@@ -53,7 +53,6 @@ if TYPE_CHECKING:
         build_datastream_packet,
         validate_datastream_payload,
     )
-    from .receiver import decode_datastream_payload
 
 __all__ = [
     "SC_NEUROCORE_DATASTREAM_SCHEMA_VERSION",

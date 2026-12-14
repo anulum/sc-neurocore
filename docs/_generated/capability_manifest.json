@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5778
+    "test_files": 5779
   },
   "documentation": {
     "public_pages": [
@@ -8488,6 +8488,7 @@
       "tests/test_studio_synthesis_provenance_provenance_grades.py",
       "tests/test_studio_synthesis_provenance_run_and_endpoint.py",
       "tests/test_studio_synthesis_provenance_target_build.py",
+      "tests/test_studio_synthesis_refusals.py",
       "tests/test_studio_synthesis_run.py",
       "tests/test_studio_synthesis_target_profiles.py",
       "tests/test_studio_synthesis_terminal.py",

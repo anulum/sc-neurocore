@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5622
+expected_file_count = 5624
 
 [[file]]
 path = "src/scpn_neurocore/__init__.py"
@@ -22521,3 +22521,11 @@ rationale = "Document the installed packet exchange shared by tests and release 
 [[file]]
 path = "tests/test_rk4_hodgkin_huxley_substep_parity.py"
 rationale = "The engine's RK4 Hodgkin-Huxley lane, through its binding, runs the Python model's round(1/dt) sub-steps."
+
+[[file]]
+path = "tests/test_studio_svg_export.py"
+rationale = "The Studio SVG trace export keeps its axes, markers, legend, units and the order of extrema across downsampling."
+
+[[file]]
+path = "tests/test_studio_synthesis_refusals.py"
+rationale = "Studio synthesis refuses malformed sources and evidence, lost tools and netlists that change or cannot be read, each with a bounded path-free answer."

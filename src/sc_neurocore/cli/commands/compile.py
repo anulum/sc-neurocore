@@ -15,12 +15,9 @@ import json
 import math
 import re
 import shutil
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from .deploy import TARGET_CONFIGS, run_auto_synthesis
-
-if TYPE_CHECKING:
-    from sc_neurocore.neurons.equation_builder import EquationNeuron
 
 
 def add_compile_commands(
@@ -422,8 +419,12 @@ def _numeric_assignments(source: str | None, option: str) -> dict[str, float] | 
     return result
 
 
-def _checked_format(args: argparse.Namespace, neuron: EquationNeuron) -> tuple[int, int]:
-    """Check encoded quantities for each datapath and return the external word format."""
+def _checked_format(args: argparse.Namespace, neuron: Any) -> tuple[int, int]:
+    """Check encoded quantities for each datapath and return the external word format.
+
+    ``neuron`` is the ``EquationNeuron`` built from the request. Its class is not imported
+    here: this module loads with the command line, and the equation builder does not.
+    """
     from sc_neurocore.compiler.equation_lowering import prepare_neuron
     from sc_neurocore.compiler.hardware_numeric_contract import _quantities
     from sc_neurocore.compiler.validation import _coerce_precision
