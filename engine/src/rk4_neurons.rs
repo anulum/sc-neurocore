@@ -354,9 +354,9 @@ impl AdExRk4 {
 /// Hodgkin-Huxley squid-axon neuron, potentials shifted to a -65 mV rest, integrated with
 /// classical RK4.
 ///
-/// Each call takes `(1 / dt).round()` RK4 sub-steps of `dt`, about 1 ms, with a half rounded
-/// away from zero; a `dt` above 2 gives no sub-step and leaves the state unchanged, and a `dt`
-/// of exactly 2 takes one. A spike is an upward crossing of `v_threshold` between the start
+/// Each call takes `round(1 / dt)` RK4 sub-steps of `dt`, about 1 ms, with a half rounded to
+/// even as the Python model's `round` does; a `dt` of 2 or more gives no sub-step and leaves
+/// the state unchanged. A spike is an upward crossing of `v_threshold` between the start
 /// and the end of the call. Nothing is validated.
 #[derive(Clone, Debug)]
 pub struct HodgkinHuxleyRk4 {
@@ -463,12 +463,12 @@ impl HodgkinHuxleyRk4 {
         [dv, dm, dh, dn]
     }
 
-    /// Advance about 1 ms (`(1 / dt).round()` sub-steps) with the input held; return 1 on an
-    /// upward crossing of `v_threshold`, else 0.
+    /// Advance about 1 ms (`round(1 / dt)` sub-steps, a half rounded to even) with the input
+    /// held; return 1 on an upward crossing of `v_threshold`, else 0.
     pub fn step(&mut self, current: f64) -> i32 {
         let v_prev = self.v;
         let mut state = [self.v, self.m, self.h, self.n];
-        let substeps = (1.0 / self.dt).round() as usize;
+        let substeps = (1.0 / self.dt).round_ties_even() as usize;
         for _ in 0..substeps {
             let k1 = self.rhs(state, current);
             let k2 = self.rhs(add_scaled(state, k1, 0.5 * self.dt), current);

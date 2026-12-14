@@ -38,7 +38,7 @@ pub struct HodgkinHuxleyNeuron {
     /// Leak reversal potential (mV).
     pub e_l: f64,
     /// Forward-Euler integration step (ms); each [`HodgkinHuxleyNeuron::step`] call runs
-    /// `floor(1 / dt)` of them.
+    /// `round(1 / dt)` of them, a half rounded to even as the Python model's `round` does.
     pub dt: f64,
     /// Voltage at which a spike is registered (mV).
     pub v_threshold: f64,
@@ -65,13 +65,14 @@ impl HodgkinHuxleyNeuron {
     }
     /// Advance the neuron by 1 ms of model time with the injected current `current`.
     ///
-    /// Runs `floor(1 / dt)` forward-Euler steps of length `dt` (1 ms when `dt` divides
-    /// 1 ms). Returns 1 when the membrane potential starts below `v_threshold` and ends at
-    /// or above it, else 0. The input and the state are not validated, so a non-finite
-    /// current propagates into the state.
+    /// Runs `round(1 / dt)` forward-Euler steps of length `dt`, a half rounded to even as the
+    /// Python model does (1 ms when `dt` divides 1 ms; none when `dt` is 2 or more). Returns 1
+    /// when the membrane potential starts below `v_threshold` and ends at or above it, else 0.
+    /// The input and the state are not validated, so a non-finite current propagates into the
+    /// state.
     pub fn step(&mut self, current: f64) -> i32 {
         let v_prev = self.v;
-        let steps = (1.0 / self.dt) as usize;
+        let steps = (1.0 / self.dt).round_ties_even() as usize;
         for _ in 0..steps {
             let am = safe_rate(0.1, 40.0, self.v, 10.0, 1.0);
             let bm = 4.0 * (-(self.v + 65.0) / 18.0).exp();

@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5621
+expected_file_count = 5622
 
 [[file]]
 path = "src/scpn_neurocore/__init__.py"
@@ -22517,3 +22517,7 @@ rationale = "Exercise the evidence gate with complete and inconsistent compiler 
 [[file]]
 path = "tests/scpn_wheel_exchange.py"
 rationale = "Document the installed packet exchange shared by tests and release builds."
+
+[[file]]
+path = "tests/test_rk4_hodgkin_huxley_substep_parity.py"
+rationale = "The engine's RK4 Hodgkin-Huxley lane, through its binding, runs the Python model's round(1/dt) sub-steps."
