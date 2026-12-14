@@ -291,6 +291,14 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- The 228 literal coverage omit rules, each of which names one file, are written with the checkout prefix as
+  the variable the ratchet now reads: `${SC_NEUROCORE_SOURCE_ROOT-*}/src/.../name.py`. The instrumented Linux
+  shards of the hosted run set the variable to the checkout, where each rule is one absolute path; everywhere
+  else it is unset and the rule is the `*/src/...` rule as before. The omitted files are the same 540 in both
+  readings. A child process that only runs `pass` under coverage takes 0.7 s with the variable set, against
+  3.1 s before. `tools/coverage_scope.py` reads the variable form, and the report's configuration is now also
+  held to carry no `exclude_also` list.
+
 - The coverage exclusion ratchet accepts a pinned omit rule written with the checkout prefix as a variable,
   `${SC_NEUROCORE_SOURCE_ROOT-*}/src/.../name.py`, and reads it as its `*/src/.../name.py` form; any other
   variable in an omit rule is refused. A literal rule (`*/.../name.py`, no other wildcard) that matched exactly

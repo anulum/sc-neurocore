@@ -1587,6 +1587,13 @@ jobs:
         shell: bash
         run: |
           if [[ "${{ matrix.coverage }}" == "true" ]]; then
+            # The pinned omit rules of pyproject.toml start with this variable. Set to the
+            # checkout, each is one absolute path, which coverage compares from the first
+            # character in every process; unset, each starts with a wildcard, which cost
+            # 3 s per process. A wrong value omits nothing, so the union gate would fail.
+            if [[ "$RUNNER_OS" == Linux ]]; then
+              export SC_NEUROCORE_SOURCE_ROOT="$GITHUB_WORKSPACE"
+            fi
             # One shard of the instrumented suite; `coverage-union` gates the union.
             bash tools/run_full_cov.sh --batch-size=384 --shard="${{ matrix.shard-index }}/$SCN_CI_SHARD_COUNT" \
               --timings="$RUNNER_TEMP/pytest-timings/pytest-durations.json"

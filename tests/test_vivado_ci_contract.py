@@ -26,7 +26,7 @@ from typing import Any, cast
 
 ROOT = Path(__file__).resolve().parents[1]
 RUNNER = "src/sc_neurocore/safety_cert/_vivado_runner.py"
-PATTERN = "*/safety_cert/_vivado_runner.py"
+PATTERN = "${SC_NEUROCORE_SOURCE_ROOT-*}/" + RUNNER
 FIXTURE = ROOT / "tests/fixtures/vivado_runner_ml350_coverage.json"
 
 
@@ -48,7 +48,13 @@ def test_the_runner_is_the_only_omitted_safety_cert_module() -> None:
         path.relative_to(ROOT).as_posix()
         for path in (ROOT / "src/sc_neurocore/safety_cert").rglob("*.py")
     )
-    omitted = [module for module in modules if any(fnmatch.fnmatch(module, p) for p in _omit())]
+    # Coverage reads the pattern's variable, unset, as a leading wildcard over the checkout path.
+    read = [pattern.replace("${SC_NEUROCORE_SOURCE_ROOT-*}/", "*/") for pattern in _omit()]
+    omitted = [
+        module
+        for module in modules
+        if any(fnmatch.fnmatch((ROOT / module).as_posix(), p) for p in read)
+    ]
     assert omitted == [RUNNER]
 
 

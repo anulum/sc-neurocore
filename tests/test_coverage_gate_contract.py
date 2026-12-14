@@ -52,6 +52,8 @@ def test_python_coverage_reports_repository_source_only() -> None:
     assert data["tool"]["coverage"]["run"]["source"] == ["sc_neurocore"]
     assert data["tool"]["coverage"]["report"]["include"] == ["src/sc_neurocore/*"]
     assert "omit" not in data["tool"]["coverage"]["report"]
+    # A report-side pattern list would exclude lines outside the recorded ``exclude_lines``.
+    assert "exclude_also" not in data["tool"]["coverage"]["report"]
     assert "ignore_errors" not in data["tool"]["coverage"]["report"]
 
 

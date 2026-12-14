@@ -26,7 +26,7 @@ from typing import Any, cast
 ROOT = Path(__file__).resolve().parents[1]
 MODELS = ROOT / "src/sc_neurocore/neurons/models"
 FIXTURE = ROOT / "tests/fixtures/neuron_models_coverage_ml350_0babf4e1c.json"
-PREFIX = "*/neurons/models/"
+PREFIX = "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/models/"
 
 
 def _measurement() -> dict[str, Any]:

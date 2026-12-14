@@ -17,7 +17,18 @@ import sys
 import pytest
 from coverage.files import GlobMatcher
 
-from tools.coverage_scope import BEGIN, END, main, read_scope, render, replace_block, source_files
+from tools.coverage_exclusion_ratchet import SOURCE_ROOT_PREFIX as RATCHET_PREFIX
+from tools.coverage_scope import (
+    BEGIN,
+    END,
+    SOURCE_ROOT_PREFIX,
+    main,
+    portable,
+    read_scope,
+    render,
+    replace_block,
+    source_files,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 CONFIGURATION = (
@@ -168,7 +179,7 @@ def test_the_committed_validation_document_states_the_current_scope() -> None:
     document = (ROOT / "VALIDATION.md").read_text(encoding="utf-8")
     block = document.split(BEGIN, 1)[1].split(END, 1)[0]
     for pattern in (
-        "*/neurons/models/hindmarsh_rose.py",
+        "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/models/hindmarsh_rose.py",
         "*/training/*",
         "*/conversion/*",
     ):
@@ -184,7 +195,7 @@ def test_the_committed_validation_document_states_the_current_scope() -> None:
     ):
         assert stale not in block
     scope = read_scope(ROOT)
-    matcher = GlobMatcher([row.pattern for row in scope.omissions], "omit")
+    matcher = GlobMatcher([portable(row.pattern) for row in scope.omissions], "omit")
     studio = ROOT / "src/sc_neurocore/studio"
     retained = studio / "app.py"
     assert retained.is_file() and matcher.match(str(retained))
@@ -300,3 +311,21 @@ def test_inventory_includes_pending_sources_but_not_ignored_environments(tmp_pat
     # A new ignore rule must never hide a file that is already in the index.
     (tmp_path / ".gitignore").write_text(".pixi/\nmodel_simulate.py\n", encoding="utf-8")
     assert source_files(tmp_path, "src", include_untracked=True) == [pending, tracked]
+
+
+def test_the_source_root_variable_is_read_as_a_leading_wildcard(tmp_path: Path) -> None:
+    """A rule written with the checkout variable counts the file its rooted form names."""
+    assert SOURCE_ROOT_PREFIX == RATCHET_PREFIX
+    assert portable(SOURCE_ROOT_PREFIX + "src/pkg/heavy/small.py") == "*/src/pkg/heavy/small.py"
+    assert portable("*/heavy/*") == "*/heavy/*"
+    for path, lines in (("src/pkg/heavy/small.py", 2), ("src/pkg/kept.py", 3)):
+        target = tmp_path / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text("pass\n" * lines, encoding="utf-8")
+    rule = SOURCE_ROOT_PREFIX + "src/pkg/heavy/small.py"
+    (tmp_path / "pyproject.toml").write_text(
+        f'[tool.coverage.run]\nsource_dirs = ["src/pkg"]\nomit = ["{rule}"]\n', encoding="utf-8"
+    )
+    scope = read_scope(tmp_path)
+    assert (scope.files, scope.omitted_files, scope.omitted_lines) == (2, 1, 2)
+    assert [(row.pattern, row.files, row.lines) for row in scope.omissions] == [(rule, 1, 2)]
