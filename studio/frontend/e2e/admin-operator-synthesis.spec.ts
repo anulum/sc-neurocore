@@ -320,7 +320,8 @@ test("direct compiler evidence and synthesis dashboard retain operator provenanc
   await page.goto("/");
   await page.getByRole("button", { name: "ODE", exact: true }).click();
   await page.getByRole("button", { name: "Generate RTL", exact: true }).click();
-  expect(api.requests("/api/compile")).toBe(1);
+  // The click returns before the page sends its request; wait for it as the later steps do.
+  await expect.poll(() => api.requests("/api/compile")).toBe(1);
   expect(api.requests("/api/ir/emit-sv-direct")).toBe(0);
   expect(api.bodies("/api/compile")[0]).toEqual({
     equations: ["dv/dt = -(v - E_L) / tau_m + I / C"],
