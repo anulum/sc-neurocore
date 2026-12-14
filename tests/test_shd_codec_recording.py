@@ -20,7 +20,12 @@ import h5py
 import numpy as np
 import pytest
 
-from examples.shd_codec_recording import MAX_REPORT_BYTES, convert, verify_report
+from examples.shd_codec_recording import (
+    MAX_REPORT_BYTES,
+    _nesting_exceeds,
+    convert,
+    verify_report,
+)
 from sc_neurocore.cli.codec.recording import decode_recording
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples/shd_codec_recording.py"
@@ -284,7 +289,7 @@ def test_report_byte_limit_and_recovery(source: Path, saved: tuple[Path, Path]) 
 
 
 def test_excessive_report_nesting(saved: tuple[Path, Path]) -> None:
-    """Surface a JSON recursion failure as a normal report error."""
+    """Refuse a deeply nested report by the reader's own bound, on every Python version."""
     packet, report = saved
     report.write_bytes(b"[" * 16000 + b"]" * 16000)
     with pytest.raises(ValueError, match="SHD report nesting"):
@@ -329,3 +334,39 @@ def test_offline_report_consistency(
             report,
             decoder="python",
         )
+
+
+@pytest.mark.parametrize(
+    ("text", "limit", "exceeds"),
+    [
+        ('{"a": [[1], {"b": []}]}', 4, False),
+        ('{"a": [[1], {"b": []}]}', 3, True),
+        ('{"note": "[[[[\\"[[[{{{"}', 1, False),
+        ("[]" * 64, 1, False),
+        ("]" * 8 + "[" * 3, 2, False),
+        ('"' + r"\"" * 20_000, 1, False),
+        ('"' + r"\"" * 20_000 + '"[[', 1, True),
+    ],
+    ids=[
+        "within",
+        "beyond",
+        "brackets-in-a-string",
+        "siblings",
+        "unbalanced",
+        "unterminated-escaped-quotes",
+        "closed-escaped-quotes-then-nesting",
+    ],
+)
+def test_report_nesting_is_counted_outside_strings(text: str, limit: int, exceeds: bool) -> None:
+    """The nesting bound counts open brackets only, whatever the interpreter's recursion depth.
+
+    Parameters
+    ----------
+    text : str
+        JSON text, or a malformed text the parser refuses afterwards.
+    limit : int
+        Deepest nesting accepted.
+    exceeds : bool
+        Whether the text nests deeper than the limit.
+    """
+    assert _nesting_exceeds(text, limit) is exceeds

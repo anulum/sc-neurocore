@@ -32,6 +32,7 @@ RATE_HZ = 1000
 MAX_ROWS = 65_535
 FRAME_ROWS = 127
 MAX_REPORT_BYTES = 64 * 1024
+MAX_REPORT_NESTING = 16
 
 
 def digest(path: Path) -> str:
@@ -192,16 +193,46 @@ def _check_metadata(report: Mapping[str, object], index: int, rows: int) -> None
         raise ValueError("SHD report occupied_cells and merged_events disagree with source_events")
 
 
+def _nesting_exceeds(text: str, limit: int) -> bool:
+    """Tell whether a JSON text nests brackets deeper than a limit, outside its strings.
+
+    The interpreter's own recursion guard is not a bound: its depth differs
+    between Python versions, so the same report would be refused by one and
+    parsed by another.
+    One pass over the characters keeps the cost linear in the report size,
+    also for a string that never closes.
+    """
+    depth = 0
+    in_string = escaped = False
+    for char in text:
+        if in_string:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == '"':
+                in_string = False
+        elif char == '"':
+            in_string = True
+        elif char in "[{":
+            depth += 1
+            if depth > limit:
+                return True
+        elif char in "]}":
+            depth -= 1
+    return False
+
+
 def _read_report(path: Path, index: int, rows: int) -> dict[str, object]:
     """Reject oversized reports and stale selections before opening either data file."""
     with path.open("rb") as stream:
         data = stream.read(MAX_REPORT_BYTES + 1)
     if len(data) > MAX_REPORT_BYTES:
         raise ValueError(f"SHD report exceeds {MAX_REPORT_BYTES} bytes")
-    try:
-        report = json.loads(data.decode("utf-8"), object_pairs_hook=_unique_fields)
-    except RecursionError as error:
-        raise ValueError("SHD report nesting is too deep") from error
+    text = data.decode("utf-8")
+    if _nesting_exceeds(text, MAX_REPORT_NESTING):
+        raise ValueError("SHD report nesting is too deep")
+    report = json.loads(text, object_pairs_hook=_unique_fields)
     if not isinstance(report, dict):
         raise ValueError("expected an SHD report object")
     _check_metadata(report, index, rows)

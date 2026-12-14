@@ -32,6 +32,7 @@ CROP_BLOCK_EVENTS = 32_768
 RATE_HZ = 1000
 # Allow JSON escaping of a clock identity from a 1 MiB UTF-8 receipt.
 MAX_REPORT_BYTES = 4 << 20
+MAX_REPORT_NESTING = 16
 
 
 @dataclass(frozen=True)
@@ -148,16 +149,46 @@ def check_frames(packet: Path, raster: NDArray[np.int8], decoder: str) -> str:
     return digest
 
 
+def _nesting_exceeds(text: str, limit: int) -> bool:
+    """Tell whether a JSON text nests brackets deeper than a limit, outside its strings.
+
+    The interpreter's own recursion guard is not a bound: its depth differs
+    between Python versions, so the same report would be refused by one and
+    parsed by another.
+    One pass over the characters keeps the cost linear in the report size,
+    also for a string that never closes.
+    """
+    depth = 0
+    in_string = escaped = False
+    for char in text:
+        if in_string:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == '"':
+                in_string = False
+        elif char == '"':
+            in_string = True
+        elif char in "[{":
+            depth += 1
+            if depth > limit:
+                return True
+        elif char in "]}":
+            depth -= 1
+    return False
+
+
 def _saved_report(path: Path, digest: str, window: Window) -> bytes:
     """Read one bounded snapshot and refuse unrelated selections before batch I/O."""
     with path.open("rb") as stream:
         raw = stream.read(MAX_REPORT_BYTES + 1)
     if len(raw) > MAX_REPORT_BYTES:
         raise ValueError("saved camera report exceeds 4 MiB")
-    try:
-        saved = json.loads(raw.decode("utf-8"))
-    except RecursionError as error:
-        raise ValueError("saved camera report nesting is too deep") from error
+    text = raw.decode("utf-8")
+    if _nesting_exceeds(text, MAX_REPORT_NESTING):
+        raise ValueError("saved camera report nesting is too deep")
+    saved = json.loads(text)
     if not isinstance(saved, dict) or saved.get("receipt_digest") != digest:
         raise ValueError("saved camera report differs from the projection receipt")
     for key, expected in (

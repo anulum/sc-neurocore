@@ -351,6 +351,11 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- The SHD and camera recording examples refuse a saved report nested deeper than 16 brackets by their own
+  count, made outside JSON strings. They relied on the interpreter's recursion guard, whose depth differs between
+  Python versions: 16,000 nested brackets were refused on Python 3.12 and parsed on 3.14, where the camera
+  command then answered with a different refusal and the SHD limit of 64 KiB could not reach the guard at all.
+
 - The engine's Hodgkin-Huxley lanes run as many sub-steps as the Python model. The Python model advances each step in
   round(1/dt) sub-steps, a half rounded to even. The engine's RK4 lane rounded 1/dt away from zero and its
   baseline-Euler lane truncated it, so at dt 0.4 the RK4 lane ran 3 sub-steps where the Python model runs 2, and at

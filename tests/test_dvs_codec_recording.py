@@ -17,7 +17,14 @@ import sys
 import numpy as np
 import pytest
 
-from examples.dvs_codec_recording import CROP_BLOCK_EVENTS, Window, check_frames, main, project
+from examples.dvs_codec_recording import (
+    CROP_BLOCK_EVENTS,
+    Window,
+    _nesting_exceeds,
+    check_frames,
+    main,
+    project,
+)
 from sc_neurocore.datasets.dvs_projection import open_dvs_projection
 from sc_neurocore.datasets.dvs_projection_receipt import DvsProjectionLimits
 
@@ -242,3 +249,39 @@ def test_crop_across_blocks_and_batches(tmp_path: Path) -> None:
         assert report["selected_events"] == hits
         assert report["off_grid_events"] == fractional
         assert report["merged_events"] == hits - sum(expected[0])
+
+
+@pytest.mark.parametrize(
+    ("text", "limit", "exceeds"),
+    [
+        ('{"a": [[1], {"b": []}]}', 4, False),
+        ('{"a": [[1], {"b": []}]}', 3, True),
+        ('{"note": "[[[[\\"[[[{{{"}', 1, False),
+        ("[]" * 64, 1, False),
+        ("]" * 8 + "[" * 3, 2, False),
+        ('"' + r"\"" * 20_000, 1, False),
+        ('"' + r"\"" * 20_000 + '"[[', 1, True),
+    ],
+    ids=[
+        "within",
+        "beyond",
+        "brackets-in-a-string",
+        "siblings",
+        "unbalanced",
+        "unterminated-escaped-quotes",
+        "closed-escaped-quotes-then-nesting",
+    ],
+)
+def test_report_nesting_is_counted_outside_strings(text: str, limit: int, exceeds: bool) -> None:
+    """The nesting bound counts open brackets only, whatever the interpreter's recursion depth.
+
+    Parameters
+    ----------
+    text : str
+        JSON text, or a malformed text the parser refuses afterwards.
+    limit : int
+        Deepest nesting accepted.
+    exceeds : bool
+        Whether the text nests deeper than the limit.
+    """
+    assert _nesting_exceeds(text, limit) is exceeds
