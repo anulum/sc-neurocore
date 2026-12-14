@@ -17,13 +17,32 @@ revision and fails when the candidate excludes anything the base did not:
 * the configured or recorded ``omit`` list gains a rule. A glob may be replaced by
   pinned repository source paths when the measured scope grows and the inventory
   and configuration agree. Each pinned rule locates one exact ``src/...`` path
-  through the checkout prefix in any working directory;
+  through the checkout prefix in any working directory. A literal rule,
+  ``*/.../name.py`` with no other wildcard, that matched exactly one file may be
+  respelled as the pin of that file without the scope growing;
+* the report ``omit`` list of ``pyproject.toml`` holds a rule that the run ``omit``
+  list does not, or its ``exclude_also`` list holds a pattern the base did not have:
+  the report must not leave out what the run measures;
 * an added line of a tracked ``src`` Python file is an executable statement that
   coverage would exclude: a new pragma, a new pattern match, or new code inside a block
   an existing pattern already excludes;
 * an added line falls in a file that an ``omit`` glob excludes; or
 * a tracked ``src`` Python file is omitted by the candidate's globs but not by the
   base's.
+
+A pinned rule may be written with the checkout prefix as a variable,
+``${SC_NEUROCORE_SOURCE_ROOT-*}/src/.../name.py``. Coverage expands it when it reads the
+configuration: with the variable unset the rule is the ``*/src/...`` rule above, in any
+working directory; with the variable set to the checkout root the rule is one absolute
+path. The ratchet reads such a rule as its ``*/src/...`` form, and refuses any other
+variable in an ``omit`` rule. The variable exists because of what a leading wildcard
+costs. Coverage compiles every ``omit`` rule into one alternation and tries it on each
+source file when a process saves its data, and a rule that starts with a wildcard is
+retried from every character of the path: 281 rules, 228 of them literal, took 3.1 s of
+each process on 1,965 files, so a child process that only ran ``pass`` took as long to
+finish. An absolute path is compared from the first character; with the 228 written so
+the same match takes 0.36 s. A wrong value of the variable omits nothing, so the
+omitted files are measured and reported: it cannot hide a file.
 
 Removing an exclusion always passes, so exclusions can only shrink towards real full
 coverage. The comparison runs with coverage's own parser and glob matcher. CI runs the
@@ -76,6 +95,14 @@ HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
 ROOTED_SOURCE_RULE = re.compile(
     r"\*/src/(?:[A-Za-z0-9_.-]+/)*(?:[A-Za-z0-9_.-]+\.py|"
     r"[A-Za-z0-9_.-]*(?:\[[A-Za-z0-9_]+\])?\*\.py|\*)"
+)
+#: A rule whose only wildcard is the leading directory prefix.
+LITERAL_RULE = re.compile(r"\*/(?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_.-]+\.py")
+#: The checkout prefix as coverage's configuration variable; unset, it expands to ``*``.
+SOURCE_ROOT_PREFIX = "${SC_NEUROCORE_SOURCE_ROOT-*}/"
+#: The only rules that may hold a variable: the prefix, then one exact source path.
+VARIABLE_RULE = re.compile(
+    re.escape(SOURCE_ROOT_PREFIX) + r"src/(?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_.-]+\.py"
 )
 
 _GIT_TIMEOUT_SECONDS = 120
@@ -223,25 +250,90 @@ def _candidate_file(root: Path, path: str) -> str:
     return target.read_text(encoding="utf-8")
 
 
-def _coverage_settings(text: str, origin: str) -> tuple[list[str], list[str]]:
-    """Return the ``exclude_lines`` and run ``omit`` lists of a ``pyproject.toml``.
+def _string_list(value: object, name: str, origin: str, *, required: bool) -> list[str]:
+    """Return a configuration value as a list of strings; an absent optional one is empty."""
+    if value is None and not required:
+        return []
+    if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
+        raise RatchetInputError(f"{origin} has no string list {name!r}")
+    return list(value)
+
+
+def _coverage_settings(text: str, origin: str) -> dict[str, list[str]]:
+    """Return the exclusion lists of a ``pyproject.toml``.
+
+    Returns
+    -------
+    dict of str to list of str
+        ``exclude_lines`` and run ``omit``, which must be present, and the report's
+        ``exclude_also`` and ``omit`` under ``report_omit``, which are empty when absent.
 
     Raises
     ------
     RatchetInputError
-        If the document is not TOML or either list is missing or not a list of strings.
+        If the document is not TOML, a required list is missing, or a list is not a list
+        of strings.
     """
     try:
         document: dict[str, Any] = tomllib.loads(text)
     except tomllib.TOMLDecodeError as exc:
         raise RatchetInputError(f"{origin} is not valid TOML: {exc}") from exc
     coverage = document.get("tool", {}).get("coverage", {})
-    exclude = coverage.get("report", {}).get("exclude_lines")
-    omit = coverage.get("run", {}).get("omit")
-    for name, value in (("exclude_lines", exclude), ("omit", omit)):
-        if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
-            raise RatchetInputError(f"{origin} has no string list {name!r}")
-    return list(exclude), list(omit)
+    report, run = coverage.get("report", {}), coverage.get("run", {})
+    return {
+        "exclude_lines": _string_list(
+            report.get("exclude_lines"), "exclude_lines", origin, required=True
+        ),
+        "omit": _string_list(run.get("omit"), "omit", origin, required=True),
+        "exclude_also": _string_list(
+            report.get("exclude_also"), "exclude_also", origin, required=False
+        ),
+        "report_omit": _string_list(report.get("omit"), "report omit", origin, required=False),
+    }
+
+
+def _portable(rule: str) -> str:
+    """Return an ``omit`` rule as coverage reads it with the source-root variable unset."""
+    return "*/" + rule[len(SOURCE_ROOT_PREFIX) :] if VARIABLE_RULE.fullmatch(rule) else rule
+
+
+def _report_findings(
+    base: dict[str, list[str]], candidate: dict[str, list[str]], inventory_omit: list[str]
+) -> list[str]:
+    """Return a finding for each rule the report could use to leave measured code out.
+
+    Parameters
+    ----------
+    base : dict of str to list of str
+        The base's exclusion lists.
+    candidate : dict of str to list of str
+        The candidate's exclusion lists.
+    inventory_omit : list of str
+        The candidate inventory's ``omit`` rules.
+
+    Returns
+    -------
+    list of str
+        One message per ``omit`` rule with an unsupported variable, per report ``omit``
+        rule absent from the run ``omit`` list, and per added ``exclude_also`` pattern.
+    """
+    findings = [
+        f"omit: rule {rule} holds a variable outside the source-root form"
+        for rule in sorted({*candidate["omit"], *candidate["report_omit"], *inventory_omit})
+        if "$" in rule and not VARIABLE_RULE.fullmatch(rule)
+    ]
+    measured = {_portable(rule) for rule in candidate["omit"]}
+    findings += [
+        f"report omit: entry {rule} is not in run omit"
+        for rule in sorted(set(candidate["report_omit"]))
+        if _portable(rule) not in measured
+    ]
+    known = {*base["exclude_lines"], *base["exclude_also"]}
+    findings += [
+        f"exclude_also: added pattern {pattern}"
+        for pattern in sorted(set(candidate["exclude_also"]) - known)
+    ]
+    return findings
 
 
 def added_inventory_entries(
@@ -339,7 +431,12 @@ def _omit_matcher(root: Path, patterns: Sequence[str]) -> GlobMatcher:
 def _narrows_omitted_sources(
     root: Path, commit: str, base_omit: list[str], omit: list[str], added: set[str]
 ) -> bool:
-    """Prove each new rule matches only old omitted paths and the set shrinks."""
+    """Prove each new rule matches only old omitted paths and the set shrinks.
+
+    The set may stay equal in one case: every new rule is the pin of one file that a
+    literal rule of the base matched alone, and the candidate dropped that rule. That
+    respells rules and omits nothing more and nothing less.
+    """
     anchor = root.resolve()
     paths = set(tracked_sources(root))
     retained = paths & _baseline_sources(root, commit)
@@ -350,6 +447,14 @@ def _narrows_omitted_sources(
     }
     absolute_paths = {str(anchor / path) for path in paths}
     still_omitted = {path for path in absolute_paths if candidate.match(path)}
+    dropped_alone = set()
+    for old in set(base_omit) - set(omit):
+        if LITERAL_RULE.fullmatch(old):
+            literal = GlobMatcher([old], "omit")
+            alone = [path for path in absolute_paths if literal.match(path)]
+            if len(alone) == 1:
+                dropped_alone.add(alone[0])
+    respelled = True
     for rule in sorted(added):
         if not ROOTED_SOURCE_RULE.fullmatch(rule):
             return False
@@ -360,7 +465,8 @@ def _narrows_omitted_sources(
             return False
         if any(not rooted.match(path) or abs_file(path) != path for path in matches):
             return False
-    return still_omitted < formerly_omitted
+        respelled = respelled and bool(LITERAL_RULE.fullmatch(rule)) and matches <= dropped_alone
+    return still_omitted < formerly_omitted or (respelled and still_omitted == formerly_omitted)
 
 
 def _omit_inventory_findings(
@@ -483,14 +589,22 @@ def main(argv: Sequence[str] | None = None, root: Path | None = None) -> int:
         commit = resolve_base(tree, arguments.base)
         base = _parse_inventory(_base_file(tree, commit, INVENTORY), f"base {INVENTORY}")
         candidate = _parse_inventory(_candidate_file(tree, INVENTORY), f"candidate {INVENTORY}")
-        _, base_omit = _coverage_settings(_base_file(tree, commit, PYPROJECT), f"base {PYPROJECT}")
-        exclude, omit = _coverage_settings(
-            _candidate_file(tree, PYPROJECT), f"candidate {PYPROJECT}"
-        )
+        base_settings = _coverage_settings(_base_file(tree, commit, PYPROJECT), f"base {PYPROJECT}")
+        settings = _coverage_settings(_candidate_file(tree, PYPROJECT), f"candidate {PYPROJECT}")
         findings = added_inventory_entries(base, candidate)
+        findings += _report_findings(base_settings, settings, candidate["omit"])
+        # From here an ``omit`` rule is what coverage reads with the source-root variable unset.
+        base_omit = [_portable(rule) for rule in base_settings["omit"]]
+        omit = [_portable(rule) for rule in settings["omit"]]
         findings += _omit_inventory_findings(
-            tree, commit, base["omit"], candidate["omit"], base_omit, omit
+            tree,
+            commit,
+            [_portable(rule) for rule in base["omit"]],
+            [_portable(rule) for rule in candidate["omit"]],
+            base_omit,
+            omit,
         )
+        exclude = [*settings["exclude_lines"], *settings["exclude_also"]]
         findings += excluded_code(tree, commit, added_lines(tree, commit), exclude, omit, base_omit)
     except RatchetInputError as exc:
         print(f"coverage exclusion ratchet: {exc}", file=sys.stderr)

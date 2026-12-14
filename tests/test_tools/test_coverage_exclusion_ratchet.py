@@ -488,6 +488,243 @@ def test_a_previously_accepted_pin_cannot_omit_a_new_file(
     )
 
 
+VARIABLE = ratchet.SOURCE_ROOT_PREFIX
+
+
+def _set_omits(root: Path, *rules: str) -> None:
+    """Write the supplied rules verbatim into the run configuration and inventory."""
+    _put(root, ratchet.PYPROJECT, PYPROJECT.replace('["*/legacy/*"]', json.dumps(list(rules)), 1))
+    _inventory(root, _edited(omit=list(rules)))
+
+
+@pytest.fixture
+def rooted_pin(two_legacy_files: Path) -> Path:
+    """Commit a contraction that leaves one rooted pin, on ``src/pkg/legacy/kept.py``."""
+    root = two_legacy_files
+    _replace_omits(root, "src/pkg/legacy/kept.py")
+    assert _check(root) == 0
+    _commit_all(root, "pin the one retained legacy file through the checkout prefix")
+    return root
+
+
+def test_a_rooted_pin_is_respelled_with_the_source_root_variable(rooted_pin: Path) -> None:
+    """Accept the same pin with the checkout prefix written as coverage's variable."""
+    _set_omits(rooted_pin, VARIABLE + "src/pkg/legacy/kept.py")
+    assert _check(rooted_pin) == 0
+    _commit_all(rooted_pin, "write the pin with the variable")
+    _set_omits(rooted_pin, "*/src/pkg/legacy/kept.py")
+    assert _check(rooted_pin) == 0
+
+
+def test_a_variable_pin_still_refuses_changed_code(
+    rooted_pin: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A pin written with the variable keeps its file under the added-code check."""
+    _set_omits(rooted_pin, VARIABLE + "src/pkg/legacy/kept.py")
+    _put(rooted_pin, "src/pkg/legacy/kept.py", LEGACY.replace("return 1", "return 2"))
+    assert _check(rooted_pin) == 1
+    assert (
+        "src/pkg/legacy/kept.py has 1 added line(s) in an omitted file" in capsys.readouterr().out
+    )
+
+
+def test_variable_pins_contract_a_glob_when_a_file_is_readmitted(two_legacy_files: Path) -> None:
+    """Accept a variable pin for a real contraction that brings one file into measurement."""
+    _set_omits(two_legacy_files, VARIABLE + "src/pkg/legacy/kept.py")
+    _put(two_legacy_files, "src/pkg/legacy/old.py", LEGACY.replace("return 1", "return 2"))
+    assert _check(two_legacy_files) == 0
+
+
+def test_a_variable_pin_cannot_omit_a_measured_file(
+    two_legacy_files: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A variable pin is judged as its rooted form: a measured file stays measured."""
+    _set_omits(two_legacy_files, VARIABLE + "src/pkg/mod.py")
+    assert _check(two_legacy_files) == 1
+    out = capsys.readouterr().out
+    assert "inventory: added omit entry */src/pkg/mod.py" in out
+    assert "omit: src/pkg/mod.py is omitted by the candidate's globs, not by base" in out
+
+
+@pytest.mark.parametrize(
+    "rule",
+    [
+        "${OTHER_ROOT-*}/src/pkg/legacy/kept.py",
+        "${SC_NEUROCORE_SOURCE_ROOT}/src/pkg/legacy/kept.py",
+        "${SC_NEUROCORE_SOURCE_ROOT-*/src/pkg}/legacy/kept.py",
+        VARIABLE + "src/pkg/legacy/k*.py",
+        VARIABLE + "legacy/kept.py",
+        "*/src/pkg/legacy/$HOME.py",
+    ],
+    ids=["another-name", "no-default", "another-default", "glob", "outside-src", "bare"],
+)
+def test_any_other_variable_in_an_omit_rule_is_refused(
+    rooted_pin: Path, capsys: pytest.CaptureFixture[str], rule: str
+) -> None:
+    """Coverage expands every variable; only the source-root form is one the ratchet can read.
+
+    Parameters
+    ----------
+    rooted_pin : Path
+        Repository whose base pins one legacy file.
+    capsys : pytest.CaptureFixture
+        Captures the findings.
+    rule : str
+        A rule holding a variable in another form.
+    """
+    _set_omits(rooted_pin, rule)
+    assert _check(rooted_pin) == 1
+    assert (
+        f"omit: rule {rule} holds a variable outside the source-root form"
+        in capsys.readouterr().out
+    )
+
+
+@pytest.mark.parametrize(
+    "pin",
+    ["*/src/pkg/legacy/kept.py", VARIABLE + "src/pkg/legacy/kept.py"],
+    ids=["rooted", "variable"],
+)
+def test_a_short_literal_rule_of_one_file_is_respelled_as_its_pin(
+    two_legacy_files: Path, pin: str
+) -> None:
+    """Accept the pin of the one file that a literal rule without ``src`` matched.
+
+    Parameters
+    ----------
+    two_legacy_files : Path
+        Repository with two files under one historical omission.
+    pin : str
+        The pin that replaces the literal rule.
+    """
+    root = two_legacy_files
+    _set_omits(root, "*/legacy/kept.py")
+    _commit_all(root, "a trusted base that names one legacy file by a short literal rule")
+    _set_omits(root, pin)
+    assert _check(root) == 0
+
+
+def test_a_literal_rule_of_two_files_is_not_respelled_as_pins(
+    two_legacy_files: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Refuse the pins of two files that one literal rule matched together."""
+    root = two_legacy_files
+    _put(root, "src/pkg/other/kept.py", LEGACY)
+    _set_omits(root, "*/kept.py")
+    _commit_all(root, "a trusted base whose literal rule names two files")
+    _set_omits(root, "*/src/pkg/legacy/kept.py", "*/src/pkg/other/kept.py")
+    assert _check(root) == 1
+    assert "inventory: added omit entry */src/pkg/legacy/kept.py" in capsys.readouterr().out
+
+
+def test_a_respelling_must_drop_the_literal_rule(
+    two_legacy_files: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Refuse a pin added beside the literal rule that still names its file."""
+    root = two_legacy_files
+    _set_omits(root, "*/legacy/kept.py")
+    _commit_all(root, "a trusted base that names one legacy file by a short literal rule")
+    _set_omits(root, "*/legacy/kept.py", "*/src/pkg/legacy/kept.py")
+    assert _check(root) == 1
+    assert "inventory: added omit entry */src/pkg/legacy/kept.py" in capsys.readouterr().out
+
+
+def test_a_group_rule_cannot_replace_a_glob_without_readmitting_source(
+    two_legacy_files: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Refuse a rooted group that omits exactly the files the glob omitted."""
+    _set_omits(two_legacy_files, "*/src/pkg/legacy/[ko]*.py")
+    assert _check(two_legacy_files) == 1
+    assert "inventory: added omit entry */src/pkg/legacy/[ko]*.py" in capsys.readouterr().out
+
+
+def _report_tables(root: Path, omit: list[str], extra: str) -> None:
+    """Write a configuration whose report table carries ``extra`` and whose run omits ``omit``."""
+    text = PYPROJECT.replace('["*/legacy/*"]', json.dumps(omit), 1) + extra
+    _put(root, ratchet.PYPROJECT, text)
+    _inventory(root, _edited(omit=omit))
+
+
+@pytest.mark.parametrize(
+    "report_omit",
+    [["*/src/pkg/legacy/kept.py"], [VARIABLE + "src/pkg/legacy/kept.py"], []],
+    ids=["same-spelling", "variable-spelling", "empty"],
+)
+def test_a_report_omit_within_the_run_omit_passes(rooted_pin: Path, report_omit: list[str]) -> None:
+    """The report may leave out what the run already does not measure, in either spelling.
+
+    Parameters
+    ----------
+    rooted_pin : Path
+        Repository whose run omits one pinned legacy file.
+    report_omit : list of str
+        The report's ``omit`` list.
+    """
+    _report_tables(rooted_pin, ["*/src/pkg/legacy/kept.py"], f"omit = {json.dumps(report_omit)}\n")
+    assert _check(rooted_pin) == 0
+
+
+def test_a_report_omit_outside_the_run_omit_is_refused(
+    rooted_pin: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The report cannot leave out a file the run measures."""
+    _report_tables(rooted_pin, ["*/src/pkg/legacy/kept.py"], 'omit = ["*/src/pkg/mod.py"]\n')
+    assert _check(rooted_pin) == 1
+    assert "report omit: entry */src/pkg/mod.py is not in run omit" in capsys.readouterr().out
+
+
+def test_an_added_exclude_also_pattern_is_refused(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """``exclude_also`` excludes lines as ``exclude_lines`` does, so it is held the same way."""
+    _put(repo, ratchet.PYPROJECT, PYPROJECT + 'exclude_also = ["def total"]\n')
+    assert _check(repo) == 1
+    assert "exclude_also: added pattern def total" in capsys.readouterr().out
+
+
+def test_an_exclude_also_pattern_the_base_has_still_guards_new_code(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A pattern kept from the base, or moved from ``exclude_lines``, passes; code under it does not."""
+    kept = PYPROJECT + 'exclude_also = ["if DEBUG:", "if TYPE_CHECKING:"]\n'
+    _put(repo, ratchet.PYPROJECT, PYPROJECT + 'exclude_also = ["if DEBUG:"]\n')
+    _commit_all(repo, "a trusted base with one exclude_also pattern")
+    _put(repo, ratchet.PYPROJECT, kept)
+    assert _check(repo) == 0
+    _put(repo, "src/pkg/mod.py", MODULE + "\n\nif DEBUG:\n    total([1])\n")
+    assert _check(repo) == 1
+    assert "src/pkg/mod.py:14 adds excluded code: total([1])" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("extra", "message"),
+    [
+        ('omit = "*/legacy/*"\n', "has no string list 'report omit'"),
+        ("exclude_also = [1]\n", "has no string list 'exclude_also'"),
+    ],
+    ids=["report-omit", "exclude-also"],
+)
+def test_a_malformed_optional_report_list_is_unusable(
+    repo: Path, capsys: pytest.CaptureFixture[str], extra: str, message: str
+) -> None:
+    """An optional report list of the wrong shape exits 2 with the defect named.
+
+    Parameters
+    ----------
+    repo : Path
+        Repository with the base configuration.
+    capsys : pytest.CaptureFixture
+        Captures the error.
+    extra : str
+        The malformed line appended to the report table.
+    message : str
+        The defect the error must name.
+    """
+    _put(repo, ratchet.PYPROJECT, PYPROJECT + extra)
+    assert _check(repo) == 2
+    assert message in capsys.readouterr().err
+
+
 def test_changes_outside_python_sources_and_pure_deletions_pass(repo: Path) -> None:
     """A non-Python file under src and deleted lines add no excluded code."""
     _put(repo, "src/pkg/data.json", '{"changed": true}\n')
