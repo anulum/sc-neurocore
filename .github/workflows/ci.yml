@@ -1944,7 +1944,9 @@ jobs:
             tests/test_studio_storage_record.py \
             tests/test_studio_storage_record_client.py \
             tests/test_studio_recordings.py \
-            tests/test_studio_recordings_isolated.py
+            tests/test_studio_recordings_isolated.py \
+            tests/test_studio_project_dataset_export.py \
+            tests/test_studio_event_recording_bridge.py
           python -m coverage combine --keep "$namespace"
           python -m coverage report --show-missing
 

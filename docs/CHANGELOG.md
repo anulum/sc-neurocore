@@ -383,6 +383,18 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- The coverage report now leaves out the 228 one-file omit rules as well as the run. The hosted union gate
+  fell to 82 % after those rules were written with the checkout variable: with the variable set a rule is the
+  absolute path of the checkout's file, and tests that run a child inside a copy of the source tree then
+  measured the copy's files, which `relative_files` records under the real files' names. The report rules are
+  written in the wildcard form, without the variable, because coverage hands the whole configuration to every
+  child process in one environment entry and the kernel limits such an entry to 131,072 bytes.
+
+- The hosted step that holds candidate jobs and storage custody at exact coverage runs two more test files,
+  `tests/test_studio_project_dataset_export.py` and `tests/test_studio_event_recording_bridge.py`. The signed
+  recording and dataset export work added branches to three files of that step which its own selection did
+  not execute, so the step reported 99 %.
+
 - The SHD and camera recording examples refuse a saved report nested deeper than 16 brackets by their own
   count, made outside JSON strings. They relied on the interpreter's recursion guard, whose depth differs between
   Python versions: 16,000 nested brackets were refused on Python 3.12 and parsed on 3.14, where the camera

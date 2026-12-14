@@ -51,7 +51,17 @@ def test_python_coverage_reports_repository_source_only() -> None:
     data = tomllib.loads((_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     assert data["tool"]["coverage"]["run"]["source"] == ["sc_neurocore"]
     assert data["tool"]["coverage"]["report"]["include"] == ["src/sc_neurocore/*"]
-    assert "omit" not in data["tool"]["coverage"]["report"]
+    # The report omits exactly the run's one-file rules, in their wildcard reading. With the
+    # source-root variable set those run rules are absolute, and a child that runs inside a
+    # copy of the source tree records the copy's files under the real files' relative names.
+    prefix = "${SC_NEUROCORE_SOURCE_ROOT-*}/"
+    pinned = [
+        "*/" + rule[len(prefix) :]
+        for rule in data["tool"]["coverage"]["run"]["omit"]
+        if rule.startswith(prefix)
+    ]
+    assert pinned
+    assert data["tool"]["coverage"]["report"]["omit"] == pinned
     # A report-side pattern list would exclude lines outside the recorded ``exclude_lines``.
     assert "exclude_also" not in data["tool"]["coverage"]["report"]
     assert "ignore_errors" not in data["tool"]["coverage"]["report"]
