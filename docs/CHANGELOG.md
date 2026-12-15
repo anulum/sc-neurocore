@@ -387,6 +387,12 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   `readme`. Its wheel had no `long_description`, and the strict distribution check that the CI build gained on
   2026-12-09 (`twine check --strict`) refused it on the first hosted run that reached that step.
 
+- `BaseNeuron.step`, `reset_state` and `get_state` raise `NotImplementedError` again when their base bodies are
+  called. Since 4.3.0 the bodies held only their docstrings, so an explicit base call from untyped code returned
+  `None` where an `int` spike or a `dict` state is declared. The methods stay abstract, a neuron that leaves one
+  out still cannot be built, and the three raises are approved again in the `NotImplementedError` guard audit.
+  Tests call each base body directly on a real neuron.
+
 - Three refusals that the coverage union found unexecuted now have tests: a fixed-point code outside its
   format's range when the codes are held as binary64 (`q_weights_to_sc_probabilities`), a dataset export job
   whose verified receipt names another format than its admission (`recording_artifact_for`), and a process that
