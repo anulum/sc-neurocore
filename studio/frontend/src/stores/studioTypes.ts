@@ -234,6 +234,8 @@ export interface StudioState {
   deletedProjects: DeletedProjectSummary[];
   serverProjects: ProjectSummary[];
   pipelineResult: PipelineResult | null;
+  /** Invalidate pending evidence even when an edit is undone before delivery. */
+  pipelineInputRevision: number;
   /**
    * A pipeline run is in flight. It takes a minute or more (synthesis), and
    * the canvas said nothing while it ran but an ellipsis on another button.

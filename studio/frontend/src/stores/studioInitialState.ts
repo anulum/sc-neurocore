@@ -61,7 +61,7 @@ export const studioInitialData = {
   populationModelContract: null,
   graphHistory: emptyGraphHistory(),
   projectSaveResult: null, projectRevision: null, serverProjects: [],
-  deletedProjects: [], pipelineResult: null, pipelineRunning: false,
+  deletedProjects: [], pipelineResult: null, pipelineRunning: false, pipelineInputRevision: 0,
   synthTarget: "ice40", synthTargetRevision: 0, synthResult: null, synthEstimate: null, multiTargetResult: null,
   latestSynthesisJobId: null, latestMultiTargetSynthesisJobId: null, toolsAvailable: null,
   trainingJobId: null, trainingStatus: "idle", trainingEpochs: [],

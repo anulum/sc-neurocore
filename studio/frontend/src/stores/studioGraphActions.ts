@@ -447,12 +447,17 @@ export function createStudioGraphActions(
     const s = get();
     if (s.isSimulating || s.graphPopulations.length === 0) return;
     set(studioPipelineStartState());
+    // Keep the busy lock until the backend responds, even after the editor changes.
+    const finish = (patch: Partial<StudioState>) => {
+      set(get().pipelineInputRevision === s.pipelineInputRevision
+        ? patch : { pipelineRunning: false, isSimulating: false });
+    };
     try {
       const graph = studioGraphRequest(s.graphPopulations, s.graphProjections, s.duration, s.dt, s.seed);
       const pipelineResult = await apiRunPipeline(graph, s.synthTarget);
-      set(studioPipelineCompletedState(pipelineResult));
+      finish(studioPipelineCompletedState(pipelineResult));
     } catch (e) {
-      set({ ...studioGraphFailureState(e, "Pipeline run failed", { clearBusy: true }), pipelineRunning: false });
+      finish({ ...studioGraphFailureState(e, "Pipeline run failed", { clearBusy: true }), pipelineRunning: false });
     }
   },
   };

@@ -54,6 +54,12 @@ export function withGraphAccountState(initialize: StateCreator<StudioState>): St
       } else if (before.graphSimResult && graphInputsChanged(before, next)) {
         patch = { ...next, graphSimResult: null };
       }
+      if ((before.pipelineRunning || before.pipelineResult) && (
+        ownerChanged || ("synthTarget" in next && next.synthTarget !== before.synthTarget)
+        || graphInputsChanged(before, next)
+      )) {
+        patch = { ...patch, pipelineResult: null, pipelineInputRevision: before.pipelineInputRevision + 1 };
+      }
       if (replace === true) set({ ...before, ...patch }, true);
       else set(patch);
     };
