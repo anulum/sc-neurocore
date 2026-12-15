@@ -252,3 +252,51 @@ it("refuses a retained retry when its actual input-seal digest completes in anot
   expect(current().unconfirmed).toBe(false);
   expect(await authorityJobCount()).toBe(before + 1);
 }, 90_000);
+
+it("keeps a newly acknowledged job when older server history arrives late", async () => {
+  await act(async () => { await current().submit(false); });
+  await until(() => current().artifact !== null);
+  const first = current().selected?.job_id;
+  expect(first).toBeDefined();
+  const count = await authorityJobCount();
+  const gate = await responseGate("GET", (path) => path === "/api/graph/jobs");
+  dom.happyDOM.setURL(gate.origin);
+  await act(async () => { current().refresh(); });
+  await until(gate.held);
+  await until(() => current().artifact !== null);
+  await act(async () => { await current().submit(false); });
+  await until(() => current().artifact !== null && current().selected?.job_id !== first);
+  const latest = current().selected?.job_id;
+  expect(latest).toBeDefined();
+  expect(current().history.map(job => job.job_id)).toEqual([latest]);
+  await act(async () => { gate.release(); await dom.happyDOM.waitUntilComplete(); });
+  await until(() => current().history.some(job => job.job_id === first));
+  expect(current().history.map(job => job.job_id).slice(0, 2)).toEqual([latest, first]);
+  expect(current().history[0]?.status).toBe("completed");
+  expect(current().selected?.job_id).toBe(latest);
+  expect(await authorityJobCount()).toBe(count + 1);
+}, 90_000);
+
+it("lists a recovered submission once when history already contains the lost acknowledgement", async () => {
+  const count = await authorityJobCount();
+  const admission = await responseGate("POST", path => path === "/api/graph/jobs");
+  dom.happyDOM.setURL(admission.origin);
+  let submitting: Promise<void> | null = null;
+  await act(async () => { submitting = current().submit(false); });
+  await until(admission.held);
+  await act(async () => { admission.release(true); await submitting; });
+  await until(() => current().unconfirmed && !current().busy);
+  const history = await responseGate("GET", path => path === "/api/graph/jobs");
+  dom.happyDOM.setURL(history.origin);
+  await act(async () => { current().refresh(); });
+  await until(() => history.held() && current().unconfirmed);
+  await act(async () => { await current().submit(true); });
+  await until(() => current().artifact !== null);
+  const id = current().selected?.job_id;
+  expect(id).toBeDefined();
+  await act(async () => { history.release(); await dom.happyDOM.waitUntilComplete(); });
+  await until(() => current().history.length >= count + 1);
+  expect(current().history.filter(job => job.job_id === id)).toHaveLength(1);
+  expect(current().history[0]?.status).toBe("completed");
+  expect(await authorityJobCount()).toBe(count + 1);
+}, 90_000);

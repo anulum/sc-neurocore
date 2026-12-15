@@ -155,7 +155,9 @@ beforeEach(async () => {
       count: 2, neuron_type: "excitatory", params: { tau: 10 }, position: { x: 10, y: 20 }, drive: { kind: "constant", current: 2 } }],
     graphProjections: [] });
   container = document.createElement("div"); document.body.append(container); root = createRoot(container);
-  await act(async () => { root.render(createElement(StrictMode, null, createElement(Observer))); await dom.happyDOM.waitUntilComplete(); });
+  await act(async () => { root.render(createElement(StrictMode, null, createElement(Observer))); });
+  // The initial history fetch starts when React commits the render.
+  await act(async () => { await dom.happyDOM.waitUntilComplete(); });
 });
 afterEach(async () => {
   await act(async () => { root.unmount(); });

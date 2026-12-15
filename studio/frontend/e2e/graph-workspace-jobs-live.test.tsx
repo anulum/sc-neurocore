@@ -11,6 +11,7 @@ import { randomUUID } from "node:crypto";
 import { startCandidateTestServer } from "../src/candidateTestServer";
 import { act, StrictMode } from "react";
 import { expect, it } from "vitest";
+import { listGraphJobs } from "../src/api/graphJobsApi";
 import { listProjects, loadProject } from "../src/api/projectApi";
 import { STUDIO_SAVED_SESSIONS_KEY } from "../src/studioSavedSessions";
 import { loadGraphJobRecovery, storeGraphJobRecovery, graphWorkspaceId } from "../src/graphJobRecovery";
@@ -82,6 +83,7 @@ it("reports malformed snapshot input without overwriting a named session or writ
     expect(failed.message).toContain("workspace identity is invalid");
     await useStudioStore.getState().saveProjectToServer("unwritten-graph-project");
   });
+  await act(async () => { await dom.happyDOM.waitUntilComplete(); });
   expect(useStudioStore.getState().error).toContain("workspace identity is invalid");
   expect(useStudioStore.getState().savedSessions).toEqual(savedPage);
   expect(localStorage.getItem(STUDIO_SAVED_SESSIONS_KEY)).toBe(storedSessions);
@@ -341,6 +343,9 @@ it("keeps a different unconfirmed browser retry while visibly opening a saved se
 
 it("prevents actual Alice login/logout recovery from entering Bob's actual server and browser saves", async () => {
   const password = randomUUID();
+  // Response parsing also verifies digests after the browser finishes its HTTP tasks.
+  const localJobs = await authorityJobCount();
+  await until(() => current().history.length === localJobs);
   const authenticated = await startCandidateTestServer(password);
   try {
     dom.happyDOM.setURL(authenticated.origin);
@@ -351,11 +356,16 @@ it("prevents actual Alice login/logout recovery from entering Bob's actual serve
     const original = useStudioStore.getState().graphJobRecovery;
     expect(original?.owner).toBe("alice");
     await act(async () => { await useStudioStore.getState().logoutBrowserUser(); });
+    await act(async () => { await dom.happyDOM.waitUntilComplete(); });
     expect(useStudioStore.getState().graphJobRecovery).toBeNull();
     expect(current().selected).toBeNull();
     await act(async () => { await useStudioStore.getState().loginBrowserUser("bob", password); });
     expect(useStudioStore.getState().authSession?.principal_id).toBe("bob");
-    await until(() => current().ready && current().history.length === 0);
+    await act(async () => { await dom.happyDOM.waitUntilComplete(); });
+    expect(current().ready).toBe(true);
+    expect(current().error).toBeNull();
+    expect(current().history).toEqual([]);
+    expect(await listGraphJobs("bob")).toEqual([]);
     expect(current().selected).toBeNull();
     expect(useStudioStore.getState().graphJobRecovery).toBeNull();
     await act(async () => {
@@ -368,6 +378,7 @@ it("prevents actual Alice login/logout recovery from entering Bob's actual serve
     expect(JSON.stringify(project)).toContain('"graphJobRecovery":null');
     expect(JSON.stringify(project)).not.toContain(original?.submission?.retryKey);
     await act(async () => { await useStudioStore.getState().logoutBrowserUser(); });
+    await act(async () => { await dom.happyDOM.waitUntilComplete(); });
   } finally {
     await authenticated.stop();
     dom.happyDOM.setURL(server.origin);

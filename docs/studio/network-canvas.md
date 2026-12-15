@@ -489,7 +489,10 @@ Starting another calculation or selecting a different stored job requires
 recovering or forgetting an unconfirmed submission first. A browser storage
 failure stops submission before admission.
 
-**Graph job history** observes stored calculations without submitting them.
+**Graph job history** lists stored calculations without submitting them. If a
+new job starts while the list is loading, it stays at the top when the older
+list arrives. A recovered submission appears once, with its latest observed
+status.
 **Refresh jobs** reloads actual status and recovery metadata after a connection
 failure. **Cancel selected job** asks the supervisor to stop its process; the
 interface displays the authority's observed state, including `cancelling`,

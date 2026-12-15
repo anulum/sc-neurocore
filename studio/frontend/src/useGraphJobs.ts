@@ -118,7 +118,13 @@ export function useGraphJobs() {
     const owner = context.owner;
     if (owner !== null) {
       void listGraphJobs(owner, controller.signal).then((jobs) => {
-        if (!controller.signal.aborted && current()) update({ history: jobs });
+        if (!controller.signal.aborted && current()) {
+          // Admissions and polls may already have committed while this snapshot was in flight.
+          update(({ history: newer }) => {
+            const known = new Set(newer.map(job => job.job_id));
+            return { history: [...newer, ...jobs.filter(job => !known.has(job.job_id))] };
+          });
+        }
       }).catch((failure: unknown) => {
         if (!controller.signal.aborted && current()) update({ historyError: `History could not be loaded: ${String(failure)}` });
       });
