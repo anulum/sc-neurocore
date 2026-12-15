@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5659
+expected_file_count = 5660
 
 [[file]]
 path = "src/scpn_neurocore/__init__.py"
@@ -4024,6 +4024,10 @@ rationale = "Per-language documentation debt report: stated gaps, repeatable arg
 [[file]]
 path = "tests/test_studio_jobs_worker_registration.py"
 rationale = "Managed worker registration before task import and the private fault text of refused starts."
+
+[[file]]
+path = "tests/test_studio_recording_uploads_custody.py"
+rationale = "Every refusal of the recording staging authority, a real file-size refusal and a stream that makes no progress."
 
 [[file]]
 path = "tests/test_studio_training_conversion.py"
