@@ -1,19 +1,19 @@
 {
   "all_record_currency_totals": {
-    "current": 32,
+    "current": 33,
     "outdated": 137,
     "reviewed": 0,
     "unbound": 175
   },
-  "all_records": 344,
+  "all_records": 345,
   "attribution_totals": {
-    "bound_script": 62,
+    "bound_script": 63,
     "class_name": 26
   },
   "catalogue_models": 185,
-  "cited_records": 88,
+  "cited_records": 89,
   "record_currency_totals": {
-    "current": 5,
+    "current": 6,
     "outdated": 82,
     "reviewed": 0,
     "unbound": 1
@@ -482,6 +482,12 @@
           ],
           "currency": "outdated",
           "name": "local_python_2026-12-10_dpi_neuron_circuit.json",
+          "script": "bench_model_dpi_neuron.py"
+        },
+        {
+          "attribution": "bound_script",
+          "currency": "current",
+          "name": "local_python_2026-12-15_dpi_neuron_circuit.json",
           "script": "bench_model_dpi_neuron.py"
         }
       ],

@@ -87,7 +87,7 @@ def test_source_hashes_cover_declared_implementation_surfaces() -> None:
 def test_committed_evidence_matches_live_sources_and_bounded_parity() -> None:
     """Bind the measured five-lane artefact to its source revision and parity."""
     artifact = (
-        benchmark.REPOSITORY / "benchmarks/results/local_python_2026-12-10_dpi_neuron_circuit.json"
+        benchmark.REPOSITORY / "benchmarks/results/local_python_2026-12-15_dpi_neuron_circuit.json"
     )
     artifact_text = artifact.read_text(encoding="utf-8")
     assert str(benchmark.REPOSITORY) not in artifact_text
@@ -109,7 +109,14 @@ def test_committed_evidence_matches_live_sources_and_bounded_parity() -> None:
     assert payload["dispatcher_order"] == list(benchmark.DISPATCH_ORDER)
     assert payload["verification"]["rust_safety"]["passed"] is True
 
+    hashes = payload["source_hashes"]
+    for relative in benchmark.SOURCE_PATHS:
+        stem, suffix = relative.rsplit(".", 1)
+        assert hashes[stem][suffix] == hashes[relative], relative
+
     reference_events = payload["backends"]["python"]["event_count"]
+    assert reference_events == 210
+    reference_digest = payload["backends"]["python"]["trace_sha256"]["events_u8"]
     for backend in benchmark.BACKENDS:
         row = payload["backends"][backend]
         assert row["available"] is True
@@ -117,6 +124,7 @@ def test_committed_evidence_matches_live_sources_and_bounded_parity() -> None:
         assert row["event_count"] == reference_events
         assert row["event_count_matches_python"] is True
         assert row["event_trace_matches_python"] is True
+        assert row["trace_sha256"]["events_u8"] == reference_digest
         assert row["parity_max_abs_diff"] <= benchmark.STATE_ATOL
         assert set(row["parity_max_abs_diff_by_state"]) == {
             "i_mem",

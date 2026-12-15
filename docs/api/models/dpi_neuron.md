@@ -183,18 +183,25 @@ Evidence anchors:
 at `current=5.0` for all five backends. It records source hashes, exact aligned
 event vectors, per-state trace error and digests, all final states, affinity,
 host load, governor, runtime versions, and an executable Rust-safety receipt.
-The 12 December 2026 run pinned the process to one logical CPU of a shared
-Intel Core i7-8750H. Its record is
-`benchmarks/results/local_python_2026-12-10_dpi_neuron_circuit.json`.
-The earlier July record retains its original measurements and source hashes.
+The 15 December 2026 run used one logical CPU on a shared Intel Core
+i5-11600K. Each median covers seven calls. The one-minute load average
+was 21.59 at the start and 21.95 at the end. These timings describe
+that run only. The current record
+`benchmarks/results/local_python_2026-12-15_dpi_neuron_circuit.json`
+binds the regenerated RTL source. The July and earlier December records
+retain their original measurements and source hashes.
+
+All five backends emitted spikes at the same 210 steps. The largest absolute
+difference across membrane current, adaptation current and refractory time
+stayed below the tolerance of `5e-13`.
 
 | Backend | Median call (ms) | Events | Maximum complete-state difference |
 |---|---:|---:|---:|
-| Julia | 7.198 | 210 | `0` |
-| Mojo | 11.078 | 210 | `2.568e-13` |
-| Go | 14.753 | 210 | `1.110e-16` |
-| Rust engine | 24.234 | 210 | `0` |
-| Python | 597.956 | 210 | `0` |
+| Julia | 9.777 | 210 | `0` |
+| Mojo | 13.287 | 210 | `2.568e-13` |
+| Go | 16.248 | 210 | `1.110e-16` |
+| Rust engine | 31.101 | 210 | `0` |
+| Python | 1112.238 | 210 | `0` |
 
 ## Scope limits
 

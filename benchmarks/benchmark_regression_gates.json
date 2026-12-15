@@ -597,12 +597,18 @@
       }
     },
     {
-      "artefact": "benchmarks/results/local_python_2026-12-10_dpi_neuron_circuit.json",
+      "artefact": "benchmarks/results/local_python_2026-12-15_dpi_neuron_circuit.json",
       "expected_values": {
         "backends.go.event_count_matches_python": true,
         "backends.julia.event_count_matches_python": true,
         "backends.mojo.event_count_matches_python": true,
         "backends.rust.event_count_matches_python": true,
+        "backends.go.event_trace_matches_python": true,
+        "backends.julia.event_trace_matches_python": true,
+        "backends.mojo.event_trace_matches_python": true,
+        "backends.rust.event_trace_matches_python": true,
+        "backends.python.event_count": 210,
+        "backends.python.trace_sha256.events_u8": "3ad3712fe2ce56198220045b9a8b042a0d588fe957de9644d50f93e6c759275e",
         "kernel": "dpi_neuron_indiveri_2010_eq2_eq3_euler_constant_current",
         "meta.single_cpu_pinned": true,
         "schema_version": "sc-neurocore.polyglot-benchmark.v1",
