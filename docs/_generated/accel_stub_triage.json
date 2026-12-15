@@ -9876,7 +9876,7 @@
           "pure numeric calls with multiplicative operators",
           "multiplicative operators"
         ],
-        "operators": 23,
+        "operators": 22,
         "basis": "a"
       },
       "stubs": [
@@ -9884,7 +9884,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/simulation.mojo",
           "rule": "stem_by_lines",
-          "verbatim_line_share": "71/121",
+          "verbatim_line_share": "68/121",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
