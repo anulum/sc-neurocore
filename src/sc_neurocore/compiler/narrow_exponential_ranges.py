@@ -11,6 +11,9 @@
 from collections.abc import Iterable
 from functools import cache
 
+import numpy as np
+import numpy.typing as npt
+
 from . import expr_lut_tables
 from . import function_units as units
 from .function_unit_ir import Program
@@ -146,12 +149,46 @@ def _nonzero_fourths(outputs: Iterable[int], fraction: int) -> bool:
     return True
 
 
+def _exp_block(
+    codes: npt.NDArray[np.int64], coefficients: npt.NDArray[np.int64]
+) -> npt.NDArray[np.int64]:
+    """Evaluate the Q16.16 reference on one block inside [-13, 12]."""
+    # Match exp_parts and interpolate, including both truncations of the
+    # quadratic. The reduced position has 9 index bits and 21 residual bits.
+    product = codes * units._LOG2E_HIGH + ((codes * units._LOG2E_LOW) >> 31)
+    power = product >> (_FRACTION + units.P)
+    position = (product >> _FRACTION) & ((1 << units.P) - 1)
+    index = position >> 21
+    rest = position & ((1 << 21) - 1)
+    a, b, c = coefficients
+    slope = b[index] + ((c[index] * rest) >> 21)
+    mantissa = a[index] + ((slope * rest) >> 21)
+
+    # The shift ranges from -33 to +3. A rounded shift by 33 is zero
+    # even at the upper mantissa bound of 2**31. Round before saturation.
+    shift = power + _FRACTION - units.P
+    right = np.maximum(-shift, 0)
+    scaled = mantissa << np.maximum(shift, 0)
+    rounded = (scaled + ((1 << right) >> 1)) >> right
+    return np.asarray(np.minimum(rounded, _RAIL), dtype=np.int64)
+
+
 @cache
-def _nonzero_interior(low: int, high: int) -> bool:
-    """Scan the Q16.16 reference independently of the mutable program."""
-    return _nonzero_fourths(
-        (units.exp(code, 32, _FRACTION) for code in range(low, high + 1)), _FRACTION
-    )
+def _nonzero_interior(table: tuple[tuple[int, int, int], ...]) -> bool:
+    """Scan the exact reference in bounded blocks, including both joins."""
+    coefficients = np.asarray(table, dtype=np.int64).T.copy()
+    stop = 12 * _SCALE + 1
+    block = 1 << 14
+    for start in range(-13 * _SCALE, stop, block):
+        codes = np.arange(start, min(start + block, stop), dtype=np.int64)
+        base = _SCALE + _exp_block(codes, coefficients)
+        value = base
+        for _ in range(3):
+            # The offset is wide. Only each shifted product wraps to int32.
+            value = ((value * base) >> _FRACTION).astype(np.int32).astype(np.int64)
+        if np.any(value == 0):
+            return False
+    return True
 
 
 def finite_offset_exp_fourths(fraction: int, lowering: str) -> bool:
@@ -186,7 +223,9 @@ def q1616_offset_exp_fourth_power_excludes_zero() -> bool:
     """
     low, high = -13 * _SCALE, 12 * _SCALE
     return (
-        narrow_exponential_bounds("exp", (-_RAIL - 1, low)) == (0, 0)
+        units.P == units.B == 30
+        and units.SEGMENT_BITS["exp2"] == 9
+        and narrow_exponential_bounds("exp", (-_RAIL - 1, low)) == (0, 0)
         and narrow_exponential_bounds("exp", (high, _RAIL)) == (_RAIL, _RAIL)
-        and _nonzero_interior(low, high)
+        and _nonzero_interior(units.table("exp2"))
     )

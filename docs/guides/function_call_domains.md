@@ -177,10 +177,10 @@ the table gives the median of seven samples.
 
 | Model | First collector call (ms) | Cached median per call (µs) |
 | --- | ---: | ---: |
-| Paired exponentials | 5.42 | 215.03 |
-| Clipped hypot | 190.46 | 312.98 |
-| Literal and dynamic powers | 1422.68 | 371.22 |
-| Exponential Euler with events | 13.08 | 453.69 |
+| Paired exponentials | 4.55 | 128.91 |
+| Clipped hypot | 119.09 | 205.49 |
+| Literal and dynamic powers | 1066.00 | 239.40 |
+| Exponential Euler with events | 7.50 | 323.94 |
 
 These are local measurements on a shared host, with CPU, memory, affinity,
 versions and load recorded in the result. Source hashes are checked before and
