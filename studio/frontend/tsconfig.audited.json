@@ -37,6 +37,8 @@
     "e2e/share-link-live.spec.ts",
     "e2e/equation-ir-live.spec.ts",
     "e2e/compiler-inspector-live.test.tsx",
+    "e2e/compiler-current-range-live.test.tsx",
+    "e2e/compilerInspectorFixture.tsx",
     "e2e/federation-host/main.tsx",
     "e2e/federation-host/opaque.ts",
     "e2e/module-federation-opaque.spec.ts",

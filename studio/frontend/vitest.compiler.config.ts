@@ -23,6 +23,7 @@ export default defineConfig({
       "src/studioSavedSessions.test.ts",
       "src/stores/studioSessionPersistence.test.ts",
       "e2e/compiler-inspector-live.test.tsx",
+      "e2e/compiler-current-range-live.test.tsx",
     ],
     exclude: configDefaults.exclude,
     environmentOptions: {
@@ -38,6 +39,7 @@ export default defineConfig({
       },
     },
     maxWorkers: 1,
+    isolate: true,
     fileParallelism: false,
     coverage: {
       enabled: true,

@@ -20,7 +20,8 @@ export default defineConfig({
       {
         test: {
           name: "compiler-evidence",
-          include: ["e2e/compiler-inspector-live.test.tsx"],
+          isolate: true,
+          include: ["e2e/compiler-inspector-live.test.tsx", "e2e/compiler-current-range-live.test.tsx"],
           environmentOptions: compiler.test?.environmentOptions,
           fileParallelism: false,
           maxWorkers: 1,

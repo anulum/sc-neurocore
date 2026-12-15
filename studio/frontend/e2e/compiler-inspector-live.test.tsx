@@ -7,96 +7,15 @@
 // SC-NeuroCore — Inspector controls with real supervised native compiler jobs
 // @vitest-environment happy-dom
 
-import { spawn, type ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
-import { createWriteStream, mkdtempSync, rmSync } from "node:fs";
-import { get as httpGet } from "node:http";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import type { Window } from "happy-dom";
-import { loader } from "@monaco-editor/react";
-import * as monaco from "monaco-editor";
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
-import StandaloneStudioPanel from "../src/StandaloneStudioPanel";
-import CompilerInspector from "../src/components/CompilerInspector";
+import { expect, it, vi } from "vitest";
 import { emitSVDirect, fetchCosimDetail, fetchModelDetail, fetchStudioJobArtifact, saveProject } from "../src/api/client";
 import { defaultEquationIrConfiguration } from "../src/equationIrConfig";
 import { useStudioStore } from "../src/stores/studio";
 import { studioBundleIsCurrent } from "../src/studioBundleContext";
-
-const initial = useStudioStore.getState();
-const origin = new URL(process.env.SC_NEUROCORE_STUDIO_COMPILER_API_ORIGIN ?? "http://127.0.0.1:24022");
-const namespace = mkdtempSync(join(tmpdir(), "studio-inspector-live-"));
-let server: ChildProcess | null = null;
-let closed = Promise.resolve();
-let root: Root;
-let container: HTMLDivElement;
-Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-
-beforeAll(async () => {
-  if (origin.hostname !== "127.0.0.1" || origin.protocol !== "http:") {
-    throw new Error("The Inspector integration server requires a test-owned IPv4 loopback origin.");
-  }
-  const log = createWriteStream(join(namespace, "server.log"));
-  const running = spawn(process.env.SC_NEUROCORE_STUDIO_COMPILER_PYTHON ?? "python", [
-    "-m", "uvicorn", "sc_neurocore.studio.app:create_app", "--factory",
-    "--host", origin.hostname, "--port", origin.port, "--log-level", "warning",
-  ], { env: { ...process.env,
-    SC_NEUROCORE_STUDIO_CORS_ORIGINS: origin.origin,
-    SC_NEUROCORE_STUDIO_JOB_ROOT: join(namespace, "jobs"),
-    SC_NEUROCORE_STUDIO_AUDIT_LOG_PATH: join(namespace, "audit.jsonl"),
-    SC_NEUROCORE_STUDIO_PROJECT_ROOT: join(namespace, "projects"),
-  }, stdio: ["ignore", "pipe", "pipe"] });
-  server = running;
-  running.stdout.pipe(log, { end: false });
-  running.stderr.pipe(log, { end: false });
-  closed = new Promise((resolve) => { running.once("close", () => { log.once("close", resolve); log.end(); }); });
-  await vi.waitFor(async () => {
-    if (running.exitCode !== null) throw new Error(`Inspector API exited ${String(running.exitCode)}; see ${namespace}`);
-    const healthy = await new Promise<boolean>((resolve) => {
-      const request = httpGet(new URL("/api/health", origin), (response) => {
-        response.resume(); resolve(response.statusCode === 200);
-      });
-      request.once("error", () => { resolve(false); });
-      request.setTimeout(1000, () => { request.destroy(); });
-    });
-    expect(healthy).toBe(true);
-  }, { timeout: 30_000, interval: 500 });
-}, 35_000);
-
-// Give the child its full shutdown interval before the hook deadline.
-// Reaping the process, flushing its log and removing the workspace take time too.
-const shutdownMs = 10_000;
-const cleanupMs = 5_000;
-afterAll(async () => {
-  const running = server;
-  if (running !== null) {
-    running.kill("SIGINT");
-    const deadline = setTimeout(() => { running.kill("SIGKILL"); }, shutdownMs);
-    try { await closed; } finally { clearTimeout(deadline); }
-  }
-  rmSync(namespace, { recursive: true, force: true });
-  if (running?.signalCode === "SIGKILL") {
-    throw new Error("Inspector API required a forced shutdown.");
-  }
-}, shutdownMs + cleanupMs);
-
-beforeEach(() => {
-  container = document.createElement("div"); document.body.append(container);
-  act(() => {
-    useStudioStore.setState({ ...initial, sourceMode: "ode", equations: ["dv/dt = I"],
-      threshold: "", reset: "", odeInit: { v: 7 }, odeParams: {}, dt: 0.5,
-      equationIrConfig: defaultEquationIrConfiguration() }, true);
-    root = createRoot(container); root.render(<CompilerInspector />);
-  });
-});
-
-afterEach(() => {
-  act(() => { root.unmount(); useStudioStore.setState(initial, true); });
-  container.remove(); vi.restoreAllMocks();
-});
+import { container, openWorkbench } from "./compilerInspectorFixture";
 
 /**
  * Click the rendered control and wait for its actual store operation to settle.
@@ -260,16 +179,6 @@ it.each(["ode", "model"] as const)("retains a reproducible %s compile export alo
     compile_traceability: { input_sha256: trace.input_sha256, output: { module_name: trace.output.module_name } } });
 }, 120_000);
 
-/** Mount the actual standalone workbench in the supported DOM environment. */
-async function openWorkbench(): Promise<void> {
-  localStorage.setItem("sc-studio-onboarding-dismissed", "true");
-  // The DOM harness has neither a canvas renderer nor browser clipboard permissions.
-  monaco.editor.EditorOptions.overviewRulerLanes.defaultValue = 0;
-  Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });
-  loader.config({ monaco });
-  await act(async () => { root.render(<StandaloneStudioPanel />); });
-}
-
 it("keeps a real guided compile refusal with the configuration it failed under", async () => {
   const detail = await fetchModelDetail("PerfectIntegratorNeuron");
   const state = useStudioStore.getState();
@@ -339,65 +248,6 @@ it("keeps a real guided compile refusal with the configuration it failed under",
   const reported = useStudioStore.getState().cosimResult;
   expect(reported?.rtl.trace_sha256).toBe(reported?.reference.trace_sha256);
   expect(container.querySelector('[data-step="cosim"]')?.getAttribute("data-status")).toBe("completed");
-}, 90_000);
-
-it("stops guided routing when the current would wrap in the compiled format", async () => {
-  const detail = await fetchModelDetail("PerfectIntegratorNeuron");
-  const state = useStudioStore.getState();
-  await act(async () => {
-    useStudioStore.setState({ sourceMode: "model", selectedModelName: detail.name, modelDetail: detail,
-      modelParams: { v_threshold: 1 }, modelIntegrator: "map", modelQFormat: "Q8.8", dt: detail.dt,
-      current: 1000 });
-    await state.runSimulation();
-    await state.runFICurve();
-    await state.runCompile();
-  });
-  expect(useStudioStore.getState().compileTraceability).not.toBeNull();
-  await openWorkbench();
-  await act(async () => {
-    await expect.poll(() => useStudioStore.getState().capabilities.length, { timeout: 20_000 })
-      .toBeGreaterThan(0);
-  });
-  const action = container.querySelector<HTMLButtonElement>('button[aria-label="Run next guided step"]');
-  expect(action?.textContent).toContain("Skip training");
-  await act(async () => { action?.click(); });
-  expect(action?.textContent).toContain("Run RTL co-sim");
-  await act(async () => {
-    action?.click();
-    await expect.poll(() => useStudioStore.getState().stageFailure?.message, { timeout: 20_000 })
-      .toContain("outside Q8.8");
-  });
-  expect(action?.textContent).toContain("Retry: Run RTL co-sim");
-  expect(container.querySelector(".error-banner")?.textContent).toContain("outside Q8.8");
-  expect(useStudioStore.getState().cosimResult).toBeNull();
-  expect(useStudioStore.getState().latestSynthesisJobId).toBeNull();
-  const format = container.querySelector<HTMLSelectElement>('select[aria-label="Q-format"]');
-  if (!format) throw new Error("Missing fixed-point selection");
-  act(() => {
-    format.value = "Q16.16";
-    format.dispatchEvent(new Event("change", { bubbles: true }));
-  });
-  expect(container.textContent).not.toContain("outside Q8.8");
-  expect(action?.textContent).toBe("Run next step: Compile RTL");
-  await act(async () => {
-    action?.click();
-    await expect.poll(() => useStudioStore.getState().compileTraceability, { timeout: 20_000 })
-      .toMatchObject({ source_payload: { q_format: "Q16.16" } });
-  });
-  expect(action?.textContent).toBe("Run next step: Run RTL co-sim");
-  expect(container.querySelector('[data-step="cosim"]')?.textContent).not.toContain("outside Q8.8");
-  const read = useStudioStore.getState;
-  const compiled = read().compileTraceability;
-  await act(async () => {
-    action?.click();
-    expect(read().isSimulating).toBe(true);
-    read().setCurrent(0.5);
-    await expect.poll(() => read().isSimulating, { timeout: 20_000 }).toBe(false);
-  });
-  expect(read().compileTraceability).toBe(compiled);
-  expect(read().cosimResult).toBeNull();
-  expect(read().stageFailure).toBeNull();
-  expect(read().latestSynthesisJobId).toBeNull();
 }, 90_000);
 
 it.each(["native", "ode", "model"] as const)("opens the live workbench's %s compiler export and downloads its replay", async (compiler) => {
@@ -527,6 +377,12 @@ it("exports the saved receipt across another write and retires it on opening the
   await act(async () => {
     field.form?.querySelector<HTMLButtonElement>('button[type="submit"]')?.click();
     await expect.poll(() => store().projectSaveResult?.name, { timeout: 15_000 }).toBe(name);
+    // The receipt arrives before saveProjectToServer refreshes the list.
+    // Finish that read before the independent writer creates another revision.
+    const revision = store().projectSaveResult?.revision;
+    expect(revision).toBeDefined();
+    await expect.poll(() => store().serverProjects.find(project => project.name === name)?.revision,
+      { timeout: 15_000 }).toBe(revision);
   });
   const saved = store().projectSaveResult;
   if (!saved) throw new Error("Save receipt missing");
