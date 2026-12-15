@@ -323,13 +323,18 @@ it("restricts catalogue routing to admitted targets and requires generated RTL i
 }, 90_000);
 
 /**
- * Mount the dashboard against an isolated Studio job store and real Yosys.
+ * Mount the dashboard against an isolated Studio job store and real tool discovery.
  *
  * @param source - RTL for the equation editor, or null to start in the catalogue.
  * @param exercise - User interactions and assertions against this run.
+ * @param toolPath - Select which tools the isolated server can discover.
  */
-async function withSynthesisPanel(source: string | null, exercise: (panel: HTMLElement) => Promise<void>) {
-  const server = await startCandidateTestServer();
+async function withSynthesisPanel(
+  source: string | null,
+  exercise: (panel: HTMLElement) => Promise<void>,
+  toolPath: "host" | "empty" = "host",
+) {
+  const server = await startCandidateTestServer(undefined, undefined, toolPath);
   const dom = window as unknown as Window;
   const previous = dom.location.href;
   const settings = dom.happyDOM.settings.fetch;
@@ -376,9 +381,22 @@ async function submitSynthesis(panel: HTMLElement, label: string) {
   expect(useStudioStore.getState().error).toBeNull();
 }
 
+it("reports missing synthesis tools and explains why a valid design cannot be built", async () => {
+  await withSynthesisPanel("module wiretap(input a, output y); assign y = a; endmodule", async panel => {
+    for (const name of ["yosys", "nextpnr_ice40", "nextpnr_ecp5", "firtool"]) {
+      expect(panel.querySelector(`[role="img"][aria-label="${name} unavailable"]`)).not.toBeNull();
+    }
+    await submitSynthesis(panel, "Synthesise");
+    expect(useStudioStore.getState().synthResult?.success).toBe(false);
+    expect(panel.textContent).toContain("yosys not found");
+    expect(panel.textContent).not.toContain("Synthesis Results");
+  }, "empty");
+}, 90_000);
+
 it("compares a synthesised XOR across targets and shows a subsequent estimate without losing the job", async () => {
   await withSynthesisPanel("module parity(input a, b, output y); assign y = a ^ b; endmodule", async panel => {
     const get = useStudioStore.getState;
+    expect(panel.querySelector('[role="img"][aria-label="yosys available"]')).not.toBeNull();
     await submitSynthesis(panel, "Synthesise");
     expect(get().synthResult?.success, get().synthResult?.error).toBe(true);
     expect(get().synthResult?.resources.luts).toBe(1);

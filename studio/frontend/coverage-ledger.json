@@ -543,7 +543,7 @@
     },
     "src/components/SynthesisDashboard.tsx": {
       "statements": 95.65,
-      "branches": 82.97,
+      "branches": 83.21,
       "reason": "The default frontend cohort leaves 3 statements and 24 branches unexercised.",
       "todo": "Select each supported target through the built workbench and verify estimated constraints, refusal and resulting artifact ownership."
     },

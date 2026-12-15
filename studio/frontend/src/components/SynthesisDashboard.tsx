@@ -439,10 +439,14 @@ export default function SynthesisDashboard() {
         }}>
           {Object.entries(toolsAvailable).map(([name, info]) => (
             <span key={name} style={{ display: "flex", alignItems: "center", gap: 3 }}>
-              <span style={{
-                width: 6, height: 6, borderRadius: "50%",
-                background: info.available ? "#81c784" : "#616161",
-              }} />
+              <span
+                role="img"
+                aria-label={`${name} ${info.available ? "available" : "unavailable"}`}
+                style={{
+                  width: 6, height: 6, borderRadius: "50%",
+                  background: info.available ? "#81c784" : "#616161",
+                }}
+              />
               {name}
               {info.version && (
                 <span style={{ fontSize: "var(--fs-meta)", color: "var(--text-muted)" }}> ({info.version})</span>

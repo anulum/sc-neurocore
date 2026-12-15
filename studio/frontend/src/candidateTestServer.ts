@@ -64,13 +64,13 @@ async function waitReady(origin: string): Promise<void> {
  *
  * @param browserPassword - Optional ephemeral password for two actual test accounts.
  * @param firstAccountRoles - The roles of the first account. The second remains a viewer.
- * @param toolPath - Limit discovery to real Yosys without place and route tools.
+ * @param toolPath - Use host tools, Yosys alone or an empty directory in the child process.
  * @param browserOrigin - Optional additional origin for the real browser client.
  * @returns The ready origin and its deterministic cleanup action.
  */
 export async function startCandidateTestServer(
   browserPassword?: string, firstAccountRoles: readonly string[] = ["viewer"],
-  toolPath: "host" | "yosys-only" = "host", browserOrigin?: string,
+  toolPath: "host" | "yosys-only" | "empty" = "host", browserOrigin?: string,
 ): Promise<CandidateTestServer> {
   const repo = resolve(import.meta.dirname, "../../..");
   const root = await mkdtemp(join(tmpdir(), "candidate-ui-"));
@@ -81,13 +81,15 @@ export async function startCandidateTestServer(
     "from sc_neurocore.studio.app import create_app",
     "from sc_neurocore.studio.platform.settings import StudioRuntimeSettings",
     // Resolve the Python interpreter normally before restricting child tool discovery.
-    ...(toolPath === "yosys-only" ? [
+    ...(toolPath !== "host" ? [
       "import os, shutil",
-      "yosys = shutil.which('yosys')",
-      "if not yosys: raise RuntimeError('Yosys is required for synthesis discovery')",
       "tools = Path(sys.argv[1]) / 'tools'",
       "tools.mkdir()",
-      "(tools / 'yosys').symlink_to(Path(yosys).absolute())",
+      ...(toolPath === "yosys-only" ? [
+        "yosys = shutil.which('yosys')",
+        "if not yosys: raise RuntimeError('Yosys is required for synthesis discovery')",
+        "(tools / 'yosys').symlink_to(Path(yosys).absolute())",
+      ] : []),
       "os.environ['PATH'] = str(tools)",
     ] : []),
     "auth = {}",
