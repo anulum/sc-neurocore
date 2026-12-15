@@ -111,3 +111,62 @@ fn raw_integer_and_float_reset_constructors_round_trip_without_reinterpretation(
         .is_err());
     }
 }
+
+/// A positional identifier is usable only after its producer and never for a terminator.
+#[test]
+fn positional_store_and_check_reject_unavailable_operands_in_order() {
+    use sc_neurocore_engine::ir::runtime_check::RuntimeCheckKind;
+    let mut b = ScGraphBuilder::new("dependencies");
+    let flag = b.input("flag", ScType::Bool);
+    let port = b.output("result", flag);
+    let store = b.store(port, ValueId(2), Some(ValueId(3)));
+    let check = b
+        .runtime_check(store, RuntimeCheckKind::Overflow, Some(port))
+        .unwrap();
+    b.store(check, check, None);
+    let graph = b.build();
+    assert_eq!(graph.ops[2].operands(), [port, store, check]);
+    assert_eq!(graph.ops[3].operands(), [store, port]);
+    assert_eq!(graph.ops[4].operands(), [check, check]);
+    let errors = verify::verify(&graph).unwrap_err();
+    let uses: Vec<_> = errors
+        .iter()
+        .filter(|e| e.message.starts_with("operand "))
+        .map(ToString::to_string)
+        .collect();
+    assert_eq!(
+        uses,
+        [
+            "op[2]: operand %1 not defined before use in sc.store",
+            "op[2]: operand %2 not defined before use in sc.store",
+            "op[2]: operand %3 not defined before use in sc.store",
+            "op[3]: operand %2 not defined before use in sc.check",
+            "op[3]: operand %1 not defined before use in sc.check",
+            "op[4]: operand %3 not defined before use in sc.store",
+            "op[4]: operand %3 not defined before use in sc.store",
+        ]
+    );
+}
+
+/// A late duplicate must still be reported before earlier missing operands.
+#[test]
+fn late_duplicate_preserves_sparse_diagnostic_order() {
+    let mut b = ScGraphBuilder::new("late_duplicate");
+    let x = b.input("x_in", ScType::Rate);
+    b.output("result", ValueId(u32::MAX));
+    let mut graph = b.build();
+    graph.push(ScOp::Output {
+        id: x,
+        name: "other".into(),
+        source: x,
+    });
+    let errors = verify::verify(&graph).unwrap_err();
+    assert_eq!(
+        errors[0].to_string(),
+        "op[2]: %0 is already defined by op[0]"
+    );
+    assert_eq!(
+        errors[1].to_string(),
+        "op[1]: operand %4294967295 not defined before use in sc.output"
+    );
+}

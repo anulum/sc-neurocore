@@ -160,20 +160,25 @@ impl WordOp {
     }
     /// SSA dependencies in source order.
     pub fn operands(&self) -> Vec<ValueId> {
+        self.with_operands(<[ValueId]>::to_vec)
+    }
+
+    /// Borrow the ordered operands for one call without allocating temporary storage.
+    pub(super) fn with_operands<R>(&self, visit: impl FnOnce(&[ValueId]) -> R) -> R {
         match self {
-            Self::Binary { lhs, rhs, .. } | Self::Compare { lhs, rhs, .. } => vec![*lhs, *rhs],
+            Self::Binary { lhs, rhs, .. } | Self::Compare { lhs, rhs, .. } => visit(&[*lhs, *rhs]),
             Self::Delay { input, .. }
             | Self::Unary { input, .. }
             | Self::Resize { input, .. }
             | Self::Bitcast { input, .. }
             | Self::Round { input, .. }
-            | Self::Clamp { input, .. } => vec![*input],
+            | Self::Clamp { input, .. } => visit(&[*input]),
             Self::Select {
                 condition,
                 when_true,
                 when_false,
                 ..
-            } => vec![*condition, *when_true, *when_false],
+            } => visit(&[*condition, *when_true, *when_false]),
         }
     }
 }

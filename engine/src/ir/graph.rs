@@ -466,73 +466,74 @@ impl ScOp {
 
     /// Return all ValueIds consumed by this operation.
     pub fn operands(&self) -> Vec<ValueId> {
+        self.with_operands(<[ValueId]>::to_vec)
+    }
+
+    /// Borrow the ordered operands for one call without allocating temporary storage.
+    pub(super) fn with_operands<R>(&self, visit: impl FnOnce(&[ValueId]) -> R) -> R {
         match self {
-            Self::State { initial, .. } => vec![*initial],
+            Self::State { initial, .. } => visit(&[*initial]),
             Self::Store {
                 state,
                 next,
                 enable,
                 ..
-            } => {
-                let mut operands = vec![*state, *next];
-                operands.extend(*enable);
-                operands
-            }
+            } => match enable {
+                Some(id) => visit(&[*state, *next, *id]),
+                None => visit(&[*state, *next]),
+            },
             Self::Check {
                 condition, enable, ..
-            } => {
-                let mut operands = vec![*condition];
-                operands.extend(*enable);
-                operands
-            }
-            Self::Word { op, .. } => op.operands(),
-            Self::Input { .. } | Self::Constant { .. } => vec![],
-            Self::Output { source, .. } => vec![*source],
-            Self::Encode { prob, .. } => vec![*prob],
+            } => match enable {
+                Some(id) => visit(&[*condition, *id]),
+                None => visit(&[*condition]),
+            },
+            Self::Word { op, .. } => op.with_operands(visit),
+            Self::Input { .. } | Self::Constant { .. } => visit(&[]),
+            Self::Output { source, .. } => visit(&[*source]),
+            Self::Encode { prob, .. } => visit(&[*prob]),
             Self::BitwiseAnd { lhs, rhs, .. } | Self::BitwiseXor { lhs, rhs, .. } => {
-                vec![*lhs, *rhs]
+                visit(&[*lhs, *rhs])
             }
             Self::Popcount { input, .. }
             | Self::Decode { input, .. }
-            | Self::Reduce { input, .. } => vec![*input],
+            | Self::Reduce { input, .. } => visit(&[*input]),
             Self::LifStep {
                 current,
                 leak,
                 gain,
                 noise,
                 ..
-            } => vec![*current, *leak, *gain, *noise],
+            } => visit(&[*current, *leak, *gain, *noise]),
             Self::DenseForward {
                 inputs,
                 weights,
                 leak,
                 gain,
                 ..
-            } => vec![*inputs, *weights, *leak, *gain],
+            } => visit(&[*inputs, *weights, *leak, *gain]),
             Self::DclsLayer {
                 spike,
                 weights,
                 centre,
                 sigma,
                 ..
-            } => vec![*spike, *weights, *centre, *sigma],
+            } => visit(&[*spike, *weights, *centre, *sigma]),
             Self::GraphForward {
                 features,
                 adjacency,
                 ..
-            } => vec![*features, *adjacency],
-            Self::SoftmaxAttention { q, k, v, .. } => vec![*q, *k, *v],
+            } => visit(&[*features, *adjacency]),
+            Self::SoftmaxAttention { q, k, v, .. } => visit(&[*q, *k, *v]),
             Self::KuramotoStep {
                 phases,
                 omega,
                 coupling,
                 ..
-            } => vec![*phases, *omega, *coupling],
+            } => visit(&[*phases, *omega, *coupling]),
             Self::Scale { input, .. }
             | Self::Offset { input, .. }
-            | Self::DivConst { input, .. } => {
-                vec![*input]
-            }
+            | Self::DivConst { input, .. } => visit(&[*input]),
         }
     }
 

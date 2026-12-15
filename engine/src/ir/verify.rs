@@ -38,7 +38,6 @@ pub fn verify(graph: &ScGraph) -> Result<(), Vec<VerifyError>> {
         }
     }
     super::identifiers::verify(graph, &mut errors);
-    verify_ssa(graph, &mut errors);
     verify_operand_defs(graph, &mut errors);
     if !super::type_contract::verify(graph, &mut errors) {
         return Err(errors);
@@ -68,12 +67,54 @@ fn verify_ssa(graph: &ScGraph, errors: &mut Vec<VerifyError>) {
     }
 }
 
-/// Check every operand is defined earlier. With unique IDs this also proves acyclicity.
+/// Stores, checks and output ports consume IDs without defining usable values.
+fn defines_value(op: &ScOp) -> bool {
+    !matches!(
+        op,
+        ScOp::Output { .. } | ScOp::Store { .. } | ScOp::Check { .. }
+    )
+}
+
+/// Positional IDs establish uniqueness and allow direct lookup in the earlier
+/// operations. Parsed graphs may use any other numbering, including sparse IDs.
 fn verify_operand_defs(graph: &ScGraph, errors: &mut Vec<VerifyError>) {
-    let mut defined: HashSet<ValueId> = HashSet::new();
+    if graph
+        .ops
+        .iter()
+        .enumerate()
+        .all(|(i, op)| op.result_id().0 as usize == i)
+    {
+        for (idx, op) in graph.ops.iter().enumerate() {
+            check_operands(idx, op, errors, |id| {
+                graph.ops[..idx]
+                    .get(id.0 as usize)
+                    .is_some_and(defines_value)
+            });
+        }
+        return;
+    }
+
+    // Preserve duplicate diagnostics before use errors for non-positional IDs.
+    verify_ssa(graph, errors);
+    let mut defined = HashSet::new();
     for (idx, op) in graph.ops.iter().enumerate() {
-        for operand in op.operands() {
-            if !defined.contains(&operand) {
+        check_operands(idx, op, errors, |id| defined.contains(&id));
+        if defines_value(op) {
+            defined.insert(op.result_id());
+        }
+    }
+}
+
+/// Report every missing operand, including repeated uses, in source order.
+fn check_operands(
+    idx: usize,
+    op: &ScOp,
+    errors: &mut Vec<VerifyError>,
+    defined: impl Fn(ValueId) -> bool,
+) {
+    op.with_operands(|operands| {
+        for &operand in operands {
+            if !defined(operand) {
                 errors.push(VerifyError {
                     op_index: idx,
                     message: format!(
@@ -84,13 +125,7 @@ fn verify_operand_defs(graph: &ScGraph, errors: &mut Vec<VerifyError>) {
                 });
             }
         }
-        if !matches!(
-            op,
-            ScOp::Output { .. } | ScOp::Store { .. } | ScOp::Check { .. }
-        ) {
-            defined.insert(op.result_id());
-        }
-    }
+    });
 }
 
 /// Reject malformed constant words and dense geometry before any HDL dimensions are formed.
