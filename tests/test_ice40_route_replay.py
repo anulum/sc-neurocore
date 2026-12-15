@@ -117,6 +117,9 @@ def test_a_transferred_packet_reproduces_the_measured_route(
         ("bad-route-json", "place-and-route report is not valid JSON"),
         ("bad-route-object", "place-and-route report must contain an object"),
         ("bad-recipe-object", "iCE40 replay recipe must contain an object"),
+        ("changed-provider", "iCE40 replay differs from the native RTL bundle"),
+        ("changed-estimate", "iCE40 replay differs from the native RTL bundle"),
+        ("missing-binding", "iCE40 replay differs from the native RTL bundle"),
         ("wrong-clock", "iCE40 replay recipe does not match"),
         ("wrong-target", "iCE40 replay recipe does not match"),
         ("wrong-path", "iCE40 replay recipe does not match"),
@@ -151,6 +154,20 @@ def test_verification_checks_route_bindings_after_rehashing(
         route = []
     elif change == "bad-recipe-object":
         route["replay"] = []
+    elif change == "changed-provider":
+        from sc_neurocore_engine.ir import parse_ir
+        from sc_neurocore.hdl.assembly import assemble
+
+        graph = parse_ir((packet / "design.sc").read_text(encoding="utf-8"))
+        source, _ = graph.emit_sv_with_report("ice40:UP5K", route["clock_mhz"])
+        generic = assemble(source, ice40=False)
+        assert generic != (work / "design.v").read_bytes()
+        (work / "design.v").write_bytes(generic)
+        recipe["sha256"]["design.v"] = hashlib.sha256(generic).hexdigest()
+    elif change == "changed-estimate":
+        route["estimate"]["device_part"] = "different part"
+    elif change == "missing-binding":
+        route.pop("rtl_bundle_sha256")
     elif change == "wrong-clock":
         route["clock_mhz"] = not route["clock_mhz"]
     elif change == "wrong-target":

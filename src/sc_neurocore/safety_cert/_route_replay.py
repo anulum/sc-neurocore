@@ -76,6 +76,7 @@ def route_replay_problem(
     raw_reports: Mapping[str, bytes],
     manifest: Mapping[str, Mapping[str, Any]],
     graph: object,
+    design_ir: bytes,
 ) -> str | None:
     """Find a replay inconsistency without opening a path from packet metadata."""
     try:
@@ -136,4 +137,36 @@ def route_replay_problem(
         if rtl is None or rtl["sha256"] != report.get("target_rtl_sha256"):
             return "ECP5 replay target RTL does not match the manifest"
         return _check_ecp5_report(raw_reports[ECP5_RAW_REPORT], report, clock)
+    problem = _ice40_binding_problem(report, design_ir, graph, clock, members["design.v"])
+    if problem:
+        return problem
     return _check_raw_report(raw_reports[ICE40_RAW_REPORT], report.get("place_and_route"))
+
+
+def _ice40_binding_problem(
+    report: Mapping[str, Any], design_ir: bytes, top: object, clock: int, design_sha256: str
+) -> str | None:
+    """Recompute the compiler record without executing any packet RTL or scripts."""
+    from sc_neurocore.hdl.assembly import ICE40_PART, ICE40_TARGET
+    from sc_neurocore.hdl.binding import emit_rtl_bundle
+
+    try:
+        from sc_neurocore_engine.ir import parse_ir
+
+        graph = parse_ir(design_ir.decode())
+        bundle = emit_rtl_bundle(graph, target=ICE40_TARGET, clock_mhz=clock)
+        manifest = json.loads(bundle.manifest)
+        estimate = json.dumps(report.get("estimate"), sort_keys=True, allow_nan=False)
+    except (ImportError, OSError, ValueError, TypeError, RuntimeError, OverflowError):
+        return "iCE40 replay could not reproduce the native RTL bundle"
+    if (
+        top != graph.name
+        or report.get("device") != ICE40_PART
+        or report.get("requested_target") != ICE40_TARGET
+        or report.get("resolved_target") != ICE40_TARGET
+        or report.get("rtl_bundle_sha256") != bundle.sha256
+        or estimate != json.dumps(manifest["report"], sort_keys=True)
+        or design_sha256 != manifest["assembled_sha256"]
+    ):
+        return "iCE40 replay differs from the native RTL bundle"
+    return None

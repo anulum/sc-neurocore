@@ -18,7 +18,6 @@ which source. The packet's format, manifest and verification live in
 from __future__ import annotations
 
 import hashlib
-import json
 import platform
 import re
 import shutil
@@ -31,6 +30,7 @@ from os.path import abspath
 from pathlib import Path
 from typing import Any
 
+from sc_neurocore.safety_cert._packet_json import _write_json as _write_json
 from sc_neurocore.hdl.resources import baseline_primitive_text
 from sc_neurocore.safety_cert._route_summary import estimate_comparison
 from sc_neurocore.safety_cert._vivado_route_evidence import (
@@ -93,12 +93,6 @@ class FormalTarget:
 def _sha256(data: bytes) -> str:
     """Return the hexadecimal SHA-256 of ``data``."""
     return hashlib.sha256(data).hexdigest()
-
-
-def _write_json(path: Path, value: Any) -> None:
-    """Write ``value`` as indented, key-sorted JSON with a final newline."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(value, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
 def checkout_root(module_file: Path) -> Path | None:

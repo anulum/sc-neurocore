@@ -38,13 +38,13 @@ from sc_neurocore.safety_cert._graph_cosim_model import (
 )
 from sc_neurocore.safety_cert._graph_runtime_checks import PHASE_TAG, match_termination
 from sc_neurocore.safety_cert.dense_cosim import CosimError, SimulatorUnavailableError
-from sc_neurocore.safety_cert.evidence_toolchain import _write_json
-from sc_neurocore.studio.bit_true_execution import (
+from sc_neurocore.safety_cert._packet_json import _write_json
+from sc_neurocore.hdl.native_tools import (
     NativeExecutionError,
     native_tool_version,
     run_native_command,
 )
-from sc_neurocore.studio.resource_feedback import with_instanced_primitives
+from sc_neurocore.hdl.binding import RtlReplay, verification_source
 
 _TESTBENCH = "scn_graph_packet_tb"
 _TRACE_TAG = "SCN_GRAPH_TRACE"
@@ -314,7 +314,7 @@ def prepare_graph_simulation(artifact: RtlArtifact) -> tuple[Reference, str | No
 
 
 def cosimulate_graph(
-    name: str, graph: Reference, verilog: str, *, cycles: int
+    name: str, graph: Reference, verilog: str, *, cycles: int, replay: RtlReplay | None = None
 ) -> GraphCosimulation:
     """Run the admitted graph under a deterministic Python and Icarus co-simulation.
 
@@ -326,6 +326,8 @@ def cosimulate_graph(
         Independent model admitted by the compiler's graph reference.
     verilog : str
         Emitted top-level SystemVerilog source.
+    replay : RtlReplay or None
+        Independent binding for device-specific RTL.
     cycles : int
         Total rising edges including reset. Must reach an observable post-reset edge.
 
@@ -354,7 +356,9 @@ def cosimulate_graph(
     expected, expected_end = trace(graph, rows)
     bench = _TESTBENCH + "_" if name == _TESTBENCH else _TESTBENCH
     testbench = _testbench(name, bench, graph, rows)
-    source = with_instanced_primitives(verilog)
+    if replay is not None and prepare_graph_reference(name, replay.ir, verilog) != graph:
+        raise ValueError("simulation reference differs from bound graph")
+    source = verification_source(verilog, replay)
     with tempfile.TemporaryDirectory(prefix="scn-graph-cosim-") as scratch:
         work = Path(scratch)
         dut, tb, program = (work / file for file in ("design.sv", "tb.sv", "sim.vvp"))

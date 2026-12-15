@@ -18,6 +18,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from sc_neurocore.hdl.binding import RtlReplay, verification_source
+
 from ._ir_equivalence_reference import (
     ARITHMETIC_OPERATIONS,
     BIT_OBSERVATION_OPERATIONS,
@@ -137,6 +139,7 @@ def check_graph_equivalence(
     depth: int,
     timeout_s: float = DEFAULT_GRAPH_PROOF_TIMEOUT_SECONDS,
     retain_replay_inputs: bool = False,
+    replay: RtlReplay | None = None,
 ) -> GraphEquivalence:
     """Check all visible outputs of a verified canonical IR graph with SymbiYosys.
 
@@ -152,6 +155,8 @@ def check_graph_equivalence(
         Number of frames the bounded model checker examines, including reset.
     timeout_s : float
         Limit for external proof execution, in seconds. Defaults to 300.
+    replay : RtlReplay or None
+        Independent binding for device-specific RTL.
     retain_replay_inputs : bool, default False
         Retain the exact job, miter, DUT and reference from a successful run.
 
@@ -175,9 +180,9 @@ def check_graph_equivalence(
             f"equivalence depth {depth} is too short to observe this graph; need {minimum}"
         )
 
-    from sc_neurocore.studio.resource_feedback import with_instanced_primitives
-
-    source = with_instanced_primitives(verilog)
+    if replay is not None and replay.ir != ir:
+        raise ValueError("proof graph differs from bound graph")
+    source = verification_source(verilog, replay)
     source_digest, reference_digest = _digest(source), _digest(reference.verilog)
     runtime_checks = len(reference.checks)
     if not reference.outputs:

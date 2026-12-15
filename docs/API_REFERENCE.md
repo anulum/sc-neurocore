@@ -15249,7 +15249,7 @@ Raises
 ValueError
     A name, operation, parameter or port falls outside the reference domain.
 
-### Function `check_graph_equivalence(name, ir, verilog, *, depth, timeout_s, retain_replay_inputs)`
+### Function `check_graph_equivalence(name, ir, verilog, *, depth, timeout_s, retain_replay_inputs, replay)`
 Check all visible outputs of a verified canonical IR graph with SymbiYosys.
 
 Parameters
@@ -15264,6 +15264,8 @@ depth : int
     Number of frames the bounded model checker examines, including reset.
 timeout_s : float
     Limit for external proof execution, in seconds. Defaults to 300.
+replay : RtlReplay or None
+    Independent binding for device-specific RTL.
 retain_replay_inputs : bool, default False
     Retain the exact job, miter, DUT and reference from a successful run.
 
@@ -27589,6 +27591,122 @@ Finite AER strict-priority queue with hardware-equivalent traps.
   - Drain the queue according to the strict-priority contract.
 - **extend**(events)
   - Enqueue all events that fit and return the accepted count.
+
+---
+
+## Module `hdl.assembly`
+
+### Class `Primitive`
+One installed source file, including any private helper modules.
+
+- **sha256**()
+  - Hash the exact installed bytes without newline translation.
+
+### Function `resolve_primitives(verilog, *, ice40)`
+Select each required file once, refusing repeated or unresolved modules.
+
+This scanner accepts the compiler's generated subset. Independent elaboration
+validates the complete design before a binding can be used as evidence.
+
+### Function `assemble(verilog, *, ice40)`
+Append the ordered transitive closure for an explicitly selected variant.
+
+### Function `with_instanced_primitives(verilog)`
+Preview legacy compiler text only, without issuing a target binding.
+
+Preserve original line endings. Only an unambiguous compiler preamble
+can request the historical iCE40 preview. Text cannot certify device
+identity. Use ``emit_rtl_bundle`` for replayable evidence.
+
+---
+
+## Module `hdl.binding`
+
+### Class `RtlBundle`
+Exact emitted top, assembled design and canonical dependency record.
+
+- **sha256**()
+  - Digest to retain separately from the bundle at emission time.
+
+### Class `RtlReplay`
+A saved candidate and independently supplied verification inputs.
+
+
+### Function `emit_rtl_bundle(graph, *, target, clock_mhz)`
+Capture a verified native emission before any newline conversion.
+
+Parameters
+----------
+graph : ScGraph
+    Native graph to verify and emit.
+target : str
+    Explicit generic or ice40:UP5K selection.
+clock_mhz : int or None
+    Positive device frequency in MHz, or None for generic emission.
+
+Returns
+-------
+RtlBundle
+    Candidate for independent replay before use as evidence.
+
+### Function `replay_rtl_bundle(bundle, *, expected_sha256, ir, target, clock_mhz)`
+Re-emit from trusted inputs and elaborate only byte-identical RTL.
+
+Parameters
+----------
+bundle : RtlBundle
+    Candidate output, potentially from storage.
+expected_sha256 : str
+    Independently retained manifest digest.
+ir : str
+    Original canonical graph text.
+target : str
+    Original target request.
+clock_mhz : int or None
+    Original clock request.
+
+Returns
+-------
+bytes
+    Verified assembly in source order.
+
+### Function `verification_source(verilog, replay)`
+Replay a bound design or assemble a generic mutation-test fixture.
+
+Parameters
+----------
+verilog : str
+    Exact top-level source.
+replay : RtlReplay or None
+    Required for device output. Generic raw tests have no device identity.
+
+Returns
+-------
+str
+    Assembled verification input.
+
+---
+
+## Module `hdl.native_tools`
+
+### Class `NativeExecutionError`
+Raised when a native compile or run fails or exceeds its time budget.
+
+
+### Function `run_native_command(command, *, timeout_seconds, accepted_codes)`
+Run ``command`` without a shell and require an accepted process status.
+
+Parameters
+----------
+command : list&#91;str&#93;
+    Executable and ordered arguments.
+timeout_seconds : float
+    Wall-clock limit for the invocation.
+accepted_codes : tuple&#91;int, ...&#93;, default (0,)
+    Exit statuses to return to the caller for interpretation.
+
+### Function `native_tool_version(path, name)`
+Return the first version line a tool prints, or a stable placeholder.
 
 ---
 
@@ -45091,7 +45209,7 @@ list of WindowEnergy
 
 ## Module `safety_cert._route_replay`
 
-### Function `route_replay_problem(report_bytes, raw_reports, manifest, graph)`
+### Function `route_replay_problem(report_bytes, raw_reports, manifest, graph, design_ir)`
 Find a replay inconsistency without opening a path from packet metadata.
 
 ---
@@ -46316,7 +46434,7 @@ Raises
 ValueError
     If an operation, seed or emitted interface is outside the reference domain.
 
-### Function `cosimulate_graph(name, graph, verilog, *, cycles)`
+### Function `cosimulate_graph(name, graph, verilog, *, cycles, replay)`
 Run the admitted graph under a deterministic Python and Icarus co-simulation.
 
 Parameters
@@ -46327,6 +46445,8 @@ graph : Reference
     Independent model admitted by the compiler's graph reference.
 verilog : str
     Emitted top-level SystemVerilog source.
+replay : RtlReplay or None
+    Independent binding for device-specific RTL.
 cycles : int
     Total rising edges including reset. Must reach an observable post-reset edge.
 
@@ -52104,10 +52224,6 @@ purpose:
 - **to_public_detail**()
   - Return the path-free public error detail.
 
-### Class `NativeExecutionError`
-Raised when a native compile or run fails or exceeds its time budget.
-
-
 ### Class `BitTrueTrace`
 Integer state words and spikes of one bit-true kernel run.
 
@@ -52142,21 +52258,6 @@ Return the absolute path of a supported native tool, or ``None``.
 
 ### Function `require_native_tools(names, *, purpose)`
 Resolve every tool in ``names`` or raise :class:`NativeToolUnavailable`.
-
-### Function `run_native_command(command, *, timeout_seconds, accepted_codes)`
-Run ``command`` without a shell and require an accepted process status.
-
-Parameters
-----------
-command : list&#91;str&#93;
-    Executable and ordered arguments.
-timeout_seconds : float
-    Wall-clock limit for the invocation.
-accepted_codes : tuple&#91;int, ...&#93;, default (0,)
-    Exit statuses to return to the caller for interpretation.
-
-### Function `native_tool_version(path, name)`
-Return the first version line a tool prints, or a stable placeholder.
 
 ### Function `harness_main(neuron, module_name, data_width)`
 Return the C ``main`` that streams input words in and state rows out.
@@ -64473,23 +64574,6 @@ The graph surface the feedback needs from ``sc_neurocore_engine.ir.ScGraph``.
   - Module name of the emitted top level.
 - **emit_sv_with_report**(target, clock_mhz)
   - Emit SystemVerilog for a device with the engine's static estimate.
-
-### Function `with_instanced_primitives(verilog)`
-Append every baseline primitive the design instances, transitively.
-
-The compiler's iCE40 target header selects the Dense primitive measured
-for that device. Other targets use the baseline Dense source. Only
-instanced primitives are appended so Yosys does not read unused ports.
-
-Parameters
-----------
-verilog : str
-    Emitted top level.
-
-Returns
--------
-str
-    The top level followed by the primitives it needs.
 
 ### Function `out_of_context_harness(top, ports)`
 Write a five-pin harness and a port stub for one core.

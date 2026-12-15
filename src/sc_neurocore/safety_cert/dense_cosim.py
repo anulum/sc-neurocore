@@ -39,7 +39,7 @@ from pathlib import Path
 from typing import Any
 
 from sc_neurocore.hdl.resources import baseline_primitive_text
-from sc_neurocore.studio.bit_true_execution import (
+from sc_neurocore.hdl.native_tools import (
     NativeExecutionError,
     native_tool_version,
     run_native_command,

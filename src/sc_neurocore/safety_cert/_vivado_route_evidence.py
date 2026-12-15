@@ -20,6 +20,7 @@ import math
 from typing import TYPE_CHECKING, Any
 
 from sc_neurocore.safety_cert._vivado_runner import run_vivado, vivado_arguments
+from sc_neurocore.hdl.assembly import assemble
 from sc_neurocore.studio.resource_feedback import (
     PASS,
     SCHEMA_VERSION,
@@ -27,7 +28,6 @@ from sc_neurocore.studio.resource_feedback import (
     VIOLATION,
     _check,
     overall_verdict,
-    with_instanced_primitives,
 )
 
 if TYPE_CHECKING:
@@ -385,7 +385,7 @@ def run_vivado_feedback(
     verilog, estimate = graph.emit_sv_with_report(target, clock_mhz)
     result = route_result(target, clock_mhz, estimate)
     inputs = {
-        "target.sv": with_instanced_primitives(verilog).encode("utf-8"),
+        "target.sv": assemble(verilog, ice40=False),
         "route.tcl": _TCL.encode("utf-8"),
     }
     arguments = (part, graph.name, str(clock_mhz))

@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5624
+expected_file_count = 5631
 
 [[file]]
 path = "src/scpn_neurocore/__init__.py"
@@ -22529,3 +22529,31 @@ rationale = "The Studio SVG trace export keeps its axes, markers, legend, units 
 [[file]]
 path = "tests/test_studio_synthesis_refusals.py"
 rationale = "Studio synthesis refuses malformed sources and evidence, lost tools and netlists that change or cannot be read, each with a bounded path-free answer."
+
+[[file]]
+path = "src/sc_neurocore/hdl/assembly.py"
+rationale = "Document explicit target selection, installed primitive ordering and the limits of text previews."
+
+[[file]]
+path = "src/sc_neurocore/hdl/binding.py"
+rationale = "Document how native graph emission, report data and the ordered assembly are checked on replay."
+
+[[file]]
+path = "src/sc_neurocore/hdl/native_tools.py"
+rationale = "Verification and Studio share native tool status and timeout handling."
+
+[[file]]
+path = "src/sc_neurocore/safety_cert/_packet_json.py"
+rationale = "Packet serialization is shared by graph simulation and routing evidence."
+
+[[file]]
+path = "tests/test_hdl_assembly.py"
+rationale = "Exercise installed primitive dependencies, comments, line endings and conflicting declarations."
+
+[[file]]
+path = "tests/test_hdl_binding.py"
+rationale = "Exercise native graph replay and reject a substituted Dense provider even after rehashing."
+
+[[file]]
+path = "tests/test_studio_model_cosim.py"
+rationale = "Exercise model cosimulation through the shared native command boundary."

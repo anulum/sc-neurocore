@@ -20,6 +20,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from sc_neurocore.hdl.assembly import assemble
 from sc_neurocore.studio.resource_feedback import (
     CALIBRATION_TOOLCHAIN,
     PASS,
@@ -32,7 +33,6 @@ from sc_neurocore.studio.resource_feedback import (
     _yosys,
     overall_verdict,
     timing_met,
-    with_instanced_primitives,
 )
 from sc_neurocore.studio.synthesis import _resolve_eda_tool, _run_eda_command
 from sc_neurocore.studio.synthesis_profiles import _DEVICE_CAPACITY
@@ -362,7 +362,7 @@ def run_ecp5_feedback(
         checks.append(_check("toolchain", UNDETERMINED, str(failure)))
         return result
     result["toolchain"] = versions
-    rtl = with_instanced_primitives(source).encode("utf-8")
+    rtl = assemble(source, ice40=False)
     target_source.parent.mkdir(parents=True, exist_ok=True)
     if retain_inputs:
         with target_source.open("xb") as output:

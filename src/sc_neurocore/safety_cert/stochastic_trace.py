@@ -20,12 +20,12 @@ from sc_neurocore.safety_cert._graph_cosim_model import Cycle as Cycle
 from sc_neurocore.safety_cert._graph_cosim_model import trace
 from sc_neurocore.safety_cert.dense_cosim import CosimError, SimulatorUnavailableError
 from sc_neurocore.safety_cert.graph_cosim import GraphCosimulation, _read_trace, _testbench
-from sc_neurocore.studio.bit_true_execution import (
+from sc_neurocore.hdl.native_tools import (
     NativeExecutionError,
     native_tool_version,
     run_native_command,
 )
-from sc_neurocore.studio.resource_feedback import with_instanced_primitives
+from sc_neurocore.hdl.binding import verification_source
 
 _BENCH = "scn_stochastic_window_tb"
 _CAPTURE = "scn_stochastic_window_capture"
@@ -161,7 +161,7 @@ initial begin
 end
 endmodule
 """
-    source = with_instanced_primitives(verilog)
+    source = verification_source(verilog)
     with tempfile.TemporaryDirectory(prefix="scn-stochastic-trace-") as directory:
         work = Path(directory)
         dut, tb, program, wave = (

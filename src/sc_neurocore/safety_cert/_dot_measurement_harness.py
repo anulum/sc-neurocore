@@ -20,8 +20,8 @@ from sc_neurocore.safety_cert._dot_measurement_testbench import measurement_test
 from sc_neurocore.safety_cert._stochastic_seed_model import Q88_SCALE
 from sc_neurocore.safety_cert.dense_cosim import CosimError
 from sc_neurocore.safety_cert.stochastic_trace import icarus_tools, run_icarus
-from sc_neurocore.studio.bit_true_execution import native_tool_version
-from sc_neurocore.studio.resource_feedback import with_instanced_primitives
+from sc_neurocore.hdl.native_tools import native_tool_version
+from sc_neurocore.hdl.binding import verification_source
 
 if TYPE_CHECKING:
     from sc_neurocore.safety_cert._stochastic_sweep_trial import DotProductWorkload
@@ -152,7 +152,7 @@ def qualify_measurement_harness(
         testbench = measurement_testbench(
             cases, score_values, _OPERAND_BITS, frame_word_bits, latency + 1
         )
-        rtl = with_instanced_primitives(core["rtl"]) + _wrap(
+        rtl = verification_source(core["rtl"]) + _wrap(
             name, len(cases[0]), score_count, score_bits, frame_word_bits, latency
         )
         simulator = _verify(rtl, testbench, len(cases), timeout_seconds)

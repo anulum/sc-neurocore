@@ -269,7 +269,7 @@ def test_native_command_failures_are_bounded(monkeypatch: pytest.MonkeyPatch) ->
     import subprocess
 
     monkeypatch.setattr(
-        "sc_neurocore.studio.bit_true_execution.subprocess.run",
+        "sc_neurocore.hdl.native_tools.subprocess.run",
         lambda *_a, **_k: subprocess.CompletedProcess(
             args=["gcc"], returncode=1, stdout="", stderr="x"
         ),

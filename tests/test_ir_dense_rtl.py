@@ -21,7 +21,7 @@ require_engine()
 
 from sc_neurocore_engine.ir import ScGraphBuilder, parse_ir
 from sc_neurocore.neurons.fixed_point_lif import FixedPointBitstreamEncoder, FixedPointLIFNeuron
-from sc_neurocore.studio.resource_feedback import with_instanced_primitives
+from sc_neurocore.hdl.binding import emit_rtl_bundle, replay_rtl_bundle
 
 
 @pytest.mark.parametrize("width", [10, 16, 24, 32])
@@ -63,9 +63,14 @@ def test_public_dense_graph_matches_python_state_and_spikes(
         if expects_lookup:
             assert not report["static_estimate"]
     source = tmp_path / "top.sv"
-    bundled = with_instanced_primitives(systemverilog)
+    target, clock = ("ice40:UP5K", 12) if ice40 else ("generic", None)
+    bundle = emit_rtl_bundle(restored, target=target, clock_mhz=clock)
+    assert bundle.source == systemverilog.encode()
+    bundled = replay_rtl_bundle(
+        bundle, expected_sha256=bundle.sha256, ir=graph.to_text(), target=target, clock_mhz=clock
+    ).decode()
     assert ("module sc_dense_current_lookup" in bundled) is ice40
-    source.write_text(bundled, encoding="utf-8")
+    source.write_bytes(bundled.encode())
     encoders = [FixedPointBitstreamEncoder(seed_init=0x1234 + i * 7) for i in range(2)]
     weight_encoders = [FixedPointBitstreamEncoder(seed_init=0x1235 + i * 13) for i in range(4)]
     neurons = [FixedPointLIFNeuron(data_width=width, refractory_period=0) for _ in range(2)]

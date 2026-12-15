@@ -831,6 +831,7 @@ def verify_evidence_packet(
     graph_formal_report: bytes | None = None
     formal_logs: dict[str, bytes] = {}
     formal_jobs: dict[str, bytes] = {}
+    design_ir = b""
     route_report: bytes | None = None
     raw_reports: dict[str, bytes] = {}
     summary_members: dict[str, bytes] = {}
@@ -849,6 +850,8 @@ def verify_evidence_packet(
             formal_jobs[name] = data
         elif name.startswith("formal/") and name.endswith(".log"):
             formal_logs[name] = data
+        elif name == "design.sc":
+            design_ir = data
         elif name == ROUTE_REPORT:
             route_report = data
             summary_members[name] = data
@@ -860,7 +863,9 @@ def verify_evidence_packet(
         formal_report = summary_members[FORMAL_REPORT]
         replay_problem = formal_replay_problem(
             formal_report, graph_formal_report, listed, formal_jobs
-        ) or route_replay_problem(route_report, raw_reports, listed, manifest.get("graph"))
+        ) or route_replay_problem(
+            route_report, raw_reports, listed, manifest.get("graph"), design_ir
+        )
         if replay_problem is not None:
             problems.append(replay_problem)
         elif summary_problem := route_summary_problem(

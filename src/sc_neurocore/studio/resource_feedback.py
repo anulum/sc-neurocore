@@ -28,7 +28,12 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any, Protocol
 
-from sc_neurocore.hdl.resources import baseline_primitive_text, list_baseline_primitive_rtl
+from sc_neurocore.hdl.assembly import (
+    ICE40_PART,
+    assemble,
+    with_instanced_primitives as with_instanced_primitives,
+)
+from sc_neurocore.hdl.binding import emit_rtl_bundle, replay_rtl_bundle
 from sc_neurocore.studio._ice40_route_replay import (
     retain_ice40_replay,
     router_arguments,
@@ -66,13 +71,6 @@ PASS, VIOLATION, UNDETERMINED = "pass", "violation", "undetermined"
 _PACKED_LOGIC_CELLS = re.compile(r"ICESTORM_LC:\s+(\d+)/\s*\d+")
 
 
-#: Header emitted by the compiler for the calibrated iCE40 UP5K target.
-_ICE40_TARGET_HEADER = re.compile(
-    r"^// Target: iCE40 UltraPlus UP5K, part=iCE40UP5K-SG48, clock=\d+ MHz$",
-    flags=re.MULTILINE,
-)
-
-
 class FeedbackGraph(Protocol):
     """The graph surface the feedback needs from ``sc_neurocore_engine.ir.ScGraph``."""
 
@@ -84,41 +82,6 @@ class FeedbackGraph(Protocol):
     def emit_sv_with_report(self, target: str, clock_mhz: int) -> tuple[str, Mapping[str, Any]]:
         """Emit SystemVerilog for a device with the engine's static estimate."""
         ...
-
-
-def with_instanced_primitives(verilog: str) -> str:
-    """Append every baseline primitive the design instances, transitively.
-
-    The compiler's iCE40 target header selects the Dense primitive measured
-    for that device. Other targets use the baseline Dense source. Only
-    instanced primitives are appended so Yosys does not read unused ports.
-
-    Parameters
-    ----------
-    verilog : str
-        Emitted top level.
-
-    Returns
-    -------
-    str
-        The top level followed by the primitives it needs.
-    """
-    ice40 = _ICE40_TARGET_HEADER.search(verilog) is not None
-    texts = {
-        name.removesuffix(".v"): baseline_primitive_text(name, ice40=ice40)
-        for name in list_baseline_primitive_rtl()
-    }
-    used: list[str] = []
-    source = verilog
-    changed = True
-    while changed:
-        changed = False
-        for stem, text in texts.items():
-            if stem not in used and re.search(rf"\b{re.escape(stem)}\b\s*(#|\w)", source):
-                used.append(stem)
-                source += text
-                changed = True
-    return source
 
 
 def out_of_context_harness(
@@ -388,12 +351,38 @@ def run_resource_feedback(
         raise ValueError("clock_mhz must be positive")
     if not timeout_seconds > 0:
         raise ValueError("timeout_seconds must be positive")
-    verilog, estimate = graph.emit_sv_with_report(ENGINE_TARGETS[target], clock_mhz)
+    from sc_neurocore_engine.ir import ScGraph
+
+    requested = ENGINE_TARGETS[target]
+    estimate: Mapping[str, Any]
+    bundle = None
+    binding: str | None = None
+    if isinstance(graph, ScGraph):
+        bundle = emit_rtl_bundle(graph, target=requested, clock_mhz=clock_mhz)
+        binding = bundle.sha256
+        canonical = graph.to_text()
+        estimate = json.loads(bundle.manifest)["report"]
+    else:
+        verilog, estimate = graph.emit_sv_with_report(requested, clock_mhz)
+        if (
+            estimate.get("target_name") != requested
+            or estimate.get("device_part") != ICE40_PART
+            or estimate.get("clock_mhz") != clock_mhz
+        ):
+            raise ValueError("unbound estimate differs from requested device or clock")
+        design = assemble(verilog, ice40=True)
     checks: list[dict[str, Any]] = []
+    if binding is None:
+        if replay_directory is not None:
+            raise ValueError("route replay requires a native RTL bundle")
+        checks.append(_check("rtl_binding", UNDETERMINED, "unbound adapter output"))
     result: dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,
         "target": target,
         "device": estimate["device_part"],
+        "requested_target": requested,
+        "resolved_target": estimate["target_name"],
+        "rtl_bundle_sha256": binding,
         "clock_mhz": clock_mhz,
         "estimate": dict(estimate),
         "checks": checks,
@@ -407,6 +396,19 @@ def run_resource_feedback(
         checks.append(_check("toolchain", UNDETERMINED, f"not installed: {', '.join(missing)}"))
         result["verdict"] = overall_verdict(checks)
         return result
+    if bundle is not None:
+        try:
+            design = replay_rtl_bundle(
+                bundle,
+                expected_sha256=bundle.sha256,
+                ir=canonical,
+                target=requested,
+                clock_mhz=clock_mhz,
+            )
+        except RuntimeError as failure:
+            checks.append(_check("toolchain", UNDETERMINED, str(failure)))
+            result["verdict"] = overall_verdict(checks)
+            return result
     try:
         toolchain = {
             "yosys": _version(yosys, timeout_seconds),
@@ -422,7 +424,7 @@ def run_resource_feedback(
     scripts = synthesis_scripts(top)
     with tempfile.TemporaryDirectory(prefix="sc_resource_feedback_") as tmpdir:
         root = Path(tmpdir)
-        (root / "design.v").write_text(with_instanced_primitives(verilog), encoding="utf-8")
+        (root / "design.v").write_bytes(design)
         try:
             _yosys(
                 yosys,

@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import hashlib
 import shutil
-import subprocess  # nosec B404
+
 import tempfile
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -36,6 +36,11 @@ import numpy as np
 from sc_neurocore.compiler.intelligence.bit_true_kernel import (
     c_word_type,
     generate_bittrue_kernel_from_neuron,
+)
+from sc_neurocore.hdl.native_tools import (
+    NativeExecutionError as NativeExecutionError,
+    native_tool_version as native_tool_version,
+    run_native_command as run_native_command,
 )
 from sc_neurocore.hdl_gen import sanitize_ident
 from sc_neurocore.neurons.equation_builder import EquationNeuron
@@ -72,10 +77,6 @@ class NativeToolUnavailable(RuntimeError):
         }
 
 
-class NativeExecutionError(RuntimeError):
-    """Raised when a native compile or run fails or exceeds its time budget."""
-
-
 def resolve_native_tool(name: str) -> str | None:
     """Return the absolute path of a supported native tool, or ``None``."""
     if name not in NATIVE_TOOL_NAMES:
@@ -90,50 +91,6 @@ def require_native_tools(names: Sequence[str], *, purpose: str) -> dict[str, str
     if missing:
         raise NativeToolUnavailable(missing, purpose)
     return {name: str(path) for name, path in resolved.items()}
-
-
-def run_native_command(
-    command: list[str], *, timeout_seconds: float, accepted_codes: tuple[int, ...] = (0,)
-) -> subprocess.CompletedProcess[str]:
-    """Run ``command`` without a shell and require an accepted process status.
-
-    Parameters
-    ----------
-    command : list[str]
-        Executable and ordered arguments.
-    timeout_seconds : float
-        Wall-clock limit for the invocation.
-    accepted_codes : tuple[int, ...], default (0,)
-        Exit statuses to return to the caller for interpretation.
-    """
-    try:
-        completed = subprocess.run(  # nosec B603
-            command,
-            capture_output=True,
-            check=False,
-            shell=False,
-            text=True,
-            timeout=timeout_seconds,
-        )
-    except (FileNotFoundError, subprocess.TimeoutExpired) as exc:
-        raise NativeExecutionError(f"Native command failed: {Path(command[0]).name}.") from exc
-    if completed.returncode not in accepted_codes:
-        detail = (completed.stderr or completed.stdout).strip().replace("\n", " ")[:500]
-        raise NativeExecutionError(
-            f"Native command {Path(command[0]).name!r} exited {completed.returncode}: {detail}"
-        )
-    return completed
-
-
-def native_tool_version(path: str, name: str) -> str:
-    """Return the first version line a tool prints, or a stable placeholder."""
-    argument = "-V" if name in {"iverilog", "vvp"} else "--version"
-    try:
-        completed = run_native_command([path, argument], timeout_seconds=5)
-    except NativeExecutionError:
-        return "available-version-unreported"
-    lines = (completed.stdout + "\n" + completed.stderr).strip().splitlines()
-    return lines[0][:200] if lines else "available-version-unreported"
 
 
 @dataclass(frozen=True, slots=True)

@@ -984,12 +984,12 @@
     "model_documentation_pages": 200,
     "optional_extras": 33,
     "public_api_exports": 45,
-    "public_documentation_pages": 689,
+    "public_documentation_pages": 690,
     "python_model_classes": 183,
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5779
+    "test_files": 5781
   },
   "documentation": {
     "public_pages": [
@@ -1449,6 +1449,7 @@
       "docs/guides/glossary.md",
       "docs/guides/hardware_cosimulation.md",
       "docs/guides/hardware_profiles.md",
+      "docs/guides/hdl_assembly.md",
       "docs/guides/install_profiles.md",
       "docs/guides/installation.md",
       "docs/guides/jax_surrogate_paths.md",
@@ -5521,7 +5522,9 @@
       "tests/test_hdc_python_bit_stream_tensor_inputs.py",
       "tests/test_hdc_python_bit_stream_tensor_memory.py",
       "tests/test_hdc_python_hdc_vector.py",
+      "tests/test_hdl_assembly.py",
       "tests/test_hdl_axis_interface.py",
+      "tests/test_hdl_binding.py",
       "tests/test_hdl_gen/stochastic_source_emitters_support.py",
       "tests/test_hdl_gen/test_async_emitter.py",
       "tests/test_hdl_gen/test_ident.py",

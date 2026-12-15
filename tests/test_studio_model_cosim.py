@@ -126,7 +126,7 @@ def test_model_cosim_tool_and_subprocess_failures_are_bounded(
         _resolve_tool("shell")
 
     monkeypatch.setattr(
-        "sc_neurocore.studio.bit_true_execution.subprocess.run",
+        "sc_neurocore.hdl.native_tools.subprocess.run",
         lambda *_args, **_kwargs: subprocess.CompletedProcess(
             args=["gcc"], returncode=2, stdout="", stderr="compile\nfailed"
         ),
@@ -135,7 +135,7 @@ def test_model_cosim_tool_and_subprocess_failures_are_bounded(
         _run_checked(["/usr/bin/gcc"], timeout_seconds=1)
 
     monkeypatch.setattr(
-        "sc_neurocore.studio.bit_true_execution.subprocess.run",
+        "sc_neurocore.hdl.native_tools.subprocess.run",
         lambda *_args, **_kwargs: (_ for _ in ()).throw(FileNotFoundError()),
     )
     with pytest.raises(RuntimeError, match="command failed: gcc"):
