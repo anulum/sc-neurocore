@@ -158,9 +158,12 @@ result with its metadata before repeating the scan. These consistency checks
 and the digest format check do not recompute the worker's SHA-256 digests.
 
 Each scan job has its own process-local scan cache; separate asynchronous jobs
-do not reuse the API interpreter's cached classifications. The synchronous
-budgeted scan and its cache are unchanged. Cancellation of a process scan is
-supervisor-enforced, including while a single model is being evaluated.
+do not reuse the API interpreter's cached classifications. HTTP and
+streamed scans that exceed their per-model or total synchronous work
+budget direct the caller to this job route. Cancellation of a process scan is
+supervisor-enforced, including while a single model is being evaluated. When
+Studio observes a cancelled scan, the catalogue shows the cancellation and
+allows another scan. Each new result belongs to the job that produced it.
 
 Starting a new scan clears the previous evidence immediately. The Model
 Browser follows the accepted job until a terminal status arrives. After
@@ -434,6 +437,11 @@ with a reference timestep. A four-state conductance model with a substepped
 integrator costs hundreds of times a scalar map, and the budget now says so
 instead of admitting both as if they were the same work. A request naming no
 resolvable model keeps the scalar weight.
+
+When a model's registered numerical profile is missing or invalid, Studio
+refuses the simulation and replay export. The analysis job route refuses the
+request before reserving a job. Restore the profile from the same installation
+before retrying.
 
 The catalogue scan honours cancellation between models. A cancelled sweep
 raises rather than finishing all 185 and being discarded, and nothing partial

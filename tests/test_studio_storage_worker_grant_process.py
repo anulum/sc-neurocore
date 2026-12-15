@@ -23,6 +23,7 @@ from sc_neurocore.studio.platform.jobs_ledger_supervisor import supervisor_ident
 from sc_neurocore.studio.platform.jobs_reaper import reap_process_group
 from sc_neurocore.studio.platform.storage_worker_grant import (
     ExpectedWorker,
+    GrantEndpointPathTooLong,
     WorkerGrantEndpoint,
 )
 from tests.studio_storage_grant_support import (
@@ -60,6 +61,38 @@ def test_verified_worker_receives_grant_after_registration(grant_dir: tuple[int,
         assert registered == [identity]
         assert finish(child) == (0, "granted")
     assert not (path / NAME).exists()
+
+
+def test_long_workspace_preserves_grant_identity_and_cleanup(tmp_path: Path) -> None:
+    """Grant over the same socket in a workspace beyond the Unix address limit.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Test-owned root for a deliberately long endpoint directory.
+    """
+    parent = tmp_path / ("nested-" * 16)
+    parent.mkdir()
+    with held_grant_directory(parent) as (descriptor, path):
+        (actual,) = parent.iterdir()
+        assert path.samefile(actual)
+        with pytest.raises(GrantEndpointPathTooLong):
+            WorkerGrantEndpoint(descriptor, actual, NAME).open()
+        with WorkerGrantEndpoint(descriptor, path, NAME) as endpoint:
+            assert (actual / NAME).is_socket()
+            child = spawn_worker(endpoint.path, os.getuid())
+            expected_identity = supervisor_identity(child.pid)
+            registered: list[str] = []
+            identity = endpoint.grant(
+                expected_for(child),
+                deadline=time.monotonic() + 10.0,
+                max_refusals=1,
+                register=registered.append,
+            )
+            assert registered == [identity] == [expected_identity]
+            assert finish(child) == (0, "granted")
+        assert not (actual / NAME).exists()
+    assert not list(parent.iterdir())
 
 
 @pytest.mark.parametrize("mismatch", ["pid", "token", "uid"])

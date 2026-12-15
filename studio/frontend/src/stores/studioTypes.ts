@@ -47,6 +47,7 @@ import type { StudioBundleContext } from "../studioBundleContext";
 import type { TrainingWeightRestoreVerification } from "../trainingRestore";
 import type { TrainingConversionResult } from "../trainingConversion";
 import type { GuidedFlowStepKey } from "../guidedFlowState";
+import type { SpikeTriggeredAverage } from "../plots/analysisViews";
 import type { StudioStageFailure } from "./studioStageFailure";
 
 /** Whether a run is driven by a catalogue model or by an ODE. */
@@ -137,7 +138,7 @@ export interface StudioState {
   /** Identity of the displayed field, independent of later analyses. */
   nullclineExperimentKey: string | null;
   freqResult: FreqResponse | null;
-  staResult: { time_ms: number[]; average: number[]; n_spikes: number } | null;
+  staResult: SpikeTriggeredAverage | null;
   charResult: CharacterizeResponse | null;
   /**
    * The experiment `result` was produced under, or `null` when none has been.

@@ -404,6 +404,12 @@ def verify_installed_replays(installed: Path, workspace: Path) -> None:
         {"name": "PoissonNeuron", "params": {"seed": 77, "rate_hz": 150}, "duration": 5.0},
         {"name": "WilsonCowanUnit", "duration": 5.0},
         {"name": "AmariNeuralField", "duration": 5.0},
+        {
+            "name": "LeakyCompeteFireNeuron",
+            "duration": 10.0,
+            "current": 15.0,
+            "protocol": "step",
+        },
     ]
     packs = [build_replay_pack(request) for request in requests]
     (workspace / "packs.json").write_text(json.dumps(packs), encoding="utf-8")
@@ -519,12 +525,16 @@ for index, pack in enumerate(packs):
             namespace = runpy.run_path(f"{index}-{form}.py", run_name="__main__")
         assert "spikes in" in output.getvalue(), output.getvalue()
         assert replay_expectation(namespace[result_name]) == pack["expectation"], (name, form)
+        if name == "LeakyCompeteFireNeuron":
+            assert namespace[result_name]["raw"]["spike_indices"] == [2, 3, 4, 5, 6, 7]
+        if name == "WilsonCowanUnit":
+            assert namespace[result_name]["raw"]["spike_indices"] == []
         if form == "script":
             assert namespace["REQUEST"] == pack["request"]
             assert namespace["EXPERIMENT_SHA256"] == pack["experiment_sha256"]
     pack["expectation"]["spike_count"] += 1
     assert replay_pack(pack)["verdict"] == "mismatch"
-print("four model families replay exactly; both script forms reproduce full traces; tampering rejected")
+print("five catalogue models replay exactly; both script forms reproduce full traces; tampering rejected")
 """
     result = subprocess.run(
         [
@@ -546,7 +556,7 @@ print("four model families replay exactly; both script forms reproduce full trac
         check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "four model families replay exactly" in result.stdout
+    assert "five catalogue models replay exactly" in result.stdout
 
 
 def _studio_catalogue() -> dict[str, object]:

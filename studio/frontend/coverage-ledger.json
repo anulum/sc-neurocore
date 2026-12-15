@@ -2,9 +2,9 @@
   "schema": "sc-neurocore.studio-frontend-coverage-ledger.v2",
   "files": {
     "src/App.tsx": {
-      "statements": 88.93,
-      "branches": 93.03,
-      "reason": "The default frontend cohort leaves 25 statements and 20 branches unexercised.",
+      "statements": 93.39,
+      "branches": 94.46,
+      "reason": "The default frontend cohort leaves 15 statements and 16 branches unexercised.",
       "todo": "Exercise a real placement failure and compare the routing diagnostic with the job artifact. Verify toolbar actions against exported data and active views."
     },
     "src/HostedExecutionPanel.tsx": {
@@ -35,8 +35,8 @@
     },
     "src/adminShell.ts": {
       "statements": 93.54,
-      "branches": 88.43,
-      "reason": "The default frontend cohort leaves 6 statements and 20 branches unexercised.",
+      "branches": 89.59,
+      "reason": "The default frontend cohort leaves 6 statements and 18 branches unexercised.",
       "todo": "Open the administrative workbench with each supported access state and verify that retained settings stay visible after a refused request."
     },
     "src/adminStoreState.ts": {
@@ -56,9 +56,9 @@
       "todo": "Reopen an analysis record written by the backend and verify that missing or incompatible result metadata is reported at the job view."
     },
     "src/analysisJobRequest.ts": {
-      "statements": 91.8,
-      "branches": 90.69,
-      "reason": "The default frontend cohort leaves 5 statements and 4 branches unexercised.",
+      "statements": 95.16,
+      "branches": 93.02,
+      "reason": "The default frontend cohort leaves 3 statements and 3 branches unexercised.",
       "todo": "Start each visible analysis operation with its relevant configuration and verify the backend receives the selected parameters."
     },
     "src/analysisJobSession.ts": {
@@ -86,10 +86,8 @@
       "branches": 100
     },
     "src/api/benchmarksApi.ts": {
-      "statements": 66.66,
-      "branches": 100,
-      "reason": "The default frontend cohort leaves 2 statements and 0 branches unexercised.",
-      "todo": "Open benchmark comparisons using the published result schema and verify the result shown when a selected benchmark has unavailable data."
+      "statements": 100,
+      "branches": 100
     },
     "src/api/candidatesApi.ts": {
       "statements": 43.47,
@@ -135,8 +133,8 @@
     },
     "src/api/http.ts": {
       "statements": 100,
-      "branches": 94.87,
-      "reason": "The default frontend cohort leaves 0 statements and 2 branches unexercised.",
+      "branches": 97.43,
+      "reason": "The default frontend cohort leaves 0 statements and 1 branch unexercised.",
       "todo": "Run a workbench action against the installed backend and verify distinct feedback for transport interruption and a normal service refusal."
     },
     "src/api/modelsApi.ts": {
@@ -300,10 +298,10 @@
       "todo": "Open the backend matrix with the installed engine and verify labels for available, unsupported and unavailable backends."
     },
     "src/components/BenchmarkContribution.tsx": {
-      "statements": 39.28,
-      "branches": 36.36,
-      "reason": "The default frontend cohort leaves 17 statements and 14 branches unexercised.",
-      "todo": "Open benchmark contribution review and verify that eligible and incomplete evidence expose the appropriate submission actions."
+      "statements": 93.1,
+      "branches": 93.75,
+      "reason": "The default frontend cohort leaves 2 statements and 2 branches unexercised.",
+      "todo": "Exercise service failure during board loading and measurement, a parity difference and a named contribution through the mounted panel."
     },
     "src/components/CandidateCatalogueStart.tsx": {
       "statements": 44.44,
@@ -330,10 +328,8 @@
       "branches": 100
     },
     "src/components/ComparePanel.tsx": {
-      "statements": 91.66,
-      "branches": 87.5,
-      "reason": "The default frontend cohort leaves 1 statement and 1 branch unexercised.",
-      "todo": "Compare two real simulation outputs and verify that incompatible series produce visible guidance without replacing the selection."
+      "statements": 100,
+      "branches": 100
     },
     "src/components/CompileEvidenceBundle.tsx": {
       "statements": 100,
@@ -466,9 +462,9 @@
       "branches": 100
     },
     "src/components/OperatorWorkbenchPanel.tsx": {
-      "statements": 95.83,
-      "branches": 85.71,
-      "reason": "The default frontend cohort leaves 1 statement and 2 branches unexercised.",
+      "statements": 100,
+      "branches": 92.85,
+      "reason": "The default frontend cohort leaves 1 branch unexercised.",
       "todo": "Use the installed workbench as an operator and verify how active jobs and available actions change after reconnecting."
     },
     "src/components/ParameterSliders.tsx": {
@@ -817,8 +813,8 @@
     },
     "src/plotAccessibility.ts": {
       "statements": 100,
-      "branches": 86.44,
-      "reason": "The default frontend cohort leaves 8 branches unexercised.",
+      "branches": 88.13,
+      "reason": "The default frontend cohort leaves 0 statements and 7 branches unexercised.",
       "todo": "Navigate the rendered plot with assistive keys and verify its labels and data summary when a selected series has no samples."
     },
     "src/plotEvidence.ts": {
@@ -936,10 +932,10 @@
       "branches": 100
     },
     "src/stores/studioHeavyAnalysis.ts": {
-      "statements": 86.66,
-      "branches": 85.29,
+      "statements": 90,
+      "branches": 90,
       "reason": "The default frontend cohort leaves 4 statements and 5 branches unexercised.",
-      "todo": "Run and cancel a long analysis through the workbench and check progress and stale-response handling after switching jobs."
+      "todo": "Exercise a busy simulation, incomplete sweep axes and a refused job through the workbench. Verify admission and the displayed error."
     },
     "src/stores/studioInitialState.ts": {
       "statements": 100,
@@ -998,10 +994,8 @@
       "todo": "Start and reattach to a real analysis after the browser reloads and verify the terminal outcome belongs to the original request."
     },
     "src/studioAnalysisJobSelection.ts": {
-      "statements": 93.75,
-      "branches": 95.65,
-      "reason": "The default frontend cohort leaves 2 statements and 1 branch unexercised.",
-      "todo": "Select two real analysis runs in succession and verify that late results leave the current job selected."
+      "statements": 100,
+      "branches": 100
     },
     "src/studioAnalysisResultSink.ts": {
       "statements": 100,
@@ -1083,9 +1077,9 @@
     },
     "src/studioHeatmapSelection.ts": {
       "statements": 100,
-      "branches": 96.15,
-      "reason": "The default frontend cohort leaves 0 statements and 1 branches unexercised.",
-      "todo": "Select ranges in a rendered heatmap with real data and verify that empty or out-of-range selections leave a coherent view."
+      "branches": 97.95,
+      "reason": "The default frontend cohort leaves 0 statements and 1 branch unexercised.",
+      "todo": "Trace whether a real replay can reject with a non-Error value. Verify the resulting message or document the invariant at the rejection boundary."
     },
     "src/studioInputState.ts": {
       "statements": 100,
@@ -1139,8 +1133,8 @@
     },
     "src/studioSimulationConfig.ts": {
       "statements": 100,
-      "branches": 97.29,
-      "reason": "The default frontend cohort leaves 0 statements and 1 branches unexercised.",
+      "branches": 97.87,
+      "reason": "The default frontend cohort leaves 0 statements and 1 branch unexercised.",
       "todo": "Build and run several real simulation configurations and verify defaulting and validation when options are missing."
     },
     "src/studioSimulationConfigInput.ts": {
@@ -1238,10 +1232,8 @@
       "branches": 100
     },
     "src/useLaboratoryJob.ts": {
-      "statements": 89.83,
-      "branches": 82.85,
-      "reason": "The default frontend cohort leaves 6 statements and 6 branches unexercised.",
-      "todo": "Verify cancellation before a receipt, polling during unmount, receipt mismatch, retry after an outage and cancellation errors through real HTTP."
+      "statements": 100,
+      "branches": 100
     },
     "src/useModelScanJob.ts": {
       "statements": 100,
@@ -1255,8 +1247,8 @@
     },
     "src/viewDescriptions.ts": {
       "statements": 100,
-      "branches": 80.61,
-      "reason": "The default frontend cohort leaves 0 statements and 44 branches unexercised.",
+      "branches": 81.49,
+      "reason": "The default frontend cohort leaves 0 statements and 42 branches unexercised.",
       "todo": "Open all supported views through the built workbench and verify their accessible descriptions follow the current view."
     },
     "src/viewEmptyState.ts": {

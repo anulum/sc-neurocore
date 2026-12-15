@@ -9,7 +9,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { BenchmarkSubmission } from "../api/client";
-import { contributionPreview } from "./BenchmarkContribution";
+import { contributionPreview, contributionStatus } from "./BenchmarkContribution";
 
 const submission: BenchmarkSubmission = {
   schema_version: "scpn.benchmark.submission.v1",
@@ -26,18 +26,26 @@ const submission: BenchmarkSubmission = {
 };
 
 describe("contributionPreview", () => {
-  it("shows the aggregatable facts the user is about to send", () => {
-    const preview = contributionPreview(submission);
-    expect(preview).toContain("Test CPU");
-    expect(preview).toContain("rust");
-    expect(preview).toContain("speedup_over_python");
-    expect(preview).toContain("bit_exact_all");
+  it.each(["", "timing-lab"])("shows every submitted field with handle '%s'", (handle) => {
+    const preview: unknown = JSON.parse(contributionPreview(submission, handle));
+    expect(preview).toEqual({ submission, handle });
   });
 
   it("never includes machine-identifying fields", () => {
-    const preview = contributionPreview(submission).toLowerCase();
+    const preview = contributionPreview(submission, "").toLowerCase();
     for (const forbidden of ["hostname", "username", "ip", "mac", "machine_id"]) {
       expect(preview).not.toContain(forbidden);
     }
+  });
+});
+
+describe("contributionStatus", () => {
+  it("requires a boolean storage acknowledgment before dismissing the preview", () => {
+    expect(contributionStatus({ stored: true })).toBe("saved");
+    expect(contributionStatus({ stored: false })).toBe("unconfirmed");
+    expect(contributionStatus({ stored: "false" })).toBe("unconfirmed");
+    expect(contributionStatus({})).toBe("unconfirmed");
+    expect(contributionStatus(null)).toBe("unconfirmed");
+    expect(contributionStatus("saved")).toBe("unconfirmed");
   });
 });

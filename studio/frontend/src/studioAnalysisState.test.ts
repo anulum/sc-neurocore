@@ -130,9 +130,9 @@ describe("studio analysis state helpers", () => {
     };
 
     expect(studioSimulationResultState(result)).toEqual({
-      staResult: null,
       isSimulating: false,
       result,
+      staResult: null,
     });
     expect(studioFICurveResultState(fiResult)).toEqual({
       fiResult,
@@ -176,6 +176,7 @@ describe("studio analysis state helpers", () => {
     expect(studioSTAResultState(result)).toEqual({
       activeTab: "sta",
       staResult: {
+        variable: "v",
         average: [9, 10, 11, 12],
         n_spikes: 3,
         time_ms: [-10, -5, 0, 5],
@@ -211,6 +212,7 @@ describe("studio analysis state helpers", () => {
     expect(studioSTAResultState(result)).toEqual({
       activeTab: "sta",
       staResult: {
+        variable: "v",
         average: [9, 10, 11, 12],
         n_spikes: 3,
         time_ms: [-10, -5, 0, 5],
@@ -246,7 +248,7 @@ it("includes a complete spike window ending exactly at the last recorded sample"
     states: { v: [2, 4, 6, 8, 20, 40, 60, 80] },
   });
   expect(studioSTAResultState(result)?.staResult).toEqual({
-    n_spikes: 2, time_ms: [-10, -5, 0, 5], average: [11, 22, 33, 44],
+    variable: "v", n_spikes: 2, time_ms: [-10, -5, 0, 5], average: [11, 22, 33, 44],
   });
 });
 

@@ -116,7 +116,7 @@ export interface StudioNetworkParamsStatePatch {
 
 /** A newly selected model's own defaults, replacing the previous experiment. */
 export interface StudioModelDefaultsStatePatch {
-  current: 10;
+  current: number;
   dt: number;
   duration: 100;
   seed: null;
@@ -340,16 +340,14 @@ export function networkParamState<K extends keyof StudioNetworkParams>(
 /**
  * Replace the experiment with a newly selected model's own defaults.
  *
- * The model contributes its timestep and its parameters; the current and the
- * duration are the Studio's own starting points, because a model's contract
- * declares neither.
+ * Use the model's timestep, parameters and any declared launch current.
  *
  * @param modelDetail - The model.
  * @returns The patch.
  */
 export function modelDefaultsState(modelDetail: ModelDetail): StudioModelDefaultsStatePatch {
   return {
-    current: 10,
+    current: modelDetail.default_current ?? 10,
     dt: modelDetail.dt,
     duration: 100,
     seed: null,

@@ -17,6 +17,10 @@
  */
 
 const MESSAGES: Readonly<Record<string, string>> = {
+  analysis_selection_seed_sweep_unavailable:
+    "This model has no available seed range for the sweep.",
+  analysis_selection_seed_sweep_value_invalid:
+    "Enter a whole-number seed within the model's range that the plot can represent exactly.",
   analysis_selection_sweep_param_blank: "Choose a parameter in Sweep X to run a bifurcation sweep.",
   analysis_selection_sweep_param_missing:
     "The Sweep X parameter is not one of this model's parameters; choose it again.",

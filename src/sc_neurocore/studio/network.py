@@ -25,9 +25,13 @@ external input, so no setting of the Studio's controls produced a spike.
 from __future__ import annotations
 
 from collections.abc import Callable
+from importlib import import_module
+import math
 from typing import Any
 
 import numpy as np
+
+from sc_neurocore.studio.simulation import _requested_steps
 
 #: Independent external excitatory Poisson inputs per neuron (same as the engine).
 EXTERNAL_SYNAPSES = 800.0
@@ -37,6 +41,8 @@ EXTERNAL_WEIGHT_MV = 0.1
 
 #: Default rate of each external input, in hertz: 1.3x the drive's threshold rate.
 DEFAULT_EXTERNAL_RATE_HZ = 12.0
+
+_MAX_STEPS = 50_000
 
 try:
     from sc_neurocore_engine.studio import get_ei_network_simulator
@@ -59,7 +65,40 @@ def simulate_ei_network(
     duration: float = 200.0,
     dt: float = 0.1,
 ) -> dict[str, Any]:
-    """Simulate a balanced E-I network. Uses Rust engine when available."""
+    """Simulate a balanced E-I network for at most 50,000 complete decimal steps.
+
+    An older Rust wheel remains usable when its clock agrees with the requested
+    schedule.
+
+    Parameters
+    ----------
+    n_exc, n_inh : int
+        Excitatory and inhibitory population sizes.
+    w_ee, w_ei, w_ie, w_ii : float
+        Membrane jumps in millivolts, named in post-pre order.
+    p_conn : float
+        Probability of a directed connection between distinct neurons.
+    ext_rate : float
+        Rate per external Poisson input in hertz.
+    duration, dt : float
+        Requested duration and integration step in milliseconds.
+
+    Returns
+    -------
+    dict
+        Spike times and neuron indices, completed rate bins and mean rates.
+
+    Raises
+    ------
+    ValueError
+        The duration is negative or non-finite, or the timestep is non-positive
+        or non-finite.
+    """
+    duration, dt = float(duration), float(dt)
+    if not math.isfinite(duration) or duration < 0.0 or not math.isfinite(dt) or dt <= 0.0:
+        raise ValueError(
+            "duration must be finite and non-negative and dt must be finite and positive"
+        )
     try:
         return _simulate_rust(
             n_exc,
@@ -102,6 +141,11 @@ def _simulate_rust(
 ) -> dict[str, Any]:
     """Entire simulation in Rust — connectivity, Poisson input, stepping, recording."""
     simulate = get_ei_network_simulator()
+    extension = import_module("sc_neurocore_engine.sc_neurocore_engine")
+    if not getattr(extension, "EI_NETWORK_DECIMAL_CLOCK", False):
+        previous_steps = int(min(duration / dt, _MAX_STEPS))
+        if previous_steps != min(_requested_steps(duration, dt, legacy_clock=False), _MAX_STEPS):
+            raise ImportError("Installed E-I engine cannot execute the requested decimal grid")
     result = simulate(
         n_exc=n_exc,
         n_inh=n_inh,
@@ -147,7 +191,7 @@ def _simulate_numpy(
 ) -> dict[str, Any]:
     """Pure NumPy fallback (no Rust engine)."""
     n_total = n_exc + n_inh
-    n_steps = min(int(duration / dt), 50_000)
+    n_steps = int(min(_requested_steps(duration, dt, legacy_clock=False), _MAX_STEPS))
     rng = np.random.default_rng(42)
 
     tau_m = 20.0
@@ -180,8 +224,9 @@ def _simulate_numpy(
     spike_times: list[float] = []
     spike_neurons: list[int] = []
     bin_size = max(1, n_steps // 100)
-    exc_rates = np.zeros(n_steps)
-    inh_rates = np.zeros(n_steps)
+    n_bins = n_steps // bin_size
+    exc_rates = np.zeros(n_bins)
+    inh_rates = np.zeros(n_bins)
     exc_bin = 0
     inh_bin = 0
     exc_spikes = 0
@@ -220,19 +265,14 @@ def _simulate_numpy(
         if (t + 1) % bin_size == 0:
             bi = t // bin_size
             bin_t = bin_size * dt / 1000.0
-            if bi < len(exc_rates):
-                exc_rates[bi] = exc_bin / max(n_exc, 1) / max(bin_t, 0.001)
-                inh_rates[bi] = inh_bin / max(n_inh, 1) / max(bin_t, 0.001)
+            exc_rates[bi] = exc_bin / max(n_exc, 1) / max(bin_t, 0.001)
+            inh_rates[bi] = inh_bin / max(n_inh, 1) / max(bin_t, 0.001)
             exc_bin = 0
             inh_bin = 0
 
-    n_bins = n_steps // bin_size
     rate_time = np.arange(n_bins) * bin_size * dt
     # Mean rate per neuron over the simulated time, silent time included.
     simulated_s = max(n_steps * dt / 1000.0, np.finfo(float).tiny)
-    exc_r = exc_rates[:n_bins]
-    inh_r = inh_rates[:n_bins]
-
     return {
         "spike_times": spike_times,
         "spike_neurons": spike_neurons,
@@ -241,8 +281,8 @@ def _simulate_numpy(
         "n_total": n_total,
         "n_spikes": len(spike_times),
         "rate_time": rate_time.tolist(),
-        "exc_rates": exc_r.tolist(),
-        "inh_rates": inh_r.tolist(),
+        "exc_rates": exc_rates.tolist(),
+        "inh_rates": inh_rates.tolist(),
         "duration": duration,
         "dt": dt,
         "mean_exc_rate": round(exc_spikes / max(n_exc, 1) / simulated_s, 1),

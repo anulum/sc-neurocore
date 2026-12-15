@@ -51,6 +51,17 @@ def test_real_background_fit_and_replay() -> None:
         replay = client.post("/api/fits/replay/jobs", json={"result": job["result"]})
         assert replay.status_code == 202, replay.text
         assert _finish(client, replay.json()["status_route"])["result"]["reproduced"] is True
+        different = "0" * 64
+        assert job["result"]["result_sha256"] != different
+        comparison = client.post(
+            "/api/fits/replay/jobs",
+            json={"result": {**job["result"], "result_sha256": different}},
+        )
+        assert comparison.status_code == 202, comparison.text
+        result = _finish(client, comparison.json()["status_route"])["result"]
+        assert result["reproduced"] is False
+        assert result["exported_sha256"] == different
+        assert result["replayed_sha256"] == job["result"]["result_sha256"]
 
 
 def test_cohort_process_and_replay_use_the_full_admitted_document() -> None:
@@ -124,7 +135,12 @@ def test_authenticated_users_cannot_observe_or_cancel_each_others_lab_jobs() -> 
 
 def test_overbudget_invalid_and_malformed_lab_requests_are_refused_before_submission() -> None:
     """Bad protocol/version/split/optimiser documents never start an execution worker."""
-    from sc_neurocore.fitting.problem import FitProblem, ParameterDomain, Recording
+    from sc_neurocore.fitting.problem import (
+        FitProblem,
+        ParameterDomain,
+        Recording,
+        canonical_sha256,
+    )
     from sc_neurocore.neurons.universal_dsl import load_schema
     from tests.test_fitting_cohorts import cohort
 
@@ -150,7 +166,7 @@ def test_overbudget_invalid_and_malformed_lab_requests_are_refused_before_submis
             (Recording("holdout", (0.0, 0.0), (1.0, 1.0)),),
             0,
         )
-        exported = {
+        exported: dict[str, Any] = {
             "problem": problem.to_public_dict(),
             "provenance": {"generations": 500, "population": 100},
         }
@@ -158,8 +174,13 @@ def test_overbudget_invalid_and_malformed_lab_requests_are_refused_before_submis
         exported["problem"]["domains"].append(
             {"name": "tau_m", "low": 1.0, "high": 20.0, "scale": "linear"}
         )
-        assert client.post("/api/fits/replay/jobs", json={"result": exported}).status_code == 422
-        assert client.post("/api/fits/replay", json={"result": exported}).status_code == 422
+        exported["result_sha256"] = canonical_sha256(exported)
+        job_replay = client.post("/api/fits/replay/jobs", json={"result": exported})
+        assert job_replay.status_code == 422
+        assert "background model-step estimate budget" in job_replay.json()["detail"]["message"]
+        sync_replay = client.post("/api/fits/replay", json={"result": exported})
+        assert sync_replay.status_code == 422
+        assert "synchronous estimate budget" in sync_replay.json()["detail"]["message"]
         invalid = cohort().to_public_dict()
         invalid["samples"][1]["group"] = invalid["samples"][0]["group"]
         assert client.post("/api/cohorts/jobs", json={"cohort": invalid}).status_code == 422

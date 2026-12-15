@@ -10,7 +10,7 @@
 
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import type { SimulateResponse } from "../src/api/types";
+import type { CompareResponse, SimulateResponse } from "../src/api/types";
 import { parseStudioJson } from "../src/studioJson";
 
 /**
@@ -378,4 +378,43 @@ test("downloaded CSV preserves every voltage and timestamp in the trace overlay"
   await page.reload();
   await expect(page.getByLabel("Save session", { exact: true })).toBeVisible();
   await expect(openLocal).toHaveCount(0);
+});
+
+test("A/B comparison replays the saved seed and applies the configured sine to both sides", async ({ page }) => {
+  await page.addInitScript(() => { localStorage.setItem("sc-studio-onboarding-dismissed", "true"); });
+  const name = `seeded-comparison-${String(Date.now())}`;
+  const saved = await page.request.post("/api/project/save", {
+    headers: { "Sec-Fetch-Site": "none" },
+    data: { name, state: {
+      sourceMode: "ode", equations: ["dv/dt = -v + I + xi"], threshold: "", reset: "",
+      odeParams: {}, odeInit: { v: 0.5 }, dt: 0.1, duration: 80, current: 20, protocol: "sine",
+      frequencyHz: 37, seed: 71, trial: "replay",
+    } },
+  });
+  expect(saved.ok(), await saved.text()).toBe(true);
+  await page.goto("./");
+  await page.getByRole("button", { name: "Refresh projects", exact: true }).click();
+  const original = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api/simulate" && response.ok() &&
+    (response.request().postDataJSON() as { seed?: number }).seed === 71);
+  await page.getByRole("button", { name: `Open project ${name} r1`, exact: true }).click();
+  const run = parseStudioJson(await (await original).text()) as SimulateResponse;
+  await expect(page.getByRole("img", { name: /^Trace of / })).toBeVisible();
+  await page.getByRole("combobox", { name: "Model B", exact: true }).selectOption("AdExNeuron");
+  const comparison = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/compare");
+  await page.getByRole("button", { name: "Run A/B", exact: true }).click();
+  const reply = await comparison;
+  expect(reply.ok(), await reply.text()).toBe(true);
+  const compared = parseStudioJson(await reply.text()) as CompareResponse;
+  expect(compared.a.experiment?.randomness.seed).toBe(71);
+  expect(compared.a.experiment?.experiment_sha256).toBe(run.experiment?.experiment_sha256);
+  expect(compared.a.raw).toEqual(run.raw);
+  const expectedDrive = (dt: number): number => 20 * Math.sin(2 * Math.PI * 37 * dt / 1000);
+  for (const side of [compared.a, compared.b]) {
+    expect(side.experiment?.protocol).toMatchObject({ kind: "sine", frequency_hz: 37 });
+    expect(side.raw?.drive?.[1]).toBeCloseTo(expectedDrive(side.dt), 11);
+  }
+  await expect(page.getByRole("img", { name: /^A\/B comparison\./ })).toBeVisible();
+  await page.getByRole("button", { name: "Data table", exact: true }).click();
+  await expect(page.getByRole("table", { name: "A/B comparison", exact: true })).toContainText("AdExNeuron");
 });

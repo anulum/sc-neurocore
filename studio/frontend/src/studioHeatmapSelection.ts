@@ -10,11 +10,12 @@ import type { HeatmapResponse } from "./api/client";
 import { compilerConfigurationInvalidatedState } from "./compilerStoreState";
 import { heatmapRate } from "./heatmapMeasurements";
 import { studioExperimentKey } from "./studioExperimentKey";
+import { seedState } from "./studioInputState";
 import { studioSimulationConfigInput } from "./studioSimulationConfigInput";
 import type { StudioState } from "./stores/studioTypes";
 
 /**
- * Adopt a cell only from the current heatmap and invalidate compiled derivatives.
+ * Replay a cell from the current heatmap and invalidate compiled derivatives.
  *
  * @param heatmap - Exact result rendered by the clicked canvas.
  * @param xi - Horizontal cell index.
@@ -35,18 +36,30 @@ export async function selectStudioHeatmapPoint(
     }
     const params = state.sourceMode === "model" ? state.modelParams : state.odeParams;
     const x = heatmap.x_values[xi], y = heatmap.y_values[yi];
+    const seedAxis = state.sourceMode === "model" && heatmap.randomness?.seed === null
+      ? [heatmap.param_x, heatmap.param_y].find((name) => name === "seed") : undefined;
+    const hasParameter = (name: string) => name === seedAxis || Object.hasOwn(params, name);
     if (!Number.isInteger(xi) || !Number.isInteger(yi) || x === undefined || y === undefined
       || !Number.isFinite(x) || !Number.isFinite(y) || heatmap.param_x === heatmap.param_y
-      || !Object.hasOwn(params, heatmap.param_x) || !Object.hasOwn(params, heatmap.param_y)) {
+      || !hasParameter(heatmap.param_x) || !hasParameter(heatmap.param_y)) {
       throw new Error("Heatmap point requires finite values for two existing parameters.");
     }
     if (heatmapRate(heatmap, xi, yi) === null) {
       throw new Error("This cell has no measured firing rate. Run the sweep again.");
     }
+    if (heatmap.randomness === undefined && (state.trial === "fresh" || state.seed !== null)) {
+      throw new Error("This heatmap has no recorded seed. Run the sweep again before selecting a point.");
+    }
     const selected = state.sourceMode === "model"
       ? { modelParams: { ...state.modelParams, [heatmap.param_x]: x, [heatmap.param_y]: y } }
       : { odeParams: { ...state.odeParams, [heatmap.param_x]: x, [heatmap.param_y]: y } };
-    set({ ...compilerConfigurationInvalidatedState(), activeTab: "trace", ...selected });
+    const seed = seedAxis === undefined ? heatmap.randomness?.seed : heatmap.param_x === "seed" ? x : y;
+    if (seedAxis !== undefined && !Number.isSafeInteger(seed)) {
+      throw new Error("This heatmap point has no exact seed coordinate.");
+    }
+    const replay = seed === undefined || seed === null
+      ? {} : { ...seedState(seed, selected.modelParams), trial: "replay" as const };
+    set({ ...compilerConfigurationInvalidatedState(), activeTab: "trace", ...selected, ...replay });
     await get().runSimulation();
   } catch (error: unknown) {
     set({ error: error instanceof Error ? error.message : String(error) });

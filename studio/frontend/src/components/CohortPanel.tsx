@@ -22,6 +22,7 @@ export default function CohortPanel() {
   const [comparison, setComparison] = useState<MeasuredPareto | null>(null);
   const [replaying, setReplaying] = useState(false);
   const task = useLaboratoryJob<CohortResult>("sc-studio-cohort-job");
+  const cancel = task.cancel;
   const result = task.result;
 
   /**
@@ -48,7 +49,7 @@ export default function CohortPanel() {
     <button type="button" disabled={document === null || task.busy} onClick={() => {
       setComparison(null); void task.start(() => submitCohort(document));
     }}>Run cohort</button>
-    {task.busy && <button type="button" onClick={() => { void task.cancel(); }}>Cancel cohort</button>}
+    {cancel !== null && <button type="button" onClick={() => { void cancel(); }}>Cancel cohort</button>}
     <div role="status" aria-label="Cohort status">
       {task.id !== null && <p>Background cohort: {task.status} ({task.id})</p>}
       {message !== null && <p>{message}</p>}{task.error !== null && <p>{task.error}</p>}

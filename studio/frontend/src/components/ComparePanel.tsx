@@ -16,22 +16,27 @@ import { useStudioStore } from "../stores/studio";
  * @returns The panel.
  */
 export default function ComparePanel() {
-  const { activeTab, models, selectedModelName, duration, current, protocol, runCompare, isSimulating } = useStudioStore();
-  const [compareModel, setCompareModel] = useState("");
+  const {
+    activeTab, models, selectedModelName, duration, current, protocol, frequencyHz, runCompare, isSimulating,
+  } = useStudioStore();
+  const [selection, setCompareModel] = useState("");
 
   if (activeTab !== "trace" && activeTab !== "compare") return null;
 
   const available = models.filter((m) => m.name !== selectedModelName);
 
+  // A catalogue refresh or a new primary model can remove the selected option.
+  const compareModel = available.some((m) => m.name === selection) ? selection : "";
+
   /** Run the chosen model on the current experiment. */
   function handleCompare() {
-    if (!compareModel) return;
     void runCompare({
       model_name: compareModel,
       params: {},
       duration,
       current,
       protocol,
+      frequency_hz: frequencyHz,
     });
   }
 

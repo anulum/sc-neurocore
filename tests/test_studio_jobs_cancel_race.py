@@ -24,10 +24,8 @@ ones.
 from __future__ import annotations
 
 from pathlib import Path
-import os
 import threading
 import time
-from collections.abc import Mapping
 
 import pytest
 
@@ -57,15 +55,6 @@ def _finished_job(manager: StudioJobManager) -> StudioJobRecord:
 
     submitted = manager.submit(kind="compiler", owner="test", request_id=None, task=task)
     return manager.wait(submitted.job_id, timeout_seconds=5.0)
-
-
-def peer_cancel_process_task(
-    context: StudioJobContext, payload: Mapping[str, object]
-) -> dict[str, object]:
-    """Expose an actual worker PID and remain alive for the cancellation test."""
-    context.write_artifact("worker.pid", str(os.getpid()))
-    time.sleep(10.0)
-    return {"unexpected_completion": True}
 
 
 class TestCancellingAJobThatAlreadyStopped:
@@ -131,7 +120,7 @@ class TestCancellingAJobThatAlreadyStopped:
             kind="compiler",
             owner="test",
             request_id=None,
-            task_path="tests.test_studio_jobs_cancel_race:peer_cancel_process_task",
+            task_path="tests.studio_job_tasks:peer_cancel_process_task",
             payload={},
             timeout_seconds=15.0,
         )

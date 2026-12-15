@@ -499,7 +499,10 @@ Simulates a balanced excitatory-inhibitory LIF network. When the Rust engine
 is installed, the entire simulation runs in compiled Rust — connectivity
 construction, Poisson input generation, Euler integration, spike detection,
 and rate binning happen in a single `py_simulate_ei_network()` call with zero
-Python per-timestep overhead. Falls back to NumPy if the engine is unavailable.
+Python per-timestep overhead. The clock counts complete decimal steps. A
+duration of 0.3 ms and a timestep of 0.1 ms therefore run three steps. Studio
+uses NumPy when the engine is unavailable or an older wheel would compute a
+different step count.
 
 Parameters (adjustable via sidebar sliders):
 
@@ -522,6 +525,10 @@ Five injection protocols for all simulations:
 | Ramp | Linear increase from 0 to I |
 | Pulse train | Five pulses per run at amplitude I, each on for a fifth of its period (at least 10 steps per period, 2 on) |
 | Sine | `I · sin(2π f t)` at `frequency_hz`; the frequency response adds a `bias` it oscillates about |
+
+The HTTP API, Python equation simulator and Python precision comparison
+reject unknown protocol values before starting a simulation. Direct Python
+simulation accepts a nonzero `bias` only with the `sine` protocol.
 
 ## Interactive Features
 
@@ -595,6 +602,18 @@ the result cache:
   experiment digest and the recorded state traces.
 - `protocol` — kind, amplitude, the explicit sine `frequency_hz`, the fixed
   step/ramp/pulse fractions and the SHA-256 of the drive samples.
+  When the duration-to-timestep quotient exceeds the numeric range,
+  simulation, replay export and job admission return a duration refusal.
+  Calls to the lower-level Python simulators can execute the bounded
+  prefix of a finite request when a step cap applies.
+  Analysis cost projection refuses an unrepresentable clock in synchronous
+  requests, progress streams and job submissions. Adjust the duration or
+  timestep before retrying. Eligible requests above a synchronous work
+  budget still receive the job route.
+  Ordinary sine requests retain their established sample bytes. If an
+  intermediate product overflows, the sampler rescales the phase before
+  deciding whether it can be represented. Zero modulation preserves the
+  bias, and unrepresentable phases or samples cause a field-specific refusal.
 - `randomness` — `kind` (`none`, `seeded-model`, `diffusion-noise`), the
   effective `seed` and its source (`request`, `model-default`,
   `playground-default`, `drawn`), the requested `trial` (`replay` or `fresh`)
@@ -649,16 +668,30 @@ projection:
   recorded and excluded declared variables and `display_points` the size of
   the projection.
 
+For a catalogue model with per-unit spike flags, the spike trace records one
+event at each step with at least one firing unit. Continuous model outputs
+are observed through the state layout and do not count as discrete spikes.
+The experiment runtime includes the catalogue simulator digest so its
+event interpretation travels with the recorded result.
+
 `run_metadata` carries the `studio.simulation-run.v2` manifest: the digests of
 the request, of the returned payload and of the raw block, the layout source,
 whether custody is complete, whether raw traces are included and the
 observation clock. Evidence bundles accept both v1 (history) and v2 manifests.
 
 The catalogue routes run on the Python custody backend so every declared
-variable is observed. The optional Rust batch backend, still used by analysis
-sweeps that need rates only, exports the membrane voltage and no initial
-snapshot; its result says so in `state_layout` and is never presented as
-complete-state custody.
+variable is observed. The optional Rust batch backend can be used by analysis
+sweeps and catalogue scans when the model declares discrete spike events.
+It exports the membrane voltage and no initial snapshot, as recorded in
+`state_layout`. Studio runs graded models through the Python reference so
+their continuous state is observed and a network threshold is never counted
+as a model spike.
+
+The synchronous HTTP and streamed scans use the same catalogue budget.
+Studio counts the samples on each model's own clock up to the scan runner's
+step cap, then weights them by the model's integration substeps and state
+variables. The budget checks both the largest model cost and the sum. Use
+`POST /api/models/scan/jobs` when the scan exceeds a synchronous limit.
 
 ## Analysis validity and metric contracts
 
@@ -703,8 +736,10 @@ zero:
 
 ### Precision comparison
 
-The Python comparison rejects invalid timing and runs exceeding its step limit;
-it never labels a shortened prefix as a complete comparison.
+The Python comparison rejects invalid timing and runs exceeding its step
+limit. Each run also needs room for the full state and drive traces. If the
+requested step count and number of states would exceed the raw trace budget,
+the comparison rejects the duration before simulation.
 
 `/api/precision` (and `/api/ir/cosim`) compares three runs of the same
 experiment and keeps them apart:
@@ -745,6 +780,11 @@ counter-based generator (default seed), and the arithmetic block states its
 key and stream. When the host has no C compiler the route answers HTTP 503
 `native_tool_unavailable`; nothing is estimated in its place.
 
+When a reset contains several assignments separated by semicolons, the
+precision and co-simulation endpoints validate each assignment against the
+requested word format. A refusal identifies the offending assignment in the
+`reset` field.
+
 ## API Reference
 
 The Studio backend exposes a REST API. All POST endpoints accept JSON.
@@ -756,10 +796,24 @@ resolved experiment; fresh stochastic trials are never cached.
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | POST | `/api/simulate` | Run ODE simulation |
+| POST | `/api/classify` | Run an ODE experiment and classify its firing pattern |
 | POST | `/api/models/simulate` | Run named model simulation |
 | POST | `/api/compare` | A/B comparison of two configs |
 | POST | `/api/multi-simulate` | Simulate 2-4 models in parallel |
 | POST | `/api/network/ei` | E-I balanced network simulation |
+
+Equation classification accepts the same request as `/api/simulate`.
+The classification response includes the raw run, firing pattern and resolved
+`experiment`. For a fresh stochastic classification, resubmit with
+`trial: "replay"` and `experiment.randomness.seed` as the request seed to
+reproduce its trace and pattern.
+
+Catalogue simulation, replay export and characterisation charge the
+synchronous budget using the model's effective sample interval, integrator
+substeps and declared state count. The model default or a supplied constructor
+timebase takes effect when the request omits its top-level timestep.
+Comparisons and multi-simulation apply the per-run limit to the largest cost
+and the request limit to the sum of the costs.
 
 #### Model-run contract (`/api/models/simulate`, `/api/export/svg`)
 
@@ -786,8 +840,10 @@ itself and never substitutes a default:
   `duration / macro step` calls, and the response `dt` is the macro step. Its
   `dt` is the sub-step, accepted only at the profile's value, because the class
   chooses its own sub-step count from `dt` and nothing declares how long a call
-  lasts at another one. Such a model cannot form a network population, since a
-  network advances every population once per `dt`;
+  lasts at another one. Even an adjacent floating-point sub-step is refused
+  before simulation, export or job admission. Such a model cannot form a
+  network population, since a network advances every population once per
+  `dt`;
 - a model whose `step` needs inputs the current protocol cannot supply (for
   example `DendriticNMDANeuron`, which needs glutamate) is rejected before any
   step runs;
@@ -799,7 +855,9 @@ validation errors, including for `NaN` or `Infinity` in the body. A validated
 run that raises or produces a non-finite or non-scalar state at some step
 returns HTTP 422 with `detail = {"error": "model_simulation_failed", "model",
 "backend", "step", "time_ms", "diagnostic"}` and no partial payload; failed
-requests are never cached. A successful run carries an `effective_inputs`
+requests are never cached. The equation playground preserves the engine's
+authored reason for an integration, reset or expression fault across
+simulation and replay exports. A successful run carries an `effective_inputs`
 receipt (`studio.model-run-inputs.v1`): backend (`python` or `rust`), effective
 `dt` and its source, `step_ms` (the simulated time of one `step()` call, which
 is `dt` except for a macro-stepping model), every effective parameter, the applied overrides, the
@@ -808,6 +866,11 @@ count with a `steps_truncated` flag, the plot stride, and the recorded and
 excluded state variables with the exclusion reason (non-scalar, absent, or not
 exported by the Rust batch backend). Non-finite values are never rewritten to
 zero.
+
+The Python catalogue simulator accepts a positive integer `max_steps` cap.
+An invalid cap is reported under `max_steps` before the simulator allocates
+the drive trace. When the cap shortens the run, `steps_truncated` records that
+the returned traces cover only the admitted prefix.
 
 ### Analysis
 

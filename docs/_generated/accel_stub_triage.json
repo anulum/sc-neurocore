@@ -9780,9 +9780,10 @@
         "app": [],
         "numeric": [
           "numpy calls",
-          "pure numeric calls with multiplicative operators"
+          "pure numeric calls with multiplicative operators",
+          "multiplicative operators"
         ],
-        "operators": 7,
+        "operators": 10,
         "basis": "a"
       },
       "stubs": [
@@ -9816,6 +9817,7 @@
         "app": [],
         "numeric": [
           "numpy calls",
+          "pure numeric calls with multiplicative operators",
           "multiplicative operators"
         ],
         "operators": 22,
@@ -9846,7 +9848,7 @@
         "numeric": [
           "pure numeric calls with multiplicative operators"
         ],
-        "operators": 5,
+        "operators": 4,
         "basis": "b"
       },
       "stubs": [
@@ -9871,9 +9873,10 @@
         "app": [],
         "numeric": [
           "numpy calls",
+          "pure numeric calls with multiplicative operators",
           "multiplicative operators"
         ],
-        "operators": 15,
+        "operators": 23,
         "basis": "a"
       },
       "stubs": [

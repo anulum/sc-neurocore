@@ -125,7 +125,7 @@ class TestPeerCancellation:
             kind="compiler",
             owner="test",
             request_id=None,
-            task_path="tests.test_studio_jobs_cancel_race:peer_cancel_process_task",
+            task_path="tests.studio_job_tasks:peer_cancel_process_task",
             payload={},
             timeout_seconds=15.0,
         )

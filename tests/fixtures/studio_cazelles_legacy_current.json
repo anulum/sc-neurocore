@@ -1,0 +1,148 @@
+{
+  "schema_version": "studio.replay-pack.v3",
+  "source": "model",
+  "request": {
+    "name": "CazellesMapNeuron",
+    "params": {
+      "x4": 20.0
+    },
+    "dt": 0.1,
+    "duration": 0.1,
+    "trial": "replay"
+  },
+  "experiment": {
+    "schema_version": "studio.experiment-spec.v1",
+    "source": "model",
+    "model": {
+      "class_name": "CazellesMapNeuron",
+      "module": "sc_neurocore.neurons.models.cazelles_map",
+      "module_sha256": "30e2108bfc7b320d85d2cc50e44ad4b9d216d6bb675de4093fbe50fa3782fa19",
+      "descriptor_sha256": "134b4a99a86de7f1ce70d04599a78ec4c70952f5c35d00b27c58765fcdaebce9",
+      "descriptor_contract_digest": "9bcf33a9b0f66148ad8892c0155380cd4ac34f817746b35b40ec1834c531703b",
+      "schema_profile": "cazelles_map",
+      "schema_sha256": "5056b1be804e3761f83d8f144b9690db11a2db3b85628aed51951afe439e8ccf"
+    },
+    "numerical": {
+      "method": "map",
+      "family": "map",
+      "dt": 0.1,
+      "dt_source": "studio_default",
+      "step_ms": 0.1,
+      "substeps": 1,
+      "time_unit": "iteration"
+    },
+    "steps": {
+      "n_steps": 1,
+      "duration_requested_ms": 0.1,
+      "duration_effective_ms": 0.1,
+      "synchronous_limit": 100000
+    },
+    "parameters": {
+      "x": 0.1,
+      "alpha": 0.0,
+      "exponent": 2,
+      "x0": 0.0,
+      "x1": 0.4,
+      "x2": 0.6,
+      "x3": 0.7,
+      "x4": 20.0,
+      "a1": 0.0,
+      "a2": 1.5,
+      "a3": -0.9,
+      "a4": 1.4,
+      "b1": 1.05,
+      "b2": -1.25,
+      "b3": 1.5,
+      "b4": -1.0
+    },
+    "initial_state": {
+      "x": 0.1
+    },
+    "initial_state_source": "descriptor-declared; the run reports the constructed snapshot",
+    "protocol": {
+      "kind": "constant",
+      "current": 10.0,
+      "frequency_hz": null,
+      "drive_sha256": "24b1f4ef66b650ff816e519b01742ff1753733d36e1b4c3e3b52743168915b1f",
+      "drive_unit": "model-defined"
+    },
+    "randomness": {
+      "kind": "none",
+      "seed": null,
+      "seed_source": "none",
+      "trial": "replay",
+      "effective_trial": "replay",
+      "generator": null,
+      "note": "deterministic model: a fresh trial equals a replay"
+    },
+    "backend": {
+      "selected": "python",
+      "rejected": [
+        {
+          "name": "rust-batch",
+          "reason": "transports the soma voltage only, under a declared name or not at all; no initial snapshot, default construction; not admitted for custody runs"
+        }
+      ]
+    },
+    "runtime": {
+      "package_version": "4.3.0",
+      "python": "3.12.16",
+      "numpy": "2.5.4",
+      "equation_builder_sha256": "7176dbc124e431baded9ecd0c8ad1b1b895a39c5dbba05bebef718528d6db9e8",
+      "model_simulator_sha256": "2b7bcda14fe0db184c8a0f8da7a00083892baaf6a6b34e754e1c3be2146b66ec"
+    },
+    "experiment_sha256": "3944a424272b2c0625e5611f2b5e82caf9f6211cbec67075e527ebe92390b38e",
+    "cache": {
+      "key": "3944a424272b2c0625e5611f2b5e82caf9f6211cbec67075e527ebe92390b38e",
+      "cacheable": true
+    }
+  },
+  "experiment_sha256": "3944a424272b2c0625e5611f2b5e82caf9f6211cbec67075e527ebe92390b38e",
+  "experiment_identity_sha256": "b5cef14282a814f29ade1724c2f387d70f9691ab100142aa21c22c622e64efa5",
+  "expectation": {
+    "trace_source": "raw",
+    "n_steps": 1,
+    "dt": 0.1,
+    "spike_count": 0,
+    "spikes": [],
+    "spikes_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "states": {
+      "x": {
+        "sha256": "7567805f0fab505be4b9c94f5517266b81a238fe08154d4b315261373cdd5a1b",
+        "n_samples": 1,
+        "samples": [
+          10.105
+        ],
+        "first": 10.105,
+        "last": 10.105,
+        "min": 10.105,
+        "max": 10.105
+      }
+    },
+    "vector_states": {},
+    "initial_state": {
+      "x": 0.1
+    },
+    "final_state": {
+      "x": 10.105
+    },
+    "drive_sha256": "24b1f4ef66b650ff816e519b01742ff1753733d36e1b4c3e3b52743168915b1f",
+    "statistics": {
+      "rate_hz": 0.0,
+      "isi_mean_ms": null,
+      "isi_cv": null
+    }
+  },
+  "environment": {
+    "package_version": "4.3.0",
+    "python": "3.12.16",
+    "numpy": "2.5.4",
+    "platform": "Linux",
+    "machine": "x86_64"
+  },
+  "runner": {
+    "module": "sc_neurocore.studio.replay_pack",
+    "command": "python -m sc_neurocore.studio.replay_pack <pack.json>",
+    "entrypoint": "sc_neurocore.studio.replay_pack.replay_pack"
+  }
+}

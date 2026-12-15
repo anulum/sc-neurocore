@@ -9,11 +9,14 @@
 [run]
 relative_files = True
 branch = True
-include = src/sc_neurocore/studio/model_run_contract.py
+parallel = True
+patch = subprocess
+include = */sc_neurocore/studio/model_run_contract.py
 
 [paths]
 studio =
     src/sc_neurocore/studio
+    */legacy-studio/src/sc_neurocore/studio
     */installed/sc_neurocore/studio
 
 [report]

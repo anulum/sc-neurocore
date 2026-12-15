@@ -335,6 +335,18 @@ describe("completed analysis evidence", () => {
       .toEqual({ ok: false, error: `bifurcation_${code}` });
   });
 
+  it.each([null, 0, 9223372036854775807n])("keeps heatmap replay seed %s exact", (seed) => {
+    expect(validateAnalysisJobResult({ ...heatmap, randomness: { seed } }, "heatmap"))
+      .toMatchObject({ ok: true, value: { randomness: { seed } } });
+  });
+
+  it.each([null, {}, { seed: -1 }, { seed: "42" }, { seed: 2n ** 63n }])(
+    "refuses an invalid heatmap trial %s", (randomness) => {
+      expect(validateAnalysisJobResult({ ...heatmap, randomness }, "heatmap"))
+        .toEqual({ ok: false, error: "heatmap_randomness_invalid" });
+    },
+  );
+
   it.each([
     [{ param_x: "" }, "param_names_invalid"],
     [{ param_y: "" }, "param_names_invalid"],

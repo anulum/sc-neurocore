@@ -29,6 +29,8 @@ use rand::{RngExt, SeedableRng};
 use rand_distr::{Distribution, Poisson};
 use rand_xoshiro::Xoshiro256PlusPlus;
 
+mod clock;
+
 /// Independent external excitatory Poisson inputs per neuron.
 pub const EXTERNAL_SYNAPSES: f64 = 800.0;
 
@@ -52,6 +54,7 @@ pub struct EIResult {
 ///
 /// All computation happens in Rust — connectivity build, Poisson input,
 /// Euler integration, spike detection, rate binning.
+/// The clock runs complete decimal timesteps, capped at 50,000.
 #[allow(clippy::too_many_arguments)]
 pub fn simulate_ei(
     n_exc: usize,
@@ -67,7 +70,7 @@ pub fn simulate_ei(
     seed: u64,
 ) -> EIResult {
     let n = n_exc + n_inh;
-    let n_steps = ((duration / dt) as usize).min(50_000);
+    let n_steps = clock::complete_steps(duration, dt);
     let mut rng = Xoshiro256PlusPlus::seed_from_u64(seed);
 
     // LIF params

@@ -9,6 +9,8 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import type { FreqResponse } from "../src/api/types";
+import { enterReplaySeed } from "./replaySeed";
+import { parseStudioJson } from "../src/studioJson";
 
 /**
  * Open an authored project via Studio's public store and wait for the real run.
@@ -79,7 +81,7 @@ async function measure(page: Page): Promise<{ result: FreqResponse; requestedMax
   await page.getByRole("button", { name: "Measure frequency response", exact: true }).click();
   const response = await completed;
   expect(response.ok(), await response.text()).toBe(true);
-  const result = await response.json() as FreqResponse;
+  const result = parseStudioJson(await response.text()) as FreqResponse;
   const { freq_max: requestedMax } = response.request().postDataJSON() as { freq_max: number };
   await expect(page.getByRole("button", { name: "Data table", exact: true })).toBeVisible();
   return { result, requestedMax };
@@ -125,4 +127,46 @@ test("frequency response uses the installed run clock to keep the requested swee
   expect(Math.max(...result.frequencies_hz)).toBe(requestedMax);
   expect(result.point_status).not.toContain("insufficient_sampling");
   expect((result.samples_per_period ?? []).every((samples) => samples !== null && samples > 2)).toBe(true);
+});
+
+test("frequency response exports a fresh trial and replays it from the recorded seed", async ({ page }) => {
+  const name = `frequency-trial-${Date.now()}`;
+  const saved = await page.request.post("/api/project/save", {
+    headers: { "Sec-Fetch-Site": "none" },
+    data: {
+      name,
+      state: {
+        sourceMode: "model", selectedModelName: "SCStochasticRateAdaptationNeuron",
+        modelParams: { delta_a: 0 }, current: 60, duration: 200, dt: 1, trial: "fresh",
+      },
+    },
+  });
+  await expect(saved).toBeOK();
+  await page.goto("./");
+  await page.getByRole("button", { name: "Refresh projects", exact: true }).click();
+  await page.getByRole("button", { name: `Open project ${name} r1`, exact: true }).click();
+  const trial = page.getByRole("combobox", { name: "trial mode", exact: true });
+  await expect(trial).toHaveValue("fresh");
+
+  const { result: fresh } = await measure(page);
+  expect(fresh.randomness).toMatchObject({ effective_trial: "fresh", seed_source: "drawn" });
+  const seed = fresh.randomness?.seed;
+  if (seed == null) throw new Error("A fresh response did not report a replayable seed");
+  expect(fresh.point_status).toContain("measured");
+  const download = page.waitForEvent("download");
+  await page.getByRole("group", { name: "Import and export" })
+    .getByRole("button", { name: "JSON", exact: true }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe("frequency-response.json");
+  const exported = parseStudioJson(await readFile(await file.path(), "utf8"));
+  expect(exported).toMatchObject({ randomness: fresh.randomness, analysis_metadata: fresh.analysis_metadata });
+
+  await trial.selectOption("replay");
+  await enterReplaySeed(page, seed, "/api/models/simulate");
+  const { result: replay } = await measure(page);
+  expect(replay.randomness).toMatchObject({ seed, effective_trial: "replay", seed_source: "request" });
+  expect(replay.frequencies_hz).toEqual(fresh.frequencies_hz);
+  expect(replay.rates).toEqual(fresh.rates);
+  expect(replay.gain).toEqual(fresh.gain);
+  expect(replay.phase_lag_deg).toEqual(fresh.phase_lag_deg);
 });

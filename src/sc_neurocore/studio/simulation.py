@@ -16,14 +16,16 @@ projection (:mod:`sc_neurocore.studio.trace_projection`).
 
 from __future__ import annotations
 
+import math
 from fractions import Fraction
 from numbers import Integral
 from typing import Any
 
 import numpy as np
 
-from sc_neurocore.neurons.seed_domain import DEFAULT_LFSR16_SEED
 from sc_neurocore.neurons.equation_builder import from_equations
+from sc_neurocore.neurons.equation_refusals import EquationRefusal, EquationStateFailure
+from sc_neurocore.neurons.seed_domain import DEFAULT_LFSR16_SEED
 from sc_neurocore.studio.state_layout import (
     StateObservationError,
     equation_state,
@@ -60,10 +62,36 @@ def _requested_steps(duration: float, dt: float, *, legacy_clock: bool) -> int:
     return Fraction(str(duration)) // Fraction(str(dt))
 
 
-def _spike_stats(spike_indices: list[int], dt: float, n_steps: int) -> dict[str, Any]:
-    """Compute spike statistics from spike index list."""
+def _isi_histogram(
+    intervals: np.ndarray[Any, Any], dt: float
+) -> tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]:
+    """Bin step gaps and express the edges in milliseconds."""
+    bins = min(15, max(3, len(intervals) // 3))
+    if np.ptp(intervals) == 0.0:
+        centre = float(intervals[0]) * dt
+        # Retain the usual 1 ms span for a single observed interval. Use
+        # the step grid if the physical clock cannot represent those edges.
+        physical_edges = np.linspace(centre - 0.5, centre + 0.5, bins + 1)
+        if np.all(np.diff(physical_edges) > 0.0):
+            return np.histogram(intervals * dt, bins=physical_edges)
+    counts, step_edges = np.histogram(intervals, bins=bins)
+    return counts, step_edges * dt
+
+
+def _spike_stats(
+    spike_indices: list[int], dt: float, n_steps: int, *, model: str = ODE_MODEL_NAME
+) -> dict[str, Any]:
+    """Compute spike statistics or refuse an interval that cannot express its event rate."""
     duration_s = n_steps * dt / 1000.0
     rate = len(spike_indices) / duration_s if duration_s > 0 else 0.0
+    if spike_indices and (duration_s <= 0 or not math.isfinite(rate)):
+        from sc_neurocore.studio.model_run_contract import ModelInputError
+
+        raise ModelInputError(
+            model=model,
+            field="duration",
+            reason="the observation interval is too short for a finite firing rate",
+        )
     if len(spike_indices) < 2:
         return {
             "rate_hz": round(rate, 2),
@@ -71,15 +99,13 @@ def _spike_stats(spike_indices: list[int], dt: float, n_steps: int) -> dict[str,
             "isi_cv": None,
             "isi_histogram": None,
         }
-    isis = np.diff(spike_indices).astype(float) * dt
-    isi_mean = float(np.mean(isis))
-    isi_std = float(np.std(isis))
-    isi_cv = isi_std / isi_mean if isi_mean > 0 else 0.0
-    # ISI histogram (10 bins)
-    counts, edges = np.histogram(isis, bins=min(15, max(3, len(isis) // 3)))
+    intervals = np.diff(spike_indices).astype(float)
+    mean_steps = float(np.mean(intervals))
+    isi_cv = float(np.std(intervals)) / mean_steps if mean_steps > 0.0 else 0.0
+    counts, edges = _isi_histogram(intervals, dt)
     return {
         "rate_hz": round(rate, 2),
-        "isi_mean_ms": round(isi_mean, 3),
+        "isi_mean_ms": round(mean_steps * dt, 3),
         "isi_cv": round(isi_cv, 4),
         "isi_histogram": {"counts": counts.tolist(), "edges": edges.tolist()},
     }
@@ -89,6 +115,48 @@ def _spike_stats(spike_indices: list[int], dt: float, n_steps: int) -> dict[str,
 # consumer (the bit-true comparison computes the same statistics on the
 # kernel's spikes so the two runs are summarised identically).
 spike_statistics = _spike_stats
+
+
+def _sine_current_trace(
+    steps: np.ndarray[Any, Any],
+    *,
+    current: float,
+    dt: float,
+    frequency_hz: float,
+    bias: float,
+    model: str,
+) -> np.ndarray[Any, Any]:
+    """Sample the sine with stable rounding and refuse non-finite drive values."""
+    from sc_neurocore.studio.model_run_contract import ModelInputError
+
+    with np.errstate(over="ignore", invalid="ignore"):
+        # Keep the established order and sample bytes for ordinary replays.
+        phase = 2 * np.pi * frequency_hz * (steps * dt) / 1000.0
+        if not bool(np.all(np.isfinite(phase))):
+            if current == 0.0 and math.isfinite(dt) and math.isfinite(frequency_hz):
+                phase.fill(0.0)
+            else:
+                # Reconstruct the phase from bounded factors. This can recover
+                # samples even when angular frequency or the undivided product
+                # does not fit in float64.
+                step_fraction, step_exponent = math.frexp(dt)
+                frequency_fraction, frequency_exponent = math.frexp(frequency_hz)
+                phase_scale = (math.tau / 1000.0) * step_fraction * frequency_fraction
+                phase = np.ldexp(phase_scale * steps, step_exponent + frequency_exponent)
+            if not bool(np.all(np.isfinite(phase))):
+                raise ModelInputError(
+                    model=model,
+                    field="frequency_hz",
+                    reason="sine phase exceeds the finite float64 range",
+                )
+        samples = bias + current * np.sin(phase)
+    if not bool(np.all(np.isfinite(samples))):
+        raise ModelInputError(
+            model=model,
+            field="current",
+            reason="sine drive samples exceed the finite float64 range",
+        )
+    return samples
 
 
 def _make_current_trace(
@@ -102,14 +170,29 @@ def _make_current_trace(
     ramp_start: float = 0.0,
     ramp_end: float | None = None,
     bias: float = 0.0,
+    *,
+    model: str = ODE_MODEL_NAME,
 ) -> np.ndarray[Any, Any]:
     """Generate a current injection trace for the given protocol.
 
     ``bias`` is the constant level a sine oscillates about,
-    ``I(t) = bias + current · sin(2π f t)``; the other protocols take none.
+    ``I(t) = bias + current · sin(2π f t)``; the other protocols take none. The model
+    identity accompanies any sampled drive refusal.
+
+    Raises
+    ------
+    ModelInputError
+        When the protocol is unknown, a non-sine drive has a bias, or the
+        sine cannot be sampled as finite values.
     """
+    from sc_neurocore.studio.model_run_contract import SUPPORTED_PROTOCOLS, ModelInputError
+
     if bias != 0.0 and protocol != "sine":
-        raise ValueError(f"a bias applies to the sine protocol only, not {protocol!r}")
+        raise ModelInputError(
+            model=model,
+            field="bias",
+            reason=f"a bias applies to the sine protocol only, not {protocol!r}",
+        )
     I = np.zeros(n_steps)
     if protocol == "constant":
         I[:] = current
@@ -126,10 +209,20 @@ def _make_current_trace(
         for start in range(0, n_steps, period):
             I[start : start + on_dur] = current
     elif protocol == "sine":
-        t_ms = np.arange(n_steps) * dt
-        I[:] = bias + current * np.sin(2 * np.pi * frequency_hz * t_ms / 1000.0)
+        return _sine_current_trace(
+            np.arange(n_steps),
+            current=current,
+            dt=dt,
+            frequency_hz=frequency_hz,
+            bias=bias,
+            model=model,
+        )
     else:
-        I[:] = current
+        raise ModelInputError(
+            model=model,
+            field="protocol",
+            reason=f"unsupported protocol {protocol!r}; expected one of {SUPPORTED_PROTOCOLS}",
+        )
     return I
 
 
@@ -147,11 +240,8 @@ def _run_failure(step: int, dt: float, exc: BaseException) -> Exception:
     """
     from sc_neurocore.studio.model_run_contract import ModelSimulationFailure
 
-    diagnostic = (
-        f"state {exc.name!r} {exc.reason}"
-        if isinstance(exc, StateObservationError)
-        else "equation step could not produce a finite result"
-    )
+    authored = isinstance(exc, (StateObservationError, EquationStateFailure, EquationRefusal))
+    diagnostic = str(exc) if authored else "equation step could not produce a finite result"
     return ModelSimulationFailure(
         model=ODE_MODEL_NAME,
         backend="python",
@@ -220,14 +310,19 @@ def simulate(
     Raises
     ------
     ValueError
-        When the step limit is invalid, the duration yields no complete step
-        or the equations are invalid.
+        When the step limit or the timebase is invalid, the duration yields
+        no complete step or the equations are invalid.
+    ModelInputError
+        When the requested waveform is invalid or the observation interval
+        cannot express its measured firing rate.
     ModelSimulationFailure
         When a step raises or a state variable becomes non-finite (reported
         with the step index and the time that step started, never as a NaN
         trace).
     """
     max_steps = _step_limit(max_steps)
+    if not math.isfinite(duration) or not math.isfinite(dt) or dt <= 0.0:
+        raise ValueError("duration and dt must be finite and dt positive")
     n_steps = _requested_steps(duration, dt, legacy_clock=legacy_clock)
     if n_steps > max_steps:
         n_steps = max_steps

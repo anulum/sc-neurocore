@@ -42,6 +42,27 @@ class TestWebSocketEndpoint:
             msg = ws.receive_json()
             assert msg["type"] == "error"
 
+    def test_binary_opening_frame_closes_with_validation_error(self, client: TestClient) -> None:
+        """The text-JSON protocol rejects a binary opening frame cleanly."""
+        with client.websocket_connect("/ws/progress") as socket:
+            socket.send_bytes(b"{}")
+            assert socket.receive_json() == {"type": "error", "msg": "Invalid request"}
+            with pytest.raises(WebSocketDisconnect) as disconnect:
+                socket.receive_json()
+            assert disconnect.value.code == 1008
+
+    def test_client_can_reconnect_after_closing_before_request(self, client: TestClient) -> None:
+        """A peer that closes before sending a request does not occupy a worker slot."""
+        with client.websocket_connect("/ws/progress"):
+            pass
+        with client.websocket_connect("/ws/progress") as socket:
+            socket.send_json(
+                {"op": "characterize", "config": {"name": "AdExNeuron", "duration": 1}}
+            )
+            while (message := socket.receive_json())["type"] in {"progress", "heartbeat"}:
+                continue
+            assert message["type"] == "complete", message
+
     def test_ws_characterize_streams_progress(self, client: TestClient) -> None:
         """A characterisation streams progress and then completes or fails."""
         with client.websocket_connect("/ws/progress") as ws:

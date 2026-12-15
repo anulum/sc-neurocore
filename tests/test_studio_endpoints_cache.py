@@ -10,17 +10,15 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from sc_neurocore.studio.evidence_receipt import (
     EVIDENCE_RECEIPT_KEY,
     read_evidence_receipt,
     subject_of,
 )
 from sc_neurocore.studio.evidence_seal import seal_sha256
-import pytest
-from tests.studio_endpoints_support import (
-    TestClient,
-    create_app,
-)
+from tests.studio_endpoints_support import TestClient
 from tests.studio_endpoints_support import client as client
 
 
@@ -36,44 +34,38 @@ class TestCacheStats:
         assert "misses" in data
         assert "size" in data
 
-    def test_simulation_cache_reuses_and_evicts_results(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """The bounded simulation cache reuses hits and evicts its oldest entry."""
-        import sc_neurocore.studio.api.simulation as simulation_routes
-
-        cache = simulation_routes._SimCache(maxsize=1)
-        monkeypatch.setattr(simulation_routes, "_cache", cache)
-        local_client = TestClient(
-            create_app(), base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"}
-        )
+    def test_simulation_cache_reuses_and_evicts_results(self, client: TestClient) -> None:
+        """Retain a recently reused run when the cache must evict an older one."""
         payload = {
-            "current": 1.0,
             "dt": 0.1,
             "duration": 1.0,
             "equations": ["dv/dt = I"],
             "init": {"v": 0.0},
         }
 
-        first = local_client.post("/api/simulate", json=payload)
-        cached = local_client.post("/api/simulate", json=payload)
-        second = local_client.post("/api/simulate", json={**payload, "current": 2.0})
-        evicted = local_client.post("/api/simulate", json=payload)
+        def simulate(index: int) -> dict[str, Any]:
+            """Run a distinct current through the actual equation endpoint."""
+            response = client.post("/api/simulate", json={**payload, "current": 300.25 + index})
+            assert response.status_code == 200, response.text
+            result: dict[str, Any] = response.json()
+            return result
 
-        assert [response.status_code for response in (first, cached, second, evicted)] == [
-            200,
-            200,
-            200,
-            200,
-        ]
+        before = client.get("/api/cache/stats").json()
+        runs = [simulate(index) for index in range(64)]
+        first_body = runs[0]
+        first_key = first_body["experiment"]["experiment_sha256"]
+        second_key = runs[1]["experiment"]["experiment_sha256"]
+        assert first_key != second_key
+        cached_body = simulate(0)
+        assert simulate(64)["cache"]["hit"] is False
+        assert simulate(0)["cache"] == {"hit": True, "key": first_key}
+        assert simulate(1)["cache"] == {"hit": False, "key": second_key}
         # A cached response is the first one, apart from the cache report that
         # says where it came from — which is the one field that must differ —
         # and the receipt, which seals the response it accompanies and so
         # differs with it. Both receipts name the same run.
-        first_body = first.json()
-        cached_body = cached.json()
-        assert first_body["cache"] == {"hit": False, "key": first_body["cache"]["key"]}
-        assert cached_body["cache"] == {"hit": True, "key": first_body["cache"]["key"]}
+        assert first_body["cache"] == {"hit": False, "key": first_key}
+        assert cached_body["cache"] == {"hit": True, "key": first_key}
         assert {
             k: v for k, v in cached_body.items() if k not in ("cache", EVIDENCE_RECEIPT_KEY)
         } == {k: v for k, v in first_body.items() if k not in ("cache", EVIDENCE_RECEIPT_KEY)}
@@ -83,6 +75,7 @@ class TestCacheStats:
         assert first_receipt.scope == cached_receipt.scope
         assert first_receipt.seal_sha256 != cached_receipt.seal_sha256
         assert cached_receipt.seal_sha256 == seal_sha256(subject_of(cached_body))
-        assert cache.hits == 1
-        assert cache.misses == 3
-        assert len(cache._cache) == 1
+        after = client.get("/api/cache/stats").json()
+        assert after["hits"] - before["hits"] == 2
+        assert after["misses"] - before["misses"] == 66
+        assert after["size"] == 64

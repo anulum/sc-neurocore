@@ -1,0 +1,132 @@
+{
+  "schema_version": "studio.replay-pack.v2",
+  "source": "ode",
+  "request": {
+    "equations": [
+      "dv/dt = I"
+    ],
+    "init": {
+      "v": 0.0
+    },
+    "dt": 0.1,
+    "duration": 0.3,
+    "current": 20.0,
+    "protocol": "constant",
+    "frequency_hz": 10.0,
+    "trial": "replay"
+  },
+  "experiment": {
+    "schema_version": "studio.experiment-spec.v1",
+    "source": "ode",
+    "equations": {
+      "equations": [
+        "dv/dt = I"
+      ],
+      "threshold": null,
+      "reset": null,
+      "variables": [
+        "v"
+      ],
+      "equation_sha256": "b469e5d63a7bbc7cd2dab09cdbdc6bc41bf3803e7fd2143850b85279be03ae2f"
+    },
+    "numerical": {
+      "method": "euler",
+      "family": "ode",
+      "dt": 0.1,
+      "dt_source": "request",
+      "substeps": 1,
+      "time_unit": "ms"
+    },
+    "steps": {
+      "n_steps": 2,
+      "duration_requested_ms": 0.3,
+      "duration_effective_ms": 0.2,
+      "synchronous_limit": 100000
+    },
+    "parameters": {},
+    "initial_state": {
+      "v": 0.0
+    },
+    "initial_state_source": "request init; omitted equation variables start at 0.0; additional initial values declare held state",
+    "protocol": {
+      "kind": "constant",
+      "current": 20.0,
+      "frequency_hz": null,
+      "drive_sha256": "32ffabd0ee4844ecc1e3460fdfd5edb40cc37b95f7313a189d32fdde1e868c9a",
+      "drive_unit": "model-defined"
+    },
+    "randomness": {
+      "kind": "none",
+      "seed": null,
+      "seed_source": "none",
+      "trial": "replay",
+      "effective_trial": "replay",
+      "generator": null,
+      "note": "deterministic equations: a fresh trial equals a replay"
+    },
+    "backend": {
+      "selected": "python",
+      "rejected": []
+    },
+    "runtime": {
+      "package_version": "4.3.0",
+      "python": "3.12.16",
+      "numpy": "2.5.4",
+      "equation_builder_sha256": "7176dbc124e431baded9ecd0c8ad1b1b895a39c5dbba05bebef718528d6db9e8"
+    },
+    "experiment_sha256": "32ba6faf0afbb334cd4dfaf6120cc819f6d1a7054a7f0b730cf0dba27a0d5645",
+    "cache": {
+      "key": "32ba6faf0afbb334cd4dfaf6120cc819f6d1a7054a7f0b730cf0dba27a0d5645",
+      "cacheable": true
+    }
+  },
+  "experiment_sha256": "32ba6faf0afbb334cd4dfaf6120cc819f6d1a7054a7f0b730cf0dba27a0d5645",
+  "experiment_identity_sha256": "2b4e4c76721d52f86d79107823e65368aec17c14652cead8135536cc3864ed3e",
+  "expectation": {
+    "trace_source": "raw",
+    "n_steps": 2,
+    "dt": 0.1,
+    "spike_count": 0,
+    "spikes": [],
+    "spikes_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "states": {
+      "v": {
+        "sha256": "aedd3f15173c4ffc12631c27fa5d4c812eb64a7947fe12d0d69d9c1a5bca1439",
+        "n_samples": 2,
+        "samples": [
+          2.0,
+          4.0
+        ],
+        "first": 2.0,
+        "last": 4.0,
+        "min": 2.0,
+        "max": 4.0
+      }
+    },
+    "vector_states": {},
+    "initial_state": {
+      "v": 0.0
+    },
+    "final_state": {
+      "v": 4.0
+    },
+    "drive_sha256": "32ffabd0ee4844ecc1e3460fdfd5edb40cc37b95f7313a189d32fdde1e868c9a",
+    "statistics": {
+      "rate_hz": 0.0,
+      "isi_mean_ms": null,
+      "isi_cv": null
+    }
+  },
+  "environment": {
+    "package_version": "4.3.0",
+    "python": "3.12.16",
+    "numpy": "2.5.4",
+    "platform": "Linux",
+    "machine": "x86_64"
+  },
+  "runner": {
+    "module": "sc_neurocore.studio.replay_pack",
+    "command": "python -m sc_neurocore.studio.replay_pack <pack.json>",
+    "entrypoint": "sc_neurocore.studio.replay_pack.replay_pack"
+  }
+}

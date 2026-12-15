@@ -19,7 +19,7 @@ from __future__ import annotations
 import dataclasses
 import math
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import pytest
@@ -31,12 +31,14 @@ from sc_neurocore.studio.model_run_contract import (
     STUDIO_DEFAULT_DT_MS,
     ModelInputError,
     ModelSimulationFailure,
+    bounded_diagnostic,
     model_drive_contract,
     model_parameter_contracts,
     resolve_model_run_inputs,
 )
 from sc_neurocore.studio.models import simulate_model
 from sc_neurocore.studio.simulation import MAX_STEPS
+from sc_neurocore.studio.trace_projection import RAW_ELEMENT_BUDGET
 
 ATIF = "AdaptiveThresholdIFNeuron"
 ATIF_OVERRIDES = {"delta_theta": 8.0, "tau_theta": 30.0, "theta_rest": -48.0}
@@ -50,6 +52,32 @@ def _rejects(**kwargs: object) -> ModelInputError:
 
 class TestParameterContracts:
     """Derive constructor fields and current input types from actual catalogue classes."""
+
+    def test_monitor_bin_survives_a_type_checking_only_population_annotation(self) -> None:
+        """Resolve a numeric default and measure two complete bins on a real population."""
+        from sc_neurocore.network import Network, Population, RateMonitor
+        from sc_neurocore.neurons.equation_builder import EquationNeuron
+
+        contracts = model_parameter_contracts(RateMonitor)
+        assert set(contracts.overridable) == {"bin_ms"}
+        assert "population" in contracts.unsupported
+        width = contracts.overridable["bin_ms"]
+        assert width.kind == "int" and isinstance(width.default, int)
+        population = Population(
+            EquationNeuron,
+            2,
+            params={
+                "equations": {"v": "v + 1"},
+                "dt": 1.0,
+                "method": "map",
+                "state": {"v": 0.0},
+                "threshold": "v >= 2.0",
+                "reset": {"v": "0.0"},
+            },
+        )
+        monitor = RateMonitor(population, bin_ms=width.default)
+        Network(population, monitor).run(0.020, dt=0.001, backend="python")
+        np.testing.assert_allclose(monitor.rate, [500.0, 500.0])
 
     def test_adaptive_threshold_if_exposes_every_float_field(self) -> None:
         """Expose every AdaptiveThresholdIF field with its declared floating-point default."""
@@ -94,6 +122,55 @@ class TestParameterContracts:
         assert info.value.field == "step"
         assert "glutamate" in info.value.reason
 
+    def test_plain_class_contracts_keep_only_declared_numeric_inputs(self) -> None:
+        """Expose numeric knobs while keeping schema objects and variadic keywords out."""
+        from sc_neurocore._native.learning_wgpu import RustWgpuRuleLayer
+        from sc_neurocore.neurons.universal_dsl import UniversalNeuron
+
+        rule_layer = model_parameter_contracts(RustWgpuRuleLayer)
+        assert rule_layer.overridable["count"].kind == "int"
+        assert rule_layer.overridable["weight"].default == 0.5
+        assert "kwargs" not in rule_layer.overridable and "kwargs" not in rule_layer.unsupported
+
+        schema_neuron = model_parameter_contracts(UniversalNeuron)
+        assert schema_neuron.overridable["dt_override"].kind == "float"
+        assert schema_neuron.overridable["random_stream"].default == 0
+        assert schema_neuron.unsupported["schema"].startswith("non-numeric field")
+        assert schema_neuron.unsupported["parameter_overrides"].startswith("non-numeric field")
+        assert schema_neuron.unsupported["method_override"] == "non-numeric field (str | None)"
+
+    def test_drive_contract_distinguishes_other_real_stochastic_components(self) -> None:
+        """Reject components whose real ports cannot accept a named scalar drive."""
+        from sc_neurocore.layers.sc_dense_layer import SCDenseLayer
+        from sc_neurocore.neurons.universal_dsl import UniversalNeuron
+        from sc_neurocore.sources.bitstream_current_source import BitstreamCurrentSource
+
+        for component, reason in (
+            (SCDenseLayer, "model has no step() method"),
+            (BitstreamCurrentSource, "step() takes no drive input"),
+            (UniversalNeuron, "step() takes no drive input"),
+        ):
+            with pytest.raises(ModelInputError) as info:
+                model_drive_contract(component.__name__, component)
+            assert info.value.to_public_detail() == {
+                "error": "invalid_model_input",
+                "model": component.__name__,
+                "field": "step",
+                "reason": reason,
+            }
+
+    def test_local_diagnostic_limits_a_real_trace_shape_error(self) -> None:
+        """Keep a short NumPy diagnostic and bound a long multidimensional one."""
+        with pytest.raises(ValueError) as short:
+            np.zeros(3).reshape(2, 2)
+        assert bounded_diagnostic(short.value) == f"ValueError: {short.value}"
+
+        with pytest.raises(ValueError) as long:
+            np.broadcast_arrays(np.zeros((2,) + (1,) * 24), np.zeros((3,) + (1,) * 24))
+        log_text = f"ValueError: {long.value}"
+        assert len(log_text) > 200
+        assert bounded_diagnostic(long.value) == f"{log_text[:197]}..."
+
 
 class TestRejectedRequests:
     """Refuse invalid runs before construction or stepping can substitute another experiment."""
@@ -107,6 +184,18 @@ class TestRejectedRequests:
             "model": "NoSuchNeuron",
             "field": "name",
             "reason": "unknown model",
+        }
+
+    @pytest.mark.parametrize("max_steps", [0, -1, True, 1.5])
+    def test_invalid_step_cap_is_refused_before_model_execution(self, max_steps: object) -> None:
+        """Preserve the cap diagnostic through the public named model simulator."""
+        with pytest.raises(ModelInputError) as info:
+            simulate_model(ATIF, dt=0.1, duration=0.4, current=2.0, max_steps=cast(int, max_steps))
+        assert info.value.to_public_detail() == {
+            "error": "invalid_model_input",
+            "model": ATIF,
+            "field": "max_steps",
+            "reason": "must be a positive integer",
         }
 
     def test_unknown_parameter_is_rejected_not_filtered(self) -> None:
@@ -185,6 +274,12 @@ class TestRejectedRequests:
         assert error.field == "protocol"
         assert "sawtooth" in error.reason
 
+    def test_catalogue_bias_requires_a_sine_protocol(self) -> None:
+        """Refuse a constant-drive bias before constructing the selected real model."""
+        error = _rejects(name=ATIF, protocol="constant", bias=2.0)
+        assert (error.model, error.field) == (ATIF, "bias")
+        assert error.reason == "a bias applies to the sine protocol only, not 'constant'"
+
     def test_integer_drive_model_rejects_fractional_samples(self) -> None:
         """Refuse a sine waveform whose samples violate the integer drive contract."""
         error = _rejects(
@@ -193,11 +288,38 @@ class TestRejectedRequests:
         assert error.field == "current"
         assert "integral current samples" in error.reason
 
+    @pytest.mark.parametrize(
+        ("field", "drive"),
+        [
+            ("current", {"current": np.int64(2**53 + 1)}),
+            ("bias", {"current": 0.0, "bias": 2**53 + 1, "protocol": "sine"}),
+        ],
+        ids=["numpy-current", "sine-bias"],
+    )
+    def test_integer_drive_refuses_unrepresentable_input_before_a_step(
+        self, field: str, drive: dict[str, object]
+    ) -> None:
+        """Report an exact integer that the sampled drive cannot carry."""
+        refusal = _rejects(name="IntegerQIFNeuron", duration=1.0, use_fast_path=False, **drive)
+        assert (refusal.model, refusal.field) == ("IntegerQIFNeuron", field)
+        assert refusal.reason == "integer drive value cannot be represented exactly in float64"
+
     def test_step_requiring_extra_inputs_is_rejected_before_running(self) -> None:
         """Name the missing glutamate input before a dendritic step can execute."""
         error = _rejects(name="DendriticNMDANeuron", use_fast_path=False)
         assert error.field == "step"
         assert "glutamate" in error.reason
+
+    @pytest.mark.parametrize("field", ["duration", "frequency_hz"])
+    def test_missing_positive_input_names_the_required_value(self, field: str) -> None:
+        """Tell callers which missing run input to supply before starting a model."""
+        error = _rejects(name=ATIF, **{field: None})
+        assert error.to_public_detail() == {
+            "error": "invalid_model_input",
+            "model": ATIF,
+            "field": field,
+            "reason": f"missing {field}, pass {field} explicitly",
+        }
 
     def test_duration_shorter_than_one_step(self) -> None:
         """Reject a run whose duration contains no complete model step."""
@@ -219,6 +341,39 @@ class TestRejectedRequests:
 
 class TestNumericalFailure:
     """Preserve step-local numerical faults instead of replacing invalid samples with zero."""
+
+    def test_final_snapshot_rejects_nonfinite_cable_state_above_trace_budget(self) -> None:
+        """Refuse the final cable vector even when the full trace cannot be retained."""
+        with (
+            np.errstate(over="ignore"),
+            pytest.raises(ModelSimulationFailure) as refused,
+        ):
+            simulate_model(
+                "RallCableNeuron",
+                dt=20.0,
+                duration=40.0,
+                protocol="ramp",
+                current=1.7e308,
+                param_overrides={
+                    "n_comp": RAW_ELEMENT_BUDGET // 2 + 1,
+                    "v_rest": 1e308,
+                    "g_ratio": 0.0,
+                },
+                use_fast_path=False,
+            )
+        detail = refused.value.to_public_detail()
+        diagnostic = detail.pop("diagnostic")
+        assert detail == {
+            "error": "model_simulation_failed",
+            "model": "RallCableNeuron",
+            "backend": "python",
+            "step": 1,
+            "time_ms": 20.0,
+        }
+        assert diagnostic in {
+            "final state 'v' became non-finite",
+            "model step could not produce a finite result",
+        }
 
     def test_intermediate_overflow_raises_with_step_and_time(self) -> None:
         """Preserve the real overflow cause while reporting an authored step failure."""
@@ -283,6 +438,8 @@ class TestSuccessfulRuns:
         assert receipt["steps_truncated"] is False
 
         reference = AdaptiveThresholdIFNeuron(**ATIF_OVERRIDES)
+        drive = model_drive_contract(ATIF, reference)
+        assert receipt["drive"] == {"step_parameter": drive.parameter, "kind": drive.kind}
         spikes: list[int] = []
         expected_v: list[float] = []
         for t in range(1000):
@@ -354,6 +511,23 @@ class TestSuccessfulRuns:
         result = simulate_model("AdExNeuron", param_overrides={"tau_w": 80.0}, duration=2.0)
         assert result["effective_inputs"]["backend"] == "python"
         assert result["effective_inputs"]["parameters"]["tau_w"] == 80.0
+
+    @pytest.mark.parametrize(
+        ("dt", "duration", "truncated"),
+        [(1e-200, 1e200, True), (0.125, 0.4375, False), (0.125, 0.5, True)],
+    )
+    def test_bounded_catalogue_run_preserves_its_complete_step_contract(
+        self, dt: float, duration: float, truncated: bool
+    ) -> None:
+        """Preserve actual model states and report truncation only for a missing full step."""
+        result = simulate_model(
+            "GatedLIFNeuron", dt=dt, duration=duration, current=0.1, max_steps=3
+        )
+        assert result["effective_inputs"]["steps_truncated"] is truncated
+        assert result["n_steps"] == 3
+        assert result["raw"]["drive"] == [0.1, 0.1, 0.1]
+        assert result["raw"]["states"]["v"] == pytest.approx([0.1, 0.19, 0.271])
+        assert result["final_state"]["v"] == pytest.approx(0.271)
 
     def test_step_cap_is_declared_as_truncation(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Report the capped step count and display projection separately from requested duration."""

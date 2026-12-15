@@ -16,7 +16,9 @@ everywhere.
 from __future__ import annotations
 
 import importlib
+import math
 import shutil
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -197,6 +199,21 @@ def test_resolve_word_format_rejects_unsupported_widths() -> None:
     assert info.value.field == "q_format"
 
 
+@pytest.mark.parametrize(("q_format", "width"), [("Q7.0", 7), ("Q33.0", 33)])
+def test_precision_names_unsupported_word_width_on_the_api(
+    client: TestClient, q_format: str, width: int
+) -> None:
+    """Report the Studio width range for both undersized and oversized words."""
+    response = client.post("/api/precision", json={**LIF, "duration": 0.2, "q_format": q_format})
+    assert response.status_code == 422, response.text
+    assert response.json()["detail"] == {
+        "error": "invalid_model_input",
+        "model": "ode",
+        "field": "q_format",
+        "reason": f"{q_format} has {width} bits; the bit-true kernel supports 8 to 32",
+    }
+
+
 @pytest.mark.parametrize(
     "override, field",
     [
@@ -222,11 +239,30 @@ def test_precision_compare_rejects_values_the_word_cannot_hold(
     assert info.value.field == field
 
 
+def test_precision_comparison_refuses_an_unknown_drive() -> None:
+    """The reference and fixed-point runs refuse the same unknown stimulus."""
+    with pytest.raises(ModelInputError) as refusal:
+        precision_compare(
+            equations=["dv/dt = I"],
+            threshold=None,
+            reset=None,
+            params=None,
+            init=None,
+            dt=0.5,
+            duration=4.0,
+            current=2.0,
+            protocol="square",
+        )
+    assert (refusal.value.model, refusal.value.field) == ("ode", "protocol")
+    assert "'square'" in refusal.value.reason
+
+
 def test_precision_compare_reports_tool_absence_instead_of_estimating(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """Return the declared missing-tool refusal without inventing native results."""
-    monkeypatch.setattr(bit_true_execution, "resolve_native_tool", lambda name: None)
+    monkeypatch.setenv("PATH", str(tmp_path))
+    assert shutil.which("gcc") is None
     with pytest.raises(NativeToolUnavailable) as info:
         precision_compare(**LIF)
     assert info.value.to_public_detail() == {
@@ -367,6 +403,30 @@ def test_nearest_rounding_and_wider_word_reduce_the_error() -> None:
 
 
 @requires_gcc
+def test_large_finite_sine_reaches_float_and_compiled_precision_runs() -> None:
+    """Apply the recovered waveform to the floating reference and fixed-point kernel."""
+    dt = math.ldexp(1.0, -10)
+    frequency = math.ldexp(1.0, 1023)
+    result = precision_compare(
+        ["dv/dt = I"],
+        threshold=None,
+        reset=None,
+        params=None,
+        init=None,
+        dt=dt,
+        duration=4 * dt,
+        protocol="sine",
+        frequency_hz=frequency,
+        current=0.5,
+        q_format="Q16.16",
+    )
+    phase_at_first_step = math.ldexp(math.tau / 1000.0, 1013)
+    expected = [0.5 * math.sin(step * phase_at_first_step) for step in range(4)]
+    assert result["float_result"]["raw"]["drive"] == pytest.approx(expected, abs=1e-15)
+    np.testing.assert_allclose(result["fixed_result"]["raw"]["drive"], expected, atol=2**-17)
+
+
+@requires_gcc
 def test_sine_protocol_feeds_the_same_drive_to_every_run() -> None:
     """Feed the same declared sine drive into every precision comparison."""
     result = precision_compare(**{**LIF, "protocol": "sine", "frequency_hz": 40.0})
@@ -380,6 +440,135 @@ def test_sine_protocol_feeds_the_same_drive_to_every_run() -> None:
     quantised = np.asarray(result["fixed_result"]["raw"]["drive"])
     requested = np.asarray(result["float_result"]["raw"]["drive"])
     assert np.max(np.abs(quantised - requested)) <= 1 / 512
+
+
+@requires_gcc
+def test_precision_uses_the_decimal_grid_for_float_and_compiled_runs(client: TestClient) -> None:
+    """Measure the third complete step in the real compiler and the float reference."""
+    response = client.post(
+        "/api/precision",
+        json={
+            "equations": ["dv/dt = I"],
+            "dt": 0.1,
+            "duration": 0.3,
+            "current": 20.0,
+            "q_format": "Q16.16",
+        },
+    )
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["fixed_result"]["backend"] == "bit-true-kernel"
+    for run in ("float_result", "fixed_result", "parameter_quantisation_result"):
+        assert result[run]["n_steps"] == len(result[run]["raw"]["states"]["v"]) == 3
+    assert result["float_result"]["final_state"]["v"] == pytest.approx(6.0)
+
+
+@pytest.mark.parametrize("route", ["/api/precision", "/api/ir/cosim"])
+def test_precision_refuses_a_request_without_room_for_complete_traces(
+    client: TestClient, route: str
+) -> None:
+    """Refuse a valid clock whose per-step scalar results exceed the raw budget."""
+    response = client.post(
+        route,
+        json={
+            "equations": [f"dx{index}/dt = 0" for index in range(100)],
+            "duration": 2500.0,
+            "dt": 0.125,
+            "current": 0.0,
+        },
+    )
+    assert response.status_code == 422, response.text
+    assert response.json()["detail"] == {
+        "error": "invalid_model_input",
+        "model": "ode",
+        "field": "duration",
+        "reason": (
+            "precision comparison needs 2020000 raw elements per run, above the budget of "
+            "2000000; reduce the duration or the number of states"
+        ),
+    }
+
+
+@pytest.mark.parametrize(
+    ("request_body", "field", "reason"),
+    [
+        ({"dt": 128.0, "duration": 256.0}, "dt", "not representable"),
+        (
+            {"equations": ["dv/dt = I / tau"], "params": {"tau": 0.0001}},
+            "equations",
+            "encodes to zero",
+        ),
+    ],
+)
+def test_precision_refuses_invalid_words_after_timing_admission(
+    client: TestClient, request_body: dict[str, Any], field: str, reason: str
+) -> None:
+    """Keep representability and nonzero divisor checks on the real precision route."""
+    control = {"equations": ["dv/dt = I"], "dt": 0.1, "duration": 0.3, "current": 20.0}
+    response = client.post("/api/precision", json={**control, **request_body})
+    assert response.status_code == 422, response.text
+    detail = response.json()["detail"]
+    assert detail["field"] == field
+    assert reason in detail["reason"]
+
+
+@requires_gcc
+def test_precision_keeps_a_state_dependent_divisor_in_the_compiled_run(
+    client: TestClient,
+) -> None:
+    """Compare the changing denominator in float64 and in each generated C step."""
+    response = client.post(
+        "/api/precision",
+        json={
+            "equations": ["dv/dt = I / (v + 1)"],
+            "init": {"v": 1.0},
+            "dt": 0.125,
+            "duration": 0.375,
+            "current": 2.0,
+            "q_format": "Q8.8",
+        },
+    )
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["fixed_result"]["backend"] == "bit-true-kernel"
+    words = [288, 318, 346]
+    assert result["fixed_result"]["n_steps"] == 3
+    assert result["fixed_result"]["words"]["state"]["v"] == words
+    assert result["fixed_result"]["raw"]["states"]["v"] == [word / 256 for word in words]
+    expected = [1.125, 1.2426470588235294, 1.354122468659595]
+    for run in ("float_result", "parameter_quantisation_result"):
+        assert result[run]["n_steps"] == 3
+        assert result[run]["raw"]["states"]["v"] == pytest.approx(expected)
+
+
+@requires_gcc
+@pytest.mark.parametrize("route", ["/api/precision", "/api/ir/cosim"])
+def test_precision_checks_each_state_reset_before_compiling(client: TestClient, route: str) -> None:
+    """Refuse a narrow word that would distort the second reset and verify the wider run."""
+    request = {
+        "equations": ["dv/dt = I", "dw/dt = 0"],
+        "init": {"v": 0.0, "w": -100.0},
+        "threshold": "v > 0",
+        "reset": "v = v * 0.5; w = w + 200.0;",
+        "dt": 0.125,
+        "duration": 0.125,
+        "current": 2.0,
+    }
+    rejection = client.post(route, json={**request, "q_format": "Q8.8"})
+    assert rejection.status_code == 422, rejection.text
+    detail = rejection.json()["detail"]
+    assert detail["error"] == "invalid_model_input"
+    assert detail["field"] == "reset"
+    assert "literal 200.0" in detail["reason"]
+
+    response = client.post(route, json={**request, "q_format": "Q16.16"})
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["fixed_result"]["backend"] == "bit-true-kernel"
+    for run in ("float_result", "fixed_result", "parameter_quantisation_result"):
+        assert result[run]["n_steps"] == 1
+        assert result[run]["spike_count"] == 1
+        assert result[run]["raw"]["states"] == {"v": [0.125], "w": [100.0]}
 
 
 @requires_gcc
@@ -408,16 +597,18 @@ def test_precision_route_returns_contract_metadata_and_refuses_clamps(client: Te
 
 
 def test_precision_route_reports_missing_compiler_as_503(
-    client: TestClient, monkeypatch: pytest.MonkeyPatch
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """Expose a missing native compiler as the declared unavailable-tool response."""
-    monkeypatch.setattr(bit_true_execution, "resolve_native_tool", lambda name: None)
+    """Refuse requests on an installation whose executable search path has no compiler."""
+    monkeypatch.setenv("PATH", str(tmp_path))
+    assert shutil.which("gcc") is None
     response = client.post("/api/precision", json=LIF)
     assert response.status_code == 503
     assert response.json()["detail"]["error"] == "native_tool_unavailable"
     assert response.json()["detail"]["tools"] == ["gcc"]
     cosim = client.post("/api/ir/cosim", json=LIF)
     assert cosim.status_code == 503
+    assert cosim.json()["detail"]["tools"] == ["gcc"]
 
 
 def test_diffusion_noise_runs_in_both_arithmetics_and_is_stated() -> None:

@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — Coverage of Studio scientific replay
+
+[run]
+branch = True
+parallel = True
+patch = subprocess
+relative_files = True
+include =
+    src/sc_neurocore/studio/api/analysis_guards.py
+    src/sc_neurocore/studio/api/analysis_jobs.py
+    src/sc_neurocore/studio/api/catalogue.py
+    src/sc_neurocore/studio/api/host_jobs.py
+    src/sc_neurocore/studio/api/schemas.py
+    src/sc_neurocore/studio/api/simulation.py
+    src/sc_neurocore/studio/characterize.py
+    src/sc_neurocore/studio/constructor_buffer_budget.py
+    */sc_neurocore/studio/experiment_spec.py
+    src/sc_neurocore/studio/firing_pattern.py
+    */sc_neurocore/studio/progress.py
+    */sc_neurocore/studio/model_run_contract.py
+    */sc_neurocore/studio/platform/analysis_limits.py
+    src/sc_neurocore/studio/model_simulate.py
+    src/sc_neurocore/studio/simulation.py
+[paths]
+experiment_installation =
+    src/sc_neurocore
+    */legacy-studio/src/sc_neurocore
+[report]
+precision = 2
+exclude_lines =
+partial_branches =

@@ -7,51 +7,59 @@
 // SC-NeuroCore — the A/B compare panel, mounted with its store
 // @vitest-environment happy-dom
 
+import { Window } from "happy-dom";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+import { fetchModels, fetchModelDetail } from "../api/client";
+import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
+import { modelDetailLoadedState } from "../modelSelectionStoreState";
+import { useStudioStore } from "../stores/studio";
+import { studioInitialData } from "../stores/studioInitialState";
 import ComparePanel from "./ComparePanel";
 
-const store = vi.hoisted(() => ({
-  activeTab: "trace",
-  models: [] as { name: string }[],
-  selectedModelName: "LIFNeuron",
-  duration: 500,
-  current: 12.5,
-  protocol: { kind: "step" },
-  runCompare: vi.fn(async () => undefined),
-  isSimulating: false,
-}));
-
-vi.mock("../stores/studio", () => ({
-  useStudioStore: () => store,
-}));
-
-let root: Root | undefined;
+let server: CandidateTestServer | undefined;
+let models: Awaited<ReturnType<typeof fetchModels>>;
+let primary: Awaited<ReturnType<typeof fetchModelDetail>>;
+let root: Root;
 let container: HTMLDivElement;
+const dom = window as unknown as Window;
+
+beforeAll(async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  server = await startCandidateTestServer();
+  dom.happyDOM.setURL(server.origin);
+  dom.happyDOM.settings.fetch.requestHeaders = [{
+    url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/,
+    headers: { "sec-fetch-site": "same-origin" },
+  }];
+  models = await fetchModels();
+  primary = await fetchModelDetail("AdExNeuron");
+}, 90_000);
+
+afterAll(async () => { await server?.stop(); });
 
 beforeEach(() => {
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  store.activeTab = "trace";
-  store.models = [{ name: "LIFNeuron" }, { name: "AdExNeuron" }, { name: "Izhikevich2007Neuron" }];
-  store.selectedModelName = "LIFNeuron";
-  store.isSimulating = false;
-  store.runCompare.mockClear();
+  useStudioStore.setState({
+    ...studioInitialData, ...modelDetailLoadedState(primary), models,
+    selectedModelName: "AdExNeuron", activeTab: "trace", duration: 80, current: 12.5,
+    protocol: "sine", frequencyHz: 37,
+  });
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
 });
 
 afterEach(async () => {
-  await act(async () => { root?.unmount(); await Promise.resolve(); });
-  document.body.replaceChildren();
-  vi.unstubAllGlobals();
+  await act(async () => { root.unmount(); });
+  await dom.happyDOM.waitUntilComplete();
+  container.remove();
 });
 
 /** Mount the panel. */
 async function mount(): Promise<void> {
-  await act(async () => { root?.render(<ComparePanel />); await Promise.resolve(); });
+  await act(async () => { root.render(<ComparePanel />); await Promise.resolve(); });
 }
 
 /** The model B picker. */
@@ -83,43 +91,70 @@ async function chooseModelB(value: string): Promise<void> {
 
 describe("ComparePanel", () => {
   it("shows itself only in the trace and compare views", async () => {
+    await mount();
     for (const [tab, shown] of [["trace", true], ["compare", true], ["canvas", false], ["train", false]] as const) {
-      store.activeTab = tab;
-      await mount();
+      await act(async () => { useStudioStore.getState().setActiveTab(tab); });
       expect(container.querySelector("h2")?.textContent === "A/B compare").toBe(shown);
     }
   });
 
-  it("offers every other model as model B, never the selected one", async () => {
+  it("offers every other catalogue model as model B", async () => {
     await mount();
-    expect([...picker().options].map((option) => option.value)).toEqual(["", "AdExNeuron", "Izhikevich2007Neuron"]);
-    expect(runButton().title).toBe("Run model B beside LIFNeuron on the same drive");
+    expect([...picker().options].map((option) => option.value)).toEqual([
+      "", ...models.map((model) => model.name).filter((name) => name !== "AdExNeuron"),
+    ]);
+    expect(runButton().title).toBe("Run model B beside AdExNeuron on the same drive");
   });
 
-  it("keeps the run disabled until model B is chosen", async () => {
+  it("requires a second model and disables comparison after clearing it", async () => {
     await mount();
     expect(runButton().disabled).toBe(true);
-    await chooseModelB("AdExNeuron");
+    await chooseModelB("Izhikevich2007Neuron");
     expect(runButton().disabled).toBe(false);
+    await chooseModelB("");
+    expect(runButton().disabled).toBe(true);
   });
 
-  it("runs model B on the current drive, duration and protocol", async () => {
+  it("rejects the former selection after a catalogue refresh removes it", async () => {
     await mount();
     await chooseModelB("Izhikevich2007Neuron");
-    await act(async () => { runButton().click(); await Promise.resolve(); });
-    expect(store.runCompare).toHaveBeenCalledWith({
-      model_name: "Izhikevich2007Neuron",
-      params: {},
-      duration: 500,
-      current: 12.5,
-      protocol: { kind: "step" },
-    });
-  });
-
-  it("keeps the run disabled while a simulation is running", async () => {
-    store.isSimulating = true;
-    await mount();
-    await chooseModelB("AdExNeuron");
+    await act(async () => { useStudioStore.setState({ models: models.filter((m) => m.name !== "Izhikevich2007Neuron") }); });
+    expect(picker().value).toBe("");
     expect(runButton().disabled).toBe(true);
   });
+
+  it("does not compare the primary model against itself after a switch", async () => {
+    await mount();
+    await chooseModelB("Izhikevich2007Neuron");
+    await act(async () => {
+      await useStudioStore.getState().selectModel("Izhikevich2007Neuron");
+      await dom.happyDOM.waitUntilComplete();
+    });
+    expect(useStudioStore.getState().error).toBeNull();
+    expect(useStudioStore.getState().isSimulating).toBe(false);
+    expect(runButton().title).toContain("beside Izhikevich2007Neuron");
+    expect(runButton().disabled).toBe(true);
+    expect(picker().value).toBe("");
+    await chooseModelB("AdExNeuron");
+    expect(runButton().disabled).toBe(false);
+  }, 60_000);
+
+  it("runs both models on the selected sine drive and blocks overlapping runs", async () => {
+    await mount();
+    await chooseModelB("Izhikevich2007Neuron");
+    await act(async () => { runButton().click(); });
+    expect(runButton().disabled).toBe(true);
+    await act(async () => { await dom.happyDOM.waitUntilComplete(); });
+    const { compareResult, error, activeTab } = useStudioStore.getState();
+    expect(error).toBeNull();
+    expect(activeTab).toBe("compare");
+    expect(runButton().disabled).toBe(false);
+    if (!compareResult) throw new Error("The server returned no comparison");
+    for (const side of [compareResult.a, compareResult.b]) {
+      expect(side.experiment?.protocol).toMatchObject({ kind: "sine", frequency_hz: 37 });
+      expect(side.raw?.drive?.[1]).toBeCloseTo(12.5 * Math.sin(2 * Math.PI * 37 * side.dt / 1000), 11);
+      expect(side.time.at(-1)).toBeCloseTo(80);
+    }
+    expect(compareResult.a.states).not.toEqual(compareResult.b.states);
+  }, 60_000);
 });

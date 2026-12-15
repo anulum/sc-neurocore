@@ -140,8 +140,10 @@ export function createStudioRunActions(
     set(studioAnalysisStartState("network"));
     try {
       const np = s.networkParams;
+      // Catalogue steps can be in seconds. The network API always takes milliseconds.
+      const dt = s.sourceMode === "model" && s.modelDetail?.clock?.unit === "s" ? s.dt * 1000 : s.dt;
       const networkResult = await simulateNetwork({
-        ...np, duration: s.duration,
+        ...np, duration: s.duration, dt,
       });
       set(studioNetworkResultState(networkResult));
     } catch (e) { set(studioAnalysisFailureState(e)); }

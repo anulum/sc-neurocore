@@ -18,10 +18,15 @@ with the export instead of being reconstructed from a guess.
 
 ## Which run an export describes
 
-The toolbar builds an export request from the current controls. The replay-pack
-endpoint resolves and executes that request; it does not take the last displayed
-simulation response as its payload. In particular, **fresh** can draw a new
-stochastic trial at export time. Preserve the original JSON result. To export
+The toolbar builds an export request from the current controls. Selecting the
+Cazelles map starts with zero additive current, as in its published recurrence,
+and Studio schedules each map step at 0.1 ms. Explicit current values remain
+part of the experiment and are sealed in the replay pack. Older Cazelles packs
+with an implicit current retain their original drive.
+
+The replay-pack endpoint runs the submitted request again at export time.
+In **fresh** mode, this can draw a new stochastic trial. Preserve the original
+JSON result. To export
 the same observed trial, copy its effective seed into the controls, select
 **replay**, then export and compare the pack's expectation with the original.
 The pack pins the trial it executes; that fact alone does not identify it with
@@ -104,6 +109,10 @@ experiment.
 | `expectation` | Every spike event, full scalar/vector state samples bound to trace digests, initial/final state, drive digest and run statistics |
 | `environment` | Package version, interpreter, NumPy, platform, machine |
 | `runner` | How to replay it |
+
+Version 3 seals the complete step count on the decimal time grid.
+The replay command still executes existing version 1 and 2 documents
+on their original time grid, so their recorded traces remain comparable.
 
 Run it anywhere the package is installed:
 

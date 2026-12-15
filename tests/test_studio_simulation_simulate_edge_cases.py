@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import pytest
+from sc_neurocore.studio.model_run_contract import ModelInputError, ModelSimulationFailure
 from sc_neurocore.studio.simulation import (
     MAX_PLOT_POINTS,
     MAX_STEPS,
@@ -24,6 +25,21 @@ from sc_neurocore.studio.templates import (
 class TestSimulateEdgeCases:
     """Limits and refusals of the Studio equation simulator."""
 
+    @pytest.mark.parametrize("protocol", ["triangle", "step "])
+    def test_unknown_protocol_is_refused_before_recording_a_trace(self, protocol: str) -> None:
+        """Refuse invalid waveform names even when constant drive would produce valid numbers."""
+        with pytest.raises(ModelInputError) as rejection:
+            simulate(["dv/dt = I"], dt=1.0, duration=4.0, current=2.0, protocol=protocol)
+        assert (rejection.value.model, rejection.value.field) == ("ode", "protocol")
+        assert repr(protocol) in rejection.value.reason
+
+    def test_direct_equation_bias_requires_a_sine_protocol(self) -> None:
+        """Report the unsupported bias on the same input field as a catalogue run."""
+        with pytest.raises(ModelInputError) as rejection:
+            simulate(["dv/dt = I"], dt=1.0, duration=4.0, protocol="pulse", bias=2.0)
+        assert (rejection.value.model, rejection.value.field) == ("ode", "bias")
+        assert rejection.value.reason == "a bias applies to the sine protocol only, not 'pulse'"
+
     def test_max_steps_cap(self) -> None:
         """An oversized run is capped at ``MAX_STEPS``."""
         result = simulate(
@@ -34,6 +50,24 @@ class TestSimulateEdgeCases:
             current=0.0,
         )
         assert result["n_steps"] == MAX_STEPS
+
+    def test_capped_equation_run_survives_a_step_quotient_overflow(self) -> None:
+        """Integrate exactly the bounded prefix even when requested steps overflow float64."""
+        dt = 1e-200
+        result = simulate(["dv/dt = I"], dt=dt, duration=1e200, current=1.0, max_steps=3)
+        expected = [dt, dt + dt, dt + dt + dt]
+        assert result["n_steps"] == 3
+        assert result["raw"]["states"]["v"] == expected
+        assert result["final_state"] == {"v": expected[-1]}
+
+    @pytest.mark.parametrize(
+        ("duration", "dt"),
+        [(float("inf"), 0.1), (1.0, float("inf")), (1.0, 0.0)],
+    )
+    def test_invalid_timebase_is_not_hidden_by_a_step_cap(self, duration: float, dt: float) -> None:
+        """Reject non-finite or nonpositive clocks before applying a valid cap."""
+        with pytest.raises(ValueError, match="duration and dt must be finite and dt positive"):
+            simulate(["dv/dt = 0"], duration=duration, dt=dt, max_steps=3)
 
     def test_downsampling_large_trace(self) -> None:
         """A long trace is downsampled to at most ``MAX_PLOT_POINTS``."""
@@ -48,6 +82,19 @@ class TestSimulateEdgeCases:
             current=0.0,
         )
         assert len(result["time"]) <= MAX_PLOT_POINTS
+
+    def test_nonfinite_initial_state_never_enters_equation_integration(self) -> None:
+        """Refuse an invalid initial state before an equation can replace it."""
+        with pytest.raises(ModelSimulationFailure) as failure:
+            simulate(["dv/dt = 1.0"], init={"v": float("inf")}, duration=1.0)
+        assert failure.value.to_public_detail() == {
+            "error": "model_simulation_failed",
+            "model": "ode",
+            "backend": "python",
+            "step": 0,
+            "time_ms": 0.0,
+            "diagnostic": "state 'v' became non-finite (inf)",
+        }
 
     def test_invalid_duration_raises(self) -> None:
         """A duration with no complete step is refused."""

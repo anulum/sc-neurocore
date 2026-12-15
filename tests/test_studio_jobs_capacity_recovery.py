@@ -50,7 +50,7 @@ from sc_neurocore.studio.platform.jobs import StudioJobManager
 m=StudioJobManager(root=Path(sys.argv[1]),allowed_kinds=frozenset({'analysis'}),
     default_timeout_seconds=20.0,max_concurrent_jobs=1,max_queued_jobs=0)
 m.submit_process_task(kind='analysis',owner='child',request_id=None,
-    task_path='tests.test_studio_jobs_cancel_race:peer_cancel_process_task',payload={})
+    task_path='tests.studio_job_tasks:peer_cancel_process_task',payload={})
 threading.Event().wait(30)
 """,
             str(tmp_path),

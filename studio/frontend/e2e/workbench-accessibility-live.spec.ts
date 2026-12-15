@@ -13,6 +13,8 @@
 
 import { readFileSync } from "node:fs";
 import { expect, test, type Locator, type Page, type Request } from "@playwright/test";
+import type { CharacterizeResponse } from "../src/api/types";
+import { enterReplaySeed } from "./replaySeed";
 import { parseStudioJson } from "../src/studioJson";
 
 test.describe.configure({ mode: "serial" });
@@ -299,6 +301,370 @@ test("an analysis view names itself with its own numbers and tables them, not th
   await expect(table).toBeVisible();
   expect(await table.getByRole("columnheader").allInnerTexts()).toEqual(["Current", "Rate (Hz)"]);
   expect(await table.getByRole("rowheader").count()).toBeGreaterThan(1);
+});
+
+test("a reopened seeded project displays the f-I rates measured by its background run", async ({ page, request }) => {
+  const name = `seeded-curve-${Date.now()}`;
+  const seed = 73;
+  const current = 125;
+  const duration = 100;
+  const model = "PoissonNeuron";
+  const headers = { "Sec-Fetch-Site": "none" };
+  const saved = await request.post("/api/project/save", {
+    headers, data: { name, state: {
+      sourceMode: "model", selectedModelName: model, modelParams: {},
+      dt: 1, duration, current, protocol: "constant", seed, trial: "replay",
+    } },
+  });
+  await expect(saved).toBeOK();
+
+  await openWorkbench(page);
+  await page.getByRole("button", { name: "Refresh projects", exact: true }).click();
+  await page.getByRole("button", { name: `Open project ${name} r1`, exact: true }).click();
+  await expect(page.getByRole("textbox", { name: "seed", exact: true })).toHaveValue(String(seed));
+  await page.getByRole("tab", { name: "f-I curve", exact: true }).click();
+  const submitted = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api/analysis/jobs" && response.request().method() === "POST",
+  );
+  await page.getByTestId("analysis-job-control-submit").click();
+  const submission = await submitted;
+  expect(submission.ok()).toBe(true);
+  expect(submission.request().postDataJSON()).toMatchObject({
+    analysis: "fi_curve", payload: { model_name: model, seed, trial: "replay", i_max: 2 * current },
+  });
+  const { status_route: statusRoute } = await submission.json() as { status_route: string };
+
+  await expect(page.getByRole("img", { name: /^f-I curve over I from / })).toBeVisible();
+  const job = await request.get(statusRoute, { headers });
+  await expect(job).toBeOK();
+  const record = await job.json() as {
+    status: string;
+    execution_model: string;
+    result: { currents: number[]; rates: number[]; randomness: { seed: number; seed_source: string } };
+  };
+  expect(record).toMatchObject({
+    status: "completed", execution_model: "process",
+    result: { randomness: { seed, seed_source: "request" } },
+  });
+  const point = record.result.currents.indexOf(current);
+  expect(point).toBeGreaterThan(0);
+
+  const reference = await request.post("/api/models/simulate", { headers, data: {
+    name: model, dt: 1, duration, current, protocol: "constant", seed, trial: "replay",
+  } });
+  await expect(reference).toBeOK();
+  const { spikes } = await reference.json() as { spikes: number[] };
+  expect(spikes.length).toBeGreaterThan(0);
+  const rate = 1000 * spikes.length / duration;
+  expect(record.result.rates[point]).toBe(rate);
+
+  await page.getByRole("button", { name: "Data table", exact: true }).click();
+  const row = page.getByRole("table", { name: "f-I curve: firing rate at each constant current" })
+    .getByRole("row").filter({ has: page.getByRole("rowheader", { name: String(current), exact: true }) });
+  await expect(row.getByRole("cell")).toHaveText(String(rate));
+});
+
+test("a saved sensitivity experiment replays the measured reference and perturbations", async ({ page, request }) => {
+  const name = `sensitivity-replay-${Date.now()}`;
+  const model = "SCStochasticRateAdaptationNeuron";
+  const headers = { "Sec-Fetch-Site": "none" };
+  const saved = await request.post("/api/project/save", {
+    headers, data: { name, state: {
+      sourceMode: "model", selectedModelName: model, modelParams: { f_max: 240, delta_a: 0 },
+      dt: 1, duration: 400, current: 75, protocol: "sine", frequencyHz: 17, trial: "fresh",
+    } },
+  });
+  await expect(saved).toBeOK();
+  await openWorkbench(page);
+  await page.getByRole("button", { name: "Refresh projects", exact: true }).click();
+  await page.getByRole("button", { name: `Open project ${name} r1`, exact: true }).click();
+  await page.getByRole("tab", { name: "Sensitivity", exact: true }).click();
+
+  const runSensitivity = async (trial: "fresh" | "replay", seed?: number | bigint) => {
+    const pending = page.waitForResponse((response) =>
+      new URL(response.url()).pathname === "/api/analysis/jobs" && response.request().method() === "POST",
+    );
+    await page.getByTestId("analysis-job-control-submit").click();
+    const submission = await pending;
+    expect(submission.ok()).toBe(true);
+    expect(parseStudioJson(submission.request().postData() ?? "")).toMatchObject({
+      analysis: "sensitivity",
+      payload: { model_name: model, protocol: "sine", frequency_hz: 17, trial,
+        ...(seed === undefined ? {} : { seed }) },
+    });
+    const { status_route: statusRoute } = await submission.json() as { status_route: string };
+    const readJob = async () => {
+      const response = await request.get(statusRoute, { headers });
+      await expect(response).toBeOK();
+      return parseStudioJson(await response.text()) as {
+        status: string;
+        execution_model: string;
+        result: {
+          base_rate: number;
+          sensitivities: { param: string; rate_minus?: number; rate_plus?: number; sensitivity: number | null }[];
+          randomness: { seed: number | bigint; seed_source: string; effective_trial: string };
+        };
+      };
+    };
+    await expect.poll(async () => (await readJob()).status).toBe("completed");
+    const job = await readJob();
+    expect(job.execution_model).toBe("process");
+    await expect(page.getByRole("img", { name: /^Rate elasticity of/ })).toBeVisible();
+    return job.result;
+  };
+
+  const fresh = await runSensitivity("fresh");
+  expect(fresh.randomness).toMatchObject({ effective_trial: "fresh", seed_source: "drawn" });
+  expect(fresh.base_rate).toBeGreaterThan(0);
+  const { seed } = fresh.randomness;
+  await page.getByRole("combobox", { name: "trial mode", exact: true }).selectOption("replay");
+  await enterReplaySeed(page, seed, "/api/models/simulate");
+
+  const replay = await runSensitivity("replay", seed);
+  expect(replay.randomness).toMatchObject({ seed, effective_trial: "replay", seed_source: "request" });
+  expect(replay.base_rate).toBe(fresh.base_rate);
+  expect(replay.sensitivities).toEqual(fresh.sensitivities);
+  const entry = replay.sensitivities.find((row) => row.param === "f_max");
+  if (entry?.rate_minus === undefined || entry.rate_plus === undefined || entry.sensitivity === null) {
+    throw new Error("The spiking reference did not produce measured perturbations");
+  }
+  const table = page.getByRole("table", { name: /^Rate elasticity per parameter/ });
+  if (!(await table.isVisible())) {
+    await page.getByRole("button", { name: "Data table", exact: true }).click();
+  }
+  const row = table.getByRole("row").filter({ has: page.getByRole("rowheader", { name: "f_max", exact: true }) });
+  await expect(row.getByRole("cell").nth(1)).toHaveText(String(Number(entry.rate_minus.toPrecision(4))));
+  await expect(row.getByRole("cell").nth(2)).toHaveText(String(Number(entry.rate_plus.toPrecision(4))));
+});
+
+test("characterisation records one replay seed in its workbench table and SVG", async ({ page, request }) => {
+  const name = `characterisation-replay-${Date.now()}`;
+  const model = "SCStochasticRateAdaptationNeuron";
+  const saved = await request.post("/api/project/save", {
+    headers: { "Sec-Fetch-Site": "none" }, data: { name, state: {
+      sourceMode: "model", selectedModelName: model,
+      modelParams: { f_max: 260, i_half: -20, delta_a: 0 },
+      dt: 1, duration: 120, current: 35, protocol: "sine", frequencyHz: 17, trial: "fresh",
+    } },
+  });
+  await expect(saved).toBeOK();
+  await openWorkbench(page);
+  await page.getByRole("button", { name: "Refresh projects", exact: true }).click();
+  const waitForTrial = (trial: "fresh" | "replay", seed?: number | bigint) =>
+    page.waitForResponse((response) => {
+      if (new URL(response.url()).pathname !== "/api/models/simulate" || !response.ok()) return false;
+      const config = parseStudioJson(response.request().postData() ?? "") as {
+        name?: string; model_name?: string; trial: string; seed?: number | bigint;
+      };
+      return (config.name ?? config.model_name) === model && config.trial === trial &&
+        (seed === undefined || config.seed === seed);
+    });
+  const opened = waitForTrial("fresh");
+  await page.getByRole("button", { name: `Open project ${name} r1`, exact: true }).click();
+  await opened;
+
+  const characterize = page.getByRole("banner").getByRole("button", { name: "Characterize", exact: true });
+  const table = page.getByRole("table", { name: "Characterisation", exact: true });
+  const svg = page.getByRole("group", { name: "Import and export" }).getByRole("button", { name: "SVG", exact: true });
+  const downloadMeasurements = async () => {
+    await characterize.click();
+    const dataTable = page.getByRole("button", { name: "Data table", exact: true });
+    await expect(dataTable).toBeEnabled();
+    if (!(await table.isVisible())) await dataTable.click();
+    const seedRow = table.getByRole("row").filter({ has: page.getByRole("rowheader", { name: "Replay seed", exact: true }) });
+    await expect(seedRow).toBeVisible();
+    const pending = page.waitForEvent("download");
+    await svg.click();
+    const download = await pending;
+    expect(download.suggestedFilename()).toBe("characterisation.svg");
+    const markup = readFileSync(await download.path(), "utf8");
+    const metadata = await page.evaluate((text) => {
+      const document = new DOMParser().parseFromString(text, "image/svg+xml");
+      return document.querySelector("metadata")?.textContent ?? "";
+    }, markup);
+    const result = parseStudioJson(metadata) as Pick<CharacterizeResponse, "randomness" | "base_run" | "sensitivity"> & {
+      samples: { current: number; rate: number | null; status: string }[];
+    };
+    if (result.randomness?.seed == null) throw new Error("The SVG omitted its replay seed");
+    await expect(seedRow.getByRole("cell")).toHaveText(String(result.randomness.seed));
+    return result;
+  };
+
+  const fresh = await downloadMeasurements();
+  expect(fresh.randomness).toMatchObject({ seed_source: "drawn", effective_trial: "fresh" });
+  expect(fresh.samples).toHaveLength(20);
+  expect(fresh.samples.some((sample) => (sample.rate ?? 0) > 0)).toBe(true);
+  const seed = fresh.randomness?.seed;
+  if (seed == null) throw new Error("Fresh characterisation omitted its replay seed");
+  await page.getByRole("combobox", { name: "trial mode", exact: true }).selectOption("replay");
+  const replayed = waitForTrial("replay", seed);
+  await page.getByRole("textbox", { name: "seed", exact: true }).fill(String(seed));
+  await replayed;
+
+  const replay = await downloadMeasurements();
+  expect(replay.randomness).toMatchObject({ seed_source: "request", effective_trial: "replay", seed });
+  expect(replay.samples).toEqual(fresh.samples);
+  expect(replay.base_run).toEqual(fresh.base_run);
+  expect(replay.sensitivity).toEqual(fresh.sensitivity);
+});
+
+for (const sample of [
+  { model: "QuantumInspiredLIFNeuron", parameter: "theta", value: 0.6, seed: 194, ceiling: Number.MAX_SAFE_INTEGER, legacy: false },
+  { model: "QuantumInspiredLIFNeuron", parameter: "theta", value: 0.6, seed: 195, ceiling: Number.MAX_SAFE_INTEGER, legacy: true },
+  { model: "PoissonNeuron", parameter: "rate_hz", value: 100, seed: 65535, ceiling: 65535, legacy: true },
+  { model: "QuantumInspiredLIFNeuron", parameter: "theta", value: 0.6, seed: Number.MAX_SAFE_INTEGER, ceiling: Number.MAX_SAFE_INTEGER, legacy: false },
+] as const) {
+  test(`the Workbench plots integral ${sample.model} seeds around ${sample.seed}`, async ({ page, request }) => {
+    const name = `seed-axis-${Date.now()}`;
+    const headers = { "Sec-Fetch-Site": "none" };
+    const seedOnY = sample.model === "PoissonNeuron";
+    const modelParams = { [sample.parameter]: sample.value, ...(sample.legacy ? { seed: sample.seed } : {}) };
+    const saved = await request.post("/api/project/save", {
+      headers, data: { name, state: {
+        sourceMode: "model", selectedModelName: sample.model, modelParams,
+        seed: sample.legacy ? null : sample.seed,
+        dt: 1, duration: 64, current: 1.25, protocol: "sine", frequencyHz: 17, trial: "replay",
+      } },
+    });
+    await expect(saved).toBeOK();
+    await openWorkbench(page);
+    await page.getByRole("button", { name: "Refresh projects", exact: true }).click();
+    await page.getByRole("button", { name: `Open project ${name} r1`, exact: true }).click();
+
+    const x = page.getByRole("combobox", { name: "Sweep X", exact: true });
+    const y = page.getByRole("combobox", { name: "Sweep Y", exact: true });
+    for (const axis of [
+      { tab: "Bifurcation", operation: "bifurcation", coordinates: "param_values", count: 40, label: /^Extrema of .* swept over seed/, seedOnY: false },
+      { tab: "2-D sweep", operation: "heatmap", coordinates: seedOnY ? "y_values" : "x_values",
+        count: 15, label: seedOnY ? /Firing rate over rate_hz × seed/ : /Firing rate over seed × theta/, seedOnY },
+    ] as const) {
+      await x.selectOption(axis.seedOnY ? sample.parameter : "seed");
+      await y.selectOption(axis.seedOnY ? "seed" : sample.parameter);
+      await page.getByRole("tab", { name: axis.tab, exact: true }).click();
+      const pending = page.waitForResponse((response) =>
+        new URL(response.url()).pathname === "/api/analysis/jobs" && response.request().method() === "POST",
+      );
+      await page.getByTestId("analysis-job-control-submit").click();
+      const submitted = await pending;
+      expect(submitted.ok(), await submitted.text()).toBe(true);
+      const body = parseStudioJson(submitted.request().postData() ?? "") as {
+        analysis: string; payload: { seed?: number; params: Record<string, number>; trial: string };
+      };
+      expect(body).toMatchObject({ analysis: axis.operation, payload: {
+        params: { [sample.parameter]: sample.value }, trial: "replay",
+      } });
+      expect(body.payload.seed).toBeUndefined();
+      expect(body.payload.params).toEqual({ [sample.parameter]: sample.value });
+      const { status_route: statusRoute } = await submitted.json() as { status_route: string };
+      const readJob = async () => {
+        const response = await request.get(statusRoute, { headers });
+        await expect(response).toBeOK();
+        return await response.json() as { status: string; result: {
+          param_values?: number[]; x_values?: number[]; y_values?: number[];
+          rates?: number[][];
+          randomness: { seed: null; seed_source: string };
+        } };
+      };
+      await expect.poll(async () => (await readJob()).status).toBe("completed");
+      const { result } = await readJob();
+      expect(result.randomness).toMatchObject({ seed: null, seed_source: "sweep-axis" });
+      const start = sample.seed === sample.ceiling ? sample.ceiling - (axis.count - 1)
+        : sample.seed - Math.floor(axis.count / 2);
+      expect(result[axis.coordinates]).toEqual(Array.from({ length: axis.count }, (_, index) => start + index));
+      const plot = page.getByRole("img", { name: axis.label });
+      await expect(plot).toBeVisible();
+      await expect(page.getByRole("textbox", { name: "seed", exact: true })).toHaveValue(String(sample.seed));
+      if (axis.operation === "heatmap") {
+        const bounds = await plot.boundingBox();
+        if (!bounds || !result.x_values || !result.y_values) throw new Error("The heatmap has no plotted cells.");
+        const replayed = page.waitForResponse((response) => {
+          if (new URL(response.url()).pathname !== "/api/models/simulate" || !response.ok()) return false;
+          const config = parseStudioJson(response.request().postData() ?? "") as { seed?: number; trial?: string };
+          return config.seed === start && config.trial === "replay";
+        });
+        await plot.click({ position: {
+          x: 52 + (bounds.width - 64) / (2 * result.x_values.length),
+          y: 8 + (bounds.height - 42) * (1 - 0.5 / result.y_values.length),
+        } });
+        const run = parseStudioJson(await (await replayed).text()) as {
+          experiment: { randomness: { seed: number } }; stats: { rate_hz: number };
+        };
+        expect(run.experiment.randomness.seed).toBe(start);
+        expect(run.stats.rate_hz).toBe(result.rates?.[0]?.[0]);
+        await expect(page.getByRole("textbox", { name: "seed", exact: true })).toHaveValue(String(start));
+      }
+    }
+  });
+}
+
+test("a saved bifurcation sweep replays the measured extrema from its fresh trial", async ({ page, request }) => {
+  const name = `bifurcation-replay-${Date.now()}`;
+  const headers = { "Sec-Fetch-Site": "none" };
+  const saved = await request.post("/api/project/save", {
+    headers, data: { name, state: {
+      sourceMode: "ode", equations: ["dv/dt = -v + I + scale * xi"], odeParams: { scale: 1 },
+      dt: 0.2, duration: 12.8, current: 0.8, protocol: "sine", frequencyHz: 17, trial: "fresh",
+    } },
+  });
+  await expect(saved).toBeOK();
+  await openWorkbench(page);
+  await page.getByRole("button", { name: "Refresh projects", exact: true }).click();
+  await page.getByRole("button", { name: `Open project ${name} r1`, exact: true }).click();
+  await page.getByRole("tab", { name: "Bifurcation", exact: true }).click();
+  await page.getByRole("combobox", { name: "Sweep X", exact: true }).selectOption("scale");
+
+  const runSweep = async (trial: "fresh" | "replay", seed?: number | bigint) => {
+    const pending = page.waitForResponse((response) =>
+      new URL(response.url()).pathname === "/api/analysis/jobs" && response.request().method() === "POST",
+    );
+    await page.getByTestId("analysis-job-control-submit").click();
+    const submitted = await pending;
+    expect(submitted.ok()).toBe(true);
+    expect(parseStudioJson(submitted.request().postData() ?? "")).toMatchObject({
+      analysis: "bifurcation",
+      payload: { sweep_param: "scale", protocol: "sine", frequency_hz: 17, trial,
+        ...(seed === undefined ? {} : { seed }) },
+    });
+    const { status_route: statusRoute } = await submitted.json() as { status_route: string };
+    const readJob = async () => {
+      const response = await request.get(statusRoute, { headers });
+      await expect(response).toBeOK();
+      return parseStudioJson(await response.text()) as {
+        status: string;
+        execution_model: string;
+        result: {
+          param_values: number[];
+          attractors: number[][];
+          attractor_kinds: string[];
+          randomness: { seed: number | bigint; seed_source: string; effective_trial: string };
+        };
+      };
+    };
+    await expect.poll(async () => (await readJob()).status).toBe("completed");
+    const completed = await readJob();
+    expect(completed.execution_model).toBe("process");
+    await expect(page.getByRole("img", { name: /^Extrema of .* swept over scale/ })).toBeVisible();
+    return completed.result;
+  };
+
+  const fresh = await runSweep("fresh");
+  expect(fresh.randomness).toMatchObject({ effective_trial: "fresh", seed_source: "drawn" });
+  const { seed } = fresh.randomness;
+  await page.getByRole("combobox", { name: "trial mode", exact: true }).selectOption("replay");
+  await enterReplaySeed(page, seed, "/api/simulate");
+
+  const replay = await runSweep("replay", seed);
+  expect(replay.randomness).toMatchObject({ seed, effective_trial: "replay", seed_source: "request" });
+  expect(replay.param_values).toEqual(fresh.param_values);
+  expect(replay.attractors).toEqual(fresh.attractors);
+  expect(replay.attractor_kinds).toEqual(fresh.attractor_kinds);
+  const first = replay.attractors[0];
+  if (first === undefined || first.length === 0) throw new Error("The sweep did not measure its first point");
+  const table = page.getByRole("table", { name: /^Extrema of .* at each value of scale/ });
+  if (!(await table.isVisible())) await page.getByRole("button", { name: "Data table", exact: true }).click();
+  const row = table.getByRole("row").nth(1);
+  await expect(row.getByRole("cell").nth(2)).toHaveText(String(Number(Math.min(...first).toPrecision(4))));
+  await expect(row.getByRole("cell").nth(3)).toHaveText(String(Number(Math.max(...first).toPrecision(4))));
 });
 
 test("at twice the zoom the page does not scroll sideways", async ({ page }) => {

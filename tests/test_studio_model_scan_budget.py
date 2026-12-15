@@ -11,14 +11,13 @@
 from __future__ import annotations
 
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 import pytest
 from starlette.testclient import TestClient
-
-from sc_neurocore.studio.api import catalogue as catalogue_routes
+from starlette.websockets import WebSocketDisconnect
 from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.models import list_models
 from sc_neurocore.studio.platform import StudioRuntimeSettings
@@ -111,100 +110,102 @@ def test_http_scan_reports_stopped_job_and_reusable_capacity(
         observer._ledger.close()
 
 
-def test_model_scan_rejected_over_catalogue_budget_before_scan_runs(
-    monkeypatch: pytest.MonkeyPatch,
+def test_model_scan_refuses_the_real_catalogue_above_the_fanout_limit(
+    model_scan_client: TestClient,
 ) -> None:
-    """Oversized model catalogues fail at the route guard with path-free detail."""
-    monkeypatch.setattr(
-        catalogue_routes,
-        "list_models",
-        lambda: [
-            {"name": "ModelA", "category": "CatA"},
-            {"name": "ModelB", "category": "CatB"},
-            {"name": "ModelC", "category": "CatC"},
-        ],
-    )
-
-    def _scan_all_models(
-        *,
-        current: float,
-        duration: float,
-        should_stop: Callable[[], bool] | None = None,
-    ) -> dict[str, object]:
-        raise AssertionError("scan_all_models must not run after budget rejection")
-
-    monkeypatch.setattr(catalogue_routes, "scan_all_models", _scan_all_models)
-    client = TestClient(
-        create_app(StudioRuntimeSettings(max_sync_analysis_simulations=2)),
-        base_url="http://127.0.0.1",
-        headers={"sec-fetch-site": "none"},
-    )
-
-    response = client.get("/api/models/scan")
-
+    """Use the actual catalogue to verify the refusal and asynchronous route."""
+    catalogue = model_scan_client.get("/api/models")
+    assert catalogue.status_code == 200
+    response = model_scan_client.get("/api/models/scan")
     assert response.status_code == 422
     detail = response.json()["detail"]
-    assert isinstance(detail, dict)
-    typed_detail = dict[str, Any](detail)
-    assert typed_detail["limit"] == "simulations"
-    assert typed_detail["projected"] == 3
-    assert typed_detail["allowed"] == 2
-    assert typed_detail["execution_mode"] == "job_required"
-    assert typed_detail["async_required"] is True
-    assert typed_detail["recommended_route"] == "POST /api/models/scan/jobs"
-    assert typed_detail["schema_version"] == "studio.model-scan.v1"
-    assert typed_detail["evidence_classification"] == "analysis"
-    reason = typed_detail["reason"]
-    assert isinstance(reason, str)
-    assert "/home/" not in reason
-    assert "/media/" not in reason
+    assert detail["limit"] == "simulations"
+    assert detail["projected"] == len(catalogue.json())
+    assert detail["allowed"] == 2
+    assert detail["execution_mode"] == "job_required"
+    assert detail["async_required"] is True
+    assert detail["recommended_route"] == "POST /api/models/scan/jobs"
+    assert detail["schema_version"] == "studio.model-scan.v1"
+    assert detail["evidence_classification"] == "analysis"
+    assert "/home/" not in detail["reason"]
+    assert "/media/" not in detail["reason"]
 
 
-def test_model_scan_within_catalogue_budget_runs_scan(
-    monkeypatch: pytest.MonkeyPatch,
+def test_http_and_stream_scan_admit_only_the_weighted_catalogue(
+    tmp_path: Path,
 ) -> None:
-    """A bounded model catalogue still uses the production scan route."""
-    monkeypatch.setattr(
-        catalogue_routes,
-        "list_models",
-        lambda: [{"name": "ModelA", "category": "CatA"}],
-    )
+    """Charge the runtime catalogue for its clocks, substeps and state widths."""
+    origin = "http://127.0.0.1:8001"
+    with TestClient(
+        create_app(
+            StudioRuntimeSettings(
+                max_sync_analysis_steps_per_simulation=100_000,
+                job_root_path=str(tmp_path / "per-model"),
+            )
+        ),
+        base_url=origin,
+        headers={"origin": origin},
+    ) as client:
+        refusal = client.get("/api/models/scan")
+        assert refusal.status_code == 422, refusal.status_code
+        detail = refusal.json()["detail"]
+        assert detail["limit"] == "steps_per_simulation"
+        # Wendling advances 11 state variables across 100,000 samples.
+        assert detail["projected"] >= 1_100_000
+        assert detail["allowed"] == 100_000
+        max_member = detail["projected"]
+        with client.websocket_connect("ws://127.0.0.1:8001/ws/progress") as socket:
+            socket.send_json({"op": "scan"})
+            while (frame := socket.receive_json())["type"] == "heartbeat":
+                pass
+            assert frame == {
+                "type": "error",
+                "code": "analysis_budget_exceeded",
+                "msg": "Request exceeds synchronous analysis budget",
+                "recommended_route": "POST /api/models/scan/jobs",
+            }
+            with pytest.raises(WebSocketDisconnect) as terminal:
+                socket.receive_json()
+            assert terminal.value.code == 1008
 
-    def _scan_all_models(
-        *,
-        current: float,
-        duration: float,
-        should_stop: Callable[[], bool] | None = None,
-    ) -> dict[str, object]:
-        # The synchronous route has no job to cancel, so it passes no
-        # callback. The stub still accepts one: a stub that did not would pass
-        # here while the job route it shares a name with raised TypeError.
-        assert should_stop is None
-        return {
-            "models": [],
-            "scan_metadata": {
-                "current": current,
-                "duration": duration,
-                "evidence_classification": "analysis",
-                "schema_version": "studio.model-scan.v1",
-                "status": "completed",
-            },
-            "schema_version": "studio.model-scan.v1",
-        }
+    with TestClient(
+        create_app(
+            StudioRuntimeSettings(
+                max_sync_analysis_steps_per_simulation=max_member,
+                max_sync_analysis_total_steps=max_member,
+                job_root_path=str(tmp_path / "total"),
+            )
+        ),
+        base_url=origin,
+    ) as client:
+        refusal = client.get("/api/models/scan")
+        assert refusal.status_code == 422, refusal.status_code
+        detail = refusal.json()["detail"]
+        assert detail["limit"] == "total_steps"
+        assert detail["allowed"] == max_member
+        # Add the capped Jansen-Rit and Wong-Wang runs and the 100 macro
+        # Hodgkin-Huxley calls, each with 100 substeps across four states.
+        assert detail["projected"] >= 1_100_000 + 600_000 + 400_000 + 40_000
+        total = detail["projected"]
 
-    monkeypatch.setattr(catalogue_routes, "scan_all_models", _scan_all_models)
-    client = TestClient(
-        create_app(StudioRuntimeSettings(max_sync_analysis_simulations=1)),
-        base_url="http://127.0.0.1",
-        headers={"sec-fetch-site": "none"},
-    )
-
-    response = client.get("/api/models/scan")
-
-    assert response.status_code == 200
-    payload = response.json()
-    assert payload["schema_version"] == "studio.model-scan.v1"
-    assert payload["scan_metadata"]["evidence_classification"] == "analysis"
+    with TestClient(
+        create_app(
+            StudioRuntimeSettings(
+                max_sync_analysis_steps_per_simulation=max_member,
+                max_sync_analysis_total_steps=total,
+                job_root_path=str(tmp_path / "exact"),
+            )
+        ),
+        base_url=origin,
+    ) as client:
+        response = client.get("/api/models/scan")
+        assert response.status_code == 200, response.text
+        payload = response.json()
+        assert payload["schema_version"] == "studio.model-scan.v1"
+        assert payload["scan_metadata"]["evidence_classification"] == "analysis"
+        assert [row["name"] for row in payload["models"]] == [
+            row["name"] for row in client.get("/api/models").json()
+        ]
 
 
 def test_model_scan_job_route_polls_to_completed_with_model_scan_schema(

@@ -360,13 +360,15 @@ class WorkspaceStore:
             return self._head_revision_held(name)
 
     def _head_revision_held(self, name: str) -> int | None:
-        """Return the current revision with this workspace already held."""
+        """Read a positive revision number with this workspace already held."""
         self._adopt_legacy_held(name)
         path = self._head_path(name)
         if not path.is_file():
             return None
-        document = read_document(path)
-        return int(document["state"]["revision"])
+        revision = read_document(path)["state"].get("revision")
+        if type(revision) is not int or revision < 1:
+            raise WorkspaceSchemaError("the workspace head must name a positive integer revision")
+        return revision
 
     def _highest_revision(self, name: str) -> int:
         """Return the largest revision number on disk, or zero.
@@ -594,11 +596,17 @@ class WorkspaceStore:
             # One acquisition per workspace: the reads below would each take
             # the same lock again, which is allowed but pointless work.
             with self.lock(name):
-                head = self._head_revision_held(name)
-                if head is None:
-                    continue
-                if not _owner_allowed(self._head_owner_held(name), actor=actor, is_admin=is_admin):
-                    continue
+                try:
+                    head = self._head_revision_held(name)
+                except WorkspaceSchemaError:
+                    if not is_admin and actor is not None:
+                        continue
+                    head = None
+                else:
+                    if head is None or not _owner_allowed(
+                        self._head_owner_held(name), actor=actor, is_admin=is_admin
+                    ):
+                        continue
                 summaries.append(
                     {
                         "name": name,

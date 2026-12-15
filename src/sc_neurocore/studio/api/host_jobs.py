@@ -28,6 +28,7 @@ from sc_neurocore.studio.api.host_jobs_schema import (
     parse_host_job,
 )
 from sc_neurocore.studio.api.runtime import StudioApiContext
+from sc_neurocore.studio.experiment_spec import ExperimentRejected
 from sc_neurocore.studio.platform.jobs_admission import (
     DEFAULT_MAX_CONCURRENT_JOBS,
     DEFAULT_MAX_QUEUED_JOBS,
@@ -82,6 +83,8 @@ def build_host_jobs_router(context: StudioApiContext) -> APIRouter:
         try:
             text = (await request.body()).decode("utf-8")
             body = parse_host_job(text)
+        except ExperimentRejected as exc:
+            raise HTTPException(422, exc.to_public_detail()) from None
         except (ValueError, RecursionError) as exc:
             raise HTTPException(422, "invalid_hosted_job_request") from exc
         analysis = isinstance(body, HostAnalysisRequest)

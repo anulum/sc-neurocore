@@ -45,6 +45,9 @@ operations. The [hardware chapter](hardware.md) describes the compiler boundary.
 
 ## Set the numerical experiment
 
+Supply catalogue constructor overrides as a parameter object keyed by field name.
+The export keeps those names and values in a JSON object for replay.
+
 Record the selected source and revision, parameters, initial state, method,
 timestep `dt`, duration, drive protocol and randomness. The server resolves
 these into the effective experiment returned with the result. Use that resolved
@@ -77,6 +80,9 @@ record when a UI default and a model default might differ.
   unrecorded noise and refuses a nonzero value.
 - Duration determines the observed interval. A short run can miss adaptation,
   bursting, slow transients or rare stochastic events.
+  The **Bursting Patterns** experiment runs Hindmarsh–Rose for 4,000 ms with
+  constant drive so the trace includes burst–pause cycles after the initial
+  adaptation. Compare the phase plane and the reported spike intervals.
 - Initial state affects the trajectory. Resetting the UI to defaults is not a
   replay of an arbitrary previously exported state.
 - Units are model-defined where the contract does not declare physical units.
@@ -117,11 +123,83 @@ trial, take its effective seed from the JSON result, set that exact seed and
 **replay**, then export the pack and compare its recorded expectation with the
 original. Saving a project set to fresh does not repeat the previous draw.
 
+Each side of **Compare** resolves its own simulation inputs. A replay uses
+the seed specified for that side. A fresh trial records its drawn seed in the
+side's experiment result so the trace can be repeated as an ordinary simulation.
+When the workbench compares a second model, both runs use the selected drive
+and its sine frequency. Each model can sample that drive on its own time grid.
+
+A sine with zero modulation amplitude returns the constant bias. Studio can
+sample very high finite frequencies when the resulting phases fit in
+float64. A phase or drive sample beyond that range is reported as an
+input error before simulation. When a catalogue model declares an integer
+drive, Studio checks the original integer current for exact float64
+representation before sampling the waveform or admitting a simulation job.
+
 A seed on a deterministic model is refused. Model-specific generators can have
 smaller seed ranges than the UI's exact-integer representation. Graph seeds
 have a separate limit; do not reuse a large single-neuron seed blindly.
 Compare several seeds when making a statistical claim. One repeated trajectory
 demonstrates replay of that run, not a distributional result.
+
+An **f-I curve** starts every current level from the same initial state and
+uses that level as a constant drive. For a stochastic sweep each point also
+starts from the same resolved seed. A fresh sweep draws one seed for the
+whole curve. To repeat it, use the exact `randomness.seed` from the direct
+analysis result or the completed background job's `result`, select **replay**,
+and keep the sweep range and numerical settings.
+
+A stochastic **2-D sweep** also shares one resolved seed across its cells.
+Selecting a cell in a fresh map switches the simulation to **replay** with
+the map's recorded seed and the two measured parameter values. To repeat the
+whole map through the API, submit its `randomness.seed` and the same grid
+with `trial: "replay"`. If a catalogue axis is the seed itself, each cell
+runs with that axis coordinate as its seed. A fresh trial or a second seed
+would conflict with the axis.
+
+For a catalogue model that supports a seed axis, choose **seed** as Sweep X
+for a bifurcation diagram or as either axis for a 2-D sweep. Studio builds
+a grid of consecutive integers around the current seed, shifting the grid
+inward at the model or plot limit. It sends the axis without a separate
+fixed seed. Selecting a measured cell sets **replay** to its seed coordinate.
+A blank cell has no measurement to repeat. In custom equations a coefficient
+named `seed` remains an ordinary parameter independent of the trial.
+
+**Frequency response** restarts each measured frequency from the same
+resolved trial. A fresh stochastic sweep draws one seed and includes it
+as `randomness.seed` in the JSON result. Enter that seed and select
+**replay** to repeat the sweep with the same clock, bias, depth and
+frequency range. An imported or saved project set to fresh will draw
+again when measured.
+
+A **sensitivity** run uses the selected drive and restarts the reference and
+both sides of every perturbation with the same resolved seed. This lets you
+compare the effect of a parameter change with the other inputs held fixed.
+The model's seed is held fixed even when supplied as a legacy constructor
+parameter. An authored equation coefficient called `seed` is a separate
+quantity and can be perturbed. To replay a fresh result, enter its
+`randomness.seed`, select **replay**, and keep the original inputs. For
+background analyses, the seed is in the completed job's `result.randomness`.
+The hosted analysis also retains it in `host/result.json`.
+
+In a **bifurcation** sweep, each parameter value starts the same stochastic
+trial under the chosen drive. To repeat a fresh sweep, use the recorded
+`randomness.seed` from the result and select **replay** with the same inputs.
+For background jobs the seed is in `result.randomness`. The hosted analysis
+also retains it in `host/result.json`. If the catalogue model's seed is the
+swept parameter, each point instead uses its integer coordinate as the seed.
+Those coordinates must be safe integers for the plot. For both bifurcation
+and 2-D catalogue sweeps over `seed`, select **Replay** and clear the explicit
+trial seed so the coordinate is the only seed the run uses. API requests must
+omit both the top-level `seed` and the constructor override `params.seed`
+when a catalogue seed is an axis. An authored equation coefficient called
+`seed` remains independent of the random generator.
+
+Send analysis parameter overrides as finite JSON numbers. Numeric strings
+and booleans are refused. Keep RNG seeds as integer tokens to preserve large
+exact values. A deterministic model or equation rejects an explicit seed
+before a background job is created. A fresh trial gets its seed when the
+worker runs. Inspect the completed result for the seed that reproduces it.
 
 ## Choose an analysis
 
@@ -134,12 +212,17 @@ demonstrates replay of that run, not a distributional result.
 | **Bifurcation** | How does the observed attractor change with a parameter? | Parameter, sweep range, finite observation; this is not a mathematical proof |
 | **2-D sweep** | How does rate vary over two parameters? | Both axes, units, grid resolution and current result identity |
 | **Sensitivity** | Which parameters affect the chosen metric locally? | Perturbation, baseline and metric validity |
-| **STA** | What waveform accompanies spikes? | Enough events, window and full-resolution samples |
+| **STA** | How does the first recorded state evolve around spikes? | The named state, time window and full-resolution samples from the current run |
 | **Frequency response** | How does firing respond to modulated drive? | Bias, frequencies, amplitude, gain/phase contract |
 | **Characterization** | What does a bundled set of measurements report? | Catalogue-model support and each component's validity |
 | **Multi-model** | How do selected models compare under the submitted inputs? | Per-model units, timestep, inputs and failures |
 | **A/B compare** | What differs between two configurations? | Which inputs actually differ and which result is current |
 | **Fixed-point precision** | How does the selected fixed-point kernel differ from float? | Supported equations, selected format, rounding, overflow and compiler tools |
+
+For **A/B compare**, choose a different catalogue model as **Model B**.
+If you switch the primary model to that choice, select a new second model
+before running the comparison. Both models receive the selected current,
+duration and drive protocol, including the frequency of a sine drive.
 
 The **f-I curve** uses the model’s own current units. A marker shows a single
 measured current. The data table keeps the order of the sweep. The first firing
@@ -156,6 +239,20 @@ A measured zero means the model emitted no spikes. If the displayed grid is
 incomplete, unmeasured cells stay blank and the table shows **none**. Only
 measured cells contribute to the range and silent count. Selecting a blank
 cell leaves the experiment unchanged. Run the sweep again to refresh it.
+
+Characterization starts the baseline, each current sample, and both sides of
+every parameter perturbation with one recorded trial. For a stochastic model,
+choose **Fresh** to draw the seed once. Copy **Replay seed** from the result's
+data table, enter it in the **Randomness** panel with **Replay** selected, and
+run **Characterize** again. The exported SVG also records the seed. A seed
+supplied as a model parameter is used for replay and stays outside the
+parameter perturbation list.
+If the requested current would make the sweep range too large to represent,
+Studio refuses it before simulating the baseline.
+
+Studio also refuses an observation interval that is too short to express
+its measured firing rate as a finite number. Increase the duration or
+timestep before repeating the run.
 
 Use **Run async analysis** for offered job-backed sweeps. Watch the job's status;
 changing tabs does not change what it submitted. Changing the experiment makes
@@ -200,6 +297,9 @@ Simulation metadata distinguishes initial state at time zero from post-step
 samples. Raw sample `i` is after step `i`, at `(i + 1) * dt`; the corresponding
 drive acts over `[i * dt, (i + 1) * dt)`. Display decimation does not change the
 raw spike indices or the underlying samples.
+For models that emit one flag per unit, Studio records a spike step when any
+unit fires. Continuous outputs such as population rates remain state values
+and do not create spike events.
 
 Inspect `state_layout.complete`, `incomplete_reasons`, `undeclared_mutable` and
 raw-data omission fields in the JSON export. A complete-looking voltage plot

@@ -12,12 +12,11 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 
 from sc_neurocore.studio.platform.jobs_ledger_supervisor import supervisor_identity
@@ -27,19 +26,35 @@ from sc_neurocore.studio.platform.storage_worker_grant import (
 )
 
 
-@contextmanager
-def held_grant_directory() -> Iterator[tuple[int, Path]]:
-    """Hold a short private directory so the socket path fits the Unix limit."""
-    path = Path(tempfile.mkdtemp(prefix="scg"))
-    descriptor = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
-    try:
-        yield descriptor, path
-    finally:
-        os.close(descriptor)
-        shutil.rmtree(path)
-
-
 NAME = "grant.sock"
+
+
+@contextmanager
+def held_grant_directory(parent: Path | None = None) -> Iterator[tuple[int, Path]]:
+    """Hold a private endpoint directory without changing the process temporary root.
+
+    Parameters
+    ----------
+    parent : Path or None
+        Optional parent for exercising a deeply nested workspace.
+
+    Yields
+    ------
+    tuple
+        Held descriptor and the same named directory reachable by the child.
+    """
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
+    with ExitStack() as stack:
+        path = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix="scg", dir=parent)))
+        descriptor = os.open(path, flags)
+        stack.callback(os.close, descriptor)
+        if len(os.fsencode(path / NAME)) >= 108:
+            # Keep the last component named so directory substitution is still
+            # observable. The worker has a different descriptor table.
+            base = os.open(path.parent.resolve(strict=True), flags)
+            stack.callback(os.close, base)
+            path = Path(f"/proc/{os.getpid()}/fd/{base}") / path.name
+        yield descriptor, path
 
 
 WORKER = (
@@ -71,6 +86,7 @@ def spawn_worker(endpoint: Path, server_uid: int) -> subprocess.Popen[str]:
 
 
 def expected_for(child: subprocess.Popen[str]) -> ExpectedWorker:
+    """Identify the child using its live process start token."""
     _, pid, token = supervisor_identity(child.pid).split(":", 2)
     return ExpectedWorker(uid=os.getuid(), pid=int(pid), start_token=token)
 
@@ -91,6 +107,7 @@ def finish(child: subprocess.Popen[str]) -> tuple[int, str]:
 
 
 def task_module(root: Path) -> Path:
+    """Write a probe whose import leaves an observable marker."""
     module = root / "grant_probe.py"
     module.write_text(
         "from pathlib import Path\n"
@@ -104,6 +121,7 @@ def task_module(root: Path) -> Path:
 def process_worker(
     root: Path, extra: list[str], *, supervisor: bool = True
 ) -> subprocess.Popen[bytes]:
+    """Launch the real worker with the probe task and optional supervisor."""
     payload = root / "payload.json"
     payload.write_text(json.dumps({"value": 7}))
     environment = _process_worker_environment()

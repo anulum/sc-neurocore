@@ -185,7 +185,7 @@ describe("describeSensitivity", () => {
 
 describe("describeSta", () => {
   it("says which state it averages and where it peaks", () => {
-    const d = describeSta({ time_ms: [-2, -1, 0, 1], average: [-60, -55, 10, -65], n_spikes: 3 }, "v");
+    const d = describeSta({ variable: "v", time_ms: [-2, -1, 0, 1], average: [-60, -55, 10, -65], n_spikes: 3 });
     expect(d.sentence).toBe("Average of v around 3 spikes, from -2 to 1 ms relative to the spike: from -65 to 10, highest at 0 ms.");
   });
 });
@@ -281,6 +281,17 @@ describe("describeCharacterization", () => {
     };
     expect(describeCharacterization(failed).sentence).toContain("highest recorded rate unavailable");
   });
+
+  it("lists the seed of a seeded characterisation and no seed row without one", () => {
+    const char = {
+      pattern: { pattern: "silent", description: "No spikes detected" }, fi_curve: { currents: [], rates: [] },
+      threshold_current: null, max_rate: 0, state_ranges: {}, top_sensitivities: [], spike_count: 0,
+      stats: { rate_hz: 0, isi_mean_ms: null, isi_cv: null, isi_histogram: null },
+    } as CharacterizeResponse;
+    const seeded = { ...char, randomness: { seed: 123456789 } } as CharacterizeResponse;
+    expect(describeCharacterization(seeded).table.rows).toContainEqual(["Replay seed", "123456789"]);
+    expect(describeCharacterization(char).table.rows.map((row) => row[0])).not.toContain("Replay seed");
+  });
 });
 
 describe("describeCompare", () => {
@@ -289,7 +300,7 @@ describe("describeCompare", () => {
     expect(describeView("compare", { ...none, compareResult: cmp }, false)?.table.rows[1])
       .toEqual(["B", "WangBuzsakiNeuron", "29", "290", "v", "-70", "20"]);
     expect(describeCompare(cmp).sentence).toBe(
-      "A/B comparison on the same drive. A: AdExNeuron, 1 spike (250 Hz), v from -70 to 20; " +
+      "A/B comparison. A: AdExNeuron, 1 spike (250 Hz), v from -70 to 20; " +
         "B: WangBuzsakiNeuron, 29 spikes (290 Hz), v from -70 to 20.",
     );
   });
@@ -431,7 +442,7 @@ describe("describeView", () => {
   });
 
   it("keeps phase, intervals and spike-aligned samples specific to the chosen view", () => {
-    const results = { ...none, result: run(), staResult: { time_ms: [-1, 0], average: [-50, 20], n_spikes: 1 } };
+    const results = { ...none, result: run(), staResult: { variable: "v", time_ms: [-1, 0], average: [-50, 20], n_spikes: 1 } };
     expect(describeView("phase", results, false)?.sentence).toContain("nullclines not computed");
     expect(describeView("isi", results, false)?.table.rows[1]).toEqual(["4", "6", "5"]);
     expect(describeView("sta", results, false)?.table.rows).toEqual([["-1", "-50"], ["0", "20"]]);
@@ -448,6 +459,6 @@ describe("describeView", () => {
 
   it("has nothing to describe for a view without its result", () => {
     expect(describeView("bifurcation", none, false)).toBeNull();
-    expect(describeView("sta", { ...none, staResult: { time_ms: [0], average: [1], n_spikes: 3 } }, false)).toBeNull();
+    expect(describeView("sta", { ...none, staResult: { variable: "v", time_ms: [0], average: [1], n_spikes: 3 } }, false)).toBeNull();
   });
 });

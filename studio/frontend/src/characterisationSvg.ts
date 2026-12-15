@@ -6,6 +6,7 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Characterisation SVG export
 
+import { stringifyStudioJson } from "./studioJson";
 import type { CharacterizeResponse } from "./api/types";
 import {
   characterisationCurrentUnit,
@@ -51,9 +52,10 @@ export function characterisationSvg(result: CharacterizeResponse): string {
     const { path, color } = marks[status];
     return `<path d="${path}" stroke="${color}" data-sample-status="${status}"><title>${notice}</title></path>`;
   });
-  const metadata = escapeSvgText(JSON.stringify({
+  const metadata = escapeSvgText(stringifyStudioJson({
     unit, threshold: result.threshold ?? null, samples, sensitivity: result.sensitivity ?? [],
     contract: result.contract ?? null, base_run: result.base_run ?? null,
+    randomness: result.randomness,
   }));
   return [
     '<svg xmlns="http://www.w3.org/2000/svg" width="820" height="410" viewBox="0 0 820 410">',

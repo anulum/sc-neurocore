@@ -353,6 +353,7 @@ describe("drawSpikeTriggeredAverageView", () => {
     const recording = mockPlotContext();
 
     drawSpikeTriggeredAverageView(recording.ctx, FRAME, {
+      variable: "v",
       average: [-65, -60, -20, -60],
       n_spikes: 7,
       time_ms: [-10, -5, 0, 5],
@@ -367,6 +368,7 @@ describe("drawSpikeTriggeredAverageView", () => {
     const recording = mockPlotContext();
 
     drawSpikeTriggeredAverageView(recording.ctx, FRAME, {
+      variable: "v",
       average: [],
       n_spikes: 0,
       time_ms: [],

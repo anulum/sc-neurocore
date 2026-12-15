@@ -35,6 +35,7 @@ import type {
   SensitivityResponse,
   SimulateResponse,
 } from "./api/client";
+import type { SpikeTriggeredAverage } from "./plots/analysisViews";
 import { fullStateNames, fullStateTrace } from "./simulationRaw";
 
 /** An analysis has begun: the error clears, the run is marked in flight, and the tab moves if the caller named one. */
@@ -152,11 +153,7 @@ export interface StudioFrequencyResultStatePatch {
 /** A computed spike-triggered average. */
 export interface StudioSTAResultStatePatch {
   activeTab: "sta";
-  staResult: {
-    average: number[];
-    n_spikes: number;
-    time_ms: number[];
-  };
+  staResult: SpikeTriggeredAverage;
 }
 
 /**
@@ -431,6 +428,7 @@ export function studioSTAResultState(result: SimulateResponse): StudioSTAResultS
   return {
     activeTab: "sta",
     staResult: {
+      variable: firstVariable,
       average,
       n_spikes: count,
       time_ms: timeMs,

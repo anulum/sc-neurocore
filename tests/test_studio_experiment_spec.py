@@ -18,12 +18,20 @@ shortened.
 
 from __future__ import annotations
 
+import hashlib
 import json
+import math
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pytest
 
+from sc_neurocore.neurons.model_catalogue import descriptor_path
 from sc_neurocore.studio.experiment_spec import (
     DEFAULT_NOISE_SEED,
     EXPERIMENT_SCHEMA_VERSION,
@@ -33,6 +41,7 @@ from sc_neurocore.studio.experiment_spec import (
     resolve_model_experiment,
     resolve_ode_experiment,
     run_experiment,
+    run_model_analysis_sample,
 )
 from sc_neurocore.studio.model_run_contract import ModelInputError
 from sc_neurocore.studio.simulation import MAX_STEPS, simulate
@@ -47,6 +56,82 @@ def _spec(**request: Any) -> dict[str, Any]:
 
 class TestEffectiveConfiguration:
     """Bind experiment identity to effective model, numerical and runtime inputs."""
+
+    @pytest.mark.parametrize(
+        ("params", "reason"),
+        [
+            ([], "parameter overrides must be a mapping of parameter name to number"),
+            ([["tau_m", 7.0]], "parameter overrides must be a mapping of parameter name to number"),
+            (False, "parameter overrides must be a mapping of parameter name to number"),
+            ({42: 7.0}, "parameter names must be strings"),
+        ],
+        ids=["empty-array", "pairs", "boolean", "non-string-key"],
+    )
+    def test_catalogue_parameter_shape_is_validated_before_execution(
+        self, params: object, reason: str
+    ) -> None:
+        """Reject malformed override containers during experiment resolution and sweep execution."""
+        request = {"name": ATIF, "duration": 2.0, "current": 20.0, "params": params}
+        for execute in (resolve_model_experiment, run_model_analysis_sample):
+            with pytest.raises(ModelInputError) as refused:
+                execute(request)
+            assert refused.value.to_public_detail() == {
+                "error": "invalid_model_input",
+                "model": ATIF,
+                "field": "params",
+                "reason": reason,
+            }
+
+    def test_json_model_schema_is_bound_in_a_descriptor_free_installation(
+        self, tmp_path: Path
+    ) -> None:
+        """Bind the actual JSON schema bytes and preserve the model's spike observations."""
+        package = tmp_path / "legacy-studio" / "src" / "sc_neurocore"
+        shutil.copytree(
+            Path(__file__).resolve().parents[1] / "src" / "sc_neurocore",
+            package,
+            ignore=shutil.ignore_patterns("__pycache__"),
+        )
+        schemas = package / "neurons" / "model_schemas"
+        (schemas / "adaptive_threshold_if.toml").unlink()
+        (package / "neurons" / "model_descriptors" / descriptor_path(ATIF).name).unlink()
+        expected_hash = hashlib.sha256(
+            (schemas / "adaptive_threshold_if.json").read_bytes()
+        ).hexdigest()
+        request = {"name": ATIF, "dt": 0.1, "duration": 4.0, "current": 100.0}
+        reference = run_experiment(resolve_experiment(request))
+        assert reference["raw"]["spike_indices"]
+
+        child = subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                "import json, sys; import sc_neurocore; "
+                "from sc_neurocore.studio.experiment_spec import resolve_experiment, run_experiment; "
+                "spec = resolve_experiment(json.loads(sys.argv[1])); "
+                "result = run_experiment(spec); "
+                "print(json.dumps({'package': sc_neurocore.__file__, "
+                "'experiment': result['experiment'], 'raw': result['raw']}))",
+                json.dumps(request),
+            ],
+            cwd=tmp_path,
+            env={**os.environ, "PYTHONPATH": str(package.parent)},
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=60.0,
+        )
+        actual = json.loads(child.stdout)
+        assert Path(actual["package"]).parent == package
+        assert actual["experiment"]["model"]["descriptor_sha256"] == ""
+        assert actual["experiment"]["model"]["schema_sha256"] == expected_hash
+        assert actual["experiment"]["numerical"]["method"] == "map"
+        assert (
+            actual["experiment"]["experiment_sha256"]
+            != reference["experiment"]["experiment_sha256"]
+        )
+        assert actual["raw"]["sample_time_ms"] == reference["raw"]["sample_time_ms"]
+        assert actual["raw"]["spike_indices"] == reference["raw"]["spike_indices"]
 
     @pytest.mark.parametrize("surface", ["public", "export", "run_kwargs", "result"])
     def test_nested_projections_cannot_change_sealed_execution(self, surface: str) -> None:
@@ -219,6 +304,31 @@ class TestEffectiveConfiguration:
             resolve_ode_experiment({"equations": ["dv/dt = -v"], "duration": 0.01, "dt": 0.1})
         assert "no complete step" in info.value.reason
 
+    @pytest.mark.parametrize("source", [{"name": ATIF}, {"equations": ["dv/dt = I"]}])
+    def test_decimal_grid_respects_the_exact_execution_limit(self, source: dict[str, Any]) -> None:
+        """Refuse the third complete step at a two-step limit and admit its lower neighbour."""
+        request = {**source, "dt": 0.1, "duration": 0.3}
+        with pytest.raises(ExperimentRejected) as rejected:
+            resolve_experiment(request, max_steps=2)
+        assert rejected.value.execution_mode == "job_required"
+        assert rejected.value.field == "duration"
+        assert (
+            resolve_experiment(
+                {**request, "duration": math.nextafter(0.3, 0.0)}, max_steps=2
+            ).n_steps
+            == 2
+        )
+        admitted = resolve_experiment(request, max_steps=3)
+        assert run_experiment(admitted)["n_steps"] == admitted.n_steps == 3
+
+    def test_python_experiments_keep_accepted_boolean_current_values(self) -> None:
+        """Preserve the programmatic conversion while sampling on the shared time grid."""
+        request = {"name": ATIF, "duration": 0.3, "dt": 0.1}
+        observed = run_experiment(resolve_model_experiment({**request, "current": True}))
+        control = run_experiment(resolve_model_experiment({**request, "current": 1.0}))
+        assert observed["raw"]["drive"] == control["raw"]["drive"] == [1.0, 1.0, 1.0]
+        assert observed["final_state"] == control["final_state"]
+
     def test_held_initial_value_enters_the_effective_spec_cache_and_every_state_trace(self) -> None:
         """Initial declarations without derivatives remain observable and affect execution identity."""
         request = {
@@ -240,14 +350,18 @@ class TestEffectiveConfiguration:
         assert changed.experiment_sha256 != spec.experiment_sha256
         assert request["init"] == {"w": 0.5}
 
-    def test_held_state_event_reset_is_retained_in_the_experiment_and_raw_result(self) -> None:
+    @pytest.mark.parametrize("separator", ["", ";"], ids=["no-separator", "trailing-separator"])
+    def test_held_state_event_reset_is_retained_in_the_experiment_and_raw_result(
+        self, separator: str
+    ) -> None:
         """A held word changes only through the authored reset while both states remain recorded."""
+        reset = f"v = 0; w = w + 1{separator}"
         spec = resolve_ode_experiment(
             {
                 "equations": ["dv/dt = I"],
                 "init": {"v": 0.0, "w": 1.0},
                 "threshold": "v > 0.5",
-                "reset": "v = 0; w = w + 1",
+                "reset": reset,
                 "dt": 1.0,
                 "duration": 3.0,
                 "current": 1.0,
@@ -257,7 +371,7 @@ class TestEffectiveConfiguration:
         assert result["raw"]["states"] == {"v": [0.0, 0.0, 0.0], "w": [2.0, 3.0, 4.0]}
         assert result["final_state"] == {"v": 0.0, "w": 4.0}
         assert result["experiment"]["initial_state"] == {"v": 0.0, "w": 1.0}
-        assert result["experiment"]["equations"]["reset"] == "v = 0; w = w + 1"
+        assert result["experiment"]["equations"]["reset"] == reset
 
     def test_ode_spec_declares_every_variable_and_the_equation_digest(self) -> None:
         """Bind ordered equation variables, implicit zero initial state and equation digest."""

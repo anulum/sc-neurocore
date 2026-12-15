@@ -232,3 +232,85 @@ def test_every_collaborator_is_exposed_on_the_app_state(tmp_path: Path) -> None:
             assert getattr(app.state, name) is getattr(context, name)
     finally:
         _job_manager(context).close()
+
+
+def test_failed_process_exposes_only_the_public_error(configured_context: StudioApiContext) -> None:
+    """Keep a real worker exception out of the synchronous response and its receipt.
+
+    Parameters
+    ----------
+    configured_context : StudioApiContext
+        Application with a fresh persistent job root.
+    """
+    with pytest.raises(HTTPException) as raised:
+        configured_context.run_studio_process_job_sync(
+            kind="synthesis",
+            owner="runtime-test",
+            task_path="tests.studio_job_tasks:process_failure_task",
+            payload={},
+            include_job_receipt=True,
+        )
+    assert (raised.value.status_code, raised.value.detail) == (500, "studio_job_failed")
+    (record,) = configured_context.studio_job_manager.list_records()
+    assert record.status == "failed" and record.result is None
+    assert record.error is not None and "hidden local failure detail" in record.error
+
+
+def test_worker_deadline_is_distinct_from_api_wait(tmp_path: Path) -> None:
+    """Return a timeout only after the process supervisor records expiry.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Fresh job root for a worker with a short execution budget.
+    """
+    settings = replace(
+        build_default_studio_runtime_settings(),
+        job_root_path=str(tmp_path),
+        job_default_timeout_seconds=1.0,
+    )
+    context = build_studio_api_context(FastAPI(), settings)
+    manager = _job_manager(context)
+    try:
+        with pytest.raises(HTTPException) as raised:
+            context.run_studio_process_job_sync(
+                kind="synthesis",
+                owner="runtime-test",
+                task_path="tests.studio_job_tasks:process_sleep_task",
+                payload={"seconds": 60},
+            )
+        assert (raised.value.status_code, raised.value.detail) == (504, "studio_job_timed_out")
+        (record,) = manager.list_records()
+        assert record.status == "timed_out" and record.result is None
+    finally:
+        manager.close()
+
+
+def test_short_api_wait_leaves_a_cancellable_job(configured_context: StudioApiContext) -> None:
+    """An impatient caller must not mark the longer-running worker as timed out.
+
+    Parameters
+    ----------
+    configured_context : StudioApiContext
+        Application whose manager retains the normal worker deadline.
+    """
+    caller = replace(
+        configured_context,
+        settings=replace(configured_context.settings, job_default_timeout_seconds=0.5),
+    )
+    manager = configured_context.studio_job_manager
+    try:
+        with pytest.raises(HTTPException) as raised:
+            caller.run_studio_process_job_sync(
+                kind="synthesis",
+                owner="runtime-test",
+                task_path="tests.studio_job_tasks:process_sleep_task",
+                payload={"seconds": 60},
+            )
+        assert (raised.value.status_code, raised.value.detail) == (503, "studio_job_wait_exceeded")
+        (record,) = manager.list_records()
+        assert record.status in {"pending", "running"} and record.result is None
+    finally:
+        for job in manager.list_records():
+            manager.cancel(job.job_id)
+            assert manager.wait(job.job_id, 30.0).status == "cancelled"

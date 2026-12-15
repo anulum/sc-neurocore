@@ -66,6 +66,7 @@ export default function FitPanel() {
   const [fixedText, setFixedText] = useState("");
   const [constraintText, setConstraintText] = useState("[]");
   const task = useLaboratoryJob<FitResult | (FitReplay & { result: FitResult })>("sc-studio-fit-job");
+  const cancel = task.cancel;
   const [cohort, setCohort] = useState<CohortRow[]>([]);
   const [seed, setSeed] = useState("0");
   const [generations, setGenerations] = useState("40");
@@ -291,7 +292,7 @@ export default function FitPanel() {
         {message !== null && <p style={{ margin: 0 }}>{message}</p>}
         {task.id !== null && <p>Background fit: {task.status} ({task.id})</p>}
         {task.error !== null && <p>{task.error}</p>}
-        {busy && <button type="button" style={button} onClick={() => { void task.cancel(); }}>Cancel fit</button>}
+        {cancel !== null && <button type="button" style={button} onClick={() => { void cancel(); }}>Cancel fit</button>}
         {result !== null && (
           <div>
             <p>

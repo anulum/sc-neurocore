@@ -33,6 +33,7 @@ import type {
   HeatmapResponse,
   SensitivityResponse,
 } from "./api/client";
+import { readSimulationSeed } from "./simulationSeed";
 import type { ValidationResult } from "./analysisJobRecordValidation";
 
 export type { ValidationResult } from "./analysisJobRecordValidation";
@@ -332,6 +333,17 @@ function parseHeatmap(
   if (rates.length !== yValues.value.length) {
     return { ok: false, error: "heatmap_rates_height_mismatch" };
   }
+  let randomness: HeatmapResponse["randomness"];
+  if (body.randomness !== undefined) {
+    if (!isRecord(body.randomness) || body.randomness.seed === undefined) {
+      return { ok: false, error: "heatmap_randomness_invalid" };
+    }
+    try {
+      randomness = { seed: readSimulationSeed(body.randomness.seed) };
+    } catch {
+      return { ok: false, error: "heatmap_randomness_invalid" };
+    }
+  }
   return {
     ok: true,
     value: {
@@ -341,6 +353,7 @@ function parseHeatmap(
       rate_max: body.rate_max,
       rate_min: body.rate_min,
       rates,
+      ...(randomness === undefined ? {} : { randomness }),
       x_values: xValues.value,
       y_values: yValues.value,
     },

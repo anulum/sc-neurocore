@@ -7,6 +7,7 @@
 // SC-NeuroCore — Source/config provenance header
 
 import { useEffect, useState } from "react";
+import { benchmarkContributionBody } from "../api/benchmarksApi";
 import {
   contributeBenchmark,
   fetchDatabank,
@@ -16,30 +17,28 @@ import {
 } from "../api/client";
 
 /**
+ * Interpret the server acknowledgment before hiding the consent preview.
+ *
+ * @param receipt - Untrusted JSON returned by the contribution endpoint.
+ * @returns Saved only for an explicit boolean confirmation.
+ */
+export function contributionStatus(receipt: unknown): "saved" | "unconfirmed" {
+  return typeof receipt === "object" && receipt !== null && "stored" in receipt && receipt.stored === true
+    ? "saved" : "unconfirmed";
+}
+
+/**
  * Exactly what a contribution would send, as text.
  *
  * Shown before contributing rather than described, because a submission
  * carries environment details and the reader is entitled to see them first.
  *
- * @param s - The measurement that would be sent.
- * @returns The preview.
+ * @param submission - The entire measurement returned by the benchmark.
+ * @param handle - Current optional attribution.
+ * @returns The full request before the user chooses to send it.
  */
-export function contributionPreview(s: BenchmarkSubmission): string {
-  return JSON.stringify(
-    {
-      cpu: s.environment.cpu,
-      os: s.environment.os,
-      python: s.environment.python,
-      backends: s.backends.map((b) => ({
-        backend: b.backend,
-        speedup_over_python: b.speedup_over_python,
-      })),
-      bit_exact_all: s.parity.bit_exact_all,
-      hardware_measurement_claimed: s.hardware_measurement_claimed,
-    },
-    null,
-    1,
-  );
+export function contributionPreview(submission: BenchmarkSubmission, handle: string): string {
+  return JSON.stringify(benchmarkContributionBody(submission, handle), null, 1);
 }
 
 /**
@@ -51,7 +50,8 @@ export default function BenchmarkContribution() {
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<BenchmarkSubmission | null>(null);
   const [handle, setHandle] = useState("");
-  const [contributed, setContributed] = useState(false);
+  const [consent, setConsent] = useState<"ready" | "sending" | "saved" | "unconfirmed">("ready");
+  const sending = consent === "sending";
   const [board, setBoard] = useState<DatabankLeaderboard | null>(null);
 
   /** Read the contributed databank. */
@@ -63,7 +63,7 @@ export default function BenchmarkContribution() {
   /** Measure this machine, without contributing the result. */
   function run() {
     setRunning(true);
-    setContributed(false);
+    setConsent("ready");
     setResult(null);
     void runBenchmark({ n_channels: 512, n_taps: 32, repeats: 12 })
       .then(setResult)
@@ -71,15 +71,19 @@ export default function BenchmarkContribution() {
       .finally(() => { setRunning(false); });
   }
 
-  /** Send the measurement shown in the preview, under the entered handle. */
-  function contribute() {
-    if (!result) return;
-    void contributeBenchmark(result, handle)
-      .then(() => {
-        setContributed(true);
+  /**
+   * Submit one measurement while keeping the preview and attribution fixed.
+   *
+   * @param measurement - Result displayed when the contributor confirmed.
+   */
+  function contribute(measurement: BenchmarkSubmission) {
+    setConsent("sending");
+    void contributeBenchmark(measurement, handle)
+      .then((receipt) => {
+        setConsent(contributionStatus(receipt));
         loadBoard();
       })
-      .catch(() => { setContributed(false); });
+      .catch(() => { setConsent("unconfirmed"); });
   }
 
   const max = result ? Math.max(...result.backends.map((b) => b.speedup_over_python), 1) : 1;
@@ -90,7 +94,7 @@ export default function BenchmarkContribution() {
         <div style={{ fontSize: "var(--fs-body)", color: "var(--text-muted)" }}>
           Run the same kernel on <b>your</b> machine — optionally contribute to the databank
         </div>
-        <button type="button" onClick={run} disabled={running} style={{
+        <button type="button" onClick={run} disabled={running || sending} style={{
           fontSize: "var(--fs-body)", padding: "2px 10px", cursor: running ? "wait" : "pointer",
           background: "var(--accent)", color: "var(--bg-primary)", border: "none",
           borderRadius: "var(--radius)", fontWeight: 600,
@@ -122,7 +126,7 @@ export default function BenchmarkContribution() {
         </div>
       )}
 
-      {result && !contributed && (
+      {result && consent !== "saved" && (
         <details style={{ fontSize: "var(--fs-body)", color: "var(--text-secondary)" }}>
           <summary style={{ cursor: "pointer", color: "var(--accent)" }}>
             Contribute to the databank (opt-in) — review exactly what is sent
@@ -131,27 +135,30 @@ export default function BenchmarkContribution() {
             maxHeight: 160, overflow: "auto", margin: "4px 0", padding: 6, fontSize: "var(--fs-meta)",
             background: "var(--bg-primary)", border: "1px solid var(--border)",
             borderRadius: "var(--radius)", whiteSpace: "pre-wrap",
-          }}>{contributionPreview(result)}</pre>
+          }}>{contributionPreview(result, handle)}</pre>
           <div style={{ fontSize: "var(--fs-meta)", color: "var(--text-muted)", marginBottom: 4 }}>
             No hostname, user, IP or machine-id is collected. The handle is optional.
           </div>
           <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-            <input value={handle} onChange={(e) => { setHandle(e.target.value); }}
+            <input disabled={sending} value={handle} onChange={(e) => { setHandle(e.target.value); }}
               placeholder="handle (optional)" maxLength={40} style={{
                 fontSize: "var(--fs-body)", padding: "2px 6px", flex: 1,
                 background: "var(--bg-tertiary)", color: "var(--text-primary)",
                 border: "1px solid var(--control-border)", borderRadius: "var(--radius)",
               }} />
-            <button type="button" onClick={contribute} style={{
+            <button type="button" disabled={sending} onClick={() => { contribute(result); }} style={{
               fontSize: "var(--fs-body)", padding: "2px 10px", cursor: "pointer",
               background: "var(--bg-secondary)", color: "var(--text-secondary)",
               border: "1px solid var(--control-border)", borderRadius: "var(--radius)",
-            }}>Contribute</button>
+            }}>{sending ? "Sending…" : "Contribute"}</button>
           </div>
+          {consent === "unconfirmed" && (
+            <p role="alert">Contribution unconfirmed. Check the databank before trying again.</p>
+          )}
         </details>
       )}
 
-      {contributed && (
+      {consent === "saved" && (
         <div style={{ fontSize: "var(--fs-body)", color: "var(--success)" }}>✓ contributed — thank you</div>
       )}
 

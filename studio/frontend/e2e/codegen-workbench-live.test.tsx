@@ -231,3 +231,62 @@ it("requires a fresh Sweep Y after its parameter moves to Sweep X", async () => 
     await server.stop();
   }
 }, 95_000);
+
+it("offers a catalogue seed once and centres the measured sweep on the active trial", async () => {
+  const server = await startCandidateTestServer();
+  const dom = window as unknown as Window;
+  const settings = dom.happyDOM.settings.fetch;
+  const headers = settings.requestHeaders;
+  const get = useStudioStore.getState;
+  const initial = get();
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  try {
+    dom.happyDOM.setURL(server.origin);
+    settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/,
+      headers: { "sec-fetch-site": "same-origin" } }];
+    localStorage.setItem("sc-studio-onboarding-dismissed", "true");
+    await get().loadModels();
+    await expect.poll(() => get().isSimulating, { timeout: 20_000 }).toBe(false);
+    useStudioStore.setState({ trial: "fresh" });
+    await get().selectModel("PoissonNeuron");
+    await expect.poll(() => get().result?.model_name, { timeout: 20_000 }).toBe("PoissonNeuron");
+    const recorded = get().result?.experiment?.randomness.seed;
+    if (typeof recorded !== "number") throw new Error("Expected a recorded Poisson seed");
+    expect(get().seed).toBeNull();
+    expect(get().modelParams.seed).toBeUndefined();
+    act(() => { root.render(<App />); });
+    await act(async () => { await dom.happyDOM.waitUntilComplete(); });
+    const [x, y] = host.querySelectorAll<HTMLSelectElement>('[aria-label="Sweep parameters"] select');
+    if (!x || !y) throw new Error("Missing sweep selectors");
+    expect(x.querySelectorAll('option[value="seed"]')).toHaveLength(1);
+    act(() => {
+      x.value = "seed";
+      x.dispatchEvent(new Event("change", { bubbles: true }));
+      get().setActiveTab("bifurcation");
+    });
+    expect(y.querySelector('option[value="seed"]')).toBeNull();
+    await act(async () => { await get().runBifurcation(); });
+    expect(get().error).toBeNull();
+    const start = Math.max(0, Math.min(recorded - 20, 65535 - 39));
+    expect(get().bifResult?.param_values).toEqual(Array.from({ length: 40 }, (_, i) => start + i));
+    const fresh = get().result;
+    await act(async () => {
+      get().setTrial("replay");
+      await expect.poll(() => get().result !== fresh && get().result?.experiment?.randomness.seed,
+        { timeout: 20_000 }).toBe(44257);
+    });
+    await act(async () => { await get().runBifurcation(); });
+    expect(get().error).toBeNull();
+    expect(get().bifResult?.param_values).toEqual(Array.from({ length: 40 }, (_, i) => 44237 + i));
+  } finally {
+    await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });
+    settings.requestHeaders = headers;
+    host.remove();
+    useStudioStore.setState(initial, true);
+    vi.unstubAllGlobals();
+    await server.stop();
+  }
+}, 95_000);

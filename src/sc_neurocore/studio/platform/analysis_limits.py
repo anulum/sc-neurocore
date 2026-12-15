@@ -20,7 +20,7 @@ synchronous analysis bounded and the request worker responsive.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from math import ceil, isfinite
 from typing import Literal, TypeAlias
@@ -77,7 +77,6 @@ class AnalysisBudgetError(ValueError):
 
     def to_public_detail(self) -> dict[str, int | str]:
         """Return a JSON-serializable, path-free HTTP error detail payload."""
-
         return {
             "allowed": self.allowed,
             "limit": self.limit,
@@ -109,7 +108,6 @@ class AnalysisBudget:
 
     def __post_init__(self) -> None:
         """Validate that every budget ceiling is a positive integer."""
-
         if self.max_steps_per_simulation <= 0:
             raise ValueError("Studio analysis steps-per-simulation budget must be positive.")
         if self.max_total_steps <= 0:
@@ -119,7 +117,6 @@ class AnalysisBudget:
 
     def to_public_dict(self) -> dict[str, int]:
         """Return a JSON-serializable, path-free budget payload."""
-
         return {
             "max_simulations": self.max_simulations,
             "max_steps_per_simulation": self.max_steps_per_simulation,
@@ -148,7 +145,6 @@ class AnalysisCost:
 
     def to_public_dict(self) -> dict[str, int]:
         """Return a JSON-serializable, path-free cost payload."""
-
         return {
             "simulation_count": self.simulation_count,
             "steps_per_simulation": self.steps_per_simulation,
@@ -169,15 +165,15 @@ def simulation_step_count(duration: float, dt: float) -> int:
     Returns
     -------
     int
-        ``ceil(duration / dt)`` integration steps.
+        ``ceil(duration / dt)`` integration steps, at least one for a positive interval.
 
     Raises
     ------
     AnalysisBudgetError
-        If ``duration`` or ``dt`` is non-finite or non-positive. The error uses
+        If the duration or timestep is non-finite or non-positive, or if
+        their quotient exceeds the finite numeric range. The error uses
         the ``"timestep"`` limit so callers can surface a path-free 422.
     """
-
     if not isfinite(duration) or not isfinite(dt) or duration <= 0.0 or dt <= 0.0:
         raise AnalysisBudgetError(
             limit="timestep",
@@ -185,7 +181,18 @@ def simulation_step_count(duration: float, dt: float) -> int:
             allowed=0,
             message="Analysis duration and timestep must be finite and positive.",
         )
-    return ceil(duration / dt)
+    ratio = float(duration) / float(dt)
+    if not isfinite(ratio):
+        raise AnalysisBudgetError(
+            limit="timestep",
+            projected=0,
+            allowed=0,
+            message=(
+                "Analysis duration and timestep require more steps than Studio supports. "
+                "Shorten the duration or increase the timestep."
+            ),
+        )
+    return max(1, ceil(ratio))
 
 
 def resolve_request_timestep(dt: float | None) -> float:
@@ -204,7 +211,6 @@ def resolve_request_timestep(dt: float | None) -> float:
         :data:`STUDIO_ANALYSIS_REFERENCE_TIMESTEP_MS`. A supplied non-positive
         ``dt`` is returned unchanged so the timestep gate rejects it.
     """
-
     if dt is None:
         return STUDIO_ANALYSIS_REFERENCE_TIMESTEP_MS
     return dt
@@ -252,7 +258,9 @@ class ModelCostFactors:
         }
 
 
-def resolve_model_cost_factors(name: str, dt: float | None) -> ModelCostFactors:
+def resolve_model_cost_factors(
+    name: str, dt: float | None, *, params: Mapping[str, object] | None = None
+) -> ModelCostFactors:
     """Resolve one model's effective timestep, substeps and state count.
 
     Falls back to the reference timestep and scalar weights when the model
@@ -266,6 +274,9 @@ def resolve_model_cost_factors(name: str, dt: float | None) -> ModelCostFactors:
     dt : float, optional
         Requested timestep, or ``None`` to take the model's own default.
 
+    params:
+        Constructor overrides, including a model's integration clock alias.
+
     Returns
     -------
     ModelCostFactors
@@ -276,6 +287,7 @@ def resolve_model_cost_factors(name: str, dt: float | None) -> ModelCostFactors:
     from sc_neurocore.neurons.universal_dsl import load_schema
     from sc_neurocore.studio.model_run_contract import (
         ModelInputError,
+        declared_macro_step,
         resolve_model_run_inputs,
     )
     from sc_neurocore.studio.state_layout import declared_state
@@ -284,10 +296,18 @@ def resolve_model_cost_factors(name: str, dt: float | None) -> ModelCostFactors:
     substeps = 1
     state_count = 1
     try:
-        inputs = resolve_model_run_inputs(name, {}, dt)
+        inputs = resolve_model_run_inputs(name, params, dt)
         effective_dt = inputs.step_ms
     except (ModelInputError, KeyError, ValueError):
-        return ModelCostFactors(dt=effective_dt, substeps=substeps, state_count=state_count)
+        # A model whose inputs cannot be resolved may still declare a macro
+        # step. Charge its sub-steps: the default clock would undercount them.
+        try:
+            macro_step = declared_macro_step(name)
+        except (ModelInputError, KeyError, ValueError):
+            macro_step = None
+        if macro_step is None or (dt is not None and dt != macro_step[0]):
+            return ModelCostFactors(dt=effective_dt, substeps=substeps, state_count=state_count)
+        effective_dt = macro_step[1]
     try:
         stem = schema_for_class(name)
         profile = resolve_profile(load_schema(stem), stem=stem)
@@ -337,7 +357,6 @@ def evaluate_analysis_cost(
         If ``simulation_count`` is non-positive (``"simulations"`` limit) or the
         timestep is invalid (``"timestep"`` limit).
     """
-
     if simulation_count <= 0:
         raise AnalysisBudgetError(
             limit="simulations",
@@ -353,13 +372,21 @@ def evaluate_analysis_cost(
     )
 
 
-def evaluate_multi_config_cost(configs: Sequence[tuple[float, float]]) -> AnalysisCost:
+def evaluate_multi_config_cost(
+    configs: Sequence[tuple[float, float] | tuple[float, float, int]],
+    *,
+    step_cap: int | None = None,
+) -> AnalysisCost:
     """Project the cost of a request whose simulations have distinct duration/dt.
 
     Parameters
     ----------
     configs:
-        One ``(duration, dt)`` pair per simulation the request drives.
+        One ``(duration, dt)`` pair for a scalar simulation or
+        ``(duration, dt, work_per_step)`` for a weighted catalogue simulation.
+    step_cap:
+        Optional maximum number of samples the runner can actually execute
+        per simulation. Applied before weighting each sample.
 
     Returns
     -------
@@ -372,8 +399,9 @@ def evaluate_multi_config_cost(configs: Sequence[tuple[float, float]]) -> Analys
     AnalysisBudgetError
         If ``configs`` is empty (``"simulations"`` limit) or any pair has an
         invalid timestep (``"timestep"`` limit).
+    ValueError
+        If a supplied step cap is not positive.
     """
-
     if not configs:
         raise AnalysisBudgetError(
             limit="simulations",
@@ -381,7 +409,15 @@ def evaluate_multi_config_cost(configs: Sequence[tuple[float, float]]) -> Analys
             allowed=1,
             message="Analysis simulation count must be positive.",
         )
-    per_simulation = [simulation_step_count(duration, dt) for duration, dt in configs]
+    if step_cap is not None and step_cap < 1:
+        raise ValueError("A simulation step cap must be positive.")
+    per_simulation = []
+    for config in configs:
+        steps = simulation_step_count(config[0], config[1])
+        if step_cap is not None:
+            steps = min(steps, step_cap)
+        weight = max(1, config[2]) if len(config) == 3 else 1
+        per_simulation.append(steps * weight)
     return AnalysisCost(
         simulation_count=len(configs),
         steps_per_simulation=max(per_simulation),
@@ -413,7 +449,6 @@ def evaluate_nullcline_grid_cost(*, grid_size: int, equation_count: int) -> Anal
         because the grid point count is checked against the same synchronous
         request fan-out ceiling as parameter sweeps.
     """
-
     if grid_size <= 0 or equation_count <= 0:
         raise AnalysisBudgetError(
             limit="simulations",
@@ -430,7 +465,7 @@ def evaluate_nullcline_grid_cost(*, grid_size: int, equation_count: int) -> Anal
 
 
 def evaluate_model_scan_cost(*, model_count: int, duration: float, dt: float) -> AnalysisCost:
-    """Project the synchronous simulation cost of a Studio model scan.
+    """Project the work of a scan whose models share one scalar timestep.
 
     Parameters
     ----------
@@ -439,9 +474,8 @@ def evaluate_model_scan_cost(*, model_count: int, duration: float, dt: float) ->
     duration:
         Shared simulated time span in milliseconds.
     dt:
-        Timestep in milliseconds used for budget projection. Model-scan calls
-        currently defer to model defaults at execution time, so the route uses
-        :data:`STUDIO_ANALYSIS_REFERENCE_TIMESTEP_MS` for this projection.
+        Shared timestep in milliseconds. Use :func:`evaluate_multi_config_cost`
+        when scans use different model clocks or work weights.
 
     Returns
     -------
@@ -455,7 +489,6 @@ def evaluate_model_scan_cost(*, model_count: int, duration: float, dt: float) ->
         If ``model_count`` is non-positive (``"simulations"`` limit) or the
         timestep is invalid (``"timestep"`` limit).
     """
-
     if model_count <= 0:
         raise AnalysisBudgetError(
             limit="simulations",
@@ -488,7 +521,6 @@ def enforce_analysis_budget(cost: AnalysisCost, budget: AnalysisBudget) -> None:
         budget. The first violated dimension is reported, in
         simulations -> per-simulation -> total order.
     """
-
     if cost.simulation_count > budget.max_simulations:
         raise AnalysisBudgetError(
             limit="simulations",

@@ -66,15 +66,22 @@ beforeAll(async () => {
   }, { timeout: 30_000, interval: 500 });
 }, 35_000);
 
+// Give the child its full shutdown interval before the hook deadline.
+// Reaping the process, flushing its log and removing the workspace take time too.
+const shutdownMs = 10_000;
+const cleanupMs = 5_000;
 afterAll(async () => {
   const running = server;
   if (running !== null) {
     running.kill("SIGINT");
-    const deadline = setTimeout(() => { running.kill("SIGKILL"); }, 10_000);
+    const deadline = setTimeout(() => { running.kill("SIGKILL"); }, shutdownMs);
     try { await closed; } finally { clearTimeout(deadline); }
   }
   rmSync(namespace, { recursive: true, force: true });
-});
+  if (running?.signalCode === "SIGKILL") {
+    throw new Error("Inspector API required a forced shutdown.");
+  }
+}, shutdownMs + cleanupMs);
 
 beforeEach(() => {
   container = document.createElement("div"); document.body.append(container);

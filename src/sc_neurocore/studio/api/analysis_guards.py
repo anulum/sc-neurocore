@@ -10,31 +10,53 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
+from functools import partial
 from typing import Any
 
 from fastapi import HTTPException
 
-from sc_neurocore.studio.analysis import HeatmapProgress, heatmap_2d
+from sc_neurocore.studio.analysis import (
+    HeatmapProgress,
+    bifurcation_sweep,
+    fi_curve_sweep,
+    heatmap_2d,
+    sensitivity_analysis,
+)
 from sc_neurocore.studio.analysis_manifest import (
     attach_analysis_result_manifest,
     infer_analysis_source,
 )
-from sc_neurocore.studio.models import simulate_model
+from sc_neurocore.studio.api.schemas import (
+    BifurcationRequest,
+    FICurveRequest,
+    FreqResponseRequest,
+    ModelSimulateRequest,
+    SensitivityRequest,
+    SimulateRequest,
+)
+from sc_neurocore.studio.experiment_spec import (
+    ExperimentRejected,
+    ExperimentSpec,
+    resolve_model_experiment,
+    resolve_ode_experiment,
+)
+from sc_neurocore.studio.frequency_response import frequency_response
+from sc_neurocore.studio.models import list_models, simulate_model
 from sc_neurocore.studio.platform import (
     AnalysisBudget,
     AnalysisBudgetError,
+    AnalysisCost,
     StudioRuntimeSettings,
     enforce_analysis_budget,
     evaluate_analysis_cost,
-    evaluate_model_scan_cost,
     evaluate_multi_config_cost,
     evaluate_nullcline_grid_cost,
     ModelCostFactors,
     resolve_model_cost_factors,
     resolve_request_timestep,
 )
-from sc_neurocore.studio.simulation import simulate
+from sc_neurocore.studio.simulation import MAX_STEPS, simulate
 
 
 def _analysis_budget_from_settings(settings: StudioRuntimeSettings) -> AnalysisBudget:
@@ -53,6 +75,7 @@ def _guard_analysis_request(
     duration: float,
     dt: float | None,
     model_name: str | None = None,
+    params: Mapping[str, object] | None = None,
 ) -> None:
     """Reject an analysis request whose projected synchronous cost is over budget.
 
@@ -73,6 +96,9 @@ def _guard_analysis_request(
         projection, so a substepped ten-variable model is not budgeted as a
         scalar Euler map. A request with no model keeps the scalar weight.
 
+    params:
+        Model overrides that can set the effective integration clock.
+
     Raises
     ------
     HTTPException
@@ -80,10 +106,17 @@ def _guard_analysis_request(
         the configured synchronous analysis budget.
     """
     factors = (
-        resolve_model_cost_factors(model_name, dt)
+        resolve_model_cost_factors(model_name, dt, params=params)
         if model_name
         else ModelCostFactors(dt=resolve_request_timestep(dt), substeps=1, state_count=1)
     )
+    _guard_weighted_analysis(budget, simulation_count, duration, factors)
+
+
+def _guard_weighted_analysis(
+    budget: AnalysisBudget, simulation_count: int, duration: float, factors: ModelCostFactors
+) -> None:
+    """Enforce the configured limits against an already resolved work projection."""
     try:
         cost = evaluate_analysis_cost(
             simulation_count=simulation_count,
@@ -93,22 +126,51 @@ def _guard_analysis_request(
         )
         enforce_analysis_budget(cost, budget)
     except AnalysisBudgetError as exc:
-        detail = dict(exc.to_public_detail())
+        retryable = exc.limit != "timestep"
+        detail: dict[str, object] = dict(exc.to_public_detail())
         detail.update(
             {
-                "async_required": True,
+                "async_required": retryable,
                 "evidence_classification": "analysis",
-                "execution_mode": "job_required",
-                "recommended_route": "POST /api/analysis/jobs",
+                "execution_mode": "job_required" if retryable else "refused",
+                "recommended_route": "POST /api/analysis/jobs" if retryable else None,
                 "schema_version": "studio.analysis.budget.v1",
             }
         )
         raise HTTPException(status_code=422, detail=detail) from None
 
 
+def heatmap_cost_factors(request: Mapping[str, Any]) -> ModelCostFactors:
+    """Resolve the shortest catalogue timestep as a bound for all grid cells.
+
+    Each axis replaces an identically named constructor override. A timestep
+    on either axis takes its least endpoint, regardless of traversal order.
+    Equation grids use their single configured timestep.
+    """
+    dt = request.get("dt")
+    if not (model_name := request.get("model_name")):
+        return ModelCostFactors(dt=resolve_request_timestep(dt), substeps=1, state_count=1)
+    params = {
+        **(request.get("params") or {}),
+        request["param_x"]: min(request["x_min"], request["x_max"]),
+        request["param_y"]: min(request["y_min"], request["y_max"]),
+    }
+    return resolve_model_cost_factors(model_name, dt, params=params)
+
+
+def guard_heatmap_budget(budget: AnalysisBudget, request: Mapping[str, Any]) -> None:
+    """Bound each synchronous heatmap cell by the highest projected cost."""
+    _guard_weighted_analysis(
+        budget,
+        request["x_steps"] * request["y_steps"],
+        request["duration"],
+        heatmap_cost_factors(request),
+    )
+
+
 def _guard_multi_config_analysis_request(
     budget: AnalysisBudget,
-    configs: list[tuple[float, float | None]],
+    configs: Sequence[ModelSimulateRequest | SimulateRequest],
 ) -> None:
     """Reject a multi-config analysis request whose projected cost is over budget.
 
@@ -117,8 +179,8 @@ def _guard_multi_config_analysis_request(
     budget:
         Active synchronous analysis ceilings.
     configs:
-        One ``(duration, dt)`` pair per simulation; ``dt`` may be ``None`` when
-        the simulation defers to the model default.
+        Validated simulations, using each catalogue model's own clock and
+        computational weight.
 
     Raises
     ------
@@ -126,10 +188,15 @@ def _guard_multi_config_analysis_request(
         With status 422 and a path-free budget detail when the request exceeds
         the configured synchronous analysis budget.
     """
+    projected: list[tuple[float, float] | tuple[float, float, int]] = []
+    for request in configs:
+        if isinstance(request, ModelSimulateRequest):
+            factors = resolve_model_cost_factors(request.name, request.dt, params=request.params)
+            projected.append((request.duration, factors.dt, factors.work_per_step))
+        else:
+            projected.append((request.duration, request.dt))
     try:
-        cost = evaluate_multi_config_cost(
-            [(duration, resolve_request_timestep(dt)) for duration, dt in configs]
-        )
+        cost = evaluate_multi_config_cost(projected)
         enforce_analysis_budget(cost, budget)
     except AnalysisBudgetError as exc:
         raise HTTPException(status_code=422, detail=exc.to_public_detail()) from None
@@ -173,6 +240,7 @@ def _guard_model_scan_request(
     *,
     model_count: int,
     duration: float,
+    models: Sequence[Mapping[str, Any]] | None = None,
 ) -> None:
     """Reject a catalogue model scan whose projected synchronous cost is over budget.
 
@@ -181,9 +249,13 @@ def _guard_model_scan_request(
     budget:
         Active synchronous analysis ceilings.
     model_count:
-        Number of catalogue models the scan will simulate.
+        Runtime catalogue size. Check fan-out before resolving details. Each
+        model is then charged for its own clock and state work up to the
+        runner's step cap.
     duration:
         Shared model-scan duration in milliseconds.
+    models:
+        Already acquired catalogue entries when the scan worker supplies them.
 
     Raises
     ------
@@ -194,11 +266,11 @@ def _guard_model_scan_request(
         rather than blocking the HTTP worker on a full-catalogue simulation.
     """
     try:
-        cost = evaluate_model_scan_cost(
-            model_count=model_count,
-            duration=duration,
-            dt=resolve_request_timestep(None),
-        )
+        enforce_analysis_budget(AnalysisCost(model_count, 0, 0), budget)
+        catalogue = list_models() if models is None else models
+        factors = (resolve_model_cost_factors(entry["name"], None) for entry in catalogue)
+        configs = [(duration, model.dt, model.work_per_step) for model in factors]
+        cost = evaluate_multi_config_cost(configs, step_cap=MAX_STEPS)
         enforce_analysis_budget(cost, budget)
     except AnalysisBudgetError as exc:
         detail = dict(exc.to_public_detail())
@@ -214,56 +286,19 @@ def _guard_model_scan_request(
         raise HTTPException(status_code=422, detail=detail) from None
 
 
-def _config_duration_dt(config: dict[str, Any]) -> tuple[float, float | None]:
-    """Extract a ``(duration, dt)`` cost pair from a free-form simulate config.
-
-    Mirrors the defaults used by :func:`_make_simulate_fn` (duration ``200`` ms,
-    model-default timestep when absent). Non-numeric values fall back to the
-    defaults; the simulate call validates the real payload downstream.
-    """
-    raw_duration = config.get("duration", 200.0)
-    raw_dt = config.get("dt")
-    duration = float(raw_duration) if isinstance(raw_duration, (int, float)) else 200.0
-    dt = float(raw_dt) if isinstance(raw_dt, (int, float)) else None
-    return duration, dt
-
-
-def _make_simulate_fn(req_dict: dict[str, Any]) -> Callable[..., dict[str, Any]]:
-    """Build a simulate callable from request params (ODE or model)."""
-    if req_dict.get("model_name"):
-
-        def fn(**overrides: Any) -> dict[str, Any]:
-            cfg = {
-                "name": req_dict["model_name"],
-                "param_overrides": overrides.get("params", req_dict.get("params")),
-                "dt": overrides.get("dt", req_dict.get("dt")),
-                "duration": overrides.get("duration", req_dict.get("duration", 200)),
-                "current": overrides.get("current", req_dict.get("current", 10)),
-                "protocol": overrides.get("protocol", req_dict.get("protocol", "constant")),
-                "frequency_hz": overrides.get("frequency_hz", req_dict.get("frequency_hz", 10.0)),
-                "bias": overrides.get("bias", 0.0),
-            }
-            return simulate_model(**cfg)
-
-        return fn
-    else:
-
-        def fn(**overrides: Any) -> dict[str, Any]:
-            return simulate(
-                equations=req_dict.get("equations", []),
-                threshold=req_dict.get("threshold"),
-                reset=req_dict.get("reset"),
-                params=overrides.get("params", req_dict.get("params")),
-                init=overrides.get("init", req_dict.get("init")),
-                dt=overrides.get("dt", req_dict.get("dt", 0.1)),
-                duration=overrides.get("duration", req_dict.get("duration", 200)),
-                current=overrides.get("current", req_dict.get("current", 10)),
-                protocol=overrides.get("protocol", req_dict.get("protocol", "constant")),
-                frequency_hz=overrides.get("frequency_hz", req_dict.get("frequency_hz", 10.0)),
-                bias=overrides.get("bias", 0.0),
-            )
-
-        return fn
+def _guard_simulation_request(
+    budget: AnalysisBudget, request: ModelSimulateRequest | SimulateRequest
+) -> None:
+    """Apply the same single-run budget to simulations and replay exports."""
+    model = request if isinstance(request, ModelSimulateRequest) else None
+    _guard_analysis_request(
+        budget,
+        simulation_count=1,
+        duration=request.duration,
+        dt=request.dt,
+        model_name=model.name if model is not None else None,
+        params=model.params if model is not None else None,
+    )
 
 
 def _attach_analysis_metadata(
@@ -280,21 +315,162 @@ def _attach_analysis_metadata(
     )
 
 
+def run_fi_curve_analysis(request: FICurveRequest) -> dict[str, Any]:
+    """Resolve one trial for the sweep and reset to it at each current."""
+    config = request.model_dump()
+    start = {**config, "current": request.i_min}
+    if request.model_name:
+        spec = resolve_model_experiment({**start, "name": request.model_name})
+        simulate_point = partial(simulate_model, **spec.run_kwargs)
+    else:
+        spec = resolve_ode_experiment(start)
+        simulate_point = partial(simulate, **spec.run_kwargs)
+    result = fi_curve_sweep(simulate_point, request.i_min, request.i_max, request.i_steps)
+    result["randomness"] = spec.to_public_dict()["randomness"]
+    return _attach_analysis_metadata("fi_curve", config, result)
+
+
+def run_sensitivity_analysis(request: SensitivityRequest) -> dict[str, Any]:
+    """Hold the resolved seed and drive fixed while estimating parameter elasticity."""
+    config = request.model_dump()
+    spec = (
+        resolve_model_experiment({**config, "name": request.model_name})
+        if request.model_name
+        else resolve_ode_experiment(config)
+    )
+
+    def simulate_point(*, params: dict[str, float | int]) -> dict[str, Any]:
+        if spec.source == "model":
+            baseline = spec.run_kwargs["param_overrides"] or {}
+            return simulate_model(**{**spec.run_kwargs, "param_overrides": {**baseline, **params}})
+        return simulate(**{**spec.run_kwargs, "params": params})
+
+    params = request.perturbation_parameters()
+    result = sensitivity_analysis(simulate_point, {"params": params}, list(params))
+    result["randomness"] = spec.to_public_dict()["randomness"]
+    return _attach_analysis_metadata("sensitivity", config, result)
+
+
+def run_frequency_response_analysis(request: FreqResponseRequest) -> dict[str, Any]:
+    """Measure each admitted frequency from the same resolved trial and clock."""
+    config = request.model_dump()
+    start = {**config, "current": request.bias}
+    if request.model_name:
+        spec = resolve_model_experiment({**start, "name": request.model_name})
+        simulate_point = partial(simulate_model, **spec.run_kwargs)
+    else:
+        spec = resolve_ode_experiment(start)
+        simulate_point = partial(simulate, **spec.run_kwargs)
+    result = frequency_response(
+        simulate_point,
+        {},
+        request.freq_min,
+        request.freq_max,
+        request.n_freqs,
+        bias=request.bias,
+        depth=request.depth,
+        effective_step_ms=spec.dt,
+    )
+    result["randomness"] = spec.to_public_dict()["randomness"]
+    return _attach_analysis_metadata("frequency_response", config, result)
+
+
+def validate_parameter_sweep_trial(request: Mapping[str, Any], *axes: str) -> bool:
+    """Return whether a seed is swept and refuse any competing trial inputs."""
+    seed_axis = bool(request.get("model_name")) and "seed" in axes
+    if seed_axis and (
+        request.get("seed") is not None
+        or "seed" in (request.get("params") or {})
+        or request.get("trial") == "fresh"
+    ):
+        raise ExperimentRejected(
+            field="seed",
+            reason="a seed axis cannot be combined with another seed or a fresh trial",
+        )
+    return seed_axis
+
+
+def _run_parameter_sweep(
+    request: dict[str, Any],
+    sweep: Callable[[Callable[..., dict[str, Any]]], dict[str, Any]],
+    *,
+    seed_axis: bool,
+) -> dict[str, Any]:
+    """Measure a sweep with one resolved trial or an explicit seed coordinate."""
+    model_name = request.get("model_name")
+    spec: ExperimentSpec | None = None
+    randomness: dict[str, Any] = {}
+    if seed_axis:
+        randomness = {
+            "kind": "seeded-model",
+            "seed": None,
+            "seed_source": "sweep-axis",
+            "trial": "replay",
+            "effective_trial": "replay",
+            "generator": "model seed field",
+        }
+
+    def simulate_point(**point: Any) -> dict[str, Any]:
+        nonlocal spec, randomness
+        if spec is None:
+            if model_name:
+                spec = resolve_model_experiment({**point, "name": model_name})
+            else:
+                spec = resolve_ode_experiment(
+                    {**point, "dt": resolve_request_timestep(point.get("dt"))}
+                )
+            if not seed_axis:
+                randomness = spec.to_public_dict()["randomness"]
+        params = point["params"]
+        if model_name:
+            if randomness["seed"] is not None:
+                params = {**params, "seed": randomness["seed"]}
+            return simulate_model(**{**spec.run_kwargs, "param_overrides": params})
+        return simulate(**{**spec.run_kwargs, "params": params})
+
+    result = sweep(simulate_point)
+    result["randomness"] = randomness
+    return result
+
+
+def run_bifurcation_analysis(request: BifurcationRequest) -> dict[str, Any]:
+    """Measure seeded late-trace extrema for each point of the requested axis."""
+    config = request.model_dump()
+    seed_axis = validate_parameter_sweep_trial(config, request.sweep_param)
+    if seed_axis and max(abs(request.sweep_min), abs(request.sweep_max)) >= 2**53:
+        raise ExperimentRejected(
+            field="seed", reason="a seed axis must stay within the exact integer range of the plot"
+        )
+    sweep = partial(
+        bifurcation_sweep,
+        base_config=config,
+        param_name=request.sweep_param,
+        param_min=request.sweep_min,
+        param_max=request.sweep_max,
+        n_values=request.sweep_steps,
+        variable=request.variable,
+    )
+    result = _run_parameter_sweep(config, sweep, seed_axis=seed_axis)
+    return _attach_analysis_metadata("bifurcation", config, result)
+
+
 def run_heatmap_analysis(
     request: dict[str, Any], progress: HeatmapProgress | None = None
 ) -> dict[str, Any]:
-    """Compute and bind the same scientific result for direct, streamed and job callers."""
-    result = heatmap_2d(
-        _make_simulate_fn(request),
-        request,
-        request["param_x"],
-        request["x_min"],
-        request["x_max"],
-        request["x_steps"],
-        request["param_y"],
-        request["y_min"],
-        request["y_max"],
-        request["y_steps"],
+    """Measure a grid with one resolved trial, or a seed specified by an axis."""
+    seed_axis = validate_parameter_sweep_trial(request, request["param_x"], request["param_y"])
+    sweep = partial(
+        heatmap_2d,
+        base_config=request,
+        param_x=request["param_x"],
+        x_min=request["x_min"],
+        x_max=request["x_max"],
+        x_steps=request["x_steps"],
+        param_y=request["param_y"],
+        y_min=request["y_min"],
+        y_max=request["y_max"],
+        y_steps=request["y_steps"],
         progress=progress,
     )
+    result = _run_parameter_sweep(request, sweep, seed_axis=seed_axis)
     return _attach_analysis_metadata("heatmap", request, result)

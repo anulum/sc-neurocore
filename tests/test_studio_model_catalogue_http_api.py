@@ -102,6 +102,7 @@ def test_model_detail_constructor_kinds_and_derived_state(client: TestClient) ->
     """Keep observable Poisson RNG state out of admissible constructor overrides."""
     detail = client.get("/api/models/PoissonNeuron").json()
     assert detail["parameter_kinds"] == {"rate_hz": "float", "dt_ms": "float", "seed": "int"}
+    assert detail["seed_sweep"] == {"min": 0, "max": 65535, "default": 44257}
     assert detail["timestep_parameter"] == "dt_ms"
     assert [row["name"] for row in detail["state_vars"]] == ["rng_state"]
     integer = client.get("/api/models/IntegerQIFNeuron").json()
@@ -109,6 +110,14 @@ def test_model_detail_constructor_kinds_and_derived_state(client: TestClient) ->
     adex = client.get("/api/models/AdExNeuron").json()
     assert adex["parameter_kinds"]["v"] == "float"
     assert "dt" not in adex["parameter_kinds"]
+    assert adex["seed_sweep"] is None
+
+
+def test_wide_seed_domain_advertises_exact_plot_bounds(client: TestClient) -> None:
+    """A wide-domain model without a default exposes usable chart bounds."""
+    response = client.get("/api/models/SCStochasticRateAdaptationNeuron")
+    assert response.status_code == 200, response.text
+    assert response.json()["seed_sweep"] == {"min": 0, "max": 2**53 - 1, "default": None}
 
 
 def test_served_constructor_defaults_execute_poisson_without_derived_overrides(

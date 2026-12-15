@@ -11,12 +11,41 @@
 from __future__ import annotations
 
 from sc_neurocore.neurons.seed_domain import DEFAULT_LFSR16_SEED
-from sc_neurocore.studio.simulation import simulate
+from sc_neurocore.studio.simulation import fi_curve, simulate
 from sc_neurocore.studio.templates import TEMPLATES
 
 
 class TestSimulateBasic:
     """Basic results of the Studio equation simulator."""
+
+    def test_fi_curve_measures_the_expected_event_rates(self) -> None:
+        """Three actual runs produce silence, four events, and eight events respectively."""
+        result = fi_curve(
+            equations=["dv/dt = I"],
+            threshold="v >= 1",
+            reset="v = 0",
+            init={"v": 0.0},
+            dt=0.5,
+            duration=4.0,
+            i_min=0.0,
+            i_max=2.0,
+            i_steps=3,
+        )
+        assert result["currents"] == [0.0, 1.0, 2.0]
+        assert result["rates"] == [0.0, 1000.0, 2000.0]
+
+    def test_pulse_protocol_records_the_drive_and_integrates_every_bin(self) -> None:
+        """A five-pulse run records its exact drive and the integrated state."""
+        result = simulate(
+            equations=["dv/dt = I"],
+            init={"v": 0.0},
+            dt=1.0,
+            duration=120.0,
+            current=2.0,
+            protocol="pulse",
+        )
+        assert result["raw"]["drive"] == ([2.0] * 4 + [0.0] * 20) * 5
+        assert result["final_state"]["v"] == 40.0
 
     def test_lif_produces_spikes(self) -> None:
         """The LIF template spikes, and the spike list has one entry per counted spike."""

@@ -10,9 +10,45 @@
 
 from __future__ import annotations
 
-from typing import Any
+from copy import deepcopy
+from typing import Any, NotRequired, TypedDict
 
-PRESETS: list[dict[str, Any]] = [
+
+class _PresetAction(TypedDict):
+    """Authoring fields for a curated preset action."""
+
+    id: str
+    label: str
+    endpoint: str
+    method: NotRequired[str]
+    payload_template: dict[str, Any]
+    objective: NotRequired[str]
+    target_error_percent: NotRequired[float]
+    evidence_boundary: NotRequired[str]
+
+
+class _Preset(TypedDict):
+    """Curated experiment and its optional authored simulation inputs."""
+
+    id: str
+    title: str
+    description: str
+    mode: str
+    current: float
+    duration: float
+    protocol: str
+    suggested_view: NotRequired[str]
+    model_name: NotRequired[str]
+    equations: NotRequired[list[str]]
+    threshold: NotRequired[str]
+    reset: NotRequired[str]
+    params: NotRequired[dict[str, float]]
+    init: NotRequired[dict[str, float]]
+    dt: NotRequired[float]
+    studio_actions: NotRequired[list[_PresetAction]]
+
+
+_CURATED_PRESETS: tuple[_Preset, ...] = (
     {
         "id": "threshold",
         "title": "Threshold Behavior",
@@ -60,7 +96,8 @@ PRESETS: list[dict[str, Any]] = [
         "mode": "model",
         "model_name": "HindmarshRoseNeuron",
         "current": 3.0,
-        "duration": 500.0,
+        # Include recurring burst/pause cycles after the initial adapting train.
+        "duration": 4000.0,
         "protocol": "constant",
         "suggested_view": "phase",
     },
@@ -175,11 +212,20 @@ PRESETS: list[dict[str, Any]] = [
         "protocol": "constant",
         "suggested_view": "trace",
     },
-]
+)
+
+#: Detached snapshot for Python tools that inspect every curated experiment.
+PRESETS: list[dict[str, Any]] = [deepcopy(dict(preset)) for preset in _CURATED_PRESETS]
 
 
 def list_presets() -> list[dict[str, Any]]:
-    """Return public metadata for all curated Studio presets."""
+    """Return public metadata for all curated Studio presets.
+
+    Returns
+    -------
+    list[dict[str, Any]]
+        Preset summaries in catalogue order, with their suggested view.
+    """
     return [
         {
             "id": p["id"],
@@ -187,56 +233,88 @@ def list_presets() -> list[dict[str, Any]]:
             "description": p["description"],
             "suggested_view": p.get("suggested_view", "trace"),
         }
-        for p in PRESETS
+        for p in _CURATED_PRESETS
     ]
 
 
+def _find_preset(preset_id: str) -> _Preset | None:
+    """Find an authored preset without exposing its stored data."""
+    return next((preset for preset in _CURATED_PRESETS if preset["id"] == preset_id), None)
+
+
 def get_preset(preset_id: str) -> dict[str, Any] | None:
-    """Return one curated Studio preset by identifier."""
-    return next((p for p in PRESETS if p["id"] == preset_id), None)
+    """Return a detached copy of a curated preset.
+
+    Parameters
+    ----------
+    preset_id : str
+        Catalogue identifier of the experiment.
+
+    Returns
+    -------
+    dict[str, Any] or None
+        A copy of the definition, including nested action inputs, or None
+        if the identifier is not registered.
+    """
+    preset = _find_preset(preset_id)
+    return deepcopy(dict(preset)) if preset is not None else None
 
 
 def get_preset_actions(preset_id: str) -> list[dict[str, Any]]:
-    """Return validated action definitions for one curated Studio preset."""
-    preset = get_preset(preset_id)
-    if not preset:
+    """Return detached action definitions for a curated preset.
+
+    Parameters
+    ----------
+    preset_id : str
+        Catalogue identifier of the experiment.
+
+    Returns
+    -------
+    list[dict[str, Any]]
+        Copies of the preset's actions in their declared order, or an empty
+        list if the preset is unknown or defines no actions.
+    """
+    preset = _find_preset(preset_id)
+    if preset is None:
         return []
-    actions = preset.get("studio_actions", [])
-    if not isinstance(actions, list):
-        return []
-    return [action for action in actions if isinstance(action, dict)]
+    return [deepcopy(dict(action)) for action in preset.get("studio_actions", [])]
 
 
 def get_preset_action(preset_id: str, action_id: str) -> dict[str, Any] | None:
-    """Return one action definition for a curated Studio preset."""
+    """Return a detached action definition for a curated preset.
+
+    Parameters
+    ----------
+    preset_id : str
+        Catalogue identifier of the experiment.
+    action_id : str
+        Action identifier scoped to the selected preset.
+
+    Returns
+    -------
+    dict[str, Any] or None
+        A copy of the selected action and its payload, or None if absent.
+    """
     actions = get_preset_actions(preset_id)
-    return next((action for action in actions if action.get("id") == action_id), None)
+    return next((action for action in actions if action["id"] == action_id), None)
 
 
 def list_preset_action_catalog() -> list[dict[str, Any]]:
-    """Return the route-facing catalogue of preset action identifiers."""
-    rows: list[dict[str, Any]] = []
-    for preset in PRESETS:
-        preset_id = preset.get("id")
-        if not isinstance(preset_id, str):
-            continue
-        actions = preset.get("studio_actions", [])
-        if not isinstance(actions, list):
-            continue
-        for action in actions:
-            if not isinstance(action, dict):
-                continue
-            action_id = action.get("id")
-            endpoint = action.get("endpoint")
-            method = action.get("method")
-            if not isinstance(action_id, str) or not isinstance(endpoint, str):
-                continue
-            rows.append(
-                {
-                    "preset_id": preset_id,
-                    "action_id": action_id,
-                    "endpoint": endpoint,
-                    "method": method if isinstance(method, str) else None,
-                }
-            )
-    return rows
+    """Return the route-facing catalogue of preset action identifiers.
+
+    Returns
+    -------
+    list[dict[str, Any]]
+        Preset and action identifiers with their endpoint and method in
+        catalogue order.
+    """
+    return [
+        {
+            "preset_id": preset["id"],
+            "action_id": action["id"],
+            "endpoint": action["endpoint"],
+            "method": action.get("method"),
+        }
+        for preset in _CURATED_PRESETS
+        for action in preset.get("studio_actions", [])
+    ]

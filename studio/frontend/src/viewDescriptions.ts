@@ -260,10 +260,10 @@ export function describeSensitivity(sens: SensitivityResponse): ViewDescription 
  * drive; the sentence says which.
  *
  * @param sta - The average.
- * @param variable - The state it averages.
  * @returns The description.
  */
-export function describeSta(sta: SpikeTriggeredAverage, variable: string): ViewDescription {
+export function describeSta(sta: SpikeTriggeredAverage): ViewDescription {
+  const { variable } = sta;
   const span = extent(sta.average);
   let peak = 0;
   sta.average.forEach((value, i) => { if (value > (sta.average[peak] ?? -Infinity)) peak = i; });
@@ -342,12 +342,14 @@ export function describeCharacterization(char: CharacterizeResponse): ViewDescri
   const domain = characterisationDomain(samples);
   const maxRate = char.max_rate === null ? "unavailable" : `${characterisationNumber(char.max_rate)} Hz`;
   const driveUnit = characterisationCurrentUnit(char);
+  const seed = char.randomness?.seed;
   const rows: string[][] = [
     ["Firing pattern", char.pattern.description],
     ["Sampled onset", threshold],
     ["Sweep coverage", domain],
     ["Highest recorded rate", maxRate],
     ["Spikes in the base run", String(char.spike_count)],
+    ...(seed == null ? [] : [["Replay seed", String(seed)]]),
     ...samples.map((sample) => [
       `Current ${characterisationNumber(sample.current)} ${driveUnit}`,
       sample.status === "measured"
@@ -394,7 +396,7 @@ export function describeCompare(cmp: CompareResponse): ViewDescription {
   const a = comparedRun("A", cmp.a, 0);
   const b = comparedRun("B", cmp.b, 1);
   return {
-    sentence: `A/B comparison on the same drive. ${a.phrase}; ${b.phrase}.`,
+    sentence: `A/B comparison. ${a.phrase}; ${b.phrase}.`,
     table: {
       caption: "A/B comparison",
       columns: ["Run", "Model", "Spikes", "Rate (Hz)", "State", "Lowest", "Highest"],
@@ -572,7 +574,7 @@ export function describeView(tab: string, results: ViewResults, showsTrace: bool
     case "sta":
       return results.staResult === null || result === null
         ? null
-        : describeSta(results.staResult, Object.keys(result.states)[0] ?? "the first state");
+        : describeSta(results.staResult);
     case "freq": return results.freqResult === null ? null : describeFrequency(results.freqResult);
     case "characterize": return results.charResult === null ? null : describeCharacterization(results.charResult);
     case "compare": return results.compareResult === null ? null : describeCompare(results.compareResult);

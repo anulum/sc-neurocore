@@ -10,6 +10,9 @@
 
 from __future__ import annotations
 
+import json
+import math
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -17,12 +20,27 @@ import pytest
 if TYPE_CHECKING:
     from starlette.testclient import TestClient
 
+from sc_neurocore.neurons.models.sc_stochastic_rate_adaptation import (
+    SCStochasticRateAdaptationNeuron,
+)
 from sc_neurocore.studio.characterize import characterize_model
 from sc_neurocore.studio.model_run_contract import ModelInputError, ModelSimulationFailure
+from sc_neurocore.studio.model_simulate import simulate_model
 from tests.studio_endpoints_support import (
     MODEL,
 )
 from tests.studio_endpoints_support import client as client
+
+
+def _stream(client: TestClient, request: dict[str, Any]) -> dict[str, Any]:
+    """Run characterisation through the real progress worker."""
+    with client.websocket_connect(
+        "ws://127.0.0.1:8001/ws/progress", headers={"origin": "http://127.0.0.1:8001"}
+    ) as socket:
+        socket.send_json({"op": "characterize", "config": request})
+        while (event := socket.receive_json())["type"] in ("progress", "heartbeat"):
+            pass
+    return dict(event)
 
 
 def _results(client: TestClient, request: dict[str, Any]) -> dict[str, Any]:
@@ -30,19 +48,17 @@ def _results(client: TestClient, request: dict[str, Any]) -> dict[str, Any]:
     response = client.post("/api/characterize", json=request)
     assert response.status_code == 200, response.text
     http: dict[str, Any] = response.json()
-    with client.websocket_connect(
-        "ws://127.0.0.1:8001/ws/progress", headers={"origin": "http://127.0.0.1:8001"}
-    ) as socket:
-        socket.send_json({"op": "characterize", "config": request})
-        while (event := socket.receive_json())["type"] == "progress":
-            pass
+    event = _stream(client, request)
     assert event["type"] == "complete", event
     streamed = event["result"]
     for key in (
+        "pattern",
         "base_run",
         "threshold",
         "fi_curve",
+        "state_ranges",
         "sensitivity",
+        "randomness",
         "contract",
         "analysis_metadata",
     ):
@@ -52,6 +68,20 @@ def _results(client: TestClient, request: dict[str, Any]) -> dict[str, Any]:
 
 class TestCharacterizeEndpoint:
     """The Studio characterisation endpoint."""
+
+    def test_characterize_refuses_a_seed_for_a_deterministic_model(
+        self, client: TestClient
+    ) -> None:
+        """Return the baseline's invalid trial metadata without running a sweep."""
+        request = {"name": MODEL, "duration": 4.0, "seed": 123}
+        response = client.post("/api/characterize", json=request)
+
+        assert response.status_code == 422
+        detail = response.json()["detail"]
+        assert detail["error"] == "experiment_rejected"
+        assert detail["field"] == "seed"
+        assert detail["execution_mode"] == "refused"
+        assert "fi_curve" not in response.json()
 
     def test_characterize_model(self, client: TestClient) -> None:
         """A model characterisation returns a pattern, an F-I curve and sensitivities."""
@@ -94,6 +124,7 @@ class TestCharacterizeEndpoint:
             "params": {"a": 1},
         }
         result = _results(client, request)
+        assert result["randomness"]["kind"] == "none" and result["randomness"]["seed"] is None
         assert result["spike_count"] == spikes
         assert result["base_run"]["rate_hz"] == 1000.0 * spikes / 32
         assert result["threshold"]["status"] == status
@@ -136,6 +167,87 @@ class TestCharacterizeEndpoint:
             assert row["lower"]["rate_hz"] is None and row["lower"]["status"] == "refused"
             assert row["upper"]["rate_hz"] is not None and row["upper"]["status"] == "measured"
         assert result["contract"]["domain"] == "partial"
+
+    def test_zero_parameter_reports_why_relative_sensitivity_is_unavailable(
+        self, client: TestClient
+    ) -> None:
+        """A real zero-valued coefficient has no scale for a relative perturbation."""
+        result = _results(
+            client, {"name": "AdExNeuron", "current": 10.0, "duration": 6.0, "params": {"a": 0.0}}
+        )
+        assert result["sensitivity"] == [
+            {
+                "param": "a",
+                "status": "not_perturbable",
+                "rate_change": None,
+                "reason": "A relative perturbation has no scale at zero.",
+            }
+        ]
+        assert result["top_sensitivities"] == []
+        assert set(result["fi_curve"]["statuses"]) == {"measured"}
+        assert result["contract"]["domain"] == "partial"
+
+    def test_unrepresentable_sweep_is_refused_before_baseline_simulation(
+        self, client: TestClient
+    ) -> None:
+        """Report the sweep limit before the baseline can enter an invalid numerical run."""
+        request = {
+            "name": "HodgkinHuxleyNeuron",
+            "current": 1e308,
+            "duration": 5.0,
+            "dt": 0.01,
+            "protocol": "ramp",
+        }
+        response = client.post("/api/characterize", json=request)
+        assert response.status_code == 422, response.text
+        assert response.json()["detail"] == {
+            "error": "invalid_model_input",
+            "model": "HodgkinHuxleyNeuron",
+            "field": "current",
+            "reason": "current is too large for a finite sweep",
+        }
+        with client.websocket_connect(
+            "ws://127.0.0.1:8001/ws/progress", headers={"origin": "http://127.0.0.1:8001"}
+        ) as socket:
+            socket.send_json({"op": "characterize", "config": request})
+            assert socket.receive_json() == {"type": "error", "msg": "Invalid simulation input"}
+
+    def test_numerical_faults_in_actual_model_samples_do_not_become_silence(
+        self, client: TestClient
+    ) -> None:
+        """Compare each sampled outcome with the actual model at the same drive."""
+        request = {
+            "name": "HodgkinHuxleyNeuron",
+            "current": 8000.0,
+            "duration": 5.0,
+            "dt": 0.01,
+            "protocol": "ramp",
+        }
+        result = _results(client, request)
+        curve = result["fi_curve"]
+        assert result["contract"]["domain"] == "partial"
+        assert {"measured", "failed"} == set(curve["statuses"])
+        failed_currents = []
+        observed_rates = []
+        for current, status, rate, reason in zip(
+            curve["currents"], curve["statuses"], curve["rates"], curve["reasons"], strict=True
+        ):
+            response = client.post("/api/models/simulate", json={**request, "current": current})
+            if status == "measured":
+                assert response.status_code == 200, response.text
+                assert rate == response.json()["stats"]["rate_hz"] and reason is None
+                observed_rates.append(rate)
+                continue
+            assert response.status_code == 422, response.text
+            detail = response.json()["detail"]
+            assert detail["error"] == "model_simulation_failed"
+            assert rate is None and reason == detail["diagnostic"]
+            failed_currents.append(current)
+        assert result["max_rate"] == max(observed_rates)
+        assert _stream(client, {**request, "current": failed_currents[-1]}) == {
+            "type": "error",
+            "msg": "Simulation failed",
+        }
 
     @pytest.mark.parametrize(("protocol", "expected"), [("sine", 3), ("constant", 7)])
     def test_requested_drive_matches_the_ordinary_model_run(
@@ -180,6 +292,151 @@ class TestCharacterizeEndpoint:
             assert ordinary.status_code == 200, ordinary.text
             assert rate == ordinary.json()["stats"]["rate_hz"]
         assert result["max_rate"] > 0.0
+
+
+STOCHASTIC_CHARACTERISATION = {
+    "name": "SCStochasticRateAdaptationNeuron",
+    "current": 35.0,
+    "duration": 120.0,
+    "dt": 1.0,
+    "protocol": "sine",
+    "frequency_hz": 17.0,
+    "params": {"f_max": 260.0},
+}
+
+
+def _reference_characterisation_rate(seed: int, current: float, f_max: float) -> float:
+    """Independently step the physical model over the complete sine drive."""
+    model = SCStochasticRateAdaptationNeuron(seed=seed, f_max=f_max)
+    count = sum(model.step(current * math.sin(math.tau * 17 * i / 1000)) for i in range(120))
+    return round(1000.0 * count / 120, 2)
+
+
+def _assert_recorded_trial(result: dict[str, Any], seed: int) -> None:
+    """Match baseline, all sampled rates and both parameter measurements."""
+    assert result["base_run"]["protocol"]["kind"] == "sine"
+    assert result["base_run"]["rate_hz"] == pytest.approx(
+        _reference_characterisation_rate(seed, 35.0, 260.0)
+    )
+    curve = result["fi_curve"]
+    assert curve["currents"] == pytest.approx([105.0 * p / 19 for p in range(20)])
+    assert curve["rates"] == pytest.approx(
+        [_reference_characterisation_rate(seed, current, 260.0) for current in curve["currents"]]
+    )
+    assert curve["statuses"] == ["measured"] * 20
+    [row] = result["sensitivity"]
+    assert row["param"] == "f_max" and row["status"] == "measured"
+    assert row["lower"]["value"] == 234.0 and row["upper"]["value"] == 286.0
+    low = _reference_characterisation_rate(seed, 35.0, 234.0)
+    high = _reference_characterisation_rate(seed, 35.0, 286.0)
+    assert row["lower"]["rate_hz"] == pytest.approx(low)
+    assert row["upper"]["rate_hz"] == pytest.approx(high)
+    assert row["rate_change"] == pytest.approx(abs(high - low))
+
+
+def test_characterisation_reuses_a_wide_constructor_seed_for_real_param_changes(
+    client: TestClient,
+) -> None:
+    """Keep the exact recorded seed separate from measured parameter effects."""
+    seed = 2**53 + 1
+    result = _results(
+        client,
+        {**STOCHASTIC_CHARACTERISATION, "params": {"seed": seed, "f_max": 260.0}},
+    )
+    _assert_recorded_trial(result, seed)
+    assert result["randomness"]["seed"] == seed
+    assert result["randomness"]["seed_source"] == "request"
+    curve = result["fi_curve"]
+    assert curve["rates"] != pytest.approx(
+        [_reference_characterisation_rate(seed - 1, value, 260.0) for value in curve["currents"]]
+    )
+
+
+@pytest.mark.parametrize("transport", ["http", "stream"])
+def test_characterisation_replays_the_single_seed_from_a_fresh_trial(
+    client: TestClient,
+    transport: str,
+) -> None:
+    """The entire measured bundle can be replayed using the worker's seed."""
+    body = {**STOCHASTIC_CHARACTERISATION, "trial": "fresh"}
+    if transport == "http":
+        response = client.post("/api/characterize", json=body)
+        assert response.status_code == 200, response.text
+        fresh = response.json()
+    else:
+        event = _stream(client, body)
+        assert event["type"] == "complete", event
+        fresh = event["result"]
+    randomness = fresh["randomness"]
+    seed = randomness["seed"]
+    assert isinstance(seed, int) and 0 <= seed < 2**63
+    assert randomness["seed_source"] == "drawn" and randomness["effective_trial"] == "fresh"
+    _assert_recorded_trial(fresh, seed)
+    replayed = _results(client, {**STOCHASTIC_CHARACTERISATION, "seed": seed, "trial": "replay"})
+    for key in ("pattern", "base_run", "fi_curve", "state_ranges", "sensitivity", "threshold"):
+        assert replayed[key] == fresh[key], key
+    assert replayed["randomness"]["seed_source"] == "request"
+
+
+@pytest.mark.parametrize(
+    ("dt", "duration"), [(1e155, 1e156), (1e-165, 1e-164)], ids=["large-clock", "small-clock"]
+)
+def test_characterisation_preserves_scale_free_classification(
+    client: TestClient, dt: float, duration: float
+) -> None:
+    """Report the observed variability through HTTP and streamed analysis."""
+    request = {
+        "name": "GatedLIFNeuron",
+        "current": 1.5,
+        "protocol": "ramp",
+        "params": {"gate_v": 1.0},
+        "dt": dt,
+        "duration": duration,
+    }
+    result = _results(client, request)
+    assert result["pattern"]["pattern"] == "irregular"
+    assert result["pattern"]["isi_cv"] == 0.333
+
+
+@pytest.mark.parametrize(
+    ("voltage", "threshold", "parameter", "available_side", "unavailable_side"),
+    [
+        (1e308, 1.7e308, "v_threshold", "lower", "upper"),
+        (-1.7e308, 1.5e308, "v", "upper", "lower"),
+    ],
+    ids=["positive-overflow", "negative-overflow"],
+)
+def test_characterisation_keeps_finite_ranges_and_representable_perturbations(
+    client: TestClient,
+    voltage: float,
+    threshold: float,
+    parameter: str,
+    available_side: str,
+    unavailable_side: str,
+) -> None:
+    """Keep exact finite voltages and the measured side of a bounded domain."""
+    request = {
+        "name": "GatedLIFNeuron",
+        "current": 0.0,
+        "duration": 4.0,
+        "params": {"v": voltage, "gate_v": 1.0, "gate_i": 0.0, "v_threshold": threshold},
+    }
+    simulation = client.post("/api/models/simulate", json=request)
+    assert simulation.status_code == 200, simulation.text
+    assert simulation.json()["raw"]["states"]["v"] == [voltage] * 4
+
+    result = _results(client, request)
+    expected_range = {"min": voltage, "max": voltage, "mean": voltage}
+    assert result["state_ranges"]["v"] == expected_range
+    [refused] = [row for row in result["sensitivity"] if row["param"] == parameter]
+    assert refused["status"] == "refused"
+    assert refused["rate_change"] is None
+    assert "finite floating-point range" in refused["reason"]
+    assert unavailable_side not in refused
+    observed = refused[available_side]
+    assert observed["status"] == "measured"
+    assert observed["rate_hz"] == 0.0
+    assert math.isfinite(observed["value"])
 
 
 def _trace_at_rate(rate: float) -> dict[str, Any]:
@@ -237,6 +494,28 @@ def test_sampled_onset_without_a_silent_bracket(
     assert result["threshold"]["lower"] is None
     assert result["threshold_current"] is None
     assert result["max_rate"] == rate
+
+
+def test_characterisation_refuses_an_unrepresentable_rate_from_a_legacy_run() -> None:
+    """Protect the public Python analysis boundary from an older real producer."""
+    fixture = Path(__file__).parent / "fixtures" / "studio_characterize_legacy_rate.json"
+    retained = json.loads(fixture.read_text(encoding="utf-8"))
+    request = retained["request"]
+    result: dict[str, Any] = retained["result"]
+    assert result["dt"] == request["dt"] and result["spike_count"] == 1
+    assert result["stats"]["rate_hz"] == "Infinity"
+    result["stats"]["rate_hz"] = float(result["stats"]["rate_hz"])
+
+    def recorded_run(**config: Any) -> dict[str, Any]:
+        """Read the recorded baseline from its original simulation configuration."""
+        assert config == request
+        return result
+
+    with pytest.raises(RuntimeError, match="Simulator returned an invalid firing rate"):
+        characterize_model(recorded_run, request)
+    with pytest.raises(ModelInputError, match="too short for a finite firing rate") as refused:
+        simulate_model(**request)
+    assert refused.value.field == "duration"
 
 
 @pytest.mark.parametrize("rate", [-1.0, float("nan")])

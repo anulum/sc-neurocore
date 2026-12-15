@@ -227,8 +227,10 @@ ratchet, not a claim: a file may not fall below its recorded value, and a file
 the ledger does not know must be at 100%. The coverage command runs the
 frontend suite and the native graph lifecycle tests in the same V8 run. The
 graph tests start the actual Studio backend, so install the Studio Python
-dependencies alongside the frontend tools. The frontend CI job
-installs the same locked dependencies used by the live browser tests:
+dependencies alongside the frontend tools. The frontend CI job installs the
+same locked backend dependencies used by the live browser tests. The guided
+catalogue journey also uses GCC, Icarus Verilog, the shared Yosys SDK and the
+pinned nextpnr iCE40 toolchain.
 
 ```bash
 python -m pip install --require-hashes -r requirements/runtime.txt -r requirements/hub.txt
@@ -271,8 +273,25 @@ Hosted CI records executable ranges from default, compiler, candidate and
 hardware cohorts for the exact same commit. It checks changed production
 statements and branch decisions against those ranges. A focused cohort can
 qualify a source it independently covers at 100%. The default cohort keeps
-its own denominator and floors. Browser journeys still exercise production
-behavior and do not contribute coverage percentages to those V8 reports.
+its own denominator and floors, with coverage collected from the instrumented
+Vitest Chromium cases alongside its other projects. Playwright's built-bundle
+journeys provide separate behavioural evidence without changing those counters.
+
+### Scientific replay coverage
+
+The scientific replay profile measures the analysis API, named analysis jobs,
+experiment resolution and equation simulation with full statement and branch
+coverage. After those checks pass, the coverage shard records the observed
+statements for the four modules in its package trace. The package coverage
+union checks each module again at 100% with line exclusions disabled.
+The replay pack test profile contributes its separately measured statements
+to the same union and is checked there at 100% under the same rules.
+
+The precision comparison requires full statement and branch coverage through
+the public Studio endpoints, Python API and C compiler. The focused profile
+verifies the source without line exclusions and contributes its statements to
+the package coverage aggregate. The regular suite also runs the injected
+compiler configuration and subprocess faults.
 
 ### Hardware catalogue coverage
 

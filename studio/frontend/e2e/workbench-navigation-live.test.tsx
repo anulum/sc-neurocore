@@ -1,0 +1,141 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Commercial license available
+// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// ORCID: 0009-0009-3560-0851
+// Contact: www.anulum.li | protoscience@anulum.li
+// SC-NeuroCore — Workbench navigation with the live Studio service
+// @vitest-environment happy-dom
+
+import type { Window } from "happy-dom";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { expect, it, vi } from "vitest";
+import App from "../src/App";
+import { startCandidateTestServer } from "../src/candidateTestServer";
+import { useStudioStore } from "../src/stores/studio";
+
+it("navigates the saved design, chooses hardware without launching tools and runs the threshold preset", async () => {
+  const { loader } = await import("@monaco-editor/react");
+  const monaco = await import("monaco-editor");
+  const lanes = monaco.editor.EditorOptions.overviewRulerLanes;
+  const originalLanes = lanes.defaultValue;
+  const clipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+  const server = await startCandidateTestServer(undefined, undefined, "yosys-only");
+  const dom = window as unknown as Window;
+  const previousURL = dom.location.href;
+  const settings = dom.happyDOM.settings.fetch;
+  const { interceptor, requestHeaders } = settings;
+  const get = useStudioStore.getState;
+  const initial = get();
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const responses: string[] = [];
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  try {
+    // Load the installed editor without the raster overview in happy-dom.
+    lanes.defaultValue = 0;
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });
+    loader.config({ monaco });
+    dom.happyDOM.setURL(server.origin);
+    settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/,
+      headers: { "sec-fetch-site": "same-origin" } }];
+    settings.interceptor = {
+      afterAsyncResponse: ({ request, response }) => {
+        responses.push(request.method + " " + new URL(request.url).pathname + " " + String(response.status));
+        return Promise.resolve();
+      },
+    };
+    localStorage.setItem("sc-studio-onboarding-dismissed", "true");
+    act(() => { root.render(<App />); });
+    const settle = async () => { await act(async () => { await dom.happyDOM.waitUntilComplete(); }); };
+    const click = (label: string, scope: Element = host) => {
+      const button = Array.from(scope.querySelectorAll("button")).find(item =>
+        item.textContent.trim() === label || item.getAttribute("aria-label") === label);
+      if (!button || button.disabled) throw new Error("Unavailable action " + label);
+      act(() => { button.click(); });
+    };
+    await settle();
+    const readiness = host.querySelector(".studio-readiness-actions");
+    if (!readiness) throw new Error("No readiness controls");
+    const before = responses.length;
+    click("Refresh", readiness);
+    await settle();
+    expect(responses.slice(before)).toEqual(expect.arrayContaining([
+      "GET /api/studio/capabilities 200", "GET /api/studio/operator/status 200",
+    ]));
+    click("Browse models");
+    expect(document.activeElement?.id).toBe("model-search");
+    const search = document.activeElement;
+    act(() => { search?.dispatchEvent(new KeyboardEvent("keydown", { key: "3", bubbles: true })); });
+    expect(get().activeTab).toBe("trace");
+
+    const opening = responses.length;
+    click("Hardware catalogue");
+    await settle();
+    const dialog = host.querySelector("dialog[open]");
+    if (!(dialog instanceof HTMLDialogElement)) throw new Error("Missing hardware modal");
+    click("Use ECP5 target", dialog);
+    expect(get().synthTarget).toBe("ecp5");
+    const heading = host.querySelector("#studio-title");
+    if (!heading) throw new Error("Missing workbench heading");
+    act(() => { heading.dispatchEvent(new KeyboardEvent("keydown", { key: "3", bubbles: true })); });
+    expect(get().activeTab).toBe("trace");
+    await act(async () => { dialog.close(); });
+    expect(host.querySelector("dialog[open]")).toBeNull();
+    expect(responses.slice(opening).filter(row => row.startsWith("POST "))).toEqual([]);
+    act(() => { heading.dispatchEvent(new KeyboardEvent("keydown", { key: "3", bubbles: true })); });
+    expect(get().activeTab).toBe("fi-curve");
+
+    await act(async () => { await get().saveProjectToServer("operator-design"); });
+    expect(get().projectSaveResult?.name).toBe("operator-design");
+    click("Open projects");
+    expect(document.activeElement?.id).toBe("projects-heading");
+    click("Open compiler");
+    expect(get().activeTab).toBe("verilog");
+    const synth = host.querySelector<HTMLButtonElement>("#studio-view-tab-synth");
+    if (!synth || synth.disabled) throw new Error("Missing synthesis view");
+    act(() => { synth.click(); });
+    await settle();
+    expect(get().activeTab).toBe("synth");
+    expect(responses).toContain("GET /api/synth/tools-status 200");
+    expect(get().toolsAvailable?.yosys?.available).toBe(true);
+    expect(get().toolsAvailable?.nextpnr_ecp5).toEqual({ available: false, version: null });
+    const tools = host.querySelectorAll("#studio-view-panel span");
+    const unavailable = Array.from(tools).find(item => item.textContent.trim() === "nextpnr_ecp5");
+    const installed = Array.from(tools).find(item => item.textContent.startsWith("yosys ("));
+    expect(installed?.textContent).toContain(get().toolsAvailable?.yosys?.version);
+    expect(unavailable?.firstElementChild).toBeInstanceOf(HTMLElement);
+    expect(unavailable?.firstElementChild?.getAttribute("style"))
+      .not.toBe(installed?.firstElementChild?.getAttribute("style"));
+    expect(get().latestSynthesisJobId).toBeNull();
+    click("Open admin", readiness);
+    expect(get().activeTab).toBe("admin");
+    await settle();
+    click("Load experiment Threshold Behavior");
+    await settle();
+    expect(get().sourceMode).toBe("ode");
+    click("Edit equations");
+    expect(document.activeElement?.id).toBe("equations-heading");
+    const trace = get().result;
+    const first = trace?.spikes[0];
+    if (!trace || first === undefined) throw new Error("Missing threshold crossing");
+    // The preset ramps through rheobase halfway through the 200 ms recording.
+    expect(trace.time[first]).toBeGreaterThan(100);
+    expect(trace.time[first]).toBeLessThan(150);
+  } finally {
+    await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });
+    lanes.defaultValue = originalLanes;
+    if (clipboard) Object.defineProperty(navigator, "clipboard", clipboard);
+    else Reflect.deleteProperty(navigator, "clipboard");
+    dom.happyDOM.setURL(previousURL);
+    settings.interceptor = interceptor;
+    settings.requestHeaders = requestHeaders;
+    localStorage.removeItem("sc-studio-onboarding-dismissed");
+    host.remove();
+    useStudioStore.setState(initial, true);
+    vi.unstubAllGlobals();
+    await server.stop();
+  }
+}, 110_000);

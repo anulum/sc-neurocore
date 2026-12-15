@@ -9,6 +9,7 @@
 //! Python binding for the seeded excitatory/inhibitory network simulator.
 
 use numpy::IntoPyArray;
+use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
 
@@ -17,6 +18,7 @@ use crate::ei_network;
 /// Register the excitatory/inhibitory network simulator with the extension module.
 pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(py_simulate_ei_network, module)?)?;
+    module.add("EI_NETWORK_DECIMAL_CLOCK", true)?;
     Ok(())
 }
 
@@ -41,6 +43,11 @@ fn py_simulate_ei_network<'py>(
     dt: f64,
     seed: u64,
 ) -> PyResult<Py<PyAny>> {
+    if !duration.is_finite() || duration < 0.0 || !dt.is_finite() || dt <= 0.0 {
+        return Err(PyValueError::new_err(
+            "duration must be finite and non-negative and dt must be finite and positive",
+        ));
+    }
     let r = ei_network::simulate_ei(
         n_exc, n_inh, w_ee, w_ei, w_ie, w_ii, p_conn, ext_rate, duration, dt, seed,
     );

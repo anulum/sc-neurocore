@@ -510,6 +510,36 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   ignored it. Every rule now names `@anulum`, `GOVERNANCE.md` no longer describes the team, and
   `tests/test_maintainers.py` keeps each owner a user handle that `MAINTAINERS.md` lists.
 
+- Firing-rate curves honour the selected seed and trial across direct analysis and background jobs.
+- Heatmap cells replay their recorded trial, including freshly drawn seeds.
+- Frequency-response analysis honours the selected seed and trial.
+- Sensitivity analysis preserves the experiment's stimulus and seed throughout its perturbations.
+- Bifurcation analysis preserves exact seeds and replays the same trial in the workbench and background jobs.
+- Characterisation records its effective seed and reuses it for its sweep and perturbations.
+- Analysis rejects nonnumeric or non-finite overrides and preserves exact integer seeds.
+- Background jobs validate the trial before submission and draw fresh seeds only during execution.
+
+- An unreadable current revision no longer blocks the project catalogue or access to other saved revisions.
+  A fractional or boolean workspace schema number is rejected without modifying the saved files.
+  Project saves no longer report success when a directory sync fails with a storage error.
+  Python callers receive an early refusal for numeric parameter names that could make a saved project unreadable.
+- Spike-triggered averages follow the current simulation and show the state used in the calculation.
+- Studio launches Brunel-Wang, Cazelles, MAT and non-resetting LIF models at their published drive instead of the
+  generic 10; a Studio request that omits the current takes the catalogue value. A direct `simulate_model` call
+  keeps its default of 10 and takes the catalogue value when it passes `current=None`.
+- A model whose constructor buffers exceed 2,000,000 elements, alone or across the populations of a network, is refused
+  before it is built.
+- Studio refuses a duration and step whose ratio is not finite, a sine or protocol it cannot sample, and an observation
+  interval too short for a finite firing rate, each with the field named. Step counts in balanced networks and precision
+  comparisons use the decimal grid.
+- The analysis budget charges a model's declared macro step even when its descriptor cannot be read.
+- Fit replay validates the original result digest before running and reports a mismatch between valid digests.
+- Comparisons honour each side's trial inputs, return both replayable experiments and describe each run separately.
+
+- The fitting panel reports malformed constraint JSON before starting a job.
+- Completed network and analysis plots display even before a single-neuron trial.
+- Sensitivity results retain measured zero rates and explain when elasticity is undefined.
+
 ## [4.3.0] - 2026-12-08
 
 The curated summary of this release is `docs/development/RELEASE_NOTES_v4.3.0.md`, which is also the GitHub

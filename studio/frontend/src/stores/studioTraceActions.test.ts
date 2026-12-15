@@ -62,7 +62,9 @@ it("keeps legacy complete-trace downloads and averages working through their rea
   expect(payloads[1]).toContain('"n_steps": 30');
   expect(payloads[2]).toContain("<svg");
   useStudioStore.getState().computeSTA();
-  expect(useStudioStore.getState().staResult).toEqual({ average: [9, 10, 11, 12], n_spikes: 3, time_ms: [-10, -5, 0, 5] });
+  expect(useStudioStore.getState().staResult).toEqual({
+    variable: "v", average: [9, 10, 11, 12], n_spikes: 3, time_ms: [-10, -5, 0, 5],
+  });
   expect(useStudioStore.getState().activeTab).toBe("sta");
   expect(useStudioStore.getState().error).toBeNull();
 });

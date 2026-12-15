@@ -26,6 +26,7 @@ from sc_neurocore.neurons.model_descriptor import (
 )
 from sc_neurocore.neurons.model_profile import resolve_profile
 from sc_neurocore.neurons.model_registry import MODEL_MODULES
+from sc_neurocore.neurons.seed_domain import seed_domain
 from sc_neurocore.neurons.universal_dsl import UniversalNeuron, load_schema
 from sc_neurocore.refusals import AuthoredRefusal
 from sc_neurocore.studio.model_run_contract import (
@@ -707,19 +708,36 @@ def _build_model_list() -> list[dict[str, Any]]:
     return result
 
 
+MAX_PLOT_SEED = 2**53 - 1
+
+
 def _model_input_detail(name: str) -> dict[str, object]:
     """Keep declared metadata browsable when model-run admission is unavailable."""
     try:
-        contracts = model_parameter_contracts(_load_class(name))
+        cls = _load_class(name)
+        contracts = model_parameter_contracts(cls)
         timestep = model_timestep_parameter(name, contracts)
     except (ImportError, ModelInputError):
         logger.warning("Studio model input metadata unavailable for %s", name, exc_info=True)
-        return {"parameter_kinds": None, "timestep_parameter": None}
+        return {"parameter_kinds": None, "timestep_parameter": None, "seed_sweep": None}
+    sweep = None
+    seed = contracts.overridable.get("seed")
+    if seed is not None:
+        low, high = seed_domain(cls)
+        low, high = max(low, -MAX_PLOT_SEED), min(high, MAX_PLOT_SEED)
+        if low <= high:
+            default = seed.default
+            sweep = {
+                "min": low,
+                "max": high,
+                "default": default if isinstance(default, int) and low <= default <= high else None,
+            }
     return {
         "parameter_kinds": {
             key: field.kind for key, field in contracts.overridable.items() if key != "dt"
         },
         "timestep_parameter": timestep,
+        "seed_sweep": sweep,
     }
 
 

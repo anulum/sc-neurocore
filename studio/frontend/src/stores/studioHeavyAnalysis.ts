@@ -14,6 +14,26 @@ import { studioAnalysisFailureState } from "../studioAnalysisState";
 import { studioExperimentKey } from "../studioExperimentKey";
 import type { StudioSimulationConfigInput } from "../studioSimulationConfig";
 import type { StudioState } from "./studioTypes";
+import type { StudioSeedSweepContext } from "../studioAnalysisJobSelection";
+import { studioStageExperimentKey } from "./studioStageFailure";
+
+/**
+ * Use the active model's seed range and the current experiment's exact seed.
+ *
+ * @param state - Selected model, inputs and the previously measured result.
+ * @returns The available seed axis context.
+ */
+export function studioSeedSweepContext(state: StudioState): StudioSeedSweepContext | null {
+  if (state.sourceMode !== "model" || state.modelDetail?.name !== state.selectedModelName) return null;
+  const domain = state.modelDetail.seed_sweep;
+  if (!domain) return null;
+  const seed = state.seed ?? state.modelParams.seed;
+  if (seed !== undefined) return { domain, seed };
+  const recorded = state.resultExperimentKey !== null
+    && state.resultExperimentKey === studioStageExperimentKey(state)
+    ? state.result?.experiment?.randomness.seed : null;
+  return { domain, seed: recorded ?? domain.default };
+}
 
 /**
  * Take the simulation configuration out of the store.
@@ -97,6 +117,7 @@ export async function runStoreHeavyAnalysis(
     odeParams: s.odeParams,
     sweepParam: s.sweepParam,
     sweepParamY: s.sweepParamY,
+    seedSweep: studioSeedSweepContext(s),
   });
   if (!selection.ok) {
     set({ ...studioAnalysisFailureState(selection.error), analysisExperimentKey: null });

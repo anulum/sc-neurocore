@@ -64,10 +64,13 @@ async function waitReady(origin: string): Promise<void> {
  *
  * @param browserPassword - Optional ephemeral password for two actual test accounts.
  * @param firstAccountRoles - The roles of the first account. The second remains a viewer.
+ * @param toolPath - Limit discovery to real Yosys without place and route tools.
+ * @param browserOrigin - Optional additional origin for the real browser client.
  * @returns The ready origin and its deterministic cleanup action.
  */
 export async function startCandidateTestServer(
   browserPassword?: string, firstAccountRoles: readonly string[] = ["viewer"],
+  toolPath: "host" | "yosys-only" = "host", browserOrigin?: string,
 ): Promise<CandidateTestServer> {
   const repo = resolve(import.meta.dirname, "../../..");
   const root = await mkdtemp(join(tmpdir(), "candidate-ui-"));
@@ -77,6 +80,16 @@ export async function startCandidateTestServer(
     "from sc_neurocore.studio.platform.identity import add_studio_browser_user_record",
     "from sc_neurocore.studio.app import create_app",
     "from sc_neurocore.studio.platform.settings import StudioRuntimeSettings",
+    // Resolve the Python interpreter normally before restricting child tool discovery.
+    ...(toolPath === "yosys-only" ? [
+      "import os, shutil",
+      "yosys = shutil.which('yosys')",
+      "if not yosys: raise RuntimeError('Yosys is required for synthesis discovery')",
+      "tools = Path(sys.argv[1]) / 'tools'",
+      "tools.mkdir()",
+      "(tools / 'yosys').symlink_to(Path(yosys).absolute())",
+      "os.environ['PATH'] = str(tools)",
+    ] : []),
     "auth = {}",
     "if sys.argv[2] == 'users':",
     "    password=sys.stdin.read(); identities=Path(sys.argv[1])/'identity.json'",
@@ -85,11 +98,12 @@ export async function startCandidateTestServer(
     "    auth=dict(identity_file_path=str(identities), enforce_route_policies=True, allow_header_principal=False)",
     "sock=socket.socket(); sock.bind(('127.0.0.1',0)); sock.listen(128)",
     "origin='http://127.0.0.1:'+str(sock.getsockname()[1])",
+    "origins=(origin, sys.argv[4]) if sys.argv[4] else (origin,)",
     "print(json.dumps({'port':sock.getsockname()[1]}),flush=True)",
-    "uvicorn.run(create_app(StudioRuntimeSettings(job_root_path=sys.argv[1]+'/jobs', audit_log_path=sys.argv[1]+'/audit.jsonl', cors_allowed_origins=(origin,), **auth)), fd=sock.fileno(), log_level='warning')",
+    "uvicorn.run(create_app(StudioRuntimeSettings(job_root_path=sys.argv[1]+'/jobs', audit_log_path=sys.argv[1]+'/audit.jsonl', benchmark_databank_path=sys.argv[1]+'/benchmarks.jsonl', cors_allowed_origins=origins, **auth)), fd=sock.fileno(), log_level='warning')",
   ].join("\n");
   const child = spawn(process.env.SC_NEUROCORE_STUDIO_CANDIDATE_PYTHON ?? "python", [
-    "-u", "-c", code, root, browserPassword === undefined ? "local" : "users", JSON.stringify(firstAccountRoles),
+    "-u", "-c", code, root, browserPassword === undefined ? "local" : "users", JSON.stringify(firstAccountRoles), browserOrigin ?? "",
   ], {
     cwd: repo, env: { ...process.env, PYTHONPATH: `${repo}/src:${repo}/bridge:${repo}`,
       SC_NEUROCORE_STUDIO_PROJECT_ROOT: join(root, "projects"), PYTHONDONTWRITEBYTECODE: "1" },

@@ -45,6 +45,11 @@ from sc_neurocore.studio.dcls import (
 )
 from sc_neurocore.studio.model_capabilities import model_capabilities
 from sc_neurocore.studio.model_catalogue import ModelDocumentationUnavailable
+from sc_neurocore.studio.model_introspection import _fixed_step_attribute, _load_class
+from sc_neurocore.studio.model_run_contract import (
+    CATALOGUE_CURRENT_DEFAULTS,
+    STUDIO_DEFAULT_DT_MS,
+)
 from sc_neurocore.studio.model_scan import scan_all_models
 from sc_neurocore.studio.models import (
     get_model_detail,
@@ -264,11 +269,16 @@ def build_catalogue_router(context: StudioApiContext) -> APIRouter:
 
     @router.get("/api/models/{name}")
     def api_model(name: str) -> Any:
-        return _safe(
-            lambda: (
-                get_model_detail(name)
-                or (_ for _ in ()).throw(HTTPException(404, f"Model '{name}' not found"))
-            )
-        )
+        def detail() -> dict[str, Any]:
+            model = get_model_detail(name)
+            if model is None:
+                raise HTTPException(404, f"Model '{name}' not found")
+            if model["parameter_kinds"] is not None and model["timestep_parameter"] is None:
+                # A discrete descriptor's iteration interval can differ from the
+                # clock accepted by the simulator when the UI submits this detail.
+                model["dt"] = _fixed_step_attribute(_load_class(name)) or STUDIO_DEFAULT_DT_MS
+            return {**model, "default_current": CATALOGUE_CURRENT_DEFAULTS.get(name)}
+
+        return _safe(detail)
 
     return router

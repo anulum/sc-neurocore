@@ -34,6 +34,8 @@ except ImportError:
 
 
 from sc_neurocore.studio.model_run_contract import (
+    CATALOGUE_CURRENT_DEFAULTS,
+    DEFAULT_CATALOGUE_CURRENT,
     DriveTrace,
     ModelRunInputs,
     ModelSimulationFailure,
@@ -202,7 +204,7 @@ def _try_rust_simulate(
     spikes = validate_spike_indices(
         result["spikes"], runtime=RUST_BATCH_PACKET.runtime, n_steps=n_steps
     )
-    stats = _spike_stats(spikes, actual_dt, n_steps)
+    stats = _spike_stats(spikes, actual_dt, n_steps, model=name)
     layout = _rust_layout(name)
     # A trace is placed under a declared name or not at all: naming it after a
     # variable the model does not have would make the payload contradict the
@@ -326,7 +328,7 @@ def simulate_resolved_model(
     layout = layout.with_undeclared_mutable(
         undeclared_mutations(fingerprints_before, attribute_fingerprints(neuron), layout)
     )
-    stats = _spike_stats(spike_indices, dt, n_steps)
+    stats = _spike_stats(spike_indices, dt, n_steps, model=inputs.model)
     payload = custody_payload(
         dt=dt,
         n_steps=n_steps,
@@ -358,7 +360,7 @@ def simulate_model(
     param_overrides: dict[str, float] | None = None,
     dt: float | None = None,
     duration: float = 100.0,
-    current: float = 10.0,
+    current: float | None = 10.0,
     protocol: str = "constant",
     frequency_hz: float = 10.0,
     use_fast_path: bool = True,
@@ -383,9 +385,10 @@ def simulate_model(
     duration : float
         Requested run length in milliseconds; capped at ``max_steps`` steps and
         reported as ``steps_truncated`` in the receipt.
-    current : float
-        Protocol amplitude; must be finite. Integer-drive models additionally
-        require every sample of the protocol to be integral.
+    current : float or None
+        Finite protocol amplitude; 10.0 when omitted, as before. Pass ``None`` to use the model's
+        catalogue launch current.
+        Integer-drive models require every sample of the protocol to be integral.
     protocol : {"constant", "step", "ramp", "pulse", "sine"}
         Current-injection protocol.
     frequency_hz : float
@@ -396,8 +399,10 @@ def simulate_model(
         Level a sine oscillates about; must be finite, and zero for any
         other protocol.
     use_fast_path : bool
-        Allow the Rust batch backend when no override or explicit ``dt`` is
-        given. That lane transports one scalar trace, the soma voltage, and no
+        Allow the Rust batch backend when the model declares discrete
+        events and no override or explicit ``dt`` is given. The Python
+        backend preserves graded outputs and their declared state. The Rust
+        lane transports one scalar trace, the soma voltage, and no
         initial snapshot (``sc-neurocore.runtime-state-packet.v1``). It records
         that trace only under a name the model declares: a model whose declared
         state contains no ``v`` records no state at all, and its
@@ -423,7 +428,8 @@ def simulate_model(
     ModelInputError
         When any input is unknown, mistyped, non-finite, fractional for an
         integer field, unsupported for the model, or when the model cannot be
-        constructed or driven under the request.
+        constructed, driven, or observed at a finite firing rate under the
+        request.
     ModelSimulationFailure
         When a step raises or a recorded variable is non-finite or changes
         kind or shape; the failure names the backend, the step index and the
@@ -433,6 +439,8 @@ def simulate_model(
         unsupported model.
     """
     inputs = resolve_model_run_inputs(name, param_overrides, dt, legacy_clock=legacy_clock)
+    if current is None:
+        current = CATALOGUE_CURRENT_DEFAULTS.get(name, DEFAULT_CATALOGUE_CURRENT)
     trace = resolve_drive_trace(
         inputs,
         protocol=protocol,

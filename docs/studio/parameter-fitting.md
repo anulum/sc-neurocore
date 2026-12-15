@@ -78,6 +78,11 @@ recording, the seed and the optimiser size — the software versions, and one
 new digest equals the exported one. The optimiser is seeded and runs in one
 process, so a replay on the same versions reproduces the digest.
 
+Keep the original `result_sha256` when saving or transferring a fit. Both
+immediate and background replay require a lowercase 64-character SHA-256
+digest on the exported result. A missing or malformed digest is refused
+before replay starts.
+
 ## In the Studio
 
 The **Fitting** view fits either the selected catalogue model's canonical schema or
@@ -136,8 +141,13 @@ The Fit panel submits `POST /api/fits/jobs` and observes the returned
 worker, with cancellation through `POST /api/fits/jobs/{job_id}/cancel`, durable
 `experiment.json`, `result.json` and `history.jsonl` artifacts, and explicit
 failed, cancelled or timed-out status. Reopening the panel in the same browser
-session recovers the job. With route policies enabled, only its authenticated
-owner can read or cancel it; another caller receives 404.
+session recovers the job. If the Fit or Cohort panel is reopened while its
+submission is awaiting a receipt, it waits for that receipt before enabling a
+new submission. Cancellation becomes available once the supervisor reports
+the active job. The panel follows the job's recorded state after requesting
+cancellation. A late acknowledgement cannot reopen an already stopped job.
+With route policies enabled, only its authenticated owner can
+read or cancel the job. Another caller receives 404.
 
 In isolated storage mode, the registered `laboratory.run` task derives its
 owner from the authenticated requester at both the API and storage authority.

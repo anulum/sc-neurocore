@@ -87,10 +87,21 @@ export interface StudioCodegenRequestInput extends StudioSimulationConfigInput {
   sourceMode: StudioSimulationSourceMode;
 }
 
+/** One plotted axis and its point count. */
+export interface StudioSweepAxis {
+  min: number;
+  max: number;
+  steps: number;
+}
+
+export const BIFURCATION_SWEEP_POINTS = 40;
+export const HEATMAP_SWEEP_POINTS = 15;
+
 /** A one-parameter sweep: which parameter, and its current value. */
 export interface StudioBifurcationSweepInput {
   sweepParam: string;
   parameterValue: number;
+  axis?: StudioSweepAxis;
 }
 
 /** A two-parameter sweep: both parameters, and their current values. */
@@ -99,6 +110,8 @@ export interface StudioHeatmapSweepInput {
   parameterValueX: number;
   sweepParamY: string;
   parameterValueY: number;
+  xAxis?: StudioSweepAxis;
+  yAxis?: StudioSweepAxis;
 }
 
 /**
@@ -160,6 +173,24 @@ export function studioFICurveRequest(
 }
 
 /**
+ * Leave the seed coordinate as the model's only constructor seed in this sweep.
+ *
+ * @param config - The run configuration produced by studioSimulationConfig.
+ * @param axes - The selected parameters.
+ * @returns The request configuration, using the axis as the replay seed.
+ */
+function parameterSweepConfig(
+  config: StudioSimulationRequest, ...axes: string[]
+): StudioSimulationRequest {
+  if (!config.model_name || !axes.includes("seed")) return config;
+  const params = { ...(config.params as ModelParameters) };
+  delete params.seed;
+  const experiment = { ...config };
+  delete experiment.seed;
+  return { ...experiment, params, trial: "replay" };
+}
+
+/**
  * Extend a run into a one-parameter bifurcation sweep.
  *
  * @param config - The run's request body.
@@ -171,12 +202,14 @@ export function studioBifurcationRequest(
   config: StudioSimulationRequest,
   sweep: StudioBifurcationSweepInput,
 ): StudioSimulationRequest {
+  const axis = sweep.axis ?? { min: sweep.parameterValue * 0.2,
+    max: sweep.parameterValue * 3, steps: BIFURCATION_SWEEP_POINTS };
   return {
-    ...config,
+    ...parameterSweepConfig(config, sweep.sweepParam),
     sweep_param: sweep.sweepParam,
-    sweep_min: sweep.parameterValue * 0.2,
-    sweep_max: sweep.parameterValue * 3,
-    sweep_steps: 40,
+    sweep_min: axis.min,
+    sweep_max: axis.max,
+    sweep_steps: axis.steps,
   };
 }
 
@@ -192,16 +225,20 @@ export function studioHeatmapRequest(
   config: StudioSimulationRequest,
   sweep: StudioHeatmapSweepInput,
 ): StudioSimulationRequest {
+  const x = sweep.xAxis ?? { min: sweep.parameterValueX * 0.2,
+    max: sweep.parameterValueX * 3, steps: HEATMAP_SWEEP_POINTS };
+  const y = sweep.yAxis ?? { min: sweep.parameterValueY * 0.2,
+    max: sweep.parameterValueY * 3, steps: HEATMAP_SWEEP_POINTS };
   return {
-    ...config,
+    ...parameterSweepConfig(config, sweep.sweepParamX, sweep.sweepParamY),
     param_x: sweep.sweepParamX,
-    x_min: sweep.parameterValueX * 0.2,
-    x_max: sweep.parameterValueX * 3,
-    x_steps: 15,
+    x_min: x.min,
+    x_max: x.max,
+    x_steps: x.steps,
     param_y: sweep.sweepParamY,
-    y_min: sweep.parameterValueY * 0.2,
-    y_max: sweep.parameterValueY * 3,
-    y_steps: 15,
+    y_min: y.min,
+    y_max: y.max,
+    y_steps: y.steps,
   };
 }
 

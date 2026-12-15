@@ -36,6 +36,7 @@ import numpy as np
 
 from sc_neurocore.neurons.model_registry import MODEL_MODULES
 from sc_neurocore.refusals import AuthoredRefusal
+from sc_neurocore.studio.constructor_buffer_budget import MAX_CONSTRUCTOR_BUFFER_ELEMENTS
 from sc_neurocore.studio.experiment_spec import JOB_MAX_STEPS
 from sc_neurocore.studio.model_run_contract import (
     DriveContract,
@@ -45,7 +46,7 @@ from sc_neurocore.studio.model_run_contract import (
     macro_step_refusal,
     resolve_model_run_inputs,
 )
-from sc_neurocore.studio.simulation import MAX_STEPS
+from sc_neurocore.studio.simulation import MAX_STEPS, _requested_steps
 
 GRAPH_SCHEMA_VERSION = "studio.network-graph.v1"
 GRAPH_SPEC_SCHEMA_VERSION = "studio.network-graph-spec.v1"
@@ -727,19 +728,6 @@ def _validate_populations(
                             f"{field}.model", f"Population {label_text} model {model}: {reason}"
                         )
                         inputs = None
-                    else:
-                        # Each field can be in range while the combination is not a
-                        # model: a threshold below the resting potential passes every
-                        # per-field contract. Building one neuron asks the model itself.
-                        try:
-                            inputs.instantiate()
-                        except ModelInputError:
-                            collector.add(
-                                f"{field}.params",
-                                f"Population {label_text} parameters: "
-                                "the model cannot accept these parameters",
-                            )
-                            inputs = None
         drive = _validate_drive(
             collector,
             raw.get("drive"),
@@ -1022,6 +1010,26 @@ def _analyse(
             f"Total neuron count {n_neurons} exceeds {MAX_NEURONS} limit for "
             + ("browser simulation" if execution_mode == "synchronous" else "job simulation"),
         )
+    buffer_elements = sum(
+        population.count * population.inputs.buffer_elements for population in population_specs
+    )
+    if buffer_elements > MAX_CONSTRUCTOR_BUFFER_ELEMENTS:
+        collector.add(
+            "populations",
+            f"Model buffers exceed the {MAX_CONSTRUCTOR_BUFFER_ELEMENTS} element limit "
+            "across all populations",
+        )
+    else:
+        # A constructor can reject a combination of individually valid fields.
+        for population in population_specs:
+            try:
+                population.inputs.instantiate()
+            except ModelInputError:
+                collector.add(
+                    f"populations[{population.index}].params",
+                    f"Population {population.id} parameters: "
+                    "the model cannot accept these parameters",
+                )
     n_steps: int | None = None
     if duration is not None and dt is not None:
         ratio = duration / dt
@@ -1032,7 +1040,7 @@ def _analyse(
                 "the run is not shortened",
             )
             return collector, None
-        requested = int(ratio)
+        requested = int(_requested_steps(duration, dt, legacy_clock=False))
         if requested < 1:
             collector.add(
                 "duration",

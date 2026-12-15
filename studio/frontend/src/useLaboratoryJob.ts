@@ -6,7 +6,7 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Recoverable owned laboratory job lifecycle
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { StudioRequestError } from "./api/http";
 import { cancelLaboratoryJob, laboratoryJob, type LaboratorySubmission } from "./api/fitsApi";
 
@@ -20,11 +20,41 @@ const TERMINAL_JOB_STATUSES = new Set([
 ]);
 
 
+/** Admission shared by every mount of the same workbench. */
+interface LaboratorySubmissionState {
+  pending: boolean;
+  error: { receipt: string | null; message: string } | null;
+}
+
+/** Last observation, bound to the receipt being polled. */
+interface ObservedLaboratoryJob<T> {
+  id: string;
+  status: string;
+  result: T | null;
+  error: string | null;
+}
+
+const idleSubmission: LaboratorySubmissionState = { pending: false, error: null };
+const submissions = new Map<string, LaboratorySubmissionState>();
+const views = new Map<string, number>();
+const receiptEvents = new EventTarget();
+
+/**
+ * Publish admission and receipt changes to every mounted workbench.
+ *
+ * @param storageKey - Workbench whose receipt changed.
+ * @param submission - Admission state after the change.
+ */
+function publishSubmission(storageKey: string, submission: LaboratorySubmissionState): void {
+  submissions.set(storageKey, submission);
+  receiptEvents.dispatchEvent(new Event(storageKey));
+}
+
 /** Actual server-owned task state and workbench actions. */
 interface LaboratoryState<T> {
   id: string | null; status: string; result: T | null; error: string | null; busy: boolean;
   start: (submit: () => Promise<LaboratorySubmission>) => Promise<void>;
-  cancel: () => Promise<void>;
+  cancel: (() => Promise<void>) | null;
 }
 
 /**
@@ -45,11 +75,26 @@ function laboratoryError(caught: unknown): string {
  * @returns Actual job status, result and submission/cancellation operations.
  */
 export function useLaboratoryJob<T>(storageKey: string): LaboratoryState<T> {
-  const [id, setId] = useState<string | null>(() => sessionStorage.getItem(storageKey));
-  const [status, setStatus] = useState<string>(id === null ? "idle" : "recovering");
-  const [result, setResult] = useState<T | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
+  const subscribe = useCallback((notify: () => void) => {
+    receiptEvents.addEventListener(storageKey, notify);
+    views.set(storageKey, (views.get(storageKey) ?? 0) + 1);
+    return () => {
+      receiptEvents.removeEventListener(storageKey, notify);
+      const remaining = Number(views.get(storageKey)) - 1;
+      if (remaining === 0) views.delete(storageKey);
+      else views.set(storageKey, remaining);
+      // A refused admission left no job to return to: forget it with its last view.
+      const settled = submissions.get(storageKey);
+      if (remaining === 0 && settled !== undefined && !settled.pending && settled.error?.receipt === null) {
+        submissions.delete(storageKey);
+      }
+    };
+  }, [storageKey]);
+  const id = useSyncExternalStore(subscribe, () => sessionStorage.getItem(storageKey));
+  const submission = useSyncExternalStore(
+    subscribe, () => submissions.get(storageKey) ?? idleSubmission,
+  );
+  const [observedJob, setObservedJob] = useState<ObservedLaboratoryJob<T> | null>(null);
   useEffect(() => {
     if (id === null) return;
     let disposed = false;
@@ -59,17 +104,18 @@ export function useLaboratoryJob<T>(storageKey: string): LaboratoryState<T> {
         const record = await laboratoryJob<T>(id);
         if (disposed) return;
         if (record.job_id !== id) throw new Error("The response belongs to a different job.");
-        setStatus(record.status);
-        setError(record.error);
-        if (TERMINAL_JOB_STATUSES.has(record.status)) {
-          if (record.status === "completed") setResult(record.result);
-          return;
-        }
+        setObservedJob({ id, status: record.status, result: record.result, error: record.error });
+        if (TERMINAL_JOB_STATUSES.has(record.status)) return;
       } catch (caught) {
         if (disposed) return;
-        setError(laboratoryError(caught));
-        if (caught instanceof StudioRequestError && [401, 403, 404].includes(caught.status)) { setStatus("unavailable"); return; }
-        setStatus("status unavailable; retrying");
+        const unavailable = caught instanceof StudioRequestError && [401, 403, 404].includes(caught.status);
+        setObservedJob({
+          id,
+          status: unavailable ? "unavailable" : "status unavailable; retrying",
+          result: null,
+          error: laboratoryError(caught),
+        });
+        if (unavailable) return;
       }
       timer = setTimeout(() => { void poll(); }, 400);
     };
@@ -78,29 +124,53 @@ export function useLaboratoryJob<T>(storageKey: string): LaboratoryState<T> {
   }, [id]);
 
   /**
-   * Preserve receipt identity before starting observation of the actual job.
+   * Keep admission state shared until the actual receipt is available.
    *
    * @param submit - API call returning the actual job receipt.
    */
   async function start(submit: () => Promise<LaboratorySubmission>): Promise<void> {
-    setSubmitting(true); setError(null); setResult(null);
+    if (submissions.get(storageKey)?.pending) return;
+    publishSubmission(storageKey, { pending: true, error: null });
     try {
       const receipt = await submit();
       sessionStorage.setItem(storageKey, receipt.job_id);
-      setStatus("pending"); setId(receipt.job_id);
+      publishSubmission(storageKey, idleSubmission);
     } catch (caught) {
-      setError(laboratoryError(caught));
-    } finally { setSubmitting(false); }
+      // A request may settle after its final subscriber has already gone.
+      if (id === null && !views.has(storageKey)) {
+        submissions.delete(storageKey);
+        return;
+      }
+      publishSubmission(storageKey, {
+        pending: false,
+        error: { receipt: id, message: laboratoryError(caught) },
+      });
+    }
   }
 
-  /** Request cancellation without describing it as complete before the supervisor does. */
-  async function cancel(): Promise<void> {
-    if (id === null) return;
+  const current = observedJob?.id === id ? observedJob : null;
+  const status = current?.status ?? (id === null ? "idle" : "recovering");
+  const admissionError = submission.error?.receipt === id ? submission.error.message : null;
+  const hasActiveJob = id !== null && !TERMINAL_JOB_STATUSES.has(status) && status !== "unavailable";
+
+  /** Let the status reader report progress and preserve any terminal observation. */
+  const cancel = !submission.pending && hasActiveJob && current !== null ? async () => {
     try {
-      const record = await cancelLaboratoryJob(id);
-      setStatus(record.status);
-    } catch (caught) { setError(laboratoryError(caught)); }
-  }
-  const busy = submitting || (id !== null && !TERMINAL_JOB_STATUSES.has(status) && status !== "unavailable");
-  return { id, status, result, error, busy, start, cancel };
+      await cancelLaboratoryJob(current.id);
+    } catch (caught) {
+      setObservedJob((job) => job?.id === current.id && !TERMINAL_JOB_STATUSES.has(job.status)
+        ? { ...job, error: laboratoryError(caught) } : job);
+    }
+  } : null;
+
+  return {
+    id,
+    status,
+    result: !submission.pending && admissionError === null && current?.status === "completed"
+      ? current.result : null,
+    error: submission.pending ? null : admissionError ?? current?.error ?? null,
+    busy: submission.pending || hasActiveJob,
+    start,
+    cancel,
+  };
 }

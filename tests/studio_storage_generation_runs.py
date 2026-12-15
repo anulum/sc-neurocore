@@ -54,8 +54,9 @@ LONG: dict[str, object] = {
         "equations": ["dv/dt = (-v + I)/tau"],
         "params": {"tau": 10.0},
         "init": {"v": 0.0},
-        # Far longer than any case waits: every run ends by stop, timeout or kill.
-        "duration": 20000.0,
+        # The longest admitted run at 100 levels, far longer than any case waits:
+        # every run ends by stop, timeout or kill.
+        "duration": 5000.0,
         "dt": 0.1,
         "i_steps": 100,
     },
@@ -73,7 +74,7 @@ def base() -> Iterator[Path]:
 
 @pytest.fixture
 def launcher(base: Path) -> Iterator[Launcher]:
-    """The real launcher service process."""
+    """Start the real launcher service process for one test."""
     running = start(base)
     try:
         yield running
@@ -94,6 +95,7 @@ def ledger(base: Path) -> Iterator[StudioJobLedger]:
 
 @pytest.fixture
 def authority(ledger: StudioJobLedger) -> Iterator[Authority]:
+    """Serve the storage authority over the test ledger for one test."""
     served = Authority(ledger)
     yield served
     served.join()
@@ -108,6 +110,7 @@ def api_runtime(
     grant_timeout_seconds: float = 60.0,
     frame_max_bytes: int = FRAME,
 ) -> GenerationRuntime:
+    """Build the API runtime that reaches the launcher and the storage authority."""
     return GenerationRuntime(
         workspace="default",
         spool_root=spool_root or base / "spool",
@@ -133,6 +136,7 @@ def api_runtime(
 def analysis_job(
     payload: object, *, timeout: float = 120.0, task: str = "analysis.run"
 ) -> GenerationJob:
+    """Describe one analysis job for the generation supervisor with its timeout."""
     return GenerationJob(
         job_id=JOB,
         task_name=task,
@@ -144,11 +148,13 @@ def analysis_job(
 
 
 def reservations(ledger: StudioJobLedger) -> list[str]:
+    """Return the states of the admission reservations left in the ledger."""
     rows = ledger.connection().execute("SELECT state FROM admission_reservations").fetchall()
     return [str(row["state"]) for row in rows]
 
 
 def workers(ledger: StudioJobLedger) -> int:
+    """Count the worker rows the ledger still holds."""
     row = ledger.connection().execute("SELECT COUNT(*) FROM job_workers").fetchone()
     return int(row[0])
 
@@ -169,6 +175,7 @@ class Background:
             self.result.append(exc)
 
     def wait(self) -> StorageFinishResponse | BaseException:
+        """Join the supervising thread and return its response or the exception it raised."""
         self._thread.join(timeout=120.0)
         assert not self._thread.is_alive()
         return self.result[0]
@@ -184,5 +191,6 @@ def await_running(ledger: StudioJobLedger) -> None:
 
 
 def sealed(response: object) -> None:
+    """Require a finish response that sealed the job without a reason."""
     assert isinstance(response, StorageFinishResponse)
     assert (response.reply, response.reason) == ("sealed", None)

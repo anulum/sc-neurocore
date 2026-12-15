@@ -75,6 +75,7 @@ export interface ModelSelectionStartedStatePatch {
 
 /** A model's contract arrived: its defaults become the experiment. */
 export interface ModelDetailLoadedStatePatch {
+  current?: number;
   dt: number;
   modelDetail: ModelDetail;
   seed: null;
@@ -185,11 +186,16 @@ export function modelSelectionStartedState(
  * Replace the experiment with a model's own defaults.
  *
  * @param detail - The model's contract.
+ * @param preserveCurrent - Whether the operator edited the current during selection.
  * @returns The patch.
  */
-export function modelDetailLoadedState(detail: ModelDetail): ModelDetailLoadedStatePatch {
+export function modelDetailLoadedState(
+  detail: ModelDetail,
+  preserveCurrent = false,
+): ModelDetailLoadedStatePatch {
   const compileConfiguration = detail.compile_configuration;
   return {
+    ...(detail.default_current != null && !preserveCurrent ? { current: detail.default_current } : {}),
     dt: detail.dt,
     modelDetail: detail,
     seed: null,

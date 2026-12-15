@@ -1,0 +1,154 @@
+{
+  "producer_commit": "1a3fdc6846328b74f255c18bbc41272d6689782d",
+  "request": {
+    "current": 0.0,
+    "dt": 1e-310,
+    "duration": 1e-310,
+    "name": "GatedLIFNeuron",
+    "param_overrides": {
+      "gate_v": 1.0,
+      "v": 1.0
+    },
+    "use_fast_path": false
+  },
+  "result": {
+    "current_trace": [
+      0.0
+    ],
+    "display": {
+      "bucket_count": 0,
+      "final_sample_included": true,
+      "first_sample_included": true,
+      "max_points": 5000,
+      "method": "identity",
+      "point_count": 1,
+      "sample_index": [
+        0
+      ],
+      "schema_version": "studio.display-projection.v1",
+      "spikes_are_raw_steps": true
+    },
+    "dt": 1e-310,
+    "effective_inputs": {
+      "backend": "python",
+      "current": 0.0,
+      "display_points": 1,
+      "drive": {
+        "kind": "float",
+        "step_parameter": "current"
+      },
+      "dt": 1e-310,
+      "dt_source": "override",
+      "duration_requested_ms": 1e-310,
+      "frequency_hz": 10.0,
+      "model": "GatedLIFNeuron",
+      "n_steps": 1,
+      "overrides_applied": [
+        "gate_v",
+        "v"
+      ],
+      "parameters": {
+        "dt": 1e-310,
+        "gate_i": 1.0,
+        "gate_v": 1.0,
+        "v": 1.0,
+        "v_threshold": 1.0
+      },
+      "protocol": "constant",
+      "schema_version": "studio.model-run-inputs.v1",
+      "state_recording": {
+        "excluded": [],
+        "recorded": [
+          "v"
+        ]
+      },
+      "step_ms": 1e-310,
+      "steps_truncated": false
+    },
+    "final_state": {
+      "v": 0.0
+    },
+    "initial_state": {
+      "v": 1.0
+    },
+    "model_name": "GatedLIFNeuron",
+    "n_steps": 1,
+    "observation": {
+      "clock": "post-step",
+      "drive_interval_ms": "[index * dt, (index + 1) * dt)",
+      "dt": 1e-310,
+      "initial_time_ms": 0.0,
+      "sample_time_ms": "(index + 1) * dt"
+    },
+    "raw": {
+      "drive": [
+        0.0
+      ],
+      "drive_interval_ms": "[index * dt, (index + 1) * dt)",
+      "dt": 1e-310,
+      "element_budget": 2000000,
+      "element_count": 2,
+      "included": true,
+      "n_steps": 1,
+      "sample_time_ms": "(index + 1) * dt",
+      "schema_version": "studio.raw-trace.v1",
+      "spike_indices": [
+        0
+      ],
+      "spike_times_ms": [
+        1e-310
+      ],
+      "states": {
+        "v": [
+          0.0
+        ]
+      },
+      "vector_snapshots_only": [],
+      "vector_states": {}
+    },
+    "spike_count": 1,
+    "spikes": [
+      0
+    ],
+    "state_layout": {
+      "complete": true,
+      "custody_notes": [],
+      "incomplete_reasons": [],
+      "recorded": [
+        "v"
+      ],
+      "schema_profile": "",
+      "schema_version": "studio.state-layout.v1",
+      "source": "descriptor",
+      "undeclared_mutable": [],
+      "variables": [
+        {
+          "declared_init": 0.0,
+          "kind": "scalar",
+          "meaning": "",
+          "name": "v",
+          "observable": true,
+          "reason": "",
+          "role": "unassigned",
+          "shape": [],
+          "trace": "per-step",
+          "unit": ""
+        }
+      ]
+    },
+    "states": {
+      "v": [
+        0.0
+      ]
+    },
+    "stats": {
+      "isi_cv": null,
+      "isi_histogram": null,
+      "isi_mean_ms": null,
+      "rate_hz": "Infinity"
+    },
+    "time": [
+      1e-310
+    ]
+  }
+}

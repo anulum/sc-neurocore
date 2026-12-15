@@ -50873,8 +50873,33 @@ Build the adaptive-precision router over shared Studio runtime state.
 
 ## Module `studio.api.analysis_guards`
 
+### Function `heatmap_cost_factors(request)`
+Resolve the shortest catalogue timestep as a bound for all grid cells.
+
+Each axis replaces an identically named constructor override. A timestep
+on either axis takes its least endpoint, regardless of traversal order.
+Equation grids use their single configured timestep.
+
+### Function `guard_heatmap_budget(budget, request)`
+Bound each synchronous heatmap cell by the highest projected cost.
+
+### Function `run_fi_curve_analysis(request)`
+Resolve one trial for the sweep and reset to it at each current.
+
+### Function `run_sensitivity_analysis(request)`
+Hold the resolved seed and drive fixed while estimating parameter elasticity.
+
+### Function `run_frequency_response_analysis(request)`
+Measure each admitted frequency from the same resolved trial and clock.
+
+### Function `validate_parameter_sweep_trial(request, *axes)`
+Return whether a seed is swept and refuse any competing trial inputs.
+
+### Function `run_bifurcation_analysis(request)`
+Measure seeded late-trace extrema for each point of the requested axis.
+
 ### Function `run_heatmap_analysis(request, progress)`
-Compute and bind the same scientific result for direct, streamed and job callers.
+Measure a grid with one resolved trial, or a seed specified by an axis.
 
 ---
 
@@ -50899,6 +50924,8 @@ Raises
 ------
 AnalysisJobValidationError
     When the payload does not match the selected analysis schema.
+ExperimentRejected
+    When a trial cannot run on the selected source or conflicts with a seed axis.
 
 ### Function `run_analysis_job_task(analysis, payload_dump, _job_context)`
 Execute one validated analysis payload and return a public result dict.
@@ -51378,7 +51405,22 @@ str
 Validate a request into the replayable scientific fitting problem.
 
 ### Function `fit_replay_request(result)`
-Validate replay optimiser limits through the same request schema as new fits.
+Validate the fit replay request and its expected result digest.
+
+Parameters
+----------
+result:
+    The exported problem, optimiser provenance and result digest.
+
+Returns
+-------
+FitRequest
+    The scientific input used to calculate the replay's admission budget.
+
+Raises
+------
+LaboratoryRefusal
+    If the exported result digest is absent or malformed.
 
 ### Function `build_fits_router(context)`
 Build the parameter-fitting router.
@@ -51723,7 +51765,7 @@ One body-validation error as produced by the request schema.
 
 
 ### Class `FICurveRequest`
-Request body for firing-rate versus current sweeps.
+Constant-current firing-rate sweep sharing one resolved trial across levels.
 
 
 ### Class `DclsEvaluateRequest`
@@ -51765,15 +51807,15 @@ Request body for one-parameter numerical extrema sweeps.
 
 The response is labelled ``numerical-extrema-sweep``: the late-run
 extrema of one state trace per parameter value under the configured
-drive, not a bifurcation continuation. The drive is ``protocol`` at
-``current`` (and ``frequency_hz`` for a sine); it was a sine regardless
-of the request, which the Studio did not show and which drove some
-catalogue models out of their safety bounds at any swept value.
+drive. Points share one stochastic trial unless the catalogue seed
+itself is swept as the parameter.
 
 
 ### Class `SensitivityRequest`
-Request body for Studio model sensitivity analysis.
+Measure rate elasticity with the same drive and trial for all simulations.
 
+- **perturbation_parameters**()
+  - Return the parameters to measure, keeping the model RNG seed fixed.
 
 ### Class `NullclineRequest`
 Request body for two-dimensional nullcline analysis.
@@ -51902,14 +51944,17 @@ The drive is ``bias · (1 + depth · sin(2π f t))``. ``amplitude`` named the
 mean-zero sine this analysis used before; a request that still sends it
 is refused as obsolete. Phase is relative to the signed drive's maximum.
 The effective simulation step must give strictly more than two samples
-per drive period for a sweep point to be measured.
+per drive period for a sweep point to be measured. Measured points restart
+from one resolved stochastic trial seed.
 
 
 ### Class `HeatmapRequest`
 Request body for two-parameter response heatmap analysis.
 
-Every grid point runs under ``protocol`` at ``current`` (``frequency_hz``
-for a sine): the drive the Studio shows, not a fixed constant one.
+Every grid point uses the requested drive and one resolved trial seed.
+A catalogue sweep over the seed itself uses the selected seed at each point.
+Explicitly set `dt` to null to use the catalogue model's default, an override
+in `params`, or a timestep selected by a grid axis.
 
 
 ### Class `AnalysisJobRequest`
@@ -52901,7 +52946,7 @@ instead of an exact rheobase. A callback may observe work or cancel it
 between individual simulations. Unexpected simulator failures propagate.
 
 ### Function `characterize_catalogue(request, *, progress)`
-Give both Studio transports the same model run and evidence contract.
+Measure one recorded trial across the baseline, sweep and perturbations.
 
 ---
 
@@ -53127,6 +53172,26 @@ This is the precision comparison of
 :func:`sc_neurocore.studio.precision_compare.precision_compare`: the
 fixed-point trace is the generated bit-true kernel executed natively,
 not a float run with rounded parameters.
+
+---
+
+## Module `studio.constructor_buffer_budget`
+
+### Function `constructor_buffer_elements(model, parameters)`
+Count model buffers from the effective numeric constructor parameters.
+
+Parameters
+----------
+model : str
+    The registered catalogue class name.
+parameters : mapping
+    Resolved constructor values, including defaults. Domain validation of
+    dimensions is owned by the model. Negative values require no buffer.
+
+Returns
+-------
+int
+    Retained elements across request-sized arrays, lists and kernels.
 
 ---
 
@@ -54511,7 +54576,22 @@ ModelInputError
     From the run contract (unknown model, parameter, unsupported step).
 ExperimentRejected
     Seed on a deterministic model, seed given twice, no complete step or
-    an oversized run.
+    an oversized run. Also raised when the selected model's descriptor
+    cannot be parsed or read for the experiment's provenance.
+
+### Function `validate_analysis_trial(request, *, axis_seed)`
+Check the sweep's trial and timing without sampling its varying parameters.
+
+A catalogue seed axis supplies its first coordinate as a constructor seed.
+Other grid coordinates and parameter domains belong to the sampled analysis.
+The model's effective step defines the clock for admission.
+
+### Function `validate_simulation_admission(request, *, max_steps)`
+Check a schema-validated simulation and return its duration and effective step.
+
+Floating-point drives are built during execution. Integer-drive models
+still validate their sampled drive before admission because its integrality
+depends on the step count and protocol.
 
 ### Function `resolve_ode_experiment(request, *, max_steps, legacy_clock)`
 Resolve an equation-playground request into its effective experiment.
@@ -55444,6 +55524,8 @@ Validated effective inputs of one model run before any step executes.
 
 - **effective_parameters**()
   - Return every overridable field with the value the run will use.
+- **buffer_elements**()
+  - Return the number of retained elements in request-sized model buffers.
 - **instantiate**()
   - Construct the model with the validated keywords; never retry or substitute.
 
@@ -55479,7 +55561,19 @@ ModelParameterContracts
     factory-initialised field, non-numeric type).
 
 ### Function `model_drive_contract(model, cls)`
-Derive how the current protocol enters ``cls.step``; reject unsatisfiable steps.
+Inspect the current input of a model class or instance without advancing it.
+
+Parameters
+----------
+model : str
+    Catalogue name for input errors.
+cls : object
+    Model class or live model with a bound step method.
+
+Returns
+-------
+DriveContract
+    Parameter name, numeric kind and calling convention for the drive.
 
 Raises
 ------
@@ -55508,7 +55602,13 @@ Returns
 tuple of (float, float) or None
     ``(sub-step dt, macro step)`` in ms when the profile declares a
     time-subdividing macro step longer than ``dt``; ``None`` when a call
-    lasts ``dt`` or the model has no executable profile.
+    lasts ``dt`` or the model has no registered executable profile.
+
+Raises
+------
+ModelInputError
+    A registered profile is missing, a profile cannot be resolved, or
+    a macro-step profile uses an explicit unit other than milliseconds.
 
 ### Function `native_timestep_unit(name)`
 Return the unit used for dt by the model constructor and catalogue.
@@ -55524,7 +55624,7 @@ Literal&#91;"s", "ms"&#93;
     Seconds for the declared second clocks, milliseconds otherwise.
 
 ### Function `macro_step_refusal(name)`
-Say why a macro-stepping model cannot join a network, or ``None``.
+Explain why a native step cannot share the network clock, or return ``None``.
 
 A network advances every population once per ``dt``; a model whose
 ``step()`` is a longer macro step would run a slower clock than its
@@ -55538,7 +55638,8 @@ name : str
 Returns
 -------
 str or None
-    The reason, or ``None`` when one call of the model lasts one ``dt``.
+    The reason a macro or unreadable clock is refused, or ``None`` when
+    one call of the model lasts one ``dt``.
 
 ### Function `model_timestep_parameter(name, contracts)`
 Find the numeric constructor field bound to the run's millisecond timestep.
@@ -55714,9 +55815,10 @@ dt : float or None
 duration : float
     Requested run length in milliseconds; capped at ``max_steps`` steps and
     reported as ``steps_truncated`` in the receipt.
-current : float
-    Protocol amplitude; must be finite. Integer-drive models additionally
-    require every sample of the protocol to be integral.
+current : float or None
+    Finite protocol amplitude; 10.0 when omitted, as before. Pass ``None`` to use the model's
+    catalogue launch current.
+    Integer-drive models require every sample of the protocol to be integral.
 protocol : {"constant", "step", "ramp", "pulse", "sine"}
     Current-injection protocol.
 frequency_hz : float
@@ -55727,8 +55829,10 @@ bias : float
     Level a sine oscillates about; must be finite, and zero for any
     other protocol.
 use_fast_path : bool
-    Allow the Rust batch backend when no override or explicit ``dt`` is
-    given. That lane transports one scalar trace, the soma voltage, and no
+    Allow the Rust batch backend when the model declares discrete
+    events and no override or explicit ``dt`` is given. The Python
+    backend preserves graded outputs and their declared state. The Rust
+    lane transports one scalar trace, the soma voltage, and no
     initial snapshot (``sc-neurocore.runtime-state-packet.v1``). It records
     that trace only under a name the model declares: a model whose declared
     state contains no ``v`` records no state at all, and its
@@ -55754,7 +55858,8 @@ Raises
 ModelInputError
     When any input is unknown, mistyped, non-finite, fractional for an
     integer field, unsupported for the model, or when the model cannot be
-    constructed or driven under the request.
+    constructed, driven, or observed at a finite firing rate under the
+    request.
 ModelSimulationFailure
     When a step raises or a recorded variable is non-finite or changes
     kind or shape; the failure names the backend, the step index and the
@@ -55768,7 +55873,34 @@ RustStudioBackendError
 ## Module `studio.network`
 
 ### Function `simulate_ei_network(n_exc, n_inh, w_ee, w_ei, w_ie, w_ii, p_conn, ext_rate, duration, dt)`
-Simulate a balanced E-I network. Uses Rust engine when available.
+Simulate a balanced E-I network for at most 50,000 complete decimal steps.
+
+An older Rust wheel remains usable when its clock agrees with the requested
+schedule.
+
+Parameters
+----------
+n_exc, n_inh : int
+    Excitatory and inhibitory population sizes.
+w_ee, w_ei, w_ie, w_ii : float
+    Membrane jumps in millivolts, named in post-pre order.
+p_conn : float
+    Probability of a directed connection between distinct neurons.
+ext_rate : float
+    Rate per external Poisson input in hertz.
+duration, dt : float
+    Requested duration and integration step in milliseconds.
+
+Returns
+-------
+dict
+    Spike times and neuron indices, completed rate bins and mean rates.
+
+Raises
+------
+ValueError
+    The duration is negative or non-finite, or the timestep is non-positive
+    or non-finite.
 
 ---
 
@@ -56603,12 +56735,13 @@ dt:
 Returns
 -------
 int
-    ``ceil(duration / dt)`` integration steps.
+    ``ceil(duration / dt)`` integration steps, at least one for a positive interval.
 
 Raises
 ------
 AnalysisBudgetError
-    If ``duration`` or ``dt`` is non-finite or non-positive. The error uses
+    If the duration or timestep is non-finite or non-positive, or if
+    their quotient exceeds the finite numeric range. The error uses
     the ``"timestep"`` limit so callers can surface a path-free 422.
 
 ### Function `resolve_request_timestep(dt)`
@@ -56627,7 +56760,7 @@ float
     :data:`STUDIO_ANALYSIS_REFERENCE_TIMESTEP_MS`. A supplied non-positive
     ``dt`` is returned unchanged so the timestep gate rejects it.
 
-### Function `resolve_model_cost_factors(name, dt)`
+### Function `resolve_model_cost_factors(name, dt, *, params)`
 Resolve one model's effective timestep, substeps and state count.
 
 Falls back to the reference timestep and scalar weights when the model
@@ -56640,6 +56773,9 @@ name : str
     Catalogue model name.
 dt : float, optional
     Requested timestep, or ``None`` to take the model's own default.
+
+params:
+    Constructor overrides, including a model's integration clock alias.
 
 Returns
 -------
@@ -56675,13 +56811,17 @@ AnalysisBudgetError
     If ``simulation_count`` is non-positive (``"simulations"`` limit) or the
     timestep is invalid (``"timestep"`` limit).
 
-### Function `evaluate_multi_config_cost(configs)`
+### Function `evaluate_multi_config_cost(configs, *, step_cap)`
 Project the cost of a request whose simulations have distinct duration/dt.
 
 Parameters
 ----------
 configs:
-    One ``(duration, dt)`` pair per simulation the request drives.
+    One ``(duration, dt)`` pair for a scalar simulation or
+    ``(duration, dt, work_per_step)`` for a weighted catalogue simulation.
+step_cap:
+    Optional maximum number of samples the runner can actually execute
+    per simulation. Applied before weighting each sample.
 
 Returns
 -------
@@ -56694,6 +56834,8 @@ Raises
 AnalysisBudgetError
     If ``configs`` is empty (``"simulations"`` limit) or any pair has an
     invalid timestep (``"timestep"`` limit).
+ValueError
+    If a supplied step cap is not positive.
 
 ### Function `evaluate_nullcline_grid_cost(*, grid_size, equation_count)`
 Project the synchronous point-evaluation cost of a nullcline grid.
@@ -56720,7 +56862,7 @@ AnalysisBudgetError
     request fan-out ceiling as parameter sweeps.
 
 ### Function `evaluate_model_scan_cost(*, model_count, duration, dt)`
-Project the synchronous simulation cost of a Studio model scan.
+Project the work of a scan whose models share one scalar timestep.
 
 Parameters
 ----------
@@ -56729,9 +56871,8 @@ model_count:
 duration:
     Shared simulated time span in milliseconds.
 dt:
-    Timestep in milliseconds used for budget projection. Model-scan calls
-    currently defer to model defaults at execution time, so the route uses
-    :data:`STUDIO_ANALYSIS_REFERENCE_TIMESTEP_MS` for this projection.
+    Shared timestep in milliseconds. Use :func:`evaluate_multi_config_cost`
+    when scans use different model clocks or work weights.
 
 Returns
 -------
@@ -63811,6 +63952,13 @@ ValueError
 
 ---
 
+## Module `studio.platform.worker_host`
+
+### Function `require_worker_host()`
+Refuse Studio execution before creating state on a non-POSIX host.
+
+---
+
 ## Module `studio.precision_compare`
 
 ### Function `resolve_word_format(q_format)`
@@ -63849,9 +63997,8 @@ dict
 Raises
 ------
 ModelInputError
-    For an unsupported format or mode, a stochastic system, an
-    integrator the kernel does not mirror, an unrepresentable value or
-    an invalid protocol.
+    For an unsupported format or mode, an unrepresentable value, an
+    invalid protocol, or a run exceeding the complete trace budget.
 ModelSimulationFailure
     When the float64 reference run fails numerically.
 NativeToolUnavailable
@@ -63864,17 +64011,62 @@ NativeToolUnavailable
 ### Function `list_presets()`
 Return public metadata for all curated Studio presets.
 
+Returns
+-------
+list&#91;dict&#91;str, Any&#93;&#93;
+    Preset summaries in catalogue order, with their suggested view.
+
 ### Function `get_preset(preset_id)`
-Return one curated Studio preset by identifier.
+Return a detached copy of a curated preset.
+
+Parameters
+----------
+preset_id : str
+    Catalogue identifier of the experiment.
+
+Returns
+-------
+dict&#91;str, Any&#93; or None
+    A copy of the definition, including nested action inputs, or None
+    if the identifier is not registered.
 
 ### Function `get_preset_actions(preset_id)`
-Return validated action definitions for one curated Studio preset.
+Return detached action definitions for a curated preset.
+
+Parameters
+----------
+preset_id : str
+    Catalogue identifier of the experiment.
+
+Returns
+-------
+list&#91;dict&#91;str, Any&#93;&#93;
+    Copies of the preset's actions in their declared order, or an empty
+    list if the preset is unknown or defines no actions.
 
 ### Function `get_preset_action(preset_id, action_id)`
-Return one action definition for a curated Studio preset.
+Return a detached action definition for a curated preset.
+
+Parameters
+----------
+preset_id : str
+    Catalogue identifier of the experiment.
+action_id : str
+    Action identifier scoped to the selected preset.
+
+Returns
+-------
+dict&#91;str, Any&#93; or None
+    A copy of the selected action and its payload, or None if absent.
 
 ### Function `list_preset_action_catalog()`
 Return the route-facing catalogue of preset action identifiers.
+
+Returns
+-------
+list&#91;dict&#91;str, Any&#93;&#93;
+    Preset and action identifiers with their endpoint and method in
+    catalogue order.
 
 ---
 
@@ -64825,8 +65017,11 @@ dict&#91;str, Any&#93;
 Raises
 ------
 ValueError
-    When the step limit is invalid, the duration yields no complete step
-    or the equations are invalid.
+    When the step limit or the timebase is invalid, the duration yields
+    no complete step or the equations are invalid.
+ModelInputError
+    When the requested waveform is invalid or the observation interval
+    cannot express its measured firing rate.
 ModelSimulationFailure
     When a step raises or a state variable becomes non-finite (reported
     with the step index and the time that step started, never as a NaN
@@ -66436,9 +66631,10 @@ dict
 Raises
 ------
 WorkspaceSchemaError
-    The document is not an object, is missing its state, or was written by
-    a newer schema. A newer document is refused rather than downgraded:
-    dropping fields a future build added would lose a user's work quietly.
+    The document is not an object, is missing its state, or carries an
+    invalid or newer schema number. Only exact integer values are accepted.
+    Integer text from earlier writers remains readable. Refusing newer
+    schemas prevents the loss of fields this build does not understand.
 
 ### Function `dump_canonical(document)`
 Serialise a workspace document deterministically.
@@ -66447,9 +66643,10 @@ Serialise a workspace document deterministically.
 Write one file so a reader never sees a partial one.
 
 The payload goes to a temporary file beside the target, is flushed and
-``fsync``ed, and is then moved into place with ``os.replace``. The
-directory is ``fsync``ed too, so the rename itself survives a power loss.
-A failure anywhere before the replace leaves the existing file untouched
+``fsync``ed, and is then moved into place with ``os.replace``. Directory
+sync makes the rename durable where the filesystem supports it. A
+filesystem which reports that it lacks directory sync still receives the
+atomic rename. A failure before the replace leaves the old file untouched
 and removes the temporary one.
 
 Parameters
@@ -66458,6 +66655,12 @@ path : pathlib.Path
     Target file. Its parent directory must exist.
 payload : str
     Complete file contents.
+
+Raises
+------
+OSError
+    A write, replace or directory sync failed. Once a replace has
+    succeeded the new file may already be visible even if syncing fails.
 
 ### Function `read_document(path)`
 Read and migrate one stored workspace document.

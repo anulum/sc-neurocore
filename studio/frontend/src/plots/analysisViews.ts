@@ -37,6 +37,8 @@ import type { PlotFrame } from "./plotFrame";
 
 /** A spike-triggered average, as the store holds it. */
 export interface SpikeTriggeredAverage {
+  /** The recorded state whose samples were averaged. */
+  variable: string;
   /** Times relative to the spike, in milliseconds. */
   time_ms: number[];
   /** The averaged trace at those times. */

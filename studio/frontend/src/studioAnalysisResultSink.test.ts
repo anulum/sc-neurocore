@@ -150,6 +150,17 @@ describe("studioAnalysisResultSink success paths", () => {
 });
 
 describe("studioAnalysisResultSink fail-closed", () => {
+  it("keeps a missing result document from opening an analysis view", () => {
+    expect(studioAnalysisResultSink("sensitivity", null as unknown as SensitivityResponse))
+      .toEqual({ ok: false, error: "analysis_result_sink_metadata_missing" });
+  });
+
+  it("keeps a result without its metadata object from opening an analysis view", () => {
+    const missingMetadata = { ...sens, analysis_metadata: null } as unknown as SensitivityResponse;
+    expect(studioAnalysisResultSink("sensitivity", missingMetadata))
+      .toEqual({ ok: false, error: "analysis_result_sink_metadata_missing" });
+  });
+
   it("rejects missing metadata analysis_type", () => {
     const bad: FICurveResponse = {
       ...fi,

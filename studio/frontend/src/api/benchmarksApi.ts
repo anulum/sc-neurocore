@@ -25,6 +25,16 @@ export const runBenchmark = (body: { n_channels: number; n_taps: number; repeats
   post<BenchmarkSubmission>("/benchmarks/run", body);
 
 /**
+ * Build the request displayed for consent and posted to the databank.
+ *
+ * @param submission - Complete server measurement.
+ * @param handle - Optional attribution entered by the contributor.
+ * @returns The complete contribution body.
+ */
+export const benchmarkContributionBody = (submission: BenchmarkSubmission, handle: string) =>
+  ({ submission, handle });
+
+/**
  * Publish a measurement to the shared databank under a handle.
  *
  * @param submission - A measurement returned by {@link runBenchmark}.
@@ -32,7 +42,7 @@ export const runBenchmark = (body: { n_channels: number; n_taps: number; repeats
  * @returns Whether the server stored it.
  */
 export const contributeBenchmark = (submission: BenchmarkSubmission, handle: string) =>
-  post<{ stored: boolean }>("/benchmarks/contribute", { submission, handle });
+  post<{ stored: boolean }>("/benchmarks/contribute", benchmarkContributionBody(submission, handle));
 
 /**
  * Read the contributed benchmark databank.

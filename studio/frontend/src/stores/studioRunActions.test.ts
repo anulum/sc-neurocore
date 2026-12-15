@@ -110,12 +110,14 @@ describe("the network", () => {
     expect(store.getState().networkParams).toStrictEqual({ ...studioInitialData.networkParams, n_exc: 120 });
   });
 
-  it("runs the network with its parameters and the run's duration, and shows the result", async () => {
-    const store = runStore({ duration: 500 });
+  it("runs the network on the selected clock and shows the result", async () => {
+    const store = runStore({ duration: 500, dt: 0.2 });
     const result = { rates: [] } as unknown as NetworkResult;
     vi.mocked(simulateNetwork).mockResolvedValue(result);
     await store.getState().runNetwork();
-    expect(vi.mocked(simulateNetwork).mock.calls[0]?.[0]).toStrictEqual({ ...studioInitialData.networkParams, duration: 500 });
+    expect(vi.mocked(simulateNetwork).mock.calls[0]?.[0]).toStrictEqual({
+      ...studioInitialData.networkParams, duration: 500, dt: 0.2,
+    });
     expect(store.getState()).toMatchObject({ isSimulating: false, networkResult: result, activeTab: "network" });
   });
 

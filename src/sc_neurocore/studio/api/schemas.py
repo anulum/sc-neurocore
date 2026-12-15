@@ -18,13 +18,19 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    SerializeAsAny,
     StringConstraints,
+    ValidatorFunctionWrapHandler,
     field_validator,
     model_validator,
 )
 
 from sc_neurocore.compiler.q_format import QFormat
 from sc_neurocore.studio.model_numeric_contracts import STUDIO_Q_FORMATS
+from sc_neurocore.studio.model_run_contract import (
+    CATALOGUE_CURRENT_DEFAULTS,
+    DEFAULT_CATALOGUE_CURRENT,
+)
 
 FiniteFloat = Annotated[float, Field(strict=True, allow_inf_nan=False)]
 PositiveFiniteFloat = Annotated[float, Field(strict=True, gt=0, allow_inf_nan=False)]
@@ -83,11 +89,26 @@ class ModelSimulateRequest(BaseModel):
     params: dict[str, ModelParameter] | None = None
     dt: PositiveFiniteFloat | None = None
     duration: PositiveFiniteFloat = 100.0
-    current: FiniteFloat = 10.0
+    current: SerializeAsAny[FiniteFloat] = DEFAULT_CATALOGUE_CURRENT
     protocol: StudioProtocol = "constant"
     frequency_hz: PositiveFiniteFloat = 10.0
     seed: ExperimentSeed | None = None
     trial: StudioTrial = "replay"
+
+    @model_validator(mode="after")
+    def _apply_catalogue_current_default(self) -> Self:
+        """Use the catalogue launch current when the request omits it."""
+        default = CATALOGUE_CURRENT_DEFAULTS.get(self.name)
+        if default is not None and "current" not in self.model_fields_set:
+            self.current = default
+        return self
+
+    @field_validator("current", mode="wrap")
+    @classmethod
+    def _preserve_current_integer(cls, raw: object, handler: ValidatorFunctionWrapHandler) -> float:
+        """Keep an admitted integer token for the model's drive validation."""
+        validated: float = handler(raw)
+        return raw if isinstance(raw, int) else validated
 
 
 class ModelInputErrorDetail(BaseModel):
@@ -181,19 +202,21 @@ PRECISION_ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
 
 
 class FICurveRequest(BaseModel):
-    """Request body for firing-rate versus current sweeps."""
+    """Constant-current firing-rate sweep sharing one resolved trial across levels."""
 
     equations: list[str] | None = None
     model_name: str | None = None
     threshold: str | None = None
     reset: str | None = None
-    params: dict[str, float] | None = None
+    params: dict[str, ModelParameter] | None = None
     init: dict[str, float] | None = None
     dt: float = Field(default=0.1, gt=0)
     duration: float = Field(default=200.0, gt=0)
     i_min: float = 0.0
     i_max: float = 50.0
     i_steps: int = Field(default=25, ge=2, le=100)
+    seed: ExperimentSeed | None = None
+    trial: StudioTrial = "replay"
 
 
 class DclsEvaluateRequest(BaseModel):
@@ -302,17 +325,15 @@ class BifurcationRequest(BaseModel):
 
     The response is labelled ``numerical-extrema-sweep``: the late-run
     extrema of one state trace per parameter value under the configured
-    drive, not a bifurcation continuation. The drive is ``protocol`` at
-    ``current`` (and ``frequency_hz`` for a sine); it was a sine regardless
-    of the request, which the Studio did not show and which drove some
-    catalogue models out of their safety bounds at any swept value.
+    drive. Points share one stochastic trial unless the catalogue seed
+    itself is swept as the parameter.
     """
 
     equations: list[str] | None = None
     model_name: str | None = None
     threshold: str | None = None
     reset: str | None = None
-    params: dict[str, float] | None = None
+    params: dict[str, ModelParameter] | None = None
     init: dict[str, float] | None = None
     dt: float = 0.1
     duration: float = 200.0
@@ -324,20 +345,33 @@ class BifurcationRequest(BaseModel):
     sweep_max: float
     sweep_steps: int = Field(default=30, ge=5, le=80)
     variable: str | None = None
+    seed: ExperimentSeed | None = None
+    trial: StudioTrial = "replay"
 
 
 class SensitivityRequest(BaseModel):
-    """Request body for Studio model sensitivity analysis."""
+    """Measure rate elasticity with the same drive and trial for all simulations."""
 
     equations: list[str] | None = None
     model_name: str | None = None
     threshold: str | None = None
     reset: str | None = None
-    params: dict[str, float] | None = None
+    params: dict[str, ModelParameter] | None = None
     init: dict[str, float] | None = None
     dt: float = 0.1
     duration: float = 200.0
     current: float = 10.0
+    protocol: StudioProtocol = "constant"
+    frequency_hz: PositiveFiniteFloat = 10.0
+    seed: ExperimentSeed | None = None
+    trial: StudioTrial = "replay"
+
+    def perturbation_parameters(self) -> dict[str, float | int]:
+        """Return the parameters to measure, keeping the model RNG seed fixed."""
+        parameters = dict(self.params or {})
+        if self.model_name:
+            parameters.pop("seed", None)
+        return parameters
 
 
 class NullclineRequest(BaseModel):
@@ -618,14 +652,15 @@ class FreqResponseRequest(BaseModel):
     mean-zero sine this analysis used before; a request that still sends it
     is refused as obsolete. Phase is relative to the signed drive's maximum.
     The effective simulation step must give strictly more than two samples
-    per drive period for a sweep point to be measured.
+    per drive period for a sweep point to be measured. Measured points restart
+    from one resolved stochastic trial seed.
     """
 
     equations: list[str] | None = None
     model_name: str | None = None
     threshold: str | None = None
     reset: str | None = None
-    params: dict[str, float] | None = None
+    params: dict[str, ModelParameter] | None = None
     init: dict[str, float] | None = None
     dt: float = Field(default=0.1, gt=0.0, allow_inf_nan=False)
     duration: float = Field(default=200.0, gt=0.0, allow_inf_nan=False)
@@ -635,6 +670,8 @@ class FreqResponseRequest(BaseModel):
     freq_min: float = Field(default=1.0, gt=0.0, allow_inf_nan=False)
     freq_max: float = Field(default=100.0, gt=0.0, allow_inf_nan=False)
     n_freqs: int = Field(default=15, ge=3, le=50)
+    seed: ExperimentSeed | None = None
+    trial: StudioTrial = "replay"
 
     @model_validator(mode="after")
     def _ordered_sweep_bounds(self) -> Self:
@@ -664,8 +701,10 @@ class FreqResponseRequest(BaseModel):
 class HeatmapRequest(BaseModel):
     """Request body for two-parameter response heatmap analysis.
 
-    Every grid point runs under ``protocol`` at ``current`` (``frequency_hz``
-    for a sine): the drive the Studio shows, not a fixed constant one.
+    Every grid point uses the requested drive and one resolved trial seed.
+    A catalogue sweep over the seed itself uses the selected seed at each point.
+    Explicitly set `dt` to null to use the catalogue model's default, an override
+    in `params`, or a timestep selected by a grid axis.
     """
 
     equations: list[str] | None = None
@@ -674,7 +713,7 @@ class HeatmapRequest(BaseModel):
     reset: str | None = None
     params: dict[str, ModelParameter] | None = None
     init: dict[str, float] | None = None
-    dt: float = 0.1
+    dt: float | None = 0.1
     duration: float = 100.0
     current: float = 10.0
     protocol: StudioProtocol = "constant"
@@ -687,6 +726,8 @@ class HeatmapRequest(BaseModel):
     y_min: float
     y_max: float
     y_steps: int = Field(default=15, ge=3, le=30)
+    seed: ExperimentSeed | None = None
+    trial: StudioTrial = "replay"
 
 
 class AnalysisJobRequest(BaseModel):

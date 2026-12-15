@@ -110,6 +110,7 @@ def test_ws_rejects_oversized_frame() -> None:
         "not-json",
         "[]",
         "42",
+        '{"op": 42}',
         json.dumps({"op": "characterize", "config": "not-an-object"}),
         '{"op": "characterize", "config": {"duration": NaN}}',
         '{"op": "characterize", "config": {"current": Infinity}}',
@@ -119,6 +120,8 @@ def test_ws_rejects_oversized_frame() -> None:
         json.dumps({"op": "characterize", "config": {"unknown_extra": 1}}),
         json.dumps({"op": "characterize", "config": {"params": {"flag": True}}}),
         json.dumps({"op": "characterize", "config": {"params": {"": 1.0}}}),
+        '{"op": "heatmap", "config": {"param_x": "a", "param_y": "b", "current": 1e400}}',
+        '{"op": "heatmap", "config": {"param_x": "a", "param_y": "b", "params": {"a": 1e400}}}',
         json.dumps(
             {
                 "op": "characterize",
@@ -198,6 +201,12 @@ def test_ws_pydantic_models_reject_non_finite_current_and_params_and_accept_opti
         {"param_x": "", "x_steps": 2, "param_y": "b", "y_steps": 2},
         {"param_x": "a", "x_steps": 2, "param_y": "", "y_steps": 2},
         {"param_x": "a", "x_steps": 2, "param_y": "b", "y_steps": 2, "duration": -5.0},
+        {"param_x": "a", "param_y": "b", "current": True},
+        {"param_x": "a", "param_y": "b", "params": {"a": True}},
+        pytest.param(
+            {"param_x": "a", "param_y": "b", "current": 10**400},
+            id="current-outside-float-range",
+        ),
         {
             "param_x": "a",
             "x_steps": 2,
@@ -210,11 +219,14 @@ def test_ws_pydantic_models_reject_non_finite_current_and_params_and_accept_opti
 def test_ws_rejects_unbounded_or_invalid_heatmap_config(heatmap_config: dict[str, Any]) -> None:
     """Heatmap configs with excessive step counts, booleans or invalid fields are refused."""
     _, client = _make_app_and_client()
-    with client.websocket_connect("/ws/progress") as ws:
+    with client, client.websocket_connect("/ws/progress") as ws:
         ws.send_json({"op": "heatmap", "config": heatmap_config})
         msg = ws.receive_json()
         assert msg["type"] == "error"
         assert msg["msg"] == "Invalid request"
+        with pytest.raises(WebSocketDisconnect) as disconnect:
+            ws.receive_json()
+        assert disconnect.value.code == 1008
 
 
 def test_ws_enforces_analysis_budget_on_all_operations() -> None:
@@ -245,7 +257,8 @@ def test_ws_enforces_analysis_budget_on_all_operations() -> None:
     for payload in payloads:
         with client.websocket_connect("/ws/progress") as ws:
             ws.send_json(payload)
-            msg = ws.receive_json()
+            while (msg := ws.receive_json())["type"] == "heartbeat":
+                pass
         assert msg["type"] == "error"
         assert msg.get("code") == "analysis_budget_exceeded"
         assert isinstance(msg.get("recommended_route"), str)
@@ -256,7 +269,6 @@ def test_ws_scan_operation_starts_worker_streams_progress_and_releases_slot_on_d
     generous = StudioRuntimeSettings(
         allowed_hosts=("testserver",),
         max_sync_analysis_simulations=1000,
-        max_sync_analysis_steps_per_simulation=100_000,
         max_sync_analysis_total_steps=10_000_000,
     )
     app, client = _make_app_and_client(settings=generous)
@@ -265,7 +277,8 @@ def test_ws_scan_operation_starts_worker_streams_progress_and_releases_slot_on_d
 
     with client.websocket_connect("/ws/progress") as ws:
         ws.send_json({"op": "scan"})
-        first = ws.receive_json()
+        while (first := ws.receive_json())["type"] == "heartbeat":
+            pass
         assert first["type"] in ("progress", "complete")
         if first["type"] == "progress":
             assert first["step"] == "scan"
@@ -637,7 +650,9 @@ def test_ws_enforces_concurrency_cap_and_releases_slot_on_disconnect() -> None:
 
     with client.websocket_connect("/ws/progress") as ws:
         ws.send_json({"op": "characterize", "config": {"name": "AdExNeuron", "duration": 100.0}})
-        first = ws.receive_json()
+        deadline = time.monotonic() + 15.0
+        while (first := ws.receive_json())["type"] == "heartbeat":
+            assert time.monotonic() < deadline, "Waiting for operation start after heartbeat"
         assert first["type"] in ("progress", "complete")
 
     deadline = time.monotonic() + 5.0

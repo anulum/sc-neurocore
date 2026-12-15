@@ -1,0 +1,157 @@
+{
+  "schema_version": "studio.replay-pack.v2",
+  "source": "model",
+  "request": {
+    "name": "AdaptiveThresholdIFNeuron",
+    "dt": 0.1,
+    "duration": 0.3,
+    "current": 20.0,
+    "protocol": "constant",
+    "frequency_hz": 10.0,
+    "trial": "replay"
+  },
+  "experiment": {
+    "schema_version": "studio.experiment-spec.v1",
+    "source": "model",
+    "model": {
+      "class_name": "AdaptiveThresholdIFNeuron",
+      "module": "sc_neurocore.neurons.models.adaptive_threshold_if",
+      "module_sha256": "20f635528ad3b94bda151632c26605f7c9962a77633cc52d09f708848098b6c8",
+      "descriptor_sha256": "59f0faa27ba6b5e592e03e5ed469437bab93e90c444938d45cc6e648084bcaf2",
+      "descriptor_contract_digest": "3204201be132c89438856d306c91c7232d11d0d227319304a397c498837c04ef",
+      "schema_profile": "adaptive_threshold_if",
+      "schema_sha256": "b749373413a0902947b061b834cb6715b100545586c28c3ddaf76d1da572aa8f"
+    },
+    "numerical": {
+      "method": "map",
+      "family": "map",
+      "dt": 0.1,
+      "dt_source": "override",
+      "step_ms": 0.1,
+      "substeps": 1,
+      "time_unit": "ms"
+    },
+    "steps": {
+      "n_steps": 2,
+      "duration_requested_ms": 0.3,
+      "duration_effective_ms": 0.2,
+      "synchronous_limit": 100000
+    },
+    "parameters": {
+      "v": -65.0,
+      "theta": -50.0,
+      "v_rest": -65.0,
+      "v_reset": -65.0,
+      "theta_rest": -50.0,
+      "delta_theta": 5.0,
+      "tau_m": 10.0,
+      "tau_theta": 50.0,
+      "dt": 0.1
+    },
+    "initial_state": {
+      "v": -65.0,
+      "theta": -50.0
+    },
+    "initial_state_source": "descriptor-declared; the run reports the constructed snapshot",
+    "protocol": {
+      "kind": "constant",
+      "current": 20.0,
+      "frequency_hz": null,
+      "drive_sha256": "32ffabd0ee4844ecc1e3460fdfd5edb40cc37b95f7313a189d32fdde1e868c9a",
+      "drive_unit": "model-defined"
+    },
+    "randomness": {
+      "kind": "none",
+      "seed": null,
+      "seed_source": "none",
+      "trial": "replay",
+      "effective_trial": "replay",
+      "generator": null,
+      "note": "deterministic model: a fresh trial equals a replay"
+    },
+    "backend": {
+      "selected": "python",
+      "rejected": [
+        {
+          "name": "rust-batch",
+          "reason": "transports the soma voltage only, under a declared name or not at all; no initial snapshot, default construction; not admitted for custody runs"
+        }
+      ]
+    },
+    "runtime": {
+      "package_version": "4.3.0",
+      "python": "3.12.16",
+      "numpy": "2.5.4",
+      "equation_builder_sha256": "7176dbc124e431baded9ecd0c8ad1b1b895a39c5dbba05bebef718528d6db9e8",
+      "model_simulator_sha256": "7d9c89ef4dda3f306ffcac55019c417e7c2f6f9488cda4266b4fc0378e8121e7"
+    },
+    "experiment_sha256": "67a7adbcb1fdf8d37a9d646d91e32b7a55971f0fdb853f0b0296958e89b06e26",
+    "cache": {
+      "key": "67a7adbcb1fdf8d37a9d646d91e32b7a55971f0fdb853f0b0296958e89b06e26",
+      "cacheable": true
+    }
+  },
+  "experiment_sha256": "67a7adbcb1fdf8d37a9d646d91e32b7a55971f0fdb853f0b0296958e89b06e26",
+  "experiment_identity_sha256": "aa0fbb1df8fb2d0aaf28820b8a40189d1f314bd919dd4b48a0ccef530aba79c6",
+  "expectation": {
+    "trace_source": "raw",
+    "n_steps": 2,
+    "dt": 0.1,
+    "spike_count": 0,
+    "spikes": [],
+    "spikes_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "states": {
+      "theta": {
+        "sha256": "39834fdf6ca0470ff1a74626ba7419ac3f733097b7d28e8b0fca4e76939054c6",
+        "n_samples": 2,
+        "samples": [
+          -50.0,
+          -50.0
+        ],
+        "first": -50.0,
+        "last": -50.0,
+        "min": -50.0,
+        "max": -50.0
+      },
+      "v": {
+        "sha256": "64cd6bfdf2a88d8f3b8514f1f2baf7385d903a7b81a698e3c6de5a3ef2525477",
+        "n_samples": 2,
+        "samples": [
+          -64.80099667498337,
+          -64.60397346613512
+        ],
+        "first": -64.80099667498337,
+        "last": -64.60397346613512,
+        "min": -64.80099667498337,
+        "max": -64.60397346613512
+      }
+    },
+    "vector_states": {},
+    "initial_state": {
+      "v": -65.0,
+      "theta": -50.0
+    },
+    "final_state": {
+      "v": -64.60397346613512,
+      "theta": -50.0
+    },
+    "drive_sha256": "32ffabd0ee4844ecc1e3460fdfd5edb40cc37b95f7313a189d32fdde1e868c9a",
+    "statistics": {
+      "rate_hz": 0.0,
+      "isi_mean_ms": null,
+      "isi_cv": null
+    }
+  },
+  "environment": {
+    "package_version": "4.3.0",
+    "python": "3.12.16",
+    "numpy": "2.5.4",
+    "platform": "Linux",
+    "machine": "x86_64"
+  },
+  "runner": {
+    "module": "sc_neurocore.studio.replay_pack",
+    "command": "python -m sc_neurocore.studio.replay_pack <pack.json>",
+    "entrypoint": "sc_neurocore.studio.replay_pack.replay_pack"
+  }
+}

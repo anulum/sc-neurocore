@@ -41,6 +41,8 @@ with signed events or a continuous rate, validation identifies the affected
 population. Choose a compatible model before running the graph.
 The graph uses its declared timestep, drives, constructor inputs, connectivity
 and seeds; moving a node changes layout, not the simulated specification.
+If you begin drawing a network while the model catalogue is loading, Studio
+keeps the workspace timestep and seed when the default model's details arrive.
 
 ## Run a background calculation
 
@@ -86,6 +88,11 @@ assuming framework equivalence.
 
 The **E-I network** panel is a parameterised excitatory/inhibitory experiment.
 Check population sizes, drive and weights, then choose **Run E-I network**.
+The network uses the duration and step shown in the sidebar. If a catalogue
+model displays the step in seconds, Studio converts it to milliseconds for
+the network. For example, 0.0002 s gives a network step of 0.2 ms. The
+catalogue setting stays in seconds.
+
 No single-cell trace is required. Use the raster to see when neurons fired
 and **Data table** to compare the mean rates of the two populations.
 The optional compiled backend for this panel is separate from the canvas

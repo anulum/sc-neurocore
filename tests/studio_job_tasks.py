@@ -10,6 +10,9 @@
 
 from __future__ import annotations
 
+import os
+import subprocess
+import sys
 import time
 from collections.abc import Mapping
 
@@ -122,7 +125,86 @@ def process_seed_echo_task(
     return {"seed_text": data.decode("utf-8"), "seed_bytes": len(data)}
 
 
+def _publish_worker_pid(context: StudioJobContext) -> None:
+    """Make the readiness marker visible only after the PID is complete.
+
+    Parameters
+    ----------
+    context:
+        Real worker context whose private job directory contains both paths.
+    """
+    marker = context.recording_output_path("worker.pid")
+    pending = context.recording_output_path("worker.pid.pending")
+    pending.write_text(str(os.getpid()), encoding="ascii")
+    pending.replace(marker)
+    context.publish_existing_artifact("worker.pid")
+
+
+def peer_cancel_process_task(
+    context: StudioJobContext, payload: Mapping[str, object]
+) -> dict[str, object]:
+    """Expose an actual worker PID and remain alive for the cancellation test.
+
+    Parameters
+    ----------
+    context:
+        Confined job context used to signal readiness to the supervisor.
+    payload:
+        Unused JSON input required by the process task protocol.
+
+    Returns
+    -------
+    dict[str, object]
+        Fallback result if the worker outlives the test intervention.
+    """
+    _publish_worker_pid(context)
+    time.sleep(10.0)
+    return {"unexpected_completion": True}
+
+
+def native_blocking_descendant_task(
+    context: StudioJobContext, payload: Mapping[str, object]
+) -> dict[str, object]:
+    """Hold the worker GIL in native sleep with a TERM-ignoring child in its group.
+
+    Parameters
+    ----------
+    context:
+        Confined job context used to signal readiness to the supervisor.
+    payload:
+        Unused JSON input required by the process task protocol.
+
+    Returns
+    -------
+    dict[str, object]
+        Fallback result if the worker outlives the test intervention.
+    """
+    import ctypes
+
+    descendant = subprocess.Popen(
+        [
+            sys.executable,
+            "-c",
+            "import signal,time; signal.signal(signal.SIGTERM, signal.SIG_IGN); "
+            "print('ready', flush=True); time.sleep(60)",
+        ],
+        stdout=subprocess.PIPE,
+    )
+    assert descendant.stdout is not None
+    with descendant.stdout:
+        assert descendant.stdout.readline() == b"ready\n"
+    context.write_artifact("descendant.pid", str(descendant.pid))
+    native_sleep = ctypes.PyDLL(None).sleep
+    native_sleep.argtypes = [ctypes.c_uint]
+    native_sleep.restype = ctypes.c_uint
+    _publish_worker_pid(context)
+    native_sleep(30)
+    return {}
+
+
 __all__ = [
+    "native_blocking_descendant_task",
+    "peer_cancel_process_task",
     "NON_CALLABLE_TASK",
     "process_echo_task",
     "process_failure_task",

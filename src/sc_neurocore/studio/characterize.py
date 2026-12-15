@@ -13,6 +13,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable
 from dataclasses import dataclass
+from sys import float_info
 from typing import Any, Literal
 
 import numpy as np
@@ -36,6 +37,7 @@ from sc_neurocore.studio.model_run_contract import (
     ModelSimulationFailure,
     resolve_model_run_inputs,
 )
+from sc_neurocore.studio.replay_pack import pinned_request
 from sc_neurocore.studio.trace_projection import full_state_traces
 
 CHARACTERIZE_SAMPLES = 20
@@ -112,6 +114,19 @@ def _threshold(
     }
 
 
+def _observe_perturbation(
+    simulate: Simulate,
+    config: dict[str, Any],
+    params: dict[str, float | int],
+    name: str,
+    value: float | int,
+) -> RateObservation | None:
+    """Run a representable perturbation and preserve exact integer inputs."""
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    return _observe(simulate, {**config, "params": {**params, name: value}})
+
+
 def _sensitivity(
     simulate: Simulate,
     base_config: dict[str, Any],
@@ -138,13 +153,26 @@ def _sensitivity(
             )
             continue
         low, high = value - delta, value + delta
-        left = _observe(simulate, {**base_config, "params": {**params, name: low}})
+        left = _observe_perturbation(simulate, base_config, params, name, low)
         progress(
             "sensitivity",
             percent + 100 // total,
             f"Sensitivity {index + 1}/{len(selected)}: {name}",
         )
-        right = _observe(simulate, {**base_config, "params": {**params, name: high}})
+        right = _observe_perturbation(simulate, base_config, params, name, high)
+        if left is None or right is None:
+            row: dict[str, Any] = {
+                "param": name,
+                "status": "refused",
+                "rate_change": None,
+                "reason": "A relative perturbation is outside the finite floating-point range.",
+            }
+            if left is not None:
+                row["lower"] = left.at(low)
+            if right is not None:
+                row["upper"] = right.at(high)
+            rows.append(row)
+            continue
         change = (
             abs(right.rate - left.rate)
             if left.rate is not None and right.rate is not None
@@ -166,6 +194,26 @@ def _sensitivity(
     return rows
 
 
+def _state_ranges(trace: dict[str, Any]) -> dict[str, dict[str, float]]:
+    """Summarise the baseline without overflowing the sum of finite samples."""
+    ranges = {}
+    for name, values in full_state_traces(trace).items():
+        samples = np.asarray(values, dtype=np.float64)
+        minimum = float(np.min(samples))
+        maximum = float(np.max(samples))
+        magnitude = max(abs(minimum), abs(maximum))
+        if magnitude >= float_info.max / samples.size:
+            mean = float(np.mean(samples / magnitude)) * magnitude
+        else:
+            mean = float(np.mean(samples))
+        ranges[name] = {
+            "min": round(minimum, 2),
+            "max": round(maximum, 2),
+            "mean": round(mean, 2),
+        }
+    return ranges
+
+
 def _no_progress(step: str, percent: int, message: str) -> None:
     """Run synchronously without emitting progress frames."""
 
@@ -184,12 +232,7 @@ def characterize_model(
     instead of an exact rheobase. A callback may observe work or cancel it
     between individual simulations. Unexpected simulator failures propagate.
     """
-    progress("trace", 0, "Running baseline simulation")
-    baseline = simulate if simulate_baseline is None else simulate_baseline
-    trace = baseline(**base_config)
-    pattern = classify_firing_pattern(trace["spikes"], trace["n_steps"], trace["dt"])
     base_current = float(base_config.get("current", 10.0))
-    base_rate = _rate(trace)
     step_limit = max(abs(base_current) * 3.0, 50.0)
     if not math.isfinite(step_limit):
         raise ModelInputError(
@@ -197,6 +240,11 @@ def characterize_model(
             field="current",
             reason="current is too large for a finite sweep",
         )
+    progress("trace", 0, "Running baseline simulation")
+    baseline = simulate if simulate_baseline is None else simulate_baseline
+    trace = baseline(**base_config)
+    pattern = classify_firing_pattern(trace["spikes"], trace["n_steps"], trace["dt"])
+    base_rate = _rate(trace)
     currents: list[float] = np.linspace(0.0, step_limit, CHARACTERIZE_SAMPLES).tolist()
     samples = []
     params = base_config.get("params") or {}
@@ -208,14 +256,6 @@ def characterize_model(
         samples.append(_observe(simulate, {**base_config, "current": current}))
     threshold = _threshold(currents, samples, base_current, base_rate)
     ranks = _sensitivity(simulate, base_config, params, integer_params, progress)
-    ranges = {
-        name: {
-            "min": round(float(np.min(values)), 2),
-            "max": round(float(np.max(values)), 2),
-            "mean": round(float(np.mean(values)), 2),
-        }
-        for name, values in full_state_traces(trace).items()
-    }
     measured = [point.rate for point in samples if point.rate is not None]
     protocol = trace.get("experiment", {}).get("protocol", {})
     drive_unit = protocol.get("drive_unit") or MODEL_DEFINED_UNIT
@@ -247,7 +287,7 @@ def characterize_model(
         "threshold": threshold,
         "threshold_current": threshold["upper"] if threshold["status"] == "bracketed" else None,
         "max_rate": max(measured, default=None),
-        "state_ranges": ranges,
+        "state_ranges": _state_ranges(trace),
         "top_sensitivities": top[:5],
         "sensitivity": ranks,
         "spike_count": trace["spike_count"],
@@ -280,27 +320,30 @@ def characterize_model(
 def characterize_catalogue(
     request: dict[str, Any], *, progress: CharacterizeProgress = _no_progress
 ) -> dict[str, Any]:
-    """Give both Studio transports the same model run and evidence contract."""
-    inputs = resolve_model_run_inputs(request["name"], request.get("params"), request.get("dt"))
+    """Measure one recorded trial across the baseline, sweep and perturbations."""
+    spec = resolve_model_experiment(request)
+    replay = pinned_request(request, spec)
+    inputs = resolve_model_run_inputs(request["name"], replay.get("params"), request.get("dt"))
     integer_params = frozenset(
         name for name, parameter in inputs.contracts.overridable.items() if parameter.kind == "int"
     )
 
-    def baseline(**config: Any) -> dict[str, Any]:
-        """Attach the resolved model's experiment receipt to the baseline."""
-        return run_experiment(resolve_model_experiment(config))
+    def baseline(**_config: Any) -> dict[str, Any]:
+        """Run the original resolution so a drawn seed retains its provenance."""
+        return run_experiment(spec)
 
     def sample(**config: Any) -> dict[str, Any]:
-        """Apply the same model execution contract to an individual observation."""
+        """Run each new drive or parameter combination with the recorded seed."""
         return run_model_analysis_sample(config)
 
     result = characterize_model(
         sample,
-        request,
+        replay,
         integer_params=integer_params,
         progress=progress,
         simulate_baseline=baseline,
     )
+    result["randomness"] = spec.to_public_dict()["randomness"]
     return attach_analysis_result_manifest(
         analysis_type="characterize", source="model", request_payload=request, result_payload=result
     )

@@ -8,6 +8,7 @@
 
 import { precisionFormat } from "./studioSimulationConfig";
 import { studioExperimentKey } from "./studioExperimentKey";
+import { studioSeedSweepContext } from "./stores/studioHeavyAnalysis";
 import { studioSimulationConfigInput } from "./studioSimulationConfigInput";
 import { hasCosimParity } from "./cosimVerdict";
 import RefusedProjectEdit from "./components/RefusedProjectEdit";
@@ -125,7 +126,11 @@ export default function App() {
   const vars = s.result ? Object.keys(s.result.states) : [];
   const hasPhase = vars.length >= 2;
   const hasISI = s.result?.stats.isi_histogram != null;
-  const paramKeys = Object.keys(s.sourceMode === "model" ? s.modelParams : s.odeParams);
+  const seedSweep = studioSeedSweepContext(s);
+  const paramKeys = [...new Set([
+    ...Object.keys(s.sourceMode === "model" ? s.modelParams : s.odeParams),
+    ...(seedSweep ? ["seed"] : []),
+  ])];
   const pattern = s.result?.pattern;
   const panelState = (panelKey: PanelKey) => panelCapabilityState(s.capabilities, panelKey);
   const standaloneRecordings = window.self === window.top;
@@ -137,7 +142,7 @@ export default function App() {
   const currentCode = s.codeExperimentKey !== null && s.codeExperimentKey === studioExperimentKey(simulation);
   const showCode = s.activeTab === "code" && currentCode;
   const analysisJob = useStudioAnalysisJobIntegration({
-    simulation, analysis: analysisKind, sweepParam: s.sweepParam, sweepParamY: s.sweepParamY,
+    simulation, analysis: analysisKind, sweepParam: s.sweepParam, sweepParamY: s.sweepParamY, seedSweep,
   }, { disabled: s.isSimulating, capabilityEnabled: !panelUnavailable(analysisPanel),
     applyPatch: (patch) => { applyStudioPanelAnalysisPatch(patch, useStudioStore.getState, useStudioStore.setState); } });
 
@@ -460,7 +465,7 @@ export default function App() {
               title={panelState("freq").message} outline />
             <Btn label="Compute STA" onClick={s.computeSTA}
               disabled={!s.result || s.result.spikes.length < 3}
-              title="Spike-triggered average of the input over the current run; needs at least three spikes."
+              title="Spike-triggered average of the first recorded state. Needs at least three spikes."
               outline />
             <Btn label="Run E-I network" onClick={() => { void s.runNetwork(); }}
               disabled={s.isSimulating || panelUnavailable("network")}

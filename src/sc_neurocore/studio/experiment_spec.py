@@ -26,19 +26,26 @@ from __future__ import annotations
 import hashlib
 import inspect
 import json
+import math
 import platform
 import re
 import secrets
 from collections.abc import Mapping
 from dataclasses import dataclass
+from numbers import Integral
 from pathlib import Path
 from typing import Any, Literal
 
 import numpy as np
 
 from sc_neurocore._version import VERSION
-from sc_neurocore.refusals import AuthoredRefusal
 from sc_neurocore.neurons import equation_builder
+from sc_neurocore.neurons.equation_random import draws_in
+from sc_neurocore.neurons.facet_receipts import descriptor_contract_digest_of
+from sc_neurocore.neurons.model_catalogue import descriptor_path
+from sc_neurocore.neurons.model_identity import SCHEMA_DIR as _SCHEMA_DIR
+from sc_neurocore.neurons.model_identity import ModelIdentityError, schema_for_class
+from sc_neurocore.neurons.model_profile import resolve_profile
 from sc_neurocore.neurons.seed_domain import (
     UNIVERSAL_SEED_DOMAIN,
     SeedDomain,
@@ -46,22 +53,21 @@ from sc_neurocore.neurons.seed_domain import (
     check_seed,
     seed_domain,
 )
-from sc_neurocore.neurons.facet_receipts import descriptor_contract_digest_of
-from sc_neurocore.neurons.model_catalogue import descriptor_path
-from sc_neurocore.neurons.model_identity import ModelIdentityError, schema_for_class
-from sc_neurocore.neurons.model_identity import SCHEMA_DIR as _SCHEMA_DIR
-from sc_neurocore.neurons.model_profile import resolve_profile
 from sc_neurocore.neurons.universal_dsl import load_schema
+from sc_neurocore.refusals import AuthoredRefusal
 from sc_neurocore.studio.model_run_contract import (
+    CATALOGUE_CURRENT_DEFAULTS,
+    DEFAULT_CATALOGUE_CURRENT,
     STUDIO_DEFAULT_DT_MS,
     SUPPORTED_PROTOCOLS,
-    ModelRunInputs,
     DriveTrace,
+    ModelInputError,
+    ModelRunInputs,
     resolve_drive_trace,
     native_timestep_unit,
     resolve_model_run_inputs,
 )
-from sc_neurocore.neurons.equation_random import draws_in
+from sc_neurocore.studio.platform.analysis_limits import simulation_step_count
 from sc_neurocore.studio.simulation import (
     MAX_STEPS,
     _make_current_trace,
@@ -251,6 +257,15 @@ def _experiment_limit(value: object) -> int:
 
 
 def _steps(duration: float, dt: float, *, max_steps: int, legacy_clock: bool) -> int:
+    ratio = duration / dt
+    if not math.isfinite(ratio):
+        raise ExperimentRejected(
+            field="duration",
+            reason=(
+                "duration and dt require more steps than Studio supports; "
+                "reduce duration or increase dt"
+            ),
+        )
     requested = _requested_steps(duration, dt, legacy_clock=legacy_clock)
     if requested < 1:
         raise ExperimentRejected(
@@ -314,7 +329,10 @@ def _model_revision(inputs: ModelRunInputs) -> tuple[dict[str, Any], dict[str, A
     }
     try:
         stem = schema_for_class(inputs.model)
-        schema = load_schema(stem)
+        schema_path = _SCHEMA_DIR / f"{stem}.toml"
+        if not schema_path.exists():
+            schema_path = schema_path.with_suffix(".json")
+        schema = load_schema(schema_path)
     except (ModelIdentityError, FileNotFoundError, ValueError):
         return revision, numerical
     revision["schema_profile"] = stem
@@ -332,10 +350,10 @@ def _model_revision(inputs: ModelRunInputs) -> tuple[dict[str, Any], dict[str, A
     return revision, numerical
 
 
-def _model_randomness(
+def _model_seed_plan(
     inputs: ModelRunInputs, *, seed: int | None, trial: Trial
-) -> tuple[dict[str, Any], int | None]:
-    """Resolve the randomness contract of a catalogue model run."""
+) -> tuple[SeedDomain | None, int | None, SeedSource]:
+    """Validate the model's seed contract and identify what execution must use."""
     # The public Wong-Wang step draws two Gaussian samples from the global
     # generator. A pack cannot reconstruct that stream from the request.
     if inputs.model == "WongWangUnit" and inputs.effective_parameters()["sigma"] != 0.0:
@@ -350,59 +368,24 @@ def _model_randomness(
                 field="seed",
                 reason=f"{inputs.model} declares no randomness contract; a seed is not accepted",
             )
-        return {
-            "kind": "none",
-            "seed": None,
-            "seed_source": "none",
-            "trial": trial,
-            "effective_trial": "replay",
-            "generator": None,
-            "note": "deterministic model: a fresh trial equals a replay",
-        }, None
-    if "seed" in inputs.overrides_applied and seed is not None:
+        return None, None, "none"
+    override = "seed" in inputs.overrides_applied
+    if override and seed is not None:
         raise ExperimentRejected(
             field="seed", reason="seed given both as a parameter override and as the seed field"
         )
     domain = seed_domain(inputs.cls)
     if trial == "fresh":
-        drawn = _draw_seed(domain)
-        return {
-            "kind": "seeded-model",
-            "seed": drawn,
-            "seed_source": "drawn",
-            "trial": trial,
-            "effective_trial": "fresh",
-            "generator": "model seed field",
-        }, drawn
+        return domain, None, "drawn"
+    if override:
+        seed = int(inputs.constructor_kwargs["seed"])
     if seed is not None:
         try:
             check_seed(inputs.model, seed, domain)
         except SeedOutOfDomain as refusal:
-            # Refused here, with the domain named, rather than by the
-            # constructor after the run has already been admitted.
+            # Keep the domain in the authored refusal instead of entering the constructor.
             raise ExperimentRejected(field="seed", reason=str(refusal)) from refusal
-        return {
-            "kind": "seeded-model",
-            "seed": seed,
-            "seed_source": "request",
-            "trial": trial,
-            "effective_trial": "replay",
-            "generator": "model seed field",
-        }, seed
-    if "seed" in inputs.overrides_applied:
-        override = int(inputs.constructor_kwargs["seed"])
-        try:
-            check_seed(inputs.model, override, domain)
-        except SeedOutOfDomain as refusal:
-            raise ExperimentRejected(field="seed", reason=str(refusal)) from refusal
-        return {
-            "kind": "seeded-model",
-            "seed": override,
-            "seed_source": "request",
-            "trial": trial,
-            "effective_trial": "replay",
-            "generator": "model seed field",
-        }, None
+        return domain, seed, "request"
     default = contract.require_default(
         ExperimentRejected(
             field="seed",
@@ -412,14 +395,34 @@ def _model_randomness(
             ),
         )
     )
+    return domain, int(default), "model-default"
+
+
+def _model_randomness(
+    inputs: ModelRunInputs, *, seed: int | None, trial: Trial
+) -> tuple[dict[str, Any], int | None]:
+    """Materialize the randomness of one model run from its validated plan."""
+    domain, recorded_seed, source = _model_seed_plan(inputs, seed=seed, trial=trial)
+    if domain is None:
+        return {
+            "kind": "none",
+            "seed": None,
+            "seed_source": "none",
+            "trial": trial,
+            "effective_trial": "replay",
+            "generator": None,
+            "note": "deterministic model: a fresh trial equals a replay",
+        }, None
+    if source == "drawn":
+        recorded_seed = _draw_seed(domain)
     return {
         "kind": "seeded-model",
-        "seed": int(default),
-        "seed_source": "model-default",
+        "seed": recorded_seed,
+        "seed_source": source,
         "trial": trial,
-        "effective_trial": "replay",
+        "effective_trial": trial,
         "generator": "model seed field",
-    }, None
+    }, recorded_seed if source == "drawn" or seed is not None else None
 
 
 def _model_execution(
@@ -427,16 +430,21 @@ def _model_execution(
 ) -> tuple[ModelRunInputs, dict[str, Any], dict[str, Any], int]:
     """Resolve constructor inputs and the randomness shared by model runs and analysis."""
     name = request["name"]
-    params = dict(request.get("params") or {})
+    params = request.get("params")
+    inputs = resolve_model_run_inputs(name, params, request.get("dt"))
     seed = request.get("seed")
     trial: Trial = request.get("trial", "replay")
     protocol = request.get("protocol", "constant")
-    current = float(request.get("current", 10.0))
+    current = request.get(
+        "current", CATALOGUE_CURRENT_DEFAULTS.get(name, DEFAULT_CATALOGUE_CURRENT)
+    )
+    if not isinstance(current, Integral) or isinstance(current, bool):
+        current = float(current)
     frequency_hz = float(request.get("frequency_hz", 10.0))
     duration = float(request.get("duration", 100.0))
     inputs = resolve_model_run_inputs(name, params, request.get("dt"), legacy_clock=legacy_clock)
     randomness, effective_seed = _model_randomness(inputs, seed=seed, trial=trial)
-    run_params = dict(params)
+    run_params = {} if params is None else dict(params)
     if effective_seed is not None:
         run_params["seed"] = effective_seed
         inputs = resolve_model_run_inputs(
@@ -502,7 +510,8 @@ def resolve_model_experiment(
         From the run contract (unknown model, parameter, unsupported step).
     ExperimentRejected
         Seed on a deterministic model, seed given twice, no complete step or
-        an oversized run.
+        an oversized run. Also raised when the selected model's descriptor
+        cannot be parsed or read for the experiment's provenance.
     """
     max_steps = _experiment_limit(max_steps)
     inputs, randomness, run_kwargs, n_steps = _model_execution(
@@ -510,7 +519,6 @@ def resolve_model_experiment(
     )
     name = run_kwargs["name"]
     duration = run_kwargs["duration"]
-    current = run_kwargs["current"]
     protocol = run_kwargs["protocol"]
     frequency_hz = run_kwargs["frequency_hz"]
     trace = _model_drive(inputs, run_kwargs, n_steps)
@@ -531,7 +539,10 @@ def resolve_model_experiment(
         "initial_state": {spec.name: spec.declared_init for spec in declared},
         "initial_state_source": "descriptor-declared; the run reports the constructed snapshot",
         "protocol": _protocol_block(
-            protocol=protocol, current=current, frequency_hz=frequency_hz, samples=trace.samples
+            protocol=protocol,
+            current=trace.current,
+            frequency_hz=frequency_hz,
+            samples=trace.samples,
         ),
         "randomness": randomness,
         "backend": {
@@ -543,7 +554,10 @@ def resolve_model_experiment(
                 }
             ],
         },
-        "runtime": _runtime_block(),
+        "runtime": {
+            **_runtime_block(),
+            "model_simulator_sha256": _sha256_file(Path(__file__).with_name("model_simulate.py")),
+        },
     }
     return _finish(
         source="model",
@@ -582,6 +596,97 @@ def _reset_right_hand_sides(reset: str | None) -> list[str | None]:
         if match is not None:
             sides.append(match.group(2).strip())
     return sides
+
+
+def _ode_randomness_kind(
+    equations: list[str], threshold: str | None, reset: str | None, seed: int | None
+) -> RandomnessKind:
+    """Classify draws and reject a seed that cannot affect the equations."""
+    expressions = list(equations) + [text for text in (threshold, reset) if text]
+    noise = any(_NOISE_PATTERN.search(text) is not None for text in expressions)
+    # rand(), randn() and poisson() are counter-based draws keyed by the same seed;
+    # they are read from each equation's right-hand side, the threshold and every
+    # reset assignment's right-hand side, as ``from_equations`` splits them.
+    draws = draws_in(
+        [_EQUATION_PATTERN.sub(r"\2", text) for text in equations]
+        + [threshold]
+        + _reset_right_hand_sides(reset)
+    )
+    if seed is not None and not (noise or draws):
+        raise ExperimentRejected(
+            field="seed",
+            reason=(
+                "the equations reference no diffusion noise (xi) and no random draw "
+                "(rand, randn, poisson); a seed is not accepted"
+            ),
+        )
+    if draws:
+        return "counter-draws+diffusion-noise" if noise else "counter-draws"
+    return "diffusion-noise" if noise else "none"
+
+
+def _validate_ode_trial(request: Mapping[str, Any]) -> None:
+    """Check equation headers and seed use without initializing a solver."""
+    equations = list(request.get("equations") or [])
+    if not equations:
+        raise ExperimentRejected(field="equations", reason="at least one equation is required")
+    _equation_variables(equations)
+    _ode_randomness_kind(
+        equations, request.get("threshold"), request.get("reset"), request.get("seed")
+    )
+
+
+def validate_analysis_trial(request: Mapping[str, Any], *, axis_seed: float | None = None) -> None:
+    """Check the sweep's trial and timing without sampling its varying parameters.
+
+    A catalogue seed axis supplies its first coordinate as a constructor seed.
+    Other grid coordinates and parameter domains belong to the sampled analysis.
+    The model's effective step defines the clock for admission.
+    """
+    model = request.get("model_name")
+    supplied_dt = request.get("dt")
+    if model:
+        params = request.get("params") or {}
+        seed_params = {"seed": params["seed"]} if "seed" in params else {}
+        if axis_seed is not None:
+            seed_params["seed"] = axis_seed
+        inputs = resolve_model_run_inputs(model, seed_params, supplied_dt)
+        _model_seed_plan(inputs, seed=request.get("seed"), trial=request.get("trial", "replay"))
+        dt = inputs.step_ms
+    else:
+        _validate_ode_trial(request)
+        dt = STUDIO_DEFAULT_DT_MS if supplied_dt is None else float(supplied_dt)
+    simulation_step_count(float(request.get("duration", 100.0)), dt)
+
+
+def validate_simulation_admission(
+    request: Mapping[str, Any], *, max_steps: int
+) -> tuple[float, float]:
+    """Check a schema-validated simulation and return its duration and effective step.
+
+    Floating-point drives are built during execution. Integer-drive models
+    still validate their sampled drive before admission because its integrality
+    depends on the step count and protocol.
+    """
+    duration = float(request["duration"])
+    if "equations" in request:
+        dt = float(request["dt"])
+        _validate_ode_trial(request)
+        _steps(duration, dt, max_steps=max_steps, legacy_clock=False)
+        return duration, dt
+    inputs = resolve_model_run_inputs(request["name"], request.get("params"), request.get("dt"))
+    _model_seed_plan(inputs, seed=request.get("seed"), trial=request.get("trial", "replay"))
+    n_steps = _steps(duration, inputs.step_ms, max_steps=max_steps, legacy_clock=False)
+    if inputs.drive.kind == "int":
+        resolve_drive_trace(
+            inputs,
+            protocol=request["protocol"],
+            current=request["current"],
+            duration=duration,
+            frequency_hz=request["frequency_hz"],
+            max_steps=n_steps,
+        )
+    return duration, inputs.step_ms
 
 
 def resolve_ode_experiment(
@@ -629,26 +734,8 @@ def resolve_ode_experiment(
     equation_variables = set(variables)
     variables.extend(name for name in init if name not in equation_variables)
     initial_state = {name: float(init.get(name, 0.0)) for name in variables}
-    expressions = list(equations) + [text for text in (threshold, reset) if text]
-    noise = any(_NOISE_PATTERN.search(text) is not None for text in expressions)
-    # rand(), randn() and poisson() are counter-based draws keyed by the same seed;
-    # they are read from each equation's right-hand side, the threshold and every
-    # reset assignment's right-hand side, as ``from_equations`` splits them.
-    draws = draws_in(
-        [_EQUATION_PATTERN.sub(r"\2", text) for text in equations]
-        + [threshold]
-        + _reset_right_hand_sides(reset)
-    )
-    stochastic = noise or draws
-    if seed is not None and not stochastic:
-        raise ExperimentRejected(
-            field="seed",
-            reason=(
-                "the equations reference no diffusion noise (xi) and no random draw "
-                "(rand, randn, poisson); a seed is not accepted"
-            ),
-        )
-    if stochastic:
+    kind = _ode_randomness_kind(equations, threshold, reset, seed)
+    if kind != "none":
         if trial == "fresh":
             # The equation playground has no catalogue model and so no declared
             # domain; the universal one is what every draw used before models
@@ -664,13 +751,6 @@ def resolve_ode_experiment(
         # xi is the counter-based normal draw of its reserved call site since
         # 2026-10-19, keyed by the same seed as rand(), randn() and poisson().
         generators = ["Philox4x32-10 counter draws keyed by the seed"]
-        kind: RandomnessKind = (
-            "counter-draws+diffusion-noise"
-            if draws and noise
-            else "counter-draws"
-            if draws
-            else "diffusion-noise"
-        )
         randomness: dict[str, Any] = {
             "kind": kind,
             "seed": effective_seed,
@@ -691,7 +771,10 @@ def resolve_ode_experiment(
             "note": "deterministic equations: a fresh trial equals a replay",
         }
     n_steps = _steps(duration, dt, max_steps=max_steps, legacy_clock=legacy_clock)
-    samples = _make_current_trace(protocol, current, n_steps, dt=dt, frequency_hz=frequency_hz)
+    try:
+        samples = _make_current_trace(protocol, current, n_steps, dt=dt, frequency_hz=frequency_hz)
+    except ModelInputError as refusal:
+        raise ExperimentRejected(field=refusal.field, reason=refusal.reason) from refusal
     body: dict[str, Any] = {
         "equations": {
             "equations": equations,
@@ -808,4 +891,6 @@ __all__ = [
     "resolve_ode_experiment",
     "run_experiment",
     "run_model_analysis_sample",
+    "validate_analysis_trial",
+    "validate_simulation_admission",
 ]

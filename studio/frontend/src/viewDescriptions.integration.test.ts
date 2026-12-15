@@ -1,0 +1,108 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Commercial license available
+// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// ORCID: 0009-0009-3560-0851
+// Contact: www.anulum.li | protoscience@anulum.li
+// SC-NeuroCore — Accessible analysis descriptions from the running Studio service
+// @vitest-environment node
+
+import { afterAll, beforeAll, expect, it } from "vitest";
+import type { CharacterizeResponse, CompareResponse, FreqResponse, PrecisionResponse, SimulateResponse } from "./api/types";
+import { startCandidateTestServer, type CandidateTestServer } from "./candidateTestServer";
+import { describeView, type ViewResults } from "./viewDescriptions";
+
+const views: ViewResults = {
+  result: null,
+  fiResult: null,
+  bifResult: null,
+  heatmapResult: null,
+  sensResult: null,
+  staResult: null,
+  freqResult: null,
+  charResult: null,
+  compareResult: null,
+  networkResult: null,
+  nullclineResult: null,
+  precResult: null,
+  multiResults: null,
+};
+
+const lif = {
+  equations: ["dv/dt = -(v - E_L) / tau_m + I / C"],
+  threshold: "v > -50",
+  reset: "v = -65",
+  params: { E_L: -65, tau_m: 10, C: 1 },
+  init: { v: -65 },
+  dt: 0.1,
+  duration: 30,
+  current: 30,
+};
+
+let studio: CandidateTestServer | undefined;
+beforeAll(async () => { studio = await startCandidateTestServer(); }, 35_000);
+afterAll(async () => { await studio?.stop(); }, 10_000);
+
+/** Submit an analysis to the ready service and return its public response. */
+async function measure<T>(path: string, body: object): Promise<T> {
+  if (studio === undefined) throw new Error("Studio did not start.");
+  const response = await fetch(`${studio.origin}/api/${path}`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "sec-fetch-site": "none" },
+    body: JSON.stringify(body),
+  });
+  const data: unknown = await response.json();
+  expect(response.status, JSON.stringify(data)).toBe(200);
+  return data as T;
+}
+
+it("describes the frequencies and phase reference from the actual drive sweep", async () => {
+  const result = await measure<FreqResponse>("freq-response", {
+    model_name: "AdExNeuron", freq_min: 10, freq_max: 100, n_freqs: 3, bias: 12, depth: 0.4,
+  });
+  const description = describeView("freq", { ...views, freqResult: result }, false);
+  expect(description?.sentence).toContain("I = 12 · (1 + 0.4 · sin 2πft) from 10 to 100 Hz in 3 points");
+  expect(description?.table.rows.map(row => Number(row[0]))).toEqual([10, expect.closeTo(Math.sqrt(1000), 1), 100]);
+  expect(description?.table.caption).toContain("Phase reference");
+});
+
+it("describes the recorded spikes and firing pattern for a characterised model", async () => {
+  const result = await measure<CharacterizeResponse>("characterize", {
+    name: "AdExNeuron", dt: 0.5, duration: 20, current: 10,
+  });
+  const description = describeView("characterize", { ...views, charResult: result }, false);
+  expect(description?.table.caption).toBe("Characterisation");
+  expect(description?.table.rows).toContainEqual(["Spikes in the base run", String(result.spike_count)]);
+  expect(description?.sentence).toContain(result.pattern.description);
+});
+
+it("describes driven and silent comparison runs separately", async () => {
+  const result = await measure<CompareResponse>("compare", { config_a: lif, config_b: { ...lif, current: 0 } });
+  expect(result.a.spike_count).toBeGreaterThan(0);
+  expect(result.b.spike_count).toBe(0);
+  const description = describeView("compare", { ...views, compareResult: result }, false);
+  expect(description?.sentence).toMatch(/^A\/B comparison\. A:/u);
+  expect(description?.table.rows.map(row => [row[0], row[2]])).toEqual([
+    ["A", String(result.a.spike_count)], ["B", "0"],
+  ]);
+});
+
+it("describes both float and fixed-point spike totals for an authored system", async () => {
+  const result = await measure<PrecisionResponse>("precision", lif);
+  const description = describeView("precision", { ...views, precResult: result }, false);
+  expect(description?.table.caption).toMatch(/^Error of v, .* against float64$/u);
+  expect(description?.table.rows[5]).toEqual(["Spikes, float64", String(result.float_result.spike_count)]);
+  expect(description?.table.rows[6]?.[1]).toBe(String(result.fixed_result.spike_count));
+});
+
+it("lists every model and its recorded step in a real multi-model overlay", async () => {
+  const runs = await measure<SimulateResponse[]>("multi-simulate", [
+    { name: "AdExNeuron", duration: 20, current: 10 },
+    { name: "ChayNeuron", duration: 20, current: 10 },
+  ]);
+  const description = describeView("multi", { ...views, multiResults: runs }, false);
+  expect(description?.table.caption).toBe("Overlaid runs");
+  expect(description?.table.rows.map(row => [row[0], Number(row[6])])).toEqual([
+    ["AdExNeuron", runs[0]?.dt], ["ChayNeuron", runs[1]?.dt],
+  ]);
+});

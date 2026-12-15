@@ -529,13 +529,13 @@ jobs:
         with:
           python-version: "3.12.10"  # newest 3.12 release with a Windows build (3.12 is security-only)
       - name: Install hashlocked test dependencies
-        run: python -m pip install --require-hashes -r requirements/ci-dev.txt
-      - name: Exercise actual non-Linux reader refusal
+        run: python -m pip install --require-hashes -r requirements/ci-dev.txt -r requirements/studio-windows.txt
+      - name: Exercise native reader and Studio worker refusals
         shell: bash
         run: |
           mkdir -p "$RUNNER_TEMP/shd-platform-coverage"
           export COVERAGE_FILE="$RUNNER_TEMP/shd-platform-coverage/.coverage.windows"
-          python -m coverage run -m pytest --no-cov -q tests/test_accel_shd_platform.py
+          python -m coverage run -m pytest --no-cov -q tests/test_accel_shd_platform.py tests/test_studio_worker_host.py
           python -m coverage combine --keep "$RUNNER_TEMP/shd-platform-coverage"
       - name: Exercise native recorder cleanup with branch coverage
         shell: bash
@@ -1534,6 +1534,9 @@ jobs:
           export PLAYWRIGHT_JSON_OUTPUT_FILE="$namespace/scan.json"
           npm run test:e2e:live -- accessibility-scan-live.spec.ts --reporter=github,json \
             --output="$namespace/playwright"
+          PLAYWRIGHT_JSON_OUTPUT_FILE="$namespace/network.json" \
+            npm run test:e2e:live -- balanced-network-live.spec.ts --reporter=github,json \
+            --output="$namespace/network-playwright"
 
       - name: Event training browser acceptance
         if: matrix.primary
@@ -1651,7 +1654,8 @@ jobs:
             tests/test_studio_host_jobs_admission.py \
             tests/test_studio_host_job_tasks.py \
             tests/test_studio_host_jobs_schema.py \
-            studio/hosted/test_operator_jobs.py || native_status=$?
+            studio/hosted/test_operator_jobs.py \
+            tests/test_studio_analysis_parameter_admission.py::test_unusable_analysis_trial_is_refused_before_it_allocates_a_job || native_status=$?
           python_status=0
           timeout --kill-after=15 120 python -m pytest --no-cov -q \
             --basetemp="$namespace/python-only" --junitxml="$namespace/python-only.xml" \
@@ -1692,6 +1696,66 @@ jobs:
           COVERAGE_RCFILE=pyproject.toml COVERAGE_FILE="$GITHUB_WORKSPACE/.coverage" \
             python -m coverage combine --append --keep "$namespace/.coverage-host-jobs-statements"
 
+      - name: Studio balanced network exact coverage
+        if: matrix.coverage && matrix.shard-index == 7
+        shell: bash
+        env:
+          COVERAGE_RCFILE: ${{ github.workspace }}/tests/studio_ei_network.coveragerc
+          OPENBLAS_NUM_THREADS: "1"
+          OMP_NUM_THREADS: "1"
+        run: |
+          namespace="$RUNNER_TEMP/studio-ei-network"
+          mkdir -p "$namespace"
+          COVERAGE_FILE="$namespace/native.coverage" python -m coverage run -m pytest \
+            --no-cov -q tests/test_studio_ei_network_model.py tests/test_ei_network_engine_binding.py \
+            -k 'test_public or test_ei_network_engine_binding'
+
+          python - "$namespace/python-only" <<'PY'
+          import sys
+          from pathlib import Path
+
+          from studio.hosted.test_host_jobs_python_only import _python_without_engine
+
+          _python_without_engine(Path(sys.argv[1]))
+          PY
+          isolated="$namespace/python-only/bin/python"
+          export PYTHONPATH="$GITHUB_WORKSPACE/src:$GITHUB_WORKSPACE"
+          "$isolated" -c 'from importlib.util import find_spec; assert find_spec("sc_neurocore_engine") is None'
+          COVERAGE_FILE="$namespace/python-only.coverage" "$isolated" -m coverage run \
+            -m pytest --no-cov -q tests/test_studio_ei_network_model.py -k test_public
+
+          rg '^sc-neurocore-engine==' requirements/studio-assembly-runtime-linux-x86_64.txt \
+            > "$namespace/legacy-requirement.txt"
+          python -m pip install --no-deps --require-hashes --only-binary=:all: \
+            --target "$namespace/legacy-wheel" -r "$namespace/legacy-requirement.txt"
+          PYTHONPATH="$namespace/legacy-wheel:$PYTHONPATH" \
+            COVERAGE_FILE="$namespace/legacy.coverage" "$isolated" -m coverage run \
+            -m pytest --no-cov -q tests/test_studio_ei_network_model.py \
+            -k test_public_network_and_http_agree_on_complete_decimal_steps
+
+          export COVERAGE_FILE="$namespace/.coverage"
+          python -m coverage combine --keep "$namespace/native.coverage" \
+            "$namespace/python-only.coverage" "$namespace/legacy.coverage"
+          python -m coverage report --fail-under=100 --show-missing
+          python - "$namespace/.coverage" "$namespace/.coverage-network-statements" <<'PY'
+          import sys
+
+          from coverage import Coverage, CoverageData
+
+          source = "src/sc_neurocore/studio/network.py"
+          trace = Coverage(data_file=sys.argv[1])
+          trace.load()
+          _, statements, excluded, missing, _ = trace.analysis2(source)
+          if not trace.get_data().has_arcs() or not statements or excluded or missing:
+              raise SystemExit("Incomplete Studio network coverage")
+          projection = CoverageData(basename=sys.argv[2])
+          projection.add_lines({source: statements})
+          projection.write()
+          PY
+          test -s "$GITHUB_WORKSPACE/.coverage"
+          COVERAGE_RCFILE=pyproject.toml COVERAGE_FILE="$GITHUB_WORKSPACE/.coverage" \
+            python -m coverage combine --append --keep "$namespace/.coverage-network-statements"
+
       - name: Preserve Studio hosted job diagnostics
         if: always() && matrix.coverage && matrix.shard-index == 7
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -1710,6 +1774,138 @@ jobs:
           include-hidden-files: true
           retention-days: 7
 
+      - name: Prepare the Linux workspace durability check
+        if: matrix.coverage && matrix.shard-index == 6
+        shell: bash
+        run: |
+          if ! command -v strace; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq strace
+          fi
+
+      - name: Studio project and graph routes exact coverage
+        if: matrix.coverage && matrix.shard-index == 6
+        shell: bash
+        env:
+          OPENBLAS_NUM_THREADS: "1"
+          OMP_NUM_THREADS: "1"
+        run: |
+          namespace="$RUNNER_TEMP/studio-design-routes"
+          mkdir -p "$namespace"
+          export COVERAGE_FILE="$namespace/.coverage"
+          export COVERAGE_RCFILE="$PWD/tests/studio_project_routes.coveragerc"
+          export SC_NEUROCORE_WORKSPACE_TRACE_COVERAGE=1
+          studio_src="src/sc_neurocore/studio"
+          python -m coverage run \
+            -m pytest --no-cov -q --basetemp="$namespace/pytest" --junitxml="$namespace/cases.xml" \
+            tests/studio_workspace_durability.py \
+            tests/test_studio_workspace_routes.py \
+            tests/test_studio_integration_project.py \
+            tests/test_studio_project_manifest.py \
+            tests/test_studio_evidence_bundle_routes.py::test_project_bundle_preserves_the_selected_save \
+            tests/test_studio_workspace_route_refusals.py \
+            tests/test_studio_workspace_revisions.py \
+            tests/test_studio_workspace_catalogue_recovery.py \
+            tests/test_studio_workspace_review.py::test_the_routes_comment_list_and_refuse \
+            tests/test_studio_workspace_security.py::test_project_routes_enforce_owner_or_admin_acls_across_full_lifecycle \
+            tests/test_studio_workspace_security.py::test_restore_refuses_traversal_tokens_with_422_and_preserves_locks \
+            tests/test_studio_conflicting_edit_branch.py \
+            'tests/test_studio_graph_id_boundary.py::test_a_population_id_outside_the_rule_is_refused[leading-digit]' \
+            'tests/test_studio_graph_id_boundary.py::test_a_projection_id_outside_the_rule_is_refused[verilog-keyword]' \
+            tests/test_studio_graph_model_contract.py \
+            tests/test_studio_graph_validation_locations.py \
+            tests/test_studio_network_canvas_endpoints.py \
+            tests/test_studio_network_graph_input_contracts.py \
+            tests/test_studio_network_graph_spec.py \
+            tests/test_studio_constructor_buffer_budget.py::test_graph_checks_the_sum_of_buffers_across_populations \
+            tests/test_studio_network_nir_routes.py \
+            tests/test_studio_network_notebook.py \
+            --deselect=tests/test_studio_network_canvas_endpoints.py::TestEndpoints::test_models_endpoint_surfaces_discovery_failure \
+            --deselect=tests/test_studio_network_canvas_endpoints.py::TestEndpoints::test_project_load_endpoint_returns_loaded_state \
+            --deselect=tests/test_studio_network_canvas_endpoints.py::TestEndpoints::test_project_delete_endpoint_maps_missing_project \
+            --deselect=tests/test_studio_network_canvas_endpoints.py::TestEndpoints::test_project_delete_endpoint_returns_deleted_project
+          python -m coverage combine "$namespace"
+          python -m coverage json -o "$namespace/coverage.json"
+          python -m coverage report --fail-under=100 --show-missing \
+            --include="$studio_src/api/design.py,$studio_src/network_graph_spec.py,$studio_src/project_manifest.py"
+          python - "$namespace/coverage.json" "$studio_src" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          measured = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+          root = sys.argv[2]
+          # Retain separate statement and branch floors and the existing exclusion counts.
+          floors = {
+              f"{root}/api/design.py": ((222, 222), (42, 42), 0),
+              f"{root}/network_graph_spec.py": ((490, 490), (184, 184), 0),
+              f"{root}/project.py": ((186, 186), (46, 46), 0),
+              f"{root}/project_manifest.py": ((34, 34), (0, 0), 0),
+              f"{root}/workspace_lifecycle.py": ((99, 106), (25, 30), 3),
+              f"{root}/workspace_schema.py": ((71, 71), (16, 16), 0),
+              f"{root}/workspace_store.py": ((220, 228), (55, 64), 0),
+          }
+          if not measured["meta"]["branch_coverage"] or measured["files"].keys() != floors.keys():
+              raise SystemExit("Studio workspace coverage must measure every declared file with branches.")
+          failures = []
+          for path, (statements, branches, exclusions) in floors.items():
+              summary = measured["files"][path]["summary"]
+              if summary["excluded_lines"] > exclusions:
+                  failures.append(f"{path}: more excluded lines than the accepted report")
+              for kind, (floor_hits, floor_total) in (("lines", statements), ("branches", branches)):
+                  hits = summary[f"covered_{kind}"]
+                  total_key = "num_statements" if kind == "lines" else "num_branches"
+                  total = summary[total_key]
+                  if kind == "branches" and floor_total == total == 0:
+                      continue
+                  if total <= 0 or hits * floor_total < floor_hits * total:
+                      failures.append(f"{path}: {kind} {hits}/{total} is below {floor_hits}/{floor_total}")
+              print(f"{path}: {summary['covered_lines']}/{summary['num_statements']} statements, "
+                    f"{summary['covered_branches']}/{summary['num_branches']} branch outcomes")
+          if failures:
+              raise SystemExit("\n".join(failures))
+          PY
+          # The package union records statements from the verified workspace
+          # schema and graph specification branch traces.
+          python - "$namespace/.coverage" "$namespace/.coverage-workspace-statements" <<'PY'
+          import sys
+          from pathlib import Path
+          from coverage import Coverage, CoverageData
+
+          branch_trace = Coverage(data_file=sys.argv[1])
+          branch_trace.load()
+          trace_data = branch_trace.get_data()
+          if not trace_data.has_arcs():
+              raise SystemExit("Missing verified Studio branch trace")
+          measured = {Path(name).resolve(): name for name in trace_data.measured_files()}
+          executed = {}
+          for module in ("workspace_schema.py", "network_graph_spec.py"):
+              source = Path("src/sc_neurocore/studio") / module
+              path = measured.get(source.resolve())
+              if path is None:
+                  raise SystemExit(f"Missing verified Studio statements for {source}")
+              _, statements, excluded, missing, _ = branch_trace.analysis2(path)
+              if not statements or excluded or missing:
+                  raise SystemExit(f"Incomplete Studio statements for {source}")
+              executed[source.as_posix()] = statements
+          statement_trace = CoverageData(basename=sys.argv[2])
+          statement_trace.add_lines(executed)
+          statement_trace.write()
+          PY
+          test -s "$GITHUB_WORKSPACE/.coverage"
+          COVERAGE_RCFILE=pyproject.toml COVERAGE_FILE="$GITHUB_WORKSPACE/.coverage" \
+            python -m coverage combine --append --keep "$namespace/.coverage-workspace-statements"
+
+      - name: Preserve Studio project and graph route coverage
+        if: always() && matrix.coverage && matrix.shard-index == 6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: studio-design-route-coverage
+          path: |
+            ${{ runner.temp }}/studio-design-routes/cases.xml
+            ${{ runner.temp }}/studio-design-routes/coverage.json
+          retention-days: 7
+
       - name: NIR graph exact coverage
         if: matrix.primary
         shell: bash
@@ -1722,6 +1918,198 @@ jobs:
             --rcfile=/dev/null \
             --include='src/sc_neurocore/nir_bridge/neuron_graph*.py' \
             --fail-under=100 --show-missing
+
+      - name: Studio fitting route and worker coverage
+        if: matrix.coverage && matrix.shard-index == 6
+        shell: bash
+        env:
+          MKL_NUM_THREADS: "1"
+          OMP_NUM_THREADS: "1"
+          OPENBLAS_NUM_THREADS: "1"
+        run: |
+          namespace="$RUNNER_TEMP/studio-fitting-routes"
+          mkdir -p "$namespace"
+          export COVERAGE_FILE="$namespace/.coverage"
+          python -m pytest -q --basetemp="$namespace/pytest" --junitxml="$namespace/cases.xml" \
+            tests/test_studio_fits_routes.py tests/test_studio_fit_jobs.py \
+            --cov --cov-config=tests/studio_fitting_routes.coveragerc --cov-report=term-missing \
+            --cov-report="json:$namespace/coverage.json"
+
+      - name: Preserve Studio fitting route and worker coverage
+        if: always() && matrix.coverage && matrix.shard-index == 6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: studio-fitting-route-coverage
+          path: |
+            ${{ runner.temp }}/studio-fitting-routes/cases.xml
+            ${{ runner.temp }}/studio-fitting-routes/coverage.json
+          retention-days: 7
+
+      - name: Studio simulation router exact coverage
+        # The third coverage shard had the shortest completed successful run.
+        if: matrix.coverage && matrix.shard-index == 3
+        shell: bash
+        env:
+          MKL_NUM_THREADS: "1"
+          OMP_NUM_THREADS: "1"
+          OPENBLAS_NUM_THREADS: "1"
+          NUMBA_NUM_THREADS: "1"
+        run: |
+          namespace="$RUNNER_TEMP/studio-simulation-routes"
+          mkdir -p "$namespace"
+          export COVERAGE_FILE="$namespace/.coverage"
+          export COVERAGE_RCFILE=tests/studio_simulation_routes.coveragerc
+          command -v gcc
+          python -m coverage run -m pytest --no-cov -q \
+            --basetemp="$namespace/pytest" --junitxml="$namespace/cases.xml" \
+            tests/test_studio_experiment_http.py \
+            tests/test_studio_analysis_jobs.py \
+            tests/test_studio_analysis_analysis_endpoints.py \
+            tests/test_studio_endpoints_analysis_budget.py \
+            tests/test_studio_model_simulate_http_contract.py \
+            tests/test_studio_simulate_custody_http.py::TestCacheGuard \
+            tests/test_studio_endpoints_cache.py \
+            tests/test_studio_endpoints_bifurcation.py \
+            tests/test_studio_endpoints_characterize.py \
+            tests/test_studio_endpoints_freq.py \
+            tests/test_studio_endpoints_sensitivity.py \
+            tests/test_studio_endpoints_multi_simulate.py \
+            tests/test_studio_endpoints_network.py \
+            tests/test_studio_endpoints_codegen.py \
+            tests/test_studio_trace_import.py \
+            tests/test_studio_advanced_analysis.py \
+            tests/test_studio_nullcline_budget.py \
+            tests/test_studio_replay_notebook.py::test_the_notebook_cites_the_model_and_says_what_it_does_not_establish \
+            tests/test_studio_replay_notebook.py::test_the_notebook_replays_in_a_fresh_process_without_the_authors_files \
+            tests/test_studio_progress_heatmap_progress.py \
+            tests/test_studio_precision_compare.py::test_precision_route_reports_missing_compiler_as_503 \
+            tests/test_studio_precision_compare.py::test_precision_route_returns_contract_metadata_and_refuses_clamps
+          python -m coverage json -o "$namespace/coverage.json"
+          python -m coverage report
+          # Retain the router's observed statements for the cross-shard union.
+          python - "$namespace/.coverage" "$namespace/.coverage-router-statements" <<'PY'
+          import sys
+          from coverage import Coverage, CoverageData
+
+          source = "src/sc_neurocore/studio/api/simulation.py"
+          router = Coverage(data_file=sys.argv[1])
+          router.load()
+          _, statements, excluded, missing, _ = router.analysis2(source)
+          if not router.get_data().has_arcs() or not statements or excluded or missing:
+              raise SystemExit("Incomplete Studio simulation router trace")
+          observed = CoverageData(basename=sys.argv[2])
+          observed.add_lines({source: statements})
+          observed.write()
+          PY
+          test -s "$GITHUB_WORKSPACE/.coverage"
+          COVERAGE_RCFILE=pyproject.toml COVERAGE_FILE="$GITHUB_WORKSPACE/.coverage" \
+            python -m coverage combine --append --keep "$namespace/.coverage-router-statements"
+
+      - name: Preserve Studio simulation router coverage
+        if: always() && matrix.coverage && matrix.shard-index == 3
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: studio-simulation-router-coverage
+          path: |
+            ${{ runner.temp }}/studio-simulation-routes/cases.xml
+            ${{ runner.temp }}/studio-simulation-routes/coverage.json
+          retention-days: 7
+
+      - name: Studio precision comparison coverage
+        if: matrix.coverage && matrix.shard-index == 3
+        shell: bash
+        env:
+          MKL_NUM_THREADS: "1"
+          OMP_NUM_THREADS: "1"
+          OPENBLAS_NUM_THREADS: "1"
+          NUMBA_NUM_THREADS: "1"
+        run: |
+          namespace="$RUNNER_TEMP/studio-precision-compare"
+          mkdir -p "$namespace"
+          export COVERAGE_FILE="$namespace/.coverage"
+          export COVERAGE_RCFILE=tests/studio_precision_compare.coveragerc
+          command -v gcc
+          # The full suite still runs the two synthetic fault tests.
+          python -m coverage run -m pytest --no-cov -q \
+            --basetemp="$namespace/pytest" --junitxml="$namespace/cases.xml" \
+            --deselect=tests/test_studio_precision_compare.py::test_compiler_configuration_fault_has_an_authored_http_reason \
+            --deselect=tests/test_studio_precision_compare.py::test_native_command_failures_are_bounded \
+            tests/test_studio_precision_compare.py
+          python -m coverage json -o "$namespace/coverage.json"
+          python - "$namespace/coverage.json" "$namespace/.coverage" "$namespace/.coverage-precision-statements" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          from coverage import Coverage, CoverageData
+
+          path = "src/sc_neurocore/studio/precision_compare.py"
+          measured = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+          if not measured["meta"]["branch_coverage"] or set(measured["files"]) != {path}:
+              raise SystemExit("Expected statement and branch coverage of the precision module")
+          summary = measured["files"][path]["summary"]
+          if summary["excluded_lines"]:
+              raise SystemExit(f"{path}: excluded statements in the precision comparison profile")
+          counts = (
+              ("statements", summary["covered_lines"], summary["num_statements"]),
+              ("branch outcomes", summary["covered_branches"], summary["num_branches"]),
+          )
+          for label, covered, total in counts:
+              print(f"{path}: {covered}/{total} {label}")
+              if not total or covered != total:
+                  raise SystemExit(f"{label} below 100%")
+
+          branch_trace = Coverage(data_file=sys.argv[2])
+          branch_trace.load()
+          if not branch_trace.get_data().has_arcs():
+              raise SystemExit("Missing verified precision branch trace")
+          _, statements, excluded, missing, _ = branch_trace.analysis2(path)
+          if not statements or excluded or missing or len(statements) != summary["num_statements"]:
+              raise SystemExit("Incomplete precision statements in the package projection")
+          statement_trace = CoverageData(basename=sys.argv[3])
+          statement_trace.add_lines({path: statements})
+          statement_trace.write()
+          PY
+          test -s "$GITHUB_WORKSPACE/.coverage"
+          COVERAGE_RCFILE=pyproject.toml COVERAGE_FILE="$GITHUB_WORKSPACE/.coverage" \
+            python -m coverage combine --append --keep "$namespace/.coverage-precision-statements"
+
+      - name: Preserve Studio precision comparison coverage
+        if: always() && matrix.coverage && matrix.shard-index == 3
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: studio-precision-compare-coverage
+          path: |
+            ${{ runner.temp }}/studio-precision-compare/cases.xml
+            ${{ runner.temp }}/studio-precision-compare/coverage.json
+          retention-days: 7
+
+      - name: Studio audit and evidence route exact coverage
+        if: matrix.coverage && matrix.shard-index == 3
+        shell: bash
+        run: |
+          audit_results="$RUNNER_TEMP/studio-audit-routes"
+          mkdir -p "$audit_results"
+          COVERAGE_FILE="$audit_results/.coverage" python -m pytest -q \
+            tests/test_studio_audit_route_failures.py \
+            tests/test_studio_audit_quarantine_routes.py \
+            tests/test_studio_app_policy_and_audit_audit_export.py \
+            tests/test_studio_app_policy_and_audit_audit_log_status.py \
+            tests/test_studio_evidence_bundle_routes.py \
+            tests/test_studio_evidence_process.py \
+            --cov --cov-config=tests/studio_audit_routes.coveragerc \
+            --cov-report=term-missing --cov-report="json:$audit_results/coverage.json" \
+            --basetemp="$audit_results/pytest" --junitxml="$audit_results/cases.xml"
+
+      - name: Preserve Studio audit and evidence route coverage
+        if: always() && matrix.coverage && matrix.shard-index == 3
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: studio-audit-route-coverage
+          path: |
+            ${{ runner.temp }}/studio-audit-routes/cases.xml
+            ${{ runner.temp }}/studio-audit-routes/coverage.json
+          retention-days: 7
 
       - name: Bioware exact coverage
         if: matrix.primary
@@ -1803,13 +2191,14 @@ jobs:
             tests/test_studio_clock_contract.py \
             tests/test_studio_model_run_contract_routes.py \
             tests/test_studio_model_simulate_contract.py::TestParameterContracts \
+            tests/test_studio_model_simulate_contract.py::TestSuccessfulRuns::test_valid_nondefault_adaptive_threshold_run_matches_reference_loop \
             tests/test_studio_model_simulate_contract.py::TestRejectedRequests \
             tests/test_studio_clock_experiments.py::test_entropy_backed_model_needs_a_seed_for_replay \
             tests/test_studio_clock_experiments.py::test_direct_runs_reject_invalid_step_budgets_before_sampling \
             tests/test_studio_experiment_spec.py::TestRandomnessContract::test_seeded_model_replay_uses_the_request_or_default_seed \
-            tests/test_studio_macro_step_clock.py::test_the_run_clock_is_the_macro_step \
-            tests/test_studio_macro_step_clock.py::test_another_dt_is_refused_because_nothing_declares_its_step \
-            tests/test_studio_macro_step_clock.py::test_a_macro_stepping_model_cannot_join_a_network \
+            tests/test_studio_macro_step_clock.py \
+            tests/test_studio_constructor_buffer_budget.py \
+            tests/test_studio_fallback_paths.py \
             tests/test_studio_clock_model_runtime.py::test_native_seconds_survive_batch_fallback \
             'tests/test_studio_native_clocks.py::test_selected_clock_matches_the_unbound_model_run[ThresholdLinearRateNeuron]'
           python -m coverage combine "$namespace/branches"
@@ -1828,15 +2217,20 @@ jobs:
           source = "src/sc_neurocore/studio/model_run_contract.py"
           report = json.loads(Path(sys.argv[1]).read_text())
           row = report["files"][source]
-          # All registered step methods bind self. Keep the alternate path visible
-          # and require a new review if the source changes or that path is exercised.
-          reviewed = "39820b81b8d2b23f2b75917836d174da427056303b6cab42a84b1542a75cd55f"
+          # Catalogue classes expose self. The adaptive threshold reference loop
+          # also inspects a live instance, where Python already bound the receiver.
+          reviewed = "bfc269982130b755a17cc1aa4bfd4b2d95db4aeec8df8050f918047ed01a81b7"
           if hashlib.sha256(Path(source).read_bytes()).hexdigest() != reviewed:
               raise SystemExit("Review model drive receiver coverage against the changed source")
-          if row["excluded_lines"] or row["missing_lines"] or row["summary"]["covered_lines"] != 352:
+          if row["excluded_lines"] or row["missing_lines"] or row["summary"]["covered_lines"] != 375:
               raise SystemExit("Model input coverage requires every statement without exclusions")
-          if row["missing_branches"] != [[409, 411]] or row["summary"]["covered_branches"] != 121:
-              raise SystemExit(f"Review model drive branches and retire resolved debt: {row['missing_branches']}")
+          if (
+              not report["meta"]["branch_coverage"]
+              or row["missing_branches"]
+              or row["summary"]["covered_branches"] != 132
+              or row["summary"]["num_branches"] != 132
+          ):
+              raise SystemExit(f"Model input coverage requires all 132 branches: {row['missing_branches']}")
 
           # Inspect outside coverage so catalogue traversal cannot credit test hits.
           if not MODEL_MODULES:
@@ -1844,22 +2238,257 @@ jobs:
           for name, module in MODEL_MODULES.items():
               cls = getattr(importlib.import_module(f"sc_neurocore.neurons.models.{module}"), name)
               if next(iter(inspect.signature(cls.step).parameters), None) != "self":
-                  raise SystemExit(f"Exercise the alternate drive signature with {name} and retire the exception")
+                  raise SystemExit(f"Review the catalogue drive signature and exercise {name} directly")
           PY
 
-      - name: Studio replay exact statement coverage
-        # Verify replay independently of the aggregate gate.
+      - name: Studio export and replay exact coverage
+        # Measure every statement and branch before contributing to the package gate.
         if: matrix.coverage && matrix.shard-index == 2
         shell: bash
         run: |
-          COVERAGE_FILE=.coverage-studio-replay python -m coverage run \
-            --rcfile=/dev/null \
-            --include='src/sc_neurocore/studio/replay_pack.py' \
-            -m pytest tests/test_studio_replay_pack.py tests/test_studio_native_clock_replay.py -q
-          COVERAGE_FILE=.coverage-studio-replay python -m coverage report \
-            --rcfile=/dev/null \
-            --include='src/sc_neurocore/studio/replay_pack.py' \
+          namespace="$RUNNER_TEMP/studio-replay-coverage"
+          mkdir -p "$namespace"
+          profile="$namespace/coverage.ini"
+          cat > "$profile" <<'INI'
+          [run]
+          branch = True
+          relative_files = True
+          parallel = True
+          patch = subprocess
+          include =
+              src/sc_neurocore/studio/replay_pack.py
+              src/sc_neurocore/studio/codegen.py
+
+          [report]
+          exclude_lines =
+          INI
+          COVERAGE_FILE="$namespace/.coverage-replay-branches" python -m coverage run \
+            --rcfile="$profile" \
+            -m pytest tests/test_studio_replay_pack.py tests/test_studio_replay_pack_cli.py \
+            tests/test_studio_native_clock_replay.py \
+            tests/test_studio_catalogue_drive_defaults.py::test_replay_seals_default_current_and_preserves_an_old_implicit_drive \
+            tests/test_studio_codegen_export.py tests/test_studio_endpoints_codegen.py \
+            tests/test_studio_experiment_http.py::test_catalogue_pack_refuses_a_parameter_array \
+            tests/test_studio_experiment_http.py::test_catalogue_pack_preserves_a_read_only_parameter_mapping -q
+          COVERAGE_FILE="$namespace/.coverage-replay-branches" python -m coverage combine \
+            --rcfile="$profile" --keep "$namespace"
+          COVERAGE_FILE="$namespace/.coverage-replay-branches" python -m coverage report \
+            --rcfile="$profile" \
+            --include='src/sc_neurocore/studio/replay_pack.py,src/sc_neurocore/studio/codegen.py' \
             --fail-under=100 --show-missing
+          python - "$profile" "$namespace/.coverage-replay-branches" "$namespace/.coverage-replay-statements" <<'PYTHON'
+          import sys
+
+          from coverage import Coverage, CoverageData
+
+          trace = Coverage(config_file=sys.argv[1], data_file=sys.argv[2])
+          trace.load()
+          if not trace.get_data().has_arcs():
+              raise SystemExit("Missing export and replay branch trace")
+          executed = {}
+          for path in (
+              "src/sc_neurocore/studio/codegen.py",
+              "src/sc_neurocore/studio/replay_pack.py",
+          ):
+              _, statements, excluded, missing, _ = trace.analysis2(path)
+              if not statements or excluded or missing:
+                  raise SystemExit(f"Export and replay statements are incomplete for {path}")
+              executed[path] = statements
+          projection = CoverageData(basename=sys.argv[3])
+          projection.add_lines(executed)
+          projection.write()
+          PYTHON
+          test -s "$GITHUB_WORKSPACE/.coverage"
+          COVERAGE_RCFILE=pyproject.toml COVERAGE_FILE="$GITHUB_WORKSPACE/.coverage" \
+            python -m coverage combine --append --keep "$namespace/.coverage-replay-statements"
+
+      - name: Studio scientific replay coverage
+        if: matrix.coverage && matrix.shard-index == 3
+        shell: bash
+        env:
+          OPENBLAS_NUM_THREADS: "1"
+          OMP_NUM_THREADS: "1"
+        run: |
+          namespace="$RUNNER_TEMP/studio-scientific-replay"
+          mkdir -p "$namespace"
+          export COVERAGE_RCFILE="$GITHUB_WORKSPACE/tests/studio_scientific_replay.coveragerc"
+          export COVERAGE_FILE="$namespace/.coverage"
+          python -m coverage run -m pytest --no-cov -q --basetemp="$namespace/pytest" \
+            --junitxml="$namespace/cases.xml" \
+            tests/test_studio_analysis_jobs.py \
+            tests/test_studio_analysis_parameter_admission.py \
+            tests/test_studio_analysis_simulation_protocols.py \
+            tests/test_studio_analysis_firing_classifier.py::test_sinusoidal_catalogue_bursts_report_relative_variability_and_physical_gaps \
+            tests/test_studio_analysis_firing_classifier.py::test_classify_observed_catalogue_runs \
+            tests/test_studio_analysis_firing_classifier.py::test_a_live_graph_raster_with_coincident_events_has_no_zero_length_burst \
+            tests/test_studio_endpoints_bifurcation.py \
+            tests/test_studio_endpoints_characterize.py \
+            tests/test_studio_endpoints_freq.py \
+            tests/test_studio_endpoints_sensitivity.py \
+            tests/test_studio_endpoints_analysis_budget.py \
+            tests/test_studio_analysis_timestep.py \
+            tests/test_studio_analysis_costs.py \
+            tests/test_studio_analysis_scan_costs.py \
+            tests/test_studio_analysis_budget_types.py \
+            tests/test_studio_analysis_budget_enforcement.py \
+            tests/test_studio_nullcline_budget.py \
+            tests/test_studio_experiment_http.py \
+            tests/test_studio_constructor_buffer_budget.py \
+            tests/test_studio_experiment_spec.py::TestEffectiveConfiguration::test_json_model_schema_is_bound_in_a_descriptor_free_installation \
+            tests/test_studio_model_run_contract_routes.py \
+            tests/test_studio_catalogue_drive_defaults.py \
+            tests/test_studio_app_templates_endpoints.py::TestTemplatesEndpoints::test_list_templates \
+            tests/test_studio_app_templates_endpoints.py::TestTemplatesEndpoints::test_get_template \
+            tests/test_studio_app_templates_endpoints.py::TestTemplatesEndpoints::test_get_nonexistent_template \
+            tests/test_studio_benchmark_contribution.py::test_api_schema_endpoint_advertises_consent_and_privacy \
+            tests/test_studio_benchmark_contribution.py::test_api_contribute_and_databank \
+            tests/test_studio_catalogue_query.py::TestRoute \
+            tests/test_studio_dcls.py::test_api_dcls_benchmark_endpoint \
+            tests/test_studio_dcls.py::test_api_dcls_info_endpoint \
+            tests/test_studio_dcls.py::test_api_dcls_evaluate_endpoint \
+            tests/test_studio_dcls.py::test_api_dcls_evaluate_rejects_mismatched_vectors \
+            tests/test_studio_endpoints_models.py::TestModelEndpoints::test_model_detail \
+            tests/test_studio_endpoints_models.py::TestModelEndpoints::test_model_detail_not_found \
+            tests/test_studio_jobs_refusals.py::test_catalogue_job_http_preserves_real_queue_refusal \
+            tests/test_studio_model_capabilities.py::TestRoute \
+            tests/test_studio_model_catalogue_documentation.py::test_api_model_doc_endpoint \
+            tests/test_studio_model_catalogue_http_api.py::test_api_models_facets_endpoint \
+            tests/test_studio_model_documentation_availability.py::test_the_route_reports_a_missing_distribution_as_503_not_404 \
+            tests/test_studio_model_documentation_availability.py::test_the_route_still_says_404_for_a_model_with_no_page \
+            tests/test_studio_macro_step_clock.py \
+            tests/test_studio_model_simulate_contract.py::TestParameterContracts \
+            tests/test_studio_model_simulate_contract.py::TestRejectedRequests \
+            tests/test_studio_experiment_spec.py::TestEffectiveConfiguration::test_protocol_typo_and_malformed_equations_are_rejected \
+            tests/test_studio_experiment_spec.py::TestEffectiveConfiguration::test_held_state_event_reset_is_retained_in_the_experiment_and_raw_result \
+            tests/test_studio_experiment_spec.py::TestEffectiveConfiguration::test_catalogue_parameter_shape_is_validated_before_execution \
+            tests/test_studio_experiment_spec.py::TestEffectiveConfiguration::test_decimal_grid_respects_the_exact_execution_limit \
+            tests/test_studio_experiment_spec.py::TestEffectiveConfiguration::test_python_experiments_keep_accepted_boolean_current_values \
+            tests/test_studio_replay_pack_cli.py::test_cli_preserves_v2_step_count_and_replays_new_decimal_grid \
+            tests/test_studio_progress_heatmap_progress.py \
+            tests/test_studio_progress_kernel_refusals.py \
+            tests/test_studio_progress_security.py \
+            tests/test_studio_progress_scan_progress.py \
+            tests/test_studio_model_scan_budget.py \
+            tests/test_studio_progress_web_socket_endpoint.py \
+            tests/test_studio_rust_integration_batch_simulate.py::TestRustBatchSimulate::test_model_simulation_refuses_nonfinite_native_voltage \
+            tests/test_studio_rust_integration_batch_simulate.py::TestRustBatchSimulate::test_native_allocation_refusal_does_not_fall_back_to_python \
+            tests/test_studio_model_simulate_contract.py::TestNumericalFailure::test_final_snapshot_rejects_nonfinite_cable_state_above_trace_budget \
+            tests/test_studio_rust_integration_batch_simulate.py::TestRustBatchSimulate::test_catalogue_graded_models_retain_state_without_synthetic_spikes \
+            tests/test_studio_rust_integration_batch_simulate.py::TestRustBatchSimulate::test_catalogue_discrete_run_uses_python_when_engine_is_absent \
+            tests/test_studio_model_simulate_contract.py::TestSuccessfulRuns::test_bounded_catalogue_run_preserves_its_complete_step_contract \
+            tests/test_studio_rust_integration_batch_simulate.py::TestRustBatchSimulate::test_catalogue_step_cap_survives_an_overflowing_ratio_with_native_execution \
+            tests/test_studio_rust_integration_batch_simulate.py::TestRustBatchSimulate::test_constructor_contract_reads_integral_and_fractional_native_defaults \
+            tests/test_studio_rust_integration_batch_simulate.py::TestRustBatchSimulate::test_constructor_contract_keeps_the_native_graph_handle_private \
+            tests/test_studio_rust_integration_batch_simulate.py::TestRustBatchSimulate::test_constructor_contract_preserves_native_retinal_polarity \
+            tests/test_studio_simulation_simulate_basic.py \
+            tests/test_studio_simulation_simulate_edge_cases.py \
+            tests/test_studio_precision_compare.py::test_precision_comparison_refuses_an_unknown_drive \
+            tests/test_studio_endpoints_fi_curve.py \
+            tests/test_studio_endpoints_analysis_metadata.py \
+            tests/test_studio_endpoints_multi_simulate.py \
+            tests/test_studio_workspace_revisions.py \
+            tests/test_studio_model_simulate_contract.py::TestSuccessfulRuns::test_valid_nondefault_adaptive_threshold_run_matches_reference_loop \
+            tests/test_studio_model_compile_formats.py \
+            tests/test_studio_evidence_bundle_routes.py::test_project_bundle_preserves_the_selected_save \
+            tests/test_studio_clock_experiments.py::test_invalid_step_budget_is_never_a_job_recommendation \
+            tests/test_studio_fallback_paths.py
+          python -m coverage combine
+          python -m coverage json -o "$namespace/coverage.json"
+          python - "$namespace/coverage.json" "$namespace/.coverage" "$namespace/.coverage-scientific-statements" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          from coverage import Coverage, CoverageData
+
+          report = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+          root = "src/sc_neurocore/studio/"
+          floors = {
+              root + "api/analysis_guards.py": ((144, 144), (28, 28)),
+              root + "api/analysis_jobs.py": ((92, 92), (22, 22)),
+              root + "api/catalogue.py": ((124, 124), (12, 12)),
+              root + "api/host_jobs.py": ((40, 63), (2, 8)),
+              root + "api/schemas.py": ((381, 381), (14, 14)),
+              root + "api/simulation.py": ((233, 246), (19, 20)),
+              root + "characterize.py": ((131, 131), (24, 24)),
+              root + "constructor_buffer_budget.py": ((6, 6), (0, 0)),
+              root + "experiment_spec.py": ((332, 332), (74, 74)),
+              root + "platform/analysis_limits.py": ((128, 128), (34, 34)),
+              root + "progress.py": ((328, 328), (76, 76)),
+              root + "model_run_contract.py": ((375, 375), (132, 132)),
+              root + "model_simulate.py": ((144, 144), (36, 36)),
+              root + "firing_pattern.py": ((38, 38), (18, 18)),
+              root + "simulation.py": ((130, 130), (48, 48)),
+          }
+          if not report["meta"]["branch_coverage"] or report["files"].keys() != floors.keys():
+              raise SystemExit("Scientific replay coverage must include every declared file and its branches.")
+          failures = []
+          for path, (statements, branches) in floors.items():
+              summary = report["files"][path]["summary"]
+              if summary["excluded_lines"]:
+                  failures.append(f"{path}: scientific replay coverage excludes source lines")
+              for label, count, total, floor in (
+                  ("statements", "covered_lines", "num_statements", statements),
+                  ("branches", "covered_branches", "num_branches", branches),
+              ):
+                  covered, available = summary[count], summary[total]
+                  denominator_present = (available > 0) == (floor[1] > 0)
+                  if not denominator_present or covered * floor[1] < floor[0] * available:
+                      failures.append(f"{path}: {label} {covered}/{available} fell below {floor[0]}/{floor[1]}")
+                  print(f"{path}: {covered}/{available} {label}")
+          if failures:
+              raise SystemExit("\n".join(failures))
+
+          branch_trace = Coverage(data_file=sys.argv[2])
+          branch_trace.load()
+          if not branch_trace.get_data().has_arcs():
+              raise SystemExit("Missing scientific replay branch trace")
+          admitted = (
+              "api/analysis_guards.py",
+              "api/analysis_jobs.py",
+              "api/catalogue.py",
+              "api/schemas.py",
+              "characterize.py",
+              "constructor_buffer_budget.py",
+              "experiment_spec.py",
+              "firing_pattern.py",
+              "model_run_contract.py",
+              "model_simulate.py",
+              "platform/analysis_limits.py",
+              "progress.py",
+              "simulation.py",
+          )
+          executed = {}
+          for module in admitted:
+              path = root + module
+              record = report["files"][path]
+              # Normalize multi-line statements in the recorded branch trace.
+              _, statements, excluded, missing, _ = branch_trace.analysis2(path)
+              if excluded or missing or record["summary"]["missing_branches"]:
+                  raise SystemExit(f"Scientific replay is incomplete for {path}")
+              if not statements or set(statements) != set(record["executed_lines"]):
+                  raise SystemExit(f"Scientific replay statement trace does not match the report for {path}")
+              executed[path] = statements
+          statement_trace = CoverageData(basename=sys.argv[3])
+          statement_trace.add_lines(executed)
+          statement_trace.write()
+          PY
+          test -s "$GITHUB_WORKSPACE/.coverage"
+          COVERAGE_RCFILE=pyproject.toml COVERAGE_FILE="$GITHUB_WORKSPACE/.coverage" \
+            python -m coverage combine --append --keep "$namespace/.coverage-scientific-statements"
+
+      - name: Preserve Studio scientific replay coverage
+        if: always() && matrix.coverage && matrix.shard-index == 3
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: studio-scientific-replay-coverage
+          path: |
+            ${{ runner.temp }}/studio-scientific-replay/cases.xml
+            ${{ runner.temp }}/studio-scientific-replay/coverage.json
+            ${{ runner.temp }}/studio-scientific-replay/.coverage
+            ${{ runner.temp }}/studio-scientific-replay/.coverage-scientific-statements
+          include-hidden-files: true
+          retention-days: 7
 
       - name: Studio workspace review statement and branch coverage
         if: matrix.coverage && matrix.shard-index == 2

@@ -60,6 +60,10 @@ from sc_neurocore.studio.experiment_spec import (
     resolve_experiment,
     run_experiment,
 )
+from sc_neurocore.studio.model_run_contract import (
+    CATALOGUE_CURRENT_DEFAULTS,
+    DEFAULT_CATALOGUE_CURRENT,
+)
 from sc_neurocore.studio.simulation import MAX_STEPS
 
 REPLAY_PACK_SCHEMA_VERSION = "studio.replay-pack.v3"
@@ -269,6 +273,10 @@ def pinned_request(request: Mapping[str, Any], spec: ExperimentSpec) -> dict[str
     """
     fields = ODE_REQUEST_FIELDS if spec.source == "ode" else MODEL_REQUEST_FIELDS
     pinned = {key: request[key] for key in fields if key in request and request[key] is not None}
+    if spec.source == "model" and pinned.get("name") in CATALOGUE_CURRENT_DEFAULTS:
+        pinned.setdefault("current", spec.public["protocol"]["current"])
+    if spec.source == "model" and "params" in pinned:
+        pinned["params"] = dict(pinned["params"])
     randomness = spec.public["randomness"]
     if randomness["kind"] == "none":
         pinned.pop("seed", None)
@@ -277,7 +285,7 @@ def pinned_request(request: Mapping[str, Any], spec: ExperimentSpec) -> dict[str
     pinned["seed"] = int(randomness["seed"])
     pinned["trial"] = "replay"
     if spec.source == "model":
-        params = dict(pinned.get("params") or {})
+        params = pinned.get("params", {})
         params.pop("seed", None)
         if params:
             pinned["params"] = params
@@ -492,6 +500,9 @@ def _admit_request(pack: Mapping[str, Any]) -> dict[str, Any]:
             raise ReplayRejected(stage="request", reason="an equation pack carries no equations")
     elif not request.get("name"):
         raise ReplayRejected(stage="request", reason="a model pack carries no model name")
+    elif request["name"] in CATALOGUE_CURRENT_DEFAULTS:
+        # Earlier packs used the original catalogue current when they omitted it.
+        request.setdefault("current", DEFAULT_CATALOGUE_CURRENT)
     return request
 
 

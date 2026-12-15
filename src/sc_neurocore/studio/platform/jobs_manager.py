@@ -50,6 +50,7 @@ from sc_neurocore.studio.platform.jobs_models import (
 )
 from sc_neurocore.studio.platform.jobs_worker_limits import StudioWorkerLimits
 from sc_neurocore.studio.platform.recording_limits import RecordingLimits
+from sc_neurocore.studio.platform.worker_host import require_worker_host
 from sc_neurocore.studio.platform.recording_uploads import RecordingUploads
 
 
@@ -98,6 +99,7 @@ class StudioJobManager(StudioJobCustody, StudioJobSupervision):
             raise ValueError("Studio job timeout must be finite and positive.")
         if max_artifact_bytes <= 0:
             raise ValueError("Studio job artifact size limit must be positive.")
+        require_worker_host()
         self._activity = JobActivity()
         self._unreaped_workers: set[str] = set()
         self._root = (

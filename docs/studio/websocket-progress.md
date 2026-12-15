@@ -10,7 +10,7 @@ showing the current step, percentage, and description.
 |-----------|:-----:|:----------------:|-------------|
 | `characterize` | ~50 | 5-30s | f-I curve (20 pts) + sensitivity (15 params × 2) |
 | `heatmap` | N×M | 10-60s | Two-parameter sweep (e.g. 15×15 = 225 sims) |
-| `scan` | 159 | 30-120s | Classify all runtime catalogue entries by firing pattern |
+| `scan` | One per model | 30-120s | Classify all runtime catalogue entries by firing pattern |
 
 ## Protocol
 
@@ -57,6 +57,9 @@ never requires tokens in query strings.
 A catalogue seed outside its declared range returns a terminal error with the
 accepted integer bounds in `msg`. The message uses the model's declaration.
 
+If the worker stops before it can deliver a result, the server sends a
+terminal error and closes the connection with code `1011`.
+
 ## Frontend Integration
 
 The progress bar appears below the header when `isSimulating` is true
@@ -92,7 +95,22 @@ session token through the `studio-bearer.<token>` subprotocol.
 **Operations:**
 - `characterize` — full model characterisation with f-I + sensitivity
 - `heatmap` — 2D parameter sweep (requires `param_x`, `param_y`, `x_min`/`x_max`/`x_steps`, `y_min`/`y_max`/`y_steps` in config)
-- `scan` — scan all 179 runtime catalogue entries (no config needed)
+- `scan` — scan the runtime catalogue (no config needed)
+
+Characterisation reports state ranges from the full baseline trace. A
+sensitivity row is `refused` when a relative parameter perturbation exceeds
+the finite floating-point range. The result keeps the representable side
+and explains why the rate change is unavailable. The HTTP characterisation
+route reports the same result.
+
+The scan applies the same per-model and total work limits as the HTTP
+catalogue scan. A bounded worker loads the catalogue and checks its cost.
+The connection may emit a heartbeat while those checks run. An over-budget
+scan returns an error with
+`recommended_route` set to `POST /api/models/scan/jobs` and closes with
+code 1008 before emitting progress. If the catalogue cannot be read, the
+stream returns `Progress operation failed`, closes the connection and
+releases its worker slot.
 
 ### Heatmap grid and refusals
 
@@ -107,6 +125,11 @@ The detail gives the total number of requested and failed points, the
 failure rate and the first eight failed coordinates in row-major order.
 The same details accompany an HTTP heatmap refusal. Invalid axes return an
 error before simulation starts.
+
+Heatmap current, duration, timestep and grid limits must fit finite
+floating-point numbers. A value outside that range returns an
+`Invalid request` error before simulation and closes the connection with
+code `1008`.
 
 ## Implementation
 

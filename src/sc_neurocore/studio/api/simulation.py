@@ -10,49 +10,43 @@
 
 from __future__ import annotations
 
-import hashlib
-import json
 from collections import OrderedDict
 from typing import Any, Literal, cast
 
 from fastapi import APIRouter, HTTPException, Request
 
 from sc_neurocore.studio.analysis import (
-    bifurcation_sweep,
-    fi_curve_sweep,
-    frequency_response,
     HeatmapRefused,
     nullclines_2d,
     precision_compare,
-    sensitivity_analysis,
 )
 from sc_neurocore.studio.analysis_manifest import attach_analysis_result_manifest
 from sc_neurocore.studio.api.analysis_guards import (
     _attach_analysis_metadata,
-    _config_duration_dt,
     _guard_analysis_request,
     _guard_multi_config_analysis_request,
     _guard_nullcline_grid_request,
-    _make_simulate_fn,
+    _guard_simulation_request,
+    guard_heatmap_budget,
+    run_bifurcation_analysis,
+    run_fi_curve_analysis,
+    run_frequency_response_analysis,
     run_heatmap_analysis,
+    run_sensitivity_analysis,
 )
 from sc_neurocore.studio.api.analysis_jobs import (
     AnalysisJobValidationError,
     submit_analysis_job,
 )
 from sc_neurocore.studio.api.common import _safe
-from sc_neurocore.studio.evidence_receipt import attach_evidence_receipt
-from sc_neurocore.studio.evidence_scope import simulation_scope
-from sc_neurocore.studio.bit_true_execution import NativeToolUnavailable
-from sc_neurocore.studio.model_run_contract import ModelInputError, resolve_model_run_inputs
 from sc_neurocore.studio.api.runtime import StudioApiContext
 from sc_neurocore.studio.api.schemas import (
     MODEL_RUN_ERROR_RESPONSES,
     PRECISION_ERROR_RESPONSES,
     AnalysisJobRequest,
     BifurcationRequest,
-    ExperimentExportRequest,
     CompareRequest,
+    ExperimentExportRequest,
     FICurveRequest,
     FreqResponseRequest,
     HeatmapRequest,
@@ -63,6 +57,7 @@ from sc_neurocore.studio.api.schemas import (
     SensitivityRequest,
     SimulateRequest,
 )
+from sc_neurocore.studio.bit_true_execution import NativeToolUnavailable
 from sc_neurocore.studio.characterize import (
     CHARACTERIZE_MAX_PARAMS,
     CHARACTERIZE_SAMPLES,
@@ -73,32 +68,23 @@ from sc_neurocore.studio.codegen import (
     generate_oneliner,
     generate_replay_script,
 )
-from sc_neurocore.studio.firing_pattern import classify_firing_pattern
+from sc_neurocore.studio.evidence_receipt import attach_evidence_receipt
+from sc_neurocore.studio.evidence_scope import simulation_scope
 from sc_neurocore.studio.experiment_spec import (
     ExperimentRejected,
     ExperimentSpec,
     resolve_experiment,
     run_experiment,
 )
+from sc_neurocore.studio.firing_pattern import classify_firing_pattern
+from sc_neurocore.studio.model_run_contract import ModelInputError
 from sc_neurocore.studio.network import simulate_ei_network
-from sc_neurocore.studio.platform import AnalysisBudget
+from sc_neurocore.studio.platform import AnalysisBudget, AnalysisBudgetError
 from sc_neurocore.studio.replay_pack import build_replay_pack, pinned_request
-from sc_neurocore.studio.simulation import simulate
 from sc_neurocore.studio.simulation_manifest import build_simulation_run_manifest
 from sc_neurocore.studio.trace_import import TraceImportError, import_voltage_trace
 
-
 CACHE_RAW_ELEMENT_LIMIT = 200_000
-
-
-def _raw_element_count(result: dict[str, Any]) -> int:
-    """Return the raw element count a custody result declares (0 when absent)."""
-    raw = result.get("raw")
-    if isinstance(raw, dict):
-        count = raw.get("element_count")
-        if isinstance(count, int) and not isinstance(count, bool):
-            return count
-    return 0
 
 
 class _SimCache:
@@ -120,28 +106,21 @@ class _SimCache:
         self.hits = 0
         self.misses = 0
 
-    @staticmethod
-    def _key(data: dict[str, Any] | str) -> str:
-        if isinstance(data, str):
-            return data
-        raw = json.dumps(data, sort_keys=True, default=str)
-        return hashlib.sha256(raw.encode()).hexdigest()
-
-    def get(self, params: dict[str, Any] | str) -> dict[str, Any] | None:
-        k = self._key(params)
-        if k in self._cache:
+    def get(self, experiment_sha256: str) -> dict[str, Any] | None:
+        """Return a retained experiment and refresh its eviction order."""
+        if experiment_sha256 in self._cache:
             self.hits += 1
-            self._cache.move_to_end(k)
-            return self._cache[k]
+            self._cache.move_to_end(experiment_sha256)
+            return self._cache[experiment_sha256]
         self.misses += 1
         return None
 
-    def put(self, params: dict[str, Any] | str, result: dict[str, Any]) -> None:
-        if _raw_element_count(result) > CACHE_RAW_ELEMENT_LIMIT:
+    def put(self, experiment_sha256: str, result: dict[str, Any]) -> None:
+        """Retain a produced simulation result within the raw recording limit."""
+        if result["raw"]["element_count"] > CACHE_RAW_ELEMENT_LIMIT:
             return
-        k = self._key(params)
-        self._cache[k] = result
-        self._cache.move_to_end(k)
+        self._cache[experiment_sha256] = result
+        self._cache.move_to_end(experiment_sha256)
         if len(self._cache) > self._maxsize:
             self._cache.popitem(last=False)
 
@@ -237,13 +216,7 @@ def run_catalogue_simulation(
     cached = _cached_replay(spec)
     if cached is not None:
         return cached
-    _guard_analysis_request(
-        analysis_budget,
-        simulation_count=1,
-        duration=spec.duration_ms,
-        dt=spec.dt,
-        model_name=request.name,
-    )
+    _guard_simulation_request(analysis_budget, request)
     return cast(
         "dict[str, Any]",
         _safe(lambda: _run_and_record(spec, source="model", request_payload=payload)),
@@ -271,7 +244,7 @@ def build_simulation_router(context: StudioApiContext) -> APIRouter:
                 req,
                 request_id=request_id if isinstance(request_id, str) else None,
             )
-        except AnalysisJobValidationError as exc:
+        except (AnalysisBudgetError, AnalysisJobValidationError, ExperimentRejected) as exc:
             raise HTTPException(status_code=422, detail=exc.to_public_detail()) from None
 
     @router.post("/api/simulate", responses=MODEL_RUN_ERROR_RESPONSES)
@@ -282,8 +255,9 @@ def build_simulation_router(context: StudioApiContext) -> APIRouter:
         numerical profile, exact step count, typed initial state, protocol
         with drive digest, randomness contract, backend and runtime digests)
         before anything runs; the result cache is keyed by that digest and a
-        fresh stochastic trial is never cached. An oversized run is refused
-        with ``execution_mode = job_required`` instead of being shortened.
+        fresh stochastic trial is never cached. Requests over the synchronous
+        limit can be referred to a job. A step count beyond Studio's numeric
+        range is refused in both execution modes.
         """
         spec = _resolve_or_422(req.model_dump())
         cached = _cached_replay(spec)
@@ -320,15 +294,22 @@ def build_simulation_router(context: StudioApiContext) -> APIRouter:
 
     @router.post("/api/compare")
     def api_compare(req: CompareRequest) -> Any:
-        _guard_multi_config_analysis_request(
-            analysis_budget,
-            [_config_duration_dt(req.config_a), _config_duration_dt(req.config_b)],
-        )
+        """Compare two runs with their resolved inputs and recorded trial seeds."""
 
         def fn() -> dict[str, Any]:
-            sim_a = _make_simulate_fn(req.config_a)
-            sim_b = _make_simulate_fn(req.config_b)
-            payload = {"a": sim_a(), "b": sim_b()}
+            requests = [
+                (SimulateRequest if "equations" in config else ModelSimulateRequest).model_validate(
+                    {
+                        "duration": 200.0,
+                        **({"current": 10.0} if "equations" in config else {}),
+                        **config,
+                    }
+                )
+                for config in (req.config_a, req.config_b)
+            ]
+            _guard_multi_config_analysis_request(analysis_budget, requests)
+            left, right = (_resolve_or_422_model(config.model_dump()) for config in requests)
+            payload = {"a": run_experiment(left), "b": run_experiment(right)}
             return attach_analysis_result_manifest(
                 analysis_type="compare",
                 source="mixed",
@@ -338,7 +319,7 @@ def build_simulation_router(context: StudioApiContext) -> APIRouter:
 
         return _safe(fn)
 
-    @router.post("/api/fi-curve")
+    @router.post("/api/fi-curve", responses=MODEL_RUN_ERROR_RESPONSES)
     def api_fi_curve(req: FICurveRequest) -> Any:
         _guard_analysis_request(
             analysis_budget,
@@ -348,67 +329,46 @@ def build_simulation_router(context: StudioApiContext) -> APIRouter:
         )
 
         def fn() -> dict[str, Any]:
-            sim_fn = _make_simulate_fn(req.model_dump())
-            payload = fi_curve_sweep(sim_fn, req.i_min, req.i_max, req.i_steps)
-            return _attach_analysis_metadata("fi_curve", req.model_dump(), payload)
+            try:
+                return run_fi_curve_analysis(req)
+            except ExperimentRejected as exc:
+                raise HTTPException(status_code=422, detail=exc.to_public_detail()) from None
 
         return _safe(fn)
 
-    @router.post("/api/bifurcation")
+    @router.post("/api/bifurcation", responses=MODEL_RUN_ERROR_RESPONSES)
     def api_bifurcation(req: BifurcationRequest) -> Any:
         _guard_analysis_request(
             analysis_budget,
             simulation_count=req.sweep_steps,
             duration=req.duration,
             dt=req.dt,
+            model_name=req.model_name,
         )
 
         def fn() -> dict[str, Any]:
-            sim_fn = _make_simulate_fn(req.model_dump())
-            base_cfg = {
-                "params": req.params,
-                "init": req.init,
-                "dt": req.dt,
-                "duration": req.duration,
-                "current": req.current,
-                "protocol": req.protocol,
-                "frequency_hz": req.frequency_hz,
-            }
-            payload = bifurcation_sweep(
-                sim_fn,
-                base_cfg,
-                req.sweep_param,
-                req.sweep_min,
-                req.sweep_max,
-                req.sweep_steps,
-                variable=req.variable,
-            )
-            return _attach_analysis_metadata("bifurcation", req.model_dump(), payload)
+            try:
+                return run_bifurcation_analysis(req)
+            except ExperimentRejected as refusal:
+                raise HTTPException(status_code=422, detail=refusal.to_public_detail()) from None
 
         return _safe(fn)
 
-    @router.post("/api/sensitivity")
+    @router.post("/api/sensitivity", responses=MODEL_RUN_ERROR_RESPONSES)
     def api_sensitivity(req: SensitivityRequest) -> Any:
         _guard_analysis_request(
             analysis_budget,
-            simulation_count=1 + 2 * len(req.params or {}),
+            simulation_count=1 + 2 * len(req.perturbation_parameters()),
             duration=req.duration,
             dt=req.dt,
+            model_name=req.model_name,
         )
 
         def fn() -> dict[str, Any]:
-            sim_fn = _make_simulate_fn(req.model_dump())
-            param_names = list((req.params or {}).keys())
-            base_cfg = {
-                "params": req.params,
-                "init": req.init,
-                "dt": req.dt,
-                "duration": req.duration,
-                "current": req.current,
-                "protocol": "constant",
-            }
-            payload = sensitivity_analysis(sim_fn, base_cfg, param_names)
-            return _attach_analysis_metadata("sensitivity", req.model_dump(), payload)
+            try:
+                return run_sensitivity_analysis(req)
+            except ExperimentRejected as refusal:
+                raise HTTPException(status_code=422, detail=refusal.to_public_detail()) from None
 
         return _safe(fn)
 
@@ -465,7 +425,7 @@ def build_simulation_router(context: StudioApiContext) -> APIRouter:
 
         return _safe(fn)
 
-    @router.post("/api/freq-response")
+    @router.post("/api/freq-response", responses=MODEL_RUN_ERROR_RESPONSES)
     def api_freq_response(req: FreqResponseRequest) -> Any:
         _guard_analysis_request(
             analysis_budget,
@@ -476,48 +436,23 @@ def build_simulation_router(context: StudioApiContext) -> APIRouter:
         )
 
         def fn() -> dict[str, Any]:
-            sim_fn = _make_simulate_fn(req.model_dump())
-            step_ms = (
-                resolve_model_run_inputs(req.model_name, req.params, req.dt).step_ms
-                if req.model_name
-                else req.dt
-            )
-            base_cfg = {
-                "params": req.params,
-                "init": req.init,
-                "dt": req.dt,
-                "duration": req.duration,
-                "protocol": "sine",
-            }
-            payload = frequency_response(
-                sim_fn,
-                base_cfg,
-                req.freq_min,
-                req.freq_max,
-                req.n_freqs,
-                bias=req.bias,
-                depth=req.depth,
-                effective_step_ms=step_ms,
-            )
-            return _attach_analysis_metadata("frequency_response", req.model_dump(), payload)
+            try:
+                return run_frequency_response_analysis(req)
+            except ExperimentRejected as refusal:
+                raise HTTPException(status_code=422, detail=refusal.to_public_detail()) from None
 
         return _safe(fn)
 
     @router.post("/api/heatmap")
     def api_heatmap(req: HeatmapRequest) -> Any:
         """Measure a y-row, x-column firing-rate map or refuse the incomplete sweep."""
-        _guard_analysis_request(
-            analysis_budget,
-            simulation_count=req.x_steps * req.y_steps,
-            duration=req.duration,
-            dt=req.dt,
-            model_name=req.model_name,
-        )
+        payload = req.model_dump()
+        guard_heatmap_budget(analysis_budget, payload)
 
         def fn() -> dict[str, Any]:
             try:
-                return run_heatmap_analysis(req.model_dump())
-            except HeatmapRefused as refusal:
+                return run_heatmap_analysis(payload)
+            except (HeatmapRefused, ExperimentRejected) as refusal:
                 raise HTTPException(status_code=422, detail=refusal.to_public_detail()) from None
 
         return _safe(fn)
@@ -560,10 +495,8 @@ def build_simulation_router(context: StudioApiContext) -> APIRouter:
         ``python -m sc_neurocore.studio.replay_pack <pack.json>``.
         """
         payload = _request_payload(req)
-        spec = _resolve_or_422_model(payload)
-        _guard_analysis_request(
-            analysis_budget, simulation_count=1, duration=spec.duration_ms, dt=spec.dt
-        )
+        _resolve_or_422_model(payload)
+        _guard_simulation_request(analysis_budget, req)
         return _safe(lambda: build_replay_pack(payload))
 
     @router.post("/api/export/replay-notebook", responses=MODEL_RUN_ERROR_RESPONSES)
@@ -577,32 +510,28 @@ def build_simulation_router(context: StudioApiContext) -> APIRouter:
         from sc_neurocore.studio.replay_notebook import notebook_from_pack
 
         payload = _request_payload(req)
-        spec = _resolve_or_422_model(payload)
-        _guard_analysis_request(
-            analysis_budget, simulation_count=1, duration=spec.duration_ms, dt=spec.dt
-        )
+        _resolve_or_422_model(payload)
+        _guard_simulation_request(analysis_budget, req)
         return _safe(lambda: notebook_from_pack(build_replay_pack(payload)))
 
-    @router.post("/api/classify")
+    @router.post("/api/classify", responses=MODEL_RUN_ERROR_RESPONSES)
     def api_classify(req: SimulateRequest) -> Any:
+        """Classify the firing pattern of the requested equation experiment.
+
+        The response carries the raw run and its resolved experiment. A fresh
+        stochastic run records its seed so the classification can be replayed.
+        """
         _guard_analysis_request(
             analysis_budget, simulation_count=1, duration=req.duration, dt=req.dt
         )
+        spec = _resolve_or_422(req.model_dump())
 
         def fn() -> dict[str, Any]:
-            result = simulate(
-                equations=req.equations,
-                threshold=req.threshold,
-                reset=req.reset,
-                params=req.params,
-                init=req.init,
-                dt=req.dt,
-                duration=req.duration,
-                current=req.current,
-                protocol=req.protocol,
+            result = run_experiment(spec)
+            result["pattern"] = classify_firing_pattern(
+                result["spikes"], result["n_steps"], result["dt"]
             )
-            pattern = classify_firing_pattern(result["spikes"], result["n_steps"], result["dt"])
-            return {**result, "pattern": pattern}
+            return result
 
         return _safe(fn)
 
@@ -617,6 +546,7 @@ def build_simulation_router(context: StudioApiContext) -> APIRouter:
             duration=req.duration,
             dt=req.dt,
             model_name=req.name,
+            params=req.params,
         )
 
         def fn() -> dict[str, Any]:
@@ -630,10 +560,7 @@ def build_simulation_router(context: StudioApiContext) -> APIRouter:
     @router.post("/api/multi-simulate")
     def api_multi_simulate(configs: list[ModelSimulateRequest]) -> Any:
         if configs:
-            _guard_multi_config_analysis_request(
-                analysis_budget,
-                [(cfg.duration, cfg.dt) for cfg in configs[:4]],
-            )
+            _guard_multi_config_analysis_request(analysis_budget, configs[:4])
 
         specs = [_resolve_or_422_model(cfg.model_dump()) for cfg in configs[:4]]
 

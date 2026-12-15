@@ -179,7 +179,7 @@ export type StudioTrialMode = "replay" | "fresh";
  * happened, which can differ from what was asked for.
  */
 export interface SimulationRandomness {
-  kind: "none" | "seeded-model" | "diffusion-noise";
+  kind: "none" | "seeded-model" | "diffusion-noise" | "counter-draws" | "counter-draws+diffusion-noise";
   seed: SimulationSeed | null;
   seed_source: "none" | "request" | "model-default" | "playground-default" | "drawn";
   trial: StudioTrialMode;
@@ -306,6 +306,8 @@ export interface HeatmapResponse {
   rates: number[][];
   rate_min: number; rate_max: number;
   analysis_metadata: AnalysisResultMetadata;
+  /** The shared seed for cell replay, or null for deterministic runs and seed axes. */
+  randomness?: Pick<SimulationRandomness, "seed">;
 }
 
 /** Firing rate against injected current, with the contract it was measured under. */
@@ -532,12 +534,16 @@ export interface ModelCompileConfiguration {
  */
 export interface ModelDetail extends ModelSummary {
   docstring: string; display_name: string;
+  /** Initial drive for a model with a catalogue-specific launch current. */
+  default_current?: number | null;
   state_vars: ModelStateVariable[];
   params: ModelParameter[];
   /** Numeric constructor inputs; absent or null when editability is unavailable. */
   parameter_kinds?: Record<string, "float" | "int"> | null;
   /** Constructor field controlled by the run timestep, including declared aliases. */
   timestep_parameter?: string | null;
+  /** Inclusive model seed bounds in the plot's exact integer range. */
+  seed_sweep?: { min: number; max: number; default: number | null } | null;
   /** Constructor units and editability. Older or unresolved catalogues may omit this. */
   clock?: { unit: "s" | "ms"; mode: "adjustable" | "fixed" | "display" };
   dynamics: Record<string, string>;
@@ -866,6 +872,8 @@ export type FrequencyResponsePointStatus =
  */
 export interface FreqResponse {
   analysis_metadata: AnalysisResultMetadata;
+  /** Resolved stochastic trial shared across the measured frequencies. */
+  randomness?: SimulationRandomness;
   frequencies_hz: number[];
   /** Mean rate over the whole cycles, Hz. */
   rates: (number | null)[];
@@ -1663,6 +1671,7 @@ export interface CharacterizeResponse {
   top_sensitivities: { param: string; rate_change: number }[];
   sensitivity?: CharacterizeSensitivity[];
   contract?: MetricContract;
+  randomness?: SimulationRandomness;
   spike_count: number;
   stats: SpikeStats;
 }

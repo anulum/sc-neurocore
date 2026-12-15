@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5631
+expected_file_count = 5658
 
 [[file]]
 path = "src/scpn_neurocore/__init__.py"
@@ -519,7 +519,7 @@ rationale = "Real install-profile CLI reports bind committed metadata and reject
 
 [[file]]
 path = "tests/test_studio_model_scan_budget.py"
-rationale = "Real model-scan HTTP jobs retain the complete default catalogue, production execution limit and explicit cancellation and timeout checks."
+rationale = "Verify weighted HTTP and WebSocket admission and real process scans with completion, cancellation and timeout receipts."
 
 [[file]]
 path = "tests/test_studio_storage_worker_tree.py"
@@ -22463,8 +22463,7 @@ rationale = "Compare seeded stochastic runs and replay against native model tria
 
 [[file]]
 path = "tests/test_studio_state_custody.py"
-rationale = "Verify initial and final snapshots, raw samples and declared state coverage."
-
+rationale = "Exercise declared state custody, complete raw simulation output and authored numerical refusals."
 
 [[file]]
 path = "tests/cosim_reference_dpi_neuron.py"
@@ -22557,3 +22556,110 @@ rationale = "Exercise native graph replay and reject a substituted Dense provide
 [[file]]
 path = "tests/test_studio_model_cosim.py"
 rationale = "Exercise model cosimulation through the shared native command boundary."
+[[file]]
+path = "tests/test_studio_analysis_costs.py"
+rationale = "Verify published analysis cost formulas, weighted sample caps and invalid cost inputs."
+
+[[file]]
+path = "tests/test_studio_replay_pack_cli.py"
+rationale = "A separate replay process verifies both an intact catalogue export and its parameter-shape refusal."
+
+[[file]]
+path = "src/sc_neurocore/studio/api/fits.py"
+rationale = "Fitting and replay routes bind submitted inputs to the worker and verify the retained evidence."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/analysis_limits.py"
+rationale = "Project analysis work and refuse unrepresentable clocks before they reach execution budgets."
+
+[[file]]
+path = "tests/studio_storage_generation_runs.py"
+rationale = "Describe the analysis jobs the storage generation tests submit and how long they run."
+
+[[file]]
+path = "tests/studio_workspace_durability.py"
+rationale = "The real project store preserves readable history and retry behavior across traced directory sync errors."
+
+[[file]]
+path = "tests/test_studio_analysis_parameter_admission.py"
+rationale = "Real Studio analysis routes and workers preserve replay identity and refuse incompatible trial inputs."
+
+[[file]]
+path = "tests/test_studio_analysis_timestep.py"
+rationale = "Verify exact budget step rounding and finite positive timebase admission."
+
+[[file]]
+path = "tests/test_studio_fallback_paths.py"
+rationale = "Reach the Studio fallbacks for an older engine, an unreadable model and a directory without sync."
+
+[[file]]
+path = "tests/test_studio_workspace_catalogue_recovery.py"
+rationale = "Real stored project faults preserve independent listings and access to readable historical revisions."
+
+[[file]]
+path = "tests/test_studio_workspace_route_refusals.py"
+rationale = "Workspace HTTP refusals keep recoverable state and preserve the relevant access and revision boundaries."
+
+[[file]]
+path = "src/sc_neurocore/studio/constructor_buffer_budget.py"
+rationale = "State the buffer element limit of a model constructor and how its elements are counted."
+
+[[file]]
+path = "tests/studio_progress_support.py"
+rationale = "Share the client and helpers of the Studio progress endpoint tests."
+
+[[file]]
+path = "tests/test_ei_network_engine_binding.py"
+rationale = "Check the engine's balanced network binding: name, signature, determinism and refusals."
+
+[[file]]
+path = "tests/test_studio_catalogue_drive_defaults.py"
+rationale = "Check the catalogue launch currents and how a request overrides them."
+
+[[file]]
+path = "tests/test_studio_constructor_buffer_budget.py"
+rationale = "Check the constructor buffer limit for single models and across populations."
+
+[[file]]
+path = "tests/test_studio_macro_step_clock.py"
+rationale = "Check the run clock of models that advance in macro steps."
+
+[[file]]
+path = "tests/test_studio_progress_kernel_refusals.py"
+rationale = "Verify progress protocol behavior when the kernel denies thread creation."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/jobs_worker_limits.py"
+rationale = "Document the limits applied before a Studio worker imports a task."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/worker_host.py"
+rationale = "State the host requirements for starting Studio jobs."
+
+[[file]]
+path = "tests/test_studio_worker_host.py"
+rationale = "Check that importing the factory creates no Studio state and that startup follows the host contract."
+
+[[file]]
+path = "tests/studio_storage_grant_support.py"
+rationale = "Document how grant tests keep Unix socket paths short while preserving directory identity."
+
+[[file]]
+path = "tests/studio_job_tasks.py"
+rationale = "Keep cancellation and orphan probes importable without loading the test runner."
+
+[[file]]
+path = "tests/test_studio_jobs_cancel_race.py"
+rationale = "Exercise the terminal transition during cancellation."
+
+[[file]]
+path = "tests/test_studio_jobs_orphan_lifetime.py"
+rationale = "Check process group cleanup after supervisor death."
+
+[[file]]
+path = "tests/test_studio_jobs_capacity_recovery.py"
+rationale = "Check capacity recovery with live workers and invalid ownership metadata."
+
+[[file]]
+path = "tests/test_studio_jobs_peer_cancellation.py"
+rationale = "Check peer cancellation against a real process."

@@ -14,6 +14,8 @@ import math
 import os
 from dataclasses import dataclass
 
+from sc_neurocore.studio.platform.worker_host import require_worker_host
+
 DEFAULT_WORKER_MAX_OPEN_FILES = 4096
 DEFAULT_WORKER_MAX_FILE_BYTES = 8 * 1024**3
 
@@ -62,6 +64,7 @@ class StudioWorkerLimits:
         StudioWorkerLimits
             Defaults for a POSIX host.
         """
+        require_worker_host()
         memory = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
         return cls(
             max_data_bytes=max(1, memory // 2),
@@ -125,6 +128,7 @@ def apply_worker_limits(
     max_file_bytes:
         Maximum bytes in one output file.
     """
+    require_worker_host()
     import resource
 
     for limit, soft, hard in (

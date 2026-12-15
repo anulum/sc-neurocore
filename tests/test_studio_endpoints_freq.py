@@ -211,6 +211,17 @@ class TestFreqResponseEndpoint:
         assert response.status_code == 422
         assert "send bias and depth" in response.text
 
+    def test_null_retired_amplitude_preserves_signed_drive(self, client: TestClient) -> None:
+        """Keep a saved request with a null amplitude equivalent to a new request."""
+        response = client.post("/api/freq-response", json={**SQUARE_DRIVE, "amplitude": None})
+
+        assert response.status_code == 200, response.text
+        canonical = client.post("/api/freq-response", json=SQUARE_DRIVE)
+        assert canonical.status_code == 200, canonical.text
+        actual, expected = response.json(), canonical.json()
+        for field in ("rates", "gain", "phase_lag_deg", "point_status"):
+            assert actual[field] == expected[field]
+
     def test_a_zero_bias_is_refused(self, client: TestClient) -> None:
         """A zero bias is refused with 422."""
         response = client.post(
@@ -218,3 +229,115 @@ class TestFreqResponseEndpoint:
         )
         assert response.status_code == 422
         assert "non-zero" in response.text
+
+
+@pytest.mark.parametrize("legacy", [False, True], ids=["experiment-seed", "constructor-seed"])
+def test_stochastic_frequency_response_carries_exact_seed(client: TestClient, legacy: bool) -> None:
+    """Reproduce gain and signed phase from independent steps of the catalogue model."""
+    from sc_neurocore.neurons.models.sc_stochastic_rate_adaptation import (
+        SCStochasticRateAdaptationNeuron,
+    )
+
+    seed = 2**53 + 1
+    bias, depth = 60.0, 0.5
+    duration = 200
+    response = client.post(
+        "/api/freq-response",
+        json={
+            "model_name": "SCStochasticRateAdaptationNeuron",
+            "dt": 1,
+            "duration": duration,
+            "bias": bias,
+            "depth": depth,
+            "freq_min": 10,
+            "freq_max": 40,
+            "n_freqs": 3,
+            "params": {"delta_a": 0, **({"seed": seed} if legacy else {})},
+            **({} if legacy else {"seed": seed}),
+        },
+    )
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["frequencies_hz"] == pytest.approx([10, 20, 40])
+    for point, frequency in enumerate(result["frequencies_hz"]):
+        model = SCStochasticRateAdaptationNeuron(seed=seed, delta_a=0)
+        times = [
+            tick + 1
+            for tick in range(duration)
+            if model.step(bias * (1 + depth * math.sin(math.tau * frequency * tick / 1000)))
+        ]
+        assert len(times) > 1
+        phasor = sum(cmath.exp(-1j * math.tau * frequency * t / 1000) for t in times)
+        signed_input = -1j * bias * depth
+        seconds = duration / 1000
+        lag = (-math.degrees(cmath.phase(phasor / signed_input)) + 180.0) % 360.0 - 180.0
+        assert result["rates"][point] == pytest.approx(len(times) / seconds)
+        assert result["gain"][point] == pytest.approx(
+            2 * abs(phasor) / (seconds * abs(signed_input))
+        )
+        assert result["phase_lag_deg"][point] == pytest.approx(lag)
+
+    assert result["randomness"]["seed"] == seed
+    assert result["randomness"]["seed_source"] == "request"
+    assert "randomness" in result["analysis_metadata"]["output_keys"]
+
+
+def test_fresh_frequency_response_repeats_the_reported_equation_trial(client: TestClient) -> None:
+    """Use the seed from the whole sweep to reproduce its measurements and receipts."""
+    bias, depth = 0.4, 0.5
+    body = {
+        **SQUARE_DRIVE,
+        "equations": ["dv/dt = -v + I + xi"],
+        "threshold": "v > 0.8",
+        "bias": bias,
+        "depth": depth,
+        "dt": 0.1,
+        "freq_min": 10,
+        "freq_max": 40,
+    }
+    fresh = client.post("/api/freq-response", json={**body, "trial": "fresh"})
+    assert fresh.status_code == 200, fresh.text
+    first = fresh.json()
+    assert first["randomness"]["effective_trial"] == "fresh"
+    assert first["randomness"]["seed_source"] == "drawn"
+    seed = first["randomness"]["seed"]
+    assert 0 <= seed < 2**63
+    result = client.post("/api/freq-response", json={**body, "trial": "replay", "seed": seed})
+    assert result.status_code == 200, result.text
+    replay = result.json()
+    for field in ("rates", "gain", "phase_lag_deg", "point_status"):
+        assert first[field] == replay[field]
+    assert replay["randomness"]["seed"] == seed
+    assert replay["randomness"]["effective_trial"] == "replay"
+
+    # Reproduce the first sampled drive through the ordinary equation endpoint.
+    # Its sine input is relative to zero, so add the same static bias in the equation.
+    ordinary = client.post(
+        "/api/simulate",
+        json={
+            "equations": ["dv/dt = -v + I + offset + xi"],
+            "params": {"offset": bias},
+            "threshold": body["threshold"],
+            "reset": body["reset"],
+            "duration": body["duration"],
+            "dt": body["dt"],
+            "protocol": "sine",
+            "frequency_hz": body["freq_min"],
+            "current": depth * bias,
+            "seed": seed,
+        },
+    )
+    assert ordinary.status_code == 200, ordinary.text
+    assert replay["rates"][0] == pytest.approx(len(ordinary.json()["spikes"]) / 0.2)
+    assert (
+        replay["analysis_metadata"]["result_sha256"] != first["analysis_metadata"]["result_sha256"]
+    )
+
+
+def test_frequency_response_refuses_an_explicit_seed_for_a_deterministic_drive(
+    client: TestClient,
+) -> None:
+    """Expose the same field-specific refusal as an ordinary deterministic simulation."""
+    response = client.post("/api/freq-response", json={**SQUARE_DRIVE, "seed": 17})
+    assert response.status_code == 422, response.text
+    assert response.json()["detail"]["field"] == "seed"

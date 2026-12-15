@@ -16,16 +16,14 @@ from typing import Any, Literal
 from pydantic import ValidationError
 
 from sc_neurocore.refusals import AuthoredRefusal
-from sc_neurocore.studio.analysis import (
-    HeatmapRefused,
-    bifurcation_sweep,
-    fi_curve_sweep,
-    sensitivity_analysis,
-)
+from sc_neurocore.studio.analysis import HeatmapRefused
 from sc_neurocore.studio.api.analysis_guards import (
-    _attach_analysis_metadata,
-    _make_simulate_fn,
+    heatmap_cost_factors,
+    run_bifurcation_analysis,
+    run_fi_curve_analysis,
     run_heatmap_analysis,
+    run_sensitivity_analysis,
+    validate_parameter_sweep_trial,
 )
 from sc_neurocore.studio.api.schemas import (
     AnalysisJobRequest,
@@ -38,9 +36,10 @@ from sc_neurocore.studio.api.schemas import (
 )
 from sc_neurocore.studio.experiment_spec import (
     JOB_MAX_STEPS,
-    ExperimentRejected,
     resolve_experiment,
     run_experiment,
+    validate_analysis_trial,
+    validate_simulation_admission,
 )
 from sc_neurocore.studio.model_run_contract import ModelInputError
 from sc_neurocore.studio.evidence_receipt import attach_evidence_receipt
@@ -80,6 +79,8 @@ def validate_analysis_job_request(
     ------
     AnalysisJobValidationError
         When the payload does not match the selected analysis schema.
+    ExperimentRejected
+        When a trial cannot run on the selected source or conflicts with a seed axis.
     """
     analysis = req.analysis
     try:
@@ -89,41 +90,54 @@ def validate_analysis_job_request(
                 if "equations" in req.payload
                 else ModelSimulateRequest.model_validate(req.payload)
             )
-            try:
-                spec = resolve_experiment(body.model_dump(), max_steps=JOB_MAX_STEPS)
-            except (ExperimentRejected, ModelInputError) as exc:
-                raise AnalysisJobValidationError("invalid_analysis_payload") from exc
-            return analysis, body.model_dump(), 1, spec.duration_ms, spec.dt
+            sim_payload = body.model_dump()
+            duration, dt = validate_simulation_admission(sim_payload, max_steps=JOB_MAX_STEPS)
+            return analysis, sim_payload, 1, duration, dt
         if analysis == "fi_curve":
             fi_body = FICurveRequest.model_validate(req.payload)
-            return analysis, fi_body.model_dump(), fi_body.i_steps, fi_body.duration, fi_body.dt
+            fi_payload = fi_body.model_dump()
+            validate_analysis_trial(fi_payload)
+            return analysis, fi_payload, fi_body.i_steps, fi_body.duration, fi_body.dt
         if analysis == "bifurcation":
             bif_body = BifurcationRequest.model_validate(req.payload)
+            bif_payload = bif_body.model_dump()
+            seed_axis = validate_parameter_sweep_trial(bif_payload, bif_body.sweep_param)
+            validate_analysis_trial(
+                bif_payload, axis_seed=bif_body.sweep_min if seed_axis else None
+            )
             return (
                 analysis,
-                bif_body.model_dump(),
+                bif_payload,
                 bif_body.sweep_steps,
                 bif_body.duration,
                 bif_body.dt,
             )
         if analysis == "heatmap":
             heat_body = HeatmapRequest.model_validate(req.payload)
+            heat_payload = heat_body.model_dump()
+            seed_axis = validate_parameter_sweep_trial(
+                heat_payload, heat_body.param_x, heat_body.param_y
+            )
+            lower_seed = heat_body.x_min if heat_body.param_x == "seed" else heat_body.y_min
+            validate_analysis_trial(heat_payload, axis_seed=lower_seed if seed_axis else None)
             return (
                 analysis,
-                heat_body.model_dump(),
+                heat_payload,
                 heat_body.x_steps * heat_body.y_steps,
                 heat_body.duration,
-                heat_body.dt,
+                heatmap_cost_factors(heat_payload).dt,
             )
         sens_body = SensitivityRequest.model_validate(req.payload)
+        sens_payload = sens_body.model_dump()
+        validate_analysis_trial(sens_payload)
         return (
             analysis,
-            sens_body.model_dump(),
-            1 + 2 * len(sens_body.params or {}),
+            sens_payload,
+            1 + 2 * len(sens_body.perturbation_parameters()),
             sens_body.duration,
             sens_body.dt,
         )
-    except ValidationError as exc:
+    except (ModelInputError, ValidationError) as exc:
         raise AnalysisJobValidationError("invalid_analysis_payload") from exc
 
 
@@ -150,35 +164,9 @@ def run_analysis_job_task(
             scope=simulation_scope(result),
         )
     if analysis == "fi_curve":
-        fi = FICurveRequest.model_validate(payload_dump)
-        sim_fn = _make_simulate_fn(fi.model_dump())
-        result = _attach_analysis_metadata(
-            "fi_curve", fi.model_dump(), fi_curve_sweep(sim_fn, fi.i_min, fi.i_max, fi.i_steps)
-        )
-        return dict(result)
+        return run_fi_curve_analysis(FICurveRequest.model_validate(payload_dump))
     if analysis == "bifurcation":
-        bif = BifurcationRequest.model_validate(payload_dump)
-        sim_fn = _make_simulate_fn(bif.model_dump())
-        base_cfg = {
-            "params": bif.params,
-            "init": bif.init,
-            "dt": bif.dt,
-            "duration": bif.duration,
-            "current": bif.current,
-            "protocol": bif.protocol,
-            "frequency_hz": bif.frequency_hz,
-        }
-        sweep = bifurcation_sweep(
-            sim_fn,
-            base_cfg,
-            bif.sweep_param,
-            bif.sweep_min,
-            bif.sweep_max,
-            bif.sweep_steps,
-            variable=bif.variable,
-        )
-        result = _attach_analysis_metadata("bifurcation", bif.model_dump(), sweep)
-        return dict(result)
+        return run_bifurcation_analysis(BifurcationRequest.model_validate(payload_dump))
     if analysis == "heatmap":
         try:
             return dict(
@@ -186,20 +174,7 @@ def run_analysis_job_task(
             )
         except HeatmapRefused as refusal:
             raise AuthoredRefusal(HEATMAP_INCOMPLETE_MESSAGE) from refusal
-    sens = SensitivityRequest.model_validate(payload_dump)
-    sim_fn = _make_simulate_fn(sens.model_dump())
-    param_names = list((sens.params or {}).keys())
-    base_cfg = {
-        "params": sens.params,
-        "init": sens.init,
-        "dt": sens.dt,
-        "duration": sens.duration,
-        "current": sens.current,
-        "protocol": "constant",
-    }
-    sens_payload = sensitivity_analysis(sim_fn, base_cfg, param_names)
-    result = _attach_analysis_metadata("sensitivity", sens.model_dump(), sens_payload)
-    return dict(result)
+    return run_sensitivity_analysis(SensitivityRequest.model_validate(payload_dump))
 
 
 def execute_analysis_process_task(
@@ -275,8 +250,6 @@ def submit_analysis_job(
         The analysis input is invalid or job admission refuses the work.
     """
     analysis, payload_dump, sim_count, duration, dt = validate_analysis_job_request(req)
-    if sim_count < 1:
-        raise AnalysisJobValidationError("analysis_job_empty")
 
     try:
         record = job_manager.submit_process_task(

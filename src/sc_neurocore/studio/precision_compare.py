@@ -54,6 +54,7 @@ from sc_neurocore.studio.analysis_contract import (
 from sc_neurocore.studio.bit_true_execution import BitTrueTrace, run_bittrue_kernel
 from sc_neurocore.studio.model_run_contract import ModelInputError
 from sc_neurocore.studio.simulation import (
+    _requested_steps,
     MAX_STEPS,
     ODE_MODEL_NAME,
     current_trace,
@@ -82,27 +83,30 @@ def _input_error(field: str, reason: str) -> ModelInputError:
     return ModelInputError(model=ODE_MODEL_NAME, field=field, reason=reason)
 
 
+def _parse_word_format(q_format: str) -> QFormat:
+    try:
+        return QFormat.from_string(q_format)
+    except (ValueError, TypeError) as exc:
+        raise _input_error("q_format", f"{q_format!r} is not a Q<int>.<frac> label") from exc
+
+
+def _word_width_reason(q_format: str, width: int) -> str:
+    return (
+        f"{q_format} has {width} bits; the bit-true kernel supports {MIN_DATA_WIDTH} to "
+        f"{MAX_DATA_WIDTH}"
+    )
+
+
 def resolve_word_format(q_format: str) -> tuple[int, int]:
     """Parse a Studio Q-format label into ``(data_width, fraction)``.
 
     ``Q8.8`` is 16 bits with 8 fractional bits; the kernel supports total
     widths from 8 to 32 bits with at least one integer bit.
     """
-    try:
-        parsed = QFormat.from_string(q_format)
-    except (ValueError, TypeError) as exc:
-        raise _input_error("q_format", f"{q_format!r} is not a Q<int>.<frac> label") from exc
-    data_width = parsed.total_bits
-    fraction = parsed.fraction_bits
-    if not MIN_DATA_WIDTH <= data_width <= MAX_DATA_WIDTH:
-        raise _input_error(
-            "q_format",
-            f"{q_format} has {data_width} bits; the bit-true kernel supports "
-            f"{MIN_DATA_WIDTH} to {MAX_DATA_WIDTH}",
-        )
-    if fraction >= data_width:
-        raise _input_error("q_format", f"{q_format} leaves no integer bit")
-    return data_width, fraction
+    parsed = _parse_word_format(q_format)
+    if not MIN_DATA_WIDTH <= parsed.total_bits <= MAX_DATA_WIDTH:
+        raise _input_error("q_format", _word_width_reason(q_format, parsed.total_bits))
+    return parsed.total_bits, parsed.fraction_bits
 
 
 def _encode(q: Q88, value: float) -> int:
@@ -189,7 +193,7 @@ def _reject_unrepresentable(
     if threshold:
         sources.append(("threshold", threshold))
     if reset:
-        sources.append(("reset", reset))
+        sources.extend(("reset", assignment.strip()) for assignment in reset.split(";"))
     changing = {*neuron.equations, *(f"{name}_prev" for name in neuron.equations), "I"}
     static = {name: value for name, value in fixed.items() if name not in changing}
     for field, text in sources:
@@ -377,9 +381,8 @@ def precision_compare(
     Raises
     ------
     ModelInputError
-        For an unsupported format or mode, a stochastic system, an
-        integrator the kernel does not mirror, an unrepresentable value or
-        an invalid protocol.
+        For an unsupported format or mode, an unrepresentable value, an
+        invalid protocol, or a run exceeding the complete trace budget.
     ModelSimulationFailure
         When the float64 reference run fails numerically.
     NativeToolUnavailable
@@ -390,12 +393,11 @@ def precision_compare(
             raise _input_error(field, "must be finite and strictly positive")
     if isinstance(max_steps, bool) or not isinstance(max_steps, int) or max_steps < 1:
         raise _input_error("max_steps", "must be a positive integer")
-    requested_steps = duration / dt
-    if not math.isfinite(requested_steps) or requested_steps >= max_steps + 1:
+    n_steps = int(_requested_steps(duration, dt, legacy_clock=False))
+    if n_steps > max_steps:
         raise _input_error(
             "duration", f"requested run exceeds {max_steps} steps; the run is not shortened"
         )
-    n_steps = int(requested_steps)
     if n_steps < 1:
         raise _input_error("duration", f"{duration!r} with dt {dt!r} yields no complete step")
     if overflow not in SUPPORTED_OVERFLOW:
@@ -406,9 +408,12 @@ def precision_compare(
         raise _input_error(
             "rounding", f"{rounding!r} is not one of {', '.join(SUPPORTED_ROUNDING)}"
         )
-    data_width, fraction = resolve_word_format(q_format)
+    parsed = _parse_word_format(q_format)
+    data_width, fraction = parsed.total_bits, parsed.fraction_bits
+    if data_width < MIN_DATA_WIDTH:
+        raise _input_error("q_format", _word_width_reason(q_format, data_width))
     q = Q88(data_width=data_width, fraction=fraction, overflow=overflow, rounding=rounding)
-    q_label = f"Q{data_width - fraction}.{fraction}"
+    q_label = parsed.q_label
     try:
         neuron = from_equations(
             *equations,
@@ -417,9 +422,13 @@ def precision_compare(
             params=dict(params) if params else None,
             init=dict(init) if init else None,
             dt=dt,
+            method="euler",
         )
     except (ValueError, TypeError, SyntaxError, KeyError) as exc:
         raise _input_error("equations", "equations could not be parsed") from exc
+    arithmetic_refusal = "fixed-point arithmetic configuration is unsupported"
+    if data_width > MAX_DATA_WIDTH:
+        arithmetic_refusal = _word_width_reason(q_format, data_width)
     try:
         # The draws (rand, randn, poisson, xi) are stated with their key and stream.
         arithmetic = kernel_arithmetic_contract(
@@ -427,17 +436,21 @@ def precision_compare(
             fraction=fraction,
             overflow=overflow,
             rounding=rounding,
-            method="euler",
+            method=neuron.method,
             random_draws=(
                 (neuron.random_seed, neuron.random_stream) if neuron.uses_random_draws else None
             ),
         )
     except ValueError as exc:
+        raise _input_error("q_format", arithmetic_refusal) from exc
+    # Each raw trace includes one drive sample alongside the scalar states at every step.
+    raw_elements = (len(neuron.equations) + 1) * n_steps
+    if raw_elements > RAW_ELEMENT_BUDGET:
         raise _input_error(
-            "q_format", "fixed-point arithmetic configuration is unsupported"
-        ) from exc
-    if neuron.method != "euler":
-        raise _input_error("equations", f"integrator {neuron.method!r} is not mirrored bit-true")
+            "duration",
+            f"precision comparison needs {raw_elements} raw elements per run, above the "
+            f"budget of {RAW_ELEMENT_BUDGET}; reduce the duration or the number of states",
+        )
     _reject_unrepresentable(q, q_label, neuron, equations, threshold, reset, dt)
 
     drive = current_trace(protocol, float(current), n_steps, dt=dt, frequency_hz=frequency_hz)
@@ -462,10 +475,8 @@ def precision_compare(
         current=float(current),
         protocol=protocol,
         frequency_hz=frequency_hz,
-        max_steps=max_steps,
+        max_steps=n_steps,
     )
-    if int(float_result["n_steps"]) != n_steps:
-        raise _input_error("duration", "reference run step count differs from the experiment")
 
     kernel_neuron = from_equations(
         *equations,
@@ -474,6 +485,7 @@ def precision_compare(
         params=dict(params) if params else None,
         init=dict(init) if init else None,
         dt=dt,
+        method=neuron.method,
     )
     trace = run_bittrue_kernel(
         kernel_neuron,
@@ -505,21 +517,17 @@ def precision_compare(
         current=float(current),
         protocol=protocol,
         frequency_hz=frequency_hz,
-        max_steps=max_steps,
+        max_steps=n_steps,
     )
-    if int(parameter_result["n_steps"]) != n_steps:
-        raise _input_error(
-            "duration", "parameter-quantised run step count differs from the experiment"
-        )
 
     display_index = np.asarray(float_result["display"]["sample_index"], dtype=np.int64)
     reference_traces = {
-        name: np.asarray(values, dtype=np.float64)
+        name: np.asarray(values, dtype=np.float64).reshape(n_steps)
         for name, values in full_state_traces(float_result).items()
     }
     fixed_traces = trace.decoded()
     parameter_traces = {
-        name: np.asarray(values, dtype=np.float64)
+        name: np.asarray(values, dtype=np.float64).reshape(n_steps)
         for name, values in full_state_traces(parameter_result).items()
     }
     bit_true_variables = {

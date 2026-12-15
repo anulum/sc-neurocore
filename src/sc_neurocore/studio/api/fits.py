@@ -28,6 +28,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sc_neurocore.fitting.refusals import LaboratoryRefusal
 from sc_neurocore.fitting.problem import FitProblem
 from sc_neurocore.studio.api.runtime import StudioApiContext
+from sc_neurocore.studio.evidence_receipt import is_sha256_hex
 
 MAX_SYNC_FIT_STEPS = 3_000_000
 """Most model steps a synchronous fit may take, estimated before it starts."""
@@ -181,18 +182,39 @@ def fit_problem(request: FitRequest) -> FitProblem:
 
 
 def fit_replay_request(result: dict[str, Any]) -> FitRequest:
-    """Validate replay optimiser limits through the same request schema as new fits."""
+    """Validate the fit replay request and its expected result digest.
+
+    Parameters
+    ----------
+    result:
+        The exported problem, optimiser provenance and result digest.
+
+    Returns
+    -------
+    FitRequest
+        The scientific input used to calculate the replay's admission budget.
+
+    Raises
+    ------
+    LaboratoryRefusal
+        If the exported result digest is absent or malformed.
+    """
     from sc_neurocore.fitting.problem import problem_from_dict
 
     fields = problem_from_dict(result["problem"]).to_public_dict()
     fields.pop("schema_version")
-    return FitRequest.model_validate(
+    request = FitRequest.model_validate(
         {
             **fields,
             "generations": result["provenance"]["generations"],
             "population": result["provenance"]["population"],
         }
     )
+    if not is_sha256_hex(result.get("result_sha256")):
+        raise LaboratoryRefusal(
+            "fit replay requires the exported result_sha256 as a lowercase SHA-256 digest"
+        )
+    return request
 
 
 def build_fits_router(context: StudioApiContext) -> APIRouter:

@@ -205,6 +205,33 @@ class TestProjectSaveLoad:
         with pytest.raises(ValueError, match="Invalid HDL-facing identifiers"):
             save_project("bad_nested_ident", state)
 
+    def test_save_refuses_numeric_parameter_names_before_writing(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Prevent a JSON round trip from creating a project that cannot reopen."""
+        monkeypatch.setattr("sc_neurocore.studio.project._PROJECTS_DIR", str(tmp_path))
+        existing = {"params": {"threshold": 1}}
+        save_project("experiment", existing)
+
+        with pytest.raises(ValueError, match="parameter name must be a string"):
+            save_project("experiment", {"params": {5: 1}}, expected_revision=1)
+
+        assert load_project("experiment")["state"] == existing
+        corrected = {"params": {"threshold": 5}}
+        retry = save_project("experiment", corrected, expected_revision=1)
+        assert retry["revision"] == 2
+        assert load_project("experiment")["state"] == corrected
+
+    def test_save_preserves_an_unnamed_hdl_draft(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Keep draft layer and signal metadata while their names are still unset."""
+        monkeypatch.setattr("sc_neurocore.studio.project._PROJECTS_DIR", str(tmp_path))
+        draft = {"layers": [{"size": 32}], "signals": [{"width": 16}]}
+
+        assert save_project("draft", draft)["revision"] == 1
+        assert load_project("draft")["state"] == draft
+
     def test_project_names_reject_non_string_name(
         self,
         tmp_path: Path,

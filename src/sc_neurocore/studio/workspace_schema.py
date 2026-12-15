@@ -26,6 +26,7 @@ history they wrote.
 
 from __future__ import annotations
 
+import errno
 import json
 import os
 import tempfile
@@ -75,9 +76,10 @@ def migrate_document(document: Mapping[str, Any]) -> dict[str, Any]:
     Raises
     ------
     WorkspaceSchemaError
-        The document is not an object, is missing its state, or was written by
-        a newer schema. A newer document is refused rather than downgraded:
-        dropping fields a future build added would lose a user's work quietly.
+        The document is not an object, is missing its state, or carries an
+        invalid or newer schema number. Only exact integer values are accepted.
+        Integer text from earlier writers remains readable. Refusing newer
+        schemas prevents the loss of fields this build does not understand.
     """
     if not isinstance(document, Mapping):
         raise WorkspaceSchemaError("a workspace document must be an object")
@@ -104,7 +106,15 @@ def migrate_document(document: Mapping[str, Any]) -> dict[str, Any]:
             f"{WORKSPACE_SCHEMA_VERSION}. Upgrade the package rather than downgrading the "
             "workspace."
         )
-    number = int(document.get("schema_number", SCHEMA_VERSION))
+    stored_number = document.get("schema_number", SCHEMA_VERSION)
+    try:
+        number = int(stored_number)
+    except (OverflowError, TypeError, ValueError) as exc:
+        raise WorkspaceSchemaError("the workspace schema number must be an integer") from exc
+    if isinstance(stored_number, bool) or (
+        isinstance(stored_number, float) and stored_number != number
+    ):
+        raise WorkspaceSchemaError("the workspace schema number must be an integer")
     if number > SCHEMA_VERSION:
         raise WorkspaceSchemaError(
             f"the workspace was written by schema number {number}; this build understands "
@@ -124,9 +134,10 @@ def write_atomic(path: Path, payload: str) -> None:
     """Write one file so a reader never sees a partial one.
 
     The payload goes to a temporary file beside the target, is flushed and
-    ``fsync``ed, and is then moved into place with ``os.replace``. The
-    directory is ``fsync``ed too, so the rename itself survives a power loss.
-    A failure anywhere before the replace leaves the existing file untouched
+    ``fsync``ed, and is then moved into place with ``os.replace``. Directory
+    sync makes the rename durable where the filesystem supports it. A
+    filesystem which reports that it lacks directory sync still receives the
+    atomic rename. A failure before the replace leaves the old file untouched
     and removes the temporary one.
 
     Parameters
@@ -135,6 +146,12 @@ def write_atomic(path: Path, payload: str) -> None:
         Target file. Its parent directory must exist.
     payload : str
         Complete file contents.
+
+    Raises
+    ------
+    OSError
+        A write, replace or directory sync failed. Once a replace has
+        succeeded the new file may already be visible even if syncing fails.
     """
     directory = path.parent
     descriptor, name = tempfile.mkstemp(dir=directory, prefix=f".{path.name}.", suffix=".tmp")
@@ -151,8 +168,9 @@ def write_atomic(path: Path, payload: str) -> None:
     directory_fd = os.open(directory, os.O_RDONLY)
     try:
         os.fsync(directory_fd)
-    except OSError:  # pragma: no cover - directory fsync is unsupported on some filesystems
-        pass
+    except OSError as exc:
+        if exc.errno not in (errno.EINVAL, errno.ENOSYS, errno.ENOTSUP, errno.EOPNOTSUPP):
+            raise
     finally:
         os.close(directory_fd)
 
@@ -168,6 +186,8 @@ def read_document(path: Path) -> dict[str, Any]:
     """
     try:
         raw = path.read_text(encoding="utf-8")
+    except UnicodeDecodeError as exc:
+        raise WorkspaceSchemaError("the workspace revision is not valid UTF-8") from exc
     except OSError as exc:
         raise WorkspaceSchemaError(
             f"the workspace revision could not be read ({exc.strerror})"

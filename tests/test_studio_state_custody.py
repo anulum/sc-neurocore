@@ -211,7 +211,7 @@ class TestObservationClockAndSnapshots:
         assert info.value.step == 0
         assert info.value.backend == "python"
         assert info.value.time_ms == 0.0
-        assert info.value.diagnostic == "equation step could not produce a finite result"
+        assert info.value.diagnostic == "'v' became non-finite (inf) after a euler step"
 
 
 class TestDisplayProjection:

@@ -12,6 +12,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+import pytest
+
+from sc_neurocore.studio.presets import PRESETS, get_preset, get_preset_action, get_preset_actions
+
 if TYPE_CHECKING:
     from starlette.testclient import TestClient
 
@@ -46,6 +50,37 @@ class TestPresetsEndpoint:
         data = r2.json()
         assert "id" in data
 
+    def test_bursting_preset_captures_bursts_after_adaptation(self, client: TestClient) -> None:
+        """Run the public preset inputs and verify spike clusters in the served trace."""
+        response = client.get("/api/presets/bursting")
+        assert response.status_code == 200
+        preset = response.json()
+        assert preset["model_name"] == "HindmarshRoseNeuron"
+
+        inputs = {
+            "model_name": preset["model_name"],
+            "current": preset["current"],
+            "duration": preset["duration"],
+            "protocol": preset["protocol"],
+        }
+        simulation = client.post("/api/models/simulate", json=inputs)
+        assert simulation.status_code == 200
+        result = simulation.json()
+        assert result["experiment"]["steps"]["duration_effective_ms"] == 4000.0
+        assert result["experiment"]["protocol"]["kind"] == "constant"
+        assert result["pattern"]["pattern"] == "bursting"
+        assert result["pattern"]["inter_burst_ms"] > 10 * result["pattern"]["burst_isi_ms"]
+        spikes = result["spikes"]
+        intervals = [right - left for left, right in zip(spikes[:-1], spikes[1:], strict=True)]
+        assert len(intervals) > 4
+        assert max(intervals) > 10 * min(intervals) > 0
+
+        short = client.post("/api/models/simulate", json={**inputs, "duration": 500.0})
+        assert short.status_code == 200
+        transient = short.json()
+        assert transient["pattern"]["pattern"] == "adapting"
+        assert [step for step in spikes if step < transient["n_steps"]] == transient["spikes"]
+
     def test_fpga_precision_preset_has_studio_actions(self, client: TestClient) -> None:
         """The FPGA precision preset carries adaptive-precision actions."""
         response = client.get("/api/presets/fpga_precision")
@@ -62,6 +97,70 @@ class TestPresetsEndpoint:
         assert payload["preset_id"] == "fpga_precision"
         assert isinstance(payload["actions"], list)
         assert payload["actions"][0]["endpoint"].startswith("/api/adaptive-precision/")
+
+    @pytest.mark.parametrize("source", ["preset", "actions", "action", "catalogue snapshot"])
+    def test_editing_python_preset_values_preserves_the_served_plan(
+        self, client: TestClient, source: str
+    ) -> None:
+        """Local payload edits leave both the route's plan and action inputs stable."""
+        preset_id = "fpga_precision"
+        action_id = "auto_tune_adaptive_precision"
+        prefix = f"/api/presets/{preset_id}"
+        before = client.get(f"{prefix}/default-flow/plan")
+        assert before.status_code == 200
+        resolve_url = f"{prefix}/actions/{action_id}/resolve"
+        original = client.post(resolve_url, json={"overrides": {}})
+        assert original.status_code == 200
+
+        if source == "preset":
+            preset = get_preset(preset_id)
+            assert preset is not None
+            action = preset["studio_actions"][0]
+        elif source == "actions":
+            action = get_preset_actions(preset_id)[0]
+        elif source == "action":
+            action = get_preset_action(preset_id, action_id)
+            assert action is not None
+        else:
+            preset = next(preset for preset in PRESETS if preset["id"] == preset_id)
+            action = preset["studio_actions"][0]
+
+        payload = action["payload_template"]
+        weights = payload["layer_weights"][0][0]
+        old_weight = weights[0]
+        names = payload["layer_names"]
+        old_name = names[0]
+        try:
+            weights[0] = 0.9
+            names[0] = "local-input"
+            # Template values do not enter the plan's public payload except by fingerprint.
+            new_plan = client.get(f"{prefix}/default-flow/plan")
+            assert new_plan.status_code == 200
+            assert new_plan.json() == before.json()
+            resolved = client.post(resolve_url, json={"overrides": {}})
+            assert resolved.status_code == 200
+            assert resolved.json() == original.json()
+        finally:
+            weights[0] = old_weight
+            names[0] = old_name
+
+    def test_passive_preset_lists_no_actions_and_refuses_execution(
+        self, client: TestClient
+    ) -> None:
+        """An experiment without actions remains usable and cannot execute another preset's action."""
+        prefix = "/api/presets/bursting"
+        passive = client.get(f"{prefix}/actions")
+        assert passive.status_code == 200
+        assert passive.json() == {"preset_id": "bursting", "actions": []}
+        result = client.post(
+            f"{prefix}/actions/auto_tune_adaptive_precision/execute", json={"overrides": {}}
+        )
+        assert result.status_code == 404
+        assert "auto_tune_adaptive_precision" in result.json()["detail"]
+        missing = client.get("/api/presets/nonexistent/actions")
+        assert missing.status_code == 404
+        assert get_preset("nonexistent") is None
+        assert get_preset_actions("nonexistent") == []
 
     def test_fpga_precision_action_resolve_rejects_unknown_override(
         self, client: TestClient

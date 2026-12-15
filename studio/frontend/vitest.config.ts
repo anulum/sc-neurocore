@@ -21,6 +21,8 @@ export default defineConfig({
       "src/components/CandidateCatalogueStart.test.tsx",
       "src/components/CandidatePanel.test.tsx",
       "src/components/GraphJobsPanel.test.tsx",
+      "src/components/ComparePanel.test.tsx",
+      "src/studioHeatmapSelection.test.ts",
     ],
     // The frontend coverage ledger (scripts/coverage-ledger.ts) reads this
     // json-summary. Coverage is off by default; `npm run test:coverage-ledger`

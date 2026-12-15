@@ -43,10 +43,13 @@ const projectRoot = process.env.SC_NEUROCORE_STUDIO_PROJECT_ROOT
   ?? join(tmpdir(), `sc-neurocore-studio-live-projects-${process.pid}`);
 const auditLogPath = process.env.SC_NEUROCORE_STUDIO_LIVE_AUDIT_LOG_PATH
   ?? join(tmpdir(), `sc-neurocore-studio-live-e2e-audit-${process.pid}.jsonl`);
+const benchmarkDatabankPath = join(tmpdir(), `sc-neurocore-studio-live-e2e-benchmarks-${process.pid}.jsonl`);
 
 export default defineConfig({
   testDir: "./e2e",
   testMatch: [
+    "balanced-network-live.spec.ts",
+    "benchmark-contribution-live.spec.ts",
     "candidate-authoring-live.spec.ts",
     "analysis-plot-live.spec.ts",
     "candidate-jobs-live.spec.ts",
@@ -82,6 +85,7 @@ export default defineConfig({
         SC_NEUROCORE_STUDIO_CORS_ORIGINS: [apiOrigin, uiOrigin].join(","),
         SC_NEUROCORE_STUDIO_WEBSOCKET_ALLOWED_ORIGINS: [apiOrigin, uiOrigin].join(","),
         SC_NEUROCORE_STUDIO_AUDIT_LOG_PATH: auditLogPath,
+        SC_NEUROCORE_STUDIO_BENCHMARK_DATABANK: benchmarkDatabankPath,
         SC_NEUROCORE_STUDIO_JOB_ROOT: jobRoot,
         ...(built ? { SC_NEUROCORE_STUDIO_PROJECT_ROOT: projectRoot } : {}),
       },

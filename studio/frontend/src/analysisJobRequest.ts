@@ -185,7 +185,8 @@ export function buildAnalysisJobRequest(
   let analysis: AnalysisJobKind;
   let payload: Record<string, unknown>;
 
-  switch (selection.analysis) {
+  const kind = selection.analysis;
+  switch (kind) {
     case "fi_curve": {
       analysis = "fi_curve";
       payload = studioFICurveRequest(base, input.current);
@@ -203,8 +204,8 @@ export function buildAnalysisJobRequest(
       }
       analysis = "bifurcation";
       payload = studioBifurcationRequest(base, {
+        ...selection.sweep,
         sweepParam: selection.sweep.sweepParam.trim(),
-        parameterValue: selection.sweep.parameterValue,
       });
       break;
     }
@@ -215,15 +216,14 @@ export function buildAnalysisJobRequest(
       }
       analysis = "heatmap";
       payload = studioHeatmapRequest(base, {
+        ...selection.sweep,
         sweepParamX: selection.sweep.sweepParamX.trim(),
-        parameterValueX: selection.sweep.parameterValueX,
         sweepParamY: selection.sweep.sweepParamY.trim(),
-        parameterValueY: selection.sweep.parameterValueY,
       });
       break;
     }
     default: {
-      const _exhaustive: never = selection;
+      const _exhaustive: never = kind;
       return { ok: false, error: `analysis_request_kind_unsupported:${String(_exhaustive)}` };
     }
   }

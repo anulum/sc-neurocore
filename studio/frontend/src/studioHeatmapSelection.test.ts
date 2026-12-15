@@ -6,52 +6,110 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Heatmap selection preserves exact inactive seed inputs
 
-import { afterEach, expect, it, vi } from "vitest";
-import type { HeatmapResponse } from "./api/client";
-import { studioExperimentKey } from "./studioExperimentKey";
-import { selectStudioHeatmapPoint } from "./studioHeatmapSelection";
-import { studioSimulationConfigInput } from "./studioSimulationConfigInput";
+// @vitest-environment happy-dom
+
+import { Window } from "happy-dom";
+import { afterAll, afterEach, beforeAll, expect, it } from "vitest";
+import { startCandidateTestServer, type CandidateTestServer } from "./candidateTestServer";
 import { useStudioStore } from "./stores/studio";
 
-const initial = useStudioStore.getState();
-const heatmap: HeatmapResponse = {
-  param_x: "tau", param_y: "gain", x_values: [20], y_values: [2],
-  rates: [[10]], rate_min: 10, rate_max: 10,
-  analysis_metadata: {
-    analysis_type: "heatmap", evidence_classification: "analysis",
-    input_sha256: "a".repeat(64), result_sha256: "b".repeat(64),
-    output_keys: ["rates"], schema_version: "studio.analysis-result.v1",
-    source: "model", status: "completed",
-  },
-};
+import type { HeatmapResponse } from "./api/client";
+import { selectStudioHeatmapPoint } from "./studioHeatmapSelection";
 
-afterEach(() => { useStudioStore.setState(initial, true); });
+const { getState, setState } = useStudioStore;
+const initial = getState();
+let server: CandidateTestServer | undefined;
+beforeAll(async () => {
+  server = await startCandidateTestServer();
+  const dom = window as unknown as Window;
+  dom.happyDOM.setURL(server.origin);
+  dom.happyDOM.settings.fetch.requestHeaders = [{
+    url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/,
+    headers: { "sec-fetch-site": "same-origin" },
+  }];
+}, 90_000);
+afterAll(async () => { await server?.stop(); });
 
-it.each(["model", "ode"] as const)("adopts a current %s cell without converting its stored seed", async (sourceMode) => {
-  const runSimulation = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
-  useStudioStore.setState({
-    sourceMode, selectedModelName: "lif", runSimulation,
-    modelParams: { tau: 10, gain: 1, seed: 9223372036854775807n },
-    odeParams: { tau: 5, gain: 3 }, heatmapResult: heatmap,
+afterEach(() => { setState(initial, true); });
+
+/**
+ * Compute a fresh grid through the Workbench and its local analysis service.
+ *
+ * @param sourceMode - Run catalogue dynamics or the authored equation.
+ * @param axis - Substitute the model seed for one parameter when requested.
+ * @returns The measured grid retained by the store.
+ */
+async function measure(sourceMode: "model" | "ode", axis: "x" | "y" | null = null) {
+  setState({ trial: "fresh" });
+  await getState().selectModel("SCStochasticRateAdaptationNeuron");
+  expect(getState().modelDetail?.name).toBe("SCStochasticRateAdaptationNeuron");
+  await expect.poll(() => getState().isSimulating, { timeout: 30_000 }).toBe(false);
+  expect(getState().error).toBeNull();
+  setState({
+    sourceMode,
+    equations: ["dv/dt = -v / tau + gain * I"], odeParams: { tau: 5, gain: 3 },
+    modelParams: { f_max: 240, delta_a: 0.05, seed: 9223372036854775807n },
+    dt: 1, duration: 64, current: 60, protocol: "constant",
+    sweepParam: sourceMode === "ode" ? "tau" : axis === "x" ? "seed" : "f_max",
+    sweepParamY: sourceMode === "ode" ? "gain" : axis === "y" ? "seed" : "delta_a",
+    seed: axis ? 194 : null, trial: "replay",
   });
-  useStudioStore.setState({
-    heatmapExperimentKey: studioExperimentKey(studioSimulationConfigInput(useStudioStore.getState())),
-  });
-  await selectStudioHeatmapPoint(heatmap, 0, 0, useStudioStore.getState, useStudioStore.setState);
-  const state = useStudioStore.getState();
-  expect(state.modelParams.seed).toBe(9223372036854775807n);
-  expect(sourceMode === "model" ? state.modelParams : state.odeParams).toMatchObject({ tau: 20, gain: 2 });
-  expect(sourceMode === "model" ? state.odeParams.tau : state.modelParams.tau).toBe(sourceMode === "model" ? 5 : 10);
+  await getState().runHeatmap();
+  expect(getState().error).toBeNull();
+  const map = getState().heatmapResult;
+  if (!map) throw new Error("No heatmap returned");
+  return map;
+}
+
+it.each(["model", "ode"] as const)("replays a measured %s cell without rounding the model seed", async (mode) => {
+  const map = await measure(mode);
+  await selectStudioHeatmapPoint(map, 2, 3, getState, setState);
+  const state = getState();
+  expect(state.error).toBeNull();
   expect(state.activeTab).toBe("trace");
-  expect(runSimulation).toHaveBeenCalledOnce();
-});
+  expect(state.result?.stats.rate_hz).toBe(map.rates[3]?.[2]);
+  expect(mode === "model" ? state.modelParams : state.odeParams).toMatchObject({
+    [map.param_x]: map.x_values[2], [map.param_y]: map.y_values[3],
+  });
+  if (mode === "model") {
+    expect(state.result?.experiment?.randomness.seed).toBe(9223372036854775807n);
+    expect(state.odeParams).toEqual({ tau: 5, gain: 3 });
+  } else {
+    expect(state.modelParams.seed).toBe(9223372036854775807n);
+  }
+}, 90_000);
 
-it("refuses a stale cell without changing the model's exact seed", async () => {
-  const runSimulation = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
-  const params = { tau: 10, gain: 1, seed: 9223372036854775807n };
-  useStudioStore.setState({ modelParams: params, heatmapResult: heatmap, heatmapExperimentKey: null, runSimulation });
-  await selectStudioHeatmapPoint(heatmap, 0, 0, useStudioStore.getState, useStudioStore.setState);
-  expect(useStudioStore.getState().modelParams).toBe(params);
-  expect(useStudioStore.getState().error).toContain("another experiment");
-  expect(runSimulation).not.toHaveBeenCalled();
-});
+it.each(["x", "y"] as const)("uses the selected %s coordinate as the only seed", async (axis) => {
+  const map = await measure("model", axis);
+  const pending = selectStudioHeatmapPoint(map, 2, 3, getState, setState);
+  expect(getState().isSimulating).toBe(true);
+  await selectStudioHeatmapPoint(map, 0, 0, getState, setState);
+  expect(getState().seed).toBe(axis === "x" ? 189 : 190);
+  await pending;
+  const state = getState();
+  expect(state.error).toBeNull();
+  expect(state.modelParams.seed).toBeUndefined();
+  expect(state.result?.experiment?.randomness.seed).toBe(axis === "x" ? 189 : 190);
+  expect(state.result?.stats.rate_hz).toBe(map.rates[3]?.[2]);
+}, 90_000);
+
+it("refuses stale, blank and inexact cells before changing the experiment", async () => {
+  const map = await measure("model", "x");
+  const { modelParams, result } = getState();
+  const refuse = async (cell: HeatmapResponse, expected: string) => {
+    setState({ heatmapResult: cell, error: null });
+    await selectStudioHeatmapPoint(cell, 0, 0, getState, setState);
+    expect(getState().error).toContain(expected);
+    expect(getState().modelParams).toBe(modelParams);
+    expect(getState().result).toBe(result);
+  };
+  await refuse({ ...map, x_values: [Number.NaN] }, "finite values");
+  await refuse({ ...map, x_values: [2 ** 53] }, "exact seed coordinate");
+  await refuse({ ...map, rates: [[]] }, "no measured firing rate");
+  const legacy = { ...map };
+  delete legacy.randomness;
+  await refuse(legacy, "no recorded seed");
+  setState({ heatmapExperimentKey: null });
+  await refuse(map, "another experiment");
+  expect(getState().modelParams.seed).toBe(9223372036854775807n);
+}, 90_000);

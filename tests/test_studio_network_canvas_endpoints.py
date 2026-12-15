@@ -10,7 +10,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Never
+from typing import TYPE_CHECKING, Never
 
 
 if TYPE_CHECKING:
@@ -77,6 +77,18 @@ class TestEndpoints:
         assert data["success"] is True
         assert data["spec"]["n_steps"] == 300
 
+    def test_simulation_preserves_the_decimal_grid_in_the_graph_spec(
+        self, client: TestClient
+    ) -> None:
+        """Count the same steps at graph admission and in its recorded result."""
+        population = create_population(count=1, model="AdaptiveThresholdIFNeuron")
+        graph = {"populations": [population], "projections": [], "duration": 0.3, "dt": 0.1}
+        response = client.post("/api/graph/simulate", json=graph)
+        assert response.status_code == 200, response.text
+        result = response.json()
+        assert result["success"]
+        assert result["spec"]["n_steps"] == 3
+
     def test_simulate_endpoint_reports_validation_errors_in_the_body(
         self, client: TestClient
     ) -> None:
@@ -90,25 +102,28 @@ class TestEndpoints:
         assert data["success"] is False
         assert any("whole number of 0.1 ms steps" in e for e in data["errors"])
 
-    def test_simulate_endpoint_maps_execution_failure_to_422(
-        self, client: TestClient, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """An execution failure maps to 422 with its reason."""
-        import sc_neurocore.studio.api.design as design_routes
-        from sc_neurocore.studio.network_execution import GraphExecutionFailure
+    def test_simulate_endpoint_maps_execution_failure_to_422(self, client: TestClient) -> None:
+        """Report an actual numerical failure and run a corrected design afterwards."""
+        population = create_population(
+            count=1, model="AlphaMotorNeuron", drive={"kind": "constant", "current": 1e300}
+        )
+        graph = {"populations": [population], "projections": [], "duration": 2.0}
+        validation = client.post("/api/graph/validate", json=graph)
+        assert validation.status_code == 200
+        assert validation.json()["valid"] is True
 
-        def _fail(_graph: dict[str, Any]) -> Never:
-            raise GraphExecutionFailure(
-                reason="population x ended with a non-finite membrane voltage"
-            )
+        refused = client.post("/api/graph/simulate", json=graph)
 
-        monkeypatch.setattr(design_routes, "simulate_graph", _fail)
-        r = client.post("/api/graph/simulate", json={"populations": [], "projections": []})
-        assert r.status_code == 422
-        assert r.json()["detail"] == {
+        assert refused.status_code == 422
+        assert refused.json()["detail"] == {
             "error": "graph_execution_failed",
-            "reason": "population x ended with a non-finite membrane voltage",
+            "reason": "graph execution could not produce a finite result",
         }
+        population["drive"]["current"] = 1.0
+        accepted = client.post("/api/graph/simulate", json=graph)
+        assert accepted.status_code == 200
+        assert accepted.json()["success"] is True
+        assert accepted.json()["spec"]["n_steps"] == 20
 
     def test_create_population_endpoint_carries_params_and_drive(self, client: TestClient) -> None:
         """The population endpoint keeps parameters and drive."""
@@ -243,24 +258,45 @@ class TestEndpoints:
         assert response.status_code == 200
         assert response.json() == {"deleted": "example"}
 
-    def test_create_projection_endpoint_filters_unknown_fields(
-        self, client: TestClient, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Only the graph projection contract reaches the implementation."""
-        import sc_neurocore.studio.api.design as design_routes
-
-        captured: dict[str, object] = {}
-
-        def _create_projection(**kwargs: Any) -> dict[str, Any]:
-            captured.update(kwargs)
-            return {"id": "projection-1", **kwargs}
-
-        monkeypatch.setattr(design_routes, "create_projection", _create_projection)
-        response = client.post(
+    def test_create_projection_endpoint_filters_unknown_fields(self, client: TestClient) -> None:
+        """Build, validate and simulate a directed connection with optional editor metadata."""
+        first = client.post("/api/graph/population", json={"label": "Source", "count": 2})
+        second = client.post("/api/graph/population", json={"label": "Target", "count": 3})
+        assert first.status_code == second.status_code == 200
+        source, target = first.json(), second.json()
+        created = client.post(
             "/api/graph/projection",
-            json={"source_id": "a", "target_id": "b", "weight": 0.5, "private": "drop"},
+            json={
+                "source_id": source["id"],
+                "target_id": target["id"],
+                "weight": 0.5,
+                "delay": 0.2,
+                "probability": 1.0,
+                "rule": "random",
+                "label": "Forward connection",
+            },
         )
+        assert created.status_code == 200
+        edge = created.json()
+        assert edge == {
+            "id": edge["id"],
+            "source": source["id"],
+            "target": target["id"],
+            "weight": 0.5,
+            "delay": 0.2,
+            "probability": 1.0,
+            "rule": "random",
+        }
 
+        graph = {"populations": [source, target], "projections": [edge], "duration": 2.0}
+        validated = client.post("/api/graph/validate", json=graph)
+        assert validated.status_code == 200
+        assert validated.json() == {"errors": [], "issues": [], "valid": True}
+        response = client.post("/api/graph/simulate", json=graph)
         assert response.status_code == 200
-        assert captured == {"source_id": "a", "target_id": "b", "weight": 0.5}
-        assert "private" not in response.json()
+        result = response.json()
+        assert result["success"] is True
+        assert result["graph_summary"]["n_synapses"] == 6
+        executed_edge = result["topology"]["projections"][0]
+        assert executed_edge["source"] == source["id"]
+        assert executed_edge["target"] == target["id"]

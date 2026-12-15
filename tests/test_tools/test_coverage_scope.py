@@ -166,7 +166,7 @@ def test_a_document_without_one_ordered_block_is_refused(tmp_path: Path) -> None
 
 
 def test_the_committed_validation_document_states_the_current_scope() -> None:
-    """Record retained omission groups and measure the hosted job and released Studio modules."""
+    """Document each configured omission and keep released Studio modules measured."""
     completed = subprocess.run(
         [sys.executable, "-m", "tools.coverage_scope", "--repo", str(ROOT), "--check"],
         cwd=ROOT,
@@ -200,11 +200,14 @@ def test_the_committed_validation_document_states_the_current_scope() -> None:
     retained = studio / "app.py"
     assert retained.is_file() and matcher.match(str(retained))
     for source in (
+        "model_run_contract.py",
         "api/host_jobs.py",
         "api/host_jobs_schema.py",
         "api/host_job_tasks.py",
         "platform/jobs_ledger.py",
         "platform/jobs_shared_admission.py",
+        "platform/analysis_limits.py",
+        "progress.py",
         # Measured since the omit contraction of 2026-12-09.
         "network_execution.py",
         "network_graph.py",

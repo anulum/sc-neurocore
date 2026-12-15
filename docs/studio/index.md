@@ -9,6 +9,14 @@ spiking neural network workflow: model design, network building, surrogate
 gradient training, SystemVerilog compilation, and FPGA synthesis evidence.
 Physical deployment requires separate board validation.
 
+## Server requirements
+
+The Studio server and its job workers require POSIX resource limits and
+process groups. On native Windows you can import the application factory
+with the Studio dependencies installed. Starting the server is unsupported
+and fails before creating a job ledger. To use the web interface from
+Windows, run the server on a supported Linux host.
+
 ## Getting started
 
 Follow the [SNN Studio user manual](manual/index.md) for a sequential guide:
@@ -29,6 +37,13 @@ to submit it with `POST /api/benchmarks/contribute`; running a benchmark alone
 does not contribute anything. `GET /api/benchmarks/schema` lists the permitted
 environment fields and forbidden identifying keys. `GET /api/benchmarks/databank`
 returns the leaderboard of stored contributions.
+
+In the Synaptic delays view, expand **Contribute to the databank** after the
+measurement. The preview shows the full submission and optional handle as they
+will be sent. Editing the handle updates the preview before you choose
+**Contribute**. While Studio sends the request, it locks the handle and both
+buttons. If the server does not confirm storage, the preview stays open.
+Check the databank before retrying to avoid sending a duplicate.
 
 Schema and privacy refusals return HTTP 400 with an authored sentence in
 `detail`. Several violations are joined in validation order with `; `.
@@ -551,6 +566,13 @@ runtime features:
   paths. Job list and detail payloads also label each job as `thread` or
   `process`, allowing operators to verify isolation coverage without reading
   local worker directories.
+- Catalogue models with configurable buffers are checked before construction.
+  Each Studio run admits up to 2,000,000 retained buffer elements per model.
+  For a network, the same limit applies across its populations, weighted by
+  their neuron counts. The count includes internal buffers and dense kernels.
+  This is a constructor limit and is separate from the integration and trace
+  budgets. Reduce the buffer dimensions or the population count if a graph
+  is refused.
 - Synchronous analysis endpoints (simulation, f-I curve, bifurcation,
   sensitivity, frequency response, heatmap, nullclines, precision,
   characterisation, multi-simulate, compare) run inside the request worker. A fail-closed
@@ -616,8 +638,11 @@ runtime features:
   measured phase. Gain uses the absolute modulation amplitude. A phase
   measurement carries its half-step angular resolution, and the estimator
   leaves phase empty below 0.01 vector strength. The frequency-response tab
-  exports these values and the phase reference as JSON or CSV. Older results
-  without a phase reference used the positive sine peak.
+  exports these values and the phase reference as JSON or CSV. Stochastic
+  sweeps restart each measured frequency with the same resolved seed.
+  The JSON export records it under `randomness.seed`. Set that seed and
+  select **replay** to repeat the sweep. Older results without a phase
+  reference used the positive sine peak.
 - `/api/compare`, `/api/fi-curve`, `/api/bifurcation`, `/api/sensitivity`,
   `/api/heatmap`, `/api/freq-response`, `/api/precision`, `/api/nullclines`,
   and `/api/characterize` responses include `studio.analysis-result.v1`
@@ -640,7 +665,8 @@ runtime features:
   current, duration, model count, pattern counts, `analysis` evidence
   classification, completed terminal status, and input/result SHA-256 digests.
   The route is bounded by the same synchronous analysis budget as sweeps, using
-  the current catalogue size as the projected simulation count. The Model
+  each model's capped sample count, integrator substeps and state width.
+  A refusal directs the caller to `POST /api/models/scan/jobs`. The Model
   Browser renders those labels after a scan completes, so the operator can
   distinguish a cached scan from an unclassified model list. For asynchronous
   scans the browser checks the model list against the summary before showing
@@ -727,7 +753,8 @@ runtime features:
   model-scan responses classified as analysis evidence, selected default-flow run
   and attestation responses classified as `default_flow` evidence, selected
   job IDs, bounded audit export length, and
-  command replay metadata. The resulting
+  command replay metadata. A `project_name` selects the latest revision.
+  The resulting
   `studio.evidence-bundle.v1` manifest, validated `project_workspace` project
   payload, simulation result payloads, analysis result payloads,
   model-scan result payloads, default-flow run/attestation payloads,
@@ -966,7 +993,8 @@ Every neuron also receives 800 independent excitatory Poisson inputs of
 0.1 mV, each at **ext rate**; that drive alone reaches threshold at about
 9.4 Hz per input. With the defaults (12 Hz, weights 0.1/0.4 mV, g = 4) the
 network fires at about 31 Hz and its recurrent excitation and inhibition
-cancel on average. The Rust engine and the NumPy fallback run the same model.
+cancel on average. The Rust engine and the NumPy fallback run the same model
+on complete decimal timesteps, up to 50,000 per run.
 
 ### Data Export
 
@@ -1097,6 +1125,14 @@ digest, project digest, and schema version. That keeps the operator-visible
 save confirmation tied to the persisted payload without leaking host-local
 paths. Evidence bundle export revalidates the saved project shape and stores it
 as a classified `project_workspace` entry before adding it to bundle summaries.
+
+If the current revision pointer carries invalid schema metadata, Studio refuses
+to open the current state. An administrator can still open earlier readable
+revisions. Studio preserves the original files during recovery.
+
+If a storage error prevents Studio from confirming a save, reopen the project
+before retrying. A revision can already be visible when the directory sync
+fails, and the revision history keeps earlier saved states.
 
 ## Detailed Guides
 

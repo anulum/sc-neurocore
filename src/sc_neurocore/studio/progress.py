@@ -38,12 +38,15 @@ from sc_neurocore.studio.api.analysis_guards import (
     _analysis_budget_from_settings,
     _guard_analysis_request,
     _guard_model_scan_request,
+    guard_heatmap_budget,
     run_heatmap_analysis,
 )
 from sc_neurocore.studio.api.schemas import (
+    ExperimentSeed,
     ModelSimulateRequest,
     PositiveFiniteFloat,
     StudioProtocol,
+    StudioTrial,
 )
 from sc_neurocore.studio.characterize import (
     CHARACTERIZE_MAX_PARAMS,
@@ -66,13 +69,17 @@ MAX_WS_PARAMS = 64
 _QUEUE_PUT_TIMEOUT_SECONDS = 0.25
 _QUEUE_MAX_WAIT_SECONDS = 5.0
 _DEFAULT_PROGRESS_SEMAPHORE = threading.Semaphore(DEFAULT_WS_PROGRESS_MAX_CONCURRENT)
+_DEFAULT_ANALYSIS_BUDGET = AnalysisBudget()
 
 
 def _require_finite_number(value: object) -> float:
-    """Reject booleans, non-numbers and non-finite floats."""
+    """Require a numeric value representable as a finite float."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValueError("Expected a finite number")
-    numeric = float(value)
+    try:
+        numeric = float(value)
+    except OverflowError as exc:
+        raise ValueError("Expected a finite number") from exc
     if not math.isfinite(numeric):
         raise ValueError("Expected a finite number")
     return numeric
@@ -150,6 +157,8 @@ class WsHeatmapConfig(BaseModel):
     y_min: Any = 0.0
     y_max: Any = 1.0
     y_steps: Annotated[StrictInt, Field(ge=1, le=MAX_WS_HEATMAP_STEPS)] = 10
+    seed: ExperimentSeed | None = None
+    trial: StudioTrial = "replay"
 
     @field_validator("params")
     @classmethod
@@ -294,6 +303,10 @@ def _heatmap_with_progress(
         return
     except HeatmapRefused as exc:
         emit({"type": "error", "msg": str(exc), "detail": exc.to_public_detail()})
+    except ExperimentRejected as exc:
+        emit(
+            {"type": "error", "msg": _public_progress_error(exc), "detail": exc.to_public_detail()}
+        )
     except Exception as exc:
         emit({"type": "error", "msg": _public_progress_error(exc)})
 
@@ -302,12 +315,13 @@ def _scan_with_progress(
     q: queue.Queue[dict[str, Any]],
     *,
     cancel_event: threading.Event | None = None,
+    budget: AnalysisBudget = _DEFAULT_ANALYSIS_BUDGET,
     put_timeout: float = _QUEUE_PUT_TIMEOUT_SECONDS,
     max_wait: float = _QUEUE_MAX_WAIT_SECONDS,
     list_models_fn: Callable[[], list[dict[str, Any]]] | None = None,
     simulate_model_fn: Callable[..., dict[str, Any]] | None = None,
 ) -> None:
-    """Scan all models with bounded, cancellable progress updates."""
+    """Admit the acquired catalogue and scan it with bounded progress updates."""
     try:
         if _is_cancelled(cancel_event):
             return
@@ -316,7 +330,10 @@ def _scan_with_progress(
         active_list_models = list_models_fn or list_models
         active_simulate_model = simulate_model_fn or simulate_model
         models = active_list_models()
+        if _is_cancelled(cancel_event):
+            return
         total = len(models)
+        _guard_model_scan_request(budget, model_count=total, duration=100.0, models=models)
         results: list[dict[str, Any]] = []
 
         for i, model_info in enumerate(models):
@@ -364,6 +381,14 @@ def _scan_with_progress(
         _emit_progress(
             q,
             {"type": "complete", "pct": 100, "result": results},
+            cancel_event,
+            put_timeout=put_timeout,
+            max_wait=max_wait,
+        )
+    except HTTPException as exc:
+        _emit_progress(
+            q,
+            {**_budget_error_payload(exc), "_close_code": 1008},
             cancel_event,
             put_timeout=put_timeout,
             max_wait=max_wait,
@@ -430,6 +455,8 @@ def _budget_error_payload(exc: HTTPException) -> dict[str, Any]:
         "code": "analysis_budget_exceeded",
         "msg": "Request exceeds synchronous analysis budget",
     }
+    if detail.get("limit") == "timestep":
+        payload["msg"] = "Analysis duration or timestep is outside the supported range"
     recommended = detail.get("recommended_route")
     if isinstance(recommended, str):
         payload["recommended_route"] = recommended
@@ -476,7 +503,7 @@ async def ws_progress_handler(
     budget = (
         _analysis_budget_from_settings(active_settings)
         if active_settings is not None
-        else AnalysisBudget()
+        else _DEFAULT_ANALYSIS_BUDGET
     )
 
     try:
@@ -557,6 +584,7 @@ async def ws_progress_handler(
                 duration=char_cfg.duration,
                 dt=char_cfg.dt,
                 model_name=char_cfg.name,
+                params=char_cfg.params,
             )
         except HTTPException as exc:
             await _send_error_and_close(websocket, _budget_error_payload(exc), code=1008)
@@ -588,18 +616,6 @@ async def ws_progress_handler(
                 code=1008,
             )
             return
-        try:
-            _guard_analysis_request(
-                budget,
-                simulation_count=heat_cfg.x_steps * heat_cfg.y_steps,
-                duration=heat_cfg.duration,
-                dt=heat_cfg.dt,
-                model_name=heat_cfg.name,
-            )
-        except HTTPException as exc:
-            await _send_error_and_close(websocket, _budget_error_payload(exc), code=1008)
-            return
-
         heat_request = {
             "equations": None,
             "init": None,
@@ -607,6 +623,12 @@ async def ws_progress_handler(
             "reset": None,
             **heat_cfg.model_dump(by_alias=True),
         }
+        try:
+            guard_heatmap_budget(budget, heat_request)
+        except HTTPException as exc:
+            await _send_error_and_close(websocket, _budget_error_payload(exc), code=1008)
+            return
+
         worker_target = functools.partial(
             _heatmap_with_progress,
             functools.partial(run_heatmap_analysis, heat_request),
@@ -615,18 +637,9 @@ async def ws_progress_handler(
         )
 
     elif op == "scan":
-        from sc_neurocore.studio.models import list_models
-
-        try:
-            _guard_model_scan_request(
-                budget,
-                model_count=len(list_models()),
-                duration=100.0,
-            )
-        except HTTPException as exc:
-            await _send_error_and_close(websocket, _budget_error_payload(exc), code=1008)
-            return
-        worker_target = functools.partial(_scan_with_progress, q, cancel_event=cancel_event)
+        worker_target = functools.partial(
+            _scan_with_progress, q, budget=budget, cancel_event=cancel_event
+        )
 
     else:
         await _send_error_and_close(
@@ -661,23 +674,36 @@ async def ws_progress_handler(
         return
 
     loop = asyncio.get_running_loop()
+    close_code = 1000
     try:
         while True:
             try:
                 msg = await loop.run_in_executor(None, q.get, True, 1.0)
+                close_code = msg.pop("_close_code", 1000)
                 await websocket.send_json(msg)
                 if msg["type"] in ("complete", "error"):
                     break
             except queue.Empty:
-                if not thread.is_alive():
-                    break
-                await websocket.send_json({"type": "heartbeat"})
+                if thread.is_alive():
+                    await websocket.send_json({"type": "heartbeat"})
+                    continue
+                # The worker can put its final frame after the queue wait expires.
+                if q.empty():
+                    await _send_error_and_close(
+                        websocket,
+                        {
+                            "type": "error",
+                            "msg": "Progress operation ended before sending a result",
+                        },
+                        code=1011,
+                    )
+                    return
     except (WebSocketDisconnect, RuntimeError):
         pass
     finally:
         cancel_event.set()
 
     try:
-        await websocket.close()
+        await websocket.close(code=close_code)
     except (WebSocketDisconnect, RuntimeError):
         pass

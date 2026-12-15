@@ -15,6 +15,8 @@ export default defineConfig({
   // which start the real API they need; the mocked default run cannot serve them.
   testIgnore: [
     "accessibility-scan-live.spec.ts",
+    "balanced-network-live.spec.ts",
+    "benchmark-contribution-live.spec.ts",
     "hardware-catalogue-live.spec.ts",
     "analysis-plot-live.spec.ts",
     "candidate-authoring-live.spec.ts",
@@ -27,6 +29,7 @@ export default defineConfig({
     "fit-live.spec.ts",
     "frequency-response-live.spec.ts",
     "guided-flow-truth-live.spec.ts",
+    "guided-operator-run.spec.ts",
     "heatmap-live.spec.ts",
     "module-federation-host.spec.ts",
     "module-federation-opaque.spec.ts",

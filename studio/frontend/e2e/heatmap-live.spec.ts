@@ -8,6 +8,8 @@
 
 import { expect, test } from "@playwright/test";
 import type { HeatmapResponse, SimulateResponse } from "../src/api/types";
+import type { SimulationSeed } from "../src/simulationSeed";
+import { parseStudioJson } from "../src/studioJson";
 
 test("heatmap keeps the measured coordinate when a cell is selected", { tag: "@installed-journey:heatmap-coordinate" }, async ({ page, baseURL }) => {
   test.setTimeout(180_000);
@@ -93,4 +95,73 @@ test("heatmap keeps the measured coordinate when a cell is selected", { tag: "@i
   });
   const trace = await run.json() as SimulateResponse;
   expect(trace.spike_count * 1000 / request.payload.duration).toBe(rate);
+});
+
+test("selecting a cell replays the seed that produced its fresh heatmap", async ({ page, baseURL }) => {
+  const origin = new URL(baseURL ?? "").origin;
+  const project = `fresh-heatmap-${Date.now()}`;
+  const model = "SCStochasticRateAdaptationNeuron";
+  const duration = 140;
+  await page.addInitScript(() => {
+    localStorage.setItem("sc-studio-onboarding-dismissed", "true");
+  });
+  const saved = await page.request.post(origin + "/api/project/save", {
+    headers: { "Sec-Fetch-Site": "none", Origin: origin },
+    data: { name: project, state: {
+      sourceMode: "model", selectedModelName: model, modelParams: { f_max: 240, delta_a: 0.05 },
+      current: 60, dt: 1, duration, protocol: "constant", trial: "fresh",
+    } },
+  });
+  await expect(saved).toBeOK();
+  await page.goto("./");
+  await page.getByRole("button", { name: "Refresh projects", exact: true }).click();
+  await page.getByRole("button", { name: `Open project ${project} r1`, exact: true }).click();
+  await page.getByRole("tab", { name: "2-D sweep", exact: true }).click();
+  const axes = page.getByRole("group", { name: "Sweep parameters", exact: true }).getByRole("combobox");
+  await axes.nth(0).selectOption("f_max");
+  await axes.nth(1).selectOption("delta_a");
+  const submitted = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/analysis/jobs"
+    && response.request().method() === "POST");
+  await page.getByRole("button", { name: "Run async analysis", exact: true }).click();
+  const accepted = await submitted;
+  expect(accepted.ok()).toBe(true);
+  expect(accepted.request().postDataJSON()).toMatchObject({ analysis: "heatmap", payload: { trial: "fresh" } });
+  const { status_route: statusRoute } = await accepted.json() as { status_route: string };
+
+  const canvas = page.getByRole("img", { name: /Firing rate over f_max × delta_a/ });
+  await expect(canvas).toBeVisible();
+  const response = await page.request.get(new URL(statusRoute, origin).toString());
+  await expect(response).toBeOK();
+  const job = parseStudioJson(await response.text()) as {
+    status: string;
+    result: HeatmapResponse & { randomness: { seed: SimulationSeed; seed_source: string } };
+  };
+  expect(job.status).toBe("completed");
+  const { result } = job;
+  expect(result.randomness.seed_source).toBe("drawn");
+  const { seed } = result.randomness;
+  expect(["number", "bigint"]).toContain(typeof seed);
+
+  const i = 7;
+  const j = 3;
+  const x = result.x_values[i];
+  const y = result.y_values[j];
+  const rate = result.rates[j]?.[i];
+  if (x === undefined || y === undefined || rate === undefined) throw new Error("Missing heatmap cell");
+  const region = await canvas.boundingBox();
+  if (region === null) throw new Error("The measured heatmap canvas is unavailable");
+  const nextRun = page.waitForResponse((reply) => new URL(reply.url()).pathname === "/api/models/simulate");
+  await canvas.click({ position: {
+    x: 52 + ((i + 0.5) / result.x_values.length) * (region.width - 64),
+    y: 8 + ((result.y_values.length - j - 0.5) / result.y_values.length) * (region.height - 42),
+  } });
+  const replay = await nextRun;
+  expect(replay.ok()).toBe(true);
+  expect(parseStudioJson(replay.request().postData() ?? "")).toMatchObject({
+    params: { f_max: x, delta_a: y }, seed, trial: "replay",
+  });
+  await expect(page.getByRole("textbox", { name: "seed", exact: true })).toHaveValue(String(seed));
+  const trace = parseStudioJson(await replay.text()) as SimulateResponse;
+  expect(trace.experiment?.randomness.seed).toBe(seed);
+  expect(Number((trace.spike_count * 1000 / duration).toFixed(2))).toBe(rate);
 });

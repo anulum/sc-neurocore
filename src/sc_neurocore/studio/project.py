@@ -85,7 +85,9 @@ def _validate_hdl_identifiers(payload: Any) -> None:
                 if key in _IDENTIFIER_MAPPING_CONTEXTS and isinstance(value, dict):
                     context = _IDENTIFIER_MAPPING_CONTEXTS[key]
                     for ident_key in value:
-                        if isinstance(ident_key, str):
+                        if not isinstance(ident_key, str):
+                            errors.append(f"{key_path}: {context} must be a string")
+                        else:
                             _check(ident_key, context, f"{key_path}[{ident_key!r}]")
                 if key == "layers" and isinstance(value, list):
                     for idx, layer in enumerate(value):
@@ -132,20 +134,6 @@ def _safe_name(name: str) -> str:
     ):
         raise ProjectNameRefused("Invalid project name")
     return raw
-
-
-def _safe_path(name: str) -> Path:
-    """Build a resolved project file path confined to the Studio project root."""
-    safe = _safe_name(name)
-    root = _projects_root()
-    path = (root / f"{safe}.json").resolve()
-    try:
-        path.relative_to(root)
-    except ValueError:
-        raise ValueError("Invalid project name") from None
-    if path.parent != root:
-        raise ValueError("Invalid project name")
-    return path
 
 
 def _store() -> WorkspaceStore:
@@ -299,15 +287,18 @@ def list_projects(*, actor: str | None = None, is_admin: bool = True) -> list[di
     projects: list[dict[str, Any]] = []
     for summary in store.list_workspaces(actor=actor, is_admin=is_admin):
         name = str(summary["name"])
-        try:
-            document = store.load(name, actor=actor, is_admin=is_admin)
-            saved_at = document.get("saved_at")
-        except (KeyError, WorkspaceSchemaError):
-            saved_at = None
+        revision = summary["revision"]
+        saved_at = None
+        if isinstance(revision, int):
+            try:
+                document = store.load(name, revision=revision, actor=actor, is_admin=is_admin)
+                saved_at = document.get("saved_at")
+            except (KeyError, WorkspaceSchemaError):
+                revision = None
         projects.append(
             {
                 "name": name,
-                "revision": summary["revision"],
+                "revision": revision,
                 "revision_count": summary["revision_count"],
                 "saved_at": saved_at,
                 "version": _PROJECT_PAYLOAD_VERSION,

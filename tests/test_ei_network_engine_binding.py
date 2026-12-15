@@ -44,6 +44,7 @@ def _simulate() -> dict[str, Any]:
 
 
 def test_exported_name_signature_and_bridge_identity_are_stable() -> None:
+    """The engine exports the simulator under one name with a stable signature."""
     function = extension.py_simulate_ei_network
 
     assert function.__name__ == "py_simulate_ei_network"
@@ -57,6 +58,7 @@ def test_exported_name_signature_and_bridge_identity_are_stable() -> None:
 
 
 def test_seeded_spiking_trace_is_deterministic_and_typed() -> None:
+    """The same seed yields the same typed spike arrays."""
     first = _simulate()
     second = _simulate()
 
@@ -76,6 +78,7 @@ def test_seeded_spiking_trace_is_deterministic_and_typed() -> None:
 
 
 def test_short_quiescent_network_preserves_rate_grid_and_empty_arrays() -> None:
+    """A run without spikes keeps its rate grid and returns empty spike arrays."""
     result = extension.py_simulate_ei_network(n_exc=2, n_inh=1, duration=1.0, dt=0.1, seed=42)
 
     assert result["n_total"] == 3
@@ -85,6 +88,42 @@ def test_short_quiescent_network_preserves_rate_grid_and_empty_arrays() -> None:
     np.testing.assert_array_equal(result["rate_time"], np.arange(10) * 0.1)
     np.testing.assert_array_equal(result["exc_rates"], np.zeros(10))
     np.testing.assert_array_equal(result["inh_rates"], np.zeros(10))
+
+
+def test_seeded_native_decimal_grid_preserves_the_last_step() -> None:
+    """Check native rate bins and the complete seeded trace at a decimal boundary."""
+    simulate = get_ei_network_simulator()
+    kwargs = {"n_exc": 10, "n_inh": 5, "dt": 0.1, "ext_rate": 600.0, "seed": 42}
+    before = simulate(**kwargs, duration=0.29999999999999993)
+    exact = simulate(**kwargs, duration=0.3)
+    after = simulate(**kwargs, duration=0.30000000000000004)
+    np.testing.assert_array_equal(before["rate_time"], [0.0, 0.1])
+    np.testing.assert_array_equal(exact["rate_time"], [0.0, 0.1, 0.2])
+    assert exact["n_spikes"] > before["n_spikes"]
+    for key in ("rate_time", "spike_times", "spike_neurons", "exc_rates", "inh_rates"):
+        np.testing.assert_array_equal(exact[key], after[key])
+
+
+def test_native_decimal_grid_retains_the_execution_cap() -> None:
+    """Observe exactly 50,000 simulated steps when the requested grid is much longer."""
+    tick = 1e-32
+    result = get_ei_network_simulator()(duration=1.0, dt=tick, n_exc=2, n_inh=1, ext_rate=0.0)
+    np.testing.assert_array_equal(result["rate_time"], np.arange(100) * 500 * tick)
+    assert result["n_spikes"] == 0
+
+
+def test_native_decimal_grid_accepts_a_duration_shorter_than_one_step() -> None:
+    """The native grid stays empty when a positive request has no complete step."""
+    result = get_ei_network_simulator()(duration=0.001, dt=1e30, n_exc=2, n_inh=1, ext_rate=0.0)
+    assert result["rate_time"].size == 0
+    assert result["spike_times"].size == 0
+
+
+@pytest.mark.parametrize(("duration", "dt"), ((float("nan"), 0.1), (1.0, 0.0), (1.0, float("inf"))))
+def test_native_binding_refuses_an_invalid_clock(duration: float, dt: float) -> None:
+    """Match Python's finite-clock admission contract through the native API."""
+    with pytest.raises(ValueError, match="dt must be finite and positive"):
+        get_ei_network_simulator()(n_exc=2, n_inh=1, duration=duration, dt=dt)
 
 
 @pytest.mark.parametrize(
@@ -97,6 +136,7 @@ def test_short_quiescent_network_preserves_rate_grid_and_empty_arrays() -> None:
 def test_population_size_conversion_errors_are_stable(
     n_exc: object, error: type[BaseException], message: str
 ) -> None:
+    """An unusable population size is refused with a stable error and message."""
     with pytest.raises(error) as captured:
         extension.py_simulate_ei_network(n_exc=n_exc)
     assert str(captured.value) == message

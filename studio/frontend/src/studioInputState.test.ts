@@ -145,6 +145,7 @@ describe("Studio input state helpers", () => {
   });
 
   it("builds model default reset patches from model details", () => {
+    expect(modelDefaultsState({ ...modelDetail(), default_current: 0 }).current).toBe(0);
     expect(modelDefaultsState(modelDetail())).toEqual({
       current: 10,
       dt: 0.05,

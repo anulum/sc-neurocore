@@ -34,13 +34,28 @@ from sc_neurocore.neurons.model_descriptor import ModelDescriptor
 from sc_neurocore.neurons.model_identity import ModelIdentityError, schema_for_class
 from sc_neurocore.neurons.model_profile import resolve_profile
 from sc_neurocore.neurons.model_registry import MODEL_MODULES
+from sc_neurocore.neurons.schema_module_aliases import class_for_schema
 from sc_neurocore.neurons.universal_dsl import load_schema
 from sc_neurocore.refusals import AuthoredRefusal
+from sc_neurocore.studio.constructor_buffer_budget import (
+    MAX_CONSTRUCTOR_BUFFER_ELEMENTS,
+    constructor_buffer_elements,
+)
 from sc_neurocore.studio.model_introspection import _fixed_step_attribute, _load_class
 from sc_neurocore.studio.simulation import _make_current_trace, _requested_steps, _step_limit
 
 DIAGNOSTIC_LIMIT = 200
 STUDIO_DEFAULT_DT_MS = 0.1
+DEFAULT_CATALOGUE_CURRENT = 10.0
+# Use the external AMPA gate midpoint from the Brunel-Wang reference trace,
+# zero additive drive for Cazelles and the 0.7 nA plateau from both MAT traces.
+# The generic drive exceeds these models' state bounds during a 100 ms run.
+CATALOGUE_CURRENT_DEFAULTS = {
+    "BrunelWangNeuron": 0.053,
+    "CazellesMapNeuron": 0.0,
+    "MATNeuron": 0.7,
+    "NonResettingLIFNeuron": 0.7,
+}
 # These constructors integrate in seconds even though Studio schedules in ms.
 _SECOND_CLOCKS = frozenset({"AstrocyteModel", "AstrocyteNeuron", "JansenRitUnit", "WongWangUnit"})
 SUPPORTED_PROTOCOLS: tuple[str, ...] = ("constant", "step", "ramp", "pulse", "sine")
@@ -235,8 +250,8 @@ class ModelRunInputs:
     dt_source: DtSource
     drive: DriveContract
     #: Simulated time one ``step()`` call advances, in ms: the sample interval
-    #: of the run's clock. It is ``dt`` except for a model whose profile
-    #: declares a macro step made of several ``dt`` sub-steps.
+    #: of the run's clock. This converts native seconds to milliseconds
+    #: and accounts for profiles that group several sub-steps into one call.
     step_ms: float
     descriptor: ModelDescriptor | None = None
 
@@ -246,6 +261,11 @@ class ModelRunInputs:
             name: self.constructor_kwargs.get(name, contract.default)
             for name, contract in self.contracts.overridable.items()
         }
+
+    @property
+    def buffer_elements(self) -> int:
+        """Return the number of retained elements in request-sized model buffers."""
+        return constructor_buffer_elements(self.model, self.effective_parameters())
 
     def instantiate(self) -> Any:
         """Construct the model with the validated keywords; never retry or substitute."""
@@ -385,8 +405,20 @@ def model_parameter_contracts(cls: type) -> ModelParameterContracts:
     return ModelParameterContracts(overridable=overridable, unsupported=unsupported)
 
 
-def model_drive_contract(model: str, cls: type) -> DriveContract:
-    """Derive how the current protocol enters ``cls.step``; reject unsatisfiable steps.
+def model_drive_contract(model: str, cls: object) -> DriveContract:
+    """Inspect the current input of a model class or instance without advancing it.
+
+    Parameters
+    ----------
+    model : str
+        Catalogue name for input errors.
+    cls : object
+        Model class or live model with a bound step method.
+
+    Returns
+    -------
+    DriveContract
+        Parameter name, numeric kind and calling convention for the drive.
 
     Raises
     ------
@@ -442,7 +474,8 @@ def model_drive_contract(model: str, cls: type) -> DriveContract:
     )
 
 
-def _finite_number(model: str, field: str, raw: object) -> float:
+def _finite_number(model: str, field: str, raw: object, *, exact_integer: bool = False) -> float:
+    """Convert a finite number and preserve exact integer values when requested."""
     if isinstance(raw, bool) or not isinstance(raw, numbers.Real):
         raise ModelInputError(model=model, field=field, reason="must be a finite number")
     try:
@@ -451,10 +484,21 @@ def _finite_number(model: str, field: str, raw: object) -> float:
         raise ModelInputError(model=model, field=field, reason="must be a finite number") from exc
     if not math.isfinite(value):
         raise ModelInputError(model=model, field=field, reason="must be a finite number")
+    if exact_integer and isinstance(raw, numbers.Integral) and int(raw) != value:
+        raise ModelInputError(
+            model=model,
+            field=field,
+            reason="integer drive value cannot be represented exactly in float64",
+        )
     return value
 
 
 def _positive_finite(model: str, field: str, raw: object) -> float:
+    """Require a positive number, including when resolving a model's default timestep."""
+    if raw is None:
+        raise ModelInputError(
+            model=model, field=field, reason=f"missing {field}, pass {field} explicitly"
+        )
     value = _finite_number(model, field, raw)
     if value <= 0.0:
         raise ModelInputError(model=model, field=field, reason="must be a positive finite number")
@@ -529,13 +573,28 @@ def declared_macro_step(name: str) -> tuple[float, float] | None:
     tuple of (float, float) or None
         ``(sub-step dt, macro step)`` in ms when the profile declares a
         time-subdividing macro step longer than ``dt``; ``None`` when a call
-        lasts ``dt`` or the model has no executable profile.
+        lasts ``dt`` or the model has no registered executable profile.
+
+    Raises
+    ------
+    ModelInputError
+        A registered profile is missing, a profile cannot be resolved, or
+        a macro-step profile uses an explicit unit other than milliseconds.
     """
     try:
         stem = schema_for_class(name)
-        numerical = resolve_profile(load_schema(stem), stem=stem).numerical
-    except (ModelIdentityError, FileNotFoundError, ValueError, KeyError):
-        return None
+        try:
+            schema = load_schema(stem)
+        except FileNotFoundError:
+            # Explicit schema bindings survive the loss of both packaged files.
+            if class_for_schema(stem) != name:
+                return None
+            raise
+        numerical = resolve_profile(schema, stem=stem).numerical
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise ModelInputError(
+            model=name, field="dt", reason="model timestep profile is unavailable or invalid"
+        ) from exc
     macro = numerical.macro_step
     if (
         macro is None
@@ -544,6 +603,10 @@ def declared_macro_step(name: str) -> tuple[float, float] | None:
         or math.isclose(macro, numerical.dt)
     ):
         return None
+    if numerical.time_unit not in ("", "ms"):
+        raise ModelInputError(
+            model=name, field="dt", reason="model macro-step profile does not use milliseconds"
+        )
     return float(numerical.dt), float(macro)
 
 
@@ -564,7 +627,7 @@ def native_timestep_unit(name: str) -> Literal["s", "ms"]:
 
 
 def macro_step_refusal(name: str) -> str | None:
-    """Say why a macro-stepping model cannot join a network, or ``None``.
+    """Explain why a native step cannot share the network clock, or return ``None``.
 
     A network advances every population once per ``dt``; a model whose
     ``step()`` is a longer macro step would run a slower clock than its
@@ -578,7 +641,8 @@ def macro_step_refusal(name: str) -> str | None:
     Returns
     -------
     str or None
-        The reason, or ``None`` when one call of the model lasts one ``dt``.
+        The reason a macro or unreadable clock is refused, or ``None`` when
+        one call of the model lasts one ``dt``.
     """
     if native_timestep_unit(name) == "s":
         return (
@@ -607,8 +671,8 @@ def _step_duration(name: str, effective_dt: float, *, legacy_clock: bool) -> flo
     Raises
     ------
     ModelInputError
-        When a macro-stepping model is asked for a ``dt`` other than its
-        profile's.
+        When a required clock profile is unavailable or invalid, or a
+        macro-stepping model is asked for a ``dt`` other than its profile's.
     """
     declared = declared_macro_step(name)
     if declared is None:
@@ -616,7 +680,7 @@ def _step_duration(name: str, effective_dt: float, *, legacy_clock: bool) -> flo
             return _positive_finite(name, "dt", float(Decimal(str(effective_dt)) * 1000))
         return effective_dt
     sub_dt, macro = declared
-    if not math.isclose(effective_dt, sub_dt):
+    if effective_dt != sub_dt:
         raise ModelInputError(
             model=name,
             field="dt",
@@ -775,7 +839,7 @@ def resolve_model_run_inputs(
     else:
         effective_dt = STUDIO_DEFAULT_DT_MS
         dt_source = "studio_default"
-    return ModelRunInputs(
+    inputs = ModelRunInputs(
         descriptor=descriptor,
         model=name,
         cls=cls,
@@ -787,6 +851,13 @@ def resolve_model_run_inputs(
         drive=drive,
         step_ms=_step_duration(name, effective_dt, legacy_clock=legacy_clock),
     )
+    if inputs.buffer_elements > MAX_CONSTRUCTOR_BUFFER_ELEMENTS:
+        raise ModelInputError(
+            model=name,
+            field="params",
+            reason=f"model buffers exceed the {MAX_CONSTRUCTOR_BUFFER_ELEMENTS} element limit",
+        )
+    return inputs
 
 
 def resolve_drive_trace(
@@ -825,10 +896,11 @@ def resolve_drive_trace(
             field="protocol",
             reason=f"unsupported protocol {protocol!r}; expected one of {SUPPORTED_PROTOCOLS}",
         )
-    current_value = _finite_number(model, "current", current)
+    integer_drive = inputs.drive.kind == "int"
+    current_value = _finite_number(model, "current", current, exact_integer=integer_drive)
     duration_value = _positive_finite(model, "duration", duration)
     frequency_value = _positive_finite(model, "frequency_hz", frequency_hz)
-    bias_value = _finite_number(model, "bias", bias)
+    bias_value = _finite_number(model, "bias", bias, exact_integer=integer_drive)
     if bias_value != 0.0 and protocol != "sine":
         raise ModelInputError(
             model=model,
@@ -845,7 +917,7 @@ def resolve_drive_trace(
                 "complete step"
             ),
         )
-    n_steps = min(requested_steps, max_steps)
+    n_steps = int(min(requested_steps, max_steps))
     samples = _make_current_trace(
         protocol,
         current_value,
@@ -853,8 +925,9 @@ def resolve_drive_trace(
         dt=inputs.step_ms,
         frequency_hz=frequency_value,
         bias=bias_value,
+        model=model,
     )
-    if inputs.drive.kind == "int" and not bool(np.all(samples == np.round(samples))):
+    if integer_drive and not bool(np.all(samples == np.round(samples))):
         raise ModelInputError(
             model=model,
             field="current",
@@ -869,7 +942,7 @@ def resolve_drive_trace(
         frequency_hz=frequency_value,
         duration_ms=duration_value,
         n_steps=n_steps,
-        steps_truncated=requested_steps > n_steps,
+        steps_truncated=requested_steps >= n_steps + 1,
         samples=samples,
         bias=bias_value,
     )

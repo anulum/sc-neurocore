@@ -10,15 +10,18 @@
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
+import numpy as np
 import pytest
 
 from sc_neurocore.studio.analysis import HeatmapRefused
-from sc_neurocore.studio.model_run_contract import ModelSimulationFailure
+from sc_neurocore.studio.model_run_contract import ModelInputError, ModelSimulationFailure
+from sc_neurocore.studio.models import simulate_model
+from sc_neurocore.studio.simulation import current_trace
 from tests.studio_analysis_support import (
     _make_current_trace,
-    _make_simulate_fn,
     frequency_response,
     heatmap_2d,
     simulate,
@@ -73,6 +76,49 @@ class TestSimulationProtocols:
         assert max(trace) == pytest.approx(15.0, rel=0.02)
         assert min(trace) == pytest.approx(5.0, rel=0.02)
 
+    @pytest.mark.parametrize("amplitude", [0.0, -0.0, 0.5])
+    def test_replay_bytes_stay_stable_for_an_ordinary_sine(self, amplitude: float) -> None:
+        """Match the established waveform bytes, including signed zero samples."""
+        dt = 0.1
+        frequency = 37.0
+        legacy_phase = 2 * np.pi * frequency * (np.arange(12) * dt) / 1000.0
+        expected = -0.0 + amplitude * np.sin(legacy_phase)
+        actual = current_trace("sine", amplitude, 12, dt, frequency, bias=-0.0)
+        assert actual.tobytes() == expected.tobytes()
+
+    def test_zero_amplitude_keeps_a_finite_bias_when_the_phase_would_overflow(self) -> None:
+        """Expose the exact bias at every sample without evaluating a meaningless phase."""
+        result = simulate(
+            ["dv/dt = I"],
+            dt=0.5,
+            duration=2.0,
+            protocol="sine",
+            frequency_hz=math.ldexp(1.0, 1023),
+            current=0.0,
+            bias=2.0,
+        )
+        assert result["raw"]["drive"] == [2.0] * 4
+        assert result["final_state"]["v"] == 4.0
+
+    def test_a_biased_sine_refuses_a_sample_outside_float64(self) -> None:
+        """Retain the catalogue model and drive field when bias plus modulation overflows."""
+        with pytest.raises(ModelInputError) as refused:
+            simulate_model(
+                "GatedLIFNeuron",
+                dt=1.0,
+                duration=4.0,
+                protocol="sine",
+                frequency_hz=250.0,
+                current=1e308,
+                bias=1e308,
+            )
+        assert refused.value.to_public_detail() == {
+            "error": "invalid_model_input",
+            "model": "GatedLIFNeuron",
+            "field": "current",
+            "reason": "sine drive samples exceed the finite float64 range",
+        }
+
     def test_a_bias_is_refused_for_any_protocol_but_the_sine(self) -> None:
         """A bias on a protocol other than the sine is rejected with ValueError."""
         with pytest.raises(ValueError, match="sine protocol only"):
@@ -82,18 +128,16 @@ class TestSimulationProtocols:
         """The frequency response drives a biased sine and reports positive rates and gains."""
         # A real LIF equation run: the drive stays positive about its bias.
         result = frequency_response(
-            _make_simulate_fn(
-                {
-                    "equations": ["dv/dt = -(v - E_L) / tau_m + I / C"],
-                    "threshold": "v > -50",
-                    "reset": "v = -65",
-                    "params": {"E_L": -65.0, "tau_m": 10.0, "C": 1.0},
-                    "init": {"v": -65.0},
-                    "dt": 0.1,
-                    "duration": 400.0,
-                }
-            ),
-            {"dt": 0.1, "duration": 400.0},
+            simulate,
+            {
+                "equations": ["dv/dt = -(v - E_L) / tau_m + I / C"],
+                "threshold": "v > -50",
+                "reset": "v = -65",
+                "params": {"E_L": -65.0, "tau_m": 10.0, "C": 1.0},
+                "init": {"v": -65.0},
+                "dt": 0.1,
+                "duration": 400.0,
+            },
             freq_min=5.0,
             freq_max=40.0,
             n_freqs=3,

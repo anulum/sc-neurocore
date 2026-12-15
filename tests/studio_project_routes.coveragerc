@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — Studio project routes and Linux workspace durability coverage
+
+[run]
+branch = True
+parallel = True
+include =
+    */src/sc_neurocore/studio/api/design.py
+    */src/sc_neurocore/studio/network_graph_spec.py
+    */src/sc_neurocore/studio/project.py
+    */src/sc_neurocore/studio/project_manifest.py
+    */src/sc_neurocore/studio/workspace_lifecycle.py
+    */src/sc_neurocore/studio/workspace_schema.py
+    */src/sc_neurocore/studio/workspace_store.py

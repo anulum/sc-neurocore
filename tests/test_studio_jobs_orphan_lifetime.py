@@ -15,40 +15,11 @@ import signal
 import subprocess
 import sys
 import time
-from collections.abc import Mapping
 from pathlib import Path
 
 import pytest
 
 from sc_neurocore.studio.platform.jobs_process_state import group_survivors
-from sc_neurocore.studio.platform.jobs import StudioJobContext
-
-
-def native_blocking_descendant_task(
-    context: StudioJobContext, payload: Mapping[str, object]
-) -> dict[str, object]:
-    """Hold the worker GIL in native sleep with a TERM-ignoring child in its group."""
-    import ctypes
-
-    descendant = subprocess.Popen(
-        [
-            sys.executable,
-            "-c",
-            "import signal,time; signal.signal(signal.SIGTERM, signal.SIG_IGN); "
-            "print('ready', flush=True); time.sleep(60)",
-        ],
-        stdout=subprocess.PIPE,
-    )
-    assert descendant.stdout is not None
-    with descendant.stdout:
-        assert descendant.stdout.readline() == b"ready\n"
-    context.write_artifact("descendant.pid", str(descendant.pid))
-    native_sleep = ctypes.PyDLL(None).sleep
-    native_sleep.argtypes = [ctypes.c_uint]
-    native_sleep.restype = ctypes.c_uint
-    context.write_artifact("worker.pid", str(os.getpid()))
-    native_sleep(30)
-    return {}
 
 
 @pytest.mark.parametrize("collect_supervisor", [False, True])
@@ -72,9 +43,9 @@ m.submit_process_task(kind='analysis', owner='owner', request_id=None,
 threading.Event().wait(60)
 """,
             str(tmp_path),
-            "tests.test_studio_jobs_orphan_lifetime:native_blocking_descendant_task"
+            "tests.studio_job_tasks:native_blocking_descendant_task"
             if native_descendant
-            else "tests.test_studio_jobs_cancel_race:peer_cancel_process_task",
+            else "tests.studio_job_tasks:peer_cancel_process_task",
         ],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,

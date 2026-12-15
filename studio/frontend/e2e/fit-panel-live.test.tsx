@@ -242,7 +242,8 @@ it("cancels the submitted worker and recovers the terminal receipt without fitte
   await prepare();
   fill("#fit-generations", "80");
   click("Run fit");
-  await outcome("Background fit:");
+  // A receipt can appear while the first status request is still in flight.
+  await outcome("Cancel fit");
   const id = sessionStorage.getItem("sc-studio-fit-job");
   expect(id).toBeTruthy();
   click("Cancel fit");

@@ -19,6 +19,7 @@ when the engine is installed, on the Rust one.
 from __future__ import annotations
 
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -26,6 +27,7 @@ from starlette.testclient import TestClient
 
 from sc_neurocore.studio import network
 from sc_neurocore.studio.app import create_app
+from sc_neurocore.studio.platform import StudioRuntimeSettings
 
 Simulator = Callable[..., dict[str, Any]]
 
@@ -59,6 +61,49 @@ def _arguments(overrides: dict[str, Any]) -> dict[str, Any]:
 
 
 BACKENDS = pytest.mark.parametrize("simulate", (_numpy, _rust), ids=("numpy", "rust"))
+
+
+@pytest.mark.parametrize(
+    ("duration", "steps"),
+    ((0.29999999999999993, 2), (0.3, 3), (0.30000000000000004, 3), (0.7, 7)),
+)
+def test_public_network_and_http_agree_on_complete_decimal_steps(
+    duration: float, steps: int, tmp_path: Path
+) -> None:
+    """Verify the duration boundary through the public simulator and HTTP route."""
+    result = network.simulate_ei_network(
+        n_exc=10, n_inh=5, duration=duration, dt=0.1, ext_rate=600.0
+    )
+    with TestClient(
+        create_app(StudioRuntimeSettings(job_root_path=str(tmp_path / "jobs"))),
+        base_url="http://127.0.0.1",
+        client=("127.0.0.1", 49150),
+    ) as client:
+        response = client.post(
+            "/api/network/ei",
+            json={"n_exc": 10, "n_inh": 5, "duration": duration, "dt": 0.1, "ext_rate": 600.0},
+            headers={"sec-fetch-site": "same-origin"},
+        )
+    assert response.status_code == 200, response.text
+    assert response.json() == result
+    assert result["rate_time"] == [index * 0.1 for index in range(steps)]
+    assert len(result["exc_rates"]) == len(result["inh_rates"]) == steps
+    assert len(result["spike_times"]) == result["n_spikes"]
+    assert all(time in result["rate_time"] for time in result["spike_times"])
+
+
+def test_public_rate_grid_preserves_only_completed_bins() -> None:
+    """Keep every completed bin when the final step cannot fill another bin."""
+    result = network.simulate_ei_network(n_exc=10, n_inh=5, duration=20.1, dt=0.1)
+    assert result["rate_time"] == [index * 2 * 0.1 for index in range(100)]
+    assert len(result["exc_rates"]) == len(result["inh_rates"]) == 100
+
+
+@pytest.mark.parametrize(("duration", "dt"), ((float("nan"), 0.1), (1.0, 0.0), (1.0, float("inf"))))
+def test_public_network_refuses_an_invalid_clock(duration: float, dt: float) -> None:
+    """Refuse a clock that cannot describe a finite simulation."""
+    with pytest.raises(ValueError, match="dt must be finite and positive"):
+        network.simulate_ei_network(duration=duration, dt=dt)
 
 
 def test_external_drive_constants_give_a_threshold_inside_the_slider_range() -> None:

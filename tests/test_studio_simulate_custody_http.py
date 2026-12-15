@@ -20,7 +20,6 @@ both manifest versions.
 from __future__ import annotations
 
 from collections.abc import Iterator
-from typing import Any
 
 import pytest
 
@@ -30,7 +29,6 @@ httpx = pytest.importorskip("httpx")
 from starlette.testclient import TestClient
 
 from sc_neurocore.studio import model_simulate
-from sc_neurocore.studio.api import simulation as simulation_api
 from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.platform.evidence_bundle_payloads import _simulation_result_payload
 from sc_neurocore.studio.simulation_manifest import (
@@ -150,25 +148,37 @@ class TestModelSimulateCustody:
 
 
 class TestCacheGuard:
-    """Cache admission for complete raw recordings and legacy result payloads."""
+    """Cache admission for complete raw recordings."""
 
-    def test_oversized_raw_results_are_not_retained(self) -> None:
-        """Refuse cache retention when the raw recording exceeds its byte budget."""
-        cache = simulation_api._SimCache(maxsize=4)
-        small = {"raw": {"element_count": 10}, "time": [0.1]}
-        big = {"raw": {"element_count": simulation_api.CACHE_RAW_ELEMENT_LIMIT + 1}, "time": [0.1]}
-        cache.put({"k": "small"}, small)
-        cache.put({"k": "big"}, big)
-        assert cache.get({"k": "small"}) is small
-        assert cache.get({"k": "big"}) is None
-        assert len(cache._cache) == 1
-
-    def test_results_without_a_raw_block_are_retained(self) -> None:
-        """Retain supported legacy results which have no raw-recording block."""
-        cache = simulation_api._SimCache(maxsize=4)
-        legacy: dict[str, Any] = {"time": [0.1]}
-        cache.put({"k": "legacy"}, legacy)
-        assert cache.get({"k": "legacy"}) is legacy
+    @pytest.mark.parametrize(
+        ("steps", "reused"), [(20_000, True), (20_001, False)], ids=["at-limit", "over-limit"]
+    )
+    def test_raw_recording_size_controls_retention(
+        self, client: TestClient, steps: int, reused: bool
+    ) -> None:
+        """Return every state and drive sample before deciding whether to reuse the run."""
+        equations = ["dv/dt = I", *(f"daux{index}/dt = 0" for index in range(8))]
+        request = {
+            "equations": equations,
+            "init": {"v": 0.0, **{f"aux{index}": float(index) for index in range(8)}},
+            "dt": 0.125,
+            "duration": steps / 8,
+            "current": 0.25,
+        }
+        first = client.post("/api/simulate", json=request)
+        second = client.post("/api/simulate", json=request)
+        assert first.status_code == second.status_code == 200
+        original, repeated = first.json(), second.json()
+        raw = original["raw"]
+        assert original["n_steps"] == steps
+        assert raw["included"] is True
+        assert raw["element_count"] == steps * 10
+        assert len(raw["drive"]) == steps
+        assert raw["states"]["v"][-1] == pytest.approx(steps * 0.03125)
+        assert all(len(trace) == steps for trace in raw["states"].values())
+        assert original["cache"]["hit"] is False
+        assert repeated["cache"] == {"hit": reused, "key": original["cache"]["key"]}
+        assert repeated["raw"] == raw
 
 
 class TestEvidenceBundleVersions:

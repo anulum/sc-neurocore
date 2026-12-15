@@ -39,7 +39,7 @@ import {
   studioAnalysisFailureState,
   type StudioAnalysisFailureStatePatch,
 } from "./studioAnalysisState";
-import { buildStudioAnalysisJobSelection } from "./studioAnalysisJobSelection";
+import { buildStudioAnalysisJobSelection, type StudioSeedSweepContext } from "./studioAnalysisJobSelection";
 import {
   studioAnalysisResultSink,
   type StudioAnalysisResultSinkPatch,
@@ -64,6 +64,7 @@ export interface StudioAnalysisJobIntegrationInput {
   analysis: AnalysisJobKind;
   sweepParam: string;
   sweepParamY: string;
+  seedSweep?: StudioSeedSweepContext | null;
 }
 
 /** The gates, the patch sink, and anything the session needs. */
@@ -114,6 +115,7 @@ export function resolveStudioAnalysisJobIntegration(
     odeParams: input.simulation.odeParams,
     sweepParam: input.sweepParam,
     sweepParamY: input.sweepParamY,
+    seedSweep: input.seedSweep,
   });
   if (!selectionResult.ok) {
     return {
@@ -232,6 +234,7 @@ export function useStudioAnalysisJobIntegration(
       input.simulation,
       input.sweepParam,
       input.sweepParamY,
+      input.seedSweep,
       options.disabled,
       options.capabilityEnabled,
     ],

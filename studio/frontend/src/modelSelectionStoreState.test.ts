@@ -210,6 +210,12 @@ describe("model selection store state helpers", () => {
       .toBe("Q8.8");
   });
 
+  it("adopts a declared launch current while preserving an edit made during selection", () => {
+    const detail = { ...modelDetail(), default_current: 0 };
+    expect(modelDetailLoadedState(detail, false)).toMatchObject({ current: 0 });
+    expect(modelDetailLoadedState(detail, true)).not.toHaveProperty("current");
+  });
+
   it("parses model presets into model runtime state and post-load action", () => {
     expect(presetSelection({
       current: 7,

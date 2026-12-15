@@ -77,6 +77,12 @@ A revision document is also a valid project payload — it carries `name`,
 `saved_at`, `version` and `state` — so the evidence bundle reads a revision
 directly rather than a second copy that could disagree with it.
 
+The project list stays available when one current revision cannot be opened.
+The API gives that workspace an empty revision and save time. If the head
+file is unreadable, the entry is visible only to a local caller or an
+administrator. An authorised caller can still open an intact earlier
+revision by number.
+
 ## One writer at a time
 
 Refusing a stale save is only a refusal if reading the head and writing the

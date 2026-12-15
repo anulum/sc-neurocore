@@ -474,7 +474,7 @@
         "type": "object"
       },
       "BifurcationRequest": {
-        "description": "Request body for one-parameter numerical extrema sweeps.\n\nThe response is labelled ``numerical-extrema-sweep``: the late-run\nextrema of one state trace per parameter value under the configured\ndrive, not a bifurcation continuation. The drive is ``protocol`` at\n``current`` (and ``frequency_hz`` for a sine); it was a sine regardless\nof the request, which the Studio did not show and which drove some\ncatalogue models out of their safety bounds at any swept value.",
+        "description": "Request body for one-parameter numerical extrema sweeps.\n\nThe response is labelled ``numerical-extrema-sweep``: the late-run\nextrema of one state trace per parameter value under the configured\ndrive. Points share one stochastic trial unless the catalogue seed\nitself is swept as the parameter.",
         "properties": {
           "current": {
             "default": 10.0,
@@ -540,7 +540,14 @@
             "anyOf": [
               {
                 "additionalProperties": {
-                  "type": "number"
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
                 },
                 "type": "object"
               },
@@ -573,6 +580,19 @@
             ],
             "title": "Reset"
           },
+          "seed": {
+            "anyOf": [
+              {
+                "maximum": 9.223372036854776e+18,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seed"
+          },
           "sweep_max": {
             "title": "Sweep Max",
             "type": "number"
@@ -602,6 +622,15 @@
               }
             ],
             "title": "Threshold"
+          },
+          "trial": {
+            "default": "replay",
+            "enum": [
+              "replay",
+              "fresh"
+            ],
+            "title": "Trial",
+            "type": "string"
           },
           "variable": {
             "anyOf": [
@@ -1374,7 +1403,7 @@
         "type": "object"
       },
       "FICurveRequest": {
-        "description": "Request body for firing-rate versus current sweeps.",
+        "description": "Constant-current firing-rate sweep sharing one resolved trial across levels.",
         "properties": {
           "dt": {
             "default": 0.1,
@@ -1448,7 +1477,14 @@
             "anyOf": [
               {
                 "additionalProperties": {
-                  "type": "number"
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
                 },
                 "type": "object"
               },
@@ -1469,6 +1505,19 @@
             ],
             "title": "Reset"
           },
+          "seed": {
+            "anyOf": [
+              {
+                "maximum": 9.223372036854776e+18,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seed"
+          },
           "threshold": {
             "anyOf": [
               {
@@ -1479,6 +1528,15 @@
               }
             ],
             "title": "Threshold"
+          },
+          "trial": {
+            "default": "replay",
+            "enum": [
+              "replay",
+              "fresh"
+            ],
+            "title": "Trial",
+            "type": "string"
           }
         },
         "title": "FICurveRequest",
@@ -1582,7 +1640,7 @@
         "type": "object"
       },
       "FreqResponseRequest": {
-        "description": "Request body for frequency-response analysis.\n\nThe drive is ``bias \u00b7 (1 + depth \u00b7 sin(2\u03c0 f t))``. ``amplitude`` named the\nmean-zero sine this analysis used before; a request that still sends it\nis refused as obsolete. Phase is relative to the signed drive's maximum.\nThe effective simulation step must give strictly more than two samples\nper drive period for a sweep point to be measured.",
+        "description": "Request body for frequency-response analysis.\n\nThe drive is ``bias \u00b7 (1 + depth \u00b7 sin(2\u03c0 f t))``. ``amplitude`` named the\nmean-zero sine this analysis used before; a request that still sends it\nis refused as obsolete. Phase is relative to the signed drive's maximum.\nThe effective simulation step must give strictly more than two samples\nper drive period for a sweep point to be measured. Measured points restart\nfrom one resolved stochastic trial seed.",
         "properties": {
           "amplitude": {
             "anyOf": [
@@ -1681,7 +1739,14 @@
             "anyOf": [
               {
                 "additionalProperties": {
-                  "type": "number"
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
                 },
                 "type": "object"
               },
@@ -1702,6 +1767,19 @@
             ],
             "title": "Reset"
           },
+          "seed": {
+            "anyOf": [
+              {
+                "maximum": 9.223372036854776e+18,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seed"
+          },
           "threshold": {
             "anyOf": [
               {
@@ -1712,6 +1790,15 @@
               }
             ],
             "title": "Threshold"
+          },
+          "trial": {
+            "default": "replay",
+            "enum": [
+              "replay",
+              "fresh"
+            ],
+            "title": "Trial",
+            "type": "string"
           }
         },
         "title": "FreqResponseRequest",
@@ -1867,7 +1954,7 @@
         "type": "object"
       },
       "HeatmapRequest": {
-        "description": "Request body for two-parameter response heatmap analysis.\n\nEvery grid point runs under ``protocol`` at ``current`` (``frequency_hz``\nfor a sine): the drive the Studio shows, not a fixed constant one.",
+        "description": "Request body for two-parameter response heatmap analysis.\n\nEvery grid point uses the requested drive and one resolved trial seed.\nA catalogue sweep over the seed itself uses the selected seed at each point.\nExplicitly set `dt` to null to use the catalogue model's default, an override\nin `params`, or a timestep selected by a grid axis.",
         "properties": {
           "current": {
             "default": 10.0,
@@ -1875,9 +1962,16 @@
             "type": "number"
           },
           "dt": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "default": 0.1,
-            "title": "Dt",
-            "type": "number"
+            "title": "Dt"
           },
           "duration": {
             "default": 100.0,
@@ -1981,6 +2075,19 @@
             ],
             "title": "Reset"
           },
+          "seed": {
+            "anyOf": [
+              {
+                "maximum": 9.223372036854776e+18,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seed"
+          },
           "threshold": {
             "anyOf": [
               {
@@ -1991,6 +2098,15 @@
               }
             ],
             "title": "Threshold"
+          },
+          "trial": {
+            "default": "replay",
+            "enum": [
+              "replay",
+              "fresh"
+            ],
+            "title": "Trial",
+            "type": "string"
           },
           "x_max": {
             "title": "X Max",
@@ -3726,7 +3842,7 @@
         "type": "object"
       },
       "SensitivityRequest": {
-        "description": "Request body for Studio model sensitivity analysis.",
+        "description": "Measure rate elasticity with the same drive and trial for all simulations.",
         "properties": {
           "current": {
             "default": 10.0,
@@ -3757,6 +3873,12 @@
             ],
             "title": "Equations"
           },
+          "frequency_hz": {
+            "default": 10.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Frequency Hz",
+            "type": "number"
+          },
           "init": {
             "anyOf": [
               {
@@ -3786,7 +3908,14 @@
             "anyOf": [
               {
                 "additionalProperties": {
-                  "type": "number"
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
                 },
                 "type": "object"
               },
@@ -3795,6 +3924,18 @@
               }
             ],
             "title": "Params"
+          },
+          "protocol": {
+            "default": "constant",
+            "enum": [
+              "constant",
+              "step",
+              "ramp",
+              "pulse",
+              "sine"
+            ],
+            "title": "Protocol",
+            "type": "string"
           },
           "reset": {
             "anyOf": [
@@ -3807,6 +3948,19 @@
             ],
             "title": "Reset"
           },
+          "seed": {
+            "anyOf": [
+              {
+                "maximum": 9.223372036854776e+18,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seed"
+          },
           "threshold": {
             "anyOf": [
               {
@@ -3817,6 +3971,15 @@
               }
             ],
             "title": "Threshold"
+          },
+          "trial": {
+            "default": "replay",
+            "enum": [
+              "replay",
+              "fresh"
+            ],
+            "title": "Trial",
+            "type": "string"
           }
         },
         "title": "SensitivityRequest",
@@ -4920,11 +5083,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ModelRunErrorResponse"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "Request rejected before simulation (invalid_model_input or experiment_rejected, the latter also for an oversized synchronous run that must be submitted as a job), run failed numerically at a named step (model_simulation_failed), or body validation failed."
           }
         },
         "summary": "Api Bifurcation"
@@ -5377,6 +5540,7 @@
     },
     "/api/classify": {
       "post": {
+        "description": "Classify the firing pattern of the requested equation experiment.\n\nThe response carries the raw run and its resolved experiment. A fresh\nstochastic run records its seed so the classification can be replayed.",
         "operationId": "api_classify_api_classify_post",
         "requestBody": {
           "content": {
@@ -5403,11 +5567,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ModelRunErrorResponse"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "Request rejected before simulation (invalid_model_input or experiment_rejected, the latter also for an oversized synchronous run that must be submitted as a job), run failed numerically at a named step (model_simulation_failed), or body validation failed."
           }
         },
         "summary": "Api Classify"
@@ -5592,6 +5756,7 @@
     },
     "/api/compare": {
       "post": {
+        "description": "Compare two runs with their resolved inputs and recorded trial seeds.",
         "operationId": "api_compare_api_compare_post",
         "requestBody": {
           "content": {
@@ -5915,11 +6080,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ModelRunErrorResponse"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "Request rejected before simulation (invalid_model_input or experiment_rejected, the latter also for an oversized synchronous run that must be submitted as a job), run failed numerically at a named step (model_simulation_failed), or body validation failed."
           }
         },
         "summary": "Api Fi Curve"
@@ -6201,11 +6366,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ModelRunErrorResponse"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "Request rejected before simulation (invalid_model_input or experiment_rejected, the latter also for an oversized synchronous run that must be submitted as a job), run failed numerically at a named step (model_simulation_failed), or body validation failed."
           }
         },
         "summary": "Api Freq Response"
@@ -9600,11 +9765,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ModelRunErrorResponse"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "Request rejected before simulation (invalid_model_input or experiment_rejected, the latter also for an oversized synchronous run that must be submitted as a job), run failed numerically at a named step (model_simulation_failed), or body validation failed."
           }
         },
         "summary": "Api Sensitivity"
@@ -9612,7 +9777,7 @@
     },
     "/api/simulate": {
       "post": {
-        "description": "Simulate the equation playground under the effective experiment contract.\n\nThe request resolves into one ``experiment`` (equation digest,\nnumerical profile, exact step count, typed initial state, protocol\nwith drive digest, randomness contract, backend and runtime digests)\nbefore anything runs; the result cache is keyed by that digest and a\nfresh stochastic trial is never cached. An oversized run is refused\nwith ``execution_mode = job_required`` instead of being shortened.",
+        "description": "Simulate the equation playground under the effective experiment contract.\n\nThe request resolves into one ``experiment`` (equation digest,\nnumerical profile, exact step count, typed initial state, protocol\nwith drive digest, randomness contract, backend and runtime digests)\nbefore anything runs; the result cache is keyed by that digest and a\nfresh stochastic trial is never cached. Requests over the synchronous\nlimit can be referred to a job. A step count beyond Studio's numeric\nrange is refused in both execution modes.",
         "operationId": "api_simulate_api_simulate_post",
         "requestBody": {
           "content": {

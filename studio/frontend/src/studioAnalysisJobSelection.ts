@@ -21,9 +21,21 @@ import type { ModelParameters } from "./modelInputs";
  * `analysisJobRequest.ts`.
  */
 
-import type { AnalysisJobKind } from "./api/client";
+import type { AnalysisJobKind, ModelDetail } from "./api/client";
 import type { AnalysisJobSelection } from "./analysisJobRequest";
-import type { StudioSimulationSourceMode } from "./studioSimulationConfig";
+import type { SimulationSeedInput } from "./simulationSeed";
+import {
+  BIFURCATION_SWEEP_POINTS,
+  HEATMAP_SWEEP_POINTS,
+  type StudioSimulationSourceMode,
+  type StudioSweepAxis,
+} from "./studioSimulationConfig";
+
+/** The selected catalogue model's plottable domain and current exact seed. */
+export interface StudioSeedSweepContext {
+  domain: NonNullable<ModelDetail["seed_sweep"]>;
+  seed: SimulationSeedInput | null;
+}
 
 /**
  * The resolved selection with the label to show, or the identifier of what
@@ -41,6 +53,7 @@ export interface StudioAnalysisJobSelectionInput {
   odeParams: Record<string, number>;
   sweepParam: string;
   sweepParamY: string;
+  seedSweep?: StudioSeedSweepContext | null;
 }
 
 /** What each analysis is called where the reader can see it. */
@@ -59,6 +72,43 @@ const LABELS: Readonly<Record<AnalysisJobKind, string>> = {
  */
 function isFiniteNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
+}
+
+/** A named coordinate, with a bounded axis for a catalogue seed. */
+type ResolvedSweep =
+  | { ok: true; name: string; value: number; axis?: StudioSweepAxis }
+  | { ok: false; error: string };
+
+/**
+ * Centre an integral grid on the seed and shift it inward at a domain edge.
+ *
+ * @param context - Current seed and the exact numeric bounds served by Studio.
+ * @param points - The usual axis point count.
+ * @param minimum - The route's minimum point count.
+ * @returns An axis containing the original seed, or an actionable refusal.
+ */
+function resolveSeedSweep(
+  context: StudioSeedSweepContext | null | undefined, points: number, minimum: number,
+): ResolvedSweep {
+  const domain = context?.domain;
+  if (!domain || !Number.isSafeInteger(domain.min) || !Number.isSafeInteger(domain.max)) {
+    return { ok: false, error: "analysis_selection_seed_sweep_unavailable" };
+  }
+  const steps = Math.min(points, domain.max - domain.min + 1);
+  if (steps < minimum) {
+    return { ok: false, error: "analysis_selection_seed_sweep_unavailable" };
+  }
+  const seed = context.seed;
+  if (
+    (typeof seed !== "bigint" && (typeof seed !== "number" || !Number.isSafeInteger(seed)))
+    || seed < domain.min || seed > domain.max
+  ) {
+    return { ok: false, error: "analysis_selection_seed_sweep_value_invalid" };
+  }
+  const centre = Number(seed);
+  const offset = steps - 1;
+  const min = Math.max(domain.min, Math.min(centre - Math.floor(steps / 2), domain.max - offset));
+  return { ok: true, name: "seed", value: centre, axis: { min, max: min + offset, steps } };
 }
 
 /**
@@ -94,7 +144,7 @@ function resolveNamedParam(
   params: ModelParameters,
   rawName: string,
   errors: { blank: string; missing: string; nonFinite: string },
-): { ok: true; name: string; value: number } | { ok: false; error: string } {
+): ResolvedSweep {
   const name = rawName.trim();
   if (name.length === 0) return { ok: false, error: errors.blank };
   if (!Object.prototype.hasOwnProperty.call(params, name)) {
@@ -117,6 +167,7 @@ export function buildStudioAnalysisJobSelection(
 ): StudioAnalysisJobSelectionResult {
   const label = LABELS[input.analysis];
   const params = activeParams(input.sourceMode, input.modelParams, input.odeParams);
+  const catalogueSeed = (name: string) => input.sourceMode === "model" && name.trim() === "seed";
 
   switch (input.analysis) {
     case "fi_curve":
@@ -124,33 +175,39 @@ export function buildStudioAnalysisJobSelection(
     case "sensitivity":
       return { ok: true, selection: { analysis: "sensitivity" }, label };
     case "bifurcation": {
-      const resolved = resolveNamedParam(params, input.sweepParam, {
-        blank: "analysis_selection_sweep_param_blank",
-        missing: "analysis_selection_sweep_param_missing",
-        nonFinite: "analysis_selection_sweep_value_invalid",
-      });
+      const resolved = catalogueSeed(input.sweepParam)
+        ? resolveSeedSweep(input.seedSweep, BIFURCATION_SWEEP_POINTS, 5)
+        : resolveNamedParam(params, input.sweepParam, {
+          blank: "analysis_selection_sweep_param_blank",
+          missing: "analysis_selection_sweep_param_missing",
+          nonFinite: "analysis_selection_sweep_value_invalid",
+        });
       if (!resolved.ok) return resolved;
       return {
         ok: true,
         label,
         selection: {
           analysis: "bifurcation",
-          sweep: { sweepParam: resolved.name, parameterValue: resolved.value },
+          sweep: { sweepParam: resolved.name, parameterValue: resolved.value, axis: resolved.axis },
         },
       };
     }
     case "heatmap": {
-      const x = resolveNamedParam(params, input.sweepParam, {
-        blank: "analysis_selection_heatmap_param_x_blank",
-        missing: "analysis_selection_heatmap_param_x_missing",
-        nonFinite: "analysis_selection_heatmap_value_x_invalid",
-      });
+      const x = catalogueSeed(input.sweepParam)
+        ? resolveSeedSweep(input.seedSweep, HEATMAP_SWEEP_POINTS, 3)
+        : resolveNamedParam(params, input.sweepParam, {
+          blank: "analysis_selection_heatmap_param_x_blank",
+          missing: "analysis_selection_heatmap_param_x_missing",
+          nonFinite: "analysis_selection_heatmap_value_x_invalid",
+        });
       if (!x.ok) return x;
-      const y = resolveNamedParam(params, input.sweepParamY, {
-        blank: "analysis_selection_heatmap_param_y_blank",
-        missing: "analysis_selection_heatmap_param_y_missing",
-        nonFinite: "analysis_selection_heatmap_value_y_invalid",
-      });
+      const y = catalogueSeed(input.sweepParamY)
+        ? resolveSeedSweep(input.seedSweep, HEATMAP_SWEEP_POINTS, 3)
+        : resolveNamedParam(params, input.sweepParamY, {
+          blank: "analysis_selection_heatmap_param_y_blank",
+          missing: "analysis_selection_heatmap_param_y_missing",
+          nonFinite: "analysis_selection_heatmap_value_y_invalid",
+        });
       if (!y.ok) return y;
       if (x.name === y.name) {
         return { ok: false, error: "analysis_selection_heatmap_axes_identical" };
@@ -165,6 +222,8 @@ export function buildStudioAnalysisJobSelection(
             parameterValueX: x.value,
             sweepParamY: y.name,
             parameterValueY: y.value,
+            xAxis: x.axis,
+            yAxis: y.axis,
           },
         },
       };

@@ -97,9 +97,10 @@ def test_pulse_train_clips_last_pulse_and_resets_on_final_sample() -> None:
     assert raw["states"]["v"][-2:] == pytest.approx([0.4, 0.0])
 
 
-def test_low_level_constant_fallback_cannot_admit_an_unknown_experiment_protocol() -> None:
-    """Studio must reject unknown drives even though the trace builder falls back."""
-    assert current_trace("triangle", 2.5, 3).tolist() == [2.5] * 3
+def test_an_unknown_protocol_is_refused_by_the_trace_builder_and_by_the_experiment() -> None:
+    """Neither the trace builder nor the experiment contract admits an unknown drive."""
+    with pytest.raises(ModelInputError, match="unsupported protocol 'triangle'"):
+        current_trace("triangle", 2.5, 3)
     with pytest.raises(ExperimentRejected) as error:
         resolve_ode_experiment({"equations": ["dv/dt = I"], "protocol": "triangle"})
     assert error.value.field == "protocol"

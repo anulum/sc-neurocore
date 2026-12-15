@@ -39,11 +39,11 @@ from sc_neurocore.studio.platform import (
 from sc_neurocore.studio.platform.api_process_lock import hold_identity_store
 from sc_neurocore.studio.platform.jobs_models import StudioJobRecord
 from sc_neurocore.studio.platform.storage_configuration import StorageBoundaryConfiguration
-from sc_neurocore.studio.platform.storage_isolated_runtime import build_isolated_job_manager
 from sc_neurocore.studio.platform.storage_launcher_client_settings import LauncherClientSettings
 from sc_neurocore.studio.platform.storage_mode import require_available_storage
 from sc_neurocore.studio.platform.storage_preflight import require_isolated_preflight
 from sc_neurocore.studio.platform.studio_job_service import StudioJobService
+from sc_neurocore.studio.platform.worker_host import require_worker_host
 from sc_neurocore.studio.synthesis import EdaProcessLimits
 from sc_neurocore.studio.project_paths import resolve_studio_project_root
 
@@ -257,6 +257,8 @@ def _build_job_manager(
         The job manager the routers submit to.
     """
     if isolated is not None:
+        from sc_neurocore.studio.platform.storage_isolated_runtime import build_isolated_job_manager
+
         return build_isolated_job_manager(
             *isolated,
             allowed_kinds=DEFAULT_STUDIO_JOB_KINDS,
@@ -365,6 +367,7 @@ def build_studio_api_context(
         The process-wide project directory is unusable. Refuse before creating
         runtime collaborators or persistent state.
     """
+    require_worker_host()
     settings = runtime_settings or build_default_studio_runtime_settings()
     resolve_studio_project_root()
     require_available_storage(settings.storage_mode)

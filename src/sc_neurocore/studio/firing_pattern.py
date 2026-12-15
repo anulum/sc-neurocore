@@ -74,15 +74,15 @@ def classify_firing_pattern(
             "rate_hz": round(rate, 1),
         }
 
-    isis = np.diff(spikes).astype(float) * dt
-    isi_mean = float(np.mean(isis))
-    isi_cv = float(np.std(isis) / isi_mean) if isi_mean > 0 else 0
+    intervals = np.diff(spikes).astype(float)
+    mean_steps = float(np.mean(intervals))
+    isi_cv = float(np.std(intervals)) / mean_steps if mean_steps > 0.0 else 0.0
 
     # Bimodal intervals: short within a burst, long between bursts.
-    if len(isis) >= 4:
-        median_isi = float(np.median(isis))
-        short = isis[isis < median_isi * SHORT_ISI_FRACTION]
-        long = isis[isis > median_isi * LONG_ISI_FRACTION]
+    if len(intervals) >= 4:
+        median_isi = float(np.median(intervals))
+        short = intervals[intervals < median_isi * SHORT_ISI_FRACTION]
+        long = intervals[intervals > median_isi * LONG_ISI_FRACTION]
         if len(short) > 1 and len(long) > 0:
             ratio = float(np.mean(long)) / float(np.mean(short)) if np.mean(short) > 0 else 1
             if ratio > BURST_RATIO:
@@ -91,18 +91,18 @@ def classify_firing_pattern(
                     "description": f"Burst-pause pattern (ISI ratio {ratio:.1f}x)",
                     "rate_hz": round(rate, 1),
                     "isi_cv": round(isi_cv, 3),
-                    "burst_isi_ms": round(float(np.mean(short)), 2),
-                    "inter_burst_ms": round(float(np.mean(long)), 2),
+                    "burst_isi_ms": round(float(np.mean(short)) * dt, 2),
+                    "inter_burst_ms": round(float(np.mean(long)) * dt, 2),
                 }
 
     # Adaptation: intervals lengthen over the run.
-    if len(isis) >= 5:
-        first_third = np.mean(isis[: len(isis) // 3])
-        last_third = np.mean(isis[-len(isis) // 3 :])
+    if len(intervals) >= 5:
+        first_third = np.mean(intervals[: len(intervals) // 3])
+        last_third = np.mean(intervals[-len(intervals) // 3 :])
         if last_third > first_third * ADAPTATION_RATIO:
             return {
                 "pattern": "adapting",
-                "description": f"Spike-frequency adaptation ({first_third:.1f}→{last_third:.1f} ms ISI)",
+                "description": f"Spike-frequency adaptation ({first_third * dt:.1f}→{last_third * dt:.1f} ms ISI)",
                 "rate_hz": round(rate, 1),
                 "isi_cv": round(isi_cv, 3),
             }

@@ -41,6 +41,57 @@ const simInput = studioSimulationConfigInput({
   trial: "replay",
 });
 
+describe("catalogue seed sweep selection", () => {
+  const seedDomain = { min: 0, max: 65535, default: 44257 };
+  it.each([
+    [194, 174, 213],
+    [0, 0, 39],
+    [65535, 65496, 65535],
+    [194n, 174, 213],
+  ])("builds a bounded integral grid for seed %s", (seed, min, max) => {
+    const selected = buildStudioAnalysisJobSelection({
+      ...base, analysis: "bifurcation", sweepParam: "seed", seedSweep: { domain: seedDomain, seed },
+    });
+    if (!selected.ok) throw new Error(selected.error);
+    const body = buildAnalysisJobRequest({
+      ...simInput, seed, modelParams: { ...modelParams, seed }, trial: "fresh",
+    }, selected.selection);
+    expect(body).toMatchObject({ ok: true, value: { payload: {
+      sweep_min: min, sweep_max: max, sweep_steps: 40, trial: "replay",
+    } } });
+    if (!body.ok) throw new Error(body.error);
+    expect(body.value.payload.seed).toBeUndefined();
+    expect(body.value.payload.params).toEqual(modelParams);
+  });
+
+  it.each([
+    [null, "analysis_selection_seed_sweep_unavailable"],
+    [{ domain: { ...seedDomain, max: 2 ** 53 }, seed: 14 }, "analysis_selection_seed_sweep_unavailable"],
+    [{ domain: { ...seedDomain, max: 2 }, seed: 1 }, "analysis_selection_seed_sweep_unavailable"],
+    [{ domain: seedDomain, seed: null }, "analysis_selection_seed_sweep_value_invalid"],
+    [{ domain: seedDomain, seed: 194.5 }, "analysis_selection_seed_sweep_value_invalid"],
+    [{ domain: seedDomain, seed: -1 }, "analysis_selection_seed_sweep_value_invalid"],
+    [{ domain: seedDomain, seed: 65536 }, "analysis_selection_seed_sweep_value_invalid"],
+    [{ domain: seedDomain, seed: 2n ** 53n + 1n }, "analysis_selection_seed_sweep_value_invalid"],
+  ] as const)("refuses an unavailable or inexact plotting seed", (seedSweep, error) => {
+    expect(buildStudioAnalysisJobSelection({
+      ...base, analysis: "bifurcation", sweepParam: "seed", seedSweep,
+    })).toEqual({ ok: false, error });
+  });
+
+  it("keeps authored coefficients named seed decimal and independent of replay", () => {
+    const selected = buildStudioAnalysisJobSelection({
+      ...base, sourceMode: "ode", odeParams: { seed: 0.5 }, analysis: "bifurcation", sweepParam: "seed",
+    });
+    if (!selected.ok) throw new Error(selected.error);
+    expect(buildAnalysisJobRequest({
+      ...simInput, sourceMode: "ode", odeParams: { seed: 0.5 }, seed: 47,
+    }, selected.selection)).toMatchObject({ ok: true, value: { payload: {
+      seed: 47, params: { seed: 0.5 }, sweep_min: 0.1, sweep_max: 1.5, sweep_steps: 40,
+    } } });
+  });
+});
+
 describe("buildStudioAnalysisJobSelection success", () => {
   it("resolves fi_curve and sensitivity in both modes without sweeps", () => {
     for (const sourceMode of ["model", "ode"] as const) {
