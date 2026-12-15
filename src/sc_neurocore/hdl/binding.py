@@ -13,18 +13,16 @@ from __future__ import annotations
 import json
 import re
 import shutil
+from collections.abc import Mapping
 from dataclasses import dataclass
 from hashlib import sha256
 from importlib import import_module
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import TYPE_CHECKING, Any
+from typing import Any, Protocol
 
 from .assembly import ICE40_PART, ICE40_TARGET, resolve_primitives
 from .native_tools import run_native_command
-
-if TYPE_CHECKING:
-    from sc_neurocore_engine.ir import ScGraph
 
 
 def _json(value: object) -> bytes:
@@ -46,7 +44,27 @@ class RtlBundle:
         return sha256(self.manifest).hexdigest()
 
 
-def emit_rtl_bundle(graph: ScGraph, *, target: str, clock_mhz: int | None) -> RtlBundle:
+class _RtlGraph(Protocol):
+    """Describe the native graph operations used to capture an RTL bundle."""
+
+    @property
+    def name(self) -> str:
+        """Return the top-level module name."""
+
+    def verify(self) -> list[str] | None:
+        """Return diagnostics or None for a verified graph."""
+
+    def to_text(self) -> str:
+        """Return the canonical graph representation."""
+
+    def emit_sv(self) -> str:
+        """Emit generic SystemVerilog."""
+
+    def emit_sv_with_report(self, target: str, clock_mhz: int) -> tuple[str, Mapping[str, object]]:
+        """Emit device-specific SystemVerilog and its resource estimate."""
+
+
+def emit_rtl_bundle(graph: _RtlGraph, *, target: str, clock_mhz: int | None) -> RtlBundle:
     """Capture a verified native emission before any newline conversion.
 
     Parameters

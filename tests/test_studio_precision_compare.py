@@ -18,6 +18,7 @@ from __future__ import annotations
 import importlib
 import math
 import shutil
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -302,8 +303,6 @@ def test_run_bittrue_kernel_rejects_words_outside_the_format() -> None:
 
 def test_native_command_failures_are_bounded(monkeypatch: pytest.MonkeyPatch) -> None:
     """Bound native-tool discovery and translate unavailable version output."""
-    import subprocess
-
     monkeypatch.setattr(
         "sc_neurocore.hdl.native_tools.subprocess.run",
         lambda *_a, **_k: subprocess.CompletedProcess(
@@ -621,3 +620,48 @@ def test_diffusion_noise_runs_in_both_arithmetics_and_is_stated() -> None:
     floats = result["float_result"]["states"]["v"]
     fixed = result["fixed_result"]["states"]["v"]
     assert len(floats) == len(fixed) > 0 and floats != fixed
+
+
+def test_bit_true_input_limits_precede_compilation() -> None:
+    """Reject unsupported tools and oversized inputs before starting a compiler."""
+    with pytest.raises(ValueError, match="Unsupported native tool"):
+        bit_true_execution.resolve_native_tool("gcc-wrapper")
+    neuron = from_equations(*LIF["equations"], params=LIF["params"], init=LIF["init"], dt=0.1)
+    drive = np.broadcast_to(np.int64(0), (bit_true_execution.MAX_BIT_TRUE_STEPS + 1,))
+    with pytest.raises(ValueError, match="drive exceeds"):
+        run_bittrue_kernel(
+            neuron,
+            data_width=16,
+            fraction=8,
+            overflow="saturate",
+            rounding="truncate",
+            drive_words=drive,
+        )
+
+
+@requires_gcc
+def test_short_native_trace_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Truncate the real harness output and verify it cannot become a partial trace."""
+    execute = bit_true_execution.run_native_command
+
+    def truncate_trace(
+        command: list[str], *, timeout_seconds: float
+    ) -> subprocess.CompletedProcess[str]:
+        """Drop the last word only after the compiled program has returned."""
+        result = execute(command, timeout_seconds=timeout_seconds)
+        if command[-1].endswith("trace.bin"):
+            trace = Path(command[-1])
+            trace.write_bytes(trace.read_bytes()[:-8])
+        return result
+
+    monkeypatch.setattr(bit_true_execution, "run_native_command", truncate_trace)
+    neuron = from_equations(*LIF["equations"], params=LIF["params"], init=LIF["init"], dt=0.1)
+    with pytest.raises(NativeExecutionError, match="emitted 3 words, expected 4"):
+        run_bittrue_kernel(
+            neuron,
+            data_width=16,
+            fraction=8,
+            overflow="saturate",
+            rounding="truncate",
+            drive_words=[0, 256],
+        )

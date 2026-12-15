@@ -11,6 +11,8 @@
 from __future__ import annotations
 
 import json
+import subprocess
+from pathlib import Path
 from dataclasses import replace
 from hashlib import sha256
 
@@ -159,3 +161,48 @@ def test_bound_graph_must_match_both_references() -> None:
     reference = prepare_graph_reference(graph.name, other.to_text(), source)
     with pytest.raises(ValueError, match="simulation reference differs"):
         cosimulate_graph(graph.name, reference, source, cycles=16, replay=replay)
+
+
+def test_native_metadata_must_match_verified_graph(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Reject divergent wrapper metadata even when native graph verification succeeds."""
+    graph = parse_ir(_IR)
+    with monkeypatch.context() as patch:
+        patch.setattr(type(graph), "name", "bad-top")
+        with pytest.raises(ValueError, match="invalid RTL top"):
+            emit_rtl_bundle(graph, target="generic", clock_mhz=None)
+    with monkeypatch.context() as patch:
+        emit = graph.emit_sv_with_report
+        patch.setattr(graph, "emit_sv_with_report", lambda target, clock: emit(target, clock + 1))
+        with pytest.raises(ValueError, match="native report differs"):
+            emit_rtl_bundle(graph, target=ICE40_TARGET, clock_mhz=12)
+    monkeypatch.setattr(require_engine(), "__file__", None)
+    with pytest.raises(ValueError, match="native emitter file unavailable"):
+        emit_rtl_bundle(graph, target="generic", clock_mhz=None)
+
+
+def test_replay_rejects_wrong_elaborated_top(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Change only the root module in a real Icarus result after a successful elaboration."""
+    from sc_neurocore.hdl import binding, native_tools
+
+    graph = parse_ir(_IR)
+    bundle = emit_rtl_bundle(graph, target="generic", clock_mhz=None)
+    execute = native_tools.run_native_command
+
+    def change_top(
+        command: list[str], *, timeout_seconds: float
+    ) -> subprocess.CompletedProcess[str]:
+        """Keep the successful exit status while substituting the recorded top."""
+        result = execute(command, timeout_seconds=timeout_seconds)
+        output = Path(command[command.index("-o") + 1])
+        output.write_bytes(output.read_bytes().replace(graph.name.encode(), b"other_top"))
+        return result
+
+    monkeypatch.setattr(binding, "run_native_command", change_top)
+    with pytest.raises(ValueError, match="Icarus did not elaborate"):
+        replay_rtl_bundle(
+            bundle,
+            expected_sha256=bundle.sha256,
+            ir=graph.to_text(),
+            target="generic",
+            clock_mhz=None,
+        )

@@ -15,6 +15,7 @@ import os
 import shutil
 import subprocess
 from collections.abc import Mapping
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -574,3 +575,47 @@ def test_a_routed_design_without_a_logic_cell_count_is_undetermined(
     assert verdicts["logic_fits_device"] == "undetermined"
     assert verdicts["estimate"] == "undetermined"
     assert result["core_logic_cells"] is None
+
+
+def test_unbound_resource_reports_cannot_qualify_for_replay(tmp_path: Path) -> None:
+    """Check real emission for a different clock and an adapter lacking a native bundle."""
+    graph = _dense(2, 2)
+    with pytest.raises(ValueError, match="timeout_seconds must be positive"):
+        feedback.run_resource_feedback(graph, clock_mhz=12, timeout_seconds=0)
+    with pytest.raises(ValueError, match="route replay requires a native RTL bundle"):
+        feedback.run_resource_feedback(
+            _LoweredEstimate(graph, 10),
+            clock_mhz=12,
+            timeout_seconds=TOOL_TIMEOUT_S,
+            replay_directory=tmp_path,
+        )
+
+    class OtherClock(_LoweredEstimate):
+        """Emit the same graph at a different clock than the request."""
+
+        def emit_sv_with_report(self, target: str, clock_mhz: int) -> tuple[str, Mapping[str, Any]]:
+            """Retain the engine's actual report for the alternate frequency."""
+            return self._graph.emit_sv_with_report(target, clock_mhz + 1)
+
+    with pytest.raises(ValueError, match="unbound estimate differs"):
+        feedback.run_resource_feedback(
+            OtherClock(graph, 10), clock_mhz=12, timeout_seconds=TOOL_TIMEOUT_S
+        )
+
+
+@real_flow
+def test_missing_elaborator_blocks_resource_qualification(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Yosys and nextpnr alone cannot attest the assembled device design."""
+    for name in ("yosys", "nextpnr-ice40"):
+        executable = shutil.which(name)
+        assert executable is not None
+        (tmp_path / name).symlink_to(executable)
+    monkeypatch.setenv("PATH", str(tmp_path))
+    result = feedback.run_resource_feedback(
+        _dense(2, 2), clock_mhz=12, timeout_seconds=TOOL_TIMEOUT_S
+    )
+    assert result["verdict"] == "undetermined"
+    assert _verdicts(result) == {"toolchain": "undetermined"}
+    assert "iverilog" in result["checks"][0]["detail"]
