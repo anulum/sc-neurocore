@@ -8,6 +8,7 @@
 
 use super::value_to_wire;
 use crate::ir::{graph::*, stream_contract, word::*, word_contract::is_signed};
+use std::fmt::Write;
 
 /// Emit declarations and clocked logic at module scope, collecting ordered assignments when requested.
 pub(super) fn emit(
@@ -22,43 +23,31 @@ pub(super) fn emit(
     let wire = |v| value_to_wire(graph, slots.get(&v).copied().unwrap_or(v));
     let ty = op.result_type();
     let w = ty.bit_width();
-    let cast = |v: String| {
-        if is_signed(ty) {
-            format!("$signed({v})")
-        } else {
-            format!("$unsigned({v})")
-        }
+    let cast = if is_signed(ty) {
+        "$signed"
+    } else {
+        "$unsigned"
     };
     let expression = match op {
         WordOp::Delay { input, .. } => {
-            s.push_str(&format!(
+            writeln!(
+                s,
                 "    always @(posedge clk or negedge rst_n) begin\n\
                  \x20       if (!rst_n) {out} <= {w}'d0;\n\
                  \x20       else {out} <= {};\n\
-                 \x20   end\n",
+                 \x20   end",
                 wire(*input)
-            ));
+            )
+            .expect("writing to a String cannot fail");
             return Ok(());
         }
         WordOp::Binary {
-            kind: WordBinaryOp::Div | WordBinaryOp::Rem,
+            kind: kind @ (WordBinaryOp::Div | WordBinaryOp::Rem),
             lhs,
             rhs,
             ..
         } => {
-            divide(
-                s,
-                &out,
-                w,
-                is_signed(ty),
-                matches!(
-                    op,
-                    WordOp::Binary {
-                        kind: WordBinaryOp::Rem,
-                        ..
-                    }
-                ),
-            );
+            divide(s, &out, w, is_signed(ty), *kind == WordBinaryOp::Rem);
             format!("{out}_divide({}, {})", wire(*lhs), wire(*rhs))
         }
         WordOp::Binary { kind, lhs, rhs, .. } => {
@@ -75,28 +64,28 @@ pub(super) fn emit(
                 WordBinaryOp::Div | WordBinaryOp::Rem => unreachable!(),
             };
             // Shift counts are physical unsigned words even for signed arithmetic.
-            let rhs = if matches!(
+            if matches!(
                 kind,
                 WordBinaryOp::Shl | WordBinaryOp::LShr | WordBinaryOp::AShr
             ) {
                 let amount = format!("$unsigned({})", wire(*rhs));
-                if w >= 64 {
+                let rhs = if w >= 64 {
                     // Verilator 5.020 can miscompile shifts with a wide count.
                     // Keep out-of-range counts distinct from their truncated values.
                     let bits = (w - 1).ilog2() + 1;
                     format!("{{({amount} >= {w}'d{w}), {bits}'({amount})}}")
                 } else {
                     amount
-                }
+                };
+                format!("{cast}({}) {token} {rhs}", wire(*lhs))
             } else {
-                cast(wire(*rhs))
-            };
-            format!("{} {token} {rhs}", cast(wire(*lhs)))
+                format!("{cast}({}) {token} {cast}({})", wire(*lhs), wire(*rhs))
+            }
         }
         WordOp::Unary { kind, input, .. } => format!(
-            "{}{}",
+            "{}{cast}({})",
             if *kind == WordUnaryOp::Neg { "-" } else { "~" },
-            cast(wire(*input))
+            wire(*input)
         ),
         WordOp::Compare {
             predicate,
@@ -142,11 +131,6 @@ pub(super) fn emit(
             input, shift, mode, ..
         } => {
             let input = wire(*input);
-            let cast = if is_signed(ty) {
-                "$signed"
-            } else {
-                "$unsigned"
-            };
             let floor = format!("{cast}({input}) >>> {shift}");
             let residue = format!("{input}[{}:0]", shift - 1);
             for (suffix, high, value) in [
@@ -154,10 +138,13 @@ pub(super) fn emit(
                 ("residue", *shift as usize - 1, residue),
             ] {
                 if let Some(body) = ordered.as_deref_mut() {
-                    s.push_str(&format!("    reg [{high}:0] {out}_{suffix};\n"));
-                    body.push_str(&format!("        {out}_{suffix} = {value};\n"));
+                    writeln!(s, "    reg [{high}:0] {out}_{suffix};")
+                        .expect("writing to a String cannot fail");
+                    writeln!(body, "        {out}_{suffix} = {value};")
+                        .expect("writing to a String cannot fail");
                 } else {
-                    s.push_str(&format!("    wire [{high}:0] {out}_{suffix} = {value};\n"));
+                    writeln!(s, "    wire [{high}:0] {out}_{suffix} = {value};")
+                        .expect("writing to a String cannot fail");
                 }
             }
             round(&out, &input, w, *shift, *mode, is_signed(ty))
@@ -165,13 +152,13 @@ pub(super) fn emit(
         WordOp::Clamp {
             input, min, max, ..
         } => {
-            let x = cast(wire(*input));
+            let x = format!("{cast}({})", wire(*input));
             let literal = |v: i64| {
-                cast(if v < 0 {
-                    format!("-{w}'d{}", v.unsigned_abs())
+                if v < 0 {
+                    format!("{cast}(-{w}'d{})", v.unsigned_abs())
                 } else {
-                    format!("{w}'d{v}")
-                })
+                    format!("{cast}({w}'d{v})")
+                }
             };
             let lo = literal(*min);
             let hi = literal(*max);
@@ -179,9 +166,10 @@ pub(super) fn emit(
         }
     };
     if let Some(body) = ordered {
-        body.push_str(&format!("        {} = {expression};\n", wire(id)));
+        writeln!(body, "        {} = {expression};", wire(id))
+            .expect("writing to a String cannot fail");
     } else {
-        s.push_str(&format!("    assign {out} = {expression};\n"));
+        writeln!(s, "    assign {out} = {expression};").expect("writing to a String cannot fail");
     }
     Ok(())
 }
@@ -204,7 +192,8 @@ fn divide(s: &mut String, p: &str, w: usize, signed: bool, modulo: bool) {
     } else {
         format!("({sign_a} ^ {sign_b})")
     };
-    s.push_str(&format!(
+    write!(
+        s,
         r#"    function automatic [{high}:0] {p}_divide(input [{high}:0] a, b);
         reg [{high}:0] numerator, denominator, quotient, rem_word;
         reg [{w}:0] remainder;
@@ -227,7 +216,8 @@ fn divide(s: &mut String, p: &str, w: usize, signed: bool, modulo: bool) {
     endfunction
 "#,
         high = w - 1
-    ));
+    )
+    .expect("writing to a String cannot fail");
 }
 
 /// Form the rounded value using the floor and residue at the original word width.

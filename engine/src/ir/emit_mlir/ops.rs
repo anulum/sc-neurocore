@@ -8,7 +8,7 @@
 
 //! Build compound datapaths from typed HW, Comb and Seq instructions.
 
-use std::fmt::{Arguments, Display, Write};
+use std::fmt::{Arguments, Write};
 
 /// An SSA word with its physical width and arithmetic interpretation.
 #[derive(Clone)]
@@ -38,12 +38,10 @@ impl<'a> Net<'a> {
         }
     }
 
-    /// Stream a right-hand side directly into the module and return its local SSA number.
-    fn emit(&mut self, rhs: Arguments<'_>) -> usize {
+    /// Allocate from the same sequence for ordinary words and unnamed table nodes.
+    fn next_id(&mut self) -> usize {
         let id = self.next;
         self.next += 1;
-        writeln!(self.text, "  %{}_{id} = {rhs}", self.prefix)
-            .expect("writing to a String cannot fail");
         id
     }
 
@@ -58,19 +56,19 @@ impl<'a> Net<'a> {
 
     /// Emit one typed instruction and return its result word.
     fn instruction(&mut self, rhs: Arguments<'_>, width: usize, signed: bool) -> Value {
-        let id = self.emit(rhs);
+        let id = self.next_id();
+        writeln!(self.text, "  %{}_{id} = {rhs}", self.prefix)
+            .expect("writing to a String cannot fail");
         self.word(id, width, signed)
-    }
-
-    /// Emit an encoded constant shared by standalone words and table leaves.
-    fn constant_id(&mut self, number: i64, width: usize) -> usize {
-        self.emit(format_args!("hw.constant {number} : i{width}"))
     }
 
     /// Materialise an encoded integer, without implicit scaling.
     pub fn constant(&mut self, number: i64, width: usize, signed: bool) -> Value {
-        let id = self.constant_id(number, width);
-        self.word(id, width, signed)
+        self.instruction(
+            format_args!("hw.constant {number} : i{width}"),
+            width,
+            signed,
+        )
     }
 
     /// Preserve low bits when narrowing and extend using the source signedness.
@@ -151,26 +149,18 @@ impl<'a> Net<'a> {
         )
     }
 
-    /// Use the same mux syntax for named operands and adjacent table entries.
-    fn mux_id(
-        &mut self,
-        condition: &Value,
-        high: impl Display,
-        low: impl Display,
-        width: usize,
-    ) -> usize {
-        assert_eq!(condition.width, 1);
-        self.emit(format_args!(
-            "comb.mux {}, {high}, {low} : i{width}",
-            condition.name
-        ))
-    }
-
     /// Select identically sized physical words with a Boolean control.
     pub fn select(&mut self, condition: &Value, a: &Value, b: &Value) -> Value {
         assert_eq!(a.width, b.width);
-        let id = self.mux_id(condition, &a.name, &b.name, a.width);
-        self.word(id, a.width, a.signed)
+        assert_eq!(condition.width, 1);
+        self.instruction(
+            format_args!(
+                "comb.mux {}, {}, {} : i{}",
+                condition.name, a.name, b.name, a.width
+            ),
+            a.width,
+            a.signed,
+        )
     }
 
     /// Emit each level in ascending address order, selecting the low bit first.
@@ -181,10 +171,16 @@ impl<'a> Net<'a> {
         assert!(entries.len().is_power_of_two());
         let levels = entries.len().ilog2() as usize;
         assert!(levels <= index.width);
-        let prefix = self.prefix.clone();
+        // Format complete lines in the hot loops to avoid nested formatting of SSA operands.
         let mut base = self.next;
-        for &number in entries {
-            self.constant_id(number, width);
+        for &entry in entries {
+            let id = self.next_id();
+            writeln!(
+                self.text,
+                "  %{}_{id} = hw.constant {entry} : i{width}",
+                self.prefix
+            )
+            .expect("writing to a String cannot fail");
         }
         for bit in 0..levels {
             let selector = self.extract(index, bit, 1);
@@ -192,12 +188,14 @@ impl<'a> Net<'a> {
             for pair in 0..(entries.len() >> (bit + 1)) {
                 let low = base + 2 * pair;
                 let high = low + 1;
-                self.mux_id(
-                    &selector,
-                    format_args!("%{prefix}_{high}"),
-                    format_args!("%{prefix}_{low}"),
-                    width,
-                );
+                let id = self.next_id();
+                writeln!(
+                    self.text,
+                    "  %{prefix}_{id} = comb.mux {}, %{prefix}_{high}, %{prefix}_{low} : i{width}",
+                    selector.name,
+                    prefix = self.prefix
+                )
+                .expect("writing to a String cannot fail");
             }
             base = next_base;
         }

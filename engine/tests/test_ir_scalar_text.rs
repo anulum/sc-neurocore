@@ -120,3 +120,49 @@ fn legacy_scalar_declarations_check_the_shared_id_allocator() {
     assert_eq!(error.line, 3);
     assert!(error.message.contains("value ID overflow"));
 }
+
+/// Sparse IDs and adjacent dividers must keep each quotient in most-significant-bit order.
+#[test]
+fn scalar_division_preserves_quotient_order_and_remainder_source() {
+    use sc_neurocore_engine::ir::{emit_mlir, emit_sv};
+    let graph = parser::parse(
+        "sc.graph @division {\n\
+         %4 = sc.input \"numerator\" : u3\n\
+         %7 = sc.input \"denominator\" : u3\n\
+         %12 = sc.word div %4, %7 : u3\n\
+         %90 = sc.word rem %4, %7 : u3\n\
+         sc.output \"quotient_out\" %12\n\
+         sc.output \"remainder_out\" %90\n}\n",
+    )
+    .unwrap();
+    let mlir = emit_mlir::emit(&graph).unwrap();
+    assert!(mlir.contains(
+        "%v12_magnitude = comb.concat %v12_take2, %v12_take1, %v12_take0 : i1, i1, i1\n"
+    ));
+    assert!(mlir.contains("%v90_magnitude = comb.extract %v90_rem0 from 0 : (i4) -> i3\n"));
+    let sv = emit_sv::emit(&graph).unwrap();
+    assert!(sv.contains("assign v12 = v12_divide(numerator, denominator);"));
+    assert!(sv.contains("assign v90 = v90_divide(numerator, denominator);"));
+}
+
+/// The ordered simulator must complete both parts of rounding before a dependent word reads it.
+#[test]
+fn ordered_rounding_assignments_precede_their_consumer() {
+    let graph = parser::parse(
+        "sc.graph @ordered_round {\n\
+         %0 = sc.input \"sample\" : i8\n\
+         %1 = sc.word round %0, 2, half_even : i8\n\
+         %2 = sc.word neg %1 : i8\n\
+         sc.output \"result\" %2\n}\n",
+    )
+    .unwrap();
+    let sv = sc_neurocore_engine::ir::emit_sv::emit_simulation(&graph).unwrap();
+    let (declarations, body) = sv.split_once("always_comb begin").unwrap();
+    assert!(declarations.contains("reg [7:0] v1_floor;"));
+    assert!(declarations.contains("reg [1:0] v1_residue;"));
+    let floor = body.find("v1_floor = $signed(sample) >>> 2;").unwrap();
+    let residue = body.find("v1_residue = sample[1:0];").unwrap();
+    let rounded = body.find("v1 = v1_floor + ").unwrap();
+    let negated = body.find("v2 = -$signed(v1);").unwrap();
+    assert!(floor < rounded && residue < rounded && rounded < negated);
+}
