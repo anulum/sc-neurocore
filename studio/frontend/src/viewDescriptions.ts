@@ -167,7 +167,9 @@ export function describeBifurcation(bif: BifurcationResponse): ViewDescription {
   const points = bif.param_values.length;
   const tally = { fixed: 0, oscillating: 0, insufficient: 0 };
   const rows = bif.param_values.map((value, i) => {
-    const extrema = bif.attractors[i] ?? [];
+    // The result reader refuses a sweep whose extrema and values differ in
+    // length, so every value has its own list.
+    const extrema = at(bif.attractors, i);
     // The server classifies each point; a point it did not classify is not
     // guessed at from the number of extrema.
     const kind = kinds[i];
@@ -226,6 +228,9 @@ export function describeHeatmap(map: HeatmapResponse): ViewDescription {
   };
 }
 
+/** A parameter whose rate elasticity the server could define. */
+type DefinedSensitivity = SensitivityResponse["sensitivities"][number] & { sensitivity: number };
+
 /**
  * The sensitivity ranking.
  *
@@ -233,10 +238,10 @@ export function describeHeatmap(map: HeatmapResponse): ViewDescription {
  * @returns The description.
  */
 export function describeSensitivity(sens: SensitivityResponse): ViewDescription {
-  const defined = sens.sensitivities.filter((row) => row.sensitivity !== null);
+  const defined = sens.sensitivities.filter((row): row is DefinedSensitivity => row.sensitivity !== null);
   const undefinedCount = sens.sensitivities.length - defined.length;
   const top = [...defined]
-    .sort((a, b) => Math.abs(b.sensitivity ?? 0) - Math.abs(a.sensitivity ?? 0))
+    .sort((a, b) => Math.abs(b.sensitivity) - Math.abs(a.sensitivity))
     .slice(0, 3)
     .map((row) => `${row.param} (${r(row.sensitivity)})`);
   return {
@@ -263,10 +268,11 @@ export function describeSensitivity(sens: SensitivityResponse): ViewDescription 
  * @returns The description.
  */
 export function describeSta(sta: SpikeTriggeredAverage): ViewDescription {
+  // The average is built with one time per sample.
   const { variable } = sta;
   const span = extent(sta.average);
   let peak = 0;
-  sta.average.forEach((value, i) => { if (value > (sta.average[peak] ?? -Infinity)) peak = i; });
+  sta.average.forEach((value, i) => { if (value > at(sta.average, peak)) peak = i; });
   const first = sta.time_ms[0];
   const last = sta.time_ms.at(-1);
   return {
@@ -276,7 +282,7 @@ export function describeSta(sta: SpikeTriggeredAverage): ViewDescription {
     table: {
       caption: `Average of ${variable} by time relative to the spike`,
       columns: ["Time (ms)", `Mean ${variable}`],
-      rows: capped(sta.time_ms.map((t, i) => [r(t), r(sta.average[i] ?? null)]), 2),
+      rows: capped(sta.time_ms.map((t, i) => [r(t), r(at(sta.average, i))]), 2),
     },
   };
 }
@@ -289,10 +295,10 @@ export function describeSta(sta: SpikeTriggeredAverage): ViewDescription {
  */
 export function describeFrequency(freq: FreqResponse): ViewDescription {
   const n = freq.frequencies_hz.length;
-  const measured: number[] = [];
+  const measured: { index: number; gain: number }[] = [];
   for (let i = 0; i < n; i += 1) {
     const gain = freq.gain[i];
-    if (gain !== null && gain !== undefined) measured.push(i);
+    if (gain !== null && gain !== undefined) measured.push({ index: i, gain });
   }
   const span = extent(freq.frequencies_hz);
   const drive = `Frequency response to I = ${r(freq.bias)} · (1 + ${r(freq.depth)} · sin 2πft)` +
@@ -302,13 +308,14 @@ export function describeFrequency(freq: FreqResponse): ViewDescription {
   if (measured.length === 0) {
     sentence = `${drive}. ${unmeasuredFrequencyExplanation(freq)}`;
   } else {
-    const gainAt = (i: number) => freq.gain[i] ?? 0;
-    const hi = measured.reduce((best, i) => (gainAt(i) > gainAt(best) ? i : best));
-    const lo = measured.reduce((best, i) => (gainAt(i) < gainAt(best) ? i : best));
-    const lags = extent(measured.map((i) => freq.phase_lag_deg[i]).filter((v): v is number => v !== null && v !== undefined));
-    const rates = extent(measured.map((i) => freq.rates[i]).filter((v): v is number => v !== null && v !== undefined));
-    sentence = `${drive}. Gain highest ${r(gainAt(hi))} Hz per unit at ${r(freq.frequencies_hz[hi] ?? null)} Hz, ` +
-      `lowest ${r(gainAt(lo))} at ${r(freq.frequencies_hz[lo] ?? null)} Hz` +
+    const hi = measured.reduce((best, point) => (point.gain > best.gain ? point : best));
+    const lo = measured.reduce((best, point) => (point.gain < best.gain ? point : best));
+    const lags = extent(measured.map(({ index }) => freq.phase_lag_deg[index])
+      .filter((v): v is number => v !== null && v !== undefined));
+    const rates = extent(measured.map(({ index }) => freq.rates[index])
+      .filter((v): v is number => v !== null && v !== undefined));
+    sentence = `${drive}. Gain highest ${r(hi.gain)} Hz per unit at ${r(at(freq.frequencies_hz, hi.index))} Hz, ` +
+      `lowest ${r(lo.gain)} at ${r(at(freq.frequencies_hz, lo.index))} Hz` +
       (lags === null ? "" : `. Phase lag relative to the ${frequencyPhaseLabel(freq)} is ${r(lags.min)}° to ${r(lags.max)}°`) +
       (rates === null ? "" : `. Mean rate ${r(rates.min)} to ${r(rates.max)} Hz`) + ".";
   }
@@ -440,7 +447,7 @@ export function describeIsi(result: SimulateResponse): ViewDescription | null {
   if (histogram === null) return null;
   const total = histogram.counts.reduce((a, b) => a + b, 0);
   let mode = 0;
-  histogram.counts.forEach((c, i) => { if (c > (histogram.counts[mode] ?? -Infinity)) mode = i; });
+  histogram.counts.forEach((c, i) => { if (c > at(histogram.counts, mode)) mode = i; });
   return {
     sentence: `Interspike-interval histogram of ${count(total, "interval")}` +
       (result.stats.isi_mean_ms === null ? "" : `: mean ${r(result.stats.isi_mean_ms)} ms`) +

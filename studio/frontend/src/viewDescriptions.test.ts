@@ -461,4 +461,18 @@ describe("describeView", () => {
     expect(describeView("bifurcation", none, false)).toBeNull();
     expect(describeView("sta", { ...none, staResult: { variable: "v", time_ms: [0], average: [1], n_spikes: 3 } }, false)).toBeNull();
   });
+
+  it("never describes the trace or another analysis in place of a view's missing result", () => {
+    const fiResult = { currents: [0, 1], rates: [0, 5] } as FICurveResponse;
+    const ran = { ...none, result: run(), fiResult };
+    expect(describeView("heatmap", ran, false)).toBeNull();
+    expect(describeView("sensitivity", ran, false)).toBeNull();
+    expect(describeView("freq", ran, false)).toBeNull();
+    expect(describeView("characterize", ran, false)).toBeNull();
+    expect(describeView("compare", ran, false)).toBeNull();
+    expect(describeView("precision", ran, false)).toBeNull();
+    expect(describeView("isi", { ...none, fiResult }, false)).toBeNull();
+    expect(describeView("phase", { ...none, fiResult }, false)).toBeNull();
+    expect(describeView("fi-curve", ran, false)?.table.caption).toBe("f-I curve: firing rate at each constant current");
+  });
 });
