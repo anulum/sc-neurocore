@@ -383,6 +383,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- The engine package `sc_neurocore_engine` carries a description again: `bridge/README.md`, named as its
+  `readme`. Its wheel had no `long_description`, and the strict distribution check that the CI build gained on
+  2026-12-09 (`twine check --strict`) refused it on the first hosted run that reached that step.
+
 - Three refusals that the coverage union found unexecuted now have tests: a fixed-point code outside its
   format's range when the codes are held as binary64 (`q_weights_to_sc_probabilities`), a dataset export job
   whose verified receipt names another format than its admission (`recording_artifact_for`), and a process that

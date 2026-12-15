@@ -15,6 +15,7 @@ name = "sc_neurocore_engine"
 version = "4.3.0"
 requires-python = ">=3.11"
 description = "High-performance Rust backend for SC-NeuroCore"
+readme = "README.md"
 license = {text = "AGPL-3.0-or-later"}
 authors = [{name = "Miroslav Šotek", email = "protoscience@anulum.li"}]
 dependencies = ["numpy>=1.24"]

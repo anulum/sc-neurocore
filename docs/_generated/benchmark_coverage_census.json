@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 34,
-    "outdated": 135,
+    "current": 29,
+    "outdated": 140,
     "reviewed": 0,
     "unbound": 175
   },
@@ -2447,6 +2447,7 @@
   "uncited_bound_records": [
     {
       "changed": [
+        "bridge/pyproject.toml",
         "pyproject.toml"
       ],
       "currency": "outdated",
@@ -2609,6 +2610,7 @@
     },
     {
       "changed": [
+        "bridge/pyproject.toml",
         "pyproject.toml"
       ],
       "currency": "outdated",
@@ -2616,13 +2618,17 @@
     },
     {
       "changed": [
+        "bridge/pyproject.toml",
         "pyproject.toml"
       ],
       "currency": "outdated",
       "name": "codec_file_workflows.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "bridge/pyproject.toml"
+      ],
+      "currency": "outdated",
       "name": "delta_codec_backends.json"
     },
     {
@@ -2727,13 +2733,17 @@
     },
     {
       "changed": [
+        "bridge/pyproject.toml",
         "pyproject.toml"
       ],
       "currency": "outdated",
       "name": "installed_codec_backends.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "bridge/pyproject.toml"
+      ],
+      "currency": "outdated",
       "name": "isi_codec_backends.json"
     },
     {
@@ -3678,15 +3688,22 @@
       "name": "mnist_conv_accuracy_reproducibility.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "bridge/pyproject.toml"
+      ],
+      "currency": "outdated",
       "name": "predictive_codec_backends.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "bridge/pyproject.toml"
+      ],
+      "currency": "outdated",
       "name": "raster_stream_backends.json"
     },
     {
       "changed": [
+        "bridge/pyproject.toml",
         "pyproject.toml"
       ],
       "currency": "outdated",
@@ -3694,6 +3711,7 @@
     },
     {
       "changed": [
+        "bridge/pyproject.toml",
         "pyproject.toml"
       ],
       "currency": "outdated",
@@ -3704,7 +3722,10 @@
       "name": "waveform_lossless_files.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "bridge/pyproject.toml"
+      ],
+      "currency": "outdated",
       "name": "waveform_stream_backends.json"
     }
   ],
