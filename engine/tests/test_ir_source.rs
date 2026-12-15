@@ -205,3 +205,24 @@ fn invalid_equation_declarations_leave_headers_unchanged() {
         }
     }
 }
+
+/// Pin externally reproducible bytes so a matching parser change cannot hide drift.
+#[test]
+fn canonical_source_and_graph_match_known_bytes() {
+    let mut builder = subject();
+    builder.bind_source("λ\n\0".into()).unwrap();
+    let graph = builder.build();
+    let expected = concat!(
+        "sc.graph @source_subject {\n",
+        "  sc.source v1 source=3c0f0a71b3c9bc9f8aaa10f48bf89ce830e5d8e516c2c8f7bb293eb147415b95 ",
+        "graph=9d35c23a7ea3a78a2c35f7d726f63a5f0f81686208dc310827161c2bc1794218 payload=cebb0a00\n",
+        "  %0 = sc.constant 3 : i16\n",
+        "  %1 = sc.state %0 : i16\n",
+        "  %2 = sc.input \"sample\" : i16\n",
+        "  %3 = sc.store %1, %2, enable=none\n",
+        "  sc.output \"result\" %1\n",
+        "}\n",
+    );
+    assert_eq!(printer::print(&graph), expected);
+    assert_eq!(parser::parse(expected).unwrap(), graph);
+}

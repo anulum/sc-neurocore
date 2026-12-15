@@ -76,19 +76,21 @@ pub(super) fn append_equation_format(graph: &ScGraph, output: &mut String) {
     ));
 }
 
-fn hex(bytes: &[u8]) -> String {
+/// Append lowercase hex to the destination without copying the encoded payload.
+fn append_hex(text: &mut String, bytes: &[u8]) {
     const DIGITS: &[u8; 16] = b"0123456789abcdef";
-    let mut text = String::with_capacity(bytes.len() * 2);
+    text.reserve(bytes.len() * 2);
     for byte in bytes {
         text.push(DIGITS[(byte >> 4) as usize] as char);
         text.push(DIGITS[(byte & 15) as usize] as char);
     }
-    text
 }
 
 /// Format the SHA-256 of exact bytes as a lowercase hexadecimal graph identity.
 pub(super) fn digest(bytes: &[u8]) -> String {
-    hex(&Sha256::digest(bytes))
+    let mut text = String::with_capacity(64);
+    append_hex(&mut text, &Sha256::digest(bytes));
+    text
 }
 
 impl SourceIdentity {
@@ -140,12 +142,14 @@ impl SourceIdentity {
         Ok(())
     }
 
-    pub(crate) fn to_line(&self) -> String {
-        let payload = hex(self.payload.as_bytes());
-        format!(
-            "sc.source v1 source={} graph={} payload={payload}",
-            self.source_sha256, self.graph_sha256
-        )
+    /// Append a source record without indentation or a trailing newline.
+    pub(crate) fn append_line(&self, out: &mut String) {
+        out.push_str("sc.source v1 source=");
+        out.push_str(&self.source_sha256);
+        out.push_str(" graph=");
+        out.push_str(&self.graph_sha256);
+        out.push_str(" payload=");
+        append_hex(out, self.payload.as_bytes());
     }
 }
 

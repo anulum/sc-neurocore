@@ -22,6 +22,8 @@
 //! }
 //! ```
 
+use std::fmt::{self, Write};
+
 use crate::ir::graph::*;
 
 /// Format an `f64` constant so the parser reads it back as a float, not an integer.
@@ -33,12 +35,69 @@ use crate::ir::graph::*;
 /// Appending `.0` when the shortest form carries no fractional/exponent marker keeps the
 /// value a float across `parse . print`. (`{}` never emits an exponent for `f64`, so a plain
 /// digit run — optionally signed — is exactly the whole-number case.)
-fn fmt_f64(v: f64) -> String {
-    let s = format!("{v}");
-    if !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit() || b == b'-') {
-        format!("{s}.0")
-    } else {
-        s
+fn write_float(out: &mut String, value: &f64) -> fmt::Result {
+    let start = out.len();
+    write!(out, "{value}")?;
+    if out.as_bytes()[start..]
+        .iter()
+        .all(|b| b.is_ascii_digit() || *b == b'-')
+    {
+        out.push_str(".0");
+    }
+    Ok(())
+}
+
+/// Write a constant vector or tap list without allocating a string per element.
+fn write_list<T>(
+    out: &mut String,
+    values: &[T],
+    separator: &str,
+    write_item: impl Fn(&mut String, &T) -> fmt::Result,
+) -> fmt::Result {
+    for (index, value) in values.iter().enumerate() {
+        if index != 0 {
+            out.push_str(separator);
+        }
+        write_item(out, value)?;
+    }
+    Ok(())
+}
+
+/// Preserve the constant variant even where the declared type would imply another one.
+fn write_constant(out: &mut String, value: &ScConst, ty: &ScType) -> fmt::Result {
+    match value {
+        ScConst::F64(v) => write_float(out, v),
+        ScConst::I64(v) if !matches!(ty, ScType::SInt { .. } | ScType::FixedPoint { .. }) => {
+            write!(out, "i64({v})")
+        }
+        ScConst::U64(v)
+            if matches!(
+                ty,
+                ScType::Rate | ScType::SInt { .. } | ScType::FixedPoint { .. }
+            ) =>
+        {
+            write!(out, "u64({v})")
+        }
+        ScConst::I64(v) => write!(out, "{v}"),
+        ScConst::U64(v) => write!(out, "{v}"),
+        ScConst::F64Vec(v) => {
+            out.push('[');
+            write_list(out, v, ", ", write_float)?;
+            out.write_char(']')
+        }
+        ScConst::I64Vec(v) => {
+            out.push('[');
+            write_list(out, v, ", ", |out, x| write!(out, "{x}"))?;
+            out.write_char(']')
+        }
+    }
+}
+
+/// Finish a store or runtime check with its explicit enable operand.
+fn write_enable(out: &mut String, enable: Option<ValueId>) -> fmt::Result {
+    match enable {
+        Some(id) => writeln!(out, "{id}"),
+        None => out.write_str("none\n"),
     }
 }
 
@@ -53,247 +112,167 @@ pub(crate) fn print_without_source(graph: &ScGraph) -> String {
 
 fn print_inner(graph: &ScGraph, include_source: bool) -> String {
     let mut out = String::new();
-    out.push_str(&format!("sc.graph @{} {{\n", graph.name));
+    write_graph(&mut out, graph, include_source).expect("writing to a String cannot fail");
+    out
+}
+
+/// Append complete lines directly to the buffer used for printing or hashing.
+fn write_graph(out: &mut String, graph: &ScGraph, include_source: bool) -> fmt::Result {
+    writeln!(out, "sc.graph @{} {{", graph.name)?;
     if include_source {
         if let Some(source) = &graph.source {
-            out.push_str(&format!("  {}\n", source.to_line()));
+            out.push_str("  ");
+            source.append_line(out);
+            out.push('\n');
         }
     }
 
     for op in &graph.ops {
         out.push_str("  ");
-        match op {
-            ScOp::State { id, initial, ty } => {
-                out.push_str(&format!("{id} = sc.state {initial} : {ty}\n"));
-            }
-            ScOp::Store {
-                id,
-                state,
-                next,
-                enable,
-            } => {
-                let enable = enable.map_or_else(|| "none".into(), |id| id.to_string());
-                out.push_str(&format!(
-                    "{id} = sc.store {state}, {next}, enable={enable}\n"
-                ));
-            }
-            ScOp::Check {
-                id,
-                condition,
-                enable,
-                kind,
-            } => {
-                let enable = enable.map_or_else(|| "none".into(), |id| id.to_string());
-                out.push_str(&format!(
-                    "{id} = sc.check {kind}, {condition}, enable={enable}\n"
-                ));
-            }
-            ScOp::Word { id, op } => {
-                out.push_str(&format!("{id} = sc.word {op}\n"));
-            }
-            ScOp::Input { id, name, ty } => {
-                out.push_str(&format!("{} = sc.input \"{}\" : {}\n", id, name, ty));
-            }
-            ScOp::Output { name, source, .. } => {
-                out.push_str(&format!("sc.output \"{}\" {}\n", name, source));
-            }
-            ScOp::Constant { id, value, ty } => {
-                let val_str = match value {
-                    ScConst::F64(v) => fmt_f64(*v),
-                    ScConst::I64(v)
-                        if !matches!(ty, ScType::SInt { .. } | ScType::FixedPoint { .. }) =>
-                    {
-                        format!("i64({v})")
-                    }
-                    ScConst::U64(v)
-                        if matches!(
-                            ty,
-                            ScType::Rate | ScType::SInt { .. } | ScType::FixedPoint { .. }
-                        ) =>
-                    {
-                        format!("u64({v})")
-                    }
-                    ScConst::I64(v) => format!("{v}"),
-                    ScConst::U64(v) => format!("{v}"),
-                    ScConst::F64Vec(v) => format!(
-                        "[{}]",
-                        v.iter().map(|x| fmt_f64(*x)).collect::<Vec<_>>().join(", ")
-                    ),
-                    ScConst::I64Vec(v) => format!(
-                        "[{}]",
-                        v.iter()
-                            .map(|x| format!("{x}"))
-                            .collect::<Vec<_>>()
-                            .join(", ")
-                    ),
-                };
-                out.push_str(&format!("{} = sc.constant {} : {}\n", id, val_str, ty));
-            }
-            ScOp::Encode {
-                id,
-                prob,
-                length,
-                seed,
-            } => {
-                out.push_str(&format!(
-                    "{} = sc.encode {}, length={}, seed=0x{:04X} : bitstream<{}>\n",
-                    id, prob, length, seed, length
-                ));
-            }
-            ScOp::BitwiseAnd { id, lhs, rhs } => {
-                out.push_str(&format!("{} = sc.and {}, {} : bitstream\n", id, lhs, rhs));
-            }
-            ScOp::BitwiseXor { id, lhs, rhs } => {
-                out.push_str(&format!("{} = sc.xor {}, {} : bitstream\n", id, lhs, rhs));
-            }
-            ScOp::Popcount { id, input } => {
-                out.push_str(&format!("{} = sc.popcount {} : u64\n", id, input));
-            }
-            ScOp::Decode { id, input } => {
-                out.push_str(&format!("{} = sc.decode {} : rate\n", id, input));
-            }
-            ScOp::Reduce { id, input, mode } => {
-                out.push_str(&format!(
-                    "{} = sc.reduce {}, mode={} : rate\n",
-                    id, input, mode
-                ));
-            }
-            ScOp::LifStep {
-                id,
-                current,
-                leak,
-                gain,
-                noise,
-                params,
-            } => {
-                out.push_str(&format!(
-                    "{} = sc.lif_step {}, leak={}, gain={}, noise={}, \
-                     dw={}, frac={}, vr={}, reset={}, vt={}, rp={} : (bool, fixed<{},{}>)\n",
-                    id,
-                    current,
-                    leak,
-                    gain,
-                    noise,
-                    params.data_width,
-                    params.fraction,
-                    params.v_rest,
-                    params.v_reset,
-                    params.v_threshold,
-                    params.refractory_period,
-                    params.data_width,
-                    params.fraction
-                ));
-            }
-            ScOp::DenseForward {
-                id,
-                inputs,
-                weights,
-                leak,
-                gain,
-                params,
-            } => {
-                out.push_str(&format!(
-                    "{} = sc.dense_forward {}, weights={}, leak={}, gain={}, \
-                     ni={}, nn={}, len={}, dw={}, input_seed={}, weight_seed={}, \
-                     y_min={}, y_max={} : vec<bool,{}>\n",
-                    id,
-                    inputs,
-                    weights,
-                    leak,
-                    gain,
-                    params.n_inputs,
-                    params.n_neurons,
-                    params.stream_length,
-                    params.data_width,
-                    params.input_seed_base,
-                    params.weight_seed_base,
-                    params.y_min,
-                    params.y_max,
-                    params.n_neurons
-                ));
-            }
-            ScOp::DclsLayer {
-                id,
-                spike,
-                weights,
-                centre,
-                sigma,
-                params,
-            } => {
-                out.push_str(&format!(
-                    "{} = sc.dcls_layer {}, weights={}, centre={}, sigma={}, \
-                     taps={}, depth={}, dw={}, frac={}, ptr={}, offsets=[{}] : fixed<{},{}>\n",
-                    id,
-                    spike,
-                    weights,
-                    centre,
-                    sigma,
-                    params.n_taps,
-                    params.delay_depth,
-                    params.data_width,
-                    params.fraction,
-                    params.ptr_width,
-                    params
-                        .tap_offsets
-                        .iter()
-                        .map(u32::to_string)
-                        .collect::<Vec<_>>()
-                        .join(";"),
-                    params.data_width,
-                    params.fraction
-                ));
-            }
-            ScOp::GraphForward {
-                id,
-                features,
-                adjacency,
-                n_nodes,
-                n_features,
-            } => {
-                out.push_str(&format!(
-                    "{} = sc.graph_forward {}, adj={}, nodes={}, features={} : rate\n",
-                    id, features, adjacency, n_nodes, n_features
-                ));
-            }
-            ScOp::SoftmaxAttention { id, q, k, v, dim_k } => {
-                out.push_str(&format!(
-                    "{} = sc.softmax_attention {}, {}, {}, dim_k={} : rate\n",
-                    id, q, k, v, dim_k
-                ));
-            }
-            ScOp::KuramotoStep {
-                id,
-                phases,
-                omega,
-                coupling,
-                dt,
-            } => {
-                out.push_str(&format!(
-                    "{} = sc.kuramoto_step {}, omega={}, K={}, dt={} : rate\n",
-                    id, phases, omega, coupling, dt
-                ));
-            }
-            ScOp::Scale { id, input, factor } => {
-                out.push_str(&format!(
-                    "{} = sc.scale {}, factor={} : rate\n",
-                    id, input, factor
-                ));
-            }
-            ScOp::Offset { id, input, offset } => {
-                out.push_str(&format!(
-                    "{} = sc.offset {}, offset={} : rate\n",
-                    id, input, offset
-                ));
-            }
-            ScOp::DivConst { id, input, divisor } => {
-                out.push_str(&format!(
-                    "{} = sc.div_const {}, divisor={} : u64\n",
-                    id, input, divisor
-                ));
-            }
-        }
+        write_operation(out, op)?;
     }
+    out.write_str("}\n")
+}
 
-    out.push_str("}\n");
-    out
+/// Render one operation, preserving every operand and type annotation.
+fn write_operation(out: &mut String, op: &ScOp) -> fmt::Result {
+    match op {
+        ScOp::State { id, initial, ty } => writeln!(out, "{id} = sc.state {initial} : {ty}"),
+        ScOp::Store {
+            id,
+            state,
+            next,
+            enable,
+        } => {
+            write!(out, "{id} = sc.store {state}, {next}, enable=")?;
+            write_enable(out, *enable)
+        }
+        ScOp::Check {
+            id,
+            condition,
+            enable,
+            kind,
+        } => {
+            write!(out, "{id} = sc.check {kind}, {condition}, enable=")?;
+            write_enable(out, *enable)
+        }
+        ScOp::Word { id, op } => writeln!(out, "{id} = sc.word {op}"),
+        ScOp::Input { id, name, ty } => writeln!(out, "{} = sc.input \"{}\" : {}", id, name, ty),
+        ScOp::Output { name, source, .. } => writeln!(out, "sc.output \"{}\" {}", name, source),
+        ScOp::Constant { id, value, ty } => {
+            write!(out, "{id} = sc.constant ")?;
+            write_constant(out, value, ty)?;
+            writeln!(out, " : {ty}")
+        }
+        ScOp::Encode {
+            id,
+            prob,
+            length,
+            seed,
+        } => writeln!(out, "{id} = sc.encode {prob}, length={length}, seed=0x{seed:04X} : bitstream<{length}>"),
+        ScOp::BitwiseAnd { id, lhs, rhs } => {
+            writeln!(out, "{id} = sc.and {lhs}, {rhs} : bitstream")
+        }
+        ScOp::BitwiseXor { id, lhs, rhs } => {
+            writeln!(out, "{id} = sc.xor {lhs}, {rhs} : bitstream")
+        }
+        ScOp::Popcount { id, input } => writeln!(out, "{id} = sc.popcount {input} : u64"),
+        ScOp::Decode { id, input } => writeln!(out, "{id} = sc.decode {input} : rate"),
+        ScOp::Reduce { id, input, mode } => {
+            writeln!(out, "{id} = sc.reduce {input}, mode={mode} : rate")
+        }
+        ScOp::LifStep {
+            id,
+            current,
+            leak,
+            gain,
+            noise,
+            params,
+        } => writeln!(
+            out,
+            "{} = sc.lif_step {}, leak={}, gain={}, noise={}, \
+                     dw={}, frac={}, vr={}, reset={}, vt={}, rp={} : (bool, fixed<{},{}>)",
+            id,
+            current,
+            leak,
+            gain,
+            noise,
+            params.data_width,
+            params.fraction,
+            params.v_rest,
+            params.v_reset,
+            params.v_threshold,
+            params.refractory_period,
+            params.data_width,
+            params.fraction
+        ),
+        ScOp::DenseForward {
+            id,
+            inputs,
+            weights,
+            leak,
+            gain,
+            params,
+        } => writeln!(
+            out,
+            "{} = sc.dense_forward {}, weights={}, leak={}, gain={}, \
+                     ni={}, nn={}, len={}, dw={}, input_seed={}, weight_seed={}, \
+                     y_min={}, y_max={} : vec<bool,{}>",
+            id,
+            inputs,
+            weights,
+            leak,
+            gain,
+            params.n_inputs,
+            params.n_neurons,
+            params.stream_length,
+            params.data_width,
+            params.input_seed_base,
+            params.weight_seed_base,
+            params.y_min,
+            params.y_max,
+            params.n_neurons
+        ),
+        ScOp::DclsLayer {
+            id,
+            spike,
+            weights,
+            centre,
+            sigma,
+            params,
+        } => {
+            write!(
+                out,
+                "{id} = sc.dcls_layer {spike}, weights={weights}, centre={centre}, sigma={sigma}, \
+                     taps={}, depth={}, dw={}, frac={}, ptr={}, offsets=[",
+                params.n_taps,
+                params.delay_depth,
+                params.data_width,
+                params.fraction,
+                params.ptr_width
+            )?;
+            write_list(out, &params.tap_offsets, ";", |out, x| write!(out, "{x}"))?;
+            writeln!(out, "] : fixed<{},{}>", params.data_width, params.fraction)
+        }
+        ScOp::GraphForward {
+            id,
+            features,
+            adjacency,
+            n_nodes,
+            n_features,
+        } => writeln!(out, "{id} = sc.graph_forward {features}, adj={adjacency}, nodes={n_nodes}, features={n_features} : rate"),
+        ScOp::SoftmaxAttention { id, q, k, v, dim_k } => writeln!(out, "{id} = sc.softmax_attention {q}, {k}, {v}, dim_k={dim_k} : rate"),
+        ScOp::KuramotoStep {
+            id,
+            phases,
+            omega,
+            coupling,
+            dt,
+        } => writeln!(out, "{id} = sc.kuramoto_step {phases}, omega={omega}, K={coupling}, dt={dt} : rate"),
+        ScOp::Scale { id, input, factor } => {
+            writeln!(out, "{id} = sc.scale {input}, factor={factor} : rate")
+        }
+        ScOp::Offset { id, input, offset } => writeln!(out, "{id} = sc.offset {input}, offset={offset} : rate"),
+        ScOp::DivConst { id, input, divisor } => writeln!(out, "{id} = sc.div_const {input}, divisor={divisor} : u64"),
+    }
 }
