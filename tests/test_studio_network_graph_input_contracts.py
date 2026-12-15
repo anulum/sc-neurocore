@@ -23,6 +23,14 @@ from sc_neurocore.studio.network_graph_spec import (
     resolve_graph,
 )
 
+# Two populations of 1,000 units of a model that keeps one ``dim``-sized and one
+# ``window_size``-sized buffer per unit: 2 * 1,000 * (16 + 984) is the 2,000,000-element
+# network budget exactly, and one more window element per unit exceeds it by 2,000.
+BUFFERED_MODEL = "HybridLinearAttentionNeuron"
+BUFFERED_UNITS = 1_000
+NETWORK_BUFFER_LIMIT = 2_000_000
+WINDOW_AT_LIMIT = 984
+
 
 def _graph() -> dict[str, Any]:
     """Return a small valid request made through the public canvas constructors."""
@@ -34,6 +42,27 @@ def _graph() -> dict[str, Any]:
     return {
         "populations": [source, target],
         "projections": [projection],
+        "duration": 1.0,
+        "dt": 0.1,
+        "seed": 7,
+    }
+
+
+def _buffered_graph(window_size: int, *, count: int = BUFFERED_UNITS) -> dict[str, Any]:
+    """Return two unconnected populations whose model buffers grow with ``window_size``."""
+    populations = []
+    for label in ("Source", "Target"):
+        population = create_population(
+            label=label,
+            model=BUFFERED_MODEL,
+            count=count,
+            params={"dim": 16, "window_size": window_size},
+        )
+        population["id"] = label.lower()
+        populations.append(population)
+    return {
+        "populations": populations,
+        "projections": [],
         "duration": 1.0,
         "dt": 0.1,
         "seed": 7,
@@ -207,3 +236,41 @@ def test_async_specification_records_its_server_budget_in_the_public_digest() ->
     assert asynchronous["populations"] == sync["populations"]
     assert asynchronous["projections"] == sync["projections"]
     assert asynchronous["graph_sha256"] != sync["graph_sha256"]
+
+
+@pytest.mark.parametrize("mode", ["synchronous", "async_job"])
+def test_network_buffers_at_the_element_budget_are_admitted(mode: GraphExecutionMode) -> None:
+    """Buffers that sum to the budget exactly still construct every population."""
+    graph = _buffered_graph(WINDOW_AT_LIMIT)
+    assert graph_issues(graph, execution_mode=mode) == []
+    spec = resolve_graph(graph, execution_mode=mode)
+    per_unit = 16 + WINDOW_AT_LIMIT
+    assert [(p.count, p.inputs.buffer_elements) for p in spec.populations] == [
+        (BUFFERED_UNITS, per_unit),
+        (BUFFERED_UNITS, per_unit),
+    ]
+    assert sum(p.count * p.inputs.buffer_elements for p in spec.populations) == (
+        NETWORK_BUFFER_LIMIT
+    )
+
+
+@pytest.mark.parametrize("mode", ["synchronous", "async_job"])
+def test_network_buffers_over_the_budget_are_refused_as_a_whole(mode: GraphExecutionMode) -> None:
+    """One extra window element per unit is refused for the network, not for a population."""
+    graph = _buffered_graph(WINDOW_AT_LIMIT + 1)
+    reason = f"Model buffers exceed the {NETWORK_BUFFER_LIMIT} element limit across all populations"
+    issues = graph_issues(graph, execution_mode=mode)
+    assert [(issue.field, issue.message) for issue in issues] == [("populations", reason)]
+    before = deepcopy(graph)
+    with pytest.raises(GraphRejected) as refusal:
+        resolve_graph(graph, execution_mode=mode)
+    assert (refusal.value.field, refusal.value.reason) == ("populations", reason)
+    assert graph == before
+
+
+def test_network_buffer_budget_counts_every_unit_of_each_population() -> None:
+    """The same per-unit buffers fit once each population is one unit smaller."""
+    _refuses(_buffered_graph(WINDOW_AT_LIMIT + 1), "populations")
+    smaller = _buffered_graph(WINDOW_AT_LIMIT + 1, count=BUFFERED_UNITS - 1)
+    assert 2 * (BUFFERED_UNITS - 1) * (16 + WINDOW_AT_LIMIT + 1) <= NETWORK_BUFFER_LIMIT
+    assert graph_issues(smaller) == []
