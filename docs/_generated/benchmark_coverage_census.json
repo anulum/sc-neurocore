@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 29,
-    "outdated": 140,
+    "current": 32,
+    "outdated": 137,
     "reviewed": 0,
     "unbound": 175
   },
@@ -3387,10 +3387,7 @@
       "name": "local_python_2026-12-10_equation_ir_signed_division.json"
     },
     {
-      "changed": [
-        "engine/src/ir/emit_mlir/ops.rs"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "local_python_2026-12-10_graph_proof_call_domain_equation_ir.json"
     },
     {
@@ -3451,10 +3448,7 @@
       "name": "local_python_2026-12-10_graph_proof_equation_ir.json"
     },
     {
-      "changed": [
-        "engine/src/ir/emit_mlir/ops.rs"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "local_python_2026-12-10_native_denominator_equation_ir.json"
     },
     {
@@ -3665,10 +3659,7 @@
       "name": "local_rust_2026-10-29_compound_ir.json"
     },
     {
-      "changed": [
-        "engine/src/ir/emit_mlir/ops.rs"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "local_rust_2026-11-20_fpga_compound_ir.json"
     },
     {
