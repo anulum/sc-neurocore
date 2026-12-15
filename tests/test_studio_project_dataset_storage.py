@@ -619,6 +619,41 @@ def test_a_completed_job_needs_a_matching_recording_output() -> None:
 
 
 @pytest.mark.parametrize(
+    ("admitted", "produced", "refused_for_format"),
+    [("npy", "npz", True), ("npy", None, True), (None, "npy", True), ("npy", "npy", False)],
+    ids=["another-format", "receipt-default", "admission-default", "same-format"],
+)
+def test_a_dataset_export_download_must_have_the_admitted_format(
+    admitted: str | None, produced: str | None, refused_for_format: bool
+) -> None:
+    """An export job serves its archive only in the format its admission named.
+
+    Parameters
+    ----------
+    admitted : str or None
+        Export format in the job's admission; absent means ``npz``.
+    produced : str or None
+        Format the verified receipt records; absent means ``npz``.
+    refused_for_format : bool
+        Whether the two differ, so the download is refused before any output is matched.
+    """
+    job = _job()
+    assert job.result is not None
+    admission = {**job.admission, "recording_action": "dataset_export"}
+    if admitted is not None:
+        admission["recording_export_format"] = admitted
+    receipt = {**job.result, "action": "dataset_export"}
+    if produced is not None:
+        receipt["format"] = produced
+    export = dataclasses.replace(job, admission=admission, result=receipt)
+    reason = (
+        "export format does not match" if refused_for_format else "recording output does not match"
+    )
+    with pytest.raises(StudioJobArtifactRefused, match=reason):
+        recording_artifact_for(export, _ACTOR)
+
+
+@pytest.mark.parametrize(
     ("chunks", "message"),
     [
         ([_TARGET, b"!"], "exceeds its declared size"),

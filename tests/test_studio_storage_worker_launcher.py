@@ -520,6 +520,17 @@ def test_compute_identity_scan_reports_live_processes_of_that_identity() -> None
         child.wait(timeout=10.0)
 
 
+def test_the_identity_scan_skips_a_process_that_exits_while_it_is_listed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A listed process that is gone when it is inspected is skipped, not an error."""
+    gone = Path("/proc/4194304999")
+    assert not gone.exists()
+    listed = [gone, Path("/proc/self"), Path(f"/proc/{os.getpid()}")]
+    monkeypatch.setattr(Path, "iterdir", lambda self: iter(listed))
+    assert compute_identity_processes(os.getuid()) == (os.getpid(),)
+
+
 def test_non_api_peer_and_malformed_frames_get_no_reply(base: Path) -> None:
     """Refused peers and malformed requests are closed; the service keeps serving."""
     running = start(base, api_uid=os.getuid() + 1)

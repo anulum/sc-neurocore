@@ -225,6 +225,12 @@ class TestFixedPointQuantizationGuards:
             q_weights_to_sc_probabilities(np.array([32768]), fmt="Q8.8")
         with pytest.raises(ValueError, match="within \\[-32768, 32767\\]"):
             q_weights_to_sc_probabilities(np.array([-32769]), fmt="Q8.8")
+        # Codes held as binary64 take the float path, which has its own range check.
+        for outside in (32768.0, -32769.0):
+            with pytest.raises(ValueError, match="within \\[-32768, 32767\\]"):
+                q_weights_to_sc_probabilities(np.array([0.0, outside]), fmt="Q8.8")
+        inside = q_weights_to_sc_probabilities(np.array([-32768.0, 32767.0]), fmt="Q8.8")
+        assert inside.tolist() == [0.0, 1.0]
 
     def test_quantization_error_rejects_empty_and_handles_zero_signal_without_warning(
         self,
