@@ -510,7 +510,7 @@
      ],
      "facet": "cosim",
      "problems": [],
-     "receipt": "AdaptiveThresholdIFNeuron__cosim__20261212T203425Z__adaptive_threshold_if.json",
+     "receipt": "AdaptiveThresholdIFNeuron__cosim__20261215T154336Z__adaptive_threshold_if.json",
      "status": "bound"
     },
     {
@@ -1580,7 +1580,7 @@
      ],
      "facet": "cosim",
      "problems": [],
-     "receipt": "AmariNeuralField__cosim__20261212T203441Z__amari_field.json",
+     "receipt": "AmariNeuralField__cosim__20261215T154359Z__amari_field.json",
      "status": "bound"
     },
     {
@@ -3659,7 +3659,7 @@
      ],
      "facet": "cosim",
      "problems": [],
-     "receipt": "BrunelWangNeuron__cosim__20261212T203454Z__brunel_wang.json",
+     "receipt": "BrunelWangNeuron__cosim__20261215T154418Z__brunel_wang.json",
      "status": "bound"
     },
     {
@@ -14321,7 +14321,7 @@
      ],
      "facet": "cosim",
      "problems": [],
-     "receipt": "LapicqueNeuron__cosim__20261212T203508Z__lapicque.json",
+     "receipt": "LapicqueNeuron__cosim__20261215T154442Z__lapicque.json",
      "status": "bound"
     },
     {
@@ -21529,7 +21529,7 @@
      ],
      "facet": "cosim",
      "problems": [],
-     "receipt": "ResonateAndFireNeuron__cosim__20261212T203520Z__resonate_fire.json",
+     "receipt": "ResonateAndFireNeuron__cosim__20261215T154505Z__resonate_fire.json",
      "status": "bound"
     },
     {
