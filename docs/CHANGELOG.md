@@ -383,6 +383,13 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- A Studio job worker waits up to 15 s for its parent's registration grant, the job ledger's 10 s lock wait
+  plus 5 s, instead of 3 s. A registration that waited behind another ledger writer and then committed no longer
+  fails the job with "Worker registration timed out."; a refusing or closed parent still ends the wait at
+  once. The storage worker grant uses the same wait. `jobs_ledger_connections.py`,
+  `jobs_worker_registration.py` and `storage_worker_grant.py` leave the coverage omissions and are measured by
+  the package gate.
+
 - The engine package `sc_neurocore_engine` carries a description again: `bridge/README.md`, named as its
   `readme`. Its wheel had no `long_description`, and the strict distribution check that the CI build gained on
   2026-12-09 (`twine check --strict`) refused it on the first hosted run that reached that step.

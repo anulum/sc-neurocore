@@ -24,6 +24,10 @@ import threading
 import weakref
 from pathlib import Path
 
+#: How long a ledger connection waits for a database lock, in milliseconds. A writer that
+#: finds the lock held keeps retrying for this long before its statement fails.
+DEFAULT_BUSY_TIMEOUT_MS = 10_000
+
 #: Every registry whose owner is still alive, for the exit handler below.
 _LIVE_REGISTRIES: weakref.WeakSet[LedgerConnectionRegistry] = weakref.WeakSet()
 

@@ -18,12 +18,20 @@ import threading
 import time
 from typing import TYPE_CHECKING
 
+from sc_neurocore.studio.platform.jobs_ledger_connections import DEFAULT_BUSY_TIMEOUT_MS
 from sc_neurocore.studio.platform.jobs_ledger_supervisor import supervisor_identity
 
 if TYPE_CHECKING:
     from sc_neurocore.studio.platform.jobs_ledger import StudioJobLedger
 
 _LOG = logging.getLogger(__name__)
+
+#: How long a worker waits for its parent's grant, in seconds. The parent writes ``ready``
+#: only after its registration commits, and that commit may first wait up to the ledger's
+#: busy timeout for the writer lock; the margin covers the commit itself and scheduling.
+#: A shorter wait would turn a slow but successful registration into a failed job. A
+#: refusing or dead parent closes the channel, and that EOF still ends the wait at once.
+REGISTRATION_GRANT_SECONDS = DEFAULT_BUSY_TIMEOUT_MS / 1000 + 5.0
 
 
 def start_worker_registration(
@@ -70,10 +78,13 @@ def start_worker_registration(
 
 
 def await_worker_registration(descriptor: int) -> None:
-    """Require the exact parent grant within three seconds; EOF or malformed input refuses."""
+    """Require the exact parent grant before :data:`REGISTRATION_GRANT_SECONDS` elapse.
+
+    EOF, a malformed token or trailing bytes refuse at once; silence refuses at the deadline.
+    """
     expected = b"ready\n"
     received = b""
-    deadline = time.monotonic() + 3.0
+    deadline = time.monotonic() + REGISTRATION_GRANT_SECONDS
     while True:
         remaining = deadline - time.monotonic()
         if remaining <= 0 or not select.select([descriptor], [], [], remaining)[0]:

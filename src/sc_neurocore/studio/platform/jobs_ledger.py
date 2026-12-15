@@ -25,7 +25,10 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from sc_neurocore.studio.platform.jobs_ledger_connections import LedgerConnectionRegistry
+from sc_neurocore.studio.platform.jobs_ledger_connections import (
+    DEFAULT_BUSY_TIMEOUT_MS,
+    LedgerConnectionRegistry,
+)
 from sc_neurocore.studio.platform.jobs_ledger_recovery import (
     StudioJobReconciliation,
     reconcile_ledger,
@@ -62,7 +65,6 @@ from sc_neurocore.studio.platform.jobs_models import (
 )
 
 DEFAULT_LEASE_SECONDS = 60.0
-DEFAULT_BUSY_TIMEOUT_MS = 10_000
 
 
 class StudioJobLedger:

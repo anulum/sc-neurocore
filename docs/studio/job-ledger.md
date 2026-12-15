@@ -505,8 +505,10 @@ Version 3 adds `job_workers`. The trusted parent registers its observed child's
 supervisor, host/PID/start token, boot identity and session group before permitting
 task import. It captures the PID generation before its monitoring loop can reap
 the child. The managed worker receives a fixed grant over its private stdin pipe;
-it does not open a ledger based on its work directory. EOF, malformed input or a
-three-second wait without the grant refuses execution before task import. Managed
+it does not open a ledger based on its work directory. EOF or malformed input refuses
+execution before task import at once; silence refuses it after
+`REGISTRATION_GRANT_SECONDS` (15 s): the ledger's 10 s busy timeout, which the
+registration commit may spend waiting for the writer lock, plus 5 s. Managed
 stdin is closed after this handshake and is not an interactive task input stream.
 
 Registration runs in a separate parent thread so a SQLite writer-lock wait does

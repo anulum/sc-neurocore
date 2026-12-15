@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import os
+import sqlite3
 import subprocess
 import sys
 import threading
@@ -20,19 +21,24 @@ from pathlib import Path
 
 import pytest
 
-from sc_neurocore.studio.platform.jobs_ledger import StudioJobLedger
+from sc_neurocore.studio.platform.jobs_ledger import DEFAULT_BUSY_TIMEOUT_MS, StudioJobLedger
 from sc_neurocore.studio.platform.jobs_process_protocol import _process_worker_environment
 from sc_neurocore.studio.platform.jobs_shared_admission import SharedJobAdmission
 from sc_neurocore.studio.platform.jobs_reaper import reap_process_group
 from sc_neurocore.studio.platform.jobs_worker_registration import (
+    REGISTRATION_GRANT_SECONDS,
     await_worker_registration,
     start_worker_registration,
 )
 
 #: The longest a worker subprocess of these tests may take to start, wait for its grant (which it
-#: abandons after 3 s), write its evidence and exit. Coverage runners are loaded and slow, and the
+#: abandons after ``REGISTRATION_GRANT_SECONDS``), write its evidence and exit. Coverage runners are loaded and slow, and the
 #: tests assert what the worker did, not how fast, so the budget only stops a hung worker.
 WORKER_PROCESS_BUDGET_S = 60.0
+
+#: How long another writer holds the ledger while a worker waits for its grant: longer than the
+#: three seconds a worker used to wait, shorter than the busy timeout of the registration commit.
+HELD_LOCK_SECONDS = 4.0
 
 
 @pytest.mark.parametrize(
@@ -45,6 +51,7 @@ WORKER_PROCESS_BUDGET_S = 60.0
         "grant-partial",
         "grant-trailing",
         "grant-silent",
+        "registration-behind-held-lock",
         "missing",
         "wrong-supervisor",
         "cancelling",
@@ -116,7 +123,7 @@ def test_managed_worker_registers_before_task_import(tmp_path: Path, case: str) 
             "print(f'sqlite3.connect events: {len(opened)}', file=sys.stderr)\n"
             "raise SystemExit(code)\n",
         ]
-    elif case == "grant-silent":
+    elif case in {"grant-silent", "registration-behind-held-lock"}:
         # Observe the real grant wait after interpreter and coverage startup.
         entrypoint = [
             "-c",
@@ -189,6 +196,27 @@ def test_managed_worker_registers_before_task_import(tmp_path: Path, case: str) 
                 child.stdin.write(token)
                 child.stdin.flush()
             child.stdin.close()
+        elif case == "registration-behind-held-lock":
+            # Another writer holds the ledger from before registration until the worker has
+            # waited longer than its former three-second grant; the commit then proceeds.
+            blocker = sqlite3.connect(ledger.path, isolation_level=None)
+            try:
+                blocker.execute("BEGIN IMMEDIATE")
+                registration = start_worker_registration(ledger, job_id, child, supervisor)
+                deadline = time.monotonic() + WORKER_PROCESS_BUDGET_S
+                while not grant_wait.is_file():
+                    assert child.poll() is None, "Worker exited before waiting for its grant"
+                    assert time.monotonic() < deadline, "Worker did not start its grant wait"
+                    time.sleep(0.01)
+                time.sleep(HELD_LOCK_SECONDS)
+                assert registration.is_alive(), "Registration committed through a held lock"
+                assert child.poll() is None, "Worker gave up while its registration waited"
+            finally:
+                if blocker.in_transaction:
+                    blocker.execute("ROLLBACK")
+                blocker.close()
+            registration.join(timeout=WORKER_PROCESS_BUDGET_S)
+            assert not registration.is_alive()
         else:
             registration = start_worker_registration(ledger, job_id, child, supervisor)
             registration.join(timeout=WORKER_PROCESS_BUDGET_S)
@@ -196,7 +224,7 @@ def test_managed_worker_registers_before_task_import(tmp_path: Path, case: str) 
         # The registration sender owns stdin and has already closed it.
         child.stdin = None
         _, stderr = child.communicate(timeout=WORKER_PROCESS_BUDGET_S)
-        valid = case in {"valid", "no-worker-db"}
+        valid = case in {"valid", "no-worker-db", "registration-behind-held-lock"}
         assert child.returncode == (0 if valid else 1), stderr
         if case == "no-worker-db":
             assert b"sqlite3.connect events: 0" in stderr
@@ -246,7 +274,11 @@ def test_managed_worker_registers_before_task_import(tmp_path: Path, case: str) 
 def test_registration_pipe_requires_complete_grant_and_eof(
     fragments: tuple[bytes, ...], accepted: bool
 ) -> None:
-    """Accept a fragmented grant only after EOF; refuse truncation and trailing bytes."""
+    """Accept a fragmented grant only after EOF; refuse truncation and trailing bytes.
+
+    A closed channel is how a refusing or dead parent answers: every refusal here must end the
+    wait within four seconds, far inside the registration grant deadline.
+    """
     reader, writer = os.pipe()
     finished = threading.Event()
     failures: list[BaseException] = []
@@ -301,16 +333,24 @@ def test_registration_without_private_pipe_preserves_ledger(tmp_path: Path) -> N
 
 
 def test_registration_silent_pipe_times_out_without_closing_callers_descriptor() -> None:
-    """A connected but silent sender holds registration for its three-second deadline and no longer."""
+    """A connected but silent sender holds registration for its grant deadline and no longer."""
     reader, writer = os.pipe()
     try:
         started = time.monotonic()
         with pytest.raises(RuntimeError, match="Worker registration timed out"):
             await_worker_registration(reader)
         # In process there is no interpreter or coverage start-up to absorb, so the deadline
-        # itself is held: the wait gives up after three seconds and well before ten.
-        assert 2.9 <= time.monotonic() - started < 10.0
+        # itself is held: the wait gives up at the grant deadline and not long after it.
+        elapsed = time.monotonic() - started
+        assert REGISTRATION_GRANT_SECONDS - 0.1 <= elapsed < REGISTRATION_GRANT_SECONDS + 2.0
         assert os.fstat(reader).st_ino == os.fstat(writer).st_ino
     finally:
         os.close(reader)
         os.close(writer)
+
+
+def test_grant_wait_outlasts_the_ledger_lock_wait_of_the_registration_commit() -> None:
+    """A worker waits longer for its grant than its parent may wait for the ledger lock."""
+    busy_seconds = DEFAULT_BUSY_TIMEOUT_MS / 1000
+    assert busy_seconds + 5.0 == REGISTRATION_GRANT_SECONDS
+    assert 3.0 < HELD_LOCK_SECONDS < busy_seconds < REGISTRATION_GRANT_SECONDS

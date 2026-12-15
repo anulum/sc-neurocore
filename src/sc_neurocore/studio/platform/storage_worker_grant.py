@@ -380,8 +380,9 @@ def receive_socket_grant(path: Path, *, expected_server_uid: int) -> None:
     PermissionError
         The connected server is not the configured API identity.
     RuntimeError
-        EOF, a malformed token, trailing bytes or the three-second reader
-        deadline refuses the grant; no task may be imported.
+        EOF, a malformed token, trailing bytes or the registration grant
+        deadline (``REGISTRATION_GRANT_SECONDS``) refuses the grant; no task
+        may be imported.
     OSError
         The endpoint is missing or refuses the connection.
     """
