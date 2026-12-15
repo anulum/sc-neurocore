@@ -383,12 +383,15 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
-- The coverage report now leaves out the 228 one-file omit rules as well as the run. The hosted union gate
+- The coverage union leaves out the 228 one-file omit rules of the run when it reports. The hosted union gate
   fell to 82 % after those rules were written with the checkout variable: with the variable set a rule is the
   absolute path of the checkout's file, and tests that run a child inside a copy of the source tree then
-  measured the copy's files, which `relative_files` records under the real files' names. The report rules are
-  written in the wildcard form, without the variable, because coverage hands the whole configuration to every
-  child process in one environment entry and the kernel limits such an entry to 131,072 bytes.
+  measured the copy's files, which `relative_files` records under the real files' names.
+  `tools/run_full_cov.sh` reads the rules from `pyproject.toml` and passes them to each report command. A first
+  remedy kept them in the report table of `pyproject.toml`; that made the configuration, which coverage hands
+  to every child process in one environment entry, 39,928 characters long, over the 32,767 Windows allows, so
+  the native Windows job failed and the test matrix that needs it was skipped. The configuration is 22,820
+  characters, and a test now holds it under 30,000.
 
 - The hosted step that holds candidate jobs and storage custody at exact coverage runs two more test files,
   `tests/test_studio_project_dataset_export.py` and `tests/test_studio_event_recording_bridge.py`. The signed

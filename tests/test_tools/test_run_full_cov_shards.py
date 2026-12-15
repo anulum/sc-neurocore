@@ -424,3 +424,55 @@ def test_the_exception_gate_mode_fails_an_unregistered_or_unevidenced_line(
     )
     assert result.returncode == 1
     assert finding in result.stdout
+
+
+_LEGACY = "def never_called():\n    return 3\n"
+_PINNED_RULE = "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/legacy.py"
+
+
+@pytest.mark.parametrize("pinned", [True, False], ids=["pinned", "unpinned"])
+def test_the_union_report_leaves_out_a_pinned_file_measured_where_its_rule_did_not_hold(
+    project: Path, pinned: bool
+) -> None:
+    """A one-file rule that missed during measurement still keeps its file out of the union.
+
+    With the source-root variable set to another directory, as for a child that runs inside a
+    copy of the tree, the pinned rule names a path that is not this file, so the shard measures
+    the file. The union derives the report's omissions from the run's list and passes the gate.
+    The same file without the rule fails the gate.
+
+    Parameters
+    ----------
+    project : Path
+        The small project that runs the repository's runner.
+    pinned : bool
+        Whether the run's omit list pins the uncovered file.
+    """
+    (project / "src/sc_neurocore/legacy.py").write_text(_LEGACY, encoding="utf-8")
+    (project / "tests/test_gamma.py").write_text(
+        "import sc_neurocore.legacy\n\n\ndef test_import():\n    assert sc_neurocore.legacy\n",
+        encoding="utf-8",
+    )
+    omit = f'omit = ["{_PINNED_RULE}"]\n' if pinned else ""
+    (project / "pyproject.toml").write_text(
+        _PYPROJECT.replace("branch = true\n", "branch = true\n" + omit), encoding="utf-8"
+    )
+    elsewhere = {"SC_NEUROCORE_SOURCE_ROOT": str(project / "another-checkout")}
+    union = project / "union"
+    union.mkdir()
+    for index in (1, 2):
+        shard = _run(project, f"--shard={index}/2", extra=elsewhere)
+        assert shard.returncode == 0, shard.stdout + shard.stderr
+        shutil.copy2(project / ".coverage", union / f".coverage.shard-{index}")
+
+    result = _run(project, f"--combine-from={union}", "--expect-shards=2", "--cov-fail-under=100")
+
+    output = result.stdout + result.stderr
+    if pinned:
+        assert result.returncode == 0, output
+        assert "legacy.py" not in result.stdout
+        assert re.search(r"^TOTAL\s.*\s100\.00%$", result.stdout, re.MULTILINE)
+    else:
+        assert result.returncode != 0
+        assert re.search(r"^src/sc_neurocore/legacy\.py\s+2\s+1\s", result.stdout, re.MULTILINE)
+        assert "less than fail-under=100" in output

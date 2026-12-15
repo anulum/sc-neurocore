@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import ast
+import os
 from pathlib import Path
 import re
 from typing import Any
@@ -18,6 +19,7 @@ from typing import Any
 import tomllib
 
 import pytest
+from coverage import Coverage
 from tools.ci_workflow_inventory import (
     ci_job,
     ci_job_text,
@@ -51,17 +53,10 @@ def test_python_coverage_reports_repository_source_only() -> None:
     data = tomllib.loads((_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     assert data["tool"]["coverage"]["run"]["source"] == ["sc_neurocore"]
     assert data["tool"]["coverage"]["report"]["include"] == ["src/sc_neurocore/*"]
-    # The report omits exactly the run's one-file rules, in their wildcard reading. With the
-    # source-root variable set those run rules are absolute, and a child that runs inside a
-    # copy of the source tree records the copy's files under the real files' relative names.
-    prefix = "${SC_NEUROCORE_SOURCE_ROOT-*}/"
-    pinned = [
-        "*/" + rule[len(prefix) :]
-        for rule in data["tool"]["coverage"]["run"]["omit"]
-        if rule.startswith(prefix)
-    ]
-    assert pinned
-    assert data["tool"]["coverage"]["report"]["omit"] == pinned
+    # No report-side list here: the configuration is handed to every child in one environment
+    # entry, which Windows limits to 32,767 characters. The union step derives the report's
+    # omissions from the run's one-file rules instead (tools/run_full_cov.sh).
+    assert "omit" not in data["tool"]["coverage"]["report"]
     # A report-side pattern list would exclude lines outside the recorded ``exclude_lines``.
     assert "exclude_also" not in data["tool"]["coverage"]["report"]
     assert "ignore_errors" not in data["tool"]["coverage"]["report"]
@@ -104,7 +99,9 @@ def test_primary_coverage_requires_native_windows_refusal_evidence() -> None:
     assert aggregate["env"]["SCN_EXTRA_COVERAGE_DIR"] == download["with"]["path"]
     runner = (_ROOT / "tools/run_full_cov.sh").read_text()
     assert 'coverage combine --append --keep "$SCN_EXTRA_COVERAGE_DIR"' in runner
-    assert runner.index("coverage combine --append") < runner.index("coverage report --skip-empty")
+    assert runner.index("coverage combine --append") < runner.index(
+        'coverage report "${omit_arguments[@]}" --skip-empty'
+    )
 
 
 def test_the_union_is_shown_on_every_run_and_excepts_only_registered_gpu_lines() -> None:
@@ -342,7 +339,7 @@ def test_batched_runner_collects_every_pytest_module_and_unions_coverage() -> No
     assert "--cov-fail-under=0" in runner
     assert "DEFAULT_COV_FAIL_UNDER=100" in runner
     assert '--fail-under="$cov_fail_under"' in runner
-    assert "python -m coverage xml -o coverage.xml" in runner
+    assert 'python -m coverage xml "${omit_arguments[@]}" -o coverage.xml' in runner
     assert "test-results-batch-%03d.xml" in runner
     assert '! $coverage && [[ "$path" == "tests/test_catalogue_formal_smoke.py" ]]' in runner
     assert "index = shard_index - 1; index < ${#test_files[@]}; index += shard_count" in runner
@@ -989,3 +986,27 @@ def test_evidence_result_controls_the_actual_primary_union_shell(
         check=False,
     )
     assert (completed.returncode == 0) == (result == "success")
+
+
+def test_the_coverage_configuration_fits_one_windows_environment_entry() -> None:
+    """Coverage hands its configuration to each child in one entry; Windows allows 32,767 characters."""
+    previous = os.environ.pop("SC_NEUROCORE_SOURCE_ROOT", None)
+    try:
+        serialized = Coverage(config_file=str(_ROOT / "pyproject.toml")).config.serialize()
+    finally:
+        if previous is not None:
+            os.environ["SC_NEUROCORE_SOURCE_ROOT"] = previous
+    assert len(serialized) < 30_000, len(serialized)
+
+
+def test_the_union_report_omits_the_one_file_rules_of_the_run() -> None:
+    """The union derives the report's omissions from the run's list and passes them to every report."""
+    runner = (_ROOT / "tools/run_full_cov.sh").read_text(encoding="utf-8")
+    assert 'prefix = "${SC_NEUROCORE_SOURCE_ROOT-*}/"' in runner
+    for command in ("report", "json", "xml", "html"):
+        assert re.search(rf'python -m coverage {command} "\$\{{omit_arguments\[@\]\}}"', runner), (
+            command
+        )
+    assert "python -m coverage report --skip-empty" not in runner.replace(
+        'python -m coverage report "${omit_arguments[@]}" --skip-empty', ""
+    )

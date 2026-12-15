@@ -55,20 +55,45 @@ SKIP_SLOW=("tests/test_safety" "tests/test_nas" "tests/test_studio")
 # Gate the union: optional external data (native platform legs) joins first.
 # With SCN_COVERAGE_EXCEPTION_GATE=1 the 100 % gate is the exception gate: every missing line
 # must be in tools/coverage_platform_exceptions.json, unchanged, and backed by its evidence.
+#
+# The report leaves out the one-file rules of the run's omit list. A rule that starts with
+# ${SC_NEUROCORE_SOURCE_ROOT-*} is, with that variable set, the absolute path of the checkout's
+# file, so a child that runs inside a copy of the source tree measures the copy's files, and
+# relative_files records them under the real files' names. The rules are read from
+# pyproject.toml here, in their wildcard form, and not kept in its report table: coverage hands
+# the whole configuration to every child in one environment entry, which Windows limits to
+# 32,767 characters.
+report_omit_rules() {
+    python - <<'PY'
+import tomllib
+
+with open("pyproject.toml", "rb") as stream:
+    rules = tomllib.load(stream).get("tool", {}).get("coverage", {}).get("run", {}).get("omit", [])
+prefix = "${SC_NEUROCORE_SOURCE_ROOT-*}/"
+print(",".join("*/" + rule[len(prefix) :] for rule in rules if rule.startswith(prefix)))
+PY
+}
+
 report_union() {
+    local omitted
+    local -a omit_arguments=()
+    omitted=$(report_omit_rules)
+    if [[ -n "$omitted" ]]; then
+        omit_arguments=(--omit="$omitted")
+    fi
     if [[ -n "${SCN_EXTRA_COVERAGE_DIR:-}" ]]; then
         python -m coverage combine --append --keep "$SCN_EXTRA_COVERAGE_DIR"
     fi
     if [[ "${SCN_COVERAGE_EXCEPTION_GATE:-}" == 1 ]]; then
-        python -m coverage report --skip-empty --show-missing --precision=2 --fail-under=0
-        python -m coverage json -o coverage.json --fail-under=0
+        python -m coverage report "${omit_arguments[@]}" --skip-empty --show-missing --precision=2 --fail-under=0
+        python -m coverage json "${omit_arguments[@]}" -o coverage.json --fail-under=0
         python tools/coverage_exception_gate.py --coverage-json coverage.json
     else
-        python -m coverage report --skip-empty --show-missing --precision=2 --fail-under="$cov_fail_under"
+        python -m coverage report "${omit_arguments[@]}" --skip-empty --show-missing --precision=2 --fail-under="$cov_fail_under"
     fi
-    python -m coverage xml -o coverage.xml --fail-under=0
+    python -m coverage xml "${omit_arguments[@]}" -o coverage.xml --fail-under=0
     if $write_html; then
-        python -m coverage html -d htmlcov --fail-under=0
+        python -m coverage html "${omit_arguments[@]}" -d htmlcov --fail-under=0
     fi
 }
 
