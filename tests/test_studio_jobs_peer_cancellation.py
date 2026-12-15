@@ -54,6 +54,8 @@ def _status(manager: StudioJobManager, job_id: str) -> str:
 
 
 class TestPeerCancellation:
+    """Check how workers observe cancellation recorded by another manager."""
+
     def test_repeat_stop_delivers_the_local_event(self, manager: StudioJobManager) -> None:
         """An already-durable request does not skip delivery to the local worker."""
         started, release = threading.Event(), threading.Event()

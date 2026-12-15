@@ -40,7 +40,6 @@ def process_echo_task(
     dict[str, object]
         Path-free payload echo and worker job identifier.
     """
-
     context.write_artifact("reports/process-result.txt", "process ok")
     return {"payload": dict(payload), "worker_job_id": context.job_id}
 
@@ -64,7 +63,6 @@ def process_sleep_task(
     dict[str, object]
         Path-free completion marker.
     """
-
     del context
     seconds = payload.get("seconds")
     time.sleep(float(seconds) if isinstance(seconds, int | float) else 1.0)
@@ -94,7 +92,6 @@ def process_failure_task(
     ValueError
         Always raised with a deterministic message.
     """
-
     del context, payload
     raise ValueError("hidden local failure detail")
 
@@ -117,7 +114,6 @@ def process_seed_echo_task(
     dict[str, object]
         Path-free decoded seed content and its byte length.
     """
-
     seed_path = payload.get("seed_path")
     if not isinstance(seed_path, str) or not seed_path:
         raise ValueError("process seed echo task requires a seed path")

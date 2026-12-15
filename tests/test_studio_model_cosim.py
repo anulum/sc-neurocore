@@ -6,6 +6,8 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Studio selected-model real RTL co-simulation tests
 
+"""Verify Studio co-simulation against compiled fixed-point and RTL traces."""
+
 from __future__ import annotations
 
 import shutil
@@ -47,6 +49,7 @@ def _map_configuration() -> ResolvedModelCompileConfiguration:
 
 @pytest.mark.skipif(not HAS_COSIM_TOOLS, reason="GCC and Icarus Verilog are required")
 def test_model_cosim_compares_every_real_rtl_state_cycle_bit_exactly() -> None:
+    """Compare spikes and state words cycle by cycle through reset and extreme inputs."""
     execution = run_model_cosim(_map_configuration(), current=10.0, n_steps=16)
 
     report = execution.report
@@ -81,6 +84,7 @@ def test_model_cosim_compares_every_real_rtl_state_cycle_bit_exactly() -> None:
 
 
 def test_model_cosim_rejects_integrator_without_bit_true_reference() -> None:
+    """Reject integrators that have no bit-true reference implementation."""
     configuration = resolve_model_compile_configuration(
         {"model_name": "SCLapicqueLIFNeuron", "integrator": "exp_euler", "q_format": "Q8.8"}
     )
@@ -90,6 +94,7 @@ def test_model_cosim_rejects_integrator_without_bit_true_reference() -> None:
 
 
 def test_model_cosim_rejects_unavailable_external_tool(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Identify the missing Icarus runtime before starting co-simulation."""
     monkeypatch.setattr(
         "sc_neurocore.studio.model_cosim._resolve_tool",
         lambda name: None if name == "vvp" else f"/usr/bin/{name}",
@@ -101,18 +106,21 @@ def test_model_cosim_rejects_unavailable_external_tool(monkeypatch: pytest.Monke
 
 @pytest.mark.parametrize("current", [True, float("nan")])
 def test_model_cosim_rejects_invalid_current(current: object) -> None:
+    """Reject nonnumeric and nonfinite current values before encoding the stimulus."""
     with pytest.raises(ValueError, match="current must be a finite number"):
         run_model_cosim(_map_configuration(), current=current, n_steps=16)  # type: ignore[arg-type]
 
 
 @pytest.mark.parametrize("n_steps", [True, 0, 2049])
 def test_model_cosim_rejects_invalid_step_count(n_steps: object) -> None:
+    """Reject step counts outside the permitted simulation range."""
     with pytest.raises(ValueError, match="n_steps must be between"):
         run_model_cosim(_map_configuration(), current=1.0, n_steps=n_steps)  # type: ignore[arg-type]
 
 
 @pytest.mark.parametrize("q_format", [QFormat(7, 8), QFormat(32, 32)])
 def test_model_cosim_rejects_unsupported_q_width(q_format: QFormat) -> None:
+    """Reject word widths unsupported by the compiled reference kernel."""
     configuration = replace(_map_configuration(), q_format=q_format)
 
     with pytest.raises(ValueError, match="8, 16 or 32-bit"):
@@ -122,6 +130,7 @@ def test_model_cosim_rejects_unsupported_q_width(q_format: QFormat) -> None:
 def test_model_cosim_tool_and_subprocess_failures_are_bounded(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    """Report unsupported tools and failed commands while tolerating absent version output."""
     with pytest.raises(ValueError, match="Unsupported native tool"):
         _resolve_tool("shell")
 
@@ -145,11 +154,13 @@ def test_model_cosim_tool_and_subprocess_failures_are_bounded(
 
 
 def test_model_cosim_rejects_incomplete_external_trace() -> None:
+    """Reject truncated traces even when the simulator also emits diagnostics."""
     with pytest.raises(RuntimeError, match="emitted 1 of 2 trace rows"):
         _parse_trace("0 1\ndiagnostic", n_steps=2, n_signals=2, label="RTL")
 
 
 def test_model_cosim_reports_first_cycle_and_signal_mismatch() -> None:
+    """Report all differing signals at the first divergent cycle with both state vectors."""
     mismatch = _first_mismatch(
         [[0, 1, 2], [1, 4, 6]],
         [[0, 1, 2], [0, 4, 5]],
@@ -175,16 +186,19 @@ def test_model_cosim_reports_first_cycle_and_signal_mismatch() -> None:
 def test_shared_model_compile_configuration_fails_closed(
     payload: dict[str, object], message: str
 ) -> None:
+    """Reject invalid module names, fixed-point formats and unknown model parameters."""
     with pytest.raises(ValueError, match=message):
         resolve_model_compile_configuration(payload)
 
 
 def test_model_cosim_refuses_a_current_the_input_word_would_wrap() -> None:
+    """Reject a current that would wrap when encoded as a signed input word."""
     with pytest.raises(ValueError, match=r"current 200\.0 is outside Q8\.8"):
         run_model_cosim(_map_configuration(), current=200.0, n_steps=4)
 
 
 def test_phase_simulation_names_a_missing_tool() -> None:
+    """Identify the missing C compiler when starting a phased simulation."""
     configuration = _map_configuration()
     with pytest.raises(RuntimeError, match="tools unavailable: gcc"):
         simulate_phases(

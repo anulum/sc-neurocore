@@ -39,7 +39,7 @@ from sc_neurocore.studio.platform.jobs import (
 
 @pytest.fixture
 def manager(tmp_path: Path) -> StudioJobManager:
-    """A job manager whose ledger lives under the test's own directory."""
+    """Create a manager with a test-local job ledger."""
     return StudioJobManager(
         root=tmp_path / "jobs",
         allowed_kinds=frozenset({"compiler"}),
@@ -58,9 +58,12 @@ def _finished_job(manager: StudioJobManager) -> StudioJobRecord:
 
 
 class TestCancellingAJobThatAlreadyStopped:
+    """Check cancellation across terminal transitions and unknown job identifiers."""
+
     def test_a_terminal_job_is_returned_rather_than_transitioned(
         self, manager: StudioJobManager
     ) -> None:
+        """Return the completed record when cancellation arrives after the worker stops."""
         finished = _finished_job(manager)
         assert finished.status == "completed"
 
@@ -180,6 +183,8 @@ class TestCancellingAJobThatAlreadyStopped:
             manager.cancel(job_id)
 
     def test_cancelling_twice_is_a_no_op_the_second_time(self, manager: StudioJobManager) -> None:
+        """Preserve the completed status across two consecutive cancellation requests."""
+
         def task(context: StudioJobContext) -> dict[str, object]:
             return {"done": True}
 
@@ -192,5 +197,6 @@ class TestCancellingAJobThatAlreadyStopped:
         assert first.status == second.status == "completed"
 
     def test_an_unknown_job_is_still_a_key_error(self, manager: StudioJobManager) -> None:
+        """Raise KeyError when the ledger has no entry for the requested job."""
         with pytest.raises(KeyError):
             manager.cancel("sj_0000000000000000")
