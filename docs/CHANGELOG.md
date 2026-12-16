@@ -291,6 +291,14 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- New tests hold Studio's model catalogue to every registered model when the model descriptors are missing. A
+  copy of the package with its descriptor files really removed is imported in a separate process, and the public
+  `list_models` and `get_model_detail` list every model from its code: a state, a positive finite step and a
+  category, with the constructor keywords of the one plain-class model, the class-level step of the integer model,
+  the membrane voltage for a model without state fields and the conductances of a conductance model as state. A
+  branch of the field classifier that could never run is removed; the rule before it already takes every known
+  state name.
+
 - Studio's recording upload custody, `platform/recording_uploads.py` and `platform/recording_upload_state.py`,
   leaves the coverage omit list and is measured by the full-suite gate. New tests reach every refusal of the
   staging authority: a closed authority, an upload without an actor, invalid chunk offsets and sizes, chunks or

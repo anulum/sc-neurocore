@@ -157,8 +157,6 @@ def _classify_fields(cls: type) -> tuple[list[dict[str, Any]], list[dict[str, An
             ("v_", "e_", "g_", "tau_", "c_", "sigma", "alpha", "beta")
         ) or name.endswith(("_threshold", "_reset", "_rest", "_rev", "_max", "_min")):
             params.append(entry)
-        elif name in _KNOWN_STATE_VARS:
-            state_vars.append(entry)
         else:
             params.append(entry)
     if not state_vars:

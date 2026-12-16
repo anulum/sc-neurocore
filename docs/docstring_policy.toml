@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5661
+expected_file_count = 5662
 
 [[file]]
 path = "src/scpn_neurocore/__init__.py"
@@ -4032,6 +4032,10 @@ rationale = "Every refusal of the recording staging authority, a real file-size 
 [[file]]
 path = "tests/test_studio_catalogue_run_clock.py"
 rationale = "Catalogue step and parameter values equal those of the run that sets nothing, for every registered model."
+
+[[file]]
+path = "tests/test_studio_model_introspection_fallback.py"
+rationale = "The public catalogue's fallback for every registered model, on a package copy whose descriptors are removed."
 
 [[file]]
 path = "tests/test_studio_training_conversion.py"
