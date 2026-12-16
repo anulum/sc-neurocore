@@ -44,7 +44,9 @@ __all__ = ["SECCOMP_AVAILABLE", "HeldCall", "finish", "hold_system_calls"]
 _SYSCALLS: dict[str, int] = {
     "read": 0,
     "write": 1,
+    "stat": 4,
     "fstat": 5,
+    "lstat": 6,
     "pread64": 17,
     "pwrite64": 18,
     "kill": 62,
@@ -63,6 +65,7 @@ _SYSCALLS: dict[str, int] = {
     "unlinkat": 263,
     "renameat": 264,
     "renameat2": 316,
+    "statx": 332,
 }
 _NAMES = {number: name for name, number in _SYSCALLS.items()}
 _SECCOMP = 317
