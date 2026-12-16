@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5811
+    "test_files": 5812
   },
   "documentation": {
     "public_pages": [
@@ -8460,6 +8460,7 @@
       "tests/test_studio_storage_generation_startup.py",
       "tests/test_studio_storage_generation_supervisor.py",
       "tests/test_studio_storage_host_jobs.py",
+      "tests/test_studio_storage_identity_acceptance.py",
       "tests/test_studio_storage_isolated_jobs.py",
       "tests/test_studio_storage_isolated_runtime.py",
       "tests/test_studio_storage_julia_dvs_training.py",

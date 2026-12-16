@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5686
+expected_file_count = 5687
 
 [[file]]
 path = "src/sc_neurocore/quantum_cognition/gotm_brain.py"
@@ -22775,3 +22775,7 @@ rationale = "A recording job's finish held to its declared bytes, its admitted c
 [[file]]
 path = "tests/test_studio_storage_boundary_refusals.py"
 rationale = "Storage listener and client refusals one OS identity can reach, with held system calls and real competing changes."
+
+[[file]]
+path = "tests/test_studio_storage_identity_acceptance.py"
+rationale = "The API-to-storage boundary proved with two real OS identities: one record read and real ownership refusals."

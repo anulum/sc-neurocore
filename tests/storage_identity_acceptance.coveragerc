@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — Storage boundary two-identity acceptance coverage
+
+# Measures the storage client and listener as the hosted two-identity job runs
+# them, children included. The exact floor is set from the first green hosted
+# measurement; until then the job reports the missing lines and arcs.
+[run]
+branch = True
+parallel = True
+patch = subprocess
+include =
+    */src/sc_neurocore/studio/platform/storage_connection.py
+    */src/sc_neurocore/studio/platform/storage_listener.py
+
+[report]
+exclude_lines =
+partial_branches =
+show_missing = True

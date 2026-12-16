@@ -3546,6 +3546,56 @@ jobs:
       - name: Run training tests
         run: pytest tests/test_torch_training_*.py -v
 
+  storage-identity-acceptance:
+    # Studio's API and storage identities must differ, so the boundary between
+    # them is proved here with two throwaway users. Kept outside the coverage
+    # union's needs until its first green run.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Harden the runner (audit egress)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12.16"
+          cache: pip
+
+      - name: Install the development environment
+        run: |
+          python -m pip install --require-hashes --only-binary :all: -r requirements/ci-torch-cpu.txt
+          python tools/ci_install_dev.py
+          python -c "import torch; assert torch.__version__ == '2.15.0+cpu'; assert torch.version.cuda is None"
+
+      - name: Create the storage and API identities
+        run: |
+          sudo groupadd --system scn-storage-api
+          sudo useradd --system --no-create-home --shell /usr/sbin/nologin scn-storage
+          sudo useradd --system --no-create-home --shell /usr/sbin/nologin scn-api
+          # Both identities read the checkout; neither writes to it.
+          for directory in "$HOME" "$(dirname "$GITHUB_WORKSPACE")" "$GITHUB_WORKSPACE"; do
+            sudo chmod o+x "$directory"
+          done
+          install -d -m 1777 /tmp/identity-coverage
+
+      - name: Run the two-identity storage acceptance
+        env:
+          SC_NEUROCORE_STORAGE_IDENTITY_ACCEPTANCE: "1"
+        run: |
+          sudo env "PATH=$PATH" SC_NEUROCORE_STORAGE_IDENTITY_ACCEPTANCE=1 \
+            COVERAGE_FILE=/tmp/identity-coverage/.coverage \
+            python -m coverage run --rcfile=tests/storage_identity_acceptance.coveragerc \
+            -m pytest -p no:cacheprovider -v -rs tests/test_studio_storage_identity_acceptance.py
+          sudo env "PATH=$PATH" COVERAGE_FILE=/tmp/identity-coverage/.coverage \
+            python -m coverage combine --rcfile=tests/storage_identity_acceptance.coveragerc
+          COVERAGE_FILE=/tmp/identity-coverage/.coverage \
+            python -m coverage report --rcfile=tests/storage_identity_acceptance.coveragerc
+
   test-optics-extra:
     runs-on: ubuntu-24.04
     env:
