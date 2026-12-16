@@ -4,7 +4,8 @@
   "Owner ruling 2026-12-01 ~15:30Z, 'Pinovaná pragma': exactly three self-check guards keep a coverage pragma",
   "Owner ruling 2026-12-01 ~15:40Z, 'Opraviť všetko pred pushom': every other exclusion is removed before the push",
   "Owner ruling 2026-12-01 ~15:50Z, 'Nemerané opraviť pred pushom': every run-omit entry is measured by a named gate or remediated",
-  "Owner direction 2026-12-01 ~15:54Z: the neuron-model files stay omitted until the High-Fidelity catalogue rebuild"
+  "Owner direction 2026-12-01 ~15:54Z: the neuron-model files stay omitted until the High-Fidelity catalogue rebuild",
+  "Owner ruling 2026-12-16 04:18:50Z, 'Pinned pragma (Recommended)': the recording upload write-progress guard keeps a fourth licensed pragma under its named invariant; no real test can reach it on a local filesystem"
  ],
  "licensed": [
   {
@@ -21,6 +22,16 @@
    "path": "src/sc_neurocore/safety_cert/_dot_measurement_harness.py",
    "function": "_verify",
    "code_sha256": "10c7fe2fc2d51fb8d20e9b6b57ffa9d70516f525dd883b23b4296373ecf65444"
+  }
+ ],
+ "licences_pending": [
+  {
+   "path": "src/sc_neurocore/studio/platform/recording_uploads.py",
+   "function": "append",
+   "code_sha256": "7eb12d61f9ab83cf98fa7be496fc79694d155ff95aebf41b2e8be99a95dcd61b",
+   "ruling": "Owner ruling 2026-12-16 04:18:50Z, 'Pinned pragma (Recommended)': the recording upload write-progress guard keeps a fourth licensed pragma under its named invariant; no real test can reach it on a local filesystem",
+   "ruled_at_utc": "2026-12-16T04:18:50Z",
+   "record": ".coordination/session_handovers/SC-NEUROMORPHIC-COMPUTING-SYSTEMS/SC-NEUROCORE/NOTE_2026-12-16T041946Z_claude-f5e9cd8d_owner_ruling_pinned_pragma_recording_uploads_line_110.md"
   }
  ],
  "pragmas": [

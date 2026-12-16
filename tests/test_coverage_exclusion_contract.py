@@ -13,7 +13,9 @@ other exclusion is removed before the push (rulings of 2026-12-01, recorded in
 ``tests/fixtures/coverage_exclusions.json``). Until then the inventory pins each inline pragma
 of ``src`` by file, enclosing function and the digest of the line's code, and the exact
 ``exclude_lines`` and run ``omit`` lists of ``pyproject.toml``, so an exclusion cannot be added,
-moved or removed without the inventory changing in the same commit.
+moved or removed without the inventory changing in the same commit. A pragma the owner has
+licensed but that is not yet written waits under ``licences_pending``; it names its recorded
+ruling and is consumed within fourteen days.
 """
 
 from __future__ import annotations
@@ -23,9 +25,11 @@ import hashlib
 import json
 import re
 import tomllib
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from tools.coverage_exclusion_ratchet import pending_licence_problems
 from tools.coverage_scope import source_files
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -122,3 +126,8 @@ def test_the_configured_run_omit_list_is_the_recorded_one() -> None:
     """``pyproject.toml`` leaves exactly the recorded paths out of the measured run."""
     config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     assert config["tool"]["coverage"]["run"]["omit"] == _fixture()["omit"]
+
+
+def test_pending_owner_licences_are_recorded_unwritten_and_fresh() -> None:
+    """Each pending licence names a recorded ruling, is no pragma yet and is at most 14 days old."""
+    assert pending_licence_problems(_fixture(), datetime.now(UTC)) == []

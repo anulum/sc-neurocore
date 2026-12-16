@@ -49,6 +49,17 @@ coverage. The comparison runs with coverage's own parser and glob matcher. CI ru
 copy of this file that the base revision records, so a candidate cannot weaken the
 check it is judged by.
 
+One addition passes: a coverage pragma the owner licensed before it was written. Such a
+licence is recorded first, in a commit of its own, under ``licences_pending`` of the
+inventory: the pragma's file, enclosing function and code digest, the ruling's text and
+UTC time and the path of its record. A candidate whose added ``pragmas`` or ``licensed``
+entry, or whose added line excluded by its own pragma, matches a licence of the **base**
+inventory is not refused for it. Licences are read only from the base, so a candidate
+can never license its own exclusion; it can only consume a licence an earlier, reviewed
+commit holds. :func:`pending_licence_problems` holds the inventory's pending licences to
+a recorded ruling, refuses one that is already a pragma and one left unconsumed for more
+than :data:`PENDING_DAYS` days.
+
 A base given as the all-zero object name, which GitHub sends for the first push of a
 branch, or as an empty string means the candidate's first parent.
 
@@ -64,13 +75,16 @@ fails closed.
 from __future__ import annotations
 
 import argparse
+import ast
+import hashlib
 import json
 import os
 import re
 import subprocess
 import sys
 import tomllib
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -86,6 +100,17 @@ SOURCE = "src"
 #: The inventory lists the ratchet compares, in report order.
 LINE_EXCLUSIONS = ("pragmas", "licensed", "exclude_lines")
 KINDS = (*LINE_EXCLUSIONS, "omit")
+
+#: Inventory list of owner licences for pragmas not yet written.
+PENDING = "licences_pending"
+#: The fields of one pending licence, all strings.
+LICENCE_FIELDS = ("path", "function", "code_sha256", "ruling", "ruled_at_utc", "record")
+#: Days a pending licence may wait before its pragma consumes it.
+PENDING_DAYS = 14
+#: The written form of a ruling's UTC time.
+RULING_TIME = "%Y-%m-%dT%H:%M:%SZ"
+SHA256 = re.compile(r"[0-9a-f]{64}")
+PRAGMA = re.compile(r"#\s*pragma:\s*no\s*(?:cover|branch)")
 
 #: The object name GitHub sends as ``github.event.before`` for a branch's first push.
 NULL_REVISION = "0" * 40
@@ -178,6 +203,35 @@ def resolve_base(root: Path, base: str) -> str:
         raise RatchetInputError(f"base revision {revision!r} is not a commit ({exc})") from exc
 
 
+def _document(text: str, origin: str) -> dict[str, Any]:
+    """Return an inventory document as a JSON object.
+
+    Parameters
+    ----------
+    text : str
+        The inventory JSON.
+    origin : str
+        Where the document came from, for messages.
+
+    Returns
+    -------
+    dict of str to Any
+        The decoded document.
+
+    Raises
+    ------
+    RatchetInputError
+        If the text is not a JSON object.
+    """
+    try:
+        document = json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise RatchetInputError(f"{origin} is not valid JSON: {exc}") from exc
+    if not isinstance(document, dict):
+        raise RatchetInputError(f"{origin} is not a JSON object")
+    return document
+
+
 def _parse_inventory(text: str, origin: str) -> dict[str, list[str]]:
     """Return the lists of one inventory document, each entry as a stable string.
 
@@ -199,12 +253,7 @@ def _parse_inventory(text: str, origin: str) -> dict[str, list[str]]:
         If the document is not a JSON object, or a kind is missing, not a list, or holds
         an entry that is neither a string nor an object.
     """
-    try:
-        document = json.loads(text)
-    except json.JSONDecodeError as exc:
-        raise RatchetInputError(f"{origin} is not valid JSON: {exc}") from exc
-    if not isinstance(document, dict):
-        raise RatchetInputError(f"{origin} is not a JSON object")
+    document = _document(text, origin)
     parsed: dict[str, list[str]] = {}
     for kind in KINDS:
         entries = document.get(kind)
@@ -220,6 +269,99 @@ def _parse_inventory(text: str, origin: str) -> dict[str, list[str]]:
                 raise RatchetInputError(f"{origin} {kind!r} holds a {type(entry).__name__}")
         parsed[kind] = rendered
     return parsed
+
+
+def pending_licences(document: Mapping[str, Any], origin: str) -> list[dict[str, str]]:
+    """Return the owner licences an inventory holds for pragmas not yet written.
+
+    Parameters
+    ----------
+    document : mapping of str to Any
+        The decoded inventory.
+    origin : str
+        Where the document came from, for messages.
+
+    Returns
+    -------
+    list of dict of str to str
+        Each licence with exactly the fields of :data:`LICENCE_FIELDS`; empty when the
+        inventory has no ``licences_pending`` list.
+
+    Raises
+    ------
+    RatchetInputError
+        If ``licences_pending`` is not a list, or a licence lacks a field, carries another,
+        holds a non-string value, a code digest that is not SHA-256 or a ruling time not
+        written as ``YYYY-MM-DDTHH:MM:SSZ``.
+    """
+    rows = document.get(PENDING, [])
+    if not isinstance(rows, list):
+        raise RatchetInputError(f"{origin} {PENDING!r} is not a list")
+    licences: list[dict[str, str]] = []
+    for row in rows:
+        if (
+            not isinstance(row, dict)
+            or sorted(row) != sorted(LICENCE_FIELDS)
+            or not all(isinstance(row[field], str) for field in LICENCE_FIELDS)
+        ):
+            raise RatchetInputError(f"{origin} {PENDING!r} holds a malformed licence")
+        if not SHA256.fullmatch(row["code_sha256"]):
+            raise RatchetInputError(f"{origin} {PENDING!r} holds a code digest that is not SHA-256")
+        try:
+            datetime.strptime(row["ruled_at_utc"], RULING_TIME)
+        except ValueError as exc:
+            raise RatchetInputError(
+                f"{origin} {PENDING!r} holds a ruling time not written as {RULING_TIME}"
+            ) from exc
+        licences.append({field: row[field] for field in LICENCE_FIELDS})
+    return licences
+
+
+def _licence_entry(path: str, function: str, code_sha256: str) -> str:
+    """Return the inventory rendering of the pragma at ``path`` in ``function``."""
+    return json.dumps(
+        {"path": path, "function": function, "code_sha256": code_sha256}, sort_keys=True
+    )
+
+
+def pending_licence_problems(document: Mapping[str, Any], now: datetime) -> list[str]:
+    """Return why the pending owner licences of an inventory cannot stand.
+
+    A pending licence names a ruling the inventory records under ``rulings``, covers a
+    pragma that is not yet in ``pragmas`` and is consumed within :data:`PENDING_DAYS` days
+    of its ruling.
+
+    Parameters
+    ----------
+    document : mapping of str to Any
+        The decoded inventory.
+    now : datetime
+        The current time, timezone-aware.
+
+    Returns
+    -------
+    list of str
+        One message per problem, in licence order; empty when every licence stands.
+
+    Raises
+    ------
+    RatchetInputError
+        If a licence is malformed, as :func:`pending_licences` refuses it.
+    """
+    rulings = document.get("rulings", [])
+    pragmas = [json.dumps(row, sort_keys=True) for row in document.get("pragmas", [])]
+    problems: list[str] = []
+    for licence in pending_licences(document, "inventory"):
+        name = f"{licence['path']}:{licence['function']}"
+        if licence["ruling"] not in rulings:
+            problems.append(f"{name}: its ruling is not recorded under 'rulings'")
+        entry = _licence_entry(licence["path"], licence["function"], licence["code_sha256"])
+        if entry in pragmas:
+            problems.append(f"{name}: the licensed pragma is already written; remove the licence")
+        ruled = datetime.strptime(licence["ruled_at_utc"], RULING_TIME).replace(tzinfo=UTC)
+        if now - ruled > timedelta(days=PENDING_DAYS):
+            problems.append(f"{name}: pending for more than {PENDING_DAYS} days")
+    return problems
 
 
 def _base_file(root: Path, commit: str, path: str) -> str:
@@ -337,7 +479,9 @@ def _report_findings(
 
 
 def added_inventory_entries(
-    base: dict[str, list[str]], candidate: dict[str, list[str]]
+    base: dict[str, list[str]],
+    candidate: dict[str, list[str]],
+    licences: Sequence[Mapping[str, str]] = (),
 ) -> list[str]:
     """Return a finding for each new pragma or line exclusion in the inventory.
 
@@ -347,21 +491,51 @@ def added_inventory_entries(
         The base inventory lists.
     candidate : dict of str to list of str
         The candidate inventory lists.
+    licences : sequence of mapping of str to str, optional
+        The base's pending owner licences; an added entry naming a licensed pragma is
+        not a finding.
 
     Returns
     -------
     list of str
         One message per added entry, in inventory order.
     """
+    licensed = {
+        _licence_entry(licence["path"], licence["function"], licence["code_sha256"])
+        for licence in licences
+    }
     findings: list[str] = []
     for kind in LINE_EXCLUSIONS:
-        known = set(base[kind])
+        known = set(base[kind]) | licensed
         findings.extend(
             f"inventory: added {kind} entry {entry}"
             for entry in candidate[kind]
             if entry not in known
         )
     return findings
+
+
+def _owners(text: str, path: str) -> dict[int, str]:
+    """Return the innermost enclosing function or class name of each line of ``text``.
+
+    Parameters
+    ----------
+    text : str
+        Python source that coverage's parser has already accepted.
+    path : str
+        Its repository path, as the parse's file name.
+
+    Returns
+    -------
+    dict of int to str
+        Line number to owner name; a line outside every definition is absent.
+    """
+    owners: dict[int, str] = {}
+    for node in ast.walk(ast.parse(text, filename=path)):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            for number in range(node.lineno, (node.end_lineno or node.lineno) + 1):
+                owners[number] = node.name
+    return owners
 
 
 def added_lines(root: Path, commit: str) -> dict[str, list[int]]:
@@ -497,6 +671,7 @@ def excluded_code(
     exclude_lines: list[str],
     omit: list[str],
     base_omit: list[str],
+    licences: Sequence[Mapping[str, str]] = (),
 ) -> list[str]:
     """Return a finding for every added excluded statement and every newly omitted file.
 
@@ -514,6 +689,9 @@ def excluded_code(
         The candidate's run ``omit`` globs.
     base_omit : list of str
         The base's run ``omit`` globs.
+    licences : sequence of mapping of str to str, optional
+        The base's pending owner licences; an added line excluded by its own pragma whose
+        file, enclosing function and code digest match one is not a finding.
 
     Returns
     -------
@@ -540,6 +718,10 @@ def excluded_code(
                 f"omit: {path} is omitted by the candidate's globs, not by base {commit[:12]}"
             )
     pattern = join_regex(exclude_lines)
+    licensed = {
+        _licence_entry(licence["path"], licence["function"], licence["code_sha256"])
+        for licence in licences
+    }
     for path, lines in sorted(changed.items()):
         if candidate_glob.match(str(anchor / path)):
             findings.append(f"omit: {path} has {len(lines)} added line(s) in an omitted file")
@@ -552,14 +734,21 @@ def excluded_code(
             raise RatchetInputError(f"coverage cannot parse {path}: {exc}") from exc
         statements = parser.raw_statements
         source = text.splitlines()
+        owners = _owners(text, path)
         for number in lines:
             # An added line is excluded code when the statement it belongs to starts in the
             # excluded region: this also covers a new interior line of an existing
             # multi-line statement, which coverage records only at the statement's first line.
             first = parser.first_line(number)
             if first in parser.excluded and first in statements:
-                code = source[number - 1].strip() if number <= len(source) else ""
-                findings.append(f"excluded: {path}:{number} adds excluded code: {code}")
+                line = source[number - 1] if number <= len(source) else ""
+                own = PRAGMA.search(line)
+                if own is not None:
+                    digest = hashlib.sha256(line[: own.start()].strip().encode("utf-8"))
+                    owner = owners.get(number, "<module>")
+                    if _licence_entry(path, owner, digest.hexdigest()) in licensed:
+                        continue
+                findings.append(f"excluded: {path}:{number} adds excluded code: {line.strip()}")
     return findings
 
 
@@ -587,11 +776,14 @@ def main(argv: Sequence[str] | None = None, root: Path | None = None) -> int:
     tree = root or arguments.root or Path(__file__).resolve().parents[1]
     try:
         commit = resolve_base(tree, arguments.base)
-        base = _parse_inventory(_base_file(tree, commit, INVENTORY), f"base {INVENTORY}")
+        base_text = _base_file(tree, commit, INVENTORY)
+        base = _parse_inventory(base_text, f"base {INVENTORY}")
+        # Licences come from the base only: a candidate cannot license its own exclusion.
+        licences = pending_licences(_document(base_text, f"base {INVENTORY}"), f"base {INVENTORY}")
         candidate = _parse_inventory(_candidate_file(tree, INVENTORY), f"candidate {INVENTORY}")
         base_settings = _coverage_settings(_base_file(tree, commit, PYPROJECT), f"base {PYPROJECT}")
         settings = _coverage_settings(_candidate_file(tree, PYPROJECT), f"candidate {PYPROJECT}")
-        findings = added_inventory_entries(base, candidate)
+        findings = added_inventory_entries(base, candidate, licences)
         findings += _report_findings(base_settings, settings, candidate["omit"])
         # From here an ``omit`` rule is what coverage reads with the source-root variable unset.
         base_omit = [_portable(rule) for rule in base_settings["omit"]]
@@ -605,7 +797,9 @@ def main(argv: Sequence[str] | None = None, root: Path | None = None) -> int:
             omit,
         )
         exclude = [*settings["exclude_lines"], *settings["exclude_also"]]
-        findings += excluded_code(tree, commit, added_lines(tree, commit), exclude, omit, base_omit)
+        findings += excluded_code(
+            tree, commit, added_lines(tree, commit), exclude, omit, base_omit, licences
+        )
     except RatchetInputError as exc:
         print(f"coverage exclusion ratchet: {exc}", file=sys.stderr)
         return 2
@@ -619,7 +813,10 @@ def main(argv: Sequence[str] | None = None, root: Path | None = None) -> int:
         )
         return 1
     counts = ", ".join(f"{kind} {len(base[kind])}->{len(candidate[kind])}" for kind in KINDS)
-    print(f"coverage exclusion ratchet: nothing added against base {commit[:12]} ({counts})")
+    print(
+        f"coverage exclusion ratchet: nothing added against base {commit[:12]} ({counts}; "
+        f"owner licences pending in the base {len(licences)})"
+    )
     return 0
 
 

@@ -15,10 +15,12 @@ edits the working tree and runs the ratchet on it with coverage's own parser.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import subprocess
 import sys
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -899,3 +901,181 @@ def test_a_host_without_coverage_is_unusable(repo: Path) -> None:
     assert result.returncode != 0
     assert "No module named 'coverage'" in result.stderr
     assert "nothing added" not in result.stdout
+
+
+GUARD = 'raise RuntimeError("no progress")'
+GUARDED_MODULE = (
+    MODULE
+    + """
+
+def step(value: int) -> int:
+    if value < 0:
+        raise RuntimeError("no progress")
+    return value
+"""
+)
+LICENSED_MODULE = GUARDED_MODULE.replace(GUARD, GUARD + "  # pragma: no cover - named invariant")
+RULING = "Owner ruling 2026-12-16 04:18:50Z: the step guard keeps a pinned pragma"
+LICENCE: dict[str, str] = {
+    "path": "src/pkg/mod.py",
+    "function": "step",
+    "code_sha256": hashlib.sha256(GUARD.encode("utf-8")).hexdigest(),
+    "ruling": RULING,
+    "ruled_at_utc": "2026-12-16T04:18:50Z",
+    "record": "records/ruling.md",
+}
+ENTRY = {key: LICENCE[key] for key in ("path", "function", "code_sha256")}
+RULED = datetime(2026, 12, 16, 4, 18, 50, tzinfo=UTC)
+
+
+def _base_with_licences(root: Path, licences: list[Any]) -> None:
+    """Commit the guarded module and an inventory holding ``licences`` as the base."""
+    _put(root, "src/pkg/mod.py", GUARDED_MODULE)
+    _inventory(root, {**_edited(), "rulings": [RULING], "licences_pending": licences})
+    _commit_all(root, "record the owner licence")
+
+
+def _write_pragma(root: Path, module: str, entry: dict[str, str], pending: list[Any]) -> None:
+    """Write ``module`` and record ``entry`` as a licensed pragma in the working tree."""
+    _put(root, "src/pkg/mod.py", module)
+    inventory = _edited(
+        pragmas=[*BASE_INVENTORY["pragmas"], entry],
+        licensed=[*BASE_INVENTORY["licensed"], entry],
+    )
+    _inventory(root, {**inventory, "rulings": [RULING], "licences_pending": pending})
+
+
+def test_a_pragma_the_base_licensed_is_accepted(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A pragma that consumes a licence the base already holds adds no finding."""
+    _base_with_licences(repo, [LICENCE])
+    _write_pragma(repo, LICENSED_MODULE, ENTRY, pending=[])
+    assert _check(repo) == 0
+    out = capsys.readouterr().out
+    assert "nothing added" in out
+    assert "owner licences pending in the base 1" in out
+
+
+def test_a_licence_added_with_its_own_pragma_is_refused(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A candidate cannot license its own exclusion: licences are read from the base only."""
+    _base_with_licences(repo, [])
+    _write_pragma(repo, LICENSED_MODULE, ENTRY, pending=[LICENCE])
+    assert _check(repo) == 1
+    out = capsys.readouterr().out
+    assert "inventory: added pragmas entry" in out
+    assert "inventory: added licensed entry" in out
+    assert "src/pkg/mod.py:15 adds excluded code: " + GUARD in out
+
+
+@pytest.mark.parametrize(
+    "module, entry",
+    [
+        (
+            LICENSED_MODULE.replace("def step(", "def leap("),
+            {**ENTRY, "function": "leap"},
+        ),
+        (
+            LICENSED_MODULE.replace('"no progress"', '"other refusal"'),
+            {
+                **ENTRY,
+                "code_sha256": hashlib.sha256(b'raise RuntimeError("other refusal")').hexdigest(),
+            },
+        ),
+    ],
+    ids=["another-function", "other-code"],
+)
+def test_a_licence_covers_only_its_own_function_and_code(
+    repo: Path, capsys: pytest.CaptureFixture[str], module: str, entry: dict[str, str]
+) -> None:
+    """A pragma in another function, or on other code, does not consume the licence."""
+    _base_with_licences(repo, [LICENCE])
+    _write_pragma(repo, module, entry, pending=[LICENCE])
+    assert _check(repo) == 1
+    out = capsys.readouterr().out
+    assert "inventory: added pragmas entry" in out
+    assert "adds excluded code" in out
+
+
+def test_a_licence_does_not_cover_code_a_pattern_excludes(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Licensed code without its own pragma, excluded by an existing pattern, is refused."""
+    _base_with_licences(repo, [LICENCE])
+    _put(
+        repo,
+        "src/pkg/mod.py",
+        GUARDED_MODULE.replace(
+            "    if value < 0:\n",
+            "    if TYPE_CHECKING:\n        " + GUARD + "\n    if value < 0:\n",
+        ),
+    )
+    assert _check(repo) == 1
+    out = capsys.readouterr().out
+    assert "src/pkg/mod.py:14 adds excluded code: if TYPE_CHECKING:" in out
+    assert "src/pkg/mod.py:15 adds excluded code: " + GUARD in out
+
+
+@pytest.mark.parametrize(
+    "pending, message",
+    [
+        ({}, "'licences_pending' is not a list"),
+        (["licence"], "holds a malformed licence"),
+        ([{key: value for key, value in LICENCE.items() if key != "record"}], "malformed"),
+        ([{**LICENCE, "approved_by": "owner"}], "malformed"),
+        ([{**LICENCE, "ruled_at_utc": 1}], "malformed"),
+        ([{**LICENCE, "code_sha256": "11"}], "code digest that is not SHA-256"),
+        ([{**LICENCE, "ruled_at_utc": "2026-12-16 04:18"}], "ruling time not written as"),
+    ],
+    ids=["not-a-list", "not-an-object", "missing-field", "extra-field", "number", "digest", "time"],
+)
+def test_a_malformed_licence_in_the_base_is_unusable(
+    repo: Path, capsys: pytest.CaptureFixture[str], pending: object, message: str
+) -> None:
+    """The ratchet fails closed on a base licence it cannot read exactly."""
+    _put(repo, "src/pkg/mod.py", GUARDED_MODULE)
+    _inventory(repo, {**_edited(), "rulings": [RULING], "licences_pending": pending})
+    _commit_all(repo, "record a malformed licence")
+    assert _check(repo) == 2
+    assert message in capsys.readouterr().err
+
+
+def test_a_pending_licence_stands_for_fourteen_days() -> None:
+    """A recorded, unconsumed licence stands until exactly fourteen days after its ruling."""
+    document = {"rulings": [RULING], "pragmas": [], "licences_pending": [LICENCE]}
+    assert ratchet.pending_licence_problems(document, RULED + timedelta(days=14)) == []
+    assert ratchet.pending_licence_problems({}, RULED) == []
+
+
+@pytest.mark.parametrize(
+    "document, now, problem",
+    [
+        ({"rulings": [], "licences_pending": [LICENCE]}, RULED, "is not recorded"),
+        (
+            {"rulings": [RULING], "pragmas": [ENTRY], "licences_pending": [LICENCE]},
+            RULED,
+            "already written",
+        ),
+        (
+            {"rulings": [RULING], "licences_pending": [LICENCE]},
+            RULED + timedelta(days=14, seconds=1),
+            "more than 14 days",
+        ),
+    ],
+    ids=["no-ruling", "already-a-pragma", "stale"],
+)
+def test_a_pending_licence_that_cannot_stand_is_named(
+    document: dict[str, Any], now: datetime, problem: str
+) -> None:
+    """An unrecorded ruling, an already written pragma and a stale licence are each named."""
+    (found,) = ratchet.pending_licence_problems(document, now)
+    assert found.startswith("src/pkg/mod.py:step: ")
+    assert problem in found
+
+
+def test_a_malformed_pending_licence_is_refused_by_its_check() -> None:
+    """The licence check reads the inventory as strictly as the ratchet does."""
+    with pytest.raises(ratchet.RatchetInputError, match="malformed licence"):
+        ratchet.pending_licence_problems({"licences_pending": [{"path": "x"}]}, RULED)
