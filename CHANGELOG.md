@@ -300,6 +300,13 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- The hosted balanced-network coverage step gives each of its native, Python-only and legacy-engine runs its own
+  data directory, names the step's coverage configuration on every run and combines every data file each run
+  wrote, named or parallel; before, it read only the named files, which can stay empty while the data sits in a
+  parallel file beside them. Right after each run it checks that the run's own data holds the lines only that run
+  can reach and prints every data file with its counts, and it prints which network module the engine-free
+  interpreter imports and whether the legacy engine has the decimal clock.
+
 - Studio's evidence chain, receipt, scope, seal and classification modules, which bind a result to the run that
   produced it, leave the coverage omit list and are measured by the full-suite gate; the tests that drive them
   already execute every statement.
