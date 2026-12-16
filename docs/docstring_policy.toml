@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5680
+expected_file_count = 5682
 
 [[file]]
 path = "src/sc_neurocore/quantum_cognition/gotm_brain.py"
@@ -22713,6 +22713,10 @@ path = "tests/test_studio_jobs_peer_cancellation.py"
 rationale = "Check peer cancellation against a real process."
 
 [[file]]
+path = "tests/formal_transition_support.py"
+rationale = "Run sampled transition proofs on freshly emitted fixed-point catalogue modules."
+
+[[file]]
 path = "tests/test_compiler_pipeline_outputs.py"
 rationale = "Check the files returned by public hardware compiler operations."
 
@@ -22735,6 +22739,10 @@ rationale = "Exact Q8.8 words and bounded Q16.16 trajectories for the retained c
 [[file]]
 path = "tests/test_cosim_sc_lapicque_lif_q88.py"
 rationale = "Exercise the historical sc_lapicque top and the current compatibility emitter."
+
+[[file]]
+path = "tests/test_formal_sc_clipped_logistic_q88.py"
+rationale = "Verify the two-state Q8.8 project map with unconstrained signed drives."
 
 [[file]]
 path = "tests/test_formal_sc_lapicque_lif_q88.py"

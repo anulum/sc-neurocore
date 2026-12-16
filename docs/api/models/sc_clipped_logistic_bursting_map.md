@@ -74,6 +74,25 @@ produce fast-state words −512 and 512 in that file. Current emission widens
 the sums and produces 512 and −512. The separately named Q16.16 trajectory
 test measures short-window agreement with the floating recurrence.
 
+## Formal checks for current Q8.8 emission
+
+Run `python -m pytest -q tests/test_formal_sc_clipped_logistic_q88.py`
+with SymbiYosys, Yosys and CVC5. Reset is required at the first sampled
+clock. All later reset samples and signed 16-bit inputs are unrestricted.
+The reference starts at words `(26, 0)`. It floors each product separately
+by shifting right eight bits, clips the fast state to `[-512, 512]` and
+saturates the slow state to the signed word range. Both updates read the
+same prior state. The test checks both outputs and the level event at the
+next sample, with reset taking priority.
+
+Temporal induction uses a five-step bound and checks the intermediate
+product ranges as well as the recurrence. A six-step cover job requires
+witnesses for words 229 and 230, consecutive events, fast sums beyond
+both signed limits and reset after a nonzero slow state. The cover job
+does not demonstrate that the slow state reaches either saturation limit.
+The earlier four-step catalogue job checks only spike clearing on reset.
+Neither job establishes floating-point trajectory equivalence.
+
 ## Benchmark
 
 The committed benchmark evidence is

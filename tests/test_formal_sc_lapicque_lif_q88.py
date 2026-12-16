@@ -9,17 +9,15 @@
 """Prove the sampled fixed-point recurrence and witness its boundary cases."""
 
 from pathlib import Path
-import shutil
-import subprocess
 
 import pytest
 
-from sc_neurocore.neurons.universal_dsl import UniversalNeuron
+from tests.formal_transition_support import check_transition, requires_formal_tools
 
 # Compare committed public ports against an independent one-step calculation.
 # Both differences and products fit in signed 32 bits for all signed input words.
 _HARNESS = """
-module check_lif(input clk, input rst_n, input signed [15:0] drive);
+module check_transition(input clk, input rst_n, input signed [15:0] drive);
     wire signed [15:0] v;
     wire spike;
     sc_lapicque dut(.clk(clk), .rst_n(rst_n), .I_t(drive),
@@ -57,53 +55,17 @@ module check_lif(input clk, input rst_n, input signed [15:0] drive);
 endmodule
 """
 
-_JOB = """[options]
-mode {mode}
-depth {depth}
 
-[engines]
-smtbmc z3
-
-[script]
-read -formal dut.v check.v
-prep -top check_lif -flatten
-# Lower the initialised exponential ROM to logic for the induction step.
-memory_map
-opt -full
-
-[files]
-dut.v
-check.v
-"""
-
-
-@pytest.mark.skipif(
-    not all(shutil.which(tool) for tool in ("yosys", "sby", "z3")),
-    reason="Requires Yosys, SBY and Z3",
-)
+@requires_formal_tools("z3")
 @pytest.mark.parametrize("mode", ["prove", "cover"])
 def test_reset_lif_transition(tmp_path: Path, mode: str) -> None:
     """Require an inductive proof and reachable spike, reset and signed-drive cases."""
-    source = UniversalNeuron.from_schema("sc_lapicque_lif").to_verilog(
-        module_name="sc_lapicque", data_width=16, fraction=8, function_lowering="lut-v1"
+    check_transition(
+        tmp_path,
+        mode,
+        schema="sc_lapicque_lif",
+        module="sc_lapicque",
+        harness=_HARNESS,
+        solver="z3",
+        witnesses=5,
     )
-    (tmp_path / "dut.v").write_text(source, encoding="utf-8")
-    (tmp_path / "check.v").write_text(_HARNESS, encoding="utf-8")
-    (tmp_path / "job.sby").write_text(
-        _JOB.format(mode=mode, depth=6 if mode == "cover" else 5), encoding="utf-8"
-    )
-    run = subprocess.run(
-        ["sby", "-f", "job.sby"],
-        cwd=tmp_path,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-        timeout=120,
-    )
-    assert run.returncode == 0, run.stdout[-2500:]
-    assert (tmp_path / "job/status").read_text().split()[0] == "PASS"
-    assert "DONE (PASS" in run.stdout
-    if mode == "cover":
-        assert run.stdout.count("Reached cover statement") == 5
-    else:
-        assert "Temporal induction successful" in run.stdout

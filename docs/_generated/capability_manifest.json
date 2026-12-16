@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5806
+    "test_files": 5808
   },
   "documentation": {
     "public_pages": [
@@ -3524,6 +3524,7 @@
       "tests/formal_native_resource_support.py",
       "tests/formal_network_properties_support.py",
       "tests/formal_property_check_support.py",
+      "tests/formal_transition_support.py",
       "tests/gotm_brain_support.py",
       "tests/gpfa_support.py",
       "tests/hdc_python_support.py",
@@ -5385,6 +5386,7 @@
       "tests/test_formal_property_check_prove_property_end_to_end.py",
       "tests/test_formal_property_check_prove_property_pure_mapping.py",
       "tests/test_formal_replay_integrity.py",
+      "tests/test_formal_sc_clipped_logistic_q88.py",
       "tests/test_formal_sc_lapicque_lif_q88.py",
       "tests/test_formal_verdict_consistency.py",
       "tests/test_fpga_aer_interconnect.py",
