@@ -11,7 +11,12 @@
 from __future__ import annotations
 
 import importlib.util
+import json
+import runpy
+import shutil
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -198,3 +203,115 @@ def test_yosys_synth_reads_both_native_lif_resource_tables(output: str, luts: in
         "bram": 0,
         "dsp": 2,
     }
+
+
+def test_native_synthesis_cli_records_converted_axi_resources(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Synthesise the repository AXI slave and reconcile the table with its native report."""
+    runner = Path(__file__).resolve().parents[2] / "tools/yosys_synth.py"
+    report = tmp_path / "reports" / "resources.json"
+    module = "sc_axil_cfg"
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    monkeypatch.setattr(
+        sys, "argv", [str(runner), "--module", module, "--json", str(report), "--markdown"]
+    )
+    with pytest.raises(SystemExit) as status:
+        runpy.run_path(str(runner), run_name="__main__")
+    assert status.value.code == 0
+    output = capsys.readouterr().out
+    assert f"sv2v: {module} preprocessed" in output
+    data = json.loads(report.read_text())
+    assert data["yosys_version"] and data["sv2v_version"]
+    (row,) = data["modules"]
+    assert row["module"] == module and row["ok"] and not row["error"]
+    assert row["ffs"] > 0 and row["luts"] > 0
+    counts = " | ".join(str(row[key]) for key in ("luts", "ffs", "bram", "dsp"))
+    assert f"| `{module}` | {counts} | OK |" in output
+
+
+def test_missing_synthesis_tools_cannot_yield_success(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Distinguish missing Yosys from a missing SystemVerilog converter."""
+    tool = _load_tool()
+    module = "sc_axil_cfg"
+    yosys = shutil.which("yosys")
+    assert yosys is not None
+    report = tmp_path / "skipped.json"
+    monkeypatch.setattr(
+        sys, "argv", ["yosys_synth.py", "--module", module, "--json", str(report), "--allow-skips"]
+    )
+    monkeypatch.setenv("PATH", str(tmp_path))
+    assert tool.main() == 1
+    assert "yosys not found" in capsys.readouterr().out
+    assert not report.exists()
+    missing = tool.run_synth(module, tool.preprocess_hdl(module))
+    assert not missing.ok and "yosys not found" in missing.error
+    (tmp_path / "yosys").symlink_to(yosys)
+    assert tool.main() == 1
+    data = json.loads(report.read_text())
+    assert data["yosys_version"] and data["sv2v_version"] == ""
+    (row,) = data["modules"]
+    assert not row["ok"] and "needs sv2v" in row["error"]
+
+
+def test_broken_axi_closure_preserves_native_errors(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Reject missing dependency closures and keep the native fallback diagnostic.
+
+    Exception to the real-test rule (CEO_DIRECTIVES section 8), stated here and in
+    the review record: the wrapper takes its repository root from its own location
+    and has no option for another one, so the root is pointed at a real partial
+    tree; every file the wrapper then reads and every tool it runs is real. The
+    complete tree is synthesised for real in
+    ``test_native_synthesis_cli_records_converted_axi_resources``.
+    """
+    tool = _load_tool()
+    module = "sc_axil_cfg"
+    rtl = (tool.REPO_ROOT / "hdl" / f"{module}.v").read_text()
+    monkeypatch.setattr(tool, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    with pytest.raises(ValueError, match="no HDL dependency closure"):
+        tool.preprocess_hdl("sc_axil_cfg_unknown")
+    with pytest.raises(FileNotFoundError, match="sc_axil_cfg.v"):
+        tool.preprocess_hdl(module)
+    source = tmp_path / "hdl" / f"{module}.v"
+    source.parent.mkdir()
+    source.write_text(rtl.split("endmodule")[0])
+    sources = tool.preprocess_hdl(module)
+    assert sources == [source]
+    assert "sv2v failed" in capsys.readouterr().out
+    result = tool.run_synth(module, sources)
+    assert not result.ok and "ERROR" in result.error
+    assert result.error in tool.format_markdown([result])
+    assert tool.parse_stat_output(result.error) == dict.fromkeys(("luts", "ffs", "bram", "dsp"), 0)
+
+
+def test_native_yosys_timeout_keeps_the_failed_top(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Expire a real synthesis process early and retain the configured deadline and top."""
+    tool = _load_tool()
+    module = "sc_lif_neuron"
+    sources = tool.preprocess_hdl(module)
+    run = subprocess.run
+
+    def constrained(command: list[str], **options: Any) -> subprocess.CompletedProcess[str]:
+        """Apply a shorter outer budget to the actual Yosys command.
+
+        Exception to the real-test rule (CEO_DIRECTIVES section 8), stated here
+        and in the review record: the wrapper fixes its deadline at 120 seconds,
+        which no test may spend, so the real Yosys run gets a shorter budget and
+        expires for real; the 120-second figure in the report is the wrapper's own.
+        """
+        assert command[0] == "yosys" and options["timeout"] == 120
+        options["timeout"] = 0.001
+        return run(command, **options)
+
+    monkeypatch.setattr(subprocess, "run", constrained)
+    result = tool.run_synth(module, sources)
+    assert result.module == module and not result.ok
+    assert "timed out (120s)" in result.error
+    assert not any((result.luts, result.ffs, result.bram, result.dsp))

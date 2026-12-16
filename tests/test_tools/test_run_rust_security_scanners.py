@@ -12,10 +12,14 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import runpy
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 from typing import Any
+
+import pytest
 
 
 def _load_tool() -> Any:
@@ -155,3 +159,59 @@ def test_runner_captures_json_lines_from_stderr_when_stdout_is_empty(tmp_path: P
     assert json.loads(
         (tmp_path / "packet" / "security" / "cargo_deny.json").read_text(encoding="utf-8")
     ) == [{"type": "diagnostic"}, {"type": "summary"}]
+
+
+@pytest.fixture
+def cargo_without_extensions(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Expose only the installed Cargo binary with a private, empty plugin directory."""
+    cargo = shutil.which("cargo")
+    assert cargo is not None
+    (tmp_path / "cargo").symlink_to(cargo)
+    monkeypatch.setenv("PATH", str(tmp_path))
+    monkeypatch.setenv("CARGO_HOME", str(tmp_path / "cargo-home"))
+
+
+@pytest.mark.usefixtures("cargo_without_extensions")
+def test_cli_preserves_both_missing_cargo_extensions(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Report both failed native commands without changing the repository lockfile."""
+    root = Path(__file__).resolve().parents[2]
+    runner = root / "tools/security_scan/run_rust_security_scanners.py"
+    lock = (root / "Cargo.lock").read_bytes()
+    monkeypatch.setattr(sys, "argv", [str(runner), "--output-dir", str(tmp_path)])
+    with pytest.raises(SystemExit) as exit_status:
+        runpy.run_path(str(runner), run_name="__main__")
+    assert exit_status.value.code == 1
+    summary = json.loads(capsys.readouterr().out)
+    security = tmp_path / "security"
+    assert summary == json.loads((security / "rust_scanner_summary.json").read_text())
+    assert summary["failed_scanners"] == ["cargo-audit", "cargo-deny"]
+    for record in summary["scanners"]:
+        assert record["returncode"] != 0
+        assert record["name"].removeprefix("cargo-") in record["stderr"]
+        assert Path(record["artifact"]).is_file()
+    assert (root / "Cargo.lock").read_bytes() == lock
+
+
+@pytest.mark.usefixtures("cargo_without_extensions")
+def test_mixed_cargo_diagnostics_retain_the_entire_error_stream(tmp_path: Path) -> None:
+    """Keep plain Cargo errors after a structured executor log and blank separator."""
+
+    def logged(command: list[str], **options: Any) -> subprocess.CompletedProcess[str]:
+        """Run Cargo and prepend the executor's command record to its diagnostics."""
+        result: subprocess.CompletedProcess[str] = subprocess.run(command, **options)
+        assert result.returncode != 0 and result.stderr
+        result.stderr = json.dumps({"command": command}) + "\n\n" + result.stderr
+        return result
+
+    summary = _load_tool().run_rust_scanners(
+        repo_root=Path(__file__).resolve().parents[2], output_dir=tmp_path, run_command=logged
+    )
+    assert summary["failed_scanners"] == ["cargo-audit", "cargo-deny"]
+    for record in summary["scanners"]:
+        payload = json.loads(Path(record["artifact"]).read_text())
+        assert payload == {"raw_stderr": record["stderr"]}
+        header, error = payload["raw_stderr"].split("\n\n", 1)
+        assert json.loads(header)["command"][1] == record["name"].removeprefix("cargo-")
+        assert error.strip()

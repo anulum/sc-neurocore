@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import os
+import runpy
 import sys
 from pathlib import Path
 
@@ -262,3 +263,26 @@ def test_cli_refuses_invalid_budget_without_a_traceback(
     error = capsys.readouterr().err
     assert "Typing process budgets must be positive and finite." in error
     assert "Traceback" not in error
+
+
+def test_typing_script_records_a_missing_checkout(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Return a failed packet when the scanner cannot enter the selected checkout."""
+    output = tmp_path / "packet"
+    args = [
+        str(REPO / SOURCE),
+        "--repo-root",
+        str(tmp_path / "missing"),
+        "--output-dir",
+        str(output),
+    ]
+    monkeypatch.setattr(sys, "argv", args)
+    with pytest.raises(SystemExit) as status:
+        runpy.run_path(args[0], run_name="__main__")
+    assert status.value.code == 1
+    summary = json.loads(capsys.readouterr().out)
+    assert summary == json.loads((output / "security/typing_scanner_summary.json").read_text())
+    assert summary["failed_scanners"] == ["pyright", "mypy"]
+    assert summary["scope"] == {"kind": "repository", "paths": []}
+    assert all(row["execution_error"] == "FileNotFoundError" for row in summary["scanners"])
