@@ -300,6 +300,16 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- The Studio fallback tests reach a missing engine and damaged model descriptors for real. An interpreter whose
+  site-packages hold everything except the engine package imports the network module, which declares the
+  simulator unavailable, and runs the E-I network on NumPy. A package tree linked to the repository's modules,
+  with a really unparsable, an unreadable, a misfiled-class and a misfiled-module descriptor, refuses each by
+  name and keeps using an intact one. A request with a parameter the model does not have is still charged for
+  the model's declared macro step. The substitutes that remain, for an unreadable state layout after the inputs
+  resolved and a directory that refuses to be synced, are each justified in the test under the real-tests
+  directive, with the real tests of the nearest path; the substituted older engine is gone, because the hosted
+  network step runs a released older engine for real.
+
 - Studio's tests point the project root at their own directory through the public
   `SC_NEUROCORE_STUDIO_PROJECT_ROOT` configuration, as an operator sets it before launch, instead of replacing a
   private module attribute. The reserved-name refusal is checked through the public save, which writes nothing
