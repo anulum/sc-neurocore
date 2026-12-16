@@ -50,10 +50,8 @@
       "todo": "Submit a real analysis and verify that its requested operation and final result remain paired after resuming the same job."
     },
     "src/analysisJobRecordValidation.ts": {
-      "statements": 85.32,
-      "branches": 86.08,
-      "reason": "The default frontend cohort leaves 16 statements and 16 branches unexercised.",
-      "todo": "Reopen an analysis record written by the backend and verify that missing or incompatible result metadata is reported at the job view."
+      "statements": 100,
+      "branches": 100
     },
     "src/analysisJobRequest.ts": {
       "statements": 95.16,
