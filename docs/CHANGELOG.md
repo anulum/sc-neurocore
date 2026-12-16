@@ -300,6 +300,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's route policy tables for compute, discovery, platform and recording routes leave the coverage omit
+  list and are measured by the full-suite gate; the route-policy tests already detect a route made public that
+  must require sign-in, in each of the four tables.
+
 - The hosted balanced-network coverage step gives each of its native, Python-only and legacy-engine runs its own
   data directory, names the step's coverage configuration on every run and combines every data file each run
   wrote, named or parallel; before, it read only the named files, which can stay empty while the data sits in a
