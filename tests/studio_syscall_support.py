@@ -44,6 +44,7 @@ __all__ = ["SECCOMP_AVAILABLE", "HeldCall", "finish", "hold_system_calls"]
 _SYSCALLS: dict[str, int] = {
     "read": 0,
     "write": 1,
+    "fstat": 5,
     "pread64": 17,
     "pwrite64": 18,
     "kill": 62,
@@ -56,6 +57,7 @@ _SYSCALLS: dict[str, int] = {
     "mkdir": 83,
     "rmdir": 84,
     "getdents64": 217,
+    "newfstatat": 262,
     "openat": 257,
     "mkdirat": 258,
     "unlinkat": 263,

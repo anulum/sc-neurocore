@@ -291,6 +291,14 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- New tests hold Studio's storage seed receipt and worker seed staging to their refusals on real sockets,
+  directories and files: invalid identities, directories and manifests, a received recording whose name or length
+  differs from its declaration, and a later seed whose transfer breaks after an earlier one was staged, whose file
+  is closed with the channel. A staging file widened to 0644 by another process of the service identity between its
+  creation and its privacy check is refused; the change is made with a real `chmod` while the receipt's own `fstat`
+  is held. A received recording larger than one copy block is staged byte for byte with the seed file mode and
+  group. The held-call test support can also hold `fstat` and `newfstatat`.
+
 - New tests hold Studio's model catalogue to every registered model when the model descriptors are missing. A
   copy of the package with its descriptor files really removed is imported in a separate process, and the public
   `list_models` and `get_model_detail` list every model from its code: a state, a positive finite step and a

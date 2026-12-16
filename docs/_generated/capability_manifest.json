@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5794
+    "test_files": 5795
   },
   "documentation": {
     "public_pages": [
@@ -8473,6 +8473,7 @@
       "tests/test_studio_storage_recording_client_refusals.py",
       "tests/test_studio_storage_seed_files.py",
       "tests/test_studio_storage_seed_ingress.py",
+      "tests/test_studio_storage_seed_write_refusals.py",
       "tests/test_studio_storage_service.py",
       "tests/test_studio_storage_spool_staging.py",
       "tests/test_studio_storage_supervision.py",

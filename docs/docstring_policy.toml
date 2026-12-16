@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5662
+expected_file_count = 5664
 
 [[file]]
 path = "src/scpn_neurocore/__init__.py"
@@ -4036,6 +4036,14 @@ rationale = "Catalogue step and parameter values equal those of the run that set
 [[file]]
 path = "tests/test_studio_model_introspection_fallback.py"
 rationale = "The public catalogue's fallback for every registered model, on a package copy whose descriptors are removed."
+
+[[file]]
+path = "tests/test_studio_storage_seed_write_refusals.py"
+rationale = "Storage seed receipt and worker seed staging refusals on real sockets, files and a held fstat race."
+
+[[file]]
+path = "tests/studio_syscall_support.py"
+rationale = "Seccomp user notification that holds chosen system calls of a child for a real competing action."
 
 [[file]]
 path = "tests/test_studio_training_conversion.py"
