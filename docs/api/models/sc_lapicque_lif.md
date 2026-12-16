@@ -48,6 +48,25 @@ reaches 256 and immediately resets to zero. The current emitter widens
 the drive minus voltage before division. The archived input can wrap on
 large polarity reversals, so use fresh emission for full-range drives.
 
+## Formal checks for fresh Q8.8 emission
+
+Run `python -m pytest -q tests/test_formal_sc_lapicque_lif_q88.py` with
+SymbiYosys, Yosys and Z3 installed. The first sampled clock must have reset
+asserted. Later reset samples and signed 16-bit drives are unrestricted.
+For each active step, divide the widened difference between drive and
+voltage by 20 toward zero, multiply by 241 and shift right arithmetically
+by eight. Add this increment to the previous voltage. A candidate of 256
+or higher produces a spike and zero voltage. The test compares both public
+outputs at the next sample, with reset taking priority.
+
+The proof uses temporal induction with a five-step bound. A separate
+six-step cover run requires threshold equality, a voltage one word below
+threshold, consecutive spikes, a difference above 32767 and reset after a
+nonzero voltage. These checks concern sampled digital behaviour at the
+default parameters. They do not establish real-valued equivalence or
+timing between clock edges. The archived catalogue job checks only that
+reset clears the spike output.
+
 The separate Q16.16 trajectory test uses `sc_lapicque_exact_flow_q1616`.
 Its measured voltage and event bounds apply only to the enrolled currents.
 

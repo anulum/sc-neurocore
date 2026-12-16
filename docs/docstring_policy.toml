@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5679
+expected_file_count = 5680
 
 [[file]]
 path = "src/sc_neurocore/quantum_cognition/gotm_brain.py"
@@ -22735,6 +22735,10 @@ rationale = "Exact Q8.8 words and bounded Q16.16 trajectories for the retained c
 [[file]]
 path = "tests/test_cosim_sc_lapicque_lif_q88.py"
 rationale = "Exercise the historical sc_lapicque top and the current compatibility emitter."
+
+[[file]]
+path = "tests/test_formal_sc_lapicque_lif_q88.py"
+rationale = "Prove the sampled fixed-point recurrence and witness its boundary cases."
 
 [[file]]
 path = "tests/test_formal_verdict_consistency.py"
