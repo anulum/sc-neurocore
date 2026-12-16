@@ -14,6 +14,13 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Security
 
+- Studio no longer keeps an identity change it could not audit: when recording the outcome of creating a browser
+  user, changing a service account or browser user, or rotating a password fails after the change was written, the
+  identity store is put back as it was and the authenticator reloaded from it before the request answers 503
+  `audit_append_failed`. Before, the change stayed in force (a rotated password replaced the old one, a created user
+  could sign in) while the caller was told it had failed, and the audit held no record of it. The identity routes
+  are now measured by the full-suite coverage gate.
+
 - Importing `sc_neurocore.quantum_cognition` no longer changes `sys.path`. The GOTM brain put
   `<SC_NEUROCORE_GOTM_ROOT>/agentic-shared` first on the path, the bare `/agentic-shared` when the variable was
   unset, and then imported a module named `llm` from it; the command line did the same for `--model`. A module

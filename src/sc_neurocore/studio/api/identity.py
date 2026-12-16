@@ -11,6 +11,8 @@
 from __future__ import annotations
 
 import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request
@@ -40,7 +42,8 @@ from sc_neurocore.studio.platform import (
     update_studio_browser_user_record,
     update_studio_identity_record,
 )
-from sc_neurocore.studio.platform.identity_io import identity_store_mutation
+from sc_neurocore.studio.platform.identity import restore_studio_identity_text
+from sc_neurocore.studio.platform.identity_io import identity_store_mutation, read_identity_text
 from sc_neurocore.studio.platform.identity_refusals import (
     StudioIdentityConflict,
     StudioIdentityRefused,
@@ -60,6 +63,27 @@ def build_identity_router(context: StudioApiContext) -> APIRouter:
     studio_audit_sink = context.studio_audit_sink
     studio_browser_login_throttle = context.studio_browser_login_throttle
     studio_browser_session_manager = context.studio_browser_session_manager
+
+    @contextmanager
+    def audited_store_mutation(identity_path: Path) -> Iterator[None]:
+        """Hold the identity store for one mutation and undo it if its outcome is not audited.
+
+        The store's text is read under the writer lock before the mutation. When
+        recording the outcome fails, that text is put back and the authenticator
+        reloaded from it before the failure propagates, so the route's 503 means
+        what it says: nothing changed. Sessions a mutation revoked stay revoked.
+        """
+        with identity_runtime_guard, identity_store_mutation(identity_path) as canonical:
+            before = read_identity_text(canonical)
+            try:
+                yield
+            except AuditSinkError:
+                restore_studio_identity_text(canonical, before)
+                context.studio_identity_authenticator = StudioIdentityAuthenticator(
+                    load_studio_identity_store(canonical)
+                )
+                app.state.studio_identity_authenticator = context.studio_identity_authenticator
+                raise
 
     @router.post("/api/studio/auth/login")
     def api_studio_auth_login(
@@ -259,7 +283,7 @@ def build_identity_router(context: StudioApiContext) -> APIRouter:
             raise HTTPException(status_code=409, detail="identity_store_unavailable")
         identity_path = Path(settings.identity_file_path)
         try:
-            with identity_runtime_guard, identity_store_mutation(identity_path):
+            with audited_store_mutation(identity_path):
                 created = add_studio_browser_user_record(
                     identity_path,
                     active=create.active,
@@ -341,7 +365,7 @@ def build_identity_router(context: StudioApiContext) -> APIRouter:
             raise HTTPException(status_code=409, detail="identity_store_unavailable")
         identity_path = Path(settings.identity_file_path)
         try:
-            with identity_runtime_guard, identity_store_mutation(identity_path):
+            with audited_store_mutation(identity_path):
                 updated = update_studio_identity_record(
                     identity_path,
                     active=update.active,
@@ -394,7 +418,7 @@ def build_identity_router(context: StudioApiContext) -> APIRouter:
             raise HTTPException(status_code=409, detail="identity_store_unavailable")
         identity_path = Path(settings.identity_file_path)
         try:
-            with identity_runtime_guard, identity_store_mutation(identity_path):
+            with audited_store_mutation(identity_path):
                 updated = update_studio_browser_user_record(
                     identity_path,
                     active=update.active,
@@ -448,7 +472,7 @@ def build_identity_router(context: StudioApiContext) -> APIRouter:
             raise HTTPException(status_code=409, detail="identity_store_unavailable")
         identity_path = Path(settings.identity_file_path)
         try:
-            with identity_runtime_guard, identity_store_mutation(identity_path):
+            with audited_store_mutation(identity_path):
                 updated = rotate_studio_browser_user_password(
                     identity_path,
                     password=update.password,

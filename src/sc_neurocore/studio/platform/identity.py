@@ -21,7 +21,11 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
-from sc_neurocore.studio.platform.identity_io import identity_store_mutation, read_identity_text
+from sc_neurocore.studio.platform.identity_io import (
+    identity_store_mutation,
+    private_identity_path,
+    read_identity_text,
+)
 from sc_neurocore.studio.platform.identity_passwords import (
     DEFAULT_BROWSER_USER_PASSWORD_ITERATIONS,
     _parse_password_verifier,
@@ -838,7 +842,11 @@ def _write_identity_store(
         "schema_version": IDENTITY_SCHEMA_VERSION,
         "service_accounts": [_record_to_json(record) for record in service_accounts],
     }
-    encoded = json.dumps(payload, indent=2, sort_keys=True)
+    _write_identity_text(path, json.dumps(payload, indent=2, sort_keys=True) + "\n")
+
+
+def _write_identity_text(path: Path, text: str) -> None:
+    """Replace the identity store with ``text`` in one rename, readable by its owner only."""
     parent = path.parent
     if parent.exists() and not parent.is_dir():
         raise ValueError("Studio identity parent path must be a directory.")
@@ -852,8 +860,7 @@ def _write_identity_store(
     tmp_path = Path(raw_tmp_path)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as tmp_file:
-            tmp_file.write(encoded)
-            tmp_file.write("\n")
+            tmp_file.write(text)
         # The store holds credential hashes: it is written for its owner only,
         # whatever mode an earlier copy had.
         tmp_path.chmod(0o600)
@@ -861,6 +868,24 @@ def _write_identity_store(
     except BaseException:
         tmp_path.unlink(missing_ok=True)
         raise
+
+
+def restore_studio_identity_text(path: Path, text: str) -> None:
+    """Put back an earlier copy of the identity store, exactly as it was read.
+
+    Used to undo a mutation whose outcome could not be audited, so a change is
+    never kept without its record. The caller holds the store's writer lock;
+    the copy replaces the store in one rename, readable by its owner only, as
+    every other write does.
+
+    Parameters
+    ----------
+    path : pathlib.Path
+        The identity store.
+    text : str
+        The store's full text as read before the mutation.
+    """
+    _write_identity_text(private_identity_path(path), text)
 
 
 def _require_active_admin_principal(
@@ -925,6 +950,7 @@ def _browser_user_to_json(
 
 
 __all__ = [
+    "restore_studio_identity_text",
     "DEFAULT_BROWSER_USER_PASSWORD_ITERATIONS",
     "IDENTITY_SCHEMA_VERSION",
     "StudioBrowserUserPublicRecord",

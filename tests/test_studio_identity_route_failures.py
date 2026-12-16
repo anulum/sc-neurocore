@@ -442,13 +442,16 @@ def test_identity_mutation_audit_failure_fails_closed(
     route: str,
     payload: dict[str, object],
 ) -> None:
-    """An identity mutation is not acknowledged without audit evidence.
+    """An identity mutation is neither acknowledged nor kept without audit evidence.
 
     The request's authorisation is recorded; recording its outcome then fails,
-    and the route answers 503 without the audit location.
+    the route answers 503 without the audit location, and the store holds
+    exactly what it held before the request.
     """
     client = _configured_client(tmp_path, audit_rotation_bytes=1)
     rotated = _block_rotation(tmp_path)
+    store = tmp_path / "studio-identities.json"
+    before = store.read_bytes()
 
     response = client.request(method, route, json=payload)
 
@@ -457,6 +460,35 @@ def test_identity_mutation_audit_failure_fails_closed(
     assert str(rotated.parent) not in response.text
     authorised = (tmp_path / "audit" / "studio.jsonl").read_text(encoding="utf-8").splitlines()
     assert len(authorised) == 1
+    assert store.read_bytes() == before
+
+
+def test_a_password_rotation_that_cannot_be_audited_leaves_the_old_password(
+    tmp_path: Path,
+) -> None:
+    """Keep signing in with the old password after a rotation whose outcome was not recorded.
+
+    Once the audit can be written again, the old password still opens a session
+    and the refused replacement does not, so the answer and the store agree.
+    """
+    client = _configured_client(tmp_path, audit_rotation_bytes=1)
+    rotated = _block_rotation(tmp_path)
+    refused = client.post(
+        "/api/studio/identity/browser-users/operator/password",
+        json={"password": "rotated-password"},
+    )
+    assert refused.status_code == 503
+    rotated.rmdir()
+
+    old = client.post(
+        "/api/studio/auth/login", json={"username": "operator", "password": "operator-password"}
+    )
+    new = client.post(
+        "/api/studio/auth/login", json={"username": "operator", "password": "rotated-password"}
+    )
+
+    assert old.status_code == 200
+    assert new.status_code == 401
 
 
 def test_an_unwritable_audit_log_refuses_a_mutation_before_its_authorisation(

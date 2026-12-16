@@ -57980,6 +57980,21 @@ ValueError
     If the new user metadata is malformed or conflicts with an existing
     browser username.
 
+### Function `restore_studio_identity_text(path, text)`
+Put back an earlier copy of the identity store, exactly as it was read.
+
+Used to undo a mutation whose outcome could not be audited, so a change is
+never kept without its record. The caller holds the store's writer lock;
+the copy replaces the store in one rename, readable by its owner only, as
+every other write does.
+
+Parameters
+----------
+path : pathlib.Path
+    The identity store.
+text : str
+    The store's full text as read before the mutation.
+
 ---
 
 ## Module `studio.platform.identity_io`
