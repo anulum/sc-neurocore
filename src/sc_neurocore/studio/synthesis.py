@@ -313,19 +313,11 @@ def run_synthesis_terminal(
         netlist_json = json_path.read_bytes()
         routed_path = _pnr_output_path(json_path, target)
         routed_design = None
-        if routed_path.is_file():
-            if routed_path.stat().st_size > _MAX_TERMINAL_ARTIFACT_BYTES:
-                pnr = {
-                    "success": False,
-                    "error": "Routed design exceeds 16 MiB artifact limit",
-                }
+        if pnr.get("success") is True:
+            if error := _route_error(routed_path):
+                pnr = {"success": False, "error": error}
             else:
                 routed_design = routed_path.read_bytes()
-        elif pnr.get("success") is True:
-            pnr = {
-                "success": False,
-                "error": "Place-and-route completed without a routed-design artifact",
-            }
         return SynthesisTerminalExecution(
             netlist_json=netlist_json,
             report=_terminal_report(
@@ -335,9 +327,7 @@ def run_synthesis_terminal(
                 synthesis=synthesis,
                 pnr=pnr,
                 netlist_sha256=_sha256_bytes(netlist_json),
-                routed_design_sha256=(
-                    _sha256_bytes(routed_design) if routed_design is not None else None
-                ),
+                routed_design_sha256=_sha256_bytes(routed_design) if routed_design else None,
             ),
             routed_design=routed_design,
         )
@@ -1020,34 +1010,28 @@ def run_pnr(
     if pnr_executable is None:
         return {"success": False, "error": f"{pnr_tool} not found"}
 
-    with tempfile.TemporaryDirectory(prefix="sc_pnr_") as tmpdir:
+    try:
+        workspace = tempfile.TemporaryDirectory(prefix="sc_pnr_", dir=output_dir)
+    except OSError:
+        return {"success": False, "error": "PnR working directory is unavailable"}
+    with workspace as tmpdir:
         work_root = Path(tmpdir)
         staged_json = work_root / "design.json"
         staged_json.write_bytes(raw_bytes)
-        target_output_root = output_dir if output_dir is not None else work_root
-        output_path = _pnr_output_path(target_output_root / "design.json", target)
+        output_path = _pnr_output_path(staged_json, target)
 
-        host_prefixes = [str(work_root), str(work_root.resolve())]
-        if allowed_root is not None:
-            host_prefixes.extend([str(allowed_root), str(allowed_root.resolve())])
-        if output_dir is not None:
-            host_prefixes.extend([str(output_dir), str(output_dir.resolve())])
+        host_prefixes = []
+        for root in (work_root, allowed_root, output_dir):
+            if root is not None:
+                host_prefixes.extend([str(root), str(root.resolve())])
 
         try:
             result = _run_eda_command(
-                _pnr_command(
-                    executable=pnr_executable,
-                    config=cfg,
-                    json_path=staged_json,
-                    output_path=output_path,
-                ),
+                _pnr_command(pnr_executable, cfg, staged_json, output_path),
                 timeout_seconds=120,
                 process_limits=process_limits,
             )
-            log = _sanitize_pnr_log(
-                result.stdout + result.stderr,
-                host_prefixes=host_prefixes,
-            )
+            log = _sanitize_pnr_log(result.stdout + result.stderr, host_prefixes=host_prefixes)
 
             max_freq = None
             critical_path = None
@@ -1068,18 +1052,25 @@ def run_pnr(
                 "critical_path": critical_path,
                 "log_excerpt": log[-300:],
             }
-            if result.returncode != 0 and _io_placement_failed(log):
+            if result.returncode == 0:
+                if error := _route_error(output_path):
+                    outcome.update(success=False, error=error)
+                elif output_dir is not None:
+                    output_path.replace(output_dir / output_path.name)
+            elif _io_placement_failed(log):
                 outcome["error"] = (
                     "the design needs more I/O pins than the package has; "
                     "wrap the core in an I/O harness or choose a larger package"
                 )
-            elif result.returncode != 0 and capacity_failure(log):
+            elif capacity_failure(log):
                 outcome["error"] = "the design needs more logic than the device has"
             return outcome
         except FileNotFoundError:
             return {"success": False, "error": f"{pnr_tool} not found"}
         except subprocess.TimeoutExpired:
             return {"success": False, "error": "PnR timed out (120s)"}
+        except OSError:
+            return {"success": False, "error": "PnR command or output failed"}
 
 
 #: nextpnr-ice40 log lines that mean the logic does not fit the device: the
@@ -1127,6 +1118,16 @@ def _io_placement_failed(log: str) -> bool:
     )
 
 
+def _route_error(path: Path) -> str | None:
+    """Reject missing, empty and oversized output before publishing a route."""
+    size = path.stat().st_size if path.is_file() and not path.is_symlink() else 0
+    if not size:
+        return "Place-and-route completed without a routed-design artefact"
+    if size > _MAX_TERMINAL_ARTIFACT_BYTES:
+        return "Routed design exceeds 16 MiB artefact limit"
+    return None
+
+
 def _pnr_output_path(json_path: Path, target: str) -> Path:
     """Return the target-native routed-design artifact path."""
     suffix = ".config" if target == "ecp5" else ".asc"
@@ -1134,7 +1135,6 @@ def _pnr_output_path(json_path: Path, target: str) -> Path:
 
 
 def _pnr_command(
-    *,
     executable: str,
     config: Mapping[str, str | None],
     json_path: Path,

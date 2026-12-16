@@ -219,18 +219,6 @@ def test_unsupported_target_and_clock_are_refused() -> None:
     [
         (
             1,
-            "ERROR: Unable to find a placement location for cell 'y$sb_io'\n",
-            "the design needs more I/O pins than the package has; "
-            "wrap the core in an I/O harness or choose a larger package",
-        ),
-        (
-            1,
-            "ERROR: Unable to place cell 'x_SB_LUT4', no BELs remaining to implement cell"
-            " type 'ICESTORM_LC'\n",
-            "the design needs more logic than the device has",
-        ),
-        (
-            1,
             "ERROR: Failed to expand region (0, 0) |_> (25, 31) of 5404 ICESTORM_LCs\n",
             "the design needs more logic than the device has",
         ),
@@ -242,13 +230,22 @@ def test_unsupported_target_and_clock_are_refused() -> None:
             " implement cell type '$scopeinfo'\n",
             None,
         ),
-        (0, "Info: placed 'y$sb_io'\nMax frequency: 30.0 MHz\n", None),
     ],
 )
 def test_studio_pnr_names_a_package_pin_shortage_and_a_capacity_failure(
     returncode: int, log: str, error: str | None, tmp_path: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """An unplaceable I/O buffer is too few pins; a capacity marker is too little logic."""
+    """Router error lines are named only when they mean too few pins or too little logic.
+
+    Exception to the real-test rule (CEO_DIRECTIVES section 8), stated here and in
+    the review record: these are nextpnr's own error lines, replayed through the
+    router launch because no real design produces them on demand. Which placer
+    failure a full device reports differs between nextpnr releases, a routing
+    failure after a complete placement has no small reproducer, and the Yosys
+    0.70 debug cells come only from a netlist the production script no longer
+    writes. A real I/O shortage, a real logic overflow and a real route are in
+    ``test_studio_pnr_names_real_pin_and_logic_shortages``.
+    """
     netlist = tmp_path / "design.json"
     netlist.write_text("{}", encoding="utf-8")
     monkeypatch.setattr(synthesis, "_resolve_eda_tool", lambda name: "/bin/true")
@@ -619,3 +616,52 @@ def test_missing_elaborator_blocks_resource_qualification(
     assert result["verdict"] == "undetermined"
     assert _verdicts(result) == {"toolchain": "undetermined"}
     assert "iverilog" in result["checks"][0]["detail"]
+
+
+@pytest.mark.skipif(
+    shutil.which("yosys") is None or shutil.which("nextpnr-ice40") is None,
+    reason="needs Yosys and nextpnr-ice40",
+)
+def test_studio_pnr_names_real_pin_and_logic_shortages(tmp_path: Path) -> None:
+    """Real routes name an I/O shortage and a logic overflow, and route a design that fits.
+
+    Each design is synthesised by the real Yosys and routed by the real router on
+    the UP5K SG48: 64 inputs and 64 outputs exceed the package's pins, and 5600
+    registers with their feedback logic exceed the device's logic cells.
+    """
+    designs = {
+        "fits": "module top(input wire clk, input wire a, output reg y);\n"
+        "  always @(posedge clk) y <= ~a;\nendmodule\n",
+        "pins": "module top(input wire [63:0] a, output wire [63:0] y);\n"
+        "  assign y = ~a;\nendmodule\n",
+        "logic": "module top(input wire clk, input wire a, output wire y);\n"
+        "  reg [5599:0] r;\n"
+        "  always @(posedge clk) r <= {r[5598:0], r[5599] ^ a} ^ {r[2799:0], r[5599:2800]};\n"
+        "  assign y = r[5599];\nendmodule\n",
+    }
+    results = {}
+    for name, source in designs.items():
+        folder = tmp_path / name
+        folder.mkdir()
+        (folder / "top.v").write_text(source, encoding="utf-8")
+        subprocess.run(
+            [
+                "yosys",
+                "-q",
+                "-p",
+                "read_verilog top.v; synth_ice40 -top top; write_json design.json",
+            ],
+            cwd=folder,
+            check=True,
+            capture_output=True,
+        )
+        results[name] = synthesis.run_pnr(str(folder / "design.json"), "ice40", output_dir=folder)
+    assert results["fits"]["success"] is True
+    assert (tmp_path / "fits" / "design.asc").stat().st_size > 0
+    assert results["pins"]["success"] is False
+    assert results["pins"]["error"] == (
+        "the design needs more I/O pins than the package has; "
+        "wrap the core in an I/O harness or choose a larger package"
+    )
+    assert results["logic"]["success"] is False
+    assert results["logic"]["error"] == "the design needs more logic than the device has"

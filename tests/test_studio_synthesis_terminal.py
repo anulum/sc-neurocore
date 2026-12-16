@@ -12,8 +12,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import shutil
 import subprocess
 from copy import deepcopy
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -24,7 +27,7 @@ from sc_neurocore.studio.model_compile_configuration import (
 )
 from sc_neurocore.studio.hardware_path import HardwarePathRefusal, require_bit_exact
 from sc_neurocore.studio.model_cosim import run_model_cosim
-from sc_neurocore.studio.synthesis import run_synthesis_terminal
+from sc_neurocore.studio.synthesis import run_pnr, run_synthesis_terminal
 
 
 def selected_request(current: float = 10.0) -> dict[str, Any]:
@@ -276,3 +279,68 @@ def test_real_ecp5_terminal_routes_selected_model_rtl() -> None:
     assert execution.routed_design
     assert b"design.v" in execution.netlist_json
     assert b"/tmp/" not in execution.netlist_json
+
+
+@pytest.mark.parametrize("outcome", ["failed", "empty", "absent"])
+def test_unusable_route_never_reaches_the_terminal(
+    selected: dict[str, Any], tmp_path: Path, monkeypatch: pytest.MonkeyPatch, outcome: str
+) -> None:
+    """Reject lost output and late failures after real ECP5 routing, retaining the netlist.
+
+    Exception to the real-test rule (CEO_DIRECTIVES section 8), stated here and in
+    the review record: a released router that finishes its output exits with
+    success, so a failure after the output, an empty output and a missing output
+    are a faulty or replaced tool. The wrapper runs the real router and only then
+    changes its exit status or its output. Real routes that succeed, refuse a
+    missing folder and keep a blocking destination are in
+    ``test_place_and_route_refuses_a_missing_folder_and_keeps_a_blocking_destination``.
+    """
+    router = shutil.which("nextpnr-ecp5")
+    assert router is not None
+    monkeypatch.setenv("REAL_ROUTER", router)
+    monkeypatch.setenv("ROUTE_OUTCOME", outcome)
+    wrapper = tmp_path / "nextpnr-ecp5"
+    wrapper.write_text(
+        """#!/bin/sh
+set -eu
+"$REAL_ROUTER" "$@"
+while [ "$#" -gt 0 ]; do
+    if [ "$1" = "--textcfg" ]; then
+        test -s "$2"
+        echo routed >> "$ROUTE_RECEIPT"
+        case "$ROUTE_OUTCOME" in
+            failed) exit 23 ;;
+            empty) : > "$2" ;;
+            absent) rm -- "$2" ;;
+        esac
+        break
+    fi
+    shift
+done
+""",
+        encoding="utf-8",
+    )
+    wrapper.chmod(0o700)
+    receipt = tmp_path / "receipt"
+    monkeypatch.setenv("ROUTE_RECEIPT", str(receipt))
+    monkeypatch.setenv("PATH", str(tmp_path), prepend=os.pathsep)
+    execution = run_synthesis_terminal(
+        selected["verilog"],
+        "ecp5",
+        compile_traceability=selected["compile_traceability"],
+        cosim_parity=selected["cosim_parity"],
+    )
+    assert execution.netlist_json
+    assert receipt.read_text().splitlines() == ["routed"]
+    assert execution.report["status"] == "failed"
+    assert execution.report["artifacts"]["routed_design_sha256"] is None
+    assert execution.routed_design is None
+
+    netlist = tmp_path / "netlist.json"
+    netlist.write_bytes(execution.netlist_json)
+    previous = tmp_path / "design.config"
+    previous.write_bytes(b"previous")
+    result = run_pnr(str(netlist), "ecp5", output_dir=tmp_path)
+    assert receipt.read_text().splitlines() == ["routed", "routed"]
+    assert result["success"] is False
+    assert previous.read_bytes() == b"previous"

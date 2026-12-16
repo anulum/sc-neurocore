@@ -21,6 +21,7 @@ import errno
 import json
 import os
 import resource
+import shutil
 import subprocess
 from copy import deepcopy
 from pathlib import Path
@@ -117,7 +118,15 @@ def test_a_target_without_a_device_cannot_build_a_command(
 def test_place_and_route_timeout_and_unreadable_frequency(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A timed-out router is reported; a frequency line without a number leaves it unset."""
+    """A timed-out router is reported; a frequency line without a number leaves it unset.
+
+    Exception to the real-test rule (CEO_DIRECTIVES section 8), stated here and in
+    the review record: the router's real deadline is 120 seconds, which no test may
+    spend, and no released nextpnr prints a maximum frequency without a number, so
+    both outcomes replace the router launch. The real routes, refusals and kept
+    destinations are in
+    ``test_place_and_route_refuses_a_missing_folder_and_keeps_a_blocking_destination``.
+    """
     netlist = str(_netlist(tmp_path))
     monkeypatch.setattr(synthesis.shutil, "which", lambda name: f"/usr/bin/{name}")
 
@@ -128,11 +137,48 @@ def test_place_and_route_timeout_and_unreadable_frequency(
     assert run_pnr(netlist, "ice40") == {"success": False, "error": "PnR timed out (120s)"}
 
     def unreadable(command: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+        Path(command[-1]).write_text(".device 5k\n", encoding="ascii")
         return subprocess.CompletedProcess(command, 0, "Info: Max frequency for clock: n/a\n", "")
 
     monkeypatch.setattr(synthesis, "_run_eda_command", unreadable)
     outcome = run_pnr(netlist, "ice40")
     assert outcome["success"] is True and outcome["max_freq_mhz"] is None
+
+
+@pytest.mark.skipif(
+    shutil.which("yosys") is None or shutil.which("nextpnr-ice40") is None,
+    reason="needs Yosys and nextpnr-ice40",
+)
+def test_place_and_route_refuses_a_missing_folder_and_keeps_a_blocking_destination(
+    tmp_path: Path,
+) -> None:
+    """A missing output folder is refused before routing; a blocked destination is kept.
+
+    A real Yosys run writes the iCE40 netlist and the real router routes it. When
+    the routed design's destination is a folder, promotion fails, the answer is
+    bounded and the folder is left as it was.
+    """
+    (tmp_path / "top.v").write_text(_MODULE, encoding="utf-8")
+    subprocess.run(
+        ["yosys", "-q", "-p", "read_verilog top.v; synth_ice40 -top top; write_json design.json"],
+        cwd=tmp_path,
+        check=True,
+        capture_output=True,
+    )
+    netlist = str(tmp_path / "design.json")
+    unavailable = run_pnr(netlist, "ice40", output_dir=tmp_path / "missing")
+    assert unavailable == {"success": False, "error": "PnR working directory is unavailable"}
+    destination = tmp_path / "design.asc"
+    destination.mkdir()
+    (destination / "kept").write_bytes(b"earlier")
+    blocked = run_pnr(netlist, "ice40", output_dir=tmp_path)
+    assert blocked == {"success": False, "error": "PnR command or output failed"}
+    assert (destination / "kept").read_bytes() == b"earlier"
+    routed = run_pnr(netlist, "ice40", output_dir=tmp_path / "fresh")
+    assert routed == {"success": False, "error": "PnR working directory is unavailable"}
+    (tmp_path / "fresh").mkdir()
+    assert run_pnr(netlist, "ice40", output_dir=tmp_path / "fresh")["success"] is True
+    assert (tmp_path / "fresh" / "design.asc").stat().st_size > 0
 
 
 def test_a_netlist_that_cannot_be_inspected_is_refused(
@@ -397,7 +443,7 @@ def test_terminal_refuses_each_malformed_evidence_field(
 
 @pytest.mark.parametrize(
     ("routed_bytes", "message"),
-    [(None, "without a routed-design artifact"), (32, "exceeds 16 MiB artifact limit")],
+    [(None, "without a routed-design artefact"), (32, "exceeds 16 MiB artefact limit")],
     ids=["absent", "oversized"],
 )
 def test_terminal_does_not_report_success_without_a_usable_routed_design(

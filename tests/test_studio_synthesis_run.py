@@ -10,16 +10,13 @@
 
 from __future__ import annotations
 
-import resource
-from collections.abc import Iterator
-from contextlib import contextmanager
 from typing import Any, cast
 
 import pytest
 
 from sc_neurocore.studio import synthesis
 from sc_neurocore.studio.synthesis_profiles import _TARGETS
-from tests.studio_synthesis_support import run_synthesis
+from tests.studio_synthesis_support import file_size_limit, run_synthesis
 from tests.test_studio_synthesis_terminal import selected_request
 
 
@@ -86,17 +83,6 @@ def test_failed_yosys_discards_written_netlist(monkeypatch: pytest.MonkeyPatch) 
     assert execution.report["artifacts"] == {"netlist_sha256": None, "routed_design_sha256": None}
 
 
-@contextmanager
-def _file_size_limit(limit: int) -> Iterator[None]:
-    """Lower the soft ``RLIMIT_FSIZE`` of this process and its children, then restore it."""
-    soft, hard = resource.getrlimit(resource.RLIMIT_FSIZE)
-    resource.setrlimit(resource.RLIMIT_FSIZE, (limit if hard < 0 else min(limit, hard), hard))
-    try:
-        yield
-    finally:
-        resource.setrlimit(resource.RLIMIT_FSIZE, (soft, hard))
-
-
 def test_a_netlist_cut_short_by_the_file_size_limit_never_reaches_routing() -> None:
     """A netlist Yosys could not finish writing is discarded and routing never starts.
 
@@ -110,7 +96,7 @@ def test_a_netlist_cut_short_by_the_file_size_limit_never_reaches_routing() -> N
     verilog, target = request["verilog"], request["target"]
     limit = 256 * 1024
     assert len(verilog.encode("utf-8")) < limit
-    with _file_size_limit(limit):
+    with file_size_limit(limit):
         cut = run_synthesis(verilog, target, tool_status={})
         execution = synthesis.run_synthesis_terminal(
             verilog,

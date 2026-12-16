@@ -10,6 +10,9 @@
 
 from __future__ import annotations
 
+import resource
+from collections.abc import Iterator
+from contextlib import contextmanager
 import json
 
 import pytest
@@ -65,3 +68,18 @@ __all__ = [
     "client",
     "large_body_client",
 ]
+
+
+@contextmanager
+def file_size_limit(limit: int) -> Iterator[None]:
+    """Lower the soft ``RLIMIT_FSIZE`` of this process and its children, then restore it.
+
+    A tool started inside the block inherits the limit, and the kernel stops it
+    with ``SIGXFSZ`` when a file it writes would grow past ``limit`` bytes.
+    """
+    soft, hard = resource.getrlimit(resource.RLIMIT_FSIZE)
+    resource.setrlimit(resource.RLIMIT_FSIZE, (limit if hard < 0 else min(limit, hard), hard))
+    try:
+        yield
+    finally:
+        resource.setrlimit(resource.RLIMIT_FSIZE, (soft, hard))

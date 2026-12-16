@@ -216,6 +216,9 @@ artifacts at `synthesis/result.json`,
 `synthesis/pnr-result.json`. A successful terminal job also retains
 `synthesis/terminal-netlist.json` and `synthesis/terminal-routed.config`; the
 result identifies both artifacts by SHA-256 rather than returning host paths.
+Routing succeeds only when nextpnr exits successfully and produces a nonempty
+routed design of at most 16 MiB. If routing fails, the terminal keeps the
+synthesised netlist and omits the routed design and its digest.
 On POSIX hosts, Yosys and nextpnr child processes receive configured CPU and
 address-space ceilings from `SC_NEUROCORE_STUDIO_EDA_PROCESS_CPU_SECONDS` and
 `SC_NEUROCORE_STUDIO_EDA_PROCESS_MEMORY_BYTES`; unsupported hosts keep the
