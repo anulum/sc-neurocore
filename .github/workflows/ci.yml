@@ -1724,7 +1724,7 @@ jobs:
           COVERAGE_FILE="$namespace/python-only.coverage" "$isolated" -m coverage run \
             -m pytest --no-cov -q tests/test_studio_ei_network_model.py -k test_public
 
-          rg '^sc-neurocore-engine==' requirements/studio-assembly-runtime-linux-x86_64.txt \
+          grep -E '^sc-neurocore-engine==' requirements/studio-assembly-runtime-linux-x86_64.txt \
             > "$namespace/legacy-requirement.txt"
           python -m pip install --no-deps --require-hashes --only-binary=:all: \
             --target "$namespace/legacy-wheel" -r "$namespace/legacy-requirement.txt"
@@ -2642,7 +2642,9 @@ jobs:
             tests/test_studio_audit_route_failures.py \
             tests/test_studio_endpoints_freq.py \
             tests/test_studio_model_compile_formats.py \
-            tests/test_studio_evidence_bundle_routes.py -q \
+            tests/test_studio_evidence_bundle_routes.py \
+            tests/test_studio_catalogue_drive_defaults.py \
+            tests/test_studio_endpoints_sensitivity.py -q \
             --cov --cov-config=tests/studio_evidence_process.coveragerc \
             --cov-branch --cov-report=term-missing
 
