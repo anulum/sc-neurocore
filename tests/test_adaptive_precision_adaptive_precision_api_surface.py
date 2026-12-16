@@ -252,7 +252,16 @@ class TestAdaptivePrecisionAPISurface:
     def test_unbounded_records_inconclusive_without_fabricating_pass(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
-        """An inconclusive k-induction is recorded as unproven, not a pass."""
+        """An inconclusive k-induction is recorded as unproven, not a pass.
+
+        Exception to the real-test rule (CEO_DIRECTIVES section 8), stated here
+        and in the review record: the generated error monitor is inductive for
+        every plan this API accepts (real unbounded proofs of bitstreams up to
+        1024 long pass in under a second), so only a solver that cannot close
+        the induction returns UNKNOWN, and the proof call is replaced. Real
+        induction proofs are in
+        ``tests/test_precision_proof_receipts.py::test_executed_report_and_replay``.
+        """
         assignments = assign_synapse_precisions(
             [np.array([[0.25, 0.75]])],
             target_error=0.05,
@@ -278,6 +287,7 @@ class TestAdaptivePrecisionAPISurface:
         assert claim["symbiyosys_executed"] is True
         assert claim["formal_proof_passed"] is False
         assert claim["proof_verdict"] == "UNKNOWN"
+        assert claim["proof_unbounded"] is False
         assert "converge" in claim["proof_inconclusive_reason"]
         assert "proof_counterexample" not in claim
 

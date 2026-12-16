@@ -316,6 +316,21 @@ same way the equivalence runner proves a miter: emit a `.sby`, run it through
 `max_bitstream_length` steps, a BMC to `max_bitstream_length + 2` cycles exhausts
 the reachable state space — the bounded proof is *complete*, not merely bounded.
 
+### What the monitor proves
+
+The monitor starts with a zero accumulator and counter. It uses the largest
+total error budget and the longest bitstream across all assignments. It rounds
+the budget **down** to unsigned Q16.16, then divides that integer by the
+bitstream length, again rounding down. The checker assumes each unsigned
+increment is at most this quotient. Budgets must be below 65536 and the length
+and operand width must fit positive signed 32-bit integers.
+
+For example, a budget of 7.75 Q16.16 units over four steps permits one unit
+per step. With only three units over four steps, `monitor.zero_only` is true.
+A passing proof in that case covers only zero increments. In every case the
+proof is conditional on the input assumption. It establishes neither individual
+synapse error bounds nor agreement with a floating-point neuron model.
+
 ### Unbounded k-induction
 
 The checker also carries a **strengthening lemma**,
@@ -356,8 +371,17 @@ manifest = write_precision_formal_evidence_bundle(
     out_dir, assignments, execute=True, unbounded=True
 )
 claim = manifest["formal_claim"]
-print(claim["symbiyosys_executed"], claim["formal_proof_passed"], claim["proof_verdict"])
+print(claim["symbiyosys_executed"], claim["formal_proof_passed"], claim.get("proof_verdict"))
 ```
+
+The manifest reserves a report filename even for generation alone. The file
+appears only after an executed check. The report records the ordered plan,
+verdict, return code, proof method, depth, engine and SHA-256 digests of the
+RTL, checker and runnable script. The manifest also hashes the report.
+`proof_unbounded` is true only when k-induction succeeds. Check
+`symbiyosys_executed` before reading the verdict. Reusing the same module
+name retires old receipts before replacing inputs. Use separate directories
+for concurrent runs and for results that must be retained.
 
 `prove_property(rtl_verilog, sva_verilog, *, top, mode="bmc", depth=..., ...)`
 returns a `PropertyProofResult` (`proven`, `verdict`, `mode`, `depth`, `engine`,

@@ -20,7 +20,8 @@ import pytest
 
 from sc_neurocore.studio import synthesis
 from sc_neurocore.studio.synthesis_profiles import _TARGETS
-from tests.studio_synthesis_support import file_size_limit, run_synthesis
+from tests.resource_limits_support import file_size_limit
+from tests.studio_synthesis_support import run_synthesis
 from tests.test_studio_synthesis_terminal import selected_request
 
 

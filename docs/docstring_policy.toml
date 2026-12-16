@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5672
+expected_file_count = 5674
 
 [[file]]
 path = "src/sc_neurocore/quantum_cognition/gotm_brain.py"
@@ -35,6 +35,10 @@ rationale = "Hold the quantum cognition CLI to paths built from the configured c
 [[file]]
 path = "tests/test_quantum_cognition_import_path.py"
 rationale = "Hold the quantum cognition package to an unchanged import path in fresh interpreters with a real llm module on disk."
+
+[[file]]
+path = "tests/resource_limits_support.py"
+rationale = "Lower a kernel file-size limit for one block so a real tool started inside it fails for real, then restore it."
 
 [[file]]
 path = "tests/test_scpn_receiver.py"
@@ -22715,6 +22719,10 @@ rationale = "Check the files returned by public hardware compiler operations."
 [[file]]
 path = "tests/test_formal_verdict_consistency.py"
 rationale = "Exercise the proof APIs when the launcher fails after a real solver result."
+
+[[file]]
+path = "tests/test_precision_proof_receipts.py"
+rationale = "Verify receipt provenance, numeric boundaries and repeated execution."
 
 [[file]]
 path = "tests/test_studio_eda_process_limits.py"

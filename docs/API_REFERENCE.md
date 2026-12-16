@@ -11164,7 +11164,9 @@ Write a SymbiYosys evidence bundle for adaptive-precision claims.
 
 Renders the bounded-error monitor RTL, the bound assertion checker, a runnable
 ``.sby`` script, and a manifest describing the claim. The bundle is
-deterministic: identical arguments produce byte-identical artefacts.
+deterministic for generation alone. An executed check also writes a JSON
+report binding the verdict to the ordered assignments and monitor inputs.
+Reusing a module name invalidates previous receipts before input replacement.
 
 Parameters
 ----------
@@ -11200,7 +11202,10 @@ Raises
 ValueError
     If ``assignments`` is empty, or ``module_name`` is not a plain HDL identifier (a
     letter or underscore, then letters, digits or underscores, not a reserved word), so
-    every artefact stays a single file inside ``output_dir``.
+    every artefact stays a single file inside the output directory. Also raised
+    for aliased outputs or parameters outside the monitor's numeric range.
+RuntimeError
+    If the tool fails or a published input changes during execution.
 
 ---
 
