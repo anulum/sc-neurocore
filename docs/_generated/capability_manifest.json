@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5804
+    "test_files": 5805
   },
   "documentation": {
     "public_pages": [
@@ -4727,6 +4727,7 @@
       "tests/test_cosim_sc_chaotic_map.py",
       "tests/test_cosim_sc_clipped_logistic_bursting_map.py",
       "tests/test_cosim_sc_clipped_rational_recovery_map.py",
+      "tests/test_cosim_sc_lapicque_lif_q88.py",
       "tests/test_cosim_sc_non_resetting_adaptive_lif.py",
       "tests/test_cosim_sc_normalized_energy_lif.py",
       "tests/test_cosim_sc_resetting_mat.py",

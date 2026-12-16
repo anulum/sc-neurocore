@@ -105,7 +105,8 @@ and emits earlier at indices 19 and 5 for voltages 12 and 22. Both
 lowerings leave the latch clear at 5.5 and 11 over 1,000 samples.
 See the [native replay checks](../../guides/function_call_domains.md#replaying-catalogue-models).
 
-The old `sc_lapicque` Q16.16 path remains the separate SC compatibility core.
+The Q8.8 `sc_lapicque` formal input and the Q16.16 trajectory test both
+belong to the [SC hard-reset LIF model](sc_lapicque_lif.md).
 Timing, PPA, target-device, board, physical-silicon, and universal fixed-point
 equivalence evidence remain open; the source profile therefore stays at the
 honest H2 boundary.
