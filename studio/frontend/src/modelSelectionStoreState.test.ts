@@ -14,6 +14,7 @@ import {
   modelDetailLoadedState,
   modelSelectionStartedState,
   modelsLoadedState,
+  presetLoadSteps,
   presetSelection,
   presetsLoadedState,
   templateSelectedState,
@@ -270,6 +271,34 @@ describe("model selection store state helpers", () => {
       suggested_view: "unknown-panel",
     }).action).toEqual({ activeTab: "trace", kind: "simulate" });
     expect(presetSelection({ equations: [1, "bad"] }).odeState).toBeNull();
+  });
+});
+
+describe("the steps that load a preset", () => {
+  // In-memory presets (ruling R1(b)): the plan is a pure function of what the reader made of a preset.
+  it("chooses a model preset's model with its run settings, then runs the f-I curve it suggests", () => {
+    expect(presetLoadSteps(presetSelection({
+      mode: "model", model_name: "HodgkinHuxleyNeuron", current: 42, duration: 350, protocol: "ramp", suggested_view: "fi-curve",
+    }))).toEqual([
+      { kind: "choose-model", modelName: "HodgkinHuxleyNeuron", runtime: { current: 42, duration: 350, protocol: "ramp" } },
+      { kind: "run-fi-curve" },
+    ]);
+  });
+
+  it("sets an equation preset's equations, then runs the precision comparison it suggests", () => {
+    const steps = presetLoadSteps(presetSelection({ equations: ["dv/dt = -v + I"], params: { tau: 12 }, suggested_view: "precision" }));
+    expect(steps.map((step) => step.kind)).toEqual(["set-equations", "run-precision"]);
+    expect(steps[0]).toMatchObject({ state: { sourceMode: "ode", equations: ["dv/dt = -v + I"], odeParams: { tau: 12 } } });
+  });
+
+  it("opens the view an equation preset names and runs it", () => {
+    expect(presetLoadSteps(presetSelection({ equations: ["dv/dt = -v"], suggested_view: "phase" })).at(-1))
+      .toEqual({ kind: "open-and-run", activeTab: "phase" });
+  });
+
+  it("changes no experiment for a preset that names none, and only opens its view and runs", () => {
+    // The service's catalogue sends no such preset; the plan still says what loading one would do.
+    expect(presetLoadSteps(presetSelection({ suggested_view: "isi" }))).toEqual([{ kind: "open-and-run", activeTab: "isi" }]);
   });
 });
 

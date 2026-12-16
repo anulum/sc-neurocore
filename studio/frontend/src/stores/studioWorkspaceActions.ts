@@ -8,12 +8,14 @@
 
 import { fetchTemplates, fetchModels, fetchModelDetail, fetchPresets, fetchPreset } from "../api/client";
 import { restoreModelCompilerChoices, type SavedModelCompilerChoices } from "../modelCompilerPersistence";
+import { studioAnalysisFailureState } from "../studioAnalysisState";
 import { studioProjectFailureState } from "../studioProjectState";
 import { compilerConfigurationInvalidatedState, compilerCosimInvalidatedState } from "../compilerStoreState";
 import {
   modelDetailLoadedState,
   modelSelectionStartedState,
   modelsLoadedState,
+  presetLoadSteps,
   presetSelection,
   presetsLoadedState,
   templateSelectedState,
@@ -209,7 +211,7 @@ export function createStudioWorkspaceActions(
     } catch (error: unknown) {
       if (selectionVersion === null
         ? version === modelsLoadVersion : selectionVersion === modelSelectionVersion) {
-        set({ modelsError: error instanceof Error ? error.message : "Model library initialisation failed" });
+        set({ modelsError: studioAnalysisFailureState(error).error });
       }
     }
   },
@@ -220,7 +222,7 @@ export function createStudioWorkspaceActions(
       if (version === presetsLoadVersion) set({ ...presetsLoadedState(presets), presetsError: null });
     } catch (error: unknown) {
       if (version === presetsLoadVersion) {
-        set({ presetsError: error instanceof Error ? error.message : "Experiment library load failed" });
+        set({ presetsError: studioAnalysisFailureState(error).error });
       }
     }
   },
@@ -250,18 +252,26 @@ export function createStudioWorkspaceActions(
 
   loadPreset: async (id) => {
     const preset = await fetchPreset(id);
-    const selection = presetSelection(preset);
-    if (selection.modelName !== null) {
-      await get().selectModel(selection.modelName);
-      if (selection.modelRuntimeState !== null) set(selection.modelRuntimeState);
-    } else if (selection.odeState !== null) {
-      set({ ...selection.odeState, ...compilerConfigurationInvalidatedState() });
-    }
-    if (selection.action.kind === "fi-curve") void get().runFICurve();
-    else if (selection.action.kind === "precision") void get().runPrecision();
-    else {
-      set(activeTabState(selection.action.activeTab));
-      void get().runSimulation();
+    for (const step of presetLoadSteps(presetSelection(preset))) {
+      switch (step.kind) {
+        case "choose-model":
+          await get().selectModel(step.modelName);
+          set(step.runtime);
+          break;
+        case "set-equations":
+          set({ ...step.state, ...compilerConfigurationInvalidatedState() });
+          break;
+        case "run-fi-curve":
+          void get().runFICurve();
+          break;
+        case "run-precision":
+          void get().runPrecision();
+          break;
+        case "open-and-run":
+          set(activeTabState(step.activeTab));
+          void get().runSimulation();
+          break;
+      }
     }
   },
 

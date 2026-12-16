@@ -110,9 +110,22 @@ export interface OdePresetSelectedStatePatch {
 export interface StudioPresetSelection {
   action: StudioPresetPostLoadAction;
   modelName: string | null;
-  modelRuntimeState: ModelPresetRuntimeStatePatch | null;
+  /**
+   * Always present. presetSelection is the only place a selection is made, and it fills
+   * this through modelPresetRuntimeState, which gives the Studio's default current, duration
+   * and protocol for whatever a preset omits.
+   */
+  modelRuntimeState: ModelPresetRuntimeStatePatch;
   odeState: OdePresetSelectedStatePatch | null;
 }
+
+/** One thing the Studio does, in order, to load a preset. */
+export type StudioPresetLoadStep =
+  | { kind: "choose-model"; modelName: string; runtime: ModelPresetRuntimeStatePatch }
+  | { kind: "set-equations"; state: OdePresetSelectedStatePatch }
+  | { kind: "run-fi-curve" }
+  | { kind: "run-precision" }
+  | { kind: "open-and-run"; activeTab: StudioSelectionViewTab };
 
 /**
  * Take the templates into the store.
@@ -256,6 +269,30 @@ export function presetSelection(preset: Record<string, unknown>): StudioPresetSe
     modelRuntimeState: modelPresetRuntimeState(preset),
     odeState: odePresetState(preset),
   };
+}
+
+/**
+ * The steps that load a preset, in the order the Studio takes them.
+ *
+ * A model preset chooses its model and then applies its run settings; an
+ * equation preset sets its equations; a preset with neither changes no
+ * experiment. Every preset then runs what it suggests: the f-I curve, the
+ * precision comparison, or a simulation shown in the view it names.
+ *
+ * @param selection - What the preset selects (presetSelection).
+ * @returns The steps.
+ */
+export function presetLoadSteps(selection: StudioPresetSelection): StudioPresetLoadStep[] {
+  const steps: StudioPresetLoadStep[] = [];
+  if (selection.modelName !== null) {
+    steps.push({ kind: "choose-model", modelName: selection.modelName, runtime: selection.modelRuntimeState });
+  } else if (selection.odeState !== null) {
+    steps.push({ kind: "set-equations", state: selection.odeState });
+  }
+  if (selection.action.kind === "fi-curve") steps.push({ kind: "run-fi-curve" });
+  else if (selection.action.kind === "precision") steps.push({ kind: "run-precision" });
+  else steps.push({ kind: "open-and-run", activeTab: selection.action.activeTab });
+  return steps;
 }
 
 /**
