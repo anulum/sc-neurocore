@@ -6,213 +6,137 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Tests for Studio model scan hardening and cache behaviour
 
+"""Hold the Studio model scan to real sweeps of the whole catalogue.
+
+Every scan here simulates every registered model with the real simulator and
+classifier; a sweep takes a few seconds. Each test drives its own operating
+point, so no scan another test ran can answer for it. The cache is observed
+through the public ``should_stop`` callback: a scan served from the cache never
+consults it, and a scan that has to run stops before its first model when it
+answers yes. No part of Studio is replaced.
+"""
+
 from __future__ import annotations
 
+from collections import Counter
 from typing import cast
 
 import pytest
 
-from sc_neurocore.studio import model_scan
-from sc_neurocore.studio.model_scan import JsonValue
+from sc_neurocore.studio.model_scan import STUDIO_MODEL_SCAN_SCHEMA_VERSION, scan_all_models
+from sc_neurocore.studio.models import list_models
+from sc_neurocore.studio.platform import StudioJobCancelled
+
+Entry = dict[str, object]
+
+#: Operating points no other test in the suite scans.
+_SWEEP_CURRENT = 10.25
+_CACHE_CURRENT = 10.375
+_OTHER_CURRENT = 10.5
+_CANCEL_CURRENT = 10.625
+_DURATION = 100.0
 
 
-def _object_field(payload: dict[str, JsonValue], field_name: str) -> dict[str, JsonValue]:
-    """Return a JSON object field from a model-scan response."""
-
-    value = payload[field_name]
-    assert isinstance(value, dict)
-    return value
+def _always() -> bool:
+    """Ask a scan to stop before every model."""
+    return True
 
 
-def _list_field(payload: dict[str, JsonValue], field_name: str) -> list[JsonValue]:
-    """Return a JSON list field from a model-scan response."""
-
-    value = payload[field_name]
-    assert isinstance(value, list)
-    return value
+def _models(scan: dict[str, object]) -> list[Entry]:
+    """Return the per-model entries of a scan."""
+    return cast(list[Entry], scan["models"])
 
 
-def test_scan_all_models_caches_successful_results(monkeypatch: pytest.MonkeyPatch) -> None:
-    model_scan._CACHE.clear()
-    calls: dict[str, int] = {"simulate": 0}
-
-    monkeypatch.setattr(
-        model_scan,
-        "list_models",
-        lambda: [{"name": "ModelA", "category": "CatA"}],
-    )
-
-    def _simulate(_name: str, *, duration: float, current: float) -> dict[str, object]:
-        calls["simulate"] += 1
-        return {"spikes": [1, 2], "n_steps": 10, "dt": 0.1, "spike_count": 2}
-
-    monkeypatch.setattr(model_scan, "simulate_model", _simulate)
-    monkeypatch.setattr(
-        model_scan,
-        "classify_firing_pattern",
-        lambda spikes, n_steps, dt: {
-            "pattern": "tonic",
-            "description": "ok",
-            "rate_hz": float(len(spikes)),
-        },
-    )
-
-    first = model_scan.scan_all_models(current=10.0, duration=100.0)
-    second = model_scan.scan_all_models(current=10.0, duration=100.0)
-
-    assert first == second
-    assert calls["simulate"] == 1
-    models = _list_field(first, "models")
-    first_model = cast(dict[str, JsonValue], models[0])
-    metadata = _object_field(first, "scan_metadata")
-    assert first["schema_version"] == model_scan.STUDIO_MODEL_SCAN_SCHEMA_VERSION
-    assert first_model["name"] == "ModelA"
-    assert first_model["pattern"] == "tonic"
-    assert metadata == {
-        "current": 10.0,
-        "duration": 100.0,
-        "error_count": 0,
-        "evidence_classification": "analysis",
-        "failed_models": [],
-        "input_sha256": metadata["input_sha256"],
-        "model_count": 1,
-        "pattern_counts": {"tonic": 1},
-        "result_sha256": metadata["result_sha256"],
-        "schema_version": model_scan.STUDIO_MODEL_SCAN_SCHEMA_VERSION,
-        "status": "completed",
-    }
+def _metadata(scan: dict[str, object]) -> Entry:
+    """Return the manifest of a scan."""
+    return cast(Entry, scan["scan_metadata"])
 
 
-def test_scan_all_models_cache_is_keyed_by_scan_configuration(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A scan cannot reuse cached evidence from another current or duration."""
-
-    model_scan._CACHE.clear()
-    calls: list[tuple[float, float]] = []
-
-    monkeypatch.setattr(
-        model_scan,
-        "list_models",
-        lambda: [{"name": "ModelA", "category": "CatA"}],
-    )
-
-    def _simulate(_name: str, *, duration: float, current: float) -> dict[str, object]:
-        calls.append((current, duration))
-        return {"spikes": [1, 2], "n_steps": 10, "dt": 0.1, "spike_count": 2}
-
-    monkeypatch.setattr(model_scan, "simulate_model", _simulate)
-    monkeypatch.setattr(
-        model_scan,
-        "classify_firing_pattern",
-        lambda spikes, n_steps, dt: {
-            "pattern": "tonic",
-            "description": "ok",
-            "rate_hz": float(len(spikes)),
-        },
-    )
-
-    first = model_scan.scan_all_models(current=10.0, duration=100.0)
-    second = model_scan.scan_all_models(current=20.0, duration=100.0)
-    first_metadata = _object_field(first, "scan_metadata")
-    second_metadata = _object_field(second, "scan_metadata")
-
-    assert calls == [(10.0, 100.0), (20.0, 100.0)]
-    assert first_metadata["current"] == 10.0
-    assert second_metadata["current"] == 20.0
-    assert first_metadata["input_sha256"] != second_metadata["input_sha256"]
+def _by_name(scan: dict[str, object]) -> dict[str, Entry]:
+    """Index the entries of a scan by model name."""
+    return {str(entry["name"]): entry for entry in _models(scan)}
 
 
-def test_scan_survives_real_undriveable_models(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The real simulation path stays resilient to a genuinely undriveable model.
+@pytest.fixture(scope="module")
+def sweep() -> dict[str, object]:
+    """Scan the whole catalogue once at an operating point of its own."""
+    return cast(dict[str, object], scan_all_models(current=_SWEEP_CURRENT, duration=_DURATION))
+
+
+def test_a_scan_classifies_every_registered_model(sweep: dict[str, object]) -> None:
+    """List every catalogue model once and count each pattern it found."""
+    names = [str(model["name"]) for model in list_models()]
+    entries = _models(sweep)
+    metadata = _metadata(sweep)
+
+    assert sweep["schema_version"] == STUDIO_MODEL_SCAN_SCHEMA_VERSION
+    assert sorted(str(entry["name"]) for entry in entries) == sorted(names)
+    assert metadata["model_count"] == len(names)
+    assert metadata["status"] == "completed"
+    assert metadata["evidence_classification"] == "analysis"
+    assert (metadata["current"], metadata["duration"]) == (_SWEEP_CURRENT, _DURATION)
+    assert metadata["pattern_counts"] == dict(Counter(str(entry["pattern"]) for entry in entries))
+    assert _by_name(sweep)["ThetaNeuron"]["pattern"] != "error"
+
+
+def test_a_model_that_cannot_be_driven_is_recorded_not_fatal(sweep: dict[str, object]) -> None:
+    """Record each undriveable model as an error entry and finish the rest of the sweep.
 
     ``DendriticNMDANeuron`` needs a synaptic glutamate input its ``step`` cannot
-    get from a constant current. The run contract rejects it before any step as
-    a ``ModelInputError`` naming the missing input. Here the genuine
-    ``simulate_model`` runs (only the model list is narrowed) and the scan must
-    still classify the drivable model and report the structured failure.
+    get from a constant current; the run contract refuses it before any step.
+    Every failed model is named in the manifest with its type and message.
     """
+    entries = _models(sweep)
+    metadata = _metadata(sweep)
+    failed = [entry for entry in entries if entry["pattern"] == "error"]
+    dendritic = _by_name(sweep)["DendriticNMDANeuron"]
 
-    model_scan._CACHE.clear()
-    monkeypatch.setattr(
-        model_scan,
-        "list_models",
-        lambda: [
-            {"name": "ThetaNeuron", "category": "Integrate-and-Fire"},
-            {"name": "DendriticNMDANeuron", "category": "Synaptic"},
-        ],
-    )
-
-    scan = model_scan.scan_all_models(current=10.0, duration=100.0)
-
-    models = _list_field(scan, "models")
-    by_name = {cast(dict[str, JsonValue], m)["name"]: cast(dict[str, JsonValue], m) for m in models}
-    assert by_name["ThetaNeuron"]["pattern"] != "error"
-    assert by_name["DendriticNMDANeuron"]["pattern"] == "error"
-    assert by_name["DendriticNMDANeuron"]["error_type"] == "ModelInputError"
-    assert "glutamate" in str(by_name["DendriticNMDANeuron"]["description"])
-
-    metadata = _object_field(scan, "scan_metadata")
-    assert metadata["error_count"] == 1
-    failed = {cast(dict[str, JsonValue], f)["name"] for f in _list_field(metadata, "failed_models")}
-    assert failed == {"DendriticNMDANeuron"}
-
-
-def test_scan_all_models_reports_per_model_failures(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A model that cannot be driven is reported, not allowed to abort the scan.
-
-    The scan must complete for the rest of the catalogue and surface the failure
-    explicitly (an ``error`` entry plus ``error_count`` / ``failed_models``), so a
-    single undriveable model never breaks the whole endpoint.
-    """
-
-    model_scan._CACHE.clear()
-
-    monkeypatch.setattr(
-        model_scan,
-        "list_models",
-        lambda: [
-            {"name": "GoodModel", "category": "Cortex"},
-            {"name": "BadModel", "category": "Cortex"},
-        ],
-    )
-
-    def _simulate(name: str, *, duration: float, current: float) -> dict[str, object]:
-        if name == "BadModel":
-            raise RuntimeError("backend missing")
-        return {"spikes": [1], "n_steps": 10, "dt": 0.1, "spike_count": 1}
-
-    monkeypatch.setattr(model_scan, "simulate_model", _simulate)
-    monkeypatch.setattr(
-        model_scan,
-        "classify_firing_pattern",
-        lambda spikes, n_steps, dt: {
-            "pattern": "single_spike",
-            "description": "ok",
-            "rate_hz": 1.0,
-        },
-    )
-
-    scan = model_scan.scan_all_models(current=10.0, duration=100.0)
-
-    models = _list_field(scan, "models")
-    by_name = {cast(dict[str, JsonValue], m)["name"]: cast(dict[str, JsonValue], m) for m in models}
-    assert by_name["GoodModel"]["pattern"] == "single_spike"
-    assert by_name["BadModel"]["pattern"] == "error"
-    assert by_name["BadModel"]["error_type"] == "RuntimeError"
-    assert "backend missing" in str(by_name["BadModel"]["description"])
-
-    metadata = _object_field(scan, "scan_metadata")
-    assert metadata["error_count"] == 1
-    assert metadata["model_count"] == 2
-    assert metadata["status"] == "completed"
+    assert dendritic["pattern"] == "error"
+    assert dendritic["error_type"] == "ModelInputError"
+    assert "glutamate" in str(dendritic["description"])
+    assert failed and len(failed) < len(entries)
+    assert metadata["error_count"] == len(failed)
     assert metadata["failed_models"] == [
         {
-            "category": "Cortex",
-            "error_message": "RuntimeError: backend missing",
-            "error_type": "RuntimeError",
-            "name": "BadModel",
+            "category": entry["category"],
+            "error_message": entry["description"],
+            "error_type": entry["error_type"],
+            "name": entry["name"],
         }
+        for entry in failed
     ]
+    assert all(entry["spike_count"] == 0 and entry["rate_hz"] == 0.0 for entry in failed)
+
+
+def test_a_repeated_scan_of_one_operating_point_is_served_from_its_cache() -> None:
+    """Answer the same operating point again without running the sweep a second time."""
+    first = scan_all_models(current=_CACHE_CURRENT, duration=_DURATION)
+
+    again = scan_all_models(current=_CACHE_CURRENT, duration=_DURATION, should_stop=_always)
+
+    assert again == first
+
+
+def test_another_operating_point_is_never_served_from_that_cache(
+    sweep: dict[str, object],
+) -> None:
+    """Run a new sweep for a different current instead of reusing another's evidence."""
+    del sweep
+
+    with pytest.raises(StudioJobCancelled, match=r"after 0 of \d+ models"):
+        scan_all_models(current=_OTHER_CURRENT, duration=_DURATION, should_stop=_always)
+
+
+def test_a_cancelled_scan_caches_nothing() -> None:
+    """Stop part-way through, then find that no partial sweep was kept as a scan."""
+    asked = 0
+
+    def after_three() -> bool:
+        nonlocal asked
+        asked += 1
+        return asked > 3
+
+    with pytest.raises(StudioJobCancelled, match=r"after 3 of \d+ models"):
+        scan_all_models(current=_CANCEL_CURRENT, duration=_DURATION, should_stop=after_three)
+    with pytest.raises(StudioJobCancelled, match=r"after 0 of \d+ models"):
+        scan_all_models(current=_CANCEL_CURRENT, duration=_DURATION, should_stop=_always)

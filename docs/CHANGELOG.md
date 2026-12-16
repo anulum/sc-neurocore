@@ -300,6 +300,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's model scan tests no longer replace the catalogue list, the simulator or the classifier, nor clear the
+  scan cache by hand; each test sweeps the whole catalogue with the real simulator at an operating point of its
+  own, and the cache, its keying and cancellation are observed through the public stop callback.
+
 - Studio's model documentation availability tests no longer redirect the catalogue's private page directories;
   each layout is a real installation under the test's directory, with the catalogue module as a real file beside
   its own pages and every other file linked to the source, answered through the public functions and route in a
