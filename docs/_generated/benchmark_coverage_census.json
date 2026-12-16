@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 33,
-    "outdated": 137,
+    "current": 34,
+    "outdated": 136,
     "reviewed": 0,
     "unbound": 175
   },
@@ -2483,12 +2483,7 @@
       "name": "bench_bioware.json"
     },
     {
-      "changed": [
-        "src/sc_neurocore/compiler/function_unit_hardware.py",
-        "src/sc_neurocore/compiler/function_unit_programs.py",
-        "src/sc_neurocore/compiler/verilog_expr_emitter.py"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "bench_cordic_q8_8.json"
     },
     {
