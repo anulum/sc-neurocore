@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5693
+expected_file_count = 5694
 
 [[file]]
 path = "src/sc_neurocore/quantum_cognition/gotm_brain.py"
@@ -22803,3 +22803,7 @@ rationale = "Studio model reference pages: packaged, checkout and absent install
 [[file]]
 path = "tests/test_studio_model_scan.py"
 rationale = "Studio model scan: real sweeps of the whole catalogue, per-model failures, cache keying and cancellation."
+
+[[file]]
+path = "tests/studio_linked_installation.py"
+rationale = "Real installations whose chosen modules sit beside their own resources, run in a child interpreter instead of redirecting private resource paths."

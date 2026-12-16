@@ -6,49 +6,87 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Candidate comparison resource integrity
 
-"""Keep a genuinely corrupt parent schema out of candidate refusal diagnostics."""
+"""Keep a genuinely corrupt parent schema out of candidate refusal diagnostics.
+
+The corrupt schema lives in a real installation laid out under the test's
+directory: the schema reader is a real copy beside its own schema copies, and
+every other entry links to the source. A child interpreter imports that
+installation and answers both through the HTTP route and the review kernel, so
+the API process and any worker it launches read the same corrupt resource.
+"""
 
 from __future__ import annotations
 
+import json
+import shutil
 from pathlib import Path
 
-import json
-
 import pytest
-from starlette.testclient import TestClient
 
+from tests.studio_candidate_support import adex_candidate
+from tests.studio_linked_installation import (
+    SOURCE_PACKAGE,
+    linked_installation,
+    run_in_installation,
+)
+
+_COMPARE = """
+import json, sys
+from starlette.testclient import TestClient
 from sc_neurocore.neurons import universal_dsl
 from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.candidate_run import review_packet
-from tests.studio_candidate_support import adex_candidate
+
+document = json.loads(sys.argv[1])
+with TestClient(
+    create_app(),
+    base_url="http://127.0.0.1",
+    raise_server_exceptions=False,
+    headers={"sec-fetch-site": "none"},
+) as client:
+    response = client.post("/api/candidates/diff", json={"candidate": document})
+try:
+    review_packet(document)
+except Exception as error:
+    review = type(error).__name__
+else:
+    review = None
+print(json.dumps({
+    "origin": universal_dsl.__file__,
+    "status": response.status_code,
+    "body": response.text,
+    "review": review,
+}))
+"""
 
 
 def test_corrupt_parent_resource_remains_a_generic_server_failure(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Read an actual malformed schema without treating corruption as no parent."""
-    document = adex_candidate()
-    schemas = tmp_path / "schemas"
-    schemas.mkdir()
+    """Read an actual malformed schema without treating corruption as no parent.
+
+    AdEx ships as ``adex.toml`` and ``adex.json``, and the reader prefers TOML;
+    the installation keeps only the JSON form, which is the corrupt one.
+    """
+    source = linked_installation(
+        tmp_path / "installation",
+        real_files=["neurons/universal_dsl.py"],
+        withheld=["neurons/model_schemas"],
+    )
+    schemas = source / "sc_neurocore" / "neurons" / "model_schemas"
+    shutil.copytree(SOURCE_PACKAGE / "neurons" / "model_schemas", schemas)
+    (schemas / "adex.toml").unlink()
     raw = b'{"metadata": "private-corrupt-parent-marker",'
     parent = schemas / "adex.json"
     parent.write_bytes(raw)
-    monkeypatch.setattr(universal_dsl, "_SCHEMA_DIR", schemas)
     monkeypatch.setenv("SC_NEUROCORE_STUDIO_JOB_ROOT", str(tmp_path / "jobs"))
     monkeypatch.setenv("SC_NEUROCORE_STUDIO_AUDIT_LOG_PATH", str(tmp_path / "audit.jsonl"))
-    with TestClient(
-        create_app(),
-        base_url="http://127.0.0.1",
-        raise_server_exceptions=False,
-        headers={"sec-fetch-site": "none"},
-    ) as client:
-        response = client.post("/api/candidates/diff", json={"candidate": document})
-    assert response.status_code == 500
-    assert response.text == "Internal Server Error"
-    assert "private-corrupt-parent-marker" not in response.text
-    # A process worker owns its independent resource environment. Exercise the
-    # same review kernel against the corrupt resource here, without pretending
-    # that a parent-process monkeypatch changes a launched interpreter.
-    with pytest.raises(json.JSONDecodeError):
-        review_packet(document)
+
+    answer = run_in_installation(source, _COMPARE, json.dumps(adex_candidate()))
+
+    assert Path(answer["origin"]) == source / "sc_neurocore" / "neurons" / "universal_dsl.py"
+    assert answer["status"] == 500
+    assert answer["body"] == "Internal Server Error"
+    assert "private-corrupt-parent-marker" not in answer["body"]
+    assert answer["review"] == "JSONDecodeError"
     assert parent.read_bytes() == raw

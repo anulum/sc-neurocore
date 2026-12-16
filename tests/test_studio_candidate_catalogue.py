@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import shutil
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -25,6 +26,11 @@ from sc_neurocore.neurons.models import _CLASS_TO_MODULE
 from sc_neurocore.neurons.universal_dsl import load_schema
 from sc_neurocore.studio.app import create_app
 from tests.studio_candidate_jobs_support import finish_candidate_job
+from tests.studio_linked_installation import (
+    SOURCE_PACKAGE,
+    linked_installation,
+    run_in_installation,
+)
 
 
 @pytest.fixture
@@ -150,16 +156,78 @@ def test_unknown_and_unbound_catalogue_models_are_refused(client: TestClient) ->
     assert response.json() == {"detail": "This catalogue model has no canonical authoring schema."}
 
 
+_FROM_CATALOGUE = """
+import json, sys
+from starlette.testclient import TestClient
+from sc_neurocore.neurons import universal_dsl
+from sc_neurocore.studio.app import create_app
+
+with TestClient(
+    create_app(),
+    base_url="http://127.0.0.1",
+    raise_server_exceptions=False,
+    headers={"sec-fetch-site": "none"},
+) as client:
+    response = client.get("/api/candidates/from-catalogue/" + sys.argv[1])
+print(json.dumps({"origin": universal_dsl.__file__, "status": response.status_code, "body": response.text}))
+"""
+
+
+@pytest.fixture(scope="module")
+def installation(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Lay out a real installation whose schema reader sits beside its own schema copies."""
+    source = linked_installation(
+        tmp_path_factory.mktemp("installation"),
+        real_files=["neurons/universal_dsl.py"],
+        withheld=["neurons/model_schemas"],
+    )
+    shutil.copytree(
+        SOURCE_PACKAGE / "neurons" / "model_schemas",
+        source / "sc_neurocore" / "neurons" / "model_schemas",
+    )
+    return source
+
+
+@pytest.fixture
+def installed_adex(
+    installation: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[Path]:
+    """Hand a test the installation's AdEx schema in its JSON form and restore both forms afterwards.
+
+    The installation carries AdEx as ``adex.toml`` and ``adex.json``, and the
+    reader prefers TOML; the TOML twin is set aside for the test so the JSON
+    schema is the one every reader in the installation uses.
+    """
+    for key, folder in [
+        ("JOB_ROOT", "jobs"),
+        ("PROJECT_ROOT", "projects"),
+        ("AUDIT_LOG_PATH", "audit.jsonl"),
+    ]:
+        monkeypatch.setenv("SC_NEUROCORE_STUDIO_" + key, str(tmp_path / folder))
+    schemas = installation / "sc_neurocore" / "neurons" / "model_schemas"
+    adex, twin = schemas / "adex.json", schemas / "adex.toml"
+    original, twin_bytes = adex.read_bytes(), twin.read_bytes()
+    twin.unlink()
+    yield adex
+    adex.write_bytes(original)
+    twin.write_bytes(twin_bytes)
+
+
+def _from_catalogue(installation: Path, name: str) -> dict[str, Any]:
+    """Ask the installation's API for a catalogue candidate and check it read its own schemas."""
+    answer = run_in_installation(installation, _FROM_CATALOGUE, name)
+    assert Path(answer["origin"]) == installation / "sc_neurocore" / "neurons" / "universal_dsl.py"
+    return answer
+
+
 @pytest.mark.parametrize(
     "fault", ["missing", "json", "profile", "metadata", "science", "units", "nonfinite", "unicode"]
 )
 def test_source_faults_remain_server_faults(
-    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fault: str
+    installation: Path, installed_adex: Path, fault: str
 ) -> None:
     """Read damaged real schema copies without blaming or changing an author's draft."""
     schema = load_schema("adex")
-    root = tmp_path / "schemas"
-    root.mkdir()
     if fault in ["profile", "metadata", "science"]:
         schema[fault] = []
     elif fault == "units":
@@ -168,16 +236,19 @@ def test_source_faults_remain_server_faults(
         schema["state"]["v"] = float("nan")
     elif fault == "unicode":
         schema["metadata"]["author"] = chr(0xD800)
-    if fault != "missing":
-        (root / "adex.json").write_text("{" if fault == "json" else json.dumps(schema))
-    monkeypatch.setattr(universal_dsl, "_SCHEMA_DIR", root)
-    response = client.get("/api/candidates/from-catalogue/AdExNeuron")
-    assert response.status_code == 500
-    assert response.json() == {"detail": "Internal error"}
+    if fault == "missing":
+        installed_adex.unlink()
+    else:
+        installed_adex.write_text("{" if fault == "json" else json.dumps(schema))
+
+    answer = _from_catalogue(installation, "AdExNeuron")
+
+    assert answer["status"] == 500
+    assert json.loads(answer["body"]) == {"detail": "Internal error"}
 
 
 def test_missing_source_fields_preserve_exact_numbers_and_declarations(
-    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    installation: Path, installed_adex: Path
 ) -> None:
     """Copy incomplete source metadata and exact integer tokens without guessing a repair."""
     schema: dict[str, Any] = load_schema("adex")
@@ -186,11 +257,10 @@ def test_missing_source_fields_preserve_exact_numbers_and_declarations(
     schema.pop("science")
     schema["parameters"]["source_integer"] = 18446744073709551615
     schema["dynamics"] = dict(reversed(list(schema["dynamics"].items())))
-    root = tmp_path / "schemas"
-    root.mkdir()
-    (root / "adex.json").write_text(json.dumps(schema))
-    monkeypatch.setattr(universal_dsl, "_SCHEMA_DIR", root)
-    result = client.get("/api/candidates/from-catalogue/AdExNeuron").json()
+    installed_adex.write_text(json.dumps(schema))
+    answer = _from_catalogue(installation, "AdExNeuron")
+    assert answer["status"] == 200, answer["body"]
+    result = json.loads(answer["body"])
     document = json.loads(result["candidate_text"])
     assert '"source_integer": 18446744073709551615' in result["candidate_text"]
     assert document["model"] == schema

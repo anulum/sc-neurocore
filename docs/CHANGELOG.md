@@ -307,6 +307,12 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's candidate catalogue and candidate comparison tests no longer redirect the schema reader's private
+  directory; a damaged or absent schema now lives in a real installation laid out under the test's directory, the
+  schema reader a real copy beside its own schema copies and every other entry linked to the source, read in a
+  child interpreter through the public routes. The new test helper that lays out such installations serves any
+  module that finds its resources beside its own file.
+
 - Studio's benchmark contribution tests no longer redirect the private databank file; the application is
   configured with its public databank location and the functions are given theirs, and the databank module leaves
   the coverage omit list, measured by the full-suite gate.
