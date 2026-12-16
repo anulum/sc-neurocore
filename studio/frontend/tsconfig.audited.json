@@ -32,6 +32,7 @@
     "e2e/catalogue-to-silicon-live.spec.ts",
     "e2e/operator-readiness-live.spec.ts",
     "e2e/model-scan-live.test.ts",
+    "e2e/model-browser-live.test.tsx",
     "e2e/operator-session-live.test.ts",
     "e2e/codegen-copy-live.spec.ts",
     "e2e/codegen-workbench-live.test.tsx",
