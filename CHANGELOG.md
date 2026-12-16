@@ -307,6 +307,11 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's training stream and training job tests no longer shorten the stream's terminal grace window or replace
+  torchvision's MNIST dataset: the stream test holds the record unsealed for longer than the product's own window
+  and times the stream against it, and the MNIST test trains on a small dataset in the real MNIST file format,
+  placed where Studio looks for it and loaded by torchvision itself.
+
 - Studio's candidate catalogue and candidate comparison tests no longer redirect the schema reader's private
   directory; a damaged or absent schema now lives in a real installation laid out under the test's directory, the
   schema reader a real copy beside its own schema copies and every other entry linked to the source, read in a

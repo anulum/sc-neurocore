@@ -304,20 +304,25 @@ class TestSSEStream:
         assert list(stream_metrics(proxy.id)) == []
 
     def test_a_record_that_never_seals_ends_with_the_verdict_of_the_proxy(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+        self, tmp_path: Path
     ) -> None:
-        """The grace window is bounded: the stream then says how the proxy ended."""
-        monkeypatch.setattr(training_stream, "PROXY_TERMINAL_GRACE_POLLS", 2)
+        """The grace window is bounded: the stream then says how the proxy ended.
+
+        The window is the product's own ``PROXY_TERMINAL_GRACE_POLLS`` polls of
+        one second each, so the record is kept unsealed for longer than that and
+        the stream is timed: it neither ends early nor waits much past the bound.
+        """
+        bound = float(training_stream.PROXY_TERMINAL_GRACE_POLLS)
         manager = StudioJobManager(
             root=tmp_path / "jobs",
             allowed_kinds=frozenset({"training"}),
-            default_timeout_seconds=30.0,
+            default_timeout_seconds=bound + 60.0,
         )
         release = threading.Event()
 
         def task(context: StudioJobContext) -> dict[str, object]:
-            """Run the stand-in training job body and return its result."""
-            release.wait(timeout=20.0)
+            """Hold the record unsealed until the stream has ended, then complete."""
+            release.wait(timeout=bound + 60.0)
             return {"training_status": "completed"}
 
         record = manager.submit(
@@ -328,17 +333,20 @@ class TestSSEStream:
         proxy.final_metrics = {"val_accuracy": 0.5}
         _register_job(proxy)
 
+        started = time.monotonic()
         try:
             frames = [
                 json.loads(frame.removeprefix("data: ").strip())
                 for frame in stream_metrics(record.job_id, manager)
             ]
+            elapsed = time.monotonic() - started
         finally:
             release.set()
-            manager.wait(record.job_id, timeout_seconds=25.0)
+            manager.wait(record.job_id, timeout_seconds=30.0)
 
         assert frames[-1]["event"] == "completed"
         assert frames[-1]["data"] == {"val_accuracy": 0.5}
+        assert bound - 1.0 <= elapsed < bound + 20.0
 
     @pytest.mark.parametrize(
         ("status", "error", "expected"),

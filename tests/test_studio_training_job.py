@@ -14,6 +14,7 @@ import io
 import json
 import queue
 import runpy
+import struct
 import subprocess
 import sys
 import threading
@@ -236,24 +237,26 @@ def test_mnist_adapter_trains_through_a_protocol_compatible_dataset(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    """The MNIST route consumes the torchvision Dataset protocol end to end."""
+    """The MNIST route reads real MNIST files through the real torchvision dataset, end to end.
+
+    A small dataset in the MNIST file format sits where Studio looks for it,
+    ``~/.cache/mnist`` under a home directory owned by the test, so torchvision
+    finds the files present and loads them without downloading anything.
+    """
     torch = import_module("torch")
-    torchvision = import_module("torchvision")
-
-    def local_mnist(
-        _root: str,
-        *,
-        train: bool,
-        download: bool = False,
-        transform: object = None,
-    ) -> object:
-        del download, transform
-        sample_count = 8 if train else 4
-        features = torch.linspace(0.0, 1.0, sample_count * 28 * 28).reshape(sample_count, 1, 28, 28)
-        targets = torch.arange(sample_count) % 10
-        return torch.utils.data.TensorDataset(features, targets)
-
-    monkeypatch.setattr(torchvision.datasets, "MNIST", local_mnist)
+    import_module("torchvision")
+    home = tmp_path / "home"
+    raw = home / ".cache" / "mnist" / "MNIST" / "raw"
+    raw.mkdir(parents=True)
+    for prefix, count in (("train", 8), ("t10k", 4)):
+        pixels = bytes((index * 7) % 256 for index in range(count * 28 * 28))
+        (raw / f"{prefix}-images-idx3-ubyte").write_bytes(
+            struct.pack(">IIII", 2051, count, 28, 28) + pixels
+        )
+        (raw / f"{prefix}-labels-idx1-ubyte").write_bytes(
+            struct.pack(">II", 2049, count) + bytes(index % 10 for index in range(count))
+        )
+    monkeypatch.setenv("HOME", str(home))
     torch.manual_seed(11)
     context = _context(tmp_path, "sj_training_mnist")
     job = TrainingJob(
