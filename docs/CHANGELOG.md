@@ -300,6 +300,11 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's training-weight route failure tests no longer replace the job manager, the status reader or the attach
+  paths; each restore refusal now comes from a real training job and its real artefacts, including weights damaged
+  on disk after publication and a restore worker that outlives its job timeout. The answers no real record or
+  worker produces are documented as guards in the test module.
+
 - Studio's route policy tables for compute, discovery, platform and recording routes leave the coverage omit
   list and are measured by the full-suite gate; the route-policy tests already detect a route made public that
   must require sign-in, in each of the four tables.
