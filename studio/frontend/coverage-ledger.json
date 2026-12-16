@@ -404,9 +404,9 @@
       "branches": 100
     },
     "src/components/ModelBrowser.tsx": {
-      "statements": 90.19,
+      "statements": 91.17,
       "branches": 82.96,
-      "reason": "The default frontend cohort leaves 10 statements and 23 branches unexercised.",
+      "reason": "The default frontend cohort leaves 9 statements and 23 branches unexercised.",
       "todo": "Search and filter the real model catalogue, including a no-result query, and verify that the selected model stays consistent."
     },
     "src/components/ModelCapabilities.tsx": {

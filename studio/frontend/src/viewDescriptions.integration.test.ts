@@ -8,7 +8,7 @@
 // @vitest-environment node
 
 import { afterAll, beforeAll, expect, it } from "vitest";
-import type { CharacterizeResponse, CompareResponse, FreqResponse, PrecisionResponse, SimulateResponse } from "./api/types";
+import type { CharacterizeResponse, CompareResponse, FICurveResponse, FreqResponse, PrecisionResponse, SimulateResponse } from "./api/types";
 import { startCandidateTestServer, type CandidateTestServer } from "./candidateTestServer";
 import { describeView, type ViewResults } from "./viewDescriptions";
 
@@ -105,4 +105,25 @@ it("lists every model and its recorded step in a real multi-model overlay", asyn
   expect(description?.table.rows.map(row => [row[0], Number(row[6])])).toEqual([
     ["AdExNeuron", runs[0]?.dt], ["ChayNeuron", runs[1]?.dt],
   ]);
+});
+
+it("never describes the trace or another analysis in place of a view's missing result", async () => {
+  const run = await measure<SimulateResponse>("simulate", lif);
+  const fiResult = await measure<FICurveResponse>("fi-curve", {
+    equations: lif.equations, threshold: lif.threshold, reset: lif.reset, params: lif.params, init: lif.init,
+    dt: lif.dt, duration: lif.duration, i_min: 0, i_max: 40, i_steps: 3,
+  });
+  // A finished run and a finished f-I sweep are in the Studio; the other views have no result of their own.
+  const ran = { ...views, result: run, fiResult };
+  expect(describeView("heatmap", ran, false)).toBeNull();
+  expect(describeView("sensitivity", ran, false)).toBeNull();
+  expect(describeView("freq", ran, false)).toBeNull();
+  expect(describeView("characterize", ran, false)).toBeNull();
+  expect(describeView("compare", ran, false)).toBeNull();
+  expect(describeView("precision", ran, false)).toBeNull();
+  expect(describeView("isi", { ...views, fiResult }, false)).toBeNull();
+  expect(describeView("phase", { ...views, fiResult }, false)).toBeNull();
+  const fi = describeView("fi-curve", ran, false);
+  expect(fi?.table.rows.map(row => Number(row[0]))).toEqual(fiResult.currents);
+  expect(describeView("trace", ran, false)?.table.caption).toContain(`${String(run.n_steps)} steps`);
 });

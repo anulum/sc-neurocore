@@ -39,17 +39,38 @@ it("counts each kind of point the service found in a live sweep and keeps the na
     settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/,
       headers: { "sec-fetch-site": "same-origin" } }];
     localStorage.setItem("sc-studio-onboarding-dismissed", "true");
-    await get().loadModels();
-    await expect.poll(() => get().isSimulating, { timeout: 15_000 }).toBe(false);
-    // Under this drive the resting potential decides whether the neuron
-    // settles or keeps spiking, so its sweep holds both kinds of point.
-    useStudioStore.setState({ current: 500, duration: 80 });
-    await get().selectModel("AdExNeuron");
-    await expect.poll(() => get().result?.model_name, { timeout: 20_000 }).toBe("AdExNeuron");
-
     act(() => { root.render(<App />); });
-    // The workbench reads the service capabilities before it offers a view.
-    await act(async () => { await dom.happyDOM.waitUntilComplete(); });
+    // The workbench reads the service capabilities and catalogue before it offers a view.
+    const settle = async () => { await act(async () => { await dom.happyDOM.waitUntilComplete(); }); };
+    await settle();
+
+    // Choose the model from the catalogue and set the drive with the workbench's own sliders.
+    const browse = Array.from(container.querySelectorAll("button")).find(button => button.textContent.trim() === "Browse models");
+    if (!browse) throw new Error("The catalogue control is missing.");
+    act(() => { browse.click(); });
+    await settle();
+    const row = Array.from(container.querySelectorAll<HTMLButtonElement>("button.model-row-select"))
+      .find(item => (item.getAttribute("title") ?? "").startsWith("AdExNeuron:"));
+    if (!row) throw new Error("The AdExNeuron row is missing.");
+    act(() => { row.click(); });
+    await expect.poll(async () => { await settle(); return get().result?.model_name ?? null; }, { timeout: 20_000, interval: 100 })
+      .toBe("AdExNeuron");
+    const slide = async (label: string, value: number) => {
+      const slider = container.querySelector<HTMLInputElement>(`input[type="range"][aria-label="${label}"]`);
+      if (!slider) throw new Error(`The ${label} slider is missing.`);
+      act(() => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(slider, String(value));
+        slider.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      await settle();
+    };
+    // At the strongest drive the slider offers, the resting potential decides whether the
+    // neuron settles or keeps spiking, so its sweep holds both kinds of point.
+    await slide("I", 100);
+    await slide("T (ms)", 80);
+    expect(get().current).toBe(100);
+    expect(get().duration).toBe(80);
+    await expect.poll(async () => { await settle(); return get().isSimulating; }, { timeout: 20_000, interval: 100 }).toBe(false);
     const heading = container.querySelector<HTMLElement>("#studio-title");
     if (heading === null) throw new Error("The workbench heading is missing.");
     const press = (key: string) => {
