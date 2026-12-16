@@ -35,19 +35,17 @@ def benchmark_surface(
     """Run the real API and keep its databank in a real test-owned directory."""
     root = tmp_path_factory.mktemp("benchmark-refusals")
     path = root / "databank" / "contributions.jsonl"
-    with pytest.MonkeyPatch.context() as paths:
-        paths.setattr(bc, "_DATABANK_FILE", path)
-        app = create_app(StudioRuntimeSettings(job_root_path=str(root / "jobs")))
-        with TestClient(
-            app, base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"}
-        ) as client:
-            response = client.post(
-                "/api/benchmarks/run", json={"n_channels": 64, "n_taps": 16, "repeats": 3}
-            )
-            assert response.status_code == 200, response.text
-            submission: dict[str, object] = response.json()
-            assert bc.validate_submission(submission) == []
-            yield client, path, submission
+    app = create_app(
+        StudioRuntimeSettings(job_root_path=str(root / "jobs"), benchmark_databank_path=str(path))
+    )
+    with TestClient(app, base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"}) as client:
+        response = client.post(
+            "/api/benchmarks/run", json={"n_channels": 64, "n_taps": 16, "repeats": 3}
+        )
+        assert response.status_code == 200, response.text
+        submission: dict[str, object] = response.json()
+        assert bc.validate_submission(submission) == []
+        yield client, path, submission
 
 
 REFUSED_FIELDS = [
@@ -87,7 +85,7 @@ def test_contribution_refuses_invalid_fields_without_echo_or_write(
 
     assert bc.validate_submission(payload) == [reason]
     with pytest.raises(ValueError) as failure:
-        bc.store_contribution(payload, handle=handle)
+        bc.store_contribution(payload, handle=handle, path=path)
     assert isinstance(failure.value, AuthoredRefusal)
     assert type(failure.value).__name__ == "BenchmarkSubmissionRefused"
     assert str(failure.value) == reason
@@ -156,7 +154,7 @@ def test_valid_run_contribution_and_leaderboard_preserve_full_submission(
     expected = copy.deepcopy(submission)
     expected["contributor"] = {"handle": "researcher"}
     assert json.loads(path.read_text()) == expected
-    assert bc.load_databank() == [expected]
+    assert bc.load_databank(path=path) == [expected]
     assert submission["contributor"] == {"handle": ""}
     board = client.get("/api/benchmarks/databank")
     assert board.status_code == 200, board.text
@@ -201,17 +199,21 @@ def test_corrupt_databank_uses_shared_generic_input_refusal(
 def test_unwritable_databank_is_an_internal_error_without_public_path(
     benchmark_surface: tuple[TestClient, Path, dict[str, object]],
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """An actual directory at the file destination fails without exposing storage text."""
-    client, original_path, submission = benchmark_surface
+    _, original_path, submission = benchmark_surface
     original_bytes = original_path.read_bytes() if original_path.exists() else None
     blocked = tmp_path / "operator-private-directory-19"
     blocked.mkdir()
-    monkeypatch.setattr(bc, "_DATABANK_FILE", blocked)
-    response = client.post(
-        "/api/benchmarks/contribute", json={"submission": submission, "handle": "researcher"}
+    app = create_app(
+        StudioRuntimeSettings(
+            job_root_path=str(tmp_path / "jobs"), benchmark_databank_path=str(blocked)
+        )
     )
+    with TestClient(app, base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"}) as client:
+        response = client.post(
+            "/api/benchmarks/contribute", json={"submission": submission, "handle": "researcher"}
+        )
     assert response.status_code == 500, response.text
     assert response.json() == {"detail": "Internal error"}
     assert blocked.is_dir() and list(blocked.iterdir()) == []

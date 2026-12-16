@@ -307,6 +307,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's benchmark contribution tests no longer redirect the private databank file; the application is
+  configured with its public databank location and the functions are given theirs, and the databank module leaves
+  the coverage omit list, measured by the full-suite gate.
+
 - Studio's identity route failure tests no longer replace the audit sink or the identity store functions; each
   failure comes from a real state: an audit log path taken by a directory, a one-byte rotation limit that leaves a
   request's authorisation recorded but not its outcome, an identity store that is no longer JSON, unknown

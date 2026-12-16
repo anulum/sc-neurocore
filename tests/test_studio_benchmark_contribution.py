@@ -23,17 +23,19 @@ from sc_neurocore.studio.platform.bootstrap import bootstrap_studio_admin_identi
 
 
 @pytest.fixture
-def client() -> TestClient:
-    """Provide the actual Studio API for opt-in benchmark contributions."""
-    return TestClient(create_app(), base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"})
+def databank(tmp_path: Path) -> Path:
+    """Return a test-owned location for contribution persistence."""
+    return tmp_path / "contributions.jsonl"
 
 
 @pytest.fixture
-def databank(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """Place contribution persistence in a test-owned directory."""
-    path = tmp_path / "contributions.jsonl"
-    monkeypatch.setattr(bc, "_DATABANK_FILE", path)
-    return path
+def client(databank: Path) -> TestClient:
+    """Provide the actual Studio API, configured to keep its databank in this test's directory."""
+    return TestClient(
+        create_app(StudioRuntimeSettings(benchmark_databank_path=str(databank))),
+        base_url="http://127.0.0.1",
+        headers={"sec-fetch-site": "none"},
+    )
 
 
 def _small_run() -> dict[str, object]:
@@ -79,13 +81,13 @@ def test_validation_rejects_bad_schema_and_identifying_keys() -> None:
 
 def test_store_and_leaderboard_roundtrip(databank: Path) -> None:
     """Retain contributed handles and order the stored benchmark leaderboard."""
-    assert bc.load_databank() == []
-    bc.store_contribution(_small_run(), handle="ada")
-    bc.store_contribution(_small_run(), handle="grace")
+    assert bc.load_databank(path=databank) == []
+    bc.store_contribution(_small_run(), handle="ada", path=databank)
+    bc.store_contribution(_small_run(), handle="grace", path=databank)
     assert databank.is_file()
-    rows = bc.load_databank()
+    rows = bc.load_databank(path=databank)
     assert len(rows) == 2
-    board = bc.databank_leaderboard()
+    board = bc.databank_leaderboard(path=databank)
     assert board["count"] == 2
     assert board["entries"][0]["speedup"] >= board["entries"][1]["speedup"]
     assert {e["handle"] for e in board["entries"]} == {"ada", "grace"}
@@ -98,7 +100,7 @@ def test_store_refuses_an_identifying_submission(databank: Path) -> None:
     assert isinstance(environment, dict)
     environment["machine_id"] = "abc123"
     with pytest.raises(ValueError, match="machine-identifying"):
-        bc.store_contribution(leaky, handle="x")
+        bc.store_contribution(leaky, handle="x", path=databank)
     assert not databank.is_file()  # nothing was written
 
 
