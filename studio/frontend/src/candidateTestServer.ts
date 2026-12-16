@@ -18,6 +18,8 @@ import { setTimeout as delay } from "node:timers/promises";
 export interface CandidateTestServer {
   origin: string;
   root: string;
+  /** The server's own process id. */
+  pid: number;
   stop: () => Promise<void>;
 }
 
@@ -61,12 +63,16 @@ async function waitReady(origin: string): Promise<void> {
  * The Python interpreter comes from the repository's existing environment.
  * The kernel chooses a free loopback port. Every caller must settle its jobs
  * and call stop; an outer test deadline additionally owns the process group.
+ * The server also ends with the process that started it: its standard input
+ * stays open while that process lives, and at end of input the server stops
+ * itself as `stop` would, so a start abandoned by a timed-out hook or a killed
+ * test process leaves no server behind.
  *
  * @param browserPassword - Optional ephemeral password for two actual test accounts.
  * @param firstAccountRoles - The roles of the first account. The second remains a viewer.
  * @param toolPath - Use host tools, Yosys alone or an empty directory in the child process.
  * @param browserOrigin - Optional additional origin for the real browser client.
- * @returns The ready origin and its deterministic cleanup action.
+ * @returns The ready origin, the job root, the server's process id and its deterministic cleanup action.
  */
 export async function startCandidateTestServer(
   browserPassword?: string, firstAccountRoles: readonly string[] = ["viewer"],
@@ -75,7 +81,7 @@ export async function startCandidateTestServer(
   const repo = resolve(import.meta.dirname, "../../..");
   const root = await mkdtemp(join(tmpdir(), "candidate-ui-"));
   const code = [
-    "import json, socket, sys, uvicorn",
+    "import json, os, signal, socket, sys, threading, time, uvicorn",
     "from pathlib import Path",
     "from sc_neurocore.studio.platform.identity import add_studio_browser_user_record",
     "from sc_neurocore.studio.app import create_app",
@@ -92,9 +98,17 @@ export async function startCandidateTestServer(
       ] : []),
       "os.environ['PATH'] = str(tools)",
     ] : []),
+    // The first line carries the password, or is empty; the rest of the input stays open.
+    "first_line = sys.stdin.readline()",
+    "def end_with_starter():",
+    "    sys.stdin.read()",
+    "    os.kill(os.getpid(), signal.SIGTERM)",
+    "    time.sleep(10)",
+    "    os._exit(1)",
+    "threading.Thread(target=end_with_starter, daemon=True).start()",
     "auth = {}",
     "if sys.argv[2] == 'users':",
-    "    password=sys.stdin.read(); identities=Path(sys.argv[1])/'identity.json'",
+    "    password=first_line.rstrip('\\n'); identities=Path(sys.argv[1])/'identity.json'",
     "    identities.write_text(json.dumps({'schema_version':'sc-neurocore.studio.identity.v1','service_accounts':[],'browser_users':[]})); identities.chmod(0o600)",
     "    for user, roles in (('alice', json.loads(sys.argv[3])), ('bob', ['viewer'])): add_studio_browser_user_record(identities, username=user, principal_id=user, roles=roles, password=password)",
     "    auth=dict(identity_file_path=str(identities), enforce_route_policies=True, allow_header_principal=False)",
@@ -111,7 +125,8 @@ export async function startCandidateTestServer(
       SC_NEUROCORE_STUDIO_PROJECT_ROOT: join(root, "projects"), PYTHONDONTWRITEBYTECODE: "1" },
     stdio: ["pipe", "pipe", "pipe"],
   });
-  child.stdin.end(browserPassword ?? "");
+  // Kept open: the server watches for its end to learn that this process has gone.
+  child.stdin.write(`${browserPassword ?? ""}\n`);
   let stderr = "";
   child.stderr.on("data", (chunk: Buffer) => { stderr += chunk.toString(); });
   try {
@@ -135,7 +150,9 @@ export async function startCandidateTestServer(
       child.once("exit", () => { clearTimeout(timer); reject(new Error(`Candidate server exited: ${stderr}`)); });
     });
     await waitReady(origin);
-    return { origin, root, stop: async () => { await stopChild(child); await rm(root, { recursive: true }); } };
+    const { pid } = child;
+    if (pid === undefined) throw new Error("The candidate server has no process id.");
+    return { origin, root, pid, stop: async () => { await stopChild(child); await rm(root, { recursive: true }); } };
   } catch (error) {
     await stopChild(child);
     await rm(root, { recursive: true });
