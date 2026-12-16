@@ -5,45 +5,58 @@
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Studio browser artefact download helper tests
-import { describe, expect, it } from "vitest";
+// @vitest-environment happy-dom
 
-import {
-  artefactDownloadName,
-  downloadBrowserArtefact,
-  type BrowserDownloadAnchor,
-  type BrowserDownloadTarget,
-} from "./browserArtefactDownload";
+import { resolveObjectURL } from "node:buffer";
+import type { Window } from "happy-dom";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
-/** An anchor that records the click instead of navigating. */
-class FakeAnchor implements BrowserDownloadAnchor {
-  download = "";
-  href = "";
-  clicked = false;
+import { artefactDownloadName, downloadBrowserArtefact } from "./browserArtefactDownload";
 
-  click(): void {
-    this.clicked = true;
-  }
+/** One click on a download link, as the document saw it. */
+interface SeenDownload {
+  name: string;
+  href: string;
+  attached: boolean;
+  bytes: Promise<string> | null;
 }
 
-/** A download target that records what it was asked to do. */
-class FakeDownloadTarget implements BrowserDownloadTarget {
-  readonly anchor = new FakeAnchor();
-  createdPayload: Blob | null = null;
-  revokedUrl: string | null = null;
+const seen: SeenDownload[] = [];
+const listeners: ((event: Event) => void)[] = [];
+const navigation = (window as unknown as Window).happyDOM.settings.navigation;
+const followed = { main: navigation.disableMainFrameNavigation, fallback: navigation.disableFallbackToSetURL };
 
-  createAnchor(): BrowserDownloadAnchor {
-    return this.anchor;
-  }
+// A download link saves a file and leaves the page where it is; this DOM would otherwise follow it.
+beforeAll(() => {
+  navigation.disableMainFrameNavigation = true;
+  navigation.disableFallbackToSetURL = true;
+});
+afterAll(() => {
+  navigation.disableMainFrameNavigation = followed.main;
+  navigation.disableFallbackToSetURL = followed.fallback;
+});
 
-  createObjectUrl(payload: Blob): string {
-    this.createdPayload = payload;
-    return "blob:studio-test";
-  }
-
-  revokeObjectUrl(url: string): void {
-    this.revokedUrl = url;
-  }
+/**
+ * Watch the document for download clicks, reading each payload while its URL is still live.
+ */
+function watchDownloads(): void {
+  const listener = (event: Event) => {
+    const anchor = event.target;
+    if (!(anchor instanceof HTMLAnchorElement) || anchor.download === "") return;
+    const payload = resolveObjectURL(anchor.href);
+    seen.push({
+      name: anchor.download, href: anchor.href, attached: document.body.contains(anchor),
+      bytes: payload === undefined ? null : payload.text(),
+    });
+  };
+  document.addEventListener("click", listener, true);
+  listeners.push(listener);
 }
+
+afterEach(() => {
+  for (const listener of listeners.splice(0)) document.removeEventListener("click", listener, true);
+  seen.length = 0;
+});
 
 describe("browser artefact downloads", () => {
   it("uses the last path segment as the browser download name", () => {
@@ -52,32 +65,18 @@ describe("browser artefact downloads", () => {
     expect(artefactDownloadName("")).toBe("studio-artefact");
   });
 
-  it("downloads a blob through the supplied browser target and revokes the object URL", () => {
-    const target = new FakeDownloadTarget();
-    const payload = new Blob(["{}"], { type: "application/json" });
-
-    downloadBrowserArtefact(payload, "evidence/manifest.json", target);
-
-    expect(target.createdPayload).toBe(payload);
-    expect(target.anchor.href).toBe("blob:studio-test");
-    expect(target.anchor.download).toBe("manifest.json");
-    expect(target.anchor.clicked).toBe(true);
-    expect(target.revokedUrl).toBe("blob:studio-test");
-  });
-
-  it("revokes the object URL when anchor creation fails", () => {
-    const target: BrowserDownloadTarget = {
-      createAnchor: () => {
-        throw new Error("anchor failed");
-      },
-      createObjectUrl: () => "blob:studio-test",
-      revokeObjectUrl: (url) => {
-        expect(url).toBe("blob:studio-test");
-      },
-    };
-
-    expect(() => {
-      downloadBrowserArtefact(new Blob(["{}"]), "evidence/manifest.json", target);
-    }).toThrow("anchor failed");
+  it("clicks a link in the document that carries the payload, then removes the link and releases the payload", async () => {
+    const page = window.location.href;
+    watchDownloads();
+    downloadBrowserArtefact(new Blob(["{\"ok\":true}"], { type: "application/json" }), "evidence/manifest.json");
+    expect(seen).toHaveLength(1);
+    const [download] = seen;
+    if (download === undefined) throw new Error("No download was clicked.");
+    expect(download).toMatchObject({ name: "manifest.json", attached: true });
+    expect(download.href.startsWith("blob:")).toBe(true);
+    expect(await download.bytes).toBe("{\"ok\":true}");
+    expect(document.body.querySelector("a[download]")).toBeNull();
+    expect(resolveObjectURL(download.href)).toBeUndefined();
+    expect(window.location.href).toBe(page);
   });
 });

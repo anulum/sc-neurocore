@@ -9,27 +9,11 @@
 /**
  * Handing a file to the browser to save.
  *
- * The object URL is revoked in a `finally`, so a click handler that throws
- * still releases the blob rather than leaking it for the life of the document.
- *
- * Every browser call goes through an injectable target. That is what lets the
- * download path be tested without a real DOM, and it is why this file has no
- * direct `document` or `URL` reference outside `browserDownloadTarget`.
+ * The anchor is placed in the document for the click, as browsers expect of a
+ * download link, and taken out again in a `finally`; the object URL is revoked
+ * there too, so a click handler that throws still releases the blob rather than
+ * leaking it for the life of the document.
  */
-
-/** The three anchor properties a download needs. */
-export interface BrowserDownloadAnchor {
-  download: string;
-  href: string;
-  click: () => void;
-}
-
-/** Everything the download takes from the browser, so a test can supply it. */
-export interface BrowserDownloadTarget {
-  createAnchor: () => BrowserDownloadAnchor;
-  createObjectUrl: (payload: Blob) => string;
-  revokeObjectUrl: (url: string) => void;
-}
 
 /**
  * Name the file a server artefact is saved as.
@@ -43,39 +27,21 @@ export function artefactDownloadName(relativePath: string): string {
 }
 
 /**
- * The browser's own download machinery.
- *
- * @returns The target.
- */
-export function browserDownloadTarget(): BrowserDownloadTarget {
-  return {
-    createAnchor: () => document.createElement("a"),
-    createObjectUrl: (payload) => URL.createObjectURL(payload),
-    revokeObjectUrl: (url) => {
-      URL.revokeObjectURL(url);
-    },
-  };
-}
-
-/**
  * Save a payload to the reader's disk.
  *
  * @param payload - The bytes.
  * @param relativePath - The artefact's path, which names the file.
- * @param target - The browser calls to use; the real ones by default.
  */
-export function downloadBrowserArtefact(
-  payload: Blob,
-  relativePath: string,
-  target: BrowserDownloadTarget = browserDownloadTarget(),
-): void {
-  const url = target.createObjectUrl(payload);
+export function downloadBrowserArtefact(payload: Blob, relativePath: string): void {
+  const url = URL.createObjectURL(payload);
+  const anchor = document.createElement("a");
   try {
-    const anchor = target.createAnchor();
     anchor.href = url;
     anchor.download = artefactDownloadName(relativePath);
+    document.body.append(anchor);
     anchor.click();
   } finally {
-    target.revokeObjectUrl(url);
+    anchor.remove();
+    URL.revokeObjectURL(url);
   }
 }

@@ -16,7 +16,12 @@
  * Studio's layout, and why `selectCanvas` is injectable so a test can say so.
  */
 
-import type { BrowserDownloadAnchor } from "./browserArtefactDownload";
+/** The three anchor properties a download needs. */
+export interface BrowserDownloadAnchor {
+  download: string;
+  href: string;
+  click: () => void;
+}
 
 /** What the exported image is saved as. */
 export const STUDIO_CANVAS_PNG_FILENAME = "sc_neurocore_plot.png";

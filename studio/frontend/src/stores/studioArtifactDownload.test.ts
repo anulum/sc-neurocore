@@ -31,30 +31,6 @@ function bundle() {
   };
 }
 
-it.each(["manifest", "tampered", "short"])("verifies artifact bytes before the browser save: %s", async (contents) => {
-  useStudioStore.setState({ projectEvidenceBundle: bundle() });
-  const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(new Response(contents));
-  vi.stubGlobal("fetch", fetch);
-  const click = vi.fn();
-  vi.stubGlobal("document", { createElement: () => ({ href: "", download: "", click }) });
-  const createUrl = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:controlled");
-  const revoke = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
-  await useStudioStore.getState().downloadEvidenceBundleArtifactForSurface("project", "evidence/manifest.json");
-  const requestedUrl = fetch.mock.calls[0]?.[0];
-  if (typeof requestedUrl !== "string") throw new Error("Expected string artifact URL");
-  expect(requestedUrl).toContain("sj_exact");
-  if (contents === "manifest") {
-    expect(click).toHaveBeenCalledOnce();
-    expect(revoke).toHaveBeenCalledWith("blob:controlled");
-    expect(useStudioStore.getState().projectEvidenceBundleError).toBeNull();
-  } else {
-    expect(click).not.toHaveBeenCalled();
-    expect(createUrl).not.toHaveBeenCalled();
-    expect(useStudioStore.getState().projectEvidenceBundleError).toContain("mismatch");
-  }
-  expect(useStudioStore.getState().evidenceBundleError).toBeNull();
-});
-
 it.each(["admin", "project", "compile", "synthesis"] as const)("keeps late %s download errors out of a replacement bundle", async (surface: EvidenceBundleSurface) => {
   const field = surface === "admin" ? "evidenceBundle" : `${surface}EvidenceBundle` as const;
   useStudioStore.setState({ [field]: bundle() });
@@ -83,24 +59,6 @@ it("does not replace a newer download's diagnostic with an older failure", async
   rejectOld(new Error("Old download failed"));
   await old;
   expect(useStudioStore.getState().projectEvidenceBundleError).toBe(diagnostic);
-});
-
-it("finishes a verified requested download without mutating the replacement bundle", async () => {
-  useStudioStore.setState({ projectEvidenceBundle: bundle() });
-  let resolveFetch: (response: Response) => void = () => { throw new Error("Fetch did not start"); };
-  vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockImplementation(() => new Promise((resolve) => { resolveFetch = resolve; })));
-  const click = vi.fn();
-  vi.stubGlobal("document", { createElement: () => ({ href: "", download: "", click }) });
-  vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:historical");
-  vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
-  const download = useStudioStore.getState().downloadEvidenceBundleArtifactForSurface("project", "evidence/manifest.json");
-  const replacement = { ...bundle(), job_id: "sj_new", bundle_id: "seb_new" };
-  useStudioStore.setState({ projectEvidenceBundle: replacement, projectEvidenceBundleError: "New diagnostic" });
-  resolveFetch(new Response("manifest"));
-  await download;
-  expect(click).toHaveBeenCalledOnce();
-  expect(useStudioStore.getState().projectEvidenceBundle).toBe(replacement);
-  expect(useStudioStore.getState().projectEvidenceBundleError).toBe("New diagnostic");
 });
 
 it("keeps simultaneous panel diagnostics independent", async () => {

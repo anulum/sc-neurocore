@@ -8,12 +8,12 @@
 
 import { describe, expect, it } from "vitest";
 
-import type { BrowserDownloadAnchor } from "./browserArtefactDownload";
 import {
   STUDIO_CANVAS_PNG_FILENAME,
   downloadCanvasPng,
   type BrowserCanvasExportCanvas,
   type BrowserCanvasExportTarget,
+  type BrowserDownloadAnchor,
 } from "./browserCanvasExport";
 
 /** An anchor that records the click instead of navigating. */
