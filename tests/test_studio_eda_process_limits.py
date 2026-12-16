@@ -22,7 +22,6 @@ from sc_neurocore.studio.synthesis import EdaProcessLimits, run_pnr, run_synthes
 
 def test_eda_process_limits_reject_non_positive_values() -> None:
     """Configured EDA process ceilings must be positive when present."""
-
     with pytest.raises(ValueError, match="CPU limit"):
         EdaProcessLimits(cpu_seconds=0)
     with pytest.raises(ValueError, match="memory limit"):
