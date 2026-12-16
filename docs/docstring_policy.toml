@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5677
+expected_file_count = 5678
 
 [[file]]
 path = "src/sc_neurocore/quantum_cognition/gotm_brain.py"
@@ -22727,6 +22727,10 @@ rationale = "Compare every registered state and candidate of the maintained Q16.
 [[file]]
 path = "tests/test_cosim_sc_chaotic_map.py"
 rationale = "Compare the chaotic map RTL with its signed Q8.24 reference across drive boundaries."
+
+[[file]]
+path = "tests/test_cosim_sc_clipped_logistic_bursting_map.py"
+rationale = "Exact Q8.8 words and bounded Q16.16 trajectories for the retained clipped-logistic fast/slow map."
 
 [[file]]
 path = "tests/test_formal_verdict_consistency.py"

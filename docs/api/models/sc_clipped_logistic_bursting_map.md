@@ -49,6 +49,31 @@ Python, Rust, Julia, and Go are binary64-exact at the enrolled points. Mojo is
 validated per step with an ULP bound because fused multiply-add rounding is
 amplified by the chaotic recurrence; the enrolled event counts remain stable.
 
+## Fixed-point module selection
+
+For the catalogue interface, request the module name explicitly.
+
+```python
+from sc_neurocore.neurons.universal_dsl import UniversalNeuron
+
+name = "sc_clipped_logistic_bursting_map"
+rtl = UniversalNeuron.from_schema(name).to_verilog(
+    module_name=name, data_width=16, fraction=8
+)
+```
+
+Omitting `module_name` selects `sc_scclippedlogisticburstingmapneuron`.
+Use the exact returned bytes when recording a digest, including the presence
+or absence of a terminal newline. The two names require different top-level
+selections. Both use Q8.8 here. The event output stays high on every step
+with a new fast-state word of at least 230, including consecutive equalities.
+
+Use fresh emission for full-scale drives. The historical Q8.8 formal input
+adds in 16 bits before clipping. From reset, input words 32767 and −32768
+produce fast-state words −512 and 512 in that file. Current emission widens
+the sums and produces 512 and −512. The separately named Q16.16 trajectory
+test measures short-window agreement with the floating recurrence.
+
 ## Benchmark
 
 The committed benchmark evidence is
