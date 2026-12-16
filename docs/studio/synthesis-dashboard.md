@@ -216,6 +216,11 @@ artifacts at `synthesis/result.json`,
 `synthesis/pnr-result.json`. A successful terminal job also retains
 `synthesis/terminal-netlist.json` and `synthesis/terminal-routed.config`; the
 result identifies both artifacts by SHA-256 rather than returning host paths.
+Yosys must produce a regular JSON file containing at least one design module.
+Synthesis rejects symbolic links, files with multiple hard links, invalid JSON
+and library-only netlists before reporting resource counts.
+The terminal also rejects netlists larger than 16 MiB before routing or
+retaining either artefact. Standalone resource analysis has no such limit.
 Routing succeeds only when nextpnr exits successfully and produces a nonempty
 routed design of at most 16 MiB. If routing fails, the terminal keeps the
 synthesised netlist and omits the routed design and its digest.

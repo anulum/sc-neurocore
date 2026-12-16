@@ -288,6 +288,7 @@ def run_synthesis_terminal(
             root=root,
             process_limits=process_limits,
             target_provenance=target_provenance,
+            terminal=True,
         )
         if not synthesis["success"] or json_path is None:
             return SynthesisTerminalExecution(
@@ -340,6 +341,7 @@ def _run_synthesis_in_directory(
     root: Path,
     process_limits: EdaProcessLimits | None,
     target_provenance: Mapping[str, object],
+    terminal: bool = False,
 ) -> tuple[dict[str, Any], Path | None]:
     """Retain a Yosys netlist only when the process exits successfully."""
     v_path = root / "design.v"
@@ -412,7 +414,31 @@ def _run_synthesis_in_directory(
             None,
         )
 
-    resources, uncounted = _parse_yosys_json(str(json_path), target)
+    try:
+        info = json_path.lstat()
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+            raise ValueError("Linked netlist")
+        if terminal and info.st_size > _MAX_TERMINAL_ARTIFACT_BYTES:
+            return (
+                {
+                    "success": False,
+                    "error": "Yosys netlist exceeds the 16 MiB terminal limit",
+                    "target": target,
+                    "target_provenance": dict(target_provenance),
+                },
+                None,
+            )
+        resources, uncounted = _parse_yosys_json(str(json_path), target, require_design=True)
+    except (OSError, ValueError, RecursionError):
+        return (
+            {
+                "success": False,
+                "error": "Yosys did not produce a valid design netlist",
+                "target": target,
+                "target_provenance": dict(target_provenance),
+            },
+            None,
+        )
     capacity = _DEVICE_CAPACITY.get(target, {})
     return (
         {
@@ -604,7 +630,9 @@ def _sha256_bytes(payload: bytes) -> str:
     return hashlib.sha256(payload).hexdigest()
 
 
-def _parse_yosys_json(json_path: str, target: str) -> tuple[dict[str, int], dict[str, int]]:
+def _parse_yosys_json(
+    json_path: str, target: str, *, require_design: bool = False
+) -> tuple[dict[str, int], dict[str, int]]:
     """Count a synthesised design's resources from Yosys JSON output.
 
     Only the design's own modules are read: Yosys also writes the family's
@@ -617,13 +645,15 @@ def _parse_yosys_json(json_path: str, target: str) -> tuple[dict[str, int], dict
         The netlist Yosys wrote.
     target : str
         Target identifier, selecting the family's cell table.
+    require_design : bool
+        Reject empty and library-only results from a synthesis run.
 
     Returns
     -------
     tuple[dict[str, int], dict[str, int]]
         The counted resources, and the cells whose cost is unknown by type.
     """
-    with open(json_path) as f:
+    with open(json_path, encoding="utf-8") as f:
         data = json.load(f)
     if not isinstance(data, dict):
         raise ValueError("Invalid Yosys JSON payload: expected top-level object")
@@ -634,12 +664,14 @@ def _parse_yosys_json(json_path: str, target: str) -> tuple[dict[str, int], dict
     resources = {"luts": 0, "ffs": 0, "brams": 0, "dsps": 0, "cells": 0, "wires": 0}
     uncounted: dict[str, int] = {}
 
+    has_design = False
     for mod_name, mod in modules.items():
         if not isinstance(mod, dict):
             raise ValueError(f"Invalid Yosys JSON payload: module '{mod_name}' must be an object")
         attributes = mod.get("attributes", {})
         if isinstance(attributes, dict) and ("blackbox" in attributes or "whitebox" in attributes):
             continue
+        has_design = True
         cells = mod.get("cells", {})
         if not isinstance(cells, dict):
             raise ValueError(
@@ -665,6 +697,8 @@ def _parse_yosys_json(json_path: str, target: str) -> tuple[dict[str, int], dict
             )
         resources["wires"] += len(netnames)
 
+    if require_design and not has_design:
+        raise ValueError("Yosys netlist has no design module")
     return resources, uncounted
 
 

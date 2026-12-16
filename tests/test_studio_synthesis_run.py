@@ -10,6 +10,10 @@
 
 from __future__ import annotations
 
+import os
+from pathlib import Path
+import shutil
+
 from typing import Any, cast
 
 import pytest
@@ -113,3 +117,70 @@ def test_a_netlist_cut_short_by_the_file_size_limit_never_reaches_routing() -> N
     whole = run_synthesis(verilog, target, tool_status={})
     assert whole["success"] is True
     assert whole["resources"]
+
+
+@pytest.mark.parametrize(
+    "damage", ["empty", "truncated", "absent_modules", "library", "symlink", "hardlink", "oversize"]
+)
+def test_invalid_yosys_output(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, damage: str) -> None:
+    """Reject damaged tool output before reporting resources or storing artefacts.
+
+    Exception to the real-test rule (CEO_DIRECTIVES section 8), stated here and in
+    the review record: a released Yosys that exits with success leaves a complete,
+    regular netlist, so an empty, cut, module-less or black-box netlist, a link in
+    its place, a second name for it, or one over the size limit after a successful
+    exit means a faulty or replaced tool. The wrapper runs the real Yosys and only
+    then damages its output. The nearest real case, a netlist the kernel cuts short
+    while Yosys writes it, is
+    ``test_a_netlist_cut_short_by_the_file_size_limit_never_reaches_routing``.
+    """
+    request = selected_request()
+    yosys = shutil.which("yosys")
+    assert yosys is not None
+    monkeypatch.setenv("REAL_YOSYS", yosys)
+    monkeypatch.setenv("NETLIST_DAMAGE", damage)
+    marker = tmp_path / "produced"
+    monkeypatch.setenv("NETLIST_RECEIPT", str(marker))
+    wrapper = tmp_path / "yosys"
+    wrapper.write_text(
+        """#!/bin/sh
+set -eu
+"$REAL_YOSYS" "$@"
+if [ "$1" = "-s" ]; then
+    test -s design.json
+    echo generated >> "$NETLIST_RECEIPT"
+    case "$NETLIST_DAMAGE" in
+        empty) : > design.json ;;
+        truncated) printf '{' > design.json ;;
+        absent_modules) printf '{}' > design.json ;;
+        library) printf '{"modules":{"lib":{"attributes":{"blackbox":1}}}}' > design.json ;;
+        symlink) mv design.json original; ln -s original design.json ;;
+        hardlink) ln design.json original ;;
+        oversize) printf '%*s' 16777216 '' >> design.json ;;
+    esac
+fi
+""",
+        encoding="utf-8",
+    )
+    wrapper.chmod(0o700)
+    monkeypatch.setenv("PATH", str(tmp_path), prepend=os.pathsep)
+    result = run_synthesis(request["verilog"], "ecp5", tool_status={})
+    assert marker.read_text().splitlines() == ["generated"]
+    if damage == "oversize":
+        assert result["success"] is True
+    else:
+        assert result["success"] is False
+        assert "resources" not in result
+        assert "netlist" in result["error"]
+    execution = synthesis.run_synthesis_terminal(
+        request["verilog"],
+        "ecp5",
+        compile_traceability=request["compile_traceability"],
+        cosim_parity=request["cosim_parity"],
+    )
+    assert marker.read_text().splitlines() == ["generated", "generated"]
+    assert execution.report["status"] == "failed"
+    assert "netlist" in execution.report["synthesis"]["error"]
+    assert execution.report["place_and_route"] is None
+    assert execution.netlist_json is execution.routed_design is None
+    assert execution.report["artifacts"] == {"netlist_sha256": None, "routed_design_sha256": None}

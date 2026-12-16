@@ -14,14 +14,10 @@ import os
 import shutil
 import subprocess
 from pathlib import Path
-from typing import Any, cast
 
 import pytest
-from pytest import MonkeyPatch
 
-from sc_neurocore.studio import synthesis
 from sc_neurocore.studio.synthesis import EdaProcessLimits, run_pnr, run_synthesis
-from sc_neurocore.studio.synthesis_provenance import ToolStatusMap
 
 
 def test_eda_process_limits_reject_non_positive_values() -> None:
@@ -33,59 +29,30 @@ def test_eda_process_limits_reject_non_positive_values() -> None:
         EdaProcessLimits(address_space_bytes=0)
 
 
-def test_run_synthesis_passes_posix_preexec_when_limits_are_configured(
-    monkeypatch: MonkeyPatch,
-) -> None:
-    """Yosys invocation receives a POSIX pre-exec limiter on supported hosts."""
+@pytest.mark.skipif(
+    os.name != "posix" or shutil.which("yosys") is None,
+    reason="needs POSIX process limits and Yosys",
+)
+def test_run_synthesis_applies_the_configured_limits_to_the_real_yosys() -> None:
+    """The configured address-space ceiling reaches the Yosys process.
 
-    captured_preexec: list[Any] = []
-
-    def resolve_tool(name: str) -> str | None:
-        assert name == "yosys"
-        return "/bin/true"
-
-    def fake_run(
-        args: list[str],
-        *,
-        capture_output: bool,
-        cwd: Path | None,
-        shell: bool,
-        text: bool,
-        timeout: float,
-        preexec_fn: Any | None = None,
-    ) -> subprocess.CompletedProcess[str]:
-        assert capture_output is True
-        assert shell is False
-        assert text is True
-        assert timeout == 60
-        captured_preexec.append(preexec_fn)
-        script_path = Path(args[2])
-        assert cwd == script_path.parent
-        (script_path.parent / "design.json").write_text('{"modules": {}}', encoding="utf-8")
-        return subprocess.CompletedProcess(args=args, returncode=0, stdout="", stderr="")
-
-    monkeypatch.setattr(synthesis, "_resolve_eda_tool", resolve_tool)
-    monkeypatch.setattr(subprocess, "run", fake_run)
-
-    result = run_synthesis(
-        "module test(); endmodule",
-        "ice40",
-        process_limits=EdaProcessLimits(cpu_seconds=3.0, address_space_bytes=64 * 1024 * 1024),
-        tool_status=cast(
-            ToolStatusMap,
-            {
-                "yosys": {"available": True, "version": "Yosys test"},
-                "nextpnr_ice40": {"available": False, "version": None},
-            },
-        ),
+    The same small design synthesises with no limits and with a generous CPU
+    ceiling. With a 16 MiB address-space ceiling the real Yosys cannot load its
+    libraries, so synthesis fails and reports no resources: the ceiling was
+    applied to the child process and not to this one.
+    """
+    source = (
+        "module top(input wire clk, input wire a, output reg y);\n"
+        "  always @(posedge clk) y <= ~a;\n"
+        "endmodule\n"
     )
-
-    assert result["success"] is True
-    assert len(captured_preexec) == 1
-    if os.name == "posix":
-        assert callable(captured_preexec[0])
-    else:
-        assert captured_preexec[0] is None
+    assert run_synthesis(source, "ice40")["success"] is True
+    generous = EdaProcessLimits(cpu_seconds=60.0)
+    assert run_synthesis(source, "ice40", process_limits=generous)["success"] is True
+    tight = EdaProcessLimits(address_space_bytes=16 * 1024 * 1024)
+    limited = run_synthesis(source, "ice40", process_limits=tight)
+    assert limited["success"] is False
+    assert "resources" not in limited
 
 
 @pytest.mark.skipif(
