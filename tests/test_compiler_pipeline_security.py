@@ -148,12 +148,12 @@ def test_run_pnr_dispatches_target_device_and_rejects_unknown_device(
     _write_executable(
         bin_dir,
         "nextpnr-ice40",
-        f'printf "ice40:%s\\n" "$*" >> "{args_log}"\n',
+        f'printf "ice40:%s\\n" "$*" >> "{args_log}"\nprintf "route" > "$5"\n',
     )
     _write_executable(
         bin_dir,
         "nextpnr-ecp5",
-        f'printf "ecp5:%s\\n" "$*" >> "{args_log}"\n',
+        f'printf "ecp5:%s\\n" "$*" >> "{args_log}"\nprintf "route" > "$5"\n',
     )
     pipeline = CompilerPipeline(work_dir=str(work_dir), tool_search_path=str(bin_dir))
     json_path = Path(pipeline.work_dir) / "net.json"

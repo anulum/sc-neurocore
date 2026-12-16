@@ -23,6 +23,7 @@ import math
 import os
 import re
 import shutil
+import stat
 import subprocess
 
 from sc_neurocore.exceptions import SCCompilerError
@@ -126,8 +127,34 @@ class CompilerPipeline:
     @staticmethod
     def _remove_if_exists(path: str) -> None:
         """Delete a stale output artefact when present."""
-        if os.path.exists(path):
-            os.remove(path)
+        try:
+            os.unlink(path)
+        except FileNotFoundError:
+            pass
+        except OSError as exc:
+            raise SCCompilerError(f"Cannot clear compiler output {path!r}") from exc
+
+    @classmethod
+    def _write_text(cls, path: str, content: str) -> None:
+        """Replace an old directory entry without writing through links."""
+        cls._remove_if_exists(path)
+        try:
+            with open(path, "x", encoding="utf-8") as stream:
+                stream.write(content)
+        except (OSError, UnicodeError) as exc:
+            cls._remove_if_exists(path)
+            raise SCCompilerError(f"Cannot write compiler output {path!r}") from exc
+
+    @classmethod
+    def _require_product(cls, path: str, tool: str) -> None:
+        """Accept only a newly generated, nonempty regular file."""
+        try:
+            info = os.lstat(path)
+        except OSError as exc:
+            raise SCCompilerError(f"{tool} produced no accessible output: {path!r}") from exc
+        if not stat.S_ISREG(info.st_mode) or not info.st_size or info.st_nlink != 1:
+            cls._remove_if_exists(path)
+            raise SCCompilerError(f"{tool} produced an empty or linked output: {path!r}")
 
     def _validate_path(self, path: str) -> str:
         """Ensure path resolves inside ``work_dir``."""
@@ -170,14 +197,14 @@ class CompilerPipeline:
         ------
         SCCompilerError
             If the output stem is invalid, ``circt-opt`` is missing, it times
-            out, or it exits unsuccessfully (for example on unverifiable MLIR).
+            out, exits unsuccessfully, or emits no Verilog module.
         """
         output_name = self._sanitize_name(output_name)
         mlir_path = os.path.join(self.work_dir, f"{output_name}.mlir")
         v_path = os.path.join(self.work_dir, f"{output_name}.v")
 
-        with open(mlir_path, "w", encoding="utf-8") as f:
-            f.write(mlir_content)
+        self._remove_if_exists(v_path)
+        self._write_text(mlir_path, mlir_content)
 
         logger.info("Lowering %s to Verilog with circt-opt --export-verilog...", mlir_path)
         try:
@@ -196,8 +223,10 @@ class CompilerPipeline:
                 "Install CIRCT circt-opt or run MLIR bundle generation for evidence-only output."
             ) from e
 
-        with open(v_path, "w", encoding="utf-8") as f:
-            f.write(completed.stdout)
+        # CIRCT can successfully export only its banner for an empty IR module.
+        if not re.search(r"(?m)^[ \t]*module\s+", completed.stdout):
+            raise SCCompilerError("circt-opt produced no Verilog module")
+        self._write_text(v_path, completed.stdout)
 
         return v_path
 
@@ -223,7 +252,7 @@ class CompilerPipeline:
         SCCompilerError
             If ``v_path`` escapes ``work_dir``, contains unsafe script
             characters, collides with the output path, ``target_fpga`` is
-            unknown, or ``yosys`` is missing, fails, or times out.
+            unknown, or ``yosys`` fails to produce a fresh nonempty file.
         """
         v_path = self._validate_path(v_path)
         rel_v = self._safe_relative_path(v_path)
@@ -245,8 +274,8 @@ class CompilerPipeline:
         # Yosys commands. Use write_json so all four targets (including xilinx)
         # emit a JSON netlist uniformly.
         script = f"read_verilog {rel_v}\nsynth_{target_fpga}\nwrite_json {rel_json}\n"
-        with open(script_path, "w", encoding="utf-8") as f:
-            f.write(script)
+        self._remove_if_exists(json_path)
+        self._write_text(script_path, script)
 
         try:
             yosys = self._resolve_configured_tool("yosys")
@@ -263,6 +292,7 @@ class CompilerPipeline:
                 "refusing to return stale netlist."
             ) from e
 
+        self._require_product(json_path, "yosys")
         return json_path
 
     def run_pnr(self, json_path: str, target_device: str = "up5k") -> str:
@@ -290,7 +320,7 @@ class CompilerPipeline:
         SCCompilerError
             If ``json_path`` escapes ``work_dir``, contains unsafe characters,
             collides with the output path, ``target_device`` is unknown, or
-            ``nextpnr`` is missing, fails, or times out.
+            ``nextpnr`` fails to produce a fresh nonempty file.
         """
         json_path = self._validate_path(json_path)
         rel_json = self._safe_relative_path(json_path)
@@ -307,6 +337,7 @@ class CompilerPipeline:
 
         logger.info("Running P&R for %s...", target_device)
 
+        self._remove_if_exists(output_path)
         try:
             nextpnr = self._resolve_configured_tool(tool_name)
             pnr_cmd = [nextpnr, device_flag, "--json", rel_json, output_flag, rel_output]
@@ -323,4 +354,5 @@ class CompilerPipeline:
                 "refusing to return stale place-and-route output."
             ) from e
 
+        self._require_product(output_path, tool_name)
         return output_path

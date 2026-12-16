@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5798
+    "test_files": 5799
   },
   "documentation": {
     "public_pages": [
@@ -4543,6 +4543,7 @@
       "tests/test_compiler_live_control_traps.py",
       "tests/test_compiler_live_control_update_sequence.py",
       "tests/test_compiler_pipeline_contracts.py",
+      "tests/test_compiler_pipeline_outputs.py",
       "tests/test_compiler_pipeline_security.py",
       "tests/test_compiler_platform_discovery.py",
       "tests/test_compiler_precision_config.py",

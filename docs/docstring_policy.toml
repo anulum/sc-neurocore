@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5670
+expected_file_count = 5671
 
 [[file]]
 path = "src/sc_neurocore/quantum_cognition/gotm_brain.py"
@@ -22707,6 +22707,10 @@ rationale = "Check capacity recovery with live workers and invalid ownership met
 [[file]]
 path = "tests/test_studio_jobs_peer_cancellation.py"
 rationale = "Check peer cancellation against a real process."
+
+[[file]]
+path = "tests/test_compiler_pipeline_outputs.py"
+rationale = "Check the files returned by public hardware compiler operations."
 
 [[file]]
 path = "tests/test_studio_eda_process_limits.py"

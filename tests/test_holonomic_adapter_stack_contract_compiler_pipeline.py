@@ -10,6 +10,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 import subprocess
 from sc_neurocore.compiler.pipeline import (
@@ -17,7 +19,9 @@ from sc_neurocore.compiler.pipeline import (
 )
 
 
-def test_compiler_pipeline_invokes_real_lowering(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_compiler_pipeline_invokes_real_lowering(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """The pipeline runs CIRCT, Yosys and nextpnr in turn."""
 
     def fake_tool(
@@ -39,10 +43,12 @@ def test_compiler_pipeline_invokes_real_lowering(monkeypatch: pytest.MonkeyPatch
             )
         if cmd[0] == "yosys":
             assert "-s" in cmd
+            (tmp_path / "test.json").write_text("{}", encoding="utf-8")
             assert cwd == pipeline.work_dir
         elif cmd[0] == "nextpnr-ice40":
             assert "--json" in cmd
             assert "--asc" in cmd
+            (tmp_path / cmd[-1]).write_text(".device 5k", encoding="utf-8")
             assert cwd == pipeline.work_dir
         else:
             raise AssertionError(f"unexpected tool command: {cmd}")
@@ -55,7 +61,7 @@ def test_compiler_pipeline_invokes_real_lowering(monkeypatch: pytest.MonkeyPatch
     # resolution to the bare tool name so the command-construction contract below
     # is still exercised and ``fake_tool`` matches on ``cmd[0]``.
     monkeypatch.setattr(CompilerPipeline, "_resolve_tool", staticmethod(lambda name: name))
-    pipeline = CompilerPipeline(work_dir=".tmp/test_compiler")
+    pipeline = CompilerPipeline(work_dir=str(tmp_path))
     mlir = "hw.module @test() { hw.output }"
     v_path = pipeline.compile_mlir_to_verilog(mlir, "test")
     assert v_path.endswith(".v")

@@ -1800,18 +1800,17 @@ python -m pytest tests/e2e/test_e2e_pipeline.py -v
 ### 8.9 CompilerPipeline Boundary Contract
 
 `CompilerPipeline` is the lightweight Python orchestrator for the external EDA
-chain. It writes MLIR, Verilog, Yosys scripts, JSON netlists, and nextpnr ASC
-artifacts only under its configured `work_dir`; paths are checked with
-`commonpath` semantics so sibling directories with matching prefixes are
-rejected. `firtool`, `yosys`, and `nextpnr-ice40` are resolved through `PATH` to
-absolute executable paths before subprocess launch.
+chain. It resolves CIRCT, Yosys and nextpnr through the configured tool search
+path. Input files must resolve inside the working directory. Each run removes
+old output entries before invoking its tool, including symbolic links. Use a
+separate working directory for concurrent builds.
 
-MLIR lowering is fail-closed: missing or failing `firtool` raises
-`SCCompilerError`, and any partial Verilog output is deleted. Yosys synthesis and
-nextpnr place-and-route keep their evidence-gathering contract: missing or
-failing tools are logged, and the expected artifact path is returned so callers
-can decide whether to treat the missing artifact as a soft local-toolchain gap or
-a release blocker.
+CIRCT must emit a Verilog module. A banner alone is insufficient. Yosys must
+create a fresh JSON netlist and nextpnr must create an ASC file for iCE40 or
+a configuration file for ECP5. Each file must be a nonempty regular file with
+a single link. Missing tools, timeouts, process failures and missing or invalid
+outputs raise SCCompilerError. These checks establish file presence and
+freshness. Design correctness still requires simulation and timing checks.
 
 ### 8.10 Troubleshooting
 
