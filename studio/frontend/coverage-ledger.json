@@ -62,10 +62,10 @@
       "todo": "Start each visible analysis operation with its relevant configuration and verify the backend receives the selected parameters."
     },
     "src/analysisJobSession.ts": {
-      "statements": 80.51,
-      "branches": 64.06,
-      "reason": "The default frontend cohort leaves 15 statements and 23 branches unexercised.",
-      "todo": "Close and reopen an active analysis session, then verify that cancellation and result retrieval stay bound to the correct job."
+      "statements": 93.5,
+      "branches": 81.25,
+      "reason": "The default frontend cohort leaves 5 statements and 12 branches unexercised. Unreachable through the module's own structure: the closed check inside apply (every call to apply follows a check of the closed state and the generation with no wait in between) and the timer callback guard (closing and every new start clear the pending timer in the same step that changes that state, and no caller replaces the platform timers). Unreachable through every caller: the session's own poll interval default (the hook and the attached binding both pass an interval). Reachable and not yet tested: a close that lands while the submission or a status read is failing with a real refused response, a receipt whose job is already finished or names no status route, and the message fallback for a thrown value that is not an Error.",
+      "todo": "Hold a real refused response from the service and close the workbench before it is delivered; establish whether the service can answer a submission with a finished job or without a status route; then decide with the lead whether the structural guards stay or go in a reviewed session change."
     },
     "src/analysisJobValidation.ts": {
       "statements": 100,

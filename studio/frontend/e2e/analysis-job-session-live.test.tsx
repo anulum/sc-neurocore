@@ -1,0 +1,366 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Commercial license available
+// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// ORCID: 0009-0009-3560-0851
+// Contact: www.anulum.li | protoscience@anulum.li
+// SC-NeuroCore — An analysis job's lifetime in the mounted workbench with the live Studio service
+// @vitest-environment happy-dom
+
+import type { Window } from "happy-dom";
+import { act } from "react";
+import { get as httpGet } from "node:http";
+import { createRoot, type Root } from "react-dom/client";
+import { afterAll, expect, it, vi } from "vitest";
+import App from "../src/App";
+import { startCandidateTestServer, type CandidateTestServer } from "../src/candidateTestServer";
+import { useStudioStore } from "../src/stores/studio";
+
+// Monaco installs document-level handlers for the lifetime of this DOM.
+// Restore clipboard access only after all workbench interactions have ended.
+const clipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+afterAll(() => {
+  if (clipboard) Object.defineProperty(navigator, "clipboard", clipboard);
+  else Reflect.deleteProperty(navigator, "clipboard");
+});
+
+const dom = window as unknown as Window;
+const get = useStudioStore.getState;
+const pollPath = /^\/api\/studio\/jobs\/[^/]+$/;
+
+/** One response the test holds back from the page until it lets it through. */
+interface HeldResponse {
+  /** Settles when the matching response has arrived and is being held. */
+  reached: Promise<void>;
+  /** Deliver the held response to the page, unchanged. */
+  release: () => void;
+}
+
+/** The mounted workbench, the live service and every request the page made. */
+interface Workbench {
+  server: CandidateTestServer;
+  root: Root;
+  host: HTMLElement;
+  /** `METHOD path status`, in the order the responses arrived. */
+  requests: string[];
+  /** Hold back the `nth` response (counted from 1) whose method and path match. */
+  hold: (method: string, path: RegExp, nth: number) => HeldResponse;
+  settle: () => Promise<void>;
+  submit: () => HTMLButtonElement;
+  /** Stop the live service once; later calls do nothing. */
+  stopService: () => Promise<void>;
+  unmount: () => void;
+  close: () => Promise<void>;
+}
+
+/**
+ * A promise together with the function that settles it.
+ *
+ * @returns The promise and its settling function.
+ */
+function signal(): { promise: Promise<void>; settle: () => void } {
+  let settle: () => void = () => undefined;
+  const promise = new Promise<void>((resolve) => { settle = resolve; });
+  return { promise, settle };
+}
+
+/**
+ * Start the service, open the f-I view of the mounted workbench and record its requests.
+ *
+ * @returns The workbench.
+ */
+async function openWorkbench(): Promise<Workbench> {
+  const server = await startCandidateTestServer();
+  const settings = dom.happyDOM.settings.fetch;
+  const original = { interceptor: settings.interceptor, headers: settings.requestHeaders };
+  const initial = get();
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const requests: string[] = [];
+  const holds: { method: string; path: RegExp; nth: number; seen: number; arrive: () => void; release: () => void; gate: Promise<void> }[] = [];
+  let mounted = true;
+  let serviceRunning = true;
+  const stopService = async () => {
+    if (!serviceRunning) return;
+    serviceRunning = false;
+    await server.stop();
+  };
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  dom.happyDOM.setURL(server.origin);
+  settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/,
+    headers: { "sec-fetch-site": "same-origin" } }];
+  settings.interceptor = {
+    afterAsyncResponse: async ({ request, response }) => {
+      const path = new URL(request.url).pathname;
+      requests.push(`${request.method} ${path} ${String(response.status)}`);
+      for (const held of holds) {
+        if (held.method === request.method && held.path.test(path)) {
+          held.seen += 1;
+          if (held.seen === held.nth) {
+            held.arrive();
+            await held.gate;
+          }
+        }
+      }
+    },
+  };
+  localStorage.setItem("sc-studio-onboarding-dismissed", "true");
+  act(() => { root.render(<App />); });
+  const settle = async () => { await act(async () => { await dom.happyDOM.waitUntilComplete(); }); };
+  await settle();
+  // Choose the model from the catalogue, as a reader does.
+  const browse = Array.from(host.querySelectorAll("button")).find(button => button.textContent.trim() === "Browse models");
+  if (!browse) throw new Error("The catalogue control is missing.");
+  act(() => { browse.click(); });
+  await settle();
+  const row = Array.from(host.querySelectorAll<HTMLButtonElement>("button.model-row-select"))
+    .find(item => (item.getAttribute("title") ?? "").startsWith("AdExNeuron:"));
+  if (!row) throw new Error("The AdExNeuron row is missing.");
+  act(() => { row.click(); });
+  await expect.poll(async () => { await settle(); return get().result?.model_name ?? null; }, { timeout: 20_000, interval: 100 })
+    .toBe("AdExNeuron");
+  const heading = host.querySelector<HTMLElement>("#studio-title");
+  if (heading === null) throw new Error("The workbench heading is missing.");
+  act(() => { heading.dispatchEvent(new KeyboardEvent("keydown", { key: "3", bubbles: true, cancelable: true })); });
+  expect(host.querySelector('[role="tab"][aria-selected="true"]')?.id).toBe("studio-view-tab-fi-curve");
+  return {
+    server, root, host, requests, settle, stopService,
+    hold: (method, path, nth) => {
+      const reached = signal();
+      const gate = signal();
+      holds.push({ method, path, nth, seen: 0, arrive: reached.settle, release: gate.settle, gate: gate.promise });
+      return { reached: reached.promise, release: gate.settle };
+    },
+    submit: () => {
+      const button = host.querySelector<HTMLButtonElement>('[data-testid="analysis-job-control-submit"]');
+      if (!button) throw new Error("The analysis control is missing.");
+      return button;
+    },
+    unmount: () => {
+      // A held response is still in flight here, so do not wait for the page
+      // to finish its requests; the session must stand down on its own.
+      if (!mounted) return;
+      mounted = false;
+      act(() => { root.unmount(); });
+    },
+    close: async () => {
+      // Let every held response through, so a failed case cannot leave a
+      // request pending in the shared page for the cases after it.
+      for (const held of holds) held.release();
+      if (mounted) {
+        mounted = false;
+        await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });
+      }
+      settings.interceptor = original.interceptor;
+      settings.requestHeaders = original.headers;
+      localStorage.removeItem("sc-studio-onboarding-dismissed");
+      host.remove();
+      useStudioStore.setState(initial, true);
+      vi.unstubAllGlobals();
+      await stopService();
+    },
+  };
+}
+
+/** The status reads the page made. */
+function polls(requests: readonly string[]): string[] {
+  return requests.filter((row) => row.startsWith("GET ") && pollPath.test(row.split(" ")[1] ?? ""));
+}
+
+/**
+ * List the service's jobs straight from the service, outside the page and its log.
+ *
+ * @param origin - The service origin.
+ * @returns Each job's identifier and status, as the service reports them.
+ */
+async function serviceJobs(origin: string): Promise<{ job_id: string; status: string }[]> {
+  return new Promise((resolve, reject) => {
+    httpGet(new URL("/api/studio/jobs", origin), { headers: { "sec-fetch-site": "none" } }, (response) => {
+      let text = "";
+      response.setEncoding("utf8");
+      response.on("data", (chunk: string) => { text += chunk; });
+      response.on("end", () => {
+        const body: unknown = JSON.parse(text);
+        if (typeof body !== "object" || body === null || !("jobs" in body) || !Array.isArray(body.jobs)) {
+          reject(new Error(`No job list: ${text}`));
+          return;
+        }
+        resolve(body.jobs as { job_id: string; status: string }[]);
+      });
+    }).on("error", reject);
+  });
+}
+
+/**
+ * Let the page's timers and requests run for a while with nothing held back.
+ *
+ * @param ms - How long, in milliseconds; longer than the 500 ms poll interval.
+ */
+async function idle(ms: number): Promise<void> {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, ms));
+    await dom.happyDOM.waitUntilComplete();
+  });
+}
+
+it("leaves a job alone once the workbench closes while its submission is answered", async () => {
+  const bench = await openWorkbench();
+  try {
+    const submission = bench.hold("POST", /^\/api\/analysis\/jobs$/, 1);
+    act(() => { bench.submit().click(); });
+    await submission.reached;
+    bench.unmount();
+    submission.release();
+    await idle(1_500);
+    expect(bench.requests.filter((row) => row.startsWith("POST /api/analysis/jobs "))).toEqual(["POST /api/analysis/jobs 200"]);
+    // The receipt arrived after the session closed, so nothing follows it.
+    expect(polls(bench.requests)).toEqual([]);
+    expect(get().fiResult).toBeNull();
+    expect(get().error).toBeNull();
+  } finally {
+    await bench.close();
+  }
+}, 110_000);
+
+it("stops reading a job's status once the workbench closes during the first read", async () => {
+  const bench = await openWorkbench();
+  try {
+    const firstRead = bench.hold("GET", pollPath, 1);
+    act(() => { bench.submit().click(); });
+    await firstRead.reached;
+    bench.unmount();
+    firstRead.release();
+    await idle(1_500);
+    expect(polls(bench.requests)).toHaveLength(1);
+    expect(get().fiResult).toBeNull();
+  } finally {
+    await bench.close();
+  }
+}, 110_000);
+
+it("stops reading a job's status once the workbench closes during a later read", async () => {
+  const bench = await openWorkbench();
+  try {
+    const secondRead = bench.hold("GET", pollPath, 2);
+    act(() => { bench.submit().click(); });
+    await secondRead.reached;
+    bench.unmount();
+    secondRead.release();
+    await idle(1_500);
+    expect(polls(bench.requests)).toHaveLength(2);
+    expect(get().fiResult).toBeNull();
+  } finally {
+    await bench.close();
+  }
+}, 110_000);
+
+it("reports a status read that fails when the service goes away and reads no further", async () => {
+  const bench = await openWorkbench();
+  try {
+    // Hold the first read, which still finds the job unfinished, while the
+    // service stops; the next scheduled read then has nothing to reach.
+    const firstRead = bench.hold("GET", pollPath, 1);
+    act(() => { bench.submit().click(); });
+    await firstRead.reached;
+    await bench.stopService();
+    firstRead.release();
+    const error = () => bench.host.querySelector('[data-testid="analysis-job-control-error"]');
+    await expect.poll(async () => {
+      await bench.settle();
+      return error()?.getAttribute("data-error-code") ?? null;
+    }, { timeout: 15_000, interval: 100 }).not.toBeNull();
+    const reads = polls(bench.requests).length;
+    await idle(1_500);
+    expect(polls(bench.requests)).toHaveLength(reads);
+    expect(error()?.textContent).not.toBe("");
+    expect(bench.submit().disabled).toBe(false);
+    expect(get().fiResult).toBeNull();
+  } finally {
+    await bench.close();
+  }
+}, 110_000);
+
+it("submits once when the run control is pressed twice before the page redraws", async () => {
+  const bench = await openWorkbench();
+  try {
+    const button = bench.submit();
+    act(() => {
+      button.click();
+      button.click();
+    });
+    await expect.poll(async () => {
+      await bench.settle();
+      return get().fiResult?.analysis_metadata.status ?? null;
+    }, { timeout: 60_000, interval: 100 }).toBe("completed");
+    expect(bench.requests.filter((row) => row.startsWith("POST /api/analysis/jobs "))).toHaveLength(1);
+  } finally {
+    await bench.close();
+  }
+}, 110_000);
+
+it("reports a submission that the stopped service never answers and reads no status", async () => {
+  const bench = await openWorkbench();
+  try {
+    await bench.stopService();
+    act(() => { bench.submit().click(); });
+    const error = () => bench.host.querySelector('[data-testid="analysis-job-control-error"]');
+    await expect.poll(async () => {
+      await bench.settle();
+      return error()?.getAttribute("data-error-code") ?? null;
+    }, { timeout: 15_000, interval: 100 }).not.toBeNull();
+    await idle(1_500);
+    expect(bench.requests.filter((row) => row.startsWith("POST /api/analysis/jobs "))).toEqual([]);
+    expect(polls(bench.requests)).toEqual([]);
+    expect(bench.submit().disabled).toBe(false);
+    expect(get().fiResult).toBeNull();
+  } finally {
+    await bench.close();
+  }
+}, 110_000);
+
+it("reports a first status read that the stopped service never answers", async () => {
+  const bench = await openWorkbench();
+  try {
+    // The receipt arrives, then the service goes away before the first read.
+    const submission = bench.hold("POST", /^\/api\/analysis\/jobs$/, 1);
+    act(() => { bench.submit().click(); });
+    await submission.reached;
+    await bench.stopService();
+    submission.release();
+    const error = () => bench.host.querySelector('[data-testid="analysis-job-control-error"]');
+    await expect.poll(async () => {
+      await bench.settle();
+      return error()?.getAttribute("data-error-code") ?? null;
+    }, { timeout: 15_000, interval: 100 }).not.toBeNull();
+    await idle(1_500);
+    expect(polls(bench.requests)).toEqual([]);
+    expect(bench.submit().disabled).toBe(false);
+    expect(get().fiResult).toBeNull();
+  } finally {
+    await bench.close();
+  }
+}, 110_000);
+
+it("shows a job that finished before its first status read and reads it only once", async () => {
+  const bench = await openWorkbench();
+  try {
+    const submission = bench.hold("POST", /^\/api\/analysis\/jobs$/, 1);
+    act(() => { bench.submit().click(); });
+    await submission.reached;
+    // Ask the service itself, not the page, until the one job has finished.
+    await expect.poll(async () => (await serviceJobs(bench.server.origin)).map(job => job.status),
+      { timeout: 60_000, interval: 100 }).toEqual(["completed"]);
+    const [job] = await serviceJobs(bench.server.origin);
+    if (!job) throw new Error("The service lists no job.");
+    submission.release();
+    await expect.poll(async () => {
+      await bench.settle();
+      return get().fiResult?.analysis_metadata.status ?? null;
+    }, { timeout: 15_000, interval: 100 }).toBe("completed");
+    await idle(1_500);
+    expect(polls(bench.requests)).toEqual([`GET /api/studio/jobs/${job.job_id} 200`]);
+  } finally {
+    await bench.close();
+  }
+}, 110_000);

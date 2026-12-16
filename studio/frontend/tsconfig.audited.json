@@ -16,6 +16,7 @@
     "e2e/admin-operator-synthesis.spec.ts",
     "e2e/adminOperatorHarness.ts",
     "e2e/analysis-job-host.spec.ts",
+    "e2e/analysis-job-session-live.test.tsx",
     "e2e/analysis-plot-live.spec.ts",
     "e2e/analysis-view-descriptions-live.test.tsx",
     "e2e/candidate-authoring-live.spec.ts",
