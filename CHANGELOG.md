@@ -300,6 +300,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's evidence chain, receipt, scope, seal and classification modules, which bind a result to the run that
+  produced it, leave the coverage omit list and are measured by the full-suite gate; the tests that drive them
+  already execute every statement.
+
 - Studio's model numeric contracts, which name the fixed-point formats a catalogue model compiles at, leave the
   coverage omit list and are measured by the full-suite gate; the omit pattern that held them becomes exact pins
   of the model guarantee and model introspection modules, which stay omitted for their documented reasons.

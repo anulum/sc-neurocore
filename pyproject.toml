@@ -519,7 +519,6 @@ omit = [
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/model_introspection.py",
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/model_scan.py",
     "*/src/sc_neurocore/studio/eq*.py",
-    "*/src/sc_neurocore/studio/evi*.py",
     "*/src/sc_neurocore/studio/event_t*.py",
     "*/src/sc_neurocore/studio/fre*.py",
     "*/src/sc_neurocore/studio/project_[mp]*.py",
