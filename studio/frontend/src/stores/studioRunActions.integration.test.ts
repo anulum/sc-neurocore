@@ -1,0 +1,117 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Commercial license available
+// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// ORCID: 0009-0009-3560-0851
+// Contact: www.anulum.li | protoscience@anulum.li
+// SC-NeuroCore — Studio network and multi-model runs against the live service: one run at a time, parameters, an unreachable service
+// @vitest-environment happy-dom
+
+import type { Window } from "happy-dom";
+import { createStore } from "zustand/vanilla";
+import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
+
+import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
+import { studioInitialData } from "./studioInitialState";
+import { createStudioEquationIrActions } from "./studioEquationIrActions";
+import { createStudioStoreActions } from "./studioStoreActions";
+import type { StudioState } from "./studioTypes";
+
+const dom = window as unknown as Window;
+const fetchSettings = dom.happyDOM.settings.fetch;
+const originalInterceptor = fetchSettings.interceptor;
+let server: CandidateTestServer | undefined;
+/** Every request the page sent, as method and path, recorded after the real reply arrived. */
+const requests: string[] = [];
+
+beforeAll(async () => {
+  server = await startCandidateTestServer();
+  dom.happyDOM.setURL(server.origin);
+  fetchSettings.requestHeaders = [{
+    url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/,
+    headers: { "sec-fetch-site": "same-origin" },
+  }];
+  // Observe only: the reply is returned unchanged.
+  fetchSettings.interceptor = {
+    afterAsyncResponse: ({ request }) => {
+      requests.push(`${request.method} ${new URL(request.url).pathname}`);
+      return Promise.resolve();
+    },
+  };
+}, 90_000);
+
+afterAll(async () => {
+  fetchSettings.interceptor = originalInterceptor;
+  await server?.stop();
+});
+
+beforeEach(() => { requests.length = 0; });
+
+/** A store with every real action over the initial data. */
+function runStore() {
+  return createStore<StudioState>((set, get) => ({
+    ...studioInitialData, ...createStudioStoreActions(set, get), ...createStudioEquationIrActions(set, get),
+  }));
+}
+
+it("starts no other run while a network run is in flight, and shows that run's result", async () => {
+  const store = runStore();
+  const running = store.getState().runNetwork();
+  expect(store.getState()).toMatchObject({ isSimulating: true, activeTab: "network" });
+  await store.getState().runMultiSimulate(["AdExNeuron", "Izhikevich2007Neuron"]);
+  await store.getState().runNetwork();
+  await running;
+  expect(requests).toStrictEqual(["POST /api/network/ei"]);
+  const state = store.getState();
+  expect(state).toMatchObject({ isSimulating: false, error: null, activeTab: "network", multiResults: null });
+  expect(state.networkResult).toMatchObject({ duration: studioInitialData.duration, dt: studioInitialData.dt });
+}, 60_000);
+
+it("starts no network run while a multi-model run is in flight, and shows the models' results", async () => {
+  const store = runStore();
+  const running = store.getState().runMultiSimulate(["AdExNeuron", "Izhikevich2007Neuron"]);
+  expect(store.getState()).toMatchObject({ isSimulating: true, activeTab: "multi" });
+  await store.getState().runNetwork();
+  await running;
+  expect(requests).toStrictEqual(["POST /api/multi-simulate"]);
+  const state = store.getState();
+  expect(state).toMatchObject({ isSimulating: false, error: null, activeTab: "multi", networkResult: null });
+  expect(state.multiResults?.map((run) => run.model_name)).toStrictEqual(["AdExNeuron", "Izhikevich2007Neuron"]);
+}, 60_000);
+
+it("sends one changed network parameter with the others as they were", async () => {
+  const store = runStore();
+  store.getState().setNetworkParam("n_exc", 120);
+  expect(store.getState().networkParams).toStrictEqual({ ...studioInitialData.networkParams, n_exc: 120 });
+  await store.getState().runNetwork();
+  const { error, networkResult } = store.getState();
+  expect(error).toBeNull();
+  const inhibitory = studioInitialData.networkParams.n_inh;
+  expect(networkResult).toMatchObject({ n_exc: 120, n_inh: inhibitory, n_total: 120 + inhibitory });
+}, 60_000);
+
+// Last, because it stops the service this file shares.
+it("reports a network run and a multi-model run that cannot reach the service, and ends each run", async () => {
+  const running = server;
+  if (running === undefined) throw new Error("The candidate service did not start.");
+  await running.stop();
+  server = undefined;
+  // The page's own fetch to the stopped origin gives the refusal the store must report.
+  const refusal = async (path: string) => {
+    try {
+      await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    } catch (error: unknown) {
+      if (error instanceof Error) return error.message;
+    }
+    throw new Error(`A stopped service answered ${path}.`);
+  };
+  const store = runStore();
+  await store.getState().runNetwork();
+  expect(store.getState()).toMatchObject({
+    isSimulating: false, networkResult: null, error: await refusal("/api/network/ei"),
+  });
+  await store.getState().runMultiSimulate(["AdExNeuron"]);
+  expect(store.getState()).toMatchObject({
+    isSimulating: false, multiResults: null, activeTab: "multi", error: await refusal("/api/multi-simulate"),
+  });
+}, 60_000);

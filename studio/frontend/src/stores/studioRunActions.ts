@@ -159,7 +159,8 @@ export function createStudioRunActions(
       importError = null;
     } catch (e) {
       if (generation !== importGeneration) return;
-      importError = e instanceof Error ? e.message : String(e);
+      // Worded as every other refused run is, so an error without a message still names itself.
+      importError = studioAnalysisFailureState(e).error;
       set(studioAnalysisErrorState(importError));
     }
   },
