@@ -300,6 +300,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's training conversion and weight-capture modules, which judge a converted network on its validation split
+  and write the weights and resume position a run publishes, leave the coverage omit list and are measured by the
+  full-suite gate; the tests that drive them execute every statement without any substituted part.
+
 - Studio's training-weight route failure tests no longer replace the job manager, the status reader or the attach
   paths; each restore refusal now comes from a real training job and its real artefacts, including weights damaged
   on disk after publication and a restore worker that outlives its job timeout. The answers no real record or
