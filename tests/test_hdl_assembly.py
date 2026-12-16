@@ -10,6 +10,13 @@
 
 from __future__ import annotations
 
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
 import pytest
 
 from sc_neurocore.hdl.assembly import assemble, resolve_primitives, with_instanced_primitives
@@ -62,6 +69,61 @@ def test_unresolved_or_repeated_modules(code: str) -> None:
     """Reject unknown providers and colliding module names."""
     with pytest.raises(ValueError, match="duplicate|unresolved"):
         assemble(code, ice40=False)
+
+
+_SOURCE_ROOT = Path(__file__).resolve().parents[1] / "src"
+_LIST_MODULES = (
+    "import json, sys\n"
+    "import sc_neurocore.hdl.assembly\n"
+    "print(json.dumps(sorted(m.__file__ for n, m in sys.modules.items()"
+    " if n.startswith('sc_neurocore') and getattr(m, '__file__', None))))\n"
+)
+_RESOLVE_LIF = (
+    "from sc_neurocore.hdl.assembly import resolve_primitives\n"
+    "resolve_primitives('module example; sc_lif_neuron u(); endmodule\\n', ice40=False)\n"
+)
+
+
+def test_an_installation_whose_primitive_declares_another_module_is_refused(
+    tmp_path: Path,
+) -> None:
+    """A primitive file that declares a second module is refused, never assembled.
+
+    The test lays out a real installation: each module the assembler imports is a link to
+    this checkout's file, so the same code runs, and the primitives folder is a real copy in
+    which ``sc_lif_neuron.v`` also declares ``sc_extra_probe``, as a damaged or altered
+    installation would. A fresh interpreter imports that installation and resolves a design
+    that instantiates the LIF neuron.
+    """
+    env = dict(os.environ, PYTHONPATH=str(_SOURCE_ROOT))
+    listed = subprocess.run(
+        [sys.executable, "-c", _LIST_MODULES], env=env, capture_output=True, text=True, check=True
+    )
+    site = tmp_path / "site"
+    for source in map(Path, json.loads(listed.stdout)):
+        relative = source.relative_to(_SOURCE_ROOT)
+        assert relative.parts[0] == "sc_neurocore"
+        (site / relative).parent.mkdir(parents=True, exist_ok=True)
+        (site / relative).symlink_to(source)
+    primitives = Path(str(baseline_primitive_path("sc_lif_neuron.v"))).parent
+    installed = site / "sc_neurocore" / "hdl" / "primitives"
+    shutil.copytree(primitives, installed, ignore=shutil.ignore_patterns("__pycache__"))
+    damaged = installed / "sc_lif_neuron.v"
+    damaged.write_bytes(damaged.read_bytes() + b"\nmodule sc_extra_probe; endmodule\n")
+
+    refused = subprocess.run(
+        [sys.executable, "-c", _RESOLVE_LIF],
+        env=dict(os.environ, PYTHONPATH=str(site)),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert refused.returncode != 0
+    assert "ValueError: unexpected or duplicate module in sc_lif_neuron.v" in refused.stderr
+    intact = subprocess.run(
+        [sys.executable, "-c", _RESOLVE_LIF], env=env, capture_output=True, text=True, check=False
+    )
+    assert intact.returncode == 0, intact.stderr
 
 
 def test_preview_line_endings_and_ambiguous_metadata() -> None:

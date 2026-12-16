@@ -19,7 +19,7 @@ from pathlib import Path
 import pytest
 
 from sc_neurocore.cli import main
-from sc_neurocore.studio._ice40_route_replay import retain_ice40_replay
+from sc_neurocore.studio._ice40_route_replay import retain_ice40_replay, router_arguments
 from tests.test_evidence_packet import (
     DESIGNS,
     TOOL_TIMEOUT_S,
@@ -120,6 +120,7 @@ def test_a_transferred_packet_reproduces_the_measured_route(
         ("changed-provider", "iCE40 replay differs from the native RTL bundle"),
         ("changed-estimate", "iCE40 replay differs from the native RTL bundle"),
         ("missing-binding", "iCE40 replay differs from the native RTL bundle"),
+        ("unrepresentable-clock", "iCE40 replay could not reproduce the native RTL bundle"),
         ("wrong-clock", "iCE40 replay recipe does not match"),
         ("wrong-target", "iCE40 replay recipe does not match"),
         ("wrong-path", "iCE40 replay recipe does not match"),
@@ -168,6 +169,10 @@ def test_verification_checks_route_bindings_after_rehashing(
         route["estimate"]["device_part"] = "different part"
     elif change == "missing-binding":
         route.pop("rtl_bundle_sha256")
+    elif change == "unrepresentable-clock":
+        # A consistent recipe for a clock the native emitter cannot represent (2**32 MHz).
+        route["clock_mhz"] = 2**32
+        recipe["arguments"] = router_arguments(2**32)
     elif change == "wrong-clock":
         route["clock_mhz"] = not route["clock_mhz"]
     elif change == "wrong-target":
