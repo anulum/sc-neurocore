@@ -31,9 +31,11 @@ from sc_neurocore.neurons.universal_dsl import UniversalNeuron, load_schema
 from sc_neurocore.refusals import AuthoredRefusal
 from sc_neurocore.studio.model_run_contract import (
     ModelInputError,
+    ModelRunInputs,
     model_parameter_contracts,
     model_timestep_parameter,
     native_timestep_unit,
+    resolve_model_run_inputs,
     validated_model_descriptor as load_descriptor,
     STUDIO_DEFAULT_DT_MS,
 )
@@ -140,10 +142,38 @@ def _provenance_summary(descriptor: ModelDescriptor) -> dict[str, Any] | None:
     }
 
 
+def _default_run(name: str) -> ModelRunInputs | None:
+    """Resolve the run that a request with no step and no overrides starts.
+
+    A descriptor describes the model's source profile, which may differ from the
+    constructor defaults a run uses (``LapicqueNeuron`` is described at the
+    0.01 ms step of Lapicque's 1907 profile; its constructor keeps the 1 ms
+    compatibility step). The catalogue's run-facing ``dt`` and parameter
+    defaults come from this run, so a client that shows them and submits them
+    runs exactly what it showed. ``None`` when the model admits no such run;
+    the declared values then stand.
+    """
+    try:
+        return resolve_model_run_inputs(name, None, None)
+    except (ImportError, ModelInputError):
+        return None
+
+
+def _run_default(declared: Any, run_value: float | int | None) -> Any:
+    """Return the value a default run uses, keeping the declared form when equal."""
+    if run_value is None or run_value == declared:
+        return declared
+    return run_value
+
+
 def _descriptor_summary(
     descriptor: ModelDescriptor, *, snapshot: ReceiptSnapshot | None = None
 ) -> dict[str, Any]:
-    """Build a catalogue list entry from a declared descriptor."""
+    """Build a catalogue list entry from a declared descriptor.
+
+    ``dt`` is the step of the default run; ``source_dt`` is the descriptor's.
+    """
+    run = _default_run(descriptor.class_name)
     tier = descriptor_completeness_tier(descriptor)
     tiers = completeness_tiers(descriptor)
     verified = _verified_summary(descriptor.class_name, snapshot=snapshot)
@@ -183,7 +213,8 @@ def _descriptor_summary(
         "n_state_vars": len(descriptor.state),
         "n_params": len(descriptor.parameters),
         "state_var_names": [s.name for s in descriptor.state],
-        "dt": descriptor.dt,
+        "dt": _run_default(descriptor.dt, None if run is None else run.dt),
+        "source_dt": descriptor.dt,
         "description": descriptor.summary,
         "intended_use": list(descriptor.intended_use),
         "hardware_fit": list(descriptor.hardware_fit),
@@ -193,9 +224,15 @@ def _descriptor_summary(
 
 
 def _descriptor_detail(descriptor: ModelDescriptor) -> dict[str, Any]:
-    """Build a full catalogue detail view from a declared descriptor."""
+    """Build a full catalogue detail view from a declared descriptor.
+
+    Each parameter's ``default`` is the value of the default run and its
+    ``source_default`` the descriptor's, as for ``dt`` and ``source_dt``.
+    """
     snapshot = ReceiptSnapshot()
     detail = _descriptor_summary(descriptor, snapshot=snapshot)
+    run = _default_run(descriptor.class_name)
+    run_values = {} if run is None else run.effective_parameters()
     detail.update(
         {
             "docstring": descriptor.summary,
@@ -207,7 +244,8 @@ def _descriptor_detail(descriptor: ModelDescriptor) -> dict[str, Any]:
             "params": [
                 {
                     "name": p.name,
-                    "default": p.default,
+                    "default": _run_default(p.default, run_values.get(p.name)),
+                    "source_default": p.default,
                     "unit": p.unit,
                     "range": list(p.value_range) if p.value_range else None,
                     "biological_range": (list(p.biological_range) if p.biological_range else None),
@@ -568,6 +606,8 @@ def _introspected_summary(name: str) -> dict[str, Any]:
         "n_params": len(params),
         "state_var_names": [s["name"] for s in state_vars],
         "dt": _extract_dt(cls),
+        # No descriptor, so no source profile is declared.
+        "source_dt": None,
         "description": (cls.__doc__ or "").strip().split("\n")[0],
         "intended_use": [],
         "hardware_fit": [],
@@ -625,6 +665,7 @@ def _unreadable_summary(name: str) -> dict[str, Any]:
         "n_params": 0,
         "state_var_names": [],
         "dt": None,
+        "source_dt": None,
         "description": "",
         "intended_use": [],
         "hardware_fit": [],

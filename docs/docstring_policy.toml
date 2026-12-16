@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5660
+expected_file_count = 5661
 
 [[file]]
 path = "src/scpn_neurocore/__init__.py"
@@ -4028,6 +4028,10 @@ rationale = "Managed worker registration before task import and the private faul
 [[file]]
 path = "tests/test_studio_recording_uploads_custody.py"
 rationale = "Every refusal of the recording staging authority, a real file-size refusal and a stream that makes no progress."
+
+[[file]]
+path = "tests/test_studio_catalogue_run_clock.py"
+rationale = "Catalogue step and parameter values equal those of the run that sets nothing, for every registered model."
 
 [[file]]
 path = "tests/test_studio_training_conversion.py"

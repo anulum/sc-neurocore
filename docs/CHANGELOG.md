@@ -392,6 +392,16 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- The Studio catalogue now shows the time step and parameter values that a run uses when the request sets
+  none. A descriptor describes a model's source profile, and for two models that profile is not the
+  constructor's: the catalogue showed `LapicqueNeuron` at Lapicque's 0.01 ms step while a run that set no step
+  used the constructor's 1 ms, 100 times longer, and showed `QuadraticIFNeuron` at 0.05 ms with Latham's reset
+  and peak voltages (−3 and 10.33) while its run used 0.01 ms, −1 and 1. The list also gave 16 map and
+  discrete models their iteration interval of 1 instead of the 0.1 ms clock their runs use. `dt` and each
+  parameter's `default` now come from the run that sets nothing; the descriptor's values stay as `source_dt` and
+  `source_default`. A client that submits the values it shows runs exactly the default run, and a test holds this
+  for every registered model.
+
 - A Studio job worker waits up to 15 s for its parent's registration grant, the job ledger's 10 s lock wait
   plus 5 s, instead of 3 s. A registration that waited behind another ledger writer and then committed no longer
   fails the job with "Worker registration timed out."; a refusing or closed parent still ends the wait at
