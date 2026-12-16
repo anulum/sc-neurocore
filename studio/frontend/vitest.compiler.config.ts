@@ -6,9 +6,33 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Authored compiler frontend coverage
 
+import { createServer } from "node:net";
 import { configDefaults, defineConfig } from "vitest/config";
 import base from "./vitest.config.ts";
 import { supplementalCoverageSources } from "./scripts/coverage-scope.ts";
+
+/**
+ * Ask the kernel for a loopback port that is free now.
+ *
+ * Each run gets its own, so a server left by an earlier run, or another run on the
+ * same host, cannot answer in place of the server this run starts.
+ *
+ * @returns The port number.
+ */
+async function freeLoopbackPort(): Promise<number> {
+  const probe = createServer();
+  await new Promise<void>((accept, reject) => {
+    probe.once("error", reject);
+    probe.listen(0, "127.0.0.1", accept);
+  });
+  const address = probe.address();
+  await new Promise<void>((accept) => { probe.close(() => { accept(); }); });
+  if (address === null || typeof address === "string") throw new Error("The kernel gave no loopback port.");
+  return address.port;
+}
+
+const compilerOrigin = process.env.SC_NEUROCORE_STUDIO_COMPILER_API_ORIGIN
+  ?? `http://127.0.0.1:${String(await freeLoopbackPort())}`;
 
 export default defineConfig({
   ...base,
@@ -28,7 +52,7 @@ export default defineConfig({
     exclude: configDefaults.exclude,
     environmentOptions: {
       happyDOM: {
-        url: process.env.SC_NEUROCORE_STUDIO_COMPILER_API_ORIGIN ?? "http://127.0.0.1:24022",
+        url: compilerOrigin,
         settings: {
           navigation: { disableMainFrameNavigation: true, disableFallbackToSetURL: true },
           fetch: { requestHeaders: [{
