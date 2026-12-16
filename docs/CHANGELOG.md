@@ -300,6 +300,11 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's model documentation availability tests no longer redirect the catalogue's private page directories;
+  each layout is a real installation under the test's directory, with the catalogue module as a real file beside
+  its own pages and every other file linked to the source, answered through the public functions and route in a
+  child interpreter.
+
 - Studio's training conversion and weight-capture modules, which judge a converted network on its validation split
   and write the weights and resume position a run publishes, leave the coverage omit list and are measured by the
   full-suite gate; the tests that drive them execute every statement without any substituted part.
