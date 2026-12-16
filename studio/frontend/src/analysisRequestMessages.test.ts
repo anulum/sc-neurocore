@@ -42,6 +42,14 @@ describe("analysis refusal sentences", () => {
     );
   });
 
+  it("says why a sweep from 0 is refused and what to do instead, for each axis", () => {
+    expect(analysisRequestMessage("analysis_selection_sweep_value_zero")).toBe(
+      "The Sweep X parameter is 0, and a sweep runs from a fifth to three times the value, so every point would be the same run; give it a value other than 0 or choose another parameter.",
+    );
+    expect(analysisRequestMessage("analysis_selection_heatmap_value_x_zero")).toContain("every column would be the same run");
+    expect(analysisRequestMessage("analysis_selection_heatmap_value_y_zero")).toContain("every row would be the same run");
+  });
+
   it("names an identifier it does not know instead of hiding it", () => {
     expect(analysisRequestMessage("analysis_request_new_rule")).toBe(
       "The analysis request was refused (analysis_request_new_rule).",

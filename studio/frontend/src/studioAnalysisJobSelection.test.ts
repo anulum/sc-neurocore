@@ -223,6 +223,26 @@ describe("buildStudioAnalysisJobSelection fail-closed", () => {
     ).toEqual({ ok: false, error: "analysis_selection_sweep_value_invalid" });
   });
 
+  it("refuses a sweep from a parameter at 0, on the bifurcation axis and on each heatmap axis", () => {
+    // A sweep spans a fifth to three times the value, so from 0 every point is the same run.
+    expect(buildStudioAnalysisJobSelection({
+      ...base, analysis: "bifurcation", modelParams: { ...modelParams, tau: 0 },
+    })).toEqual({ ok: false, error: "analysis_selection_sweep_value_zero" });
+    expect(buildStudioAnalysisJobSelection({
+      ...base, sourceMode: "ode", analysis: "bifurcation", odeParams: { tau: 0 }, sweepParam: "tau",
+    })).toEqual({ ok: false, error: "analysis_selection_sweep_value_zero" });
+    expect(buildStudioAnalysisJobSelection({
+      ...base, analysis: "heatmap", modelParams: { ...modelParams, tau: 0 },
+    })).toEqual({ ok: false, error: "analysis_selection_heatmap_value_x_zero" });
+    expect(buildStudioAnalysisJobSelection({
+      ...base, analysis: "heatmap", modelParams: { ...modelParams, capacitance: 0 },
+    })).toEqual({ ok: false, error: "analysis_selection_heatmap_value_y_zero" });
+    // A value near 0 still spans a range and is swept.
+    expect(buildStudioAnalysisJobSelection({
+      ...base, analysis: "bifurcation", modelParams: { ...modelParams, tau: -1e-9 },
+    })).toMatchObject({ ok: true, selection: { sweep: { sweepParam: "tau", parameterValue: -1e-9 } } });
+  });
+
   it("rejects heatmap blank/missing/non-finite/identical and wrong mode maps", () => {
     expect(
       buildStudioAnalysisJobSelection({

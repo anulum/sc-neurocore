@@ -143,7 +143,7 @@ function activeParams(
 function resolveNamedParam(
   params: ModelParameters,
   rawName: string,
-  errors: { blank: string; missing: string; nonFinite: string },
+  errors: { blank: string; missing: string; nonFinite: string; zero: string },
 ): ResolvedSweep {
   const name = rawName.trim();
   if (name.length === 0) return { ok: false, error: errors.blank };
@@ -152,6 +152,8 @@ function resolveNamedParam(
   }
   const value = params[name];
   if (!isFiniteNumber(value)) return { ok: false, error: errors.nonFinite };
+  // The sweep spans a fifth to three times the value, so at 0 every point would be the same run.
+  if (value === 0) return { ok: false, error: errors.zero };
   return { ok: true, name, value };
 }
 
@@ -181,6 +183,7 @@ export function buildStudioAnalysisJobSelection(
           blank: "analysis_selection_sweep_param_blank",
           missing: "analysis_selection_sweep_param_missing",
           nonFinite: "analysis_selection_sweep_value_invalid",
+          zero: "analysis_selection_sweep_value_zero",
         });
       if (!resolved.ok) return resolved;
       return {
@@ -199,6 +202,7 @@ export function buildStudioAnalysisJobSelection(
           blank: "analysis_selection_heatmap_param_x_blank",
           missing: "analysis_selection_heatmap_param_x_missing",
           nonFinite: "analysis_selection_heatmap_value_x_invalid",
+          zero: "analysis_selection_heatmap_value_x_zero",
         });
       if (!x.ok) return x;
       const y = catalogueSeed(input.sweepParamY)
@@ -207,6 +211,7 @@ export function buildStudioAnalysisJobSelection(
           blank: "analysis_selection_heatmap_param_y_blank",
           missing: "analysis_selection_heatmap_param_y_missing",
           nonFinite: "analysis_selection_heatmap_value_y_invalid",
+          zero: "analysis_selection_heatmap_value_y_zero",
         });
       if (!y.ok) return y;
       if (x.name === y.name) {

@@ -26,16 +26,22 @@ const MESSAGES: Readonly<Record<string, string>> = {
     "The Sweep X parameter is not one of this model's parameters; choose it again.",
   analysis_selection_sweep_value_invalid:
     "The Sweep X parameter has no finite value; set it before sweeping.",
+  analysis_selection_sweep_value_zero:
+    "The Sweep X parameter is 0, and a sweep runs from a fifth to three times the value, so every point would be the same run; give it a value other than 0 or choose another parameter.",
   analysis_selection_heatmap_param_x_blank: "Choose parameters in Sweep X and Sweep Y to run a 2-D sweep.",
   analysis_selection_heatmap_param_x_missing:
     "The Sweep X parameter is not one of this model's parameters; choose it again.",
   analysis_selection_heatmap_value_x_invalid:
     "The Sweep X parameter has no finite value; set it before sweeping.",
+  analysis_selection_heatmap_value_x_zero:
+    "The Sweep X parameter is 0, and a sweep runs from a fifth to three times the value, so every column would be the same run; give it a value other than 0 or choose another parameter.",
   analysis_selection_heatmap_param_y_blank: "Choose a second parameter in Sweep Y to run a 2-D sweep.",
   analysis_selection_heatmap_param_y_missing:
     "The Sweep Y parameter is not one of this model's parameters; choose it again.",
   analysis_selection_heatmap_value_y_invalid:
     "The Sweep Y parameter has no finite value; set it before sweeping.",
+  analysis_selection_heatmap_value_y_zero:
+    "The Sweep Y parameter is 0, and a sweep runs from a fifth to three times the value, so every row would be the same run; give it a value other than 0 or choose another parameter.",
   analysis_selection_heatmap_axes_identical: "Sweep X and Sweep Y must be different parameters.",
   analysis_request_sweep_param_blank: "Choose a parameter in Sweep X to run a bifurcation sweep.",
   analysis_request_sweep_value_invalid: "The swept parameter has no finite value.",

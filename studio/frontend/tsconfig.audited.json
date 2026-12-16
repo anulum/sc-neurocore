@@ -18,6 +18,7 @@
     "e2e/analysis-job-host.spec.ts",
     "e2e/analysis-job-session-live.test.tsx",
     "e2e/analysis-plot-live.spec.ts",
+    "e2e/analysis-sweep-from-zero-live.test.tsx",
     "e2e/analysis-view-descriptions-live.test.tsx",
     "e2e/candidate-authoring-live.spec.ts",
     "e2e/benchmark-consent-live.test.tsx",
