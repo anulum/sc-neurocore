@@ -107,6 +107,7 @@ def test_timing_and_seed_fields_are_located_before_execution(field: str, value: 
         ("type", "projection"),
         ("label", 12),
         ("neuron_type", None),
+        ("neuron_type", "excitory"),
         ("params", []),
         ("model", None),
     ],

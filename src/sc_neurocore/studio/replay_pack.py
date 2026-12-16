@@ -588,7 +588,7 @@ def verify_replay_pack(
             reason=f"the sealed request no longer resolves here ({exc.field}: {exc.reason})",
             differences=[exc.field],
         ) from exc
-    except Exception as exc:  # noqa: BLE001 - the run contract raises its own family
+    except Exception as exc:
         raise ReplayRejected(
             stage="identity",
             reason="the sealed request no longer resolves here",

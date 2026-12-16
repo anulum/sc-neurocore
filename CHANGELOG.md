@@ -300,6 +300,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's measured source no longer carries lint or type suppressions it can do without. The network graph
+  parser narrows a population's neuron type through a type guard instead of two `type: ignore` comments, and the
+  process worker and replay-pack identity check lose `noqa` comments for a rule the repository does not enable.
+
 - Studio's finish client, chunk framing and finish protocol, `platform/storage_finish_client.py`,
   `platform/storage_finish_chunks.py` and `platform/storage_finish_protocol.py`, leave the coverage omit list and
   are measured by the full-suite gate. New tests hold a recording read from a worker's spool for its finish: a file

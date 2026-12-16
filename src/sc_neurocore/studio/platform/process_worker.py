@@ -106,7 +106,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             error=None,
             context=context,
         )
-    except Exception as exc:  # noqa: BLE001 - persisted as job failure state.
+    except Exception as exc:
         _write_failure_result(
             result_path,
             str(exc),

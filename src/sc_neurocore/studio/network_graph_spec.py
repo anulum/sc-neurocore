@@ -30,7 +30,7 @@ import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from numbers import Integral, Real
-from typing import Any, Literal
+from typing import Any, Literal, TypeGuard
 
 import numpy as np
 
@@ -64,6 +64,13 @@ CONNECTION_RULES: tuple[str, ...] = ("random", "all_to_all")
 DRIVE_KINDS: tuple[str, ...] = ("none", "constant", "poisson")
 
 NeuronType = Literal["excitatory", "inhibitory"]
+
+
+def _is_neuron_type(value: object) -> TypeGuard[NeuronType]:
+    """Return whether ``value`` names one of the population neuron types."""
+    return isinstance(value, str) and value in NEURON_TYPES
+
+
 ConnectionRule = Literal["random", "all_to_all"]
 DriveKind = Literal["none", "constant", "poisson"]
 SeedSource = Literal["request", "derived", "none"]
@@ -676,15 +683,16 @@ def _validate_populations(
         if not isinstance(label, str):
             collector.add(f"{field}.label", f"Population {label_text} label must be a string")
             label = pop_id
-        neuron_type = raw.get("neuron_type")
-        if not isinstance(neuron_type, str) or neuron_type not in NEURON_TYPES:
+        raw_type = raw.get("neuron_type")
+        neuron_type: NeuronType | None = None
+        if _is_neuron_type(raw_type):
+            neuron_type = raw_type
+            types[pop_id] = raw_type
+        else:
             collector.add(
                 f"{field}.neuron_type",
                 f"Population {label_text} neuron_type must be one of {NEURON_TYPES}",
             )
-            neuron_type = None
-        else:
-            types[pop_id] = neuron_type  # type: ignore[assignment]
         count = _as_int(raw.get("count"))
         if count is None:
             collector.add(
@@ -751,7 +759,7 @@ def _validate_populations(
                 label=label,
                 model=model,
                 count=count,
-                neuron_type=neuron_type,  # type: ignore[arg-type]
+                neuron_type=neuron_type,
                 inputs=inputs,
                 drive=drive,
                 offset=offset,
