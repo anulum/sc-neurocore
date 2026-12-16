@@ -32,6 +32,7 @@ from sc_neurocore.studio.project import (
     run_pipeline,
     save_project,
 )
+from sc_neurocore.studio.project_paths import PROJECT_ROOT_ENV
 
 
 @pytest.fixture(scope="module")
@@ -45,7 +46,7 @@ def client(tmp_path_factory: pytest.TempPathFactory) -> Iterator[TestClient]:
     """
     root = tmp_path_factory.mktemp("studio-projects")
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr("sc_neurocore.studio.project._PROJECTS_DIR", str(root))
+        patch.setenv(PROJECT_ROOT_ENV, str(root))
         yield TestClient(
             create_app(), base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"}
         )

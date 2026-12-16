@@ -30,6 +30,7 @@ from sc_neurocore.studio.workspace_review import (
     list_comments,
 )
 from sc_neurocore.studio.workspace_store import WorkspaceStore, state_digest
+from sc_neurocore.studio.project_paths import PROJECT_ROOT_ENV
 
 STATE = {"sourceMode": "model", "selectedModelName": "AdExNeuron"}
 
@@ -111,7 +112,7 @@ def test_a_missing_revision_or_workspace_is_refused(store: WorkspaceStore) -> No
 @pytest.fixture
 def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
     """Provide the real Studio with workspaces under this test's directory."""
-    monkeypatch.setattr("sc_neurocore.studio.project._PROJECTS_DIR", str(tmp_path / "projects"))
+    monkeypatch.setenv(PROJECT_ROOT_ENV, str(tmp_path / "projects"))
     with TestClient(
         create_app(), base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"}
     ) as test_client:
@@ -149,7 +150,7 @@ def test_the_author_is_the_authenticated_principal(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Attribute a review comment to the authenticated request principal."""
-    monkeypatch.setattr("sc_neurocore.studio.project._PROJECTS_DIR", str(tmp_path / "projects"))
+    monkeypatch.setenv(PROJECT_ROOT_ENV, str(tmp_path / "projects"))
     settings = StudioRuntimeSettings(enforce_route_policies=True, allow_header_principal=True)
     headers = {
         "sec-fetch-site": "none",

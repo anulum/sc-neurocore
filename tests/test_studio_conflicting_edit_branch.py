@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — Studio conflict branches keep both editors
 
 """Verify conflict branches preserve both editors through real workspace operations."""
 
@@ -17,6 +18,7 @@ from starlette.testclient import TestClient
 
 from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.workspace_store import WorkspaceConflict, WorkspaceStore
+from sc_neurocore.studio.project_paths import PROJECT_ROOT_ENV
 
 
 @pytest.fixture
@@ -85,7 +87,7 @@ def test_branching_never_overwrites_an_existing_workspace(
 @pytest.fixture
 def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
     """Provide a real Studio client whose workspaces stay in this test's directory."""
-    monkeypatch.setattr("sc_neurocore.studio.project._PROJECTS_DIR", str(tmp_path / "projects"))
+    monkeypatch.setenv(PROJECT_ROOT_ENV, str(tmp_path / "projects"))
     with TestClient(
         create_app(), base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"}
     ) as test_client:

@@ -300,6 +300,13 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's tests point the project root at their own directory through the public
+  `SC_NEUROCORE_STUDIO_PROJECT_ROOT` configuration, as an operator sets it before launch, instead of replacing a
+  private module attribute. The reserved-name refusal is checked through the public save, which writes nothing
+  under the configured root, instead of a private helper. The replay-pack command-line tests lose four lint
+  suppressions they never needed, and the workspace revisions tests a lint and a type suppression; the revisions
+  tests now carry docstrings and are held by the docstring policy.
+
 - The coverage exclusion ratchet accepts a pragma the owner licensed before it was written. The licence is
   recorded first, in a commit of its own, under `licences_pending` of `tests/fixtures/coverage_exclusions.json`:
   the pragma's file, enclosing function and code digest, the ruling's text and UTC time and the path of its record.

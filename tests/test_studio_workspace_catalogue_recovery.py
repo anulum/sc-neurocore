@@ -17,6 +17,7 @@ import pytest
 from starlette.testclient import TestClient
 
 from sc_neurocore.studio.workspace_schema import WorkspaceSchemaError, read_document
+from sc_neurocore.studio.project_paths import PROJECT_ROOT_ENV
 from tests.test_studio_workspace_routes import STATE, _save
 from tests.test_studio_workspace_routes import client as client
 from tests.test_studio_workspace_security import _auth, _policy_client
@@ -138,7 +139,7 @@ def test_catalogue_keeps_unreadable_owner_metadata_out_of_account_lists(
 ) -> None:
     """Separate account-scoped listings from administrative recovery."""
     projects, app = _policy_client(tmp_path)
-    monkeypatch.setattr("sc_neurocore.studio.project._PROJECTS_DIR", str(projects))
+    monkeypatch.setenv(PROJECT_ROOT_ENV, str(projects))
     alice = _auth("alice-secret")
     admin = _auth("admin-secret")
     with app:

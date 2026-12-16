@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - Studio integration project
+# SC-NeuroCore — Studio integration project
 
 """Focused suite: TestProjectSaveLoad from former test_studio_integration.py."""
 
@@ -16,6 +16,7 @@ from pathlib import Path
 import json
 import pytest
 import re
+from sc_neurocore.studio.project_paths import PROJECT_ROOT_ENV
 from tests.studio_integration_support import (
     delete_project,
     list_projects,
@@ -56,7 +57,7 @@ class TestProjectSaveLoad:
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         """Saving a project returns a completed, hashed record without local paths."""
-        monkeypatch.setattr("sc_neurocore.studio.project._PROJECTS_DIR", str(tmp_path))
+        monkeypatch.setenv(PROJECT_ROOT_ENV, str(tmp_path))
         result = save_project("test_proj", {"dt": 0.1, "duration": 100})
         assert result["name"] == "test_proj"
         assert result["schema_version"] == "studio.project-save.v1"
@@ -74,7 +75,7 @@ class TestProjectSaveLoad:
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         """A saved project loads with its state."""
-        monkeypatch.setattr("sc_neurocore.studio.project._PROJECTS_DIR", str(tmp_path))
+        monkeypatch.setenv(PROJECT_ROOT_ENV, str(tmp_path))
         save_project("load_test", {"equations": ["dv/dt = -v"]})
         result = load_project("load_test")
         assert result["name"] == "load_test"
@@ -86,7 +87,7 @@ class TestProjectSaveLoad:
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         """Loading an unknown project reports an error."""
-        monkeypatch.setattr("sc_neurocore.studio.project._PROJECTS_DIR", str(tmp_path))
+        monkeypatch.setenv(PROJECT_ROOT_ENV, str(tmp_path))
         result = load_project("nope")
         assert "error" in result
 
@@ -96,7 +97,7 @@ class TestProjectSaveLoad:
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         """A project without a state object is rejected with ValueError."""
-        monkeypatch.setattr("sc_neurocore.studio.project._PROJECTS_DIR", str(tmp_path))
+        monkeypatch.setenv(PROJECT_ROOT_ENV, str(tmp_path))
         _write_revision(tmp_path, "bad_payload", {"name": "bad_payload", "state": []})
         with pytest.raises(ValueError, match="'state' object"):
             load_project("bad_payload")
@@ -107,7 +108,7 @@ class TestProjectSaveLoad:
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         """A project payload that is not an object is rejected with ValueError."""
-        monkeypatch.setattr("sc_neurocore.studio.project._PROJECTS_DIR", str(tmp_path))
+        monkeypatch.setenv(PROJECT_ROOT_ENV, str(tmp_path))
         _write_revision(tmp_path, "bad_payload", ["not", "an", "object"])
 
         with pytest.raises(ValueError, match="must be an object"):
@@ -119,7 +120,7 @@ class TestProjectSaveLoad:
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         """A project whose stored name differs is rejected with ValueError."""
-        monkeypatch.setattr("sc_neurocore.studio.project._PROJECTS_DIR", str(tmp_path))
+        monkeypatch.setenv(PROJECT_ROOT_ENV, str(tmp_path))
         _write_revision(tmp_path, "expected", {"name": "other", "state": {}})
 
         with pytest.raises(ValueError, match="inconsistent project name"):
@@ -131,7 +132,7 @@ class TestProjectSaveLoad:
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         """Two saved projects are listed."""
-        monkeypatch.setattr("sc_neurocore.studio.project._PROJECTS_DIR", str(tmp_path))
+        monkeypatch.setenv(PROJECT_ROOT_ENV, str(tmp_path))
         save_project("proj_a", {})
         save_project("proj_b", {})
         (tmp_path / "notes.txt").write_text("not a project", encoding="utf-8")
@@ -148,7 +149,7 @@ class TestProjectSaveLoad:
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         """Deleting a project removes it from the list."""
-        monkeypatch.setattr("sc_neurocore.studio.project._PROJECTS_DIR", str(tmp_path))
+        monkeypatch.setenv(PROJECT_ROOT_ENV, str(tmp_path))
         save_project("to_delete", {})
         assert len(list_projects()) == 1
         result = delete_project("to_delete")
@@ -161,7 +162,7 @@ class TestProjectSaveLoad:
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         """Deleting an unknown project reports an error."""
-        monkeypatch.setattr("sc_neurocore.studio.project._PROJECTS_DIR", str(tmp_path))
+        monkeypatch.setenv(PROJECT_ROOT_ENV, str(tmp_path))
         result = delete_project("nope")
         assert "error" in result
 
@@ -171,7 +172,7 @@ class TestProjectSaveLoad:
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         """A non-object state is rejected with ValueError."""
-        monkeypatch.setattr("sc_neurocore.studio.project._PROJECTS_DIR", str(tmp_path))
+        monkeypatch.setenv(PROJECT_ROOT_ENV, str(tmp_path))
         with pytest.raises(ValueError, match="Project state must be an object"):
             save_project("bad_state", cast(Any, ["not", "an", "object"]))
 
@@ -181,7 +182,7 @@ class TestProjectSaveLoad:
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         """An invalid HDL identifier is rejected with ValueError."""
-        monkeypatch.setattr("sc_neurocore.studio.project._PROJECTS_DIR", str(tmp_path))
+        monkeypatch.setenv(PROJECT_ROOT_ENV, str(tmp_path))
         with pytest.raises(ValueError, match="Invalid HDL-facing identifiers"):
             save_project("bad_ident", {"module_name": "bad-name"})
 
@@ -200,7 +201,7 @@ class TestProjectSaveLoad:
         state: dict[str, Any],
     ) -> None:
         """Invalid nested HDL identifiers are rejected with ValueError."""
-        monkeypatch.setattr("sc_neurocore.studio.project._PROJECTS_DIR", str(tmp_path))
+        monkeypatch.setenv(PROJECT_ROOT_ENV, str(tmp_path))
 
         with pytest.raises(ValueError, match="Invalid HDL-facing identifiers"):
             save_project("bad_nested_ident", state)
@@ -209,7 +210,7 @@ class TestProjectSaveLoad:
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """Prevent a JSON round trip from creating a project that cannot reopen."""
-        monkeypatch.setattr("sc_neurocore.studio.project._PROJECTS_DIR", str(tmp_path))
+        monkeypatch.setenv(PROJECT_ROOT_ENV, str(tmp_path))
         existing = {"params": {"threshold": 1}}
         save_project("experiment", existing)
 
@@ -226,7 +227,7 @@ class TestProjectSaveLoad:
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """Keep draft layer and signal metadata while their names are still unset."""
-        monkeypatch.setattr("sc_neurocore.studio.project._PROJECTS_DIR", str(tmp_path))
+        monkeypatch.setenv(PROJECT_ROOT_ENV, str(tmp_path))
         draft = {"layers": [{"size": 32}], "signals": [{"width": 16}]}
 
         assert save_project("draft", draft)["revision"] == 1
@@ -238,7 +239,7 @@ class TestProjectSaveLoad:
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         """A non-string project name is rejected with ValueError."""
-        monkeypatch.setattr("sc_neurocore.studio.project._PROJECTS_DIR", str(tmp_path))
+        monkeypatch.setenv(PROJECT_ROOT_ENV, str(tmp_path))
 
         with pytest.raises(ValueError, match="Invalid project name"):
             save_project(cast(Any, 123), {})
@@ -263,7 +264,7 @@ class TestProjectSaveLoad:
         name: str,
     ) -> None:
         """Project names with path semantics are rejected with ValueError."""
-        monkeypatch.setattr("sc_neurocore.studio.project._PROJECTS_DIR", str(tmp_path))
+        monkeypatch.setenv(PROJECT_ROOT_ENV, str(tmp_path))
 
         with pytest.raises(ValueError, match="Invalid project name"):
             save_project(name, {})

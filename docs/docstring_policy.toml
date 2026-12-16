@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5683
+expected_file_count = 5684
 
 [[file]]
 path = "src/sc_neurocore/quantum_cognition/gotm_brain.py"
@@ -22763,3 +22763,7 @@ rationale = "Verify receipt provenance, numeric boundaries and repeated executio
 [[file]]
 path = "tests/test_studio_eda_process_limits.py"
 rationale = "Contract tests for Studio EDA child-process resource ceilings."
+
+[[file]]
+path = "tests/test_studio_workspace_revisions.py"
+rationale = "A save never destroys what was saved: revisions, conflicts, recovery and the public project API."

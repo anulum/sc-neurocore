@@ -23,6 +23,7 @@ import subprocess
 import sys
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 
 import pytest
 
@@ -34,6 +35,7 @@ from sc_neurocore.studio.workspace_schema import (
     write_atomic,
 )
 from sc_neurocore.studio.workspace_store import WorkspaceConflict, WorkspaceStore
+from sc_neurocore.studio.project_paths import PROJECT_ROOT_ENV
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -52,7 +54,10 @@ def _store(tmp_path: Path) -> WorkspaceStore:
 
 
 class TestRevisions:
+    """Every save adds a revision; none rewrites or silently replaces another."""
+
     def test_a_save_adds_a_revision_and_never_rewrites_one(self, tmp_path: Path) -> None:
+        """A second save becomes revision 2 with parent 1, and revision 1 still loads unchanged."""
         store = _store(tmp_path)
 
         first = store.save("w", FULL_STATE, expected_revision=None)
@@ -65,6 +70,7 @@ class TestRevisions:
         assert [revision.revision for revision in store.revisions("w")] == [1, 2]
 
     def test_every_state_block_survives_the_round_trip(self, tmp_path: Path) -> None:
+        """Every state block of a full workspace loads back exactly as saved."""
         store = _store(tmp_path)
         store.save("w", FULL_STATE, expected_revision=None)
 
@@ -74,6 +80,7 @@ class TestRevisions:
         assert set(loaded) == set(FULL_STATE)
 
     def test_a_stale_save_is_a_conflict_not_a_lost_update(self, tmp_path: Path) -> None:
+        """A save from an outdated revision is a conflict that keeps the newer work."""
         store = _store(tmp_path)
         store.save("w", {"note": "alice"}, expected_revision=None)
         store.save("w", {"note": "bob"}, expected_revision=1)
@@ -88,6 +95,7 @@ class TestRevisions:
         assert store.load("w")["state"]["note"] == "bob"
 
     def test_saving_a_new_workspace_over_an_existing_one_is_refused(self, tmp_path: Path) -> None:
+        """Saving as new over an existing workspace is a conflict, not an overwrite."""
         store = _store(tmp_path)
         store.save("w", {"note": "first"}, expected_revision=None)
 
@@ -95,6 +103,7 @@ class TestRevisions:
             store.save("w", {"note": "unaware"}, expected_revision=None)
 
     def test_an_absent_workspace_or_revision_is_absent(self, tmp_path: Path) -> None:
+        """Loading a workspace or revision that does not exist raises ``KeyError``."""
         store = _store(tmp_path)
         with pytest.raises(KeyError):
             store.load("nothing")
@@ -104,13 +113,15 @@ class TestRevisions:
 
 
 class TestDurableWrite:
+    """A failed write never damages the revision already on disk."""
+
     def test_a_failed_write_leaves_the_previous_revision_intact(self, tmp_path: Path) -> None:
         """A real OS write refusal, in a child process with RLIMIT_FSIZE set."""
         root = tmp_path / "workspaces"
         store = WorkspaceStore(root=root)
         store.save("w", {"note": "the one that matters"}, expected_revision=None)
 
-        child = subprocess.run(  # noqa: S603 - fixed argv, no shell
+        child = subprocess.run(
             [
                 sys.executable,
                 "-c",
@@ -140,6 +151,7 @@ class TestDurableWrite:
         assert list((root / "w").glob("**/*.tmp")) == []
 
     def test_write_atomic_leaves_no_debris_when_the_write_fails(self, tmp_path: Path) -> None:
+        """An encoding failure mid-write keeps the original file and leaves no temporary file."""
         target = tmp_path / "file.json"
         target.write_text("original", encoding="utf-8")
 
@@ -153,6 +165,8 @@ class TestDurableWrite:
 
 
 class TestLifecycle:
+    """Deleting, restoring, forking, exporting and listing workspaces."""
+
     def test_same_clock_deletions_remain_separately_restorable(self, tmp_path: Path) -> None:
         """Repeated deletion under one clock tick preserves two independent histories."""
         store = WorkspaceStore(root=tmp_path / "workspaces", clock=lambda: 1.0)
@@ -181,6 +195,7 @@ class TestLifecycle:
         assert store.load("w")["state"] == {"note": "before upgrade"}
 
     def test_a_deleted_workspace_can_be_restored(self, tmp_path: Path) -> None:
+        """A deleted workspace is listed as deleted and restores with its whole history."""
         store = _store(tmp_path)
         store.save("w", {"note": "irreplaceable"}, expected_revision=None)
         store.save("w", {"note": "still here"}, expected_revision=1)
@@ -195,6 +210,7 @@ class TestLifecycle:
         assert store.load("w", revision=1)["state"]["note"] == "irreplaceable"
 
     def test_restoring_onto_a_live_name_is_refused(self, tmp_path: Path) -> None:
+        """Restoring onto a name that holds new work is refused and leaves that work intact."""
         store = _store(tmp_path)
         store.save("w", {"note": "old"}, expected_revision=None)
         store.delete("w")
@@ -206,6 +222,7 @@ class TestLifecycle:
         assert store.load("w")["state"]["note"] == "new work"
 
     def test_a_fork_starts_fresh_and_leaves_the_source_alone(self, tmp_path: Path) -> None:
+        """A fork of revision 1 starts its own history while the source keeps revision 2."""
         store = _store(tmp_path)
         store.save("w", {"note": "one"}, expected_revision=None)
         store.save("w", {"note": "two"}, expected_revision=1)
@@ -217,6 +234,7 @@ class TestLifecycle:
         assert store.head_revision("w") == 2
 
     def test_forking_onto_an_existing_workspace_is_refused(self, tmp_path: Path) -> None:
+        """Forking onto an existing name is refused and the target is unchanged."""
         store = _store(tmp_path)
         store.save("a", {"note": "a"}, expected_revision=None)
         store.save("b", {"note": "b"}, expected_revision=None)
@@ -226,6 +244,7 @@ class TestLifecycle:
         assert store.load("b")["state"]["note"] == "b"
 
     def test_export_and_import_move_a_workspace_between_installations(self, tmp_path: Path) -> None:
+        """An exported document imports into another store with every state block."""
         source = _store(tmp_path / "one")
         source.save("w", FULL_STATE, expected_revision=None)
 
@@ -239,6 +258,7 @@ class TestLifecycle:
         assert destination.load("w")["state"] == FULL_STATE
 
     def test_listing_reports_the_current_revision_and_history_depth(self, tmp_path: Path) -> None:
+        """The listing reports each workspace's current revision and revision count."""
         store = _store(tmp_path)
         store.save("a", {"n": 1}, expected_revision=None)
         store.save("a", {"n": 2}, expected_revision=1)
@@ -252,7 +272,10 @@ class TestLifecycle:
 
 
 class TestSchema:
+    """Workspace documents are migrated from older schemas and refused from newer or foreign ones."""
+
     def test_a_legacy_project_payload_migrates_to_a_revision(self) -> None:
+        """A legacy project payload migrates to the current workspace schema and keeps its state."""
         migrated = migrate_document(
             {"name": "old", "saved_at": 1.0, "version": "0.3.0", "state": {"note": "legacy"}}
         )
@@ -262,10 +285,12 @@ class TestSchema:
         assert migrated["state"] == {"note": "legacy"}
 
     def test_a_document_from_a_newer_schema_is_refused(self) -> None:
+        """A document from a newer schema version asks for a package upgrade."""
         with pytest.raises(WorkspaceSchemaError, match="Upgrade the package"):
             migrate_document({"schema_version": "studio.workspace.v99", "state": {}})
 
     def test_a_document_with_a_newer_schema_number_is_refused(self) -> None:
+        """A document with a newer schema number is refused."""
         with pytest.raises(WorkspaceSchemaError, match="schema number"):
             migrate_document(
                 {
@@ -278,11 +303,13 @@ class TestSchema:
     @pytest.mark.parametrize(
         "document", [[], "text", {"schema_version": WORKSPACE_SCHEMA_VERSION}, {"other": 1}]
     )
-    def test_a_document_that_is_not_a_workspace_is_refused(self, document: object) -> None:
+    def test_a_document_that_is_not_a_workspace_is_refused(self, document: Any) -> None:
+        """A list, a string or an object without workspace fields is refused."""
         with pytest.raises(WorkspaceSchemaError):
-            migrate_document(document)  # type: ignore[arg-type]
+            migrate_document(document)
 
     def test_a_corrupt_revision_file_is_reported_without_its_path(self, tmp_path: Path) -> None:
+        """An unparsable revision file is reported as invalid JSON without its path."""
         path = tmp_path / "revision.json"
         path.write_text("{not json", encoding="utf-8")
 
@@ -293,6 +320,7 @@ class TestSchema:
         assert str(tmp_path) not in str(failure.value)
 
     def test_a_corrupt_revision_is_omitted_from_history_not_hidden(self, tmp_path: Path) -> None:
+        """A corrupt revision leaves the history and the current revision still loads."""
         store = _store(tmp_path)
         store.save("w", {"n": 1}, expected_revision=None)
         store.save("w", {"n": 2}, expected_revision=1)
@@ -325,6 +353,7 @@ class TestLegacyLayout:
         return path
 
     def test_a_flat_workspace_file_is_adopted_as_revision_one(self, tmp_path: Path) -> None:
+        """A flat legacy workspace file is adopted as revision 1 and left in place."""
         legacy = self._legacy(tmp_path, "old", {"note": "written before revisions"})
         store = _store(tmp_path)
 
@@ -364,6 +393,7 @@ class TestLegacyLayout:
         assert store.load("old")["state"] == {"note": "never opened"}
 
     def test_an_adopted_workspace_saves_on_top_of_its_own_history(self, tmp_path: Path) -> None:
+        """An adopted workspace saves revision 2 on top of its adopted revision 1."""
         self._legacy(tmp_path, "old", {"note": "one"})
         store = _store(tmp_path)
 
@@ -376,6 +406,7 @@ class TestLegacyLayout:
     def test_saving_over_an_adopted_workspace_without_its_revision_is_refused(
         self, tmp_path: Path
     ) -> None:
+        """Saving over an adopted workspace without its revision is a conflict."""
         self._legacy(tmp_path, "old", {"note": "one"})
         store = _store(tmp_path)
 
@@ -385,12 +416,14 @@ class TestLegacyLayout:
         assert store.load("old")["state"] == {"note": "one"}
 
     def test_an_adopted_workspace_is_listed(self, tmp_path: Path) -> None:
+        """An adopted legacy workspace appears in the listing."""
         self._legacy(tmp_path, "old", {"note": "one"})
         store = _store(tmp_path)
 
         assert [entry["name"] for entry in store.list_workspaces()] == ["old"]
 
     def test_a_file_that_is_not_a_workspace_is_left_alone(self, tmp_path: Path) -> None:
+        """Unreadable or foreign files in the root are neither listed nor changed."""
         root = tmp_path / "workspaces"
         root.mkdir(parents=True)
         (root / "broken.json").write_text("{", encoding="utf-8")
@@ -403,6 +436,7 @@ class TestLegacyLayout:
         assert (root / "broken.json").read_text(encoding="utf-8") == "{"
 
     def test_adoption_is_idempotent(self, tmp_path: Path) -> None:
+        """Adopting a legacy workspace twice adopts it once."""
         self._legacy(tmp_path, "old", {"note": "one"})
         store = _store(tmp_path)
 
@@ -412,15 +446,18 @@ class TestLegacyLayout:
 
 
 class TestPublicProjectApi:
+    """The public project functions read and write through the configured project root."""
+
     def _project_module(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> ModuleType:
         import sc_neurocore.studio.project as project
 
-        monkeypatch.setattr(project, "_PROJECTS_DIR", str(tmp_path / "projects"))
+        monkeypatch.setenv(PROJECT_ROOT_ENV, str(tmp_path / "projects"))
         return project
 
     def test_the_public_api_reports_revisions_and_refuses_a_stale_save(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
+        """Saves report their revisions and a stale save is refused through the public API."""
         project = self._project_module(tmp_path, monkeypatch)
 
         first = project.save_project("w", FULL_STATE)
@@ -438,6 +475,7 @@ class TestPublicProjectApi:
     def test_delete_is_recoverable_through_the_public_api(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
+        """A deleted project is recoverable and restores its state through the public API."""
         project = self._project_module(tmp_path, monkeypatch)
         project.save_project("w", {"note": "keep me"})
 
@@ -452,6 +490,7 @@ class TestPublicProjectApi:
     def test_an_unsafe_hdl_identifier_is_still_refused(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
+        """A state with an unsafe HDL identifier is refused before it is saved."""
         project = self._project_module(tmp_path, monkeypatch)
 
         with pytest.raises(ValueError, match="Invalid HDL-facing identifiers"):
@@ -460,6 +499,7 @@ class TestPublicProjectApi:
     def test_export_and_import_round_trip_through_the_public_api(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
+        """Exporting and importing a project keeps every state block."""
         project = self._project_module(tmp_path, monkeypatch)
         project.save_project("w", FULL_STATE)
 
@@ -472,6 +512,7 @@ class TestPublicProjectApi:
     def test_importing_a_document_that_is_not_a_workspace_is_refused(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
+        """A foreign document is refused without echoing its content."""
         project = self._project_module(tmp_path, monkeypatch)
 
         result = project.import_project("w", {"nonsense": "private-payload-token"})
@@ -482,6 +523,7 @@ class TestPublicProjectApi:
     def test_a_legacy_single_file_project_is_still_readable(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
+        """A legacy project revision still loads and reports its migration."""
         project = self._project_module(tmp_path, monkeypatch)
         root = tmp_path / "projects" / "legacy" / "revisions"
         root.mkdir(parents=True)

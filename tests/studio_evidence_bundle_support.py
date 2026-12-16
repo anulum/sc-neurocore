@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - Studio evidence bundle test support
+# SC-NeuroCore — Studio evidence bundle test support
 
 """Shared fixtures and payload builders for Studio evidence-bundle tests."""
 
@@ -38,6 +38,7 @@ from sc_neurocore.studio.platform.action_evidence import (
     write_studio_action_evidence_manifest,
 )
 from sc_neurocore.studio.project import save_project
+from sc_neurocore.studio.project_paths import PROJECT_ROOT_ENV
 
 UTC = timezone.utc
 
@@ -160,7 +161,7 @@ def _client_with_evidence_state(
 ) -> tuple[FastAPI, TestClient]:
     """Create a Studio app with durable job, audit, and project roots."""
     projects_root = tmp_path / "projects"
-    monkeypatch.setattr("sc_neurocore.studio.project._PROJECTS_DIR", str(projects_root))
+    monkeypatch.setenv(PROJECT_ROOT_ENV, str(projects_root))
     audit_path = tmp_path / "audit" / "studio.jsonl"
     settings = StudioRuntimeSettings(
         audit_log_path=str(audit_path),

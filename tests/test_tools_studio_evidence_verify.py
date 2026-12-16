@@ -27,6 +27,7 @@ from starlette.testclient import TestClient
 
 from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.platform import StudioRuntimeSettings
+from sc_neurocore.studio.project_paths import PROJECT_ROOT_ENV
 from tools.studio_evidence_verify import (
     EvidencePackError,
     main,
@@ -38,7 +39,7 @@ from tools.studio_evidence_verify import (
 @pytest.fixture
 def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
     """Provide a real Studio client with job artifacts in this test's directory."""
-    monkeypatch.setattr("sc_neurocore.studio.project._PROJECTS_DIR", str(tmp_path / "projects"))
+    monkeypatch.setenv(PROJECT_ROOT_ENV, str(tmp_path / "projects"))
     settings = StudioRuntimeSettings(
         job_root_path=str(tmp_path / "jobs"),
         job_default_timeout_seconds=30.0,

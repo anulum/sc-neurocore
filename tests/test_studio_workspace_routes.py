@@ -24,6 +24,7 @@ import pytest
 from starlette.testclient import TestClient
 
 from sc_neurocore.studio.app import create_app
+from sc_neurocore.studio.project_paths import PROJECT_ROOT_ENV
 
 STATE = {
     "experiment": {"name": "SCLapicqueLIFNeuron", "dt": 0.1},
@@ -35,7 +36,7 @@ STATE = {
 @pytest.fixture
 def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
     """Provide a real Studio client whose workspaces stay in this test's directory."""
-    monkeypatch.setattr("sc_neurocore.studio.project._PROJECTS_DIR", str(tmp_path / "projects"))
+    monkeypatch.setenv(PROJECT_ROOT_ENV, str(tmp_path / "projects"))
     with TestClient(
         create_app(), base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"}
     ) as test_client:

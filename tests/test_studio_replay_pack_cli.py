@@ -37,7 +37,7 @@ def test_cli_refuses_a_catalogue_parameter_array(tmp_path: Path) -> None:
     reshaped.write_text(json.dumps(pack), encoding="utf-8")
 
     command = [sys.executable, "-m", "sc_neurocore.studio.replay_pack"]
-    matched = subprocess.run(  # noqa: S603 - fixed module and local fixture path
+    matched = subprocess.run(
         [*command, str(original), "--json"],
         capture_output=True,
         text=True,
@@ -47,7 +47,7 @@ def test_cli_refuses_a_catalogue_parameter_array(tmp_path: Path) -> None:
     result = json.loads(matched.stdout)
     assert result["verdict"] == "match"
     assert result["worst_state_deviation"] == 0
-    refused = subprocess.run(  # noqa: S603 - fixed module and local fixture path
+    refused = subprocess.run(
         [*command, str(reshaped), "--json"],
         capture_output=True,
         text=True,
@@ -72,7 +72,7 @@ def test_cli_preserves_v2_step_count_and_replays_new_decimal_grid(
     exported = tmp_path / "decimal-grid.json"
     exported.write_text(json.dumps(new_pack), encoding="utf-8")
     for path, sample_count in ((historical, 2), (exported, 3)):
-        completed = subprocess.run(  # noqa: S603 - fixed module and selected local replay fixture
+        completed = subprocess.run(
             [
                 sys.executable,
                 "-m",
@@ -94,7 +94,7 @@ def test_cli_preserves_v2_step_count_and_replays_new_decimal_grid(
     old_pack["schema_version"] = "studio.replay-pack.v3"
     relabelled = tmp_path / "relabelled-legacy-schedule.json"
     relabelled.write_text(json.dumps(old_pack), encoding="utf-8")
-    rejected = subprocess.run(  # noqa: S603 - fixed module and selected local replay fixture
+    rejected = subprocess.run(
         [
             sys.executable,
             "-m",
