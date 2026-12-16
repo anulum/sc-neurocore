@@ -351,7 +351,7 @@ def _run_synthesis_in_directory(
     process_limits: EdaProcessLimits | None,
     target_provenance: Mapping[str, object],
 ) -> tuple[dict[str, Any], Path | None]:
-    """Run Yosys in one trusted directory and retain its netlist for a caller."""
+    """Retain a Yosys netlist only when the process exits successfully."""
     v_path = root / "design.v"
     json_path = root / "design.json"
     log_path = root / "yosys.log"
@@ -411,7 +411,7 @@ def _run_synthesis_in_directory(
             },
             None,
         )
-    if not json_path.exists():
+    if completed.returncode != 0 or not json_path.is_file():
         return (
             {
                 "success": False,
