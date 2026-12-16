@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5690
+expected_file_count = 5691
 
 [[file]]
 path = "src/sc_neurocore/quantum_cognition/gotm_brain.py"
@@ -22791,3 +22791,7 @@ rationale = "Parameter sweeps with equal bounds refused on the routes and on job
 [[file]]
 path = "tests/test_studio_training_resume.py"
 rationale = "Exact training resume, its refusals, the saved position and the dataset fingerprint."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/storage_seed_files.py"
+rationale = "Storage seed receipt: private staging files, verified frames and their ownership handed to the worker."

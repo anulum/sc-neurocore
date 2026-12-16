@@ -300,6 +300,12 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's storage seed receipt, `platform/storage_seed_files.py`, leaves the coverage omit list and is measured by
+  the full-suite gate; the omit pattern that covered it is replaced by exact pins of the six other files it held.
+  The staging copy writes each received chunk with one call, because its buffered stream writes every byte or
+  raises, so the guard against a write that made no progress, which no real stream could reach, is gone; the
+  stream's ownership is handed over through an exit stack instead of a lint suppression.
+
 - Studio's analysis module, `analysis.py`, leaves the coverage omit list and is measured by the full-suite gate.
   New real cases hold the spike-triggered average to its two edges: a window shorter than one step is widened to
   one step each side, and spikes too near the trace edges for any complete window leave an empty average whose

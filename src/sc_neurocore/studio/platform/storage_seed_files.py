@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from contextlib import ExitStack
 from dataclasses import dataclass
 import hashlib
 import os
@@ -45,9 +46,11 @@ class ReceivedStorageSeedFiles:
             seed.stream.close()
 
     def __enter__(self) -> ReceivedStorageSeedFiles:
+        """Return the received files, which this block owns until it ends."""
         return self
 
     def __exit__(self, *_exc: object) -> None:
+        """Release every seed file when the block ends, whether or not it raised."""
         self.close()
 
 
@@ -98,11 +101,12 @@ def receive_storage_seed_files(
         require_storage_peer(channel, expected_uid=expected_api_uid)
         for name in names:
             size = declarations[name]
-            # Ownership transfers to ReceivedStorageSeedFiles on success.
-            stream = TemporaryFile(  # noqa: SIM115
-                mode="w+b", dir=f"/proc/self/fd/{authority_dirfd}"
-            )
-            try:
+            # The stream is closed if anything below fails; on success its ownership
+            # passes to the returned ReceivedStorageSeedFiles.
+            with ExitStack() as owner:
+                stream = owner.enter_context(
+                    TemporaryFile(mode="w+b", dir=f"/proc/self/fd/{authority_dirfd}")
+                )
                 metadata = os.fstat(stream.fileno())
                 if (
                     not stat.S_ISREG(metadata.st_mode)
@@ -121,12 +125,9 @@ def receive_storage_seed_files(
                         deadline=deadline,
                     )
                     digest.update(chunk)
-                    view = memoryview(chunk)
-                    while view:
-                        written = stream.write(view)
-                        if written is None or written <= 0:
-                            raise OSError("storage seed staging write failed")
-                        view = view[written:]
+                    # A buffered binary stream writes every byte or raises
+                    # (io.BufferedIOBase.write), so one call stages the chunk.
+                    stream.write(chunk)
                     received += len(chunk)
                 stream.flush()
                 stream.seek(0)
@@ -138,9 +139,7 @@ def receive_storage_seed_files(
                         sha256=digest.hexdigest(),
                     )
                 )
-            except BaseException:
-                stream.close()
-                raise
+                owner.pop_all()
         return ReceivedStorageSeedFiles(tuple(staged))
     except BaseException:
         for seed in staged:

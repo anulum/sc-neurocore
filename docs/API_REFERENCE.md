@@ -62196,7 +62196,9 @@ Own all private seed handles until admission transfers or rejects them.
 - **close**()
   - Release every unlinked seed file, including after a handler error.
 - **__enter__**()
+  - Return the received files, which this block owns until it ends.
 - **__exit__**(\*_exc)
+  - Release every seed file when the block ends, whether or not it raised.
 
 ### Function `receive_storage_seed_files(channel, *, manifest, expected_api_uid, authority_dirfd, frame_max_bytes, max_seed_bytes, max_seed_entries, max_manifest_bytes, deadline)`
 Stream one bounded transfer into unlinked files under a held authority.
