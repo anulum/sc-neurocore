@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5688
+expected_file_count = 5689
 
 [[file]]
 path = "src/sc_neurocore/quantum_cognition/gotm_brain.py"
@@ -22783,3 +22783,7 @@ rationale = "The API-to-storage boundary proved with two real OS identities: one
 [[file]]
 path = "tests/test_studio_storage_finish_client.py"
 rationale = "A stopped worker's spool read as untrusted input, including recordings verified into a private copy."
+
+[[file]]
+path = "tests/test_studio_sweep_span_refusals.py"
+rationale = "Parameter sweeps with equal bounds refused on the routes and on job submission; descending bounds run."

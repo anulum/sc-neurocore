@@ -300,6 +300,12 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio refuses a parameter sweep whose bounds are equal. A bifurcation request with `sweep_min` equal to
+  `sweep_max`, or a heatmap request with equal `x` or `y` bounds, would run every point on one parameter value and
+  draw the repetition as a curve or a grid; the synchronous routes now answer 422 naming the axis, and job
+  submission answers 422 `invalid_analysis_payload` without recording a job. Bounds in descending order still
+  describe a span and run as before.
+
 - Studio's measured source no longer carries lint or type suppressions it can do without. The network graph
   parser narrows a population's neuron type through a type guard instead of two `type: ignore` comments, and the
   process worker and replay-pack identity check lose `noqa` comments for a rule the repository does not enable.

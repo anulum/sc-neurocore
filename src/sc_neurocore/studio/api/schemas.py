@@ -320,6 +320,13 @@ class SynthesisTerminalRequest(BaseModel):
     verilog: str = Field(min_length=1, max_length=2 * 1024 * 1024)
 
 
+#: Refusal of a parameter sweep whose bounds are equal, for one axis.
+_NO_SPAN = (
+    "{axis} axis bounds must differ: equal minimum and maximum would run every point of the "
+    "{axis} axis on one parameter value"
+)
+
+
 class BifurcationRequest(BaseModel):
     """Request body for one-parameter numerical extrema sweeps.
 
@@ -347,6 +354,13 @@ class BifurcationRequest(BaseModel):
     variable: str | None = None
     seed: ExperimentSeed | None = None
     trial: StudioTrial = "replay"
+
+    @model_validator(mode="after")
+    def _refuse_a_sweep_without_span(self) -> Self:
+        """Refuse equal bounds, which would run every point on one configuration."""
+        if self.sweep_min == self.sweep_max:
+            raise ValueError(_NO_SPAN.format(axis="sweep"))
+        return self
 
 
 class SensitivityRequest(BaseModel):
@@ -728,6 +742,14 @@ class HeatmapRequest(BaseModel):
     y_steps: int = Field(default=15, ge=3, le=30)
     seed: ExperimentSeed | None = None
     trial: StudioTrial = "replay"
+
+    @model_validator(mode="after")
+    def _refuse_an_axis_without_span(self) -> Self:
+        """Refuse an axis with equal bounds, which would repeat one row or column."""
+        for axis, lower, upper in (("x", self.x_min, self.x_max), ("y", self.y_min, self.y_max)):
+            if lower == upper:
+                raise ValueError(_NO_SPAN.format(axis=axis))
+        return self
 
 
 class AnalysisJobRequest(BaseModel):
