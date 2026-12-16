@@ -300,6 +300,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's preset route tests no longer replace the preset catalogue with fabricated actions; the guards for an
+  action without a template, a string identifier or a method are documented, and a new test holds every curated
+  action to the shape that keeps them unreachable.
+
 - Studio's model scan tests no longer replace the catalogue list, the simulator or the classifier, nor clear the
   scan cache by hand; each test sweeps the whole catalogue with the real simulator at an operating point of its
   own, and the cache, its keying and cancellation are observed through the public stop callback.

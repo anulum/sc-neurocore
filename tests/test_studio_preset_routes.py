@@ -6,7 +6,19 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Studio preset route failure-contract tests
 
-"""Exercise preset-flow validation through the public Studio API."""
+"""Exercise preset-flow validation through the public Studio API.
+
+Every request here reaches the real curated presets. The routes also guard
+action definitions the catalogue cannot hold, and those guards are not driven
+with fabricated presets; ``test_every_curated_preset_action_is_well_formed``
+holds the curated actions to the shape that keeps them unreachable:
+
+- an action without a payload template, refused with 422 by the resolve,
+  execute and execute-all routes and by the default flow;
+- an action whose identifier is not a string, skipped by execute-all and
+  refused by the default flow;
+- an action without a method, kept as ``None`` in the default-flow plan.
+"""
 
 from __future__ import annotations
 
@@ -16,9 +28,8 @@ from typing import Any
 import pytest
 from starlette.testclient import TestClient
 
-from sc_neurocore.studio.api import preset_flows
-from sc_neurocore.studio.api import presets as preset_routes
 from sc_neurocore.studio.app import create_app
+from sc_neurocore.studio.presets import PRESETS, get_preset_action, get_preset_actions
 
 
 @pytest.fixture(scope="module")
@@ -143,147 +154,30 @@ def test_preset_action_routes_reject_missing_action(
     assert response.status_code == 404
 
 
-@pytest.mark.parametrize("suffix", ["resolve", "execute"])
-def test_preset_action_routes_reject_missing_template(
-    client: TestClient,
-    monkeypatch: pytest.MonkeyPatch,
-    suffix: str,
-) -> None:
-    """Refuse an action whose required request template is unavailable."""
-    monkeypatch.setattr(
-        preset_routes,
-        "get_preset_action",
-        lambda _preset_id, _action_id: {
-            "endpoint": "/api/adaptive-precision/auto-tune",
-            "id": "missing_template",
-            "method": "POST",
-            "payload_template": None,
-        },
-    )
+def test_every_curated_preset_action_is_well_formed() -> None:
+    """Hold every curated action to the shape the action and flow routes rely on.
 
-    response = client.post(
-        f"/api/presets/fpga_precision/actions/missing_template/{suffix}",
-        json={"overrides": {}},
-    )
+    The routes keep guards for an action without a string identifier, a method
+    or a payload template. No curated preset can declare one, and this test
+    keeps it that way: a malformed action added to the catalogue fails here
+    before any route could meet it.
+    """
+    actions = [
+        (str(preset["id"]), action)
+        for preset in PRESETS
+        for action in get_preset_actions(str(preset["id"]))
+    ]
 
-    assert response.status_code == 422
-
-
-def test_execute_all_skips_action_without_string_id(
-    client: TestClient,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Exclude malformed action identifiers from a batch execution plan."""
-    monkeypatch.setattr(
-        preset_routes,
-        "get_preset_actions",
-        lambda _preset_id: [
-            {
-                "endpoint": "/api/adaptive-precision/auto-tune",
-                "id": 7,
-                "method": "POST",
-                "payload_template": {},
-            }
-        ],
-    )
-
-    response = client.post(
-        "/api/presets/fpga_precision/actions/execute-all",
-        json={"action_overrides": {}},
-    )
-
-    assert response.status_code == 200
-    assert response.json()["executed_count"] == 0
-
-
-def test_execute_all_rejects_missing_action_template(
-    client: TestClient,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Refuse batch execution when an action template cannot be resolved."""
-    monkeypatch.setattr(
-        preset_routes,
-        "get_preset_actions",
-        lambda _preset_id: [
-            {
-                "endpoint": "/api/adaptive-precision/auto-tune",
-                "id": "missing_template",
-                "method": "POST",
-                "payload_template": None,
-            }
-        ],
-    )
-
-    response = client.post(
-        "/api/presets/fpga_precision/actions/execute-all",
-        json={"action_overrides": {}},
-    )
-
-    assert response.status_code == 422
-    assert response.json()["detail"] == "Invalid input"
-
-
-def test_default_flow_plan_preserves_missing_method(
-    client: TestClient,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Retain an absent method in the default-flow plan instead of inventing one."""
-    monkeypatch.setattr(
-        preset_flows,
-        "get_preset_actions",
-        lambda _preset_id: [
-            {
-                "endpoint": "/api/adaptive-precision/auto-tune",
-                "id": "action_without_method",
-                "method": None,
-                "payload_template": {},
-            }
-        ],
-    )
-
-    response = client.get("/api/presets/fpga_precision/default-flow/plan")
-
-    assert response.status_code == 200
-    assert response.json()["actions"][0]["method"] is None
-
-
-@pytest.mark.parametrize(
-    ("route", "method"),
-    [
-        ("/api/presets/fpga_precision/default-flow/plan", "get"),
-        ("/api/presets/fpga_precision/default-flow/run", "post"),
-    ],
-)
-def test_default_flow_rejects_malformed_action_templates(
-    client: TestClient,
-    monkeypatch: pytest.MonkeyPatch,
-    route: str,
-    method: str,
-) -> None:
-    """Refuse malformed action templates before a default flow runs."""
-    monkeypatch.setattr(
-        preset_flows,
-        "get_preset_actions",
-        lambda _preset_id: [
-            {
-                "endpoint": "/api/adaptive-precision/auto-tune",
-                "id": 7,
-                "method": "POST",
-                "payload_template": {},
-            },
-            {
-                "endpoint": "/api/adaptive-precision/auto-tune",
-                "id": "malformed_action",
-                "method": "POST",
-                "payload_template": None,
-            },
-        ],
-    )
-
-    response = client.get(route) if method == "get" else client.post(route, json={})
-
-    assert response.status_code == 422
-    assert response.json()["detail"] == "Invalid input"
+    assert actions, "the catalogue declares at least one studio action"
+    for preset_id, action in actions:
+        assert isinstance(action["id"], str) and action["id"], (preset_id, action)
+        assert action["method"] in {"GET", "POST"}, (preset_id, action)
+        assert str(action["endpoint"]).startswith("/api/"), (preset_id, action)
+        assert isinstance(action["payload_template"], dict), (preset_id, action)
+        assert get_preset_action(preset_id, action["id"]) == action
+    for preset in PRESETS:
+        identifiers = [action["id"] for action in get_preset_actions(str(preset["id"]))]
+        assert len(identifiers) == len(set(identifiers)), preset["id"]
 
 
 def test_guarded_run_rejects_stale_plan(
