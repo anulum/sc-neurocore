@@ -590,7 +590,6 @@ omit = [
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/platform/policy_routes.py",
     "*/src/sc_neurocore/studio/platform/policy_routes_[cdpr]*.py",
     "*/src/sc_neurocore/studio/platform/pre*.py",
-    "*/src/sc_neurocore/studio/platform/s[ey]*.py",
     "*/src/sc_neurocore/studio/platform/stu*.py",
     "*/src/sc_neurocore/studio/platform/storage_[cfgmopqrtv]*.py",
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/platform/storage_event_admission.py",
