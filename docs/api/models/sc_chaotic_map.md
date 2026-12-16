@@ -63,6 +63,29 @@ The source- and binary-bound 200,000-step benchmark records 100,000 exact
 events in all five maintained lanes. Its timings are local diagnostic evidence,
 not a portable backend ranking.
 
+## Sampled Q8.24 transition proof
+
+Run `python -m pytest -q tests/test_formal_sc_chaotic_map_q824.py` with
+SymbiYosys, Yosys and CVC5. The test emits `sc_chaotic_map` from its
+default schema with 32-bit words, 24 fractional bits and `lut-v1`.
+The first sampled clock requires reset. Subsequent signed inputs and
+reset samples are unrestricted.
+
+The reference rebuilds the sigmoid table from its 256 left endpoints.
+It shifts each signed product right by 24 before using it in another
+product or sum. Both updates use the previous states, widen the sums
+before clipping to ±10 and commit together. An event requires an upward
+crossing from below 0.5 to at least 0.5. Reset clears both states and
+the event.
+
+Temporal induction with a five-step bound checks both state words and
+the event at the next sample. A separate seven-step cover run requires
+threshold equality, one word below threshold, staying high without a
+second event, both signed overflow directions before clipping and reset
+after a nonzero slow state. These properties concern the default digital
+profile. At that setting only bins 64 through 224 are reachable. The
+shifted-alpha co-simulations exercise the remaining bins.
+
 ## Native API documentation
 
 - Python documents identity, simultaneous updates, event semantics, reset, and
