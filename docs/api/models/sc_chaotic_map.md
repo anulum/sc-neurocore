@@ -46,6 +46,19 @@ binary64 project recurrence, maximum observed errors stay below `0.009` for
 the enrolled bounded-state and crossing-safety properties; they are not claims
 of formal real-number equivalence, timing closure, device validation, or PPA.
 
+The co-simulation sweeps all 256 sigmoid bins with integer drives and
+alpha values of −16, 0, 2 and 16. Both the archived formal input and fresh
+compiler output agree with the integer reference at each reachable bin
+boundary and its adjacent representable values.
+
+For full-scale drives use fresh Q8.24 output from the equation compiler.
+The archived formal input in `hdl/formal/catalogue/sc_chaotic_map.v`
+adds the drive in 32 bits before clipping. Starting from reset, drive words
+`167772160, 2147483647, -2147483648` produce fast states `10, -10, 10`
+and a spurious third-step event there. Current emission clips a widened
+sum and produces `10, 10, -10` with only the first event. The archived
+safety proof checks bounds and crossings even when the sum wraps.
+
 The source- and binary-bound 200,000-step benchmark records 100,000 exact
 events in all five maintained lanes. Its timings are local diagnostic evidence,
 not a portable backend ranking.
