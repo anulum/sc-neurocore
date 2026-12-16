@@ -300,6 +300,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's model numeric contracts, which name the fixed-point formats a catalogue model compiles at, leave the
+  coverage omit list and are measured by the full-suite gate; the omit pattern that held them becomes exact pins
+  of the model guarantee and model introspection modules, which stay omitted for their documented reasons.
+
 - Studio's workspace lock tests start each third-party lock holder in a `with` block, so its output pipe is
   closed and no unclosed-file warning is left for a later test. The test of two clients saving one new workspace
   now asserts that both saves were sent and that neither finished while the workspace was held, instead of only
