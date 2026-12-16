@@ -258,7 +258,11 @@ def check_equivalence(
         if not source.is_file():
             raise ValueError(f"Verilog source not found: {source}")
 
-    from sc_neurocore.compiler._sby_runner import formal_tools_available, run_sby_task
+    from sc_neurocore.compiler._sby_runner import (
+        formal_tools_available,
+        raise_for_incomplete,
+        run_sby_task,
+    )
 
     if not formal_tools_available("z3"):
         return _result(
@@ -277,5 +281,10 @@ def check_equivalence(
         )
         (workdir / f"{top}.sby").write_text(script, encoding="utf-8")
         outcome = run_sby_task(workdir, f"{top}.sby", timeout_s=timeout_s + _PROCESS_MARGIN_S)
+    if outcome.verdict in (_SBY_HOLDS, _SBY_REFUTED):
+        try:
+            raise_for_incomplete(outcome, what="equivalence proof")
+        except RuntimeError as error:
+            return _result(dut_verilog, depth, "ERROR", str(error))
     status = _VERDICT_STATUS.get(outcome.verdict, "ERROR")
     return _result(dut_verilog, depth, status, outcome.stdout[-2000:])

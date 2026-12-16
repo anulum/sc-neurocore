@@ -288,6 +288,10 @@ directly for inspection or a custom flow.
 A `PASS` sets `proven=True`; a `FAIL` sets `proven=False` with the failing
 assertion and counterexample-trace path. An `sby` tool/setup failure (as opposed
 to a disproof) raises `RuntimeError`, as does a timeout or absent toolchain.
+Both proof APIs check the final `DONE` line and the process exit status.
+For the generated single-task scripts, both codes must be 0 for `PASS`, 2 for
+`FAIL` or 4 for `UNKNOWN`. A mismatch raises `RuntimeError` with both codes,
+including when a launcher fails after printing a successful proof.
 
 ---
 

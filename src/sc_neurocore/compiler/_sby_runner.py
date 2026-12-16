@@ -237,18 +237,16 @@ def is_inconclusive(run: SbyRun) -> bool:
     bool
         ``True`` only for the ``UNKNOWN`` / inconclusive-return-code signature.
     """
-    return run.verdict == "UNKNOWN" and run.rc == _INCONCLUSIVE_RC
+    return run.verdict == "UNKNOWN" and run.rc == run.returncode == _INCONCLUSIVE_RC
 
 
 def raise_for_incomplete(run: SbyRun, *, what: str) -> None:
     """Raise when the run is a tool or setup failure, not a verdict about the design.
 
-    A ``PASS`` (proved) or ``FAIL`` (disproved with a counterexample) is a
-    conclusive outcome, and an inconclusive k-induction result
-    (:func:`is_inconclusive`) is a real — if unhelpful — outcome; none of these
-    raise. Any *other* verdict — ``ERROR``, a crash with no ``DONE`` line, a
-    timeout — is a tool or setup failure that must not be read as a claim about
-    the design, so callers invoke this before interpreting a result.
+    The generated single-task scripts use the default SymbiYosys exit codes.
+    Both the final DONE line and the process exit must agree with the verdict.
+    A launcher can fail after printing a valid result, so a mismatch is a tool
+    failure even if the log claims a proof or gives a counterexample.
 
     Parameters
     ----------
@@ -261,9 +259,15 @@ def raise_for_incomplete(run: SbyRun, *, what: str) -> None:
     Raises
     ------
     RuntimeError
-        When the run neither proved, disproved, nor came back inconclusive.
+        When the verdict is missing, invalid or inconsistent with either code.
     """
-    if run.verdict in ("PASS", "FAIL") or is_inconclusive(run):
+    if (
+        (run.verdict == "PASS" and run.rc == run.returncode == 0)
+        or (run.verdict == "FAIL" and run.rc == run.returncode == 2)
+        or is_inconclusive(run)
+    ):
         return
     tail = "\n".join(run.stdout.splitlines()[-15:])
-    raise RuntimeError(f"{what} did not complete (verdict={run.verdict}, rc={run.rc}):\n{tail}")
+    raise RuntimeError(
+        f"{what} did not complete (verdict={run.verdict}, rc={run.rc}, returncode={run.returncode}):\n{tail}"
+    )

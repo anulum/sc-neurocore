@@ -43,3 +43,24 @@ class TestRaiseForIncomplete:
         """A crash without a DONE line raises."""
         with pytest.raises(RuntimeError, match="verdict=UNKNOWN"):
             raise_for_incomplete(SbyRun(verdict="UNKNOWN", rc=-1, returncode=1), what="proof")
+
+    @pytest.mark.parametrize(
+        ("verdict", "rc", "returncode"),
+        [
+            ("PASS", 2, 2),
+            ("FAIL", 0, 0),
+            ("UNKNOWN", 0, 0),
+            ("PASS", 0, -9),
+            ("FAIL", 2, 0),
+            ("UNKNOWN", 4, 0),
+            ("PASS", 2, 0),
+            ("FAIL", 0, 2),
+        ],
+    )
+    def test_conflicting_status_raises(self, verdict: str, rc: int, returncode: int) -> None:
+        """Reject disagreements even when the two numeric codes agree."""
+        run = SbyRun(verdict=verdict, rc=rc, returncode=returncode)
+        with pytest.raises(
+            RuntimeError, match=rf"verdict={verdict}, rc={rc}, returncode={returncode}"
+        ):
+            raise_for_incomplete(run, what="proof")

@@ -71,6 +71,10 @@ optimal bitstream extraction, and network-level hardware penalties.
 
 ## Formal Equivalence
 
+When checking a candidate, `check_equivalence` requires the final SymbiYosys
+verdict and both exit codes to agree. A conflicting proof or counterexample
+returns `status="ERROR"` and `passed=False`. The log includes both codes.
+
 ::: sc_neurocore.nas.equiv
     options:
       show_root_heading: true

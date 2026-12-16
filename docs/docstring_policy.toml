@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5671
+expected_file_count = 5672
 
 [[file]]
 path = "src/sc_neurocore/quantum_cognition/gotm_brain.py"
@@ -22711,6 +22711,10 @@ rationale = "Check peer cancellation against a real process."
 [[file]]
 path = "tests/test_compiler_pipeline_outputs.py"
 rationale = "Check the files returned by public hardware compiler operations."
+
+[[file]]
+path = "tests/test_formal_verdict_consistency.py"
+rationale = "Exercise the proof APIs when the launcher fails after a real solver result."
 
 [[file]]
 path = "tests/test_studio_eda_process_limits.py"
