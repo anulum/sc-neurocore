@@ -641,3 +641,66 @@ test("a recurrence keeps its display interval separate from the hardware clock",
     rtl: { source_sha256: createHash("sha256").update(result.verilog, "utf8").digest("hex") },
   });
 });
+
+test("a package pin shortage keeps the failed job and retries the same RTL on ECP5", async ({ page }) => {
+  await openLiveStudio(page);
+  await selectCatalogueModel(page, "PerfectIntegratorNeuron");
+  await page.getByRole("combobox", { name: "Q-format", exact: true }).selectOption("Q16.16");
+  const next = page.getByRole("button", { name: "Run next guided step" });
+  for (const label of ["Run f-I analysis", "Skip training", "Compile RTL", "Run RTL co-sim"]) {
+    await expect(next).toContainText(label);
+    await next.click();
+  }
+  await expect(next).toContainText("Run synthesis");
+  await page.locator('[data-card="compile"]').getByRole("button").click();
+  const panel = page.getByRole("heading", { name: "FPGA synthesis", exact: true }).locator("..");
+  const summary = page.getByText("Selected RTL synthesis/PnR terminal").locator("..");
+
+  /** Run the selected device and verify the archived report against its receipt. */
+  async function route(target: "ice40" | "ecp5"): Promise<SiliconTerminalResult> {
+    await panel.getByRole("combobox").selectOption(target);
+    const response = page.waitForResponse((reply) =>
+      new URL(reply.url()).pathname === "/api/synth/terminal" && reply.request().method() === "POST");
+    await panel.getByRole("button", { name: "Synthesise + Route" }).click();
+    const reply = await response;
+    expect(reply.ok(), await reply.text()).toBe(true);
+    const terminal = await reply.json() as SiliconTerminalResult;
+    expect(terminal.target).toBe(target);
+    expect(terminal.synthesis.success).toBe(true);
+    expect(terminal.artifacts.netlist_sha256).toMatch(/^[0-9a-f]{64}$/);
+    const receipt = terminal.studio_job_receipt;
+    if (!receipt) throw new Error("Missing synthesis job receipt");
+    const path = "synthesis/terminal-result.json";
+    const artifact = await page.request.get(`/api/studio/jobs/${receipt.job_id}/artifacts/${path}`);
+    expect(artifact.ok(), await artifact.text()).toBe(true);
+    const bytes = await artifact.body();
+    expect(createHash("sha256").update(bytes).digest("hex")).toBe(
+      receipt.artifacts.find((entry) => entry.relative_path === path)?.sha256,
+    );
+    expect(JSON.parse(bytes.toString("utf8")) as unknown).toMatchObject({
+      source_chain: terminal.source_chain, target, status: terminal.status,
+      place_and_route: terminal.place_and_route, artifacts: terminal.artifacts,
+    });
+    return terminal;
+  }
+
+  const failed = await route("ice40");
+  expect(failed).toMatchObject({
+    status: "failed", success: false, place_and_route: { success: false },
+    artifacts: { routed_design_sha256: null },
+  });
+  const diagnosis = failed.place_and_route?.error;
+  if (!diagnosis) throw new Error("Missing placement diagnosis");
+  expect(diagnosis).toContain("more I/O pins than the package has");
+  await expect(summary).toContainText(diagnosis);
+  await expect(summary).toContainText("Routed design: not produced");
+  await expect(next).toContainText("Retry: Run synthesis");
+  const routed = await route("ecp5");
+  expect(routed.studio_job_receipt?.job_id).not.toBe(failed.studio_job_receipt?.job_id);
+  expect(routed.source_chain).toEqual(failed.source_chain);
+  expect(routed).toMatchObject({ status: "completed", success: true, place_and_route: { success: true } });
+  expect(routed.artifacts.routed_design_sha256).toMatch(/^[0-9a-f]{64}$/);
+  await expect(summary).toContainText(`Routed design: ${routed.artifacts.routed_design_sha256?.slice(0, 12)}`);
+  await expect(summary).not.toContainText(diagnosis);
+  await expect(next).toContainText("Export evidence");
+});
