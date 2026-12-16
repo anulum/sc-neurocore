@@ -300,6 +300,11 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's workspace lock tests start each third-party lock holder in a `with` block, so its output pipe is
+  closed and no unclosed-file warning is left for a later test. The test of two clients saving one new workspace
+  now asserts that both saves were sent and that neither finished while the workspace was held, instead of only
+  waiting, and its description states exactly that.
+
 - Studio's workspace concurrency and review-refusal tests use only real conditions. Contention between two
   browser saves comes from a third party really holding the workspace lock, not from a substituted clock, and every
   busy refusal waits the product's own lock time instead of a shortened private one. The project root is set

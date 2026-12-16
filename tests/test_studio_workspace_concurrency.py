@@ -227,24 +227,24 @@ class TestTwoProcesses:
         root.mkdir(parents=True)
         gate = tmp_path / "go"
         gate.touch()
-        holder = subprocess.Popen(
+        with subprocess.Popen(
             [sys.executable, "-c", _HOLD_SCRIPT, str(root), "demo", "5"],
             stdout=subprocess.PIPE,
             text=True,
-        )
-        try:
-            assert holder.stdout is not None
-            assert holder.stdout.readline().strip() == "held"
-            completed = subprocess.run(
-                [sys.executable, "-c", _SAVE_SCRIPT, str(root), "second", "0.5", str(gate)],
-                capture_output=True,
-                text=True,
-                timeout=60,
-                check=True,
-            )
-        finally:
-            holder.kill()
-            holder.wait(timeout=30)
+        ) as holder:
+            try:
+                assert holder.stdout is not None
+                assert holder.stdout.readline().strip() == "held"
+                completed = subprocess.run(
+                    [sys.executable, "-c", _SAVE_SCRIPT, str(root), "second", "0.5", str(gate)],
+                    capture_output=True,
+                    text=True,
+                    timeout=60,
+                    check=True,
+                )
+            finally:
+                holder.kill()
+                holder.wait(timeout=30)
 
         assert json.loads(completed.stdout) == {"outcome": "busy"}
         assert not (root / "demo").exists(), "a refused writer must write nothing"
@@ -318,15 +318,17 @@ class TestTheLockItself:
 
     def test_it_is_released_when_the_holding_process_is_killed(self, tmp_path: Path) -> None:
         """Reclaim the workspace lock after its holding process is killed."""
-        holder = subprocess.Popen(
+        with subprocess.Popen(
             [sys.executable, "-c", _HOLD_SCRIPT, str(tmp_path), "demo", "60"],
             stdout=subprocess.PIPE,
             text=True,
-        )
-        assert holder.stdout is not None
-        assert holder.stdout.readline().strip() == "held"
-        holder.kill()
-        holder.wait(timeout=30)
+        ) as holder:
+            try:
+                assert holder.stdout is not None
+                assert holder.stdout.readline().strip() == "held"
+            finally:
+                holder.kill()
+                holder.wait(timeout=30)
 
         with workspace_lock(tmp_path, "demo", timeout=5.0):
             reclaimed = True
@@ -334,24 +336,24 @@ class TestTheLockItself:
 
     def test_another_process_holding_it_refuses_this_one_in_time(self, tmp_path: Path) -> None:
         """Bound the wait when a separate process holds the workspace lock."""
-        holder = subprocess.Popen(
+        with subprocess.Popen(
             [sys.executable, "-c", _HOLD_SCRIPT, str(tmp_path), "demo", "10"],
             stdout=subprocess.PIPE,
             text=True,
-        )
-        try:
-            assert holder.stdout is not None
-            assert holder.stdout.readline().strip() == "held"
-            # Nothing in this process holds the workspace, so the refusal comes
-            # from the operating system rather than from an in-process guard.
-            with (
-                pytest.raises(WorkspaceLockTimeout) as refused,
-                workspace_lock(tmp_path, "demo", timeout=0.3),
-            ):
-                pass
-        finally:
-            holder.kill()
-            holder.wait(timeout=30)
+        ) as holder:
+            try:
+                assert holder.stdout is not None
+                assert holder.stdout.readline().strip() == "held"
+                # Nothing in this process holds the workspace, so the refusal comes
+                # from the operating system rather than from an in-process guard.
+                with (
+                    pytest.raises(WorkspaceLockTimeout) as refused,
+                    workspace_lock(tmp_path, "demo", timeout=0.3),
+                ):
+                    pass
+            finally:
+                holder.kill()
+                holder.wait(timeout=30)
 
         assert refused.value.name == "demo"
         assert refused.value.to_public_detail()["timeout_seconds"] == 0.3
@@ -627,10 +629,10 @@ class TestOverHttp:
         """Return one successful creation and one conflict to concurrent HTTP clients.
 
         A third party really holds the workspace while Alice's and Bob's saves are
-        sent, so both wait with the product's own lock timeout and then save in
-        turn. Whichever acquires the workspace first creates revision 1; the
-        other is told of it with a conflict rather than overwriting it or
-        receiving a 503.
+        sent, and neither save finishes while it holds it. When it lets go, the
+        saves take the workspace in turn within the product's own lock wait.
+        Whichever acquires it first creates revision 1; the other is told of it
+        with a conflict rather than overwriting it or receiving a 503.
 
         Parameters
         ----------
@@ -642,6 +644,7 @@ class TestOverHttp:
         root = (tmp_path / "projects").resolve()
         root.mkdir(parents=True, exist_ok=True)
         held, release = threading.Event(), threading.Event()
+        sent = {editor: threading.Event() for editor in ("alice", "bob")}
 
         def hold() -> None:
             with workspace_lock(root, "shared", timeout=5.0):
@@ -649,6 +652,7 @@ class TestOverHttp:
                 release.wait(timeout=DEFAULT_LOCK_TIMEOUT)
 
         def save(editor: str) -> tuple[int, Any]:
+            sent[editor].set()
             response = client.post(
                 "/api/project/save",
                 json={"name": "shared", "state": {**STATE, "editor": editor}},
@@ -660,7 +664,11 @@ class TestOverHttp:
         assert held.wait(timeout=30)
         pool = ThreadPoolExecutor(max_workers=2)
         saves = [pool.submit(save, editor) for editor in ("alice", "bob")]
+        assert all(event.wait(timeout=30) for event in sent.values())
         time.sleep(0.5)
+        assert not any(future.done() for future in saves), (
+            "a save finished while the workspace was held"
+        )
         release.set()
         holder.join(timeout=30)
         outcomes = [future.result(timeout=DEFAULT_LOCK_TIMEOUT + 30) for future in saves]
