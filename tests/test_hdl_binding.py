@@ -164,7 +164,16 @@ def test_bound_graph_must_match_both_references() -> None:
 
 
 def test_native_metadata_must_match_verified_graph(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Reject divergent wrapper metadata even when native graph verification succeeds."""
+    """Reject divergent wrapper metadata even when native graph verification succeeds.
+
+    Exception to the real-test rule (CEO_DIRECTIVES section 8), stated here and in
+    the review record: the released engine names its graph, reports the clock it
+    was asked for and is loaded from a file, so a wrapper whose top name, report
+    or file disagrees with the verified graph is a damaged or replaced engine. One
+    attribute of the real engine objects is changed at a time; every other call is
+    the real engine. Real bundles that bind correctly are emitted and replayed in
+    the other tests of this file.
+    """
     graph = parse_ir(_IR)
     with monkeypatch.context() as patch:
         patch.setattr(type(graph), "name", "bad-top")
@@ -181,7 +190,14 @@ def test_native_metadata_must_match_verified_graph(monkeypatch: pytest.MonkeyPat
 
 
 def test_replay_rejects_wrong_elaborated_top(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Change only the root module in a real Icarus result after a successful elaboration."""
+    """Change only the root module in a real Icarus result after a successful elaboration.
+
+    Exception to the real-test rule (CEO_DIRECTIVES section 8), stated here and in
+    the review record: a released Icarus that elaborates successfully records the
+    top it was given, so another top after success is a faulty or replaced tool.
+    The real Icarus runs and only its output is then changed. Real replays that
+    elaborate the right top are in the other tests of this file.
+    """
     from sc_neurocore.hdl import binding, native_tools
 
     graph = parse_ir(_IR)

@@ -641,7 +641,15 @@ def test_bit_true_input_limits_precede_compilation() -> None:
 
 @requires_gcc
 def test_short_native_trace_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Truncate the real harness output and verify it cannot become a partial trace."""
+    """Truncate the real harness output and verify it cannot become a partial trace.
+
+    Exception to the real-test rule (CEO_DIRECTIVES section 8), stated here and in
+    the review record: the compiled harness writes every word before it returns,
+    and a kernel limit that cut its trace would also stop it with a failing
+    status, so a successful run with a short trace is a faulty harness. The real
+    program runs and only its trace is then shortened. Full real traces are
+    compared in the other native tests of this file.
+    """
     execute = bit_true_execution.run_native_command
 
     def truncate_trace(
