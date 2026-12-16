@@ -10,7 +10,8 @@
 import type { AnalysisJobKind } from "../api/client";
 import { buildStudioAnalysisJobSelection } from "../studioAnalysisJobSelection";
 import { runStudioAnalysisJob } from "../studioAnalysisJobRunner";
-import { studioAnalysisFailureState } from "../studioAnalysisState";
+import { studioAnalysisErrorState,
+  studioAnalysisFailureState } from "../studioAnalysisState";
 import { studioExperimentKey } from "../studioExperimentKey";
 import type { StudioSimulationConfigInput } from "../studioSimulationConfig";
 import type { StudioState } from "./studioTypes";
@@ -106,7 +107,11 @@ export async function runStoreHeavyAnalysis(
   set: (partial: Partial<StudioState>) => void,
 ): Promise<void> {
   const s = get();
-  if (s.isSimulating) return;
+  if (s.isSimulating) {
+    // Say so rather than lose the request without a word.
+    set(studioAnalysisErrorState("Another run is still in progress; start the analysis again when it has finished."));
+    return;
+  }
   if (kind === "bifurcation" && !s.sweepParam) return;
   if (kind === "heatmap" && (!s.sweepParam || !s.sweepParamY)) return;
   if (kind === "heatmap") set({ heatmapExperimentKey: null });

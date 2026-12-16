@@ -1,0 +1,135 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Commercial license available
+// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// ORCID: 0009-0009-3560-0851
+// Contact: www.anulum.li | protoscience@anulum.li
+// SC-NeuroCore — A chosen model's first run and the analysis asked for next, against the live service
+// @vitest-environment happy-dom
+
+import type { Window } from "happy-dom";
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
+
+import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
+import { parseStudioJson } from "../studioJson";
+import { useStudioStore } from "./studio";
+
+const dom = window as unknown as Window;
+const settings = dom.happyDOM.settings.fetch;
+const original = { headers: settings.requestHeaders, interceptor: settings.interceptor };
+const initial = useStudioStore.getState();
+const get = useStudioStore.getState;
+let server: CandidateTestServer | undefined;
+
+/** Every request the page starts, as method and path, with the body of each POST; recorded as it leaves. */
+const requests: { line: string; body: string | null }[] = [];
+/** A model run whose reply the test holds back, by the model it names; the reply is never changed. */
+let hold: { model: string; arrived: () => void; gate: Promise<void>; release: () => void; passed: () => void } | null = null;
+
+beforeAll(async () => {
+  server = await startCandidateTestServer();
+  dom.happyDOM.setURL(server.origin);
+  settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
+  settings.interceptor = {
+    beforeAsyncRequest: async ({ request }) => {
+      const line = `${request.method} ${new URL(request.url).pathname}`;
+      requests.push({ line, body: request.method === "POST" ? await request.clone().text() : null });
+    },
+    afterAsyncResponse: async ({ request }) => {
+      const held = hold;
+      if (held === null || new URL(request.url).pathname !== "/api/models/simulate") return;
+      if (modelOf(await request.clone().text()) !== held.model) return;
+      held.arrived();
+      await held.gate;
+      held.passed();
+    },
+  };
+}, 90_000);
+
+beforeEach(() => { requests.length = 0; });
+afterEach(async () => {
+  hold?.release();
+  hold = null;
+  await expect.poll(() => get().isSimulating, { timeout: 60_000, interval: 50 }).toBe(false);
+  useStudioStore.setState(initial, true);
+});
+
+afterAll(async () => {
+  settings.requestHeaders = original.headers;
+  settings.interceptor = original.interceptor;
+  await server?.stop();
+});
+
+/**
+ * The model a run request names.
+ *
+ * @param body - The request's JSON text.
+ * @returns Its model name, if it names one.
+ */
+function modelOf(body: string | null): string | null {
+  const request = parseStudioJson(body ?? "null");
+  return typeof request === "object" && request !== null && "model_name" in request && typeof request.model_name === "string"
+    ? request.model_name : null;
+}
+
+/**
+ * Hold the first run of a model until the test releases it.
+ *
+ * @param model - The model whose run is held.
+ * @returns How to wait for it to arrive, let it through and wait until it has passed.
+ */
+function holdRun(model: string) {
+  let arrived!: () => void;
+  const reached = new Promise<void>((resolve) => { arrived = resolve; });
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  let passed!: () => void;
+  const delivered = new Promise<void>((resolve) => { passed = resolve; });
+  hold = { model, arrived, gate, release, passed };
+  return { reached, release, delivered };
+}
+
+const jobs = () => requests.filter((request) => request.line === "POST /api/analysis/jobs");
+
+it("resolves a chosen model only after its first run, so the f-I curve asked for next runs", async () => {
+  await get().selectModel("HodgkinHuxleyNeuron");
+  expect(get().isSimulating).toBe(false);
+  expect(get().result?.model_name).toBe("HodgkinHuxleyNeuron");
+  await get().runFICurve();
+  expect(get().error).toBeNull();
+  expect(jobs().map((request) => parseStudioJson(request.body ?? "null"))).toMatchObject([
+    { analysis: "fi_curve", payload: { model_name: "HodgkinHuxleyNeuron" } },
+  ]);
+  await expect.poll(() => get().fiResult !== null, { timeout: 60_000, interval: 50 }).toBe(true);
+}, 120_000);
+
+it("says so, and starts nothing, when an analysis is asked for while a run is in flight", async () => {
+  await get().selectModel("HodgkinHuxleyNeuron");
+  const run = holdRun("HodgkinHuxleyNeuron");
+  const running = get().runSimulation();
+  await run.reached;
+  expect(get().isSimulating).toBe(true);
+  await get().runFICurve();
+  expect(get().error).toBe("Another run is still in progress; start the analysis again when it has finished.");
+  expect(jobs()).toStrictEqual([]);
+  run.release();
+  await running;
+}, 120_000);
+
+it("lets a second choice made during the first model's run supersede it, and shows nothing of the first", async () => {
+  const first = holdRun("AdExNeuron");
+  const choosingFirst = get().selectModel("AdExNeuron");
+  await first.reached;
+  await get().selectModel("HodgkinHuxleyNeuron");
+  first.release();
+  await first.delivered;
+  await choosingFirst;
+  await dom.happyDOM.waitUntilComplete();
+  await expect.poll(() => get().isSimulating, { timeout: 60_000, interval: 50 }).toBe(false);
+  expect(get().selectedModelName).toBe("HodgkinHuxleyNeuron");
+  expect(get().modelDetail?.name).toBe("HodgkinHuxleyNeuron");
+  // The first model's late result is set aside. (The second model's own first run is refused while the first
+  // holds the workbench; that is queued as its own fix.)
+  expect(get().result?.model_name).not.toBe("AdExNeuron");
+  expect(get().error).toBeNull();
+}, 120_000);

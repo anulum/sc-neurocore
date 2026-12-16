@@ -244,7 +244,8 @@ export function createStudioWorkspaceActions(
     // An older request may finish after a newer model has been selected.
     if (version !== modelSelectionVersion) return;
     set({ ...modelDetailLoadedState(detail), modelCompilerNotice: null });
-    void get().runSimulation();
+    // Resolve once the model's first run is over, so whatever is asked for next is not refused as busy.
+    await get().runSimulation();
   },
 
   loadPreset: async (id) => {
