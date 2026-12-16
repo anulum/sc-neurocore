@@ -841,7 +841,6 @@
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/platform/jobs_manager_custody.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/platform/jobs_manager_state.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/platform/jobs_manager_supervision.py",
-  "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/platform/jobs_manager_thread.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/platform/jobs_worker_custody.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/platform/jobs_worker_guard.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/platform/jobs_worker_recovery.py",

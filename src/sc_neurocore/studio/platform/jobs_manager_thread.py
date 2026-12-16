@@ -139,7 +139,8 @@ def _run_thread_supervised(
             result = task(context)
             json.dumps(result, allow_nan=False)
             result_box["result"] = result
-        except BaseException as exc:  # noqa: BLE001 - persisted as job failure state.
+        # Any failure, including a BaseException, is persisted as the job's failure state.
+        except BaseException as exc:
             error_box["error"] = exc
 
     worker = threading.Thread(target=target, daemon=True)

@@ -300,6 +300,11 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's in-process job runner, `platform/jobs_manager_thread.py`, leaves the coverage omit list and is
+  measured by the full-suite gate: the tests that drive it already execute every statement and branch (105 and 26).
+  Its broad failure handler keeps its reason as a plain comment instead of a `noqa` for a lint rule the
+  repository does not enable.
+
 - Studio refuses a parameter sweep whose bounds are equal. A bifurcation request with `sweep_min` equal to
   `sweep_max`, or a heatmap request with equal `x` or `y` bounds, would run every point on one parameter value and
   draw the repetition as a curve or a grid; the synchronous routes now answer 422 naming the axis, and job
