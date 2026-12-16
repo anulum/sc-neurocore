@@ -300,6 +300,14 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's storage finish handler, `platform/storage_finish.py`, leaves the coverage omit list and is measured
+  by the full-suite gate; the omit pattern that covered it is narrowed to the other files it held. New tests hold
+  a recording job's finish to the bytes it declared: content unlike its digest is refused as `bytes` and a
+  different artefact already at the path as `conflict`, in both cases with the job left running and the sealed
+  bytes untouched. A recording larger than the general artefact budget is sealed within the job's own admitted
+  ceiling, an ordinary job keeps the general budget, and a finish for a job the authority does not hold reads no
+  recording ceiling.
+
 - The Studio fallback tests reach a missing engine and damaged model descriptors for real. An interpreter whose
   site-packages hold everything except the engine package imports the network module, which declares the
   simulator unavailable, and runs the E-I network on NumPy. A package tree linked to the repository's modules,
