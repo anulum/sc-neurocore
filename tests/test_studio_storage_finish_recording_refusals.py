@@ -13,11 +13,15 @@ the job's own admitted byte ceiling. Bytes that differ from the declared
 digest, and a different artefact already holding the path, are refused with a
 reason and the job stays unfinished; nothing the client sent replaces sealed
 content. A finish for a job the authority does not hold reads no recording
-ceiling and is refused like any unknown job.
+ceiling and is refused like any unknown job. A recording read from a real
+worker spool into its verified private copy is sent frame by frame and sealed
+byte for byte.
 """
 
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import socket
 import subprocess
@@ -25,12 +29,18 @@ import sys
 import threading
 import time
 from collections.abc import Sequence
+from pathlib import Path
 
 from sc_neurocore.studio.platform.jobs_ledger import StudioJobLedger
 from sc_neurocore.studio.platform.jobs_ledger_supervisor import supervisor_identity
 from sc_neurocore.studio.platform.jobs_shared_admission import SharedJobAdmission
 from sc_neurocore.studio.platform.storage_finish import serve_finish
-from sc_neurocore.studio.platform.storage_finish_client import exchange_finish
+from sc_neurocore.studio.platform.storage_finish_client import (
+    RESULT_NAME,
+    FinishPayload,
+    exchange_finish,
+    spool_finish_request,
+)
 from sc_neurocore.studio.platform.storage_finish_protocol import (
     StorageFinishRequest,
     StorageFinishResponse,
@@ -68,7 +78,7 @@ def _started_recording_job(ledger: StudioJobLedger) -> subprocess.Popen[bytes]:
 
 
 def _finish_recording(
-    ledger: StudioJobLedger, sent: StorageFinishRequest, payloads: Sequence[bytes]
+    ledger: StudioJobLedger, sent: StorageFinishRequest, payloads: Sequence[FinishPayload]
 ) -> StorageFinishResponse:
     """Run the real authority handler with the recording ceiling and the real client."""
     service, client = socket.socketpair()
@@ -174,3 +184,49 @@ def test_a_finish_for_a_job_the_authority_does_not_hold_reads_no_ceiling(
     response = _finish_recording(ledger, request({OUTPUT: payload}), [payload])
     assert response.reply == "refused"
     assert not (ledger.path.parent / JOB).exists()
+
+
+def test_a_spooled_recording_is_sent_from_its_verified_copy_and_sealed(
+    ledger: StudioJobLedger, tmp_path: Path
+) -> None:
+    """The worker's spool is read into a verified private copy and sealed byte for byte.
+
+    The recording is larger than one frame, so the copy is sent as several
+    frames read back from the private file, not from the spool the worker
+    could still change.
+    """
+    stop(_started_recording_job(ledger))
+    payload = bytes(range(256)) * 40
+    spool = tmp_path / "spool"
+    spool.mkdir()
+    (spool / OUTPUT).write_bytes(payload)
+    manifest = [
+        {
+            "relative_path": OUTPUT,
+            "size_bytes": len(payload),
+            "sha256": hashlib.sha256(payload).hexdigest(),
+        }
+    ]
+    (spool / RESULT_NAME).write_text(json.dumps({"status": "completed", "artifacts": manifest}))
+    directory = os.open(spool, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        sent, payloads = spool_finish_request(
+            directory,
+            workspace="default",
+            job_id=JOB,
+            outcome=None,
+            exit_status=0,
+            frame_max_bytes=FRAME,
+            max_artifact_bytes=RECORDING_LIMIT,
+            max_artifact_entries=4,
+            stream_recording=True,
+        )
+    finally:
+        os.close(directory)
+    (spool / OUTPUT).write_bytes(b"\x00" * len(payload))
+    response = _finish_recording(ledger, sent, payloads)
+    assert len(payload) > FRAME
+    assert not isinstance(payloads[0], bytes)
+    assert (response.reply, response.reason) == ("sealed", None)
+    assert (ledger.path.parent / JOB / OUTPUT).read_bytes() == payload
+    assert _state(ledger) == "completed"

@@ -10,7 +10,8 @@
 
 Every case builds a real spool directory with real files, links, pipes and
 directories. A file changing while it is read is produced by the kernel
-holding the API's ``read`` while the file is really appended to.
+holding the API's ``read`` while the file is really appended to or its
+modification time is really moved.
 """
 
 from __future__ import annotations
@@ -26,8 +27,10 @@ import time
 import pytest
 from pydantic import ValidationError
 
+from sc_neurocore.studio.platform.jobs_models import StudioJobArtifactUnavailable
 from sc_neurocore.studio.platform.storage_finish_client import (
     RESULT_NAME,
+    FinishPayload,
     exchange_finish,
     spool_finish_request,
 )
@@ -58,6 +61,13 @@ def _write(root: Path, result: object, files: dict[str, bytes]) -> None:
 
 @pytest.fixture
 def spool(tmp_path: Path) -> Iterator[tuple[Path, int]]:
+    """Yield a fresh worker spool directory and a held descriptor of it.
+
+    Yields
+    ------
+    tuple of Path and int
+        The spool directory and the ``O_DIRECTORY`` descriptor the reader is given.
+    """
     root = tmp_path / "spool"
     root.mkdir()
     descriptor = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
@@ -75,7 +85,7 @@ def _read(
     exit_status: int | None = 0,
     error: str | None = None,
     entries: int = 16,
-) -> tuple[StorageFinishRequest, tuple[bytes, ...]]:
+) -> tuple[StorageFinishRequest, tuple[FinishPayload, ...]]:
     return spool_finish_request(
         descriptor,
         workspace="default",
@@ -286,3 +296,101 @@ def test_payloads_must_match_the_manifest(spool: tuple[Path, int]) -> None:
             max_bytes=4096,
             deadline=time.monotonic() + 5,
         )
+
+
+RECORDING = b"spike-train-bin:" * 4
+
+
+def _read_recording(
+    descriptor: int,
+) -> tuple[StorageFinishRequest, tuple[FinishPayload, ...]]:
+    """Read the spool as the recording path does, verifying into a private copy."""
+    return spool_finish_request(
+        descriptor,
+        workspace="default",
+        job_id=JOB,
+        outcome=None,
+        exit_status=0,
+        frame_max_bytes=4096,
+        max_artifact_bytes=65536,
+        max_artifact_entries=16,
+        stream_recording=True,
+    )
+
+
+def test_spooled_recording_of_another_size_is_refused(spool: tuple[Path, int]) -> None:
+    """A recording one byte longer than its declaration is refused before any hashing."""
+    root, descriptor = spool
+    _write(
+        root,
+        {"status": "completed", "artifacts": _manifest({"recording.bin": RECORDING})},
+        {"recording.bin": RECORDING + b"!"},
+    )
+    with pytest.raises(ValueError, match="^spooled recording differs from the declared size$"):
+        _read_recording(descriptor)
+
+
+def test_spooled_recording_unlike_its_digest_is_refused(spool: tuple[Path, int]) -> None:
+    """A recording of the declared size but other bytes fails integrity verification."""
+    root, descriptor = spool
+    _write(
+        root,
+        {"status": "completed", "artifacts": _manifest({"recording.bin": RECORDING})},
+        {"recording.bin": RECORDING[:-1] + b"?"},
+    )
+    with pytest.raises(
+        ValueError, match="^spooled recording failed integrity verification$"
+    ) as refused:
+        _read_recording(descriptor)
+    assert isinstance(refused.value.__cause__, StudioJobArtifactUnavailable)
+
+
+@pytest.mark.skipif(not SECCOMP_AVAILABLE, reason="held system calls need Linux x86_64")
+def test_recording_touched_while_verified_is_refused_and_its_copy_closed(
+    spool: tuple[Path, int],
+) -> None:
+    """A recording whose modification time moves during verification is not sent.
+
+    The kernel holds the API's first ``read`` of the recording while its
+    modification time is really moved forward by one second; the bytes and
+    the size stay as declared, so only the second ``fstat`` can see the change.
+    The private verified copy is closed before the refusal leaves the reader:
+    the open descriptors are counted while the refusal still holds its frames.
+    """
+    root, _ = spool
+    _write(
+        root,
+        {"status": "completed", "artifacts": _manifest({"recording.bin": RECORDING})},
+        {"recording.bin": RECORDING},
+    )
+    result = run_child(
+        "import os, sys\n"
+        "from sc_neurocore.studio.platform.storage_finish_client import spool_finish_request\n"
+        "from tests.studio_syscall_support import finish, hold_system_calls\n"
+        "root = sys.argv[1]\n"
+        "target = os.path.join(root, 'recording.bin')\n"
+        "touched = []\n"
+        "def decide(call):\n"
+        "    if call.name == 'read' and not touched and call.descriptor_path(0) == target:\n"
+        "        status = os.stat(target)\n"
+        "        os.utime(target, ns=(status.st_atime_ns, status.st_mtime_ns + 1_000_000_000))\n"
+        "        touched.append(True)\n"
+        "held = os.open(root, os.O_RDONLY | os.O_DIRECTORY)\n"
+        "hold_system_calls(['read'], decide)\n"
+        "before = sorted(os.listdir('/proc/self/fd'))\n"
+        "try:\n"
+        "    spool_finish_request(held, workspace='default', job_id='sj_' + '6' * 16,\n"
+        "        outcome=None, exit_status=0, frame_max_bytes=4096,\n"
+        "        max_artifact_bytes=65536, max_artifact_entries=16, stream_recording=True)\n"
+        "    refused, released = None, None\n"
+        "except ValueError as error:\n"
+        "    refused = str(error)\n"
+        "    released = sorted(os.listdir('/proc/self/fd')) == before\n"
+        "finish({'touched': touched, 'refused': refused, 'released': released})\n",
+        arguments=(str(root),),
+    )
+    assert result == {
+        "touched": [True],
+        "refused": "spooled recording changed while it was verified",
+        "released": True,
+    }

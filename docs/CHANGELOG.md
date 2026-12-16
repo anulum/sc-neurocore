@@ -300,6 +300,14 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's finish client, chunk framing and finish protocol, `platform/storage_finish_client.py`,
+  `platform/storage_finish_chunks.py` and `platform/storage_finish_protocol.py`, leave the coverage omit list and
+  are measured by the full-suite gate. New tests hold a recording read from a worker's spool for its finish: a file
+  of another size than declared is refused before it is hashed, bytes unlike the declared digest fail integrity
+  verification, and a recording whose modification time really moves while it is verified is refused with its
+  private copy already closed. A verified recording is sent from its private copy, frame by frame, and sealed byte
+  for byte even when the spool file is overwritten after verification.
+
 - A new hosted job proves the boundary between Studio's API and storage identities with two throwaway users.
   The storage listener runs as one, the client as the other, and one real record read crosses the boundary: the
   client verifies the endpoint and the storage peer, the listener verifies the API peer and its process

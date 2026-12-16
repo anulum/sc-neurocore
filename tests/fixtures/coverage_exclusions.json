@@ -818,7 +818,6 @@
   "*/src/sc_neurocore/studio/platform/pre*.py",
   "*/src/sc_neurocore/studio/platform/stu*.py",
   "*/src/sc_neurocore/studio/platform/storage_[cgmopqrtv]*.py",
-  "*/src/sc_neurocore/studio/platform/storage_finish_*.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/platform/storage_event_admission.py",
   "*/src/sc_neurocore/studio/platform/storage_ar*.py",
   "*/src/sc_neurocore/studio/platform/storage_admission_[cpr]*.py",
