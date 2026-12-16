@@ -300,6 +300,13 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's training resume state, `training_resume.py`, leaves the coverage omit list and is measured by the
+  full-suite gate. A saved position whose completed-epoch count is not an integer, or whose configuration,
+  optimiser or generator state is not a table, is refused as a resume mismatch naming the field and the type
+  found, instead of being converted or failing with a type error; four `type: ignore` comments go with it. The
+  resume tests carry docstrings and are held by the docstring policy, and the dataset fingerprint of plain values
+  is tested through a real data loader.
+
 - Studio's job-supervision entry and ledger writes, `platform/jobs_manager_supervision.py` and
   `platform/jobs_ledger_writes.py`, leave the coverage omit list and are measured by the full-suite gate: the
   tests that drive them already execute every statement and branch the gate counts. The ledger reads a stored

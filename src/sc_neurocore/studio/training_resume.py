@@ -216,6 +216,26 @@ def apply_resume_state(
     return state.epochs_completed
 
 
+def _saved_count(payload: Mapping[str, object], name: str) -> int:
+    """Return a saved integer field, refusing a value of any other type.
+
+    A position this build wrote holds an integer here; anything else is a damaged
+    or foreign checkpoint, which is refused rather than converted.
+    """
+    value = payload[name]
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise TrainingResumeMismatch(f"resume {name}", type(value).__name__, "int")
+    return value
+
+
+def _saved_table(payload: Mapping[str, object], name: str) -> dict[str, object]:
+    """Return a copy of a saved table field, refusing a value that is not a table."""
+    value = payload[name]
+    if not isinstance(value, Mapping):
+        raise TrainingResumeMismatch(f"resume {name}", type(value).__name__, "table")
+    return dict(value)
+
+
 def resume_state_from_payload(payload: Mapping[str, object]) -> TrainingResumeState:
     """Rebuild a saved position from a weight checkpoint payload.
 
@@ -243,11 +263,11 @@ def resume_state_from_payload(payload: Mapping[str, object]) -> TrainingResumeSt
         raise TrainingResumeMismatch("resume schema", str(version), TRAINING_RESUME_SCHEMA_VERSION)
     return TrainingResumeState(
         schema_version=str(version),
-        epochs_completed=int(payload["epochs_completed"]),  # type: ignore[call-overload]
+        epochs_completed=_saved_count(payload, "epochs_completed"),
         architecture=str(payload["architecture"]),
-        config=dict(payload["config"]),  # type: ignore[call-overload]
-        optimiser_state=dict(payload["optimiser_state"]),  # type: ignore[call-overload]
-        rng_state=dict(payload["rng_state"]),  # type: ignore[call-overload]
+        config=_saved_table(payload, "config"),
+        optimiser_state=_saved_table(payload, "optimiser_state"),
+        rng_state=_saved_table(payload, "rng_state"),
         dataset_fingerprint=str(payload["dataset_fingerprint"]),
     )
 

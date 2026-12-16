@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5689
+expected_file_count = 5690
 
 [[file]]
 path = "src/sc_neurocore/quantum_cognition/gotm_brain.py"
@@ -22787,3 +22787,7 @@ rationale = "A stopped worker's spool read as untrusted input, including recordi
 [[file]]
 path = "tests/test_studio_sweep_span_refusals.py"
 rationale = "Parameter sweeps with equal bounds refused on the routes and on job submission; descending bounds run."
+
+[[file]]
+path = "tests/test_studio_training_resume.py"
+rationale = "Exact training resume, its refusals, the saved position and the dataset fingerprint."

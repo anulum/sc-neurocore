@@ -87,6 +87,8 @@ def _resumed(
 
 
 class TestExactResume:
+    """A resumed run continues exactly where the stopped run was."""
+
     def test_resuming_reaches_the_same_place_as_never_stopping(self, tmp_path: Path) -> None:
         """The acceptance case, and the reason this contract exists."""
         uninterrupted = _saved_checkpoint(tmp_path, "sj_whole", _CONFIG)
@@ -168,6 +170,8 @@ class TestExactResume:
 
 
 class TestResumeRefusals:
+    """A saved position that does not belong to the run being started is refused."""
+
     def test_a_resume_into_a_different_network_is_refused(self, tmp_path: Path) -> None:
         """The saved optimiser belongs to a network this run does not have."""
         import torch
@@ -217,16 +221,63 @@ class TestResumeRefusals:
         assert result["training_status"] == "completed"
 
     def test_a_checkpoint_without_a_position_supports_only_a_warm_start(self) -> None:
+        """A checkpoint without a resume block is refused as a resume and supports only a warm start."""
         with pytest.raises(TrainingResumeMismatch, match="resume state"):
             resume_state_from_payload({})
 
     def test_a_position_from_another_resume_schema_is_refused(self) -> None:
+        """A position written by another resume schema is refused."""
         with pytest.raises(TrainingResumeMismatch, match="resume schema"):
             resume_state_from_payload({"schema_version": "studio.training-resume.v99"})
 
+    @pytest.mark.parametrize(
+        ("name", "value", "found", "kind"),
+        [
+            ("epochs_completed", "3", "str", "int"),
+            ("epochs_completed", True, "bool", "int"),
+            ("epochs_completed", 3.0, "float", "int"),
+            ("config", [], "list", "table"),
+            ("optimiser_state", None, "NoneType", "table"),
+            ("rng_state", "seeded", "str", "table"),
+        ],
+        ids=[
+            "text-count",
+            "boolean-count",
+            "float-count",
+            "list-config",
+            "null-optimiser",
+            "text-rng",
+        ],
+    )
+    def test_a_damaged_position_is_refused_field_by_field(
+        self, name: str, value: object, found: str, kind: str
+    ) -> None:
+        """A position whose saved field has the wrong type is refused, never converted."""
+        payload: dict[str, object] = {
+            "schema_version": TRAINING_RESUME_SCHEMA_VERSION,
+            "epochs_completed": 2,
+            "architecture": "snn-mlp",
+            "config": {"epochs": 2},
+            "optimiser_state": {"state": {}},
+            "rng_state": {"python": []},
+            "dataset_fingerprint": "sha256:0",
+        }
+        assert resume_state_from_payload(payload).epochs_completed == 2
+        payload[name] = value
+        with pytest.raises(TrainingResumeMismatch) as refused:
+            resume_state_from_payload(payload)
+        assert (refused.value.field, refused.value.expected, refused.value.actual) == (
+            f"resume {name}",
+            found,
+            kind,
+        )
+
 
 class TestSavedPosition:
+    """A weight checkpoint carries the position a resume needs."""
+
     def test_the_checkpoint_carries_what_a_resume_needs(self, tmp_path: Path) -> None:
+        """The resume block holds the schema, position, configuration, optimiser, generators and dataset."""
         saved = _saved_checkpoint(tmp_path, "sj_position", {**_CONFIG, "epochs": 1})
 
         block = saved["checkpoint"]["resume_state"]
@@ -256,6 +307,7 @@ class TestSavedPosition:
         assert block["schema_version"] == TRAINING_RESUME_SCHEMA_VERSION
 
     def test_a_checkpoint_with_no_position_yields_an_empty_block(self) -> None:
+        """A checkpoint saved without a position yields an empty resume block."""
         import torch
 
         buffer = io.BytesIO()
@@ -271,7 +323,10 @@ class TestSavedPosition:
 
 
 class TestSavedPositionSurface:
+    """A rebuilt position re-resolves its configuration and publishes no tensors."""
+
     def test_a_saved_position_re_resolves_its_configuration(self, tmp_path: Path) -> None:
+        """A rebuilt position resolves the saved configuration again."""
         saved = _saved_checkpoint(tmp_path, "sj_position_config", {**_CONFIG, "epochs": 1})
         resume = resume_state_from_payload(saved["checkpoint"]["resume_state"])
 
@@ -311,6 +366,8 @@ class TestSavedPositionSurface:
 
 
 class TestPartialState:
+    """Capturing without a position, or restoring part of a generator state, touches only what is given."""
+
     def test_capturing_without_a_position_writes_weights_alone(self) -> None:
         """A caller that wants only a warm-startable artefact gets one."""
         import io
@@ -369,7 +426,10 @@ class TestPartialState:
 
 
 class TestDatasetFingerprint:
+    """A dataset fingerprint tells datasets apart and names one that cannot be read."""
+
     def test_a_different_dataset_fingerprints_differently(self) -> None:
+        """Two datasets with different values fingerprint differently."""
         import torch
         from torch.utils.data import DataLoader, TensorDataset
 
@@ -379,6 +439,7 @@ class TestDatasetFingerprint:
         assert dataset_fingerprint(first) != dataset_fingerprint(second)
 
     def test_the_same_dataset_fingerprints_identically(self) -> None:
+        """Two copies of the same dataset fingerprint identically."""
         import torch
         from torch.utils.data import DataLoader, TensorDataset
 
@@ -390,9 +451,11 @@ class TestDatasetFingerprint:
         assert dataset_fingerprint(first) == dataset_fingerprint(second)
 
     def test_a_loader_without_a_dataset_says_so(self) -> None:
+        """A loader without a dataset is fingerprinted as unavailable."""
         assert dataset_fingerprint(object()) == "sha256:unavailable"
 
     def test_an_empty_dataset_still_fingerprints(self) -> None:
+        """An empty dataset still has a fingerprint."""
         import torch
         from torch.utils.data import DataLoader, TensorDataset
 
@@ -401,12 +464,26 @@ class TestDatasetFingerprint:
         assert dataset_fingerprint(empty).startswith("sha256:")
 
     def test_a_non_tensor_sample_is_fingerprinted_by_its_value(self) -> None:
-        class _Plain:
-            dataset = ["first", "second", "third"]
-            batch_size = 1
+        """A dataset of plain values is fingerprinted by those values."""
+        from torch.utils.data import DataLoader, Dataset
 
-        first = _Plain()
-        second = _Plain()
-        second.dataset = ["first", "second", "different"]
+        class Words(Dataset[str]):
+            """A dataset whose samples are plain text rather than tensors."""
+
+            def __init__(self, words: list[str]) -> None:
+                self._words = words
+
+            def __len__(self) -> int:
+                """Return the number of samples."""
+                return len(self._words)
+
+            def __getitem__(self, index: int) -> str:
+                """Return one sample."""
+                return self._words[index]
+
+        first: DataLoader[str] = DataLoader(Words(["first", "second", "third"]), batch_size=1)
+        second: DataLoader[str] = DataLoader(Words(["first", "second", "other"]), batch_size=1)
+        again: DataLoader[str] = DataLoader(Words(["first", "second", "third"]), batch_size=1)
 
         assert dataset_fingerprint(first) != dataset_fingerprint(second)
+        assert dataset_fingerprint(first) == dataset_fingerprint(again)
