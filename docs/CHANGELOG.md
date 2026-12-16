@@ -300,6 +300,11 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's identity route failure tests no longer replace the audit sink or the identity store functions; each
+  failure comes from a real state: an audit log path taken by a directory, a one-byte rotation limit that leaves a
+  request's authorisation recorded but not its outcome, an identity store that is no longer JSON, unknown
+  principals, blank roles and the last active administrator giving the role up.
+
 - Studio's preset route tests no longer replace the preset catalogue with fabricated actions; the guards for an
   action without a template, a string identifier or a method are documented, and a new test holds every curated
   action to the shape that keeps them unreachable.

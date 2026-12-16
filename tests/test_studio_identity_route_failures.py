@@ -6,7 +6,20 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Studio identity route failure tests
 
-"""Exercise identity-route failures through the public Studio API."""
+"""Exercise identity-route failures through the public Studio API, from real states.
+
+Every failure comes from a real state: the audit log path taken by a
+directory, so no append can succeed; a one-byte rotation limit with a directory
+where the rotated generation goes, so a request's authorisation is recorded and
+its own outcome is not; an identity store holding text that is not JSON;
+unknown principals; blank roles; and the last active administrator trying to
+give the role up. No part of Studio is replaced.
+
+Not reached, by design: ``identity_request_invalid`` for a plain ``ValueError``
+from the identity store functions. Every check they make raises an authored
+refusal, which the routes return with its own message, and the request schema
+refuses a password shorter than twelve characters before the store sees it.
+"""
 
 from __future__ import annotations
 
@@ -17,18 +30,16 @@ from pathlib import Path
 import pytest
 from starlette.testclient import TestClient
 
-from sc_neurocore.studio.api import identity
 from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.platform import (
-    AuditEvent,
-    AuditSinkError,
-    JsonlAuditSink,
-    StudioIdentityLifecycleError,
     StudioRuntimeSettings,
     make_browser_user_password_verifier,
 )
 
-_RECORD_AUDIT_EVENT = JsonlAuditSink.record
+_ROLE_REFUSAL = "Studio identity roles must be non-empty strings."
+_LAST_ADMIN_REFUSAL = (
+    "Studio identity updates must leave at least one active unexpired studio.admin principal."
+)
 
 
 def _write_identity_store(path: Path) -> None:
@@ -68,13 +79,20 @@ def _configured_client(
     tmp_path: Path,
     *,
     browser_login_max_failures: int = 5,
+    audit_rotation_bytes: int | None = None,
 ) -> TestClient:
-    """Return an authenticated client with a valid persistent identity store."""
+    """Return an authenticated client with a valid persistent identity store.
+
+    With ``audit_rotation_bytes`` the audit log rotates once it holds that many
+    bytes and keeps one rotated generation.
+    """
     identity_path = tmp_path / "studio-identities.json"
     _write_identity_store(identity_path)
     application = create_app(
         StudioRuntimeSettings(
             audit_log_path=str(tmp_path / "audit" / "studio.jsonl"),
+            audit_retained_files=1,
+            audit_rotation_bytes=audit_rotation_bytes,
             browser_login_cooldown_seconds=60.0,
             browser_login_failure_window_seconds=300.0,
             browser_login_max_failures=browser_login_max_failures,
@@ -104,12 +122,25 @@ def _unconfigured_client(tmp_path: Path) -> TestClient:
     return TestClient(application, base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"})
 
 
-def _raise_audit_error(self: JsonlAuditSink, event: AuditEvent) -> None:
-    """Fail the route's outcome append after its real authorization audit."""
-    if event.reason == "authorized":
-        _RECORD_AUDIT_EVENT(self, event)
-        return
-    raise AuditSinkError("private/audit/path")
+def _block_rotation(tmp_path: Path) -> Path:
+    """Put a directory where the one rotated audit generation goes.
+
+    With a one-byte rotation limit, the first append of a request (its
+    authorisation) goes into the empty log; the second (the route's own
+    outcome) must rotate, and rotation cannot drop a directory, so it fails.
+    """
+    rotated = tmp_path / "audit" / "studio.jsonl.1"
+    rotated.mkdir(parents=True)
+    return rotated
+
+
+def _break_audit(tmp_path: Path) -> Path:
+    """Put a directory where the audit log lives, so every later append really fails."""
+    audit = tmp_path / "audit" / "studio.jsonl"
+    if audit.exists():
+        audit.unlink()
+    audit.mkdir(parents=True)
+    return audit
 
 
 def test_login_requires_an_identity_store(tmp_path: Path) -> None:
@@ -121,99 +152,6 @@ def test_login_requires_an_identity_store(tmp_path: Path) -> None:
 
     assert response.status_code == 409
     assert response.json()["detail"] == "identity_store_unavailable"
-
-
-@pytest.mark.parametrize(
-    ("credentials", "expected_stage"),
-    [
-        ({"username": "operator", "password": "wrong-password"}, "deny"),
-        ({"username": "operator", "password": "operator-password"}, "allow"),
-    ],
-)
-def test_login_audit_failure_fails_closed(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    credentials: dict[str, str],
-    expected_stage: str,
-) -> None:
-    """Both denied and successful authentication require durable audit evidence."""
-    client = _configured_client(tmp_path)
-    monkeypatch.setattr(JsonlAuditSink, "record", _raise_audit_error)
-    response = client.post("/api/studio/auth/login", json=credentials)
-
-    assert response.status_code == 503, expected_stage
-    assert response.json()["detail"] == "audit_append_failed"
-    assert "private/audit/path" not in response.text
-
-
-def test_throttled_login_audit_failure_fails_closed(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A pre-throttled denial is not returned without its audit record."""
-    client = _configured_client(tmp_path, browser_login_max_failures=1)
-    priming = client.post(
-        "/api/studio/auth/login",
-        json={"username": "operator", "password": "wrong-password"},
-    )
-    assert priming.status_code == 429
-    monkeypatch.setattr(JsonlAuditSink, "record", _raise_audit_error)
-
-    response = client.post(
-        "/api/studio/auth/login",
-        json={"username": "operator", "password": "wrong-password"},
-    )
-
-    assert response.status_code == 503
-    assert response.json()["detail"] == "audit_append_failed"
-
-
-def test_logout_audit_failure_fails_closed(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Session revocation requires durable audit evidence."""
-    client = _configured_client(tmp_path)
-    monkeypatch.setattr(JsonlAuditSink, "record", _raise_audit_error)
-    response = client.post("/api/studio/auth/logout")
-
-    assert response.status_code == 503
-    assert response.json()["detail"] == "audit_append_failed"
-
-
-@pytest.mark.parametrize(
-    ("route", "function_name"),
-    [
-        ("/api/studio/identity/service-accounts", "list_studio_identity_public_records"),
-        ("/api/studio/identity/browser-users", "list_studio_browser_user_public_records"),
-        (
-            "/api/studio/identity/service-accounts/svc-admin",
-            "list_studio_identity_public_records",
-        ),
-        (
-            "/api/studio/identity/browser-users/operator",
-            "list_studio_browser_user_public_records",
-        ),
-    ],
-)
-def test_identity_reads_hide_store_parse_failures(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    route: str,
-    function_name: str,
-) -> None:
-    """Malformed-store details map to a stable health response."""
-
-    def _raise_value_error(path: Path) -> object:
-        del path
-        raise ValueError("private identity parse detail")
-
-    monkeypatch.setattr(identity, function_name, _raise_value_error)
-    response = _configured_client(tmp_path).get(route)
-
-    assert response.status_code == 503
-    assert response.json()["detail"] == "identity_store_unhealthy"
-    assert "private identity parse detail" not in response.text
 
 
 @pytest.mark.parametrize(
@@ -302,91 +240,170 @@ def test_service_account_lookup_returns_public_record(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    ("function_name", "method", "route", "payload", "error_type", "expected_status"),
+    ("credentials", "expected_stage"),
+    [
+        ({"username": "operator", "password": "wrong-password"}, "deny"),
+        ({"username": "operator", "password": "operator-password"}, "allow"),
+    ],
+)
+def test_login_audit_failure_fails_closed(
+    tmp_path: Path,
+    credentials: dict[str, str],
+    expected_stage: str,
+) -> None:
+    """Both denied and successful authentication require durable audit evidence."""
+    client = _configured_client(tmp_path)
+    audit = _break_audit(tmp_path)
+
+    response = client.post("/api/studio/auth/login", json=credentials)
+
+    assert response.status_code == 503, expected_stage
+    assert response.json()["detail"] == "audit_append_failed"
+    assert str(audit) not in response.text
+
+
+def test_throttled_login_audit_failure_fails_closed(tmp_path: Path) -> None:
+    """A pre-throttled denial is not returned without its audit record."""
+    client = _configured_client(tmp_path, browser_login_max_failures=1)
+    priming = client.post(
+        "/api/studio/auth/login",
+        json={"username": "operator", "password": "wrong-password"},
+    )
+    assert priming.status_code == 429
+    _break_audit(tmp_path)
+
+    response = client.post(
+        "/api/studio/auth/login",
+        json={"username": "operator", "password": "wrong-password"},
+    )
+
+    assert response.status_code == 503
+    assert response.json()["detail"] == "audit_append_failed"
+
+
+def test_logout_audit_failure_fails_closed(tmp_path: Path) -> None:
+    """Session revocation requires durable audit evidence after its authorisation."""
+    client = _configured_client(tmp_path, audit_rotation_bytes=1)
+    _block_rotation(tmp_path)
+
+    response = client.post("/api/studio/auth/logout")
+
+    assert response.status_code == 503
+    assert response.json()["detail"] == "audit_append_failed"
+
+
+@pytest.mark.parametrize(
+    "route",
+    [
+        "/api/studio/identity/service-accounts",
+        "/api/studio/identity/browser-users",
+        "/api/studio/identity/service-accounts/svc-admin",
+        "/api/studio/identity/browser-users/operator",
+    ],
+)
+def test_identity_reads_hide_store_parse_failures(tmp_path: Path, route: str) -> None:
+    """A store that is no longer JSON maps to a stable health response without its text."""
+    client = _configured_client(tmp_path)
+    (tmp_path / "studio-identities.json").write_text("{not json", encoding="utf-8")
+
+    response = client.get(route)
+
+    assert response.status_code == 503
+    assert response.json()["detail"] == "identity_store_unhealthy"
+    assert "not json" not in response.text
+
+
+@pytest.mark.parametrize(
+    ("method", "route", "payload", "expected_status", "expected_detail"),
     [
         (
-            "update_studio_identity_record",
+            "PATCH",
+            "/api/studio/identity/service-accounts/svc-unknown",
+            {"active": True, "roles": ["studio.admin"]},
+            404,
+            "identity_service_account_not_found",
+        ),
+        (
             "PATCH",
             "/api/studio/identity/service-accounts/svc-admin",
-            {"active": True, "roles": ["studio.admin"]},
-            KeyError,
-            404,
-        ),
-        (
-            "update_studio_identity_record",
-            "PATCH",
-            "/api/studio/identity/service-accounts/svc-admin",
-            {"active": True, "roles": ["studio.admin"]},
-            ValueError,
+            {"active": True, "roles": ["   "]},
             422,
+            _ROLE_REFUSAL,
         ),
         (
-            "update_studio_browser_user_record",
             "PATCH",
-            "/api/studio/identity/browser-users/operator",
+            "/api/studio/identity/browser-users/nobody",
             {"active": True, "roles": ["studio.admin"]},
-            KeyError,
             404,
+            "identity_browser_user_not_found",
         ),
         (
-            "update_studio_browser_user_record",
             "PATCH",
             "/api/studio/identity/browser-users/operator",
-            {"active": True, "roles": ["studio.admin"]},
-            StudioIdentityLifecycleError,
-            409,
-        ),
-        (
-            "update_studio_browser_user_record",
-            "PATCH",
-            "/api/studio/identity/browser-users/operator",
-            {"active": True, "roles": ["studio.admin"]},
-            ValueError,
+            {"active": True, "roles": ["   "]},
             422,
+            _ROLE_REFUSAL,
         ),
         (
-            "rotate_studio_browser_user_password",
             "POST",
-            "/api/studio/identity/browser-users/operator/password",
+            "/api/studio/identity/browser-users/nobody/password",
             {"password": "rotated-password"},
-            KeyError,
             404,
-        ),
-        (
-            "rotate_studio_browser_user_password",
-            "POST",
-            "/api/studio/identity/browser-users/operator/password",
-            {"password": "rotated-password"},
-            ValueError,
-            422,
+            "identity_browser_user_not_found",
         ),
     ],
 )
-def test_identity_mutation_maps_lifecycle_failures(
+def test_identity_mutations_refuse_with_their_reasons(
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    function_name: str,
     method: str,
     route: str,
     payload: dict[str, object],
-    error_type: type[Exception],
     expected_status: int,
+    expected_detail: str,
 ) -> None:
-    """Identity mutation exceptions retain the bounded public vocabulary."""
+    """Unknown principals and blank roles keep their public answer and change nothing."""
+    client = _configured_client(tmp_path)
+    before = (tmp_path / "studio-identities.json").read_bytes()
 
-    def _raise(*_args: object, **_kwargs: object) -> object:
-        raise error_type("bounded lifecycle detail")
-
-    monkeypatch.setattr(identity, function_name, _raise)
-    response = _configured_client(tmp_path).request(method, route, json=payload)
+    response = client.request(method, route, json=payload)
 
     assert response.status_code == expected_status
-    if error_type is KeyError:
-        assert response.json()["detail"].endswith("not_found")
-    elif error_type is ValueError:
-        assert response.json()["detail"] == identity.IDENTITY_REQUEST_INVALID
-    else:
-        assert response.json()["detail"] == "bounded lifecycle detail"
+    assert response.json()["detail"] == expected_detail
+    assert (tmp_path / "studio-identities.json").read_bytes() == before
+
+
+def test_the_last_active_administrator_cannot_give_the_role_up(tmp_path: Path) -> None:
+    """Refuse a browser administrator's own demotion once no other administrator is left.
+
+    The service account first gives up its own administrator role, which is
+    allowed while the browser operator is still one. The operator, signed in,
+    then tries to do the same and is refused with the lifecycle reason.
+    """
+    client = _configured_client(tmp_path)
+    signed_in = client.post(
+        "/api/studio/auth/login",
+        json={"username": "operator", "password": "operator-password"},
+    )
+    assert signed_in.status_code == 200
+    operator = {"Authorization": f"Bearer {signed_in.json()['access_token']}"}
+    stepped_down = client.request(
+        "PATCH",
+        "/api/studio/identity/service-accounts/svc-admin",
+        json={"active": True, "roles": ["studio.viewer"]},
+    )
+    assert stepped_down.status_code == 200
+
+    response = client.request(
+        "PATCH",
+        "/api/studio/identity/browser-users/operator",
+        headers=operator,
+        json={"active": True, "roles": ["studio.viewer"]},
+    )
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == _LAST_ADMIN_REFUSAL
+    kept = client.get("/api/studio/identity/browser-users/operator", headers=operator)
+    assert "studio.admin" in kept.json()["roles"]
 
 
 @pytest.mark.parametrize(
@@ -421,16 +438,40 @@ def test_identity_mutation_maps_lifecycle_failures(
 )
 def test_identity_mutation_audit_failure_fails_closed(
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
     method: str,
     route: str,
     payload: dict[str, object],
 ) -> None:
-    """A successful identity mutation is not acknowledged without audit evidence."""
-    client = _configured_client(tmp_path)
-    monkeypatch.setattr(JsonlAuditSink, "record", _raise_audit_error)
+    """An identity mutation is not acknowledged without audit evidence.
+
+    The request's authorisation is recorded; recording its outcome then fails,
+    and the route answers 503 without the audit location.
+    """
+    client = _configured_client(tmp_path, audit_rotation_bytes=1)
+    rotated = _block_rotation(tmp_path)
+
     response = client.request(method, route, json=payload)
 
     assert response.status_code == 503
     assert response.json()["detail"] == "audit_append_failed"
-    assert "private/audit/path" not in response.text
+    assert str(rotated.parent) not in response.text
+    authorised = (tmp_path / "audit" / "studio.jsonl").read_text(encoding="utf-8").splitlines()
+    assert len(authorised) == 1
+
+
+def test_an_unwritable_audit_log_refuses_a_mutation_before_its_authorisation(
+    tmp_path: Path,
+) -> None:
+    """Refuse at the gateway when not even the authorisation can be recorded."""
+    client = _configured_client(tmp_path)
+    audit = _break_audit(tmp_path)
+
+    response = client.request(
+        "PATCH",
+        "/api/studio/identity/service-accounts/svc-admin",
+        json={"active": True, "roles": ["studio.admin", "studio.viewer"]},
+    )
+
+    assert response.status_code == 503
+    assert response.json()["detail"] == "audit_append_failed"
+    assert str(audit) not in response.text
