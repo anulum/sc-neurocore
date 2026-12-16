@@ -249,6 +249,24 @@ def test_heatmap_and_spike_triggered_average_carry_contracts() -> None:
     assert empty["average"] == [] and empty["contract"]["domain"] == "empty"
 
 
+def test_spike_triggered_average_clamps_a_short_window_and_reports_no_complete_window() -> None:
+    """A window shorter than one step still spans one step each side; edge spikes give no average.
+
+    At a 1 ms step a 1 ms window rounds down to no step either side, so it is
+    widened to one, and each spike averages the step before it and its own.
+    Spikes so near the trace edges that no window fits leave an empty average
+    whose contract counts both spikes and no window used.
+    """
+    clamped = spike_triggered_average([], [float(step) for step in range(10)], [4, 6], 1.0, 1.0)
+    assert clamped["time_ms"] == [-1.0, 0.0]
+    assert clamped["average"] == [4.0, 5.0]
+    assert clamped["contract"]["domain"] == "complete"
+    edge = spike_triggered_average([], [0.0] * 10, [0, 9], 0.1, window_ms=2.0)
+    assert (edge["average"], edge["n_spikes"]) == ([], 0)
+    assert edge["contract"]["domain"] == "empty"
+    assert edge["contract"]["domain_detail"] == {"spikes": 2, "windows_used": 0}
+
+
 def test_analysis_routes_attach_contract_and_manifest_summary(client: TestClient) -> None:
     """Carry metric definitions and manifest metadata through the HTTP response."""
     fi = client.post(

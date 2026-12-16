@@ -300,6 +300,11 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's analysis module, `analysis.py`, leaves the coverage omit list and is measured by the full-suite gate.
+  New real cases hold the spike-triggered average to its two edges: a window shorter than one step is widened to
+  one step each side, and spikes too near the trace edges for any complete window leave an empty average whose
+  contract counts them. The analysis contract's domain verdicts are typed, so two `type: ignore` comments go.
+
 - Studio's training resume state, `training_resume.py`, leaves the coverage omit list and is measured by the
   full-suite gate. A saved position whose completed-epoch count is not an integer, or whose configuration,
   optimiser or generator state is not a table, is refused as a resume mismatch naming the field and the type

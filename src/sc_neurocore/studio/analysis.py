@@ -30,6 +30,7 @@ import numpy as np
 
 from sc_neurocore.refusals import AuthoredRefusal
 from sc_neurocore.studio.analysis_contract import (
+    DomainStatus,
     MODEL_DEFINED_UNIT,
     MetricContract,
     attach_contract,
@@ -308,6 +309,7 @@ def sensitivity_analysis(
 
     sensitivities.sort(key=lambda row: (row["sensitivity"] is None, -(row["sensitivity"] or 0.0)))
     defined = len(sensitivities) - undefined
+    domain: DomainStatus
     if not sensitivities or defined == len(sensitivities):
         domain = "complete"
     elif defined == 0:
@@ -338,7 +340,7 @@ def sensitivity_analysis(
                 "a finite-difference estimate at one perturbation size; a rate that is "
                 "piecewise constant in the parameter yields 0 or a jump, not a derivative",
             ),
-            domain=domain,  # type: ignore[arg-type]
+            domain=domain,
             domain_detail={"undefined": undefined, "total": len(sensitivities)},
         ),
     )
@@ -498,12 +500,12 @@ def spike_triggered_average(
 
     avg = np.mean(snippets, axis=0)
     t_ms = (np.arange(len(avg)) - half_win) * dt
-    domain = "complete" if len(snippets) == len(spikes) else "partial"
+    domain: DomainStatus = "complete" if len(snippets) == len(spikes) else "partial"
     payload = {"time_ms": t_ms.tolist(), "average": avg.tolist(), "n_spikes": len(snippets)}
     return attach_contract(payload, _sta_contract(window_ms, domain, len(spikes), len(snippets)))
 
 
-def _sta_contract(window_ms: float, domain: str, spikes: int, used: int) -> MetricContract:
+def _sta_contract(window_ms: float, domain: DomainStatus, spikes: int, used: int) -> MetricContract:
     return MetricContract(
         kind="spike-triggered-average",
         definition=(
@@ -513,7 +515,7 @@ def _sta_contract(window_ms: float, domain: str, spikes: int, used: int) -> Metr
         units={"time_ms": "ms", "average": MODEL_DEFINED_UNIT},
         applicability=("at least two spikes with complete windows",),
         limitations=("spikes near the trace edges are excluded, not padded",),
-        domain=domain,  # type: ignore[arg-type]
+        domain=domain,
         domain_detail={"spikes": spikes, "windows_used": used},
     )
 
