@@ -11,6 +11,7 @@ import { studioExperimentKey } from "../studioExperimentKey";
 import { studioExperimentExportRequest } from "../studioSimulationConfig";
 import {
   studioAnalysisErrorState,
+  studioAnalysisFailureState,
   studioCodegenResultState,
   studioCodegenStartState,
 } from "../studioAnalysisState";
@@ -65,7 +66,8 @@ export function createStudioExportActions(
         res.script, res.oneliner, res.replay_script, res.experiment_sha256,
       ) };
     } catch (e) {
-      patch = studioAnalysisErrorState(e instanceof Error ? e.message : String(e));
+      // Worded as every other refused run is, so an error without a message still names itself.
+      patch = studioAnalysisErrorState(studioAnalysisFailureState(e).error);
     }
     if (generation !== latestGeneration) return;
     if (codeExperimentKey !== null && codeExperimentKey !== studioExperimentKey(simulationConfigInput(get()))) return;
@@ -81,7 +83,7 @@ export function createStudioExportActions(
       const pack = await fetchReplayPack(studioExperimentExportRequest(simulationConfigInput(s)));
       const artefact = replayPackExport(pack);
       downloadBrowserArtefact(artefact.blob, artefact.filename);
-    } catch (e) { set(studioAnalysisErrorState(e instanceof Error ? e.message : String(e))); }
+    } catch (e) { set(studioAnalysisErrorState(studioAnalysisFailureState(e).error)); }
   },
 
   exportReplayNotebook: async () => {
@@ -96,7 +98,7 @@ export function createStudioExportActions(
         new Blob([JSON.stringify(notebook, null, 1)], { type: "application/x-ipynb+json" }),
         `${stem}-replay.ipynb`,
       );
-    } catch (e) { set(studioAnalysisErrorState(e instanceof Error ? e.message : String(e))); }
+    } catch (e) { set(studioAnalysisErrorState(studioAnalysisFailureState(e).error)); }
   },
 
   exportData: () => { exportStudioTrace("json", get, set); },
