@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5802
+    "test_files": 5803
   },
   "documentation": {
     "public_pages": [
@@ -4655,6 +4655,7 @@
       "tests/test_cortical_injection_engine_binding_runtime.py",
       "tests/test_cosim_adaptive_threshold_if.py",
       "tests/test_cosim_adex.py",
+      "tests/test_cosim_adex_threshold.py",
       "tests/test_cosim_aihara_map.py",
       "tests/test_cosim_alpha.py",
       "tests/test_cosim_amari_field.py",
