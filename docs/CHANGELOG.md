@@ -300,6 +300,12 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's job-supervision entry and ledger writes, `platform/jobs_manager_supervision.py` and
+  `platform/jobs_ledger_writes.py`, leave the coverage omit list and are measured by the full-suite gate: the
+  tests that drive them already execute every statement and branch the gate counts. The ledger reads a stored
+  status through a typed table of the status names instead of a `type: ignore`, and the supervision entry keeps
+  its reason as a plain comment instead of a `noqa` for a lint rule the repository does not enable.
+
 - Studio's in-process job runner, `platform/jobs_manager_thread.py`, leaves the coverage omit list and is
   measured by the full-suite gate: the tests that drive it already execute every statement and branch (105 and 26).
   Its broad failure handler keeps its reason as a plain comment instead of a `noqa` for a lint rule the

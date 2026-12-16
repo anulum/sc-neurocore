@@ -19,7 +19,7 @@ import json
 import sqlite3
 from collections.abc import Mapping, Sequence
 from contextlib import nullcontext
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, get_args
 
 from sc_neurocore.studio.platform.jobs_failures import (
     GENERIC_JOB_FAILURE,
@@ -47,6 +47,12 @@ from sc_neurocore.studio.platform.jobs_models import (
 
 if TYPE_CHECKING:  # pragma: no cover - import cycle only matters to type checkers
     from sc_neurocore.studio.platform.jobs_ledger import StudioJobLedger
+
+#: Each status name the ledger stores, typed as the status it names. A name the
+#: ledger does not know raises ``KeyError``, as the transition table does.
+_STATUS_NAMES: Mapping[str, StudioJobStatus] = {
+    status: status for status in get_args(StudioJobStatus)
+}
 
 _UPDATE_JOB = """
 UPDATE jobs SET
@@ -132,7 +138,7 @@ def transition_job(
                 sort_keys=True,
             ):
                 return observed
-        current: StudioJobStatus = str(row["status"])  # type: ignore[assignment]
+        current = _STATUS_NAMES[str(row["status"])]
         # A delayed start report must preserve an earlier cancellation.
         # Decide under the write lock to avoid a start/cancel race.
         if to_status == "running" and current == "cancelling":

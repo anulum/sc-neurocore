@@ -68,7 +68,8 @@ class StudioJobSupervision:
             self, job_id, work_dir, cancel_event, done_event, task, timeout_seconds
         )
 
-    def _run_process_supervised(  # noqa: PLR0913 - mirrors the supervised worker contract
+    # The parameters mirror the supervised worker contract one for one.
+    def _run_process_supervised(
         self: _StudioJobManagerState,
         job_id: str,
         work_dir: Path,
