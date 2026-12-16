@@ -33,15 +33,15 @@ import textwrap
 import threading
 import time
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor, wait
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any
 
 import pytest
 from starlette.testclient import TestClient
 
-from sc_neurocore.studio import workspace_store as workspace_store_module
 from sc_neurocore.studio.app import create_app
+from sc_neurocore.studio.project_paths import PROJECT_ROOT_ENV
 from sc_neurocore.studio.workspace_lock import (
     DEFAULT_LOCK_TIMEOUT,
     LOCK_DIR,
@@ -91,22 +91,17 @@ class _Rendezvous:
 
 
 def _run(targets: list[Any]) -> list[Any]:
-    """Run callables on their own threads and return their outcomes in order."""
-    outcomes: list[Any] = [None] * len(targets)
+    """Run callables on their own threads and return their outcomes in order.
 
-    def capture(index: int) -> None:
-        try:
-            outcomes[index] = targets[index]()
-        except BaseException as exc:  # noqa: BLE001 - the outcome is the subject
-            outcomes[index] = exc
-
-    threads = [threading.Thread(target=capture, args=(index,)) for index in range(len(targets))]
-    for thread in threads:
-        thread.start()
-    for thread in threads:
-        thread.join(timeout=30)
-    assert not any(thread.is_alive() for thread in threads), "a writer never finished"
-    return outcomes
+    An outcome is the callable's result or, when it raised, the exception it
+    raised: the executor keeps either, so the outcome itself is the subject.
+    """
+    pool = ThreadPoolExecutor(max_workers=len(targets))
+    futures = [pool.submit(target) for target in targets]
+    _finished, pending = wait(futures, timeout=30)
+    pool.shutdown(wait=False, cancel_futures=True)
+    assert not pending, "a writer never finished"
+    return [future.exception() or future.result() for future in futures]
 
 
 def _sorted_by_type(outcomes: list[Any]) -> tuple[list[Any], list[Any]]:
@@ -232,7 +227,7 @@ class TestTwoProcesses:
         root.mkdir(parents=True)
         gate = tmp_path / "go"
         gate.touch()
-        holder = subprocess.Popen(  # noqa: S603 - fixed argv, no shell
+        holder = subprocess.Popen(
             [sys.executable, "-c", _HOLD_SCRIPT, str(root), "demo", "5"],
             stdout=subprocess.PIPE,
             text=True,
@@ -240,7 +235,7 @@ class TestTwoProcesses:
         try:
             assert holder.stdout is not None
             assert holder.stdout.readline().strip() == "held"
-            completed = subprocess.run(  # noqa: S603 - fixed argv, no shell
+            completed = subprocess.run(
                 [sys.executable, "-c", _SAVE_SCRIPT, str(root), "second", "0.5", str(gate)],
                 capture_output=True,
                 text=True,
@@ -262,7 +257,7 @@ class TestTwoProcesses:
         root.mkdir(parents=True)
         gate = tmp_path / "go"
         writers = [
-            subprocess.Popen(  # noqa: S603 - fixed argv, no shell
+            subprocess.Popen(
                 [sys.executable, "-c", _SAVE_SCRIPT, str(root), name, "30", str(gate)],
                 stdout=subprocess.PIPE,
                 text=True,
@@ -305,7 +300,7 @@ class TestTheLockItself:
                 with workspace_lock(tmp_path, "demo", timeout=0.2):
                     return "acquired"
             except WorkspaceLockTimeout as exc:
-                return exc.to_public_detail()["error"]  # type: ignore[return-value]
+                return str(exc.to_public_detail()["error"])
 
         with workspace_lock(tmp_path, "demo"):
             assert _run([attempt]) == ["workspace_busy"]
@@ -323,7 +318,7 @@ class TestTheLockItself:
 
     def test_it_is_released_when_the_holding_process_is_killed(self, tmp_path: Path) -> None:
         """Reclaim the workspace lock after its holding process is killed."""
-        holder = subprocess.Popen(  # noqa: S603 - fixed argv, no shell
+        holder = subprocess.Popen(
             [sys.executable, "-c", _HOLD_SCRIPT, str(tmp_path), "demo", "60"],
             stdout=subprocess.PIPE,
             text=True,
@@ -339,7 +334,7 @@ class TestTheLockItself:
 
     def test_another_process_holding_it_refuses_this_one_in_time(self, tmp_path: Path) -> None:
         """Bound the wait when a separate process holds the workspace lock."""
-        holder = subprocess.Popen(  # noqa: S603 - fixed argv, no shell
+        holder = subprocess.Popen(
             [sys.executable, "-c", _HOLD_SCRIPT, str(tmp_path), "demo", "10"],
             stdout=subprocess.PIPE,
             text=True,
@@ -611,9 +606,12 @@ class TestAWorkspaceSavedBeforeRevisions:
 
 @pytest.fixture
 def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
-    """Provide a real Studio client whose workspaces stay in this test's directory."""
-    monkeypatch.setattr("sc_neurocore.studio.project._PROJECTS_DIR", str(tmp_path / "projects"))
-    monkeypatch.setattr("sc_neurocore.studio.project._LOCK_TIMEOUT", 0.3)
+    """Provide a real Studio client whose workspaces stay in this test's directory.
+
+    The project root is set through the public configuration; the workspace lock
+    keeps the product's own wait.
+    """
+    monkeypatch.setenv(PROJECT_ROOT_ENV, str(tmp_path / "projects"))
     with TestClient(
         create_app(), base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"}
     ) as test_client:
@@ -624,79 +622,90 @@ class TestOverHttp:
     """The browser is the editor, so the guarantee has to reach it."""
 
     def test_two_clients_saving_one_new_workspace_get_one_success(
-        self, client: TestClient, monkeypatch: pytest.MonkeyPatch
+        self, client: TestClient, tmp_path: Path
     ) -> None:
         """Return one successful creation and one conflict to concurrent HTTP clients.
 
-        Bob's save is sent only once Alice's holds the workspace, and both wait with the
-        product's own lock timeout rather than the fixture's 0.3 s. Bob therefore finds the
-        workspace either still held, and waits for it, or already saved; either way he is told
-        of Alice's revision, however long the host takes over her save. With 0.3 s, a loaded
-        host kept Bob waiting longer, and his conflict became a 503.
+        A third party really holds the workspace while Alice's and Bob's saves are
+        sent, so both wait with the product's own lock timeout and then save in
+        turn. Whichever acquires the workspace first creates revision 1; the
+        other is told of it with a conflict rather than overwriting it or
+        receiving a 503.
 
         Parameters
         ----------
         client : TestClient
             A real Studio client whose workspaces stay in this test's directory.
-        monkeypatch : pytest.MonkeyPatch
-            Restores the product's lock timeout and puts the signalling clock in place.
+        tmp_path : Path
+            The test's directory, which holds the configured project root.
         """
-        monkeypatch.setattr("sc_neurocore.studio.project._LOCK_TIMEOUT", DEFAULT_LOCK_TIMEOUT)
-        alice_holds = threading.Event()
-        bob_sent = threading.Event()
+        root = (tmp_path / "projects").resolve()
+        root.mkdir(parents=True, exist_ok=True)
+        held, release = threading.Event(), threading.Event()
 
-        def clock() -> float:
-            # A save reads the store's clock only while it holds the workspace, after the
-            # conflict check, so only Alice's save reaches it.
-            alice_holds.set()
-            bob_sent.wait(timeout=RENDEZVOUS)
-            return time.time()
+        def hold() -> None:
+            with workspace_lock(root, "shared", timeout=5.0):
+                held.set()
+                release.wait(timeout=DEFAULT_LOCK_TIMEOUT)
 
-        monkeypatch.setattr(workspace_store_module, "time", SimpleNamespace(time=clock))
-
-        def save(editor: str, after: threading.Event | None = None) -> tuple[int, Any]:
-            if after is not None:
-                if not after.wait(timeout=30):
-                    raise TimeoutError("Alice's save never held the workspace")
-                bob_sent.set()
+        def save(editor: str) -> tuple[int, Any]:
             response = client.post(
                 "/api/project/save",
                 json={"name": "shared", "state": {**STATE, "editor": editor}},
             )
             return response.status_code, response.json()
 
-        outcomes = _run([lambda: save("alice"), lambda: save("bob", after=alice_holds)])
+        holder = threading.Thread(target=hold)
+        holder.start()
+        assert held.wait(timeout=30)
+        pool = ThreadPoolExecutor(max_workers=2)
+        saves = [pool.submit(save, editor) for editor in ("alice", "bob")]
+        time.sleep(0.5)
+        release.set()
+        holder.join(timeout=30)
+        outcomes = [future.result(timeout=DEFAULT_LOCK_TIMEOUT + 30) for future in saves]
+        pool.shutdown()
 
-        assert all(isinstance(outcome, tuple) for outcome in outcomes), outcomes
-        assert [status for status, _ in outcomes] == [200, 409]
-        assert outcomes[1][1]["detail"]["actual_revision"] == 1
+        statuses = sorted(status for status, _ in outcomes)
+        assert statuses == [200, 409], outcomes
+        winner = next(
+            editor for (status, _), editor in zip(outcomes, ("alice", "bob")) if status == 200
+        )
+        refused = next(body for status, body in outcomes if status == 409)
+        assert refused["detail"]["actual_revision"] == 1
         loaded = client.get("/api/project/load/shared")
         assert loaded.status_code == 200
-        assert loaded.json()["state"]["editor"] == "alice"
+        assert loaded.json()["state"]["editor"] == winner
 
     def test_a_busy_workspace_answers_503_without_a_path(
         self, client: TestClient, tmp_path: Path
     ) -> None:
-        """Return a path-free busy response while the workspace is locked."""
+        """Return a path-free busy response while the workspace is locked.
+
+        The workspace stays held for longer than the product's own lock wait, so
+        the save waits that long and then answers 503.
+        """
         root = (tmp_path / "projects").resolve()
         root.mkdir(parents=True, exist_ok=True)
 
+        outlast = DEFAULT_LOCK_TIMEOUT + 30
+
         def hold() -> None:
-            barrier.wait(timeout=10)
+            barrier.wait(timeout=outlast)
             with workspace_lock(root, "busy", timeout=5.0):
-                barrier.wait(timeout=10)
-                barrier.wait(timeout=10)
+                barrier.wait(timeout=outlast)
+                barrier.wait(timeout=outlast)
 
         barrier = threading.Barrier(2)
         holder = threading.Thread(target=hold)
         holder.start()
-        barrier.wait(timeout=10)
-        barrier.wait(timeout=10)
+        barrier.wait(timeout=outlast)
+        barrier.wait(timeout=outlast)
         try:
             response = client.post("/api/project/save", json={"name": "busy", "state": dict(STATE)})
         finally:
-            barrier.wait(timeout=10)
-            holder.join(timeout=30)
+            barrier.wait(timeout=outlast)
+            holder.join(timeout=outlast)
 
         assert response.status_code == 503
         detail = response.json()["detail"]

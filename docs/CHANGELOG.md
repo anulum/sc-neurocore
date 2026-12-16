@@ -300,6 +300,12 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's workspace concurrency and review-refusal tests use only real conditions. Contention between two
+  browser saves comes from a third party really holding the workspace lock, not from a substituted clock, and every
+  busy refusal waits the product's own lock time instead of a shortened private one. The project root is set
+  through its public configuration, the thread runner keeps each outcome without a blind exception handler, and
+  the tests carry no lint or type suppressions.
+
 - Studio's storage seed receipt, `platform/storage_seed_files.py`, leaves the coverage omit list and is measured by
   the full-suite gate; the omit pattern that covered it is replaced by exact pins of the six other files it held.
   The staging copy writes each received chunk with one call, because its buffered stream writes every byte or

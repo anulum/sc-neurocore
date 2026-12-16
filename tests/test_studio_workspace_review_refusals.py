@@ -21,6 +21,8 @@ from starlette.testclient import TestClient
 from sc_neurocore.refusals import AuthoredRefusal
 from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.project import comment_on_revision, review_comments
+from sc_neurocore.studio.project_paths import PROJECT_ROOT_ENV
+from sc_neurocore.studio.workspace_lock import DEFAULT_LOCK_TIMEOUT
 from sc_neurocore.studio.workspace_review import MAX_COMMENT_CHARS, REVIEW_FILE
 from sc_neurocore.studio.workspace_store import WorkspaceStore, state_digest
 
@@ -33,7 +35,7 @@ GET = "/api/project/study/comments"
 def workspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[TestClient, Path]]:
     """Save two real revisions through the app in an isolated project directory."""
     root = tmp_path / "projects"
-    monkeypatch.setattr("sc_neurocore.studio.project._PROJECTS_DIR", str(root))
+    monkeypatch.setenv(PROJECT_ROOT_ENV, str(root))
     with TestClient(
         create_app(), base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"}
     ) as client:
@@ -314,11 +316,14 @@ def test_required_nullable_reply_field_and_forward_compatible_extra_field(
 
 @pytest.mark.parametrize("method", ["GET", "POST"])
 def test_actual_workspace_contention_keeps_the_retryable_503(
-    workspace: tuple[TestClient, Path], monkeypatch: pytest.MonkeyPatch, method: str
+    workspace: tuple[TestClient, Path], method: str
 ) -> None:
-    """A second real SQLite writer preserves the shared boundary's retry semantics."""
+    """A second real SQLite writer preserves the shared boundary's retry semantics.
+
+    The writer holds the workspace for longer than the product's own lock wait,
+    so the request waits that long and then answers 503.
+    """
     client, directory = workspace
-    monkeypatch.setattr("sc_neurocore.studio.project._LOCK_TIMEOUT", 0.05)
     held, release = Event(), Event()
     store = WorkspaceStore(root=directory.parent)
 
@@ -326,7 +331,7 @@ def test_actual_workspace_contention_keeps_the_retryable_503(
         """Hold the public workspace lock until the bounded HTTP request finishes."""
         with store.lock("study"):
             held.set()
-            assert release.wait(10)
+            assert release.wait(DEFAULT_LOCK_TIMEOUT + 30)
 
     writer = Thread(target=hold)
     writer.start()
