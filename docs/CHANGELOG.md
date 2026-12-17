@@ -307,6 +307,12 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's login re-check tests no longer swap the identity authenticator from inside a subclass: the store now
+  rotates for real while a login verifies, through another administrator's request to the identity routes, timed
+  from the login throttle's public reservation count, with a costly verifier in the store so that each verification
+  lasts long enough. The test of a second rotation during the re-verification calibrates itself to the machine's
+  hashing speed and retries a mistimed attempt at most three times.
+
 - Studio's training stream tests no longer set a proxy's status by hand or call the stream's private verdict helper:
   the worker log test runs Studio's real training worker body, the stop test leaves the record cancelling through
   the public stop request until the worker reaches its stop boundary, and the verdict test drains three real
