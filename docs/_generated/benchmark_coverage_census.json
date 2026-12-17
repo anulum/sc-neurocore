@@ -2455,6 +2455,7 @@
       "changed": [
         "Cargo.lock",
         "bridge/pyproject.toml",
+        "engine/Cargo.toml",
         "pyproject.toml"
       ],
       "currency": "outdated",
@@ -2617,6 +2618,7 @@
       "changed": [
         "Cargo.lock",
         "bridge/pyproject.toml",
+        "engine/Cargo.toml",
         "pyproject.toml"
       ],
       "currency": "outdated",
@@ -2626,6 +2628,7 @@
       "changed": [
         "Cargo.lock",
         "bridge/pyproject.toml",
+        "engine/Cargo.toml",
         "pyproject.toml"
       ],
       "currency": "outdated",
@@ -2634,7 +2637,8 @@
     {
       "changed": [
         "Cargo.lock",
-        "bridge/pyproject.toml"
+        "bridge/pyproject.toml",
+        "engine/Cargo.toml"
       ],
       "currency": "outdated",
       "name": "delta_codec_backends.json"
@@ -2743,6 +2747,7 @@
       "changed": [
         "Cargo.lock",
         "bridge/pyproject.toml",
+        "engine/Cargo.toml",
         "pyproject.toml"
       ],
       "currency": "outdated",
@@ -2751,7 +2756,8 @@
     {
       "changed": [
         "Cargo.lock",
-        "bridge/pyproject.toml"
+        "bridge/pyproject.toml",
+        "engine/Cargo.toml"
       ],
       "currency": "outdated",
       "name": "isi_codec_backends.json"
@@ -3428,7 +3434,8 @@
     },
     {
       "changed": [
-        "Cargo.lock"
+        "Cargo.lock",
+        "engine/Cargo.toml"
       ],
       "currency": "outdated",
       "name": "local_python_2026-12-10_graph_proof_call_domain_equation_ir.json"
@@ -3499,7 +3506,8 @@
     },
     {
       "changed": [
-        "Cargo.lock"
+        "Cargo.lock",
+        "engine/Cargo.toml"
       ],
       "currency": "outdated",
       "name": "local_python_2026-12-10_native_denominator_equation_ir.json"
@@ -3728,7 +3736,8 @@
     },
     {
       "changed": [
-        "Cargo.lock"
+        "Cargo.lock",
+        "engine/Cargo.toml"
       ],
       "currency": "outdated",
       "name": "local_rust_2026-11-20_fpga_compound_ir.json"
@@ -3752,7 +3761,8 @@
     {
       "changed": [
         "Cargo.lock",
-        "bridge/pyproject.toml"
+        "bridge/pyproject.toml",
+        "engine/Cargo.toml"
       ],
       "currency": "outdated",
       "name": "predictive_codec_backends.json"
@@ -3760,7 +3770,8 @@
     {
       "changed": [
         "Cargo.lock",
-        "bridge/pyproject.toml"
+        "bridge/pyproject.toml",
+        "engine/Cargo.toml"
       ],
       "currency": "outdated",
       "name": "raster_stream_backends.json"
@@ -3769,6 +3780,7 @@
       "changed": [
         "Cargo.lock",
         "bridge/pyproject.toml",
+        "engine/Cargo.toml",
         "pyproject.toml"
       ],
       "currency": "outdated",
@@ -3778,6 +3790,7 @@
       "changed": [
         "Cargo.lock",
         "bridge/pyproject.toml",
+        "engine/Cargo.toml",
         "pyproject.toml"
       ],
       "currency": "outdated",
@@ -3790,7 +3803,8 @@
     {
       "changed": [
         "Cargo.lock",
-        "bridge/pyproject.toml"
+        "bridge/pyproject.toml",
+        "engine/Cargo.toml"
       ],
       "currency": "outdated",
       "name": "waveform_stream_backends.json"
