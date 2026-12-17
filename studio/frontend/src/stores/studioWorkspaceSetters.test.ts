@@ -12,12 +12,14 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 
 import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
 import { STUDIO_AUTO_SIMULATE_DELAY_MS } from "../studioAutoSimulation";
+import { parseStudioJson } from "../studioJson";
 import { useStudioStore } from "./studio";
 import type { StudioState } from "./studioTypes";
 
 // Which fields each change voids is the pure patches' contract (compilerStoreState.test.ts: the configuration and the
-// co-simulation patches; studioInputState.test.ts: the seed binding). Here the real setters run against the live
-// service, with results it really built, and every run they start is a request it really receives.
+// co-simulation patches; studioInputState.test.ts: the seed binding, whose restore route also runs here). Here the
+// real setters run against the live service, with results it really built, and every run they start is a request it
+// really receives.
 
 const dom = window as unknown as Window;
 const settings = dom.happyDOM.settings.fetch;
@@ -31,6 +33,8 @@ let server: CandidateTestServer | undefined;
 
 /** Each simulation and model detail request the page sends, as "METHOD /path", recorded as it leaves. */
 const sent: string[] = [];
+/** The seed and parameters each catalogue model run asks for, read from its body as it leaves. */
+const modelRuns: { seed: unknown; params: unknown }[] = [];
 /** Holds the live answer to one model's details until the test lets it through; the answer is never changed. */
 let detailGate: { path: string; arrived: () => void; gate: Promise<void> } | null = null;
 /** Lets every held answer through; called again after each test, so a failed assertion cannot leave one held. */
@@ -41,11 +45,15 @@ beforeAll(async () => {
   dom.happyDOM.setURL(server.origin);
   settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
   settings.interceptor = {
-    beforeAsyncRequest: ({ request }) => {
+    beforeAsyncRequest: async ({ request }) => {
       const path = new URL(request.url).pathname;
       const detail = request.method === "GET" && /^\/api\/models\/[^/]+$/.test(path);
       if ((request.method === "POST" && SIMULATIONS.has(path)) || detail) sent.push(`${request.method} ${path}`);
-      return Promise.resolve();
+      if (request.method === "POST" && path === "/api/models/simulate") {
+        const body = parseStudioJson(await request.clone().text());
+        if (typeof body !== "object" || body === null) throw new Error("Unexpected model run body.");
+        modelRuns.push({ seed: "seed" in body ? body.seed : undefined, params: "params" in body ? body.params : undefined });
+      }
     },
     afterAsyncResponse: async ({ request }) => {
       const held = detailGate;
@@ -306,6 +314,32 @@ describe("a change to the run's stimulus re-simulates and keeps what was built",
     expectWritten(get(), { ...written, verilogSrc: rtl, modelParams: opened.modelParams });
     await settle();
     expect(sent).toStrictEqual(["POST /api/models/simulate"]);
+  }, 120_000);
+});
+
+describe("a seed restored among a model's parameters", () => {
+  it("moves into the run seed when the seed is set, and the model runs again", async () => {
+    // A project saved while the seed was still one of a model's parameters, as an older Studio wrote it; the
+    // project reader keeps such a seed (readModelParameters), and only setting the seed moves it out.
+    const state = { sourceMode: "model", selectedModelName: "PoissonNeuron", modelParams: { rate_hz: 100, seed: 3 },
+      dt: 0.1, duration: 100, current: 10, protocol: "constant" };
+    const saved = await fetch(`${server?.origin ?? ""}/api/project/save`, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name: "legacy-seed-parameter", state, expected_revision: null }),
+    });
+    expect(saved.status).toBe(200);
+    await get().loadProjectFromServer("legacy-seed-parameter");
+    expect(get().modelParams).toStrictEqual({ rate_hz: 100, seed: 3 });
+    // Opening a project schedules its own run once the model's details arrive, which may leave before or after the
+    // seed is set; every run reads the store as it stands, so each one after the edit must carry the moved seed.
+    modelRuns.length = 0;
+    get().setSeed(42);
+    expect(get().seed).toBe(42);
+    expect(get().modelParams).toStrictEqual({ rate_hz: 100 });
+    await settle();
+    await settle();
+    expect(modelRuns.length).toBeGreaterThanOrEqual(1);
+    expect(modelRuns).toStrictEqual(modelRuns.map(() => ({ seed: 42, params: { rate_hz: 100 } })));
   }, 120_000);
 });
 
