@@ -19,13 +19,12 @@ from __future__ import annotations
 import dataclasses
 import math
 from pathlib import Path
-from typing import Any, cast
+from typing import cast
 
 import numpy as np
 import pytest
 
 from sc_neurocore.neurons.models.adaptive_threshold_if import AdaptiveThresholdIFNeuron
-from sc_neurocore.studio import model_simulate
 from sc_neurocore.studio.model_run_contract import (
     RECEIPT_SCHEMA_VERSION,
     STUDIO_DEFAULT_DT_MS,
@@ -39,6 +38,9 @@ from sc_neurocore.studio.model_run_contract import (
 from sc_neurocore.studio.models import simulate_model
 from sc_neurocore.studio.simulation import MAX_STEPS
 from sc_neurocore.studio.trace_projection import RAW_ELEMENT_BUDGET
+from tests.engine_requirement import require_engine
+from tests.studio_linked_installation import run_in_installation
+from tests.studio_model_descriptor_installation import installation_with_descriptors
 
 ATIF = "AdaptiveThresholdIFNeuron"
 ATIF_OVERRIDES = {"delta_theta": 8.0, "tau_theta": 30.0, "theta_rest": -48.0}
@@ -48,6 +50,30 @@ def _rejects(**kwargs: object) -> ModelInputError:
     with pytest.raises(ModelInputError) as info:
         simulate_model(**kwargs)  # type: ignore[arg-type]  # invalid inputs are the subject
     return info.value
+
+
+# The modules that decide a missing descriptor's state layout, laid out as real
+# copies so that a child's coverage of them counts.
+_LAYOUT_MODULES = ("studio/model_simulate.py", "studio/state_layout.py")
+_UNDECLARED_RUN = """
+import json
+import sys
+
+from sc_neurocore.neurons import model_catalogue
+from sc_neurocore.studio.models import simulate_model
+
+result = simulate_model(sys.argv[1], duration=1.0, use_fast_path=False)
+print(
+    json.dumps(
+        {
+            "catalogue": model_catalogue.__file__,
+            "states": result["states"],
+            "state_layout": result["state_layout"],
+            "state_recording": result["effective_inputs"]["state_recording"],
+        }
+    )
+)
+"""
 
 
 class TestParameterContracts:
@@ -399,23 +425,24 @@ class TestNumericalFailure:
         assert detail["error"] == "model_simulation_failed"
         assert detail["step"] == failure.step
 
-    def test_rust_backend_non_finite_voltage_is_a_failure_not_zero(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Report the first invalid native voltage sample with its step and physical time."""
+    def test_rust_backend_non_finite_voltage_is_a_failure_not_zero(self) -> None:
+        """Report the first invalid native voltage sample with its step and physical time.
 
-        def _batch(
-            _name: str, n_steps: int, _current: np.ndarray[Any, Any]
-        ) -> dict[str, np.ndarray[Any, Any]]:
-            voltages = np.full(n_steps, -65.0)
-            voltages[7] = np.nan
-            return {"voltages": voltages, "spikes": np.array([], dtype=np.int64)}
-
-        monkeypatch.setattr(model_simulate, "_load_rust_batch_simulate", lambda: _batch)
+        A constant drive of 1e6 overflows the native nonlinear integrate-and-fire
+        model a few steps in. The engine's own trace for the same drive names the
+        first invalid sample, which lies after step zero, so the reported time is
+        that step times the model's 0.1 ms step rather than the index itself.
+        """
+        engine = require_engine()
         with pytest.raises(ModelSimulationFailure) as info:
-            simulate_model("AdExNeuron", duration=2.0)
-        assert (info.value.backend, info.value.step) == ("rust", 7)
-        assert info.value.time_ms == pytest.approx(0.7)
+            simulate_model("NonlinearLIFNeuron", duration=2.0, current=1e6)
+        native = engine.py_batch_simulate("NonlinearLIFNeuron", 20, np.full(20, 1e6))
+        voltages = native["voltages"]
+        first = int(np.argmin(np.isfinite(voltages)))
+        assert first > 0
+        assert not math.isfinite(float(voltages[first]))
+        assert (info.value.backend, info.value.step) == ("rust", first)
+        assert info.value.time_ms == pytest.approx(first * 0.1)
         assert "'v'" in info.value.diagnostic
 
 
@@ -454,44 +481,43 @@ class TestSuccessfulRuns:
 
     @pytest.mark.parametrize("model", ["GLMNeuron", "AmariNeuralField"])
     def test_undeclared_vector_state_is_reported_not_zeroed(
-        self, model: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+        self, model: str, tmp_path: Path
     ) -> None:
-        """Refuse untimed models; report actual vector mutation if its descriptor is missing."""
+        """Refuse untimed models; report actual vector mutation if its descriptor is missing.
+
+        The field model runs in a real installation whose own copy of its
+        descriptor has been removed, so the real reader finds no file and the
+        real field steps move its state.
+        """
         if model == "GLMNeuron":
             with pytest.raises(ModelInputError, match="model timestep profile is unavailable"):
                 simulate_model(model, duration=1.0, use_fast_path=False)
             return
-        from sc_neurocore.neurons import model_catalogue
-
-        # Exercise a missing resource with the real field model and real steps.
-        monkeypatch.setitem(model_catalogue._DESCRIPTOR_PATHS, model, tmp_path / "missing.toml")
-        result = simulate_model(model, duration=1.0, use_fast_path=False)
-        assert result["states"] == {}
-        layout = result["state_layout"]
+        source, descriptor = installation_with_descriptors(
+            tmp_path / "installation", model, real_files=_LAYOUT_MODULES
+        )
+        descriptor.unlink()
+        answer = run_in_installation(source, _UNDECLARED_RUN, model)
+        assert Path(answer["catalogue"]).is_relative_to(source)
+        assert answer["states"] == {}
+        layout = answer["state_layout"]
         assert layout["source"] == "undeclared"
         assert layout["complete"] is False
         assert "u" in layout["undeclared_mutable"]
         assert "the model declares no state layout" in layout["incomplete_reasons"]
-        assert result["effective_inputs"]["state_recording"] == {"recorded": [], "excluded": []}
+        assert answer["state_recording"] == {"recorded": [], "excluded": []}
 
-    def test_rust_fast_path_receipt_declares_unexported_state(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Label the native packet's missing adaptation state instead of claiming full custody."""
-        seen: list[tuple[str, int]] = []
+    def test_rust_fast_path_receipt_declares_unexported_state(self) -> None:
+        """Label the native packet's missing adaptation state instead of claiming full custody.
 
-        def _batch(
-            name: str, n_steps: int, current: np.ndarray[Any, Any]
-        ) -> dict[str, np.ndarray[Any, Any]]:
-            seen.append((name, n_steps))
-            return {
-                "voltages": np.full(n_steps, -65.0) + current * 0.0,
-                "spikes": np.array([3], dtype=np.int64),
-            }
-
-        monkeypatch.setattr(model_simulate, "_load_rust_batch_simulate", lambda: _batch)
-        result = simulate_model("AdExNeuron", duration=2.0)
-        assert seen == [("AdExNeuron", 20)]
+        The run is compared with the engine's own trace for the same 20 steps
+        and drive, which spikes twice.
+        """
+        engine = require_engine()
+        result = simulate_model("AdExNeuron", duration=2.0, current=5000.0)
+        native = engine.py_batch_simulate("AdExNeuron", 20, np.full(20, 5000.0))
+        assert result["n_steps"] == 20
+        assert result["raw"]["states"]["v"] == native["voltages"].tolist()
         receipt = result["effective_inputs"]
         assert receipt["backend"] == "rust"
         assert receipt["overrides_applied"] == []
@@ -499,15 +525,18 @@ class TestSuccessfulRuns:
         assert {"name": "w", "reason": "not exported by the Rust batch backend"} in receipt[
             "state_recording"
         ]["excluded"]
-        assert result["spikes"] == [3]
+        assert result["spikes"] == native["spikes"].tolist()
+        assert len(result["spikes"]) == 2
 
-    def test_overrides_bypass_the_rust_fast_path(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Execute overridden parameters in Python when the native batch cannot transport them."""
+    def test_overrides_bypass_the_rust_fast_path(self) -> None:
+        """Execute overridden parameters in Python when the native batch cannot transport them.
 
-        def _never(*_args: object) -> None:
-            raise AssertionError("Rust path must not run with overrides")
-
-        monkeypatch.setattr(model_simulate, "_load_rust_batch_simulate", lambda: _never)
+        The same request without the override runs natively, so the Python
+        receipt is the override's doing rather than an absent engine.
+        """
+        require_engine()
+        native = simulate_model("AdExNeuron", duration=2.0)
+        assert native["effective_inputs"]["backend"] == "rust"
         result = simulate_model("AdExNeuron", param_overrides={"tau_w": 80.0}, duration=2.0)
         assert result["effective_inputs"]["backend"] == "python"
         assert result["effective_inputs"]["parameters"]["tau_w"] == 80.0
@@ -529,16 +558,14 @@ class TestSuccessfulRuns:
         assert result["raw"]["states"]["v"] == pytest.approx([0.1, 0.19, 0.271])
         assert result["final_state"]["v"] == pytest.approx(0.271)
 
-    def test_step_cap_is_declared_as_truncation(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Report the capped step count and display projection separately from requested duration."""
+    def test_step_cap_is_declared_as_truncation(self) -> None:
+        """Report the capped step count and display projection separately from requested duration.
 
-        def _batch(
-            _name: str, n_steps: int, _current: np.ndarray[Any, Any]
-        ) -> dict[str, np.ndarray[Any, Any]]:
-            return {"voltages": np.full(n_steps, -65.0), "spikes": np.array([], dtype=np.int64)}
-
-        monkeypatch.setattr(model_simulate, "_load_rust_batch_simulate", lambda: _batch)
+        The native engine runs the capped prefix of a billion-millisecond request.
+        """
+        require_engine()
         result = simulate_model("AdExNeuron", duration=1e9)
+        assert result["effective_inputs"]["backend"] == "rust"
         assert result["n_steps"] == MAX_STEPS
         assert result["effective_inputs"]["steps_truncated"] is True
         assert result["effective_inputs"]["display_points"] == result["display"]["point_count"]

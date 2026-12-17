@@ -307,6 +307,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's model simulate contract tests no longer replace the Rust batch loader with made-up native results or
+  point a descriptor path at a missing file: they run on the real engine and in a real installation.
+
 - Studio's missing clock profile test now asks three models, one for each path through the two checks that refuse
   a lost profile, so losing either check fails a case.
 
