@@ -24,7 +24,7 @@ import os
 import shutil
 import subprocess
 import sys
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -81,7 +81,12 @@ def linked_installation(
     return root / "src"
 
 
-def run_in_installation(source: Path, script: str, *arguments: str) -> dict[str, Any]:
+def run_in_installation(
+    source: Path,
+    script: str,
+    *arguments: str,
+    environment: Mapping[str, str] | None = None,
+) -> dict[str, Any]:
     """Run ``script`` in a ``-B`` child that imports ``source`` and return its last JSON line.
 
     Parameters
@@ -92,6 +97,9 @@ def run_in_installation(source: Path, script: str, *arguments: str) -> dict[str,
         Python source; its last printed line must be one JSON object.
     *arguments : str
         Passed to the script as ``sys.argv[1:]``.
+    environment : mapping of str to str, optional
+        Variables set for the child only, for example Studio's storage
+        locations; this process's own environment is left as it is.
 
     Returns
     -------
@@ -102,7 +110,7 @@ def run_in_installation(source: Path, script: str, *arguments: str) -> dict[str,
         [sys.executable, "-B", "-c", script, *arguments],
         capture_output=True,
         text=True,
-        env={**os.environ, "PYTHONPATH": str(source)},
+        env={**os.environ, **(environment or {}), "PYTHONPATH": str(source)},
         cwd=source.parent,
         timeout=600,
         check=False,

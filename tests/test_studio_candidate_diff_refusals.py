@@ -21,7 +21,6 @@ import json
 import shutil
 from pathlib import Path
 
-import pytest
 
 from tests.studio_candidate_support import adex_candidate
 from tests.studio_linked_installation import (
@@ -60,9 +59,7 @@ print(json.dumps({
 """
 
 
-def test_corrupt_parent_resource_remains_a_generic_server_failure(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_corrupt_parent_resource_remains_a_generic_server_failure(tmp_path: Path) -> None:
     """Read an actual malformed schema without treating corruption as no parent.
 
     AdEx ships as ``adex.toml`` and ``adex.json``, and the reader prefers TOML;
@@ -79,10 +76,14 @@ def test_corrupt_parent_resource_remains_a_generic_server_failure(
     raw = b'{"metadata": "private-corrupt-parent-marker",'
     parent = schemas / "adex.json"
     parent.write_bytes(raw)
-    monkeypatch.setenv("SC_NEUROCORE_STUDIO_JOB_ROOT", str(tmp_path / "jobs"))
-    monkeypatch.setenv("SC_NEUROCORE_STUDIO_AUDIT_LOG_PATH", str(tmp_path / "audit.jsonl"))
+    environment = {
+        "SC_NEUROCORE_STUDIO_JOB_ROOT": str(tmp_path / "jobs"),
+        "SC_NEUROCORE_STUDIO_AUDIT_LOG_PATH": str(tmp_path / "audit.jsonl"),
+    }
 
-    answer = run_in_installation(source, _COMPARE, json.dumps(adex_candidate()))
+    answer = run_in_installation(
+        source, _COMPARE, json.dumps(adex_candidate()), environment=environment
+    )
 
     assert Path(answer["origin"]) == source / "sc_neurocore" / "neurons" / "universal_dsl.py"
     assert answer["status"] == 500

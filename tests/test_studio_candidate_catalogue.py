@@ -50,7 +50,7 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClie
 
 def test_every_bound_model_copies_its_exact_schema_and_order(client: TestClient) -> None:
     """Retain every actual bound schema, unit declaration and source without promotion."""
-    source = universal_dsl._SCHEMA_DIR
+    source = Path(universal_dsl.__file__).parent / "model_schemas"
     before = {
         p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in source.iterdir() if p.is_file()
     }
@@ -189,21 +189,13 @@ def installation(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 
 @pytest.fixture
-def installed_adex(
-    installation: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> Iterator[Path]:
+def installed_adex(installation: Path) -> Iterator[Path]:
     """Hand a test the installation's AdEx schema in its JSON form and restore both forms afterwards.
 
     The installation carries AdEx as ``adex.toml`` and ``adex.json``, and the
     reader prefers TOML; the TOML twin is set aside for the test so the JSON
     schema is the one every reader in the installation uses.
     """
-    for key, folder in [
-        ("JOB_ROOT", "jobs"),
-        ("PROJECT_ROOT", "projects"),
-        ("AUDIT_LOG_PATH", "audit.jsonl"),
-    ]:
-        monkeypatch.setenv("SC_NEUROCORE_STUDIO_" + key, str(tmp_path / folder))
     schemas = installation / "sc_neurocore" / "neurons" / "model_schemas"
     adex, twin = schemas / "adex.json", schemas / "adex.toml"
     original, twin_bytes = adex.read_bytes(), twin.read_bytes()
@@ -213,9 +205,17 @@ def installed_adex(
     twin.write_bytes(twin_bytes)
 
 
-def _from_catalogue(installation: Path, name: str) -> dict[str, Any]:
-    """Ask the installation's API for a catalogue candidate and check it read its own schemas."""
-    answer = run_in_installation(installation, _FROM_CATALOGUE, name)
+def _from_catalogue(installation: Path, storage: Path, name: str) -> dict[str, Any]:
+    """Ask the installation's API for a catalogue candidate and check it read its own schemas.
+
+    The child alone is given Studio's storage locations under ``storage``.
+    """
+    environment = {
+        "SC_NEUROCORE_STUDIO_JOB_ROOT": str(storage / "jobs"),
+        "SC_NEUROCORE_STUDIO_PROJECT_ROOT": str(storage / "projects"),
+        "SC_NEUROCORE_STUDIO_AUDIT_LOG_PATH": str(storage / "audit.jsonl"),
+    }
+    answer = run_in_installation(installation, _FROM_CATALOGUE, name, environment=environment)
     assert Path(answer["origin"]) == installation / "sc_neurocore" / "neurons" / "universal_dsl.py"
     return answer
 
@@ -224,7 +224,7 @@ def _from_catalogue(installation: Path, name: str) -> dict[str, Any]:
     "fault", ["missing", "json", "profile", "metadata", "science", "units", "nonfinite", "unicode"]
 )
 def test_source_faults_remain_server_faults(
-    installation: Path, installed_adex: Path, fault: str
+    installation: Path, installed_adex: Path, tmp_path: Path, fault: str
 ) -> None:
     """Read damaged real schema copies without blaming or changing an author's draft."""
     schema = load_schema("adex")
@@ -241,14 +241,14 @@ def test_source_faults_remain_server_faults(
     else:
         installed_adex.write_text("{" if fault == "json" else json.dumps(schema))
 
-    answer = _from_catalogue(installation, "AdExNeuron")
+    answer = _from_catalogue(installation, tmp_path, "AdExNeuron")
 
     assert answer["status"] == 500
     assert json.loads(answer["body"]) == {"detail": "Internal error"}
 
 
 def test_missing_source_fields_preserve_exact_numbers_and_declarations(
-    installation: Path, installed_adex: Path
+    installation: Path, installed_adex: Path, tmp_path: Path
 ) -> None:
     """Copy incomplete source metadata and exact integer tokens without guessing a repair."""
     schema: dict[str, Any] = load_schema("adex")
@@ -258,7 +258,7 @@ def test_missing_source_fields_preserve_exact_numbers_and_declarations(
     schema["parameters"]["source_integer"] = 18446744073709551615
     schema["dynamics"] = dict(reversed(list(schema["dynamics"].items())))
     installed_adex.write_text(json.dumps(schema))
-    answer = _from_catalogue(installation, "AdExNeuron")
+    answer = _from_catalogue(installation, tmp_path, "AdExNeuron")
     assert answer["status"] == 200, answer["body"]
     result = json.loads(answer["body"])
     document = json.loads(result["candidate_text"])

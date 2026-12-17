@@ -307,6 +307,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's candidate schema tests hand the child interpreter its storage locations directly instead of setting
+  them in the test process, and find the served schema directory from the schema reader's own file location
+  instead of its private name.
+
 - Studio's training stream and training job tests no longer shorten the stream's terminal grace window or replace
   torchvision's MNIST dataset: the stream test holds the record unsealed for longer than the product's own window
   and times the stream against it, and the MNIST test trains on a small dataset in the real MNIST file format,
