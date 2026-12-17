@@ -200,6 +200,20 @@ export function studioAnalysisErrorState(error: string): StudioAnalysisErrorStat
   return { error };
 }
 
+/** What a run asked for while another holds the Studio is told. */
+export const STUDIO_BUSY_REFUSAL = "Another run is still in progress; start this one again when it has finished.";
+
+/**
+ * Refuse a run asked for while another holds the Studio, and say so.
+ *
+ * The run in flight is left as it is: the patch carries only the message.
+ *
+ * @returns The patch.
+ */
+export function studioBusyRefusalState(): StudioAnalysisErrorStatePatch {
+  return studioAnalysisErrorState(STUDIO_BUSY_REFUSAL);
+}
+
 /**
  * Mark nothing as in flight, leaving results and errors alone.
  *

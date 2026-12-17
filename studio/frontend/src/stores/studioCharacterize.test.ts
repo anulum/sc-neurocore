@@ -123,15 +123,12 @@ it("rejects malformed HTTP completion and reports transport failure", async () =
   expect(useStudioStore.getState().analysisExperimentKey).toBeNull();
 });
 
-it("handles invalid input and ignores a second invocation while busy", () => {
+it("handles invalid input before and after a run", () => {
   useStudioStore.setState({ dt: Number.NaN });
   expect(() => { useStudioStore.getState().runCharacterize(); }).not.toThrow();
   expect(useStudioStore.getState().error).toContain("NaN");
   useStudioStore.setState({ dt: 0.1 });
   useStudioStore.getState().runCharacterize();
-  const state = useStudioStore.getState();
-  useStudioStore.getState().runCharacterize();
-  expect(useStudioStore.getState()).toBe(state);
   frame({ type: "progress", pct: 50, msg: "half" });
   expect(useStudioStore.getState().progressPct).toBe(50);
   useStudioStore.setState({ dt: Number.NaN });

@@ -28,6 +28,7 @@ import {
   studioAnalysisErrorState,
   studioAnalysisFailureState,
   studioAnalysisStartState,
+  studioBusyRefusalState,
   studioCompareResultState,
   studioFrequencyResultState,
   studioImportedTraceState,
@@ -119,7 +120,10 @@ export function createStudioRunActions(
 
   runMultiSimulate: async (modelNames) => {
     const s = get();
-    if (s.isSimulating) return;
+    if (s.isSimulating) {
+      set(studioBusyRefusalState());
+      return;
+    }
     set(studioAnalysisStartState("multi"));
     try {
       const configs = modelNames.slice(0, 4).map((name) => ({
@@ -136,7 +140,10 @@ export function createStudioRunActions(
 
   runNetwork: async () => {
     const s = get();
-    if (s.isSimulating) return;
+    if (s.isSimulating) {
+      set(studioBusyRefusalState());
+      return;
+    }
     set(studioAnalysisStartState("network"));
     try {
       const np = s.networkParams;

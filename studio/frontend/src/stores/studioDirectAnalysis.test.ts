@@ -185,17 +185,6 @@ it.each(cases)("%s refuses non-finite input without sending a request", async (a
   expect(useStudioStore.getState().isSimulating).toBe(false);
 });
 
-it.each(cases)("%s cannot start over another direct analysis", async (action) => {
-  const finish = deferred("runFreqResponse");
-  const pending = run("runFreqResponse");
-  const before = useStudioStore.getState();
-  await run(action);
-  expect(useStudioStore.getState()).toBe(before);
-  finish();
-  await pending;
-  expect(complete()).toBe(true);
-});
-
 it.each([false, true])("reports invalid current input when the response fails=%s", async (fail) => {
   const finish = deferred("runPrecision");
   const pending = run("runPrecision");

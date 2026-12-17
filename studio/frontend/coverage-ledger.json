@@ -898,7 +898,7 @@
       "branches": 100
     },
     "src/stores/studioCharacterize.ts": {
-      "statements": 96.34,
+      "statements": 96.51,
       "branches": 86.84,
       "reason": "The default frontend cohort leaves 3 statements and 5 branches unexercised.",
       "todo": "Submit successive real characterization operations and verify that only the active request may update the displayed result."
@@ -998,7 +998,7 @@
       "branches": 100
     },
     "src/studioAnalysisState.ts": {
-      "statements": 97.87,
+      "statements": 97.95,
       "branches": 95.83,
       "reason": "The default frontend cohort leaves 1 statements and 1 branches unexercised.",
       "todo": "Open jobs in progress and after terminal states and verify the displayed result or explanation matches the stored job."

@@ -6,7 +6,7 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Direct analysis lifecycle and experiment ownership
 
-import { studioAnalysisFailureState, studioAnalysisStartState } from "../studioAnalysisState";
+import { studioAnalysisFailureState, studioAnalysisStartState, studioBusyRefusalState } from "../studioAnalysisState";
 import { studioExperimentKey } from "../studioExperimentKey";
 import { studioSimulationConfigInput } from "../studioSimulationConfigInput";
 import type { StudioState } from "./studioTypes";
@@ -14,7 +14,8 @@ import type { StudioState } from "./studioTypes";
 /**
  * Run an analysis, retaining plots but accepting only current outcomes.
  *
- * Busy requests leave evidence unchanged. Accepted requests withdraw completion
+ * A request made while another run holds the Studio is refused, and said so,
+ * leaving that run and its evidence unchanged. Accepted requests withdraw completion
  * until success. Obsolete responses cannot replace current results or errors.
  * This owns request lifecycle, not analysis algorithms or request construction.
  *
@@ -32,7 +33,10 @@ export async function runStoreDirectAnalysis(
   identity: (state: StudioState) => string = (snapshot) => studioExperimentKey(studioSimulationConfigInput(snapshot)),
 ): Promise<void> {
   const state = get();
-  if (state.isSimulating) return;
+  if (state.isSimulating) {
+    set(studioBusyRefusalState());
+    return;
+  }
   set({ ...studioAnalysisStartState(tab), analysisExperimentKey: null });
   let requestedKey: string | null = null;
   try {

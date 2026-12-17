@@ -162,6 +162,35 @@ function refusal() {
   return { code, text: analysisRequestMessage(code) };
 }
 
+describe("a run asked for while another holds the Studio", () => {
+  const BUSY = "Another run is still in progress; start this one again when it has finished.";
+  const actions: [string, () => unknown][] = [
+    ["the f-I curve", () => get().runFICurve()],
+    ["the sensitivity analysis", () => get().runSensitivity()],
+    ["the precision comparison", () => get().runPrecision()],
+    ["a comparison with a second configuration", () => get().runCompare({ duration: 100 })],
+    ["the nullclines", () => get().runNullclines()],
+    ["the frequency response", () => get().runFreqResponse()],
+    ["characterisation", () => { get().runCharacterize(); }],
+    ["several models side by side", () => get().runMultiSimulate([MODEL])],
+    ["the network", () => get().runNetwork()],
+  ];
+
+  it.each(actions)("refuses %s, says so, and leaves the run in flight as it is", async (_name, ask) => {
+    const run = holdNextRun();
+    const running = get().runSimulation();
+    await run.reached;
+    const active = get();
+    const sent = requests.length;
+    await ask();
+    expect(get()).toStrictEqual({ ...active, error: BUSY });
+    expect(requests).toHaveLength(sent);
+    run.release();
+    await running;
+    expect(get().isSimulating).toBe(false);
+  }, 60_000);
+});
+
 describe("a sweep asked for with a parameter missing", () => {
   it("refuses a bifurcation with no parameter in Sweep X, and says which to choose", async () => {
     expect(get().sweepParam).toBe("");

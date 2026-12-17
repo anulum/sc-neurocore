@@ -54,7 +54,10 @@ function runStore() {
   }));
 }
 
-it("starts no other run while a network run is in flight, and shows that run's result", async () => {
+/** The words a run asked for while another holds the Studio is refused with; it stays after that run ends. */
+const BUSY = "Another run is still in progress; start this one again when it has finished.";
+
+it("starts no other run while a network run is in flight, says so, and shows that run's result", async () => {
   const store = runStore();
   const running = store.getState().runNetwork();
   expect(store.getState()).toMatchObject({ isSimulating: true, activeTab: "network" });
@@ -63,11 +66,11 @@ it("starts no other run while a network run is in flight, and shows that run's r
   await running;
   expect(requests).toStrictEqual(["POST /api/network/ei"]);
   const state = store.getState();
-  expect(state).toMatchObject({ isSimulating: false, error: null, activeTab: "network", multiResults: null });
+  expect(state).toMatchObject({ isSimulating: false, error: BUSY, activeTab: "network", multiResults: null });
   expect(state.networkResult).toMatchObject({ duration: studioInitialData.duration, dt: studioInitialData.dt });
 }, 60_000);
 
-it("starts no network run while a multi-model run is in flight, and shows the models' results", async () => {
+it("starts no network run while a multi-model run is in flight, says so, and shows the models' results", async () => {
   const store = runStore();
   const running = store.getState().runMultiSimulate(["AdExNeuron", "Izhikevich2007Neuron"]);
   expect(store.getState()).toMatchObject({ isSimulating: true, activeTab: "multi" });
@@ -75,7 +78,7 @@ it("starts no network run while a multi-model run is in flight, and shows the mo
   await running;
   expect(requests).toStrictEqual(["POST /api/multi-simulate"]);
   const state = store.getState();
-  expect(state).toMatchObject({ isSimulating: false, error: null, activeTab: "multi", networkResult: null });
+  expect(state).toMatchObject({ isSimulating: false, error: BUSY, activeTab: "multi", networkResult: null });
   expect(state.multiResults?.map((run) => run.model_name)).toStrictEqual(["AdExNeuron", "Izhikevich2007Neuron"]);
 }, 60_000);
 

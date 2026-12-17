@@ -9,6 +9,7 @@
 import { connectProgress, fetchCharacterize, type ProgressMessage } from "../api/client";
 import { characterizeFailureState, characterizeProgressMessageState,
   characterizeRequestConfig, characterizeRunStartState } from "../characterizeStoreState";
+import { studioAnalysisErrorState, studioBusyRefusalState } from "../studioAnalysisState";
 import { studioExperimentKey } from "../studioExperimentKey";
 import { studioSimulationConfigInput } from "../studioSimulationConfigInput";
 import type { StudioState } from "./studioTypes";
@@ -36,7 +37,14 @@ export function runStoreCharacterize(
   set: (patch: Partial<StudioState>) => void,
 ): void {
   const state = get();
-  if (state.isSimulating || !state.selectedModelName) return;
+  if (state.isSimulating) {
+    set(studioBusyRefusalState());
+    return;
+  }
+  if (!state.selectedModelName) {
+    set(studioAnalysisErrorState("Characterisation runs a model from the catalogue; choose one first."));
+    return;
+  }
   set({ ...characterizeRunStartState(), analysisExperimentKey: null });
   let socket: WebSocket | undefined;
   let done = false;

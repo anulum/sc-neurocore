@@ -91,6 +91,13 @@ function holdRun(model: string) {
 
 const jobs = () => requests.filter((request) => request.line === "POST /api/analysis/jobs");
 
+it("says characterisation needs a catalogue model when none is chosen, and starts nothing", () => {
+  expect(get().selectedModelName).toBe("");
+  get().runCharacterize();
+  expect(get()).toMatchObject({ error: "Characterisation runs a model from the catalogue; choose one first.", isSimulating: false });
+  expect(requests).toStrictEqual([]);
+});
+
 it("resolves a chosen model only after its first run, so the f-I curve asked for next runs", async () => {
   await get().selectModel("HodgkinHuxleyNeuron");
   expect(get().isSimulating).toBe(false);
@@ -110,7 +117,7 @@ it("says so, and starts nothing, when an analysis is asked for while a run is in
   await run.reached;
   expect(get().isSimulating).toBe(true);
   await get().runFICurve();
-  expect(get().error).toBe("Another run is still in progress; start the analysis again when it has finished.");
+  expect(get().error).toBe("Another run is still in progress; start this one again when it has finished.");
   expect(jobs()).toStrictEqual([]);
   run.release();
   await running;
