@@ -488,6 +488,17 @@ jobs:
         working-directory: studio/frontend
         run: npx playwright test --config playwright.graph.config.ts
 
+      # A failed browser test keeps its trace and error context in test-results;
+      # without this upload a hosted failure leaves nothing to read.
+      - name: Preserve Playwright failure traces
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: frontend-playwright-failures
+          path: studio/frontend/test-results
+          if-no-files-found: ignore
+          retention-days: 14
+
       # The render timing measurement (docs/studio/performance-measurement.md)
       # runs only when the workflow is started by hand: it is long, and its
       # numbers are evidence for the budget proposal, not a gate. Its training
