@@ -13,6 +13,7 @@ import { createRoot } from "react-dom/client";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { analysisRequestMessage } from "../analysisRequestMessages";
+import { STUDIO_AUTO_SIMULATE_DELAY_MS } from "../studioAutoSimulation";
 import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
 import StatusBar from "../components/StatusBar";
 import { studioExperimentKey } from "../studioExperimentKey";
@@ -67,6 +68,9 @@ afterEach(async () => {
   releaseHeld?.();
   releaseHeld = null;
   hold = null;
+  // An edit near the end of the case may have scheduled its own run; let it start before waiting for the Studio.
+  await new Promise((resolve) => { setTimeout(resolve, STUDIO_AUTO_SIMULATE_DELAY_MS); });
+  // A simulation queued during the case would otherwise run in the next one.
   await expect.poll(() => get().isSimulating || get().simulationQueued, { timeout: 60_000, interval: 50 }).toBe(false);
   useStudioStore.setState(initial, true);
 }, 90_000);

@@ -11,6 +11,7 @@ import { resolveObjectURL } from "node:buffer";
 import type { Window } from "happy-dom";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+import { STUDIO_AUTO_SIMULATE_DELAY_MS } from "../studioAutoSimulation";
 import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
 import { useStudioStore } from "./studio";
 import type { StudioState } from "./studioTypes";
@@ -62,7 +63,15 @@ beforeAll(async () => {
 }, 90_000);
 
 beforeEach(() => { requests.length = 0; saved.length = 0; });
-afterEach(() => { hold?.release(); hold = null; useStudioStore.setState(initial, true); });
+afterEach(async () => {
+  hold?.release();
+  hold = null;
+  // An edit near the end of the case may have scheduled its own run; let it start before waiting for the Studio.
+  await new Promise((resolve) => { setTimeout(resolve, STUDIO_AUTO_SIMULATE_DELAY_MS); });
+  // A simulation queued during the case would otherwise run in the next one.
+  await expect.poll(() => get().isSimulating || get().simulationQueued, { timeout: 30_000, interval: 50 }).toBe(false);
+  useStudioStore.setState(initial, true);
+}, 60_000);
 
 afterAll(async () => {
   document.removeEventListener("click", watch, true);

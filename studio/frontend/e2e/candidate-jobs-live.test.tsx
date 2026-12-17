@@ -128,10 +128,11 @@ afterEach(async () => {
   dom.happyDOM.setURL(server.origin);
   await act(async () => { root.unmount(); });
   await dom.happyDOM.waitUntilComplete();
+  // One deadline for every job the case left running, so several cannot add up past the hook's limit.
+  const deadline = Date.now() + 30_000;
   for (const job of await listCandidateJobs()) {
     if (candidateJobActive(job)) {
       await cancelCandidateJob(job.job_id);
-      const deadline = Date.now() + 30_000;
       while (candidateJobActive(await getCandidateJob(job.job_id))) {
         if (Date.now() >= deadline) throw new Error("Candidate worker was not reaped.");
         await new Promise((accept) => setTimeout(accept, 50));

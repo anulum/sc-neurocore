@@ -71,10 +71,11 @@ afterEach(async () => {
   await act(async () => { root.unmount(); });
   vi.restoreAllMocks(); dom.happyDOM.setURL(server.origin); setStudioAuthToken(null);
   await dom.happyDOM.waitUntilComplete();
+  // One deadline for every job the case left running, so several cannot add up past the hook's limit.
+  const deadline = Date.now() + 30_000;
   for (const job of await listGraphJobs("local")) {
     if (graphJobActive(job)) {
       await cancelGraphJob(job.job_id, "local");
-      const deadline = Date.now() + 30_000;
       while (graphJobActive(await getGraphJob(job.job_id, "local"))) {
         if (Date.now() >= deadline) throw new Error("Panel worker did not reap.");
         await new Promise((resolve) => setTimeout(resolve, 40));

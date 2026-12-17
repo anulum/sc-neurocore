@@ -11,6 +11,7 @@ import type { Window } from "happy-dom";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { deleteProject, restoreProject } from "../api/client";
+import { STUDIO_AUTO_SIMULATE_DELAY_MS } from "../studioAutoSimulation";
 import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
 import { buildModelLinkUrl, buildStudioShareUrl } from "../studioUrlState";
 import { useStudioStore } from "./studio";
@@ -41,7 +42,10 @@ beforeAll(async () => {
 
 beforeEach(() => { requests.length = 0; dom.happyDOM.setURL(origin); });
 afterEach(async () => {
-  await expect.poll(() => get().isSimulating, { timeout: 30_000, interval: 50 }).toBe(false);
+  // An edit near the end of the case may have scheduled its own run; let it start before waiting for the Studio.
+  await new Promise((resolve) => { setTimeout(resolve, STUDIO_AUTO_SIMULATE_DELAY_MS); });
+  // A simulation queued during the case would otherwise run in the next one.
+  await expect.poll(() => get().isSimulating || get().simulationQueued, { timeout: 30_000, interval: 50 }).toBe(false);
   useStudioStore.setState(initial, true);
 }, 60_000);
 

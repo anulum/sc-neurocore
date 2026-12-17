@@ -34,9 +34,14 @@ function graph(count = 2, duration = 20, dt = 0.1): NetworkGraph {
   };
 }
 
-/** Wait for actual supervisor state rather than manufacturing a completed response. */
-async function settled(jobId: string): Promise<GraphJob> {
-  const deadline = Date.now() + 60_000;
+/**
+ * Wait for actual supervisor state rather than manufacturing a completed response.
+ *
+ * @param jobId - The job to wait for.
+ * @param deadline - When to give up; one minute from now unless the caller shares its own.
+ * @returns The settled job.
+ */
+async function settled(jobId: string, deadline = Date.now() + 60_000): Promise<GraphJob> {
   for (;;) {
     const job = await getGraphJob(jobId, "local");
     if (!graphJobActive(job)) return job;
@@ -55,10 +60,12 @@ beforeEach(() => {
 afterEach(async () => {
   setStudioAuthToken(null);
   dom.happyDOM.setURL(backend().origin);
+  // One deadline for every job the case left running, so several cannot add up past the hook's limit.
+  const deadline = Date.now() + 60_000;
   for (const job of await listGraphJobs("local")) {
     if (graphJobActive(job)) {
       await cancelGraphJob(job.job_id, "local");
-      expect(graphJobActive(await settled(job.job_id))).toBe(false);
+      expect(graphJobActive(await settled(job.job_id, deadline))).toBe(false);
     }
   }
   await dom.happyDOM.waitUntilComplete();
