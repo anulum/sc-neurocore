@@ -15,14 +15,40 @@ import os
 import subprocess
 import sys
 from pathlib import Path
-from typing import Any, Never
 
 import numpy as np
 import pytest
+from tests.studio_linked_installation import run_in_installation
+from tests.studio_model_descriptor_installation import installation_with_descriptors
 from tests.studio_rust_integration_support import (
     _bridge_engine,
     _inner_engine,
 )
+
+
+# The modules that decide a missing descriptor's state layout, laid out as real
+# copies so that a child's coverage of them counts.
+_LAYOUT_MODULES = ("studio/model_simulate.py", "studio/state_layout.py")
+_UNDECLARED_NATIVE_RUN = """
+import json
+import sys
+
+from sc_neurocore.neurons import model_catalogue
+from sc_neurocore.studio.models import simulate_model
+
+result = simulate_model(sys.argv[1], duration=10.0, current=500.0)
+print(
+    json.dumps(
+        {
+            "catalogue": model_catalogue.__file__,
+            "backend": result["effective_inputs"]["backend"],
+            "states": result["states"],
+            "final_state": result["final_state"],
+            "notes": result["state_layout"]["custody_notes"],
+        }
+    )
+)
+"""
 
 
 class TestRustBatchSimulate:
@@ -60,17 +86,17 @@ class TestRustBatchSimulate:
             sce.py_batch_simulate("NonexistentModel", 100, current)
 
     def test_model_simulate_uses_rust(self) -> None:
-        """Rust fast path in simulate_model must use the maintained bridge."""
+        """A public run takes the native fast path and returns the engine's own trace."""
         _bridge_engine()
-        from sc_neurocore.studio.models import _try_rust_simulate
-        from sc_neurocore.studio.simulation import _make_current_trace
+        from sc_neurocore.studio.models import simulate_model
 
-        I = _make_current_trace("constant", 500.0, 1000)
-        result = _try_rust_simulate("AdExNeuron", 1000, I, 0.1)
-        assert result is not None
-        assert "states" in result
-        assert "v" in result["states"]
+        result = simulate_model("AdExNeuron", duration=100.0, current=500.0)
+        reference = _inner_engine().py_batch_simulate("AdExNeuron", 1000, np.full(1000, 500.0))
+        assert result["effective_inputs"]["backend"] == "rust"
+        assert result["n_steps"] == 1000
         assert result["state_layout"]["recorded"] == ["v"]
+        assert result["raw"]["states"]["v"] == reference["voltages"].tolist()
+        assert result["spikes"] == reference["spikes"].tolist()
 
     def test_catalogue_step_cap_survives_an_overflowing_ratio_with_native_execution(self) -> None:
         """Run the actual native backend for the capped prefix of a finite request."""
@@ -282,53 +308,22 @@ assert result["final_state"]["v"] == reference.v
         )
         assert result.returncode == 0, result.stdout + result.stderr
 
-    def test_rust_path_names_nothing_for_an_undeclared_model(self) -> None:
-        """The lane's export needs a declared name; `AdEx` has no declaration.
+    def test_rust_path_names_nothing_for_an_undeclared_model(self, tmp_path: Path) -> None:
+        """A native lane whose export the model does not declare records no state.
 
-        The Rust factory accepts short aliases the Python contract layer does
-        not know, and the payload used to place the lane's soma voltage under
-        `states["v"]` beside a layout with no variables at all. The run
-        contract refuses such a name before this point in production, so this
-        drives the private boundary directly.
+        The model runs in a real installation whose own copy of its descriptor
+        has been removed, so nothing declares the soma voltage the lane exports.
+        The payload must not place that voltage under ``states["v"]`` beside a
+        layout with no variables, and the layout says why.
         """
         _bridge_engine()
-        from sc_neurocore.studio.models import _try_rust_simulate
-        from sc_neurocore.studio.simulation import _make_current_trace
-
-        I = _make_current_trace("constant", 500.0, 100)
-        result = _try_rust_simulate("AdEx", 100, I, 0.1)
-
-        assert result is not None
-        assert result["states"] == {}
-        assert result["final_state"] == {}
-        assert any("does not declare" in note for note in result["state_layout"]["custody_notes"])
-
-    def test_model_simulate_returns_none_when_backend_unavailable(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """An unavailable backend gives None."""
-        import sc_neurocore.studio.model_simulate as simulate_mod
-        import sc_neurocore.studio.models as mod
-
-        def _unavailable() -> Never:
-            raise mod.RustStudioBackendUnavailable("no bridge")
-
-        # Patch the defining module — ``models`` is a thin re-export facade.
-        monkeypatch.setattr(simulate_mod, "_load_rust_batch_simulate", _unavailable)
-        current = np.full(10, 1.0)
-        assert mod._try_rust_simulate("AdEx", 10, current, 0.1) is None
-
-    def test_model_simulate_raises_on_runtime_backend_failure(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """A runtime backend failure raises the Rust backend error."""
-        import sc_neurocore.studio.model_simulate as simulate_mod
-        import sc_neurocore.studio.models as mod
-
-        def _broken(_name: str, _n_steps: int, _current: np.ndarray[Any, Any]) -> Never:
-            raise RuntimeError("ffi exploded")
-
-        monkeypatch.setattr(simulate_mod, "_load_rust_batch_simulate", lambda: _broken)
-        current = np.full(10, 1.0)
-        with pytest.raises(mod.RustStudioBackendError, match="AdEx"):
-            mod._try_rust_simulate("AdEx", 10, current, 0.1)
+        source, descriptor = installation_with_descriptors(
+            tmp_path / "installation", "AdExNeuron", real_files=_LAYOUT_MODULES
+        )
+        descriptor.unlink()
+        answer = run_in_installation(source, _UNDECLARED_NATIVE_RUN, "AdExNeuron")
+        assert Path(answer["catalogue"]).is_relative_to(source)
+        assert answer["backend"] == "rust"
+        assert answer["states"] == {}
+        assert answer["final_state"] == {}
+        assert any("does not declare" in note for note in answer["notes"])

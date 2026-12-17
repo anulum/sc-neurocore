@@ -307,6 +307,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's Rust integration tests reach the native lane only through public runs: the private fast-path calls and the
+  two replaced batch loaders are gone, and the undeclared-export case runs in an installation without its descriptor.
+
 - Studio's model simulate contract tests no longer replace the Rust batch loader with made-up native results or
   point a descriptor path at a missing file: they run on the real engine and in a real installation.
 
