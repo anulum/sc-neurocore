@@ -307,6 +307,12 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's training job tests no longer record Torch or torchvision as absent in ``sys.modules``: each runs its job
+  in a real virtual environment, made with the standard ``venv`` module, whose installed packages are this
+  interpreter's except the withheld distribution and every distribution that requires it, so the package is
+  genuinely not installed there. The new test helper that makes such environments serves any test of an optional
+  dependency's absence.
+
 - Studio's candidate schema tests hand the child interpreter its storage locations directly instead of setting
   them in the test process, and find the served schema directory from the schema reader's own file location
   instead of its private name.

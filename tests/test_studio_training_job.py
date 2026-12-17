@@ -13,7 +13,6 @@ from __future__ import annotations
 import io
 import json
 import queue
-import runpy
 import struct
 import subprocess
 import sys
@@ -29,7 +28,6 @@ from sc_neurocore.studio.platform.jobs import StudioJobCancelled, StudioJobConte
 from sc_neurocore.studio.platform.jobs_worker_refusals import (
     WORKER_FAILURE_SCHEMA,
     worker_job_error,
-    worker_refusal_code,
 )
 from sc_neurocore.studio.platform.training_process import run_training_process_task
 from sc_neurocore.studio.platform.training_weights import (
@@ -37,9 +35,12 @@ from sc_neurocore.studio.platform.training_weights import (
     TRAINING_WEIGHT_METADATA_ARTIFACT_PATH,
 )
 from sc_neurocore.studio.training import TRAINING_EVENT_LOG_ARTIFACT_PATH, TrainingJob
-from sc_neurocore.studio.training_refusals import TrainingRefusal
+from tests.studio_reduced_interpreter import (
+    PACKAGE_ROOT,
+    reduced_interpreter,
+    run_in_reduced_interpreter,
+)
 
-_SOURCE_PATH = Path(__file__).resolve().parents[1] / "src/sc_neurocore/studio/_training_job.py"
 #: The seed now travels in the request rather than in ambient process state,
 #: so a checkpoint's recorded seed is what actually produced the run.
 _SYNTHETIC_CONFIG = {
@@ -187,27 +188,43 @@ def test_bounded_metric_queue_keeps_latest_event_with_empty_dataloaders() -> Non
     assert terminal_event["event"] == "completed"
 
 
-def test_training_job_fails_cleanly_when_torch_is_unavailable(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The optional-backend import path reports an actionable terminal error."""
-    with monkeypatch.context() as patch:
-        # A ``None`` entry is how the import system records an absent module:
-        # both the installation probe and ``import torch`` then see no Torch.
-        patch.setitem(sys.modules, "torch", None)
-        namespace = runpy.run_path(
-            str(_SOURCE_PATH),
-            run_name="sc_neurocore.studio._training_without_torch",
-        )
-    unavailable_job_type = cast(type[TrainingJob], namespace["TrainingJob"])
-    job = unavailable_job_type({"dataset": "synthetic"}, job_id="sj_no_torch")
+_WITHOUT_TORCH = """
+import importlib.util
+import json
+import time
 
-    job.start()
-    _wait_for_terminal(job)
+from sc_neurocore.studio import training
 
-    assert namespace["HAS_TORCH"] is False
-    assert job.status == "failed"
-    assert job.error == "PyTorch not installed. pip install sc-neurocore[research]"
+job = training.TrainingJob({"dataset": "synthetic"}, job_id="sj_no_torch")
+job.start()
+deadline = time.monotonic() + 30.0
+while job.status not in {"completed", "failed", "stopped"} and time.monotonic() < deadline:
+    time.sleep(0.01)
+print(json.dumps({
+    "origin": training.__file__,
+    "torch_installed": importlib.util.find_spec("torch") is not None,
+    "has_torch": training.HAS_TORCH,
+    "status": job.status,
+    "error": job.error,
+}))
+"""
+
+
+def test_training_job_fails_cleanly_when_torch_is_unavailable(tmp_path: Path) -> None:
+    """Without PyTorch installed, a training job ends with an actionable error.
+
+    The job runs in an interpreter where Torch, and torchvision which needs it,
+    are genuinely not installed.
+    """
+    python = reduced_interpreter(tmp_path / "without-torch", withheld=["torch"])
+
+    answer = run_in_reduced_interpreter(python, _WITHOUT_TORCH)
+
+    assert Path(answer["origin"]).is_relative_to(PACKAGE_ROOT)
+    assert answer["torch_installed"] is False
+    assert answer["has_torch"] is False
+    assert answer["status"] == "failed"
+    assert answer["error"] == "PyTorch not installed. pip install sc-neurocore[research]"
 
 
 def test_an_analysis_worker_does_not_import_torch() -> None:
@@ -280,51 +297,76 @@ def test_mnist_adapter_trains_through_a_protocol_compatible_dataset(
     assert metadata["architecture"] == "784->4->10"
 
 
+_WITHOUT_TORCHVISION = """
+import importlib.util
+import json
+import sys
+import threading
+from pathlib import Path
+
+from sc_neurocore.studio.platform.jobs import StudioJobContext
+from sc_neurocore.studio.platform.jobs_worker_refusals import worker_refusal_code
+from sc_neurocore.studio.training import TrainingJob
+from sc_neurocore.studio.training_refusals import TrainingRefusal
+
+work_dir = Path(sys.argv[1])
+work_dir.mkdir()
+context = StudioJobContext(
+    job_id=work_dir.name,
+    work_dir=work_dir,
+    cancel_event=threading.Event(),
+    max_artifact_bytes=50_000_000,
+)
+job = TrainingJob(
+    {"dataset": "mnist", "epochs": 1, "batch_size": 1024, "hidden": [8], "timesteps": 1},
+    job_id=context.job_id,
+)
+answer = {
+    "torch_installed": importlib.util.find_spec("torch") is not None,
+    "torchvision_installed": importlib.util.find_spec("torchvision") is not None,
+}
+try:
+    job.run_blocking(context)
+except TrainingRefusal as refusal:
+    answer.update(refusal=str(refusal), code=worker_refusal_code(refusal))
+answer["status"] = job.status
+print(json.dumps(answer))
+"""
+
+
 def test_mnist_without_torchvision_fails_instead_of_training_on_other_data(
-    monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
     """A run that asked for MNIST never trains on anything else under that name.
 
-    Whether torchvision is installed differs between environments, and it
-    cannot be removed from a shared one, so its absence is fixed the way the
-    interpreter itself records a module that failed to import: ``None`` in
-    ``sys.modules``.
+    The job runs in an interpreter where Torch is installed and torchvision
+    genuinely is not.
     """
     import_module("torch")
-    context = _context(tmp_path, "sj_training_mnist_missing")
-    job = TrainingJob(
-        {
-            "dataset": "mnist",
-            "epochs": 1,
-            "batch_size": 1024,
-            "hidden": [8],
-            "timesteps": 1,
-        },
-        job_id=context.job_id,
-    )
+    python = reduced_interpreter(tmp_path / "without-torchvision", withheld=["torchvision"])
+    work_dir = tmp_path / "sj_training_mnist_missing"
 
-    with monkeypatch.context() as patch:
-        patch.setitem(sys.modules, "torchvision", None)
-        with pytest.raises(TrainingRefusal, match="needs torchvision") as failure:
-            job.run_blocking(context)
+    answer = run_in_reduced_interpreter(python, _WITHOUT_TORCHVISION, str(work_dir))
 
-    assert "No other data was substituted" in str(failure.value)
-    assert job.status == "failed"
-    status = json.loads((tmp_path / context.job_id / "training" / "status.json").read_text())
+    assert answer["torch_installed"] is True
+    assert answer["torchvision_installed"] is False
+    refusal = answer["refusal"]
+    assert "needs torchvision" in refusal
+    assert "No other data was substituted" in refusal
+    assert answer["status"] == "failed"
+    status = json.loads((work_dir / "training" / "status.json").read_text())
     assert status["status"] == "failed"
     # The reason is an owned training refusal, so the readable status repeats it whole.
-    assert status["error"] == str(failure.value)
-    assert "needs torchvision" in status["error"]
+    assert status["error"] == refusal
     # A process worker reports this reason as a finite code and the supervisor
     # renders the same source-owned text for it.
-    assert worker_refusal_code(failure.value) == "training_mnist_torchvision"
+    assert answer["code"] == "training_mnist_torchvision"
     rendered = worker_job_error(
         {"failure_schema": WORKER_FAILURE_SCHEMA, "refusal_code": "training_mnist_torchvision"},
         diagnostic="private",
     )
-    assert rendered.public_message == str(failure.value)
-    assert not (tmp_path / context.job_id / TRAINING_WEIGHT_METADATA_ARTIFACT_PATH).exists()
+    assert rendered.public_message == refusal
+    assert not (work_dir / TRAINING_WEIGHT_METADATA_ARTIFACT_PATH).exists()
 
 
 def test_initial_state_dict_loads_strictly_and_rejects_incompatible_state(
