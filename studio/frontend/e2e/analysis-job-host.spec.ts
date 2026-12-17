@@ -4,7 +4,7 @@
 // © Code 2020–2026 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
-// SC-NeuroCore — App analysis-job-host browser contract (W12-E/F real surface)
+// SC-NeuroCore — App analysis-job-host browser contract, on the real surface
 import { expect, test, type Page } from "@playwright/test";
 
 test.setTimeout(60_000);

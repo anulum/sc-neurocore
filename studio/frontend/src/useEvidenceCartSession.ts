@@ -112,8 +112,8 @@ export function useEvidenceCartSession(): EvidenceCartSession {
   }, [applyDecision]);
 
   const runAnalysisIntoCart = useCallback(async () => {
-    // W12-G: snapshot identity before the async analysis job; re-read the store
-    // only after runFICurve resolves (store path is runStudioAnalysisJob).
+    // Snapshot the result's identity before the async analysis job; re-read the store
+    // only after runFICurve resolves (the store runs it through runStudioAnalysisJob).
     const beforeState = useStudioStore.getState();
     if (beforeState.isSimulating) {
       setError(STUDIO_BUSY_REFUSAL);

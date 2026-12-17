@@ -4,7 +4,7 @@
 // © Code 2020–2026 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
-// SC-NeuroCore — Evidence cart session await parity (W12-G)
+// SC-NeuroCore — Evidence cart session await parity
 // @vitest-environment happy-dom
 
 // Configure React 19 act environment for createRoot mounts.
@@ -13,7 +13,7 @@
 /**
  * Real React DOM mount of useEvidenceCartSession.
  *
- * W12-G: runAnalysisIntoCart must await store.runFICurve (now async via
+ * runAnalysisIntoCart must await store.runFICurve (now async via
  * runStudioAnalysisJob) and only enqueue when fiResult identity changes after
  * the awaited completion — never race on pre-await state and never false-enqueue
  * on failure or stale leave-behind.
@@ -136,7 +136,7 @@ function resetStore(partial: Partial<StoreSlice> = {}): void {
   };
 }
 
-describe("useEvidenceCartSession runAnalysisIntoCart await parity (W12-G)", () => {
+describe("useEvidenceCartSession runAnalysisIntoCart await parity", () => {
   let root: Root | null = null;
   let host: HTMLDivElement | null = null;
   let latest: EvidenceCartSession | null = null;
@@ -199,7 +199,7 @@ describe("useEvidenceCartSession runAnalysisIntoCart await parity (W12-G)", () =
       runFICurve: async () => {
         runStarted = true;
         await jobGate;
-        // Mirror W12-D store path: identity lands only after async job complete.
+        // As in the store: the result's identity lands only after the async job completes.
         mockStore.state = {
           ...mockStore.state,
           fiResult: fiCurve(DIGEST_B, [0, 12]),
