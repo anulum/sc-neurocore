@@ -307,6 +307,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's experiment key test no longer replaces the recorded runtime block: two real installations that differ
+  only in the package version their ``_version.py`` declares give the same request the repository's key and a
+  different one.
+
 - Studio's model catalogue tests no longer replace catalogue functions or the descriptor loader: a model's
   committed descriptor is damaged, made unreadable, or joined by a schema no class binds, in a real installation laid
   out under the test's directory, where the descriptor reader, the identity registry and the catalogue are real

@@ -45,8 +45,26 @@ from sc_neurocore.studio.experiment_spec import (
 )
 from sc_neurocore.studio.model_run_contract import ModelInputError
 from sc_neurocore.studio.simulation import MAX_STEPS, simulate
+from sc_neurocore._version import VERSION
+from tests.studio_linked_installation import linked_installation, run_in_installation
 
 ATIF = "AdaptiveThresholdIFNeuron"
+
+#: Resolve one request in a real installation and report its key and the version it recorded.
+_EXPERIMENT_KEY = """
+import json
+import sys
+
+from sc_neurocore import _version
+from sc_neurocore.studio.experiment_spec import resolve_experiment
+
+spec = resolve_experiment({"name": sys.argv[1]}).to_public_dict()
+print(json.dumps({
+    "origin": _version.__file__,
+    "version": _version.VERSION,
+    "key": spec["experiment_sha256"],
+}))
+"""
 NOISY = ["dv/dt = -v + I + xi"]
 
 
@@ -269,13 +287,26 @@ class TestEffectiveConfiguration:
         """Distinguish model, parameter, waveform, seed, frequency and duration changes."""
         assert _spec(**left)["experiment_sha256"] != _spec(**right)["experiment_sha256"]
 
-    def test_model_revision_enters_the_key(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Change the sealed identity when the recorded package revision changes."""
-        from sc_neurocore.studio import experiment_spec as module
+    def test_model_revision_enters_the_key(self, tmp_path: Path) -> None:
+        """Change the sealed identity when the recorded package revision changes.
 
-        before = _spec(name=ATIF)["experiment_sha256"]
-        monkeypatch.setattr(module, "_runtime_block", lambda: {"package_version": "0.0.0-test"})
-        assert _spec(name=ATIF)["experiment_sha256"] != before
+        Two real installations differ only in the package version their
+        ``_version.py`` declares. The same request gets the repository's key in
+        the unchanged one and a different key in the other.
+        """
+        answers = {}
+        for label, version in (("same", VERSION), ("next", VERSION + ".post1")):
+            source = linked_installation(tmp_path / label, real_files=["_version.py"])
+            declared = source / "sc_neurocore" / "_version.py"
+            text = declared.read_text(encoding="utf-8")
+            assert text.count(f'"{VERSION}"') == 1
+            declared.write_text(text.replace(f'"{VERSION}"', f'"{version}"'), encoding="utf-8")
+            answers[label] = run_in_installation(source, _EXPERIMENT_KEY, ATIF)
+            assert Path(answers[label]["origin"]) == declared
+            assert answers[label]["version"] == version
+
+        assert answers["same"]["key"] == _spec(name=ATIF)["experiment_sha256"]
+        assert answers["next"]["key"] != answers["same"]["key"]
 
     def test_protocol_typo_and_malformed_equations_are_rejected(self) -> None:
         """Refuse unknown waveforms and malformed equations on their owning fields."""
