@@ -5,41 +5,129 @@
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — What each Studio workspace setter writes, which built results it voids, and whether it re-simulates
+// @vitest-environment happy-dom
 
-import { createStore } from "zustand/vanilla";
-import { describe, expect, it, vi } from "vitest";
+import type { Window } from "happy-dom";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import type { NeuronTemplate } from "../api/types";
-import { studioInitialData } from "./studioInitialState";
-import { createStudioEquationIrActions } from "./studioEquationIrActions";
-import { createStudioStoreActions } from "./studioStoreActions";
+import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
+import { STUDIO_AUTO_SIMULATE_DELAY_MS } from "../studioAutoSimulation";
+import { useStudioStore } from "./studio";
 import type { StudioState } from "./studioTypes";
 
-/** Results built from an earlier configuration, which a change of configuration must void. */
-const BUILT = {
-  irText: "module lif;", svSource: "module lif_sv;",
-  cosimResult: {} as StudioState["cosimResult"], synthResult: {} as StudioState["synthResult"],
-};
+// Which fields each change voids is the pure patches' contract (compilerStoreState.test.ts: the configuration and the
+// co-simulation patches; studioInputState.test.ts: the seed binding). Here the real setters run against the live
+// service, with results it really built, and every run they start is a request it really receives.
 
-/** A store with every real action over the initial data, holding built results, its re-simulation recorded. */
-function workspaceStore(overrides: Partial<StudioState> = {}) {
-  const store = createStore<StudioState>((set, get) => ({
-    ...studioInitialData, ...createStudioStoreActions(set, get), ...createStudioEquationIrActions(set, get),
-  }));
-  const autoSimulate = vi.fn();
-  store.setState({ ...BUILT, ...overrides, autoSimulate });
-  return { store, autoSimulate };
+const dom = window as unknown as Window;
+const settings = dom.happyDOM.settings.fetch;
+const original = { headers: settings.requestHeaders, interceptor: settings.interceptor };
+const initial = useStudioStore.getState();
+const get = useStudioStore.getState;
+/** A catalogue model the live service both simulates and compiles to RTL. */
+const MODEL = "SCLapicqueLIFNeuron";
+const SIMULATIONS = new Set(["/api/simulate", "/api/models/simulate"]);
+let server: CandidateTestServer | undefined;
+
+/** Each simulation and model detail request the page sends, as "METHOD /path", recorded as it leaves. */
+const sent: string[] = [];
+/** Holds the live answer to one model's details until the test lets it through; the answer is never changed. */
+let detailGate: { path: string; arrived: () => void; gate: Promise<void> } | null = null;
+/** Lets every held answer through; called again after each test, so a failed assertion cannot leave one held. */
+const releases: (() => void)[] = [];
+
+beforeAll(async () => {
+  server = await startCandidateTestServer();
+  dom.happyDOM.setURL(server.origin);
+  settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
+  settings.interceptor = {
+    beforeAsyncRequest: ({ request }) => {
+      const path = new URL(request.url).pathname;
+      const detail = request.method === "GET" && /^\/api\/models\/[^/]+$/.test(path);
+      if ((request.method === "POST" && SIMULATIONS.has(path)) || detail) sent.push(`${request.method} ${path}`);
+      return Promise.resolve();
+    },
+    afterAsyncResponse: async ({ request }) => {
+      const held = detailGate;
+      if (held?.path !== new URL(request.url).pathname) return;
+      detailGate = null;
+      held.arrived();
+      await held.gate;
+    },
+  };
+}, 120_000);
+
+beforeEach(() => {
+  sent.length = 0;
+});
+
+afterEach(async () => {
+  for (const release of releases.splice(0)) release();
+  detailGate = null;
+  await settle();
+  await dom.happyDOM.waitUntilComplete();
+  useStudioStore.setState(initial, true);
+}, 90_000);
+
+afterAll(async () => {
+  settings.requestHeaders = original.headers;
+  settings.interceptor = original.interceptor;
+  await server?.stop();
+});
+
+/** Let a run that a change scheduled start, then wait until the Studio is idle again. */
+async function settle(): Promise<void> {
+  await new Promise((resolve) => { setTimeout(resolve, STUDIO_AUTO_SIMULATE_DELAY_MS); });
+  await expect.poll(() => get().isSimulating || get().simulationQueued, { timeout: 60_000, interval: 50 }).toBe(false);
+}
+
+/**
+ * Hold the live answer to one model's details.
+ *
+ * @param name - The catalogue model.
+ * @returns When the answer has arrived, and its release.
+ */
+function holdDetail(name: string) {
+  let arrived!: () => void;
+  const reached = new Promise<void>((resolve) => { arrived = resolve; });
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  releases.push(release);
+  detailGate = { path: `/api/models/${name}`, arrived, gate };
+  return { reached, release };
+}
+
+/**
+ * Open the ODE editor and have the live compiler build its IR and emit its SystemVerilog.
+ *
+ * @returns The IR and SV the service built.
+ */
+async function builtOde(): Promise<{ irText: string; svSource: string }> {
+  get().setSourceMode("ode");
+  await settle();
+  await get().runEmitSV();
+  const { irText, svSource, error } = get();
+  expect({ ir: irText.length > 0, sv: svSource.length > 0, error }).toStrictEqual({ ir: true, sv: true, error: null });
+  sent.length = 0;
+  return { irText, svSource };
+}
+
+/**
+ * Open the catalogue model, as it was loaded, and have the live service compile it to RTL.
+ *
+ * @returns The run inputs the model's details set when it was opened.
+ */
+async function builtModel(): Promise<Pick<StudioState, "current" | "dt" | "duration" | "seed" | "modelParams">> {
+  await get().selectModel(MODEL);
+  await settle();
+  const { current, dt, duration, seed, modelParams } = get();
+  await get().runCompile();
+  expect({ rtl: get().verilogSrc.length > 0, error: get().error }).toStrictEqual({ rtl: true, error: null });
+  sent.length = 0;
+  return { current, dt, duration, seed, modelParams };
 }
 
 type Setter = (state: StudioState) => void;
-
-/** All four results built from the earlier configuration are still the ones held. */
-function expectBuiltKept(state: StudioState): void {
-  expect(state.irText).toBe(BUILT.irText);
-  expect(state.svSource).toBe(BUILT.svSource);
-  expect(state.cosimResult).toBe(BUILT.cosimResult);
-  expect(state.synthResult).toBe(BUILT.synthResult);
-}
 
 /** Every field a setter should write holds exactly that value, nested records included. */
 function expectWritten(state: StudioState, written: Partial<StudioState>): void {
@@ -50,116 +138,146 @@ function expectWritten(state: StudioState, written: Partial<StudioState>): void 
 
 describe("a change to the model's definition voids what was built from it and re-simulates", () => {
   it.each<[string, Setter, Partial<StudioState>]>([
-    ["the equations", (s) => { s.setEquations(["dv/dt = -v / tau"]); }, { equations: ["dv/dt = -v / tau"] }],
-    ["the threshold", (s) => { s.setThreshold("v > 1"); }, { threshold: "v > 1" }],
-    ["the reset", (s) => { s.setReset("v = 0"); }, { reset: "v = 0" }],
-    ["an ODE parameter", (s) => { s.setOdeParam("tau", 12); }, { odeParams: { ...studioInitialData.odeParams, tau: 12 } }],
-    ["an initial value", (s) => { s.setOdeInit("v", 0.5); }, { odeInit: { ...studioInitialData.odeInit, v: 0.5 } }],
-    ["a model parameter", (s) => { s.setModelParam("tau_m", 7); }, { modelParams: { ...studioInitialData.modelParams, tau_m: 7 } }],
+    ["the equations", (s) => { s.setEquations(["dv/dt = -(v - E_L) / tau_m"]); }, { equations: ["dv/dt = -(v - E_L) / tau_m"] }],
+    ["the threshold", (s) => { s.setThreshold("v > -40"); }, { threshold: "v > -40" }],
+    ["the reset", (s) => { s.setReset("v = -70"); }, { reset: "v = -70" }],
+    ["an ODE parameter", (s) => { s.setOdeParam("tau_m", 12); }, { odeParams: { ...initial.odeParams, tau_m: 12 } }],
+    ["an initial value", (s) => { s.setOdeInit("v", -60); }, { odeInit: { ...initial.odeInit, v: -60 } }],
     ["the time step", (s) => { s.setDt(0.05); }, { dt: 0.05 }],
-  ])("%s", (_, change, written) => {
-    const { store, autoSimulate } = workspaceStore();
-    change(store.getState());
-    expectWritten(store.getState(), written);
-    expect(store.getState()).toMatchObject({ irText: "", svSource: "", cosimResult: null });
-    expect(autoSimulate).toHaveBeenCalledOnce();
-  });
+  ])("%s", async (_, change, written) => {
+    await builtOde();
+    change(get());
+    expectWritten(get(), written);
+    expect(get()).toMatchObject({ irText: "", svSource: "", irResult: null });
+    await settle();
+    expect(sent).toStrictEqual(["POST /api/simulate"]);
+  }, 120_000);
+
+  it("a catalogue model's parameter", async () => {
+    const opened = await builtModel();
+    get().setModelParam("tau", 12);
+    expectWritten(get(), { modelParams: { ...opened.modelParams, tau: 12 } });
+    expect(get()).toMatchObject({ verilogSrc: "", compileTraceability: null });
+    await settle();
+    expect(sent).toStrictEqual(["POST /api/models/simulate"]);
+  }, 120_000);
 });
 
 describe("switching the source", () => {
-  it("opens the remembered catalogue model when its details are not loaded, instead of re-simulating", () => {
-    const { store, autoSimulate } = workspaceStore({ sourceMode: "ode", modelDetail: null, selectedModelName: "LIF" });
-    const selectModel = vi.fn(() => Promise.resolve());
-    store.setState({ selectModel });
-    store.getState().setSourceMode("model");
-    expect(selectModel).toHaveBeenCalledWith("LIF");
-    expect(autoSimulate).not.toHaveBeenCalled();
-    expect(store.getState()).toMatchObject({ sourceMode: "model", irText: "", svSource: "" });
-  });
+  it("opens the remembered catalogue model when its details are not loaded, instead of re-simulating", async () => {
+    const held = holdDetail(MODEL);
+    const choosing = get().selectModel(MODEL);
+    await held.reached;
+    // Leaving for the ODE editor supersedes the selection, so its details are never taken in.
+    get().setSourceMode("ode");
+    held.release();
+    await choosing;
+    expect(get()).toMatchObject({ sourceMode: "ode", modelDetail: null, selectedModelName: MODEL });
+    await settle();
+    await get().runEmitSV();
+    expect(get().irText).not.toBe("");
+    sent.length = 0;
+    get().setSourceMode("model");
+    expect(get()).toMatchObject({ sourceMode: "model", irText: "", svSource: "" });
+    await expect.poll(() => get().modelDetail?.name, { timeout: 60_000, interval: 50 }).toBe(MODEL);
+    await settle();
+    // One run, the one the opened model starts once its details are in; the switch itself starts none.
+    expect(sent).toStrictEqual([`GET /api/models/${MODEL}`, "POST /api/models/simulate"]);
+  }, 120_000);
 
-  it("re-simulates when the source changes and the model is at hand, and not when it stays", () => {
-    const { store, autoSimulate } = workspaceStore({ sourceMode: "model" });
-    const selectModel = vi.fn(() => Promise.resolve());
-    store.setState({ selectModel });
-    store.getState().setSourceMode("ode");
-    expect(store.getState()).toMatchObject({ sourceMode: "ode", irText: "", svSource: "" });
-    expect(autoSimulate).toHaveBeenCalledOnce();
-    store.getState().setSourceMode("ode");
-    expect(autoSimulate).toHaveBeenCalledOnce();
-    expect(selectModel).not.toHaveBeenCalled();
-  });
+  it("re-simulates when the source changes and the model is at hand, and not when it stays", async () => {
+    await builtModel();
+    get().setSourceMode("ode");
+    expect(get()).toMatchObject({ sourceMode: "ode", verilogSrc: "" });
+    await settle();
+    expect(sent).toStrictEqual(["POST /api/simulate"]);
+    get().setSourceMode("ode");
+    await settle();
+    expect(sent).toStrictEqual(["POST /api/simulate"]);
+  }, 120_000);
 });
 
 describe("resetting to the defaults", () => {
-  it("restores a catalogue model's defaults, voids what was built and simulates", () => {
-    const detail = { name: "LIF", dt: 0.25, params: [], state_vars: [] } as unknown as StudioState["modelDetail"];
-    const { store } = workspaceStore({
-      sourceMode: "model", modelDetail: detail, current: 3, duration: 900, seed: 7, dt: 0.01, modelParams: { tau_m: 9 },
-    });
-    const runSimulation = vi.fn(() => Promise.resolve());
-    store.setState({ runSimulation });
-    store.getState().resetDefaults();
-    expectWritten(store.getState(), { current: 10, duration: 100, seed: null, dt: 0.25, modelParams: {} });
-    expect(store.getState()).toMatchObject({ irText: "", svSource: "", cosimResult: null });
-    expect(runSimulation).toHaveBeenCalledOnce();
-  });
+  it("restores a catalogue model's defaults, voids what was built and simulates", async () => {
+    await get().selectModel(MODEL);
+    await settle();
+    const { current, dt, duration, seed, modelParams } = get();
+    get().setCurrent(3); get().setDuration(900); get().setSeed(7); get().setDt(0.5); get().setModelParam("tau", 9);
+    await settle();
+    await get().runCompile();
+    expect(get().verilogSrc).not.toBe("");
+    sent.length = 0;
+    get().resetDefaults();
+    expectWritten(get(), { current, dt, duration, seed, modelParams });
+    expect(get()).toMatchObject({ verilogSrc: "", compileTraceability: null });
+    await settle();
+    expect(sent).toStrictEqual(["POST /api/models/simulate"]);
+  }, 120_000);
 
-  it.each<[string, Partial<StudioState>]>([
-    ["an ODE", { sourceMode: "ode" }],
-    ["a catalogue model whose details have not arrived", { sourceMode: "model", modelDetail: null }],
-  ])("only simulates again for %s, keeping its inputs and what was built", (_, source) => {
-    const { store } = workspaceStore({ ...source, current: 3, duration: 900 });
-    const runSimulation = vi.fn(() => Promise.resolve());
-    store.setState({ runSimulation });
-    store.getState().resetDefaults();
-    expectWritten(store.getState(), { current: 3, duration: 900 });
-    expectBuiltKept(store.getState());
-    expect(runSimulation).toHaveBeenCalledOnce();
-  });
+  it("only simulates again for an ODE, keeping its inputs and what was built", async () => {
+    const built = await builtOde();
+    get().setCurrent(3); get().setDuration(900);
+    await settle();
+    sent.length = 0;
+    get().resetDefaults();
+    expectWritten(get(), { current: 3, duration: 900, ...built });
+    await settle();
+    expect(sent).toStrictEqual(["POST /api/simulate"]);
+  }, 120_000);
+
+  it("only simulates again for the catalogue source before any model's details have arrived, keeping its inputs", async () => {
+    expect(get()).toMatchObject({ sourceMode: "model", modelDetail: null });
+    get().setCurrent(3); get().setDuration(900);
+    await settle();
+    sent.length = 0;
+    get().resetDefaults();
+    expectWritten(get(), { current: 3, duration: 900 });
+    await settle();
+    expect(sent).toStrictEqual(["POST /api/simulate"]);
+  }, 120_000);
 });
 
 describe("choosing an equation template", () => {
-  const TEMPLATE: NeuronTemplate = {
-    name: "Leaky", description: "A leaky integrator.", equations: ["dv/dt = (-v + I) / tau"],
-    threshold: "v > 1", reset: "v = 0", params: { tau: 20 }, init: { v: 0 }, dt: 0.05, current: 1.5, duration: 200,
-  };
-
-  it("loads the template's model into the ODE editor, voids what was built and simulates it", () => {
-    const { store } = workspaceStore({ sourceMode: "model", templates: [TEMPLATE] });
-    const runSimulation = vi.fn(() => Promise.resolve());
-    store.setState({ runSimulation });
-    store.getState().selectTemplate("Leaky");
-    expectWritten(store.getState(), {
-      sourceMode: "ode", equations: TEMPLATE.equations, threshold: "v > 1", reset: "v = 0",
-      odeParams: { tau: 20 }, odeInit: { v: 0 }, dt: 0.05, current: 1.5, duration: 200,
+  it("loads the template's model into the ODE editor, voids what was built and simulates it", async () => {
+    await builtModel();
+    await get().loadTemplates();
+    const template = get().templates[0];
+    if (template === undefined) throw new Error("The live service lists no equation templates.");
+    get().selectTemplate(template.name);
+    expectWritten(get(), {
+      sourceMode: "ode", equations: template.equations, threshold: template.threshold, reset: template.reset,
+      odeParams: template.params, odeInit: template.init, dt: template.dt, current: template.current,
+      duration: template.duration,
     });
-    expect(store.getState()).toMatchObject({ irText: "", svSource: "", cosimResult: null });
-    expect(runSimulation).toHaveBeenCalledOnce();
-  });
+    expect(get()).toMatchObject({ verilogSrc: "", compileTraceability: null });
+    await settle();
+    expect(sent).toStrictEqual(["POST /api/simulate"]);
+  }, 120_000);
 
-  it("changes nothing and simulates nothing for a name the library does not hold", () => {
-    const { store } = workspaceStore({ templates: [TEMPLATE] });
-    const runSimulation = vi.fn(() => Promise.resolve());
-    store.setState({ runSimulation });
+  it("changes nothing and simulates nothing for a name the library does not hold", async () => {
+    await get().loadTemplates();
+    expect(get().templates).not.toHaveLength(0);
     // The selection returns before any write, so the whole state is still the same object.
-    const before = store.getState();
-    store.getState().selectTemplate("Missing");
-    expect(store.getState()).toBe(before);
-    expect(runSimulation).not.toHaveBeenCalled();
-  });
+    const before = get();
+    get().selectTemplate("Missing");
+    expect(get()).toBe(before);
+    await settle();
+    expect(sent).toStrictEqual([]);
+  }, 120_000);
 });
 
 describe("a change to how the model is compiled voids what was built, without re-simulating", () => {
   it.each<[string, Setter, Partial<StudioState>]>([
     ["the integrator", (s) => { s.setModelIntegrator("rk4"); }, { modelIntegrator: "rk4" }],
     ["the fixed-point format", (s) => { s.setModelQFormat("Q8.8"); }, { modelQFormat: "Q8.8" }],
-  ])("%s", (_, change, written) => {
-    const { store, autoSimulate } = workspaceStore();
-    change(store.getState());
-    expectWritten(store.getState(), written);
-    expect(store.getState()).toMatchObject({ irText: "", svSource: "", cosimResult: null });
-    expect(autoSimulate).not.toHaveBeenCalled();
-  });
+  ])("%s", async (_, change, written) => {
+    await builtModel();
+    change(get());
+    expectWritten(get(), written);
+    expect(get()).toMatchObject({ verilogSrc: "", compileTraceability: null });
+    await settle();
+    expect(sent).toStrictEqual([]);
+  }, 120_000);
 });
 
 describe("a change to the run's stimulus re-simulates and keeps what was built", () => {
@@ -168,36 +286,27 @@ describe("a change to the run's stimulus re-simulates and keeps what was built",
     ["the protocol", (s) => { s.setProtocol("pulse"); }, { protocol: "pulse" }],
     ["the frequency", (s) => { s.setFrequencyHz(20); }, { frequencyHz: 20 }],
     ["the trial", (s) => { s.setTrial("fresh"); }, { trial: "fresh" }],
-  ])("%s", (_, change, written) => {
-    const { store, autoSimulate } = workspaceStore();
-    change(store.getState());
-    expectWritten(store.getState(), written);
-    expectBuiltKept(store.getState());
-    expect(autoSimulate).toHaveBeenCalledOnce();
-  });
+    ["the current", (s) => { s.setCurrent(4); }, { current: 4 }],
+    ["the seed", (s) => { s.setSeed(42); }, { seed: 42 }],
+  ])("%s", async (_, change, written) => {
+    const built = await builtOde();
+    change(get());
+    expectWritten(get(), { ...written, ...built });
+    await settle();
+    expect(sent).toStrictEqual(["POST /api/simulate"]);
+  }, 120_000);
 
-  it("voids the co-simulation on a new current, and the synthesis too when a catalogue model is driven", () => {
-    const ode = workspaceStore({ sourceMode: "ode" });
-    ode.store.getState().setCurrent(4);
-    expect(ode.store.getState()).toMatchObject({ current: 4, cosimResult: null, synthResult: BUILT.synthResult });
-    expect(ode.autoSimulate).toHaveBeenCalledOnce();
-    const model = workspaceStore({ sourceMode: "model" });
-    model.store.getState().setCurrent(4);
-    expect(model.store.getState()).toMatchObject({ current: 4, cosimResult: null, synthResult: null });
-    expect(model.store.getState().irText).toBe(BUILT.irText);
-  });
-
-  it("moves a catalogue model's own seed parameter into the run seed, and leaves an ODE's parameters alone", () => {
-    const model = workspaceStore({ sourceMode: "model", modelParams: { tau_m: 10, seed: 3 } });
-    model.store.getState().setSeed(42);
-    expect(model.store.getState().seed).toBe(42);
-    expect(model.store.getState().modelParams).toEqual({ tau_m: 10 });
-    expect(model.autoSimulate).toHaveBeenCalledOnce();
-    const ode = workspaceStore({ sourceMode: "ode", modelParams: { tau_m: 10, seed: 3 } });
-    ode.store.getState().setSeed(42);
-    expect(ode.store.getState().seed).toBe(42);
-    expect(ode.store.getState().modelParams).toEqual({ tau_m: 10, seed: 3 });
-  });
+  it.each<[string, Setter, Partial<StudioState>]>([
+    ["the current", (s) => { s.setCurrent(4); }, { current: 4 }],
+    ["the seed", (s) => { s.setSeed(42); }, { seed: 42 }],
+  ])("%s of a catalogue model, keeping its compiled RTL and its parameters", async (_, change, written) => {
+    const opened = await builtModel();
+    const rtl = get().verilogSrc;
+    change(get());
+    expectWritten(get(), { ...written, verilogSrc: rtl, modelParams: opened.modelParams });
+    await settle();
+    expect(sent).toStrictEqual(["POST /api/models/simulate"]);
+  }, 120_000);
 });
 
 describe("a change to what is on screen neither voids nor re-simulates", () => {
@@ -205,14 +314,14 @@ describe("a change to what is on screen neither voids nor re-simulates", () => {
     ["the tab", (s) => { s.setActiveTab("train"); }, { activeTab: "train" }],
     ["the model filter", (s) => { s.setModelFilter("izh"); }, { modelFilter: "izh" }],
     ["the swept parameter", (s) => { s.setSweepParam("tau_m"); }, { sweepParam: "tau_m" }],
-    ["the second swept parameter", (s) => { s.setSweepParamY("v_th"); }, { sweepParamY: "v_th" }],
+    ["the second swept parameter", (s) => { s.setSweepParamY("E_L"); }, { sweepParamY: "E_L" }],
     ["a candidate draft", (s) => { s.setCandidateDraft("dv/dt = -v"); }, { candidates: [{ text: "dv/dt = -v" }] }],
     ["an emptied candidate draft", (s) => { s.setCandidateDraft(""); }, { candidates: [] }],
-  ])("%s", (_, change, written) => {
-    const { store, autoSimulate } = workspaceStore();
-    change(store.getState());
-    expectWritten(store.getState(), written);
-    expectBuiltKept(store.getState());
-    expect(autoSimulate).not.toHaveBeenCalled();
-  });
+  ])("%s", async (_, change, written) => {
+    const built = await builtOde();
+    change(get());
+    expectWritten(get(), { ...written, ...built });
+    await settle();
+    expect(sent).toStrictEqual([]);
+  }, 120_000);
 });
