@@ -10,9 +10,12 @@
 
 from __future__ import annotations
 
+import errno
 import hashlib
 import json
 import os
+import subprocess
+import sys
 import pytest
 import sc_neurocore.studio.platform.bootstrap as bootstrap
 from pathlib import (
@@ -28,12 +31,12 @@ from sc_neurocore.studio.platform.identity import (
     load_studio_identity_store,
     StudioIdentityAuthenticator,
 )
+from tests.studio_linked_installation import REPOSITORY
 from tests.studio_identity_bootstrap_support import (
     _fixed_token,
 )
 from typing import (
     Any,
-    Literal,
 )
 
 
@@ -147,79 +150,98 @@ def test_bootstrap_rejects_parent_path_that_is_file(tmp_path: Path) -> None:
         bootstrap_studio_admin_identity(parent_path / "studio-identities.json")
 
 
-def test_bootstrap_create_failure_removes_partial_file(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A failed write leaves no partial identity file."""
+_WRITE_UNDER_A_FILE_SIZE_LIMIT = """
+import json, resource, signal, sys, traceback
+from pathlib import Path
+from sc_neurocore.studio.platform.bootstrap import bootstrap_studio_admin_identity
+
+signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+soft, hard = resource.getrlimit(resource.RLIMIT_FSIZE)
+resource.setrlimit(resource.RLIMIT_FSIZE, (640, hard))
+try:
+    bootstrap_studio_admin_identity(
+        Path(sys.argv[1]), overwrite=sys.argv[2] == "overwrite", principal_id="svc-" + "a" * 600
+    )
+except OSError as error:
+    outcome = {"errno": error.errno, "where": traceback.extract_tb(error.__traceback__)[-1].name}
+else:
+    outcome = {"errno": None, "where": None}
+finally:
+    resource.setrlimit(resource.RLIMIT_FSIZE, (soft, hard))
+print(json.dumps(outcome))
+"""
+
+
+def _bootstrap_under_a_file_size_limit(
+    identity_path: Path, *, overwrite: bool
+) -> tuple[int | None, str | None]:
+    """Bootstrap in a child whose files may not grow past 640 bytes.
+
+    The identity store's writer lock needs 512 bytes for its SQLite journal, so
+    it is taken as usual; the record carries a 604-character principal id, so
+    its write of over 900 bytes is the one the kernel refuses with ``EFBIG``, a
+    real failure the writer must clean up after. Only the child's soft limit is
+    lowered, and it is raised again before the child exits.
+
+    Parameters
+    ----------
+    identity_path : Path
+        The identity file to bootstrap.
+    overwrite : bool
+        Replace an existing identity file instead of creating a new one.
+
+    Returns
+    -------
+    tuple of (int or None, str or None)
+        The refused call's error number and the innermost function its
+        traceback names, or ``(None, None)`` when the bootstrap succeeded.
+    """
+    child = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            _WRITE_UNDER_A_FILE_SIZE_LIMIT,
+            str(identity_path),
+            "overwrite" if overwrite else "create",
+        ],
+        capture_output=True,
+        text=True,
+        env={**os.environ, "PYTHONPATH": str(REPOSITORY / "src")},
+        cwd=REPOSITORY,
+        timeout=300,
+        check=False,
+    )
+    assert child.returncode == 0, child.stderr
+    outcome = json.loads(child.stdout.strip().splitlines()[-1])
+    return outcome["errno"], outcome["where"]
+
+
+def test_bootstrap_create_failure_removes_partial_file(tmp_path: Path) -> None:
+    """A write the kernel refuses leaves no partial identity file."""
     identity_path = tmp_path / "studio-identities.json"
 
-    class BrokenHandle:
-        """A file handle whose write raises OSError."""
+    refused = _bootstrap_under_a_file_size_limit(identity_path, overwrite=False)
 
-        def __init__(self, descriptor: int) -> None:
-            self._descriptor = descriptor
-
-        def __enter__(self) -> "BrokenHandle":
-            return self
-
-        def __exit__(
-            self,
-            exc_type: object,
-            exc: object,
-            traceback: object,
-        ) -> Literal[False]:
-            os.close(self._descriptor)
-            return False
-
-        def write(self, text: str) -> int:
-            """Raise OSError instead of writing."""
-            del text
-            raise OSError("simulated write failure")
-
-    def broken_fdopen(
-        descriptor: int,
-        mode: str = "r",
-        buffering: int = -1,
-        encoding: str | None = None,
-    ) -> BrokenHandle:
-        """Return a broken handle for the descriptor."""
-        del mode, buffering, encoding
-        return BrokenHandle(descriptor)
-
-    monkeypatch.setattr("sc_neurocore.studio.platform.bootstrap.os.fdopen", broken_fdopen)
-
-    with pytest.raises(OSError, match="simulated write failure"):
-        bootstrap_studio_admin_identity(identity_path, token_factory=_fixed_token)
-
+    assert refused == (errno.EFBIG, "_create_identity_payload")
     assert not identity_path.exists()
 
 
-def test_bootstrap_replace_failure_removes_temporary_file(
+def test_bootstrap_failed_replacement_keeps_the_old_file_and_no_temporary_file(
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A failed replace keeps the old file and leaves no temporary file."""
+    """A replacement that fails keeps the old file and leaves no temporary file.
+
+    The replacement is written to a temporary file and moved over the old one
+    in one guarded step. Here the kernel refuses its write (``EFBIG``), so the
+    step fails, and its cleanup must remove the temporary file and leave the
+    old identity file as it was.
+    """
     identity_path = tmp_path / "studio-identities.json"
     identity_path.write_text("existing", encoding="utf-8")
 
-    def failing_replace(
-        source: str | bytes | os.PathLike[str] | os.PathLike[bytes],
-        destination: str | bytes | os.PathLike[str] | os.PathLike[bytes],
-    ) -> None:
-        """Raise OSError instead of replacing the file."""
-        del source, destination
-        raise OSError("simulated replace failure")
+    refused = _bootstrap_under_a_file_size_limit(identity_path, overwrite=True)
 
-    monkeypatch.setattr("sc_neurocore.studio.platform.bootstrap.os.replace", failing_replace)
-
-    with pytest.raises(OSError, match="simulated replace failure"):
-        bootstrap_studio_admin_identity(
-            identity_path,
-            overwrite=True,
-            token_factory=_fixed_token,
-        )
-
+    assert refused == (errno.EFBIG, "_replace_identity_payload")
     assert identity_path.read_text(encoding="utf-8") == "existing"
     assert list(tmp_path.glob(".studio-identities.json.*")) == []
 
