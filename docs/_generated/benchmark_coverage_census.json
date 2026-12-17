@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 33,
-    "outdated": 137,
+    "current": 30,
+    "outdated": 140,
     "reviewed": 0,
     "unbound": 175
   },
@@ -2453,6 +2453,7 @@
   "uncited_bound_records": [
     {
       "changed": [
+        "Cargo.lock",
         "bridge/pyproject.toml",
         "pyproject.toml"
       ],
@@ -2614,6 +2615,7 @@
     },
     {
       "changed": [
+        "Cargo.lock",
         "bridge/pyproject.toml",
         "pyproject.toml"
       ],
@@ -2622,6 +2624,7 @@
     },
     {
       "changed": [
+        "Cargo.lock",
         "bridge/pyproject.toml",
         "pyproject.toml"
       ],
@@ -2630,6 +2633,7 @@
     },
     {
       "changed": [
+        "Cargo.lock",
         "bridge/pyproject.toml"
       ],
       "currency": "outdated",
@@ -2737,6 +2741,7 @@
     },
     {
       "changed": [
+        "Cargo.lock",
         "bridge/pyproject.toml",
         "pyproject.toml"
       ],
@@ -2745,6 +2750,7 @@
     },
     {
       "changed": [
+        "Cargo.lock",
         "bridge/pyproject.toml"
       ],
       "currency": "outdated",
@@ -3421,7 +3427,10 @@
       "name": "local_python_2026-12-10_equation_ir_signed_division.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "Cargo.lock"
+      ],
+      "currency": "outdated",
       "name": "local_python_2026-12-10_graph_proof_call_domain_equation_ir.json"
     },
     {
@@ -3489,7 +3498,10 @@
       "name": "local_python_2026-12-10_graph_proof_equation_ir.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "Cargo.lock"
+      ],
+      "currency": "outdated",
       "name": "local_python_2026-12-10_native_denominator_equation_ir.json"
     },
     {
@@ -3715,7 +3727,10 @@
       "name": "local_rust_2026-10-29_compound_ir.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "Cargo.lock"
+      ],
+      "currency": "outdated",
       "name": "local_rust_2026-11-20_fpga_compound_ir.json"
     },
     {
@@ -3736,6 +3751,7 @@
     },
     {
       "changed": [
+        "Cargo.lock",
         "bridge/pyproject.toml"
       ],
       "currency": "outdated",
@@ -3743,6 +3759,7 @@
     },
     {
       "changed": [
+        "Cargo.lock",
         "bridge/pyproject.toml"
       ],
       "currency": "outdated",
@@ -3750,6 +3767,7 @@
     },
     {
       "changed": [
+        "Cargo.lock",
         "bridge/pyproject.toml",
         "pyproject.toml"
       ],
@@ -3758,6 +3776,7 @@
     },
     {
       "changed": [
+        "Cargo.lock",
         "bridge/pyproject.toml",
         "pyproject.toml"
       ],
@@ -3770,6 +3789,7 @@
     },
     {
       "changed": [
+        "Cargo.lock",
         "bridge/pyproject.toml"
       ],
       "currency": "outdated",
