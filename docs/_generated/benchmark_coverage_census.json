@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 34,
-    "outdated": 136,
+    "current": 33,
+    "outdated": 137,
     "reviewed": 0,
     "unbound": 175
   },
@@ -2491,7 +2491,10 @@
       "name": "bench_equation_program.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "src/sc_neurocore/neurons/model_identity.py"
+      ],
+      "currency": "outdated",
       "name": "bench_function_call_domains.json"
     },
     {

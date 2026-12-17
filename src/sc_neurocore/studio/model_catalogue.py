@@ -113,12 +113,7 @@ def _identity_fields(name: str) -> dict[str, Any]:
     """
     identity = identity_registry().get(name)
     if identity is None:
-        return {
-            "identity_kind": "",
-            "counts_in_source_catalogue": False,
-            "public_label": "",
-            "aliases": [],
-        }
+        return _unknown_identity_fields()
     return {
         "identity_kind": identity.kind,
         "counts_in_source_catalogue": identity.counts_in_source_catalogue,
@@ -616,12 +611,23 @@ def _introspected_summary(name: str) -> dict[str, Any]:
     }
 
 
+def _unknown_identity_fields() -> dict[str, Any]:
+    """Return the identity fields of a row whose identity is not known, stated as empty."""
+    return {
+        "identity_kind": "",
+        "counts_in_source_catalogue": False,
+        "public_label": "",
+        "aliases": [],
+    }
+
+
 def _unreadable_summary(name: str) -> dict[str, Any]:
     """Catalogue entry for a model whose metadata could not be read.
 
     Carries the same keys as a healthy entry so every consumer keeps working on
     a corpus with a fault in it, and states the fault rather than omitting the
-    row.
+    row. It reads nothing further: the fault that brought the row here may be
+    one the identity registry meets too, and the row must still be built.
 
     Parameters
     ----------
@@ -636,7 +642,7 @@ def _unreadable_summary(name: str) -> dict[str, Any]:
     return {
         "name": name,
         "module": MODEL_MODULES[name],
-        **_identity_fields(name),
+        **_unknown_identity_fields(),
         "metadata_state": METADATA_STATE_INVALID,
         "metadata_error": "Model metadata unavailable",
         "tier": 0,

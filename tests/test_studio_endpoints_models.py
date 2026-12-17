@@ -15,12 +15,16 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from starlette.testclient import TestClient
 
-import pytest
+from pathlib import Path
+
+from tests.studio_model_descriptor_installation import (
+    ask_installation,
+    installation_with_descriptors,
+)
 from tests.studio_endpoints_support import (
     MODEL,
 )
 from tests.studio_endpoints_support import client as client
-from typing import Never
 
 
 class TestModelEndpoints:
@@ -48,19 +52,20 @@ class TestModelEndpoints:
         r = client.get("/api/models/NonexistentModel")
         assert r.status_code == 404
 
-    def test_model_detail_internal_failure_is_500(
-        self, client: TestClient, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """An internal failure of a model lookup gives 500."""
-        import sc_neurocore.studio.api.catalogue as catalogue_routes
+    def test_model_detail_internal_failure_is_500(self, tmp_path: Path) -> None:
+        """A model whose committed descriptor is damaged gives 500 without the parser's details.
 
-        def _boom(_name: str) -> Never:
-            raise RuntimeError("metadata exploded")
+        The descriptor is a copy in a real installation laid out under the
+        test's directory, with a table header left unterminated.
+        """
+        source, descriptor = installation_with_descriptors(tmp_path / "installation", MODEL)
+        descriptor.write_bytes(descriptor.read_bytes() + b"\n[unterminated\n")
 
-        monkeypatch.setattr(catalogue_routes, "get_model_detail", _boom)
-        r = client.get(f"/api/models/{MODEL}")
-        assert r.status_code == 500
-        assert r.json()["detail"] == "Internal error"
+        answer = ask_installation(source, f"/api/models/{MODEL}", tmp_path)
+
+        assert answer["status"] == 500
+        assert answer["body"] == {"detail": "Internal error"}
+        assert "TOMLDecodeError" in answer["log"]
 
     def test_simulate_model(self, client: TestClient) -> None:
         """A model simulation returns times and states."""

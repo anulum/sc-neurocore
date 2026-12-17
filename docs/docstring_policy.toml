@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5695
+expected_file_count = 5696
 
 [[file]]
 path = "src/sc_neurocore/quantum_cognition/gotm_brain.py"
@@ -22811,3 +22811,7 @@ rationale = "Real installations whose chosen modules sit beside their own resour
 [[file]]
 path = "tests/studio_reduced_interpreter.py"
 rationale = "Real interpreter environments in which chosen distributions are genuinely not installed, instead of recording an absent module in sys.modules."
+
+[[file]]
+path = "tests/studio_model_descriptor_installation.py"
+rationale = "Real installations whose model descriptor copies a test may damage, asked through Studio's API in a child interpreter instead of replacing catalogue functions."

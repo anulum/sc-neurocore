@@ -307,6 +307,12 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's model catalogue tests no longer replace catalogue functions or the descriptor loader: a model's
+  committed descriptor is damaged, made unreadable, or joined by a schema no class binds, in a real installation laid
+  out under the test's directory, where the descriptor reader, the identity registry and the catalogue are real
+  copies beside their own resource copies, and the installation answers in a child interpreter. A new test helper
+  lays out such installations.
+
 - Studio's NIR export test no longer records the NIR package as absent in ``sys.modules``: it exports in a real
   virtual environment where the package is genuinely not installed, and the refusal names the extra to install.
 
@@ -632,6 +638,13 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   gate guarded. Without `--light`, a preflight run by hand still runs every gate the change touches.
 
 ### Fixed
+
+- One damaged or unreadable committed model descriptor no longer takes down Studio's whole model catalogue. The
+  catalogue promises that a model whose metadata cannot be read is listed as invalid, never dropped, but the row
+  built for such a model consulted the identity registry, which read every descriptor again and raised on the same
+  file, so ``GET /api/models`` and the facet census answered 500. The identity registry now keeps an unreadable
+  descriptor to its own class, which keeps the identity its code gives with its descriptor gate open and is named by
+  the new ``unreadable_descriptors()``, and the invalid row is built without consulting the registry at all.
 
 - The Studio catalogue now shows the time step and parameter values that a run uses when the request sets
   none. A descriptor describes a model's source profile, and for two models that profile is not the

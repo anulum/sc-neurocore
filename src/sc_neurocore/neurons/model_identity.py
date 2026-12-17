@@ -35,6 +35,11 @@ Ambiguous or missing joins raise :class:`ModelIdentityError` instead of being
 dropped: an ``SC`` identity carrying a literature DOI, a schema stem that joins
 no registered class or more than one, a public-page binding that names an
 unregistered class, or an alias whose canonical class is unknown.
+
+A committed descriptor that cannot be read or parsed is a fault of that one
+class, not of the registry: the class keeps the identity its code gives, as if
+it had no descriptor (its ``missing_gates`` then name ``"descriptor"``), and
+:func:`unreadable_descriptors` names it, so every other class keeps its record.
 """
 
 from __future__ import annotations
@@ -591,6 +596,41 @@ def _validate_aliases() -> dict[str, tuple[str, ...]]:
     return {name: tuple(sorted(aliases)) for name, aliases in reverse.items()}
 
 
+def _descriptor_payloads() -> tuple[dict[str, Mapping[str, Any] | None], tuple[str, ...]]:
+    """Read every registered class's descriptor, keeping a damaged one to its own class.
+
+    Returns
+    -------
+    tuple
+        The payload of each registered class, ``None`` where it has no
+        descriptor or its descriptor cannot be read or parsed, and the sorted
+        names of the classes whose descriptor exists but cannot be read or
+        parsed.
+    """
+    payloads: dict[str, Mapping[str, Any] | None] = {}
+    unreadable: list[str] = []
+    for class_name in sorted(_CLASS_TO_MODULE):
+        try:
+            payloads[class_name] = load_descriptor_payload(class_name)
+        except (OSError, ValueError):
+            payloads[class_name] = None
+            unreadable.append(class_name)
+    return payloads, tuple(unreadable)
+
+
+@lru_cache(maxsize=1)
+def unreadable_descriptors() -> tuple[str, ...]:
+    """Return the registered classes whose committed descriptor cannot be read or parsed.
+
+    Returns
+    -------
+    tuple of str
+        Sorted class names. Each keeps the identity its code gives in
+        :func:`identity_registry`, as if it had no descriptor.
+    """
+    return _descriptor_payloads()[1]
+
+
 @lru_cache(maxsize=1)
 def identity_registry() -> dict[str, ModelIdentity]:
     """Return the canonical identity record for every registered class and alias.
@@ -608,9 +648,10 @@ def identity_registry() -> dict[str, ModelIdentity]:
     _validate_public_rows()
     aliases_of = _validate_aliases()
     profiles_of = _bind_schema_profiles()
+    payloads, _unreadable = _descriptor_payloads()
     records: dict[str, ModelIdentity] = {}
     for class_name in sorted(_CLASS_TO_MODULE):
-        payload = load_descriptor_payload(class_name)
+        payload = payloads[class_name]
         source = _source_locator(class_name, payload)
         kind = _identity_kind(class_name, source)
         family_category = model_family(class_name) or ("", "")
@@ -792,4 +833,5 @@ __all__ = [
     "public_fidelity_bindings",
     "resolve_identity",
     "schema_for_class",
+    "unreadable_descriptors",
 ]

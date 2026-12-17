@@ -34347,6 +34347,15 @@ schema_profiles:
 - **to_public_dict**()
   - Return the counts as a plain mapping.
 
+### Function `unreadable_descriptors()`
+Return the registered classes whose committed descriptor cannot be read or parsed.
+
+Returns
+-------
+tuple of str
+    Sorted class names. Each keeps the identity its code gives in
+    :func:`identity_registry`, as if it had no descriptor.
+
 ### Function `identity_registry()`
 Return the canonical identity record for every registered class and alias.
 
