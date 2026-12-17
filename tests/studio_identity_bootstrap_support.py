@@ -6,6 +6,8 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - Support for former test_studio_identity_bootstrap.py
 
+"""Shared fixtures of the Studio identity bootstrap tests: a fixed token and a release environment."""
+
 from __future__ import annotations
 
 
@@ -62,6 +64,7 @@ _STUDIO_PREFLIGHT_ENV_KEYS = (
 
 
 def _fixed_token(_: int) -> str:
+    """Return the same bootstrap token for every request, so tests can assert it."""
     return "generated-admin-token"
 
 
@@ -70,6 +73,7 @@ def _configure_release_preflight_env(
     tmp_path: Path,
     identity_path: Path,
 ) -> None:
+    """Set the release environment of a deployment below ``tmp_path`` and clear other Studio settings."""
     for key in tuple(os.environ):
         if key.startswith("SC_NEUROCORE_STUDIO_") and key not in _STUDIO_PREFLIGHT_ENV_KEYS:
             monkeypatch.delenv(key, raising=False)
@@ -82,18 +86,6 @@ def _configure_release_preflight_env(
     monkeypatch.setenv("SC_NEUROCORE_STUDIO_ENFORCE_ROUTE_POLICIES", "true")
     monkeypatch.setenv("SC_NEUROCORE_STUDIO_IDENTITY_FILE", str(identity_path))
     monkeypatch.setenv("SC_NEUROCORE_STUDIO_JOB_ROOT", str(tmp_path / "jobs"))
-
-
-class _StringStdin:
-    """Small stdin stand-in for CLI password input tests."""
-
-    def __init__(self, text: str) -> None:
-        self._text = text
-
-    def readline(self) -> str:
-        """Return the configured input once."""
-
-        return self._text
 
 
 __all__ = [
@@ -117,5 +109,4 @@ __all__ = [
     "_STUDIO_PREFLIGHT_ENV_KEYS",
     "_fixed_token",
     "_configure_release_preflight_env",
-    "_StringStdin",
 ]

@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import json
 import os
-import sys
 from dataclasses import replace
 from pathlib import Path
 from typing import cast
@@ -29,6 +28,7 @@ from sc_neurocore.studio.platform.storage_configuration import StorageBoundaryCo
 
 
 def _production_settings(tmp_path: Path) -> StudioRuntimeSettings:
+    """Return production settings whose identity, audit and job locations exist below ``tmp_path``."""
     identity_path = tmp_path / "identity" / "studio-identities.json"
     audit_path = tmp_path / "audit" / "studio.jsonl"
     job_root = tmp_path / "jobs"
@@ -50,6 +50,7 @@ def _production_settings(tmp_path: Path) -> StudioRuntimeSettings:
 def test_studio_backup_plan_reports_required_durable_state_without_paths(
     tmp_path: Path,
 ) -> None:
+    """A complete production deployment lists its four durable items without a path or secret."""
     project_root = tmp_path / "projects"
     project_root.mkdir()
     plan = build_studio_backup_plan(
@@ -79,6 +80,7 @@ def test_studio_backup_plan_reports_required_durable_state_without_paths(
 def test_studio_backup_plan_can_emit_local_paths_for_internal_handoff(
     tmp_path: Path,
 ) -> None:
+    """Asked for local paths, the plan names each durable item's location for an internal handoff."""
     project_root = tmp_path / "projects"
     project_root.mkdir()
     plan = build_studio_backup_plan(
@@ -98,6 +100,7 @@ def test_studio_backup_plan_can_emit_local_paths_for_internal_handoff(
 
 
 def test_studio_backup_plan_does_not_claim_isolated_restore_ready(tmp_path: Path) -> None:
+    """Isolated storage is never reported ready for a restore drill from the embedded plan alone."""
     project_root = tmp_path / "projects"
     project_root.mkdir()
     settings = replace(_production_settings(tmp_path), storage_mode="isolated")
@@ -111,6 +114,7 @@ def test_studio_backup_plan_does_not_claim_isolated_restore_ready(tmp_path: Path
 
 
 def test_studio_backup_plan_marks_missing_production_targets() -> None:
+    """Configured but absent production targets are counted as missing, and no drill is ready."""
     settings = StudioRuntimeSettings(
         deployment_profile="production",
         enforce_route_policies=True,
@@ -131,6 +135,7 @@ def test_studio_backup_plan_cli_prints_path_free_json(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
+    """With no Studio settings, the CLI prints a development plan as JSON without paths."""
     for name in (
         "SC_NEUROCORE_STUDIO_DEPLOYMENT_PROFILE",
         "SC_NEUROCORE_STUDIO_IDENTITY_FILE",
@@ -138,9 +143,8 @@ def test_studio_backup_plan_cli_prints_path_free_json(
         "SC_NEUROCORE_STUDIO_JOB_ROOT",
     ):
         monkeypatch.delenv(name, raising=False)
-    monkeypatch.setattr(sys, "argv", ["sc-neurocore", "studio-backup-plan"])
 
-    exit_code = main()
+    exit_code = main(["studio-backup-plan"])
     payload = json.loads(capsys.readouterr().out)
     encoded = json.dumps(payload)
 
@@ -155,23 +159,19 @@ def test_studio_backup_plan_cli_prints_path_free_json(
 
 def test_studio_backup_plan_cli_writes_explicit_local_path_manifest(
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
+    """Asked for local paths and an output file, the CLI writes the manifest there and prints nothing."""
     output_path = tmp_path / "studio-backup-plan.json"
-    monkeypatch.setattr(
-        sys,
-        "argv",
+
+    exit_code = main(
         [
-            "sc-neurocore",
             "studio-backup-plan",
             "--include-local-paths",
             "--output",
             str(output_path),
-        ],
+        ]
     )
-
-    exit_code = main()
     payload = json.loads(output_path.read_text(encoding="utf-8"))
 
     assert exit_code == 0

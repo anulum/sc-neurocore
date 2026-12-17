@@ -11,11 +11,15 @@
 from __future__ import annotations
 
 import json
-import pytest
+import os
+import subprocess
 import sys
 from pathlib import (
     Path,
 )
+
+import pytest
+
 from sc_neurocore.cli import (
     main,
 )
@@ -29,22 +33,19 @@ from sc_neurocore.studio.platform.identity import (
 from tests.studio_identity_bootstrap_support import (
     _configure_release_preflight_env,
     _fixed_token,
-    _StringStdin,
 )
+from tests.studio_linked_installation import REPOSITORY
 
 
 def test_studio_bootstrap_admin_cli_writes_identity_file(
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """The bootstrap CLI writes an authenticating identity file without the bearer token."""
     identity_path = tmp_path / "studio-identities.json"
-    monkeypatch.setattr(
-        sys,
-        "argv",
+
+    exit_code = main(
         [
-            "sc-neurocore",
             "studio-bootstrap-admin",
             "--identity-file",
             str(identity_path),
@@ -52,10 +53,8 @@ def test_studio_bootstrap_admin_cli_writes_identity_file(
             "svc-cli-admin",
             "--role",
             "studio.admin",
-        ],
+        ]
     )
-
-    exit_code = main()
     output = json.loads(capsys.readouterr().out)
     authenticator = StudioIdentityAuthenticator(load_studio_identity_store(identity_path))
     auth_result = authenticator.authenticate_authorization_header(
@@ -71,13 +70,10 @@ def test_studio_bootstrap_admin_cli_writes_identity_file(
 
 
 def test_studio_bootstrap_admin_cli_requires_identity_file(
-    monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """The bootstrap CLI exits with 1 without an identity file."""
-    monkeypatch.setattr(sys, "argv", ["sc-neurocore", "studio-bootstrap-admin"])
-
-    exit_code = main()
+    exit_code = main(["studio-bootstrap-admin"])
 
     assert exit_code == 1
     assert "--identity-file" in capsys.readouterr().out
@@ -94,9 +90,8 @@ def test_studio_preflight_cli_prints_release_report(
     (tmp_path / "audit").mkdir()
     (tmp_path / "jobs").mkdir()
     _configure_release_preflight_env(monkeypatch, tmp_path, identity_path)
-    monkeypatch.setattr(sys, "argv", ["sc-neurocore", "studio-preflight"])
 
-    exit_code = main()
+    exit_code = main(["studio-preflight"])
     output = json.loads(capsys.readouterr().out)
 
     assert exit_code == 0
@@ -117,13 +112,8 @@ def test_studio_preflight_cli_writes_report_to_explicit_output(
     (tmp_path / "audit").mkdir()
     (tmp_path / "jobs").mkdir()
     _configure_release_preflight_env(monkeypatch, tmp_path, identity_path)
-    monkeypatch.setattr(
-        sys,
-        "argv",
-        ["sc-neurocore", "studio-preflight", "--output", str(output_path)],
-    )
 
-    exit_code = main()
+    exit_code = main(["studio-preflight", "--output", str(output_path)])
     output = json.loads(output_path.read_text(encoding="utf-8"))
 
     assert exit_code == 0
@@ -131,19 +121,20 @@ def test_studio_preflight_cli_writes_report_to_explicit_output(
     assert output["passed"] is True
 
 
-def test_studio_add_browser_user_cli_writes_password_verifier(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    """The add-browser-user CLI stores a password verifier and never the password."""
+def test_studio_add_browser_user_cli_writes_password_verifier(tmp_path: Path) -> None:
+    """The add-browser-user CLI stores a password verifier and never the password.
+
+    The command runs as its own process and reads the password from a real
+    standard-input pipe.
+    """
     identity_path = tmp_path / "studio-identities.json"
     bootstrap_studio_admin_identity(identity_path, token_factory=_fixed_token)
-    monkeypatch.setattr(
-        sys,
-        "argv",
+
+    completed = subprocess.run(
         [
-            "sc-neurocore",
+            sys.executable,
+            "-m",
+            "sc_neurocore.cli",
             "studio-add-browser-user",
             "--identity-file",
             str(identity_path),
@@ -155,11 +146,20 @@ def test_studio_add_browser_user_cli_writes_password_verifier(
             "studio.viewer",
             "--password-stdin",
         ],
+        input="browser-secret\n",
+        capture_output=True,
+        text=True,
+        cwd=REPOSITORY,
+        env={**os.environ, "PYTHONPATH": str(REPOSITORY / "src")},
+        timeout=120,
+        check=False,
     )
-    monkeypatch.setattr("sys.stdin", _StringStdin("browser-secret\n"))
-
-    exit_code = main()
-    output = json.loads(capsys.readouterr().out)
+    exit_code = completed.returncode
+    assert exit_code == 0, completed.stderr
+    # The report is the command's last JSON object: a runtime may print before it.
+    lines = completed.stdout.splitlines()
+    start = max(index for index, line in enumerate(lines) if line == "{")
+    output = json.loads("\n".join(lines[start:]))
     authenticator = StudioIdentityAuthenticator(load_studio_identity_store(identity_path))
     auth_result = authenticator.authenticate_browser_user("operator", "browser-secret")
 
@@ -173,12 +173,11 @@ def test_studio_add_browser_user_cli_writes_password_verifier(
 
 
 @pytest.mark.parametrize(
-    ("argv", "match"),
+    ("arguments", "match"),
     [
-        (["sc-neurocore", "studio-add-browser-user"], "--identity-file"),
+        (["studio-add-browser-user"], "--identity-file"),
         (
             [
-                "sc-neurocore",
                 "studio-add-browser-user",
                 "--identity-file",
                 "identity.json",
@@ -187,7 +186,6 @@ def test_studio_add_browser_user_cli_writes_password_verifier(
         ),
         (
             [
-                "sc-neurocore",
                 "studio-add-browser-user",
                 "--identity-file",
                 "identity.json",
@@ -198,7 +196,6 @@ def test_studio_add_browser_user_cli_writes_password_verifier(
         ),
         (
             [
-                "sc-neurocore",
                 "studio-add-browser-user",
                 "--identity-file",
                 "identity.json",
@@ -212,15 +209,12 @@ def test_studio_add_browser_user_cli_writes_password_verifier(
     ],
 )
 def test_studio_add_browser_user_cli_requires_operational_inputs(
-    monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
-    argv: list[str],
+    arguments: list[str],
     match: str,
 ) -> None:
     """The add-browser-user CLI exits with 1 without its required inputs."""
-    monkeypatch.setattr(sys, "argv", argv)
-
-    exit_code = main()
+    exit_code = main(arguments)
 
     assert exit_code == 1
     assert match in capsys.readouterr().out

@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5697
+expected_file_count = 5699
 
 [[file]]
 path = "src/sc_neurocore/quantum_cognition/gotm_brain.py"
@@ -22819,3 +22819,11 @@ rationale = "Real installations whose model descriptor copies a test may damage,
 [[file]]
 path = "tests/test_studio_preflight.py"
 rationale = "Exercise release preflight through its public report, with route policy drift shown by real installations whose route table copy drifted."
+
+[[file]]
+path = "tests/test_studio_backup_plan.py"
+rationale = "Exercise the Studio backup plan and its command-line tool, which passes its arguments directly and reports no paths unless asked."
+
+[[file]]
+path = "tests/studio_identity_bootstrap_support.py"
+rationale = "Shared fixtures of the Studio identity bootstrap tests: a fixed bootstrap token and a release environment."

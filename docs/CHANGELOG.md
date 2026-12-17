@@ -307,6 +307,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's command-line tests no longer replace `sys.argv` or `sys.stdin`: the bootstrap, preflight, browser-user
+  and backup plan commands take their arguments through `main`'s own argument vector, and the browser user is added
+  by the command run as its own process, reading the password from a real standard-input pipe.
+
 - Studio's release preflight tests no longer replace or read the preflight's private table of required routes, or
   call its private remediation helper: real installations whose own route table copy has drifted (a required route
   moved, another made public, identity, job and evidence routes given other audit actions) are asked in a child, and
