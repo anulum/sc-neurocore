@@ -307,6 +307,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's missing clock profile test now asks three models, one for each path through the two checks that refuse
+  a lost profile, so losing either check fails a case.
+
 - Studio's run contract route tests no longer point the schema folder at a test directory: the simulation route
   answers in real installations, one whose Poisson schema states its clock in seconds and one with no model schemas.
 

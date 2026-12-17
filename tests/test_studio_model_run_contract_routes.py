@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import hashlib
+import importlib
 import json
 import math
 from collections.abc import Iterator
@@ -20,9 +21,13 @@ from typing import Any
 import pytest
 from starlette.testclient import TestClient
 
+from sc_neurocore.neurons.model_identity import schema_for_class
+from sc_neurocore.neurons.model_registry import MODEL_MODULES
 from sc_neurocore.neurons.models.adaptive_threshold_if import AdaptiveThresholdIFNeuron
 from sc_neurocore.neurons.models.leaky_compete_fire import LeakyCompeteFireNeuron
+from sc_neurocore.neurons.schema_module_aliases import class_for_schema
 from sc_neurocore.studio.app import create_app
+from sc_neurocore.studio.model_run_contract import model_parameter_contracts
 from sc_neurocore.studio.network_graph import create_population
 from sc_neurocore.studio.replay_pack import replay_pack
 from sc_neurocore.studio.simulation import simulate
@@ -773,11 +778,37 @@ def test_non_millisecond_profile_is_refused_before_execution(tmp_path: Path) -> 
     )
 
 
-def test_missing_profile_refuses_an_unverifiable_clock(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("model", "constructor_dt", "own_binding"),
+    [
+        pytest.param("AdExNeuron", True, True, id="constructor-dt-macro-step-check"),
+        pytest.param("ChialvoMapNeuron", False, False, id="implicit-binding-timebase-check"),
+        pytest.param("IntegerQIFNeuron", False, True, id="own-binding-both-checks"),
+    ],
+)
+def test_missing_profile_refuses_an_unverifiable_clock(
+    tmp_path: Path, model: str, constructor_dt: bool, own_binding: bool
+) -> None:
     """A missing canonical clock resource is refused rather than defaulted.
 
-    The installation ships no model schemas at all.
+    The installation ships no model schemas at all. Two defences refuse a
+    missing profile, and each case reaches a different set of them:
+
+    - a model with a constructor ``dt`` reaches only the macro-step check,
+      because the timebase check accepts ``dt`` before it reads a profile;
+    - a model without one whose schema binding is implicit reaches only the
+      timebase check, because the macro-step check reads a lost implicit
+      schema as no macro step;
+    - a model without one that owns its schema binding reaches both.
+
+    The premise of each case is asserted from the checkout first, so a
+    catalogue change that moves a model to another group fails here rather
+    than letting the case pass through the other defence.
     """
+    module = importlib.import_module(f"sc_neurocore.neurons.models.{MODEL_MODULES[model]}")
+    cls = getattr(module, model)
+    assert ("dt" in model_parameter_contracts(cls).overridable) is constructor_dt
+    assert (class_for_schema(schema_for_class(model)) == model) is own_binding
     source = linked_installation(
         tmp_path / "installation",
         real_files=["neurons/model_catalogue.py", *_RUN_CONTRACT],
@@ -788,7 +819,7 @@ def test_missing_profile_refuses_an_unverifiable_clock(tmp_path: Path) -> None:
     answer = _simulate_in_installation(
         source,
         tmp_path / "storage",
-        {"model_name": "IntegerQIFNeuron", "dt": 1.0, "duration": 10, "current": 10},
+        {"model_name": model, "dt": 1.0, "duration": 10, "current": 10},
     )
 
     assert answer["status"] == 422, answer
