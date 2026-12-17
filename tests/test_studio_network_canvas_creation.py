@@ -10,13 +10,27 @@
 
 from __future__ import annotations
 
-import pytest
+from pathlib import Path
+
+from tests.studio_linked_installation import run_in_installation
+from tests.studio_model_descriptor_installation import installation_with_descriptors
 from tests.studio_network_canvas_support import (
     available_models,
     create_population,
     create_projection,
 )
-from typing import Never
+
+
+#: Discover the admissible population models in a real installation.
+_AVAILABLE_MODELS = """
+import json
+import logging
+
+from sc_neurocore.studio import network_graph
+
+logging.disable(logging.CRITICAL)
+print(json.dumps({"origin": network_graph.__file__, "models": network_graph.available_models()}))
+"""
 
 
 class TestCreation:
@@ -78,15 +92,19 @@ class TestCreation:
         assert len(models) > 100
         assert "AdExNeuron" in models
 
-    def test_available_models_raises_on_catalog_failure(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """A catalogue failure raises RuntimeError."""
-        import sc_neurocore.studio.network_graph as mod
+    def test_a_damaged_descriptor_leaves_every_other_model_available(self, tmp_path: Path) -> None:
+        """One damaged model descriptor does not take the population picker down.
 
-        def _boom() -> Never:
-            raise RuntimeError("catalog failed")
+        The catalogue lists a model whose descriptor cannot be read as invalid
+        instead of failing, so discovery still answers. The descriptor is a
+        copy in a real installation laid out under the test's directory, with
+        a table header left unterminated; every other model stays available.
+        """
+        healthy = available_models()
+        source, descriptor = installation_with_descriptors(tmp_path / "installation", "AdExNeuron")
+        descriptor.write_bytes(descriptor.read_bytes() + b"\n[unterminated\n")
 
-        monkeypatch.setattr(mod, "list_models", _boom)
-        with pytest.raises(RuntimeError, match="catalog failed"):
-            mod.available_models()
+        answer = run_in_installation(source, _AVAILABLE_MODELS)
+
+        assert Path(answer["origin"]).is_relative_to(source)
+        assert set(healthy) - {"AdExNeuron"} <= set(answer["models"])

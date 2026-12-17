@@ -307,6 +307,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's population model discovery test no longer replaces the catalogue with one that raises: one model's
+  descriptor is damaged in a real installation, and discovery still answers with every other model, since the
+  catalogue lists a model whose descriptor cannot be read as invalid instead of failing.
+
 - Studio's storage service test of the socket-folder lookup no longer sets Python's cached temporary folder: the
   lookup runs in a child whose `TMPDIR` and `XDG_RUNTIME_DIR` both name a folder too long for the socket.
 
