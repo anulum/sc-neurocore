@@ -13,8 +13,8 @@ from __future__ import annotations
 import pytest
 from starlette.testclient import TestClient
 
-from sc_neurocore.studio.api import presets as preset_routes
 from sc_neurocore.studio.app import create_app
+from sc_neurocore.studio.presets import PRESETS, get_preset_actions
 
 
 @pytest.fixture
@@ -49,29 +49,36 @@ def test_adaptive_precision_rejects_invalid_layer_weights(
     assert response.json()["detail"] == "Invalid input"
 
 
-def test_preset_action_execute_rejects_unknown_endpoint(
-    client: TestClient,
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize(
+    ("preset_id", "action_id"),
+    [
+        (preset["id"], action["id"])
+        for preset in PRESETS
+        for action in get_preset_actions(str(preset["id"]))
+    ],
+)
+def test_every_curated_preset_action_executes_through_its_route(
+    client: TestClient, preset_id: str, action_id: str
 ) -> None:
-    """Refuse a preset action targeting an undeclared API endpoint."""
-    monkeypatch.setattr(
-        preset_routes,
-        "get_preset_action",
-        lambda _preset_id, _action_id: {
-            "endpoint": "/api/not-executable",
-            "id": "unknown_endpoint",
-            "method": "POST",
-            "payload_template": {},
-        },
-    )
+    """Every action a curated preset offers runs through the public execute route.
+
+    The route refuses an action whose endpoint it cannot run. No curated
+    action is such a one, so that refusal guards against a future catalogue
+    edit, and this test is what notices one: an action added with an endpoint
+    the route cannot run fails here.
+    """
+    declared = next(action for action in get_preset_actions(preset_id) if action["id"] == action_id)
 
     response = client.post(
-        "/api/presets/fpga_precision/actions/unknown_endpoint/execute",
+        f"/api/presets/{preset_id}/actions/{action_id}/execute",
         json={"overrides": {}},
     )
 
-    assert response.status_code == 422
-    assert response.json()["detail"] == "Invalid input"
+    assert response.status_code == 200, response.text
+    resolved = response.json()["resolved_action"]
+    assert (resolved["preset_id"], resolved["action_id"]) == (preset_id, action_id)
+    assert (resolved["method"], resolved["endpoint"]) == (declared["method"], declared["endpoint"])
+    assert response.json()["result"]
 
 
 @pytest.mark.parametrize("route", ["auto-tune", "formal-bundle"])

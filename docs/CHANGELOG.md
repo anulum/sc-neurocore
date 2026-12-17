@@ -307,6 +307,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's adaptive-precision route tests no longer invent a preset action whose endpoint the execute route cannot
+  run: every action the curated preset catalogue offers is executed through the public route instead, so a future
+  catalogue edit that names such an endpoint fails the suite, which is the only way that refusal can now be reached.
+
 - Studio's replay pack size test no longer lowers the pack size limit: eighteen equations over the longest
   synchronous run make a real pack, with every trace complete, larger than the 32 MiB limit, and the export route
   refuses it with its reason.
