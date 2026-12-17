@@ -375,9 +375,7 @@ export function validateAnalysisJobReceipt(
       error:
         job.error === "job_kind_mismatch"
           ? "analysis_job_receipt_kind_mismatch"
-          : job.error === "job_id_mismatch"
-            ? "analysis_job_receipt_job_id_mismatch"
-            : `analysis_job_receipt_${job.error}`,
+          : `analysis_job_receipt_${job.error}`,
     };
   }
   const projected = parseOptionalFiniteMetric(
