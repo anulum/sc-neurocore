@@ -3644,7 +3644,9 @@ jobs:
   storage-identity-acceptance:
     # Studio's API and storage identities must differ, so the boundary between
     # them is proved here with two throwaway users. Kept outside the coverage
-    # union's needs until its first green run.
+    # union's needs until its first green run. The engine comes from this run's
+    # wheel job, as in the test job: building it here took the whole time limit.
+    needs: [test-engine-wheels]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -3661,7 +3663,15 @@ jobs:
           python-version: "3.12.16"
           cache: pip
 
+      - name: Retrieve this run's ABI-matching engine
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: test-engine-wheel-py3.12.16
+          path: ${{ runner.temp }}/engine-wheel
+
       - name: Install the development environment
+        env:
+          SC_NEUROCORE_CI_ENGINE_WHEEL_DIR: ${{ runner.temp }}/engine-wheel
         run: |
           python -m pip install --require-hashes --only-binary :all: -r requirements/ci-torch-cpu.txt
           python tools/ci_install_dev.py
