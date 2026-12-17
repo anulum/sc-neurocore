@@ -13,6 +13,7 @@ from __future__ import annotations
 from sc_neurocore.studio.platform.jobs_failures import GENERIC_JOB_FAILURE
 from pathlib import Path
 import json
+import math
 import pytest
 import threading
 from tests.studio_training_support import (
@@ -26,6 +27,40 @@ from tests.studio_training_support import (
     start_training,
     stop_training,
 )
+
+
+# The smallest synthetic network the training contract admits, one epoch.
+_SMALLEST_RUN = {
+    "dataset": "synthetic",
+    "epochs": 1,
+    "batch_size": 64,
+    "hidden": [4],
+    "timesteps": 1,
+}
+
+
+def _context(job_id: str, work_dir: Path) -> StudioJobContext:
+    """Return a job context with room for a small run's weights.
+
+    Parameters
+    ----------
+    job_id : str
+        The platform job identifier.
+    work_dir : pathlib.Path
+        The job's working directory; created when absent.
+
+    Returns
+    -------
+    StudioJobContext
+        A context whose cancel event is not set.
+    """
+    work_dir.mkdir(parents=True, exist_ok=True)
+    return StudioJobContext(
+        job_id=job_id,
+        work_dir=work_dir,
+        cancel_event=threading.Event(),
+        max_artifact_bytes=1_000_000,
+    )
 
 
 class TestJobLifecycle:
@@ -128,36 +163,26 @@ class TestJobLifecycle:
         evidence = json.loads((tmp_path / "training" / "evidence.json").read_text())
         assert evidence["status"] == "cancelled"
 
-    def test_blocking_training_writes_terminal_evidence(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        tmp_path: Path,
-    ) -> None:
-        """Bounded training writes status and action evidence artifacts."""
+    def test_blocking_training_writes_terminal_evidence(self, tmp_path: Path) -> None:
+        """A real bounded run writes its weights, status and action evidence.
 
-        def complete_training(job: TrainingJob, context: object = None) -> None:
-            """Complete the training job with fixed final metrics."""
-            job.status = "completed"
-            job.final_metrics = {
-                "train_loss": 0.1,
-                "train_accuracy": 0.9,
-                "val_loss": 0.2,
-                "val_accuracy": 0.8,
-            }
-
-        monkeypatch.setattr(TrainingJob, "_train", complete_training)
-        context = StudioJobContext(
-            job_id="sj_training",
-            work_dir=tmp_path,
-            cancel_event=threading.Event(),
-            max_artifact_bytes=4096,
-        )
-        job = TrainingJob({"epochs": 1}, job_id="sj_training")
+        The smallest synthetic network trains for one epoch, reading
+        cancellation through the probe the training process gives it.
+        """
+        pytest.importorskip("torch")
+        context = _context("sj_training", tmp_path)
+        job = TrainingJob(_SMALLEST_RUN, job_id="sj_training", cancelled=lambda: context.cancelled)
 
         result = job.run_blocking(context)
 
         assert result["training_status"] == "completed"
-        assert [artifact.relative_path for artifact in context.artifacts] == [
+        metrics = result["final_metrics"]
+        assert isinstance(metrics, dict)
+        assert set(metrics) == {"train_loss", "train_accuracy", "val_loss", "val_accuracy"}
+        assert all(math.isfinite(value) for value in metrics.values())
+        assert [entry.relative_path for entry in context.artifacts] == [
+            "training/model_state.pt",
+            "training/model_state.json",
             "training/status.json",
             "training/evidence.json",
         ]
@@ -170,56 +195,66 @@ class TestJobLifecycle:
         assert evidence["status"] == "completed"
         assert evidence["artifacts"][0]["relative_path"] == "training/status.json"
 
-    def test_blocking_training_failure_writes_error_evidence(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        tmp_path: Path,
-    ) -> None:
-        """Failed bounded training writes failed evidence before propagating."""
+    def test_blocking_training_failure_writes_error_evidence(self, tmp_path: Path) -> None:
+        """Failed bounded training writes failed evidence before propagating.
 
-        def fail_training(job: TrainingJob, context: object = None) -> None:
-            """Fail the training job with RuntimeError."""
-            raise RuntimeError("training boom")
-
-        monkeypatch.setattr(TrainingJob, "_train", fail_training)
-        context = StudioJobContext(
-            job_id="sj_training_failed",
-            work_dir=tmp_path,
-            cancel_event=threading.Event(),
-            max_artifact_bytes=4096,
+        A real run of a wider network supplies the weights; attaching them to
+        the narrower network fails before the first optimisation step.
+        """
+        torch = pytest.importorskip("torch")
+        wide = _context("sj_training_wide", tmp_path / "wide")
+        TrainingJob(
+            {**_SMALLEST_RUN, "hidden": [8]},
+            job_id="sj_training_wide",
+            cancelled=lambda: wide.cancelled,
+        ).run_blocking(wide)
+        checkpoint = torch.load(
+            tmp_path / "wide" / "training" / "model_state.pt", weights_only=True
         )
-        job = TrainingJob({"epochs": 1}, job_id="sj_training_failed")
+        context = _context("sj_training_failed", tmp_path / "narrow")
+        job = TrainingJob(
+            _SMALLEST_RUN,
+            job_id="sj_training_failed",
+            cancelled=lambda: context.cancelled,
+            initial_state_dict=checkpoint["model_state_dict"],
+        )
 
-        with pytest.raises(RuntimeError, match="training boom"):
+        with pytest.raises(ValueError, match="incompatible with the target architecture"):
             job.run_blocking(context)
 
-        evidence = json.loads((tmp_path / "training" / "evidence.json").read_text())
+        evidence = json.loads((tmp_path / "narrow" / "training" / "evidence.json").read_text())
         assert evidence["error_message"] == GENERIC_JOB_FAILURE
-        assert job.error == "training boom"
+        assert job.error == "Training weight attach is incompatible with the target architecture."
         assert evidence["status"] == "failed"
 
-    def test_blocking_training_stop_writes_cancelled_evidence(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        tmp_path: Path,
-    ) -> None:
-        """Stopped bounded training writes cancelled evidence before propagating."""
+    def test_blocking_training_stop_writes_cancelled_evidence(self, tmp_path: Path) -> None:
+        """A stop requested before the first epoch boundary seals cancelled evidence.
 
-        def stop_training_run(job: TrainingJob, context: object = None) -> None:
-            """Mark the training job as stopped."""
-            job.status = "stopped"
-
-        monkeypatch.setattr(TrainingJob, "_train", stop_training_run)
+        The platform's cancel event is set before the run, and the job reads it
+        through the probe the training process gives it.
+        """
+        pytest.importorskip("torch")
+        stop = threading.Event()
+        stop.set()
         context = StudioJobContext(
             job_id="sj_training_stopped",
             work_dir=tmp_path,
-            cancel_event=threading.Event(),
-            max_artifact_bytes=4096,
+            cancel_event=stop,
+            max_artifact_bytes=1_000_000,
         )
-        job = TrainingJob({"epochs": 1}, job_id="sj_training_stopped")
+        job = TrainingJob(
+            _SMALLEST_RUN, job_id="sj_training_stopped", cancelled=lambda: context.cancelled
+        )
 
         with pytest.raises(StudioJobCancelled, match="stopped"):
             job.run_blocking(context)
 
+        assert job.status == "stopped"
+        assert job.final_metrics is None
+        assert job.weight_checkpoint is None
+        assert [entry.relative_path for entry in context.artifacts] == [
+            "training/status.json",
+            "training/evidence.json",
+        ]
         evidence = json.loads((tmp_path / "training" / "evidence.json").read_text())
         assert evidence["status"] == "cancelled"

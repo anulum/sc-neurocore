@@ -307,6 +307,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's blocking training lifecycle tests no longer replace the training step: a real one-epoch run completes,
+  weights from a real wider run fail to attach, and a stop before the first epoch seals cancelled evidence.
+
 - Studio's compile work bound and equation check tests no longer replace the emitter or the shared compile: a new
   test observer records whether the real code starts, and the check's non-authored faults are real compile faults.
 
