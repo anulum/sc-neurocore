@@ -1817,9 +1817,13 @@ jobs:
           export PYTHONPATH="$GITHUB_WORKSPACE/src:$GITHUB_WORKSPACE"
           "$isolated" -c 'from importlib.util import find_spec; assert find_spec("sc_neurocore_engine") is None'
           "$isolated" -c 'import sc_neurocore.studio.network as network; print("python-only imports", network.__file__)'
+          # The root conftest puts bridge/ ahead of the import path, and the native
+          # build of this job sits there: under it the engine-free and the legacy
+          # interpreter would both load the checkout's engine. Their runs collect
+          # without the conftest, so each imports only the engine it is given.
           COVERAGE_FILE="$namespace/runs/python-only/.coverage" "$isolated" -m coverage run \
-            --rcfile="$COVERAGE_RCFILE" -m pytest --no-cov -q tests/test_studio_ei_network_model.py \
-            -k test_public
+            --rcfile="$COVERAGE_RCFILE" -m pytest --no-cov --noconftest -q \
+            tests/test_studio_ei_network_model.py -k test_public
           python "$namespace/verify_run.py" "$namespace/runs/python-only" python-only
 
           grep -E '^sc-neurocore-engine==' requirements/studio-assembly-runtime-linux-x86_64.txt \
@@ -1829,7 +1833,8 @@ jobs:
           PYTHONPATH="$namespace/legacy-wheel:$PYTHONPATH" "$isolated" -c 'import importlib; extension = importlib.import_module("sc_neurocore_engine.sc_neurocore_engine"); print("legacy engine", extension.__file__, getattr(extension, "EI_NETWORK_DECIMAL_CLOCK", "without a decimal clock"))'
           PYTHONPATH="$namespace/legacy-wheel:$PYTHONPATH" \
             COVERAGE_FILE="$namespace/runs/legacy/.coverage" "$isolated" -m coverage run \
-            --rcfile="$COVERAGE_RCFILE" -m pytest --no-cov -q tests/test_studio_ei_network_model.py \
+            --rcfile="$COVERAGE_RCFILE" -m pytest --no-cov --noconftest -q \
+            tests/test_studio_ei_network_model.py \
             -k test_public_network_and_http_agree_on_complete_decimal_steps
           python "$namespace/verify_run.py" "$namespace/runs/legacy" legacy
 
@@ -2325,18 +2330,18 @@ jobs:
           row = report["files"][source]
           # Catalogue classes expose self. The adaptive threshold reference loop
           # also inspects a live instance, where Python already bound the receiver.
-          reviewed = "bfc269982130b755a17cc1aa4bfd4b2d95db4aeec8df8050f918047ed01a81b7"
+          reviewed = "ca0c7c1d53e70ed10486eb140fa3d511c7725fae65b77ecdf8380979b3322fa2"
           if hashlib.sha256(Path(source).read_bytes()).hexdigest() != reviewed:
               raise SystemExit("Review model drive receiver coverage against the changed source")
-          if row["excluded_lines"] or row["missing_lines"] or row["summary"]["covered_lines"] != 375:
+          if row["excluded_lines"] or row["missing_lines"] or row["summary"]["covered_lines"] != 377:
               raise SystemExit("Model input coverage requires every statement without exclusions")
           if (
               not report["meta"]["branch_coverage"]
               or row["missing_branches"]
-              or row["summary"]["covered_branches"] != 132
-              or row["summary"]["num_branches"] != 132
+              or row["summary"]["covered_branches"] != 134
+              or row["summary"]["num_branches"] != 134
           ):
-              raise SystemExit(f"Model input coverage requires all 132 branches: {row['missing_branches']}")
+              raise SystemExit(f"Model input coverage requires all 134 branches: {row['missing_branches']}")
 
           # Inspect outside coverage so catalogue traversal cannot credit test hits.
           if not MODEL_MODULES:
@@ -2431,6 +2436,7 @@ jobs:
             tests/test_studio_endpoints_characterize.py \
             tests/test_studio_endpoints_freq.py \
             tests/test_studio_endpoints_sensitivity.py \
+            tests/test_studio_sweep_span_refusals.py \
             tests/test_studio_endpoints_analysis_budget.py \
             tests/test_studio_analysis_timestep.py \
             tests/test_studio_analysis_costs.py \
@@ -2459,8 +2465,8 @@ jobs:
             tests/test_studio_model_capabilities.py::TestRoute \
             tests/test_studio_model_catalogue_documentation.py::test_api_model_doc_endpoint \
             tests/test_studio_model_catalogue_http_api.py::test_api_models_facets_endpoint \
-            tests/test_studio_model_documentation_availability.py::test_the_route_reports_a_missing_distribution_as_503_not_404 \
-            tests/test_studio_model_documentation_availability.py::test_the_route_still_says_404_for_a_model_with_no_page \
+            tests/test_studio_model_documentation_availability.py::test_no_pages_installed_is_a_distribution_state_and_the_route_says_503 \
+            tests/test_studio_model_documentation_availability.py::test_a_model_without_a_page_is_still_just_that_and_the_route_says_404 \
             tests/test_studio_macro_step_clock.py \
             tests/test_studio_model_simulate_contract.py::TestParameterContracts \
             tests/test_studio_model_simulate_contract.py::TestRejectedRequests \
@@ -2514,14 +2520,14 @@ jobs:
               root + "api/analysis_jobs.py": ((92, 92), (22, 22)),
               root + "api/catalogue.py": ((124, 124), (12, 12)),
               root + "api/host_jobs.py": ((40, 63), (2, 8)),
-              root + "api/schemas.py": ((381, 381), (14, 14)),
+              root + "api/schemas.py": ((388, 388), (20, 20)),
               root + "api/simulation.py": ((233, 246), (19, 20)),
               root + "characterize.py": ((131, 131), (24, 24)),
               root + "constructor_buffer_budget.py": ((6, 6), (0, 0)),
               root + "experiment_spec.py": ((332, 332), (74, 74)),
               root + "platform/analysis_limits.py": ((128, 128), (34, 34)),
               root + "progress.py": ((328, 328), (76, 76)),
-              root + "model_run_contract.py": ((375, 375), (132, 132)),
+              root + "model_run_contract.py": ((377, 377), (134, 134)),
               root + "model_simulate.py": ((144, 144), (36, 36)),
               root + "firing_pattern.py": ((38, 38), (18, 18)),
               root + "simulation.py": ((130, 130), (48, 48)),
