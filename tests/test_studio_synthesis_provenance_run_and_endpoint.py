@@ -10,6 +10,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from sc_neurocore.studio.synthesis import run_synthesis
 from sc_neurocore.studio.synthesis_provenance import (
     STUDIO_SYNTHESIS_TARGET_PROVENANCE_SCHEMA_VERSION,
@@ -22,16 +24,16 @@ from tests.studio_synthesis_provenance_support import client as client
 
 
 def test_run_synthesis_includes_target_provenance_when_yosys_is_missing(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """Synthesis failures still carry target provenance for operator evidence."""
-    import sc_neurocore.studio.synthesis as synthesis
+    """Synthesis failures still carry target provenance for operator evidence.
 
-    def missing_tool(_name: str) -> None:
-        """Resolve every EDA tool as missing."""
-        return None
-
-    monkeypatch.setattr(synthesis, "_resolve_eda_tool", missing_tool)
+    The process searches an empty directory for executables, so no EDA tool
+    is installed as far as synthesis can tell.
+    """
+    empty = tmp_path / "bin"
+    empty.mkdir()
+    monkeypatch.setenv("PATH", str(empty))
 
     result = run_synthesis(
         "module t(); endmodule",
@@ -40,6 +42,7 @@ def test_run_synthesis_includes_target_provenance_when_yosys_is_missing(
     )
 
     assert result["success"] is False
+    assert result["error"].startswith("yosys not found.")
     provenance = result["target_provenance"]
     assert provenance["schema_version"] == STUDIO_SYNTHESIS_TARGET_PROVENANCE_SCHEMA_VERSION
     assert provenance["target"] == "ice40"

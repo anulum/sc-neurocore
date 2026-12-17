@@ -307,6 +307,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's synthesis provenance test no longer replaces the EDA tool resolver: the process searches an empty
+  directory for executables, so synthesis really finds no yosys, fails, and still carries its target provenance.
+
 - Studio's adaptive-precision route tests no longer invent a preset action whose endpoint the execute route cannot
   run: every action the curated preset catalogue offers is executed through the public route instead, so a future
   catalogue edit that names such an endpoint fails the suite, which is the only way that refusal can now be reached.
