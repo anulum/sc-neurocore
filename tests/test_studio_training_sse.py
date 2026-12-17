@@ -11,9 +11,7 @@
 from __future__ import annotations
 
 from sc_neurocore.studio import _training_stream as training_stream
-from sc_neurocore.studio.platform.jobs_failures import GENERIC_JOB_FAILURE
 from sc_neurocore.studio.platform.jobs import StudioJobCancelled
-from sc_neurocore.studio.platform.training_process import run_training_process_task
 from sc_neurocore.studio.training import (
     TRAINING_EVENT_LOG_ARTIFACT_PATH,
     get_training_status,
@@ -21,6 +19,7 @@ from sc_neurocore.studio.training import (
     stop_training,
 )
 from tests.studio_seccomp_support import run_child
+from tests.studio_reduced_interpreter import reduced_interpreter, run_in_reduced_interpreter
 from collections.abc import Iterator
 from importlib import import_module
 from pathlib import Path
@@ -53,6 +52,69 @@ _TINY_RUN: dict[str, object] = {
     "timesteps": 2,
     "seed": 20260714,
 }
+
+
+#: Three public in-process runs, drained, then read through a manager that holds no record.
+_VERDICTS = """
+import importlib.util
+import json
+import sys
+import threading
+import time
+from pathlib import Path
+
+from sc_neurocore.studio.platform.jobs import StudioJobManager
+from sc_neurocore.studio.training import (
+    get_training_status,
+    start_training,
+    stop_training,
+    stream_metrics,
+)
+
+root, tiny = Path(sys.argv[1]), json.loads(sys.argv[2])
+
+
+def finished(job_id):
+    deadline = time.monotonic() + 120.0
+    while (status := get_training_status(job_id))["status"] not in {"completed", "failed", "stopped"}:
+        assert time.monotonic() < deadline, status
+        time.sleep(0.05)
+    return status
+
+
+jobs = {"completed": start_training(tiny)["job_id"]}
+jobs["stopped"] = start_training({**tiny, "epochs": 200})["job_id"]
+stop_training(jobs["stopped"])
+jobs["failed"] = start_training({**tiny, "dataset": "mnist"})["job_id"]
+runs = {name: finished(job_id) for name, job_id in jobs.items()}
+for job_id in jobs.values():
+    list(stream_metrics(job_id))
+manager = StudioJobManager(
+    root=root, allowed_kinds=frozenset({"training"}), default_timeout_seconds=30.0
+)
+
+
+def read(name):
+    began = time.monotonic()
+    frames = [
+        json.loads(frame.removeprefix("data: ").strip())
+        for frame in stream_metrics(jobs[name], manager)
+    ]
+    runs[name]["end"] = frames[-1]
+    runs[name]["elapsed"] = time.monotonic() - began
+
+
+readers = [threading.Thread(target=read, args=(name,)) for name in jobs]
+for reader in readers:
+    reader.start()
+for reader in readers:
+    reader.join(timeout=120.0)
+manager.close()
+print(json.dumps({
+    "torchvision_installed": importlib.util.find_spec("torchvision") is not None,
+    "runs": runs,
+}))
+"""
 
 
 def _frames(stream: Iterator[str]) -> list[dict[str, Any]]:
@@ -241,31 +303,29 @@ class TestSSEStream:
         assert r.headers.get("content-type", "").startswith("text/event-stream")
 
     def test_stream_metrics_tails_process_worker_event_log(self, tmp_path: Path) -> None:
-        """The stream repeats the worker's own event log, then the sealed record's end.
+        """The public stream repeats a process worker's own event log, then the sealed record's end.
 
-        The record runs Studio's real training worker body; the parent holds only
-        its proxy, as a process-backed run does, so every event reaches the
-        stream through the worker's event log.
+        The run starts through the public route, so Studio itself runs the
+        worker in a process of its own and registers the parent's proxy.
         """
-        manager = StudioJobManager(
-            root=tmp_path / "jobs",
-            allowed_kinds=frozenset({"training"}),
-            default_timeout_seconds=120.0,
-        )
-        record = manager.submit(
-            kind="training",
-            owner="studio-training",
-            request_id=None,
-            task=lambda context: run_training_process_task(context, _TINY_RUN),
-        )
-        _register_job(TrainingJob(_TINY_RUN, job_id=record.job_id))
-        sealed = manager.wait(record.job_id, timeout_seconds=120.0)
-        payload, _offset = manager.read_live_artifact_bytes(
-            record.job_id, TRAINING_EVENT_LOG_ARTIFACT_PATH, offset=0
-        )
+        app = create_app(StudioRuntimeSettings(job_root_path=str(tmp_path / "jobs")))
+        manager = cast(StudioJobManager, app.state.studio_job_manager)
+        client = TestClient(app, base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"})
+        try:
+            job_id = client.post("/api/training/start", json=_TINY_RUN).json()["job_id"]
+            sealed = manager.wait(job_id, timeout_seconds=120.0)
+            payload, _offset = manager.read_live_artifact_bytes(
+                job_id, TRAINING_EVENT_LOG_ARTIFACT_PATH, offset=0
+            )
+            response = client.get(f"/api/training/stream/{job_id}")
+        finally:
+            manager.close()
         logged = [json.loads(line) for line in payload.decode().splitlines()]
-
-        frames = _frames(stream_metrics(record.job_id, manager))
+        frames = [
+            json.loads(frame.removeprefix("data: "))
+            for frame in response.text.split("\n\n")
+            if frame.strip()
+        ]
 
         assert sealed.status == "completed"
         assert logged
@@ -282,6 +342,19 @@ class TestSSEStream:
         disabled. A stop request leaves the record cancelling while the proxy
         already reads stopped; the worker here reaches its stop boundary only
         when the test lets it, and the stream waits for that sealed record.
+
+        Section 8: the record's task is a workload that honours the stop only
+        once released, as a worker whose next training boundary is far away
+        does. A real run cannot hold that boundary open for a known time
+        here: Studio's own worker body in the manager's thread mode stayed
+        cancelling 0.17 to 1.4 s with one 400-sample batch per epoch at 512
+        hidden units and 100 steps (0.9 GB), often under the stream's 1 s poll,
+        and 0.87 to 4.5 s only at 1024 units and 200 steps (2.5 GB), too much
+        memory for a parallel suite; a process-backed run is stopped by its
+        supervisor within 40 ms. No public route pairs a proxy with a
+        thread-mode record, so the proxy is registered as Studio's start path
+        does for a process-backed run; its state is only what the product
+        gives it.
         """
         manager = StudioJobManager(
             root=tmp_path / "jobs",
@@ -340,54 +413,36 @@ class TestSSEStream:
     ) -> None:
         """With a manager that holds no record, a drained stream ends with the proxy's verdict.
 
-        Three real in-process runs end completed, stopped and failed; a first
-        reader drains each one's history. A later reader with a manager waits
-        the product's own grace window of ``PROXY_TERMINAL_GRACE_POLLS`` polls of
-        one second for a record that never appears, then says how the run
-        ended; the three readers run together and each is timed.
+        In an interpreter where torchvision is genuinely not installed, three
+        public in-process runs end completed, stopped and failed, the last
+        refused because MNIST needs torchvision. A first reader drains each
+        one's history. A later reader with a manager waits the product's own
+        grace window of ``PROXY_TERMINAL_GRACE_POLLS`` polls of one second for
+        a record that never appears, then says how the run ended; the three
+        readers run together and each is timed.
         """
-        torch = import_module("torch")
+        import_module("torch")
         bound = float(training_stream.PROXY_TERMINAL_GRACE_POLLS)
-        completed = start_training(_TINY_RUN)["job_id"]
-        stopped = start_training({**_TINY_RUN, "epochs": 200})["job_id"]
-        stop_training(stopped)
-        failing = TrainingJob(_TINY_RUN, initial_state_dict={"not-a-model-key": torch.zeros(1)})
-        _register_job(failing)
-        failing.start()
-        runs = {job_id: _until_finished(job_id) for job_id in (completed, stopped, failing.id)}
-        for job_id in runs:
-            _frames(stream_metrics(job_id))
-        manager = StudioJobManager(
-            root=tmp_path / "jobs",
-            allowed_kinds=frozenset({"training"}),
-            default_timeout_seconds=30.0,
+        python = reduced_interpreter(tmp_path / "without-torchvision", withheld=["torchvision"])
+
+        answer = run_in_reduced_interpreter(
+            python, _VERDICTS, str(tmp_path / "jobs"), json.dumps(_TINY_RUN)
         )
-        ends: dict[str, tuple[dict[str, object], float]] = {}
 
-        def read(job_id: str) -> None:
-            """Read one drained run's stream with the manager and time it."""
-            began = time.monotonic()
-            frames = _frames(stream_metrics(job_id, manager))
-            ends[job_id] = (frames[-1], time.monotonic() - began)
-
-        readers = [threading.Thread(target=read, args=(job_id,)) for job_id in runs]
-        for reader in readers:
-            reader.start()
-        for reader in readers:
-            reader.join(timeout=bound + 60.0)
-
-        assert [runs[job_id]["status"] for job_id in runs] == ["completed", "stopped", "failed"]
-        assert set(ends) == set(runs)
-        for _frame, elapsed in ends.values():
-            assert bound - 1.0 <= elapsed < bound + 20.0
-        assert ends[completed][0]["event"] == "completed"
-        assert ends[completed][0]["data"] == runs[completed]["final_metrics"]
-        assert ends[stopped][0]["event"] == "stopped"
-        assert ends[stopped][0]["data"] == {}
-        failure_message = runs[failing.id]["error"]
-        assert failure_message == GENERIC_JOB_FAILURE
-        assert ends[failing.id][0] == {
-            "event": "error",
-            "data": {"message": failure_message},
-            "timestamp": ends[failing.id][0]["timestamp"],
+        assert answer["torchvision_installed"] is False
+        runs = cast(dict[str, dict[str, Any]], answer["runs"])
+        assert {name: run["status"] for name, run in runs.items()} == {
+            "completed": "completed",
+            "stopped": "stopped",
+            "failed": "failed",
         }
+        for run in runs.values():
+            assert bound - 1.0 <= run["elapsed"] < bound + 20.0
+        assert runs["completed"]["end"]["event"] == "completed"
+        assert runs["completed"]["end"]["data"] == runs["completed"]["final_metrics"]
+        assert runs["stopped"]["end"]["event"] == "stopped"
+        assert runs["stopped"]["end"]["data"] == {}
+        refusal = runs["failed"]["error"]
+        assert "needs torchvision" in refusal
+        assert runs["failed"]["end"]["event"] == "error"
+        assert runs["failed"]["end"]["data"] == {"message": refusal}

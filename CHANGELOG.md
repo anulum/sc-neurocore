@@ -307,6 +307,12 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's training stream tests reach their runs through public routes: the worker log test starts its run through
+  the public training route, so Studio runs the worker in its own process and registers the proxy itself, and the
+  verdict test runs its three in-process runs in an interpreter where torchvision is genuinely not installed, the
+  failed one refused because MNIST needs torchvision. The stop test keeps its release-gated workload, with the
+  measurements that rule out a real run of that length written beside it.
+
 - Studio's login re-check tests no longer swap the identity authenticator from inside a subclass: the store now
   rotates for real while a login verifies, through another administrator's request to the identity routes, timed
   from the login throttle's public reservation count, with a costly verifier in the store so that each verification
