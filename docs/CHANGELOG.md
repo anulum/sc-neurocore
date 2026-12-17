@@ -307,6 +307,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's compile configuration test of a schema without a step no longer replaces the schema loader: the resolver
+  runs in a real installation whose own copy of the Lapicque schema states no integration step.
+
 - Studio's bootstrap tests no longer replace `os.fdopen` or `os.replace`: a child whose files may not grow past 640
   bytes bootstraps a record with a long principal id, so the kernel refuses its write with `EFBIG` inside the create
   or the replace step, and each step is checked to clean up after itself.

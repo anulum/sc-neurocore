@@ -17,6 +17,7 @@ a default Q-format that cannot hold it. A map is refused too when it is
 compiled at a step other than its own. One model of each kind is covered here.
 """
 
+import json
 from pathlib import Path
 import re
 
@@ -32,6 +33,31 @@ from sc_neurocore.studio.model_compile_configuration import (
     resolve_model_compile_configuration,
 )
 from sc_neurocore.studio.platform import StudioRuntimeSettings
+from tests.studio_linked_installation import run_in_installation
+from tests.studio_model_descriptor_installation import installation_with_descriptors
+
+
+#: Resolve the Lapicque compile configuration in a child installation and report the refusal.
+_RESOLVE_WITHOUT_A_STEP = """
+import json
+import sys
+
+from sc_neurocore.neurons import universal_dsl
+from sc_neurocore.refusals import AuthoredRefusal
+from sc_neurocore.studio.model_compile_configuration import resolve_model_compile_configuration
+
+detail = json.loads(sys.argv[1])
+try:
+    resolve_model_compile_configuration(
+        {"model_name": "SCLapicqueLIFNeuron", "q_format": "Q16.16"},
+        detail_getter=lambda _name: detail,
+    )
+except ValueError as fault:
+    outcome = {"message": str(fault), "authored": isinstance(fault, AuthoredRefusal)}
+else:
+    outcome = {"message": None, "authored": None}
+print(json.dumps({"origin": universal_dsl.__file__, **outcome}))
+"""
 
 
 def studio_request(
@@ -301,32 +327,41 @@ def test_edited_poisson_clock_compiles_without_a_second_default_step(tmp_path: P
         assert [q["rtl_value"] for q in quantities if q["name"] == "dt_ms"] == [0.25]
 
 
-def test_a_schema_without_a_step_is_a_server_fault(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_schema_without_a_step_is_a_server_fault(tmp_path: Path) -> None:
     """With no step in the request, the schema or the catalogue, the fault is the server's, not the caller's.
+
+    The catalogue detail comes from this checkout, without its step; the
+    resolver runs in an installation whose own copy of the Lapicque schema
+    states no integration step.
 
     Parameters
     ----------
-    monkeypatch : pytest.MonkeyPatch
-        Gives the resolver a schema whose integration states no step.
+    tmp_path : pathlib.Path
+        Holds the installation.
     """
-    from sc_neurocore.neurons.universal_dsl import load_schema
-
     detail = get_model_detail("SCLapicqueLIFNeuron")
     assert detail is not None
-    stepless = {**load_schema("sc_lapicque_lif"), "integration": {"method": "exp_euler"}}
-    monkeypatch.setattr(
-        "sc_neurocore.studio.model_compile_configuration.load_schema", lambda _name: stepless
-    )
     without_step = {key: value for key, value in detail.items() if key != "dt"}
-    with pytest.raises(ValueError) as fault:
-        resolve_model_compile_configuration(
-            {"model_name": "SCLapicqueLIFNeuron", "q_format": "Q16.16"},
-            detail_getter=lambda _name: without_step,
-        )
-    assert str(fault.value) == (
+    source, _descriptor = installation_with_descriptors(
+        tmp_path / "installation",
+        "SCLapicqueLIFNeuron",
+        real_files=("studio/model_compile_configuration.py",),
+        copied=("neurons/model_schemas",),
+    )
+    schema = source / "sc_neurocore" / "neurons" / "model_schemas" / "sc_lapicque_lif.toml"
+    text = schema.read_text(encoding="utf-8")
+    assert text.count("[integration]\ndt = 1.0\n") == 1
+    schema.write_text(
+        text.replace("[integration]\ndt = 1.0\n", "[integration]\n"), encoding="utf-8"
+    )
+
+    answer = run_in_installation(source, _RESOLVE_WITHOUT_A_STEP, json.dumps(without_step))
+
+    assert Path(answer["origin"]).is_relative_to(source)
+    assert answer["message"] == (
         "Studio model configuration field 'schema dt' must be a positive number."
     )
-    assert not isinstance(fault.value, AuthoredRefusal)
+    assert answer["authored"] is False
 
 
 def test_a_configuration_without_a_schema_name_is_a_server_fault() -> None:
