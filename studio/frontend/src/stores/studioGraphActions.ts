@@ -6,6 +6,7 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Studio graph-editing actions
 
+import { studioAnalysisErrorState, studioBusyRefusalState } from "../studioAnalysisState";
 import { graphInputsChanged } from "../studioGraphAccountStore";
 import {
   graphEditRecorded,
@@ -390,7 +391,10 @@ export function createStudioGraphActions(
 
   simulateGraphAction: async () => {
     const s = get();
-    if (s.isSimulating) return;
+    if (s.isSimulating) {
+      set(studioBusyRefusalState());
+      return;
+    }
     set(studioGraphSimulationStartState());
     // Check every terminal patch, including refusals and transport errors.
     const finish = (patch: Partial<StudioState>) => {
@@ -445,7 +449,14 @@ export function createStudioGraphActions(
 
   runPipelineAction: async () => {
     const s = get();
-    if (s.isSimulating || s.graphPopulations.length === 0) return;
+    if (s.isSimulating) {
+      set(studioBusyRefusalState());
+      return;
+    }
+    if (s.graphPopulations.length === 0) {
+      set(studioAnalysisErrorState("The network has no populations yet; add one before running the pipeline."));
+      return;
+    }
     set(studioPipelineStartState());
     // Keep the busy lock until the backend responds, even after the editor changes.
     const finish = (patch: Partial<StudioState>) => {

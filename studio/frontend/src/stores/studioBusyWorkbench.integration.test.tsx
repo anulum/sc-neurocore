@@ -178,6 +178,16 @@ describe("a run asked for while another holds the Studio", () => {
     ["characterisation", () => { get().runCharacterize(); }],
     ["several models side by side", () => get().runMultiSimulate([MODEL])],
     ["the network", () => get().runNetwork()],
+    ["a compilation to Verilog", () => get().runCompile()],
+    ["a co-simulation", () => get().runCosim()],
+    ["building the IR", () => get().runBuildIR()],
+    ["emitting SystemVerilog", () => get().runEmitSV()],
+    ["verifying the IR", () => get().runVerifyIR()],
+    ["replaying the IR", () => get().runReplayIR()],
+    ["a synthesis", () => get().runSynthesis()],
+    ["a synthesis for several targets", () => get().runMultiTargetSynthesis()],
+    ["a network canvas run", () => get().simulateGraphAction()],
+    ["the network pipeline", () => get().runPipelineAction()],
   ];
 
   it.each(actions)("refuses %s, says so, and leaves the run in flight as it is", async (_name, ask) => {
@@ -192,6 +202,16 @@ describe("a run asked for while another holds the Studio", () => {
     run.release();
     await running;
     expect(get().isSimulating).toBe(false);
+  }, 60_000);
+});
+
+describe("a network pipeline asked for with no populations", () => {
+  it("says the network needs a population first, and starts nothing", async () => {
+    expect(get().graphPopulations).toStrictEqual([]);
+    const sent = requests.length;
+    await get().runPipelineAction();
+    expect(get()).toMatchObject({ error: "The network has no populations yet; add one before running the pipeline.", isSimulating: false });
+    expect(requests).toHaveLength(sent);
   }, 60_000);
 });
 

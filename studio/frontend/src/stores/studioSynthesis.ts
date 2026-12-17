@@ -8,6 +8,7 @@
 
 import { canonicalSealText } from "../evidenceSeal";
 import { synthesisFailureState, synthesisRunStartState } from "../synthesisStoreState";
+import { studioBusyRefusalState } from "../studioAnalysisState";
 import type { StudioState } from "./studioTypes";
 
 /**
@@ -40,7 +41,10 @@ export async function runStoreSynthesis(
   request: (state: StudioState) => Promise<Partial<StudioState>>,
 ): Promise<void> {
   const state = get();
-  if (state.isSimulating) return;
+  if (state.isSimulating) {
+    set(studioBusyRefusalState());
+    return;
+  }
   set({ ...synthesisRunStartState(), synthResult: null,
     latestMultiTargetSynthesisJobId: null });
   let key: string | null = null;

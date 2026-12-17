@@ -36,11 +36,11 @@ it.each(actions)("%s refuses catalogue mode without producing equation artifacts
   expect(state.svSource).toBe(""); expect(state.isSimulating).toBe(false);
 });
 
-it.each(actions)("%s preserves the current operation when already busy", async (action) => {
+it.each(actions)("%s says so and preserves the current operation when already busy", async (action) => {
   useStudioStore.setState({ isSimulating: true, irText: "work in progress" });
   const before = useStudioStore.getState();
   await before[action]();
-  expect(useStudioStore.getState()).toBe(before);
+  expect(useStudioStore.getState()).toStrictEqual({ ...before, error: "Another run is still in progress; start this one again when it has finished." });
 });
 
 it.each(["runVerifyIR", "runReplayIR"] as const)("%s refuses absent current IR", async (action) => {

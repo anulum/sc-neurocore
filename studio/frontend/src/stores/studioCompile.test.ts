@@ -95,17 +95,6 @@ it.each(actions)("%s withdraws previous success while rerunning and after failur
   expect(useStudioStore.getState()[field]).toBeNull();
 });
 
-it.each(actions)("%s refuses a duplicate while busy", async (action) => {
-  const finish = deferred(action);
-  const pending = useStudioStore.getState()[action]();
-  const before = useStudioStore.getState();
-  const duplicate = useStudioStore.getState()[action]();
-  const after = useStudioStore.getState();
-  finish();
-  expect(after).toBe(before);
-  await pending; await duplicate;
-});
-
 it.each([false, true])("ODE compile rejects obsolete outcomes, failure=%s", async (fail) => {
   useStudioStore.setState({ sourceMode: "ode", equations: ["dv/dt = -v"] });
   const finish = deferred("runCompile");

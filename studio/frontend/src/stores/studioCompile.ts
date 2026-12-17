@@ -13,6 +13,7 @@ import { modelCompileRequest, modelCosimRequest } from "../modelCompileConfig";
 import { compilerConfigurationInvalidatedState, compilerCosimInvalidatedState,
   compilerCosimLoadedState, compilerFailureState, compilerRunStartState,
   compilerVerilogLoadedState, compilerIRLoadedState, compilerSVLoadedState } from "../compilerStoreState";
+import { studioBusyRefusalState } from "../studioAnalysisState";
 import type { StudioState } from "./studioTypes";
 
 /** Compiler entry points sharing exclusive request ownership. */
@@ -95,7 +96,10 @@ export async function runStoreCompile(
   set: (patch: Partial<StudioState>) => void,
 ): Promise<void> {
   const state = get();
-  if (state.isSimulating) return;
+  if (state.isSimulating) {
+    set(studioBusyRefusalState());
+    return;
+  }
   const inspecting = operation === "verify-ir" || operation === "replay-ir";
   set({ ...(operation === "cosim" ? compilerCosimInvalidatedState(state.sourceMode === "model") : compilerConfigurationInvalidatedState()),
     ...(inspecting ? { irText: state.irText, irRequestKey: state.irRequestKey } : {}),

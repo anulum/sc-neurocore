@@ -68,17 +68,6 @@ it.each(actions)("%s rejects old failure after target change", async (action) =>
   expect(useStudioStore.getState().error).toBeNull();
 });
 
-it.each(actions)("%s refuses another start while busy", async (action) => {
-  const io = transport(action);
-  const run = useStudioStore.getState()[action]();
-  const before = useStudioStore.getState();
-  const duplicate = useStudioStore.getState()[action]();
-  const after = useStudioStore.getState();
-  io.finish();
-  expect(after).toBe(before);
-  await run; await duplicate;
-});
-
 it.each(actions)("%s remains owned during operator refresh", async (action) => {
   const refresh: ((value: Response) => void)[] = [];
   vi.stubGlobal("fetch", vi.fn<typeof globalThis.fetch>((_url, init) => {
