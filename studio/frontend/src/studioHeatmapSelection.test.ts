@@ -79,15 +79,18 @@ it.each(["model", "ode"] as const)("replays a measured %s cell without rounding 
   }
 }, 90_000);
 
-it.each(["x", "y"] as const)("uses the selected %s coordinate as the only seed", async (axis) => {
+it.each(["x", "y"] as const)("uses the selected %s coordinate as the only seed, and refuses a second point meanwhile", async (axis) => {
+  const busy = "Another run is still in progress; start this one again when it has finished.";
   const map = await measure("model", axis);
   const pending = selectStudioHeatmapPoint(map, 2, 3, getState, setState);
   expect(getState().isSimulating).toBe(true);
   await selectStudioHeatmapPoint(map, 0, 0, getState, setState);
   expect(getState().seed).toBe(axis === "x" ? 189 : 190);
+  expect(getState().error).toBe(busy);
   await pending;
   const state = getState();
-  expect(state.error).toBeNull();
+  // The refusal stays after the first point's run: it reports a request that did not run.
+  expect(state.error).toBe(busy);
   expect(state.modelParams.seed).toBeUndefined();
   expect(state.result?.experiment?.randomness.seed).toBe(axis === "x" ? 189 : 190);
   expect(state.result?.stats.rate_hz).toBe(map.rates[3]?.[2]);

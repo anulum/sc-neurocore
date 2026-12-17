@@ -9,6 +9,7 @@
 import type { HeatmapResponse } from "./api/client";
 import { compilerConfigurationInvalidatedState } from "./compilerStoreState";
 import { heatmapRate } from "./heatmapMeasurements";
+import { studioBusyRefusalState } from "./studioAnalysisState";
 import { studioExperimentKey } from "./studioExperimentKey";
 import { seedState } from "./studioInputState";
 import { studioSimulationConfigInput } from "./studioSimulationConfigInput";
@@ -28,7 +29,10 @@ export async function selectStudioHeatmapPoint(
   get: () => StudioState, set: (patch: Partial<StudioState>) => void,
 ): Promise<void> {
   const state = get();
-  if (state.isSimulating) return;
+  if (state.isSimulating) {
+    set(studioBusyRefusalState());
+    return;
+  }
   try {
     if (state.heatmapResult !== heatmap || state.heatmapExperimentKey === null
       || state.heatmapExperimentKey !== studioExperimentKey(studioSimulationConfigInput(state))) {

@@ -30,6 +30,7 @@ import {
   type QueueDecision,
 } from "./evidenceCartController";
 import { useStudioStore } from "./stores/studio";
+import { STUDIO_BUSY_REFUSAL } from "./studioAnalysisState";
 
 /** What a panel needs: the cart, the last export, and the actions. */
 export interface EvidenceCartSession {
@@ -91,7 +92,10 @@ export function useEvidenceCartSession(): EvidenceCartSession {
 
   const runSimulationIntoCart = useCallback(async () => {
     const beforeState = useStudioStore.getState();
-    if (beforeState.isSimulating) return;
+    if (beforeState.isSimulating) {
+      setError(STUDIO_BUSY_REFUSAL);
+      return;
+    }
     const { selectedModelName, sourceMode } = beforeState;
     const beforeId = simulationResultIdentity(beforeState.result);
     await beforeState.runSimulation();
@@ -111,7 +115,10 @@ export function useEvidenceCartSession(): EvidenceCartSession {
     // W12-G: snapshot identity before the async analysis job; re-read the store
     // only after runFICurve resolves (store path is runStudioAnalysisJob).
     const beforeState = useStudioStore.getState();
-    if (beforeState.isSimulating) return;
+    if (beforeState.isSimulating) {
+      setError(STUDIO_BUSY_REFUSAL);
+      return;
+    }
     const { selectedModelName, sourceMode } = beforeState;
     const beforeId = analysisResultIdentity(beforeState.fiResult);
     setError(null);
