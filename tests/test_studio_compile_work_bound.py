@@ -26,6 +26,7 @@ from typing import Any
 
 import pytest
 
+from sc_neurocore.studio.api.schemas import CompileRequest
 from sc_neurocore.studio.compile_work_bound import (
     MAX_EXPRESSION_CHARACTERS,
     MAX_FUNCTION_CALLS,
@@ -33,6 +34,7 @@ from sc_neurocore.studio.compile_work_bound import (
     measure_compile_work,
     refuse_compile_work_over_bound,
 )
+from tests.studio_code_observer import code_starts
 from tests.test_studio_ode_compile_refusals import VALID, post_compile, studio_client
 
 
@@ -215,45 +217,57 @@ def test_every_legitimate_source_is_within_the_bound() -> None:
     assert over == {}
 
 
-def test_the_compile_task_refuses_over_the_bound_before_it_emits(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The shared compile refuses before the emitter is called, so the job is bounded too.
+def test_the_compile_task_refuses_over_the_bound_before_it_emits() -> None:
+    """The shared compile refuses before the emitter starts, so the job is bounded too.
 
-    Parameters
-    ----------
-    monkeypatch : pytest.MonkeyPatch
-        Records any call of the emitter.
+    The real emitter stays in place and is only observed, under the name the
+    compile calls it by: a valid payload starts it once and returns its RTL,
+    and a payload over the bound never starts it.
     """
     import sc_neurocore.studio.platform.compile_process as compile_process
+    from sc_neurocore.compiler.equation_compiler import equation_to_fpga
 
-    emitted: list[object] = []
-    monkeypatch.setattr(compile_process, "equation_to_fpga", lambda *a, **k: emitted.append(a))
+    assert vars(compile_process)["equation_to_fpga"] is equation_to_fpga
+    request = CompileRequest(**VALID).model_dump()
+    with code_starts(equation_to_fpga) as starts:
+        _, verilog = compile_process.compile_equation_payload(request)
+    assert len(starts) == 1
+    assert f"module {request['module_name']}" in verilog
     payload = {**VALID, "equations": [calls(MAX_FUNCTION_CALLS + 1)]}
-    with pytest.raises(CompileWorkRefused):
+    with (
+        code_starts(equation_to_fpga) as starts,
+        pytest.raises(CompileWorkRefused),
+    ):
         compile_process.compile_equation_payload(payload)
-    assert emitted == []
+    assert starts == []
 
 
-def test_the_direct_emit_refuses_over_the_bound_before_it_emits(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """``/api/ir/emit-sv-direct``'s function refuses before the emitter is called.
+def test_the_direct_emit_refuses_over_the_bound_before_it_emits() -> None:
+    """``/api/ir/emit-sv-direct``'s function refuses before the emitter starts.
 
-    Parameters
-    ----------
-    monkeypatch : pytest.MonkeyPatch
-        Records any call of the emitter.
+    The real emitter stays in place and is only observed, under the module path
+    the function imports it from: valid equations start it once and return its
+    SystemVerilog, and equations over the bound never start it.
     """
     import sc_neurocore.compiler.equation_compiler as equation_compiler
     from sc_neurocore.studio.compiler import emit_sv_from_equation
 
-    emitted: list[object] = []
-    monkeypatch.setattr(equation_compiler, "equation_to_fpga", lambda *a, **k: emitted.append(a))
-    with pytest.raises(CompileWorkRefused) as refused:
+    with code_starts(equation_compiler.equation_to_fpga) as starts:
+        emitted = emit_sv_from_equation(
+            equations=list(VALID["equations"]),
+            threshold=VALID["threshold"],
+            reset=VALID["reset"],
+            init=VALID["init"],
+        )
+    assert len(starts) == 1
+    assert "module sc_ode_neuron" in emitted["verilog"]
+    with (
+        code_starts(equation_compiler.equation_to_fpga) as starts,
+        pytest.raises(CompileWorkRefused) as refused,
+    ):
         emit_sv_from_equation(equations=[calls(MAX_FUNCTION_CALLS + 1)])
     assert str(refused.value) == calls_refusal(MAX_FUNCTION_CALLS + 1)
-    assert emitted == []
+    assert starts == []
 
 
 def test_the_compile_route_answers_422_with_the_bound_and_runs_no_job(tmp_path: Path) -> None:

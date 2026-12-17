@@ -19,6 +19,7 @@ the RTL has no signal for, an unknown function, a reset of a name that is not a
 state) were answered the same way; the check now runs the worker's whole compile.
 """
 
+import re
 from pathlib import Path
 from typing import Any
 
@@ -33,6 +34,7 @@ from sc_neurocore.studio.api.schemas import CompileRequest
 from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.platform import StudioRuntimeSettings
 from sc_neurocore.studio.platform.compile_process import compile_equation_payload
+from tests.studio_code_observer import code_starts
 
 #: The ODE editor's request with every field valid; each refusal changes one field.
 VALID: dict[str, Any] = {
@@ -156,29 +158,25 @@ def test_the_check_refuses_what_the_worker_compile_refuses(
     ids=["one-ode", "semicolon-joined", "module-name"],
 )
 def test_the_check_runs_the_worker_compile_on_the_payload_the_job_receives(
-    monkeypatch: pytest.MonkeyPatch, request_body: dict[str, Any]
+    request_body: dict[str, Any],
 ) -> None:
     """The check compiles exactly what the job is given, so it never refuses what the job accepts.
 
+    The real compile stays in place and is only observed, under the name the
+    check calls it by, with a copy of the payload it starts with.
+
     Parameters
     ----------
-    monkeypatch : pytest.MonkeyPatch
-        Records what the check compiles.
     request_body : dict[str, Any]
         A request the worker compiles.
     """
     import sc_neurocore.studio.api.compiler as compiler_routes
 
-    seen: list[object] = []
-
-    def recording_compile(payload: Any) -> Any:
-        seen.append(payload)
-        return compile_equation_payload(payload)
-
-    monkeypatch.setattr(compiler_routes, "compile_equation_payload", recording_compile)
+    assert vars(compiler_routes)["compile_equation_payload"] is compile_equation_payload
     request = CompileRequest(**request_body)
-    refuse_equations_before_admission(request)
-    assert seen == [request.model_dump()]
+    with code_starts(compile_equation_payload, arguments=("payload",)) as starts:
+        refuse_equations_before_admission(request)
+    assert starts == [{"payload": request.model_dump()}]
 
 
 def test_the_compile_task_names_the_module_it_is_given() -> None:
@@ -190,42 +188,51 @@ def test_the_compile_task_names_the_module_it_is_given() -> None:
 
 
 @pytest.mark.parametrize(
-    "fault",
+    ("change", "fault"),
     [
-        ValueError("a plain parse fault"),
-        KeyError("w"),
-        TypeError("unsupported operand type(s)"),
-        ZeroDivisionError("float division by zero"),
-        FileNotFoundError("units table"),
+        (
+            {"equations": ["dv/dt = v / tau"], "params": {"tau": 0.0}},
+            "divisor 'tau' encodes zero in Q8.8",
+        ),
+        ({"equations": ["dv/dt = v ** 9"]}, "Only integer powers 2-8"),
+        ({"equations": ["dv/dt = v[0]"]}, "Unsupported AST node for Verilog: Subscript"),
+        ({"equations": ["dv/dt = abs(v, 1)"]}, "Function abs takes exactly 1 argument(s), got 2"),
     ],
+    ids=["zero-divisor", "unsupported-power", "subscript", "function-arity"],
 )
 def test_a_fault_that_is_not_an_authored_refusal_is_left_to_the_job(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fault: Exception
+    tmp_path: Path, change: dict[str, Any], fault: str
 ) -> None:
     """A fault that is not written for the caller does not answer for the compiler.
 
-    The check lets the job run, and the job records the fault as before. It
-    must not reach the request boundary, which would answer a ``KeyError`` or
-    a ``TypeError`` 422 "Invalid input", as if the caller had sent it.
+    The check lets the job run, and the job records the fault as before: the
+    route answers ``studio_job_failed`` and the ledger holds one failed compiler
+    job. It must not reach the request boundary, which would answer it 422
+    "Invalid input", as if the caller had sent it. Each request makes the real
+    compile raise a plain ``ValueError``, which the test first confirms is not
+    an authored refusal.
 
     Parameters
     ----------
     tmp_path : pathlib.Path
         Test-owned jobs and audit location.
-    monkeypatch : pytest.MonkeyPatch
-        Makes the check's compile meet such a fault; the worker compiles on its own.
-    fault : Exception
-        What the check's compile raises.
+    change : dict[str, Any]
+        What the request changes in the valid compile.
+    fault : str
+        Text of the plain fault the real compile raises.
     """
-    import sc_neurocore.studio.api.compiler as compiler_routes
-
-    def faulty_compile(*_args: object, **_kwargs: object) -> None:
-        raise fault
-
-    monkeypatch.setattr(compiler_routes, "compile_equation_payload", faulty_compile)
+    request = {**VALID, **change}
+    with pytest.raises(ValueError, match=re.escape(fault)) as raised:
+        compile_equation_payload(CompileRequest(**request).model_dump())
+    assert not isinstance(raised.value, AuthoredRefusal)
     with studio_client(tmp_path) as client:
-        response = post_compile(client, VALID)
-        assert response.status_code == 200, response.text
+        response = post_compile(client, request)
+        assert response.status_code == 500, response.text
+        assert response.json() == {"detail": "studio_job_failed"}
+        jobs = client.get("/api/studio/jobs").json()["jobs"]
+        assert [(job["kind"], job["status"], job["error"]) for job in jobs] == [
+            ("compiler", "failed", "Studio job failed.")
+        ]
 
 
 @pytest.mark.parametrize(

@@ -307,6 +307,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's compile work bound and equation check tests no longer replace the emitter or the shared compile: a new
+  test observer records whether the real code starts, and the check's non-authored faults are real compile faults.
+
 - Studio's Rust integration tests reach the native lane only through public runs: the private fast-path calls and the
   two replaced batch loaders are gone, and the undeclared-export case runs in an installation without its descriptor.
 
