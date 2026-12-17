@@ -307,6 +307,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's replay pack size test no longer lowers the pack size limit: eighteen equations over the longest
+  synchronous run make a real pack, with every trace complete, larger than the 32 MiB limit, and the export route
+  refuses it with its reason.
+
 - Studio's experiment key test no longer replaces the recorded runtime block: two real installations that differ
   only in the package version their ``_version.py`` declares give the same request the repository's key and a
   different one.

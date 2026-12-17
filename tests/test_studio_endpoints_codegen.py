@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import json
 
-import pytest
 from starlette.testclient import TestClient
 
 from tests.studio_endpoints_support import (
@@ -112,17 +111,20 @@ class TestCodegenEndpoint:
 class TestReplayPackEndpoint:
     """The Studio replay-pack export endpoint."""
 
-    def test_pack_size_refusal_has_actionable_detail(
-        self, client: TestClient, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """The real export route preserves the pack refusal rather than a generic error."""
-        monkeypatch.setattr("sc_neurocore.studio.replay_pack.MAX_PACK_BYTES", 16)
+    def test_pack_size_refusal_has_actionable_detail(self, client: TestClient) -> None:
+        """A pack over the real size limit is refused with its reason, not a generic error.
+
+        Eighteen equations over the longest synchronous run, 100 000 steps,
+        stay inside the raw-trace element budget, so every trace is complete,
+        and their pack is larger than the 32 MiB limit; sixteen come to about
+        29 MB and are exported.
+        """
         response = client.post(
             "/api/export/replay-pack",
             json={
-                "mode": "model",
-                "model_name": MODEL,
-                "duration": 2,
+                "mode": "ode",
+                "equations": [f"dv{index}/dt = -v{index} + I" for index in range(18)],
+                "duration": 10_000,
                 "dt": 0.1,
                 "current": 10,
             },
