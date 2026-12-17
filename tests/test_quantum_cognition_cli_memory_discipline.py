@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import importlib
 import json
+import sys
 from pathlib import Path
 from typing import cast
 
@@ -57,14 +58,20 @@ def test_no_workstation_path_is_baked_into_the_shipped_package() -> None:
 def test_collection_paths_derive_from_the_configured_root(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Every collection path is built from the configured root, not written down."""
+    """Every collection path the CLI uses is built from the configured root.
+
+    The root names where the CLI reads and writes; it adds nothing to the
+    import path, so reloading both modules with it set leaves ``sys.path`` as
+    it was.
+    """
     monkeypatch.setenv(qc_cli.GOTM_ROOT_ENV_VAR, "/srv/collection")
+    before = list(sys.path)
     reloaded_cli = importlib.reload(qc_cli)
-    reloaded_brain = importlib.reload(gotm_brain)
+    importlib.reload(gotm_brain)
     try:
         assert reloaded_cli._DEFAULT_GOTM_PATH == "/srv/collection"
         assert reloaded_cli._DEFAULT_SNN_DIR == ("/srv/collection/04_ARCANE_SAPIENCE/snn_stimuli")
-        assert reloaded_brain._AGENTIC_SHARED_PATH == "/srv/collection/agentic-shared"
+        assert sys.path == before
     finally:
         monkeypatch.delenv(qc_cli.GOTM_ROOT_ENV_VAR, raising=False)
         importlib.reload(qc_cli)

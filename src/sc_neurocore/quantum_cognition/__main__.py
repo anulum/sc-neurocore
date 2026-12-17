@@ -49,7 +49,6 @@ logger = logging.getLogger("sc_neurocore.quantum_cognition")
 #: ``--repo-path`` is then required, and the CLI says so.
 GOTM_ROOT_ENV_VAR = "SC_NEUROCORE_GOTM_ROOT"
 _DEFAULT_GOTM_PATH = os.environ.get(GOTM_ROOT_ENV_VAR, "")
-_AGENTIC_SHARED_PATH = os.path.join(_DEFAULT_GOTM_PATH, "agentic-shared")
 _DEFAULT_STATE_FILE = "gotm_brain_state.json"
 _DEFAULT_SNN_DIR = os.path.join(_DEFAULT_GOTM_PATH, "04_ARCANE_SAPIENCE", "snn_stimuli")
 
@@ -105,8 +104,6 @@ def _make_llm_endpoint(model: str | None) -> Any:
     if model is None:
         return None
     try:
-        if _AGENTIC_SHARED_PATH not in sys.path:
-            sys.path.insert(0, _AGENTIC_SHARED_PATH)
         from llm import Endpoint
 
         return Endpoint(model=model)

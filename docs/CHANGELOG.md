@@ -14,6 +14,15 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Security
 
+- Importing `sc_neurocore.quantum_cognition` no longer changes `sys.path`. The GOTM brain put
+  `<SC_NEUROCORE_GOTM_ROOT>/agentic-shared` first on the path, the bare `/agentic-shared` when the variable was
+  unset, and then imported a module named `llm` from it; the command line did the same for `--model`. A module
+  placed on such a path could replace any later import of the process. Local language-model guidance now uses
+  an `llm` module only when the caller's environment can already import it. One shipped module still changes
+  the path and is listed as known debt: the Posner circuit dispatch of the quantum cognition bridge puts a
+  `tools` folder beside the installed package first when the circuit builder cannot be imported. A test holds
+  every other module the wheel ships to leaving `sys.path` unchanged, and fails when the list changes.
+
 - The Mojo build environment's lock moves from conda-forge Python 3.15.2 to 3.15.3. conda-forge published
   3.15.3, which voided the eight reviewed advisory records held for 3.15.2 and turned the lock audit red.
   CPython 3.15.3 carries the fixes of seven of those advisories. The advisory database knows one of them, so

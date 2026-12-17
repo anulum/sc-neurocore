@@ -39,7 +39,6 @@ Example
 from __future__ import annotations
 
 import logging
-import os
 from dataclasses import dataclass
 from typing import Any
 
@@ -51,20 +50,11 @@ from .fisher_posner import HybridFisherPosnerLIF
 from .spin_pool import SpinPoolMPS
 
 logger = logging.getLogger(__name__)
-#: Same contract as the CLI: the collection root comes from the environment,
-#: never from a path baked into the wheel. Unset simply means the optional
-#: local adapter below is not found, which is correct off the workstation.
-GOTM_ROOT_ENV_VAR = "SC_NEUROCORE_GOTM_ROOT"
-_GOTM_ROOT = os.environ.get(GOTM_ROOT_ENV_VAR, "")
-_AGENTIC_SHARED_PATH = f"{_GOTM_ROOT}/agentic-shared"
 
-# Attempt to import the local LLM adapter
+# The optional local LLM adapter is a module named ``llm`` that provides
+# ``Endpoint`` and ``chat``. It is used only when the caller's environment can
+# already import it; importing this package never changes ``sys.path``.
 try:
-    import sys as _sys
-
-    # The agentic-shared llm module is available on the GOTM workstation
-    if _AGENTIC_SHARED_PATH not in _sys.path:
-        _sys.path.insert(0, _AGENTIC_SHARED_PATH)
     from llm import Endpoint as _LLMEndpoint
     from llm import chat as _llm_chat
 

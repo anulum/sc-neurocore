@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5796
+    "test_files": 5798
   },
   "documentation": {
     "public_pages": [
@@ -7332,6 +7332,7 @@
       "tests/test_quantum_cognition_docs.py",
       "tests/test_quantum_cognition_fisher_posner_quantum_bridge.py",
       "tests/test_quantum_cognition_hybrid_fisher_posner_lif.py",
+      "tests/test_quantum_cognition_import_path.py",
       "tests/test_quantum_cognition_kane_mapper_topologies.py",
       "tests/test_quantum_cognition_non_locality.py",
       "tests/test_quantum_cognition_package_import.py",
@@ -7758,6 +7759,7 @@
       "tests/test_shd_int_reference.py",
       "tests/test_shd_iterative_prune_protocol.py",
       "tests/test_sherman_rinzel_keizer_rust_python_parity.py",
+      "tests/test_shipped_module_import_path_changes.py",
       "tests/test_short_term_plasticity_contracts.py",
       "tests/test_side_channel_docs.py",
       "tests/test_sigma_delta_backend_configuration.py",
