@@ -11,7 +11,6 @@
 from __future__ import annotations
 
 import json
-import sys
 from pathlib import Path
 from typing import Any
 
@@ -129,17 +128,10 @@ def test_studio_deployment_profile_rejects_unknown_name() -> None:
 
 
 def test_studio_deployment_profile_cli_prints_json(
-    monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """Emit the selected deployment package through the real CLI."""
-    monkeypatch.setattr(
-        sys,
-        "argv",
-        ["sc-neurocore", "studio-deployment-profile", "--studio-profile", "lab"],
-    )
-
-    exit_code = main()
+    exit_code = main(["studio-deployment-profile", "--studio-profile", "lab"])
     output = json.loads(capsys.readouterr().out)
 
     assert exit_code == 0
@@ -150,16 +142,13 @@ def test_studio_deployment_profile_cli_prints_json(
 
 def test_studio_deployment_profile_cli_writes_env_file(
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """Write the selected shell environment without duplicating it on stdout."""
     output_path = tmp_path / "studio-server.env"
-    monkeypatch.setattr(
-        sys,
-        "argv",
+
+    exit_code = main(
         [
-            "sc-neurocore",
             "studio-deployment-profile",
             "--studio-profile",
             "server",
@@ -167,10 +156,8 @@ def test_studio_deployment_profile_cli_writes_env_file(
             "env",
             "--output",
             str(output_path),
-        ],
+        ]
     )
-
-    exit_code = main()
     output = output_path.read_text(encoding="utf-8")
 
     assert exit_code == 0

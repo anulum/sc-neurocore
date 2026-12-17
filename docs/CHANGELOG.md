@@ -307,6 +307,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's deployment profile command tests no longer replace `sys.argv`: the command takes its arguments through
+  `main`'s own argument vector.
+
 - Studio's command-line tests no longer replace `sys.argv` or `sys.stdin`: the bootstrap, preflight, browser-user
   and backup plan commands take their arguments through `main`'s own argument vector, and the browser user is added
   by the command run as its own process, reading the password from a real standard-input pipe.
