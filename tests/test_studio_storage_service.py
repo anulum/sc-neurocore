@@ -256,7 +256,12 @@ def test_the_service_recovers_reconciles_refuses_strangers_and_stops(base: Path)
         assert service.poll() is None
     finally:
         service.send_signal(signal.SIGTERM)
-        assert service.wait(timeout=30) == 0, service.stderr.read() if service.stderr else ""
+        try:
+            assert service.wait(timeout=30) == 0, service.stderr.read() if service.stderr else ""
+        finally:
+            for stream in (service.stdout, service.stderr):
+                if stream is not None:
+                    stream.close()
     assert not (base / "endpoint" / "storage.sock").exists()
 
 

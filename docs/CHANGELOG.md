@@ -307,6 +307,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's storage service lifecycle test closes the stopped service's output pipes, so it no longer leaves an
+  unclosed file behind.
+
 - Studio's audit sink failure tests no longer replace ``Path.open`` and ``Path.read_text``: the audit file is made
   read-only before an append, or unreadable before an export, so the operating system refuses for real, and each
   refusal is checked not to carry the file's path.
