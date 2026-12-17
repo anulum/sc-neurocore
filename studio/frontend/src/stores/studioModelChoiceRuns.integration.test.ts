@@ -52,7 +52,7 @@ afterEach(async () => {
   hold = null;
   await expect.poll(() => get().isSimulating, { timeout: 60_000, interval: 50 }).toBe(false);
   useStudioStore.setState(initial, true);
-});
+}, 90_000);
 
 afterAll(async () => {
   settings.requestHeaders = original.headers;

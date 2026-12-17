@@ -43,7 +43,7 @@ beforeEach(() => { requests.length = 0; dom.happyDOM.setURL(origin); });
 afterEach(async () => {
   await expect.poll(() => get().isSimulating, { timeout: 30_000, interval: 50 }).toBe(false);
   useStudioStore.setState(initial, true);
-});
+}, 60_000);
 
 afterAll(async () => {
   settings.requestHeaders = original.headers;

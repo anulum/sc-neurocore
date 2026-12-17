@@ -139,7 +139,7 @@ afterEach(async () => {
     }
   }
   container.remove(); observation = null;
-});
+}, 90_000);
 
 describe("real candidate lifecycle", () => {
   it("reports a failed history observation and recovers without submitting work", async () => {

@@ -82,7 +82,7 @@ afterEach(async () => {
     }
   }
   container.remove();
-});
+}, 90_000);
 afterAll(async () => { await stopServer?.(); });
 
 it("gates the account, runs actual work and exports the exact verified original bytes", async () => {

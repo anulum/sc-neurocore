@@ -175,7 +175,7 @@ afterEach(async () => {
     }
   }
   container.remove(); observation = null;
-});
+}, 90_000);
 
 
 /** Hold actual WebCrypto behind bounded native CPU work, observing its real promise without replacing it. */

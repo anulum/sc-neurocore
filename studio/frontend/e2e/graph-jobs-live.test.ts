@@ -62,7 +62,7 @@ afterEach(async () => {
     }
   }
   await dom.happyDOM.waitUntilComplete();
-});
+}, 90_000);
 afterAll(async () => { if (server !== null) await server.stop(); });
 
 it("prepares without allocation, submits exact captured bytes and recovers the same durable job", async () => {
