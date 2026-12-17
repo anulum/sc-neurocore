@@ -141,7 +141,7 @@ def _result_from_run(run: SbyRun, *, mode: str, depth: int, engine: str) -> Equi
         On a tool or setup failure (``ERROR`` / crash), which is not a verdict
         about equivalence.
     """
-    raise_for_incomplete(run, what="equivalence proof")
+    raise_for_incomplete(run, what="equivalence proof", inconclusive_allowed=mode == "prove")
     if run.verdict == "PASS":
         return EquivalenceResult(
             proven=True,

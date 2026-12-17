@@ -2494,6 +2494,9 @@
     },
     {
       "changed": [
+        "src/sc_neurocore/compiler/_sby_runner.py",
+        "src/sc_neurocore/compiler/equivalence_check.py",
+        "src/sc_neurocore/compiler/ir_equivalence.py",
         "src/sc_neurocore/neurons/model_identity.py"
       ],
       "currency": "outdated",
@@ -3435,7 +3438,10 @@
     {
       "changed": [
         "Cargo.lock",
-        "engine/Cargo.toml"
+        "engine/Cargo.toml",
+        "src/sc_neurocore/compiler/_sby_runner.py",
+        "src/sc_neurocore/compiler/equivalence_check.py",
+        "src/sc_neurocore/compiler/ir_equivalence.py"
       ],
       "currency": "outdated",
       "name": "local_python_2026-12-10_graph_proof_call_domain_equation_ir.json"
@@ -3470,6 +3476,7 @@
         "src/sc_neurocore/compiler/compiler_impl.py",
         "src/sc_neurocore/compiler/equation_ir_compiler.py",
         "src/sc_neurocore/compiler/equation_lowering.py",
+        "src/sc_neurocore/compiler/equivalence_check.py",
         "src/sc_neurocore/compiler/fixed_expression_ranges.py",
         "src/sc_neurocore/compiler/fixed_point_quantization.py",
         "src/sc_neurocore/compiler/formal_evidence.py",
@@ -3507,7 +3514,10 @@
     {
       "changed": [
         "Cargo.lock",
-        "engine/Cargo.toml"
+        "engine/Cargo.toml",
+        "src/sc_neurocore/compiler/_sby_runner.py",
+        "src/sc_neurocore/compiler/equivalence_check.py",
+        "src/sc_neurocore/compiler/ir_equivalence.py"
       ],
       "currency": "outdated",
       "name": "local_python_2026-12-10_native_denominator_equation_ir.json"
@@ -3542,6 +3552,7 @@
         "src/sc_neurocore/compiler/compiler_impl.py",
         "src/sc_neurocore/compiler/equation_ir_compiler.py",
         "src/sc_neurocore/compiler/equation_lowering.py",
+        "src/sc_neurocore/compiler/equivalence_check.py",
         "src/sc_neurocore/compiler/fixed_expression_ranges.py",
         "src/sc_neurocore/compiler/fixed_point_quantization.py",
         "src/sc_neurocore/compiler/formal_evidence.py",

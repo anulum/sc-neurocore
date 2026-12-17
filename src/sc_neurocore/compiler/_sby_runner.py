@@ -240,7 +240,7 @@ def is_inconclusive(run: SbyRun) -> bool:
     return run.verdict == "UNKNOWN" and run.rc == run.returncode == _INCONCLUSIVE_RC
 
 
-def raise_for_incomplete(run: SbyRun, *, what: str) -> None:
+def raise_for_incomplete(run: SbyRun, *, what: str, inconclusive_allowed: bool = True) -> None:
     """Raise when the run is a tool or setup failure, not a verdict about the design.
 
     The generated single-task scripts use the default SymbiYosys exit codes.
@@ -255,6 +255,10 @@ def raise_for_incomplete(run: SbyRun, *, what: str) -> None:
     what : str
         Short label for the check (``"equivalence proof"``, ``"property proof"``)
         used in the raised message.
+    inconclusive_allowed : bool, default True
+        Whether an inconclusive k-induction result is an outcome of this run. A
+        bounded run cannot be inconclusive, so a bounded caller passes ``False``
+        and an inconclusive signature is then a tool failure like any other.
 
     Raises
     ------
@@ -264,7 +268,7 @@ def raise_for_incomplete(run: SbyRun, *, what: str) -> None:
     if (
         (run.verdict == "PASS" and run.rc == run.returncode == 0)
         or (run.verdict == "FAIL" and run.rc == run.returncode == 2)
-        or is_inconclusive(run)
+        or (inconclusive_allowed and is_inconclusive(run))
     ):
         return
     tail = "\n".join(run.stdout.splitlines()[-15:])

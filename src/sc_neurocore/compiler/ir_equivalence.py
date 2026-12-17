@@ -263,19 +263,9 @@ def check_graph_equivalence(
                     f"{reference.top}.v",
                 )
             }
-    if result.verdict not in {"PASS", "FAIL"} or (
-        result.verdict == "PASS" and result.returncode != 0
-    ):
-        return GraphEquivalence(
-            depth,
-            minimum,
-            "INCONCLUSIVE",
-            source_digest,
-            reference_digest,
-            reason=f"solver returned {result.verdict} with exit status {result.returncode}",
-            engine=engine,
-            runtime_checks=runtime_checks,
-        )
+    # prove_equivalence runs a bounded check here, so it returns only a consistent PASS
+    # or FAIL: any other verdict, an inconclusive one included, and any exit status
+    # that contradicts the verdict is a RuntimeError, reported above as INCONCLUSIVE.
     return GraphEquivalence(
         depth,
         minimum,

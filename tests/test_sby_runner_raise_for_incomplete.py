@@ -33,6 +33,12 @@ class TestRaiseForIncomplete:
         # A base-case-passed / induction-inconclusive k-induction is a real outcome.
         raise_for_incomplete(SbyRun(verdict="UNKNOWN", rc=4, returncode=4), what="property proof")
 
+    def test_inconclusive_raises_where_no_induction_was_asked(self) -> None:
+        """A bounded caller refuses the inconclusive signature as a tool failure."""
+        run = SbyRun(verdict="UNKNOWN", rc=4, returncode=4)
+        with pytest.raises(RuntimeError, match="verdict=UNKNOWN, rc=4, returncode=4"):
+            raise_for_incomplete(run, what="equivalence proof", inconclusive_allowed=False)
+
     def test_error_raises_with_label_and_tail(self) -> None:
         """An ERROR verdict raises with the label and log tail."""
         run = SbyRun(verdict="ERROR", rc=16, returncode=16, stdout="line1\nboom\n")

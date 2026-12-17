@@ -9581,7 +9581,7 @@ Returns
 bool
     ``True`` only for the ``UNKNOWN`` / inconclusive-return-code signature.
 
-### Function `raise_for_incomplete(run, *, what)`
+### Function `raise_for_incomplete(run, *, what, inconclusive_allowed)`
 Raise when the run is a tool or setup failure, not a verdict about the design.
 
 The generated single-task scripts use the default SymbiYosys exit codes.
@@ -9596,6 +9596,10 @@ run : SbyRun
 what : str
     Short label for the check (``"equivalence proof"``, ``"property proof"``)
     used in the raised message.
+inconclusive_allowed : bool, default True
+    Whether an inconclusive k-induction result is an outcome of this run. A
+    bounded run cannot be inconclusive, so a bounded caller passes ``False``
+    and an inconclusive signature is then a tool failure like any other.
 
 Raises
 ------
