@@ -307,6 +307,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's model detail tests no longer remove a model module from `sys.modules` or point the descriptor table at an
+  absent file: real installations lack the Poisson model's module, or their own copy of the AdEx or GLM descriptor,
+  so the import or the read fails for real and the detail route still answers with what it can read.
+
 - Studio's model scan test follows the catalogue's listed-as-invalid contract: a corrupt installed descriptor now
   fails only its own model's row, and the scan of a real installation is compared with a healthy one, instead of
   expecting the whole scan to fail.

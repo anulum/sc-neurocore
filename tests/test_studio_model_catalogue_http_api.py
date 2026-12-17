@@ -8,15 +8,21 @@
 
 """Focused descriptor-backed model catalogue contracts."""
 
-import sys
 from pathlib import Path
 
 import pytest
 
-from sc_neurocore.studio import model_introspection
-
 from starlette.testclient import TestClient
+from tests.studio_linked_installation import linked_installation
+from tests.studio_model_descriptor_installation import (
+    ask_installation,
+    installation_with_descriptors,
+)
 from .studio_model_catalogue_support import client as client
+
+#: Studio modules a child installation reaches for a model's detail, laid out as
+#: real copies so that the child's coverage of them counts.
+_DETAIL_MODULES = ("studio/model_catalogue.py", "studio/model_introspection.py")
 
 
 def test_api_models_facets_endpoint(client: TestClient) -> None:
@@ -154,31 +160,39 @@ def test_served_constructor_defaults_execute_poisson_without_derived_overrides(
     assert refused.json()["detail"]["field"] == "params.rng_state"
 
 
-def test_descriptor_stays_browsable_when_constructor_module_is_unavailable(
-    client: TestClient, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A real failed Python module import disables input admission, not declared state."""
-    with monkeypatch.context() as patch:
-        patch.delitem(model_introspection._class_cache, "PoissonNeuron", raising=False)
-        patch.setitem(sys.modules, "sc_neurocore.neurons.models.poisson", None)
-        response = client.get("/api/models/PoissonNeuron")
-    assert response.status_code == 200, response.text
-    detail = response.json()
+def test_descriptor_stays_browsable_when_constructor_module_is_unavailable(tmp_path: Path) -> None:
+    """A real failed Python module import disables input admission, not declared state.
+
+    The installation lacks the model's module, so importing it fails for real in
+    the child, while the model's descriptor is still there to read.
+    """
+    source = linked_installation(
+        tmp_path / "installation",
+        real_files=["neurons/model_catalogue.py", *_DETAIL_MODULES],
+        withheld=["neurons/models/poisson.py"],
+    )
+    assert not (source / "sc_neurocore" / "neurons" / "models" / "poisson.py").exists()
+    answer = ask_installation(source, "/api/models/PoissonNeuron", tmp_path / "storage")
+    assert answer["status"] == 200, answer
+    detail = answer["body"]
     assert detail["parameter_kinds"] is None
     assert detail["timestep_parameter"] is None
     assert detail["state_vars"][0]["name"] == "rng_state"
 
 
-def test_missing_descriptor_still_reports_real_constructor_inputs(
-    client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    """The public introspection fallback retains writable initial state and numeric kinds."""
-    from sc_neurocore.neurons import model_catalogue as corpus
+def test_missing_descriptor_still_reports_real_constructor_inputs(tmp_path: Path) -> None:
+    """The public introspection fallback retains writable initial state and numeric kinds.
 
-    monkeypatch.setitem(corpus._DESCRIPTOR_PATHS, "AdExNeuron", tmp_path / "absent.toml")
-    response = client.get("/api/models/AdExNeuron")
-    assert response.status_code == 200, response.text
-    detail = response.json()
+    The installation's own copy of the AdEx descriptor is removed, so the real
+    reader finds no file.
+    """
+    source, descriptor = installation_with_descriptors(
+        tmp_path / "installation", "AdExNeuron", real_files=_DETAIL_MODULES
+    )
+    descriptor.unlink()
+    answer = ask_installation(source, "/api/models/AdExNeuron", tmp_path / "storage")
+    assert answer["status"] == 200, answer
+    detail = answer["body"]
     assert detail["metadata_state"] == "unavailable"
     assert detail["parameter_kinds"]["v"] == "float"
     assert detail["parameter_kinds"]["tau_w"] == "float"
@@ -225,16 +239,19 @@ def test_untimed_models_stay_browsable_and_refuse_simulation(client: TestClient,
     }
 
 
-def test_untimed_model_without_descriptor_stays_browsable(
-    client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    """Retain real introspected fields when both descriptor and clock are absent."""
-    from sc_neurocore.neurons import model_catalogue as corpus
+def test_untimed_model_without_descriptor_stays_browsable(tmp_path: Path) -> None:
+    """Retain real introspected fields when both descriptor and clock are absent.
 
-    monkeypatch.setitem(corpus._DESCRIPTOR_PATHS, "GLMNeuron", tmp_path / "absent.toml")
-    response = client.get("/api/models/GLMNeuron")
-    assert response.status_code == 200, response.text
-    detail = response.json()
+    The installation's own copy of the GLM descriptor is removed, so the real
+    reader finds no file.
+    """
+    source, descriptor = installation_with_descriptors(
+        tmp_path / "installation", "GLMNeuron", real_files=_DETAIL_MODULES
+    )
+    descriptor.unlink()
+    answer = ask_installation(source, "/api/models/GLMNeuron", tmp_path / "storage")
+    assert answer["status"] == 200, answer
+    detail = answer["body"]
     assert detail["name"] == "GLMNeuron"
     assert detail["metadata_state"] == "unavailable"
     assert detail["state_vars"] or detail["params"]
