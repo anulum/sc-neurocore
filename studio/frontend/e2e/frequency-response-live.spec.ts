@@ -46,6 +46,32 @@ async function openSquareDriveProject(page: Page, bias: number, dt: number): Pro
 }
 
 /**
+ * Open a saved catalogue-model project and wait until its own run has finished.
+ *
+ * Opening loads the model's details and then runs the restored experiment, behind
+ * any run already holding the Studio; a measurement asked for before that run
+ * ends would find the Studio busy.
+ *
+ * @param page - Installed Studio browser session.
+ * @param name - Saved project name.
+ * @param model - Catalogue model the project runs.
+ * @param current - Injected current the project runs with.
+ */
+async function openModelProject(page: Page, name: string, model: string, current: number): Promise<void> {
+  await page.goto("./");
+  await page.getByRole("button", { name: "Refresh projects", exact: true }).click();
+  const restored = page.waitForResponse((response) => {
+    if (new URL(response.url()).pathname !== "/api/models/simulate" || response.request().method() !== "POST") return false;
+    const submitted = parseStudioJson(response.request().postData() ?? "null") as { model_name?: string; current?: number } | null;
+    return submitted?.model_name === model && submitted.current === current;
+  });
+  await page.getByRole("button", { name: `Open project ${name} r1`, exact: true }).click();
+  const run = await restored;
+  expect(run.ok(), await run.text()).toBe(true);
+  await expect(page.getByRole("button", { name: "Run", exact: true })).toBeEnabled();
+}
+
+/**
  * Independently integrate the sampled square-current model and derive its signed phase.
  *
  * @param bias - Signed drive operating point.
@@ -77,8 +103,15 @@ function referenceAtTenHertz(bias: number): { gain: number; lag: number } {
  * @returns Public result and submitted high frequency.
  */
 async function measure(page: Page): Promise<{ result: FreqResponse; requestedMax: number }> {
-  const completed = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/freq-response");
+  const asked = (r: { url: () => string }) => new URL(r.url()).pathname === "/api/freq-response";
+  const sent = page.waitForRequest(asked, { timeout: 60_000 });
+  const completed = page.waitForResponse(asked);
   await page.getByRole("button", { name: "Measure frequency response", exact: true }).click();
+  // A click that sends nothing fails here and names what the Studio shows, instead of waiting out the test.
+  await sent.catch(async () => {
+    const shown = (await page.getByRole("alert").allTextContents()).map((text) => text.trim()).filter(Boolean).join(" | ");
+    throw new Error(`The measurement never left the page; the Studio shows: ${shown || "nothing"}`);
+  });
   const response = await completed;
   expect(response.ok(), await response.text()).toBe(true);
   const result = parseStudioJson(await response.text()) as FreqResponse;
@@ -142,9 +175,7 @@ test("frequency response exports a fresh trial and replays it from the recorded 
     },
   });
   await expect(saved).toBeOK();
-  await page.goto("./");
-  await page.getByRole("button", { name: "Refresh projects", exact: true }).click();
-  await page.getByRole("button", { name: `Open project ${name} r1`, exact: true }).click();
+  await openModelProject(page, name, "SCStochasticRateAdaptationNeuron", 60);
   const trial = page.getByRole("combobox", { name: "trial mode", exact: true });
   await expect(trial).toHaveValue("fresh");
 
