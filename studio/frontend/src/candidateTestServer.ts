@@ -72,11 +72,12 @@ async function waitReady(origin: string): Promise<void> {
  * @param firstAccountRoles - The roles of the first account. The second remains a viewer.
  * @param toolPath - Use host tools, Yosys alone or an empty directory in the child process.
  * @param browserOrigin - Optional additional origin for the real browser client.
+ * @param jobTimeoutSeconds - Optional deadline for the service's own jobs, in place of its default.
  * @returns The ready origin, the job root, the server's process id and its deterministic cleanup action.
  */
 export async function startCandidateTestServer(
   browserPassword?: string, firstAccountRoles: readonly string[] = ["viewer"],
-  toolPath: "host" | "yosys-only" | "empty" = "host", browserOrigin?: string,
+  toolPath: "host" | "yosys-only" | "empty" = "host", browserOrigin?: string, jobTimeoutSeconds?: number,
 ): Promise<CandidateTestServer> {
   const repo = resolve(import.meta.dirname, "../../..");
   const root = await mkdtemp(join(tmpdir(), "candidate-ui-"));
@@ -115,11 +116,13 @@ export async function startCandidateTestServer(
     "sock=socket.socket(); sock.bind(('127.0.0.1',0)); sock.listen(128)",
     "origin='http://127.0.0.1:'+str(sock.getsockname()[1])",
     "origins=(origin, sys.argv[4]) if sys.argv[4] else (origin,)",
+    "limits=dict(job_default_timeout_seconds=float(sys.argv[5])) if sys.argv[5] else {}",
     "print(json.dumps({'port':sock.getsockname()[1]}),flush=True)",
-    "uvicorn.run(create_app(StudioRuntimeSettings(job_root_path=sys.argv[1]+'/jobs', audit_log_path=sys.argv[1]+'/audit.jsonl', benchmark_databank_path=sys.argv[1]+'/benchmarks.jsonl', cors_allowed_origins=origins, **auth)), fd=sock.fileno(), log_level='warning')",
+    "uvicorn.run(create_app(StudioRuntimeSettings(job_root_path=sys.argv[1]+'/jobs', audit_log_path=sys.argv[1]+'/audit.jsonl', benchmark_databank_path=sys.argv[1]+'/benchmarks.jsonl', cors_allowed_origins=origins, **auth, **limits)), fd=sock.fileno(), log_level='warning')",
   ].join("\n");
   const child = spawn(process.env.SC_NEUROCORE_STUDIO_CANDIDATE_PYTHON ?? "python", [
     "-u", "-c", code, root, browserPassword === undefined ? "local" : "users", JSON.stringify(firstAccountRoles), browserOrigin ?? "",
+    jobTimeoutSeconds === undefined ? "" : String(jobTimeoutSeconds),
   ], {
     cwd: repo, env: { ...process.env, PYTHONPATH: `${repo}/src:${repo}/bridge:${repo}`,
       SC_NEUROCORE_STUDIO_PROJECT_ROOT: join(root, "projects"), PYTHONDONTWRITEBYTECODE: "1" },
