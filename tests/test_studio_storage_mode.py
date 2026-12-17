@@ -8,8 +8,11 @@
 
 """Storage mode selection must not silently downgrade requested isolation."""
 
+import json
+import os
+import subprocess
+import sys
 from pathlib import Path
-import tempfile
 from typing import cast
 
 from fastapi import FastAPI
@@ -22,6 +25,28 @@ from sc_neurocore.studio.platform.settings import (
 )
 from sc_neurocore.studio.platform.jobs import StudioJobManager
 from sc_neurocore.studio.platform.storage_mode import StudioStorageMode
+from tests.studio_reduced_interpreter import PACKAGE_ROOT
+
+
+#: Build an isolated Studio context without a storage boundary and report the refusal.
+_ISOLATED_CONTEXT = """
+import json
+import tempfile
+
+from fastapi import FastAPI
+
+from sc_neurocore.studio.api.runtime import build_studio_api_context
+from sc_neurocore.studio.platform import StudioRuntimeSettings
+
+try:
+    build_studio_api_context(FastAPI(), StudioRuntimeSettings(storage_mode="isolated"))
+except RuntimeError as refusal:
+    answer = {"refusal": str(refusal)}
+else:
+    answer = {"refusal": ""}
+answer["temporary_directory"] = tempfile.gettempdir()
+print(json.dumps(answer))
+"""
 
 
 def test_isolated_environment_refuses_before_persistent_effects(tmp_path: Path) -> None:
@@ -50,19 +75,29 @@ def test_invalid_mode_never_defaults_to_embedded(value: str) -> None:
         StudioRuntimeSettings(storage_mode=cast(StudioStorageMode, value))
 
 
-def test_direct_isolated_settings_refuse_without_temporary_root(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_direct_isolated_settings_refuse_without_temporary_root(tmp_path: Path) -> None:
     """The programmatic API enforces the same gate before creating scratch state.
 
-    Temporary files are directed to an empty directory through the standard
-    library's ``tempfile.tempdir`` setting; it stays empty.
+    A child interpreter is given an empty directory as ``TMPDIR``, the variable
+    the standard library reads for its temporary directory; the refusal comes
+    first and the directory stays empty.
     """
     scratch = tmp_path / "scratch"
     scratch.mkdir()
-    monkeypatch.setattr(tempfile, "tempdir", str(scratch))
-    with pytest.raises(RuntimeError, match="isolated preflight failed"):
-        build_studio_api_context(FastAPI(), StudioRuntimeSettings(storage_mode="isolated"))
+
+    completed = subprocess.run(
+        [sys.executable, "-B", "-c", _ISOLATED_CONTEXT],
+        capture_output=True,
+        text=True,
+        env={**os.environ, "TMPDIR": str(scratch), "PYTHONPATH": str(PACKAGE_ROOT)},
+        timeout=300,
+        check=False,
+    )
+
+    assert completed.returncode == 0, completed.stderr
+    answer = json.loads(completed.stdout.strip().splitlines()[-1])
+    assert answer["temporary_directory"] == str(scratch)
+    assert "isolated preflight failed" in answer["refusal"]
     assert list(scratch.iterdir()) == []
 
 

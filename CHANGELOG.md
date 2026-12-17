@@ -307,6 +307,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's isolated-storage preflight test no longer redirects the standard library's cached temporary directory:
+  a child interpreter is given an empty directory as ``TMPDIR``, and the isolated context is refused before anything
+  is written there.
+
 - Studio's population model discovery test no longer replaces the catalogue with one that raises: one model's
   descriptor is damaged in a real installation, and discovery still answers with every other model, since the
   catalogue lists a model whose descriptor cannot be read as invalid instead of failing.
