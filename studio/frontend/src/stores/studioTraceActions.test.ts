@@ -4,152 +4,224 @@
 // © Code 2020–2026 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
-// SC-NeuroCore — Trace actions through the actual public Studio store
+// SC-NeuroCore — Trace actions through the actual public Studio store, against the live service
 // @vitest-environment happy-dom
 
-import { beforeEach, afterEach, expect, it, vi } from "vitest";
+import { resolveObjectURL } from "node:buffer";
+import type { Window } from "happy-dom";
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
+
+import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
+import { STUDIO_AUTO_SIMULATE_DELAY_MS } from "../studioAutoSimulation";
 import { useStudioStore } from "./studio";
-import type { CharacterizeResponse, SimulateResponse } from "../api/types";
 
-const initial = useStudioStore.getState();
-const values = Array.from({ length: 30 }, (_, index) => index);
-const trace: SimulateResponse = {
-  time: values.map((_, index) => (index + 1) * 5), states: { v: values },
-  current_trace: values.map(() => 10), dt: 5, n_steps: 30,
-  spikes: [3, 10, 20], spike_count: 3, model_name: "legacy-trace",
-  stats: { isi_cv: null, isi_histogram: null, isi_mean_ms: null, rate_hz: 20 },
-  run_metadata: { dt: 5, evidence_classification: "simulation", input_sha256: "a".repeat(64),
-    n_steps: 30, result_sha256: "b".repeat(64), sample_count: 30,
-    schema_version: "studio.simulation-run.v2", source: "model", spike_count: 3,
-    status: "completed", state_variables: ["v"] },
+// The spike-triggered average's own arithmetic is the pure test of studioSTAResultState (studioAnalysisState.test.ts,
+// ruling Q5); here real traces go through the store.
+
+const dom = window as unknown as Window;
+const settings = dom.happyDOM.settings.fetch;
+const navigation = dom.happyDOM.settings.navigation;
+const original = {
+  headers: settings.requestHeaders,
+  interceptor: settings.interceptor,
+  navigation: { main: navigation.disableMainFrameNavigation, fallback: navigation.disableFallbackToSetURL },
 };
-const omitted: SimulateResponse = { ...trace, raw: {
-  schema_version: "studio.raw-trace.v1", included: false,
-  element_count: 2_100_000, element_budget: 2_000_000, dt: 5, n_steps: 100_000,
-  sample_time_ms: "(index + 1) * dt", drive_interval_ms: "[index * dt, (index + 1) * dt)",
-  spike_indices: trace.spikes, spike_times_ms: [20, 55, 105], vector_snapshots_only: [],
-  reason: "Raw traces exceed the data limit.",
-} };
+const initial = useStudioStore.getState();
+const get = useStudioStore.getState;
+/** A catalogue model whose live run spikes often. */
+const MODEL = "SCLapicqueLIFNeuron";
+let server: CandidateTestServer | undefined;
 
-beforeEach(() => { useStudioStore.setState({ ...initial, result: null, error: null, activeTab: "trace", staResult: null }, true); });
-afterEach(() => { vi.restoreAllMocks(); useStudioStore.setState(initial, true); });
+/** One file the page saved through a download link, with its bytes read while the link was live. */
+interface SavedFile { name: string; type: string; text: Promise<string> }
+const saved: SavedFile[] = [];
+const watch = (event: Event) => {
+  const anchor = event.target;
+  if (!(anchor instanceof HTMLAnchorElement) || anchor.download === "") return;
+  const payload = resolveObjectURL(anchor.href);
+  saved.push({ name: anchor.download, type: payload?.type ?? "", text: payload === undefined ? Promise.resolve("") : payload.text() });
+};
+/** Holds the live answer to the next characterisation until the test lets it through; it is never changed. */
+let characterisationGate: { arrived: () => void; gate: Promise<void> } | null = null;
+const releases: (() => void)[] = [];
 
-it("refuses unavailable CSV and STA through the public actions without making a download", () => {
-  const urls = vi.spyOn(URL, "createObjectURL");
-  useStudioStore.setState({ result: omitted });
-  useStudioStore.getState().exportCSV();
-  expect(useStudioStore.getState().error).toContain("CSV export requires full-resolution traces.");
-  useStudioStore.getState().computeSTA();
-  expect(useStudioStore.getState().error).toContain("Spike-triggered average requires full-resolution traces.");
-  expect(useStudioStore.getState().activeTab).toBe("trace");
-  expect(useStudioStore.getState().staResult).toBeNull();
-  expect(urls).not.toHaveBeenCalled();
-});
-
-it("keeps legacy complete-trace downloads and averages working through their real browser sink", async () => {
-  const urls = vi.spyOn(URL, "createObjectURL");
-  useStudioStore.setState({ result: trace });
-  useStudioStore.getState().exportCSV();
-  useStudioStore.getState().exportData();
-  useStudioStore.getState().exportSVG();
-  expect(urls).toHaveBeenCalledTimes(3);
-  const payloads: string[] = [];
-  for (const [payload] of urls.mock.calls) {
-    if (!(payload instanceof Blob)) throw new Error("A trace download must carry actual Blob bytes");
-    payloads.push(await payload.text());
-  }
-  expect(payloads[0]?.split("\n")).toHaveLength(31);
-  expect(payloads[1]).toContain('"n_steps": 30');
-  expect(payloads[2]).toContain("<svg");
-  useStudioStore.getState().computeSTA();
-  expect(useStudioStore.getState().staResult).toEqual({
-    variable: "v", average: [9, 10, 11, 12], n_spikes: 3, time_ms: [-10, -5, 0, 5],
-  });
-  expect(useStudioStore.getState().activeTab).toBe("sta");
-  expect(useStudioStore.getState().error).toBeNull();
-});
-
-it("retains the existing empty-result and insufficient-spike no-op actions", () => {
-  useStudioStore.getState().exportData();
-  useStudioStore.getState().exportCSV();
-  useStudioStore.getState().exportSVG();
-  useStudioStore.getState().computeSTA();
-  useStudioStore.setState({ result: { ...trace, spikes: [3, 10], spike_count: 2 } });
-  useStudioStore.getState().computeSTA();
-  expect(useStudioStore.getState().staResult).toBeNull();
-  expect(useStudioStore.getState().activeTab).toBe("trace");
-  expect(useStudioStore.getState().error).toBeNull();
-});
-
-it("exports frequency data with its phase reference and sampling information", async () => {
-  const urls = vi.spyOn(URL, "createObjectURL");
-  useStudioStore.setState({
-    activeTab: "freq",
-    result: trace,
-    freqResult: {
-      analysis_metadata: {
-        schema_version: "studio.analysis-result.v1", status: "completed",
-        source: "ode", analysis_type: "frequency_response", evidence_classification: "analysis",
-        input_sha256: "a".repeat(64), result_sha256: "b".repeat(64), output_keys: [],
-        contract: "frequency-response", domain: "partial",
-      },
-      frequencies_hz: [20, 500], cycles: [4, 0], bias: -4, depth: 0.5, amplitude: 2,
-      phase_reference: "signed-drive-maximum", phase_lag_deg: [-172, null],
-      phase_quantization_deg: [3.6, null], minimum_phase_vector_strength: 0.01,
-      samples_per_period: [50, 2], point_status: ["measured", "insufficient_sampling"],
-      gain: [90, null], rates: [220, null], modulation_hz: [180, null], vector_strength: [0.4, null],
+beforeAll(async () => {
+  server = await startCandidateTestServer();
+  dom.happyDOM.setURL(server.origin);
+  settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
+  settings.interceptor = {
+    afterAsyncResponse: async ({ request }) => {
+      const held = characterisationGate;
+      if (held === null || new URL(request.url).pathname !== "/api/characterize") return;
+      characterisationGate = null;
+      held.arrived();
+      await held.gate;
     },
-  });
-  const actions = useStudioStore.getState();
-  actions.exportData();
-  actions.exportCSV();
-  actions.exportSVG();
-  expect(urls).toHaveBeenCalledTimes(2);
-  expect(useStudioStore.getState().error).toContain("frequency response as JSON or CSV");
-  const json = urls.mock.calls[0]?.[0];
-  const csv = urls.mock.calls[1]?.[0];
-  if (!(json instanceof Blob) || !(csv instanceof Blob)) throw new Error("Expected two data files");
-  expect(await json.text()).toContain('"phase_reference": "signed-drive-maximum"');
-  const rows = (await csv.text()).trim().split("\n");
-  expect(rows[2]?.split(",").slice(0, 11)).toEqual([
-    "500", "0", "2", "insufficient_sampling", "", "", "", "", "", "", "signed-drive-maximum",
-  ]);
-  useStudioStore.setState({ freqResult: null });
-  actions.exportData();
-  expect(urls).toHaveBeenCalledTimes(2);
-  expect(useStudioStore.getState().error).toContain("Measure a frequency response");
-});
-
-it("exports the completed characterisation and refuses to substitute a previous trace", async () => {
-  const urls = vi.spyOn(URL, "createObjectURL");
-  useStudioStore.setState({ activeTab: "characterize", result: trace });
-  useStudioStore.getState().exportSVG();
-  expect(useStudioStore.getState().error).toContain("No completed characterisation");
-  expect(urls).not.toHaveBeenCalled();
-
-  const charResult: CharacterizeResponse = {
-    pattern: { pattern: "silent", description: "No spikes" },
-    fi_curve: { currents: [0], rates: [0], statuses: ["measured"], reasons: [null] },
-    threshold: { status: "no_firing_observed", lower: null, upper: null, grid_step: 1 },
-    threshold_current: null, max_rate: 0, state_ranges: {}, top_sensitivities: [],
-    spike_count: 0, stats: { rate_hz: 0, isi_mean_ms: null, isi_cv: null, isi_histogram: null },
   };
-  useStudioStore.setState({ charResult, isSimulating: true });
-  useStudioStore.getState().exportSVG();
-  expect(urls).not.toHaveBeenCalled();
+  // A download link saves a file and leaves the page where it is; this DOM would otherwise follow it.
+  navigation.disableMainFrameNavigation = true;
+  navigation.disableFallbackToSetURL = true;
+  document.addEventListener("click", watch, true);
+}, 120_000);
 
-  useStudioStore.setState({ result: null, isSimulating: false });
-  useStudioStore.getState().exportSVG();
-  expect(urls).toHaveBeenCalledTimes(1);
-  const image = urls.mock.calls[0]?.[0];
-  if (!(image instanceof Blob)) throw new Error("Characterisation export must create an SVG Blob");
-  expect(image.type).toBe("image/svg+xml;charset=utf-8");
-  expect(await image.text()).toContain('data-sample-status="measured"');
+beforeEach(() => {
+  saved.length = 0;
 });
 
-it("explains why three edge spikes cannot supply a complete window", () => {
-  useStudioStore.setState({ result: { ...trace, spikes: [0, 1, 29] } });
-  useStudioStore.getState().computeSTA();
-  expect(useStudioStore.getState().staResult).toBeNull();
-  expect(useStudioStore.getState().error).toContain("complete spike window");
+afterEach(async () => {
+  for (const release of releases.splice(0)) release();
+  characterisationGate = null;
+  await settle();
+  await dom.happyDOM.waitUntilComplete();
+  useStudioStore.setState(initial, true);
+}, 90_000);
+
+afterAll(async () => {
+  document.removeEventListener("click", watch, true);
+  settings.requestHeaders = original.headers;
+  settings.interceptor = original.interceptor;
+  navigation.disableMainFrameNavigation = original.navigation.main;
+  navigation.disableFallbackToSetURL = original.navigation.fallback;
+  await server?.stop();
 });
+
+/** Let a run that a change scheduled start, then wait until the Studio is idle again. */
+async function settle(): Promise<void> {
+  await new Promise((resolve) => { setTimeout(resolve, STUDIO_AUTO_SIMULATE_DELAY_MS); });
+  await expect.poll(() => get().isSimulating || get().simulationQueued, { timeout: 120_000, interval: 50 }).toBe(false);
+}
+
+/** Open the ODE editor and let its live run finish. */
+async function odeRun(): Promise<void> {
+  get().setSourceMode("ode");
+  await settle();
+  if (get().result === null) throw new Error(`The live ODE run gave no result: ${String(get().error)}`);
+}
+
+it("refuses CSV and STA for a run whose raw trace the service left out, without a download", async () => {
+  // Twenty state variables over 100 000 steps pass the service's raw-trace budget, so it sends only the summary.
+  get().setSourceMode("ode");
+  const extra = Array.from({ length: 19 }, (_, index) => `x${String(index)}`);
+  get().setEquations([...initial.equations, ...extra.map((name) => `d${name}/dt = -${name} / tau_m`)]);
+  for (const name of extra) get().setOdeInit(name, 1);
+  get().setDuration(10_000);
+  get().setDt(0.1);
+  await settle();
+  expect(get().result?.raw?.included).toBe(false);
+  get().exportCSV();
+  expect(get().error).toContain("CSV export requires full-resolution traces.");
+  get().computeSTA();
+  expect(get().error).toContain("Spike-triggered average requires full-resolution traces.");
+  expect(get().activeTab).toBe("trace");
+  expect(get().staResult).toBeNull();
+  expect(saved).toStrictEqual([]);
+}, 180_000);
+
+it("saves a complete trace as CSV, JSON and SVG, and averages it around its spikes", async () => {
+  await odeRun();
+  const result = get().result;
+  if (result === null) throw new Error("No live result.");
+  get().exportCSV();
+  get().exportData();
+  get().exportSVG();
+  expect(saved).toHaveLength(3);
+  const [csv, json, svg] = await Promise.all(saved.map((file) => file.text));
+  expect(csv?.trim().split("\n")).toHaveLength(result.n_steps + 1);
+  expect(json).toContain(`"n_steps": ${String(result.n_steps)}`);
+  expect(svg).toContain("<svg");
+  await get().selectModel(MODEL);
+  await settle();
+  expect(get().result?.spike_count).toBeGreaterThanOrEqual(3);
+  get().computeSTA();
+  const sta = get().staResult;
+  if (sta === null) throw new Error(`No average: ${String(get().error)}`);
+  expect(sta.n_spikes).toBeGreaterThanOrEqual(3);
+  expect(sta.average).toHaveLength(sta.time_ms.length);
+  expect(sta.time_ms).toContain(0);
+  expect(get().activeTab).toBe("sta");
+  expect(get().error).toBeNull();
+}, 180_000);
+
+it("does nothing for an empty result, nor averages a run with too few spikes", async () => {
+  get().exportData();
+  get().exportCSV();
+  get().exportSVG();
+  get().computeSTA();
+  expect(saved).toStrictEqual([]);
+  get().setSourceMode("ode");
+  get().setCurrent(0);
+  await settle();
+  expect(get().result?.spike_count).toBe(0);
+  get().computeSTA();
+  expect(get().staResult).toBeNull();
+  expect(get().activeTab).toBe("trace");
+  expect(get().error).toBeNull();
+}, 180_000);
+
+it("explains why a run too short for any complete window gives no average", async () => {
+  // At dt 0.1 each window needs 100 samples on either side; a strong current fires often in 150 steps.
+  get().setSourceMode("ode");
+  get().setCurrent(100);
+  get().setDuration(15);
+  await settle();
+  const result = get().result;
+  expect(result?.n_steps).toBeLessThan(200);
+  expect(result?.spike_count).toBeGreaterThanOrEqual(3);
+  get().computeSTA();
+  expect(get().staResult).toBeNull();
+  expect(get().error).toContain("complete spike window");
+}, 180_000);
+
+it("exports frequency data with its phase reference, and refuses an SVG of it", async () => {
+  await odeRun();
+  get().setActiveTab("freq");
+  get().exportData();
+  expect(get().error).toContain("Measure a frequency response");
+  await get().runFreqResponse();
+  const frequency = get().freqResult;
+  if (frequency === null) throw new Error(`No live frequency response: ${String(get().error)}`);
+  get().setActiveTab("freq");
+  get().exportData();
+  get().exportCSV();
+  get().exportSVG();
+  expect(saved).toHaveLength(2);
+  expect(get().error).toContain("frequency response as JSON or CSV");
+  const [json, csv] = await Promise.all(saved.map((file) => file.text));
+  expect(json).toContain('"phase_reference": "signed-drive-maximum"');
+  const rows = (csv ?? "").trim().split("\n").slice(1).map((row) => row.split(","));
+  expect(rows.map((row) => Number(row[0]))).toStrictEqual(frequency.frequencies_hz);
+  expect(rows.map((row) => row[3])).toStrictEqual(frequency.point_status);
+  expect(new Set(rows.map((row) => row[10]))).toStrictEqual(new Set(["signed-drive-maximum"]));
+}, 180_000);
+
+it("exports the completed characterisation and does not substitute the trace for it", async () => {
+  await get().selectModel(MODEL);
+  await settle();
+  get().setActiveTab("characterize");
+  get().exportSVG();
+  expect(get().error).toContain("No completed characterisation");
+  expect(saved).toStrictEqual([]);
+  // The action starts the run and returns; the result arrives with the Studio idle again.
+  get().runCharacterize();
+  await settle();
+  expect(get().charResult).not.toBeNull();
+  // A second characterisation is held while it runs: the export waits for a finished one.
+  let arrived!: () => void;
+  const reached = new Promise<void>((resolve) => { arrived = resolve; });
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  releases.push(release);
+  characterisationGate = { arrived, gate };
+  get().runCharacterize();
+  await reached;
+  expect(get().isSimulating).toBe(true);
+  get().exportSVG();
+  expect(saved).toStrictEqual([]);
+  release();
+  await settle();
+  get().setActiveTab("characterize");
+  get().exportSVG();
+  expect(saved).toHaveLength(1);
+  expect(saved[0]?.type).toBe("image/svg+xml;charset=utf-8");
+  expect(await saved[0]?.text).toContain('data-sample-status="measured"');
+}, 180_000);
