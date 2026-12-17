@@ -641,8 +641,9 @@ runtime features:
   exports these values and the phase reference as JSON or CSV. Stochastic
   sweeps restart each measured frequency with the same resolved seed.
   The JSON export records it under `randomness.seed`. Set that seed and
-  select **replay** to repeat the sweep. Older results without a phase
-  reference used the positive sine peak.
+  select **replay** to repeat the sweep. Files exported before 2026-12-03
+  carry no phase reference; their phase lags were measured from the
+  positive sine peak.
 - `/api/compare`, `/api/fi-curve`, `/api/bifurcation`, `/api/sensitivity`,
   `/api/heatmap`, `/api/freq-response`, `/api/precision`, `/api/nullclines`,
   and `/api/characterize` responses include `studio.analysis-result.v1`

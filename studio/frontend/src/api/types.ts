@@ -883,8 +883,8 @@ export interface FreqResponse {
   gain: (number | null)[];
   /** Degrees relative to the declared reference, or null for unresolved phase. */
   phase_lag_deg: (number | null)[];
-  /** Stored results without this field used the positive sine peak. */
-  phase_reference?: "signed-drive-maximum";
+  /** The drive feature each phase lag is measured from. */
+  phase_reference: "signed-drive-maximum";
   phase_quantization_deg?: (number | null)[];
   minimum_phase_vector_strength?: number;
   samples_per_period?: (number | null)[];

@@ -114,16 +114,9 @@ it("exports frequency data with its phase reference and sampling information", a
   expect(rows[2]?.split(",").slice(0, 11)).toEqual([
     "500", "0", "2", "insufficient_sampling", "", "", "", "", "", "", "signed-drive-maximum",
   ]);
-  const frequency = useStudioStore.getState().freqResult;
-  if (frequency === null) throw new Error("Expected the frequency result");
-  useStudioStore.setState({ freqResult: { ...frequency, phase_reference: undefined } });
-  actions.exportCSV();
-  const legacy = urls.mock.calls[2]?.[0];
-  if (!(legacy instanceof Blob)) throw new Error("Expected a legacy CSV");
-  expect(await legacy.text()).toContain("positive-sine-peak");
   useStudioStore.setState({ freqResult: null });
   actions.exportData();
-  expect(urls).toHaveBeenCalledTimes(3);
+  expect(urls).toHaveBeenCalledTimes(2);
   expect(useStudioStore.getState().error).toContain("Measure a frequency response");
 });
 

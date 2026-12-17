@@ -17,7 +17,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import type { AnalysisResultMetadata, SimulateResponse } from "../api/client";
+import type { AnalysisResultMetadata, FreqResponse, SimulateResponse } from "../api/client";
 import { PLOT_AXIS } from "../simulationPlotCanvas";
 import {
   drawBifurcationView,
@@ -299,7 +299,7 @@ describe("drawSensitivityView", () => {
 });
 
 describe("drawFrequencyResponseView", () => {
-  const sweep = {
+  const sweep: FreqResponse = {
     amplitude: 5,
     analysis_metadata: METADATA,
     bias: 10,
@@ -309,6 +309,7 @@ describe("drawFrequencyResponseView", () => {
     gain: [null, 8, 2],
     modulation_hz: [null, 40, 10],
     phase_lag_deg: [null, 12, 75],
+    phase_reference: "signed-drive-maximum",
     rates: [null, 60, 55],
     vector_strength: [null, 0.3, 0.1],
   };
@@ -320,7 +321,7 @@ describe("drawFrequencyResponseView", () => {
 
     const texts = recording.texts.map((t) => t.text);
     expect(texts).toContain("gain (Hz per unit) · bias 10, depth 0.5: I = bias · (1 + depth · sin 2πft)");
-    expect(texts).toContain("phase lag (°) · positive sine peak (legacy)");
+    expect(texts).toContain("phase lag (°) · signed drive maximum");
     expect(texts).toContain("freq (Hz, log)");
     // Decade labels, not log10 values.
     expect(texts).toEqual(expect.arrayContaining(["1", "10", "100"]));

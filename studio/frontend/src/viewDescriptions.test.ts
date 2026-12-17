@@ -198,6 +198,7 @@ describe("describeFrequency", () => {
     modulation_hz: [null, 40, 10],
     gain: [null, 8, 2],
     phase_lag_deg: [null, 12, 75],
+    phase_reference: "signed-drive-maximum",
     vector_strength: [null, 0.3, 0.1],
     bias: 10,
     depth: 0.5,
@@ -207,7 +208,7 @@ describe("describeFrequency", () => {
   it("names the drive, the gain's extremes, the lag and the rate, over the measured points", () => {
     expect(describeFrequency(sweep).sentence).toBe(
       "Frequency response to I = 10 · (1 + 0.5 · sin 2πft) from 1 to 100 Hz in 3 points, 2 measured. " +
-      "Gain highest 8 Hz per unit at 10 Hz, lowest 2 at 100 Hz. Phase lag relative to the positive sine peak (legacy) is 12° to 75°. " +
+      "Gain highest 8 Hz per unit at 10 Hz, lowest 2 at 100 Hz. Phase lag relative to the signed drive maximum is 12° to 75°. " +
       "Mean rate 55 to 60 Hz.",
     );
   });
