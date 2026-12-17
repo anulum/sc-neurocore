@@ -55619,8 +55619,11 @@ tuple of (float, float) or None
 Raises
 ------
 ModelInputError
-    A registered profile is missing, a profile cannot be resolved, or
-    a macro-step profile uses an explicit unit other than milliseconds.
+    A registered profile is missing, a profile cannot be resolved, a
+    macro-step profile uses an explicit unit other than milliseconds, or
+    the class's committed descriptor cannot be read or parsed: a damaged
+    descriptor never decides a run, so its class's schema profile must not
+    decide the macro step in its place.
 
 ### Function `native_timestep_unit(name)`
 Return the unit used for dt by the model constructor and catalogue.

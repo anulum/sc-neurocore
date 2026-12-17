@@ -31,7 +31,11 @@ import numpy as np
 
 from sc_neurocore.neurons.model_catalogue import load_descriptor
 from sc_neurocore.neurons.model_descriptor import ModelDescriptor
-from sc_neurocore.neurons.model_identity import ModelIdentityError, schema_for_class
+from sc_neurocore.neurons.model_identity import (
+    ModelIdentityError,
+    schema_for_class,
+    unreadable_descriptors,
+)
 from sc_neurocore.neurons.model_profile import resolve_profile
 from sc_neurocore.neurons.model_registry import MODEL_MODULES
 from sc_neurocore.neurons.schema_module_aliases import class_for_schema
@@ -578,9 +582,14 @@ def declared_macro_step(name: str) -> tuple[float, float] | None:
     Raises
     ------
     ModelInputError
-        A registered profile is missing, a profile cannot be resolved, or
-        a macro-step profile uses an explicit unit other than milliseconds.
+        A registered profile is missing, a profile cannot be resolved, a
+        macro-step profile uses an explicit unit other than milliseconds, or
+        the class's committed descriptor cannot be read or parsed: a damaged
+        descriptor never decides a run, so its class's schema profile must not
+        decide the macro step in its place.
     """
+    if name in unreadable_descriptors():
+        raise ModelInputError(model=name, field="name", reason="invalid model descriptor")
     try:
         stem = schema_for_class(name)
         try:

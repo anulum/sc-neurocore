@@ -20,10 +20,13 @@ from pathlib import Path
 import pytest
 
 from sc_neurocore.neurons.model_catalogue import descriptor_path
+from tests.studio_linked_installation import run_in_installation
+from tests.studio_model_descriptor_installation import installation_with_descriptors
 from sc_neurocore.studio.platform.analysis_limits import (
     AnalysisBudgetError,
     evaluate_analysis_cost,
     evaluate_multi_config_cost,
+    resolve_request_timestep,
 )
 
 
@@ -84,6 +87,59 @@ def test_weighted_cost_refuses_a_nonpositive_sample_cap() -> None:
     """Reject an invalid execution cap before reporting affordable work."""
     with pytest.raises(ValueError, match="step cap must be positive"):
         evaluate_multi_config_cost([(25.0, 1.0)], step_cap=0)
+
+
+#: Resolve the macro step and the cost factors of one model in a real installation.
+_MACRO_STEP_AND_COST = """
+import json
+import sys
+
+from sc_neurocore.neurons.model_identity import unreadable_descriptors
+from sc_neurocore.studio import model_run_contract
+from sc_neurocore.studio.platform import resolve_model_cost_factors
+
+name = sys.argv[1]
+try:
+    macro_step = model_run_contract.declared_macro_step(name)
+except model_run_contract.ModelInputError as refusal:
+    macro_step = refusal.reason
+print(json.dumps({
+    "origin": model_run_contract.__file__,
+    "unreadable": list(unreadable_descriptors()),
+    "macro_step": macro_step,
+    "factors": resolve_model_cost_factors(name, None).to_public_dict(),
+}))
+"""
+
+
+def test_an_unparsable_descriptor_never_decides_the_macro_step(tmp_path: Path) -> None:
+    """A model whose descriptor cannot be parsed is charged on the default clock.
+
+    Hodgkin-Huxley's schema declares a 1 ms macro step of 100 sub-steps. Its
+    descriptor is a copy in a real installation laid out under the test's
+    directory, cut off by an unterminated table header: the identity registry
+    keeps the damage to that class, and the macro step its schema declares is
+    refused rather than charged.
+    """
+    name = "HodgkinHuxleyNeuron"
+    source, descriptor = installation_with_descriptors(
+        tmp_path / "installation",
+        name,
+        real_files=("neurons/model_identity.py", "studio/model_run_contract.py"),
+    )
+    descriptor.write_bytes(descriptor.read_bytes() + b"\n[unterminated\n")
+
+    answer = run_in_installation(source, _MACRO_STEP_AND_COST, name)
+
+    assert Path(answer["origin"]) == source / "sc_neurocore" / "studio" / "model_run_contract.py"
+    assert answer["unreadable"] == [name]
+    assert answer["macro_step"] == "invalid model descriptor"
+    assert answer["factors"] == {
+        "dt": resolve_request_timestep(None),
+        "state_count": 1,
+        "substeps": 1,
+        "work_per_step": 1,
+    }
 
 
 def test_corrupt_state_metadata_preserves_the_native_analysis_clock(tmp_path: Path) -> None:

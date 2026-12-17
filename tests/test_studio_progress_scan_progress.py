@@ -37,8 +37,15 @@ from tests.test_studio_progress_heatmap_progress import (
 )
 
 
-def test_scan_reports_a_corrupt_installed_descriptor_and_retries(tmp_path: Path) -> None:
-    """Turn an actual cold-catalogue read failure into one sanitized terminal frame."""
+def test_scan_reports_a_corrupt_installed_descriptor_as_one_failed_model(tmp_path: Path) -> None:
+    """A corrupt installed descriptor fails its own model's row, never the whole scan.
+
+    The catalogue lists a model whose descriptor cannot be read as invalid,
+    never dropped, so a cold catalogue read survives the damage. The scan of a
+    real installation runs once healthy and once with one descriptor cut off:
+    the second differs only in that model failing, and no frame carries the
+    parser's text.
+    """
     outcome = run_isolated_studio_probe(
         tmp_path,
         """
@@ -48,7 +55,6 @@ from pathlib import Path
 
 import sc_neurocore
 from starlette.testclient import TestClient
-from starlette.websockets import WebSocketDisconnect
 from sc_neurocore.neurons.model_catalogue import descriptor_path
 from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.platform import StudioRuntimeSettings
@@ -56,37 +62,46 @@ from sc_neurocore.studio.platform import StudioRuntimeSettings
 origin = "http://127.0.0.1:8001"
 app = create_app(StudioRuntimeSettings(job_root_path=str(Path.cwd() / "jobs")))
 app.state.studio_progress_semaphore = threading.Semaphore(1)
-descriptor = descriptor_path("Izhikevich2007Neuron")
-contents = descriptor.read_bytes()
 
-with TestClient(app, base_url=origin) as client:
-    descriptor.write_text("[metadata", encoding="utf-8")
-    try:
-        with client.websocket_connect("ws://127.0.0.1:8001/ws/progress", headers={"origin": origin}) as peer:
-            peer.send_json({"op": "scan"})
-            while (failed := peer.receive_json())["type"] == "heartbeat":
-                pass
-            try:
-                peer.receive_json()
-            except WebSocketDisconnect as exc:
-                close = exc.code
-            else:
-                raise AssertionError("Expected a terminal closure")
-    finally:
-        descriptor.write_bytes(contents)
+
+def scan(client):
+    frames = []
     with client.websocket_connect("ws://127.0.0.1:8001/ws/progress", headers={"origin": origin}) as peer:
         peer.send_json({"op": "scan"})
-        while (recovered := peer.receive_json())["type"] == "heartbeat":
-            pass
-print(json.dumps({"package": sc_neurocore.__file__,
-                  "failed": failed, "close": close, "recovered": recovered}))
+        while (frame := peer.receive_json())["type"] not in ("complete", "error"):
+            frames.append(frame)
+    frames.append(frame)
+    return frames
+
+
+with TestClient(app, base_url=origin) as client:
+    healthy = scan(client)
+    descriptor_path("Izhikevich2007Neuron").write_text("[metadata", encoding="utf-8")
+    damaged = scan(client)
+
+
+def failing(frames):
+    return sorted(row["name"] for row in frames[-1]["result"] if row["pattern"] == "error")
+
+
+print(json.dumps({
+    "package": sc_neurocore.__file__,
+    "types": [healthy[-1]["type"], damaged[-1]["type"]],
+    "rows": [len(healthy[-1]["result"]), len(damaged[-1]["result"])],
+    "newly_failing": sorted(set(failing(damaged)) - set(failing(healthy))),
+    "recovered": sorted(set(failing(healthy)) - set(failing(damaged))),
+    "victim": next(row for row in damaged[-1]["result"] if row["name"] == "Izhikevich2007Neuron"),
+    "parser_text": any("[metadata" in json.dumps(frame) or "TOMLDecodeError" in json.dumps(frame) for frame in damaged),
+}))
 """,
     )
-    assert outcome["failed"] == {"type": "error", "msg": "Progress operation failed"}
-    assert outcome["close"] == 1000
-    assert outcome["recovered"]["type"] == "progress"
-    assert outcome["recovered"]["step"] == "scan"
-    assert outcome["recovered"]["pct"] == 0
+    assert outcome["types"] == ["complete", "complete"]
+    assert outcome["rows"][0] == outcome["rows"][1] > 100
+    assert outcome["newly_failing"] == ["Izhikevich2007Neuron"]
+    assert outcome["recovered"] == []
+    assert outcome["victim"]["pattern"] == "error"
+    assert outcome["victim"]["description"] == "Simulation failed"
+    assert outcome["parser_text"] is False
 
 
 class TestScanProgress:

@@ -307,6 +307,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's model scan test follows the catalogue's listed-as-invalid contract: a corrupt installed descriptor now
+  fails only its own model's row, and the scan of a real installation is compared with a healthy one, instead of
+  expecting the whole scan to fail.
+
 - Studio's synthesis provenance test no longer replaces the EDA tool resolver: the process searches an empty
   directory for executables, so synthesis really finds no yosys, fails, and still carries its target provenance.
 
@@ -653,6 +657,12 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   gate guarded. Without `--light`, a preflight run by hand still runs every gate the change touches.
 
 ### Fixed
+
+- A model whose committed descriptor cannot be read or parsed is again charged on the request's default clock
+  instead of the macro step its schema declares. Keeping one damaged descriptor to its own catalogue row had let the
+  identity registry resolve that class's schema profile, so its declared macro step decided the run budget, which a
+  damaged descriptor must never do. The macro step is now refused for a class the registry names as having an
+  unreadable descriptor; a descriptor that parses but declares invalid values keeps its macro-step charge.
 
 - One damaged or unreadable committed model descriptor no longer takes down Studio's whole model catalogue. The
   catalogue promises that a model whose metadata cannot be read is listed as invalid, never dropped, but the row
