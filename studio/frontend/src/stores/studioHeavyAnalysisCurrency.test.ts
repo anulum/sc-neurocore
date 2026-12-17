@@ -93,7 +93,7 @@ it.each(["failed", "cancelled", "timed_out"])("does not relabel old results on %
   expect(complete()).toBe(true);
 });
 
-it.each(["selection", "request"] as const)("withdraws completion on invalid %s without submitting", async (failure) => {
+it("withdraws completion on an invalid selection without submitting", async () => {
   const release = pendingReceipt();
   const run = useStudioStore.getState().runFICurve();
   release();
@@ -102,18 +102,12 @@ it.each(["selection", "request"] as const)("withdraws completion on invalid %s w
   const oldResult = useStudioStore.getState().fiResult;
   const fetch = vi.fn<typeof globalThis.fetch>();
   vi.stubGlobal("fetch", fetch);
-  if (failure === "selection") {
-    useStudioStore.getState().setSweepParam("missing_parameter");
-    await useStudioStore.getState().runBifurcation();
-  } else {
-    useStudioStore.setState({ dt: Number.NaN });
-    await useStudioStore.getState().runFICurve();
-  }
+  useStudioStore.getState().setSweepParam("missing_parameter");
+  await useStudioStore.getState().runBifurcation();
   expect(fetch).not.toHaveBeenCalled();
   expect(useStudioStore.getState().error).not.toBeNull();
   expect(useStudioStore.getState().analysisExperimentKey).toBeNull();
   expect(useStudioStore.getState().fiResult).toBe(oldResult);
-  useStudioStore.setState({ dt: initial.dt });
   expect(complete()).toBe(false);
 });
 
@@ -128,18 +122,6 @@ it.each(["completed", "failed"])("does not land a late %s analysis on a differen
   expect(useStudioStore.getState().isSimulating).toBe(false);
   expect(complete()).toBe(false);
   expect(useStudioStore.getState().error).toBeNull();
-});
-
-it("reports invalid input introduced while the job was running", async () => {
-  const release = pendingReceipt();
-  const run = useStudioStore.getState().runFICurve();
-  useStudioStore.setState({ dt: Number.NaN });
-  release();
-  await run;
-  expect(useStudioStore.getState().fiResult).toBeNull();
-  expect(useStudioStore.getState().analysisExperimentKey).toBeNull();
-  expect(useStudioStore.getState().isSimulating).toBe(false);
-  expect(useStudioStore.getState().error).toContain("NaN");
 });
 
 it("attests the heatmap itself and withdraws it on failed rerun", async () => {

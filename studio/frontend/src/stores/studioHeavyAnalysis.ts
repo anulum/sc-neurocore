@@ -65,25 +65,6 @@ export function simulationConfigInput(s: StudioState): StudioSimulationConfigInp
 }
 
 /**
- * Derive an experiment identity or report invalid input without submitting.
- *
- * @param state - The current experiment configuration.
- * @param set - Reports invalid configuration and withdraws completion evidence.
- * @returns The key, or null when the configuration cannot be identified.
- */
-function experimentKeyOrFailure(
-  state: StudioState,
-  set: (partial: Partial<StudioState>) => void,
-): string | null {
-  try {
-    return studioExperimentKey(simulationConfigInput(state));
-  } catch (error: unknown) {
-    set({ ...studioAnalysisFailureState(error), analysisExperimentKey: null });
-    return null;
-  }
-}
-
-/**
  * Run one heavy analysis as a job, and write its result into the store.
  *
  * These are the analyses that take long enough to need a job rather than a
@@ -92,10 +73,13 @@ function experimentKeyOrFailure(
  * sweep with a parameter missing is refused by the selection, which names the
  * axis to choose.
  *
- * A request that fails to build is written to the store as a failure. A job
- * that ran and failed is not written again here -- the runner has already
- * applied its own failure patch, and writing a second would replace the
- * runner's specific message with this one's.
+ * The experiment key and the job request are built from the same numbers, and
+ * every control and reader gives finite ones (the time step field refuses any
+ * other, and saved sessions and projects read finite values only), so neither
+ * can be refused here once the selection is accepted. A job that ran and
+ * failed is not written again here -- the runner has already applied its own
+ * failure patch, and writing a second would replace the runner's specific
+ * message with this one's.
  *
  * @param kind - Which analysis to run.
  * @param get - Reads the store.
@@ -128,13 +112,12 @@ export async function runStoreHeavyAnalysis(
   }
   // Only a successful result patch may attest this experiment. Start/failure
   // patches must not relabel a historical result as a newly completed analysis.
-  const requestedKey = experimentKeyOrFailure(s, set);
-  if (requestedKey === null) return;
-  const outcome = await runStudioAnalysisJob(
+  const requestedKey = studioExperimentKey(simulationConfigInput(s));
+  await runStudioAnalysisJob(
     { simulation: simulationConfigInput(s), selection: selection.selection },
     {
       applyPatch: (patch) => {
-        if (experimentKeyOrFailure(get(), set) !== requestedKey) {
+        if (studioExperimentKey(simulationConfigInput(get())) !== requestedKey) {
           if (!patch.isSimulating) set({ isSimulating: false });
           return;
         }
@@ -146,7 +129,4 @@ export async function runStoreHeavyAnalysis(
       },
     },
   );
-  if (!outcome.ok && outcome.stage === "request") {
-    set({ ...studioAnalysisFailureState(outcome.error), analysisExperimentKey: null });
-  }
 }

@@ -926,10 +926,10 @@
       "branches": 100
     },
     "src/stores/studioHeavyAnalysis.ts": {
-      "statements": 97.29,
-      "branches": 95.12,
-      "reason": "The default frontend cohort leaves 1 statement and 2 branches unexercised: a refused job request and a final patch that is not a start.",
-      "todo": "Exercise a refused job request and a final patch that is not a start through the workbench, against the live service."
+      "statements": 100,
+      "branches": 97.14,
+      "reason": "The default frontend cohort leaves 1 branch unexercised: a final patch that is not a start (line 121).",
+      "todo": "Exercise a final patch that is not a start through the workbench, against the live service."
     },
     "src/stores/studioInitialState.ts": {
       "statements": 100,
