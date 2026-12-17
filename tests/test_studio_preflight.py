@@ -6,11 +6,18 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - Studio preflight tests
 
+"""Studio release preflight, read through its public report.
+
+Route policy requirements are shown by real installations whose own copy of
+the platform route table has drifted, asked in a child interpreter, rather
+than by reading or replacing the preflight's private table.
+"""
+
 from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 import pytest
 
@@ -20,15 +27,40 @@ from sc_neurocore.studio.platform.identity import (
     add_studio_browser_user_record,
     update_studio_identity_record,
 )
-from sc_neurocore.studio.platform.policy import RouteVisibility
 from sc_neurocore.studio.platform.preflight import (
     STUDIO_PREFLIGHT_SCHEMA_VERSION,
     StudioPreflightCheck,
     run_studio_preflight,
 )
+from tests.studio_linked_installation import linked_installation, run_in_installation
+
+#: The preflight module and the platform route table, laid out as real copies in
+#: a child installation so that the child's coverage of them counts.
+_PREFLIGHT = "studio/platform/preflight.py"
+_ROUTE_TABLE = "studio/platform/policy_routes_platform.py"
+
+#: Run the real preflight of an installation and report its route policy check.
+_ROUTE_POLICY_CHECK = """
+import json
+import sys
+
+from sc_neurocore.studio.platform import policy_routes_platform
+from sc_neurocore.studio.platform.preflight import run_studio_preflight
+
+report = run_studio_preflight(json.loads(sys.argv[1]))
+route = next(check for check in report.checks if check.check_id == "route_policy_inventory")
+print(json.dumps({
+    "origin": policy_routes_platform.__file__,
+    "passed": report.passed,
+    "status": route.status,
+    "evidence": route.evidence,
+    "remediation": list(route.remediation),
+}))
+"""
 
 
 def _release_env(tmp_path: Path, identity_path: Path) -> dict[str, str]:
+    """Return the release environment of a deployment below ``tmp_path``."""
     return {
         "SC_NEUROCORE_STUDIO_ALLOW_HEADER_PRINCIPAL": "false",
         "SC_NEUROCORE_STUDIO_AUDIT_LOG_PATH": str(tmp_path / "audit" / "studio.jsonl"),
@@ -43,13 +75,57 @@ def _check_by_id(
     checks: tuple[StudioPreflightCheck, ...],
     check_id: str,
 ) -> StudioPreflightCheck:
+    """Return the report's check named ``check_id``."""
     for check in checks:
         if check.check_id == check_id:
             return check
     raise AssertionError(f"Missing preflight check {check_id!r}")
 
 
+def _drifted_route_check(tmp_path: Path, drifts: dict[str, str]) -> dict[str, Any]:
+    """Run the release preflight of an installation whose route table copy carries ``drifts``.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        The test's private temporary directory. The installation, the identity
+        file and the audit and job locations are laid out below it.
+    drifts : dict of str to str
+        Exact texts of the platform route table, each replaced once by its
+        value. Every replacement keeps the table's lines, so the copy's coverage
+        maps onto the checkout's file line for line.
+
+    Returns
+    -------
+    dict
+        The report's ``passed`` flag and the route policy check's ``status``,
+        ``evidence`` and ``remediation``.
+    """
+    identity_path = tmp_path / "studio-identities.json"
+    bootstrap_studio_admin_identity(
+        identity_path, token_factory=lambda _: "release-preflight-token"
+    )
+    (tmp_path / "audit").mkdir()
+    (tmp_path / "jobs").mkdir()
+    source = linked_installation(tmp_path / "installation", real_files=[_PREFLIGHT, _ROUTE_TABLE])
+    table = source / "sc_neurocore" / _ROUTE_TABLE
+    original = table.read_text(encoding="utf-8")
+    drifted = original
+    for text, replacement in drifts.items():
+        assert drifted.count(text) == 1, text
+        drifted = drifted.replace(text, replacement)
+    assert drifted != original
+    assert drifted.count("\n") == original.count("\n")
+    table.write_text(drifted, encoding="utf-8")
+    answer = run_in_installation(
+        source, _ROUTE_POLICY_CHECK, json.dumps(_release_env(tmp_path, identity_path))
+    )
+    assert Path(answer["origin"]) == table
+    return answer
+
+
 def test_studio_preflight_passes_release_posture_without_secret_leaks(tmp_path: Path) -> None:
+    """A complete release posture passes, requires 25 route policies and leaks no secret or path."""
     identity_path = tmp_path / "private" / "studio-identities.json"
     bootstrap = bootstrap_studio_admin_identity(
         identity_path,
@@ -71,9 +147,11 @@ def test_studio_preflight_passes_release_posture_without_secret_leaks(tmp_path: 
         "failure_window_seconds": 300.0,
         "max_failures": 5,
     }
-    assert _check_by_id(report.checks, "route_policy_inventory").evidence[
-        "required_route_count"
-    ] == len(preflight._REQUIRED_ROUTE_POLICIES)
+    assert _check_by_id(report.checks, "route_policy_inventory").evidence == {
+        "required_route_count": 25,
+        "missing_count": 0,
+        "mismatched_count": 0,
+    }
     assert all(check.remediation == () for check in report.checks)
     assert bootstrap.bearer_token not in encoded_payload
     assert bootstrap.token_sha256 not in encoded_payload
@@ -81,6 +159,7 @@ def test_studio_preflight_passes_release_posture_without_secret_leaks(tmp_path: 
 
 
 def test_studio_preflight_refuses_unavailable_isolated_storage(tmp_path: Path) -> None:
+    """Isolated storage without its authority client fails the storage check, not the job root."""
     identity_path = tmp_path / "private" / "studio-identities.json"
     bootstrap_studio_admin_identity(
         identity_path,
@@ -101,91 +180,63 @@ def test_studio_preflight_refuses_unavailable_isolated_storage(tmp_path: Path) -
     assert _check_by_id(report.checks, "job_root").status == "pass"
 
 
-def test_studio_preflight_requires_identity_lifecycle_route_policies() -> None:
-    required = {
-        (method, path, visibility, audit_action)
-        for method, path, visibility, audit_action in preflight._REQUIRED_ROUTE_POLICIES
-        if path.startswith("/api/studio/identity/")
-    }
+def test_studio_preflight_requires_identity_lifecycle_route_policies(tmp_path: Path) -> None:
+    """Every identity lifecycle route is required with the policy the registry declares.
 
-    assert required == {
-        (
-            "GET",
-            "/api/studio/identity/service-accounts",
-            RouteVisibility.ADMIN,
-            "studio.identity.service_accounts.list",
-        ),
-        (
-            "GET",
-            "/api/studio/identity/service-accounts/{principal_id}",
-            RouteVisibility.ADMIN,
-            "studio.identity.service_accounts.detail",
-        ),
-        (
-            "PATCH",
-            "/api/studio/identity/service-accounts/{principal_id}",
-            RouteVisibility.ADMIN,
-            "studio.identity.service_accounts.update",
-        ),
-        (
-            "GET",
-            "/api/studio/identity/browser-users",
-            RouteVisibility.ADMIN,
-            "studio.identity.browser_users.list",
-        ),
-        (
-            "POST",
-            "/api/studio/identity/browser-users",
-            RouteVisibility.ADMIN,
-            "studio.identity.browser_users.create",
-        ),
-        (
-            "GET",
-            "/api/studio/identity/browser-users/{username}",
-            RouteVisibility.ADMIN,
-            "studio.identity.browser_users.detail",
-        ),
-        (
-            "PATCH",
-            "/api/studio/identity/browser-users/{username}",
-            RouteVisibility.ADMIN,
-            "studio.identity.browser_users.update",
-        ),
-        (
-            "POST",
-            "/api/studio/identity/browser-users/{username}/password",
-            RouteVisibility.ADMIN,
-            "studio.identity.browser_users.password.rotate",
-        ),
+    The installation's route table gives each of the eight identity lifecycle
+    routes another audit action, and the preflight counts all eight as drifted.
+    """
+    actions = (
+        "studio.identity.service_accounts.list",
+        "studio.identity.service_accounts.detail",
+        "studio.identity.service_accounts.update",
+        "studio.identity.browser_users.list",
+        "studio.identity.browser_users.create",
+        "studio.identity.browser_users.detail",
+        "studio.identity.browser_users.update",
+        "studio.identity.browser_users.password.rotate",
+    )
+    answer = _drifted_route_check(
+        tmp_path, {f'"{action}"': f'"{action}.drifted"' for action in actions}
+    )
+
+    assert answer["passed"] is False
+    assert answer["status"] == "fail"
+    assert answer["evidence"] == {
+        "required_route_count": 25,
+        "missing_count": 0,
+        "mismatched_count": len(actions),
     }
 
 
-def test_studio_preflight_requires_job_and_evidence_route_policies() -> None:
-    required = {
-        (method, path, visibility, audit_action)
-        for method, path, visibility, audit_action in preflight._REQUIRED_ROUTE_POLICIES
-        if path.startswith("/api/studio/jobs") or path == "/api/studio/evidence/bundle"
-    }
+def test_studio_preflight_requires_job_and_evidence_route_policies(tmp_path: Path) -> None:
+    """Every job and evidence bundle route is required with the policy the registry declares.
 
-    assert required == {
-        ("GET", "/api/studio/jobs", RouteVisibility.ADMIN, "studio.jobs.list"),
-        ("GET", "/api/studio/jobs/{job_id}", RouteVisibility.ADMIN, "studio.jobs.detail"),
-        (
-            "GET",
-            "/api/studio/jobs/{job_id}/artifacts/{artifact_path:path}",
-            RouteVisibility.ADMIN,
-            "studio.jobs.artifact.read",
-        ),
-        (
-            "POST",
-            "/api/studio/evidence/bundle",
-            RouteVisibility.ADMIN,
-            "studio.evidence.bundle.create",
-        ),
+    The installation's route table gives the job list, detail and artefact
+    routes and the evidence bundle route another audit action each, and the
+    preflight counts all four as drifted.
+    """
+    actions = (
+        "studio.jobs.list",
+        "studio.jobs.detail",
+        "studio.jobs.artifact.read",
+        "studio.evidence.bundle.create",
+    )
+    answer = _drifted_route_check(
+        tmp_path, {f'"{action}"': f'"{action}.drifted"' for action in actions}
+    )
+
+    assert answer["passed"] is False
+    assert answer["status"] == "fail"
+    assert answer["evidence"] == {
+        "required_route_count": 25,
+        "missing_count": 0,
+        "mismatched_count": len(actions),
     }
 
 
 def test_studio_preflight_fails_closed_for_development_defaults() -> None:
+    """An unconfigured environment fails every release check, each with its remediation."""
     report = run_studio_preflight({})
     failed_ids = {check.check_id for check in report.checks if check.status == "fail"}
 
@@ -205,6 +256,7 @@ def test_studio_preflight_fails_closed_for_development_defaults() -> None:
 
 
 def test_studio_preflight_reports_browser_login_lockout_limits(tmp_path: Path) -> None:
+    """Configured browser login lockout limits are reported as the evidence of their check."""
     identity_path = tmp_path / "private" / "studio-identities.json"
     bootstrap_studio_admin_identity(
         identity_path,
@@ -231,6 +283,7 @@ def test_studio_preflight_reports_browser_login_lockout_limits(tmp_path: Path) -
 
 
 def test_studio_preflight_fails_on_invalid_runtime_settings() -> None:
+    """Invalid runtime settings stop the preflight with one runtime settings check."""
     report = run_studio_preflight({"SC_NEUROCORE_STUDIO_CORS_ORIGINS": "*"})
 
     assert report.passed is False
@@ -249,42 +302,38 @@ def test_studio_preflight_fails_on_invalid_runtime_settings() -> None:
     )
 
 
-def test_studio_preflight_detects_required_route_policy_drift(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    identity_path = tmp_path / "studio-identities.json"
-    bootstrap_studio_admin_identity(
-        identity_path,
-        token_factory=lambda _: "release-preflight-token",
-    )
-    (tmp_path / "audit").mkdir()
-    (tmp_path / "jobs").mkdir()
-    monkeypatch.setattr(
-        preflight,
-        "_REQUIRED_ROUTE_POLICIES",
-        (
-            ("GET", "/api/studio/missing", RouteVisibility.ADMIN, "studio.missing"),
+def test_studio_preflight_detects_required_route_policy_drift(tmp_path: Path) -> None:
+    """A release whose route policy registry drifted from the required routes fails preflight.
+
+    The installation's route table declares the audit export route under
+    another path, so a required route is missing, and makes the operator status
+    route public under another audit action, so a required route is mismatched.
+    """
+    answer = _drifted_route_check(
+        tmp_path,
+        {
+            '"/api/studio/audit/export",': '"/api/studio/audit/export/drifted",',
             (
-                "GET",
-                "/api/studio/operator/status",
-                RouteVisibility.PUBLIC,
-                "studio.operator.status.changed",
+                '"/api/studio/operator/status",\n'
+                "        RouteVisibility.ADMIN,\n"
+                '        "studio.operator.status.read",'
+            ): (
+                '"/api/studio/operator/status",\n'
+                "        RouteVisibility.PUBLIC,\n"
+                '        "studio.operator.status.changed",'
             ),
-        ),
+        },
     )
 
-    report = run_studio_preflight(_release_env(tmp_path, identity_path))
-    route_check = _check_by_id(report.checks, "route_policy_inventory")
-
-    assert report.passed is False
-    assert route_check.status == "fail"
-    assert route_check.evidence["missing_count"] == 1
-    assert route_check.evidence["mismatched_count"] == 1
-    assert "route policy registry" in route_check.remediation[0]
+    assert answer["passed"] is False
+    assert answer["status"] == "fail"
+    assert answer["evidence"]["missing_count"] == 1
+    assert answer["evidence"]["mismatched_count"] == 1
+    assert "route policy registry" in answer["remediation"][0]
 
 
 def test_studio_preflight_reports_invalid_identity_without_path_leak(tmp_path: Path) -> None:
+    """An invalid identity file fails its check without the file's path in the report."""
     identity_path = tmp_path / "studio-identities.json"
     identity_path.write_text('{"schema_version":"wrong"}\n', encoding="utf-8")
     (tmp_path / "audit").mkdir()
@@ -303,6 +352,7 @@ def test_studio_preflight_reports_invalid_identity_without_path_leak(tmp_path: P
 
 
 def test_studio_preflight_counts_active_browser_admin(tmp_path: Path) -> None:
+    """Only one active admin principal is counted, beside both browser users."""
     identity_path = tmp_path / "studio-identities.json"
     bootstrap_studio_admin_identity(
         identity_path,
@@ -341,6 +391,7 @@ def test_studio_preflight_counts_active_browser_admin(tmp_path: Path) -> None:
 
 
 def test_studio_preflight_fails_when_admin_principal_is_expired(tmp_path: Path) -> None:
+    """An expired admin principal leaves no active admin, and the identity check fails."""
     identity_path = tmp_path / "studio-identities.json"
     bootstrap_studio_admin_identity(
         identity_path,
@@ -360,6 +411,7 @@ def test_studio_preflight_fails_when_admin_principal_is_expired(tmp_path: Path) 
 
 
 def test_studio_preflight_rejects_audit_log_directory(tmp_path: Path) -> None:
+    """An audit log path that is a directory fails the audit log check."""
     identity_path = tmp_path / "studio-identities.json"
     bootstrap_studio_admin_identity(
         identity_path,
@@ -380,6 +432,7 @@ def test_studio_preflight_rejects_audit_log_directory(tmp_path: Path) -> None:
 
 
 def test_studio_preflight_surfaces_bounded_resource_limits(tmp_path: Path) -> None:
+    """Configured EDA and artefact ceilings pass and are reported as enforceable on this host."""
     identity_path = tmp_path / "private" / "studio-identities.json"
     bootstrap_studio_admin_identity(
         identity_path,
@@ -409,6 +462,7 @@ def test_studio_preflight_warns_when_eda_ceilings_not_enforceable(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    """A host that cannot enforce EDA ceilings warns, and the release still passes."""
     identity_path = tmp_path / "private" / "studio-identities.json"
     bootstrap_studio_admin_identity(
         identity_path,
@@ -431,6 +485,7 @@ def test_studio_preflight_warns_when_eda_ceilings_not_enforceable(
 
 
 def test_studio_preflight_public_remediation_is_path_and_secret_free() -> None:
+    """Public remediation names the variables to set and carries no path or secret."""
     report = run_studio_preflight({})
     payload = report.to_public_dict()
     checks_payload = cast(list[dict[str, object]], payload["checks"])
@@ -449,7 +504,3 @@ def test_studio_preflight_public_remediation_is_path_and_secret_free() -> None:
     assert identity_check.remediation[0].startswith("Create the first admin identity")
     assert audit_check.remediation[0].startswith("Set SC_NEUROCORE_STUDIO_AUDIT_LOG_PATH")
     assert job_check.remediation[0].startswith("Set SC_NEUROCORE_STUDIO_JOB_ROOT")
-    assert (
-        preflight._environment_variable_for_check("identity_store")
-        == "SC_NEUROCORE_STUDIO_IDENTITY_FILE"
-    )

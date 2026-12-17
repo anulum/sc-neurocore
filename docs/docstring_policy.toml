@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5696
+expected_file_count = 5697
 
 [[file]]
 path = "src/sc_neurocore/quantum_cognition/gotm_brain.py"
@@ -22815,3 +22815,7 @@ rationale = "Real interpreter environments in which chosen distributions are gen
 [[file]]
 path = "tests/studio_model_descriptor_installation.py"
 rationale = "Real installations whose model descriptor copies a test may damage, asked through Studio's API in a child interpreter instead of replacing catalogue functions."
+
+[[file]]
+path = "tests/test_studio_preflight.py"
+rationale = "Exercise release preflight through its public report, with route policy drift shown by real installations whose route table copy drifted."

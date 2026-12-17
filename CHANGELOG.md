@@ -307,6 +307,11 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's release preflight tests no longer replace or read the preflight's private table of required routes, or
+  call its private remediation helper: real installations whose own route table copy has drifted (a required route
+  moved, another made public, identity, job and evidence routes given other audit actions) are asked in a child, and
+  the public report counts every drift.
+
 - Studio's model detail tests no longer remove a model module from `sys.modules` or point the descriptor table at an
   absent file: real installations lack the Poisson model's module, or their own copy of the AdEx or GLM descriptor,
   so the import or the read fails for real and the detail route still answers with what it can read.
