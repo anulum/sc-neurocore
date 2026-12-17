@@ -307,6 +307,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's run contract route tests no longer point the schema folder at a test directory: the simulation route
+  answers in real installations, one whose Poisson schema states its clock in seconds and one with no model schemas.
+
 - Studio's replay pack tests no longer shrink `MAX_PACK_BYTES` or replace `run_experiment`: a really oversized pack
   and a real file one byte over the 32 MiB limit are refused, and a fresh process shows that a refused replay never
   loads the model simulator that an experiment run loads.

@@ -11,9 +11,11 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import math
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 from starlette.testclient import TestClient
@@ -24,6 +26,69 @@ from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.network_graph import create_population
 from sc_neurocore.studio.replay_pack import replay_pack
 from sc_neurocore.studio.simulation import simulate
+from tests.studio_linked_installation import linked_installation, run_in_installation
+from tests.studio_model_descriptor_installation import installation_with_descriptors
+
+#: The run contract module, laid out as a real copy in a child installation so that
+#: the child's coverage of it counts against this checkout's file.
+_RUN_CONTRACT = ("studio/model_run_contract.py",)
+
+#: Post one simulation request to a real installation's Studio API and report the answer.
+_SIMULATE_ROUTE = """
+import json
+import sys
+
+from starlette.testclient import TestClient
+
+from sc_neurocore.neurons import universal_dsl
+from sc_neurocore.studio.app import create_app
+
+with TestClient(
+    create_app(),
+    base_url="http://127.0.0.1",
+    raise_server_exceptions=False,
+    headers={"sec-fetch-site": "none"},
+) as client:
+    response = client.post("/api/models/simulate", json=json.loads(sys.argv[1]))
+print(json.dumps({
+    "origin": universal_dsl.__file__,
+    "status": response.status_code,
+    "body": response.json(),
+}))
+"""
+
+
+def _simulate_in_installation(
+    source: Path, storage: Path, request: dict[str, object]
+) -> dict[str, Any]:
+    """Post ``request`` to the simulation route of the installation at ``source``.
+
+    Parameters
+    ----------
+    source : Path
+        The installation's import root.
+    storage : Path
+        A directory for the child's Studio storage locations.
+    request : dict
+        The JSON body of the request.
+
+    Returns
+    -------
+    dict
+        The status and JSON body of the answer.
+    """
+    answer = run_in_installation(
+        source,
+        _SIMULATE_ROUTE,
+        json.dumps(request),
+        environment={
+            "SC_NEUROCORE_STUDIO_JOB_ROOT": str(storage / "jobs"),
+            "SC_NEUROCORE_STUDIO_PROJECT_ROOT": str(storage / "projects"),
+            "SC_NEUROCORE_STUDIO_AUDIT_LOG_PATH": str(storage / "audit.jsonl"),
+        },
+    )
+    assert Path(answer["origin"]).is_relative_to(source)
+    return answer
 
 
 @pytest.fixture(scope="module")
@@ -677,38 +742,55 @@ def test_conflicting_constructor_timebase_is_refused(client: TestClient) -> None
     }
 
 
-def test_non_millisecond_profile_is_refused_before_execution(
-    client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    """A real profile resource with incompatible units cannot mislabel the run clock."""
-    from sc_neurocore.neurons import universal_dsl
+def test_non_millisecond_profile_is_refused_before_execution(tmp_path: Path) -> None:
+    """A real profile resource with incompatible units cannot mislabel the run clock.
 
-    source = (universal_dsl._SCHEMA_DIR / "poisson.toml").read_text()
-    changed = source.replace('time_unit = "ms"', 'time_unit = "s"').replace(
+    The installation's own copy of the Poisson schema declares its clock in
+    seconds.
+    """
+    source, _descriptor = installation_with_descriptors(
+        tmp_path / "installation",
+        "PoissonNeuron",
+        real_files=_RUN_CONTRACT,
+        copied=("neurons/model_schemas",),
+    )
+    schema = source / "sc_neurocore" / "neurons" / "model_schemas" / "poisson.toml"
+    text = schema.read_text(encoding="utf-8")
+    changed = text.replace('time_unit = "ms"', 'time_unit = "s"').replace(
         'dt_ms = "ms"', 'dt_ms = "s"'
     )
-    assert changed != source
-    (tmp_path / "poisson.toml").write_text(changed)
-    monkeypatch.setattr(universal_dsl, "_SCHEMA_DIR", tmp_path)
-    response = client.post("/api/models/simulate", json={"model_name": "PoissonNeuron", "dt": 1.0})
-    assert response.status_code == 422
-    assert response.json()["detail"]["field"] == "dt"
-    assert response.json()["detail"]["reason"] == (
+    assert changed != text
+    schema.write_text(changed, encoding="utf-8")
+
+    answer = _simulate_in_installation(
+        source, tmp_path / "storage", {"model_name": "PoissonNeuron", "dt": 1.0}
+    )
+
+    assert answer["status"] == 422
+    assert answer["body"]["detail"]["field"] == "dt"
+    assert answer["body"]["detail"]["reason"] == (
         "model does not declare one constructor timebase in milliseconds"
     )
 
 
-def test_missing_profile_refuses_an_unverifiable_clock(
-    client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    """A missing canonical clock resource is refused rather than defaulted."""
-    from sc_neurocore.neurons import universal_dsl
+def test_missing_profile_refuses_an_unverifiable_clock(tmp_path: Path) -> None:
+    """A missing canonical clock resource is refused rather than defaulted.
 
-    monkeypatch.setattr(universal_dsl, "_SCHEMA_DIR", tmp_path)
-    response = client.post(
-        "/api/models/simulate",
-        json={"model_name": "IntegerQIFNeuron", "dt": 1.0, "duration": 10, "current": 10},
+    The installation ships no model schemas at all.
+    """
+    source = linked_installation(
+        tmp_path / "installation",
+        real_files=["neurons/model_catalogue.py", *_RUN_CONTRACT],
+        withheld=["neurons/model_schemas"],
     )
-    assert response.status_code == 422, response.text
-    assert response.json()["detail"]["field"] == "dt"
-    assert response.json()["detail"]["reason"] == "model timestep profile is unavailable or invalid"
+    assert not (source / "sc_neurocore" / "neurons" / "model_schemas").exists()
+
+    answer = _simulate_in_installation(
+        source,
+        tmp_path / "storage",
+        {"model_name": "IntegerQIFNeuron", "dt": 1.0, "duration": 10, "current": 10},
+    )
+
+    assert answer["status"] == 422, answer
+    assert answer["body"]["detail"]["field"] == "dt"
+    assert answer["body"]["detail"]["reason"] == "model timestep profile is unavailable or invalid"
