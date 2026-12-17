@@ -52,7 +52,7 @@ check it is judged by.
 One addition passes: a coverage pragma the owner licensed before it was written. Such a
 licence is recorded first, in a commit of its own, under ``licences_pending`` of the
 inventory: the pragma's file, enclosing function and code digest, the ruling's text and
-UTC time and the path of its record. A candidate whose added ``pragmas`` or ``licensed``
+UTC time and where its record is kept. A candidate whose added ``pragmas`` or ``licensed``
 entry, or whose added line excluded by its own pragma, matches a licence of the **base**
 inventory is not refused for it. Licences are read only from the base, so a candidate
 can never license its own exclusion; it can only consume a licence an earlier, reviewed

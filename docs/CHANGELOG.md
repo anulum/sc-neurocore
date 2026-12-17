@@ -507,7 +507,7 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 - The coverage exclusion ratchet accepts a pragma the owner licensed before it was written. The licence is
   recorded first, in a commit of its own, under `licences_pending` of `tests/fixtures/coverage_exclusions.json`:
-  the pragma's file, enclosing function and code digest, the ruling's text and UTC time and the path of its record.
+  the pragma's file, enclosing function and code digest, the ruling's text and UTC time and where its record is kept.
   An added pragma, licensed entry or excluded line that matches a licence of the base inventory is not refused for
   it. Licences are read from the base only, so a candidate can never license its own exclusion. The contract test
   holds every pending licence to a recorded ruling, refuses one that is already a pragma and one left unconsumed

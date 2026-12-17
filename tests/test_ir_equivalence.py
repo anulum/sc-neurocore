@@ -531,7 +531,15 @@ def test_abc_rejects_the_unbounded_proof_mode(tmp_path: Path) -> None:
 def test_real_solver_pass_with_failed_process_is_inconclusive(
     proof_tools: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Run ABC and inject a failing supervisor exit after the real solver reports PASS."""
+    """Refuse a real PASS whose launcher then exits with a failing status.
+
+    Exception to the real-test rule (CEO_DIRECTIVES section 8), stated here and in
+    the review record: a released SymbiYosys exits with the status its DONE line
+    reports, so a PASS followed by a failing exit is a faulty or replaced launcher.
+    The launcher runs the real solver on a real design and only then exits with 65.
+    The real PASS of this design is held by the other tests of this file, and the
+    verdict and exit receipts by ``tests/test_formal_verdict_consistency.py``.
+    """
     from sc_neurocore_engine import parse_ir
 
     sby = shutil.which("sby")
@@ -547,7 +555,9 @@ def test_real_solver_pass_with_failed_process_is_inconclusive(
     result = check_graph_equivalence(graph.name, graph.to_text(), graph.emit_sv(), depth=4)
     assert result.verdict == "INCONCLUSIVE"
     assert not result.proven
-    assert result.reason == "solver returned PASS with exit status 65"
+    assert (
+        result.reason == "equivalence proof did not complete (verdict=PASS, rc=0, returncode=65):"
+    )
 
 
 @pytest.mark.parametrize(

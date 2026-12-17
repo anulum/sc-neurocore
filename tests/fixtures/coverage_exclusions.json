@@ -31,7 +31,7 @@
    "code_sha256": "7eb12d61f9ab83cf98fa7be496fc79694d155ff95aebf41b2e8be99a95dcd61b",
    "ruling": "Owner ruling 2026-12-16 04:18:50Z, 'Pinned pragma (Recommended)': the recording upload write-progress guard keeps a fourth licensed pragma under its named invariant; no real test can reach it on a local filesystem",
    "ruled_at_utc": "2026-12-16T04:18:50Z",
-   "record": ".coordination/session_handovers/SC-NEUROMORPHIC-COMPUTING-SYSTEMS/SC-NEUROCORE/NOTE_2026-12-16T041946Z_claude-f5e9cd8d_owner_ruling_pinned_pragma_recording_uploads_line_110.md"
+   "record": "maintainers' coordination note of 2026-12-16T04:19:46Z, kept outside the public tree"
   }
  ],
  "pragmas": [
