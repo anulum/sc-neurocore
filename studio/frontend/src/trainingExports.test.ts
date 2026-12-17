@@ -162,11 +162,11 @@ describe("training export helpers", () => {
   it("plans unavailable weight-restore exports when verification is missing", () => {
     expect(trainingWeightRestoreVerificationExportPlan(null, verification())).toEqual({
       available: false,
-      message: "No verified training weight artifact is available for export.",
+      message: "No verified training weight artefact is available for export.",
     });
     expect(trainingWeightRestoreVerificationExportPlan(restorePlan(), null)).toEqual({
       available: false,
-      message: "No verified training weight artifact is available for export.",
+      message: "No verified training weight artefact is available for export.",
     });
   });
 

@@ -40,7 +40,7 @@ export async function readGraphJobArtifact(response: Response, job: GraphJob): P
     || response.headers.get("X-Studio-Artifact-Size") !== String(expected)
     || length !== null && length !== String(expected) || response.body === null) {
     await response.body?.cancel();
-    throw new Error("Graph result response does not match its declared artifact.");
+    throw new Error("Graph result response does not match its declared artefact.");
   }
   const capturedJob = { ...job, admission: { ...job.admission }, result: { ...receipt } };
   const reader = response.body.getReader();

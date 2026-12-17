@@ -15,7 +15,7 @@ describe("EvidenceBundleArtifactList", () => {
   it("renders artifact metadata and download labels", () => {
     const html = renderToStaticMarkup(
       <EvidenceBundleArtifactList
-        ariaLabel="Compile evidence bundle artifacts"
+        ariaLabel="Compile evidence bundle artefacts"
         artifacts={[
           {
             relative_path: "evidence/replay.json",
@@ -28,16 +28,16 @@ describe("EvidenceBundleArtifactList", () => {
             size_bytes: 2048,
           },
         ]}
-        downloadLabelPrefix="Download compile evidence artifact"
+        downloadLabelPrefix="Download compile evidence artefact"
         loading={false}
         onDownloadArtifact={() => undefined}
       />,
     );
 
-    expect(html).toContain("Compile evidence bundle artifacts");
+    expect(html).toContain("Compile evidence bundle artefacts");
     expect(html).toContain("evidence/replay.json");
     expect(html).toContain("128 B - sha cccccccccccc");
-    expect(html).toContain("Download compile evidence artifact evidence/replay.json");
+    expect(html).toContain("Download compile evidence artefact evidence/replay.json");
     expect(html).toContain("evidence/large.json");
     expect(html).toContain("2.0 KiB - sha dddddddddddd");
   });

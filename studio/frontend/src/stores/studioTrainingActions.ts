@@ -336,7 +336,7 @@ export function createStudioTrainingActions(
       const verification = await verifyTrainingWeightArtifactBlob(restorePlan, payload);
       set(trainingWeightRestoreVerificationLoadedState(verification));
     } catch (error: unknown) {
-      set(trainingFailureState(error, "Training weight artifact verification failed"));
+      set(trainingFailureState(error, "Training weight artefact verification failed"));
     }
   },
 

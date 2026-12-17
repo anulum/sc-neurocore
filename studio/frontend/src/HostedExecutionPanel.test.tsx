@@ -198,7 +198,7 @@ it("shows a fixed host refusal without discarding a pending job or exposing diag
   expect(host.querySelector('[role="alert"]')?.textContent).toBe("Local runtime request was refused.");
   expect(host.textContent).toContain("pending"); expect(host.textContent).not.toContain("private backend detail");
   refused = false; status = "completed"; await click("Refresh job and result");
-  await click("Download artifact 1"); expect(requests.at(-1)?.payload.action).toBe("download");
+  await click("Download artefact 1"); expect(requests.at(-1)?.payload.action).toBe("download");
 });
 
 it("refuses malformed compiler results and undeclared graph downloads through the visible UI", async () => {
@@ -209,7 +209,7 @@ it("refuses malformed compiler results and undeclared graph downloads through th
   malformedResult = false; missingGraph = true; await click("Refresh job and result");
   const before = requests.filter((item) => item.payload.action === "download").length;
   await click("Download native graph");
-  expect(host.querySelector('[role="alert"]')?.textContent).toBe("The selected result has no declared downloadable artifact.");
+  expect(host.querySelector('[role="alert"]')?.textContent).toBe("The selected result has no declared downloadable artefact.");
   expect(requests.filter((item) => item.payload.action === "download")).toHaveLength(before);
 });
 

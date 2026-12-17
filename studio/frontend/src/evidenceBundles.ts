@@ -354,7 +354,7 @@ export function evidenceBundleArtifactUnavailableState(
 ): EvidenceBundleDownloadStatePatch {
   return evidenceBundleDownloadErrorState(
     surface,
-    "No evidence bundle is available for artifact download.",
+    "No evidence bundle is available for artefact download.",
   );
 }
 
@@ -423,7 +423,7 @@ export function evidenceBundleArtifactDownloadPlan(
     || !("size_bytes" in artifact) || typeof artifact.size_bytes !== "number"
     || !Number.isSafeInteger(artifact.size_bytes) || artifact.size_bytes < 0) {
     return { available: false, statePatch: evidenceBundleDownloadErrorState(surface,
-      "Artifact is not uniquely declared with valid size and SHA-256 metadata.") };
+      "Artefact is not uniquely declared with valid size and SHA-256 metadata.") };
   }
   const expectedSize = artifact.size_bytes;
   const expectedHash = artifact.sha256;
@@ -434,8 +434,8 @@ export function evidenceBundleArtifactDownloadPlan(
     relativePath,
     startState: evidenceBundleArtifactDownloadStartState(surface),
     writePayload: async (payload, downloader = downloadBrowserArtefact) => {
-      if (payload.size !== expectedSize) throw new Error("Evidence artifact size mismatch");
-      if (await sha256Blob(payload) !== expectedHash) throw new Error("Evidence artifact SHA-256 mismatch");
+      if (payload.size !== expectedSize) throw new Error("Evidence artefact size mismatch");
+      if (await sha256Blob(payload) !== expectedHash) throw new Error("Evidence artefact SHA-256 mismatch");
       downloader(payload, relativePath);
     },
   };

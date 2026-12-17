@@ -469,7 +469,7 @@ describe("AdminPanel", () => {
     expect(html).toContain("Validate audit archive restore payload");
     expect(html).toContain("Materialize audit archive restore");
     expect(html).toContain("sj_restore");
-    expect(html).toContain("Restore artifacts");
+    expect(html).toContain("Restore artefacts");
     expect(html).toContain("Synthesis Dashboard");
     expect(html).toContain("Yosys unavailable.");
     expect(html).toContain("Jobs");
@@ -495,7 +495,7 @@ describe("AdminPanel", () => {
     expect(html).toContain("synthesis - sj_1234");
     expect(html).toContain("operator-1");
     expect(html).toContain("process");
-    expect(html).toContain("2 artifacts - 1 evidence");
+    expect(html).toContain("2 artefacts - 1 evidence");
     expect(html).toContain("reports/result.txt, compiler/compile-evidence.json");
     expect(html).toContain("Add sj_1234 to evidence bundle");
     expect(html).toContain("Evidence");
@@ -515,7 +515,7 @@ describe("AdminPanel", () => {
     expect(html).toContain("unclassified - sha dddddddddddd");
     expect(html).toContain("evidence/manifest.json");
     expect(html).toContain("256 B - sha bbbbbbbbbbbb");
-    expect(html).toContain("Download evidence artifact evidence/manifest.json");
+    expect(html).toContain("Download evidence artefact evidence/manifest.json");
     expect(html).toContain("Create evidence bundle");
   });
 });

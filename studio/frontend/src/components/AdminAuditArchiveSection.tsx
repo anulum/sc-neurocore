@@ -192,7 +192,7 @@ export default function AdminAuditArchiveSection({
       <div className="admin-metrics">
         <div><span>Latest archive</span><strong>{archive.archiveId}</strong></div>
         <div><span>Archived rows</span><strong>{archive.archivedEventCount}</strong></div>
-        <div><span>Archive artifacts</span><strong>{archive.artifactCount}</strong></div>
+        <div><span>Archive artefacts</span><strong>{archive.artifactCount}</strong></div>
         <div><span>Reasons</span><strong>{archive.reasonCounts}</strong></div>
         <div><span>Retain</span><strong>{archive.retainCount}</strong></div>
         <div><span>Prune candidates</span><strong>{archive.pruneCandidateCount}</strong></div>
@@ -201,7 +201,7 @@ export default function AdminAuditArchiveSection({
         <div><span>Validation</span><strong>{archive.validationStatus}</strong></div>
         <div><span>Validation archive</span><strong>{archive.validationArchiveId}</strong></div>
         <div><span>Restore archive</span><strong>{archive.restoreArchiveId}</strong></div>
-        <div><span>Restore artifacts</span><strong>{archive.restoreArtifactCount}</strong></div>
+        <div><span>Restore artefacts</span><strong>{archive.restoreArtifactCount}</strong></div>
         <div><span>Restore rows</span><strong>{archive.restoreRows}</strong></div>
         <div><span>Restore job</span><strong>{archive.restoreJobId}</strong></div>
       </div>

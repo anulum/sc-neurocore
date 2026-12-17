@@ -92,12 +92,12 @@ export async function verifyTrainingWeightArtifactBlob(
   const expected = restorePlan.weights_artifact;
   if (actualSize !== expected.size_bytes) {
     throw new Error(
-      `Training weight artifact size mismatch: expected ${expected.size_bytes}, got ${actualSize}`,
+      `Training weight artefact size mismatch: expected ${expected.size_bytes}, got ${actualSize}`,
     );
   }
   const actualSha256 = await sha256Blob(blob);
   if (actualSha256 !== expected.sha256) {
-    throw new Error("Training weight artifact SHA-256 mismatch.");
+    throw new Error("Training weight artefact SHA-256 mismatch.");
   }
   return {
     actual_sha256: actualSha256,
@@ -129,7 +129,7 @@ export function buildTrainingWeightRestoreVerificationManifest(
     throw new Error("Training weight restore verification source job mismatch.");
   }
   if (restorePlan.weights_artifact.relative_path !== verification.relative_path) {
-    throw new Error("Training weight restore verification artifact path mismatch.");
+    throw new Error("Training weight restore verification artefact path mismatch.");
   }
   if (restorePlan.weights_artifact.sha256 !== verification.expected_sha256) {
     throw new Error("Training weight restore verification expected digest mismatch.");

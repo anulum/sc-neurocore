@@ -1198,10 +1198,10 @@
       "branches": 100
     },
     "src/trainingRestore.ts": {
-      "statements": 79.16,
-      "branches": 66.66,
-      "reason": "The default frontend cohort leaves 5 statements and 5 branches unexercised.",
-      "todo": "Restore valid and incompatible training artifacts through the installed workbench and verify state retention after refusal."
+      "statements": 83.33,
+      "branches": 73.33,
+      "reason": "The default frontend cohort leaves 4 statements and 4 branches unexercised.",
+      "todo": "Restore valid and incompatible training artefacts through the installed workbench and verify state retention after refusal."
     },
     "src/trainingStoreState.ts": {
       "statements": 100,

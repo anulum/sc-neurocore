@@ -550,7 +550,7 @@ describe("restored weights", () => {
     expect(store.getState()).toMatchObject(trainingWeightRestoreVerificationLoadedState(verification));
     vi.mocked(verifyTrainingWeightArtifactBlob).mockRejectedValueOnce(new Error(""));
     await store.getState().verifyTrainingWeightRestoreArtifact();
-    expect(store.getState().error).toBe("Training weight artifact verification failed");
+    expect(store.getState().error).toBe("Training weight artefact verification failed");
   });
 
   it("exports a verification only when there is one, and reports a write that fails", () => {

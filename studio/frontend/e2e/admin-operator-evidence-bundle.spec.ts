@@ -126,7 +126,7 @@ test("admin evidence bundle form submits simulation and analysis result payloads
   });
 
   await page
-    .getByRole("button", { name: "Download evidence artifact evidence/simulations/000.json" })
+    .getByRole("button", { name: "Download evidence artefact evidence/simulations/000.json" })
     .click();
   const artifactPath = "/api/studio/jobs/sj_browser/artifacts/evidence/simulations/000.json";
   // The click starts the download and does not wait for it; polling asserts
@@ -146,7 +146,7 @@ test("admin job rows can seed evidence bundle job IDs", async ({ page }) => {
   await page.getByRole("tab", { name: "Admin", exact: true }).click();
 
   await expect(page.getByText("compiler - sj_artifact")).toBeVisible();
-  await expect(page.getByText("2 artifacts - 1 evidence")).toBeVisible();
+  await expect(page.getByText("2 artefacts - 1 evidence")).toBeVisible();
   await expect(page.getByText("reports/result.txt, compiler/compile-evidence.json")).toBeVisible();
 
   await page.getByRole("button", { name: "Add sj_artifact to evidence bundle" }).click();

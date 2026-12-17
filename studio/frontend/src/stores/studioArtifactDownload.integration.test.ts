@@ -132,8 +132,8 @@ it("refuses before saving a payload whose size or digest differs from its bundle
   if (entry === undefined) throw new Error("The bundle lists no project artefact.");
   const plan = evidenceBundleArtifactDownloadPlan("project", entry.relative_path, useStudioStore.getState());
   if (!plan.available) throw new Error("The real bundle entry was refused.");
-  await expect(plan.writePayload(new Blob(["x".repeat(entry.size_bytes)]))).rejects.toThrow("Evidence artifact SHA-256 mismatch");
-  await expect(plan.writePayload(new Blob(["x".repeat(entry.size_bytes - 1)]))).rejects.toThrow("Evidence artifact size mismatch");
+  await expect(plan.writePayload(new Blob(["x".repeat(entry.size_bytes)]))).rejects.toThrow("Evidence artefact SHA-256 mismatch");
+  await expect(plan.writePayload(new Blob(["x".repeat(entry.size_bytes - 1)]))).rejects.toThrow("Evidence artefact size mismatch");
   expect(seen).toStrictEqual([]);
 }, 120_000);
 

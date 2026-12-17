@@ -65,7 +65,7 @@ test("project evidence strip exports saved project bundles", async ({ page }) =>
   });
 
   await page
-    .getByRole("button", { name: "Download project evidence artifact evidence/simulations/000.json" })
+    .getByRole("button", { name: "Download project evidence artefact evidence/simulations/000.json" })
     .click();
   const artifactPath = "/api/studio/jobs/sj_browser/artifacts/evidence/simulations/000.json";
   // The click starts the download and does not wait for it; polling asserts

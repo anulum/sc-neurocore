@@ -112,7 +112,7 @@ it("compiles, checks, replays and exports the authored source through Inspector 
   const bundle = exported.compileEvidenceBundle;
   expect(bundle?.summary.source_job_count).toBe(1);
   expect(container.textContent).toContain(`bundle ${String(bundle?.bundle_id)}`);
-  const artifact = container.querySelector<HTMLButtonElement>('[aria-label="Download compile evidence artifact evidence/manifest.json"]');
+  const artifact = container.querySelector<HTMLButtonElement>('[aria-label="Download compile evidence artefact evidence/manifest.json"]');
   if (artifact === null) throw new Error("Exported manifest control absent");
   await act(async () => {
     artifact.click();
@@ -284,7 +284,7 @@ it.each(["native", "ode", "model"] as const)("opens the live workbench's %s comp
 
   const urls = vi.spyOn(URL, "createObjectURL");
   const path = "evidence/command-replay.json";
-  const artifact = container.querySelector<HTMLButtonElement>(`[aria-label="Download compile evidence artifact ${path}"]`);
+  const artifact = container.querySelector<HTMLButtonElement>(`[aria-label="Download compile evidence artefact ${path}"]`);
   if (artifact === null) throw new Error("The workbench did not open the compile evidence controls");
   await act(async () => {
     artifact.click();

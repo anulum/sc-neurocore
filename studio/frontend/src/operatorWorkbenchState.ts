@@ -312,7 +312,7 @@ function exportCard(inputs: OperatorWorkbenchInputs): OperatorWorkbenchCard {
   if (exported) {
     return {
       action: `Open ${label} bundle`,
-      detail: `${label} evidence bundle is ready for artifact download`,
+      detail: `${label} evidence bundle is ready for artefact download`,
       key: "export",
       status: "ready",
       title: "Export",
@@ -405,7 +405,7 @@ function evidenceTargetDetail(
     case "project":
       return stepDetail(exportStep);
     case "synthesis":
-      return "Bundle the latest synthesis job, audit excerpt, and hardware artifacts";
+      return "Bundle the latest synthesis job, audit excerpt, and hardware artefacts";
   }
 }
 

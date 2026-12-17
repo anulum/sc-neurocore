@@ -351,8 +351,8 @@ describe("AdminPanelView", () => {
     });
     const rows = [...container.querySelectorAll(".admin-job-row small:first-of-type")].map((item) => item.textContent);
     expect(rows).toEqual([
-      "operator-1 - process - t1 - 2 artifacts - 1 evidence",
-      "operator-1 - process - t1 - 2 artifacts - 1 evidence - yosys exited 1",
+      "operator-1 - process - t1 - 2 artefacts - 1 evidence",
+      "operator-1 - process - t1 - 2 artefacts - 1 evidence - yosys exited 1",
     ]);
     expect(container.textContent).toContain("configured");
     expect(container.textContent).toContain("compiler: 3s");
@@ -403,7 +403,7 @@ describe("AdminPanelView", () => {
     expect(warnings()).toEqual(["one source job was missing"]);
     expect(container.querySelector(".admin-manifest-row small")?.textContent).toBe("audit - evidence/audit-export.json");
     expect(container.querySelector(".admin-artifact-row small")?.textContent).toBe("256 B - sha bbbbbbbbbbbb");
-    await press(button("Download evidence artifact evidence/manifest.json"));
+    await press(button("Download evidence artefact evidence/manifest.json"));
     expect(actions.onDownloadEvidenceArtifact).toHaveBeenCalledWith("evidence/manifest.json");
   });
 
@@ -427,7 +427,7 @@ describe("AdminPanelView", () => {
     expect(form).toHaveLength(16);
     const controls = [
       button("Add sj_1 to evidence bundle"),
-      button("Download evidence artifact evidence/manifest.json"),
+      button("Download evidence artefact evidence/manifest.json"),
       ...form,
     ];
     expect(controls.filter((element) => !element.disabled)).toEqual([]);

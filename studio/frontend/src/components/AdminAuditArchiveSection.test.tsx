@@ -162,7 +162,7 @@ describe("AdminAuditArchiveSection", () => {
     expect(metrics).toEqual({
       "Latest archive": "aa_2",
       "Archived rows": "40",
-      "Archive artifacts": "3",
+      "Archive artefacts": "3",
       Reasons: "schema: 4",
       Retain: "1",
       "Prune candidates": "1",
@@ -171,7 +171,7 @@ describe("AdminAuditArchiveSection", () => {
       Validation: "not checked",
       "Validation archive": "none",
       "Restore archive": "none",
-      "Restore artifacts": "0",
+      "Restore artefacts": "0",
       "Restore rows": "0",
       "Restore job": "none",
     });

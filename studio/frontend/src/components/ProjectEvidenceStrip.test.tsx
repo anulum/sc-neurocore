@@ -46,10 +46,10 @@ describe("ProjectEvidenceStrip", () => {
     expect(html).toContain("aaaaaaaaaaaa");
     expect(html).toContain("studio.project-save.v1");
     expect(html).toContain("Export saved-network project evidence bundle");
-    expect(html).toContain("Project evidence bundle artifacts");
+    expect(html).toContain("Project evidence bundle artefacts");
     expect(html).toContain("evidence/projects/saved-network.json");
     expect(html).toContain("1.5 KiB - sha cccccccccccc");
-    expect(html).toContain("Download project evidence artifact evidence/projects/saved-network.json");
+    expect(html).toContain("Download project evidence artefact evidence/projects/saved-network.json");
     expect(html).toContain("seb_project");
     expect(html).toContain("sj_project");
   });

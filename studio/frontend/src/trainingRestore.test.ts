@@ -118,6 +118,14 @@ describe("trainingRestore", () => {
     });
   });
 
+  it("refuses a manifest whose verification names another weights artefact", async () => {
+    // A verification made from a plan always carries the plan's path; a pair that disagrees is a false record (R1(b)).
+    const plan = await restorePlanForPayload("weights");
+    const verification = await verifyTrainingWeightArtifactBlob(plan, new Blob(["weights"]), () => new Date("2026-06-20T12:00:00Z"));
+    expect(() => buildTrainingWeightRestoreVerificationManifest(plan, { ...verification, relative_path: "training/other_state.pt" }))
+      .toThrow("Training weight restore verification artefact path mismatch.");
+  });
+
   it("rejects restore verification manifests for inconsistent hashes", async () => {
     const plan = await restorePlanForPayload("weights");
     const verification = {

@@ -277,7 +277,7 @@ describe("buildOperatorWorkbenchState", () => {
     expect(state.evidenceExportTarget).toBe("synthesis");
     expect(state.cards.find((card) => card.key === "export")).toMatchObject({
       action: "Open synthesis bundle",
-      detail: "synthesis evidence bundle is ready for artifact download",
+      detail: "synthesis evidence bundle is ready for artefact download",
       status: "ready",
       value: "Bundle ready",
     });

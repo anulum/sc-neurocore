@@ -352,7 +352,7 @@ test("direct compiler evidence and synthesis dashboard retain operator provenanc
   // The replay carries the exact request the compiler accepted, not one rebuilt from its result.
   expect(evidenceBodies[0]).toHaveProperty("command_replay.body", api.bodies("/api/compile")[0]);
   await page
-    .getByRole("button", { name: "Download compile evidence artifact evidence/replay.json" })
+    .getByRole("button", { name: "Download compile evidence artefact evidence/replay.json" })
     .click();
   const compileArtifactPath = "/api/studio/jobs/sj_compile/artifacts/evidence/replay.json";
   // The click starts the download and does not wait for it; polling asserts

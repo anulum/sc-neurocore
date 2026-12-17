@@ -136,7 +136,7 @@ test("authored native compiler inputs survive graph replay, RTL export and proje
   expect(bundle.summary.source_job_count).toBe(1);
   await expect(page.getByText(`bundle ${bundle.bundle_id}`, { exact: true })).toBeVisible();
   const manifestDownload = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Download compile evidence artifact evidence/manifest.json", exact: true }).click();
+  await page.getByRole("button", { name: "Download compile evidence artefact evidence/manifest.json", exact: true }).click();
   const manifestPath = info.outputPath("native-compile-evidence-manifest.json");
   await (await manifestDownload).saveAs(manifestPath);
   const manifestBytes = readFileSync(manifestPath);

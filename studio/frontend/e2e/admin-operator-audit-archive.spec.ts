@@ -75,7 +75,7 @@ test("admin audit archive controls create, review, and purge archives", async ({
 
   await page.getByRole("button", { name: "Materialize audit archive restore" }).click();
   await expect(page.getByText("sj_restore")).toBeVisible();
-  await expect(page.getByText("Restore artifacts")).toBeVisible();
+  await expect(page.getByText("Restore artefacts")).toBeVisible();
 
   await page.getByRole("spinbutton", { name: "Audit archive retain latest" }).fill("1");
   await page.getByRole("button", { name: "Review audit archive retention" }).click();

@@ -67,7 +67,7 @@ it("reads the entire chunked native artifact with no Content-Length assumption",
 });
 
 it.each(["type", "missing-type", "sha", "size", "length", "no-body"])("refuses incorrect %s before accepting a body", async (fault) => {
-  await expect(readGraphJobArtifact(await fetch(`${origin}/${fault}`), job)).rejects.toThrow("declared artifact");
+  await expect(readGraphJobArtifact(await fetch(`${origin}/${fault}`), job)).rejects.toThrow("declared artefact");
 });
 
 it.each(["short", "long", "broken"])("refuses an actual %s transfer", async (fault) => {

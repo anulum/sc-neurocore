@@ -132,7 +132,7 @@ describe("actor-owned graph records", () => {
     const item = object(artifact);
     const artifacts = fault === "absent" ? [] : fault === "duplicate" ? [item, item]
       : [{ ...item, ...(fault === "sha" ? { sha256: "0".repeat(64) } : { size_bytes: 1 }) }];
-    await expect(parseGraphJob({ ...record, artifacts }, "alice")).rejects.toThrow("declared artifact");
+    await expect(parseGraphJob({ ...record, artifacts }, "alice")).rejects.toThrow("declared artefact");
   });
 });
 

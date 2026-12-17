@@ -156,11 +156,11 @@ export async function readHostJob(jobId: string, action: "status" | "cancel", si
  */
 async function integrity(bytes: Uint8Array<ArrayBuffer>, digest: unknown, size: unknown, limit = MAX_BYTES): Promise<void> {
   if (typeof digest !== "string" || DIGEST.exec(digest)?.[0] !== digest || size !== bytes.length || bytes.length > limit) {
-    throw new HostApiRefusal("Runtime artifact size or digest is invalid.");
+    throw new HostApiRefusal("Runtime artefact size or digest is invalid.");
   }
   const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
   if (`sha256:${Array.from(hash, (item) => item.toString(16).padStart(2, "0")).join("")}` !== digest) {
-    throw new HostApiRefusal("Runtime artifact integrity check failed.");
+    throw new HostApiRefusal("Runtime artefact integrity check failed.");
   }
 }
 
@@ -205,10 +205,10 @@ export async function readHostJson(request: { action: "models" | "templates" } |
 export async function readHostArtifact(jobId: string, digest: string, signal: AbortSignal): Promise<Uint8Array<ArrayBuffer>> {
   const data = await exchange({ action: "artifact", jobId, digest }, signal);
   if (data.encoding !== "base64" || typeof data.data !== "string" || data.data.length > 11_184_812
-    || data.digest !== digest) throw new HostApiRefusal("Runtime artifact response is invalid.");
+    || data.digest !== digest) throw new HostApiRefusal("Runtime artefact response is invalid.");
   let bytes: Uint8Array<ArrayBuffer>;
   try { bytes = Uint8Array.from(atob(data.data), (item) => item.charCodeAt(0)); }
-  catch { throw new HostApiRefusal("Runtime artifact encoding is invalid."); }
+  catch { throw new HostApiRefusal("Runtime artefact encoding is invalid."); }
   await integrity(bytes, digest, data.bytes);
   return bytes;
 }

@@ -212,7 +212,7 @@ export default function AdminPanelView({
           <div><span>EDA memory</span><strong>{model.operator.edaMemoryLimit}</strong></div>
           <div><span>EDA limits</span><strong>{model.operator.edaLimitSupport}</strong></div>
           <div><span>Job timeout</span><strong>{model.operator.jobTimeout}</strong></div>
-          <div><span>Artifact cap</span><strong>{model.operator.jobArtifactLimit}</strong></div>
+          <div><span>Artefact cap</span><strong>{model.operator.jobArtifactLimit}</strong></div>
           <div><span>Login limit</span><span style={{ fontWeight: 700 }}>{model.operator.browserLoginLimit}</span></div>
           <div><span>Login window</span><span style={{ fontWeight: 700 }}>{model.operator.browserLoginWindow}</span></div>
           <div><span>Login cooldown</span><span style={{ fontWeight: 700 }}>{model.operator.browserLoginCooldown}</span></div>
@@ -503,7 +503,7 @@ export default function AdminPanelView({
             <div key={profile} className="admin-audit-row">
               <span>profile</span>
               <strong>{profile}</strong>
-              <small>default timeout, artifact ceiling, and execution model</small>
+              <small>default timeout, artefact ceiling, and execution model</small>
             </div>
           ))}
           {model.jobRecords.map((job) => (
@@ -511,7 +511,7 @@ export default function AdminPanelView({
               <span>{job.status}</span>
               <strong>{job.kind} - {job.jobId}</strong>
               <small>
-                {job.owner} - {job.executionModel} - {job.finishedAt} - {job.artifactCount} artifacts
+                {job.owner} - {job.executionModel} - {job.finishedAt} - {job.artifactCount} artefacts
                 {" - "}{job.evidenceArtifactCount} evidence
                 {job.error ? ` - ${job.error}` : ""}
               </small>
@@ -537,7 +537,7 @@ export default function AdminPanelView({
         <div className="admin-metrics">
           <div><span>Bundle</span><strong>{model.evidenceBundle.bundleId}</strong></div>
           <div><span>Job</span><strong>{model.evidenceBundle.jobId}</strong></div>
-          <div><span>Artifacts</span><strong>{model.evidenceBundle.artifactCount}</strong></div>
+          <div><span>Artefacts</span><strong>{model.evidenceBundle.artifactCount}</strong></div>
           <div><span>Entries</span><strong>{model.evidenceBundle.manifestEntryCount}</strong></div>
           <div><span>Types</span><strong>{model.evidenceBundle.entryTypes}</strong></div>
           <div><span>Classes</span><strong>{model.evidenceBundle.evidenceClasses}</strong></div>
@@ -568,7 +568,7 @@ export default function AdminPanelView({
                 <strong title={artifact.relativePath}>{artifact.relativePath}</strong>
                 <small>{artifact.sizeLabel} - sha {artifact.sha256Label}</small>
                 <button
-                  aria-label={`Download evidence artifact ${artifact.relativePath}`}
+                  aria-label={`Download evidence artefact ${artifact.relativePath}`}
                   disabled={model.evidenceBundle.loading}
                   onClick={() => void onDownloadEvidenceArtifact(artifact.relativePath)}
                   type="button"

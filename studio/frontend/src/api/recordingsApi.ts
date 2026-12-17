@@ -441,7 +441,7 @@ export async function cancelRecording(jobId: string): Promise<RecordingJob> {
 export async function downloadRecording(job: RecordingJob): Promise<void> {
   const result = job.result;
   if (result === null || "spike_log" in result || result.artifact_sha256 === undefined) {
-    throw new Error("The recording job has no downloadable artifact.");
+    throw new Error("The recording job has no downloadable artefact.");
   }
   const response = await fetch(BASE + "/jobs/" + job.job_id + "/artifact", {
     headers: authHeaders(),

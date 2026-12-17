@@ -273,7 +273,7 @@ describe("evidence bundle surface helpers", () => {
 
   it("builds evidence artifact download error state patches", () => {
     expect(evidenceBundleArtifactUnavailableState("admin")).toEqual({
-      evidenceBundleError: "No evidence bundle is available for artifact download.",
+      evidenceBundleError: "No evidence bundle is available for artefact download.",
     });
     expect(evidenceBundleArtifactDownloadStartState("synthesis")).toEqual({
       synthesisEvidenceBundleError: null,
@@ -333,7 +333,7 @@ describe("evidence bundle surface helpers", () => {
     expect(plan).toEqual({
       available: false,
       statePatch: {
-        evidenceBundleError: "No evidence bundle is available for artifact download.",
+        evidenceBundleError: "No evidence bundle is available for artefact download.",
       },
     });
   });

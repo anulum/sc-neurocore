@@ -84,9 +84,9 @@ export default function ProjectEvidenceStrip({
         )}
       </div>
       <EvidenceBundleArtifactList
-        ariaLabel="Project evidence bundle artifacts"
+        ariaLabel="Project evidence bundle artefacts"
         artifacts={artifacts}
-        downloadLabelPrefix="Download project evidence artifact"
+        downloadLabelPrefix="Download project evidence artefact"
         loading={loading}
         onDownloadArtifact={onDownloadArtifact}
       />

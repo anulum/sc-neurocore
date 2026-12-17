@@ -133,20 +133,20 @@ export default function HostedExecutionPanel() {
       }}>Cancel job</button>
       {!["completed", "pending", "running", "cancelling"].includes(job.status)
         && <p role="status">This job produced no completed result. Review the request or contact the operator.</p>}
-      <ul aria-label="Declared job artifacts">{job.artifacts.map((artifact, index) => <li key={`${artifact.digest}-${index}`}>
-        {artifact.result ? "Scientific result" : "Job artifact"} · {artifact.bytes} bytes · <code>{artifact.digest}</code>
+      <ul aria-label="Declared job artefacts">{job.artifacts.map((artifact, index) => <li key={`${artifact.digest}-${index}`}>
+        {artifact.result ? "Scientific result" : "Job artefact"} · {artifact.bytes} bytes · <code>{artifact.digest}</code>
         <button type="button" disabled={busy || artifact.bytes > 8 * 1024 * 1024} onClick={() => {
           void perform(async (signal) => {
             await downloadHostArtifact(job.jobId, artifact, signal);
           });
-        }}>Download artifact {index + 1}</button>
+        }}>Download artefact {index + 1}</button>
       </li>)}</ul>
     </section>}
     {result !== null && job !== null && <HostedJobResult document={result} jobId={job.jobId} busy={busy}
       onDownload={(selection) => { void perform(async (signal) => {
         const digest = "digest" in selection ? selection.digest : await hostedTextDigest(selection.text);
         const artifact = job.artifacts.find((item) => item.digest === digest);
-        if (artifact === undefined) throw new HostApiRefusal("The selected result has no declared downloadable artifact.");
+        if (artifact === undefined) throw new HostApiRefusal("The selected result has no declared downloadable artefact.");
         await downloadHostArtifact(job.jobId, artifact, signal);
       }); }} />}
     {catalogue !== null && <details open><summary>Installed catalogue JSON</summary>

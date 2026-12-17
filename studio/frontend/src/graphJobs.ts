@@ -183,7 +183,7 @@ export async function parseGraphJob(value: unknown, owner: string, expectedId?: 
   const declared = base.value.artifacts.filter((artifact) => artifact.relative_path === "graph/result.json");
   if (result !== null && (declared.length !== 1 || declared[0]?.sha256 !== result.result_sha256
     || declared[0].size_bytes !== result.result_size_bytes)) {
-    throw new Error("Graph result receipt does not match its declared artifact.");
+    throw new Error("Graph result receipt does not match its declared artefact.");
   }
   const job: GraphJob = { ...base.value, workspace: value.workspace,
     experiment_sha256: value.experiment_sha256, admission, result };

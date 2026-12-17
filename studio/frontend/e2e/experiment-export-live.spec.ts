@@ -771,7 +771,7 @@ test("the workbench exports the new saved revision after a previous project bund
   const previousBundle = await exportWorkbenchProject(page);
 
   const downloadArtifact = page.getByRole("button", {
-    name: "Download project evidence artifact evidence/project.json", exact: true,
+    name: "Download project evidence artefact evidence/project.json", exact: true,
   });
   const simulationPath = "/api/models/simulate";
   const exportPath = "/api/studio/evidence/bundle";
@@ -857,7 +857,7 @@ async function readCompileReplay(page: Page, action: Locator, openBundle?: Locat
   await openBundle?.click();
   const [download] = await Promise.all([
     page.waitForEvent("download"),
-    page.getByRole("button", { name: `Download compile evidence artifact ${path}`, exact: true }).click(),
+    page.getByRole("button", { name: `Download compile evidence artefact ${path}`, exact: true }).click(),
   ]);
   const content = readFileSync(await download.path());
   expect(createHash("sha256").update(content).digest("hex")).toBe(artifact?.sha256);

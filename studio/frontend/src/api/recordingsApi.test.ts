@@ -186,7 +186,7 @@ it.each([
 it("refuses a missing receipt before fetching an artifact", async () => {
   const click = vi.spyOn(HTMLAnchorElement.prototype, "click");
   await expect(downloadRecording({ ...completed, result: null })).rejects.toThrow(
-    "The recording job has no downloadable artifact.",
+    "The recording job has no downloadable artefact.",
   );
   expect(transport).not.toHaveBeenCalled();
   expect(click).not.toHaveBeenCalled();

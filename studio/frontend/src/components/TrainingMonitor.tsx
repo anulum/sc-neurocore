@@ -355,7 +355,7 @@ export function TrainingWeightRestorePlanStrip({
                 fontSize: "var(--fs-body)",
                 padding: "3px 8px",
               }}
-              title="Verify training weight artifact"
+              title="Verify training weight artefact"
             >
               Verify weights
             </button>

@@ -33,8 +33,8 @@ export default function CompileEvidenceBundle({ buttonStyle }: { buttonStyle?: C
     {compileEvidenceBundle !== null && <span>bundle {compileEvidenceBundle.bundle_id}</span>}
     {compileEvidenceBundleError !== null && <span role="alert">{compileEvidenceBundleError}</span>}
     {compileEvidenceBundle !== null && <EvidenceBundleArtifactList
-      ariaLabel="Compile evidence bundle artifacts" artifacts={compileEvidenceBundle.artifacts}
-      downloadLabelPrefix="Download compile evidence artifact" loading={compileEvidenceBundleLoading}
+      ariaLabel="Compile evidence bundle artefacts" artifacts={compileEvidenceBundle.artifacts}
+      downloadLabelPrefix="Download compile evidence artefact" loading={compileEvidenceBundleLoading}
       onDownloadArtifact={(relativePath) => {
         void downloadEvidenceBundleArtifactForSurface("compile", relativePath);
       }} />}

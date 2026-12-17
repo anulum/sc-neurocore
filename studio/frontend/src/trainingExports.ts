@@ -156,7 +156,7 @@ export function trainingWeightRestoreVerificationExportPlan(
   if (restorePlan === null || verification === null) {
     return {
       available: false,
-      message: "No verified training weight artifact is available for export.",
+      message: "No verified training weight artefact is available for export.",
     };
   }
   const exported = trainingWeightRestoreVerificationExport(restorePlan, verification);
