@@ -11,8 +11,8 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
-from typing import Any
 
 import pytest
 
@@ -20,6 +20,7 @@ from tests.studio_policy_support import audit_event_hash, policy_contract
 
 
 def test_jsonl_audit_sink_exports_bounded_recent_events_without_paths(tmp_path: Path) -> None:
+    """Export the most recent events across rotated files, verified, truncated to the limit and free of paths."""
     contract = policy_contract()
     audit_path = tmp_path / "studio-audit.jsonl"
     audit_sink = contract["JsonlAuditSink"](audit_path, rotation_bytes=1, retained_files=4)
@@ -56,6 +57,7 @@ def test_jsonl_audit_sink_exports_bounded_recent_events_without_paths(tmp_path: 
 
 
 def test_jsonl_audit_sink_exports_quarantined_legacy_rows(tmp_path: Path) -> None:
+    """Quarantine a legacy row that carries no hash chain and export it with its reason."""
     contract = policy_contract()
     audit_path = tmp_path / "studio-audit.jsonl"
     audit_path.write_text('{"schema_version":"studio.audit.v1"}\n', encoding="utf-8")
@@ -83,6 +85,7 @@ def test_jsonl_audit_sink_exports_quarantined_legacy_rows(tmp_path: Path) -> Non
 
 
 def test_jsonl_audit_sink_exports_chain_break_tail(tmp_path: Path) -> None:
+    """Quarantine the rows after a break in the hash chain and export the newest within the limit."""
     contract = policy_contract()
     audit_path = tmp_path / "studio-audit.jsonl"
     audit_sink = contract["JsonlAuditSink"](audit_path)
@@ -117,6 +120,7 @@ def test_jsonl_audit_sink_exports_chain_break_tail(tmp_path: Path) -> None:
 def test_jsonl_audit_sink_rejects_non_positive_quarantine_export_limit(
     tmp_path: Path,
 ) -> None:
+    """Refuse a quarantine export limit below one."""
     contract = policy_contract()
     audit_sink = contract["JsonlAuditSink"](tmp_path / "studio-audit.jsonl")
 
@@ -126,7 +130,6 @@ def test_jsonl_audit_sink_rejects_non_positive_quarantine_export_limit(
 
 def test_jsonl_audit_sink_exports_empty_quarantine_for_clean_log(tmp_path: Path) -> None:
     """Clean retained audit logs produce an empty quarantine payload."""
-
     contract = policy_contract()
     audit_path = tmp_path / "studio-audit.jsonl"
     audit_sink = contract["JsonlAuditSink"](audit_path)
@@ -153,7 +156,6 @@ def test_jsonl_audit_sink_quarantine_export_reports_preflight_failure(
     tmp_path: Path,
 ) -> None:
     """Quarantine export fails closed when the sink path is malformed."""
-
     contract = policy_contract()
     audit_sink = contract["JsonlAuditSink"](tmp_path)
 
@@ -164,6 +166,7 @@ def test_jsonl_audit_sink_quarantine_export_reports_preflight_failure(
 
 
 def test_jsonl_audit_sink_rejects_non_positive_export_limit(tmp_path: Path) -> None:
+    """Refuse an export limit below one."""
     contract = policy_contract()
     audit_sink = contract["JsonlAuditSink"](tmp_path / "studio-audit.jsonl")
 
@@ -172,6 +175,7 @@ def test_jsonl_audit_sink_rejects_non_positive_export_limit(tmp_path: Path) -> N
 
 
 def test_jsonl_audit_sink_rejects_export_from_directory(tmp_path: Path) -> None:
+    """Refuse to export from a log path that is a directory, and name that fault."""
     contract = policy_contract()
     audit_sink = contract["JsonlAuditSink"](tmp_path)
 
@@ -182,6 +186,7 @@ def test_jsonl_audit_sink_rejects_export_from_directory(tmp_path: Path) -> None:
 
 
 def test_jsonl_audit_sink_rejects_invalid_export_json(tmp_path: Path) -> None:
+    """Refuse to export a row that is not JSON, and name that fault."""
     contract = policy_contract()
     audit_path = tmp_path / "studio-audit.jsonl"
     audit_path.write_text("{not-json}\n", encoding="utf-8")
@@ -194,6 +199,7 @@ def test_jsonl_audit_sink_rejects_invalid_export_json(tmp_path: Path) -> None:
 
 
 def test_jsonl_audit_sink_rejects_non_object_export_row(tmp_path: Path) -> None:
+    """Refuse to export a row that is not a JSON object, and name that fault."""
     contract = policy_contract()
     audit_path = tmp_path / "studio-audit.jsonl"
     audit_path.write_text('["not", "an", "object"]\n', encoding="utf-8")
@@ -206,6 +212,7 @@ def test_jsonl_audit_sink_rejects_non_object_export_row(tmp_path: Path) -> None:
 
 
 def test_jsonl_audit_sink_rejects_non_scalar_export_row_value(tmp_path: Path) -> None:
+    """Refuse to export a row whose value is not a scalar, and name that fault."""
     contract = policy_contract()
     audit_path = tmp_path / "studio-audit.jsonl"
     audit_path.write_text('{"action":["studio.simulate.run"]}\n', encoding="utf-8")
@@ -218,6 +225,7 @@ def test_jsonl_audit_sink_rejects_non_scalar_export_row_value(tmp_path: Path) ->
 
 
 def test_jsonl_audit_sink_ignores_blank_export_lines(tmp_path: Path) -> None:
+    """Skip blank lines in the log when exporting its events."""
     contract = policy_contract()
     audit_path = tmp_path / "studio-audit.jsonl"
     audit_sink = contract["JsonlAuditSink"](audit_path)
@@ -243,8 +251,8 @@ def test_jsonl_audit_sink_ignores_blank_export_lines(tmp_path: Path) -> None:
 
 def test_jsonl_audit_sink_sanitizes_export_os_error(
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    """Refuse an export of an unreadable log without its path, and name the operating-system error."""
     contract = policy_contract()
     audit_path = tmp_path / "studio-audit.jsonl"
     audit_sink = contract["JsonlAuditSink"](audit_path)
@@ -257,16 +265,13 @@ def test_jsonl_audit_sink_sanitizes_export_os_error(
             reason="authorized",
         )
     )
-    original_read_text = Path.read_text
+    audit_path.chmod(0o000)
+    try:
+        assert not os.access(audit_path, os.R_OK), "file modes do not bind this user"
+        with pytest.raises(contract["AuditSinkError"], match="export failed") as failure:
+            audit_sink.export_recent()
+    finally:
+        audit_path.chmod(0o600)
 
-    def blocked_read_text(path: Path, *args: Any, **kwargs: Any) -> str:
-        if path == audit_path:
-            raise PermissionError("blocked path detail")
-        return original_read_text(path, *args, **kwargs)
-
-    monkeypatch.setattr(Path, "read_text", blocked_read_text)
-
-    with pytest.raises(contract["AuditSinkError"], match="export failed"):
-        audit_sink.export_recent()
-
+    assert str(audit_path) not in str(failure.value)
     assert audit_sink.status().last_error == "PermissionError"

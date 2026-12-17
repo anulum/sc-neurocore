@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5700
+expected_file_count = 5702
 
 [[file]]
 path = "src/sc_neurocore/quantum_cognition/gotm_brain.py"
@@ -22831,3 +22831,11 @@ rationale = "Shared fixtures of the Studio identity bootstrap tests: a fixed boo
 [[file]]
 path = "tests/test_studio_storage_mode.py"
 rationale = "Studio storage-mode selection and the isolated preflight, refused before scratch state exists, observed through a real TMPDIR in a child interpreter."
+
+[[file]]
+path = "tests/test_studio_policy_audit_export.py"
+rationale = "Studio audit export and its sanitised refusals, made by real unreadable audit files."
+
+[[file]]
+path = "tests/test_studio_policy_audit_failures.py"
+rationale = "Studio audit sink failures and their sanitised refusals, made by real read-only and misplaced audit files."

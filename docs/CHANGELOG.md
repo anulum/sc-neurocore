@@ -307,6 +307,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's audit sink failure tests no longer replace ``Path.open`` and ``Path.read_text``: the audit file is made
+  read-only before an append, or unreadable before an export, so the operating system refuses for real, and each
+  refusal is checked not to carry the file's path.
+
 - Studio's isolated-storage preflight test no longer redirects the standard library's cached temporary directory:
   a child interpreter is given an empty directory as ``TMPDIR``, and the isolated context is refused before anything
   is written there.
