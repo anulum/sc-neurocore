@@ -307,6 +307,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's NIR export test no longer records the NIR package as absent in ``sys.modules``: it exports in a real
+  virtual environment where the package is genuinely not installed, and the refusal names the extra to install.
+
 - Studio's training stream tests reach their runs through public routes: the worker log test starts its run through
   the public training route, so Studio runs the worker in its own process and registers the proxy itself, and the
   verdict test runs its three in-process runs in an interpreter where torchvision is genuinely not installed, the

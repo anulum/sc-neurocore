@@ -14,7 +14,6 @@ import base64
 import copy
 import io
 import json
-import sys
 from pathlib import Path
 from typing import Any
 
@@ -35,8 +34,27 @@ from sc_neurocore.studio.network_nir import (
     graph_to_nir_file,
     nir_file_to_graph,
 )
+from tests.studio_reduced_interpreter import reduced_interpreter, run_in_reduced_interpreter
 
 HDF5_SIGNATURE = b"\x89HDF\r\n\x1a\n"
+
+#: Export a network where NIR is not installed and report the refusal.
+_EXPORT_WITHOUT_NIR = """
+import importlib.util
+import json
+import sys
+
+from sc_neurocore.studio.network_nir import NIRMappingRefused, graph_to_nir_file
+
+try:
+    graph_to_nir_file(json.loads(sys.argv[1]))
+except NIRMappingRefused as refusal:
+    answer = {"refused": type(refusal).__name__, "reason": str(refusal)}
+else:
+    answer = {"refused": None, "reason": None}
+answer["nir_installed"] = importlib.util.find_spec("nir") is not None
+print(json.dumps(answer))
+"""
 
 
 def _population(pop_id: str, model: str, count: int, **fields: Any) -> dict[str, Any]:
@@ -287,12 +305,16 @@ class TestExport:
         assert metadata["position"] is None
 
     def test_without_the_nir_package_export_says_which_extra_to_install(
-        self, monkeypatch: pytest.MonkeyPatch
+        self, tmp_path: Path
     ) -> None:
-        """``sys.modules[name] = None`` is Python's own import block: the extra is absent."""
-        monkeypatch.setitem(sys.modules, "nir", None)
-        with pytest.raises(NIRMappingRefused, match=r'pip install "sc-neurocore\[studio\]"'):
-            graph_to_nir_file(_network())
+        """Where the NIR package is genuinely not installed, export names the extra to install."""
+        python = reduced_interpreter(tmp_path / "without-nir", withheld=["nir"])
+
+        answer = run_in_reduced_interpreter(python, _EXPORT_WITHOUT_NIR, json.dumps(_network()))
+
+        assert answer["nir_installed"] is False
+        assert answer["refused"] == "NIRMappingRefused"
+        assert 'pip install "sc-neurocore[studio]"' in answer["reason"]
 
 
 class TestStudioRoundTrip:
