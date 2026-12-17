@@ -21,12 +21,13 @@ import os
 import subprocess
 import sys
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
 from sc_neurocore.studio.experiment_spec import resolve_experiment, run_experiment
 from sc_neurocore.studio.replay_pack import (
+    MAX_PACK_BYTES,
     REPLAY_PACK_SCHEMA_VERSION,
     ReplayRejected,
     build_replay_pack,
@@ -40,6 +41,7 @@ from sc_neurocore.studio.replay_pack import (
     replay_pack,
     verify_replay_pack,
 )
+from tests.studio_linked_installation import REPOSITORY
 
 # A model whose public step takes ``drive``, not ``current``: the old export
 # wrote ``neuron.step(current=…)`` and this model's script died on it.
@@ -74,10 +76,69 @@ STOCHASTIC_EQUATIONS = {
 
 
 def _run(request: dict[str, Any]) -> dict[str, Any]:
+    """Resolve and run a request the way the Studio does."""
     return run_experiment(resolve_experiment(request))
 
 
+#: Replay a pack in a fresh process and report the outcome and whether the model
+#: simulator, which only an experiment run loads, was loaded.
+_REPLAY_IN_A_FRESH_PROCESS = """
+import json
+import sys
+
+from sc_neurocore.studio.replay_pack import ReplayRejected, replay_pack
+
+with open(sys.argv[1], encoding="utf-8") as handle:
+    pack = json.load(handle)
+try:
+    replay_pack(pack, tolerance=float(sys.argv[2]))
+    outcome = "replayed"
+except ReplayRejected as refusal:
+    outcome = "refused: " + refusal.reason
+loaded = "sc_neurocore.studio.model_simulate" in sys.modules
+print(json.dumps({"outcome": outcome, "model_simulator_loaded": loaded}))
+"""
+
+
+def _replay_in_a_fresh_process(
+    folder: Path, pack: dict[str, Any], tolerance: str
+) -> dict[str, Any]:
+    """Replay ``pack`` in a fresh process and report what it did.
+
+    Parameters
+    ----------
+    folder : Path
+        An absent folder for the pack file.
+    pack : dict
+        The replay pack.
+    tolerance : str
+        The tolerance to replay with, as ``float`` reads it.
+
+    Returns
+    -------
+    dict
+        The outcome and whether the model simulator was loaded.
+    """
+    folder.mkdir()
+    path = folder / "pack.json"
+    path.write_text(json.dumps(pack), encoding="utf-8")
+    child = subprocess.run(
+        [sys.executable, "-c", _REPLAY_IN_A_FRESH_PROCESS, str(path), tolerance],
+        capture_output=True,
+        text=True,
+        cwd=REPOSITORY,
+        env={**os.environ, "PYTHONPATH": str(REPOSITORY / "src")},
+        timeout=600,
+        check=False,
+    )
+    assert child.returncode == 0, child.stderr
+    reported: dict[str, Any] = json.loads(child.stdout.strip().splitlines()[-1])
+    return reported
+
+
 class TestPinning:
+    """Requests sealed into a pack pin exactly what replay needs, and nothing else."""
+
     @pytest.mark.parametrize("params", [{"seed": 77}, {"seed": 77, "rate_hz": 150}])
     def test_model_parameter_seed_is_pinned_without_duplicate_declaration(
         self, params: dict[str, int]
@@ -91,6 +152,7 @@ class TestPinning:
         assert replay_pack(pack)["verdict"] == "match"
 
     def test_a_fresh_trial_is_sealed_as_the_replay_of_its_drawn_seed(self) -> None:
+        """A fresh stochastic trial is sealed as a replay of the seed it drew."""
         request = dict(STOCHASTIC_EQUATIONS, trial="fresh")
         spec = resolve_experiment(request)
         drawn = spec.public["randomness"]["seed"]
@@ -106,6 +168,7 @@ class TestPinning:
         assert replayed.cacheable is True
 
     def test_a_deterministic_experiment_is_not_given_a_seed(self) -> None:
+        """A deterministic experiment is sealed without a seed, which its contract would refuse."""
         spec = resolve_experiment(ADEX)
         sealed = pinned_request(ADEX, spec)
         assert "seed" not in sealed
@@ -113,6 +176,7 @@ class TestPinning:
         resolve_experiment(sealed)
 
     def test_unknown_request_keys_never_enter_the_pack(self) -> None:
+        """Request keys the contract does not know never enter the sealed request."""
         spec = resolve_experiment(ADEX)
         sealed = pinned_request({**ADEX, "mode": "model", "nonsense": 1}, spec)
         assert "mode" not in sealed
@@ -120,6 +184,8 @@ class TestPinning:
 
 
 class TestIdentity:
+    """The experiment identity a pack seals, and what may and may not change it."""
+
     def test_invalid_parameter_conversion_has_only_an_authored_replay_refusal(self) -> None:
         """A malformed sealed request must not echo the float conversion exception."""
         pack = build_replay_pack(ADEX)
@@ -145,6 +211,7 @@ class TestIdentity:
         assert "decode" not in captured.err + captured.out
 
     def test_identity_excludes_the_runtime_and_the_cache_key(self) -> None:
+        """The identity carries the model and protocol, not the runtime or the cache key."""
         public = resolve_experiment(ADEX).public
         identity = experiment_identity(public)
         assert "runtime" not in identity
@@ -154,11 +221,13 @@ class TestIdentity:
         assert identity["protocol"] == public["protocol"]
 
     def test_a_different_timestep_is_a_different_identity(self) -> None:
+        """Changing the timestep changes the identity digest."""
         one = experiment_identity_sha256(resolve_experiment(ADEX).public)
         other = experiment_identity_sha256(resolve_experiment({**ADEX, "dt": 0.02}).public)
         assert one != other
 
     def test_a_different_protocol_is_a_different_identity(self) -> None:
+        """Changing the stimulus protocol changes the identity digest."""
         one = experiment_identity_sha256(resolve_experiment(ADEX).public)
         other = experiment_identity_sha256(
             resolve_experiment({**ADEX, "protocol": "constant"}).public
@@ -167,6 +236,8 @@ class TestIdentity:
 
 
 class TestBuildAndReplay:
+    """Packs built from real runs replay the experiment they sealed."""
+
     def test_vector_trajectory_and_snapshots_replay_in_full(self) -> None:
         """The real neural-field result carries every vector component at each step."""
         pack = build_replay_pack(
@@ -186,6 +257,7 @@ class TestBuildAndReplay:
         ids=["step-signature", "nondefault-dt-and-protocol", "seeded-stochastic"],
     )
     def test_a_pack_replays_the_experiment_it_sealed(self, request_body: dict[str, Any]) -> None:
+        """Each sealed experiment replays to a match with no differences and the same identity."""
         pack = build_replay_pack(request_body)
         assert pack["schema_version"] == REPLAY_PACK_SCHEMA_VERSION
 
@@ -196,6 +268,7 @@ class TestBuildAndReplay:
         assert outcome["experiment_identity_sha256"] == pack["experiment_identity_sha256"]
 
     def test_the_pack_records_the_experiment_the_studio_would_run(self) -> None:
+        """The pack's expectation is the run the Studio itself produces."""
         pack = build_replay_pack(ADEX)
         direct = _run(ADEX)
 
@@ -205,6 +278,7 @@ class TestBuildAndReplay:
         assert pack["experiment"]["protocol"]["kind"] == "step"
 
     def test_the_expectation_covers_every_state_not_only_the_spike_count(self) -> None:
+        """The expectation seals every state trace from raw evidence, not only the spike count."""
         pack = build_replay_pack(ADEX)
         states = pack["expectation"]["states"]
         # AdEx carries its adaptation current, not just a voltage.
@@ -215,12 +289,14 @@ class TestBuildAndReplay:
         assert pack["expectation"]["trace_source"] == "raw"
 
     def test_a_seeded_trial_replays_to_the_same_spike_train(self) -> None:
+        """A seeded stochastic trial replays to the same spike train."""
         pack = build_replay_pack(dict(STOCHASTIC_EQUATIONS, seed=4242))
         assert pack["request"]["seed"] == 4242
         assert pack["expectation"]["spike_count"] > 0
         assert replay_pack(pack)["verdict"] == "match"
 
     def test_a_different_seed_produces_a_different_experiment(self) -> None:
+        """Different seeds give different identities and different spike trains."""
         one = build_replay_pack(dict(STOCHASTIC_EQUATIONS, seed=1))
         other = build_replay_pack(dict(STOCHASTIC_EQUATIONS, seed=2))
         assert one["experiment_identity_sha256"] != other["experiment_identity_sha256"]
@@ -231,6 +307,7 @@ class TestComparisonCatchesRealDivergence:
     """Controlled mutations of the sealed expectation, not of the run."""
 
     def test_a_changed_spike_train_is_a_mismatch(self) -> None:
+        """A changed spike train in the expectation is reported as diverging spike events."""
         pack = build_replay_pack(ADEX)
         result = _run(pack["request"])
         mutated = copy.deepcopy(pack["expectation"])
@@ -245,6 +322,7 @@ class TestComparisonCatchesRealDivergence:
         assert any("spike events diverge" in difference for difference in outcome["differences"])
 
     def test_a_changed_final_state_is_a_mismatch(self) -> None:
+        """A changed final state in the expectation is reported by its variable."""
         pack = build_replay_pack(ADEX)
         result = _run(pack["request"])
         mutated = copy.deepcopy(pack["expectation"])
@@ -256,6 +334,7 @@ class TestComparisonCatchesRealDivergence:
         assert any("final_state.v" in difference for difference in outcome["differences"])
 
     def test_a_changed_drive_is_a_mismatch(self) -> None:
+        """A changed drive digest is reported as a drive that differs from the sealed protocol."""
         pack = build_replay_pack(ADEX)
         result = _run(pack["request"])
         mutated = copy.deepcopy(pack["expectation"])
@@ -267,6 +346,7 @@ class TestComparisonCatchesRealDivergence:
         assert "the drive samples differ from the sealed protocol" in outcome["differences"]
 
     def test_a_state_within_tolerance_is_not_called_exact(self) -> None:
+        """A deviation inside the tolerance is a match within tolerance, never an exact match."""
         pack = build_replay_pack(ADEX)
         result = _run(pack["request"])
         changed = copy.deepcopy(result)
@@ -328,7 +408,10 @@ def _through_a_browser(value: Any) -> Any:
 
 
 class TestSurvivesTheBrowser:
+    """A pack keeps its identity after a browser saved it as JSON."""
+
     def test_a_pack_saved_by_a_browser_still_replays(self) -> None:
+        """A pack whose integral floats a browser narrowed to integers still replays."""
         pack = build_replay_pack(ADEX)
         saved = json.loads(json.dumps(_through_a_browser(pack)))
 
@@ -340,6 +423,7 @@ class TestSurvivesTheBrowser:
         assert replay_pack(saved)["verdict"] == "match"
 
     def test_the_identity_digest_describes_the_json_value_not_the_python_type(self) -> None:
+        """The identity digest is the same for the browser-narrowed JSON value."""
         public = resolve_experiment(ADEX).public
         assert experiment_identity_sha256(public) == experiment_identity_sha256(
             _through_a_browser(public)
@@ -347,6 +431,8 @@ class TestSurvivesTheBrowser:
 
 
 class TestRefusalsBeforeExecution:
+    """Admission refuses a damaged or foreign pack before any experiment runs."""
+
     @pytest.mark.parametrize(
         "field,value", [("trace_source", "display"), ("states", None), ("vector_states", [])]
     )
@@ -410,26 +496,41 @@ class TestRefusalsBeforeExecution:
         with pytest.raises(ReplayRejected):
             replay_expectation(result)
 
-    def test_export_refuses_a_pack_its_reader_cannot_load(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """The writer enforces the same byte ceiling as the standalone reader."""
-        monkeypatch.setattr("sc_neurocore.studio.replay_pack.MAX_PACK_BYTES", 16)
-        with pytest.raises(ReplayRejected, match="file size limit"):
-            build_replay_pack(LAPICQUE)
+    def test_export_refuses_a_pack_its_reader_cannot_load(self) -> None:
+        """The writer enforces the same byte ceiling as the standalone reader.
 
-    def test_invalid_tolerance_is_refused_before_execution(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Invalid numerical policy must not spend compute before rejection."""
+        Eighteen equations over the longest synchronous run, 100 000 steps,
+        keep every raw trace complete, and their pack is larger than the real
+        32 MiB limit.
+        """
+        with pytest.raises(ReplayRejected, match="file size limit"):
+            build_replay_pack(
+                {
+                    "mode": "ode",
+                    "equations": [f"dv{index}/dt = -v{index} + I" for index in range(18)],
+                    "duration": 10_000,
+                    "dt": 0.1,
+                    "current": 10,
+                }
+            )
+
+    def test_invalid_tolerance_is_refused_before_execution(self, tmp_path: Path) -> None:
+        """Invalid numerical policy must not spend compute before rejection.
+
+        A fresh process loads the model simulator only when an experiment
+        runs: after the refusal it is not loaded, and after a valid replay of
+        the same pack it is.
+        """
         pack = build_replay_pack(LAPICQUE)
 
-        def fail(*args: object, **kwargs: object) -> None:
-            raise AssertionError("experiment executed before tolerance validation")
+        refused = _replay_in_a_fresh_process(tmp_path / "refused", pack, "nan")
+        replayed = _replay_in_a_fresh_process(tmp_path / "replayed", pack, "0")
 
-        monkeypatch.setattr("sc_neurocore.studio.replay_pack.run_experiment", fail)
-        with pytest.raises(ReplayRejected, match="finite and non-negative"):
-            replay_pack(pack, tolerance=float("nan"))
+        assert refused == {
+            "outcome": "refused: tolerance must be finite and non-negative",
+            "model_simulator_loaded": False,
+        }
+        assert replayed == {"outcome": "replayed", "model_simulator_loaded": True}
 
     def test_missing_full_samples_in_v2_are_refused(self) -> None:
         """v2 cannot silently downgrade its trace contract to summary-only evidence."""
@@ -455,6 +556,7 @@ class TestRefusalsBeforeExecution:
         assert replay_pack(pack)["verdict"] == "match"
 
     def test_an_unsupported_schema_is_refused(self) -> None:
+        """An unknown schema version is refused at the schema stage, by name."""
         pack = build_replay_pack(ADEX)
         pack["schema_version"] = "studio.replay-pack.v99"
 
@@ -465,6 +567,7 @@ class TestRefusalsBeforeExecution:
         assert "studio.replay-pack.v99" in refusal.value.reason
 
     def test_a_corrupted_pack_is_refused_by_its_own_digest(self) -> None:
+        """A specification edited after sealing no longer matches its own digest."""
         pack = build_replay_pack(ADEX)
         pack["experiment"]["protocol"]["current"] = 999.0
 
@@ -475,6 +578,7 @@ class TestRefusalsBeforeExecution:
         assert "does not describe its own specification" in refusal.value.reason
 
     def test_an_experiment_that_resolves_differently_here_is_refused(self) -> None:
+        """A sealed specification that resolves differently in this installation is refused."""
         pack = build_replay_pack(ADEX)
         # Seal a specification for a different timestep, consistently digested:
         # this is what a package whose defaults changed would look like.
@@ -489,6 +593,7 @@ class TestRefusalsBeforeExecution:
         assert "numerical" in refusal.value.differences or "steps" in refusal.value.differences
 
     def test_a_model_that_is_not_installed_is_refused(self) -> None:
+        """A pack naming a model this installation lacks is refused at the identity stage."""
         pack = build_replay_pack(ADEX)
         pack["request"]["name"] = "NoSuchNeuronExistsHere"
 
@@ -499,6 +604,7 @@ class TestRefusalsBeforeExecution:
         assert "no longer resolves here" in refusal.value.reason
 
     def test_a_request_field_this_contract_does_not_execute_is_refused(self) -> None:
+        """A request field the replay contract does not execute is refused and named."""
         pack = build_replay_pack(ADEX)
         pack["request"]["backend"] = "rust"
 
@@ -509,6 +615,7 @@ class TestRefusalsBeforeExecution:
         assert refusal.value.differences == ("backend",)
 
     def test_runtime_drift_is_refused_unless_it_is_admitted(self) -> None:
+        """Runtime drift is refused by default and reported when the caller admits it."""
         pack = build_replay_pack(ADEX)
         pack["environment"]["package_version"] = "0.0.1-not-this-one"
 
@@ -522,23 +629,29 @@ class TestRefusalsBeforeExecution:
         assert admitted["runtime_differences"] == ["package_version"]
 
     def test_a_malformed_document_is_refused(self) -> None:
+        """A document that is not a complete pack object is refused at the schema stage."""
         with pytest.raises(ReplayRejected) as refusal:
             verify_replay_pack({"schema_version": REPLAY_PACK_SCHEMA_VERSION})
         assert refusal.value.stage == "schema"
 
         with pytest.raises(ReplayRejected):
-            verify_replay_pack(["not", "an", "object"])  # type: ignore[arg-type]
+            verify_replay_pack(cast(Any, ["not", "an", "object"]))
 
-    def test_refusal_happens_before_the_experiment_runs(self, monkeypatch: Any) -> None:
+    def test_refusal_happens_before_the_experiment_runs(self, tmp_path: Path) -> None:
+        """A pack sealed by another runtime is refused before its experiment runs.
+
+        In a fresh process the refusal leaves the model simulator unloaded,
+        which an experiment run would have loaded.
+        """
         pack = build_replay_pack(ADEX)
         pack["environment"]["python"] = "1.0.0"
 
-        def fail(*_args: Any, **_kwargs: Any) -> None:
-            raise AssertionError("the experiment must not run before admission")
+        refused = _replay_in_a_fresh_process(tmp_path / "refused", pack, "0")
 
-        monkeypatch.setattr("sc_neurocore.studio.replay_pack.run_experiment", fail)
-        with pytest.raises(ReplayRejected):
-            replay_pack(pack)
+        assert refused["outcome"].startswith(
+            "refused: the runtime that sealed this pack is not the runtime replaying it"
+        )
+        assert refused["model_simulator_loaded"] is False
 
 
 class TestComparisonReportsStructuralDifference:
@@ -572,6 +685,7 @@ class TestComparisonReportsStructuralDifference:
         assert "initial_state.v: invalid shape" in outcome["differences"][0]
 
     def test_a_state_the_replay_does_not_produce_is_named(self) -> None:
+        """A sealed state the replay does not produce is named as absent."""
         pack = build_replay_pack(ADEX)
         result = _run(pack["request"])
         mutated = copy.deepcopy(pack["expectation"])
@@ -583,6 +697,7 @@ class TestComparisonReportsStructuralDifference:
         assert "state not_a_variable absent from the replay" in outcome["differences"]
 
     def test_a_state_the_pack_does_not_carry_is_named(self) -> None:
+        """A replayed state the pack does not seal is named as not in the pack."""
         pack = build_replay_pack(ADEX)
         result = _run(pack["request"])
         mutated = copy.deepcopy(pack["expectation"])
@@ -594,6 +709,7 @@ class TestComparisonReportsStructuralDifference:
         assert "state w not in the pack" in outcome["differences"]
 
     def test_a_trace_of_a_different_length_is_reported_by_length(self) -> None:
+        """A trace sealed with a different length is reported by its sealed length."""
         pack = build_replay_pack(ADEX)
         result = _run(pack["request"])
         mutated = copy.deepcopy(pack["expectation"])
@@ -605,6 +721,7 @@ class TestComparisonReportsStructuralDifference:
         assert any("7 sealed" in difference for difference in outcome["differences"])
 
     def test_a_state_variable_present_on_one_side_only_is_reported(self) -> None:
+        """A snapshot variable present on one side only is reported by name."""
         pack = build_replay_pack(ADEX)
         result = _run(pack["request"])
         mutated = copy.deepcopy(pack["expectation"])
@@ -616,7 +733,10 @@ class TestComparisonReportsStructuralDifference:
 
 
 class TestFileHandling:
+    """Packs read from files: regular files only, JSON objects only, within the size limit."""
+
     def test_a_pack_round_trips_through_a_file(self, tmp_path: Path) -> None:
+        """A pack written to a file and read back still replays to a match."""
         pack = build_replay_pack(LAPICQUE)
         path = tmp_path / "pack.json"
         path.write_text(json.dumps(pack), encoding="utf-8")
@@ -624,15 +744,18 @@ class TestFileHandling:
         assert replay_pack(load_replay_pack(path))["verdict"] == "match"
 
     def test_a_directory_is_not_a_pack(self, tmp_path: Path) -> None:
+        """A directory path is refused as not a regular file."""
         with pytest.raises(ReplayRejected) as refusal:
             load_replay_pack(tmp_path)
         assert "not a regular file" in refusal.value.reason
 
     def test_a_missing_file_is_refused_without_a_traceback(self, tmp_path: Path) -> None:
+        """A missing file is a structured refusal, not a traceback."""
         with pytest.raises(ReplayRejected):
             load_replay_pack(tmp_path / "absent.json")
 
     def test_a_json_array_is_not_a_pack(self, tmp_path: Path) -> None:
+        """A JSON array is refused as not a JSON object."""
         path = tmp_path / "pack.json"
         path.write_text(json.dumps([1, 2, 3]), encoding="utf-8")
         with pytest.raises(ReplayRejected) as refusal:
@@ -640,21 +763,27 @@ class TestFileHandling:
         assert "must be a JSON object" in refusal.value.reason
 
     def test_invalid_json_is_refused(self, tmp_path: Path) -> None:
+        """Text that is not JSON is refused as not valid JSON."""
         path = tmp_path / "pack.json"
         path.write_text("{not json", encoding="utf-8")
         with pytest.raises(ReplayRejected) as refusal:
             load_replay_pack(path)
         assert "not valid JSON" in refusal.value.reason
 
-    def test_an_oversized_file_is_refused_before_it_is_parsed(
-        self, tmp_path: Path, monkeypatch: Any
-    ) -> None:
+    def test_an_oversized_file_is_refused_before_it_is_parsed(self, tmp_path: Path) -> None:
+        """A file over the real size limit is refused by its size, before it is parsed.
+
+        It holds a valid pack followed by whitespace, so it would parse; it is
+        one byte over the limit.
+        """
         path = tmp_path / "pack.json"
-        path.write_text(json.dumps(build_replay_pack(LAPICQUE)), encoding="utf-8")
-        monkeypatch.setattr("sc_neurocore.studio.replay_pack.MAX_PACK_BYTES", 16)
+        text = json.dumps(build_replay_pack(LAPICQUE))
+        padding = MAX_PACK_BYTES + 1 - len(text.encode("utf-8"))
+        path.write_text(text + " " * padding, encoding="utf-8")
+        assert path.stat().st_size == MAX_PACK_BYTES + 1
         with pytest.raises(ReplayRejected) as refusal:
             load_replay_pack(path)
-        assert "the limit is 16" in refusal.value.reason
+        assert f"the limit is {MAX_PACK_BYTES}" in refusal.value.reason
 
 
 class TestPublicRunner:
@@ -700,13 +829,15 @@ class TestPublicRunner:
     def _run_runner(
         self, tmp_path: Path, pack: dict[str, Any], *args: str
     ) -> subprocess.CompletedProcess[str]:
+        """Run the replay module as its own program outside the checkout, without PYTHONPATH."""
         path = tmp_path / "pack.json"
         path.write_text(json.dumps(pack), encoding="utf-8")
         # Outside the checkout, with no PYTHONPATH: the runner must be reachable
         # through the installed package, not through this test's import path.
         environment = {key: value for key, value in os.environ.items() if key != "PYTHONPATH"}
         environment["PYTHONDONTWRITEBYTECODE"] = "1"
-        return subprocess.run(  # noqa: S603 - fixed argv, no shell
+        # A fixed argument vector, without a shell.
+        return subprocess.run(
             [sys.executable, "-m", "sc_neurocore.studio.replay_pack", str(path), *args],
             capture_output=True,
             text=True,
@@ -717,11 +848,13 @@ class TestPublicRunner:
         )
 
     def test_the_module_replays_a_pack_and_exits_zero(self, tmp_path: Path) -> None:
+        """The module run as a program replays a pack and exits 0."""
         completed = self._run_runner(tmp_path, build_replay_pack(LAPICQUE))
         assert completed.returncode == 0, completed.stderr
         assert "verdict: match" in completed.stdout
 
     def test_a_mismatch_exits_one_and_names_the_difference(self, tmp_path: Path) -> None:
+        """A mismatch exits 1 and names the differing field."""
         pack = build_replay_pack(LAPICQUE)
         pack["expectation"]["spike_count"] += 1
 
@@ -732,6 +865,7 @@ class TestPublicRunner:
         assert "spike_count" in completed.stdout
 
     def test_a_refusal_exits_two_with_a_structured_reason(self, tmp_path: Path) -> None:
+        """A refusal exits 2 with a structured JSON reason on stderr."""
         pack = build_replay_pack(LAPICQUE)
         pack["environment"]["numpy"] = "0.0.0"
 
@@ -744,6 +878,7 @@ class TestPublicRunner:
         assert detail["differences"] == ["numpy"]
 
     def test_the_runtime_drift_flag_admits_and_reports_it(self, tmp_path: Path) -> None:
+        """Runtime drift is refused, then admitted and reported with the drift flag."""
         pack = build_replay_pack(LAPICQUE)
         pack["environment"]["platform"] = "NotThisPlatform"
 
@@ -757,6 +892,7 @@ class TestPublicRunner:
         assert "runtime drift admitted: platform" in admitted.stdout
 
     def test_a_tolerance_is_honoured_from_the_command_line(self, tmp_path: Path) -> None:
+        """A tolerance given on the command line turns a tiny deviation into a match within tolerance."""
         pack = build_replay_pack(LAPICQUE)
         pack["expectation"]["final_state"]["v"] += 1e-9
 
@@ -769,6 +905,7 @@ class TestPublicRunner:
         assert "match-within-tolerance" in tolerated.stdout
 
     def test_json_output_carries_the_full_outcome(self, tmp_path: Path) -> None:
+        """JSON output carries the full outcome, including the observed run."""
         completed = self._run_runner(tmp_path, build_replay_pack(LAPICQUE), "--json")
         assert completed.returncode == 0, completed.stderr
         outcome = json.loads(completed.stdout)

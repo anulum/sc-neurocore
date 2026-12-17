@@ -307,6 +307,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's replay pack tests no longer shrink `MAX_PACK_BYTES` or replace `run_experiment`: a really oversized pack
+  and a real file one byte over the 32 MiB limit are refused, and a fresh process shows that a refused replay never
+  loads the model simulator that an experiment run loads.
+
 - Studio's compile configuration test of a schema without a step no longer replaces the schema loader: the resolver
   runs in a real installation whose own copy of the Lapicque schema states no integration step.
 
