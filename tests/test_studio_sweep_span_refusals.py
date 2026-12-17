@@ -129,3 +129,14 @@ def test_descending_bounds_are_a_sweep_and_run(studio: tuple[TestClient, Path]) 
     assert response.status_code == 200, response.text
     values = response.json()["param_values"]
     assert values[0] == pytest.approx(-55.0) and values[-1] == pytest.approx(-75.0)
+
+
+def test_descending_heatmap_axes_are_a_grid_and_run(studio: tuple[TestClient, Path]) -> None:
+    """Axes in descending order still span ranges, so the heatmap runs over both."""
+    client, _root = studio
+    payload = {**HEATMAP, "x_min": -55.0, "x_max": -75.0, "y_min": -70.0, "y_max": -80.0}
+    response = client.post("/api/heatmap", json=payload)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["x_values"] == pytest.approx([-55.0, -65.0, -75.0])
+    assert body["y_values"] == pytest.approx([-70.0, -75.0, -80.0])

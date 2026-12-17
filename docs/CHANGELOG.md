@@ -307,6 +307,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- The CI step that holds Studio's evidence process and request schemas to full coverage now runs the sweep span
+  refusal tests, which gain a heatmap with descending axes that still runs.
+
 - Studio's blocking training lifecycle tests no longer replace the training step: a real one-epoch run completes,
   weights from a real wider run fail to attach, and a stop before the first epoch seals cancelled evidence.
 

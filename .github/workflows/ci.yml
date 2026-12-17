@@ -2756,6 +2756,7 @@ jobs:
             tests/test_studio_model_compile_formats.py \
             tests/test_studio_evidence_bundle_routes.py \
             tests/test_studio_catalogue_drive_defaults.py \
+            tests/test_studio_sweep_span_refusals.py \
             tests/test_studio_endpoints_sensitivity.py -q \
             --cov --cov-config=tests/studio_evidence_process.coveragerc \
             --cov-branch --cov-report=term-missing
