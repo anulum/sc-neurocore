@@ -12,9 +12,19 @@ from __future__ import annotations
 
 from sc_neurocore.studio import _training_stream as training_stream
 from sc_neurocore.studio.platform.jobs_failures import GENERIC_JOB_FAILURE
+from sc_neurocore.studio.platform.jobs import StudioJobCancelled
+from sc_neurocore.studio.platform.training_process import run_training_process_task
+from sc_neurocore.studio.training import (
+    TRAINING_EVENT_LOG_ARTIFACT_PATH,
+    get_training_status,
+    start_training,
+    stop_training,
+)
 from tests.studio_seccomp_support import run_child
+from collections.abc import Iterator
+from importlib import import_module
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 import json
 import pytest
 import threading
@@ -33,6 +43,34 @@ from tests.studio_training_support import client as client
 
 #: Source-owned training refusal raised when a recording changes under the run.
 DATASET_REFUSAL = "event dataset files or sample metadata differ from the manifest"
+
+#: A small synthetic run that finishes in a moment.
+_TINY_RUN: dict[str, object] = {
+    "dataset": "synthetic",
+    "epochs": 1,
+    "batch_size": 64,
+    "hidden": [8],
+    "timesteps": 2,
+    "seed": 20260714,
+}
+
+
+def _frames(stream: Iterator[str]) -> list[dict[str, Any]]:
+    """Decode every Server-Sent Events frame of one stream."""
+    return [json.loads(frame.removeprefix("data: ").strip()) for frame in stream]
+
+
+def _until_finished(job_id: str) -> dict[str, Any]:
+    """Wait for an in-process run to end and return its public status."""
+    deadline = time.monotonic() + 120.0
+    while (status := get_training_status(job_id))["status"] not in {
+        "completed",
+        "failed",
+        "stopped",
+    }:
+        assert time.monotonic() < deadline, status
+        time.sleep(0.05)
+    return status
 
 
 def test_drained_legacy_stream_keeps_the_owned_dataset_refusal(tmp_path: Path) -> None:
@@ -142,7 +180,7 @@ def test_http_stream_replays_real_failure_without_exposing_diagnostics(
     release = threading.Event()
 
     def task(context: StudioJobContext) -> dict[str, object]:
-        """Run the stand-in training job body and return its result."""
+        """Fail for real: write an artefact under an over-long name, or run past the timeout."""
         if failure == "os-error":
             context.write_artifact("x" * 300, b"data")
         else:
@@ -203,171 +241,153 @@ class TestSSEStream:
         assert r.headers.get("content-type", "").startswith("text/event-stream")
 
     def test_stream_metrics_tails_process_worker_event_log(self, tmp_path: Path) -> None:
-        """Parent-process SSE stream yields child-process live event rows."""
+        """The stream repeats the worker's own event log, then the sealed record's end.
+
+        The record runs Studio's real training worker body; the parent holds only
+        its proxy, as a process-backed run does, so every event reaches the
+        stream through the worker's event log.
+        """
         manager = StudioJobManager(
             root=tmp_path / "jobs",
             allowed_kinds=frozenset({"training"}),
-            default_timeout_seconds=2.0,
+            default_timeout_seconds=120.0,
         )
-        release = threading.Event()
-
-        def task(context: StudioJobContext) -> dict[str, object]:
-            """Run the stand-in training job body and return its result."""
-            context.append_artifact_event(
-                "training/events.jsonl",
-                {"event": "epoch", "data": {"epoch": 0}, "timestamp": 1.0},
-            )
-            release.wait(timeout=1.0)
-            return {"final_metrics": {"train_accuracy": 0.5}, "training_status": "completed"}
-
         record = manager.submit(
             kind="training",
             owner="studio-training",
             request_id=None,
-            task=task,
+            task=lambda context: run_training_process_task(context, _TINY_RUN),
         )
-        proxy = TrainingJob({"epochs": 1}, job_id=record.job_id)
-        proxy.status = "running"
-        _register_job(proxy)
+        _register_job(TrainingJob(_TINY_RUN, job_id=record.job_id))
+        sealed = manager.wait(record.job_id, timeout_seconds=120.0)
+        payload, _offset = manager.read_live_artifact_bytes(
+            record.job_id, TRAINING_EVENT_LOG_ARTIFACT_PATH, offset=0
+        )
+        logged = [json.loads(line) for line in payload.decode().splitlines()]
 
-        for _ in range(20):
-            payload, _offset = manager.read_live_artifact_bytes(
-                record.job_id,
-                "training/events.jsonl",
-                offset=0,
-            )
-            if payload:
-                break
-            time.sleep(0.05)
-        generator = stream_metrics(record.job_id, manager)
-        first_event = next(generator)
-        release.set()
-        manager.wait(record.job_id, timeout_seconds=2.0)
+        frames = _frames(stream_metrics(record.job_id, manager))
 
-        assert json.loads(first_event.removeprefix("data: ").strip()) == {
-            "data": {"epoch": 0},
-            "event": "epoch",
-            "timestamp": 1.0,
-        }
+        assert sealed.status == "completed"
+        assert logged
+        assert frames[: len(logged)] == logged
+        assert frames[-1]["event"] == "completed"
+        assert frames[-1]["data"] == cast(dict[str, object], sealed.result)["final_metrics"]
 
-    def test_a_finished_proxy_waits_for_the_sealed_record_instead_of_closing(
+    def test_a_stopped_proxy_waits_for_the_sealed_record_instead_of_closing(
         self, tmp_path: Path
     ) -> None:
         """The stream used to end after heartbeats when the proxy finished first.
 
         The browser then kept the run "running" and every follow-up action
-        disabled (seen as an intermittent failure of the live event suite).
+        disabled. A stop request leaves the record cancelling while the proxy
+        already reads stopped; the worker here reaches its stop boundary only
+        when the test lets it, and the stream waits for that sealed record.
         """
         manager = StudioJobManager(
             root=tmp_path / "jobs",
             allowed_kinds=frozenset({"training"}),
-            default_timeout_seconds=5.0,
+            default_timeout_seconds=60.0,
         )
         release = threading.Event()
 
         def task(context: StudioJobContext) -> dict[str, object]:
-            """Run the stand-in training job body and return its result."""
-            release.wait(timeout=3.0)
-            return {"final_metrics": {"train_accuracy": 0.75}, "training_status": "completed"}
-
-        record = manager.submit(
-            kind="training", owner="studio-training", request_id=None, task=task
-        )
-        proxy = TrainingJob({"epochs": 1}, job_id=record.job_id)
-        proxy.status = "completed"
-        _register_job(proxy)
-
-        frames: list[dict[str, object]] = []
-
-        def consume() -> None:
-            """Collect every streamed metrics frame."""
-            for frame in stream_metrics(record.job_id, manager):
-                frames.append(json.loads(frame.removeprefix("data: ").strip()))
-
-        reader = threading.Thread(target=consume)
-        reader.start()
-        time.sleep(1.5)
-        release.set()
-        manager.wait(record.job_id, timeout_seconds=5.0)
-        reader.join(timeout=10.0)
-
-        assert not reader.is_alive()
-        assert frames[-1]["event"] == "completed"
-        assert frames[-1]["data"] == {"train_accuracy": 0.75}
-
-    def test_without_a_manager_a_drained_proxy_stream_ends_silently(self) -> None:
-        """A proxy on its own already handed its terminal event to the reader."""
-        proxy = TrainingJob({"epochs": 1}, job_id="sj_proxy_only_finished")
-        proxy.status = "completed"
-        _register_job(proxy)
-
-        assert list(stream_metrics(proxy.id)) == []
-
-    def test_a_record_that_never_seals_ends_with_the_verdict_of_the_proxy(
-        self, tmp_path: Path
-    ) -> None:
-        """The grace window is bounded: the stream then says how the proxy ended.
-
-        The window is the product's own ``PROXY_TERMINAL_GRACE_POLLS`` polls of
-        one second each, so the record is kept unsealed for longer than that and
-        the stream is timed: it neither ends early nor waits much past the bound.
-        """
-        bound = float(training_stream.PROXY_TERMINAL_GRACE_POLLS)
-        manager = StudioJobManager(
-            root=tmp_path / "jobs",
-            allowed_kinds=frozenset({"training"}),
-            default_timeout_seconds=bound + 60.0,
-        )
-        release = threading.Event()
-
-        def task(context: StudioJobContext) -> dict[str, object]:
-            """Hold the record unsealed until the stream has ended, then complete."""
-            release.wait(timeout=bound + 60.0)
+            """Reach the stop boundary only once released, then honour the stop."""
+            release.wait(timeout=30.0)
+            if context.cancelled:
+                raise StudioJobCancelled("Studio training job was stopped.")
             return {"training_status": "completed"}
 
         record = manager.submit(
             kind="training", owner="studio-training", request_id=None, task=task
         )
-        proxy = TrainingJob({"epochs": 1}, job_id=record.job_id)
-        proxy.status = "completed"
-        proxy.final_metrics = {"val_accuracy": 0.5}
-        _register_job(proxy)
+        _register_job(TrainingJob(_TINY_RUN, job_id=record.job_id))
+        assert stop_training(record.job_id, manager) == {
+            "job_id": record.job_id,
+            "status": "stopping",
+        }
+        assert get_training_status(record.job_id, manager)["status"] == "stopped"
+        frames: list[dict[str, object]] = []
 
+        def consume() -> None:
+            """Collect every streamed metrics frame."""
+            frames.extend(_frames(stream_metrics(record.job_id, manager)))
+
+        reader = threading.Thread(target=consume)
         started = time.monotonic()
-        try:
-            frames = [
-                json.loads(frame.removeprefix("data: ").strip())
-                for frame in stream_metrics(record.job_id, manager)
-            ]
-            elapsed = time.monotonic() - started
-        finally:
-            release.set()
-            manager.wait(record.job_id, timeout_seconds=30.0)
+        reader.start()
+        time.sleep(1.5)
+        assert reader.is_alive()
+        release.set()
+        sealed = manager.wait(record.job_id, timeout_seconds=30.0)
+        reader.join(timeout=10.0)
+        elapsed = time.monotonic() - started
 
-        assert frames[-1]["event"] == "completed"
-        assert frames[-1]["data"] == {"val_accuracy": 0.5}
-        assert bound - 1.0 <= elapsed < bound + 20.0
+        assert sealed.status == "cancelled"
+        assert not reader.is_alive()
+        assert frames[-1]["event"] == "stopped"
+        assert elapsed < float(training_stream.PROXY_TERMINAL_GRACE_POLLS)
 
-    @pytest.mark.parametrize(
-        ("status", "error", "expected"),
-        [
-            ("stopped", None, {"event": "stopped", "data": {}}),
-            (
-                "failed",
-                "out of memory",
-                {"event": "error", "data": {"message": GENERIC_JOB_FAILURE}},
-            ),
-            ("interrupted", None, {"event": "error", "data": {"message": "Training failed."}}),
-        ],
-    )
-    def test_the_verdict_of_the_proxy_names_how_an_unfinished_run_ended(
-        self, status: str, error: str | None, expected: dict[str, object]
+    def test_without_a_manager_a_drained_proxy_stream_ends_silently(self) -> None:
+        """The first late reader of a finished run is handed its history; a later one, nothing."""
+        job_id = start_training(_TINY_RUN)["job_id"]
+        _until_finished(job_id)
+
+        assert _frames(stream_metrics(job_id))[-1]["event"] == "completed"
+        assert _frames(stream_metrics(job_id)) == []
+
+    def test_a_drained_run_without_a_record_ends_with_how_the_proxy_ended(
+        self, tmp_path: Path
     ) -> None:
-        """An unqualified proxy diagnostic uses the fixed public failure."""
-        proxy = TrainingJob({"epochs": 1}, job_id=f"sj_proxy_{status}")
-        proxy.status = status
-        proxy.error = error
+        """With a manager that holds no record, a drained stream ends with the proxy's verdict.
 
-        event = training_stream._event_from_proxy(proxy)
+        Three real in-process runs end completed, stopped and failed; a first
+        reader drains each one's history. A later reader with a manager waits
+        the product's own grace window of ``PROXY_TERMINAL_GRACE_POLLS`` polls of
+        one second for a record that never appears, then says how the run
+        ended; the three readers run together and each is timed.
+        """
+        torch = import_module("torch")
+        bound = float(training_stream.PROXY_TERMINAL_GRACE_POLLS)
+        completed = start_training(_TINY_RUN)["job_id"]
+        stopped = start_training({**_TINY_RUN, "epochs": 200})["job_id"]
+        stop_training(stopped)
+        failing = TrainingJob(_TINY_RUN, initial_state_dict={"not-a-model-key": torch.zeros(1)})
+        _register_job(failing)
+        failing.start()
+        runs = {job_id: _until_finished(job_id) for job_id in (completed, stopped, failing.id)}
+        for job_id in runs:
+            _frames(stream_metrics(job_id))
+        manager = StudioJobManager(
+            root=tmp_path / "jobs",
+            allowed_kinds=frozenset({"training"}),
+            default_timeout_seconds=30.0,
+        )
+        ends: dict[str, tuple[dict[str, object], float]] = {}
 
-        assert {key: event[key] for key in ("event", "data")} == expected
+        def read(job_id: str) -> None:
+            """Read one drained run's stream with the manager and time it."""
+            began = time.monotonic()
+            frames = _frames(stream_metrics(job_id, manager))
+            ends[job_id] = (frames[-1], time.monotonic() - began)
+
+        readers = [threading.Thread(target=read, args=(job_id,)) for job_id in runs]
+        for reader in readers:
+            reader.start()
+        for reader in readers:
+            reader.join(timeout=bound + 60.0)
+
+        assert [runs[job_id]["status"] for job_id in runs] == ["completed", "stopped", "failed"]
+        assert set(ends) == set(runs)
+        for _frame, elapsed in ends.values():
+            assert bound - 1.0 <= elapsed < bound + 20.0
+        assert ends[completed][0]["event"] == "completed"
+        assert ends[completed][0]["data"] == runs[completed]["final_metrics"]
+        assert ends[stopped][0]["event"] == "stopped"
+        assert ends[stopped][0]["data"] == {}
+        failure_message = runs[failing.id]["error"]
+        assert failure_message == GENERIC_JOB_FAILURE
+        assert ends[failing.id][0] == {
+            "event": "error",
+            "data": {"message": failure_message},
+            "timestamp": ends[failing.id][0]["timestamp"],
+        }

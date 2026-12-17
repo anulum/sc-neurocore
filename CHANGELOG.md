@@ -307,6 +307,12 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's training stream tests no longer set a proxy's status by hand or call the stream's private verdict helper:
+  the worker log test runs Studio's real training worker body, the stop test leaves the record cancelling through
+  the public stop request until the worker reaches its stop boundary, and the verdict test drains three real
+  in-process runs that completed, stopped and failed, then times a manager-backed reader through the product's
+  own grace window.
+
 - Studio's training job tests no longer record Torch or torchvision as absent in ``sys.modules``: each runs its job
   in a real virtual environment, made with the standard ``venv`` module, whose installed packages are this
   interpreter's except the withheld distribution and every distribution that requires it, so the package is
