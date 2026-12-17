@@ -4,7 +4,8 @@
 // © Code 2020–2026 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
-// SC-NeuroCore — A project evidence artefact is verified against its bundle before the browser saves it
+// SC-NeuroCore — A project evidence artefact is verified against its bundle before the browser saves it, and a
+// failed download reports only to its own panel, its own bundle and its latest attempt
 // @vitest-environment happy-dom
 
 import { resolveObjectURL } from "node:buffer";
@@ -28,6 +29,10 @@ const original = {
 };
 const initial = useStudioStore.getState();
 let server: CandidateTestServer | undefined;
+/** A service started and stopped again: its port refuses every connection. */
+let gone: CandidateTestServer | undefined;
+/** Lets every held request through; called again after each test, so a failed assertion cannot leave one held. */
+const releases: (() => void)[] = [];
 
 /** One download link the page clicked, with the payload read while its URL was live. */
 interface SeenDownload { name: string; bytes: Promise<Buffer> | null }
@@ -41,6 +46,8 @@ const watch = (event: Event) => {
 
 beforeAll(async () => {
   server = await startCandidateTestServer();
+  gone = await startCandidateTestServer();
+  await gone.stop();
   dom.happyDOM.setURL(server.origin);
   settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
   // A download link saves a file and leaves the page where it is; this DOM would otherwise follow it.
@@ -49,7 +56,11 @@ beforeAll(async () => {
   document.addEventListener("click", watch, true);
 }, 90_000);
 
-afterEach(() => {
+afterEach(async () => {
+  for (const release of releases.splice(0)) release();
+  settings.interceptor = original.interceptor;
+  dom.happyDOM.setURL(server?.origin ?? "");
+  await dom.happyDOM.waitUntilComplete();
   useStudioStore.setState(initial, true);
   seen.length = 0;
 });
@@ -162,4 +173,79 @@ it("finishes a verified download that was in flight when a newer bundle replaced
   expect(JSON.parse(bytes.toString("utf-8"))).toMatchObject({ name: "artefact-download-older" });
   expect(useStudioStore.getState().projectEvidenceBundle).toBe(newer);
   expect(useStudioStore.getState().projectEvidenceBundleError).toBeNull();
+}, 180_000);
+
+/**
+ * Point the page at the stopped service and hold the next request bound for it before it leaves.
+ *
+ * @returns When a request has reached the hold, and its release.
+ */
+function holdDepartureToStoppedService() {
+  let arrived!: () => void;
+  const reached = new Promise<void>((resolve) => { arrived = resolve; });
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  releases.push(release);
+  settings.interceptor = {
+    beforeAsyncRequest: async ({ request }) => {
+      if (new URL(request.url).origin !== gone?.origin) return;
+      arrived();
+      await gate;
+    },
+  };
+  dom.happyDOM.setURL(gone?.origin ?? "");
+  return { reached, release };
+}
+
+// The downloader finds a surface's bundle and diagnostic through evidenceBundleDownloadSelection. Its slots for the
+// admin, compile and synthesis surfaces are that function's pure tests (evidenceBundles.test.ts, ruling Q2); the
+// project surface runs here, live, through the same function.
+
+it("keeps a late download failure out of the bundle that replaced it", async () => {
+  await exportProjectBundle("artefact-download-late-failure");
+  const held = holdDepartureToStoppedService();
+  const download = useStudioStore.getState().downloadEvidenceBundleArtifactForSurface("project", "evidence/project.json");
+  await held.reached;
+  dom.happyDOM.setURL(server?.origin ?? "");
+  const newer = await exportProjectBundle("artefact-download-replacement");
+  held.release();
+  await download;
+  expect(useStudioStore.getState().projectEvidenceBundle).toBe(newer);
+  expect(useStudioStore.getState().projectEvidenceBundleError).toBeNull();
+  expect(seen).toStrictEqual([]);
+}, 180_000);
+
+it("does not let an older download's failure replace a newer download's diagnostic", async () => {
+  const bundle = await exportProjectBundle("artefact-download-newer-diagnostic");
+  const held = holdDepartureToStoppedService();
+  const older = useStudioStore.getState().downloadEvidenceBundleArtifactForSurface("project", "evidence/project.json");
+  await held.reached;
+  dom.happyDOM.setURL(server?.origin ?? "");
+  // The newer download asks the live service for an artefact changed after the bundle was sealed; the service refuses.
+  const path = await storedArtefact(bundle.job_id, "evidence/project.json");
+  await writeFile(path, Buffer.from((await readFile(path)).toString("utf-8").replace("artefact", "ARTEFACT")));
+  await useStudioStore.getState().downloadEvidenceBundleArtifactForSurface("project", "evidence/project.json");
+  expect(useStudioStore.getState().projectEvidenceBundleError).toBe("job_artifact_unavailable");
+  held.release();
+  await older;
+  expect(useStudioStore.getState().projectEvidenceBundleError).toBe("job_artifact_unavailable");
+  expect(seen).toStrictEqual([]);
+}, 180_000);
+
+it("keeps each panel's download diagnostic to itself", async () => {
+  await exportProjectBundle("artefact-download-own-panel");
+  const held = holdDepartureToStoppedService();
+  const project = useStudioStore.getState().downloadEvidenceBundleArtifactForSurface("project", "evidence/project.json");
+  await held.reached;
+  dom.happyDOM.setURL(server?.origin ?? "");
+  // The compile panel holds no bundle, so its download is refused before any request leaves.
+  await useStudioStore.getState().downloadEvidenceBundleArtifactForSurface("compile", "evidence/project.json");
+  const compileRefusal = "No evidence bundle is available for artefact download.";
+  expect(useStudioStore.getState().compileEvidenceBundleError).toBe(compileRefusal);
+  held.release();
+  await project;
+  expect(useStudioStore.getState().projectEvidenceBundleError).toContain("ECONNREFUSED");
+  expect(useStudioStore.getState().compileEvidenceBundleError).toBe(compileRefusal);
+  expect(useStudioStore.getState().evidenceBundleError).toBeNull();
+  expect(seen).toStrictEqual([]);
 }, 180_000);

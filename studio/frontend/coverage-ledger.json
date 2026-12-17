@@ -884,10 +884,8 @@
       "branches": 100
     },
     "src/stores/studioArtifactDownload.ts": {
-      "statements": 86.66,
-      "branches": 83.33,
-      "reason": "The default frontend cohort leaves 2 statements and 1 branch unexercised.",
-      "todo": "Download stored artifacts through the workbench and verify the response when the selected run lacks the requested file."
+      "statements": 100,
+      "branches": 100
     },
     "src/stores/studioAuthActions.ts": {
       "statements": 100,
