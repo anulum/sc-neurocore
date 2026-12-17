@@ -307,6 +307,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's storage service test of the socket-folder lookup no longer sets Python's cached temporary folder: the
+  lookup runs in a child whose `TMPDIR` and `XDG_RUNTIME_DIR` both name a folder too long for the socket.
+
 - Studio's deployment profile command tests no longer replace `sys.argv`: the command takes its arguments through
   `main`'s own argument vector.
 

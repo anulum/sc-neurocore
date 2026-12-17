@@ -44,6 +44,15 @@ DEAD_JOB = "sj_" + "d" * 16
 SERVICE_BASE_NAME = "/scs" + "0" * 8
 SERVICE_SOCKET = "/endpoint/storage.sock"
 
+#: Look for the service socket's temporary folder in a run of its own.
+_SHORT_ROOT = """
+import sys
+
+from tests.studio_storage_launcher_support import short_root
+
+short_root(base_name=sys.argv[1], longest_suffix=sys.argv[2], purpose="the storage service's socket")
+"""
+
 
 @pytest.fixture
 def base() -> Iterator[Path]:
@@ -139,32 +148,41 @@ def test_the_base_leaves_room_for_the_service_socket(base: Path) -> None:
     assert len(os.fsencode(str(base) + SERVICE_SOCKET)) < UNIX_SOCKET_PATH_LIMIT
 
 
-def test_no_folder_short_enough_for_the_service_socket_is_named(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def test_no_folder_short_enough_for_the_service_socket_is_named(tmp_path: Path) -> None:
     """Under folders too long for the socket, the run is told the length that fits.
+
+    A run of its own has ``TMPDIR`` and ``XDG_RUNTIME_DIR`` both set to a
+    folder whose path is too long for the socket, so the real lookup of its
+    temporary folder finds none short enough.
 
     Parameters
     ----------
-    monkeypatch : pytest.MonkeyPatch
-        Points TMPDIR and ``XDG_RUNTIME_DIR`` at a long folder.
     tmp_path : Path
         Holds the long folder.
     """
     long_folder = tmp_path / ("x" * 90)
     long_folder.mkdir()
-    monkeypatch.setattr(tempfile, "tempdir", str(long_folder))
-    monkeypatch.setenv("XDG_RUNTIME_DIR", str(long_folder))
     room = UNIX_SOCKET_PATH_LIMIT - 1 - len(SERVICE_BASE_NAME) - len(SERVICE_SOCKET)
-    with pytest.raises(
-        AssertionError,
-        match=f"no temporary folder of at most {room} bytes for the storage service's socket",
-    ):
-        short_root(
-            base_name=SERVICE_BASE_NAME,
-            longest_suffix=SERVICE_SOCKET,
-            purpose="the storage service's socket",
-        )
+    child = subprocess.run(
+        [sys.executable, "-c", _SHORT_ROOT, SERVICE_BASE_NAME, SERVICE_SOCKET],
+        capture_output=True,
+        text=True,
+        cwd=REPOSITORY,
+        env={
+            **os.environ,
+            "TMPDIR": str(long_folder),
+            "XDG_RUNTIME_DIR": str(long_folder),
+            "PYTHONPATH": os.pathsep.join((str(REPOSITORY), str(REPOSITORY / "src"))),
+        },
+        timeout=120,
+        check=False,
+    )
+    assert child.returncode == 1, child.stdout + child.stderr
+    assert (
+        f"AssertionError: no temporary folder of at most {room} bytes "
+        "for the storage service's socket"
+    ) in child.stderr
+    assert repr(str(long_folder)) in child.stderr
 
 
 def test_configuration_is_exact(base: Path) -> None:
