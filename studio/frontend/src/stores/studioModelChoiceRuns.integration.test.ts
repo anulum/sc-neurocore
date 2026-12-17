@@ -116,20 +116,21 @@ it("says so, and starts nothing, when an analysis is asked for while a run is in
   await running;
 }, 120_000);
 
-it("lets a second choice made during the first model's run supersede it, and shows nothing of the first", async () => {
+it("runs a model chosen during the first model's run once that run is over, and shows nothing of the first", async () => {
   const first = holdRun("AdExNeuron");
   const choosingFirst = get().selectModel("AdExNeuron");
   await first.reached;
-  await get().selectModel("HodgkinHuxleyNeuron");
+  const choosingSecond = get().selectModel("HodgkinHuxleyNeuron");
+  // The second model's first run waits for the Studio rather than being dropped.
+  await expect.poll(() => get().simulationQueued, { timeout: 30_000, interval: 20 }).toBe(true);
+  expect(get().modelDetail?.name).toBe("HodgkinHuxleyNeuron");
   first.release();
   await first.delivered;
   await choosingFirst;
-  await dom.happyDOM.waitUntilComplete();
-  await expect.poll(() => get().isSimulating, { timeout: 60_000, interval: 50 }).toBe(false);
-  expect(get().selectedModelName).toBe("HodgkinHuxleyNeuron");
+  await choosingSecond;
+  expect(get()).toMatchObject({ selectedModelName: "HodgkinHuxleyNeuron", simulationQueued: false, isSimulating: false, error: null });
   expect(get().modelDetail?.name).toBe("HodgkinHuxleyNeuron");
-  // The first model's late result is set aside. (The second model's own first run is refused while the first
-  // holds the workbench; that is queued as its own fix.)
-  expect(get().result?.model_name).not.toBe("AdExNeuron");
-  expect(get().error).toBeNull();
+  expect(get().result?.model_name).toBe("HodgkinHuxleyNeuron");
+  expect(requests.filter((request) => request.line === "POST /api/models/simulate").map((request) => modelOf(request.body)))
+    .toEqual(["AdExNeuron", "HodgkinHuxleyNeuron"]);
 }, 120_000);

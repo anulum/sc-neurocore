@@ -80,7 +80,7 @@ export const studioInitialData = {
   savedSessions: readStoredStudioSessions(),
   sessionWriteResult: null,
   resultExperimentKey: null, analysisExperimentKey: null, trainingExperimentKey: null,
-  error: null, stageFailure: null, projectSaveNotice: null, refusedEdit: null, keepingRefusedEdit: false, projectBranchMessage: null, linkNotice: null, shareNotice: null, isSimulating: false, busyWith: "",
+  error: null, stageFailure: null, projectSaveNotice: null, refusedEdit: null, keepingRefusedEdit: false, projectBranchMessage: null, linkNotice: null, shareNotice: null, isSimulating: false, busyWith: "", simulationQueued: false,
   activeTab: "trace", modelFilter: "", sweepParam: "", sweepParamY: "",
 
 } satisfies StudioStateData;

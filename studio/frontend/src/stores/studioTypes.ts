@@ -312,6 +312,11 @@ export interface StudioState {
    * made every run read as "Simulation running".
    */
   busyWith: string;
+  /**
+   * A simulation was asked for while another run held the Studio. It runs, once, with the settings
+   * as they are when that run is over; the status bar says so meanwhile.
+   */
+  simulationQueued: boolean;
   activeTab: ViewTab;
   modelFilter: string;
   sweepParam: string;

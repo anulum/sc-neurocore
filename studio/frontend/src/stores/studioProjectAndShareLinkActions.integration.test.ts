@@ -125,7 +125,9 @@ describe("server projects", () => {
 });
 
 describe("share links", () => {
-  beforeEach(async () => { await get().loadModels(); });
+  // Loading the catalogue chooses its first model and waits for that model's first run, and for any run
+  // still holding the Studio: the live service's time, not the default hook limit.
+  beforeEach(async () => { await get().loadModels(); }, 60_000);
 
   /**
    * Open the page at a link, as a reader following it does.

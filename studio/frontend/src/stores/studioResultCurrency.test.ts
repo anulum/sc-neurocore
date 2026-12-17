@@ -71,17 +71,6 @@ function deferredRun(): () => void {
 }
 
 describe("a simulation response that arrives late", () => {
-  it("leaves an active request untouched on a busy duplicate", async () => {
-    const release = deferredRun();
-    const run = useStudioStore.getState().runSimulation();
-    const before = useStudioStore.getState();
-    await useStudioStore.getState().runSimulation();
-    expect(useStudioStore.getState()).toBe(before);
-    expect(globalThis.fetch).toHaveBeenCalledOnce();
-    release(); await run;
-    expect(simulationComplete()).toBe(true);
-  });
-
   it("reports invalid changed inputs and releases a completed request", async () => {
     const release = deferredRun();
     const run = useStudioStore.getState().runSimulation();

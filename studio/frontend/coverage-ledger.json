@@ -529,7 +529,7 @@
     },
     "src/components/StatusBar.tsx": {
       "statements": 100,
-      "branches": 97.22,
+      "branches": 97.36,
       "reason": "The default frontend cohort leaves 1 branch unexercised.",
       "todo": "Run a real job and interrupt the backend connection to verify how status and recovery are communicated."
     },
@@ -928,10 +928,10 @@
       "branches": 100
     },
     "src/stores/studioHeavyAnalysis.ts": {
-      "statements": 92.68,
-      "branches": 92,
-      "reason": "The default frontend cohort leaves 3 statements and 4 branches unexercised: the silent returns for a bifurcation or heatmap asked for without its sweep parameters (the controls stay disabled until they are chosen), a refused job request, and a final patch that is not a start.",
-      "todo": "Exercise incomplete sweep axes and a refused job request through the workbench and decide whether a programmatic caller needs a visible refusal for missing sweep parameters, as a busy workbench now gives."
+      "statements": 97.29,
+      "branches": 95.12,
+      "reason": "The default frontend cohort leaves 1 statement and 2 branches unexercised: a refused job request and a final patch that is not a start.",
+      "todo": "Exercise a refused job request and a final patch that is not a start through the workbench, against the live service."
     },
     "src/stores/studioInitialState.ts": {
       "statements": 100,

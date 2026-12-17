@@ -88,9 +88,10 @@ function experimentKeyOrFailure(
  * Run one heavy analysis as a job, and write its result into the store.
  *
  * These are the analyses that take long enough to need a job rather than a
- * request. The guards at the top are refusals, not validation: a sweep with no
- * parameter chosen cannot be built, and starting one while a run is already in
- * flight would leave two sets of results racing for the same fields.
+ * request. An analysis asked for while a run is already in flight is refused,
+ * and said so, since two sets of results would race for the same fields. A
+ * sweep with a parameter missing is refused by the selection, which names the
+ * axis to choose.
  *
  * A request that fails to build is written to the store as a failure. A job
  * that ran and failed is not written again here -- the runner has already
@@ -112,8 +113,6 @@ export async function runStoreHeavyAnalysis(
     set(studioAnalysisErrorState("Another run is still in progress; start the analysis again when it has finished."));
     return;
   }
-  if (kind === "bifurcation" && !s.sweepParam) return;
-  if (kind === "heatmap" && (!s.sweepParam || !s.sweepParamY)) return;
   if (kind === "heatmap") set({ heatmapExperimentKey: null });
   const selection = buildStudioAnalysisJobSelection({
     analysis: kind,

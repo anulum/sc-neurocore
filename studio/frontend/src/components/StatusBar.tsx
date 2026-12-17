@@ -29,13 +29,14 @@ import { useStudioStore } from "../stores/studio";
 export default function StatusBar() {
   const {
     result, activeTab, isSimulating, busyWith, sourceMode, selectedModelName, networkResult, graphSimResult,
-    graphErrors,
+    graphErrors, simulationQueued,
   } = useStudioStore();
 
   const parts: string[] = [];
 
   if (isSimulating) {
     parts.push(`${busyWith.length > 0 ? busyWith : "Run"} running…`);
+    if (simulationQueued) parts.push("then a simulation of the latest settings");
   } else if (activeTab === "canvas") {
     if (graphErrors.length > 0) {
       parts.push(`Network: ${graphErrors.length} problem${graphErrors.length === 1 ? "" : "s"} found`);
