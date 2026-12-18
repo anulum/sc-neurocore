@@ -313,6 +313,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's tests reach the last refusals of four modules (nullclines, the analysis metric contract, the training
+  weight loader and the recording staging protocol) with real inputs, and the four modules join the coverage union.
+
 - The Hub federation package (`sc_neurocore.federation`, five modules) is measured in the coverage union: the run
   omit rule `*/federation/*` is removed, and its own tests hold all five at 100 % statements and branches. The
   federation manifest reads the package version at import, as the desktop backend does. Its version resolver kept

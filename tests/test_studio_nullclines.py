@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import math
+from typing import Any
 
 import numpy as np
 import pytest
@@ -141,6 +142,25 @@ def test_overflow_and_non_finite_samples_are_invalid_not_zero() -> None:
     assert np.asarray(result["validity_1"], dtype=bool).all()
 
 
+def test_a_drift_that_overflows_without_an_exception_is_invalid() -> None:
+    """Mark a sample invalid when float arithmetic carries the drift to infinity.
+
+    ``v * big * big`` raises nothing: away from ``v = 0`` it is an infinite float,
+    not an error, so only the finiteness check keeps it out of the field.
+    """
+    result = nullclines_2d(
+        ["dv/dt = v * big * big - w", "dw/dt = v"],
+        {"big": 1e200},
+        ["v", "w"],
+        {"v": (-1.0, 1.0), "w": (-1.0, 1.0)},
+        21,
+    )
+    validity = np.asarray(result["validity_0"], dtype=bool)
+    assert result["domain"]["status"] == "partial"
+    assert validity[:, 10].all() and int(validity.sum()) == 21
+    assert result["contract"]["domain_detail"]["cells_valid"] == {"v": 21, "w": 441}
+
+
 def test_empty_domain_is_reported_when_no_sample_is_valid() -> None:
     """Report an empty domain when no nullcline sample is admissible."""
     result = nullclines_2d(
@@ -203,7 +223,8 @@ def test_stochastic_drift_field_evaluates_xi_at_zero() -> None:
 )
 def test_invalid_requests_name_their_field(kwargs: dict[str, object], field: str) -> None:
     """Locate an invalid nullcline request by its declared input field."""
-    request: dict[str, object] = {
+    # The request deliberately carries values outside the declared parameter types.
+    request: dict[str, Any] = {
         "equations": ["dv/dt = w", "dw/dt = -v"],
         "params": {},
         "var_names": ["v", "w"],
@@ -212,7 +233,7 @@ def test_invalid_requests_name_their_field(kwargs: dict[str, object], field: str
     }
     request.update(kwargs)
     with pytest.raises(ModelInputError) as info:
-        nullclines_2d(**request)  # type: ignore[arg-type]
+        nullclines_2d(**request)
     assert info.value.field == field
 
 

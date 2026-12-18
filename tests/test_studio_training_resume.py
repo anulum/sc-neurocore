@@ -159,14 +159,11 @@ class TestExactResume:
         )
         job.run_blocking(context)
 
-        config_event = next(event for event in events if event["event"] == "config")
-        assert config_event["data"]["start_epoch"] == 1  # type: ignore[index]
-        epochs = [
-            event["data"]["epoch"]  # type: ignore[index]
-            for event in events
-            if event["event"] == "epoch"
-        ]
-        assert epochs == [1]
+        config_data = next(event["data"] for event in events if event["event"] == "config")
+        assert isinstance(config_data, dict) and config_data["start_epoch"] == 1
+        epoch_data = [event["data"] for event in events if event["event"] == "epoch"]
+        assert all(isinstance(item, dict) for item in epoch_data)
+        assert [item["epoch"] for item in epoch_data if isinstance(item, dict)] == [1]
 
 
 class TestResumeRefusals:
@@ -320,6 +317,51 @@ class TestSavedPosition:
         )
 
         assert load_training_resume_block(buffer.getvalue()) == {}
+
+    @pytest.mark.parametrize(
+        ("saved", "reason"),
+        [
+            ("pickled-path", "could not be deserialized"),
+            ("tensor-list", "is not a checkpoint object"),
+            ("older-schema", "schema is unsupported"),
+            ("resume-list", "invalid resume block"),
+        ],
+    )
+    def test_a_payload_that_is_not_a_saved_position_is_refused(
+        self, saved: str, reason: str
+    ) -> None:
+        """Refuse each payload the loader's boundary does not admit, with its own reason.
+
+        A pickled path needs a global the ``weights_only`` unpickler does not allow;
+        the others load but are not a checkpoint of this schema with a position.
+
+        Parameters
+        ----------
+        saved : str
+            Which object ``torch.save`` writes.
+        reason : str
+            The refusal the loader states.
+        """
+        import torch
+
+        objects: dict[str, object] = {
+            "pickled-path": Path("checkpoint"),
+            "tensor-list": [torch.zeros(1)],
+            "older-schema": {
+                "schema_version": "studio.training.torch-state-dict.v0",
+                "model_state_dict": {"w": torch.zeros(1)},
+            },
+            "resume-list": {
+                "schema_version": "studio.training.torch-state-dict.v1",
+                "model_state_dict": {"w": torch.zeros(1)},
+                "resume_state": [1, 2],
+            },
+        }
+        buffer = io.BytesIO()
+        torch.save(objects[saved], buffer)
+
+        with pytest.raises(ValueError, match=reason):
+            load_training_resume_block(buffer.getvalue())
 
 
 class TestSavedPositionSurface:

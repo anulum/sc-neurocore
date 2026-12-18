@@ -77,10 +77,35 @@ def test_metric_contract_validates_and_serialises() -> None:
     assert contract_summary({"rates": [1.0]}) == (None, None)
     with pytest.raises(ValueError, match="kind"):
         MetricContract(kind="", definition="x", units={}, applicability=())
+    with pytest.raises(ValueError, match="definition must not be empty"):
+        MetricContract(kind="k", definition="", units={}, applicability=())
+    # A deserialised contract can carry any domain text; the dataclass must refuse it.
+    unknown_domain: dict[str, Any] = {
+        "kind": "k",
+        "definition": "x",
+        "units": {},
+        "applicability": (),
+        "domain": "void",
+    }
     with pytest.raises(ValueError, match="domain"):
-        MetricContract(kind="k", definition="x", units={}, applicability=(), domain="void")  # type: ignore[arg-type]
+        MetricContract(**unknown_domain)
     with pytest.raises(ValueError, match="unknown domain"):
         contract_summary({"contract": {"kind": "k", "domain": "void"}})
+
+
+@pytest.mark.parametrize("kind", [7, "", None], ids=["number", "empty", "absent"])
+def test_a_contract_block_without_a_named_kind_has_no_summary(kind: object) -> None:
+    """Read a contract block whose kind is not a non-empty string as no contract.
+
+    Parameters
+    ----------
+    kind : object
+        The kind the block carries; ``None`` leaves the key out.
+    """
+    block: dict[str, object] = {"domain": "void"}
+    if kind is not None:
+        block["kind"] = kind
+    assert contract_summary({"contract": block}) == (None, None)
 
 
 def test_manifest_records_contract_kind_and_domain() -> None:
@@ -95,7 +120,8 @@ def test_manifest_records_contract_kind_and_domain() -> None:
         analysis_type="fi_curve", source="ode", request_payload={}, result_payload=payload
     ).to_public_dict()
     assert manifest["contract"] == "fi-curve" and manifest["domain"] == "empty"
-    assert "contract" in list(manifest["output_keys"])  # type: ignore[arg-type]
+    output_keys = manifest["output_keys"]
+    assert isinstance(output_keys, list) and "contract" in output_keys
 
 
 def test_sensitivity_reports_undefined_points_with_reasons() -> None:
