@@ -6,6 +6,7 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Studio frontend API
 // Studio API: simulation endpoints.
+import { readSimulateResponse } from "../analysisResponseReader";
 import { post } from "./http";
 import type {
   SimulateResponse,
@@ -21,7 +22,8 @@ import type {
  * @param req - The equations, parameters, initial state and protocol.
  * @returns The trace, its spikes and the statistics the server computed.
  */
-export const simulateODE = (req: Record<string, unknown>) => post<SimulateResponse>("/simulate", req);
+export const simulateODE = (req: Record<string, unknown>) =>
+  post<SimulateResponse>("/simulate", req).then(readSimulateResponse);
 
 /**
  * Run one catalogue neuron model.
@@ -33,7 +35,8 @@ export const simulateODE = (req: Record<string, unknown>) => post<SimulateRespon
  * @param req - The model name and whatever the caller wants to override.
  * @returns The trace, its spikes and the statistics the server computed.
  */
-export const simulateModel = (req: Record<string, unknown>) => post<SimulateResponse>("/models/simulate", req);
+export const simulateModel = (req: Record<string, unknown>) =>
+  post<SimulateResponse>("/models/simulate", req).then(readSimulateResponse);
 
 /**
  * Run a balanced excitatory-inhibitory network.

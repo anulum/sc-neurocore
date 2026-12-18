@@ -28,7 +28,7 @@ it.each(["url", "click"] as const)("reports %s download failure and permits retr
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   useStudioStore.setState({ sourceMode: "model", selectedModelName: "SCLapicqueLIFNeuron" });
   const result = { time: [0.1], states: { v: [-65] }, current_trace: [10], spikes: [],
-    spike_count: 0, stats: { rate_hz: 0 }, dt: 0.1, n_steps: 1,
+    spike_count: 0, stats: { rate_hz: 0, isi_mean_ms: null, isi_cv: null, isi_histogram: null }, dt: 0.1, n_steps: 1,
     model_name: "SCLapicqueLIFNeuron", run_metadata: {
       schema_version: "studio.simulation-run.v1", source: "model", status: "completed",
       evidence_classification: "simulation", input_sha256: "a".repeat(64),
@@ -82,7 +82,7 @@ it.each([
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   useStudioStore.setState({ sourceMode: "model", selectedModelName: "SCLapicqueLIFNeuron" });
   const response = { time: [0.1], states: { v: [-65] }, current_trace: [10],
-    spikes: [], spike_count: 0, stats: { rate_hz: 0 }, dt: 0.1, n_steps: 1,
+    spikes: [], spike_count: 0, stats: { rate_hz: 0, isi_mean_ms: null, isi_cv: null, isi_histogram: null }, dt: 0.1, n_steps: 1,
     model_name: "SCLapicqueLIFNeuron", run_metadata: metadata };
   const validMetadata = { schema_version: "studio.simulation-run.v1", source: "model",
     status: "completed", evidence_classification: "simulation", input_sha256: "a".repeat(64),
@@ -123,7 +123,7 @@ it.each((["simulation", "analysis"] as const).flatMap((kind) =>
   const runMetadata = { schema_version: "studio.simulation-run.v1", source: "model", status: "completed", evidence_classification: "simulation",
     input_sha256: "a".repeat(64), result_sha256: "b".repeat(64), dt: 0.1, n_steps: 1, sample_count: 1, spike_count: 0, state_variables: ["v"] };
   const result = kind === "simulation" ? { time: [0.1], states: { v: [-65] }, current_trace: [10], spikes: [], spike_count: 0,
-    stats: { rate_hz: 0 }, dt: 0.1, n_steps: 1, model_name: "SCLapicqueLIFNeuron", run_metadata: runMetadata }
+    stats: { rate_hz: 0, isi_mean_ms: null, isi_cv: null, isi_histogram: null }, dt: 0.1, n_steps: 1, model_name: "SCLapicqueLIFNeuron", run_metadata: runMetadata }
     : { currents: [0, 1], rates: [0, 5], analysis_metadata: { schema_version: "studio.analysis-result.v1", analysis_type: "fi_curve",
       source: "model", status: "completed", evidence_classification: "analysis", input_sha256: "a".repeat(64), result_sha256: "c".repeat(64), output_keys: ["currents", "rates"] } };
   const job = { job_id: "sj_cart", kind: "analysis", owner: "studio", status: "completed", result,

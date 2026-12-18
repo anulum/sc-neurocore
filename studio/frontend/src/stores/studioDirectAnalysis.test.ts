@@ -74,9 +74,12 @@ function payload(action: Action): object {
     case "runCompare": return { analysis_metadata, a: sim, b: sim };
     case "runNullclines": return { analysis_metadata, var_names: ["v", "w"],
       nullcline_0: { variable: "v", points: [[0, 1]] }, nullcline_1: { variable: "w", points: [[0, 0]] } };
-    case "runFreqResponse": return { analysis_metadata, frequencies_hz: [1, 2], cycles: [0, 1], rates: [null, 1],
-      modulation_hz: [null, 1], gain: [null, 0.2], phase_lag_deg: [null, 10], vector_strength: [null, 0.5],
-      bias: 10, depth: 0.5, amplitude: 5 };
+    // The service's own shape: at least three frequencies and one value per frequency in every list.
+    case "runFreqResponse": return { analysis_metadata, frequencies_hz: [1, 2, 4], cycles: [0, 1, 2], rates: [null, 1, 1],
+      modulation_hz: [null, 1, 1], gain: [null, 0.2, 0.2], phase_lag_deg: [null, 10, 12], vector_strength: [null, 0.5, 0.5],
+      phase_quantization_deg: [null, 3.6, 3.6], samples_per_period: [null, 50, 25],
+      point_status: ["incomplete_cycle", "measured", "measured"], phase_reference: "signed-drive-maximum",
+      minimum_phase_vector_strength: 0.01, bias: 10, depth: 0.5, amplitude: 5 };
   }
 }
 
@@ -90,7 +93,7 @@ it.each(["current", "stale", "empty", "nonfinite", "large"] as const)("validates
   vi.stubGlobal("fetch", vi.fn<typeof globalThis.fetch>().mockResolvedValue(new Response(JSON.stringify({
     time: samples.map((_, index) => index), dt: 1, n_steps: samples.length,
     states: { v: samples, w: samples.map((_, index) => 3 + index / Math.max(1, samples.length - 1)) },
-    current_trace: samples.map(() => 1), spikes: [], spike_count: 0, stats: { rate_hz: 0 },
+    current_trace: samples.map(() => 1), spikes: [], spike_count: 0, stats: { rate_hz: 0, isi_mean_ms: null, isi_cv: null, isi_histogram: null },
   }))));
   await useStudioStore.getState().runSimulation();
   const key = studioExperimentKey(studioSimulationConfigInput(useStudioStore.getState()));
@@ -257,7 +260,7 @@ it.each(["observed", "legacy", "no-result"] as const)(
     useStudioStore.setState({ dt: 1 });
     const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(Response.json({
       time: [5, 10], dt: 5, n_steps: 2, states: { v: [0, 1], w: [1, 0] },
-      current_trace: [1, 1], spikes: [], spike_count: 0, stats: { rate_hz: 0 },
+      current_trace: [1, 1], spikes: [], spike_count: 0, stats: { rate_hz: 0, isi_mean_ms: null, isi_cv: null, isi_histogram: null },
       ...(condition === "observed" ? { observation: { clock: "post-step", dt: 5 } } : {}),
     }));
     vi.stubGlobal("fetch", fetch);

@@ -334,7 +334,7 @@ describe("useStudioAnalysisJobIntegration real React DOM mount", () => {
     act(() => { if (latest?.request.ok) latest.startJob(latest.request.value); });
     const simulation = useStudioStore.getState().runSimulation();
     expect(useStudioStore.getState().isSimulating).toBe(true);
-    const response = JSON.stringify({ time: [0], states: { v: [0] }, spikes: [], spike_count: 0, n_steps: 1, dt: 0.1, current_trace: [12], stats: { rate_hz: 0 } });
+    const response = JSON.stringify({ time: [0], states: { v: [0] }, spikes: [], spike_count: 0, n_steps: 1, dt: 0.1, current_trace: [12], stats: { rate_hz: 0, isi_mean_ms: null, isi_cv: null, isi_histogram: null } });
     if (!pending) { finishSimulation(new Response(response)); await simulation; }
     await act(async () => { await vi.advanceTimersByTimeAsync(30); });
     const busyAfterPanel = useStudioStore.getState().isSimulating;
