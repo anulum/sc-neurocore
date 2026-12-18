@@ -313,6 +313,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's training refusal tests send event data (a real contract, an empty object and an empty list) with a static
+  dataset, which both admission routes refuse, and the training contract joins the coverage union.
+
 - Studio's attach tests send the training attach worker payloads without their fields and with an unknown mode,
   each refused before training, and the training process module joins the coverage union.
 

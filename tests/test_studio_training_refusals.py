@@ -156,6 +156,36 @@ def test_public_config_refusal_remains_value_error() -> None:
 
 
 @pytest.mark.parametrize("route", _ROUTES)
+@pytest.mark.parametrize("declaration", ["contract", "empty-object", "empty-list"])
+def test_a_static_dataset_refuses_an_event_data_contract(
+    experiment: tuple[TestClient, dict[str, object]], route: str, declaration: str
+) -> None:
+    """Any event data declaration sent with a static dataset is refused before a job exists.
+
+    An empty object or list is a declaration too, not an absent one: only a
+    request without ``event_data`` (or with ``null``) trains a static dataset.
+
+    Parameters
+    ----------
+    experiment : tuple of TestClient and dict
+        The application and a real event-training contract.
+    route : str
+        The admission route asked.
+    declaration : str
+        Which declaration is sent: the real contract, ``{}`` or ``[]``.
+    """
+    client, contract = experiment
+    sent: object = {"contract": contract, "empty-object": {}, "empty-list": []}[declaration]
+    detail = _post_rejected(client, route, {"dataset": "synthetic", "event_data": sent})
+    reason = "static datasets do not accept event data contracts."
+    if route == _ROUTES[0]:
+        assert _object(detail)["field"] == "event_data"
+        assert reason in str(_object(detail)["reason"])
+    else:
+        assert detail == f"event_data: {reason}"
+
+
+@pytest.mark.parametrize("route", _ROUTES)
 @pytest.mark.parametrize("field", ("lr", "max_grad_norm"))
 def test_unrepresentable_scalar_is_an_authored_refusal(
     experiment: tuple[TestClient, dict[str, object]], route: str, field: str
