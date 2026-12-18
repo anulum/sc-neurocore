@@ -56,7 +56,9 @@ UTC time and where its record is kept. A candidate whose added ``pragmas`` or ``
 entry, or whose added line excluded by its own pragma, matches a licence of the **base**
 inventory is not refused for it. Licences are read only from the base, so a candidate
 can never license its own exclusion; it can only consume a licence an earlier, reviewed
-commit holds. :func:`pending_licence_problems` holds the inventory's pending licences to
+commit holds. Each licence admits one pragma: a second added pragma with the same file,
+function and code digest is refused, and a pending licence whose code digest matches more
+than one line of its function is refused as ambiguous. :func:`pending_licence_problems` holds the inventory's pending licences to
 a recorded ruling, refuses one that is already a pragma and one left unconsumed for more
 than :data:`PENDING_DAYS` days.
 
@@ -90,6 +92,7 @@ import re
 import subprocess
 import sys
 import tomllib
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -423,7 +426,9 @@ def pending_licence_problems(
     A pending licence names a ruling the inventory records under ``rulings`` and is
     consumed within :data:`PENDING_DAYS` days of its ruling. A pragma licence covers a
     pragma that is not yet in ``pragmas``; a licence for an omitted file covers a line
-    that is not yet in that file, which is checked when ``root`` is given.
+    that is not yet in that file, which is checked when ``root`` is given. With ``root``
+    a pragma licence must also name one line: a code digest that matches more than one
+    line of its function, before any pragma on them, could license each of them.
 
     Parameters
     ----------
@@ -463,10 +468,50 @@ def pending_licence_problems(
                 problems.append(
                     f"{name}: the licensed {written} is already written; remove the licence"
                 )
+            if key == PENDING and root is not None:
+                matches = _matching_lines(root, licence)
+                if matches > 1:
+                    problems.append(
+                        f"{name}: its code digest matches {matches} lines of its function;"
+                        " license a line that occurs once"
+                    )
             ruled = datetime.strptime(licence["ruled_at_utc"], RULING_TIME).replace(tzinfo=UTC)
             if now - ruled > timedelta(days=PENDING_DAYS):
                 problems.append(f"{name}: pending for more than {PENDING_DAYS} days")
     return problems
+
+
+def _matching_lines(root: Path, licence: Mapping[str, str]) -> int:
+    """Count the lines of a pragma licence's function whose code has its digest.
+
+    Parameters
+    ----------
+    root : Path
+        Working tree of the repository.
+    licence : mapping of str to str
+        A pragma licence: its ``path``, ``function`` and ``code_sha256``.
+
+    Returns
+    -------
+    int
+        How many lines of the function carry the licensed code, measured before any
+        coverage pragma on the line; 0 when the file is absent.
+    """
+    target = root / licence["path"]
+    if not target.is_file():
+        return 0
+    text = target.read_text(encoding="utf-8")
+    owners = _owners(text, licence["path"])
+    count = 0
+    for number, line in enumerate(text.splitlines(), start=1):
+        own = PRAGMA.search(line)
+        code = line[: own.start()] if own is not None else line
+        if (
+            owners.get(number, MODULE_OWNER) == licence["function"]
+            and _line_digest(code) == licence["code_sha256"]
+        ):
+            count += 1
+    return count
 
 
 def _base_file(root: Path, commit: str, path: str) -> str:
@@ -597,26 +642,27 @@ def added_inventory_entries(
     candidate : dict of str to list of str
         The candidate inventory lists.
     licences : sequence of mapping of str to str, optional
-        The base's pending owner licences; an added entry naming a licensed pragma is
-        not a finding.
+        The base's pending owner licences; each admits one added entry naming its pragma
+        in each list.
 
     Returns
     -------
     list of str
-        One message per added entry, in inventory order.
+        One message per added entry, in inventory order: an entry is added when the
+        candidate holds it more often than the base and the base's licences together.
     """
-    licensed = {
+    licensed = Counter(
         _licence_entry(licence["path"], licence["function"], licence["code_sha256"])
         for licence in licences
-    }
+    )
     findings: list[str] = []
     for kind in LINE_EXCLUSIONS:
-        known = set(base[kind]) | licensed
-        findings.extend(
-            f"inventory: added {kind} entry {entry}"
-            for entry in candidate[kind]
-            if entry not in known
-        )
+        allowed = Counter(base[kind]) + licensed
+        seen: Counter[str] = Counter()
+        for entry in candidate[kind]:
+            seen[entry] += 1
+            if seen[entry] > allowed[entry]:
+                findings.append(f"inventory: added {kind} entry {entry}")
     return findings
 
 
@@ -827,10 +873,10 @@ def excluded_code(
                 f"omit: {path} is omitted by the candidate's globs, not by base {commit[:12]}"
             )
     pattern = join_regex(exclude_lines)
-    licensed = {
+    licensed = Counter(
         _licence_entry(licence["path"], licence["function"], licence["code_sha256"])
         for licence in licences
-    }
+    )
     omit_licensed = {
         _licence_entry(licence["path"], licence["function"], licence["code_sha256"])
         for licence in omit_licences
@@ -880,7 +926,9 @@ def excluded_code(
                 if own is not None:
                     digest = hashlib.sha256(line[: own.start()].strip().encode("utf-8"))
                     owner = owners.get(number, "<module>")
-                    if _licence_entry(path, owner, digest.hexdigest()) in licensed:
+                    key = _licence_entry(path, owner, digest.hexdigest())
+                    if licensed[key] > 0:
+                        licensed[key] -= 1
                         continue
                 findings.append(f"excluded: {path}:{number} adds excluded code: {line.strip()}")
     return findings

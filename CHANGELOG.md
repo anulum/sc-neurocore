@@ -815,6 +815,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- The coverage exclusion ratchet lets each owner licence admit exactly one pragma, and refuses a pending licence
+  whose code digest matches more than one line of its function.
+
 - REUSE accepts the two notebooks whose outputs print generated Verilog. The Python 3.14 switch executed them again,
   and the equation compiler now heads its Verilog with an `SPDX-License-Identifier` line, so REUSE read notebook
   08's output as the notebook's own, invalid, licence expression and the security packet failed on `f182e0a91`.

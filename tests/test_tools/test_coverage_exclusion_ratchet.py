@@ -999,6 +999,102 @@ def test_a_licence_covers_only_its_own_function_and_code(
     assert "adds excluded code" in out
 
 
+REPEATED_MODULE = (
+    MODULE
+    + """
+
+def step(value: int) -> int:
+    if value < 0:
+        raise RuntimeError("no progress")
+    if value > 9:
+        raise RuntimeError("no progress")
+    return value
+"""
+)
+
+
+def _repeated_with_pragmas(count: int) -> str:
+    """Return the repeated-guard module with a licensed pragma on its first ``count`` guards.
+
+    Parameters
+    ----------
+    count : int
+        How many of the two identical guards carry the pragma.
+
+    Returns
+    -------
+    str
+        The module text.
+    """
+    return REPEATED_MODULE.replace(GUARD, GUARD + "  # pragma: no cover - named invariant", count)
+
+
+def test_one_licence_admits_one_pragma_of_a_repeated_guard(repo: Path) -> None:
+    """A licence for code that repeats in its function still admits exactly one pragma."""
+    _put(repo, "src/pkg/mod.py", REPEATED_MODULE)
+    _inventory(repo, {**_edited(), "rulings": [RULING], "licences_pending": [LICENCE]})
+    _commit_all(repo, "record the owner licence")
+    _write_pragma(repo, _repeated_with_pragmas(1), ENTRY, pending=[])
+    assert _check(repo) == 0
+
+
+def test_a_second_pragma_on_a_repeated_guard_is_refused(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """One licence cannot admit two pragmas, in the inventory or in the source."""
+    _put(repo, "src/pkg/mod.py", REPEATED_MODULE)
+    _inventory(repo, {**_edited(), "rulings": [RULING], "licences_pending": [LICENCE]})
+    _commit_all(repo, "record the owner licence")
+    _put(repo, "src/pkg/mod.py", _repeated_with_pragmas(2))
+    inventory = _edited(
+        pragmas=[*BASE_INVENTORY["pragmas"], ENTRY, ENTRY],
+        licensed=[*BASE_INVENTORY["licensed"], ENTRY, ENTRY],
+    )
+    _inventory(repo, {**inventory, "rulings": [RULING], "licences_pending": []})
+    assert _check(repo) == 1
+    out = capsys.readouterr().out
+    assert out.count("inventory: added pragmas entry") == 1
+    assert out.count("inventory: added licensed entry") == 1
+    first, second = [
+        number
+        for number, line in enumerate(REPEATED_MODULE.splitlines(), start=1)
+        if line.strip() == GUARD
+    ]
+    assert out.count("adds excluded code: ") == 1
+    assert f"src/pkg/mod.py:{second} adds excluded code: {GUARD}" in out
+    assert f"src/pkg/mod.py:{first} adds" not in out
+
+
+def test_a_pending_licence_of_a_repeated_guard_is_ambiguous(repo: Path) -> None:
+    """A pending licence whose code occurs twice in its function names no one line."""
+    _put(repo, "src/pkg/mod.py", REPEATED_MODULE)
+    document = {"rulings": [RULING], "licences_pending": [LICENCE]}
+    (found,) = ratchet.pending_licence_problems(document, RULED, repo)
+    assert found == (
+        "src/pkg/mod.py:step: its code digest matches 2 lines of its function;"
+        " license a line that occurs once"
+    )
+    # A pragma already on one of the lines does not hide it: the code before it still matches.
+    _put(repo, "src/pkg/mod.py", _repeated_with_pragmas(1))
+    assert ratchet.pending_licence_problems(document, RULED, repo) == [found]
+    _put(repo, "src/pkg/mod.py", GUARDED_MODULE)
+    assert ratchet.pending_licence_problems(document, RULED, repo) == []
+    # The same code in another function is another licence's line, not a second match.
+    elsewhere = GUARDED_MODULE + GUARDED_MODULE.split(MODULE, 1)[1].replace(
+        "def step(", "def leap("
+    )
+    _put(repo, "src/pkg/mod.py", elsewhere)
+    assert ratchet.pending_licence_problems(document, RULED, repo) == []
+
+
+def test_a_pending_licence_for_a_file_not_yet_written_matches_no_line(repo: Path) -> None:
+    """A licence for a module that does not exist yet has no line to be ambiguous about."""
+    licence = {**LICENCE, "path": "src/pkg/later.py"}
+    document = {"rulings": [RULING], "licences_pending": [licence]}
+    assert not (repo / "src/pkg/later.py").exists()
+    assert ratchet.pending_licence_problems(document, RULED, repo) == []
+
+
 def test_a_licence_does_not_cover_code_a_pattern_excludes(
     repo: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
