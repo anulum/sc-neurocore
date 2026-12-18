@@ -573,6 +573,8 @@ export default function ModelBrowser() {
 
             {patterns.length > 0 && (
                 <div
+                    role="group"
+                    aria-label="Filter by firing pattern"
                     style={{
                         display: "flex",
                         gap: 3,

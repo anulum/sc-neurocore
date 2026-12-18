@@ -17,7 +17,7 @@ import { fetchStudioJobAtStatusRoute } from "../src/api/client";
 import { validateModelScanJobResult } from "../src/modelScanJobValidation";
 import { useStudioStore } from "../src/stores/studio";
 
-it("shows the worker's catalogue evidence and refuses a truncated copy of the same run", async () => {
+it("shows the worker's catalogue evidence, filters by its firing patterns, and refuses a truncated copy of the same run", async () => {
   const server = await startCandidateTestServer();
   const dom = window as unknown as Window;
   const settings = dom.happyDOM.settings.fetch;
@@ -65,6 +65,37 @@ it("shows the worker's catalogue evidence and refuses a truncated copy of the sa
     expect(host.textContent).toContain(metadata.result_sha256.slice(0, 10));
     expect(validateModelScanJobResult({ ...result.value, models: models.slice(1) }))
       .toEqual({ ok: false, error: "model_scan_model_count_mismatch" });
+
+    // Each firing pattern the run found filters the rows to the models the run itself classified so.
+    const rows = (): string[] => Array.from(host.querySelectorAll('[data-testid^="model-contract-"]'))
+      .map(row => (row.getAttribute("data-testid") ?? "").slice("model-contract-".length)).sort();
+    const everyRow = rows();
+    const patternOf = new Map(models.map(model => [model.name, model.pattern]));
+    const found = [...new Set(models.map(model => model.pattern))].sort();
+    expect(found.length).toBeGreaterThan(1);
+    const group = host.querySelector('[role="group"][aria-label="Filter by firing pattern"]');
+    if (!group) throw new Error("Missing firing-pattern filter");
+    const choice = (label: string): HTMLButtonElement => {
+      const item = Array.from(group.querySelectorAll("button")).find(candidate => candidate.textContent === label);
+      if (!item) throw new Error(`Missing pattern ${label}`);
+      return item;
+    };
+    expect(Array.from(group.querySelectorAll("button")).map(item => item.textContent)).toEqual(["all", ...found]);
+    for (const pattern of found) {
+      act(() => { choice(pattern).click(); });
+      expect(choice(pattern).getAttribute("aria-pressed")).toBe("true");
+      expect(choice("all").getAttribute("aria-pressed")).toBe("false");
+      const expected = everyRow.filter(name => patternOf.get(name) === pattern);
+      expect(expected.length).toBeGreaterThan(0);
+      expect(rows()).toEqual(expected);
+    }
+    // Pressing the chosen pattern again clears the filter, and so does "all".
+    act(() => { choice(found.at(-1) ?? "").click(); });
+    expect(rows()).toEqual(everyRow);
+    expect(choice("all").getAttribute("aria-pressed")).toBe("true");
+    act(() => { choice(found[0] ?? "").click(); });
+    act(() => { choice("all").click(); });
+    expect(rows()).toEqual(everyRow);
 
     // Cancel a second, distinct process through the real local supervisor.
     // The previous evidence must disappear as soon as the new run starts.

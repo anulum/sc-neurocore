@@ -406,10 +406,10 @@
       "branches": 100
     },
     "src/components/ModelBrowser.tsx": {
-      "statements": 98.03,
-      "branches": 85.92,
-      "reason": "The default frontend cohort leaves 2 statements and 19 branches unexercised. Reachable and not yet tested: the firing-pattern filter, which appears only after a catalogue scan; colour fallbacks for a behaviour, maturity or pattern without a palette entry; a model with invalid metadata or without a description; a family filter the facets no longer list; and a query failure that is not an Error. Unreachable through the render: the scan control's refused click (the button is disabled exactly when a scan cannot start) and the short-label fallback (a label is built for every catalogue model the rows are drawn from).",
-      "todo": "Run a bounded catalogue scan through the workbench and filter by a found firing pattern against the scan's own classification; reach the remaining display fallbacks with real catalogue entries."
+      "statements": 100,
+      "branches": 91.11,
+      "reason": "The default frontend cohort leaves 0 statements and 12 branches unexercised. Reachable and not yet tested: colour fallbacks for a behaviour, maturity or pattern without a palette entry (every pattern the live scan finds has one); a model with invalid metadata or without a description; a family filter the facets no longer list; and a query failure that is not an Error. Unreachable through the render: the scan control's refused click (the button is disabled exactly when a scan cannot start) and the short-label fallback (a label is built for every catalogue model the rows are drawn from).",
+      "todo": "Reach the remaining display fallbacks with real catalogue entries."
     },
     "src/components/ModelCapabilities.tsx": {
       "statements": 100,
