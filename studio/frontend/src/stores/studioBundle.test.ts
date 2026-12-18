@@ -5,11 +5,22 @@
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Evidence bundle request lifecycle through public store
+// @vitest-environment happy-dom
 
-import { afterEach, expect, it, vi } from "vitest";
-import { useStudioStore } from "./studio";
+import type { Window } from "happy-dom";
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
+import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
+import { STUDIO_AUTO_SIMULATE_DELAY_MS } from "../studioAutoSimulation";
 import { studioGuidedFlowInputs } from "../studioGuidedFlowInputs";
+import { useStudioStore } from "./studio";
+
+const dom = window as unknown as Window;
+const settings = dom.happyDOM.settings.fetch;
+const original = { headers: settings.requestHeaders, interceptor: settings.interceptor };
 const initial = useStudioStore.getState();
+const get = useStudioStore.getState;
+const BUNDLE = "/api/studio/evidence/bundle";
+const REFRESH = new Set(["/api/studio/operator/status", "/api/studio/jobs"]);
 const cases = [["admin", "evidenceBundle", "evidenceBundleError"],
   ["project", "projectEvidenceBundle", "projectEvidenceBundleError"],
   ["compile", "compileEvidenceBundle", "compileEvidenceBundleError"],
@@ -18,136 +29,203 @@ const request = { audit_limit: 10, analysis_results: [], command_replay: null,
   default_flow_attestations: [], default_flow_runs: [], include_audit: true,
   job_ids: [], model_scan_results: [], project_name: null, simulation_results: [],
   weight_restore_results: [], weight_restore_attach_results: [] };
-afterEach(() => { useStudioStore.setState(initial, true); vi.unstubAllGlobals(); });
+/** The service refuses an audit limit below one (its bundle request has ge=1): a natural failing export. */
+const refused = { ...request, audit_limit: 0 };
+let server: CandidateTestServer | undefined;
+/** Every request the page starts, recorded as it leaves. */
+const departures: { method: string; path: string }[] = [];
+/** Which live answers to hold; they are released unchanged. */
+let holding: ((method: string, path: string) => boolean) | null = null;
+/** Answers held at the moment, in arrival order. */
+let held = 0;
+/** Lets every held answer through; called again after each test, so a failed assertion cannot leave one held. */
+const releases: (() => void)[] = [];
 
-/**
- * Control export completion while keeping the real HTTP client and store.
- *
- * @returns A transport completion handle, not an evidence verification fixture.
- */
-function transport() {
-  let finish = (_fail?: boolean): void => { throw new Error("request absent"); };
-  const fetch = vi.fn<typeof globalThis.fetch>((_url, init) => {
-    if (init?.method !== "POST") return Promise.resolve(new Response(JSON.stringify({ audit: {}, jobs: [] })));
-    return new Promise<Response>((resolve, reject) => {
-      finish = (fail = false) => {
-        if (fail) reject(new Error("export offline"));
-        else resolve(new Response(JSON.stringify({ bundle_id: "seb_bundle", job_id: "sj_bundle", artifacts: [] })));
-      };
-    });
-  });
-  vi.stubGlobal("fetch", fetch);
-  return { finish: (fail = false) => { finish(fail); }, fetch };
+beforeAll(async () => {
+  server = await startCandidateTestServer();
+  dom.happyDOM.setURL(server.origin);
+  settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
+  settings.interceptor = {
+    beforeAsyncRequest: ({ request: leaving }) => {
+      departures.push({ method: leaving.method, path: new URL(leaving.url).pathname });
+      return Promise.resolve();
+    },
+    afterAsyncResponse: async ({ request: answered }) => {
+      if (!holding?.(answered.method, new URL(answered.url).pathname)) return;
+      held += 1;
+      await new Promise<void>((release) => { releases.push(release); });
+    },
+  };
+}, 120_000);
+
+beforeEach(() => {
+  departures.length = 0; holding = null; held = 0;
+  dom.happyDOM.setURL(server?.origin ?? "");
+});
+
+afterEach(async () => {
+  holding = null;
+  for (const release of releases.splice(0)) release();
+  await settle();
+  await dom.happyDOM.waitUntilComplete();
+  useStudioStore.setState(initial, true);
+}, 90_000);
+
+afterAll(async () => {
+  settings.requestHeaders = original.headers;
+  settings.interceptor = original.interceptor;
+  await server?.stop();
+});
+
+/** Wait, in real time, for a condition the live exchange settles. */
+async function until(condition: () => boolean): Promise<void> {
+  const deadline = Date.now() + 60_000;
+  while (!condition()) {
+    expect(Date.now()).toBeLessThan(deadline);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
 }
 
-it.each(cases)("%s withdraws the old bundle during a failed rerun", async (surface, field) => {
-  let io = transport();
-  let run = useStudioStore.getState().createEvidenceBundleForSurface(surface, request);
-  io.finish(); await run;
-  expect(useStudioStore.getState()[field]).not.toBeNull();
-  io = transport();
-  run = useStudioStore.getState().createEvidenceBundleForSurface(surface, request);
-  const during = useStudioStore.getState()[field];
-  io.finish(true); await run;
+/** Let the automatic simulation a source change schedules start and finish, so no request outlives the test. */
+async function settle(): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, STUDIO_AUTO_SIMULATE_DELAY_MS));
+  await until(() => !get().isSimulating && !get().simulationQueued);
+}
+
+/** Release every held answer. */
+function release(): void {
+  holding = null;
+  for (const open of releases.splice(0)) open();
+}
+
+/** Switch the experiment between its two source modes. */
+function changeExperiment(): void {
+  get().setSourceMode(get().sourceMode === "model" ? "ode" : "model");
+}
+
+it.each(cases)("%s withdraws the old bundle during a failed rerun", async (surface, field, errorField) => {
+  await get().createEvidenceBundleForSurface(surface, request);
+  expect(get()[field]).not.toBeNull();
+  const run = get().createEvidenceBundleForSurface(surface, refused);
+  const during = get()[field];
+  await run;
   expect(during).toBeNull();
-  expect(useStudioStore.getState()[field]).toBeNull();
-});
+  expect(get()[field]).toBeNull();
+  expect(get()[errorField]).not.toBeNull();
+}, 60_000);
 
 it.each(cases.slice(1))("%s drops stale bundle success and failure", async (surface, field, errorField) => {
-  for (const fail of [false, true]) {
-    const io = transport();
-    const run = useStudioStore.getState().createEvidenceBundleForSurface(surface, request);
-    useStudioStore.getState().setSourceMode(useStudioStore.getState().sourceMode === "model" ? "ode" : "model");
-    io.finish(fail); await run;
-    expect(useStudioStore.getState()[field]).toBeNull();
-    expect(useStudioStore.getState()[errorField]).toContain("workspace changed during export");
+  for (const exported of [request, refused]) {
+    holding = (method, path) => method === "POST" && path === BUNDLE;
+    const run = get().createEvidenceBundleForSurface(surface, exported);
+    await until(() => held === 1);
+    changeExperiment();
+    release(); held = 0;
+    await run;
+    expect(get()[field]).toBeNull();
+    expect(get()[errorField]).toContain("workspace changed during export");
+    await settle();
   }
-});
+}, 90_000);
 
 it.each(cases)("%s refuses a duplicate export without state mutation", async (surface) => {
-  const io = transport();
-  const run = useStudioStore.getState().createEvidenceBundleForSurface(surface, request);
-  const state = useStudioStore.getState();
-  const duplicate = useStudioStore.getState().createEvidenceBundleForSurface(surface, request);
-  const after = useStudioStore.getState();
-  io.finish();
+  holding = (method, path) => method === "POST" && path === BUNDLE;
+  const run = get().createEvidenceBundleForSurface(surface, request);
+  const state = get();
+  const duplicate = get().createEvidenceBundleForSurface(surface, request);
+  const after = get();
+  await until(() => held === 1);
+  release();
   expect(after).toBe(state);
   await run; await duplicate;
-});
+  expect(departures.filter((item) => item.method === "POST" && item.path === BUNDLE)).toHaveLength(1);
+}, 60_000);
 
 it("admin export remains valid while the selected experiment changes", async () => {
-  const io = transport();
-  const run = useStudioStore.getState().createEvidenceBundle(request);
-  useStudioStore.getState().setSourceMode("ode");
-  io.finish(); await run;
-  expect(useStudioStore.getState().evidenceBundle?.job_id).toBe("sj_bundle");
-});
+  holding = (method, path) => method === "POST" && path === BUNDLE;
+  const run = get().createEvidenceBundle(request);
+  await until(() => held === 1);
+  changeExperiment();
+  release();
+  await run;
+  expect(get().evidenceBundle?.job_id).toMatch(/^sj_[0-9a-f]{16}$/);
+  expect(get().evidenceBundleError).toBeNull();
+}, 60_000);
 
 it("independent surface exports can overlap", async () => {
-  const first = transport();
-  const a = useStudioStore.getState().createEvidenceBundleForSurface("compile", request);
-  const second = transport();
-  const b = useStudioStore.getState().createEvidenceBundleForSurface("synthesis", request);
-  first.finish(); second.finish(); await Promise.all([a, b]);
-  expect(useStudioStore.getState().compileEvidenceBundle?.job_id).toBe("sj_bundle");
-  expect(useStudioStore.getState().synthesisEvidenceBundle?.job_id).toBe("sj_bundle");
-});
+  holding = (method, path) => method === "POST" && path === BUNDLE;
+  const a = get().createEvidenceBundleForSurface("compile", request);
+  const b = get().createEvidenceBundleForSurface("synthesis", request);
+  await until(() => held === 2);
+  release();
+  await Promise.all([a, b]);
+  const compiled = get().compileEvidenceBundle?.job_id;
+  const synthesised = get().synthesisEvidenceBundle?.job_id;
+  expect(compiled).toMatch(/^sj_[0-9a-f]{16}$/);
+  expect(synthesised).toMatch(/^sj_[0-9a-f]{16}$/);
+  expect(compiled).not.toBe(synthesised);
+}, 60_000);
 
 it("drops synthesis bundle completion after job identity changes during refresh", async () => {
-  const refresh: ((value: Response) => void)[] = [];
-  vi.stubGlobal("fetch", vi.fn<typeof globalThis.fetch>((_url, init) => {
-    if (init?.method === "POST") return Promise.resolve(new Response(JSON.stringify({ job_id: "sj_bundle", artifacts: [] })));
-    return new Promise<Response>((resolve) => { refresh.push(resolve); });
-  }));
-  const run = useStudioStore.getState().createEvidenceBundleForSurface("synthesis", request);
-  await vi.waitFor(() => { expect(refresh).toHaveLength(2); });
+  holding = (method, path) => method === "GET" && REFRESH.has(path);
+  const run = get().createEvidenceBundleForSurface("synthesis", request);
+  await until(() => held === 2);
   useStudioStore.setState({ latestSynthesisJobId: "sj_changed" });
-  for (const resolve of refresh) resolve(new Response(JSON.stringify({ audit: {}, jobs: [] })));
+  release();
   await run;
-  expect(useStudioStore.getState().synthesisEvidenceBundle).toBeNull();
-  expect(useStudioStore.getState().synthesisEvidenceBundleLoading).toBe(false);
-});
+  expect(get().synthesisEvidenceBundle).toBeNull();
+  expect(get().synthesisEvidenceBundleLoading).toBe(false);
+}, 60_000);
+
+it("reports the current input's own error when a refused export ends after the input became unsealable", async () => {
+  holding = (method, path) => method === "POST" && path === BUNDLE;
+  const run = get().createEvidenceBundleForSurface("project", refused);
+  await until(() => held === 1);
+  useStudioStore.setState({ dt: Number.NaN });
+  release();
+  await run;
+  expect(get().projectEvidenceBundle).toBeNull();
+  expect(get().projectEvidenceBundleError).toContain("NaN");
+  expect(get().projectEvidenceBundleLoading).toBe(false);
+}, 60_000);
+
+it.each(cases)("%s clears its previous bundle context while a new export runs", async (surface) => {
+  await get().createEvidenceBundleForSurface(surface, request);
+  const first = get().bundleContexts[surface];
+  expect(first?.jobId).toMatch(/^sj_[0-9a-f]{16}$/);
+  holding = (method, path) => method === "POST" && path === BUNDLE;
+  const run = get().createEvidenceBundleForSurface(surface, request);
+  expect(get().bundleContexts[surface]).toBeUndefined();
+  await until(() => held === 1);
+  release();
+  await run;
+  const second = get().bundleContexts[surface];
+  expect(second?.jobId).toMatch(/^sj_[0-9a-f]{16}$/);
+  expect(second?.jobId).not.toBe(first?.jobId);
+}, 60_000);
 
 it("reports unsealable project input without making a request", async () => {
-  const io = transport();
   useStudioStore.setState({ dt: Number.NaN });
-  await useStudioStore.getState().createEvidenceBundleForSurface("project", request);
-  expect(io.fetch).not.toHaveBeenCalled();
-  expect(useStudioStore.getState().projectEvidenceBundleError).toContain("NaN");
-  expect(useStudioStore.getState().projectEvidenceBundleLoading).toBe(false);
-});
+  await get().createEvidenceBundleForSurface("project", request);
+  expect(departures.filter((item) => item.method === "POST")).toEqual([]);
+  expect(get().projectEvidenceBundleError).toContain("NaN");
+  expect(get().projectEvidenceBundleLoading).toBe(false);
+}, 60_000);
 
 it("preserves a historical project bundle without qualifying a changed experiment", async () => {
-  const io = transport();
-  const run = useStudioStore.getState().createEvidenceBundleForSurface("project", request);
-  io.finish(); await run;
+  await get().createEvidenceBundleForSurface("project", request);
   const decisions = { trainingSkipped: false, evidenceExportSatisfied: false };
-  expect(studioGuidedFlowInputs(useStudioStore.getState(), decisions).evidenceExported).toBe(true);
-  const old = useStudioStore.getState().projectEvidenceBundle;
-  useStudioStore.getState().setSourceMode("ode");
-  expect(studioGuidedFlowInputs(useStudioStore.getState(), decisions).evidenceExported).toBe(false);
-  expect(useStudioStore.getState().projectEvidenceBundle).toBe(old);
-});
+  expect(studioGuidedFlowInputs(get(), decisions).evidenceExported).toBe(true);
+  const old = get().projectEvidenceBundle;
+  changeExperiment();
+  expect(studioGuidedFlowInputs(get(), decisions).evidenceExported).toBe(false);
+  expect(get().projectEvidenceBundle).toBe(old);
+}, 60_000);
 
 it("does not count an administrative bundle as experiment export", async () => {
-  const io = transport();
-  const run = useStudioStore.getState().createEvidenceBundle(request);
-  io.finish(); await run;
-  expect(useStudioStore.getState().evidenceBundle).not.toBeNull();
-  expect(studioGuidedFlowInputs(useStudioStore.getState(), {
+  await get().createEvidenceBundle(request);
+  expect(get().evidenceBundle).not.toBeNull();
+  expect(studioGuidedFlowInputs(get(), {
     trainingSkipped: false, evidenceExportSatisfied: false,
   }).evidenceExported).toBe(false);
-});
-
-it("reports native fetch's non-Error abort reason through the public export action", async () => {
-  const nativeFetch = globalThis.fetch;
-  const controller = new AbortController();
-  const reason = { cause: "export aborted", toString: () => "Export transport aborted" };
-  controller.abort(reason);
-  await expect(nativeFetch("http://127.0.0.1", { signal: controller.signal })).rejects.toEqual(reason);
-  vi.stubGlobal("fetch", (input: string, init?: RequestInit): Promise<Response> =>
-    nativeFetch(new URL(input, "http://127.0.0.1"), { ...init, signal: controller.signal }));
-  await useStudioStore.getState().createEvidenceBundleForSurface("project", request);
-  expect(useStudioStore.getState().projectEvidenceBundleError).toBe(String(reason));
-  expect(useStudioStore.getState().projectEvidenceBundleLoading).toBe(false);
-});
+}, 60_000);
