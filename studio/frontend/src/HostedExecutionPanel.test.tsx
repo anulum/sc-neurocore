@@ -6,23 +6,37 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — hosted workspace DOM and message integration
 // @vitest-environment happy-dom
-// @vitest-environment-options {"settings":{"enableIframePageLoading":true}}
 
-import { createHash, webcrypto } from "node:crypto";
+import { createHash } from "node:crypto";
+import { subscribe, unsubscribe } from "node:diagnostics_channel";
+import type { Window } from "happy-dom";
 import { act, StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it } from "vitest";
 import HostedExecutionPanel from "./HostedExecutionPanel";
 import { HOST_API_PROTOCOL, HOST_OPERATIONS, type HostOperation } from "./hostApiTypes";
 import { hostedExample, HOST_OPERATION_LABELS } from "./hostedExamples";
 
-/** Explicit parent contract fixture; installed execution is verified separately. */
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+/*
+ * The page is a top-level window at the host origin, so the panel's window.parent is the window
+ * itself and its requests cross happy-dom's real postMessage, which checks the target origin.
+ * The host side is an explicit contract fixture: the real bridge is the SCPN Studio Hub's
+ * federation handler, which lives in another group's repository and is neither in this
+ * checkout nor in its CI. The fixture answers by the host contract in docs/guides/studio.md;
+ * installed execution and host acceptance are verified separately.
+ */
 interface Request { id: string; payload: Record<string, unknown>; capability: string }
-let root: Root | null, host: HTMLDivElement, parent: Window, requests: Request[];
+let root: Root | null, host: HTMLDivElement, requests: Request[], violations: string[];
+let departures: string[], sockets: number;
 let status: string, refused: boolean, hold: boolean, operation: string;
 let missingGraph: boolean, malformedResult: boolean;
 const JOB = "sj_1234567890abcdef";
 const HOST_ORIGIN = "http://127.0.0.1:5173";
+const page = window as unknown as Window;
+const network = page.happyDOM.settings.fetch;
+const originalInterceptor = network.interceptor;
 
 /** Compute a real content binding for a UI contract document. */
 function document(json: string): { json: string; digest: string; bytes: number } {
@@ -48,57 +62,99 @@ function artifacts(): { digest: string; bytes: number; result: boolean }[] {
 function job(): object {
   return { jobId: JOB, kind: operation.startsWith("ir.") ? "compiler" : "analysis", status, artifacts: artifacts() };
 }
-
-beforeEach(async () => {
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true); vi.stubGlobal("crypto", webcrypto);
-  vi.stubGlobal("fetch", vi.fn(() => { throw new Error("Child backend HTTP forbidden"); }));
-  window.document.documentElement.dataset.hostOrigin = HOST_ORIGIN;
-  const frame = window.document.createElement("iframe"); window.document.body.append(frame);
-  if (frame.contentWindow === null) throw new Error("Parent missing");
-  parent = frame.contentWindow; vi.stubGlobal("parent", parent);
-  requests = []; status = "pending"; refused = false; hold = false; operation = "simulate"; missingGraph = false; malformedResult = false;
-  vi.spyOn(parent, "postMessage").mockImplementation((data: unknown, targetOrigin?: unknown) => {
-    if (targetOrigin !== HOST_ORIGIN) throw new Error("Unexpected targetOrigin");
-    if (typeof data !== "object" || data === null || !("id" in data) || typeof data.id !== "string"
-      || !("payload" in data) || typeof data.payload !== "object" || data.payload === null
-      || !("capability" in data) || data.capability !== "custom:sc-neurocore:api") throw new Error("Invalid bridge request");
-    const request: Request = { id: data.id, capability: data.capability, payload: { ...data.payload } };
-    requests.push(request);
-    if (hold) return;
-    const payload = request.payload;
-    let response: object;
-    switch (payload.action) {
-      case "describe": response = { operations: [...HOST_OPERATIONS] }; break;
-      case "submit": operation = String(payload.operation); response = job(); break;
-      case "status": response = job(); break;
-      case "cancel": status = "cancelled"; response = job(); break;
-      case "result": response = malformedResult ? document('{"accepted":true}') : result(); break;
-      case "models": response = document('{"models":["lif"]}'); break;
-      case "templates": response = document('{"equations":["dv/dt=-v"]}'); break;
-      case "download": {
-        const selected = artifacts().find((item) => item.digest === payload.digest);
-        if (!selected) throw new Error("UI requested undeclared download");
-        response = { downloaded: true, digest: selected.digest, bytes: selected.bytes }; break;
-      }
-      default: throw new Error("Unknown UI action");
+/**
+ * Answer one request id as the host would, in a later task as the channel delivers.
+ *
+ * The test global is not happy-dom's own Window instance, so a real postMessage from it arrives
+ * with that instance as its source, and the panel rightly refuses it as not from its parent.
+ * The fixture therefore dispatches its answer as a message event from the parent.
+ */
+function reply(id: string, ok: boolean, response: object): void {
+  const data = { type: "scpn:bridge:response", id, ok,
+    result: { protocol: HOST_API_PROTOCOL, ...response }, error: "private backend detail" };
+  window.setTimeout(() => { window.dispatchEvent(new MessageEvent("message", { source: window, origin: HOST_ORIGIN, data })); }, 0);
+}
+/** Answer one real bridge request by the host contract, unless the test holds it. */
+function serve(event: MessageEvent<unknown>): void {
+  const data = event.data;
+  if (typeof data !== "object" || data === null || !("type" in data) || data.type !== "scpn:bridge:request") return;
+  if (event.origin !== HOST_ORIGIN || !("id" in data) || typeof data.id !== "string"
+    || !("payload" in data) || typeof data.payload !== "object" || data.payload === null
+    || !("capability" in data) || data.capability !== "custom:sc-neurocore:api") {
+    violations.push("invalid bridge request"); return;
+  }
+  const request: Request = { id: data.id, capability: data.capability, payload: { ...data.payload } };
+  requests.push(request);
+  if (hold) return;
+  const payload = request.payload;
+  let response: object;
+  switch (payload.action) {
+    case "describe": response = { operations: [...HOST_OPERATIONS] }; break;
+    case "submit": operation = String(payload.operation); response = job(); break;
+    case "status": response = job(); break;
+    case "cancel": status = "cancelled"; response = job(); break;
+    case "result": response = malformedResult ? document('{"accepted":true}') : result(); break;
+    case "models": response = document('{"models":["lif"]}'); break;
+    case "templates": response = document('{"equations":["dv/dt=-v"]}'); break;
+    case "download": {
+      const selected = artifacts().find((item) => item.digest === payload.digest);
+      if (!selected) { violations.push("undeclared download"); return; }
+      response = { downloaded: true, digest: selected.digest, bytes: selected.bytes }; break;
     }
-    queueMicrotask(() => { window.dispatchEvent(new MessageEvent("message", { source: parent, origin: HOST_ORIGIN,
-      data: { type: "scpn:bridge:response", id: request.id, ok: !refused,
-        result: { protocol: HOST_API_PROTOCOL, ...response }, error: "private backend detail" } })); });
+    default: violations.push("unknown action"); return;
+  }
+  reply(request.id, !refused, response);
+}
+/** Count every TCP client socket this process opens; the hosted child must open none. */
+function socketOpened(): void { sockets += 1; }
+/** Wait until every message posted before this call has crossed the channel. */
+async function delivered(): Promise<void> {
+  const marker = `delivered:${crypto.randomUUID()}`;
+  await new Promise<void>((resolve) => {
+    const seen = (event: MessageEvent<unknown>): void => {
+      if (event.data !== marker) return;
+      window.removeEventListener("message", seen); resolve();
+    };
+    window.addEventListener("message", seen);
+    window.postMessage(marker, window.location.origin);
   });
+}
+/** Wait, in real time, for a condition that asynchronous messages settle. */
+async function until(condition: () => boolean): Promise<void> {
+  const deadline = Date.now() + 2_000;
+  while (!condition()) {
+    expect(Date.now()).toBeLessThan(deadline);
+    await act(async () => { await new Promise((resolve) => window.setTimeout(resolve, 1)); });
+  }
+}
+
+beforeEach(() => {
+  page.happyDOM.setURL(HOST_ORIGIN);
+  window.document.documentElement.dataset.hostOrigin = HOST_ORIGIN;
+  requests = []; violations = []; departures = []; sockets = 0;
+  status = "pending"; refused = false; hold = false; operation = "simulate"; missingGraph = false; malformedResult = false;
+  network.interceptor = {
+    beforeAsyncRequest: ({ request }) => { departures.push(request.url); return Promise.resolve(); },
+    beforeSyncRequest: ({ request }) => { departures.push(request.url); },
+  };
+  subscribe("net.client.socket", socketOpened);
+  window.addEventListener("message", serve);
   host = window.document.createElement("div"); window.document.body.append(host); root = createRoot(host);
-  await new Promise((resolve) => window.setTimeout(resolve, 0));
 });
 afterEach(async () => {
   await act(async () => { root?.unmount(); }); root = null;
-  window.document.documentElement.removeAttribute("data-host-origin");
-  expect(fetch).not.toHaveBeenCalled(); window.document.body.replaceChildren();
-  vi.restoreAllMocks(); vi.unstubAllGlobals();
+  await delivered();
+  window.removeEventListener("message", serve);
+  unsubscribe("net.client.socket", socketOpened);
+  network.interceptor = originalInterceptor;
+  window.document.documentElement.removeAttribute("data-host-origin"); window.document.body.replaceChildren();
+  expect(violations).toEqual([]); expect(departures).toEqual([]); expect(sockets).toBe(0);
 });
 
-/** Mount the actual component and settle its real parent-message effects. */
+/** Mount the actual component and wait for its real describe exchange unless the test holds it. */
 async function mount(): Promise<void> {
   await act(async () => { root?.render(<StrictMode><HostedExecutionPanel /></StrictMode>); });
+  if (!hold) await until(() => !host.textContent.includes("Checking installed local runtime…"));
 }
 /** Read a user-visible button without relying on an internal component state. */
 function button(label: string): HTMLButtonElement {
@@ -166,16 +222,22 @@ it("keeps backend refusals explicit and permits an actual connection retry", asy
 });
 
 it("aborts outstanding messages on unmount without a child HTTP request or socket", async () => {
-  hold = true; const sockets = vi.spyOn(window, "WebSocket");
+  hold = true;
   await mount(); expect(host.textContent).toContain("Checking installed local runtime");
+  await delivered(); expect(requests.map((item) => item.payload.action)).toContain("describe");
   await act(async () => { root?.unmount(); }); root = null;
-  expect(host.childElementCount).toBe(0); expect(sockets).not.toHaveBeenCalled();
-  for (const request of requests) window.dispatchEvent(new MessageEvent("message", { source: parent, origin: HOST_ORIGIN,
-    data: { type: "scpn:bridge:response", id: request.id, ok: true,
-      result: { protocol: HOST_API_PROTOCOL, operations: HOST_OPERATIONS } } }));
   expect(host.childElementCount).toBe(0);
+  for (const request of requests) reply(request.id, true, { operations: [...HOST_OPERATIONS] });
+  await delivered();
+  expect(host.childElementCount).toBe(0); expect(departures).toEqual([]); expect(sockets).toBe(0);
 });
 
+
+it("addresses only the host origin: a page at another origin receives none of its requests", async () => {
+  page.happyDOM.setURL("http://127.0.0.1:5174"); hold = true;
+  await mount(); await delivered();
+  expect(requests).toEqual([]); expect(violations).toEqual([]);
+});
 
 it("edits original numeric text, rejects malformed JSON safely, and allows correcting the request", async () => {
   await mount();
@@ -183,7 +245,7 @@ it("edits original numeric text, rejects malformed JSON safely, and allows corre
   const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.bind(input);
   if (setter === undefined) throw new Error("Missing browser textarea setter");
   await act(async () => { setter("{"); input.dispatchEvent(new Event("input", { bubbles: true })); });
-  await click("Run scientific action");
+  await click("Run scientific action"); await delivered();
   expect(host.querySelector('[role="alert"]')?.textContent).toBe("Runtime operation could not be completed.");
   expect(requests.some((item) => item.payload.action === "submit")).toBe(false);
   const json = '{"seed":18446744073709551615,"value":1.0000000000000000001}';
@@ -208,7 +270,7 @@ it("refuses malformed compiler results and undeclared graph downloads through th
   expect(host.querySelector('[aria-label="Scientific result"]')).toBeNull();
   malformedResult = false; missingGraph = true; await click("Refresh job and result");
   const before = requests.filter((item) => item.payload.action === "download").length;
-  await click("Download native graph");
+  await click("Download native graph"); await delivered();
   expect(host.querySelector('[role="alert"]')?.textContent).toBe("The selected result has no declared downloadable artefact.");
   expect(requests.filter((item) => item.payload.action === "download")).toHaveLength(before);
 });
@@ -226,26 +288,37 @@ it.each(["describe", "submit", "status", "cancel", "result", "models", "template
     if (action === "retry") { refused = true; await mount(); refused = false; }
     else if (action !== "describe") await mount();
     if (["status", "cancel", "result"].includes(action)) await click("Run scientific action");
-    hold = true;
+    hold = true; await delivered(); const before = requests.length;
     await act(async () => {
       if (action === "describe") root?.render(<StrictMode><HostedExecutionPanel /></StrictMode>);
       else button(({ submit: "Run scientific action", status: "Refresh job and result", cancel: "Cancel job",
         result: "Refresh job and result", models: "Browse model catalogue", templates: "Browse equation templates",
         retry: "Retry runtime connection" } as Record<string, string>)[action] ?? "missing").click();
     });
+    await until(() => requests.length > before); await delivered();
     const selected = requests.at(-1); if (selected === undefined) throw new Error("Missing lifecycle request");
     if (action === "result") {
-      await act(async () => { window.dispatchEvent(new MessageEvent("message", { source: parent, origin: HOST_ORIGIN,
-        data: { type: "scpn:bridge:response", id: selected.id, ok: true,
-          result: { protocol: HOST_API_PROTOCOL, jobId: JOB, kind: "analysis", status: "completed", artifacts: [] } } })); });
+      const asked = requests.length;
+      reply(selected.id, true, { jobId: JOB, kind: "analysis", status: "completed", artifacts: [] });
+      await until(() => requests.length > asked);
     }
     const pending = requests.at(-1); if (pending === undefined) throw new Error("Missing response identity");
     const response = ["describe", "retry"].includes(action) ? { operations: [...HOST_OPERATIONS] }
       : ["result", "models", "templates"].includes(action) ? result() : job();
+    // The panel's listener, added when it sent the request, takes the answer first; this one then
+    // unmounts in the same delivery, before the panel's continuation runs.
     await act(async () => {
-      window.dispatchEvent(new MessageEvent("message", { source: parent, origin: HOST_ORIGIN,
-        data: { type: "scpn:bridge:response", id: pending.id, ok: true, result: { protocol: HOST_API_PROTOCOL, ...response } } }));
-      root?.unmount(); root = null;
+      await new Promise<void>((resolve) => {
+        const unmountOnAnswer = (event: MessageEvent<unknown>): void => {
+          const data = event.data;
+          if (typeof data !== "object" || data === null || !("type" in data) || data.type !== "scpn:bridge:response"
+            || !("id" in data) || data.id !== pending.id) return;
+          window.removeEventListener("message", unmountOnAnswer);
+          root?.unmount(); root = null; resolve();
+        };
+        window.addEventListener("message", unmountOnAnswer);
+        reply(pending.id, true, response);
+      });
     });
     expect(host.childElementCount).toBe(0);
   },
@@ -253,8 +326,9 @@ it.each(["describe", "submit", "status", "cancel", "result", "models", "template
 
 
 it("cancels a pending user submission on unmount and leaves no visible workspace", async () => {
-  await mount(); hold = true;
+  await mount(); hold = true; const before = requests.length;
   await act(async () => { button("Run scientific action").click(); });
+  await until(() => requests.length > before);
   expect(requests.at(-1)?.payload.action).toBe("submit");
   expect(host.textContent).toContain("Waiting for local runtime");
   await act(async () => { root?.unmount(); }); root = null;
