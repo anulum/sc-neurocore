@@ -33,7 +33,13 @@ from sc_neurocore.studio.platform import (
     write_training_weight_checkpoint,
 )
 from sc_neurocore.studio.platform.jobs_failures import GENERIC_JOB_FAILURE
-from sc_neurocore.studio.platform.training_process import run_training_process_task
+from sc_neurocore.studio.platform.jobs_models import STUDIO_SEED_INPUT_DIR
+from sc_neurocore.studio.platform.training_process import (
+    TRAINING_ATTACH_SEED_METADATA_PATH,
+    TRAINING_ATTACH_SEED_WEIGHTS_PATH,
+    run_training_attach_process_task,
+    run_training_process_task,
+)
 from sc_neurocore.studio.training_contract import resolve_training_config
 
 _SOURCE_CONFIG = {"dataset": "synthetic", "hidden": [16]}
@@ -232,6 +238,118 @@ def test_attach_rejects_config_digest_mismatch(tmp_path: Path) -> None:
     )
 
     assert response.status_code == 422
+
+
+def _attach_worker(tmp_path: Path) -> tuple[StudioJobContext, dict[str, object]]:
+    """Return an attach worker's context, seeded with a real checkpoint, and its payload.
+
+    The source checkpoint is a real ``SpikingNet`` state dict written by the
+    production checkpoint writer; the worker reads its two seed files.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        The case's private directory.
+
+    Returns
+    -------
+    tuple of StudioJobContext and dict
+        The worker context and a complete attach payload for it.
+    """
+    weights_bytes = _source_weights_bytes(10)
+    source_dir = tmp_path / "source"
+    source = StudioJobContext(
+        job_id="sj_src",
+        work_dir=source_dir,
+        cancel_event=threading.Event(),
+        max_artifact_bytes=50_000_000,
+    )
+    summary = write_training_weight_checkpoint(
+        source,
+        weights_payload=weights_bytes,
+        config=dict(_SOURCE_CONFIG),
+        architecture="64->16->10",
+        parameter_count=2410,
+        final_metrics={"val_accuracy": 0.5},
+    ).to_public_dict()
+    plan = build_training_weight_restore_plan(
+        source_job_id="sj_src", source_status="completed", weight_checkpoint=summary
+    ).to_public_dict()
+    work_dir = tmp_path / "attach"
+    seed_dir = work_dir / STUDIO_SEED_INPUT_DIR
+    seed_dir.mkdir(parents=True)
+    (seed_dir / TRAINING_ATTACH_SEED_WEIGHTS_PATH).write_bytes(weights_bytes)
+    (seed_dir / TRAINING_ATTACH_SEED_METADATA_PATH).write_bytes(
+        (source_dir / "training" / "model_state.json").read_bytes()
+    )
+    context = StudioJobContext(
+        job_id="sj_attach",
+        work_dir=work_dir,
+        cancel_event=threading.Event(),
+        max_artifact_bytes=50_000_000,
+    )
+    payload: dict[str, object] = {
+        "config": dict(_SOURCE_CONFIG),
+        "restore_plan": plan,
+        "architecture_fingerprint": training_architecture_fingerprint(dict(_SOURCE_CONFIG)),
+    }
+    return context, payload
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "reason"),
+    [
+        ("config", None, "requires config"),
+        ("config", ["dataset", "synthetic"], "requires config"),
+        ("restore_plan", None, "requires restore_plan"),
+        ("architecture_fingerprint", None, "requires an architecture fingerprint"),
+        ("architecture_fingerprint", "", "requires an architecture fingerprint"),
+        ("architecture_fingerprint", 7, "requires an architecture fingerprint"),
+    ],
+    ids=[
+        "config-absent",
+        "config-not-an-object",
+        "plan-absent",
+        "fingerprint-absent",
+        "fingerprint-empty",
+        "fingerprint-not-text",
+    ],
+)
+def test_an_attach_worker_payload_without_its_fields_trains_nothing(
+    tmp_path: Path, field: str, value: object, reason: str
+) -> None:
+    """Refuse an attach payload that lacks a field, before any weights are restored.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        The case's private directory.
+    field : str
+        The payload field the case damages.
+    value : object
+        Its damaged value; ``None`` leaves it out.
+    reason : str
+        The refusal the worker states.
+    """
+    context, payload = _attach_worker(tmp_path)
+    if value is None:
+        del payload[field]
+    else:
+        payload[field] = value
+    with pytest.raises(ValueError, match=reason):
+        run_training_attach_process_task(context, payload)
+    assert not (tmp_path / "attach" / "training").exists()
+
+
+def test_an_attach_worker_refuses_an_unknown_mode_after_verifying_the_weights(
+    tmp_path: Path,
+) -> None:
+    """Refuse a mode the worker does not implement, even with verified weights, and train nothing."""
+    context, payload = _attach_worker(tmp_path)
+    payload["mode"] = "cold_start"
+    with pytest.raises(ValueError, match="mode 'cold_start' is not supported"):
+        run_training_attach_process_task(context, payload)
+    assert not (tmp_path / "attach" / "training").exists()
 
 
 def _control_command_context(

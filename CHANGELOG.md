@@ -313,6 +313,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's attach tests send the training attach worker payloads without their fields and with an unknown mode,
+  each refused before training, and the training process module joins the coverage union.
+
 - SC-NeuroCore and its engine support CPython 3.14 only: both packages require `>=3.14`, and 3.14 is the only
   version classifier. CPython 3.15 is already released, but not every optional dependency ships wheels for it yet
   (h5py, which the `nir` and `sonata` extras need); 3.15 follows in one step once they do.
