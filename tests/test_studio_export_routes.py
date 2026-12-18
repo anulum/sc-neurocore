@@ -23,8 +23,6 @@ from sc_neurocore.studio.api.schemas import ModelSimulateRequest
 from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.platform import (
     DEFAULT_STUDIO_MAX_SYNC_ANALYSIS_STEPS_PER_SIMULATION,
-    AuditSinkError,
-    PolicyGateway,
     StudioRuntimeSettings,
 )
 from sc_neurocore.studio.svg_export import traces_to_svg
@@ -174,26 +172,27 @@ def test_svg_export_uses_model_resolution_and_admission_refusals(
     assert exported.json()["detail"]["execution_mode"] == expected_mode
 
 
-def test_progress_websocket_closes_when_policy_audit_fails(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """An audit outage closes the policy-gated socket with an internal code."""
+def test_progress_websocket_closes_when_policy_audit_fails(tmp_path: Path) -> None:
+    """An audit outage closes the policy-gated socket with an internal code.
 
-    def _raise_audit_error(self: PolicyGateway, *_args: object, **_kwargs: object) -> object:
-        del self
-        raise AuditSinkError("private/audit/path")
-
-    monkeypatch.setattr(PolicyGateway, "authorize", _raise_audit_error)
+    The audit directory exists but its mode refuses writes, so the policy
+    gateway's real audit write fails.
+    """
     client = _client(tmp_path, enforce_route_policies=True)
-
-    with (
-        pytest.raises(WebSocketDisconnect) as exc_info,
-        client.websocket_connect("/ws/progress", headers={"origin": _ORIGIN}),
-    ):
-        pass
+    audit = tmp_path / "audit"
+    audit.mkdir(parents=True, exist_ok=True)
+    audit.chmod(0o500)
+    try:
+        with (
+            pytest.raises(WebSocketDisconnect) as exc_info,
+            client.websocket_connect("/ws/progress", headers={"origin": _ORIGIN}),
+        ):
+            pass
+    finally:
+        audit.chmod(0o700)
 
     assert exc_info.value.code == 1011
+    assert not (audit / "studio.jsonl").exists()
 
 
 def test_progress_websocket_treats_peer_disconnect_as_normal(

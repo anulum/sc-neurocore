@@ -307,6 +307,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's progress socket audit outage test no longer replaces the policy gateway: the audit directory's real mode
+  refuses the append, and the socket closes with the internal error code.
+
 - The CI step that holds Studio's evidence process and request schemas to full coverage now runs the sweep span
   refusal tests, which gain a heatmap with descending axes that still runs.
 
