@@ -307,6 +307,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's job thread start refusal tests no longer replace the threading module: a fresh interpreter lowers its own
+  process limit to zero, and the kernel refuses the supervisor or registration thread.
+
 - The catalogue edge tests no longer register a descriptor path for a model that does not exist or call a private
   lane probe: a real partial installation and real interpreters with and without the engine answer instead.
 

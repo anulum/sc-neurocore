@@ -33,7 +33,6 @@ import pytest
 
 from sc_neurocore.studio.platform import (
     jobs_ledger_supervisor,
-    jobs_manager_process,
     jobs_manager_thread,
     jobs_process_protocol,
     jobs_process_state,
@@ -41,16 +40,15 @@ from sc_neurocore.studio.platform import (
     jobs_purge_recovery,
     jobs_reaper,
     jobs_worker_recovery,
-    jobs_worker_registration,
 )
 from sc_neurocore.studio.platform.jobs import StudioJobContext, StudioJobManager
 from sc_neurocore.studio.platform.jobs_ledger_supervisor import (
-    supervisor_identity,
     supervisor_is_alive,
 )
 from sc_neurocore.studio.platform.jobs_models import StudioJobRejected
 from sc_neurocore.studio.platform.jobs_reaper import ReapReport, reap_process_group
 from tests.studio_seccomp_support import Refusal, run_refused
+from tests.studio_reduced_interpreter import run_in_reduced_interpreter
 
 #: A process id no live process holds on this host during the test.
 ABSENT_PID = 4_194_000
@@ -88,6 +86,100 @@ def _manager(root: Path, **options: Any) -> StudioJobManager:
         allowed_kinds=frozenset({"analysis", "compiler"}),
         default_timeout_seconds=options.pop("timeout", 15.0),
         **options,
+    )
+
+
+# A fresh interpreter lowers its own process limit to zero, so the kernel
+# refuses the next thread it is asked to start.
+_SUBMIT_AT_THE_THREAD_LIMIT = """
+import json
+import resource
+import sys
+import time
+from pathlib import Path
+
+from sc_neurocore.studio.platform.jobs import StudioJobManager
+
+manager = StudioJobManager(
+    root=Path(sys.argv[1]),
+    allowed_kinds=frozenset({"analysis", "compiler"}),
+    default_timeout_seconds=15.0,
+)
+_soft, hard = resource.getrlimit(resource.RLIMIT_NPROC)
+resource.setrlimit(resource.RLIMIT_NPROC, (0, hard))
+refused = None
+try:
+    if sys.argv[2] == "thread":
+        manager.submit(kind="analysis", owner="owner", request_id=None, task=lambda context: {})
+    else:
+        manager.submit_process_task(
+            kind="compiler",
+            owner="operator",
+            request_id=None,
+            task_path="tests.studio_job_tasks:process_echo_task",
+            payload={"model": "lif"},
+        )
+except RuntimeError as exc:
+    refused = str(exc)
+(record,) = manager.list_records()
+started = time.monotonic()
+waited = manager.wait(record.job_id, timeout_seconds=10.0)
+print(
+    json.dumps(
+        {
+            "refused": refused,
+            "status": record.status,
+            "error": record.error,
+            "waited_status": waited.status,
+            "wait_seconds": time.monotonic() - started,
+        }
+    )
+)
+"""
+_REGISTRATION_AT_THE_THREAD_LIMIT = """
+import json
+import resource
+import subprocess
+import sys
+from pathlib import Path
+
+from sc_neurocore.studio.platform.jobs_ledger import StudioJobLedger
+from sc_neurocore.studio.platform.jobs_ledger_supervisor import supervisor_identity
+from sc_neurocore.studio.platform.jobs_worker_registration import start_worker_registration
+
+root = Path(sys.argv[1])
+root.mkdir(parents=True)
+ledger = StudioJobLedger(root=root)
+child = subprocess.Popen([sys.executable, "-c", "import sys; sys.stdin.read()"], stdin=subprocess.PIPE)
+_soft, hard = resource.getrlimit(resource.RLIMIT_NPROC)
+resource.setrlimit(resource.RLIMIT_NPROC, (0, hard))
+refused = None
+try:
+    start_worker_registration(ledger, "sj_0000000000000000", child, supervisor_identity())
+except RuntimeError as exc:
+    refused = str(exc)
+pipe_closed = child.stdin is not None and child.stdin.closed
+print(json.dumps({"refused": refused, "pipe_closed": pipe_closed, "worker_exit": child.wait(timeout=10)}))
+"""
+
+
+def _submit_at_the_thread_limit(root: Path, manager_kind: str) -> dict[str, Any]:
+    """Submit one job from a fresh interpreter whose process limit is zero.
+
+    Parameters
+    ----------
+    root : pathlib.Path
+        The job root.
+    manager_kind : str
+        ``"thread"`` for a thread-backed job, ``"process"`` for a process-backed one.
+
+    Returns
+    -------
+    dict
+        The refusal, the persisted record and how long the waiter took.
+    """
+    return run_in_reduced_interpreter(
+        Path(sys.executable), _SUBMIT_AT_THE_THREAD_LIMIT, str(root), manager_kind
     )
 
 
@@ -312,18 +404,25 @@ class TestReaper:
 class TestThreadStartRefused:
     """Retain failed job state when supervisor or worker thread startup fails."""
 
-    def test_a_supervisor_that_cannot_start_fails_the_job(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Persist supervisor startup failure and release the job completion waiter."""
-        manager = _manager(tmp_path / "jobs")
-        monkeypatch.setattr(jobs_manager_thread, "threading", _threading_with(RefusedThread))
-        with pytest.raises(RuntimeError, match="can't start new thread"):
-            manager.submit(kind="analysis", owner="owner", request_id=None, task=lambda ctx: {})
-        (record,) = manager.list_records()
-        assert record.status == "failed"
-        assert record.error == "Studio job could not start: can't start new thread"
-        assert manager._done_events[record.job_id].is_set()
+    def test_a_supervisor_that_cannot_start_fails_the_job(self, tmp_path: Path) -> None:
+        """Persist supervisor startup failure and release the job completion waiter.
+
+        A fresh interpreter lowers its own process limit to zero before it
+        submits, so the kernel refuses the supervisor thread.
+
+        Parameters
+        ----------
+        tmp_path : pathlib.Path
+            The job root.
+        """
+        answer = _submit_at_the_thread_limit(tmp_path / "jobs", "thread")
+        assert answer["refused"] == "can't start new thread"
+        assert (answer["status"], answer["error"]) == (
+            "failed",
+            "Studio job could not start: can't start new thread",
+        )
+        assert answer["waited_status"] == "failed"
+        assert answer["wait_seconds"] < 5.0
 
     def test_a_worker_that_cannot_start_fails_the_job(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -503,40 +602,42 @@ class TestProcessSupervision:
             "The worker process group was not reaped"
         )
 
-    def test_a_process_supervisor_that_cannot_start_fails_the_job(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Persist failed process-supervisor startup and release its completion waiter."""
-        manager = _manager(tmp_path / "jobs")
-        monkeypatch.setattr(jobs_manager_process, "threading", _threading_with(RefusedThread))
-        with pytest.raises(RuntimeError, match="can't start new thread"):
-            _submit(manager, "process_echo_task", {"model": "lif"})
-        (record,) = manager.list_records()
-        assert record.status == "failed"
-        assert manager._done_events[record.job_id].is_set()
+    def test_a_process_supervisor_that_cannot_start_fails_the_job(self, tmp_path: Path) -> None:
+        """Persist failed process-supervisor startup and release its completion waiter.
+
+        A fresh interpreter lowers its own process limit to zero before it
+        submits, so the kernel refuses the supervisor thread before any worker.
+
+        Parameters
+        ----------
+        tmp_path : pathlib.Path
+            The job root.
+        """
+        answer = _submit_at_the_thread_limit(tmp_path / "jobs", "process")
+        assert answer["refused"] == "can't start new thread"
+        assert answer["status"] == "failed"
+        assert answer["waited_status"] == "failed"
+        assert answer["wait_seconds"] < 5.0
 
 
-def test_a_registration_thread_that_cannot_start_closes_the_worker_pipe(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Close the startup grant pipe so the actual child can observe end of input."""
-    manager = _manager(tmp_path / "jobs")
-    child = subprocess.Popen(
-        [sys.executable, "-c", "import sys; sys.stdin.read()"], stdin=subprocess.PIPE
+def test_a_registration_thread_that_cannot_start_closes_the_worker_pipe(tmp_path: Path) -> None:
+    """Close the startup grant pipe so the actual child can observe end of input.
+
+    A fresh interpreter starts the worker child first, then lowers its own
+    process limit to zero, so the kernel refuses the registration thread.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        The job root.
+    """
+    answer = run_in_reduced_interpreter(
+        Path(sys.executable), _REGISTRATION_AT_THE_THREAD_LIMIT, str(tmp_path / "jobs")
     )
-    try:
-        monkeypatch.setattr(jobs_worker_registration, "threading", _threading_with(RefusedThread))
-        with pytest.raises(RuntimeError, match="can't start new thread"):
-            jobs_worker_registration.start_worker_registration(
-                manager._ledger, "sj_0000000000000000", child, supervisor_identity()
-            )
-        assert child.stdin is not None and child.stdin.closed
-        # The worker sees end of input instead of waiting for a grant forever.
-        assert child.wait(timeout=10) == 0
-    finally:
-        if child.poll() is None:
-            child.kill()
-            child.wait(timeout=10)
+    assert answer["refused"] == "can't start new thread"
+    assert answer["pipe_closed"] is True
+    # The worker sees end of input instead of waiting for a grant forever.
+    assert answer["worker_exit"] == 0
 
 
 # ── purge ────────────────────────────────────────────────────────────
