@@ -14,8 +14,9 @@ other exclusion is removed before the push (rulings of 2026-12-01, recorded in
 of ``src`` by file, enclosing function and the digest of the line's code, and the exact
 ``exclude_lines`` and run ``omit`` lists of ``pyproject.toml``, so an exclusion cannot be added,
 moved or removed without the inventory changing in the same commit. A pragma the owner has
-licensed but that is not yet written waits under ``licences_pending``; it names its recorded
-ruling and is consumed within fourteen days.
+licensed but that is not yet written waits under ``licences_pending``, and a line the owner has
+licensed for an omitted file but that is not yet in it waits under ``omit_licences_pending``;
+each names its recorded ruling and is consumed within fourteen days.
 """
 
 from __future__ import annotations
@@ -129,5 +130,5 @@ def test_the_configured_run_omit_list_is_the_recorded_one() -> None:
 
 
 def test_pending_owner_licences_are_recorded_unwritten_and_fresh() -> None:
-    """Each pending licence names a recorded ruling, is no pragma yet and is at most 14 days old."""
-    assert pending_licence_problems(_fixture(), datetime.now(UTC)) == []
+    """Each pending licence names a recorded ruling, is not yet written and is at most 14 days old."""
+    assert pending_licence_problems(_fixture(), datetime.now(UTC), ROOT) == []

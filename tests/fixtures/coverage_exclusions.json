@@ -5,7 +5,8 @@
   "Owner ruling 2026-12-01 ~15:40Z, 'Opraviť všetko pred pushom': every other exclusion is removed before the push",
   "Owner ruling 2026-12-01 ~15:50Z, 'Nemerané opraviť pred pushom': every run-omit entry is measured by a named gate or remediated",
   "Owner direction 2026-12-01 ~15:54Z: the neuron-model files stay omitted until the High-Fidelity catalogue rebuild",
-  "Owner ruling 2026-12-16 04:18:50Z, 'Pinned pragma (Recommended)': the recording upload write-progress guard keeps a fourth licensed pragma under its named invariant; no real test can reach it on a local filesystem"
+  "Owner ruling 2026-12-16 04:18:50Z, 'Pinned pragma (Recommended)': the recording upload write-progress guard keeps a fourth licensed pragma under its named invariant; no real test can reach it on a local filesystem",
+  "Owner ruling 2026-12-18 11:25:36Z, 'Licencia na 5 riadkov (Recommended)': the Python 3.14 switch moves the Studio desktop runtime path from python3.12 to python3.14 on five lines of three omitted desktop modules, which no lane measures on push"
  ],
  "licensed": [
   {
@@ -32,6 +33,48 @@
    "ruling": "Owner ruling 2026-12-16 04:18:50Z, 'Pinned pragma (Recommended)': the recording upload write-progress guard keeps a fourth licensed pragma under its named invariant; no real test can reach it on a local filesystem",
    "ruled_at_utc": "2026-12-16T04:18:50Z",
    "record": "maintainers' coordination note of 2026-12-16T04:19:46Z, kept outside the public tree"
+  }
+ ],
+ "omit_licences_pending": [
+  {
+   "path": "src/sc_neurocore/studio/desktop/archive.py",
+   "function": "<module>",
+   "code_sha256": "601375081526dd08d88afb79510ac65638f53f827d69918057941ea88c05048b",
+   "ruling": "Owner ruling 2026-12-18 11:25:36Z, 'Licencia na 5 riadkov (Recommended)': the Python 3.14 switch moves the Studio desktop runtime path from python3.12 to python3.14 on five lines of three omitted desktop modules, which no lane measures on push",
+   "ruled_at_utc": "2026-12-18T11:25:36Z",
+   "record": "maintainers' coordination decision of 2026-12-18T11:25:36Z, kept outside the public tree"
+  },
+  {
+   "path": "src/sc_neurocore/studio/desktop/bundle.py",
+   "function": "<module>",
+   "code_sha256": "7fde15e30882d2cd08e2a7394641915f8dfce64c296816cb1ad4952407ab900c",
+   "ruling": "Owner ruling 2026-12-18 11:25:36Z, 'Licencia na 5 riadkov (Recommended)': the Python 3.14 switch moves the Studio desktop runtime path from python3.12 to python3.14 on five lines of three omitted desktop modules, which no lane measures on push",
+   "ruled_at_utc": "2026-12-18T11:25:36Z",
+   "record": "maintainers' coordination decision of 2026-12-18T11:25:36Z, kept outside the public tree"
+  },
+  {
+   "path": "src/sc_neurocore/studio/desktop/bundle.py",
+   "function": "<module>",
+   "code_sha256": "ff54e05dffe86bca8d1e227ff3942d9be7b5adcfb4f717b857a5e3a59c2c1baf",
+   "ruling": "Owner ruling 2026-12-18 11:25:36Z, 'Licencia na 5 riadkov (Recommended)': the Python 3.14 switch moves the Studio desktop runtime path from python3.12 to python3.14 on five lines of three omitted desktop modules, which no lane measures on push",
+   "ruled_at_utc": "2026-12-18T11:25:36Z",
+   "record": "maintainers' coordination decision of 2026-12-18T11:25:36Z, kept outside the public tree"
+  },
+  {
+   "path": "src/sc_neurocore/studio/desktop/bundle.py",
+   "function": "_required",
+   "code_sha256": "ff54e05dffe86bca8d1e227ff3942d9be7b5adcfb4f717b857a5e3a59c2c1baf",
+   "ruling": "Owner ruling 2026-12-18 11:25:36Z, 'Licencia na 5 riadkov (Recommended)': the Python 3.14 switch moves the Studio desktop runtime path from python3.12 to python3.14 on five lines of three omitted desktop modules, which no lane measures on push",
+   "ruled_at_utc": "2026-12-18T11:25:36Z",
+   "record": "maintainers' coordination decision of 2026-12-18T11:25:36Z, kept outside the public tree"
+  },
+  {
+   "path": "src/sc_neurocore/studio/desktop/installation_registration.py",
+   "function": "_files",
+   "code_sha256": "6919dd2ee1cff81fd554924806867873bf7bf6ddd63f754a4df4f39c7111bc4c",
+   "ruling": "Owner ruling 2026-12-18 11:25:36Z, 'Licencia na 5 riadkov (Recommended)': the Python 3.14 switch moves the Studio desktop runtime path from python3.12 to python3.14 on five lines of three omitted desktop modules, which no lane measures on push",
+   "ruled_at_utc": "2026-12-18T11:25:36Z",
+   "record": "maintainers' coordination decision of 2026-12-18T11:25:36Z, kept outside the public tree"
   }
  ],
  "pragmas": [

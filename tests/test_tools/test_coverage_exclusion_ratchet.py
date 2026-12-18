@@ -1079,3 +1079,163 @@ def test_a_malformed_pending_licence_is_refused_by_its_check() -> None:
     """The licence check reads the inventory as strictly as the ratchet does."""
     with pytest.raises(ratchet.RatchetInputError, match="malformed licence"):
         ratchet.pending_licence_problems({"licences_pending": [{"path": "x"}]}, RULED)
+
+
+OMIT_RULING = "Owner ruling 2026-12-18 11:25:36Z: the legacy result line moves to two"
+OMIT_RULED = datetime(2026, 12, 18, 11, 25, 36, tzinfo=UTC)
+CHANGED_LEGACY = LEGACY.replace("return 1", "return 2")
+OMIT_LICENCE: dict[str, str] = {
+    "path": "src/pkg/legacy/old.py",
+    "function": "old",
+    "code_sha256": hashlib.sha256(b"return 2").hexdigest(),
+    "ruling": OMIT_RULING,
+    "ruled_at_utc": "2026-12-18T11:25:36Z",
+    "record": "records/omit.md",
+}
+
+
+def _base_with_omit_licences(root: Path, licences: object) -> None:
+    """Commit an inventory holding ``licences`` for omitted files as the base."""
+    _inventory(root, {**_edited(), "rulings": [OMIT_RULING], "omit_licences_pending": licences})
+    _commit_all(root, "record the owner licence for an omitted file")
+
+
+def _write_legacy(root: Path, text: str, pending: list[Any]) -> None:
+    """Write the omitted legacy module and the candidate's pending omitted-file licences."""
+    _put(root, "src/pkg/legacy/old.py", text)
+    _inventory(root, {**_edited(), "rulings": [OMIT_RULING], "omit_licences_pending": pending})
+
+
+def test_a_line_the_base_licensed_in_an_omitted_file_is_accepted(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The licensed line replaces the old one; the candidate drops the consumed licence."""
+    _base_with_omit_licences(repo, [OMIT_LICENCE])
+    _write_legacy(repo, CHANGED_LEGACY, pending=[])
+    assert _check(repo) == 0
+    out = capsys.readouterr().out
+    assert "nothing added" in out
+    assert "owner licences pending in the base 0, for omitted files 1" in out
+
+
+def test_a_module_level_line_is_licensed_under_the_module_owner(repo: Path) -> None:
+    """A line outside every definition is licensed with the function ``<module>``."""
+    licence = {
+        **OMIT_LICENCE,
+        "function": ratchet.MODULE_OWNER,
+        "code_sha256": hashlib.sha256(b"LIMIT = 2").hexdigest(),
+    }
+    _base_with_omit_licences(repo, [licence])
+    _write_legacy(repo, LEGACY + "LIMIT = 2\n", pending=[])
+    assert _check(repo) == 0
+
+
+def test_an_omitted_file_licence_added_with_its_line_is_refused(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A candidate cannot license its own line: licences for omitted files come from the base."""
+    _base_with_omit_licences(repo, [])
+    _write_legacy(repo, CHANGED_LEGACY, pending=[OMIT_LICENCE])
+    assert _check(repo) == 1
+    out = capsys.readouterr().out
+    assert "omit: src/pkg/legacy/old.py has 1 added line(s) in an omitted file" in out
+
+
+@pytest.mark.parametrize(
+    "text, unlicensed",
+    [
+        (LEGACY.replace("return 1", "return 3"), 1),
+        (CHANGED_LEGACY.replace("def old(", "def new("), 2),
+        (CHANGED_LEGACY + "LIMIT = 2\n", 1),
+    ],
+    ids=["other-code", "other-function", "one-more-line"],
+)
+def test_an_omitted_file_licence_covers_only_its_own_line_and_function(
+    repo: Path, capsys: pytest.CaptureFixture[str], text: str, unlicensed: int
+) -> None:
+    """Other code, the same code in another function, and any further line stay refused."""
+    _base_with_omit_licences(repo, [OMIT_LICENCE])
+    _write_legacy(repo, text, pending=[])
+    assert _check(repo) == 1
+    out = capsys.readouterr().out
+    assert f"omit: src/pkg/legacy/old.py has {unlicensed} added line(s) in an omitted file" in out
+
+
+def test_a_licence_for_another_omitted_file_covers_nothing_here(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A licence names one file; the same line in another omitted file is refused."""
+    _base_with_omit_licences(repo, [{**OMIT_LICENCE, "path": "src/pkg/legacy/kept.py"}])
+    _write_legacy(repo, CHANGED_LEGACY, pending=[])
+    assert _check(repo) == 1
+    assert "omit: src/pkg/legacy/old.py has 1 added line(s)" in capsys.readouterr().out
+
+
+def test_an_unparsable_licensed_omitted_file_is_unusable(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The ratchet fails closed when it cannot find the enclosing function of a licensed line."""
+    _base_with_omit_licences(repo, [OMIT_LICENCE])
+    _write_legacy(repo, "def old(:\n    return 2\n", pending=[])
+    assert _check(repo) == 2
+    assert "cannot parse licensed omitted file src/pkg/legacy/old.py" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "pending, message",
+    [
+        ({}, "'omit_licences_pending' is not a list"),
+        ([{**OMIT_LICENCE, "code_sha256": "22"}], "code digest that is not SHA-256"),
+    ],
+    ids=["not-a-list", "digest"],
+)
+def test_a_malformed_omitted_file_licence_in_the_base_is_unusable(
+    repo: Path, capsys: pytest.CaptureFixture[str], pending: object, message: str
+) -> None:
+    """The ratchet reads licences for omitted files as strictly as licences for pragmas."""
+    _base_with_omit_licences(repo, pending)
+    assert _check(repo) == 2
+    assert message in capsys.readouterr().err
+
+
+def test_a_pending_omitted_file_licence_stands_until_its_line_is_written(repo: Path) -> None:
+    """Unwritten, recorded and fresh, it stands; a missing file holds no written line."""
+    document = {"rulings": [OMIT_RULING], "omit_licences_pending": [OMIT_LICENCE]}
+    fresh = OMIT_RULED + timedelta(days=14)
+    assert ratchet.pending_licence_problems(document, fresh, repo) == []
+    absent = {**OMIT_LICENCE, "path": "src/pkg/legacy/gone.py"}
+    gone = {"rulings": [OMIT_RULING], "omit_licences_pending": [absent]}
+    assert ratchet.pending_licence_problems(gone, fresh, repo) == []
+    _put(repo, "src/pkg/legacy/old.py", CHANGED_LEGACY)
+    assert ratchet.pending_licence_problems(document, fresh) == []
+
+
+@pytest.mark.parametrize(
+    "document, now, problem",
+    [
+        ({"rulings": [], "omit_licences_pending": [OMIT_LICENCE]}, OMIT_RULED, "is not recorded"),
+        (
+            {"rulings": [OMIT_RULING], "omit_licences_pending": [OMIT_LICENCE]},
+            OMIT_RULED + timedelta(days=14, seconds=1),
+            "more than 14 days",
+        ),
+    ],
+    ids=["no-ruling", "stale"],
+)
+def test_a_pending_omitted_file_licence_that_cannot_stand_is_named(
+    repo: Path, document: dict[str, Any], now: datetime, problem: str
+) -> None:
+    """An unrecorded ruling and a stale licence are each named."""
+    (found,) = ratchet.pending_licence_problems(document, now, repo)
+    assert found.startswith("src/pkg/legacy/old.py:old: ")
+    assert problem in found
+
+
+def test_a_written_omitted_file_licence_must_be_removed(repo: Path) -> None:
+    """Once its line is in the file, the licence is consumed and must leave the inventory."""
+    _put(repo, "src/pkg/legacy/old.py", CHANGED_LEGACY)
+    document = {"rulings": [OMIT_RULING], "omit_licences_pending": [OMIT_LICENCE]}
+    (found,) = ratchet.pending_licence_problems(document, OMIT_RULED, repo)
+    assert found == (
+        "src/pkg/legacy/old.py:old: the licensed line is already written; remove the licence"
+    )
