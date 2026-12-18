@@ -313,6 +313,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- The coverage union now measures the thirty-one Studio job platform modules (ledger, manager, process, reaper, purge
+  and worker) that sixteen omit rules had left out; every Studio test file covers them fully.
+
 - The coverage exclusion ratchet accepts a line added to an omitted file only under an owner licence that the base
   revision already holds. Such licences wait under `omit_licences_pending` of
   `tests/fixtures/coverage_exclusions.json`, with the same fields as the licences for pragmas: the file, the
