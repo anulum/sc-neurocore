@@ -830,7 +830,6 @@
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/platform/audit_quarantine_archive.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/platform/auth_throttle.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/platform/capabilities.py",
-  "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/platform/compile_process.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/platform/deployment_profiles.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/platform/equation_ir_process.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/platform/evidence_bundle.py",

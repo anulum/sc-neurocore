@@ -23,7 +23,6 @@ from sc_neurocore.studio.platform.jobs import StudioJobContext
 
 def _context(tmp_path: Path) -> StudioJobContext:
     """Return a confined job context for direct process-task tests."""
-
     work_dir = tmp_path / "job"
     work_dir.mkdir()
     return StudioJobContext(
@@ -36,7 +35,6 @@ def _context(tmp_path: Path) -> StudioJobContext:
 
 def test_compile_process_task_writes_result_and_action_evidence(tmp_path: Path) -> None:
     """Compile task writes the same path-free result and evidence artifacts as the route."""
-
     context = _context(tmp_path)
 
     result = run_compile_process_task(
@@ -79,6 +77,29 @@ def test_compile_process_task_writes_result_and_action_evidence(tmp_path: Path) 
         {"equations": [1]},
         {"equations": ["dv/dt = -v"], "module_name": ""},
         {"equations": ["dv/dt = -v"], "params": {"tau": "slow"}},
+        {"equations": ["dv/dt = -v"], "threshold": 5},
+        {"equations": ["dv/dt = -v"], "params": ["tau"]},
+        {"equations": ["dv/dt = -v"], "params": {" ": 1.0}},
+        {"equations": ["dv/dt = -v"], "params": {"tau": True}},
+        {"equations": [" "]},
+        {"equations": ["dv/dt = -v"], "module_name": "   "},
+        {"equations": ["dv/dt = -v"], "init": {"v": "rest"}},
+        {"equations": ["dv/dt = -v"], "reset": 0},
+    ],
+    ids=[
+        "empty",
+        "no-equations",
+        "non-string-equation",
+        "blank-module-name",
+        "non-numeric-parameter",
+        "non-string-threshold",
+        "parameters-not-an-object",
+        "blank-parameter-name",
+        "boolean-parameter",
+        "blank-equation",
+        "whitespace-module-name",
+        "non-numeric-initial-state",
+        "non-string-reset",
     ],
 )
 def test_compile_process_task_rejects_invalid_payloads(
@@ -86,7 +107,6 @@ def test_compile_process_task_rejects_invalid_payloads(
     payload: dict[str, object],
 ) -> None:
     """Invalid process payloads fail before compiler execution or artifact writes."""
-
     context = _context(tmp_path)
 
     with pytest.raises(ValueError, match="Studio compile payload"):

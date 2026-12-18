@@ -313,6 +313,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- The Studio compile process task's tests now reach every malformed payload it refuses, and the module joins the
+  coverage union at full statement and branch coverage.
+
 - The coverage union now measures forty-one Studio storage platform modules that omit rules had left out; seven
   globs became pinned paths for the twelve storage modules still below full coverage.
 
