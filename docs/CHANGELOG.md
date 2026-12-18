@@ -818,6 +818,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- The Studio desktop runtime job asserts the CPython 3.14.11 it now installs. The Python 3.14 switch moved its
+  interpreter, wheel tags and portable runtime to 3.14.11 but left two `sys.version_info == (3, 12, 16)` checks,
+  one on the producer and one on the bundled runtime, so the job failed on `f182e0a91` before assembling anything.
+
 - The coverage exclusion ratchet lets each owner licence admit exactly one pragma, and refuses a pending licence
   whose code digest matches more than one line of its function.
 

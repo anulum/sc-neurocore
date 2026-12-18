@@ -79,7 +79,7 @@ jobs:
           data = allocation / "inputs" / "data"
           for name in ("wheels", "foreign", "scripts", "locks"):
               (data / name).mkdir(parents=True)
-          assert sys.version_info[:3] == (3, 12, 16)
+          assert sys.version_info[:3] == (3, 14, 11)
           assert sysconfig.get_platform() == "linux-x86_64"
           curl = shutil.which("curl")
           assert curl is not None
@@ -351,7 +351,7 @@ jobs:
                       "-I",
                       "-B",
                       "-c",
-                      "import sys; assert sys.version_info[:3] == (3,12,16); "
+                      "import sys; assert sys.version_info[:3] == (3,14,11); "
                       "print(sys.version); print(sys.prefix)",
                   ],
               ),
