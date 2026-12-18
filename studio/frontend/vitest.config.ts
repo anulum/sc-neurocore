@@ -23,6 +23,10 @@ export default defineConfig({
       "src/components/GraphJobsPanel.test.tsx",
       "src/components/ComparePanel.test.tsx",
       "src/studioHeatmapSelection.test.ts",
+      // These need a --localstorage-file: they run in the coverage configuration's storage projects,
+      // and the persistence cases also in the compiler cohort's compiler-storage project.
+      "src/stores/studioSessionPersistence.test.ts",
+      "src/stores/studioSessionStorageRefused.test.ts",
     ],
     // The frontend coverage ledger (scripts/coverage-ledger.ts) reads this
     // json-summary. Coverage is off by default; `npm run test:coverage-ledger`

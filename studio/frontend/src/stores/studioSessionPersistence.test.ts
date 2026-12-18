@@ -5,18 +5,42 @@
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Public saved-session action persistence contracts
-// @vitest-environment happy-dom
+// @vitest-environment node
 
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it } from "vitest";
 import { useStudioStore } from "./studio";
 import { STUDIO_SAVED_SESSIONS_KEY, readStoredStudioSessions, studioSavedSessionRestoreState } from "../studioSavedSessions";
 import { stringifyStudioJson } from "../studioJson";
 
+/*
+ * Node's own Web Storage, opened from the private file that the browser-storage project, and the
+ * compiler cohort's compiler-storage project, pass to their workers (scripts/web-storage-setup.ts). It holds a real quota, so every refusal here is
+ * the storage's own QuotaExceededError, reached by filling it.
+ */
 const initial = useStudioStore.getState();
 const previous = { name: "previous", state: { sourceMode: "ode", seed: 424242 } };
+let filler: string[] = [];
+
+/** Fill the storage until even a short entry no longer fits, checking each refusal is the quota's. */
+function fillToQuota(): void {
+  let size = 1 << 20;
+  while (size >= 64) {
+    const key = `filler-${String(filler.length)}`;
+    try {
+      localStorage.setItem(key, "x".repeat(size));
+      filler.push(key);
+    } catch (refusal) {
+      expect(refusal).toBeInstanceOf(DOMException);
+      expect((refusal as DOMException).name).toBe("QuotaExceededError");
+      size = Math.floor(size / 2);
+    }
+  }
+  expect(filler.length).toBeGreaterThan(0);
+}
 
 beforeEach(() => {
-  localStorage.clear();
+  expect(globalThis.localStorage).toBeInstanceOf(Storage);
+  localStorage.clear(); filler = [];
   localStorage.setItem(STUDIO_SAVED_SESSIONS_KEY, stringifyStudioJson([previous]));
   useStudioStore.setState({
     ...initial, savedSessions: [previous], sessionWriteResult: null,
@@ -26,8 +50,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
   localStorage.clear();
   useStudioStore.setState(initial, true);
 });
@@ -82,64 +104,45 @@ it("returns and records successful deletion while preserving another snapshot", 
   expect(readStoredStudioSessions()[0]?.state.seed).toBe(9223372036854775807n);
 });
 
-it.each(["saveSession", "deleteSession"] as const)(
-  "%s keeps page changes and the old stored bytes when the browser refuses quota",
-  (action) => {
-    const stored = localStorage.getItem(STUDIO_SAVED_SESSIONS_KEY);
-    const persistent = localStorage;
-    vi.stubGlobal("localStorage", {
-      getItem: (key: string) => persistent.getItem(key),
-      setItem: () => { throw new DOMException("full", "QuotaExceededError"); },
-    });
-    const result = useStudioStore.getState()[action](action === "saveSession" ? "current" : "previous");
-    expect(result.status).toBe("quota-exceeded");
-    expect(result.message).toContain("local storage is full");
-    expect(useStudioStore.getState().sessionWriteResult).toBe(result);
-    expect(useStudioStore.getState().savedSessions.map((session) => session.name))
-      .toEqual(action === "saveSession" ? ["current", "previous"] : []);
-    expect(localStorage.getItem(STUDIO_SAVED_SESSIONS_KEY)).toBe(stored);
-    expect(useStudioStore.getState().error).toBe("An unrelated simulation failed");
-  },
-);
+it("saveSession keeps page changes and the old stored bytes when the storage's quota refuses", () => {
+  const stored = localStorage.getItem(STUDIO_SAVED_SESSIONS_KEY);
+  fillToQuota();
+  const result = useStudioStore.getState().saveSession("current");
+  expect(result.status).toBe("quota-exceeded");
+  expect(result.message).toContain("local storage is full");
+  expect(useStudioStore.getState().sessionWriteResult).toBe(result);
+  expect(useStudioStore.getState().savedSessions.map((session) => session.name)).toEqual(["current", "previous"]);
+  expect(localStorage.getItem(STUDIO_SAVED_SESSIONS_KEY)).toBe(stored);
+  expect(useStudioStore.getState().error).toBe("An unrelated simulation failed");
+});
 
-it.each(["saveSession", "deleteSession"] as const)(
-  "%s exposes unavailable storage without discarding page changes",
-  (action) => {
-    vi.stubGlobal("localStorage", undefined);
-    const result = useStudioStore.getState()[action](action === "saveSession" ? "current" : "previous");
-    expect(result.status).toBe("unavailable");
-    expect(result.message).toContain("unavailable");
-    expect(useStudioStore.getState().sessionWriteResult).toBe(result);
-    expect(useStudioStore.getState().savedSessions.map((session) => session.name))
-      .toEqual(action === "saveSession" ? ["current", "previous"] : []);
-  },
-);
+it("deleteSession keeps page changes when retained ones make the list grow past the quota", () => {
+  fillToQuota();
+  // The failed save leaves "current" on the page only, so deleting "previous" writes a longer list.
+  expect(useStudioStore.getState().saveSession("current").status).toBe("quota-exceeded");
+  const stored = localStorage.getItem(STUDIO_SAVED_SESSIONS_KEY);
+  const result = useStudioStore.getState().deleteSession("previous");
+  expect(result.status).toBe("quota-exceeded");
+  expect(result.message).toContain("local storage is full");
+  expect(useStudioStore.getState().sessionWriteResult).toBe(result);
+  expect(useStudioStore.getState().savedSessions.map((session) => session.name)).toEqual(["current"]);
+  expect(localStorage.getItem(STUDIO_SAVED_SESSIONS_KEY)).toBe(stored);
+  expect(useStudioStore.getState().error).toBe("An unrelated simulation failed");
+});
 
-it.each(["saveSession", "deleteSession"] as const)(
-  "%s exposes a non-quota storage failure and retains the previous persistent list",
-  (action) => {
-    const stored = localStorage.getItem(STUDIO_SAVED_SESSIONS_KEY);
-    const persistent = localStorage;
-    vi.stubGlobal("localStorage", {
-      getItem: (key: string) => persistent.getItem(key),
-      setItem: () => { throw new Error("write denied"); },
-    });
-    const result = useStudioStore.getState()[action](action === "saveSession" ? "current" : "previous");
-    expect(result.status).toBe("failed");
-    expect(useStudioStore.getState().sessionWriteResult).toBe(result);
-    expect(localStorage.getItem(STUDIO_SAVED_SESSIONS_KEY)).toBe(stored);
-  },
-);
+it("deleteSession writes a list that shrinks even when the quota is full", () => {
+  fillToQuota();
+  const result = useStudioStore.getState().deleteSession("previous");
+  expect(result).toEqual({ status: "ok", message: "" });
+  expect(useStudioStore.getState().sessionWriteResult).toBe(result);
+  expect(readStoredStudioSessions()).toEqual([]);
+});
 
-it("retries all retained page changes after a failed write and clears the failure result", () => {
-  const persistent = localStorage;
-  vi.stubGlobal("localStorage", {
-    getItem: (key: string) => persistent.getItem(key),
-    setItem: () => { throw new DOMException("full", "QuotaExceededError"); },
-  });
+it("retries all retained page changes after the quota is freed and clears the failure result", () => {
+  fillToQuota();
   useStudioStore.getState().saveSession("first");
   expect(useStudioStore.getState().sessionWriteResult?.status).toBe("quota-exceeded");
-  vi.unstubAllGlobals();
+  for (const key of filler) localStorage.removeItem(key);
   const result = useStudioStore.getState().saveSession("second");
   expect(result.status).toBe("ok");
   expect(useStudioStore.getState().sessionWriteResult).toBe(result);

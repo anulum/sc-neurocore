@@ -10,6 +10,7 @@ import { configDefaults, defineConfig } from "vitest/config";
 import base from "../vitest.config.ts";
 import { nativeGraphTests } from "../vitest.candidates.config.ts";
 import compiler from "../vitest.compiler.config.ts";
+import { webStorageFile } from "./web-storage-setup.ts";
 
 export default defineConfig({
   ...base,
@@ -35,6 +36,29 @@ export default defineConfig({
           fileParallelism: false,
           maxWorkers: 1,
           sequence: { groupOrder: 2 },
+        },
+      },
+      {
+        test: {
+          // Node's own Web Storage, with a real quota, in a private per-run file.
+          name: "browser-storage",
+          environment: "node",
+          include: ["src/stores/studioSessionPersistence.test.ts"],
+          globalSetup: ["./scripts/web-storage-setup.ts"],
+          execArgv: [`--localstorage-file=${webStorageFile("writable")}`],
+          fileParallelism: false,
+          maxWorkers: 1,
+        },
+      },
+      {
+        test: {
+          // Node's own Web Storage on a file it cannot open: every read and write fails.
+          name: "browser-storage-refused",
+          environment: "node",
+          include: ["src/stores/studioSessionStorageRefused.test.ts"],
+          execArgv: [`--localstorage-file=${webStorageFile("refused")}`],
+          fileParallelism: false,
+          maxWorkers: 1,
         },
       },
       {
