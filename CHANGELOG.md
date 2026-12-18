@@ -822,6 +822,11 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- Three CI gates pass again under CPython 3.14.11. A test reaches the engine ABI tool's signature-error path with
+  `ValueError`, a builtin class that still has no signature; the native Go image contract loads its bytes filename
+  through `_ctypes.dlopen`, because 3.14's `ctypes.CDLL` refuses a bytes name; and the Julia lane inventory records
+  the reference the switch moved in `tools/install_profile_audit.py`.
+
 - The hosted job schema test nests its overnested request to the hosted byte limit, so the parser's controlled
   refusal of a recursion error is reached again under CPython 3.14.
 

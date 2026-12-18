@@ -21,6 +21,8 @@ from pathlib import Path
 
 import pytest
 
+from tools import engine_abi_inventory
+
 ROOT = Path(__file__).resolve().parents[2]
 TOOL = ROOT / "tools/engine_abi_inventory.py"
 
@@ -182,3 +184,20 @@ def test_compare_refuses_invalid_json(capture_path: Path) -> None:
     result = run_cli("compare", "--before", str(capture_path), "--after", str(broken))
     assert result.returncode == 2
     assert "Engine ABI inventory failed" in result.stderr
+
+
+def test_a_builtin_without_a_signature_is_recorded_with_its_error() -> None:
+    """A live object whose signature CPython cannot report keeps the interpreter's own reason.
+
+    Built-in exception classes still have no signature under CPython 3.14, while the
+    engine's members, including the inherited ``__init_subclass__`` and
+    ``__subclasshook__``, now all have one. ``len`` has a signature and records no error.
+    """
+    details = engine_abi_inventory.symbol_details(ValueError)
+    assert details["signature"] is None
+    assert details["signature_error"] == (
+        "ValueError: no signature found for builtin type <class 'ValueError'>"
+    )
+    described = engine_abi_inventory.symbol_details(len)
+    assert described["signature"] == "(obj, /)"
+    assert described["signature_error"] is None

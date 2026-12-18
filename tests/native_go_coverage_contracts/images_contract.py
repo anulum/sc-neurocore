@@ -32,17 +32,23 @@ def test_complete_declarations_bind_four_actual_current_images(native_job: Path)
 def test_real_bytes_path_load_retains_native_snapshots(
     native_job: Path, native_builder: NativeGo
 ) -> None:
-    """An actual ctypes bytes filename cannot bypass the real image observer."""
+    """An actual ctypes bytes filename cannot bypass the real image observer.
+
+    CPython 3.14's ``ctypes.CDLL`` refuses a bytes name, so the driver hands the bytes
+    filename to ``_ctypes.dlopen``, the loader ``CDLL`` calls, with ``CDLL``'s own mode.
+    """
     environment = json.loads((native_job / "environments/contracts.json").read_text())
     driver = native_builder.job / "artifacts/bytes-load-driver.py"
     driver.write_text(
-        "import ctypes,os,subprocess,sys;from pathlib import Path;sys.path.insert(0,sys.argv[1]);"
+        "import ctypes,_ctypes,os,subprocess,sys;from pathlib import Path;"
+        "sys.path.insert(0,sys.argv[1]);"
         "from tools.go_coverage_images import register,read_images;"
         "job=Path(sys.argv[2]);register(job,'contracts');ctypes.CDLL(None);"
         "ctypes.CDLL('libc.so.6');"
         "subprocess.run([sys.executable,'-I','-B','-c','pass'],check=True);"
         "image=next(i for i in read_images(job/'images.json',job).values() "
-        "if i.backend=='go' and i.model=='mat');ctypes.CDLL(os.fsencode(image.path))\n"
+        "if i.backend=='go' and i.model=='mat');"
+        "_ctypes.dlopen(os.fsencode(image.path),ctypes.DEFAULT_MODE)\n"
     )
     assert (
         native_builder.command(
