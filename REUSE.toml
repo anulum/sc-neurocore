@@ -77,6 +77,8 @@ SPDX-License-Identifier = "AGPL-3.0-or-later"
 [[annotations]]
 path = [
   "CONTRIBUTING.md",
+  "notebooks/08_equation_to_verilog.ipynb",
+  "notebooks/27_python_to_proven_silicon.ipynb",
   "notebooks/29_golden_path_evidence.ipynb",
   "notebooks/30_shd_vertex_deployable_evidence.ipynb",
   "notebooks/31_balanced_resonate_and_fire_evidence.ipynb",

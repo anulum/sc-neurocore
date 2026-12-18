@@ -815,6 +815,12 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- REUSE accepts the two notebooks whose outputs print generated Verilog. The Python 3.14 switch executed them again,
+  and the equation compiler now heads its Verilog with an `SPDX-License-Identifier` line, so REUSE read notebook
+  08's output as the notebook's own, invalid, licence expression and the security packet failed on `f182e0a91`.
+  `notebooks/08_equation_to_verilog.ipynb` and `notebooks/27_python_to_proven_silicon.ipynb` join the REUSE
+  override annotation that already covers files embedding such text.
+
 - The hosted balanced-network coverage step measures its engine-free and legacy-engine runs again. The root
   `conftest.py` puts `bridge/` ahead of the import path and the job's native engine build sits there, so pytest in
   the interpreter without the engine, and in the one given the legacy 4.1.0 wheel, loaded the checkout's engine
