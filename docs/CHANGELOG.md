@@ -14,6 +14,12 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Security
 
+- The four reviewed orjson 3.13.0 advisories of the CI optics lock (PYSEC-2026-4403 to PYSEC-2026-4406) are
+  accepted until 2026-12-25. The review of 2026-12-18 found no fixed release: 3.13.0 is still the latest, and OSV
+  lists only a fix commit for PYSEC-2026-4406. The optics lock is still the only one that pins orjson, and
+  sc_neurocore still does not import it. The owner extended each record by seven days; any fixed release, any
+  non-CI lock that pins orjson or the new review date ends the acceptance.
+
 - Studio no longer keeps an identity change it could not audit: when recording the outcome of creating a browser
   user, changing a service account or browser user, or rotating a password fails after the change was written, the
   identity store is put back as it was and the authenticator reloaded from it before the request answers 503
