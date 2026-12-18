@@ -307,6 +307,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- The catalogue edge tests no longer register a descriptor path for a model that does not exist or call a private
+  lane probe: a real partial installation and real interpreters with and without the engine answer instead.
+
 - Studio's progress socket audit outage test no longer replaces the policy gateway: the audit directory's real mode
   refuses the append, and the socket closes with the internal error code.
 
