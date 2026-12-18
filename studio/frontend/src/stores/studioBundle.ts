@@ -11,6 +11,7 @@ import { evidenceBundleSurfaceKeys, adminEvidenceBundleCreatedState,
   scopedEvidenceBundleCreatedState, type EvidenceBundleSurface } from "../evidenceBundles";
 import { studioBundleContextKey as surfaceKey } from "../studioBundleContext";
 import type { StudioState } from "./studioTypes";
+import { failureText } from "../failureText";
 
 /**
  * Export one surface, accepting completion only while it remains current.
@@ -49,6 +50,6 @@ export async function runStoreBundle(
     try {
       if (key !== null && surfaceKey(surface, get()) !== key) { set({ [keys.loading]: false, [keys.error]: "The workspace changed during export. Export again for the current workspace." }); return; }
     } catch (currentInputError: unknown) { failure = currentInputError; }
-    set({ [keys.loading]: false, [keys.error]: failure instanceof Error ? failure.message : String(failure) });
+    set({ [keys.loading]: false, [keys.error]: failureText(failure) });
   }
 }

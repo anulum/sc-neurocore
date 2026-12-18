@@ -22,6 +22,7 @@ import type {
   CandidateValueRow,
 } from "./api/candidatesApi";
 import { StudioRequestError } from "./api/http";
+import { failureText } from "./failureText";
 
 /** A draft read as JSON, or the reason it could not be. */
 export type CandidateParse =
@@ -43,7 +44,7 @@ export function parseCandidateText(text: string): CandidateParse {
   } catch (error) {
     return {
       ok: false,
-      message: `The draft is not JSON: ${error instanceof Error ? error.message : String(error)}`,
+      message: `The draft is not JSON: ${failureText(error)}`,
     };
   }
 }

@@ -1,0 +1,39 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Commercial license available
+// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// ORCID: 0009-0009-3560-0851
+// Contact: www.anulum.li | protoscience@anulum.li
+// SC-NeuroCore — the text shown for a caught failure, for every kind of thrown value
+
+import { describe, expect, it } from "vitest";
+import { failureText } from "./failureText";
+
+/** A refusal class of the kind the clients define, to show subclasses keep their message. */
+class Refusal extends Error {}
+
+describe("failureText", () => {
+  it("shows the message of an Error, of its subclasses and of a DOMException", () => {
+    expect(failureText(new Error("export offline"))).toBe("export offline");
+    expect(failureText(new TypeError("Failed to fetch"))).toBe("Failed to fetch");
+    expect(failureText(new Refusal("The draft is not JSON"))).toBe("The draft is not JSON");
+    expect(failureText(new DOMException("Browser storage access denied", "SecurityError"))).toBe("Browser storage access denied");
+    expect(failureText(new Error(""))).toBe("");
+  });
+
+  it("shows the string form of any other thrown value", () => {
+    expect(failureText("plain words")).toBe("plain words");
+    expect(failureText(42)).toBe("42");
+    expect(failureText(null)).toBe("null");
+    expect(failureText(undefined)).toBe("undefined");
+    expect(failureText({ toString: () => "Export transport aborted" })).toBe("Export transport aborted");
+    expect(failureText({ reason: "write denied" })).toBe("[object Object]");
+    expect(failureText(Symbol("abort"))).toBe("Symbol(abort)");
+  });
+
+  it("gives a sentence for a value with no string form instead of throwing", () => {
+    const bare: unknown = Object.create(null);
+    expect(() => String(bare)).toThrow(TypeError);
+    expect(failureText(bare)).toBe("The failure has no printable description.");
+  });
+});

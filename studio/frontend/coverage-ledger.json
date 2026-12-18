@@ -219,8 +219,8 @@
     },
     "src/candidateWorkbench.ts": {
       "statements": 100,
-      "branches": 96.77,
-      "reason": "The default frontend cohort leaves 2 branches unexercised.",
+      "branches": 98.33,
+      "reason": "The default frontend cohort leaves 1 branch unexercised.",
       "todo": "Select a catalogue candidate, reload the workbench and verify that recovered evidence matches the current candidate."
     },
     "src/capabilityShell.ts": {
@@ -244,7 +244,7 @@
     "src/citation.ts": {
       "statements": 100,
       "branches": 86.66,
-      "reason": "The default frontend cohort leaves 2 branches unexercised.",
+      "reason": "The default frontend cohort leaves 1 branch unexercised.",
       "todo": "Export citations for saved simulation and analysis evidence and verify that the downloaded metadata corresponds to the selected run."
     },
     "src/compileEvidenceRequest.ts": {
@@ -266,7 +266,7 @@
     "src/components/AdminPanelView.tsx": {
       "statements": 100,
       "branches": 95.23,
-      "reason": "The default frontend cohort leaves 2 branches unexercised.",
+      "reason": "The default frontend cohort leaves 1 branch unexercised.",
       "todo": "Complete and cancel an administrator configuration edit and verify how the view displays errors for invalid values."
     },
     "src/components/Aedat2RecordingDetails.tsx": {
@@ -407,8 +407,8 @@
     },
     "src/components/ModelBrowser.tsx": {
       "statements": 100,
-      "branches": 91.11,
-      "reason": "The default frontend cohort leaves 0 statements and 12 branches unexercised. Reachable and not yet tested: colour fallbacks for a behaviour, maturity or pattern without a palette entry (every pattern the live scan finds has one); a model with invalid metadata or without a description; a family filter the facets no longer list; and a query failure that is not an Error. Unreachable through the render: the scan control's refused click (the button is disabled exactly when a scan cannot start) and the short-label fallback (a label is built for every catalogue model the rows are drawn from).",
+      "branches": 91.72,
+      "reason": "The default frontend cohort leaves 0 statements and 11 branches unexercised. Reachable and not yet tested: colour fallbacks for a behaviour, maturity or pattern without a palette entry (every pattern the live scan finds has one); a model with invalid metadata or without a description; and a family filter the facets no longer list. Unreachable through the render: the scan control's refused click (the button is disabled exactly when a scan cannot start) and the short-label fallback (a label is built for every catalogue model the rows are drawn from).",
       "todo": "Reach the remaining display fallbacks with real catalogue entries."
     },
     "src/components/ModelCapabilities.tsx": {
@@ -657,6 +657,10 @@
       "reason": "The default frontend cohort leaves 2 statements and 6 branches unexercised.",
       "todo": "Seal project evidence and verify the evidence viewer distinguishes correct, incomplete and changed artifact metadata."
     },
+    "src/failureText.ts": {
+      "statements": 100,
+      "branches": 100
+    },
     "src/fitWorkbench.ts": {
       "statements": 100,
       "branches": 100
@@ -692,7 +696,7 @@
     "src/guidedFlowState.ts": {
       "statements": 100,
       "branches": 95.74,
-      "reason": "The default frontend cohort leaves 2 branches unexercised.",
+      "reason": "The default frontend cohort leaves 1 branch unexercised.",
       "todo": "Move between guided workflow steps with valid and incomplete choices and verify that derived availability matches the saved project."
     },
     "src/guidedRunController.ts": {
@@ -738,7 +742,7 @@
     "src/modelCapabilities.ts": {
       "statements": 100,
       "branches": 88.88,
-      "reason": "The default frontend cohort leaves 2 branches unexercised.",
+      "reason": "The default frontend cohort leaves 1 branch unexercised.",
       "todo": "Open catalogue entries with differing native and compiler support and verify only available actions are presented."
     },
     "src/modelComparison.ts": {
@@ -1075,9 +1079,7 @@
     },
     "src/studioHeatmapSelection.ts": {
       "statements": 100,
-      "branches": 97.95,
-      "reason": "The default frontend cohort leaves 0 statements and 1 branch unexercised.",
-      "todo": "Trace whether a real replay can reject with a non-Error value. Verify the resulting message or document the invariant at the rejection boundary."
+      "branches": 100
     },
     "src/studioInputState.ts": {
       "statements": 100,

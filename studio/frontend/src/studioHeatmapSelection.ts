@@ -14,6 +14,7 @@ import { studioExperimentKey } from "./studioExperimentKey";
 import { seedState } from "./studioInputState";
 import { studioSimulationConfigInput } from "./studioSimulationConfigInput";
 import type { StudioState } from "./stores/studioTypes";
+import { failureText } from "./failureText";
 
 /**
  * Replay a cell from the current heatmap and invalidate compiled derivatives.
@@ -66,6 +67,6 @@ export async function selectStudioHeatmapPoint(
     set({ ...compilerConfigurationInvalidatedState(), activeTab: "trace", ...selected, ...replay });
     await get().runSimulation();
   } catch (error: unknown) {
-    set({ error: error instanceof Error ? error.message : String(error) });
+    set({ error: failureText(error) });
   }
 }

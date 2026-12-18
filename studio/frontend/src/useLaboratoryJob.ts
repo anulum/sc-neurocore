@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { StudioRequestError } from "./api/http";
 import { cancelLaboratoryJob, laboratoryJob, type LaboratorySubmission } from "./api/fitsApi";
+import { failureText } from "./failureText";
 
 const TERMINAL_JOB_STATUSES = new Set([
   "completed",
@@ -65,7 +66,7 @@ interface LaboratoryState<T> {
  */
 function laboratoryError(caught: unknown): string {
   if (caught instanceof StudioRequestError && typeof caught.detail === "object" && caught.detail !== null && "message" in caught.detail && typeof caught.detail.message === "string") return caught.detail.message;
-  return caught instanceof Error ? caught.message : String(caught);
+  return failureText(caught);
 }
 
 /**

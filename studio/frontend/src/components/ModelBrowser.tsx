@@ -24,6 +24,7 @@ import EvidenceSummaryStrip, {
     type EvidenceSummaryItem,
 } from "./EvidenceSummaryStrip";
 import EvidenceTierBadge, { DualAxisBadge } from "./EvidenceTierBadge";
+import { failureText } from "../failureText";
 
 /**
  * Maturity dot colours.
@@ -345,7 +346,7 @@ export default function ModelBrowser() {
             .catch((error: unknown) => {
                 if (!current) return;
                 setQuery(null);
-                setQueryError(error instanceof Error ? error.message : String(error));
+                setQueryError(failureText(error));
             });
         // A slower answer to an older query must not replace a newer one.
         return () => { current = false; };

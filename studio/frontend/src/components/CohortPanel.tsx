@@ -10,6 +10,7 @@ import { useState } from "react";
 import { compareMeasurements, replayCohort, submitCohort, type CohortResult, type MeasuredPareto } from "../api/fitsApi";
 import { downloadBrowserArtefact } from "../browserArtefactDownload";
 import { useLaboratoryJob } from "../useLaboratoryJob";
+import { failureText } from "../failureText";
 
 /**
  * Execute complete imported protocols, preserving all trial outcomes and receipts.
@@ -34,7 +35,7 @@ export default function CohortPanel() {
     try {
       const parsed: unknown = JSON.parse(await file.text());
       setDocument(parsed); setComparison(null); setMessage(`Imported ${file.name}; execution validates units, splits and budgets.`);
-    } catch (caught) { setMessage(caught instanceof Error ? caught.message : String(caught)); }
+    } catch (caught) { setMessage(failureText(caught)); }
   }
 
   return <section aria-label="Experiment cohorts">
@@ -75,7 +76,7 @@ export default function CohortPanel() {
       }}>Export full cohort result</button>{" "}
       <button type="button" disabled={replaying} onClick={() => {
         setReplaying(true); void replayCohort(result).then((replay) => { setMessage(`Cohort replay ${replay.reproduced ? "reproduced" : "did not reproduce"} the full result.`); })
-          .catch((caught: unknown) => { setMessage(caught instanceof Error ? caught.message : String(caught)); }).finally(() => { setReplaying(false); });
+          .catch((caught: unknown) => { setMessage(failureText(caught)); }).finally(() => { setReplaying(false); });
       }}>Replay full cohort</button>
       <p>Hardware tradeoffs require comparable externally acquired receipts. Simulation steps are never converted to energy.</p>
       <label htmlFor="measurement-import">Import measurement receipts JSON</label>{" "}
@@ -84,7 +85,7 @@ export default function CohortPanel() {
         if (file !== undefined) void file.text().then(async (text) => {
           const receipts: unknown = JSON.parse(text);
           setComparison(await compareMeasurements(result, receipts));
-        }).catch((caught: unknown) => { setMessage(caught instanceof Error ? caught.message : String(caught)); });
+        }).catch((caught: unknown) => { setMessage(failureText(caught)); });
       }} />
       {comparison !== null && <div aria-label="Measured tradeoffs">
         <p>{comparison.custody}</p>
