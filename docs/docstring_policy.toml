@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5714
+expected_file_count = 5715
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -6519,6 +6519,10 @@ rationale = "Authored equation lowering, graph verification, semantic replay and
 [[file]]
 path = "src/sc_neurocore/studio/platform/equation_ir_process.py"
 rationale = "Bounded native compiler jobs retain real result artifacts and distinguish authored refusals from completed compilation."
+
+[[file]]
+path = "src/sc_neurocore/studio/api/presets.py"
+rationale = "Document the Studio preset routes and the licensed guards that keep curated preset actions well formed."
 
 [[file]]
 path = "src/sc_neurocore/studio/api/compiler.py"

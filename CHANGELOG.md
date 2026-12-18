@@ -313,6 +313,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Four Studio API modules (the validation error handler, adaptive precision, presets and the compiler routes) write
+  their owner-licensed guard pragmas under named invariants and join the coverage union; the curated preset test
+  also pins each action's endpoint to one the execute route can run.
+
 - The coverage exclusion inventory records the owner's ruling of 2026-12-18 and fifteen pending licences for Studio
   guards that no real input can reach; each pragma is written later with its tests and consumes its licence.
 

@@ -115,7 +115,10 @@ async def request_validation_error_handler(request: Request, exc: Exception) -> 
     secret locations and nested credential keys never echo their values.
     """
     if not isinstance(exc, RequestValidationError):
-        raise exc
+        # Named invariant (owner ruling 2026-12-18): the application registers this handler
+        # only for RequestValidationError, and Starlette calls a handler only for its
+        # registered class and its subclasses; the check narrows the declared Exception type.
+        raise exc  # pragma: no cover - named invariant
     identity_request = request.url.path.startswith(("/api/studio/auth/", "/api/studio/identity/"))
     errors = []
     for error in exc.errors():

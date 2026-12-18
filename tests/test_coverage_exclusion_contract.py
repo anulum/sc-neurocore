@@ -36,6 +36,12 @@ from tools.coverage_scope import source_files
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "tests/fixtures/coverage_exclusions.json"
 PRAGMA = re.compile(r"#\s*pragma:\s*no\s*(?:cover|branch)")
+NAMED = re.compile(r"# Named invariant \(owner ruling (\d{4}-\d{2}-\d{2})\)")
+RULED = re.compile(r"Owner ruling (\d{4}-\d{2}-\d{2})")
+LICENSED_ENDINGS = (
+    "# pragma: no cover - named invariant",
+    "# pragma: no branch - named invariant",
+)
 
 
 def _code(line: str) -> str | None:
@@ -44,6 +50,27 @@ def _code(line: str) -> str | None:
     if found is None:
         return None
     return line[: found.start()].strip()
+
+
+def _owners(text: str) -> dict[int, str]:
+    """Map each line of a source to its innermost enclosing function or class.
+
+    Parameters
+    ----------
+    text : str
+        The source.
+
+    Returns
+    -------
+    dict of int to str
+        The enclosing name per line number; a line outside every definition is absent.
+    """
+    owners: dict[int, str] = {}
+    for node in ast.walk(ast.parse(text)):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            for number in range(node.lineno, (node.end_lineno or node.lineno) + 1):
+                owners[number] = node.name
+    return owners
 
 
 def _inventory() -> list[dict[str, str]]:
@@ -60,11 +87,7 @@ def _inventory() -> list[dict[str, str]]:
     rows = []
     for path in source_files(ROOT, "src", include_untracked=True):
         text = path.read_text(encoding="utf-8")
-        owners: dict[int, str] = {}
-        for node in ast.walk(ast.parse(text, filename=str(path))):
-            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-                for number in range(node.lineno, (node.end_lineno or node.lineno) + 1):
-                    owners[number] = node.name
+        owners = _owners(text)
         for number, line in enumerate(text.splitlines(), 1):
             code = _code(line)
             if code is not None:
@@ -94,27 +117,37 @@ def test_every_inline_pragma_of_the_source_is_in_the_inventory() -> None:
 
 
 def test_licensed_pragmas_name_their_invariant() -> None:
-    """Each owner-licensed pragma is in the inventory, under a comment naming its invariant."""
-    licensed = _fixture()["licensed"]
+    """Each owner-licensed pragma is in the inventory, under a comment naming its invariant.
+
+    The pragma is found by its enclosing function and code digest, so two licensed lines
+    with the same code in different functions of one file are told apart. The comment block
+    above it opens with ``# Named invariant (owner ruling DATE)``, and DATE is the date of a
+    ruling the inventory records.
+    """
+    fixture = _fixture()
+    licensed = fixture["licensed"]
+    ruled = {found.group(1) for ruling in fixture["rulings"] if (found := RULED.match(ruling))}
     assert licensed and len({json.dumps(row, sort_keys=True) for row in licensed}) == len(licensed)
     for row in licensed:
-        assert row in _fixture()["pragmas"], row
-        lines = (ROOT / row["path"]).read_text(encoding="utf-8").splitlines()
-        codes = [_code(line) for line in lines]
+        assert row in fixture["pragmas"], row
+        text = (ROOT / row["path"]).read_text(encoding="utf-8")
+        lines, owners = text.splitlines(), _owners(text)
         (number,) = [
             index
-            for index, code in enumerate(codes)
-            if code is not None
+            for index, line in enumerate(lines)
+            if (code := _code(line)) is not None
+            and owners.get(index + 1, "<module>") == row["function"]
             and hashlib.sha256(code.encode("utf-8")).hexdigest() == row["code_sha256"]
         ]
-        assert lines[number].endswith("# pragma: no cover - named invariant"), row
+        assert lines[number].endswith(LICENSED_ENDINGS), row
         comment = [line.strip() for line in lines[:number]][::-1]
         block = []
         for line in comment:
             if not line.startswith("#"):
                 break
             block.append(line)
-        assert block and block[-1].startswith("# Named invariant (owner ruling 2026-12-01)"), row
+        named = NAMED.match(block[-1]) if block else None
+        assert named is not None and named.group(1) in ruled, row
 
 
 def test_the_configured_exclude_lines_are_the_recorded_ones() -> None:

@@ -105,7 +105,10 @@ def _execute_resolved_preset_action(resolved: dict[str, Any]) -> dict[str, Any]:
         return _run_adaptive_precision_auto_tune_payload(payload)
     if endpoint == "/api/adaptive-precision/formal-bundle":
         return _run_adaptive_precision_formal_bundle_payload(payload)
-    raise ValueError(f"preset action endpoint is not executable: {endpoint}")
+    # Named invariant (owner ruling 2026-12-18): every action of the static preset catalogue
+    # names one of the two endpoints above, which the preset catalogue test pins; only an
+    # unpinned catalogue edit could reach this refusal.
+    raise ValueError(f"unrunnable preset endpoint {endpoint}")  # pragma: no cover - named invariant
 
 
 def _is_executable_preset_action_endpoint(endpoint: Any) -> bool:

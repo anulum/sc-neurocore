@@ -92,7 +92,9 @@ def build_presets_router(context: StudioApiContext) -> APIRouter:
                 detail=f"Action '{action_id}' not found for preset '{preset_id}'",
             )
         template = action.get("payload_template")
-        if not isinstance(template, dict):
+        # Named invariant (owner ruling 2026-12-18): every action of the static preset
+        # catalogue defines a dict payload template, which the preset catalogue test pins.
+        if not isinstance(template, dict):  # pragma: no cover - named invariant
             raise HTTPException(
                 status_code=422,
                 detail=f"Action '{action_id}' does not define a payload template",
@@ -115,7 +117,9 @@ def build_presets_router(context: StudioApiContext) -> APIRouter:
                 detail=f"Action '{action_id}' not found for preset '{preset_id}'",
             )
         template = action.get("payload_template")
-        if not isinstance(template, dict):
+        # Named invariant (owner ruling 2026-12-18): every action of the static preset
+        # catalogue defines a dict payload template, which the preset catalogue test pins.
+        if not isinstance(template, dict):  # pragma: no cover - named invariant
             raise HTTPException(
                 status_code=422,
                 detail=f"Action '{action_id}' does not define a payload template",
@@ -147,9 +151,14 @@ def build_presets_router(context: StudioApiContext) -> APIRouter:
             for action in executable_actions:
                 action_id = action.get("id")
                 if not isinstance(action_id, str):
-                    continue
+                    # Named invariant (owner ruling 2026-12-18): every action of the static
+                    # preset catalogue has a text id, which the preset catalogue test pins.
+                    continue  # pragma: no cover - named invariant
                 template = action.get("payload_template")
-                if not isinstance(template, dict):
+                # Named invariant (owner ruling 2026-12-18): every action of the static
+                # preset catalogue defines a dict payload template, which the preset
+                # catalogue test pins.
+                if not isinstance(template, dict):  # pragma: no cover - named invariant
                     raise ValueError(f"action '{action_id}' does not define a payload template")
                 overrides = req.action_overrides.get(action_id, {})
                 resolved = _resolve_action_payload(

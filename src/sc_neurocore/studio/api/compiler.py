@@ -100,7 +100,10 @@ def cosim_integrators_of(model_name: str) -> list[str]:
     """
     detail = get_model_detail(model_name)
     if detail is None:
-        raise LookupError(
+        # Named invariant (owner ruling 2026-12-18): get_model_detail returns None only for a
+        # name outside the static MODEL_MODULES, and the compile route calls this only after
+        # resolve_model_compile_configuration found the same name through the same function.
+        raise LookupError(  # pragma: no cover - named invariant
             f"Studio model {model_name!r} left the catalogue after its compile resolved."
         )
     return [str(integrator) for integrator in detail["compile_configuration"]["cosim_integrators"]]

@@ -17,7 +17,8 @@ holds the curated actions to the shape that keeps them unreachable:
   execute and execute-all routes and by the default flow;
 - an action whose identifier is not a string, skipped by execute-all and
   refused by the default flow;
-- an action without a method, kept as ``None`` in the default-flow plan.
+- an action without a method, kept as ``None`` in the default-flow plan;
+- an action whose endpoint the execute route cannot run, refused by it.
 """
 
 from __future__ import annotations
@@ -30,6 +31,11 @@ from starlette.testclient import TestClient
 
 from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.presets import PRESETS, get_preset_action, get_preset_actions
+
+# The endpoints the preset execute route can run; every curated action names one of them.
+EXECUTABLE_ENDPOINTS = frozenset(
+    {"/api/adaptive-precision/auto-tune", "/api/adaptive-precision/formal-bundle"}
+)
 
 
 @pytest.fixture(scope="module")
@@ -157,10 +163,10 @@ def test_preset_action_routes_reject_missing_action(
 def test_every_curated_preset_action_is_well_formed() -> None:
     """Hold every curated action to the shape the action and flow routes rely on.
 
-    The routes keep guards for an action without a string identifier, a method
-    or a payload template. No curated preset can declare one, and this test
-    keeps it that way: a malformed action added to the catalogue fails here
-    before any route could meet it.
+    The routes keep guards for an action without a string identifier, a method,
+    a payload template or an endpoint the execute route can run. No curated
+    preset can declare one, and this test keeps it that way: a malformed action
+    added to the catalogue fails here before any route could meet it.
     """
     actions = [
         (str(preset["id"]), action)
@@ -172,7 +178,7 @@ def test_every_curated_preset_action_is_well_formed() -> None:
     for preset_id, action in actions:
         assert isinstance(action["id"], str) and action["id"], (preset_id, action)
         assert action["method"] in {"GET", "POST"}, (preset_id, action)
-        assert str(action["endpoint"]).startswith("/api/"), (preset_id, action)
+        assert action["endpoint"] in EXECUTABLE_ENDPOINTS, (preset_id, action)
         assert isinstance(action["payload_template"], dict), (preset_id, action)
         assert get_preset_action(preset_id, action["id"]) == action
     for preset in PRESETS:
