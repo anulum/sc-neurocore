@@ -73,6 +73,10 @@
       "statements": 100,
       "branches": 100
     },
+    "src/analysisResponseReader.ts": {
+      "statements": 100,
+      "branches": 100
+    },
     "src/api/adminApi.ts": {
       "statements": 70.58,
       "branches": 14.28,
@@ -809,8 +813,8 @@
     },
     "src/plotAccessibility.ts": {
       "statements": 100,
-      "branches": 88.13,
-      "reason": "The default frontend cohort leaves 0 statements and 7 branches unexercised.",
+      "branches": 91.52,
+      "reason": "The default frontend cohort leaves 0 statements and 5 branches unexercised.",
       "todo": "Navigate the rendered plot with assistive keys and verify its labels and data summary when a selected series has no samples."
     },
     "src/plotEvidence.ts": {
@@ -1241,9 +1245,9 @@
     },
     "src/viewDescriptions.ts": {
       "statements": 100,
-      "branches": 88.51,
-      "reason": "The default frontend cohort leaves 0 statements and 24 branches unexercised. Each guards a value the service always sends for the interval histogram, the frequency response, compared or overlaid runs, a sweep's range or the spike-aligned window, but no reader checks those synchronous responses yet.",
-      "todo": "Read the synchronous analysis responses through a validating reader that refuses a malformed one, then read the guaranteed values directly."
+      "branches": 98.88,
+      "reason": "The default frontend cohort leaves 2 branches unexercised: the bifurcation span when no swept value is finite (line 195; bifurcation answers come through the analysis job, not the synchronous readers) and the mean-rate clause when no measured point has a rate (line 319; needs a service contract that a measured gain has a rate).",
+      "todo": "Confirm with the backend that a bifurcation sweep always has a finite swept value and that every point with a gain has a rate, then read them in the job and frequency readers and retire both branches."
     },
     "src/viewEmptyState.ts": {
       "statements": 100,

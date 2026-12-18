@@ -258,7 +258,7 @@ describe("describeCharacterization", () => {
       threshold_current: null, max_rate: 120,
       state_ranges: { v: { min: -70, max: 30, mean: -55 } },
       top_sensitivities: [], sensitivity: [{ param: "g_na", status: "not_perturbable", rate_change: null, reason: "Zero value" }], spike_count: 9,
-      stats: { rate_hz: 90, isi_mean_ms: 11, isi_cv: 0.05, isi_histogram: null },
+      stats: { rate_hz: 90, isi_mean_ms: 11, isi_cv: 0.05, isi_histogram: { counts: [8], edges: [10, 12] } },
     } as CharacterizeResponse;
     const d = describeCharacterization(char);
     expect(describeView("characterize", { ...none, charResult: char }, false)?.table.rows)

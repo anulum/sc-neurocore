@@ -17,6 +17,7 @@ import type { SimulationSeedInput } from "./simulationSeed";
  * store, because a partially-shaped response accepted here would surface as an
  * unreadable plot rather than as a failed request.
  */
+import { intervalStatisticsFit, type DecodedSpikeStats } from "./analysisResponseReader";
 import type { CharacterizeResponse, ProgressMessage, SpikeStats, StudioTrialMode } from "./api/client";
 
 /** What a characterisation is asked to run over. */
@@ -357,7 +358,9 @@ function isSpikeStats(value: unknown): value is SpikeStats {
   return finiteNumber(stats.rate_hz)
     && nullableFiniteNumber(stats.isi_mean_ms)
     && nullableFiniteNumber(stats.isi_cv)
-    && (stats.isi_histogram === null || isISIHistogram(stats.isi_histogram));
+    && (stats.isi_histogram === null || isISIHistogram(stats.isi_histogram))
+    // The shape is checked above; the contract between its parts is the simulation answer's own.
+    && intervalStatisticsFit(stats as unknown as DecodedSpikeStats);
 }
 
 /**

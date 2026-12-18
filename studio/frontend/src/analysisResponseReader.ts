@@ -6,7 +6,7 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Validating readers for synchronous analysis answers, before they reach the store
 
-import type { CompareResponse, FreqResponse, SimulateResponse } from "./api/types";
+import type { CompareResponse, FreqResponse, IsiHistogram, SimulateResponse, SpikeStats } from "./api/types";
 import { at } from "./arrayAt";
 
 /**
@@ -28,6 +28,20 @@ export class AnalysisResponseRefusal extends Error {
   }
 }
 
+/** Interval statistics as the answer decodes them, before they are known to fit together. */
+export interface DecodedSpikeStats {
+  rate_hz: number;
+  isi_mean_ms: number | null;
+  isi_cv: number | null;
+  isi_histogram: IsiHistogram | null;
+}
+
+/** A simulation answer as decoded, before its interval statistics are read. */
+export type DecodedSimulateResponse = Omit<SimulateResponse, "stats"> & { stats: DecodedSpikeStats };
+
+/** A comparison answer as decoded, before either run's statistics are read. */
+export type DecodedCompareResponse = Omit<CompareResponse, "a" | "b"> & { a: DecodedSimulateResponse; b: DecodedSimulateResponse };
+
 /** The per-frequency lists of a frequency response, one value per frequency each. */
 const FREQUENCY_POINT_LISTS = [
   "rates", "modulation_hz", "gain", "phase_lag_deg", "phase_quantization_deg",
@@ -45,27 +59,39 @@ function finiteAtLeastZero(value: unknown): value is number {
 }
 
 /**
- * Check a run's interval statistics against the service's contract.
+ * Whether decoded interval statistics hold the service's contract.
  *
  * Below two spikes the mean, the coefficient of variation and the histogram
  * are all null. Otherwise all three are present, the mean and the CV are finite
  * and at least zero (the mean is rounded, so it may be 0), and the histogram has
- * one more edge than it has counts.
+ * one more edge than it has counts and bins at least the one interval two
+ * spikes make. Simulation and characterisation answers share this contract.
  *
- * @param stats - The run's statistics.
- * @throws {AnalysisResponseRefusal} When the statistics break that contract.
+ * @param stats - The statistics as decoded.
+ * @returns Whether they hold it.
  */
-function readIntervalStatistics(stats: SimulateResponse["stats"]): void {
+export function intervalStatisticsFit(stats: DecodedSpikeStats): stats is DecodedSpikeStats & SpikeStats {
   const { isi_mean_ms: mean, isi_cv: cv, isi_histogram: histogram } = stats;
-  if (mean === null && cv === null && histogram === null) return;
+  if (mean === null && cv === null && histogram === null) return true;
   const counts = histogram?.counts.length;
   const edgesFit = counts !== undefined && histogram?.edges.length === counts + 1;
-  if (!finiteAtLeastZero(mean) || !finiteAtLeastZero(cv) || !edgesFit) {
-    throw new AnalysisResponseRefusal(
-      "simulation_interval_statistics_malformed",
-      "The service sent interval statistics that do not fit together; the previous result is kept.",
-    );
-  }
+  const intervals = histogram?.counts.reduce((sum, count) => sum + count, 0) ?? 0;
+  return finiteAtLeastZero(mean) && finiteAtLeastZero(cv) && edgesFit && intervals >= 1;
+}
+
+/**
+ * Read a run's interval statistics.
+ *
+ * @param stats - The run's statistics as decoded.
+ * @returns The same statistics, typed by which of the two forms they take.
+ * @throws {AnalysisResponseRefusal} When the statistics break the contract.
+ */
+function readIntervalStatistics(stats: DecodedSpikeStats): SpikeStats {
+  if (intervalStatisticsFit(stats)) return stats;
+  throw new AnalysisResponseRefusal(
+    "simulation_interval_statistics_malformed",
+    "The service sent interval statistics that do not fit together; the previous result is kept.",
+  );
 }
 
 /**
@@ -75,9 +101,8 @@ function readIntervalStatistics(stats: SimulateResponse["stats"]): void {
  * @returns The same answer, once its contract holds.
  * @throws {AnalysisResponseRefusal} When it does not.
  */
-export function readSimulateResponse(response: SimulateResponse): SimulateResponse {
-  readIntervalStatistics(response.stats);
-  return response;
+export function readSimulateResponse(response: DecodedSimulateResponse): SimulateResponse {
+  return { ...response, stats: readIntervalStatistics(response.stats) };
 }
 
 /**
@@ -91,10 +116,8 @@ export function readSimulateResponse(response: SimulateResponse): SimulateRespon
  * @returns The same answer, once both runs hold their contract.
  * @throws {AnalysisResponseRefusal} When either does not.
  */
-export function readCompareResponse(response: CompareResponse): CompareResponse {
-  readSimulateResponse(response.a);
-  readSimulateResponse(response.b);
-  return response;
+export function readCompareResponse(response: DecodedCompareResponse): CompareResponse {
+  return { ...response, a: readSimulateResponse(response.a), b: readSimulateResponse(response.b) };
 }
 
 /**

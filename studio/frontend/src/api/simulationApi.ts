@@ -6,10 +6,9 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Studio frontend API
 // Studio API: simulation endpoints.
-import { readSimulateResponse } from "../analysisResponseReader";
+import { readSimulateResponse, type DecodedSimulateResponse } from "../analysisResponseReader";
 import { post } from "./http";
 import type {
-  SimulateResponse,
   NetworkResult,
   CharacterizeResponse,
   ImportedTrace,
@@ -23,7 +22,7 @@ import type {
  * @returns The trace, its spikes and the statistics the server computed.
  */
 export const simulateODE = (req: Record<string, unknown>) =>
-  post<SimulateResponse>("/simulate", req).then(readSimulateResponse);
+  post<DecodedSimulateResponse>("/simulate", req).then(readSimulateResponse);
 
 /**
  * Run one catalogue neuron model.
@@ -36,7 +35,7 @@ export const simulateODE = (req: Record<string, unknown>) =>
  * @returns The trace, its spikes and the statistics the server computed.
  */
 export const simulateModel = (req: Record<string, unknown>) =>
-  post<SimulateResponse>("/models/simulate", req).then(readSimulateResponse);
+  post<DecodedSimulateResponse>("/models/simulate", req).then(readSimulateResponse);
 
 /**
  * Run a balanced excitatory-inhibitory network.
@@ -63,7 +62,8 @@ export const fetchCharacterize = (req: Record<string, unknown>) => post<Characte
  * @param configs - One configuration per trace, in the order to plot them.
  * @returns One result per configuration, in the same order.
  */
-export const fetchMultiSimulate = (configs: Record<string, unknown>[]) => post<SimulateResponse[]>("/multi-simulate", configs);
+export const fetchMultiSimulate = (configs: Record<string, unknown>[]) =>
+  post<DecodedSimulateResponse[]>("/multi-simulate", configs).then((runs) => runs.map(readSimulateResponse));
 
 /**
  * Hand a recorded voltage trace to the server for overlay and comparison.

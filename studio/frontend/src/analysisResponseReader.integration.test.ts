@@ -12,12 +12,14 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import {
   AnalysisResponseRefusal, readCompareResponse, readFreqResponse, readSimulateResponse,
+  type DecodedCompareResponse, type DecodedSimulateResponse, type DecodedSpikeStats,
 } from "./analysisResponseReader";
 import { fetchFreqResponse } from "./api/client";
-import type { CompareResponse, FreqResponse, SimulateResponse } from "./api/types";
+import type { FreqResponse, SimulateResponse } from "./api/types";
 import { startCandidateTestServer, type CandidateTestServer } from "./candidateTestServer";
 import { STUDIO_AUTO_SIMULATE_DELAY_MS } from "./studioAutoSimulation";
 import { useStudioStore } from "./stores/studio";
+import { describeCompare, describeMulti } from "./viewDescriptions";
 
 // The service cannot send a malformed answer, so the refusals are shown on malformed copies of answers it really sent
 // (ruling R1(b)); the live answers themselves reach the store through the same readers.
@@ -103,6 +105,17 @@ describe("live answers reach the store through the readers", () => {
     expect(get().error).toBeNull();
   }, 120_000);
 
+  it("takes a run with exactly two spikes, whose histogram bins its one interval", async () => {
+    // At the default drive the ODE fires twice in 70 ms (twice from 60 to 80 ms): the smallest run with intervals.
+    get().setSourceMode("ode");
+    get().setDuration(70);
+    await settle();
+    const run = get().result;
+    expect(run?.spike_count).toBe(2);
+    expect(run?.stats.isi_histogram?.counts.reduce((sum, count) => sum + count, 0)).toBe(1);
+    expect(get().error).toBeNull();
+  }, 120_000);
+
   it("takes a frequency response, and one whose bounds are equal", async () => {
     await liveSpikingRun();
     await get().runFreqResponse();
@@ -122,6 +135,18 @@ describe("live answers reach the store through the readers", () => {
     if (compared === null) throw new Error(`No live comparison: ${String(get().error)}`);
     expect(compared.b.states).toStrictEqual({});
     expect(get().error).toBeNull();
+    // A run with no scalar state is described as such, not with an invented range.
+    const description = describeCompare(compared);
+    expect(description.sentence).toContain("no recorded state");
+    expect(description.table.rows[1]?.slice(4)).toStrictEqual(["", "none", "none"]);
+  }, 180_000);
+
+  it("describes a multi-model run whose model records no scalar state", async () => {
+    await get().runMultiSimulate([VECTOR_STATE_MODEL]);
+    const runs = get().multiResults;
+    if (runs === null || runs.length === 0) throw new Error(`No live multi-model run: ${String(get().error)}`);
+    expect(runs[0]?.states).toStrictEqual({});
+    expect(describeMulti(runs).table.rows[0]?.slice(1, 4)).toStrictEqual(["", "none", "none"]);
   }, 180_000);
 
   it("keeps the previous result when a run fails", async () => {
@@ -138,7 +163,7 @@ describe("malformed copies of live answers are refused, each naming the broken c
     const live = await liveSpikingRun();
     const histogram = live.stats.isi_histogram;
     if (histogram === null) throw new Error("The live run has no interval histogram.");
-    const copy = (stats: Partial<SimulateResponse["stats"]>): SimulateResponse => ({ ...live, stats: { ...live.stats, ...stats } });
+    const copy = (stats: Partial<DecodedSpikeStats>): DecodedSimulateResponse => ({ ...live, stats: { ...live.stats, ...stats } });
     const code = "simulation_interval_statistics_malformed";
     expect(refusal(() => readSimulateResponse(copy({ isi_histogram: { ...histogram, edges: histogram.edges.slice(1) } })))).toBe(code);
     expect(refusal(() => readSimulateResponse(copy({ isi_histogram: null })))).toBe(code);
@@ -148,13 +173,16 @@ describe("malformed copies of live answers are refused, each naming the broken c
     expect(refusal(() => readSimulateResponse(copy({ isi_mean_ms: Number.POSITIVE_INFINITY })))).toBe(code);
     expect(refusal(() => readSimulateResponse(copy({ isi_histogram: { ...histogram, edges: [...histogram.edges, 0] } }))))
       .toBe(code);
+    // Two spikes make at least one interval, so a histogram that bins none does not fit the mean beside it.
+    expect(refusal(() => readSimulateResponse(copy({ isi_histogram: { ...histogram, counts: histogram.counts.map(() => 0) } }))))
+      .toBe(code);
     expect(refusal(() => readSimulateResponse(copy({ isi_mean_ms: 0 })))).toBe("accepted");
     await get().runCompare({ model_name: VECTOR_STATE_MODEL, params: {}, duration: 50 });
     const compared = get().compareResult;
     if (compared === null) throw new Error(`No live comparison: ${String(get().error)}`);
     // Each side is read on its own: a broken first run and a broken second run are each refused.
-    const brokenA: CompareResponse = { ...structuredClone(compared), a: copy({ isi_histogram: null }) };
-    const brokenB: CompareResponse = { ...structuredClone(compared), b: copy({ isi_histogram: null }) };
+    const brokenA: DecodedCompareResponse = { ...structuredClone(compared), a: copy({ isi_histogram: null }) };
+    const brokenB: DecodedCompareResponse = { ...structuredClone(compared), b: copy({ isi_histogram: null }) };
     expect(refusal(() => readCompareResponse(brokenA))).toBe(code);
     expect(refusal(() => readCompareResponse(brokenB))).toBe(code);
     expect(refusal(() => readCompareResponse(compared))).toBe("accepted");

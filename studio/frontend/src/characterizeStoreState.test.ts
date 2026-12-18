@@ -214,5 +214,11 @@ describe("characterisation store state helpers", () => {
       },
       type: "complete",
     })).toEqual(characterizeFailureState("Malformed characterisation result"));
+    // Interval statistics share the simulation answer's contract: a mean and a CV without their histogram do not
+    // fit together, which the service cannot send (ruling R1(b)).
+    expect(characterizeProgressMessageState({
+      result: { ...characterizeResponse(), stats: { rate_hz: 25, isi_mean_ms: 40, isi_cv: 0.1, isi_histogram: null } },
+      type: "complete",
+    })).toEqual(characterizeFailureState("Malformed characterisation result"));
   });
 });

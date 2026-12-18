@@ -11,13 +11,19 @@ import type { SimulationSeed } from "../simulationSeed";
 
 import type { EventTrainingData } from "../studioEventTrainingData";
 
-/** Spike-train statistics the server computed from a run's own spike times. */
-export interface SpikeStats {
-  rate_hz: number;
-  isi_mean_ms: number | null;
-  isi_cv: number | null;
-  isi_histogram: { counts: number[]; edges: number[] } | null;
-}
+/** An interspike-interval histogram: one more edge than it has counts. */
+export interface IsiHistogram { counts: number[]; edges: number[] }
+
+/**
+ * Spike-train statistics the server computed from a run's own spike times.
+ *
+ * Below two spikes there is no interval, so the mean, the coefficient of
+ * variation and the histogram are all null; otherwise all three are present.
+ */
+export type SpikeStats = { rate_hz: number } & (
+  | { isi_mean_ms: null; isi_cv: null; isi_histogram: null }
+  | { isi_mean_ms: number; isi_cv: number; isi_histogram: IsiHistogram }
+);
 
 /**
  * How a run's spiking was classified, with the sentence shown beside it.

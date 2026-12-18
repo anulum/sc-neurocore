@@ -6,12 +6,11 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Studio frontend API
 // Studio API: analysis endpoints.
-import { readCompareResponse, readFreqResponse } from "../analysisResponseReader";
+import { readCompareResponse, readFreqResponse, type DecodedCompareResponse } from "../analysisResponseReader";
 import { post } from "./http";
 import type {
   PrecisionResponse,
   NullclineResponse,
-  CompareResponse,
   FreqResponse,
   AnalysisJobRequestBody,
   AnalysisJobReceipt,
@@ -55,7 +54,7 @@ export const fetchPrecision = (req: Record<string, unknown>) => post<PrecisionRe
  * @returns Both results and the comparison the server made.
  */
 export const fetchCompare = (a: Record<string, unknown>, b: Record<string, unknown>) =>
-  post<CompareResponse>("/compare", { config_a: a, config_b: b }).then(readCompareResponse);
+  post<DecodedCompareResponse>("/compare", { config_a: a, config_b: b }).then(readCompareResponse);
 
 /**
  * Sweep the frequency of a modulated drive and measure how the rate follows.
