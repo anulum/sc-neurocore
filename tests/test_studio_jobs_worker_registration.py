@@ -324,7 +324,9 @@ def test_registration_without_private_pipe_preserves_ledger(tmp_path: Path) -> N
             start_worker_registration(ledger, "sj_0000000000000001", child, ledger.supervisor)
         assert ledger.connection().total_changes == before
         assert ledger.connection().execute("SELECT COUNT(*) FROM job_workers").fetchone()[0] == 0
-        assert child.wait(timeout=3.0) == 0
+        # The child only has to exit; under coverage its interpreter start-up alone can
+        # take longer than a few seconds, so the wait is not a timing contract.
+        assert child.wait(timeout=30.0) == 0
     finally:
         if child.poll() is None:
             child.kill()

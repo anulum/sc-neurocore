@@ -307,6 +307,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Studio's worker registration test without a private pipe gives its real child thirty seconds to exit: a coverage
+  run's start-up alone took longer than the old three seconds.
+
 - Studio's job thread start refusal tests no longer replace the threading module: a fresh interpreter lowers its own
   process limit to zero, and the kernel refuses the supervisor or registration thread.
 
