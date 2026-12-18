@@ -284,16 +284,6 @@
    "code_sha256": "675c27cf4847cf5fe49a5f482bda542d78000419b6e9638d968a5435457c5b93"
   },
   {
-   "path": "src/sc_neurocore/federation/manifest.py",
-   "function": "_resolve_studio_version",
-   "code_sha256": "2800f23759c55b35f8f5adeabdccf21a5c66aa664178e4c98a86439c38399d9a"
-  },
-  {
-   "path": "src/sc_neurocore/federation/manifest.py",
-   "function": "_resolve_studio_version",
-   "code_sha256": "59f5f82953e5971a66f86f54f87cfc6a17b139be1223893e245241188fb5ac8c"
-  },
-  {
    "path": "src/sc_neurocore/hdl/resources.py",
    "function": "<module>",
    "code_sha256": "675c27cf4847cf5fe49a5f482bda542d78000419b6e9638d968a5435457c5b93"
@@ -871,7 +861,6 @@
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/platform/storage_worker_launcher.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/platform/storage_worker_tree.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/platform/backup_plan.py",
-  "*/src/sc_neurocore/studio/platform/identity_*.py",
-  "*/federation/*"
+  "*/src/sc_neurocore/studio/platform/identity_*.py"
  ]
 }

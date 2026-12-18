@@ -313,6 +313,13 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- The Hub federation package (`sc_neurocore.federation`, five modules) is measured in the coverage union: the run
+  omit rule `*/federation/*` is removed, and its own tests hold all five at 100 % statements and branches. The
+  federation manifest reads the package version at import, as the desktop backend does. Its version resolver kept
+  an import fallback and an installed-distribution fallback that could never run: `sc_neurocore` itself imports
+  its version module first. Both fallbacks and their two coverage pragmas are removed. The package docstring names
+  the platform SDK without a Python version.
+
 - The Studio compile process task's tests now reach every malformed payload it refuses, and the module joins the
   coverage union at full statement and branch coverage.
 

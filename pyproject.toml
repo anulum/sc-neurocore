@@ -603,8 +603,6 @@ omit = [
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/platform/storage_worker_tree.py",
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/platform/backup_plan.py",
     "*/src/sc_neurocore/studio/platform/identity_*.py",
-    # --- Hub federation vertical (requires the scpn-studio-platform SDK) ---
-    "*/federation/*",
 ]
 
 [tool.coverage.report]

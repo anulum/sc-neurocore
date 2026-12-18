@@ -23,7 +23,6 @@ This federation manifest is distinct from the local FastAPI Studio web app under
 from __future__ import annotations
 
 import json
-from importlib.metadata import PackageNotFoundError, version
 
 from scpn_studio_platform.manifest import (
     CapabilityManifest,
@@ -31,6 +30,8 @@ from scpn_studio_platform.manifest import (
     UiModule,
     content_digest,
 )
+
+from sc_neurocore._version import VERSION
 
 from .verbs import NEUROCORE_VERBS, STUDIO_ID, evidence_schemas
 
@@ -48,31 +49,7 @@ STUDIO_UI = UiModule(
 """The producer-owned remote contract; declaration does not attest host adoption."""
 
 
-def _resolve_studio_version() -> str:
-    """Return the source ``sc-neurocore`` version, or an installed fallback.
-
-    Returns
-    -------
-    str
-        The package source version when importable, the installed distribution
-        version otherwise, or ``"0+unknown"`` so the manifest never carries a
-        fabricated version.
-    """
-    try:
-        from sc_neurocore._version import VERSION
-    except ImportError:  # pragma: no cover - only in a broken source tree
-        source_version = ""
-    else:
-        source_version = VERSION
-    if source_version:
-        return source_version
-    try:
-        return version("sc-neurocore")
-    except PackageNotFoundError:  # pragma: no cover - only in a non-installed tree
-        return "0+unknown"
-
-
-STUDIO_VERSION = _resolve_studio_version()
+STUDIO_VERSION = VERSION
 """The SC-NeuroCore studio version this manifest stamps (source package version)."""
 
 
