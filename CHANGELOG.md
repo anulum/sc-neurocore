@@ -818,6 +818,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- The hosted job schema test nests its overnested request to the hosted byte limit, so the parser's controlled
+  refusal of a recursion error is reached again under CPython 3.14.
+
 - The Studio desktop runtime job asserts the CPython 3.14.11 it now installs. The Python 3.14 switch moved its
   interpreter, wheel tags and portable runtime to 3.14.11 but left two `sys.version_info == (3, 12, 16)` checks,
   one on the producer and one on the bundled runtime, so the job failed on `f182e0a91` before assembling anything.

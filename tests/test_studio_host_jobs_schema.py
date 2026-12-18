@@ -76,6 +76,16 @@ def test_compiler_preserves_exact_large_key_and_ordered_source() -> None:
 
 
 def test_excessive_json_nesting_returns_a_controlled_parser_refusal() -> None:
-    """A bounded but overnested document cannot escape as an interpreter recursion error."""
-    with pytest.raises(ValueError):
-        parse_host_job("[" * 10_000 + "0" + "]" * 10_000)
+    """A bounded but overnested document cannot escape as an interpreter recursion error.
+
+    The document nests as deep as the byte limit admits. CPython 3.14 bounds the JSON
+    parser's recursion by stack space rather than by the recursion limit, so ten thousand
+    levels now parse and fail only schema validation; a document at the byte limit still
+    exhausts the parser, and the refusal names the JSON, not the interpreter.
+    """
+    depth = (HOST_REQUEST_MAX_BYTES - 1) // 2
+    text = "[" * depth + "0" + "]" * depth
+    assert len(text.encode("utf-8")) <= HOST_REQUEST_MAX_BYTES
+    with pytest.raises(ValueError, match="Invalid hosted request JSON") as refused:
+        parse_host_job(text)
+    assert isinstance(refused.value.__cause__, RecursionError)
