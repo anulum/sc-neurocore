@@ -313,6 +313,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- The coverage union now measures forty-one Studio storage platform modules that omit rules had left out; seven
+  globs became pinned paths for the twelve storage modules still below full coverage.
+
 - The coverage union now measures the thirty-one Studio job platform modules (ledger, manager, process, reaper, purge
   and worker) that sixteen omit rules had left out; every Studio test file covers them fully.
 
