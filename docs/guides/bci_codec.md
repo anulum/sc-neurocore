@@ -188,8 +188,15 @@ whole-container implementation. Both backends support all five WFC2 modes
 and read the legacy WFCX spike raster. Rust applies the same threshold
 calculation, template correlation, float32 rounding and reconstruction.
 
-Through Python, an installed `zstandard` package selects Zstandard when
-the Rust wheel also supports it. Otherwise encoding uses zlib. Installing
+Python writes residual and background sections with Zstandard level 19
+when the `zstandard` package is installed. It does the same through the
+standard library's `compression.zstd` when Python links zlib-ng, as
+CPython 3.14 does on Windows, because zlib-ng writes different DEFLATE
+bytes from the classic zlib the Rust writer uses. Otherwise both write zlib
+level 9. In each case Python asks the Rust writer for the same format, so a
+Rust wheel with the default `waveform-zstd` feature writes the same section
+format; the installed-codec acceptance compares the packet bytes. Python
+reads both formats with either Zstandard reader. Installing
 PyWavelets enables db4 background denoising for `full` mode, including when
 Rust encodes the packet. The decoder detects zstd from the frame magic.
 

@@ -14,8 +14,8 @@ import math
 import struct
 import sys
 import zlib
-from importlib.util import find_spec
 from collections.abc import Callable
+from compression import zstd
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any, cast
@@ -350,10 +350,7 @@ def test_zstd_frame_must_match_background_geometry() -> None:
     short = bytes.fromhex("28b52ffd200739000000000000000000")
     invalid = _replace_section(packet, 2, lambda s: s[:20] + short)
     for backend in ("python", "rust"):
-        reason = "frame size|section.*length"
-        if backend == "python" and find_spec("zstandard") is None:
-            reason = "needs the zstandard package"
-        with pytest.raises(ValueError, match=reason):
+        with pytest.raises(ValueError, match="frame size|section.*length"):
             WaveformCodec.decompress(invalid, backend=backend)
 
 
@@ -400,3 +397,29 @@ def test_installed_dependency_errors_are_visible(
         environment.delitem(sys.modules, "sc_neurocore_engine.sc_neurocore_engine")
         with pytest.raises(ModuleNotFoundError, match=missing):
             WaveformCodec(backend="auto")
+
+
+@pytest.mark.parametrize("backend", ("python", "rust"))
+def test_background_frame_interchange(backend: str) -> None:
+    """Read a background either writer produced and reject incomplete or doubled frames."""
+    packet = WaveformCodec(mode="full", backend="python").compress(_recording(259, 3))[0]
+    expected = WaveformCodec.decompress(packet, backend=backend).waveform
+    for encode in (lambda data: zlib.compress(data, 9), lambda data: zstd.compress(data, level=19)):
+
+        def transcode(section: bytes) -> bytes:
+            """Keep the background header and every quantised sample, in the other format."""
+            data = section[24:]
+            raw = (
+                zstd.decompress(data)
+                if data.startswith(b"\x28\xb5\x2f\xfd")
+                else zlib.decompress(data)
+            )
+            return section[:24] + encode(raw)
+
+        converted = _replace_section(packet, 2, transcode)
+        np.testing.assert_array_equal(
+            WaveformCodec.decompress(converted, backend=backend).waveform, expected
+        )
+        for change in (lambda section: section[:-1], lambda section: section + section[24:]):
+            with pytest.raises(ValueError, match="compressed WaveformCodec section is corrupted"):
+                WaveformCodec.decompress(_replace_section(converted, 2, change), backend=backend)

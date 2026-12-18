@@ -42,6 +42,8 @@ from typing import Any
 
 import numpy as np
 
+from ._waveform_compression import compress_section, section_method
+from ._waveform_compression import inflate as _inflate
 from ._waveform_container import NativeWaveformOptions, has_optional_module, native_container
 from .codec import SpikeCodec
 from .waveform_stream import LosslessStreamDecoder, LosslessStreamEncoder, detect_adc_bits
@@ -88,7 +90,6 @@ _NATIVE_KERNELS = (
     "waveform_codec_lossless_encode_channel",
     "waveform_codec_lossless_decode_channel",
 )
-_ZSTD_MAGIC = b"\x28\xb5\x2f\xfd"
 
 
 @dataclass
@@ -397,7 +398,7 @@ class WaveformCodec:
             zstandard=(
                 self.mode in ("full", "waveform")
                 and self._container.WAVEFORM_CONTAINER_ZSTD
-                and has_optional_module("zstandard")
+                and section_method() != "zlib"
             ),
             denoise_background=self.mode == "full" and has_optional_module("pywt"),
         )
@@ -576,17 +577,6 @@ class WaveformCodec:
         residuals: list[np.ndarray[Any, Any]],
     ) -> bytes:
         """Compress templates + IDs + per-snippet scales + quantised residuals."""
-        try:
-            import zstandard as zstd
-
-            def _zstd_compress(data: bytes) -> bytes:
-                return bytes(zstd.ZstdCompressor(level=19).compress(data))
-        except ImportError:
-            import zlib
-
-            def _zstd_compress(data: bytes) -> bytes:
-                return zlib.compress(data, 9)
-
         parts = []
 
         # Templates: quantise float32 → int8 (4x savings per template)
@@ -618,7 +608,7 @@ class WaveformCodec:
             if len(flat) % 2:
                 flat = np.append(flat, np.uint8(8))  # pad with zero
             packed = (flat[0::2] << 4) | flat[1::2]
-            compressed = _zstd_compress(packed.tobytes())
+            compressed = compress_section(packed.tobytes(), section_method())
             parts.append(struct.pack("!fI", float(res_max), len(flat)))
             parts.append(compressed)
         else:
@@ -710,15 +700,7 @@ class WaveformCodec:
                 quantized[t] = q.astype(np.int8)
                 recon = recon + q.astype(np.float32) * step
 
-        raw_bytes = quantized.tobytes()
-        try:
-            import zstandard as zstd
-
-            compressed = bytes(zstd.ZstdCompressor(level=19).compress(raw_bytes))
-        except ImportError:
-            import zlib
-
-            compressed = zlib.compress(raw_bytes, 9)
+        compressed = compress_section(quantized.tobytes(), section_method())
         header = struct.pack("!IIf", background.shape[0], background.shape[1], float(dmax))
         return header + bytes(first.astype(">f4").tobytes()) + compressed
 
@@ -1018,36 +1000,6 @@ class _SectionReader:
         """Refuse trailing bytes after the last section."""
         if self.position != len(self.data):
             raise ValueError("trailing bytes after the WaveformCodec stream")
-
-
-def _inflate(blob: bytes, expected: int | None = None) -> bytes:
-    """Decompress one zstd or zlib frame within a section's declared byte budget."""
-    try:
-        if blob[:4] == _ZSTD_MAGIC:
-            import zstandard as zstd
-
-            declared = zstd.frame_content_size(blob)
-            if expected is not None and declared >= 0 and declared != expected:
-                raise ValueError("zstd frame size differs from the section size")
-            bound = 0 if expected is None else expected
-            restored = bytes(
-                zstd.ZstdDecompressor().decompress(
-                    blob, max_output_size=bound, allow_extra_data=False
-                )
-            )
-        else:
-            reader = zlib.decompressobj()
-            bound = 0 if expected is None else expected + 1
-            restored = reader.decompress(blob, bound)
-            if not reader.eof or reader.unused_data:
-                raise ValueError("incomplete or trailing zlib bytes")
-        if expected is not None and len(restored) != expected:
-            raise ValueError("wrong uncompressed section size")
-        return restored
-    except ImportError as exc:
-        raise ValueError("a zstd-compressed section needs the zstandard package") from exc
-    except Exception as exc:  # zlib.error and zstandard.ZstdError share no base class
-        raise ValueError(f"compressed WaveformCodec section is corrupted: {exc}") from exc
 
 
 def _read_waveform_varint(data: bytes, pos: int, width: int) -> tuple[int, int]:

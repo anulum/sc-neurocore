@@ -2634,7 +2634,9 @@
         "requirements/build.txt",
         "requirements/hub.txt",
         "requirements/maturin.txt",
-        "requirements/runtime.txt"
+        "requirements/runtime.txt",
+        "src/sc_neurocore/spike_codec/_catalogue_data.py",
+        "src/sc_neurocore/spike_codec/waveform_codec.py"
       ],
       "currency": "outdated",
       "name": "codec_cli_backends.json"
@@ -2644,7 +2646,9 @@
         "Cargo.lock",
         "bridge/pyproject.toml",
         "engine/Cargo.toml",
-        "pyproject.toml"
+        "pyproject.toml",
+        "src/sc_neurocore/spike_codec/_catalogue_data.py",
+        "src/sc_neurocore/spike_codec/waveform_codec.py"
       ],
       "currency": "outdated",
       "name": "codec_file_workflows.json"
@@ -2770,7 +2774,9 @@
         "requirements/hub.txt",
         "requirements/maturin.txt",
         "requirements/runtime.txt",
-        "requirements/wheels-test.txt"
+        "requirements/wheels-test.txt",
+        "src/sc_neurocore/spike_codec/_catalogue_data.py",
+        "src/sc_neurocore/spike_codec/waveform_codec.py"
       ],
       "currency": "outdated",
       "name": "installed_codec_backends.json"
@@ -2779,7 +2785,8 @@
       "changed": [
         "Cargo.lock",
         "bridge/pyproject.toml",
-        "engine/Cargo.toml"
+        "engine/Cargo.toml",
+        "src/sc_neurocore/spike_codec/waveform_codec.py"
       ],
       "currency": "outdated",
       "name": "isi_codec_backends.json"
@@ -3831,7 +3838,8 @@
         "requirements/build.txt",
         "requirements/hub.txt",
         "requirements/maturin.txt",
-        "requirements/runtime.txt"
+        "requirements/runtime.txt",
+        "src/sc_neurocore/spike_codec/waveform_codec.py"
       ],
       "currency": "outdated",
       "name": "waveform_container_backends.json"

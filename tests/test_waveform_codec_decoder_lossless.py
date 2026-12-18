@@ -19,6 +19,7 @@ import numpy as np
 import pytest
 
 from sc_neurocore.spike_codec import waveform_codec as wc
+from sc_neurocore.spike_codec._waveform_compression import ZSTD_MAGIC
 from sc_neurocore.spike_codec.codec import SpikeCodec
 from sc_neurocore.spike_codec.waveform_codec import WaveformCodec
 from tests.waveform_codec_support import _make_waveform
@@ -358,15 +359,12 @@ class TestMalformedStreams:
         with pytest.raises(ValueError, match="does not match the decoded spike raster"):
             WaveformCodec.decompress(_reseal(spliced))
 
-    def test_corrupted_compressed_sections(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """A damaged zlib or zstd section, or a zstd frame without zstandard, is a ValueError."""
+    def test_corrupted_compressed_sections(self) -> None:
+        """A damaged zlib stream or zstd frame is a ValueError, never a partial section."""
         with pytest.raises(ValueError, match="corrupted"):
             wc._inflate(b"\x78\x9c" + b"\x00" * 8)
         with pytest.raises(ValueError, match="corrupted"):
-            wc._inflate(wc._ZSTD_MAGIC + b"\x00" * 8)
-        monkeypatch.setitem(sys.modules, "zstandard", None)
-        with pytest.raises(ValueError, match="needs the zstandard package"):
-            wc._inflate(wc._ZSTD_MAGIC + b"\x00" * 8)
+            wc._inflate(ZSTD_MAGIC + b"\x00" * 8)
 
     def _lossless_channel(self, samples: np.ndarray[Any, Any]) -> tuple[bytes, int]:
         body = _body(WaveformCodec(mode="lossless_rice").compress(samples)[0])

@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5715
+expected_file_count = 5717
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -23,6 +23,10 @@ rationale = "Validate the repository configuration files with the standard libra
 [[file]]
 path = "src/sc_neurocore/quantum_cognition/gotm_brain.py"
 rationale = "Run the GOTM self-learning brain with optional local language-model guidance used only when the caller's environment provides it."
+
+[[file]]
+path = "src/sc_neurocore/spike_codec/_waveform_compression.py"
+rationale = "Waveform section writer choice and bounded zlib and Zstandard readers."
 
 [[file]]
 path = "src/scpn_neurocore/__init__.py"
@@ -258,6 +262,10 @@ rationale = "Verify concrete codec option and state contracts through the consol
 path = "tests/test_tools/test_coverage_exclusion_ratchet.py"
 rationale = "Real Git repositories prove that coverage exclusions only shrink against a trusted base, and that unusable input is refused."
 
+
+[[file]]
+path = "tests/test_waveform_compression.py"
+rationale = "Waveform section writers and both Zstandard readers on real frames."
 
 [[file]]
 path = "tools/coverage_exclusion_ratchet.py"

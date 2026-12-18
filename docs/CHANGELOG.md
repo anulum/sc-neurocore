@@ -822,6 +822,12 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- On a CPython build that links zlib-ng, such as CPython 3.14 on Windows, the Python waveform writer now writes
+  Zstandard level-19 sections through the standard library's `compression.zstd` and asks the Rust writer for the
+  same. zlib-ng writes different DEFLATE bytes at level 9 than the classic zlib the Rust writer uses, so the
+  installed-codec acceptance found native `full` packets that differed from the Python reference on Windows 3.14.
+  Python reads Zstandard sections with `zstandard` or `compression.zstd`.
+
 - Three CI gates pass again under CPython 3.14.11. A test reaches the engine ABI tool's signature-error path with
   `ValueError`, a builtin class that still has no signature; the native Go image contract loads its bytes filename
   through `_ctypes.dlopen`, because 3.14's `ctypes.CDLL` refuses a bytes name; and the Julia lane inventory records

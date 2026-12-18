@@ -499,7 +499,8 @@ _WAVEFORM = CodecDescriptor(
     notes=(
         "decompress is a classmethod; select its backend separately from the encoder instance.",
         "Default max_samples is 2**28 total values; explicit overrides change the allocation limit.",
-        "Zstd payload decoding requires the optional Python package or the Rust waveform-zstd feature.",
+        "Python reads Zstandard sections with zstandard or the standard library's compression.zstd.",
+        "The Rust reader needs the waveform-zstd feature for Zstandard sections.",
         "The Rust backend reads and writes the complete container.",
     ),
 )

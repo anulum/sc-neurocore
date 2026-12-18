@@ -153,6 +153,8 @@ def test_native_scope_is_component_specific_and_never_counts_generated_mirrors()
                 assert variant.native_module.startswith("sc_neurocore_engine")
                 assert variant.native_symbols
     waveform = describe_codec("waveform")
+    assert any("compression.zstd" in note and "zstandard" in note for note in waveform.notes)
+    assert any("waveform-zstd" in note and "Rust" in note for note in waveform.notes)
     for variant in waveform.variants:
         assert variant.native_scope == "container"
         assert variant.native_symbols == ("waveform_container_encode", "waveform_container_decode")
