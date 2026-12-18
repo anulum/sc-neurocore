@@ -167,7 +167,7 @@ def test_unreadable_manifest_preserves_the_original_payload(
         with pytest.raises(DesktopStartRefused, match=message):
             verify_bundle(root)
         assert path.read_text() == changed
-        assert (root / "runtime/bin/python3.12").is_file()
+        assert (root / "runtime/bin/python3.14").is_file()
     finally:
         write_atomic(path, original)
 

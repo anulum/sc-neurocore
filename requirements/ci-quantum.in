@@ -11,5 +11,5 @@
 qiskit==2.6.2
 qiskit-aer==0.18.4
 pennylane==0.45.1
-# Keep NetworkX aligned with requirements/ci-torch-cpu.txt across Python 3.11-3.14.
+# Keep NetworkX aligned with requirements/ci-torch-cpu.txt.
 networkx==3.6.1

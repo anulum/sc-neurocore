@@ -7,10 +7,11 @@
 # SC-NeuroCore — GPU container CuPy dependency input
 
 # CuPy for deploy/Dockerfile.gpu, resolved against the hash-locked runtime
-# profile so the image keeps the runtime's NumPy. CuPy 13.6.0 is the newest
-# 13.x release and admits NumPy below 2.6; 13.4.1 required NumPy below 2.3.
+# profile so the image keeps the runtime's NumPy. CuPy 14.3.0 is the newest
+# release; it ships CPython 3.14 wheels and admits NumPy below 2.7. CuPy 13.6.0
+# has no CPython 3.14 wheel.
 # Regenerate with:
-#   uv pip compile --universal --python-version 3.12 --generate-hashes \
+#   uv pip compile --universal --python-version 3.14 --generate-hashes \
 #     --output-file requirements/gpu-cupy.txt requirements/gpu-cupy.in
 -c runtime.txt
-cupy-cuda12x==13.6.0
+cupy-cuda12x==14.3.0

@@ -102,7 +102,7 @@ def test_install_profile_audit_reports_trimmed_base_boundary() -> None:
         ],
         "missing_static_primitives": [],
         "conda_run_dependencies_expected": [
-            "python >=3.11",
+            "python >=3.14",
             "numpy >=1.24",
             "scipy >=1.10",
             "defusedxml >=0.7.1",
@@ -110,7 +110,7 @@ def test_install_profile_audit_reports_trimmed_base_boundary() -> None:
             "typing-extensions >=4.0,<5",
         ],
         "conda_run_dependencies_recorded": [
-            "python >=3.11",
+            "python >=3.14",
             "numpy >=1.24",
             "scipy >=1.10",
             "defusedxml >=0.7.1",
@@ -139,7 +139,7 @@ def test_conda_recipe_tracks_base_install_contract() -> None:
 
     assert recipe["version"] == _project_version(tool)
     assert recipe["run_dependencies"] == [
-        "python >=3.11",
+        "python >=3.14",
         "numpy >=1.24",
         "scipy >=1.10",
         "defusedxml >=0.7.1",

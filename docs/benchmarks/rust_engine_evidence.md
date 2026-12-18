@@ -15,7 +15,7 @@ This text was part of the repository README until the README became a short land
 The optional Rust engine provides SIMD-accelerated simulation, 208 Rust PyO3
 model wrappers, a 180-model NetworkRunner dispatch list, and fused E-I network
 simulation. Release automation builds pre-built `sc_neurocore_engine` wheels
-with `maturin` for Python 3.11-3.14 on Linux x86_64/aarch64, macOS, and Windows.
+with `maturin` for CPython 3.14 on Linux x86_64/aarch64, macOS, and Windows.
 Use a matching release wheel first:
 
 ```bash

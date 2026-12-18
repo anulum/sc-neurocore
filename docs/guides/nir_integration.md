@@ -218,7 +218,7 @@ semantics for additive synaptic currents.
 
 ## Interoperability
 
-The qualified profiles use Linux x86_64, Python 3.12.16 and CPU
+The qualified profiles use Linux x86_64, Python 3.14.11 and CPU
 `torch==2.14.1+cpu`. Their complete hash-pinned dependency sets live in
 `requirements/ci-torch-cpu.txt` and `requirements/ci-nir-<profile>.txt`.
 Install the profiles in separate environments:

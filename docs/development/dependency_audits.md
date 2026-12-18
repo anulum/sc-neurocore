@@ -113,10 +113,10 @@ registry lists a release outside the range. The lock then moves to that release.
 
 The installed native-wheel profile is generated from `requirements/wheels-test.in`
 with the development lock as its constraint. Its universal resolution retains
-the Python 3.11 NumPy branch and the platform-specific pytest dependencies. Regenerate it with:
+the platform-specific pytest dependencies. Regenerate it with:
 
 ```bash
-uv pip compile --universal --python-version 3.11 --generate-hashes \
+uv pip compile --universal --python-version 3.14 --generate-hashes \
   --constraint requirements/ci-dev.txt \
   --output-file requirements/wheels-test.txt requirements/wheels-test.in
 ```

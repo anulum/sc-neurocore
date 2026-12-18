@@ -32,7 +32,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, windows-2025-vs2026, macos-26]
-        python-version: ["3.11", "3.12", "3.13", "3.14"]
+        python-version: ["3.14"]
     steps:
       - name: Harden the runner (audit egress)
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
@@ -97,7 +97,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.11", "3.12", "3.13", "3.14"]
+        python-version: ["3.14"]
     steps:
       - name: Harden the runner (audit egress)
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
@@ -127,8 +127,8 @@ jobs:
         run: |
           cd bridge
           # Target the exact matrix interpreter rather than --find-interpreter:
-          # the latter also discovers the runner's free-threaded pythonX.Yt, which
-          # PyO3 0.29 rejects for CPython < 3.14 (free-threaded unsupported).
+          # the latter also discovers the runner's free-threaded pythonX.Yt, a
+          # build this wheel set does not target.
           maturin build --locked --release --target aarch64-unknown-linux-gnu \
             --interpreter python${{ matrix.python-version }} --out ../dist/
 
@@ -167,10 +167,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, windows-2025-vs2026, macos-26]
-        python-version: ["3.11", "3.12", "3.13", "3.14"]
-        exclude:
-          - os: windows-2025-vs2026
-            python-version: "3.14"  # NumPy MINGW-W64 crash — upstream issue
+        python-version: ["3.14"]
     steps:
       - name: Harden the runner (audit egress)
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
@@ -218,7 +215,7 @@ jobs:
           if-no-files-found: error
 
       - name: Compare qualified default ABI reference
-        if: runner.os == 'Linux' && runner.arch == 'X64' && matrix.python-version == '3.12'
+        if: runner.os == 'Linux' && runner.arch == 'X64' && matrix.python-version == '3.14'
         shell: bash
         run: |
           python tools/engine_abi_inventory.py compare \

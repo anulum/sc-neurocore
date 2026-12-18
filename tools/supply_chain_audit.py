@@ -18,10 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-try:  # Python 3.11+
-    import tomllib
-except ModuleNotFoundError:  # pragma: no cover - exercised on Python 3.10
-    import tomli as tomllib  # type: ignore[no-redef]
+import tomllib
 
 
 _REQ_RE = re.compile(r"^([A-Za-z0-9_.-]+(?:\[[^\]]+\])?)==([^\s\\]+)")

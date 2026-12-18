@@ -72,7 +72,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12.16"
+          python-version: "3.14.11"
           cache: pip
       - name: Install locked qualification tools
         run: |
@@ -130,7 +130,7 @@ jobs:
               with tarfile.open(archive, "r:gz") as packed:
                   packed.extractall(bundle, filter=sealed_payload_filter)
               manifest = verify_bundle(bundle)
-              site = bundle / "runtime/lib/python3.12/site-packages/sc_neurocore/studio/desktop"
+              site = bundle / "runtime/lib/python3.14/site-packages/sc_neurocore/studio/desktop"
               for name in ("bundle.py", "installation.py", "installation_registration.py", "install.py"):
                   current = Path("src/sc_neurocore/studio/desktop") / name
                   if (site / name).read_bytes() != current.read_bytes():

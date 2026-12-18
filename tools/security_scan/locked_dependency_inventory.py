@@ -14,15 +14,11 @@ from dataclasses import dataclass
 import hashlib
 from pathlib import Path
 import subprocess
-import sys
 from typing import Any
 
 import yaml
 
-if sys.version_info >= (3, 11):
-    import tomllib
-else:
-    import tomli as tomllib
+import tomllib
 
 from tools.security_scan.python_dependency_profiles import discover_dependency_profiles
 

@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 30,
-    "outdated": 140,
+    "current": 29,
+    "outdated": 141,
     "reviewed": 0,
     "unbound": 175
   },
@@ -13,8 +13,8 @@
   "catalogue_models": 185,
   "cited_records": 89,
   "record_currency_totals": {
-    "current": 6,
-    "outdated": 82,
+    "current": 5,
+    "outdated": 83,
     "reviewed": 0,
     "unbound": 1
   },
@@ -478,7 +478,8 @@
         {
           "attribution": "bound_script",
           "changed": [
-            "hdl/formal/catalogue/sc_dpineuron.v"
+            "hdl/formal/catalogue/sc_dpineuron.v",
+            "tools/emit_catalogue_formal.py"
           ],
           "currency": "outdated",
           "name": "local_python_2026-12-10_dpi_neuron_circuit.json",
@@ -486,7 +487,10 @@
         },
         {
           "attribution": "bound_script",
-          "currency": "current",
+          "changed": [
+            "tools/emit_catalogue_formal.py"
+          ],
+          "currency": "outdated",
           "name": "local_python_2026-12-15_dpi_neuron_circuit.json",
           "script": "bench_model_dpi_neuron.py"
         }
@@ -2456,7 +2460,9 @@
         "Cargo.lock",
         "bridge/pyproject.toml",
         "engine/Cargo.toml",
-        "pyproject.toml"
+        "pyproject.toml",
+        "requirements/studio-assembly-runtime-linux-x86_64.txt",
+        "requirements/wheels-test.txt"
       ],
       "currency": "outdated",
       "name": "address_event_backends.json"
@@ -2497,7 +2503,9 @@
         "src/sc_neurocore/compiler/_sby_runner.py",
         "src/sc_neurocore/compiler/equivalence_check.py",
         "src/sc_neurocore/compiler/ir_equivalence.py",
-        "src/sc_neurocore/neurons/model_identity.py"
+        "src/sc_neurocore/neurons/model_catalogue.py",
+        "src/sc_neurocore/neurons/model_identity.py",
+        "src/sc_neurocore/neurons/reference_trace_io.py"
       ],
       "currency": "outdated",
       "name": "bench_function_call_domains.json"
@@ -2622,7 +2630,11 @@
         "Cargo.lock",
         "bridge/pyproject.toml",
         "engine/Cargo.toml",
-        "pyproject.toml"
+        "pyproject.toml",
+        "requirements/build.txt",
+        "requirements/hub.txt",
+        "requirements/maturin.txt",
+        "requirements/runtime.txt"
       ],
       "currency": "outdated",
       "name": "codec_cli_backends.json"
@@ -2641,7 +2653,9 @@
       "changed": [
         "Cargo.lock",
         "bridge/pyproject.toml",
-        "engine/Cargo.toml"
+        "engine/Cargo.toml",
+        "requirements/hub.txt",
+        "requirements/runtime.txt"
       ],
       "currency": "outdated",
       "name": "delta_codec_backends.json"
@@ -2751,7 +2765,12 @@
         "Cargo.lock",
         "bridge/pyproject.toml",
         "engine/Cargo.toml",
-        "pyproject.toml"
+        "pyproject.toml",
+        "requirements/build.txt",
+        "requirements/hub.txt",
+        "requirements/maturin.txt",
+        "requirements/runtime.txt",
+        "requirements/wheels-test.txt"
       ],
       "currency": "outdated",
       "name": "installed_codec_backends.json"
@@ -3748,7 +3767,8 @@
     {
       "changed": [
         "Cargo.lock",
-        "engine/Cargo.toml"
+        "engine/Cargo.toml",
+        "src/sc_neurocore/hdl/resources.py"
       ],
       "currency": "outdated",
       "name": "local_rust_2026-11-20_fpga_compound_ir.json"
@@ -3773,7 +3793,9 @@
       "changed": [
         "Cargo.lock",
         "bridge/pyproject.toml",
-        "engine/Cargo.toml"
+        "engine/Cargo.toml",
+        "requirements/hub.txt",
+        "requirements/runtime.txt"
       ],
       "currency": "outdated",
       "name": "predictive_codec_backends.json"
@@ -3782,7 +3804,9 @@
       "changed": [
         "Cargo.lock",
         "bridge/pyproject.toml",
-        "engine/Cargo.toml"
+        "engine/Cargo.toml",
+        "requirements/hub.txt",
+        "requirements/runtime.txt"
       ],
       "currency": "outdated",
       "name": "raster_stream_backends.json"
@@ -3792,7 +3816,8 @@
         "Cargo.lock",
         "bridge/pyproject.toml",
         "engine/Cargo.toml",
-        "pyproject.toml"
+        "pyproject.toml",
+        "requirements/wheels-test.txt"
       ],
       "currency": "outdated",
       "name": "spike_event_stream_backends.json"
@@ -3802,7 +3827,11 @@
         "Cargo.lock",
         "bridge/pyproject.toml",
         "engine/Cargo.toml",
-        "pyproject.toml"
+        "pyproject.toml",
+        "requirements/build.txt",
+        "requirements/hub.txt",
+        "requirements/maturin.txt",
+        "requirements/runtime.txt"
       ],
       "currency": "outdated",
       "name": "waveform_container_backends.json"
@@ -3815,7 +3844,11 @@
       "changed": [
         "Cargo.lock",
         "bridge/pyproject.toml",
-        "engine/Cargo.toml"
+        "engine/Cargo.toml",
+        "requirements/build.txt",
+        "requirements/hub.txt",
+        "requirements/maturin.txt",
+        "requirements/runtime.txt"
       ],
       "currency": "outdated",
       "name": "waveform_stream_backends.json"

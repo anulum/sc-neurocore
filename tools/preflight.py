@@ -27,10 +27,7 @@ import tempfile
 from collections.abc import Callable, Sequence
 from typing import cast
 
-if sys.version_info >= (3, 11):
-    import tomllib
-else:
-    import tomli as tomllib
+import tomllib
 
 SPDX_DIRS = ["src", "tests", "engine/src", "engine/tests", "engine/benches", "hdl", "bridge"]
 SPDX_EXTS = {".py", ".rs", ".v"}

@@ -29,7 +29,7 @@ EXPECTED_QUANTUM_VERSIONS = {
     "qiskit-aer": "0.18.4",
     "pennylane": "0.45.1",
 }
-CI_PYTHON_MINORS = ("3.11", "3.12", "3.13", "3.14")
+CI_PYTHON_MINORS = ("3.14",)
 
 
 def _step_by_name(job: dict[str, Any], name: str) -> dict[str, Any]:

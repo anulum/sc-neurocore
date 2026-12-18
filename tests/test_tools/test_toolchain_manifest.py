@@ -128,8 +128,8 @@ def test_the_scan_finds_every_kind_of_declaration() -> None:
         ),
         (
             ".github/workflows/v3-engine.yml",
-            "matrix.os == 'ubuntu-24.04'",
-            "matrix.os == 'macos-latest'",
+            "os: [ubuntu-24.04, windows-2025-vs2026, macos-26]",
+            "os: [macos-latest, windows-2025-vs2026, macos-26]",
             "macos-latest",
         ),
         (
@@ -235,10 +235,10 @@ def test_a_python_minor_is_accepted_only_in_a_wheel_job(repo: Path) -> None:
         ".github/workflows/stale.yml",
         "    steps:\n",
         (
-            '    steps:\n      - uses: actions/setup-python@v6\n        with:\n          python-version: "3.12"\n'
+            '    steps:\n      - uses: actions/setup-python@v6\n        with:\n          python-version: "3.14"\n'
         ),
     )
-    assert any("stale.yml:stale: python '3.12'" in p for p in _problems(repo))
+    assert any("stale.yml:stale: python '3.14'" in p for p in _problems(repo))
 
 
 STALE = ".github/workflows/stale.yml"
@@ -486,7 +486,7 @@ def test_an_unreadable_rust_toolchain_file_is_reported(repo: Path) -> None:
     [
         ('schema = "sc-neurocore.toolchain-manifest.v1"', 'schema = "other"', "is not of schema"),
         ('nightly = "nightly-2026-12-06"', 'nightly = "nightly"', "dated nightly"),
-        ('main = "3.12.16"', 'main = "3.12.15"', "python.main"),
+        ('main = "3.14.11"', 'main = "3.14.10"', "python.main"),
         (
             '[node]\nversion = "26.14.0"',
             '[node]\nversion = ""',
@@ -608,7 +608,7 @@ def test_the_host_check_runs_each_tool_and_compares_its_line(tmp_path: Path) -> 
     tools = tmp_path / "bin"
     tools.mkdir()
     answers = {
-        "python": "echo 'Python 3.12.16'",
+        "python": "echo 'Python 3.14.11'",
         "rustc": "echo 'rustc 1.100.1 (20ddd0171 2026-11-25)'",
         "go": "echo 'go version go1.27.5 linux/amd64'",
         "node": "echo v26.14.0",

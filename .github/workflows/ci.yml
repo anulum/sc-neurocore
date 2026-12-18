@@ -24,7 +24,7 @@ on:
     branches-ignore:
       - "dependabot/**"
   # Pull requests run CI unconditionally so the branch-protection required
-  # status checks (`lint`, `test (3.11-3.14)`, `spdx-guard`, `pre-commit`)
+  # status checks (`lint`, `test (3.14)`, `spdx-guard`, `pre-commit`)
   # always report a concrete SUCCESS / FAILURE and never sit "pending".
   pull_request:
 
@@ -63,7 +63,7 @@ jobs:
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12.16"
+          python-version: "3.14.11"
           cache: pip
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -177,7 +177,7 @@ jobs:
           components: rustfmt, clippy
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12.16"
+          python-version: "3.14.11"
       - name: Install locked native-adapter test and lint dependencies
         run: |
           python -m pip install --require-hashes -r requirements/ci-dev.txt -r requirements/lint.txt
@@ -255,7 +255,7 @@ jobs:
           toolchain: "1.100.1"
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12.16"
+          python-version: "3.14.11"
       - name: Install cargo-semver-checks
         run: cargo install cargo-semver-checks --version 0.51.0 --locked
       - name: Engine public API against its published release
@@ -280,7 +280,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12.16"
+          python-version: "3.14.11"
       - name: Install griffe
         run: python -m pip install --require-hashes -r requirements/griffe.txt
       - name: Python public API against its release baseline
@@ -340,7 +340,7 @@ jobs:
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12.16"
+          python-version: "3.14.11"
           cache: pip
 
       - name: Install Icarus Verilog for Studio co-simulation
@@ -381,7 +381,7 @@ jobs:
       - name: Retrieve this run's ABI-matching engine for live compiler evidence
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: test-engine-wheel-py3.12.16
+          name: test-engine-wheel-py3.14.11
           path: ${{ runner.temp }}/engine-wheel
 
       - name: Install the matching engine for live compiler evidence
@@ -538,7 +538,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12.10"  # newest 3.12 release with a Windows build (3.12 is security-only)
+          python-version: "3.14.11"
       - name: Install hashlocked test dependencies
         run: python -m pip install --require-hashes -r requirements/ci-dev.txt -r requirements/studio-windows.txt
       - name: Exercise native reader and Studio worker refusals
@@ -618,7 +618,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.11.18", "3.12.16", "3.13.18", "3.14.10"]
+        python-version: ["3.14.11"]
     steps:
       - name: Harden the runner (audit egress)
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
@@ -682,7 +682,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12.16"
+          python-version: "3.14.11"
           cache: pip
       - name: Install Mesa's software Vulkan driver
         run: |
@@ -694,7 +694,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/engine-wheel-gpu
-          key: ubuntu24-x64-engine-v1-release-gpu-py3.12.16-rust1.100.1-${{ hashFiles('engine/src/**', 'engine/Cargo.*', 'engine/rust-toolchain.toml', 'engine/vendor/**', 'engine/.cargo/**', 'bridge/**/*.py', 'bridge/pyproject.toml', 'bridge/.cargo/**', 'bridge/vendor/**', 'bridge/rayon_source_patch.toml', '.cargo/**', 'rust-toolchain.*', 'Cargo.toml', 'Cargo.lock', 'requirements/maturin.txt') }}
+          key: ubuntu24-x64-engine-v1-release-gpu-py3.14.11-rust1.100.1-${{ hashFiles('engine/src/**', 'engine/Cargo.*', 'engine/rust-toolchain.toml', 'engine/vendor/**', 'engine/.cargo/**', 'bridge/**/*.py', 'bridge/pyproject.toml', 'bridge/.cargo/**', 'bridge/vendor/**', 'bridge/rayon_source_patch.toml', '.cargo/**', 'rust-toolchain.*', 'Cargo.toml', 'Cargo.lock', 'requirements/maturin.txt') }}
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # 1.100.1
         if: steps.gpu-engine-wheel.outputs.cache-hit != 'true'
         with:
@@ -703,7 +703,7 @@ jobs:
         if: steps.gpu-engine-wheel.outputs.cache-hit != 'true'
         with:
           workspaces: engine
-          key: ${{ github.repository }}-gpu-wheel-py3.12.16
+          key: ${{ github.repository }}-gpu-wheel-py3.14.11
       - name: Build the engine with its gpu feature
         if: steps.gpu-engine-wheel.outputs.cache-hit != 'true'
         shell: bash
@@ -779,7 +779,7 @@ jobs:
 
   test:
     # Coverage shards are not required checks themselves; the union job
-    # `coverage-union` carries the required `test (3.12)` name and the gate.
+    # `coverage-union` carries the required `test (3.14)` name and the gate.
     name: test (${{ matrix.python-minor }}${{ matrix.coverage && ' coverage' || '' }} shard ${{ matrix.shard-index }}/8)
     runs-on: ubuntu-24.04
     needs: [shd-non-linux-refusal, test-engine-wheels, test-timing-baseline, hdl-toolchain]
@@ -789,27 +789,22 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-minor: ["3.11", "3.12", "3.13", "3.14"]
+        python-minor: ["3.14"]
         shard-index: [1, 2, 3, 4, 5, 6, 7, 8]
-        # Exact interpreter patch pins shrink the setup-python mutable-manifest
+        # The exact interpreter patch pin shrinks the setup-python mutable-manifest
         # surface (actions/python-versions is fetched at runtime with no
         # per-artifact digest — accepted + tracked residual, see
         # docs/internal/ci_supply_chain_residuals.md). `python-minor` keeps the
-        # branch-protection-required job names `test (3.11)`..`test (3.14)`
-        # stable across patch bumps through the aggregate jobs below. Every
-        # interpreter runs the complete suite across eight shards. `primary`
-        # selects native desktop/browser admission, not the other exact gates.
+        # branch-protection-required job name `test (3.14)` stable across patch
+        # bumps through `coverage-union`. CPython 3.14 is the only supported
+        # interpreter; it runs the complete instrumented suite across eight
+        # shards. `primary` selects native desktop/browser admission, not the
+        # other exact gates.
         include:
-          - python-minor: "3.11"
-            python-version: "3.11.18"
-          - python-minor: "3.12"
-            python-version: "3.12.16"
-            coverage: true
-          - python-minor: "3.13"
-            python-version: "3.13.18"
           - python-minor: "3.14"
-            python-version: "3.14.10"
-          - python-minor: "3.12"
+            python-version: "3.14.11"
+            coverage: true
+          - python-minor: "3.14"
             shard-index: 1
             primary: true
     env:
@@ -1168,7 +1163,7 @@ jobs:
           # wilson_cowan, wong_wang and jansen_rit have compiled-backend parity/bench
           # tests that must execute against both toolchains. partition
           # is built too: without libpartition.so the chiplet Go/Mojo KL-refine load
-          # paths never execute and the 3.12 "Chiplet hierarchical partitioner exact
+          # paths never execute and the "Chiplet hierarchical partitioner exact
           # coverage" step (--fail-under=100 on chiplet/hierarchical*.py) drops to 94%.
           # Extending discovery to the whole self-contained convention (also dcls_tent,
           # mixed_dense and adc_to_spike) is tracked separately: it needs per-backend
@@ -1645,7 +1640,7 @@ jobs:
           done
 
       - name: Studio hosted job API and worker exact coverage
-        # Shard 7 finished fastest among the successful 3.12 coverage jobs.
+        # Shard 7 finished fastest among the successful coverage jobs.
         if: matrix.coverage && matrix.shard-index == 7
         shell: bash
         env:
@@ -2952,7 +2947,7 @@ jobs:
         id: lapicque_unsupported_python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.11.18"
+          python-version: "3.15.3"
 
       - name: Install the shard's locked test tools into the unsupported interpreter
         if: matrix.coverage && matrix.shard-index == 5
@@ -2968,7 +2963,7 @@ jobs:
         if: matrix.coverage && matrix.shard-index == 5
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12.16"
+          python-version: "3.14.11"
 
       - name: Lapicque capture and consumer exact branch coverage
         if: matrix.coverage && matrix.shard-index == 5
@@ -3202,11 +3197,11 @@ jobs:
           path: ${{ runner.temp }}/pytest-timings
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          pattern: test-results-py3.12-shard*
+          pattern: test-results-py3.14-shard*
           path: ${{ runner.temp }}/pytest-reports
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12.16"
+          python-version: "3.14.11"
       - name: Install the hash-locked runtime requirements, including defusedxml
         run: python -m pip install --require-hashes -r requirements/runtime.txt
       - name: Retain actual module durations, including observed failed batches
@@ -3245,7 +3240,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12.10"  # Maintained Windows-build pin, as in the canonical SHD job.
+          python-version: "3.14.11"
       - name: Install hashlocked native Go Windows test dependencies
         run: python -m pip install --require-hashes -r requirements/ci-dev.txt
       - name: Install the maintained Go compiler for real platform-refusal inputs
@@ -3339,7 +3334,7 @@ jobs:
     # Carries the required check name: the instrumented suite is sharded, but
     # the 100 % gate applies once, to the union of every shard and the native
     # Windows refusal leg.
-    name: test (3.12)
+    name: test (3.14)
     runs-on: ubuntu-24.04
     needs: [test, shd-non-linux-refusal, native-go-windows-refusal, recorder-coverage, gpu-software-adapter-refusal, frontend-coverage-ratchet]
     # A skipped job would report success to branch protection, so this job
@@ -3378,7 +3373,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         if: ${{ !cancelled() }}
         with:
-          python-version: "3.12.16"
+          python-version: "3.14.11"
 
       - name: Install the locked coverage tool
         if: ${{ !cancelled() }}
@@ -3565,35 +3560,13 @@ jobs:
         with:
           files: coverage.xml
           flags: python
-          name: sc-neurocore-python-3.12
+          name: sc-neurocore-python-3.14
           disable_search: true
           # Do not fail the union if the Codecov token/app is missing;
           # local and CI coverage gates above remain authoritative.
           fail_ci_if_error: false
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
-
-  compatibility-union:
-    # Preserve branch-protection names after sharding each interpreter.
-    name: test (${{ matrix.python-minor }})
-    runs-on: ubuntu-24.04
-    needs: [test]
-    if: ${{ !cancelled() }}
-    timeout-minutes: 5
-    strategy:
-      fail-fast: false
-      matrix:
-        python-minor: ["3.11", "3.13", "3.14"]
-    steps:
-      - name: Harden the runner (audit egress)
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
-        with:
-          egress-policy: audit
-      - name: Require every test shard to pass
-        env:
-          TEST_RESULT: ${{ needs.test.result }}
-        shell: bash
-        run: test "$TEST_RESULT" = success
 
   test-training:
     runs-on: ubuntu-24.04
@@ -3606,7 +3579,7 @@ jobs:
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12.16"
+          python-version: "3.14.11"
           cache: pip
 
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # 1.100.1
@@ -3678,13 +3651,13 @@ jobs:
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12.16"
+          python-version: "3.14.11"
           cache: pip
 
       - name: Retrieve this run's ABI-matching engine
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: test-engine-wheel-py3.12.16
+          name: test-engine-wheel-py3.14.11
           path: ${{ runner.temp }}/engine-wheel
 
       - name: Install the development environment
@@ -3732,7 +3705,7 @@ jobs:
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12.16"
+          python-version: "3.14.11"
           cache: pip
 
       - uses: julia-actions/setup-julia@da908477b5db94c10ffce8cfea9f2b3b9d5db687 # v3.0.3
@@ -3796,7 +3769,7 @@ jobs:
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12.16"
+          python-version: "3.14.11"
           cache: pip
 
       - name: Install system packages
@@ -3836,7 +3809,7 @@ jobs:
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12.16"
+          python-version: "3.14.11"
           cache: pip
           cache-dependency-path: |
             requirements/ci-torch-cpu.txt
@@ -3947,7 +3920,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12.16"
+          python-version: "3.14.11"
           cache: pip
       - name: Install the package with the frameworks its examples use
         run: |
@@ -4003,7 +3976,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12.16"
+          python-version: "3.14.11"
       - name: Install deptry
         run: python -m pip install --require-hashes -r requirements/deptry.txt
       - name: Check the declared dependencies
@@ -4048,7 +4021,7 @@ jobs:
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12.16"
+          python-version: "3.14.11"
 
       - run: pip install --require-hashes -r requirements/build.txt -r requirements/maturin.txt
 

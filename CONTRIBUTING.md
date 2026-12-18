@@ -31,7 +31,7 @@ Thank you for your interest in SC-NeuroCore. Contributions are welcome under the
 
 On Linux x86-64, reproduce the hosted Studio training test environment with the
 locked CPU dependencies after setting up the development environment above.
-Use CPython 3.11 through 3.14.
+Use CPython 3.14, the only supported interpreter.
 
 ```bash
 python -m pip install --require-hashes --only-binary :all: -r requirements/ci-torch-cpu.txt
@@ -147,12 +147,11 @@ another checkout, point `PYTHON_JULIAPKG_PROJECT` at a private copy of the
 project and set `SC_NEUROCORE_REQUIRE_JULIA=1`. The main CI workflow sets it
 for every job.
 
-Hosted CI partitions the complete test-module list into eight shards for each
-Python interpreter, then runs each shard in memory-reclaiming batches. Every
-module runs once per interpreter; interpreter-independent formal proofs retain
-their single coverage run. Focused coverage and backend gates are distributed
-among the Python 3.12 shards. The required `test (3.11)` through `test (3.14)`
-checks require all test shards to succeed. Python 3.12 additionally combines all
+Hosted CI partitions the complete test-module list into eight shards on
+CPython 3.14, then runs each shard in memory-reclaiming batches. Every module
+runs once; interpreter-independent formal proofs retain their single coverage
+run. Focused coverage and backend gates are distributed among the shards. The
+required `test (3.14)` check requires all test shards to succeed. It combines all
 eight indexed coverage artifacts and native Windows refusal data before applying
 the unchanged 100% gate. A failed, absent or misidentified shard cannot pass.
 
@@ -427,7 +426,7 @@ existing Studio interpreter and `SC_NEUROCORE_STUDIO_CANDIDATE_COVERAGE_DIR`
 for reports. The real Chromium contracts are
 `e2e/candidate-authoring-live.spec.ts` and `e2e/candidate-jobs-live.spec.ts`.
 
-The Python 3.12 candidate gate combines branch and subprocess observations
+The candidate gate combines branch and subprocess observations
 from the candidate workflow and the owning storage protocol/client tests,
 then applies `tests/studio_candidate_jobs.coveragerc` at 100%. Preserve both
 the candidate and storage modules in that report; admission, actor custody,
@@ -445,7 +444,7 @@ scientific acceptance or OS isolation.
 
 ### Hosted Studio job coverage
 
-The Python 3.12 coverage workflow runs the real hosted job API, worker and
+The coverage workflow runs the real hosted job API, worker and
 request schema tests with the native engine installed. A separate interpreter
 reuses the installed dependencies without the engine wheel. The actual Studio
 ASGI application advertises only analysis, executes a simulation and serves

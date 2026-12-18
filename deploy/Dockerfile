@@ -7,11 +7,11 @@
 # SC-NeuroCore — CPU container image
 # syntax=docker/dockerfile:1
 
-ARG PYTHON_VERSION=3.12.16
+ARG PYTHON_VERSION=3.14.11
 ARG RUST_VERSION=1.100.1
 
 # ── Stage 1: Rust engine build ───────────────────────────────────
-FROM python:${PYTHON_VERSION}-slim@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b AS rust-builder
+FROM python:${PYTHON_VERSION}-slim@sha256:03d49e06b761277805c529646a538515c22d7b1e2240fc62b704b0e027a2ae2e AS rust-builder
 
 ARG RUST_VERSION
 ARG BUILD_JOBS
@@ -44,7 +44,7 @@ RUN if [ -n "${BUILD_JOBS:-}" ]; then \
     && ls /build/target/wheels/
 
 # ── Stage 2: Python package build ────────────────────────────────
-FROM python:${PYTHON_VERSION}-slim@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b AS py-builder
+FROM python:${PYTHON_VERSION}-slim@sha256:03d49e06b761277805c529646a538515c22d7b1e2240fc62b704b0e027a2ae2e AS py-builder
 
 ARG INSTALL_EXTRAS=""
 
@@ -82,7 +82,7 @@ COPY --from=rust-builder /build/target/wheels/*.whl /tmp/
 RUN python -m installer --prefix=/install /tmp/*.whl
 
 # ── Stage 3: Runtime ─────────────────────────────────────────────
-FROM python:${PYTHON_VERSION}-slim@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b AS runtime
+FROM python:${PYTHON_VERSION}-slim@sha256:03d49e06b761277805c529646a538515c22d7b1e2240fc62b704b0e027a2ae2e AS runtime
 
 LABEL org.opencontainers.image.title="SC-NeuroCore" \
       org.opencontainers.image.description="Universal Stochastic Computing Framework for Neuromorphic Hardware" \

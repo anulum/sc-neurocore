@@ -16,10 +16,9 @@ directory, matching the historical command-line behavior.
 
 from __future__ import annotations
 
-import sys
+import tomllib
 from collections.abc import Mapping
 from pathlib import Path
-from typing import BinaryIO, Protocol, cast
 
 
 REQUIRED_PATHS: tuple[str, ...] = (
@@ -30,13 +29,6 @@ REQUIRED_PATHS: tuple[str, ...] = (
     "docs/API_REFERENCE.md",
     "docs/guides/USER_MANUAL.md",
 )
-
-
-class _TomlLoader(Protocol):
-    """Minimal TOML loader protocol shared by ``tomllib`` and ``tomli``."""
-
-    def load(self, file_obj: BinaryIO, /) -> Mapping[str, object]:
-        """Parse a binary TOML file object into a mapping."""
 
 
 def validate_project_structure(root: Path) -> bool:
@@ -78,7 +70,7 @@ def validate_pyproject(root: Path) -> bool:
     Returns
     -------
     bool
-        ``True`` when the TOML parser is available and the file parses.
+        ``True`` when the file parses as TOML.
     """
     print("\nValidating pyproject.toml...")
     pyproject_path = root / "pyproject.toml"
@@ -86,14 +78,9 @@ def validate_pyproject(root: Path) -> bool:
         print("  [ERROR] pyproject.toml missing")
         return False
 
-    toml = _load_toml_module()
-    if toml is None:
-        print("  [WARNING] tomli not installed, skipping strict parse check.")
-        return True
-
     try:
         with pyproject_path.open("rb") as file_obj:
-            data = toml.load(file_obj)
+            data = tomllib.load(file_obj)
         project = _mapping_value(data.get("project", {}), "project")
     except Exception as exc:
         print(f"  [ERROR] Parsing failed: {exc}")
@@ -111,25 +98,6 @@ def main() -> int:
     structure_ok = validate_project_structure(root)
     pyproject_ok = validate_pyproject(root)
     return 0 if structure_ok and pyproject_ok else 1
-
-
-def _load_toml_module() -> _TomlLoader | None:
-    """Return the available TOML parser for the running Python version."""
-    if sys.version_info >= (3, 11):
-        import tomllib
-
-        return cast(_TomlLoader, tomllib)
-
-    return _load_legacy_toml_module()  # pragma: no cover - Python <3.11 fallback.
-
-
-def _load_legacy_toml_module() -> _TomlLoader | None:  # pragma: no cover - Python <3.11 fallback.
-    """Return ``tomli`` for Python versions without ``tomllib``."""
-    try:
-        import tomli
-    except ImportError:
-        return None
-    return cast(_TomlLoader, tomli)
 
 
 def _mapping_value(value: object, field_name: str) -> Mapping[str, object]:

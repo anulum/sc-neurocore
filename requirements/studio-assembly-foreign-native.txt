@@ -6,6 +6,6 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Published foreign-platform native wheel refusal input
 
-# Download for CPython 3.12 / win_amd64; never install in the Linux runtime.
+# Download for CPython 3.14 / win_amd64; never install in the Linux runtime.
 # The complete original wheel is the real incompatible-ABI counterexample.
-sc-neurocore-engine==4.1.0 --hash=sha256:f68a143507693032e4ec6559cdfef8265b75de81852024641d5061e9aa851e70
+sc-neurocore-engine==4.1.0 --hash=sha256:e01c06ed37580a82ba3dee6f8c4a3083e9ba1f66acef1961926da8237ff5be2b

@@ -602,7 +602,7 @@ captures identify each tested installation; a stored capture is a compatibility
 baseline only after its source, wheel and runtime profile have been qualified.
 
 `tests/fixtures/engine_abi_default.json` retains the complete measured metadata
-for the Linux x86-64, CPython 3.12, NumPy 2.5.4 release wheel with the default
+for the Linux x86-64, CPython 3.14, NumPy 2.5.4 release-profile wheel with the default
 engine features `waveform-zstd` and `z3`. The reference retains the signed Q8
 Dense default endpoint `y_max=256`, and `py_predict_xor_context`,
 `py_recover_xor_context` and `py_update_spike_world_model`. It adds
@@ -612,8 +612,12 @@ Dense default endpoint `y_max=256`, and `py_predict_xor_context`,
 to the preceding interface, and `ParametricLIFNeuron` takes the optional
 keyword arguments `v=0.0`, `a=0.0` and `threshold=1.0`. Its provenance
 identifies the source base, exact source hashes, wheel, capture tool and
-loaded modules. The same wheel was captured independently with CPython
-3.12.3 and 3.12.16.
+loaded modules. The wheel workflow captured it under CPython 3.14.10; a wheel
+built from the same source matches it under CPython 3.14.11. Against the
+earlier CPython 3.12 reference the engine's interface is unchanged: CPython
+3.14 adds `__firstlineno__`, `__static_attributes__` and the dataclass
+`__replace__`, names properties, and describes the inherited
+`__init_subclass__` and `__subclasshook__`.
 
 The context functions require contiguous row-major int8 input with complete
 binary rows and a history length from 0 through 63. The world-model update

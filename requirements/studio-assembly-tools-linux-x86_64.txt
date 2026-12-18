@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Locked Linux desktop assembly controller dependencies
 
-# Generated from studio-assembly-tools-linux-x86_64.in for CPython 3.12.16.
+# Generated from studio-assembly-tools-linux-x86_64.in for CPython 3.14.11.
 # Regenerate with uv pip compile --generate-hashes --no-annotate --only-binary :all:
 # using the project controller and the adjacent input file; preserve selected pins.
 accessible-pygments==0.0.5 \

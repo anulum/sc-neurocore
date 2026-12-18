@@ -163,7 +163,7 @@ tests skip gracefully.
 ### Distributable Wheels
 
 Release automation builds pre-built `sc_neurocore_engine` wheels with
-`maturin` for Python 3.10-3.14 on Linux x86_64/aarch64, macOS, and Windows.
+`maturin` for CPython 3.14 on Linux x86_64/aarch64, macOS, and Windows.
 Prefer a matching release wheel:
 
 ```bash

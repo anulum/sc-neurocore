@@ -18,7 +18,7 @@ sc-neurocore info
 
 ```
 sc-neurocore 4.x.x
-Python 3.12.x
+Python 3.14.x
 Rust engine: 4.x.x (avx2)
 NumPy: 2.x.x
 ```

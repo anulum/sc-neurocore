@@ -35,10 +35,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-try:  # pragma: no cover - exercised by Python-version matrix in CI.
-    import tomllib
-except ModuleNotFoundError:  # pragma: no cover
-    import tomli as tomllib  # type: ignore[no-redef]
+import tomllib
 
 
 CAPABILITY_MANIFEST_SCHEMA_VERSION = "capability-manifest.v2"

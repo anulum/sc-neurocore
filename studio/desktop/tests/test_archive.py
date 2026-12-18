@@ -124,7 +124,7 @@ def test_archive_is_reproducible_and_its_extracted_runtime_installs(
         )
         assert installed.returncode == 0, installed.stdout + installed.stderr
         assert manifest.build_id in installed.stdout
-        python = installation.root / "current/runtime/bin/python3.12"
+        python = installation.root / "current/runtime/bin/python3.14"
         probe = subprocess.run(
             [
                 str(python),

@@ -23,10 +23,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-try:  # pragma: no cover - covered by Python-version matrix.
-    import tomllib
-except ModuleNotFoundError:  # pragma: no cover
-    import tomli as tomllib  # type: ignore[no-redef]
+import tomllib
 
 INSTALL_PROFILE_AUDIT_SCHEMA_VERSION = "sc-neurocore.install-profile-audit.v1"
 HEAVY_BASE_DEPENDENCIES = frozenset(

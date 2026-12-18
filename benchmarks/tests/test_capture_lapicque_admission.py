@@ -132,7 +132,7 @@ def test_actual_unsupported_interpreter_is_refused_before_measurement(tmp_path: 
         text=True,
         check=True,
     ).stdout.strip()
-    assert version != "cpython 3 12"
+    assert version != "cpython 3 14"
     output = tmp_path / "unsupported"
     result = subprocess.run(
         _command(source, checkout, output, python),
@@ -141,5 +141,5 @@ def test_actual_unsupported_interpreter_is_refused_before_measurement(tmp_path: 
         text=True,
         check=False,
     )
-    assert result.returncode != 0 and "requires CPython 3.12" in result.stderr
+    assert result.returncode != 0 and "requires CPython 3.14" in result.stderr
     assert not output.exists()

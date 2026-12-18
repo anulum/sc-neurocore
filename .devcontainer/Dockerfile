@@ -9,8 +9,8 @@
 # The versions are those of tools/toolchain_manifest.toml; tests/test_tools/test_devcontainer.py holds them to it.
 # Every download is verified against a pinned SHA-256 before it is unpacked or run.
 
-ARG PYTHON_VERSION=3.12.16
-FROM python:${PYTHON_VERSION}-slim@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b
+ARG PYTHON_VERSION=3.14.11
+FROM python:${PYTHON_VERSION}-slim@sha256:03d49e06b761277805c529646a538515c22d7b1e2240fc62b704b0e027a2ae2e
 
 ARG RUST_VERSION=1.100.1
 ARG RUSTUP_VERSION=1.29.3

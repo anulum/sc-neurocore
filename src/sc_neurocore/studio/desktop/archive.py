@@ -31,7 +31,7 @@ from sc_neurocore.studio.desktop.bundle import (
     verify_bundle,
 )
 
-_QT_RESOURCES = "runtime/lib/python3.12/site-packages/PySide6/Qt/resources"
+_QT_RESOURCES = "runtime/lib/python3.14/site-packages/PySide6/Qt/resources"
 _QT_LOCALES = _QT_RESOURCES + "/locales"
 
 

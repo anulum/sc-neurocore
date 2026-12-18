@@ -20,7 +20,7 @@
 #   git clone https://github.com/anulum/sc-neurocore.git && cd sc-neurocore
 #   bash benchmarks/upcloud_rerun_p4.sh
 #
-# Prerequisites: Ubuntu 24.04, Python 3.12+, Rust toolchain
+# Prerequisites: Ubuntu 24.04, Python 3.14, Rust toolchain
 # Estimated runtime: ~20 min (v12 is the bottleneck at ~160s)
 # Estimated cost: ~€0.20 on GPU-8xCPU-64GB-1xL40S
 

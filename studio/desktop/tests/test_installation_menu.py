@@ -140,7 +140,7 @@ def test_menu_entry_launches_owned_backend_and_closes_normally(
                             continue
                         if (
                             args[0]
-                            == str(installation.root / "current/runtime/bin/python3.12").encode()
+                            == str(installation.root / "current/runtime/bin/python3.14").encode()
                             and b"sc_neurocore.studio.desktop" in args
                         ):
                             identity = supervisor_identity(int(proc.name))
@@ -166,7 +166,7 @@ def test_menu_entry_launches_owned_backend_and_closes_normally(
             )
             pid = int(pid_result.stdout)
             command = (Path("/proc") / str(pid) / "cmdline").read_bytes().split(b"\0")
-            assert command[0] == str(installation.root / "current/runtime/bin/python3.12").encode()
+            assert command[0] == str(installation.root / "current/runtime/bin/python3.14").encode()
             assert b"sc_neurocore.studio.desktop" in command and b"-I" in command
             identity = supervisor_identity(pid)
             assert identity is not None

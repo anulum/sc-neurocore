@@ -302,8 +302,8 @@ def main(argv: list[str] | None = None) -> int:
         help="retain full-workload samples with instrumentation; exclude them from performance comparisons",
     )
     args = parser.parse_args(argv)
-    if sys.implementation.name != "cpython" or sys.version_info[:2] != (3, 12):
-        raise RuntimeError("this replay profile requires CPython 3.12; qualify other minors first")
+    if sys.implementation.name != "cpython" or sys.version_info[:2] != (3, 14):
+        raise RuntimeError("this replay profile requires CPython 3.14; qualify other minors first")
     root = args.checkout.resolve(strict=True)
     source = root / _HARNESS
     if _sha256(source) != _SOURCE_SHA256:

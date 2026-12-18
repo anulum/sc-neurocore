@@ -17,7 +17,7 @@
   "offline_hardware_profile": {
     "conda_recipe_aligned": true,
     "conda_run_dependencies_expected": [
-      "python >=3.11",
+      "python >=3.14",
       "numpy >=1.24",
       "scipy >=1.10",
       "defusedxml >=0.7.1",
@@ -26,7 +26,7 @@
     ],
     "conda_run_dependencies_missing": [],
     "conda_run_dependencies_recorded": [
-      "python >=3.11",
+      "python >=3.14",
       "numpy >=1.24",
       "scipy >=1.10",
       "defusedxml >=0.7.1",

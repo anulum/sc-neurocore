@@ -12,7 +12,6 @@ from __future__ import annotations
 
 from pathlib import Path
 import re
-import sys
 
 import pytest
 
@@ -303,7 +302,7 @@ def test_every_other_binding_of_the_version_name_is_refused(tmp_path: Path, rebi
 
 
 def test_a_type_alias_of_the_version_name_is_refused(tmp_path: Path) -> None:
-    """``type __version__ = str`` binds the name from Python 3.12, and cannot even parse before it.
+    """``type __version__ = str`` binds the name, so the audit refuses it.
 
     Parameters
     ----------
@@ -311,11 +310,7 @@ def test_a_type_alias_of_the_version_name_is_refused(tmp_path: Path) -> None:
         A checkout outside this repository.
     """
     _version_tree(tmp_path, src_sc_neurocore___init___py=_REEXPORT + "type __version__ = str\n")
-    message = (
-        "states its own __version__; re-export VERSION"
-        if sys.version_info >= (3, 12)
-        else "cannot be parsed"
-    )
+    message = "states its own __version__; re-export VERSION"
     with pytest.raises(RuntimeError, match=re.escape(f"src/sc_neurocore/__init__.py {message}")):
         audit.audit_versions(include_installed=False, root=tmp_path)
 

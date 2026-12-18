@@ -18,10 +18,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-try:  # pragma: no cover - covered by Python-version matrix.
-    import tomllib
-except ModuleNotFoundError:  # pragma: no cover
-    import tomli as tomllib  # type: ignore[no-redef]
+import tomllib
 
 SYFT_CYCLONEDX_SCHEMA_VERSION = "sc-neurocore.syft-cyclonedx-scanner.v1"
 RunCommand = Callable[..., subprocess.CompletedProcess[str]]
@@ -38,6 +35,13 @@ SYFT_EXCLUDE_GLOBS = (
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Build the command-line parser for the repository root and the packet root.
+
+    Returns
+    -------
+    argparse.ArgumentParser
+        Parser for ``--repo-root`` and the required ``--output-dir``.
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--repo-root",
@@ -195,6 +199,22 @@ def run_syft_cyclonedx_scanner(
     output_dir: Path,
     run_command: RunCommand = subprocess.run,
 ) -> dict[str, Any]:
+    """Run Syft over the repository, validate its CycloneDX SBOM and write a summary.
+
+    Parameters
+    ----------
+    repo_root : Path
+        Repository root that Syft scans.
+    output_dir : Path
+        Packet root; the SBOM and the summary are written under its ``security/`` child.
+    run_command : callable, optional
+        Process runner used to start Syft.
+
+    Returns
+    -------
+    dict of str to Any
+        The summary written to ``security/syft_cyclonedx_summary.json``.
+    """
     security_dir = output_dir / "security"
     security_dir.mkdir(parents=True, exist_ok=True)
     sbom_path = security_dir / "sbom.cdx.json"
@@ -245,6 +265,20 @@ def main(
     *,
     runner: Callable[..., dict[str, Any]] = run_syft_cyclonedx_scanner,
 ) -> int:
+    """Run the scanner from the command line and print its summary.
+
+    Parameters
+    ----------
+    argv : list of str, optional
+        Command-line arguments; the process arguments by default.
+    runner : callable, optional
+        Scanner that produces the summary.
+
+    Returns
+    -------
+    int
+        0 when the summary passed, otherwise 1.
+    """
     args = build_parser().parse_args(argv)
     summary = runner(repo_root=args.repo_root, output_dir=args.output_dir)
     print(json.dumps(summary, indent=2, sort_keys=True))

@@ -11,10 +11,10 @@
 The capture profile exercises the original five-language benchmark through the
 [capture command](lapicque_timing_samples.md) and the
 [sample validator](lapicque_sample_validation.md). It requires Linux, CPython
-3.12, all five built backends and a separately installed unsupported interpreter
+3.14, all five built backends and a separately installed unsupported interpreter
 for the actual runtime-refusal test. The refusal is traced with coverage inside
 that interpreter, so it needs the same hash-locked coverage as the primary one.
-The CI profile selects CPython 3.12.16, uses CPython 3.11.18 for that refusal,
+The CI profile selects CPython 3.14.11, uses CPython 3.15.3 for that refusal,
 and installs the shard's test tool pins from `requirements/ci-dev.txt` into it.
 
 From the checkout, supply a new output directory and the existing interpreter:
@@ -23,11 +23,11 @@ From the checkout, supply a new output directory and the existing interpreter:
 bash benchmarks/verify_lapicque_capture.sh \
   --checkout . \
   --output-dir results/lapicque-capture-checks \
-  --unsupported-python /absolute/path/to/python3.11
+  --unsupported-python /absolute/path/to/python3.15
 ```
 
 The parent of the output directory must exist. Select the primary interpreter
-explicitly with `--python /absolute/path/to/python3.12` when needed. Existing
+explicitly with `--python /absolute/path/to/python3.14` when needed. Existing
 output directories are refused, preserving earlier evidence.
 
 The profile runs these steps sequentially:

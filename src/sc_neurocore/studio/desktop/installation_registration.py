@@ -123,7 +123,7 @@ class DesktopRegistration:
     def _files(self) -> dict[Path, tuple[bytes, int]]:
         home = self.profile.legacy_projects.parents[2]
         data_home = self.profile.data.parents[1]
-        python = self.root / "current/runtime/bin/python3.12"
+        python = self.root / "current/runtime/bin/python3.14"
         command = home / ".local/bin/snn-studio"
         if any(character in str(path) for path in (python, command) for character in "\n\r\t"):
             raise DesktopStartRefused("The Studio installation path cannot be a desktop command.")

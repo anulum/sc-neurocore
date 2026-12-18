@@ -46,7 +46,7 @@ napoleon_use_ivar = True
 
 intersphinx_mapping = {
     "python": (
-        "https://docs.python.org/3.12/",
+        "https://docs.python.org/3.14/",
         os.environ.get("SC_NEUROCORE_PYTHON_REFERENCE_INVENTORY"),
     ),
     "numpy": ("https://numpy.org/doc/stable/", None),

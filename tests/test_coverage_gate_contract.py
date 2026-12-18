@@ -220,12 +220,12 @@ def test_sharded_coverage_is_gated_once_on_the_complete_union() -> None:
     test = ci_job("test")
     matrix = test["strategy"]["matrix"]
     include = matrix["include"]
-    assert matrix["python-minor"] == ["3.11", "3.12", "3.13", "3.14"]
+    assert matrix["python-minor"] == ["3.14"]
     assert matrix["shard-index"] == list(range(1, 9))
     count = len(matrix["shard-index"])
     assert int(ci_job_workflow_env("test")["SCN_CI_SHARD_COUNT"]) == count
     coverage = [leg for leg in include if leg.get("coverage") is True]
-    assert coverage == [{"python-minor": "3.12", "python-version": "3.12.16", "coverage": True}]
+    assert coverage == [{"python-minor": "3.14", "python-version": "3.14.11", "coverage": True}]
     assert "matrix.shard-index" in test["name"]
     assert "matrix.coverage" in test["name"]
 
@@ -237,7 +237,7 @@ def test_sharded_coverage_is_gated_once_on_the_complete_union() -> None:
     assert preserve["with"]["if-no-files-found"] == "error"
 
     union = ci_job("coverage-union")
-    assert union["name"] == "test (3.12)"
+    assert union["name"] == "test (3.14)"
     assert union["if"] == "${{ !cancelled() }}"
     assert "test" in union["needs"]
     retrieve = next(
@@ -264,14 +264,7 @@ def test_sharded_coverage_is_gated_once_on_the_complete_union() -> None:
         '&& test "$RECORDER_RESULT" = success && test "$GPU_REFUSAL_RESULT" = success '
         '&& test "$FRONTEND_COVERAGE_RESULT" = success'
     )
-    compatibility = ci_job("compatibility-union")
-    assert compatibility["name"] == "test (${{ matrix.python-minor }})"
-    assert compatibility["needs"] == ["test"]
-    assert compatibility["if"] == "${{ !cancelled() }}"
-    assert compatibility["strategy"]["matrix"]["python-minor"] == ["3.11", "3.13", "3.14"]
-    assert compatibility["steps"][0]["uses"].startswith("step-security/harden-runner@")
-    assert compatibility["steps"][1]["env"] == {"TEST_RESULT": "${{ needs.test.result }}"}
-    assert compatibility["steps"][1]["run"] == 'test "$TEST_RESULT" = success'
+    assert "compatibility-union" not in ci_jobs()
 
 
 def test_hosted_shards_share_current_abi_wheels_and_one_timing_snapshot() -> None:
@@ -533,7 +526,7 @@ def test_exactly_one_primary_matrix_leg_carries_native_desktop_admission() -> No
         "the test matrix must declare exactly one primary leg; "
         f"found {len(primary_legs)} of {len(include)}"
     )
-    assert primary_legs[0] == {"python-minor": "3.12", "shard-index": 1, "primary": True}
+    assert primary_legs[0] == {"python-minor": "3.14", "shard-index": 1, "primary": True}
 
 
 def test_recorder_branch_floor_is_a_required_primary_dependency() -> None:

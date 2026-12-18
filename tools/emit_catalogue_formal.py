@@ -448,10 +448,7 @@ class EmitResult:
 
 def _perfect_class_names() -> list[str]:
     sys.path.insert(0, str(ROOT / "src"))
-    if sys.version_info >= (3, 11):
-        import tomllib
-    else:
-        import tomli as tomllib
+    import tomllib
 
     from sc_neurocore.neurons.descriptor_tiers import is_perfect
     from sc_neurocore.neurons.model_descriptor import parse_model_descriptor

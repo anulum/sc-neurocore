@@ -11,12 +11,8 @@
 from __future__ import annotations
 
 from importlib.resources import files
-import sys
 
-if sys.version_info >= (3, 11):
-    from importlib.resources.abc import Traversable
-else:  # pragma: no cover - import path exercised only on Python < 3.11
-    from importlib.abc import Traversable
+from importlib.resources.abc import Traversable
 
 BASELINE_PRIMITIVE_RTL: tuple[str, ...] = (
     "sc_bitstream_encoder.v",

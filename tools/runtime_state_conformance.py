@@ -38,10 +38,7 @@ from pathlib import Path
 import re
 import sys
 
-try:  # pragma: no cover - covered by the Python-version matrix.
-    import tomllib
-except ModuleNotFoundError:  # pragma: no cover
-    import tomli as tomllib  # type: ignore[no-redef]
+import tomllib
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "src"))

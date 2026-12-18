@@ -6,10 +6,10 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — provenance DOI verifier: resolve every descriptor DOI at its registry
 
-"""Online verifier that resolves every neuron-descriptor provenance DOI at its
-registry of record and records the outcome in a committed ledger.
+"""Resolve every neuron-descriptor provenance DOI at its registry of record.
 
-Two registries are consulted by DOI prefix: DataCite for arXiv preprint DOIs
+The verifier records each outcome in a committed ledger. Two registries are
+consulted by DOI prefix: DataCite for arXiv preprint DOIs
 (``10.48550/arXiv.*``, which Crossref does not index) and Crossref for
 everything else. For each DOI the verifier records whether it resolves, whether
 the resolved first-author surname and publication year agree with the values the
@@ -35,10 +35,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-try:
-    import tomllib
-except ImportError:
-    import tomli as tomllib
+import tomllib
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "src"))
@@ -238,6 +235,14 @@ def build_ledger() -> dict[str, dict[str, Any]]:
 
 
 def main() -> int:
+    """Write the ledger of resolved provenance DOIs and print the unverified ones.
+
+    Returns
+    -------
+    int
+        Always 0: an unverified DOI is reported, and the offline ledger test
+        decides whether it is acceptable.
+    """
     ledger = build_ledger()
     LEDGER_PATH.write_text(json.dumps(ledger, ensure_ascii=False, indent=2, sort_keys=True) + "\n")
     unverified = {doi: row for doi, row in ledger.items() if not row["verified"]}

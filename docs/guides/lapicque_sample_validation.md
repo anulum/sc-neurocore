@@ -13,7 +13,7 @@ checks all five language lanes against their original seven durations, report
 aggregates and source files. It rejects diagnostic captures and failed runs.
 
 First [capture the complete original workload](lapicque_timing_samples.md)
-on its qualified CPython 3.12 Linux profile:
+on its qualified CPython 3.14 Linux profile:
 
 ```bash
 python benchmarks/capture_lapicque_samples.py \

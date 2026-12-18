@@ -238,7 +238,7 @@ profile, then use per-binding behavioral tests for input layouts, exception and
 mutation contracts, numerical goldens and supported pickle state.
 
 The qualified default interface reference is
-`tests/fixtures/engine_abi_default.json`, for Linux x86-64, CPython 3.12 and
+`tests/fixtures/engine_abi_default.json`, for Linux x86-64, CPython 3.14 and
 NumPy 2.5.4 with default engine features. Its matching wheel job compares all
 interface fields; other runtime profiles retain separate measured captures.
 See [model compatibility and migration](../guides/engine_bridge_contracts.md#model-compatibility-and-migration)

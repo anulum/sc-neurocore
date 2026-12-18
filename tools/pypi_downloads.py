@@ -22,10 +22,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-if sys.version_info >= (3, 11):
-    import tomllib
-else:
-    import tomli as tomllib
+import tomllib
 
 PYPISTATS_OVERALL = "https://pypistats.org/api/packages/{package}/overall"
 CATEGORIES = ("without_mirrors", "with_mirrors")

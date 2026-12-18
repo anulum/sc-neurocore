@@ -24,16 +24,14 @@ schema = "sc-neurocore.toolchain-manifest.v1"
 labels = ["ubuntu-24.04", "ubuntu-24.04-arm", "windows-2025-vs2026", "macos-26"]
 
 [python]
-# Exact releases: the main leg, the matrix legs, and the newest 3.12 release
-# with a Windows build (3.12 receives source-only security releases).
-versions = ["3.11.18", "3.12.16", "3.13.18", "3.14.10", "3.12.10"]
-# The version this host and the main leg run.
-main = "3.12.16"
+# Exact releases: the only supported interpreter, and the unsupported
+# interpreter the Lapicque capture check refuses.
+versions = ["3.14.11", "3.15.3"]
+# The version this host and every leg run.
+main = "3.14.11"
 # Wheel build and test legs across Windows, macOS and Linux name the minor
-# only: the security-only branches publish no Windows or macOS binaries for
-# their newer patches, so each leg takes the newest patch setup-python offers
-# for its system.
-wheel_minors = ["3.11", "3.12", "3.13", "3.14"]
+# only, so each leg takes the newest patch setup-python offers for its system.
+wheel_minors = ["3.14"]
 # The jobs, as <workflow file>:<job>, in which a minor alone is accepted.
 wheel_jobs = [
     "publish.yml:build-engine-wheels",

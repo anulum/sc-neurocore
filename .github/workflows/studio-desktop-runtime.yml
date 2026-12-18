@@ -53,7 +53,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12.16"
+          python-version: "3.14.11"
           cache: pip
           cache-dependency-path: requirements/studio-assembly-tools-linux-x86_64.txt
       - name: Install the complete locked controller profile
@@ -125,9 +125,9 @@ jobs:
                       "--implementation",
                       "cp",
                       "--abi",
-                      "cp312",
+                      "cp314",
                       "--python-version",
-                      "3.12",
+                      "3.14",
                       "--dest",
                       str(data / "foreign"),
                       "-r",
@@ -147,11 +147,11 @@ jobs:
                       "--proto-redir",
                       "=https",
                       "--max-filesize",
-                      "34505639",
+                      "32761523",
                       "--output",
                       str(data / "portable-python.tar.gz"),
                       "--",
-                      "https://releases.astral.sh/github/python-build-standalone/releases/download/20261026/cpython-3.12.16%2B20261026-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz",
+                      "https://releases.astral.sh/github/python-build-standalone/releases/download/20261211/cpython-3.14.11%2B20261211-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz",
                   ],
               ),
           ]
@@ -169,7 +169,7 @@ jobs:
                           "--output",
                           str(data / name / "catalog.json"),
                           "--python-version",
-                          "3.12.16",
+                          "3.14.11",
                           "--platform",
                           "linux-x86_64",
                       ],
@@ -189,7 +189,7 @@ jobs:
         run: |
           set -euo pipefail
           input_root="$RUNNER_TEMP/studio-runtime-producer/inputs"
-          printf '%s  %s\n' ce4f6d0a6cfdb3bed6e44c2f9affd85943c76a42e25ad3a259002f31d6fb8a20 "$input_root/data/portable-python.tar.gz" | sha256sum --check --strict
+          printf '%s  %s\n' aaa35bdf0d0e1319bebdeb87b480c990ad47aecf3d76ac20bcfcb4f482907aaa "$input_root/data/portable-python.tar.gz" | sha256sum --check --strict
           (
             cd "$input_root/data"
             find . -type f -print0 | sort -z | xargs -0 sha256sum
@@ -255,7 +255,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12.16"
+          python-version: "3.14.11"
           cache: pip
           cache-dependency-path: requirements/studio-assembly-tools-linux-x86_64.txt
       - name: Install locked controller and actual Linux runtime prerequisites
@@ -336,7 +336,7 @@ jobs:
           with tarfile.open(data / "portable-python.tar.gz") as archive:
               archive.extractall(namespace / "staging", filter="data")
           runtime = Path(os.environ["SC_NEUROCORE_STUDIO_ASSEMBLY_RUNTIME"])
-          python = runtime / "bin/python3.12"
+          python = runtime / "bin/python3.14"
           seed = namespace / "runtime-seed.txt"
           with seed.open("x") as stream:
               for wheel in catalog.wheels:

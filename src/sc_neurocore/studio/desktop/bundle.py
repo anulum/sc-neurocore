@@ -24,9 +24,9 @@ from sc_neurocore.studio.workspace_schema import write_atomic
 
 BUNDLE_SCHEMA = "studio.desktop.bundle.v1"
 _MAX_MANIFEST_BYTES = 16_777_216
-_SITE = "runtime/lib/python3.12/site-packages/"
+_SITE = "runtime/lib/python3.14/site-packages/"
 _REQUIRED = {
-    "runtime/bin/python3.12",
+    "runtime/bin/python3.14",
     _SITE + "sc_neurocore/studio/desktop/__main__.py",
     _SITE + "sc_neurocore/studio/desktop/install.py",
     _SITE + "sc_neurocore/studio/frontend_dist/index.html",
@@ -225,7 +225,7 @@ def _required(manifest: BundleManifest) -> None:
     if any(
         not files[name].mode & 0o111
         for name in (
-            "runtime/bin/python3.12",
+            "runtime/bin/python3.14",
             _SITE + "PySide6/Qt/libexec/QtWebEngineProcess",
             "install.sh",
         )

@@ -1083,7 +1083,7 @@ container contract, retains the own identity and expose, contains no
 Build a local pull-deploy candidate after building the frontend:
 
 ```bash
-# Repository root, Python >=3.11 with the federation extra and Node.js installed.
+# Repository root, Python 3.14 with the federation extra and Node.js installed.
 python -m tools.build_studio_remote --output-dir dist/studio-remote-candidate
 ```
 

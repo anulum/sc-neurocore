@@ -28,7 +28,7 @@ from sc_neurocore.studio.desktop.archive import create_bundle_archive
 from sc_neurocore.studio.desktop.bundle import BundleManifest, create_bundle_manifest, verify_bundle
 
 pytest_plugins = ["studio.desktop.tests.installation_fixtures"]
-_RESOURCES = Path("runtime/lib/python3.12/site-packages/PySide6/Qt/resources")
+_RESOURCES = Path("runtime/lib/python3.14/site-packages/PySide6/Qt/resources")
 
 
 @pytest.fixture

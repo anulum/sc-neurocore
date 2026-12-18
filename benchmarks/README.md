@@ -137,7 +137,7 @@ runner checks the historical payload and compares the exported fields.
 ### Lossless waveform file baselines
 
 Install matching SC-NeuroCore base and engine wheels with the locked
-`requirements/wheels-test.txt` dependencies. Use Python 3.12 or later for
+`requirements/wheels-test.txt` dependencies. Use Python 3.14, which reads
 multichannel WAV input. Make FLAC, WavPack and WvUnpack, Zstandard, and xz
 available on the executable search path. The zlib baseline uses the
 installed interpreter's standard library.

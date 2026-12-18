@@ -67,7 +67,7 @@ def test_bundled_commands_install_upgrade_rollback_and_remove(
     assert first.build_id in initial.stdout
     manager = installation.registration.paths[1]
     management_command = [str(manager)] if entry == "bundle" else source_command
-    python = installation.root / "current/runtime/bin/python3.12"
+    python = installation.root / "current/runtime/bin/python3.14"
     probe = subprocess.run(
         [
             str(python),

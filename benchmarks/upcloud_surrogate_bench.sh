@@ -17,7 +17,7 @@
 #   git clone https://github.com/anulum/sc-neurocore.git && cd sc-neurocore
 #   bash benchmarks/upcloud_surrogate_bench.sh
 #
-# Prerequisites: Ubuntu 24.04, Python 3.12+
+# Prerequisites: Ubuntu 24.04, Python 3.14
 # Estimated runtime: ~8 min (CPU), ~2 min (GPU)
 # Estimated cost: ~€0.02 on HICPU-8xCPU-16GB
 

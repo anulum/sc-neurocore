@@ -3345,7 +3345,7 @@
     "license": "AGPL-3.0-or-later",
     "name": "sc-neurocore",
     "readme": "README.md",
-    "requires_python": ">=3.11",
+    "requires_python": ">=3.14",
     "version": "4.3.0"
   },
   "project_label": "SC-NeuroCore",

@@ -104,7 +104,7 @@ Julia bridge, Rust build frontend, plotting stack, and Jupyter surface in one
 environment:
 
 ```bash
-uv venv --python 3.12.16 .venv
+uv venv --python 3.14.11 .venv
 uv pip install --python .venv/bin/python --require-hashes \
   -r requirements/workstation.txt
 uv pip install --python .venv/bin/python --no-deps --no-build-isolation \
@@ -162,7 +162,7 @@ uses it for supported hot paths. If it is absent, Python/NumPy fallbacks remain
 available.
 
 Release automation builds pre-built `sc_neurocore_engine` wheels with `maturin`
-for Python 3.11-3.14 on Linux x86_64/aarch64, macOS, and Windows. Prefer a
+for CPython 3.14 on Linux x86_64/aarch64, macOS, and Windows. Prefer a
 matching release wheel:
 
 ```bash
@@ -214,7 +214,7 @@ and is refused if it states a version of its own.
 ## Recording codec installation
 
 Use the same Python environment for the base package, the optional engine
-and the `sc-neurocore` command. Both packages require Python 3.11 or later.
+and the `sc-neurocore` command. Both packages require Python 3.14.
 A native wheel must match the operating system, architecture and Python ABI.
 Use matching package versions for the current whole-container codec.
 
@@ -263,7 +263,7 @@ default Rust engine has its own Zstandard support. Use the extra in
 both environments when comparing the optional compression profile.
 
 The GitHub Release and PyPI builds verify their base wheel on Linux with
-CPython 3.12. Each build runs every catalogue variant in a base-only environment
+CPython 3.14. Each build runs every catalogue variant in a base-only environment
 and in an installation with its matching Rust engine wheel. The build
 stores the wheel-bound reports and the installed CLI backend inspection
 in the `installed-release-codecs` workflow artifact. It also saves one

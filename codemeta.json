@@ -50,7 +50,7 @@
   "readme": "https://github.com/anulum/sc-neurocore/blob/main/README.md",
   "softwareHelp": "https://anulum.github.io/sc-neurocore/",
   "softwareRequirements": [
-    "Python >=3.11"
+    "Python >=3.14"
   ],
   "url": "https://github.com/anulum/sc-neurocore",
   "version": "4.3.0"

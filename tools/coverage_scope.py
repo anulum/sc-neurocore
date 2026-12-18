@@ -30,10 +30,7 @@ import sys
 
 from coverage.files import GlobMatcher
 
-if sys.version_info >= (3, 11):
-    import tomllib
-else:
-    import tomli as tomllib
+import tomllib
 
 #: The checkout prefix as coverage's configuration variable; unset, coverage reads it as ``*``.
 #: ``tools/coverage_exclusion_ratchet.py`` admits no other variable in an omission rule.

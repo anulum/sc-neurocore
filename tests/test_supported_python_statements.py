@@ -45,7 +45,6 @@ STATEMENTS = (
     re.compile(r"Python\s*>=\s*3\.(?P<low>\d+)"),
     re.compile(r"\bsupports?\s+Python\s+3\.(?P<low>\d+)\b"),
 )
-COUNTS = {2: "two", 3: "three", 4: "four", 5: "five", 6: "six"}
 
 
 def _floor() -> int:
@@ -225,12 +224,12 @@ def test_no_docstring_promises_an_unsupported_or_untested_python() -> None:
 
 
 def test_the_faq_answer_is_the_tested_matrix() -> None:
-    """The FAQ names the floor, the newest tested interpreter and how many CI tests."""
+    """The FAQ names the one tested interpreter, which is the floor, and says CI tests it."""
     tested = _tested()
     faq = (ROOT / "docs/guides/faq.md").read_text(encoding="utf-8")
     answer = faq.split("### Which Python versions are supported?", 1)[1].split("\n### ", 1)[0]
-    assert f"Python 3.{tested[0]}–3.{tested[-1]}." in answer
-    assert f"CI tests all {COUNTS[len(tested)]} versions" in answer
+    assert tested == [_floor()]
+    assert f"Python 3.{tested[0]}. CI tests it on every commit." in answer
 
 
 def test_the_statement_finder_reads_each_form() -> None:

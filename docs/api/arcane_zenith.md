@@ -314,7 +314,7 @@ print(f"delta_conf          : {core.neuron.delta_conf:.4f}")
 print(f"lr_base             : {core.neuron.lr_base:.6f}")
 ```
 
-Typical output on CPython 3.12 + PyTorch 2.5:
+Typical output (CPython 3.12 with PyTorch 2.5):
 
 ```
 spike rate          : 0.021

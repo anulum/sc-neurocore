@@ -45,7 +45,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12.16"
+          python-version: "3.14.11"
 
       - name: Build the development container
         run: docker build --file .devcontainer/Dockerfile --tag scn-devcontainer .

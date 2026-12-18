@@ -28,7 +28,7 @@ The signal is a heuristic, so this is report-only by default (exit 0):
 is advisory; ``unguarded`` is the actionable finding. Pass ``--strict`` to exit non-zero when
 any ``unguarded`` library is found (for use as a pinning gate).
 
-    python tools/scan_wheel_isa.py --root .venv/lib/python3.12/site-packages
+    python tools/scan_wheel_isa.py --root .venv/lib/python3.14/site-packages
     python tools/scan_wheel_isa.py --root DIR --strict
 """
 
@@ -118,6 +118,19 @@ def scan(root: Path) -> list[LibraryScan]:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    """Report the AVX-512-carrying native libraries under a directory.
+
+    Parameters
+    ----------
+    argv : sequence of str, optional
+        Command-line arguments; the process arguments by default.
+
+    Returns
+    -------
+    int
+        1 when ``--strict`` is given and an unguarded library is found, otherwise 0,
+        including when the directory does not exist.
+    """
     parser = argparse.ArgumentParser(
         description="Report third-party native wheels carrying unguarded AVX-512 (SIGILL risk)."
     )

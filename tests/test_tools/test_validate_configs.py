@@ -82,17 +82,6 @@ def test_validate_pyproject_rejects_malformed_project_table(
     assert "project must be a table" in capsys.readouterr().out
 
 
-def test_validate_pyproject_skips_strict_parse_without_parser(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """The legacy no-parser path remains non-fatal for older Python setups."""
-    _write_minimal_repo(tmp_path, pyproject="[project\n")
-    monkeypatch.setattr(validate_configs, "_load_toml_module", lambda: None)
-
-    assert validate_configs.validate_pyproject(tmp_path)
-    assert "skipping strict parse check" in capsys.readouterr().out
-
-
 def test_resolve_project_root_accepts_repository_root(tmp_path: Path) -> None:
     """Root detection returns the current directory when ``src`` is present."""
     (tmp_path / "src").mkdir()

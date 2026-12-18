@@ -512,7 +512,7 @@ def _entry(hook: dict[str, str], root: Path = ROOT) -> tuple[tuple[Path, ...], t
 def test_the_workflow_names_one_interpreter_and_the_locks_it_installs() -> None:
     """The install step this contract reads is the one the workflow runs."""
     version, locks = _workflow()
-    assert version[:2] == (3, 12)
+    assert version[:2] == (3, 14)
     assert locks == ("requirements/pre-commit.txt", "requirements/runtime.txt")
     assert {"pre-commit", "coverage", "numpy"} <= _pinned(locks)
 

@@ -39,8 +39,8 @@ fi
 lapicque_tools=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 lapicque_checkout=$(cd -- "$lapicque_checkout" && pwd -P)
 lapicque_output=$("$lapicque_python" -B -c 'from pathlib import Path; import sys; print(Path(sys.argv[1]).resolve())' "$lapicque_output")
-"$lapicque_python" -B -c 'import sys; assert sys.implementation.name == "cpython" and sys.version_info[:2] == (3, 12) and sys.platform == "linux"'
-"$lapicque_unsupported" -B -c 'import sys; assert sys.implementation.name == "cpython" and sys.version_info[:2] != (3, 12)'
+"$lapicque_python" -B -c 'import sys; assert sys.implementation.name == "cpython" and sys.version_info[:2] == (3, 14) and sys.platform == "linux"'
+"$lapicque_unsupported" -B -c 'import sys; assert sys.implementation.name == "cpython" and sys.version_info[:2] != (3, 14)'
 mkdir -- "$lapicque_output" "$lapicque_output/tmp"
 cd -- "$lapicque_checkout"
 

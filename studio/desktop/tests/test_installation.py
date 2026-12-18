@@ -40,8 +40,8 @@ def test_upgrade_rollback_and_uninstall_keep_the_research_profile(
     root = installation.root
     selected = root / "current"
     assert os.readlink(selected) == "versions/" + first.build_id
-    assert (selected / "runtime/bin/python3.12").stat().st_ino != (
-        desktop_bundles[0] / "runtime/bin/python3.12"
+    assert (selected / "runtime/bin/python3.14").stat().st_ino != (
+        desktop_bundles[0] / "runtime/bin/python3.14"
     ).stat().st_ino
     project = installation.profile.data / "projects" / "retained.json"
     project.parent.mkdir()

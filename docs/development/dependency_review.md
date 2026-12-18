@@ -51,7 +51,7 @@ declared dependency or an import is a separate, reviewed change, listed under fo
 | `scpn_cross_layer_integration_L1_L7` | `experiments/l7_symbolic_coupling.py` | **at module level, without a guard** | A private research package the script puts on `sys.path`. The module cannot be imported without it. Follow-up. |
 | `scpn_evo2_real_interface`, `scpn_opentrions_verify` | `drivers/verify_hardware_link.py` | inside a function, under a guard | Private laboratory interfaces. |
 | `setuptools` | `src/build_support.py` | at module level | The build backend helper; `setuptools` is a build requirement, not a runtime one. |
-| `tomli` | five modules | fallbacks | Fallbacks for Python before 3.11, which `requires-python = ">=3.11"` never reaches. Follow-up. |
+| `tomli` | `compiler/platforms/registry.py`, `conversion/if_julia_configuration.py`, `neurons/schema_validator.py`, `neurons/universal_dsl.py` | fallbacks | Fallbacks for Python before 3.11, which `requires-python = ">=3.14"` never reaches. Kept for now: co-simulation receipts bind three of these files, and the coverage exclusion ratchet admits only deletions in the omitted `if_julia_configuration.py`. Follow-up. |
 | `tonic` | `sensors/dvs.py` | inside a function, under a guard | The optional event-camera dataset loader. |
 | `torchvision` | `studio/_training_datasets.py` | inside a function, under a guard | The MNIST source; its absence is refused by name. |
 | `wandb` | `learning/callbacks.py` | inside a function, under a guard | The optional experiment-logger callback. |
@@ -79,5 +79,5 @@ Each is a separate change with its own review; none is made automatically.
 1. `experiments/l7_symbolic_coupling.py`: guard the private import, or move the script out of the package.
 2. The `chemistry` extra, `networkx` in the `full` and `research` extras, and `libNeuroML` in the `neuroml` extra:
    remove, or document what installs them for.
-3. The five `tomli` fallbacks: remove them, since `requires-python` excludes the versions they serve.
+3. The four `tomli` fallbacks: remove them, renewing the co-simulation receipts that bind three of those files.
 4. `gdstk`: declare it in the `optics` extra.

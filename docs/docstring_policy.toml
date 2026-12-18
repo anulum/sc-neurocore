@@ -14,7 +14,11 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5707
+expected_file_count = 5714
+
+[[file]]
+path = "scripts/validate_configs.py"
+rationale = "Validate the repository configuration files with the standard library's TOML reader."
 
 [[file]]
 path = "src/sc_neurocore/quantum_cognition/gotm_brain.py"
@@ -63,6 +67,10 @@ rationale = "Document precision coercion and the integer codes used by adaptive 
 [[file]]
 path = "tests/test_shipped_module_import_path_changes.py"
 rationale = "Hold the modules the wheel ships to leaving sys.path unchanged, with a self-checked AST scanner and one listed legacy module that only shrinks."
+
+[[file]]
+path = "tests/test_tools/test_validate_configs.py"
+rationale = "Keep the configuration validator's structure and TOML checks documented for maintainers."
 
 [[file]]
 path = "tests/test_verilog_compiler_config.py"
@@ -274,6 +282,14 @@ path = "tools/installed_codec_wire.py"
 rationale = "Replay the released packet corpus outside the checkout and verify every decoded field."
 
 [[file]]
+path = "tools/provenance/verify_dois.py"
+rationale = "Resolve every neuron-descriptor provenance DOI at its registry and record the ledger."
+
+[[file]]
+path = "tools/pypi_downloads.py"
+rationale = "Fetch and record the package's PyPI download counts for maintainers."
+
+[[file]]
 path = "tools/sc_nc_import_gate.py"
 rationale = "Document the split map loader, the import resolver and the gate's report and exit contract."
 
@@ -456,6 +472,10 @@ rationale = "The documentation changelog is a byte copy of the repository change
 [[file]]
 path = "tests/test_safety_cert/test_package_materialisation_manual_template.py"
 rationale = "The non-certifying safety-manual template is deterministic, refuses an invalid date and names every field the assessor must supply."
+
+[[file]]
+path = "tools/scan_wheel_isa.py"
+rationale = "Report third-party native libraries that carry unguarded AVX-512 instructions."
 
 [[file]]
 path = "tools/security_scan/advisory_exceptions.py"
@@ -2686,6 +2706,10 @@ path = "src/sc_neurocore/studio/evidence_scope.py"
 rationale = "What identity each Studio lane hands to its receipt, and the derivations it declares rather than invents."
 
 [[file]]
+path = "tools/security_scan/run_syft_cyclonedx_scanners.py"
+rationale = "Run Syft and validate the CycloneDX software bill of materials it writes."
+
+[[file]]
 path = "tools/studio_evidence_verify.py"
 rationale = "Offline recheck of an exported evidence pack: file digests, subject seals, the dependency graph, and whether the recorded verdict holds."
 
@@ -4338,6 +4362,10 @@ rationale = "Altered copies of actual native scanner reports reject missing pack
 [[file]]
 path = "tests/test_tools/test_locked_native_process.py"
 rationale = "Actual interpreter processes exercise JSON output, nonzero exit, malformed output, timed-out execution and retained process-reaping evidence."
+
+[[file]]
+path = "tools/supply_chain_audit.py"
+rationale = "Audit the release requirements and package metadata for supply-chain findings."
 
 [[file]]
 path = "tools/test_inventory_audit.py"

@@ -14,11 +14,11 @@ It keeps the original 100,000-step workload, 20-step warmup, backend order,
 clock reads and numerical parity checks. It does not replace the measured
 functions or modify the original report.
 
-Use a Linux checkout with CPython 3.12 and all five native backends
+Use a Linux checkout with CPython 3.14 and all five native backends
 built and available. Use the same runtime and dependency environment for the
 reference benchmark and the replay command. The command verifies the exact
 benchmark source it supports and refuses source drift. This replay profile
-admits only CPython 3.12. A different minor version needs its own returning-frame
+admits only CPython 3.14. A different minor version needs its own returning-frame
 and local-monitoring qualification before it is admitted; passing static checks
 does not qualify another runtime. The source manifest includes the Rust contract module used to
 validate the kernel inputs.

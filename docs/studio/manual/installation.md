@@ -68,7 +68,7 @@ Use a wheel containing the built frontend or follow the source build procedure.
 
 The source desktop uses the same Studio interface inside its own Qt window.
 The first desktop target is Linux x86_64. The pinned dependency profile uses
-CPython 3.12.14 and Qt 6.12; it does not establish support for every Linux distribution.
+CPython 3.14.11 and Qt 6.12; it does not establish support for every Linux distribution.
 A graphical login and the system libraries required by
 [Qt on Linux](https://doc.qt.io/qt-6/linux-requirements.html) are necessary.
 A missing system library is separate from a missing Python package.
@@ -85,7 +85,7 @@ the repository's locked frontend dependencies and qualified Node.js 26.12.1
 profile, then install the desktop extras:
 
 ```bash
-uv venv --python 3.12.14 .venv-studio
+uv venv --python 3.14.11 .venv-studio
 source .venv-studio/bin/activate
 uv pip install --require-hashes --only-binary :all: -r requirements/build.txt
 (cd studio/frontend && npm ci && npm run build)
@@ -97,7 +97,7 @@ snn-studio
 
 The complete desktop dependency file pins all third-party packages needed by
 both the backend and the native window, including their accepted download hashes.
-It targets CPython 3.12.14 on Linux x86_64 with a manylinux 2.39 resolution target.
+It targets CPython 3.14.11 on Linux x86_64 with a manylinux 2.39 resolution target.
 The smaller `studio-desktop-linux-x86_64.txt` file pins Qt alone; it does not
 provide this complete backend dependency closure. Install the root package after
 the locked dependencies with `--no-deps` so that step retains their versions.

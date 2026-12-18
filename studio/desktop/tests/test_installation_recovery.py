@@ -61,7 +61,7 @@ def test_reinstall_recovers_its_actual_interrupted_payload_copy(
     manifest = verify_bundle(source)
     expected_files = [entry.path for entry in manifest.entries if entry.kind == "file"]
     command = [
-        str(source / "runtime/bin/python3.12"),
+        str(source / "runtime/bin/python3.14"),
         "-I",
         "-B",
         "-m",
@@ -121,8 +121,8 @@ def test_reinstall_recovers_its_actual_interrupted_payload_copy(
     assert not stage.exists()
     assert not list((installation.root / "versions").glob(".stage-*"))
     assert (installation.root / "current").readlink() == Path("versions") / recovered.build_id
-    assert (installation.root / "current/runtime/bin/python3.12").stat().st_ino != (
-        source / "runtime/bin/python3.12"
+    assert (installation.root / "current/runtime/bin/python3.14").stat().st_ino != (
+        source / "runtime/bin/python3.14"
     ).stat().st_ino
     assert {path: path.read_bytes() for path in before} == before
     (tmp_path / "interruption-observation.json").write_text(

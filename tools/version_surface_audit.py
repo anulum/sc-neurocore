@@ -15,14 +15,10 @@ import ast
 import importlib.metadata
 import json
 import re
-import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-if sys.version_info >= (3, 11):
-    import tomllib as _tomllib
-else:
-    import tomli as _tomllib
+import tomllib as _tomllib
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -123,7 +119,7 @@ def _version_bindings(tree: ast.Module) -> list[ast.AST]:
 
     A binding is an assignment, an annotated or augmented assignment, a walrus, a
     ``for``, comprehension, ``with`` or ``except`` target, a ``match`` capture,
-    star or mapping rest, a ``type`` alias (Python 3.12 and later), a deletion, an
+    star or mapping rest, a ``type`` alias, a deletion, an
     import alias, a ``global`` or ``nonlocal`` declaration, or a function or class
     named ``__version__``.
 
@@ -168,7 +164,7 @@ def _version_bindings(tree: ast.Module) -> list[ast.AST]:
             names = [node.name] if node.name else []
         elif isinstance(node, ast.MatchMapping):
             names = [node.rest] if node.rest else []
-        elif sys.version_info >= (3, 12) and isinstance(node, ast.TypeAlias):
+        elif isinstance(node, ast.TypeAlias):
             targets = [node.name]
         names += [name for target in targets for name in _names_in(target)]
         if VERSION_NAME in names:
