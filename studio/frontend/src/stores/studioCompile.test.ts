@@ -5,187 +5,315 @@
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Compile transport ownership through public actions
+// @vitest-environment happy-dom
 
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { ModelDetail } from "../api/client";
-import { useStudioStore } from "./studio";
+import type { Window } from "happy-dom";
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
+import { fetchModelDetail, type ModelDetail } from "../api/client";
+import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
+import { STUDIO_AUTO_SIMULATE_DELAY_MS } from "../studioAutoSimulation";
+import { STUDIO_BUSY_REFUSAL } from "../studioAnalysisState";
 import { studioGuidedFlowInputs } from "../studioGuidedFlowInputs";
+import { useStudioStore } from "./studio";
 
+const dom = window as unknown as Window;
+const settings = dom.happyDOM.settings.fetch;
+const original = { headers: settings.requestHeaders, interceptor: settings.interceptor };
 const initial = useStudioStore.getState();
+const get = useStudioStore.getState;
 const actions = ["runCompile", "runCosim"] as const;
-type Action = typeof actions[number];
-const trace = {
-  schema_version: "studio.compile-traceability.v1", status: "completed",
-  evidence_classification: "compile", source: "model", input_sha256: "a".repeat(64),
-  output: { language: "verilog", module_name: "neuron", rtl_chars: 24, rtl_sha256: "b".repeat(64) },
-  source_payload: {}, traceability_sha256: "c".repeat(64),
-};
-const detail: ModelDetail = {
-  module: "controlled", category: "point", tier: 0, evidence_kind: "controlled",
-  science_tier: 0, science_label: "S0", silicon_tier: null, silicon_label: "none",
-  verified_science_tier: 0, verified_science_label: "S0", verified_silicon_tier: null,
-  verified_silicon_label: "none", verified_profile: null, is_perfect_verified: false,
-  validation_metric: "none", integration_method: "map", terminal_silicon_tier: "",
-  terminal_reason: "Controlled fixture, not qualification evidence", category_slug: "point",
-  category_source: "declared", metadata_state: "available", metadata_error: null,
-  identity_kind: "source-literature", counts_in_source_catalogue: true,
-  public_label: "", aliases: [], family: "point", maturity: "experimental",
-  biophysical_detail: "point", n_params: 0, n_state_vars: 0, state_var_names: [],
-  dt: 0.1, description: "Controlled transport case", intended_use: [], hardware_fit: [],
-  behavior_tags: [], provenance: null, docstring: "Controlled transport case",
-  display_name: "Controlled", dynamics: {}, backends: [], documentation_slug: "controlled",
-  reproducibility: { reference_config: "", golden_trace_sha256: "", reproducible: false },
-  name: "AdaptiveThresholdIFNeuron", params: [], state_vars: [],
-  compile_configuration: { schema_name: "adaptive_threshold_if", default_integrator: "map",
-    integrators: ["map"], cosim_integrators: ["map"], default_q_format: "Q8.8", q_formats: ["Q8.8", "Q16.16"], numeric_contracts: {} },
-};
+/** The service routes each model action posts to. */
+const ROUTE = { runCompile: "/api/models/compile", runCosim: "/api/models/cosim" } as const;
+/** The model and settings the live catalogue compiles, co-simulates bit-exactly and routes on iCE40. */
+const MODEL = "PerfectIntegratorNeuron";
+const ODE_EQUATIONS = ["dv/dt = -v"];
+type Synthesis = Pick<ReturnType<typeof get>, "synthResult" | "latestSynthesisJobId">;
+let server: CandidateTestServer | undefined;
+/** The origin of a service that has stopped: a real refused connection is the failure. */
+let stoppedOrigin = "";
+let detail: ModelDetail;
+/** The service's own model synthesis, with its place-and-route terminal, captured as the store held it. */
+let modelSynthesis: Synthesis;
+/** The service's own ODE synthesis, captured as the store held it. */
+let odeSynthesis: Synthesis;
+/** Every request the page starts, recorded as it leaves. */
+const departures: { method: string; path: string }[] = [];
+/** Requests to hold before they leave, and answers to hold before the page reads them; both are released unchanged. */
+let departureGate: ((method: string, path: string) => boolean) | null = null;
+let answerGate: ((method: string, path: string) => boolean) | null = null;
+let held = 0;
+const releases: (() => void)[] = [];
 
-beforeEach(() => { useStudioStore.setState({ sourceMode: "model", selectedModelName: detail.name, modelDetail: detail, modelIntegrator: "map" }); });
-afterEach(() => { useStudioStore.setState(initial, true); vi.unstubAllGlobals(); });
-
-/**
- * Hold the HTTP boundary while state changes; payloads are not silicon evidence.
- *
- * @param action - Compile surface being exercised.
- * @returns A resolver for the pending transport.
- */
-function deferred(action: Action): (fail?: boolean) => void {
-  let finish = (_fail?: boolean): void => { throw new Error("request absent"); };
-  vi.stubGlobal("fetch", vi.fn<typeof globalThis.fetch>(() => new Promise<Response>((resolve, reject) => {
-    finish = (fail = false) => {
-      if (fail) reject(new Error("worker failed"));
-      else resolve(new Response(JSON.stringify(action === "runCompile"
-        ? { verilog: "module neuron; endmodule", chars: 24, module_name: "neuron", compile_traceability: trace }
-        : { bit_exact: true, rtl: { source_sha256: "b".repeat(64) } })));
-    };
-  })));
-  return (fail) => { finish(fail); };
+/** Select the catalogue model with the settings its live co-simulation and routing need. */
+function selectModel(): void {
+  useStudioStore.setState({ sourceMode: "model", selectedModelName: detail.name, modelDetail: detail,
+    modelParams: { v_threshold: 1 }, modelIntegrator: "map", modelQFormat: "Q8.8", dt: detail.dt,
+    current: 0.5, synthTarget: "ice40" });
 }
 
-it.each(actions)("%s drops an obsolete success", async (action) => {
-  const finish = deferred(action);
-  const pending = useStudioStore.getState()[action]();
-  useStudioStore.getState().setModelQFormat("Q16.16");
-  finish(); await pending;
-  expect(useStudioStore.getState().compileTraceability).toBeNull();
-  expect(useStudioStore.getState().cosimResult).toBeNull();
-  expect(useStudioStore.getState().isSimulating).toBe(false);
+/** Wait, in real time, for a condition the live exchange settles. */
+async function until(condition: () => boolean): Promise<void> {
+  const deadline = Date.now() + 120_000;
+  while (!condition()) {
+    expect(Date.now()).toBeLessThan(deadline);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+}
+
+/** Let any automatic simulation a change schedules start and finish, so no request outlives the case. */
+async function settle(): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, STUDIO_AUTO_SIMULATE_DELAY_MS));
+  await until(() => !get().isSimulating && !get().simulationQueued);
+}
+
+/** Release every held request and answer. */
+function release(): void {
+  departureGate = null; answerGate = null;
+  for (const open of releases.splice(0)) open();
+}
+
+/**
+ * Arm a hold on the matching request at departure, or on its answer, before the action starts.
+ *
+ * @returns The count of held exchanges before this one, for waiting until it is held.
+ */
+function arm(at: "departure" | "answer", path: string): number {
+  const gate = (method: string, route: string): boolean => method === "POST" && route === path;
+  if (at === "departure") departureGate = gate; else answerGate = gate;
+  return held;
+}
+
+beforeAll(async () => {
+  server = await startCandidateTestServer();
+  const stopped = await startCandidateTestServer();
+  stoppedOrigin = stopped.origin;
+  await stopped.stop();
+  dom.happyDOM.setURL(server.origin);
+  settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
+  settings.interceptor = {
+    beforeAsyncRequest: async ({ request }) => {
+      const path = new URL(request.url).pathname;
+      departures.push({ method: request.method, path });
+      if (!departureGate?.(request.method, path)) return;
+      held += 1;
+      await new Promise<void>((open) => { releases.push(open); });
+    },
+    afterAsyncResponse: async ({ request }) => {
+      if (!answerGate?.(request.method, new URL(request.url).pathname)) return;
+      held += 1;
+      await new Promise<void>((open) => { releases.push(open); });
+    },
+  };
+  detail = await fetchModelDetail(MODEL);
+  // One real synthesis of each kind; Yosys and nextpnr must be installed, and a missing tool fails here.
+  selectModel();
+  await get().runCompile();
+  await get().runCosim();
+  await get().runSynthesis();
+  expect(get().error).toBeNull();
+  expect(get().synthResult?.success).toBe(true);
+  expect(get().synthResult?.silicon_terminal?.success).toBe(true);
+  expect(get().latestSynthesisJobId).toMatch(/^sj_[0-9a-f]{16}$/);
+  modelSynthesis = { synthResult: get().synthResult, latestSynthesisJobId: get().latestSynthesisJobId };
+  useStudioStore.setState(initial, true);
+  useStudioStore.setState({ sourceMode: "ode", equations: ODE_EQUATIONS });
+  await get().runCompile();
+  await get().runSynthesis();
+  expect(get().error).toBeNull();
+  expect(get().synthResult?.success).toBe(true);
+  expect(get().latestSynthesisJobId).toMatch(/^sj_[0-9a-f]{16}$/);
+  odeSynthesis = { synthResult: get().synthResult, latestSynthesisJobId: get().latestSynthesisJobId };
+  useStudioStore.setState(initial, true);
+}, 300_000);
+
+beforeEach(() => {
+  departures.length = 0; held = 0; departureGate = null; answerGate = null;
+  dom.happyDOM.setURL(server?.origin ?? "");
+  selectModel();
 });
+
+afterEach(async () => {
+  release();
+  dom.happyDOM.setURL(server?.origin ?? "");
+  await settle();
+  await dom.happyDOM.waitUntilComplete();
+  useStudioStore.setState(initial, true);
+}, 120_000);
+
+afterAll(async () => {
+  settings.requestHeaders = original.headers;
+  settings.interceptor = original.interceptor;
+  await server?.stop();
+});
+
+it.each(actions)("%s drops an obsolete success", async (action) => {
+  const armed = arm("answer", ROUTE[action]);
+  const pending = get()[action]();
+  await until(() => held > armed);
+  get().setModelQFormat("Q16.16");
+  release(); await pending;
+  expect(get().compileTraceability).toBeNull();
+  expect(get().cosimResult).toBeNull();
+  expect(get().isSimulating).toBe(false);
+}, 120_000);
 
 it.each(actions)("%s drops an obsolete failure", async (action) => {
-  const finish = deferred(action);
-  const pending = useStudioStore.getState()[action]();
-  useStudioStore.getState().setModelQFormat("Q16.16");
-  finish(true); await pending;
-  expect(useStudioStore.getState().error).toBeNull();
-  expect(useStudioStore.getState().isSimulating).toBe(false);
-});
+  dom.happyDOM.setURL(stoppedOrigin);
+  const armed = arm("departure", ROUTE[action]);
+  const pending = get()[action]();
+  await until(() => held > armed);
+  get().setModelQFormat("Q16.16");
+  release(); await pending;
+  expect(get().error).toBeNull();
+  expect(get().isSimulating).toBe(false);
+}, 120_000);
 
 it.each(actions)("%s withdraws previous success while rerunning and after failure", async (action) => {
-  let finish = deferred(action);
-  let pending = useStudioStore.getState()[action]();
-  finish(); await pending;
+  await get()[action]();
   const field = action === "runCompile" ? "compileTraceability" : "cosimResult";
-  expect(useStudioStore.getState()[field]).not.toBeNull();
-  finish = deferred(action);
-  pending = useStudioStore.getState()[action]();
-  const during = useStudioStore.getState()[field];
-  finish(true); await pending;
+  expect(get()[field]).not.toBeNull();
+  dom.happyDOM.setURL(stoppedOrigin);
+  const pending = get()[action]();
+  const during = get()[field];
+  await pending;
   expect(during).toBeNull();
-  expect(useStudioStore.getState()[field]).toBeNull();
-});
+  expect(get()[field]).toBeNull();
+  expect(get().error).not.toBeNull();
+}, 120_000);
 
 it.each([false, true])("ODE compile rejects obsolete outcomes, failure=%s", async (fail) => {
-  useStudioStore.setState({ sourceMode: "ode", equations: ["dv/dt = -v"] });
-  const finish = deferred("runCompile");
-  const pending = useStudioStore.getState().runCompile();
+  useStudioStore.setState({ sourceMode: "ode", equations: ODE_EQUATIONS });
+  if (fail) dom.happyDOM.setURL(stoppedOrigin);
+  const armed = arm(fail ? "departure" : "answer", "/api/compile");
+  const pending = get().runCompile();
+  await until(() => held > armed);
   useStudioStore.setState({ equations: ["dv/dt = v"] });
-  finish(fail); await pending;
-  expect(useStudioStore.getState().compileTraceability).toBeNull();
-  expect(useStudioStore.getState().error).toBeNull();
-});
+  release(); await pending;
+  expect(get().compileTraceability).toBeNull();
+  expect(get().error).toBeNull();
+}, 120_000);
 
 it("accepts ODE compilation despite unrelated duration changes", async () => {
-  useStudioStore.setState({ sourceMode: "ode", equations: ["dv/dt = -v"] });
-  const finish = deferred("runCompile");
-  const pending = useStudioStore.getState().runCompile();
+  useStudioStore.setState({ sourceMode: "ode", equations: ODE_EQUATIONS });
+  const armed = arm("answer", "/api/compile");
+  const pending = get().runCompile();
+  await until(() => held > armed);
   useStudioStore.setState({ duration: 500 });
-  finish(); await pending;
-  expect(useStudioStore.getState().verilogSrc).toBe("module neuron; endmodule");
-});
+  release(); await pending;
+  expect(get().compileTraceability).not.toBeNull();
+  expect(get().verilogSrc).toMatch(/\bmodule\b/);
+}, 120_000);
 
 it.each(actions)("%s respects its actual current dependency", async (action) => {
-  const finish = deferred(action);
-  const pending = useStudioStore.getState()[action]();
+  const armed = arm("answer", ROUTE[action]);
+  const pending = get()[action]();
+  await until(() => held > armed);
   useStudioStore.setState({ current: 99 });
-  finish(); await pending;
-  if (action === "runCompile") expect(useStudioStore.getState().compileTraceability).not.toBeNull();
-  else expect(useStudioStore.getState().cosimResult).toBeNull();
-});
+  release(); await pending;
+  if (action === "runCompile") expect(get().compileTraceability).not.toBeNull();
+  else expect(get().cosimResult).toBeNull();
+}, 120_000);
 
 it.each(actions)("%s reports invalid changed configuration and releases busy state", async (action) => {
-  const finish = deferred(action);
-  const pending = useStudioStore.getState()[action]();
+  const armed = arm("answer", ROUTE[action]);
+  const pending = get()[action]();
+  await until(() => held > armed);
   useStudioStore.setState({ modelQFormat: "invalid" });
-  finish(); await pending;
-  expect(useStudioStore.getState().error).toContain("not offered");
-  expect(useStudioStore.getState().isSimulating).toBe(false);
-});
+  release(); await pending;
+  expect(get().error).toContain("not offered");
+  expect(get().isSimulating).toBe(false);
+}, 120_000);
+
+it.each(actions)("%s refuses a second run while the first holds the Studio", async (action) => {
+  const armed = arm("answer", ROUTE[action]);
+  const pending = get()[action]();
+  await until(() => held > armed);
+  await get()[action]();
+  expect(get().error).toBe(STUDIO_BUSY_REFUSAL);
+  expect(get().isSimulating).toBe(true);
+  expect(departures.filter((item) => item.method === "POST" && item.path === ROUTE[action])).toHaveLength(1);
+  release(); await pending;
+  expect(get().isSimulating).toBe(false);
+}, 120_000);
+
+it("emits no SystemVerilog for a graph built from equations that have since changed", async () => {
+  useStudioStore.setState({ sourceMode: "ode" });
+  const changed = get().equations.join("\n") === "dv/dt = -v" ? ["dv/dt = -2 * v"] : ["dv/dt = -v"];
+  const armed = arm("answer", "/api/ir/build");
+  const pending = get().runEmitSV();
+  await until(() => held > armed);
+  useStudioStore.setState({ equations: changed });
+  const before = departures.length;
+  release(); await pending;
+  expect(departures.slice(before).filter((item) => item.path === "/api/ir/emit-sv")).toEqual([]);
+  expect(get().isSimulating).toBe(false);
+}, 120_000);
+
+it("reports the current-input refusal when a graph check fails after the equations changed", async () => {
+  useStudioStore.setState({ sourceMode: "ode" });
+  await get().runBuildIR();
+  expect(get().error).toBeNull();
+  expect(get().irText).not.toBe("");
+  const changed = get().equations.join("\n") === "dv/dt = -v" ? ["dv/dt = -2 * v"] : ["dv/dt = -v"];
+  dom.happyDOM.setURL(stoppedOrigin);
+  const armed = arm("departure", "/api/ir/verify");
+  const pending = get().runVerifyIR();
+  await until(() => held > armed);
+  useStudioStore.setState({ equations: changed });
+  release(); await pending;
+  expect(get().error).toBe("Build IR for the current equation inputs before inspecting it.");
+  expect(get().isSimulating).toBe(false);
+}, 120_000);
 
 it("refuses unsupported parity without an HTTP call", async () => {
   useStudioStore.setState({ sourceMode: "ode" });
-  const fetch = vi.fn<typeof globalThis.fetch>();
-  vi.stubGlobal("fetch", fetch);
-  await useStudioStore.getState().runCosim();
-  expect(fetch).not.toHaveBeenCalled();
-  expect(useStudioStore.getState().error).toContain("requires catalogue model");
-});
+  await get().runCosim();
+  expect(departures.filter((item) => item.method === "POST")).toEqual([]);
+  expect(get().error).toContain("requires catalogue model");
+}, 60_000);
 
 it.each(["rerun", "success", "current"] as const)("withdraws model synthesis qualification on parity %s", async (change) => {
-  const compiled = deferred("runCompile");
-  const compile = useStudioStore.getState().runCompile();
-  compiled(); await compile;
-  const oldTrace = useStudioStore.getState().compileTraceability;
-  useStudioStore.setState({ synthResult: { success: true, silicon_terminal: { success: true } } as NonNullable<typeof initial.synthResult>,
-    latestSynthesisJobId: "sj_previous" });
-  const finish = deferred("runCosim");
-  const pending = change !== "current" ? useStudioStore.getState().runCosim() : Promise.resolve();
-  if (change === "current") useStudioStore.getState().setCurrent(99);
-  const during = useStudioStore.getState();
-  if (change !== "current") finish(change === "rerun");
+  await get().runCompile();
+  const oldTrace = get().compileTraceability;
+  const verilog = get().verilogSrc;
+  expect(oldTrace).not.toBeNull();
+  useStudioStore.setState(modelSynthesis);
+  if (change === "rerun") dom.happyDOM.setURL(stoppedOrigin);
+  const pending = change !== "current" ? get().runCosim() : Promise.resolve();
+  if (change === "current") get().setCurrent(99);
+  const during = get();
   await pending;
   expect(studioGuidedFlowInputs(during, { trainingSkipped: false, evidenceExportSatisfied: false }).synthesisComplete).toBe(false);
-  expect(useStudioStore.getState().latestSynthesisJobId).toBeNull();
-  expect(useStudioStore.getState().synthResult).toBeNull();
-  expect(useStudioStore.getState().compileTraceability).toBe(oldTrace);
-  expect(useStudioStore.getState().verilogSrc).toBe("module neuron; endmodule");
-  if (change === "success") expect(useStudioStore.getState().cosimResult?.bit_exact).toBe(true);
-});
+  expect(get().latestSynthesisJobId).toBeNull();
+  expect(get().synthResult).toBeNull();
+  expect(get().compileTraceability).toBe(oldTrace);
+  expect(get().verilogSrc).toBe(verilog);
+  if (change === "success") expect(get().cosimResult?.bit_exact).toBe(true);
+}, 120_000);
 
 it("preserves ODE synthesis when only simulation current changes", () => {
-  const synthesis = { success: true } as NonNullable<typeof initial.synthResult>;
-  useStudioStore.setState({ sourceMode: "ode", synthResult: synthesis, latestSynthesisJobId: "sj_ode" });
-  useStudioStore.getState().setCurrent(99);
-  expect(useStudioStore.getState().synthResult).toBe(synthesis);
-  expect(useStudioStore.getState().latestSynthesisJobId).toBe("sj_ode");
+  useStudioStore.setState({ sourceMode: "ode", equations: ODE_EQUATIONS, ...odeSynthesis });
+  get().setCurrent(99);
+  expect(get().synthResult).toBe(odeSynthesis.synthResult);
+  expect(get().latestSynthesisJobId).toBe(odeSynthesis.latestSynthesisJobId);
 });
 
 it("withdraws compiled output immediately when resetting model defaults", async () => {
-  useStudioStore.setState({ modelParams: { changed_parameter: 42 }, dt: 0.5 });
-  const compiled = deferred("runCompile");
-  const compile = useStudioStore.getState().runCompile();
-  compiled(); await compile;
-  expect(useStudioStore.getState().compileTraceability).not.toBeNull();
-  const fetch = vi.fn<typeof globalThis.fetch>().mockRejectedValue(new Error("Reset simulation failed"));
-  vi.stubGlobal("fetch", fetch);
-  useStudioStore.getState().resetDefaults();
-  const immediately = useStudioStore.getState();
-  await vi.waitFor(() => { expect(useStudioStore.getState().isSimulating).toBe(false); });
-  expect(immediately.modelParams).toEqual({});
+  useStudioStore.setState({ modelParams: { v_threshold: 2 }, dt: 0.5 });
+  await get().runCompile();
+  expect(get().compileTraceability).not.toBeNull();
+  dom.happyDOM.setURL(stoppedOrigin);
+  const before = departures.length;
+  get().resetDefaults();
+  const immediately = get();
+  await settle();
+  const defaults = new Map([...detail.params, ...detail.state_vars].map((field) => [field.name, field.default]));
+  expect(immediately.modelParams.v_threshold).toBe(defaults.get("v_threshold"));
+  expect(Object.entries(immediately.modelParams).every(([name, value]) => defaults.get(name) === value)).toBe(true);
   expect(immediately.dt).toBe(detail.dt);
   expect(immediately.compileTraceability).toBeNull();
   expect(immediately.verilogSrc).toBe("");
-  expect(useStudioStore.getState().error).toBe("Reset simulation failed");
-  expect(useStudioStore.getState().compileTraceability).toBeNull();
-  expect(fetch).toHaveBeenCalledOnce();
-});
+  expect(get().error).toBeTruthy();
+  expect(get().compileTraceability).toBeNull();
+  expect(departures.slice(before).filter((item) => item.method === "POST")).toHaveLength(1);
+}, 120_000);
