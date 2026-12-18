@@ -313,6 +313,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- The coverage exclusion inventory records the owner's ruling of 2026-12-18 and fifteen pending licences for Studio
+  guards that no real input can reach; each pragma is written later with its tests and consumes its licence.
+
 - Studio's training refusal tests send event data (a real contract, an empty object and an empty list) with a static
   dataset, which both admission routes refuse, and the training contract joins the coverage union.
 
