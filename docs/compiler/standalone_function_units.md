@@ -264,8 +264,8 @@ pins and seed 1. The three routed units all missed the 100 MHz target.
 
 | Operation | Implementation | LUT4 | Carry | Flip-flops | DSP | Result latency (edges) | Routed clock estimate (MHz) |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| sin | CORDIC | 944 | 354 | 258 | 0 | 83 | 37.10 |
-| cos | CORDIC | 944 | 354 | 258 | 0 | 83 | 38.95 |
+| sin | CORDIC | 911 | 334 | 258 | 0 | 83 | 42.62 |
+| cos | CORDIC | 911 | 334 | 258 | 0 | 83 | 40.98 |
 | arctan | CORDIC | 715 | 180 | 113 | 0 | 38 | 29.95 |
 | atan2 | CORDIC | 806 | 214 | 117 | 0 | 38 | |
 | sin | lut-v1 | 345 | 13 | 0 | 0 | 0 | |
@@ -291,6 +291,14 @@ For a negative phase with whole magnitude `m` and rounding bit `r`,
 `~m + (1 - r)` gives `-(m + r)` at the accumulator width. The rounding
 decision still uses the original sign so that half-way cases round upward.
 
+The signed Q8.8 rotation output also combines sign correction and rounding.
+Write the raw coordinate as `1024*q + r`, where `0 <= r < 1024`. The result
+is `q + (r >= 512)` in the original quadrant and `~q + (r <= 512)` when
+the quadrant requires negation. At a tie the latter expression yields
+`-q`, so both cases round toward positive infinity. A single 12-bit
+addition preserves the high bits of the original 22-bit computation.
+The unit sign-extends the sum before the existing saturation check.
+
 With continuous readiness, the clocked unit can accept a new request
 once every result latency plus two edges. These estimates characterise
 the emitted designs before board-level validation.
@@ -307,9 +315,9 @@ Pass `--artifacts` with a new directory to retain the raw tool output.
 
 #### What limits the clock?
 
-The 100 MHz target allows 10 ns per cycle. In all nine default routes,
-the critical path exceeded that budget even after subtracting routing
-delay. Placement alone cannot close timing on those paths. The table
+The 100 MHz target allows 10 ns per cycle. In six of nine default routes,
+the logic alone exceeded that budget. In the other three, routing added
+15.2 to 16.4 ns to the critical path. The table
 shows the median clock across seeds 1, 2 and 3 with Yosys 0.70+post
 (`0c11ea098`) and nextpnr-ice40 0.6-3build5. Each column uses the same
 mapped design for each operation. The two optional switches were tested
@@ -317,19 +325,20 @@ separately.
 
 | Operation | Packed logic cells | Default (MHz) | `--opt-timing` (MHz) | `--router router2` (MHz) |
 | --- | ---: | ---: | ---: | ---: |
-| sin | 1,057 | 38.79 | 37.95 | 38.79 |
-| cos | 1,057 | 38.95 | 38.01 | 38.79 |
+| sin | 1,022 | 42.62 | 40.04 | 42.37 |
+| cos | 1,022 | 42.00 | 39.03 | 40.98 |
 | arctan | 745 | 30.07 | 27.86 | 27.99 |
 
 All three configurations kept the same packed cell counts and latencies.
 The estimates assume unconstrained pins. With continuous readiness,
 sine and cosine accept one request every 85 edges. At the median default
-clock estimates this gives about 456,000 and 458,000 requests per second,
-respectively. The previous single-edge rotation loop used 1,115 packed
-cells and reached about 366,000 and 365,000 requests per second under
-the same conditions.
+clock estimates this gives about 501,000 and 494,000 requests per second,
+respectively. Before combining output sign correction and rounding, the
+same schedule used 1,057 packed cells and reached about 456,000 and
+458,000 requests per second under the same conditions.
 
-All six default sine and cosine paths now end at the result register.
+Five of the six default sine and cosine paths end at the residual angle
+register `z`. The remaining cosine path ends at the result register.
 The three arctangent paths still end at cells named for `shift_x` or
 `shift_y`. Neither optional switch improves the median clock for any
 of the three units.

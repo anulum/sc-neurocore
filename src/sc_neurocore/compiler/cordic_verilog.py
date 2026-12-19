@@ -78,6 +78,21 @@ def _vectoring(function: str, fraction: int, width: int) -> _Mode:
     )
 
 
+def _output_rounding(width: int, mode: _Mode) -> str:
+    """Round a signed coordinate, folding the Q8.8 quadrant sign into the carry."""
+    if not mode.registered_shifts:
+        return f"""  wire signed [ACC_WIDTH-1:0] rounded =
+      (internal_result + {width}'sd{1 << (_GUARD_BITS - 1)}) >>> {_GUARD_BITS};"""
+    # For s = 1024*q + r with 0 <= r < 1024, the negated result is
+    # -q - (r > 512). Keeping the high 12 bits preserves accumulator wrap.
+    return """  wire [11:0] whole = internal_result[21:10];
+  wire [9:0] tail_bits = internal_result[9:0];
+  wire increment = opposite_quadrant ? tail_bits <= 10'd512 : tail_bits[9];
+  wire signed [11:0] rounded_word =
+      (opposite_quadrant ? ~whole : whole) + {11'd0, increment};
+  wire signed [ACC_WIDTH-1:0] rounded = {{10{rounded_word[11]}}, rounded_word};"""
+
+
 def _iteration(mode: _Mode) -> str:
     """Advance the angle index exactly once per completed micro-rotation."""
     update = f"""{mode.iterate}
@@ -183,8 +198,7 @@ module cordic_unit(
   wire signed [ACC_WIDTH-1:0] shift_x = x >>> shift_amount;
   wire signed [ACC_WIDTH-1:0] shift_y = y >>> shift_amount;
 {mode.declarations}
-  wire signed [ACC_WIDTH-1:0] rounded =
-      (internal_result + {width}'sd{1 << (_GUARD_BITS - 1)}) >>> {_GUARD_BITS};
+{_output_rounding(width, mode)}
 
   assign in_ready = !rst && state == IDLE;
   assign out_valid = !rst && state == HOLD;

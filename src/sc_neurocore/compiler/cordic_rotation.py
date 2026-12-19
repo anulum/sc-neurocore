@@ -134,6 +134,7 @@ def _rotation(
 """
         reduce_phase = _COMPACT_STEPS
         dx, dy = "sx", "sy"
+        result = source
     else:
         declarations = _serial_reduction(fraction + _RANGE_GUARD_BITS + 4, wide_pi)
         reduction_shift = _RANGE_GUARD_BITS - _GUARD_BITS
@@ -143,6 +144,7 @@ def _rotation(
 """
         reduce_phase = _SERIAL_STEPS
         dx, dy = "shift_x", "shift_y"
+        result = f"opposite_quadrant ? -{source} : {source}"
     return _Mode(
         declarations=declarations
         + f"""\
@@ -158,7 +160,7 @@ def _rotation(
   wire signed [ACC_WIDTH-1:0] signed_whole = phase_negative ? ~whole_phase : whole_phase;
   wire signed [ACC_WIDTH-1:0] rounded_phase =
       signed_whole + $signed({{{{(ACC_WIDTH-1){{1'b0}}}}, phase_negative ^ round_phase}});
-  wire signed [ACC_WIDTH-1:0] internal_result = opposite_quadrant ? -{source} : {source};
+  wire signed [ACC_WIDTH-1:0] internal_result = {result};
 """,
         accept=f"""
 {load}          negative_angle <= extended_input < 0;

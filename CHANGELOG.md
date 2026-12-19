@@ -313,6 +313,11 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Combined output sign correction and rounding in the signed Q8.8 sine
+  and cosine RTL. The three-seed median UP5K estimates increased from
+  38.79 to 42.62 MHz for sine and from 38.95 to 42.00 MHz for cosine.
+  Both use 1,022 packed logic cells and retain the 83-edge latency.
+
 - Signed Q8.8 sine and cosine RTL now registers shifts before accumulation.
   A smaller range reducer preserves all 65,536 signed input results per
   function and the 83-edge latency. On the UP5K SG48 with unconstrained
