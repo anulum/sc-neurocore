@@ -18,7 +18,6 @@ import ctypes
 import errno
 import os
 import signal
-import socket
 import sqlite3
 import subprocess
 import sys
@@ -31,17 +30,12 @@ from typing import Any
 import pytest
 
 from sc_neurocore.studio.platform import (
-    jobs_ledger_supervisor,
     jobs_process_state,
     jobs_purge_paths,
     jobs_purge_recovery,
     jobs_reaper,
-    jobs_worker_recovery,
 )
 from sc_neurocore.studio.platform.jobs import StudioJobContext, StudioJobManager
-from sc_neurocore.studio.platform.jobs_ledger_supervisor import (
-    supervisor_is_alive,
-)
 from sc_neurocore.studio.platform.jobs_models import StudioJobRejected
 from sc_neurocore.studio.platform.jobs_reaper import reap_process_group
 from tests.studio_seccomp_support import Refusal, run_refused
@@ -177,41 +171,18 @@ def _submit_at_the_thread_limit(root: Path, manager_kind: str) -> dict[str, Any]
 class TestSupervisorLiveness:
     """Keep absent supervisor metadata distinct from confirmed process exit."""
 
-    def _identity(self, pid: int) -> str:
-        return f"{socket.gethostname()}:{pid}:12345"
-
-    @pytest.mark.parametrize(
-        ("recheck", "expected"),
-        [
-            (ProcessLookupError(), False),
-            (PermissionError(), None),
-            (None, None),
-        ],
-        ids=["gone", "unreadable", "still-signalable"],
-    )
-    def test_a_process_whose_metadata_vanished_after_the_probe(
-        self, monkeypatch: pytest.MonkeyPatch, recheck: BaseException | None, expected: bool | None
-    ) -> None:
-        """kill(0) answered, then /proc had no entry: the second probe decides."""
-        calls: list[int] = []
-
-        def kill(pid: int, number: int) -> None:
-            calls.append(pid)
-            if len(calls) > 1 and recheck is not None:
-                raise recheck
-
-        monkeypatch.setattr(os, "kill", kill)
-        assert supervisor_is_alive(self._identity(_absent_pid())) is expected
-        assert len(calls) == 2
-
-    def test_unreadable_process_metadata_is_unknown(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Report unknown supervisor liveness when its identity metadata cannot be read."""
-
-        def refused(*_args: object, **_kwargs: object) -> None:
-            raise PermissionError("proc entry of another identity")
-
-        monkeypatch.setattr(jobs_ledger_supervisor, "open", refused, raising=False)
-        assert supervisor_is_alive(self._identity(os.getpid())) is None
+    @pytest.mark.parametrize("mode", ["gone", "gone-exhausted", "denied", "live"])
+    def test_supervisor_exit_during_metadata_read(self, mode: str) -> None:
+        """Only a confirmed departure permits reclaiming a missing supervisor."""
+        answer = run_in_reduced_interpreter(
+            Path(sys.executable),
+            "import sys; from tests.studio_job_survivors import observe_supervisor; "
+            "observe_supervisor(sys.argv[1])",
+            mode,
+        )
+        assert answer["alive"] is (False if mode.startswith("gone") else None)
+        assert answer["probes"] == 2
+        assert answer["restored"] is (not mode.startswith("gone"))
 
 
 # ── process groups ───────────────────────────────────────────────────
@@ -263,42 +234,19 @@ def test_a_process_that_exits_after_the_listing_is_not_a_survivor() -> None:
 
 
 class TestWorkerGroupStopped:
-    """Recheck a worker group after its recorded members cannot be identified."""
+    """Recover capacity only after the kernel confirms group disappearance."""
 
-    def _call(self) -> bool:
-        boot = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
-        group = _absent_pid()
-        return jobs_worker_recovery.worker_group_stopped(
-            f"{socket.gethostname()}:{group}:777", boot, group
+    @pytest.mark.parametrize("mode", ["gone", "depart", "replacement", "zombie"])
+    def test_capacity_follows_the_actual_group(self, tmp_path: Path, mode: str) -> None:
+        """Release the slot only after a replacement worker has also departed."""
+        answer = run_in_reduced_interpreter(
+            Path(sys.executable),
+            "import sys; from pathlib import Path; from tests.studio_job_survivors import observe_membership; "
+            "observe_membership(Path(sys.argv[1]), sys.argv[2])",
+            str(tmp_path),
+            mode,
         )
-
-    @pytest.mark.parametrize(
-        ("recheck", "expected"),
-        [(ProcessLookupError(), True), (None, False)],
-        ids=["vanished", "still-present"],
-    )
-    def test_a_group_without_visible_members_is_rechecked(
-        self, monkeypatch: pytest.MonkeyPatch, recheck: BaseException | None, expected: bool
-    ) -> None:
-        """Members that leave during enumeration, or belong elsewhere, prove nothing."""
-        own = os.getpid()
-        probes: list[int] = []
-
-        def killpg(group: int, number: int) -> None:
-            probes.append(group)
-            if len(probes) > 1 and recheck is not None:
-                raise recheck
-
-        def getpgid(pid: int) -> int:
-            if pid == own:
-                # Claims the probed group, but this process's own stat says otherwise.
-                return ABSENT_PID
-            raise ProcessLookupError(pid)
-
-        monkeypatch.setattr(os, "killpg", killpg)
-        monkeypatch.setattr(os, "getpgid", getpgid)
-        assert self._call() is expected
-        assert probes == [ABSENT_PID, ABSENT_PID]
+        assert answer == {"retained": 1, "retry": "completed"}
 
 
 # ── reaping ──────────────────────────────────────────────────────────

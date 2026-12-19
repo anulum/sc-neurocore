@@ -92,8 +92,8 @@ def test_unrepresentable_group_id_is_not_stop_evidence(group_id: int) -> None:
     assert worker_group_stopped(identity, boot, group_id) is False
 
 
-def test_real_zombie_group_is_stopped_before_reaping() -> None:
-    """An exited but unreaped session leader cannot execute further work."""
+def test_real_zombie_group_is_held_until_reaped() -> None:
+    """An unreaped leader keeps the group identity occupied until the kernel drops it."""
     child = subprocess.Popen([sys.executable, "-c", "pass"], start_new_session=True)
     boot = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
     identity = f"{socket.gethostname()}:{child.pid}:1"
@@ -101,7 +101,8 @@ def test_real_zombie_group_is_stopped_before_reaping() -> None:
         observed = os.waitid(os.P_PID, child.pid, os.WEXITED | os.WNOWAIT)
         assert observed is not None and observed.si_pid == child.pid
         assert Path(f"/proc/{child.pid}/stat").read_text().rsplit(")", 1)[-1].split()[0] == "Z"
-        assert worker_group_stopped(identity, boot, child.pid) is True
+        assert worker_group_stopped(identity, boot, child.pid) is False
         assert child.returncode is None
     finally:
         child.wait(timeout=3.0)
+    assert worker_group_stopped(identity, boot, child.pid) is True

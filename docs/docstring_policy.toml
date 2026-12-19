@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5732
+expected_file_count = 5734
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -664,6 +664,10 @@ rationale = "Typed job and artifact validation boundaries that preserve authored
 [[file]]
 path = "src/sc_neurocore/studio/platform/jobs_worker_refusals.py"
 rationale = "Finite source-owned worker refusal codes with untrusted text and legacy-output fallback."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/jobs_worker_recovery.py"
+rationale = "Document which local group observations establish that a worker reservation can be released."
 
 [[file]]
 path = "src/sc_neurocore/studio/platform/jobs_worker_registration.py"
@@ -4072,6 +4076,10 @@ rationale = "Real runs of the sharded full-suite runner: batch partition, shard 
 [[file]]
 path = "tests/test_tools_documentation_debt.py"
 rationale = "Per-language documentation debt report: stated gaps, repeatable argv and real Rust measurement of a sample crate."
+
+[[file]]
+path = "tests/test_studio_jobs_worker_recovery.py"
+rationale = "Verify that recovery retains a process group reservation until the kernel confirms disappearance."
 
 [[file]]
 path = "tests/test_studio_jobs_worker_registration.py"

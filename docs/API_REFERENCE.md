@@ -59426,11 +59426,10 @@ max_file_bytes:
 ### Function `worker_group_stopped(identity, boot_id, group_id)`
 Return true only for a validated old boot or a locally stopped group.
 
-Missing metadata, foreign hosts, malformed identities and inaccessible
-process metadata retain capacity. A live group with a reused ID also stays
-occupied; this probe never signals it. A member counts as stopped only when
-every one of its threads has exited: zombies cannot execute or spawn work,
-but a zombie thread-group leader can still have running threads.
+Only a missing group on this boot proves departure. Even a group with
+only zombies in a process listing can have a new member by the end of
+the scan. Keep its reservation until the kernel reports no such group.
+A signal-zero probe delivers no signal to the group.
 
 ---
 

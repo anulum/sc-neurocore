@@ -15,17 +15,14 @@ import socket
 from pathlib import Path
 from uuid import UUID
 
-from sc_neurocore.studio.platform.jobs_process_state import process_exited
-
 
 def worker_group_stopped(identity: str, boot_id: str, group_id: int) -> bool:
     """Return true only for a validated old boot or a locally stopped group.
 
-    Missing metadata, foreign hosts, malformed identities and inaccessible
-    process metadata retain capacity. A live group with a reused ID also stays
-    occupied; this probe never signals it. A member counts as stopped only when
-    every one of its threads has exited: zombies cannot execute or spawn work,
-    but a zombie thread-group leader can still have running threads.
+    Only a missing group on this boot proves departure. Even a group with
+    only zombies in a process listing can have a new member by the end of
+    the scan. Keep its reservation until the kernel reports no such group.
+    A signal-zero probe delivers no signal to the group.
     """
     try:
         host, pid, token = identity.split(":", 2)
@@ -39,28 +36,6 @@ def worker_group_stopped(identity: str, boot_id: str, group_id: int) -> bool:
             os.killpg(group_id, 0)
         except ProcessLookupError:
             return True
-        observed_member = False
-        for entry in Path("/proc").iterdir():
-            if not entry.name.isdigit():
-                continue
-            try:
-                if os.getpgid(int(entry.name)) != group_id:
-                    continue
-                fields = (entry / "stat").read_text().rsplit(")", 1)[-1].split()
-                if int(fields[2]) == group_id:
-                    observed_member = True
-                    if not process_exited(int(entry.name)):
-                        return False
-            except (ProcessLookupError, FileNotFoundError):
-                continue
-        if observed_member:
-            return True
-        # An existing group with no visible members is not proof of emptiness.
-        # It may have vanished during enumeration, so recheck that exact group.
-        try:
-            os.killpg(group_id, 0)
-        except ProcessLookupError:
-            return True
         return False
-    except (OSError, ValueError, IndexError, TypeError, OverflowError):
+    except (OSError, ValueError, TypeError, OverflowError):
         return False

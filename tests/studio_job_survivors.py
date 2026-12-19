@@ -240,3 +240,205 @@ def observe_reap(mode: str) -> None:
     finally:
         active = False
         _collect(worker)
+
+
+def observe_supervisor(mode: str) -> None:
+    """Change the real child or descriptor budget after the first successful probe."""
+    import resource
+
+    from sc_neurocore.studio.platform.jobs_ledger_supervisor import (
+        supervisor_identity,
+        supervisor_is_alive,
+    )
+
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    limits = resource.getrlimit(resource.RLIMIT_NOFILE)
+    probes = 0
+    reads = 0
+    active = True
+
+    def policy(event: str, args: tuple[object, ...]) -> None:
+        """Count actual probes and enforce the selected restriction in this interpreter."""
+        nonlocal probes, reads
+        if not active:
+            return
+        if event == "os.kill" and args == (child.pid, 0):
+            probes += 1
+            if mode == "denied" and probes == 2:
+                raise PermissionError("interpreter prohibits further probes")
+        if event == "open" and args[0] == f"/proc/{child.pid}/stat":
+            reads += 1
+            assert probes == 1
+            if mode in {"gone", "gone-exhausted"}:
+                child.kill()
+                child.wait(timeout=5)
+            if mode != "gone":
+                resource.setrlimit(resource.RLIMIT_NOFILE, (0, limits[1]))
+
+    try:
+        identity = supervisor_identity(child.pid)
+        assert supervisor_is_alive(identity) is True
+        sys.addaudithook(policy)
+        try:
+            alive = supervisor_is_alive(identity)
+        finally:
+            active = False
+            resource.setrlimit(resource.RLIMIT_NOFILE, limits)
+        assert reads == 1
+        print(json.dumps(dict(alive=alive, probes=probes, restored=supervisor_is_alive(identity))))
+    finally:
+        if child.poll() is None:
+            child.kill()
+        child.wait(timeout=5)
+
+
+def _register_group(root: Path, group: int) -> None:
+    """Admit and register the real leader in a separate supervisor that then exits."""
+    subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            """
+from pathlib import Path
+import sys
+from sc_neurocore.studio.platform.jobs_ledger import StudioJobLedger
+from sc_neurocore.studio.platform.jobs_ledger_supervisor import supervisor_identity
+from sc_neurocore.studio.platform.jobs_shared_admission import SharedJobAdmission
+from sc_neurocore.studio.platform.jobs_worker_custody import register_worker
+
+ledger = StudioJobLedger(root=Path(sys.argv[1]))
+group = int(sys.argv[2])
+try:
+    admission = SharedJobAdmission(ledger, max_concurrent=1, max_queued=0)
+    job_id = "sj_0123456789abcdef"
+    admission.admit(job_id=job_id, kind="analysis", actor="owner", workspace="default",
+        request_id=None, idempotency_key=None, experiment_sha256=None,
+        admission=None, execution_model="process")
+    ledger.transition(job_id, "running")
+    register_worker(ledger, job_id, ledger.supervisor, supervisor_identity(group), group)
+finally:
+    ledger.close()
+""",
+            str(root),
+            str(group),
+        ],
+        check=True,
+        timeout=20,
+    )
+
+
+def observe_membership(root: Path, mode: str) -> None:
+    """Move a worker during the real recovery scan and verify single-slot custody."""
+    from sc_neurocore.studio.platform.jobs_admission import StudioJobQueueFull
+    from sc_neurocore.studio.platform.jobs_worker_recovery import worker_group_stopped
+
+    manager = StudioJobManager(
+        root=root,
+        allowed_kinds=frozenset({"analysis"}),
+        default_timeout_seconds=15.0,
+        max_concurrent_jobs=1,
+        max_queued_jobs=0,
+    )
+    sleeper = [sys.executable, "-c", "import time; time.sleep(60)"]
+    leader = subprocess.Popen(sleeper, process_group=0)
+    children = [leader]
+    group = leader.pid
+    changed = False
+    previous = sys.getprofile()
+    try:
+        mover = subprocess.Popen(
+            [
+                sys.executable,
+                "-c",
+                "import os,sys,time; sys.stdin.readline(); os.setpgid(0,0); time.sleep(60)",
+            ],
+            process_group=group,
+            stdin=subprocess.PIPE,
+        )
+        children.append(mover)
+        _register_group(root, group)
+        assert manager._admission.snapshot().running == 1
+        leader.terminate()
+        if mode == "zombie":
+            assert os.waitid(os.P_PID, group, os.WEXITED | os.WNOWAIT) is not None
+        else:
+            leader.wait(timeout=5)
+        assert os.getpgid(mover.pid) == group
+
+        def move(frame: FrameType, event: str, func: object) -> None:
+            """Change membership immediately after a successful kernel group probe."""
+            nonlocal changed
+            if (
+                event != "c_return"
+                or func is not os.killpg
+                or frame.f_code is not worker_group_stopped.__code__
+            ):
+                return
+            sys.setprofile(previous)
+            if mode == "depart":
+                mover.terminate()
+                mover.wait(timeout=5)
+                changed = True
+                return
+            if mode != "gone":
+                children.append(subprocess.Popen(sleeper, process_group=group))
+            if mode == "zombie":
+                mover.terminate()
+                mover.wait(timeout=5)
+                successor = children[-1]
+                children.append(subprocess.Popen(sleeper, process_group=group))
+                successor.terminate()
+                successor.wait(timeout=5)
+                changed = True
+                return
+            assert mover.stdin is not None
+            mover.stdin.close()
+            deadline = time.monotonic() + 5
+            while os.getpgid(mover.pid) != mover.pid:
+                assert time.monotonic() < deadline
+                time.sleep(0.01)
+            changed = True
+
+        sys.setprofile(move)
+        try:
+            decisions = manager.reconcile()
+        finally:
+            sys.setprofile(previous)
+        assert changed and len(decisions) == 1 and decisions[0].status == "interrupted"
+        retained = manager._admission.snapshot().running
+        assert retained == 1, "successful group probe must retain capacity"
+        if mode in {"replacement", "zombie"}:
+            replacement = children[-1]
+            assert _live_members(group) == {replacement.pid}
+            manager.reconcile()
+            assert manager._admission.snapshot().running == 1
+            try:
+                manager.submit(kind="analysis", owner="owner", request_id=None, task=lambda ctx: {})
+            except StudioJobQueueFull:
+                pass
+            else:
+                raise AssertionError("second job admitted into an occupied slot")
+            replacement.terminate()
+            replacement.wait(timeout=5)
+        else:
+            assert not _live_members(group)
+        if mode == "zombie":
+            manager.reconcile()
+            assert manager._admission.snapshot().running == 1
+            leader.wait(timeout=5)
+        manager.reconcile()
+        assert manager._admission.snapshot().running == 0
+        job = manager.submit(
+            kind="analysis", owner="owner", request_id=None, task=lambda ctx: {"resumed": True}
+        )
+        submitted = manager.wait(job.job_id, timeout_seconds=10)
+        assert submitted.status == "completed" and submitted.result == {"resumed": True}
+        print(json.dumps(dict(retained=retained, retry=submitted.status)))
+    finally:
+        for child in children:
+            if child.stdin is not None:
+                child.stdin.close()
+            if child.poll() is None:
+                child.kill()
+            child.wait(timeout=5)
+        manager.close()

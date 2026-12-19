@@ -90,17 +90,16 @@ def supervisor_is_alive(identity: str) -> bool | None:
         with open(f"/proc/{pid}/stat", encoding="utf-8", errors="replace") as handle:
             fields = handle.read().rsplit(")", 1)[-1].split()
         state, started = fields[0], fields[19]
-    except FileNotFoundError:
-        # A process can disappear between kill(0) and reading its metadata.
+    except OSError:
+        # A process may exit between the signal probe and the stat read.
+        # Descriptor exhaustion can mask even a missing entry. Only ESRCH
+        # establishes departure when the generation cannot be read.
         try:
             os.kill(pid, 0)
         except ProcessLookupError:
             return False
         except OSError:
             return None
-        return None
-    except OSError:
-        # For example a hidden or unreadable proc entry of another identity.
         return None
     return state not in {"Z", "X", "x"} and started == token
 

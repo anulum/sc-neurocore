@@ -842,6 +842,11 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- Studio now waits for the kernel to confirm that a worker group is gone
+  before releasing its slot during recovery. A live replacement could escape
+  a process listing. An unreaped zombie now holds the slot until reaped.
+  Studio also rechecks supervisor departure when process metadata cannot be read.
+
 - Studio preserves a thread startup failure when a worker has already
   begun running and acknowledges the supervisor's request to stop.
   The job stays failed and the ledger retains the original cause.
