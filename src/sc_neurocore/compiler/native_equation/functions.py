@@ -14,6 +14,8 @@ import ast
 import math
 from collections.abc import Callable, Mapping
 
+from sc_neurocore.refusals import AuthoredRefusal
+
 from .. import expr_lut_tables as tables
 from ..function_unit_programs import program
 from ..random_unit_programs import program as random_program
@@ -127,5 +129,5 @@ def lower_call(
             f"i{dw}",
         )
     if name in tables.V2_ONLY_FUNCTIONS:
-        raise ValueError(f"Function '{name}' needs function_lowering='v2'.")
+        raise AuthoredRefusal(f"Function '{name}' needs function_lowering='v2'.")
     return lower_lookup("sigmoid" if name == "expit" else name, arguments[0], a)

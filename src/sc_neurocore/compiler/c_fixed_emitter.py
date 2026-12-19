@@ -35,6 +35,8 @@ import math
 from collections.abc import Callable, Sequence
 from fractions import Fraction
 
+from sc_neurocore.refusals import AuthoredRefusal
+
 from . import expr_lut_tables
 from .signed_literals import (
     floor_divisor,
@@ -424,7 +426,7 @@ class _CFixedExprEmitter(ast.NodeVisitor):
                 unit, arg, additional=[self._value(value) for value in node.args[1:]]
             )
         if fname in expr_lut_tables.V2_ONLY_FUNCTIONS:
-            raise ValueError(f"Function '{fname}' needs function_lowering='v2'.")
+            raise AuthoredRefusal(f"Function '{fname}' needs function_lowering='v2'.")
         lut_name = {"sigmoid": "sigmoid", "expit": "sigmoid"}.get(fname, fname)
         if lut_name in _LUT_GEOMETRY:
             return self._emit_lut(lut_name, arg)

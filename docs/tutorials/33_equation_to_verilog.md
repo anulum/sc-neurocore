@@ -53,6 +53,11 @@ function units or to compile a function such as `softplus` that requires them.
 The choice affects the generated hardware. The returned Python model still
 evaluates the original equation.
 
+If Studio's ODE editor reports `Function 'softplus' needs function_lowering='v2'.`,
+choose the Equation IR profile with `function_lowering` set to `v2` or pass
+`--function-lowering v2` on the command line. This choice applies to every
+function in the model, including functions supported in both modes.
+
 ```python
 neuron, verilog = equation_to_fpga(
     "dv/dt = exp(I) - v", dt=1.0, module_name="trial", function_lowering="v2"
@@ -598,24 +603,24 @@ governor, and host load.
 
 | Workload | Median compile time |
 | --- | ---: |
-| Euler registered | 0.288981 ms |
-| Euler folded with parameter port | 0.330081 ms |
-| RK4 registered | 0.651619 ms |
-| Four-substep RK4 registered | 1.347147 ms |
-| Escape-rate registered | 2.502109 ms |
-| Square-root map registered | 0.258830 ms |
-| Negative half-LSB nearest map registered | 0.175630 ms |
-| Quadrant-aware angle map registered | 2.437095 ms |
-| Softplus exponential Euler registered | 11.612487 ms |
-| DPI Neuron Q32.32, Verilog | 6.038465 ms |
-| Medvedev Map Q32.32, Verilog | 4.414930 ms |
-| Morris–Lecar Q32.32, Verilog | 15.266349 ms |
-| Escape Rate Q32.32, Verilog | 5.138442 ms |
-| Escape Rate Q32.32, C | 5.975520 ms |
-| Escape Rate Q32.32, Rust | 6.153911 ms |
-| Poisson Q32.32, Verilog | 1.557294 ms |
-| Poisson Q32.32, C | 1.819316 ms |
-| Poisson Q32.32, Rust | 1.815702 ms |
+| Euler registered | 0.274556 ms |
+| Euler folded with parameter port | 0.312338 ms |
+| RK4 registered | 0.614726 ms |
+| Four-substep RK4 registered | 1.295729 ms |
+| Escape-rate registered | 2.428409 ms |
+| Square-root map registered | 0.235420 ms |
+| Negative half-LSB nearest map registered | 0.159173 ms |
+| Quadrant-aware angle map registered | 2.199775 ms |
+| Softplus exponential Euler registered | 10.838132 ms |
+| DPI Neuron Q32.32, Verilog | 5.670030 ms |
+| Medvedev Map Q32.32, Verilog | 4.213810 ms |
+| Morris–Lecar Q32.32, Verilog | 14.139124 ms |
+| Escape Rate Q32.32, Verilog | 4.593625 ms |
+| Escape Rate Q32.32, C | 5.647610 ms |
+| Escape Rate Q32.32, Rust | 5.528093 ms |
+| Poisson Q32.32, Verilog | 1.425200 ms |
+| Poisson Q32.32, C | 1.654425 ms |
+| Poisson Q32.32, Rust | 1.617544 ms |
 
 The run used Intel Xeon E5-2640 processors with 24 logical CPUs, 251.85 GiB RAM
 and Python 3.12.16. The affinity mask allowed all 24 logical CPUs. The workload ran on the shared host. The artifact records

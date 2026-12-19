@@ -19,11 +19,10 @@ the RTL has no signal for, an unknown function, a reset of a name that is not a
 state) were answered the same way; the check now runs the worker's whole compile.
 """
 
-import re
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
-from fastapi import HTTPException
+from fastapi import FastAPI, HTTPException
 import httpx2
 import pytest
 from starlette.testclient import TestClient
@@ -32,8 +31,11 @@ from sc_neurocore.refusals import AuthoredRefusal
 from sc_neurocore.studio.api.compiler import refuse_equations_before_admission
 from sc_neurocore.studio.api.schemas import CompileRequest
 from sc_neurocore.studio.app import create_app
-from sc_neurocore.studio.platform import StudioRuntimeSettings
-from sc_neurocore.studio.platform.compile_process import compile_equation_payload
+from sc_neurocore.studio.platform import StudioJobManager, StudioRuntimeSettings
+from sc_neurocore.studio.platform.compile_process import (
+    COMPILE_PROCESS_TASK,
+    compile_equation_payload,
+)
 from tests.studio_code_observer import code_starts
 
 #: The ODE editor's request with every field valid; each refusal changes one field.
@@ -47,6 +49,9 @@ VALID: dict[str, Any] = {
 
 #: One garbled field each, with the whole reason the caller must be given.
 REFUSALS: list[tuple[dict[str, Any], str]] = [
+    ({"equations": ["dv/dt = arctan(v)"]}, "Function 'arctan' needs function_lowering='v2'."),
+    ({"threshold": "softplus(v) > 1"}, "Function 'softplus' needs function_lowering='v2'."),
+    ({"reset": "v = atan2(v, v)"}, "Function 'atan2' needs function_lowering='v2'."),
     (
         {"equations": ["dv/dt = v != v"]},
         "Unsupported comparison: compiled comparisons require <, <=, > or >=",
@@ -267,57 +272,92 @@ def test_the_compile_task_names_the_module_it_is_given() -> None:
     assert "module sc_named_module" in verilog
 
 
-@pytest.mark.parametrize(
-    ("change", "error_type", "fault"),
-    [
-        (
-            {"equations": ["dv/dt = arctan(v)"]},
-            ValueError,
-            "Function 'arctan' needs function_lowering='v2'.",
-        ),
-        (
-            {"threshold": "softplus(v) > 1"},
-            ValueError,
-            "Function 'softplus' needs function_lowering='v2'.",
-        ),
-    ],
-    ids=["equation-lowering-mode", "threshold-lowering-mode"],
-)
-def test_a_fault_that_is_not_an_authored_refusal_is_left_to_the_job(
-    tmp_path: Path, change: dict[str, Any], error_type: type[Exception], fault: str
-) -> None:
-    """A fault that is not written for the caller does not answer for the compiler.
-
-    The check lets the job run, and the job records the fault as before: the
-    route answers ``studio_job_failed`` and the ledger holds one failed compiler
-    job. It must not reach the request boundary, which would answer it 422
-    "Invalid input", as if the caller had sent it. Each request makes the real
-    compile raise an exception, which the test first confirms is not
-    an authored refusal.
+def test_internal_payload_failure_stays_private(tmp_path: Path) -> None:
+    """A server-side loss of equations after validation stays a private worker fault.
 
     Parameters
     ----------
     tmp_path : pathlib.Path
         Test-owned jobs and audit location.
-    change : dict[str, Any]
-        What the request changes in the valid compile.
-    error_type : type[Exception]
-        Exception raised by the real compiler.
-    fault : str
-        Text of the plain fault the real compile raises.
     """
-    request = {**VALID, **change}
-    with pytest.raises(error_type, match=re.escape(fault)) as raised:
-        compile_equation_payload(CompileRequest(**request).model_dump())
+    request = CompileRequest(**VALID)
+    request.equations.clear()
+    with pytest.raises(ValueError, match="must be a non-empty list") as raised:
+        compile_equation_payload(request.model_dump())
     assert not isinstance(raised.value, AuthoredRefusal)
+    refuse_equations_before_admission(request)
     with studio_client(tmp_path) as client:
-        response = post_compile(client, request)
-        assert response.status_code == 500, response.text
-        assert response.json() == {"detail": "studio_job_failed"}
+        manager = cast(StudioJobManager, cast(FastAPI, client.app).state.studio_job_manager)
+        submitted = manager.submit_process_task(
+            kind="compiler",
+            owner="studio-compiler",
+            request_id=None,
+            task_path=COMPILE_PROCESS_TASK,
+            payload=request.model_dump(),
+            timeout_seconds=15.0,
+        )
+        record = manager.wait(submitted.job_id, timeout_seconds=16.0)
+        assert record.status == "failed"
+        assert str(raised.value) in str(record.error)
         jobs = client.get("/api/studio/jobs").json()["jobs"]
         assert [(job["kind"], job["status"], job["error"]) for job in jobs] == [
             ("compiler", "failed", "Studio job failed.")
         ]
+
+
+def test_result_storage_failure_is_a_failed_job(tmp_path: Path) -> None:
+    """A valid compile that exceeds storage limits still reports a job failure.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Test-owned jobs and audit location.
+    """
+    settings = StudioRuntimeSettings(
+        job_root_path=str(tmp_path / "jobs"),
+        audit_log_path=str(tmp_path / "audit.jsonl"),
+        job_max_artifact_bytes=1,
+    )
+    with TestClient(create_app(settings), base_url="http://127.0.0.1") as client:
+        response = post_compile(client, VALID)
+        assert response.status_code == 500, response.text
+        assert response.json() == {"detail": "studio_job_failed"}
+        jobs = client.get("/api/studio/jobs").json()["jobs"]
+        assert [(job["kind"], job["status"], job["error"]) for job in jobs] == [
+            ("compiler", "failed", "Studio job artifact exceeds configured size limit.")
+        ]
+
+
+def test_explicit_v2_profile_replays_and_emits(tmp_path: Path) -> None:
+    """Exercise the explicit Studio profile for functions the ODE route refuses.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Test-owned jobs and audit location.
+    """
+    headers = {"Origin": "http://127.0.0.1:5173"}
+    with studio_client(tmp_path) as client:
+        built = client.post(
+            "/api/ir/build",
+            headers=headers,
+            json={
+                "schema_version": "studio.equation-ir-request.v1",
+                "model": {
+                    "equations": [{"name": "v", "expression": "arctan(v) + softplus(v)"}],
+                    "initial_state": [{"name": "v", "value": 0.0}],
+                    "dt": {"value": 0.1},
+                },
+                "profile": {"function_lowering": "v2", "module_name": "nonlinear_cell"},
+            },
+        )
+        assert built.status_code == 200, built.text
+        emitted = client.post(
+            "/api/ir/emit-sv", headers=headers, json={"ir_text": built.json()["ir_text"]}
+        )
+        assert emitted.status_code == 200, emitted.text
+        assert emitted.json()["source_replay"] == "passed"
+        assert "module nonlinear_cell" in emitted.json()["systemverilog"]
 
 
 @pytest.mark.parametrize(

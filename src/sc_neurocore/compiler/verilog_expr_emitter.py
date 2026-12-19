@@ -434,7 +434,7 @@ class _VerilogExprEmitter(ast.NodeVisitor):
                 unit, arg, additional=[self._value(value) for value in node.args[1:]]
             )
         if fname in expr_lut_tables.V2_ONLY_FUNCTIONS:
-            raise ValueError(f"Function '{fname}' needs function_lowering='v2'.")
+            raise RtlCompileRefusal(f"Function '{fname}' needs function_lowering='v2'.")
         if fname == "exp":
             return self._emit_lut_call("_exp_lut", arg, self._exp_lut_entries())
         elif fname == "log":

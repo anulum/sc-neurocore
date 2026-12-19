@@ -822,6 +822,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- Studio now names functions that require `v2` and returns HTTP 422 before
+  queuing an ODE compile. Registered and folded RTL, native IR and bit-true
+  C and Rust report the same requirement.
+
 - Compiled equations refuse non-real scalar literals instead of silently
   encoding zero. Studio reports unsupported comparisons, Boolean operands
   and sequence expressions before queuing RTL.

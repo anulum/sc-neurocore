@@ -19,6 +19,7 @@ from sc_neurocore.compiler.c_expr_emitter import emit_c_expr
 from sc_neurocore.compiler.c_fixed_emitter import emit_c_fixed_expr
 from sc_neurocore.compiler.equation_compiler import compile_to_datapath, compile_to_verilog
 from sc_neurocore.compiler.equation_ir_compiler import compile_to_ir
+from sc_neurocore.compiler.expr_lut_tables import FUNCTION_ARITY, V2_ONLY_FUNCTIONS
 from sc_neurocore.compiler.fixed_expression_ranges import expression_code_range
 from sc_neurocore.compiler.hardware_numeric_contract import hardware_numeric_contract
 from sc_neurocore.compiler.intelligence.bit_true_kernel import generate_bittrue_kernel_from_neuron
@@ -333,3 +334,25 @@ def test_cpp_distinguishes_a_boolean_target_limit_from_numeric_operands() -> Non
     assert " && " in emit_c_expr("0 < v < 1", {"v"})[0]
     with pytest.raises(AuthoredRefusal, match="not supported by this target"):
         emit_c_expr("v > 0 and v < 1", {"v"})
+
+
+@pytest.mark.parametrize("name", sorted(V2_ONLY_FUNCTIONS))
+def test_v2_only_functions_require_an_explicit_profile(name: str) -> None:
+    """Check the default refusal and explicit opt-in across fixed-point targets.
+
+    Parameters
+    ----------
+    name : str
+        Function whose implementation requires the second lowering profile.
+    """
+    arguments = ", ".join(["x"] * FUNCTION_ARITY[name][0])
+    model = _map(f"{name}({arguments})")
+    reason = f"Function '{name}' needs function_lowering='v2'"
+    for emit in (compile_to_verilog, compile_to_datapath, compile_to_ir):
+        with pytest.raises(AuthoredRefusal, match=reason):
+            emit(model)
+        assert emit(model, function_lowering="v2")
+    for language in ("c", "rust"):
+        with pytest.raises(AuthoredRefusal, match=reason):
+            generate_bittrue_kernel_from_neuron(model, language=language)
+        assert generate_bittrue_kernel_from_neuron(model, language=language, function_lowering="v2")

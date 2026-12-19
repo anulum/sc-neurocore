@@ -3491,6 +3491,7 @@
         "src/sc_neurocore/compiler/hardware_numeric_contract.py",
         "src/sc_neurocore/compiler/ir_equivalence.py",
         "src/sc_neurocore/compiler/native_equation/expressions.py",
+        "src/sc_neurocore/compiler/native_equation/functions.py",
         "src/sc_neurocore/compiler/signed_literals.py",
         "src/sc_neurocore/compiler/verilog_expr_emitter.py"
       ],
@@ -3579,6 +3580,7 @@
         "src/sc_neurocore/compiler/hardware_numeric_contract.py",
         "src/sc_neurocore/compiler/ir_equivalence.py",
         "src/sc_neurocore/compiler/native_equation/expressions.py",
+        "src/sc_neurocore/compiler/native_equation/functions.py",
         "src/sc_neurocore/compiler/signed_literals.py",
         "src/sc_neurocore/compiler/verilog_expr_emitter.py"
       ],
