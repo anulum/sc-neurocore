@@ -822,6 +822,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- Studio preserves a thread startup failure when a worker has already
+  begun running and acknowledges the supervisor's request to stop.
+  The job stays failed and the ledger retains the original cause.
+
 - Studio retains an unconfirmed worker cleanup when Linux process inspection
   fails, including when the supervisor runs out of file descriptors. The
   cleanup report counts possible survivors, including members with unreadable

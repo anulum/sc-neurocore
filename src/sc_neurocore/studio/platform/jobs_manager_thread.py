@@ -143,15 +143,17 @@ def _run_thread_supervised(
         except BaseException as exc:
             error_box["error"] = exc
 
+    startup_error: Exception | None = None
     worker = threading.Thread(target=target, daemon=True)
     try:
         manager._activity.track(worker, cancel_event)
         worker.start()
     except Exception as exc:
         if worker.ident is not None:
-            # A started worker still needs supervision even if start reports an error.
+            # The worker may acknowledge this request by raising StudioJobCancelled.
+            # Keep the original failure separate from its response to cancellation.
+            startup_error = exc
             cancel_event.set()
-            error_box["error"] = exc
         else:
             try:
                 manager._update(
@@ -226,7 +228,7 @@ def _run_thread_supervised(
         )
         done_event.set()
         return
-    error = error_box.get("error")
+    error = startup_error if startup_error is not None else error_box.get("error")
     if isinstance(error, StudioJobCancelled):
         manager._update(
             job_id,

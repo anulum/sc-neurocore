@@ -22,7 +22,6 @@ import socket
 import sqlite3
 import subprocess
 import sys
-import threading
 import time
 import types
 from pathlib import Path
@@ -33,7 +32,6 @@ import pytest
 
 from sc_neurocore.studio.platform import (
     jobs_ledger_supervisor,
-    jobs_manager_thread,
     jobs_process_state,
     jobs_purge_paths,
     jobs_purge_recovery,
@@ -59,25 +57,15 @@ def _absent_pid() -> int:
     return ABSENT_PID
 
 
-class RefusedThread(threading.Thread):
-    """A thread the interpreter refuses to start, as it does at its thread limit."""
-
-    def start(self) -> None:
-        """Refuse thread creation before any worker can execute."""
-        raise RuntimeError("can't start new thread")
-
-
-class StartedThenRefusedThread(threading.Thread):
-    """A thread that starts and whose start still reports an error."""
-
-    def start(self) -> None:
-        """Start the real thread before reporting a creation failure."""
-        super().start()
-        raise RuntimeError("thread start reported an error after starting")
-
-
-def _threading_with(thread_class: type[threading.Thread]) -> types.SimpleNamespace:
-    return types.SimpleNamespace(Thread=thread_class, Event=threading.Event)
+def _startup(root: Path, mode: str) -> dict[str, Any]:
+    """Run the complete refusal, durable readback and retry in an isolated interpreter."""
+    return run_in_reduced_interpreter(
+        Path(sys.executable),
+        "import sys; from pathlib import Path; from tests.studio_job_registration_limit import startup; "
+        "startup(Path(sys.argv[1]), sys.argv[2])",
+        str(root),
+        mode,
+    )
 
 
 def _manager(root: Path, **options: Any) -> StudioJobManager:
@@ -439,52 +427,22 @@ class TestThreadStartRefused:
         assert answer["waited_status"] == "failed"
         assert answer["wait_seconds"] < 5.0
 
-    def test_a_worker_that_cannot_start_fails_the_job(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Retain the worker startup refusal after its supervisor has started."""
-        manager = _manager(tmp_path / "jobs")
-        created: list[int] = []
+    def test_a_worker_that_cannot_start_fails_the_job(self, tmp_path: Path) -> None:
+        """Check the real thread limit, persisted reason and release of the sole slot."""
+        answer = _startup(tmp_path / "jobs", "thread")
+        assert answer["status"] == "failed"
+        assert answer["error"] == "Studio worker could not start: can't start new thread"
+        assert answer["public"] == "Studio worker could not start."
 
-        class SecondRefused(threading.Thread):
-            def start(self) -> None:
-                created.append(1)
-                if len(created) > 1:
-                    raise RuntimeError("can't start new thread")
-                super().start()
-
-        monkeypatch.setattr(jobs_manager_thread, "threading", _threading_with(SecondRefused))
-        job = manager.submit(kind="analysis", owner="owner", request_id=None, task=lambda ctx: {})
-        record = manager.wait(job.job_id, timeout_seconds=10.0)
-        assert record.status == "failed"
-        assert record.error == "Studio worker could not start: can't start new thread"
-
+    @pytest.mark.parametrize("mode", ["return", "check"])
     def test_a_worker_whose_start_errs_after_starting_is_still_supervised(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+        self, tmp_path: Path, mode: str
     ) -> None:
-        """Cancel the executing worker while retaining its reported startup error."""
-        manager = _manager(tmp_path / "jobs")
-        created: list[int] = []
-
-        class SecondErrs(threading.Thread):
-            def start(self) -> None:
-                created.append(1)
-                super().start()
-                if len(created) > 1:
-                    raise RuntimeError("thread start reported an error after starting")
-
-        def task(context: StudioJobContext) -> dict[str, object]:
-            deadline = time.monotonic() + 5.0
-            while not context.cancelled and time.monotonic() < deadline:
-                time.sleep(0.01)
-            return {"stopped_by_cancellation": context.cancelled}
-
-        monkeypatch.setattr(jobs_manager_thread, "threading", _threading_with(SecondErrs))
-        job = manager.submit(kind="analysis", owner="owner", request_id=None, task=task)
-        record = manager.wait(job.job_id, timeout_seconds=10.0)
-        # The worker ran, was told to stop, and the start error is what the record keeps.
-        assert record.status == "failed"
-        assert record.error == "thread start reported an error after starting"
+        """Retain the failed startup trace even when the worker acknowledges cancellation."""
+        answer = _startup(tmp_path / "jobs", mode)
+        assert answer["status"] == "failed"
+        assert answer["error"] == f"[Errno {errno.ENOSPC}] {os.strerror(errno.ENOSPC)}"
+        assert answer["public"] == "Studio job failed."
 
 
 # ── process-backed jobs ──────────────────────────────────────────────
@@ -500,20 +458,6 @@ def _observe_group(root: Path, scenario: str, restricted: bool) -> dict[str, Any
         scenario,
         "restricted" if restricted else "allowed",
     )
-
-
-def _submit(
-    manager: StudioJobManager, task: str, payload: dict[str, object], **options: Any
-) -> str:
-    record = manager.submit_process_task(
-        kind="compiler",
-        owner="operator",
-        request_id=None,
-        task_path=f"tests.studio_job_tasks:{task}",
-        payload=payload,
-        **options,
-    )
-    return record.job_id
 
 
 class TestProcessSupervision:
@@ -907,22 +851,14 @@ def test_a_transaction_that_cannot_begin_rolls_nothing_back(tmp_path: Path) -> N
 class TestProcessStart:
     """Persist child-creation and registration failures with their cleanup outcomes."""
 
-    def test_a_worker_the_host_cannot_fork_fails_the_job(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Persist the process-creation refusal before a worker can be admitted."""
-        manager = _manager(tmp_path / "jobs")
-
-        def refused(*_args: object, **_kwargs: object) -> None:
-            raise OSError(11, "Resource temporarily unavailable")
-
-        monkeypatch.setattr(subprocess, "Popen", refused)
-        job_id = _submit(manager, "process_echo_task", {"model": "lif"})
-        record = manager.wait(job_id, timeout_seconds=30.0)
-        assert record.status == "failed"
-        assert record.error == (
-            "Studio worker could not start: [Errno 11] Resource temporarily unavailable"
+    def test_a_worker_the_host_cannot_fork_fails_the_job(self, tmp_path: Path) -> None:
+        """Persist a kernel refusal to fork and admit a real process after recovery."""
+        answer = _startup(tmp_path / "jobs", "process")
+        assert answer["status"] == "failed"
+        assert answer["error"] == (
+            f"Studio worker could not start: [Errno {errno.EAGAIN}] {os.strerror(errno.EAGAIN)}"
         )
+        assert answer["public"] == "Studio worker could not start."
 
     def test_a_refused_registration_whose_worker_is_reaped_says_only_why(
         self, tmp_path: Path

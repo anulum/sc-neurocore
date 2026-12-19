@@ -6,7 +6,20 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Studio worker registration under a process limit
 
-"""Exercise the manager in a disposable interpreter with a real thread budget."""
+"""Exercise worker startup in disposable interpreters with real resource limits."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import subprocess
+import sys
+import threading
+import time
+from types import FrameType
+
+from sc_neurocore.studio.platform.jobs import StudioJobContext, StudioJobManager
+from sc_neurocore.studio.platform.jobs_ledger import StudioJobLedger
 
 REGISTRATION_LIMIT = """
 import json
@@ -70,3 +83,115 @@ finally:
             child.kill()
         child.wait(timeout=10)
 """
+
+
+def startup(root: Path, mode: str) -> None:
+    """Check durable failures and reuse the sole slot after a worker launch problem."""
+    import resource
+
+    manager = StudioJobManager(
+        root=root,
+        allowed_kinds=frozenset({"analysis", "compiler"}),
+        default_timeout_seconds=20.0,
+        max_concurrent_jobs=1,
+        max_queued_jobs=0,
+    )
+    limits = resource.getrlimit(resource.RLIMIT_NPROC)
+    entered = threading.Event()
+    stopped = threading.Event()
+    launched = threading.Event()
+    target = subprocess.Popen.__init__ if mode == "process" else threading.Thread.start
+    limited = mode in {"thread", "process"}
+
+    def observe(frame: FrameType, event: str, value: object) -> None:
+        """Apply the kernel limit at launch or write a real start record on return."""
+        if frame.f_code is not target.__code__:
+            return
+        if event == "call":
+            threading.setprofile(None)
+            if limited:
+                sys.setprofile(None)
+                resource.setrlimit(resource.RLIMIT_NPROC, (0, limits[1]))
+                launched.set()
+        elif event == "return":
+            sys.setprofile(None)
+            assert entered.wait(5)
+            launched.set()
+            with open("/dev/full", "wb", buffering=0) as trace:
+                trace.write(f"started {frame.f_locals['self'].ident}".encode("ascii"))
+
+    def work(context: StudioJobContext) -> dict[str, object]:
+        """Acknowledge the supervisor's stop request through either supported path."""
+        entered.set()
+        deadline = time.monotonic() + 10
+        while not context.cancelled and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert context.cancelled
+        stopped.set()
+        if mode == "check":
+            context.check_cancelled()
+        return {"stopped": True}
+
+    def process_job() -> str:
+        """Start the same artifact-producing task before and after restoring capacity."""
+        return manager.submit_process_task(
+            kind="compiler",
+            owner="operator",
+            request_id=None,
+            task_path="tests.studio_job_tasks:process_echo_task",
+            payload={"model": "lif"},
+        ).job_id
+
+    try:
+        threading.setprofile(observe)
+        try:
+            if mode == "process":
+                job_id = process_job()
+            else:
+                job_id = manager.submit(
+                    kind="analysis", owner="operator", request_id=None, task=work
+                ).job_id
+            record = manager.wait(job_id, timeout_seconds=30.0)
+        finally:
+            threading.setprofile(None)
+            resource.setrlimit(resource.RLIMIT_NPROC, limits)
+        assert launched.is_set()
+        assert entered.is_set() == stopped.is_set() == (not limited)
+        assert record.result is None and record.finished_at_utc is not None
+        assert manager.status().active_count == 0 and not manager.unreaped_workers
+        expected: dict[str, object]
+        if mode == "process":
+            retry_id = process_job()
+            expected = {"payload": {"model": "lif"}, "worker_job_id": retry_id}
+        else:
+            retry_id = manager.submit(
+                kind="analysis",
+                owner="operator",
+                request_id=None,
+                task=lambda context: {"restored": True},
+            ).job_id
+            expected = {"restored": True}
+        retry = manager.wait(retry_id, timeout_seconds=30.0)
+        assert retry.status == "completed" and retry.result == expected
+        if mode == "process":
+            assert (
+                manager.read_artifact(retry_id, "reports/process-result.txt").payload
+                == b"process ok"
+            )
+        ledger = StudioJobLedger(root=root)
+        try:
+            assert ledger.record(job_id) == record
+            assert ledger.record(retry_id) == retry
+        finally:
+            ledger.close()
+        print(
+            json.dumps(
+                dict(
+                    status=record.status,
+                    error=record.error,
+                    public=record.to_public_dict()["error"],
+                )
+            )
+        )
+    finally:
+        manager.close()
