@@ -12,6 +12,11 @@ The native writer uses classic zlib at level 9 or Zstandard at level 19. CPython
 builds that link zlib-ng, such as CPython 3.14 on Windows, write different DEFLATE
 bytes at the same level, so on those builds Python writes Zstandard through the
 standard library's ``compression.zstd`` and asks the native writer for the same.
+
+:class:`~sc_neurocore.spike_codec.WaveformCodec` uses this module for every
+compressed WFC2 section. Call :func:`section_method` to see which writer this
+interpreter uses, and :func:`inflate` to read a compressed section within its
+declared size.
 """
 
 from __future__ import annotations

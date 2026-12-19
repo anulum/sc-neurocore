@@ -257,10 +257,12 @@ base wheel. The `sc-neurocore[gpu]` extra supplies CuPy for CUDA
 experiments. The lossless waveform encoder uses the engine's Cargo
 `gpu` feature and initialises its graphics adapter when constructed.
 
-The standard wheel pair supports zlib WFC2 sections. Install the
-`compression` extra for Python to read Zstandard sections. A matching
-default Rust engine has its own Zstandard support. Use the extra in
-both environments when comparing the optional compression profile.
+The standard wheel pair supports zlib WFC2 sections. Python can read
+Zstandard sections with the standard library's `compression.zstd` when
+available. Otherwise install the `compression` extra for `zstandard`.
+The default Rust engine includes Zstandard support. Install the extra in
+both environments when comparing the optional compression profile,
+which also enables PyWavelets for full-mode background processing.
 
 The GitHub Release and PyPI builds verify their base wheel on Linux with
 CPython 3.14. Each build runs every catalogue variant in a base-only environment
@@ -283,6 +285,33 @@ Before publishing the Rust wheel, the PyPI workflow also runs the full
 installed native catalogue against each engine wheel from the release
 matrix on its matching platform and Python version. These reports are
 stored as `installed-engine-codecs-<platform>-py<version>` artifacts.
+
+### Check installed codec wheels locally
+
+Use Bash on Linux or Git Bash with native Python on Windows. Start in
+the repository root. Install the locked runtime requirements and the
+matching base and engine wheels into a fresh virtual environment. Set
+`BASE_WHEEL` and `ENGINE_WHEEL` to those files, `NATIVE_PYTHON` to
+the absolute Bash path to that environment's interpreter and `REPORTS`
+to a new directory outside the checkout. Git Bash accepts paths such as
+`/c/venvs/codec/Scripts/python.exe`.
+
+```bash
+bash .github/scripts/accept-release-codecs.sh --installed-only \
+  "$NATIVE_PYTHON" "$BASE_WHEEL" "$ENGINE_WHEEL" "$REPORTS"
+```
+
+The command creates a second environment with the base wheel and runtime
+dependencies only. It checks both CLI launchers, discovery, historical
+decoding, stream resets, simulation recordings, all four UDP directions
+and both directions of paired packet exchange. Use a fresh report
+directory for each run. The script writes 20 JSON files under
+`installed-only/` and refuses to overwrite that directory.
+
+This local check omits Studio export. Both release workflows use the
+default invocation on Linux, where the native profile must also export
+recordings through Studio before publication. Local reports cannot
+establish release readiness.
 
 ### Check historical decoding in wheel CI
 

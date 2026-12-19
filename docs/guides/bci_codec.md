@@ -196,7 +196,9 @@ bytes from the classic zlib the Rust writer uses. Otherwise both write zlib
 level 9. In each case Python asks the Rust writer for the same format, so a
 Rust wheel with the default `waveform-zstd` feature writes the same section
 format; the installed-codec acceptance compares the packet bytes. Python
-reads both formats with either Zstandard reader. Installing
+reads both formats with either Zstandard reader, and
+`sc_neurocore.spike_codec.waveform_compression.section_method()` reports the
+writer this interpreter uses. Installing
 PyWavelets enables db4 background denoising for `full` mode, including when
 Rust encodes the packet. The decoder detects zstd from the frame magic.
 

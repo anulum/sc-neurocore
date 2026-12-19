@@ -9,8 +9,15 @@
 
 set -euo pipefail
 
+# Release callers always require Studio. Local wheel checks can run without POSIX jobs.
+studio=(--studio)
+if [[ ${1-} == --installed-only ]]; then
+    studio=()
+    shift
+    printf '%s\n' 'Installed codecs only. This run does not qualify a release.' >&2
+fi
 if (( $# != 4 )); then
-    printf 'Usage: %s NATIVE_PYTHON BASE_WHEEL ENGINE_WHEEL REPORT_DIR\n' "$0" >&2
+    printf 'Usage: %s [--installed-only] NATIVE_PYTHON BASE_WHEEL ENGINE_WHEEL REPORT_DIR\n' "$0" >&2
     exit 2
 fi
 
@@ -24,6 +31,10 @@ base_wheel=$(realpath -e -- "$2")
 engine_wheel=$(realpath -e -- "$3")
 mkdir -p -- "$4"
 reports=$(realpath -e -- "$4")
+if (( ${#studio[@]} == 0 )); then
+    reports="$reports/installed-only"
+    mkdir -- "$reports"
+fi
 consumer=$(mktemp -d "$reports/consumer.XXXXXXXX")
 trap 'rm -rf -- "$consumer"' EXIT
 cd -- "$consumer"
@@ -43,7 +54,7 @@ simulation="$checkout/tools/installed_simulation_recording.py"
 "$native_python" -I -B "$reset" --checkout "$checkout" \
     --acceptance "$reports/codecs-native.json" --output "$reports/codecs-native-reset.json"
 "$native_python" -I -B "$simulation" --checkout "$checkout" --base-wheel "$base_wheel" --engine-wheel "$engine_wheel" \
-    --acceptance "$reports/codecs-native.json" --studio --output "$reports/codecs-native-simulation.json"
+    --acceptance "$reports/codecs-native.json" "${studio[@]}" --output "$reports/codecs-native-simulation.json"
 "${native_python%/*}/sc-neurocore" codec inspect waveform --variant lossless \
     > "$reports/codecs-native-cli.json"
 "$native_python" -I -B "$checkout/examples/simulation_aer_loopback.py" --sender python --receiver rust \
@@ -54,7 +65,12 @@ simulation="$checkout/tools/installed_simulation_recording.py"
   > "$reports/codecs-aer-rust-rust.json"
 
 "$native_python" -I -m venv "$consumer/python-only"
-base_python="$consumer/python-only/bin/python"
+# Resolve the environment just created, including native Windows under Git Bash.
+if [[ -x "$consumer/python-only/Scripts/python.exe" ]]; then
+    base_python="$consumer/python-only/Scripts/python.exe"
+else
+    base_python="$consumer/python-only/bin/python"
+fi
 "$base_python" -m pip install --require-hashes -r "$checkout/requirements/runtime.txt"
 "$base_python" -m pip install --no-deps "$base_wheel"
 "$base_python" -I -B "$acceptance" --checkout "$checkout" --profile python \
@@ -65,7 +81,7 @@ base_python="$consumer/python-only/bin/python"
     --acceptance "$reports/codecs-python.json" --output "$reports/codecs-python-reset.json"
 "$base_python" -I -B "$simulation" --checkout "$checkout" --base-wheel "$base_wheel" \
     --acceptance "$reports/codecs-python.json" --output "$reports/codecs-python-simulation.json"
-"$consumer/python-only/bin/sc-neurocore" codec inspect waveform --variant lossless \
+"${base_python%/*}/sc-neurocore" codec inspect waveform --variant lossless \
     > "$reports/codecs-python-cli.json"
 "$base_python" -I -B "$checkout/examples/simulation_aer_loopback.py" --sender python --receiver python \
   > "$reports/codecs-aer-python-python.json"

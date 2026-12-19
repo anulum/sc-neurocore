@@ -130,3 +130,17 @@ def test_replay_requires_matching_window(tmp_path: Path) -> None:
     (folder / "packet.json").write_bytes(b" " * 65537)
     with pytest.raises(ValueError, match="64 KiB"):
         replay_window(tmp_path, "silent", "python")
+
+
+@pytest.mark.parametrize("field", ["source_name", "tick_hz", "aer_bytes_sha256"])
+def test_replay_rejects_duplicate_fields(tmp_path: Path, field: str) -> None:
+    """A valid final value must not conceal an earlier conflicting declaration."""
+    folder = tmp_path / "full"
+    verified_transfer(0, 61, 23, "python", "python", save=folder)
+    packet = folder / "packet.json"
+    data = packet.read_bytes()
+    key = f'"{field}":'.encode()
+    assert data.count(key) == 1
+    packet.write_bytes(data.replace(key, key + b"null," + key))
+    with pytest.raises(ValueError, match="duplicate field"):
+        replay_window(tmp_path, "full", "python")

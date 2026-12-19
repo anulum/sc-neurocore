@@ -19,7 +19,7 @@ from compression import zstd
 import pytest
 import zstandard
 
-from sc_neurocore.spike_codec import _waveform_compression as compression
+from sc_neurocore.spike_codec import waveform_compression as compression
 
 PAYLOAD = bytes(range(256)) * 40 + b"\x88" * 3000
 

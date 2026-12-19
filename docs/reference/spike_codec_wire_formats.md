@@ -25,30 +25,44 @@ contracts and cannot be substituted merely because both contain events.
 |---|---|---|---|
 | ISI | SpikeCodec.compress / decompress | T, N | Complete varint and Huffman raster packet encoder and decoder |
 | Predictive | PredictiveSpikeCodec.compress / decompress | T, N | EMA, LFSR and context kernels, world-model weight update, and embedded ISI residual packet |
-| Delta | DeltaSpikeCodec.compress / decompress | T, N | Embedded ISI residual packet |
-| Raster frames | StreamingSpikeCodec.compress / decompress | None for whole container | None |
-| AER | AERSpikeCodec.compress / decompress | None by default | None |
+| Delta | DeltaSpikeCodec.compress / decompress | T, N and matching timing precision for lossy packets | Complete DSCX encoder and decoder, including group references, XOR and ISI residuals |
+| Raster frames | StreamingSpikeCodec.compress / decompress | None for the whole container or individual frames | SSCF container and standalone frame encoding and decoding |
+| AER | AERSpikeCodec.compress / decompress | None by default | AERX and AERI raster packet encoding and decoding |
 | Waveform | WaveformCodec.compress / classmethod decompress | None; decoder backend selected separately | Complete WFC2 container and legacy WFCX spike reader |
 | Lossless stream | LosslessStreamEncoder.encode / LosslessStreamDecoder.decode | Matching channels, ADC bits, groups, samples per packet and preceding state | Complete packet encoder/decoder |
 | Event stream | SpikeEventEncoder.encode / SpikeEventDecoder.decode | Matching channels, bin samples, timing, power bins, groups, samples per packet and preceding state | Complete event/power packet pipeline |
 
-ISI, predictive, waveform and the two raw stream APIs expose
-`backend="auto"`, `"python"` and `"rust"`. Explicit predictive Rust requires
-the selected predictor's native component and Rust ISI. The base wheel
-includes the NumPy world-model codec predictor. It uses the same probability
-evaluation on both backends. Optional zstandard and PyWavelets can affect
-lossy waveform encoding. Preserve their versions for reproduction.
-A zstandard-encoded payload requires zstandard to decode; zlib fallback
-payloads do not.
+All eight families accept `backend="auto"`, `"python"` and `"rust"`.
+Use `probe_codec` to check the selected variant in the installed environment.
+The raster iterators manage input chunks in Python and pass frames to the
+selected backend. The AER adapter handles UDP transport separately from
+raster packet coding.
 
-Native waveform selection currently requires all eight waveform kernel
-callables, including for lossless modes. The lossless mode also needs the
-lossless stream classes. probe_codec checks these actual requirements.
-Its result is import availability, not an encoder instance's effective
-backend. It does not validate arbitrary numerical configurations. Native
-OSError/RuntimeError loader failures appear as diagnostics and exclude auto
-from available choices; codec-operation failures are never caught by the
-catalogue. Missing imports allow the owning classes' Python fallback.
+Predictive packets use a Python container around the predictor and ISI
+residual coder. Explicit Rust selection requires native support for both
+stages. For the world model, both paths compute probabilities with NumPy.
+The Rust path updates the weights and codes the residual. At precision
+greater than one, compare decoded events on the [quantised grid](#predictive-xor-containers).
+
+For waveforms, `probe_codec` checks the container encoder and decoder
+symbols. Constructing a codec also checks the eight waveform kernels.
+Use `WaveformCodec.native_scope` on the instance to distinguish
+`container`, `signal_kernels` and `none`. An older engine with kernels
+alone can serve automatic selection. Explicit Rust selection requires
+the complete container interface.
+
+Python reads Zstandard sections with `zstandard` or the standard library's
+`compression.zstd` when available. The Rust reader needs the
+`waveform-zstd` feature for these sections. Reader compatibility does
+not guarantee identical compressed bytes across systems. Record the
+compression method and PyWavelets version when comparing writers.
+See the [waveform compression guide](../guides/bci_codec.md#complete-python-and-rust-containers).
+
+A probe reports import availability. It cannot validate arbitrary numerical
+configurations. Native loader errors such as `OSError` and `RuntimeError`
+appear in diagnostics and exclude automatic selection. Missing imports
+allow the owning classes to fall back to Python. The catalogue propagates
+errors raised during codec operations.
 
 Static description lookup does not import the native engine or the legacy
 raster factory. An embedding application's import policy can make a public

@@ -1,11 +1,11 @@
 {
   "all_record_currency_totals": {
-    "current": 29,
-    "outdated": 141,
+    "current": 40,
+    "outdated": 135,
     "reviewed": 0,
     "unbound": 175
   },
-  "all_records": 345,
+  "all_records": 350,
   "attribution_totals": {
     "bound_script": 63,
     "class_name": 26
@@ -2456,15 +2456,7 @@
   },
   "uncited_bound_records": [
     {
-      "changed": [
-        "Cargo.lock",
-        "bridge/pyproject.toml",
-        "engine/Cargo.toml",
-        "pyproject.toml",
-        "requirements/studio-assembly-runtime-linux-x86_64.txt",
-        "requirements/wheels-test.txt"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "address_event_backends.json"
     },
     {
@@ -2635,32 +2627,20 @@
       "name": "bench_verilog_compiler.json"
     },
     {
-      "changed": [
-        "Cargo.lock",
-        "bridge/pyproject.toml",
-        "engine/Cargo.toml",
-        "pyproject.toml",
-        "requirements/build.txt",
-        "requirements/hub.txt",
-        "requirements/maturin.txt",
-        "requirements/runtime.txt",
-        "src/sc_neurocore/spike_codec/_catalogue_data.py",
-        "src/sc_neurocore/spike_codec/waveform_codec.py"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "codec_cli_backends.json"
     },
     {
-      "changed": [
-        "Cargo.lock",
-        "bridge/pyproject.toml",
-        "engine/Cargo.toml",
-        "pyproject.toml",
-        "src/sc_neurocore/spike_codec/_catalogue_data.py",
-        "src/sc_neurocore/spike_codec/waveform_codec.py"
-      ],
-      "currency": "outdated",
+      "currency": "current",
+      "name": "codec_cli_windows.json"
+    },
+    {
+      "currency": "current",
       "name": "codec_file_workflows.json"
+    },
+    {
+      "currency": "current",
+      "name": "codec_file_workflows_windows.json"
     },
     {
       "changed": [
@@ -2774,21 +2754,12 @@
       "name": "formal/sc_chialvo_map_z3memory64/review.json"
     },
     {
-      "changed": [
-        "Cargo.lock",
-        "bridge/pyproject.toml",
-        "engine/Cargo.toml",
-        "pyproject.toml",
-        "requirements/build.txt",
-        "requirements/hub.txt",
-        "requirements/maturin.txt",
-        "requirements/runtime.txt",
-        "requirements/wheels-test.txt",
-        "src/sc_neurocore/spike_codec/_catalogue_data.py",
-        "src/sc_neurocore/spike_codec/waveform_codec.py"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "installed_codec_backends.json"
+    },
+    {
+      "currency": "current",
+      "name": "installed_codec_windows.json"
     },
     {
       "changed": [
@@ -2799,6 +2770,10 @@
       ],
       "currency": "outdated",
       "name": "isi_codec_backends.json"
+    },
+    {
+      "currency": "current",
+      "name": "isi_codec_windows.json"
     },
     {
       "changed": [
@@ -3871,30 +3846,16 @@
       "name": "raster_stream_backends.json"
     },
     {
-      "changed": [
-        "Cargo.lock",
-        "bridge/pyproject.toml",
-        "engine/Cargo.toml",
-        "pyproject.toml",
-        "requirements/wheels-test.txt"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "spike_event_stream_backends.json"
     },
     {
-      "changed": [
-        "Cargo.lock",
-        "bridge/pyproject.toml",
-        "engine/Cargo.toml",
-        "pyproject.toml",
-        "requirements/build.txt",
-        "requirements/hub.txt",
-        "requirements/maturin.txt",
-        "requirements/runtime.txt",
-        "src/sc_neurocore/spike_codec/waveform_codec.py"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "waveform_container_backends.json"
+    },
+    {
+      "currency": "current",
+      "name": "waveform_container_windows.json"
     },
     {
       "currency": "current",

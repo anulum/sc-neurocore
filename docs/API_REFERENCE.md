@@ -8286,6 +8286,9 @@ Record the packet family, independent frame geometry and decoder options.
 - **frame_sizes**()
   - Yield expected source row counts, including the final partial frame.
 
+### Function `unique_json_fields(pairs)`
+Reject duplicate fields in a codec header or report, including nested objects.
+
 ### Function `read_codec_header(stream)`
 Read the bounded metadata and retain its exact bytes for verification.
 
@@ -48502,144 +48505,6 @@ Processes voxel grids using SC attention.
 
 ---
 
-## Module `spike_codec._waveform_compression`
-
-### Function `choose_section_method(zstandard, zlib_ng, stdlib_zstd)`
-Pick the writer whose bytes the native classic-zlib or Zstandard writer repeats.
-
-Parameters
-----------
-zstandard : bool
-    Whether the third-party ``zstandard`` package imports.
-zlib_ng : bool
-    Whether this interpreter's ``zlib`` module is zlib-ng.
-stdlib_zstd : bool
-    Whether this interpreter has the ``_zstd`` extension behind ``compression.zstd``.
-
-Returns
--------
-{"zstandard", "stdlib", "zlib"}
-    ``zstandard`` when the package is installed, ``stdlib`` on a zlib-ng build with
-    ``compression.zstd``, and classic ``zlib`` otherwise.
-
-### Function `stdlib_zstd_available()`
-Report whether this interpreter was built with the ``_zstd`` extension.
-
-Returns
--------
-bool
-    True when ``compression.zstd`` can load its compression library.
-
-### Function `section_method()`
-Measure this interpreter and its installed packages, then choose the writer.
-
-Returns
--------
-{"zstandard", "stdlib", "zlib"}
-    The method :func:`choose_section_method` selects for this process.
-
-### Function `compress_section(data, method)`
-Compress one residual or background section with the chosen writer.
-
-Parameters
-----------
-data : bytes
-    Uncompressed section bytes.
-method : {"zstandard", "stdlib", "zlib"}
-    Writer chosen by :func:`section_method`.
-
-Returns
--------
-bytes
-    A Zstandard level-19 frame, or a zlib level-9 stream for ``zlib``.
-
-### Function `choose_zstd_reader(zstandard, stdlib_zstd)`
-Pick a Zstandard reader, preferring the third-party package the writer prefers.
-
-Parameters
-----------
-zstandard : bool
-    Whether the third-party ``zstandard`` package imports.
-stdlib_zstd : bool
-    Whether this interpreter has the ``_zstd`` extension behind ``compression.zstd``.
-
-Returns
--------
-{"zstandard", "stdlib"} or None
-    The reader to use, or None when neither is installed.
-
-### Function `zstd_reader()`
-Measure this process and choose its Zstandard reader.
-
-Returns
--------
-{"zstandard", "stdlib"} or None
-    The reader :func:`choose_zstd_reader` selects for this process.
-
-### Function `require_zstd_reader(reader)`
-Refuse a Zstandard section that this interpreter cannot read.
-
-Parameters
-----------
-reader : {"zstandard", "stdlib"} or None
-    Result of :func:`zstd_reader`.
-
-Returns
--------
-{"zstandard", "stdlib"}
-    The same reader.
-
-Raises
-------
-ValueError
-    If no Zstandard reader is installed.
-
-### Function `decode_zstd(blob, expected, reader)`
-Decode one Zstandard frame and refuse a size the section does not declare.
-
-Parameters
-----------
-blob : bytes
-    One complete Zstandard frame.
-expected : int or None
-    Declared uncompressed section size, or None when the caller has none.
-reader : {"zstandard", "stdlib"}
-    Reader returned by :func:`require_zstd_reader`.
-
-Returns
--------
-bytes
-    The uncompressed frame.
-
-Raises
-------
-ValueError
-    If the frame declares another size, ends early, carries trailing bytes or
-    decodes to another size than ``expected``.
-
-### Function `inflate(blob, expected)`
-Decompress one zstd or zlib frame within a section's declared byte budget.
-
-Parameters
-----------
-blob : bytes
-    One compressed section, recognised by the Zstandard frame magic.
-expected : int or None, optional
-    Declared uncompressed section size.
-
-Returns
--------
-bytes
-    The uncompressed section.
-
-Raises
-------
-ValueError
-    If no Zstandard reader is installed for a Zstandard frame, or the section is
-    damaged, incomplete, followed by other bytes or of another size.
-
----
-
 ## Module `spike_codec._waveform_container`
 
 ### Class `NativeWaveformOptions`
@@ -49406,6 +49271,144 @@ backend : str
   - Compress raw electrode waveform.
 - **decompress**(data, \*, max_samples, backend)
   - Decode a stream written by ``compress``.
+
+---
+
+## Module `spike_codec.waveform_compression`
+
+### Function `choose_section_method(zstandard, zlib_ng, stdlib_zstd)`
+Pick the writer whose bytes the native classic-zlib or Zstandard writer repeats.
+
+Parameters
+----------
+zstandard : bool
+    Whether the third-party ``zstandard`` package imports.
+zlib_ng : bool
+    Whether this interpreter's ``zlib`` module is zlib-ng.
+stdlib_zstd : bool
+    Whether this interpreter has the ``_zstd`` extension behind ``compression.zstd``.
+
+Returns
+-------
+{"zstandard", "stdlib", "zlib"}
+    ``zstandard`` when the package is installed, ``stdlib`` on a zlib-ng build with
+    ``compression.zstd``, and classic ``zlib`` otherwise.
+
+### Function `stdlib_zstd_available()`
+Report whether this interpreter was built with the ``_zstd`` extension.
+
+Returns
+-------
+bool
+    True when ``compression.zstd`` can load its compression library.
+
+### Function `section_method()`
+Measure this interpreter and its installed packages, then choose the writer.
+
+Returns
+-------
+{"zstandard", "stdlib", "zlib"}
+    The method :func:`choose_section_method` selects for this process.
+
+### Function `compress_section(data, method)`
+Compress one residual or background section with the chosen writer.
+
+Parameters
+----------
+data : bytes
+    Uncompressed section bytes.
+method : {"zstandard", "stdlib", "zlib"}
+    Writer chosen by :func:`section_method`.
+
+Returns
+-------
+bytes
+    A Zstandard level-19 frame, or a zlib level-9 stream for ``zlib``.
+
+### Function `choose_zstd_reader(zstandard, stdlib_zstd)`
+Pick a Zstandard reader, preferring the third-party package the writer prefers.
+
+Parameters
+----------
+zstandard : bool
+    Whether the third-party ``zstandard`` package imports.
+stdlib_zstd : bool
+    Whether this interpreter has the ``_zstd`` extension behind ``compression.zstd``.
+
+Returns
+-------
+{"zstandard", "stdlib"} or None
+    The reader to use, or None when neither is installed.
+
+### Function `zstd_reader()`
+Measure this process and choose its Zstandard reader.
+
+Returns
+-------
+{"zstandard", "stdlib"} or None
+    The reader :func:`choose_zstd_reader` selects for this process.
+
+### Function `require_zstd_reader(reader)`
+Refuse a Zstandard section that this interpreter cannot read.
+
+Parameters
+----------
+reader : {"zstandard", "stdlib"} or None
+    Result of :func:`zstd_reader`.
+
+Returns
+-------
+{"zstandard", "stdlib"}
+    The same reader.
+
+Raises
+------
+ValueError
+    If no Zstandard reader is installed.
+
+### Function `decode_zstd(blob, expected, reader)`
+Decode one Zstandard frame and refuse a size the section does not declare.
+
+Parameters
+----------
+blob : bytes
+    One complete Zstandard frame.
+expected : int or None
+    Declared uncompressed section size, or None when the caller has none.
+reader : {"zstandard", "stdlib"}
+    Reader returned by :func:`require_zstd_reader`.
+
+Returns
+-------
+bytes
+    The uncompressed frame.
+
+Raises
+------
+ValueError
+    If the frame declares another size, ends early, carries trailing bytes or
+    decodes to another size than ``expected``.
+
+### Function `inflate(blob, expected)`
+Decompress one zstd or zlib frame within a section's declared byte budget.
+
+Parameters
+----------
+blob : bytes
+    One compressed section, recognised by the Zstandard frame magic.
+expected : int or None, optional
+    Declared uncompressed section size.
+
+Returns
+-------
+bytes
+    The uncompressed section.
+
+Raises
+------
+ValueError
+    If no Zstandard reader is installed for a Zstandard frame, or the section is
+    damaged, incomplete, followed by other bytes or of another size.
 
 ---
 

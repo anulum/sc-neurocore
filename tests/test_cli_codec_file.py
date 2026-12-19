@@ -114,6 +114,10 @@ def test_codec_file_rejects_invalid_framing(
     ("codec", "replacement", "reason"),
     [
         ("aer", {"options": {"groups": []}}, "metadata types"),
+        ("aer", {"rows": 0}, "invalid recording row count"),
+        ("aer", {"channels": 65536}, "channel count must be between"),
+        ("aer", {"channels": 1024, "frame_rows": 1025}, "frame exceeds"),
+        ("waveform", {"sample_rate_hz": 1 << 31}, "sample rate must be between"),
         ("aer", {"channels": 2}, "geometry disagrees"),
         ("waveform", {"variant": "spike"}, "mode disagrees"),
         ("waveform", {"channels": 1, "rows": 3081, "frame_rows": 3081}, "incompatible dimensions"),
@@ -261,3 +265,31 @@ def test_interrupted_array_export_retries(
         decoded = np.load(output, allow_pickle=False)
     np.testing.assert_array_equal(decoded, raster, strict=True)
     assert not tuple(tmp_path.glob(".sc-neurocore-codec-*"))
+
+
+@pytest.mark.parametrize("field", ["rows", "timing_precision"])
+def test_reject_duplicate_header_fields(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], field: str
+) -> None:
+    """A correct file digest must not hide conflicting dimensions or nested options."""
+    source, packet, output = (tmp_path / name for name in ("r.npy", "r.sc-codec", "out.npy"))
+    np.save(source, acquisition(None)[0], allow_pickle=False)
+    args = ["codec", "encode", str(source), str(packet), "--codec", "isi"]
+    assert main([*args, "--option", "timing_precision=1"]) == 0
+    data = packet.read_bytes()
+    end = 13 + struct.unpack_from("!I", data, 9)[0]
+    header = data[13:end]
+    key = f'"{field}":'.encode()
+    assert header.count(key) == 1
+    changed = header.replace(key, key + b"2," + key)
+    body = data[:9] + struct.pack("!I", len(changed)) + changed + data[end:-32]
+    packet.write_bytes(body + hashlib.sha256(body).digest())
+    output.write_bytes(b"previous")
+    for command in (
+        ["inspect", "--file", str(packet)],
+        ["verify", str(packet)],
+        ["decode", str(packet), str(output), "--force"],
+    ):
+        assert main(["codec", *command]) == 1
+        assert "duplicate field" in json.loads(capsys.readouterr().err)["error"]
+    assert output.read_bytes() == b"previous"

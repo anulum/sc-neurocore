@@ -434,7 +434,14 @@ def test_release_artifacts_follow_successful_codec_acceptance(
     assert steps.index(installed) < steps.index(codec) < steps.index(receipts) < steps.index(upload)
     assert "if" not in codec and "continue-on-error" not in codec
     assert ".github/scripts/accept-release-codecs.sh" in codec["run"]
+    assert "--installed-only" not in codec["run"]
     script = (_repo_root() / ".github/scripts/accept-release-codecs.sh").read_text("utf-8")
+    assert [line.strip() for line in script.splitlines() if line.strip().startswith("studio=")] == [
+        "studio=(--studio)",
+        "studio=()",
+    ]
+    assert "if [[ ${1-} == --installed-only ]]; then\n    studio=()\n    shift" in script
+    assert 'reports="$reports/installed-only"' in script
     for interpreter, profile in (
         ("native_python", "native"),
         ("base_python", "python"),
@@ -453,7 +460,9 @@ def test_release_artifacts_follow_successful_codec_acceptance(
             for line in script.replace("\\\n", " ").splitlines()
             if simulation in line
         ]
-        assert ("--studio" in command) == (profile == "native")
+        assert ("${studio[@]}" in command) == (profile == "native")
+        release_command = ["--studio" if arg == "${studio[@]}" else arg for arg in command]
+        assert release_command.count("--studio") == (1 if profile == "native" else 0)
         assert (
             command[command.index("--output") + 1] == f"$reports/codecs-{profile}-simulation.json"
         )

@@ -20,6 +20,7 @@ from tempfile import TemporaryDirectory
 import numpy as np
 from numpy.typing import NDArray
 
+from sc_neurocore.cli.codec.file import unique_json_fields
 from sc_neurocore.comm import (
     AERReceiver,
     AERSender,
@@ -222,7 +223,9 @@ def replay_window(
     """Recover an observation from the three saved files without simulation or UDP."""
     start, stop, drive = WINDOWS[name]
     folder = folder / name
-    payload = json.loads(read_component(folder / "packet.json"))
+    payload = json.loads(
+        read_component(folder / "packet.json"), object_pairs_hook=unique_json_fields
+    )
     rows = stop - start
     if not isinstance(payload, dict) or (
         payload.get("source_name") != "simulated_population"

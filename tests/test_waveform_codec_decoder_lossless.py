@@ -19,7 +19,7 @@ import numpy as np
 import pytest
 
 from sc_neurocore.spike_codec import waveform_codec as wc
-from sc_neurocore.spike_codec._waveform_compression import ZSTD_MAGIC
+from sc_neurocore.spike_codec.waveform_compression import ZSTD_MAGIC, inflate
 from sc_neurocore.spike_codec.codec import SpikeCodec
 from sc_neurocore.spike_codec.waveform_codec import WaveformCodec
 from tests.waveform_codec_support import _make_waveform
@@ -221,11 +221,11 @@ class TestLossyModesDecode:
         assert decoded.waveform is not None and decoded.waveform.shape == waveform.shape
 
     def test_inflate_recognises_both_formats(self) -> None:
-        """``_inflate`` reads zlib streams and zstd frames by their magic."""
+        """Read zlib streams and Zstandard frames through the public section reader."""
         payload = b"abc" * 50
-        assert wc._inflate(zlib.compress(payload)) == payload
+        assert inflate(zlib.compress(payload)) == payload
         zstd = pytest.importorskip("zstandard")
-        assert wc._inflate(zstd.ZstdCompressor().compress(payload)) == payload
+        assert inflate(zstd.ZstdCompressor().compress(payload)) == payload
 
 
 def _body(data: bytes) -> bytes:
@@ -362,9 +362,9 @@ class TestMalformedStreams:
     def test_corrupted_compressed_sections(self) -> None:
         """A damaged zlib stream or zstd frame is a ValueError, never a partial section."""
         with pytest.raises(ValueError, match="corrupted"):
-            wc._inflate(b"\x78\x9c" + b"\x00" * 8)
+            inflate(b"\x78\x9c" + b"\x00" * 8)
         with pytest.raises(ValueError, match="corrupted"):
-            wc._inflate(ZSTD_MAGIC + b"\x00" * 8)
+            inflate(ZSTD_MAGIC + b"\x00" * 8)
 
     def _lossless_channel(self, samples: np.ndarray[Any, Any]) -> tuple[bytes, int]:
         body = _body(WaveformCodec(mode="lossless_rice").compress(samples)[0])

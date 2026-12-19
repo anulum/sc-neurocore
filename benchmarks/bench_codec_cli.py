@@ -95,6 +95,20 @@ def _make_inputs(benchmarks: Path, work: Path) -> None:
     shutil.copyfile(benchmarks / "fixtures/codec_cli_pcm16.wav", work / "synthetic-pcm16.wav")
 
 
+def expected_payload(prior: Timing) -> tuple[str, int]:
+    """Select the fixed packet digest and byte count for the fixture's compressor."""
+    settings = prior["file"]
+    if settings["codec"] == "waveform" and settings["variant"] in ("full", "waveform"):
+        from sc_neurocore.spike_codec.waveform_compression import section_method
+
+        # Same PCM16 recording and frame boundaries as the historical zlib run.
+        if section_method() != "zlib":
+            if settings["variant"] == "full":
+                return "ebbc072f33eea0f7c09b36a8a13d755cda3c6b3ede9d74d65adb3ca926443b0f", 9894
+            return "6c6f5b5400b474eed484431ef4fb730f5477f0083f433b1e613d55c1f5d2be9c", 792
+    return prior["packet_sha256"], prior["payload_bytes"]
+
+
 def _compare(
     command: Path, work: Path, reference: Comparison, repetitions: int, legacy: bool
 ) -> Comparison:
@@ -136,6 +150,7 @@ def _compare(
     if row["input_sha256"] != reference["input_sha256"]:
         raise ValueError(f"{label}: the installed command used a different input")
     prior = reference["runs"][0]
+    packet, size = expected_payload(prior)
     runs = row["runs"]
     if Counter(item["backend"] for item in runs) != {"python": repetitions, "rust": repetitions}:
         raise ValueError(f"{label}: missing paired timings")
@@ -145,9 +160,9 @@ def _compare(
         if min(item["encode_ns"], item["decode_ns"]) <= 0:
             raise ValueError(f"{label}: invalid timing")
         if (item["packet_sha256"], item["decoded_sha256"], item["payload_bytes"]) != (
-            prior["packet_sha256"],
+            packet,
             prior["decoded_sha256"],
-            prior["payload_bytes"],
+            size,
         ):
             raise ValueError(f"{label}: packet or decoded output differs from the reference")
     row["median_ns"] = {
@@ -228,7 +243,7 @@ def main() -> None:
 
     # Use the shared corpus generator and verify files against the supplied wheels.
     sys.path.insert(0, str(checkout / "tools"))
-    from installed_codec_acceptance import _installation, _optional_version, _origin
+    from installed_codec_acceptance import _benchmark, _installation, _optional_version, _origin
 
     distribution = importlib.metadata.distribution("sc-neurocore")
     installed = _installation(checkout, args.base_wheel, args.engine_wheel, "native")
@@ -274,6 +289,16 @@ def main() -> None:
     report = {
         "schema": 1,
         "recorded_at_utc": datetime.now(UTC).isoformat(),
+        "source_sha256": {
+            **cast(dict[str, str], _benchmark(checkout, args.processor)["source_hashes"]),
+            "benchmarks/bench_codec_cli.py": _sha(Path(__file__)),
+            "benchmarks/bench_simulation_spike_recording.py": _sha(
+                benchmarks / "bench_simulation_spike_recording.py"
+            ),
+            "src/sc_neurocore/cli/commands/codec.py": _sha(
+                checkout / "src/sc_neurocore/cli/commands/codec.py"
+            ),
+        },
         "runner_sha256": _sha(Path(__file__)),
         "reference_sha256": _sha(baseline),
         "repetitions": repetitions,

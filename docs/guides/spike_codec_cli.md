@@ -87,7 +87,8 @@ sc-neurocore codec decode raster.sc-codec restored.npy
 
 `inspect --file` reads the header. `verify` reads the entire file, reconstructs
 each packet and checks the checksum and end of input. `decode` performs the
-same checks before publishing the output.
+same checks before publishing the output. All three commands reject repeated
+JSON field names in the header or its options, even if the checksum matches.
 
 For an event CSV, write the header `sample,channel`, followed by sorted
 zero-based integer pairs. Every row represents a spike. Supply the total
@@ -165,6 +166,42 @@ and removes the staged output. A new NPY or NPZ file remains absent and an
 existing file keeps its previous contents. Retry the same decode command
 to read the recording from the beginning. If the interruption came after
 publication, check the destination before deciding whether to use `--force`.
+
+## Convert several files in one process
+
+With the package installed, run `examples/codec_batch.py` from the matching
+source checkout. It calls the same recording API as the single-file commands.
+Use it when many small inputs share one set of settings. For example, put two
+binary raster arrays in the working directory and choose two existing output
+directories named `packets` and `arrays`.
+
+```bash
+python examples/codec_batch.py encode --output-dir packets --codec isi --variant lossless --backend python left.npy right.npy
+python examples/codec_batch.py decode --output-dir arrays --backend python packets/left.npy.sc-codec packets/right.npy.sc-codec
+```
+
+Encoding appends `.sc-codec` to each input basename. Decoding verifies the
+complete recording and appends `.npz` to its basename, so the first array
+archive above is `arrays/left.npy.sc-codec.npz`. Each file starts with new
+codec state. Select `--backend rust` to require the engine, or omit the
+flag for automatic selection. Encoding requires both a codec and a variant.
+Use the same source options as for a single file, including `--rows` and
+`--channels` for event CSV, and repeat `--option NAME=VALUE` as needed.
+
+Supply 1 to 256 inputs in order. The example processes one recording at a
+time with bounded frames. Split longer lists to fit the host command-line
+limit. Duplicate destinations, destinations overlapping input paths and
+missing output directories cause a usage error before conversion. Use
+separate batches for files with the same basename.
+
+Each completed request prints one flushed JSON line with `index` (starting
+at zero), `input`, `output` and `ok`. Success includes the selected backend
+and file header. Errors include `type` and `error`. A damaged input or existing
+destination fails that file and processing continues. Each output is published
+atomically without overwriting an existing file. A failure leaves prior
+successes in place. Retry only failed inputs after resolving the cause.
+After an interruption, check outputs without receipts before retrying.
+Exit status is 0 for success, 1 for file errors and 2 for argument errors.
 
 ## Verify several recordings in one process
 
@@ -280,7 +317,8 @@ python -I -B examples/dvs_codec_recording.py dense-camera crop.sc-codec \
 ```
 
 Replay reads the saved report once, up to 4 MiB including the line ending.
-It checks the receipt digest, crop and millisecond interval before opening
+It rejects duplicate JSON fields and checks the receipt digest, crop and
+millisecond interval before opening
 the projection or recording. If any differ, repeat the original selection
 with the corresponding report. Keep its exact JSON formatting. A final
 LF, CRLF or no line ending is accepted. Matching the selection still
@@ -295,6 +333,83 @@ to locate the requested interval. It applies the pixel filter to at most
 32,768 events at once. This bounds the temporary arrays for the crop.
 The decoded batch and output raster still need memory. The dense digest
 covers all events, including batches outside the requested interval.
+
+### Record the whole camera in one pass
+
+Use `--tiles WIDTH HEIGHT` instead of `--crop` when you need all regions
+of the same interval. For example, a 640 × 480 camera produces 150 tiles
+of 64 × 32 pixels. The reader checks the projection once and splits one
+occupancy grid into independently decodable recordings.
+
+```sh
+python -I -B examples/dvs_codec_recording.py dense-camera tiles.zip \
+  --receipt-digest "$PROJECTION_DIGEST" --tiles 64 32 --ms 0 96 \
+  --encoder python --decoder rust
+```
+
+Use `--decoder python` if the Rust engine is unavailable. The example
+checks each recording against the grid before publishing the ZIP at a
+new path. It prints the tile count, selected event count and digest of
+the dense source. Inside the ZIP, `tile-000.sc-codec` and `tile-000.json`
+describe the top left region. Numbering proceeds left to right, then
+top to bottom. Right and bottom edges shrink to fit. Silent tiles are
+included. Keep each report with its recording because different regions
+can have identical activity.
+
+To check the complete archive against the original projection, give the
+same tile dimensions, interval, encoder and independently retained
+receipt digest. Select either decoder to check the reconstructed frames.
+
+```sh
+python -I -B examples/dvs_codec_recording.py dense-camera tiles.zip \
+  --receipt-digest "$PROJECTION_DIGEST" --verify-tiles 64 32 --ms 0 96 \
+  --encoder python --decoder rust
+```
+
+The command rebuilds the expected archive in temporary space beside the
+input and compares every byte in blocks of up to 1 MiB. It never extracts
+the supplied ZIP. Budget space for another archive, one tile recording
+and the projection snapshots. Success adds `"verified": true` to the
+summary. A missing file, changed report, extra byte or different archive
+layout fails the check. Keep the original ZIP and matching software
+versions. Repacking identical recordings can change the archive bytes.
+
+To check one tile, extract its pair into a fresh directory and replay it
+with its exact crop and interval. The first tile in this example starts at the origin.
+
+```sh
+python -I -B examples/dvs_codec_recording.py dense-camera tile-000.sc-codec \
+  --receipt-digest "$PROJECTION_DIGEST" --crop 0 0 64 32 --ms 0 96 \
+  --verify-report tile-000.json --decoder rust
+```
+
+The tile dimensions must fit the camera. At most 256 tiles are allowed.
+Each tile can contain up to 2,048 pixels, 65,535 milliseconds and 8 MiB
+of occupancy data. The full grid requires two bytes per pixel per
+millisecond and is limited to 64 MiB. These limits exclude the reader,
+temporary files, individual frame buffers and reports. For longer
+captures, split the time range into adjacent half-open intervals.
+
+For the 521,252-event Sparklers projection, the same 96 ms interval
+was processed as 150 separate crops and as one ZIP. The table gives
+wall-time medians for three separate-crop runs and five tiled runs per
+backend pair. The machine ran Windows 11 build 26300 on an Intel Core
+i7-8750H with six cores, twelve logical processors and 32 GiB RAM.
+Both paths used CPython 3.14.10, NumPy for the projection and a single
+worker per numerical runtime.
+
+| Encoder → decoder | 150 crops (s) | One pass (s) | Ratio of medians |
+| --- | ---: | ---: | ---: |
+| Python → Rust | 21.714 | 1.408 | 15.43× |
+| Rust → Python | 21.961 | 1.438 | 15.27× |
+
+Each run reused one interpreter. The separate calls verified the source
+150 times, wrote individual recordings and captured reports in memory.
+The tiled call verified it once and wrote both recordings and reports
+into a 945,234-byte ZIP. Both paths checked decoded frames. All 150
+recordings and their reports matched exactly. The ratio measures avoided
+source reads for this recording and layout. It does not predict single
+crop latency or a change in the streaming codec itself.
 
 ### Camera replay time and memory
 
@@ -905,7 +1020,8 @@ the AER raster. It opens no UDP socket and runs no simulation. Only
 `--receiver` selects a backend during replay.
 
 This example accepts its own three fixed windows and limits each file to
-64 KiB. An existing output directory is refused. Digests check consistency
+64 KiB. Replay rejects repeated JSON field names at any depth, including
+clock metadata and stream digests. Saving requires a new directory. Digests check consistency
 within the recording. Use a trusted source for the packet and both files.
 
 ## Bound memory and select codec options

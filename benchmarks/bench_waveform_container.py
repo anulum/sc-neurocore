@@ -41,6 +41,7 @@ _SOURCES = (
     "engine/src/codecs/isi.rs",
     "engine/src/bindings/waveform_container.rs",
     "src/sc_neurocore/spike_codec/_waveform_container.py",
+    "src/sc_neurocore/spike_codec/waveform_compression.py",
     "src/sc_neurocore/spike_codec/waveform_codec.py",
     "benchmarks/bench_waveform_container.py",
     "benchmarks/bench_waveform_stream_fixture.py",
@@ -221,6 +222,7 @@ def main() -> None:
             name: _module_hash(name)
             for name in (
                 "sc_neurocore.spike_codec.waveform_codec",
+                "sc_neurocore.spike_codec.waveform_compression",
                 "sc_neurocore_engine.sc_neurocore_engine",
             )
         },

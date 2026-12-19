@@ -112,6 +112,12 @@ include the [hardware and timing scope](../docs/benchmarks/BENCHMARKS.md#recordi
 
 ### Cold-process codec file workflows
 
+Both platforms read the same CLI reference in
+`benchmarks/results/codec_cli_backends.json`. Finalize that report first.
+Each file benchmark records its exact digest. If the reference changes,
+repeat both file runs against the new bytes. See the
+[Linux measurement conditions](../docs/benchmarks/BENCHMARKS.md#linux-codec-measurement-conditions).
+
 Install the matching Python and Rust wheels in one Linux environment
 with the runtime lock. Keep the repository and output directory
 separate. Choose a logical CPU on the host and monitor its SMT sibling.
@@ -119,7 +125,7 @@ The runner uses GNU time for per-command peak RSS.
 
 ```sh
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 RAYON_NUM_THREADS=1
-cpu=4
+cpu=2
 cpu_model=$(awk -F ': ' '/^model name/{print $2; exit}' /proc/cpuinfo)
 cd "$RUN_DIR"
 taskset -c "$cpu" python -I -B "$CHECKOUT/benchmarks/bench_codec_file_workflows.py" \
@@ -131,8 +137,43 @@ Give `CHECKOUT`, `BASE_WHEEL`, `ENGINE_WHEEL` and `RUN_DIR` absolute paths.
 All 18 normal variants and 10 legacy RLE workloads use the same inputs
 and settings as the codec-only matrix. Each measured pair publishes a
 framed recording and an NPZ export. Before retaining a sample, the
-runner checks the historical payload and compares the exported fields.
+runner checks the compressor-specific reference payload and compares the exported fields.
 [Measured file workflow results and hardware](../docs/benchmarks/BENCHMARKS.md#cold-process-codec-file-workflows).
+
+### Windows codec measurements
+
+Install the matching base and Rust wheels with the locked wheel-test
+dependencies. Use the installed CPython 3.14 interpreter from a new
+output directory outside the checkout. Set `$checkout`, `$base`,
+`$engine` and `$wav` to absolute paths. The recorded run used logical
+CPU 4. Choose a CPU available to the process and record the actual mask.
+
+```powershell
+$cpu = (Get-CimInstance Win32_Processor).Name.Trim()
+$process = Get-Process -Id $PID
+$process.ProcessorAffinity = 16
+$process.Refresh()
+if ($process.ProcessorAffinity.ToInt64() -ne 16) { throw 'Unexpected CPU affinity' }
+$env:OPENBLAS_NUM_THREADS = $env:OMP_NUM_THREADS = $env:RAYON_NUM_THREADS = '1'
+$env:MKL_NUM_THREADS = $env:NUMEXPR_NUM_THREADS = '1'
+$env:BLIS_NUM_THREADS = $env:VECLIB_MAXIMUM_THREADS = '1'
+$env:PYTHONDONTWRITEBYTECODE = '1'
+$wheels = @('--base-wheel', $base, '--engine-wheel', $engine, '--processor', $cpu)
+python -I -B "$checkout/tools/installed_codec_acceptance.py" @wheels --checkout $checkout --profile native --recording $wav --repetitions 7 --output installed.json
+if ($LASTEXITCODE) { throw 'Installed acceptance failed' }
+python -I -B "$checkout/benchmarks/bench_codec_file_workflows.py" @wheels --repetitions 5 --output files.json
+if ($LASTEXITCODE) { throw 'File workflows failed' }
+python -I -B "$checkout/benchmarks/bench_codec_cli.py" @wheels --repetitions 5 --output commands.json
+if ($LASTEXITCODE) { throw 'Command comparison failed' }
+```
+
+Run these commands sequentially. The Windows file runner uses the
+installed `sc-neurocore.exe` directly. It reports null for GNU time
+metadata and peak RSS. Linux requires a positive RSS reading from GNU time.
+For the retained PCM16 fixture, full and waveform mode select a fixed
+packet hash and byte count for the active compressor. Both profiles
+check the same decoded array hashes. The [paired Windows results](../docs/benchmarks/BENCHMARKS.md#windows-codec-workflows)
+include hardware details and measurement boundaries.
 
 ### Lossless waveform file baselines
 
@@ -228,7 +269,7 @@ taskset -c 4 python -B benchmarks/bench_spike_event_stream.py \
   --edf /path/to/S001R01.edf --repetitions 7 --output spike-events.json
 ```
 
-MSI used logical CPU 4 on sibling pair 4 / 10. Choose an available physical
+The Linux workstation used logical CPU 4 on sibling pair 4 / 10. Choose an available physical
 core and observe activity on both siblings when using another host.
 The output includes the acquisition hashes, installed module hashes, measured
 setup and encoding/decoding times, packet latency, event rate and bitrate.
@@ -260,6 +301,31 @@ environment with the same wheels and pinned `zstandard==0.25.0` and
 `PyWavelets==1.10.0`. Use a separate output file for each environment.
 The benchmark compares complete packet bytes, verifies both cross-decodes
 and reports reconstruction error alongside setup, encode and decode time.
+
+On Windows, use the same inputs and thread counts in two clean Python 3.14
+environments. From the checkout root, with the installed wheels active,
+run the following in PowerShell. Change the output filename for the second
+profile. The measured runs used logical CPU 8. Pick an available logical
+processor on the measurement host and record its index. The child process
+inherits the shell's CPU affinity.
+
+```powershell
+$env:RAYON_NUM_THREADS = $env:OPENBLAS_NUM_THREADS = $env:OMP_NUM_THREADS = "1"
+$env:MKL_NUM_THREADS = $env:NUMEXPR_NUM_THREADS = $env:BLIS_NUM_THREADS = "1"
+$env:VECLIB_MAXIMUM_THREADS = "1"
+$process = Get-Process -Id $PID
+$process.ProcessorAffinity = 1 -shl 8
+$process.Refresh()
+if ($process.ProcessorAffinity.ToInt64() -ne 256) { throw 'Unexpected CPU affinity' }
+python -B benchmarks/bench_waveform_container.py `
+  --wav 0052503c-2849-4f41-ab51-db382103690c.wav --edf S001R01.edf `
+  --repetitions 5 --output wfc2-windows-base.json
+```
+
+The base profile uses Zstandard when Python ships zlib-ng and
+`compression.zstd`. Keep the default Rust wheel features enabled.
+Compare the source and installed hashes for both the waveform codec and
+its section compressor before interpreting a timing difference.
 
 [Measured hardware and paired results](../docs/benchmarks/BENCHMARKS.md#whole-waveform-containers).
 
@@ -295,8 +361,8 @@ The address-event harness measures full AERX and AERI containers and runs
 two separate UDP measurements. The first uses raw events on localhost.
 The second uses the raster adapter, including conversion on both sides.
 Install the matching Python and Rust wheels and h5py 3.16.0. Use the
-original SHD test split. The measured MSI profile used logical CPU 3 on
-sibling pair 3 / 9. Choose an available CPU and observe activity on the
+original SHD test split. The Linux workstation used logical CPU 4 on
+sibling pair 4 / 10. Choose an available CPU and observe activity on the
 physical core when reproducing on another host.
 
 ```sh
@@ -305,9 +371,9 @@ export NUMEXPR_NUM_THREADS=1 RAYON_NUM_THREADS=1 BLIS_NUM_THREADS=1
 export VECLIB_MAXIMUM_THREADS=1
 
 for bits in 8 16; do
-    taskset -c 3 python -B benchmarks/bench_address_events.py compare \
+    taskset -c 4 python -B benchmarks/bench_address_events.py compare \
         --timestamp-bits "$bits" --output "address-events-synthetic-$bits.json"
-    taskset -c 3 python -B benchmarks/bench_address_events.py compare \
+    taskset -c 4 python -B benchmarks/bench_address_events.py compare \
         --timestamp-bits "$bits" --shd shd_test.h5 --recording 0 \
         --output "address-events-shd-$bits.json"
 done
@@ -388,7 +454,8 @@ recording as a representative input and include separate import and process
 costs. Warm throughput uses the sum of resident codec call durations over
 the whole cohort. Compare runs on the same physical core and record
 competing work on that core and its SMT sibling.
-The [recorded comparisons](results/isi_codec_backends.json) report
+The [Linux comparison](results/isi_codec_backends.json) and the
+[Windows comparison](results/isi_codec_windows.json) report
 Python and Rust timings with the hardware specified for every case.
 Raw reports use schema version 3 and record the sample-grid conversion under
 `rasterisation`. The value is null for synthetic input. The combined
@@ -407,6 +474,33 @@ The harness uses all 700 channels and bins each recording to millisecond
 indices through its last event. Events that occupy the same channel and bin
 coalesce in the binary raster. Quantised runs apply the requested precision
 to that raster and retain their separate timing and packet sizes.
+
+For the [Windows ISI comparison](../docs/benchmarks/BENCHMARKS.md#windows-isi-measurements-under-concurrent-load),
+start one PowerShell session for each entropy and precision pair.
+Use logical processors 0 and 2 for auto, 4 and 6 for Huffman, and 8 and
+10 for varint, with precision 1 first and 5 second in each pair.
+Select available processors on other hardware. Run the two commands in
+order for each worker, using a new output directory on repeat runs.
+The example below shows the first worker.
+
+```powershell
+$entropy = "auto"
+$precision = 1
+$cpu = 0
+$worker = Get-Process -Id $PID
+$worker.ProcessorAffinity = 1 -shl $cpu
+$env:OPENBLAS_NUM_THREADS = $env:OMP_NUM_THREADS = $env:MKL_NUM_THREADS = "1"
+$env:RAYON_NUM_THREADS = $env:NUMEXPR_NUM_THREADS = $env:BLIS_NUM_THREADS = "1"
+$env:VECLIB_MAXIMUM_THREADS = "1"
+python -B benchmarks/bench_isi_codec.py --entropy $entropy --precision $precision `
+  --warmups 2 --repetitions 63 --cold-repetitions 5 `
+  --output "synthetic-$entropy-precision-$precision.json"
+if ($LASTEXITCODE -ne 0) { throw "Synthetic measurement failed" }
+python -B benchmarks/bench_isi_codec.py --shd shd_test.h5 --entropy $entropy `
+  --precision $precision --warmups 2 --repetitions 7 --cold-repetitions 5 `
+  --output "shd-$entropy-precision-$precision.json"
+if ($LASTEXITCODE -ne 0) { throw "SHD measurement failed" }
+```
 
 The predictive comparison exercises complete packets through
 `PredictiveSpikeCodec` with both wheels installed. It times each predictor

@@ -211,7 +211,9 @@ def test_saved_selection_before_projection(
             main()
         assert failure.value.code == 2
         assert reason in capsys.readouterr().err
+    duplicate = b'{"interval_ms":null,' + json.dumps(fields).encode()[1:]
     for raw, reason in (
+        (duplicate, "duplicate field"),
         (b"[" * 16000 + b"]" * 16000, "nesting"),
         (b" " * ((4 << 20) + 1), "exceeds"),
     ):
@@ -285,3 +287,96 @@ def test_report_nesting_is_counted_outside_strings(text: str, limit: int, exceed
         Whether the text nests deeper than the limit.
     """
     assert _nesting_exceeds(text, limit) is exceeds
+
+
+@pytest.mark.parametrize("negative", [0, -1])
+def test_camera_tiles(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    negative: int,
+) -> None:
+    """Match every clipped tile and report to an independent call, including silent cells."""
+    from zipfile import ZipFile
+
+    pin = camera(tmp_path, negative, repeats=CROP_BLOCK_EVENTS + 1)
+    dest = tmp_path / "all.zip"
+    base = ["camera", str(tmp_path), str(dest), "--receipt-digest", pin, "--ms", "1", "129"]
+    monkeypatch.setattr(sys, "argv", base + ["--tiles", "3", "3"])
+    main()
+    summary = json.loads(capsys.readouterr().out)
+    assert summary["tiles"] == 4
+    total = 0
+    with ZipFile(dest) as bundle:
+        assert len(bundle.namelist()) == 8
+        for i, crop in enumerate(((0, 0, 3, 3), (3, 0, 1, 3), (0, 3, 3, 1), (3, 3, 1, 1))):
+            name = f"tile-{i:03d}"
+            target = tmp_path / (name + ".sc-codec")
+            monkeypatch.setattr(
+                sys, "argv", [*base[:2], str(target), *base[3:], "--crop", *map(str, crop)]
+            )
+            main()
+            text = capsys.readouterr().out
+            assert bundle.read(name + ".json") == text.encode()
+            assert bundle.read(target.name) == target.read_bytes()
+            report = json.loads(text)
+            assert report["dense_digest"] == summary["dense_digest"]
+            total += report["selected_events"]
+    assert total == summary["selected_events"] == CROP_BLOCK_EVENTS + 7
+    before = dest.read_bytes()
+    monkeypatch.setattr(sys, "argv", base + ["--tiles", "4", "4"])
+    with pytest.raises(SystemExit, match="2"):
+        main()
+    assert dest.read_bytes() == before
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        ["--tiles", "0", "1", "--ms", "0", "1"],
+        ["--tiles", "2", "2", "--ms", "0", "65536"],
+        ["--tiles", "2", "2", "--ms", "0", "1", "--verify-report", "bad"],
+    ],
+)
+def test_tile_refusals(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, options: list[str]) -> None:
+    """Reject unusable dimensions or verification mode without publishing an archive."""
+    pin = camera(tmp_path, 0)
+    dest = tmp_path / "refused.zip"
+    monkeypatch.setattr(
+        sys, "argv", ["camera", str(tmp_path), str(dest), "--receipt-digest", pin, *options]
+    )
+    with pytest.raises(SystemExit, match="2"):
+        main()
+    assert not dest.exists()
+
+
+def test_verify_all_tiles(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Verify every byte including silent tiles, reports and ZIP metadata without extraction."""
+    pin = camera(tmp_path, 0)
+    dest = tmp_path / "tiles.zip"
+    base = ["camera", str(tmp_path), str(dest), "--receipt-digest", pin, "--ms", "0", "130"]
+    verify = base + ["--verify-tiles", "3", "3"]
+    monkeypatch.setattr(sys, "argv", verify)
+    with pytest.raises(SystemExit, match="2"):
+        main()
+    assert "existing file" in capsys.readouterr().err
+    monkeypatch.setattr(sys, "argv", base + ["--tiles", "3", "3"])
+    main()
+    summary = json.loads(capsys.readouterr().out)
+    before = dest.read_bytes()
+    names = set(tmp_path.iterdir())
+    monkeypatch.setattr(sys, "argv", verify)
+    main()
+    assert json.loads(capsys.readouterr().out) == dict(summary, verified=True)
+    assert dest.read_bytes() == before
+    changed = before.replace(b'"occupied_cells": ', b'"occupied_cellX": ', 1)
+    assert changed != before
+    for invalid in (changed, before[:-1], before + b"extra"):
+        dest.write_bytes(invalid)
+        with pytest.raises(SystemExit, match="2"):
+            main()
+        assert "archive differs" in capsys.readouterr().err
+        assert dest.read_bytes() == invalid
+        assert set(tmp_path.iterdir()) == names

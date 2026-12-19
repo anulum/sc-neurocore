@@ -42,8 +42,8 @@ from typing import Any
 
 import numpy as np
 
-from ._waveform_compression import compress_section, section_method
-from ._waveform_compression import inflate as _inflate
+from .waveform_compression import compress_section, section_method
+from .waveform_compression import inflate as _inflate
 from ._waveform_container import NativeWaveformOptions, has_optional_module, native_container
 from .codec import SpikeCodec
 from .waveform_stream import LosslessStreamDecoder, LosslessStreamEncoder, detect_adc_bits

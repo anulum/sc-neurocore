@@ -50,7 +50,7 @@ _SOURCES = (
 
 
 def _measure(
-    clock: Path, command: Path, work: Path, row: Comparison, repetitions: int, legacy: bool
+    clock: Path | None, command: Path, work: Path, row: Comparison, repetitions: int, legacy: bool
 ) -> dict[str, object]:
     from bench_codec_cli import _sha
     from codec_file_workflow import artifacts, encode_options, reference_export_sha, timed_command
@@ -143,7 +143,9 @@ def main() -> None:
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--processor", required=True)
     parser.add_argument("--repetitions", type=int, default=5)
-    parser.add_argument("--time-command", type=Path, default=Path("/usr/bin/time"))
+    parser.add_argument(
+        "--time-command", type=Path, default=None if os.name == "nt" else Path("/usr/bin/time")
+    )
     args = parser.parse_args()
     benchmarks = Path(__file__).resolve().parent
     checkout = benchmarks.parent
@@ -167,9 +169,11 @@ def main() -> None:
             wheel,
             checkout,
         )
-    console = Path(sysconfig.get_path("scripts")) / "sc-neurocore"
+    console = Path(sysconfig.get_path("scripts")) / (
+        "sc-neurocore.exe" if os.name == "nt" else "sc-neurocore"
+    )
     if not console.is_file() or not console.resolve().is_relative_to(Path(sys.prefix).resolve()):
-        parser.error("install the console command in this Linux environment")
+        parser.error("install the console command in this environment")
 
     reference_file = benchmarks / "results/codec_cli_backends.json"
     reference = cast(Reference, json.loads(reference_file.read_bytes()))
@@ -214,7 +218,9 @@ def main() -> None:
             "processor": args.processor,
             "platform": platform.platform(),
             "python": sys.version,
-            "affinity": sorted(os.sched_getaffinity(0)),
+            "affinity": sorted(os.sched_getaffinity(0))
+            if hasattr(os, "sched_getaffinity")
+            else None,
             "threads": {
                 key: os.environ.get(key)
                 for key in (
@@ -233,10 +239,12 @@ def main() -> None:
         "installation": installed,
         "console_sha256": _sha(console),
         "cli_module": cli_module,
-        "time_command_sha256": _sha(args.time_command),
+        "time_command_sha256": _sha(args.time_command) if args.time_command else None,
         "time_command_version": subprocess.check_output(
             [args.time_command, "--version"], text=True
-        ).splitlines()[0],
+        ).splitlines()[0]
+        if args.time_command
+        else None,
         "cases": cases,
     }
     with output.open("x", encoding="utf-8") as stream:

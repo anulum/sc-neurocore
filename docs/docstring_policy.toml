@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5729
+expected_file_count = 5732
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -25,7 +25,7 @@ path = "src/sc_neurocore/quantum_cognition/gotm_brain.py"
 rationale = "Run the GOTM self-learning brain with optional local language-model guidance used only when the caller's environment provides it."
 
 [[file]]
-path = "src/sc_neurocore/spike_codec/_waveform_compression.py"
+path = "src/sc_neurocore/spike_codec/waveform_compression.py"
 rationale = "Waveform section writer choice and bounded zlib and Zstandard readers."
 
 [[file]]
@@ -22947,3 +22947,15 @@ rationale = "Answers the catalogue gives at its edges, with a registered descrip
 [[file]]
 path = "tests/test_studio_compile_process.py"
 rationale = "The Studio compile process task: its result and action evidence, and every malformed payload it refuses before the compiler or any artefact."
+
+[[file]]
+path = "examples/codec_batch.py"
+rationale = "Document batch recording conversion and recovery after an interrupted export."
+
+[[file]]
+path = "tests/test_codec_batch.py"
+rationale = "Describe the batch input checks, failure handling and recovery cases."
+
+[[file]]
+path = "tests/test_codec_benchmark_payload.py"
+rationale = "Check the packet digest and decoded fields for each waveform compression method."

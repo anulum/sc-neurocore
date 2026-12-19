@@ -21,7 +21,7 @@ from time import perf_counter_ns
 from typing import Any, TypedDict, cast
 
 import numpy as np
-from bench_codec_cli import Recording, Timing, _sha
+from bench_codec_cli import Recording, Timing, _sha, expected_payload
 from numpy.typing import NDArray
 
 from sc_neurocore.cli.codec.file import iter_codec_packets, read_codec_header
@@ -32,7 +32,7 @@ class Stage(TypedDict):
     """Wall time and resident memory for one fresh command process."""
 
     wall_ns: int
-    peak_rss_kib: int
+    peak_rss_kib: int | None
 
 
 @dataclass(frozen=True)
@@ -73,12 +73,13 @@ def encode_options(settings: Recording, legacy: bool, backend: str) -> list[str]
 
 
 def timed_command(
-    clock: Path, sample: Path, command: Path, *args: str
+    clock: Path | None, sample: Path, command: Path, *args: str
 ) -> tuple[Stage, dict[str, object]]:
-    """Time a fresh CLI process with GNU time's per-command peak RSS."""
+    """Time a fresh CLI process, collecting peak RSS when GNU time is available."""
+    prefix = [] if clock is None else [str(clock), "-f", "%M", "-o", str(sample)]
     start = perf_counter_ns()
     process = subprocess.run(
-        [str(clock), "-f", "%M", "-o", str(sample), str(command), *args],
+        [*prefix, str(command), *args],
         capture_output=True,
         text=True,
         timeout=180,
@@ -87,10 +88,12 @@ def timed_command(
     elapsed = perf_counter_ns() - start
     if process.returncode:
         raise RuntimeError(f"{args[:2]} exited {process.returncode}: {process.stderr.strip()}")
-    peak = int(sample.read_text().strip())
-    if peak <= 0:
-        raise ValueError("GNU time did not record peak resident memory")
-    sample.unlink()
+    peak = None
+    if clock is not None:
+        peak = int(sample.read_text().strip())
+        if peak <= 0:
+            raise ValueError("GNU time did not record peak resident memory")
+        sample.unlink()
     return {"wall_ns": elapsed, "peak_rss_kib": peak}, cast(
         dict[str, object], json.loads(process.stdout)
     )
@@ -107,7 +110,7 @@ def _field_hash(fields: Mapping[str, NDArray[Any]]) -> str:
 
 
 def reference_export_sha(archive: Path, expected: Timing) -> str:
-    """Check the historical framed payload and verify every decoded field."""
+    """Check the compressor-specific framed payload and verify every decoded field."""
     payload, output = hashlib.sha256(), hashlib.sha256()
     count = 0
     with archive.open("rb") as stream:
@@ -116,8 +119,8 @@ def reference_export_sha(archive: Path, expected: Timing) -> str:
             payload.update(struct.pack("!I", len(packet)))
             payload.update(packet)
             count += len(packet)
-    if (payload.hexdigest(), count) != (expected["packet_sha256"], expected["payload_bytes"]):
-        raise ValueError("the encoded file does not preserve the historical payload")
+    if (payload.hexdigest(), count) != expected_payload(expected):
+        raise ValueError("the encoded file does not preserve the reference payload")
 
     columns: dict[str, list[NDArray[Any]]] = {}
 

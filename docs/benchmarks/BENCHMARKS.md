@@ -780,6 +780,8 @@ python benchmarks/snntorch_vs_sc_microbench.py --runs 5 --scales 100 500 1000
 
 ## ISI codec Python and Rust timing
 
+### Linux ISI measurements
+
 Each comparison measures both installed backends processing the same rasters
 and producing identical packets. These measurements started on 2026-12-12
 UTC. The source and wheel hashes, paired samples and hardware profile are in
@@ -862,6 +864,46 @@ for entropy in varint huffman auto; do
   done
 done
 ```
+
+### Windows ISI measurements under concurrent load
+
+Six workers started together on an Intel Core i7-8750H with 31.84 GiB
+visible RAM, Windows 11 Home build 26300, CPython 3.14.10, NumPy 2.5.4
+and h5py 3.16.0. Each worker ran the four synthetic rasters and then
+all 2,264 SHD recordings with the same installed Python and Rust wheels.
+The launcher assigned one logical processor per worker. Numerical
+libraries and Rayon each used one thread. Workers could share physical
+resources and finished at different times. Compare backends within a row.
+The earlier Linux run used a different load profile.
+
+Times are medians of the summed resident calls across the entire input.
+Round trips were timed separately. Speedups use the median of paired
+round-trip ratios. Each worker alternated the backend order and used
+two warmups, 63 synthetic repetitions and seven SHD repetitions.
+The [Windows results](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/isi_codec_windows.json)
+include the paired sums, quartiles and five fresh-process samples per
+backend on each representative input. Windows peak RSS was unavailable.
+
+| Input | Entropy | Precision | Logical CPU | Python encode / decode / round trip (ms) | Rust encode / decode / round trip (ms) | Paired speedup |
+|---|---|---:|---:|---:|---:|---:|
+| SHD | auto | 1 | 0 | 19627.631 / 20018.334 / 39616.330 | 1479.910 / 212.568 / 1597.622 | 24.75× |
+| SHD | auto | 5 | 2 | 16597.310 / 19590.335 / 36122.133 | 1490.582 / 169.188 / 1565.638 | 23.08× |
+| SHD | huffman | 1 | 4 | 16772.953 / 37063.607 / 53812.451 | 2708.642 / 2734.727 / 5333.147 | 10.08× |
+| SHD | huffman | 5 | 6 | 13625.013 / 27337.920 / 41066.424 | 2641.447 / 1756.469 / 4317.298 | 9.49× |
+| SHD | varint | 1 | 8 | 19292.108 / 19887.500 / 39140.839 | 1482.280 / 211.907 / 1594.266 | 24.55× |
+| SHD | varint | 5 | 10 | 16556.202 / 19052.394 / 35508.363 | 1486.351 / 172.546 / 1562.163 | 22.73× |
+| Synthetic | auto | 1 | 0 | 13.655 / 34.247 / 47.964 | 2.576 / 2.611 / 5.020 | 9.56× |
+| Synthetic | auto | 5 | 2 | 8.398 / 14.101 / 22.414 | 1.794 / 0.824 / 2.482 | 9.07× |
+| Synthetic | huffman | 1 | 4 | 15.234 / 43.639 / 58.835 | 2.962 / 3.610 / 6.537 | 9.06× |
+| Synthetic | huffman | 5 | 6 | 8.073 / 19.558 / 27.663 | 2.124 / 1.553 / 3.535 | 7.84× |
+| Synthetic | varint | 1 | 8 | 16.755 / 19.903 / 36.685 | 0.986 / 0.201 / 1.111 | 32.96× |
+| Synthetic | varint | 5 | 10 | 10.952 / 12.902 / 23.804 | 1.017 / 0.118 / 1.082 | 22.32× |
+
+All 13,584 recorded and 24 synthetic cases matched across both backends
+for packet bytes and cross-decoding. Direct grouping of the original SHD
+events reproduced every output hash at both precisions. Automatic coding
+matched varint for all SHD recordings. For each synthetic precision,
+two packets matched Huffman and two matched varint.
 
 ---
 
@@ -1086,7 +1128,56 @@ record also includes its Windows packet parity evidence.
 [Reproduction commands](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/README.md).
 
 
+## Linux codec measurement conditions
+
+On 19 December 2026 an Intel Core i5-11600K workstation ran Linux
+7.0.0-44-generic with CPython 3.14.11, NumPy 2.5.4 and SciPy 1.18.1.
+The Python and Rust columns use the same installed entry points with
+the selected backend. Each numerical library and Rayon used one thread.
+The processes used logical CPU 4 except for the cold file workflows
+on CPU 2. Another set of file trials ran on CPU 4 during part of that run.
+The host was shared. Compare medians within a row. The MSI tables below
+use different hardware and cannot establish a change in performance
+between releases.
+
+[Reproduction commands](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/README.md#recording-codec-command-line)
+cover installation, input files and the individual benchmark scripts.
+
 ## Whole waveform containers
+
+Each median covers construction, encoding and decoding over five paired
+runs on the [Linux workstation](#linux-codec-measurement-conditions).
+Base uses zlib. Extras adds Zstandard 0.25.0 and PyWavelets 1.10.0.
+Python and Rust agreed on every packet and decoded each other's output.
+All ten extras packets also matched Windows. The Windows base writer
+uses Zstandard, which changed the bytes for mono full, EEG waveform
+and EEG full. Reconstruction quality agreed in all three cases.
+[Linux samples and source digests](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/waveform_container_backends.json).
+
+| Profile, input and mode | Python ms | Rust ms |
+|---|---:|---:|
+| Base, challenge recording, spike | 32.54287 | 1.20959 |
+| Base, challenge recording, waveform | 33.05853 | 1.52129 |
+| Base, challenge recording, full | 115.81695 | 2.67465 |
+| Base, challenge recording, lossless | 2307.76393 | 13.20751 |
+| Base, challenge recording, lossless_rice | 163.14144 | 16.19454 |
+| Base, simultaneous EEG, spike | 140.80889 | 6.74807 |
+| Base, simultaneous EEG, waveform | 160.06651 | 8.03594 |
+| Base, simultaneous EEG, full | 232.12361 | 44.83134 |
+| Base, simultaneous EEG, lossless | 16751.92211 | 83.15426 |
+| Base, simultaneous EEG, lossless_rice | 536.19289 | 103.87936 |
+| Extras, challenge recording, spike | 29.70276 | 1.13067 |
+| Extras, challenge recording, waveform | 29.42231 | 1.32448 |
+| Extras, challenge recording, full | 93.18192 | 3.95417 |
+| Extras, challenge recording, lossless | 2249.95708 | 11.99295 |
+| Extras, challenge recording, lossless_rice | 211.30324 | 16.48678 |
+| Extras, simultaneous EEG, spike | 141.54094 | 6.40792 |
+| Extras, simultaneous EEG, waveform | 147.41369 | 8.79375 |
+| Extras, simultaneous EEG, full | 237.81728 | 32.35830 |
+| Extras, simultaneous EEG, lossless | 13996.01617 | 86.12102 |
+| Extras, simultaneous EEG, lossless_rice | 914.72292 | 201.40615 |
+
+### Earlier MSI Linux measurements
 
 These WFC2 comparisons process all 98,689 rows of the original mono
 Neuralink challenge recording and all 9,760 rows of the 64-channel
@@ -1138,11 +1229,55 @@ lossy mode matched the same threshold and refractory detector. The
 waveform and full modes report deviation from the acquired signal in
 ADC units.
 
-[Current measurements and provenance](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/waveform_container_backends.json).
+[Linux measurements and provenance](https://github.com/anulum/sc-neurocore/blob/910917f380100154c5593a915e8c2bfab428f807/benchmarks/results/waveform_container_backends.json).
 [Previous MSI results](https://github.com/anulum/sc-neurocore/blob/bbc2ef9a2ef525f04d95bf0e945fc949f5438821/benchmarks/results/waveform_container_backends.json).
 [Reproduction commands](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/README.md).
 [PhysioNet recording and licence](https://physionet.org/content/eegmmidb/1.0.0/).
 
+
+### Windows waveform measurements
+
+On Windows 11 Home (build 26300), CPython 3.14.10 with zlib-ng 2.2.4
+uses built-in Zstandard level 19 in the base profile. The extras profile
+uses zstandard 0.25.0 and PyWavelets 1.10.0. Both used NumPy 2.5.4 and
+the same two wheels on an Intel Core i7-8750H with 31.84 GiB visible RAM.
+Each cell gives the median total time for construction, encoding and
+decoding over five paired trials, alternating which backend ran first.
+The launcher selected logical CPU 8 with one numerical and one Rayon
+thread. Codec commands ran concurrently on logical CPU 4. Use these timings as
+observations on this machine. The Linux measurements above used a
+different operating system, runtime and CPU load.
+
+| Profile | Recording | Mode | Python (ms) | Rust (ms) | Packet bytes | RMSE (ADC units) |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| Base | Mono | `spike` | 22.98 | 1.44 | 45 | — |
+| Base | Mono | `waveform` | 22.51 | 1.91 | 63 | 2,107.79 |
+| Base | Mono | `full` | 101.47 | 3.60 | 3,264 | 333.18 |
+| Base | Mono | `lossless` | 2,189.11 | 11.23 | 53,481 | 0.00 |
+| Base | Mono | `lossless_rice` | 160.22 | 23.27 | 56,453 | 0.00 |
+| Base | 64-channel EEG | `spike` | 159.65 | 7.22 | 347 | — |
+| Base | 64-channel EEG | `waveform` | 186.42 | 9.71 | 3,711 | 54.18 |
+| Base | 64-channel EEG | `full` | 228.41 | 27.75 | 14,934 | 36.01 |
+| Base | 64-channel EEG | `lossless` | 14,574.30 | 67.75 | 476,169 | 0.00 |
+| Base | 64-channel EEG | `lossless_rice` | 796.15 | 118.02 | 489,725 | 0.00 |
+| Extras | Mono | `spike` | 21.42 | 1.34 | 45 | — |
+| Extras | Mono | `waveform` | 21.51 | 1.48 | 63 | 2,107.79 |
+| Extras | Mono | `full` | 93.86 | 3.17 | 3,264 | 333.18 |
+| Extras | Mono | `lossless` | 2,069.78 | 10.74 | 53,481 | 0.00 |
+| Extras | Mono | `lossless_rice` | 131.45 | 21.70 | 56,453 | 0.00 |
+| Extras | 64-channel EEG | `spike` | 151.12 | 6.92 | 347 | — |
+| Extras | 64-channel EEG | `waveform` | 156.30 | 8.79 | 3,711 | 54.18 |
+| Extras | 64-channel EEG | `full` | 184.53 | 28.39 | 14,812 | 36.34 |
+| Extras | 64-channel EEG | `lossless` | 14,687.20 | 69.76 | 476,169 | 0.00 |
+| Extras | 64-channel EEG | `lossless_rice` | 913.03 | 120.64 | 489,725 | 0.00 |
+
+Python and Rust produced identical packets within each profile and
+decoded each other's output. The base EEG full packet used 14,934 bytes
+with Zstandard compared with 16,630 bytes in the historical zlib run.
+Both reconstructed the signal with the same RMSE. Lossless modes
+reproduced every sample.
+
+[Windows timings and source hashes](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/waveform_container_windows.json).
 
 ## Lossless waveform streaming backends
 
@@ -1176,13 +1311,39 @@ channel. The eight-channel, three-group case compares the CPU backends.
 The result includes setup, encode and decode totals for every repetition,
 dispersion, device and source identities, and peak worker memory.
 
-[Current measurements and provenance](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/waveform_stream_backends.json).
+[Linux measurements and provenance](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/waveform_stream_backends.json).
 [Previous MSI Linux measurements](https://github.com/anulum/sc-neurocore/blob/18aa7a99a355018b7914ed109419bf5a2eac9e20/benchmarks/results/waveform_stream_backends.json).
 [Historical Radeon, GeForce and Windows measurements](https://github.com/anulum/sc-neurocore/blob/e604a528bd3783858bb0ac1fd1a031d1def4a2da/benchmarks/results/waveform_stream_backends.json).
 [Reproduction commands](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/README.md).
 
 
 ## Address-event packets and localhost UDP
+
+The [Linux workstation](#linux-codec-measurement-conditions) ran two warmups
+and nine paired trials per raster. The first two times cover complete
+in-memory packet round trips. UDP uses a bounded raster window on localhost.
+Raw UDP sends active addresses. The adapters also convert both endpoints.
+Five fresh processes per backend independently checked the packet and raster.
+[Linux samples and source digests](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/address_event_backends.json).
+
+| Raster | Escape bits | Python ms | Rust ms | Raw UDP ms | Python adapter ms | Rust adapter ms |
+|---|---:|---:|---:|---:|---:|---:|
+| sparse short | 8 | 0.02741 | 0.00344 | 0.01898 | 0.08688 | 0.05244 |
+| sparse long | 8 | 10.53656 | 0.74162 | 0.03775 | 0.27285 | 0.16570 |
+| dense | 8 | 54.30586 | 0.84938 | 0.14113 | 1.87152 | 0.71047 |
+| correlated bursts | 8 | 6.30409 | 0.11990 | 0.07164 | 0.46100 | 0.22448 |
+| inverted dense | 8 | 24.18224 | 0.47435 | 0.09879 | 1.61981 | 1.23219 |
+| long timestamp gap | 8 | 0.88671 | 0.26916 | 0.01701 | 0.13837 | 0.10362 |
+| sparse short | 16 | 0.04999 | 0.00611 | 0.02548 | 0.12560 | 0.07784 |
+| sparse long | 16 | 7.99599 | 0.64869 | 0.03326 | 0.24300 | 0.15426 |
+| dense | 16 | 33.86802 | 0.63252 | 0.13582 | 1.54119 | 0.57394 |
+| correlated bursts | 16 | 7.71422 | 0.16316 | 0.07580 | 0.47025 | 0.17634 |
+| inverted dense | 16 | 24.13825 | 0.47513 | 0.23625 | 3.26247 | 2.22214 |
+| long timestamp gap | 16 | 1.13424 | 0.43991 | 0.02393 | 0.20104 | 0.15513 |
+| SHD test 0 | 8 | 33.95313 | 1.15990 | 0.02374 | 0.12255 | 0.06785 |
+| SHD test 0 | 16 | 37.10589 | 1.23061 | 0.02760 | 0.14100 | 0.08394 |
+
+### Earlier MSI Linux measurements
 
 Measured on 2026-12-12 UTC on an MSI GS73 Stealth 8RE with an Intel
 Core i7-8750H, 31.18 GiB visible RAM and Linux `7.0.0-44-generic`.
@@ -1249,7 +1410,7 @@ headers and event fields. The artifact lists each region's shape and hash.
 The artifact retains the full encode and decode timings, fresh-process
 latency and peak RSS, packet hashes and the measured process receipts.
 The measurement covers software on localhost.
-[Raw artifact](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/address_event_backends.json).
+[Raw artifact](https://github.com/anulum/sc-neurocore/blob/910917f380100154c5593a915e8c2bfab428f807/benchmarks/results/address_event_backends.json).
 [Historical timings and Windows packet parity](https://github.com/anulum/sc-neurocore/blob/bbc2ef9a2ef525f04d95bf0e945fc949f5438821/benchmarks/results/address_event_backends.json).
 [Benchmark instructions](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/README.md#address-event-packets-and-localhost-udp).
 
@@ -1438,6 +1599,44 @@ path.
 
 ## Installed codec catalogue
 
+The installed API ran seven paired round trips per workload on the
+[Linux workstation](#linux-codec-measurement-conditions). The Rust path
+includes Python entry-point overhead. The record lists native scope by case.
+[Linux samples and source digests](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/installed_codec_backends.json).
+
+| Codec, variant and workload | Python ms | Rust ms |
+|---|---:|---:|
+| isi/lossless/auto | 0.41319 | 0.10584 |
+| isi/lossless/varint | 0.21895 | 0.06674 |
+| isi/lossless/huffman | 0.23177 | 0.07005 |
+| delta/lossless/lossless | 0.56241 | 0.12549 |
+| isi/lossy/auto | 0.26190 | 0.07058 |
+| isi/lossy/varint | 0.32676 | 0.07468 |
+| isi/lossy/huffman | 0.27248 | 0.08164 |
+| delta/lossy/lossy | 0.44359 | 0.10342 |
+| predictive/ema/lossless | 16.00364 | 0.29146 |
+| predictive/ema/lossy | 3.20731 | 0.21993 |
+| predictive/lfsr/lossless | 11.78637 | 0.19143 |
+| predictive/lfsr/lossy | 3.27973 | 0.21784 |
+| predictive/context/lossless | 4.84377 | 0.32961 |
+| predictive/context/lossy | 1.45499 | 0.21492 |
+| predictive/world_model/lossless | 46.04496 | 36.17069 |
+| predictive/world_model/lossy | 14.07853 | 10.62803 |
+| streaming/lossless/container | 1.27436 | 0.07200 |
+| streaming/lossless/frames | 0.95119 | 0.27122 |
+| aer/lossless/events | 0.36520 | 0.04854 |
+| aer/lossless/silences | 0.37429 | 0.06258 |
+| waveform/spike/spike | 33.18416 | 1.21608 |
+| waveform/waveform/waveform | 28.09746 | 1.13142 |
+| waveform/full/full | 92.13329 | 2.03655 |
+| waveform/lossless/lossless | 1584.50441 | 8.51942 |
+| waveform/lossless_rice/lossless_rice | 261.90153 | 21.29796 |
+| lossless_stream/lossless/partial tail | 2960.43246 | 36.32737 |
+| spike_events/bin/bin | 127.59477 | 2.11070 |
+| spike_events/sample/sample | 132.62336 | 2.14989 |
+
+### Earlier MSI Linux measurements
+
 The matched release wheels ran on MSI Linux with Intel(R) Core(TM) i7-8750H CPU @ 2.20GHz,
 31.18 GiB visible RAM, Linux
 `7.0.0-44-generic`, CPython 3.12.3, NumPy
@@ -1491,14 +1690,157 @@ installed runs qualified the base-only and matched wheels on the
 recorded and simulated inputs. The synthetic workloads also ran with
 the compression extra and an older engine wheel.
 
-[Current raw samples and installation receipts](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/installed_codec_backends.json)
+[Linux raw samples and installation receipts](https://github.com/anulum/sc-neurocore/blob/910917f380100154c5593a915e8c2bfab428f807/benchmarks/results/installed_codec_backends.json)
 include wheel hashes, source digests and per-backend dispersion.
 Cooler Boost was enabled in both MSI runs. Compare Python and Rust
 within each run, since CPU clock speeds can vary between runs.
 [Previous MSI measurements](https://github.com/anulum/sc-neurocore/blob/bbc2ef9a2ef525f04d95bf0e945fc949f5438821/benchmarks/results/installed_codec_backends.json).
 [Reproduction commands](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/README.md#installed-codec-catalogue).
 
+## Windows codec workflows
+
+Tests ran on an Intel Core i7-8750H at 2.20 GHz (6 cores, 12 logical
+processors, 31.1 GiB visible memory) under Windows 11 Home build 26300.
+CPython 3.14.10 and the matching Rust extension used logical CPU 4.
+Each numerical library and Rayon used one thread. The environment
+contained neither the optional Zstandard package nor PyWavelets.
+The installed tests and waveform measurements shared the host during
+part of the run. The waveform measurements used logical CPU 8.
+All times below are medians. Compare backends within each workload.
+
+### Installed round trips
+
+The installed API ran each backend seven times on each workload.
+The [installation record](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/installed_codec_windows.json)
+identifies the challenge WAV by SHA-256 and lists the actual native scope.
+A ratio above one means the Rust path took less time.
+
+| Installed workload | Python ms | Rust ms | Python / Rust |
+|---|---:|---:|---:|
+| isi/lossless/auto | 0.3295 | 0.0981 | 3.36 |
+| isi/lossless/varint | 0.2876 | 0.0681 | 4.22 |
+| isi/lossless/huffman | 0.3246 | 0.0969 | 3.35 |
+| delta/lossless/lossless | 0.6285 | 0.1379 | 4.56 |
+| isi/lossy/auto | 0.3727 | 0.0986 | 3.78 |
+| isi/lossy/varint | 0.3174 | 0.0692 | 4.59 |
+| isi/lossy/huffman | 0.3767 | 0.0991 | 3.80 |
+| delta/lossy/lossy | 0.5769 | 0.1297 | 4.45 |
+| predictive/ema/lossless | 10.1932 | 0.2006 | 50.81 |
+| predictive/ema/lossy | 2.8221 | 0.2337 | 12.08 |
+| predictive/lfsr/lossless | 14.7043 | 0.2018 | 72.87 |
+| predictive/lfsr/lossy | 4.1316 | 0.2415 | 17.11 |
+| predictive/context/lossless | 6.1052 | 0.2863 | 21.32 |
+| predictive/context/lossy | 1.8792 | 0.2510 | 7.49 |
+| predictive/world_model/lossless | 57.2815 | 45.2355 | 1.27 |
+| predictive/world_model/lossy | 14.9275 | 11.6750 | 1.28 |
+| streaming/lossless/container | 1.6871 | 0.0873 | 19.33 |
+| streaming/lossless/frames | 1.3410 | 0.2848 | 4.71 |
+| aer/lossless/events | 0.4796 | 0.0713 | 6.73 |
+| aer/lossless/silences | 0.4732 | 0.0711 | 6.66 |
+| waveform/spike/spike | 20.7627 | 0.9785 | 21.22 |
+| waveform/waveform/waveform | 20.8593 | 1.3273 | 15.72 |
+| waveform/full/full | 94.4613 | 3.0221 | 31.26 |
+| waveform/lossless/lossless | 2082.4272 | 11.3443 | 183.57 |
+| waveform/lossless_rice/lossless_rice | 173.2749 | 22.0791 | 7.85 |
+| lossless_stream/lossless/partial tail | 3518.6225 | 38.6661 | 91.00 |
+| spike_events/bin/bin | 187.7814 | 2.6775 | 70.13 |
+| spike_events/sample/sample | 190.2947 | 2.7970 | 68.04 |
+
+### Command and file timings
+
+The first two columns give the median sum of encode and decode times
+inside the [benchmark command](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/codec_cli_windows.json).
+The last two include two fresh processes, framed file creation, verified
+decoding and NPZ export with normal filesystem caching. Each backend ran
+five times per input. The [file record](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/codec_file_workflows_windows.json)
+contains elapsed times. Peak RSS was unavailable on Windows.
+During part of the file benchmark a separate verification run used CPU 8.
+
+| Input and codec | Python codec ms | Rust codec ms | Python file ms | Rust file ms |
+|---|---:|---:|---:|---:|
+| aer/lossless | 0.45770 | 0.03510 | 1383.22710 | 1381.11340 |
+| delta/lossless | 0.67510 | 0.10850 | 1424.20530 | 1422.49020 |
+| delta/lossy | 0.71210 | 0.10890 | 1423.53490 | 1420.75960 |
+| isi/lossless | 0.31110 | 0.05650 | 1423.19970 | 1419.27660 |
+| isi/lossy | 0.31650 | 0.06270 | 1420.87570 | 1420.82350 |
+| lossless_stream/lossless | 5285.20880 | 27.37680 | 6695.78720 | 1463.78640 |
+| predictive/ema | 9.84270 | 0.16980 | 1435.91540 | 1426.58820 |
+| predictive/lfsr | 14.43850 | 0.16900 | 1440.40130 | 1415.97960 |
+| predictive/context | 6.15060 | 0.24710 | 1426.50690 | 1423.02100 |
+| predictive/world_model | 57.29930 | 44.51090 | 1504.26000 | 1493.69410 |
+| spike_events/bin | 307.62110 | 2.87870 | 1702.23060 | 1394.70750 |
+| spike_events/sample | 305.36070 | 2.78970 | 1715.12000 | 1425.23930 |
+| streaming/lossless | 3.18910 | 0.06130 | 1403.59390 | 1411.72440 |
+| waveform/full | 87.62740 | 7.81340 | 1599.20050 | 1465.30070 |
+| waveform/waveform | 42.70370 | 4.17560 | 1534.65670 | 1452.37200 |
+| waveform/spike | 42.53590 | 1.76650 | 1529.66420 | 1449.95810 |
+| waveform/lossless | 5671.73100 | 45.17960 | 7422.58520 | 1501.26660 |
+| waveform/lossless_rice | 323.27890 | 38.23880 | 1874.40920 | 1500.29950 |
+| RLE aer/lossless | 0.45470 | 0.05910 | 1439.36110 | 1438.01210 |
+| RLE delta/lossless | 0.67660 | 0.11980 | 1448.69690 | 1450.71380 |
+| RLE delta/lossy | 0.67500 | 0.12350 | 1429.50850 | 1445.59520 |
+| RLE isi/lossless | 0.30510 | 0.06010 | 1424.82970 | 1440.89380 |
+| RLE isi/lossy | 0.29950 | 0.06740 | 1378.46210 | 1368.90420 |
+| RLE predictive/ema | 9.69630 | 0.15780 | 1396.68690 | 1359.77080 |
+| RLE predictive/lfsr | 14.42040 | 0.15230 | 1377.10570 | 1375.64290 |
+| RLE predictive/context | 6.15870 | 0.24640 | 1367.40210 | 1363.17620 |
+| RLE predictive/world_model | 56.99860 | 43.92930 | 1454.01640 | 1445.66920 |
+| RLE streaming/lossless | 3.08750 | 0.05460 | 1366.09390 | 1374.50570 |
+
+The seeded simulation uses the same five repetitions per backend.
+
+| Simulation | Python ms | Rust ms | Python / Rust |
+|---|---:|---:|---:|
+| Export, verify and decode | 68.7881 | 38.3532 | 1.79 |
+
+The full and waveform modes compress background sections with the
+standard library Zstandard implementation on this interpreter. Their
+payloads measured 9,894 and 792 bytes respectively. Both backends
+matched the reference for that compression format. All 28 NPZ exports matched the Linux files byte for byte. Only the
+framed full waveform differed, at 10,104 bytes on Windows and 9,798
+on Linux. The other 27 framed files matched.
+
 ## Recording codec command-line benchmarks
+
+The [Linux workstation](#linux-codec-measurement-conditions) ran five paired
+trials per input. Each median sums encoding and decoding within a trial
+and excludes interpreter startup. The last row measures the seeded simulation
+workflow including file operations.
+[Linux samples and source digests](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/codec_cli_backends.json).
+
+| Codec and variant | Python ms | Rust ms |
+|---|---:|---:|
+| aer/lossless | 0.37846 | 0.02915 |
+| delta/lossless | 0.49882 | 0.07979 |
+| delta/lossy | 0.51156 | 0.09465 |
+| isi/lossless | 0.20327 | 0.04770 |
+| isi/lossy | 0.41830 | 0.08938 |
+| lossless_stream/lossless | 3914.11400 | 29.78914 |
+| predictive/ema | 9.19445 | 0.14885 |
+| predictive/lfsr | 12.05482 | 0.15348 |
+| predictive/context | 5.48579 | 0.24966 |
+| predictive/world_model | 42.75564 | 31.24857 |
+| spike_events/bin | 212.36324 | 2.21348 |
+| spike_events/sample | 217.40552 | 2.32078 |
+| streaming/lossless | 1.64058 | 0.04946 |
+| waveform/full | 69.72285 | 3.90234 |
+| waveform/waveform | 71.64400 | 3.76103 |
+| waveform/spike | 40.21374 | 1.48424 |
+| waveform/lossless | 4491.43520 | 39.31797 |
+| waveform/lossless_rice | 235.65206 | 37.31015 |
+| RLE aer/lossless | 0.33942 | 0.04561 |
+| RLE delta/lossless | 0.70744 | 0.12889 |
+| RLE delta/lossy | 0.71419 | 0.11812 |
+| RLE isi/lossless | 0.25424 | 0.05615 |
+| RLE isi/lossy | 0.21745 | 0.04635 |
+| RLE predictive/ema | 7.68044 | 0.14330 |
+| RLE predictive/lfsr | 19.44195 | 0.20724 |
+| RLE predictive/context | 6.29380 | 0.36933 |
+| RLE predictive/world_model | 46.02112 | 34.83578 |
+| RLE streaming/lossless | 1.74482 | 0.06735 |
+| Simulation export, verify and decode | 340.56330 | 286.66811 |
+
+### Earlier MSI Linux measurements
 
 The installed command measured all 18 variants with both backends.
 Raster variants used a deterministic 1,027-row, three-channel LIF
@@ -1550,7 +1892,7 @@ and channel counts. See the
 [recording codec commands](../guides/spike_codec_cli.md#measure-both-backends)
 for setup.
 
-[Current command-line results](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/codec_cli_backends.json) retain per-run
+[Linux command-line results](https://github.com/anulum/sc-neurocore/blob/910917f380100154c5593a915e8c2bfab428f807/benchmarks/results/codec_cli_backends.json) retain per-run
 times, input and output digests, wheel and source hashes, hardware
 settings and the effective Rust acceleration scope.
 [Historical CLI and simulation measurements](https://github.com/anulum/sc-neurocore/blob/d034b97ffd442f0ec5299d29b46eface34660c35/benchmarks/results/codec_cli_backends.json).
@@ -1672,6 +2014,46 @@ which these counters cannot measure.
 
 ## Cold-process codec file workflows
 
+On the [Linux workstation](#linux-codec-measurement-conditions), each pair
+starts separate encoder and decoder processes and includes file publication
+and NPZ export. The table reports medians of five pairs per backend.
+The Linux and Windows runs used the same CLI reference and wheel for the
+Python package, with a platform-specific native extension.
+[Linux samples and source digests](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/codec_file_workflows.json).
+
+| Codec and variant | Python ms | Rust ms |
+|---|---:|---:|
+| aer/lossless | 1048.33137 | 1076.02721 |
+| delta/lossless | 1126.92541 | 1193.40603 |
+| delta/lossy | 1312.30454 | 1128.97163 |
+| isi/lossless | 1200.72583 | 1103.39774 |
+| isi/lossy | 1323.16665 | 1396.29543 |
+| lossless_stream/lossless | 5628.04664 | 1235.74358 |
+| predictive/ema | 1273.51704 | 1140.96782 |
+| predictive/lfsr | 1692.55429 | 1522.80122 |
+| predictive/context | 1200.40161 | 1256.68126 |
+| predictive/world_model | 1131.33837 | 1158.69748 |
+| spike_events/bin | 1572.47258 | 1254.42176 |
+| spike_events/sample | 1461.81937 | 1308.17844 |
+| streaming/lossless | 1328.53834 | 1443.77267 |
+| waveform/full | 1561.86154 | 1302.36974 |
+| waveform/waveform | 1256.32842 | 1095.52804 |
+| waveform/spike | 1282.30021 | 1047.76710 |
+| waveform/lossless | 5505.12004 | 1005.94747 |
+| waveform/lossless_rice | 1496.73998 | 1304.71051 |
+| RLE aer/lossless | 1188.71305 | 1119.32100 |
+| RLE delta/lossless | 1247.21391 | 1166.66687 |
+| RLE delta/lossy | 1240.04230 | 1160.42997 |
+| RLE isi/lossless | 1967.75013 | 1739.00037 |
+| RLE isi/lossy | 1500.28632 | 1421.86468 |
+| RLE predictive/ema | 1053.10914 | 1256.47806 |
+| RLE predictive/lfsr | 918.65891 | 931.57809 |
+| RLE predictive/context | 962.69115 | 1048.21205 |
+| RLE predictive/world_model | 899.62001 | 1455.55166 |
+| RLE streaming/lossless | 1368.82587 | 1239.18277 |
+
+### Earlier MSI Linux measurements
+
 The installed Python and Rust paths ran every normal file variant and all
 ten equivalent legacy raster inputs. Each run starts a fresh
 `sc-neurocore codec encode` process followed by a fresh
@@ -1734,7 +2116,7 @@ Framed bytes include the recording header, all frame lengths and digest.
 | Legacy RLE | `predictive` / `world_model` | 695.08 / 696.64 | 693.61 / 686.14 | 1,395.07 ± 5.90 | 1,379.76 ± 3.53 | 76.7 / 77.2 | 309 |
 | Legacy RLE | `streaming` / `lossless` | 664.01 / 670.51 | 663.97 / 664.76 | 1,336.84 ± 4.12 | 1,323.72 ± 4.41 | 73.8 / 73.7 | 847 |
 
-[Raw samples and provenance](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/codec_file_workflows.json)
+[Raw samples and provenance](https://github.com/anulum/sc-neurocore/blob/910917f380100154c5593a915e8c2bfab428f807/benchmarks/results/codec_file_workflows.json)
 include wall time and RSS for every command, per-case round-trip
 throughput, output hashes and the installed wheel identities. The
 file size ratio divides the input file size by the complete framed size.
@@ -1774,14 +2156,14 @@ site_dir=$(python -I -c 'import sysconfig; print(sysconfig.get_path("purelib"))'
 python -I -m compileall -q -j 4 "$site_dir"
 ```
 
-The [file workflow record](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/codec_file_workflows.json)
+The [file workflow record](https://github.com/anulum/sc-neurocore/blob/910917f380100154c5593a915e8c2bfab428f807/benchmarks/results/codec_file_workflows.json)
 retains the first set of samples in `cases` and the second in
 `precompiled_control.cases`, including timings and memory use for
 each process.
 
 ## Simulation spike recording
 
-On the same MSI, the seeded public simulation produced 10,097 events
+In the earlier MSI Linux run, the seeded public simulation produced 10,097 events
 in an 8,193-row, 32-channel raster with a quiet tail. Each backend
 exported the lossless stream in 101-row frames, verified the descriptor
 and decoded to NPY. The five alternating runs per backend include file
@@ -1854,6 +2236,20 @@ digests. [Reproduction commands](https://github.com/anulum/sc-neurocore/blob/mai
 
 ## Recorded spike-event streams
 
+These medians cover seven alternating pairs per recording and layout
+on the [Linux workstation](#linux-codec-measurement-conditions).
+The packet digests match the earlier MSI Linux run for all four inputs.
+[Linux samples and source digests](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/spike_event_stream_backends.json).
+
+| Input and timing | Python ms | Rust ms |
+|---|---:|---:|
+| mono challenge, bin | 142.91841 | 2.39648 |
+| mono challenge, sample | 226.17429 | 3.11599 |
+| 64-channel EEG, bin | 1426.91609 | 29.50462 |
+| 64-channel EEG, sample | 1339.59208 | 44.71431 |
+
+### Earlier MSI Linux measurements
+
 Both installed backends read the same ADC samples and produced the same packet
 bytes. Each decoded the other's packets to the same events, offsets and integer
 band-power values. The mono rows use the entire 98,689-sample challenge file at
@@ -1879,7 +2275,7 @@ time. Acquisition, buffering and network time are outside the measurement.
 | 64-channel EEG | sample | 11 | 8 | 1,942.67 | 48.71 | 2.601 | 0.062 | 12.11 | 11.00 |
 
 Event rate is the total across channels. Bitrate includes group lengths and
-range-coder flushes. The [current record](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/spike_event_stream_backends.json)
+range-coder flushes. The [earlier record](https://github.com/anulum/sc-neurocore/blob/910917f380100154c5593a915e8c2bfab428f807/benchmarks/results/spike_event_stream_backends.json)
 stores the exact inputs, settings, packet digests, installed wheel hashes
 and timing samples. The [previous MSI record](https://github.com/anulum/sc-neurocore/blob/bbc2ef9a2ef525f04d95bf0e945fc949f5438821/benchmarks/results/spike_event_stream_backends.json)
 preserves the historical measurement.

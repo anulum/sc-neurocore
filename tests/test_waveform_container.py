@@ -24,6 +24,7 @@ import numpy as np
 import pytest
 
 from sc_neurocore.spike_codec import WaveformCodec, describe_codec, probe_codec
+from sc_neurocore.spike_codec.waveform_compression import inflate
 
 
 def _recording(rows: int, channels: int) -> np.ndarray[Any, Any]:
@@ -38,12 +39,12 @@ def _recording(rows: int, channels: int) -> np.ndarray[Any, Any]:
 
 @pytest.mark.parametrize("mode", ("spike", "waveform", "full", "lossless", "lossless_rice"))
 @pytest.mark.parametrize("geometry", ((13, 1), (259, 3), (1025, 7)))
-def test_complete_container_roundtrip(
-    mode: str, geometry: tuple[int, int], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Both implementations write the same metadata and reconstruct the other's packet."""
-    monkeypatch.setitem(sys.modules, "zstandard", None)
-    monkeypatch.setitem(sys.modules, "pywt", None)
+def test_complete_container_roundtrip(mode: str, geometry: tuple[int, int]) -> None:
+    """Both implementations write the same metadata and reconstruct the other's packet.
+
+    The installed environment decides the section writer and background denoising,
+    and both implementations follow the same choice.
+    """
     rows, channels = geometry
     values = _recording(rows, channels)
     python, python_stats = WaveformCodec(mode=mode, backend="python", snippet_samples=13).compress(
@@ -124,11 +125,8 @@ def test_complete_decode_validates_framing_and_sample_limits(backend: str) -> No
 
 
 @pytest.mark.parametrize("backend", ("python", "rust"))
-def test_complete_decode_validates_mode_specific_section_geometry(
-    backend: str, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_complete_decode_validates_mode_specific_section_geometry(backend: str) -> None:
     """Reject malformed background shape, scales and compressed sizes before using the samples."""
-    monkeypatch.setitem(sys.modules, "zstandard", None)
     packet = WaveformCodec(mode="full", backend="python").compress(_recording(259, 3))[0]
     for edit, error in (
         (lambda _: b"", "background section"),
@@ -173,11 +171,8 @@ def test_lossless_stream_header_refuses_contradicting_adc_codes(backend: str) ->
 
 
 @pytest.mark.parametrize("backend", ("python", "rust"))
-def test_snippet_metadata_must_match_the_wire_geometry(
-    backend: str, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_snippet_metadata_must_match_the_wire_geometry(backend: str) -> None:
     """Verify template metadata, residual length and the odd-nibble padding contract."""
-    monkeypatch.setitem(sys.modules, "zstandard", None)
     window = 13
     values = _recording(259, 3)
     packet = WaveformCodec(mode="waveform", backend="python", snippet_samples=window).compress(
@@ -191,7 +186,7 @@ def test_snippet_metadata_must_match_the_wire_geometry(
     def with_wrong_padding(section: bytes) -> bytes:
         """Replace the unused low nibble in a valid compressed residual stream."""
         start = residuals_at + 8
-        flat = zlib.decompress(section[start:])
+        flat = inflate(section[start:])
         return section[:start] + zlib.compress(flat[:-1] + bytes([flat[-1] ^ 1]))
 
     def with_wrong_template_id(section: bytes) -> bytes:
@@ -404,7 +399,11 @@ def test_background_frame_interchange(backend: str) -> None:
     """Read a background either writer produced and reject incomplete or doubled frames."""
     packet = WaveformCodec(mode="full", backend="python").compress(_recording(259, 3))[0]
     expected = WaveformCodec.decompress(packet, backend=backend).waveform
-    for encode in (lambda data: zlib.compress(data, 9), lambda data: zstd.compress(data, level=19)):
+    encoders: tuple[Callable[[bytes], bytes], ...] = (
+        lambda data: zlib.compress(data, 9),
+        lambda data: zstd.compress(data, level=19),
+    )
+    for encode in encoders:
 
         def transcode(section: bytes) -> bytes:
             """Keep the background header and every quantised sample, in the other format."""

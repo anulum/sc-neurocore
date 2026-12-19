@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Polarity-preserving camera occupancy recordings
 
-"""Record a camera crop in millisecond bins or check its saved report and frames."""
+"""Record a camera crop, tile the image or verify a saved crop or ZIP."""
 
 from __future__ import annotations
 
@@ -18,11 +18,12 @@ import hashlib
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from zipfile import ZipFile, ZipInfo
 
 import numpy as np
 from numpy.typing import NDArray
 
-from sc_neurocore.cli.codec.file import CodecFileHeader, read_codec_header
+from sc_neurocore.cli.codec.file import CodecFileHeader, read_codec_header, unique_json_fields
 from sc_neurocore.cli.codec.recording import decode_recording, encode_recording_windows
 from sc_neurocore.datasets.dvs_projection import DvsProjectionRecording, open_dvs_projection
 from sc_neurocore.datasets.dvs_projection_receipt import DvsProjectionLimits
@@ -106,10 +107,24 @@ def project(
             off_grid += fractional
         del time, batch
 
+    return raster, _report(source, window, raster, dense.hexdigest(), selected, off_grid)
+
+
+def _report(
+    source: DvsProjectionRecording,
+    window: Window,
+    raster: NDArray[np.int8],
+    digest: str,
+    selected: int,
+    off_grid: int,
+) -> dict[str, object]:
+    """Describe a crop independently of how many other tiles were recorded."""
+    receipt = source.receipt
+    channels = raster.shape[1]
     occupied = int(np.count_nonzero(raster))
-    return raster, {
+    return {
         "receipt_digest": receipt.digest,
-        "dense_digest": "sha256:" + dense.hexdigest(),
+        "dense_digest": "sha256:" + digest,
         "stream_id": receipt.stream_id,
         "clock_identity": receipt.clock_identity,
         "origin_ticks": str(receipt.origin_ticks),
@@ -188,7 +203,7 @@ def _saved_report(path: Path, digest: str, window: Window) -> bytes:
     text = raw.decode("utf-8")
     if _nesting_exceeds(text, MAX_REPORT_NESTING):
         raise ValueError("saved camera report nesting is too deep")
-    saved = json.loads(text)
+    saved = json.loads(text, object_pairs_hook=unique_json_fields)
     if not isinstance(saved, dict) or saved.get("receipt_digest") != digest:
         raise ValueError("saved camera report differs from the projection receipt")
     for key, expected in (
@@ -205,26 +220,140 @@ def _saved_report(path: Path, digest: str, window: Window) -> bytes:
     return raw
 
 
+def _write_packet(packet: Path, raster: NDArray[np.int8], encoder: str) -> None:
+    """Encode one bounded raster with the same framing for single and tiled crops."""
+    header = CodecFileHeader(
+        "streaming", "lossless", raster.shape[0], raster.shape[1], FRAME_ROWS, RATE_HZ, {}
+    )
+    raster.setflags(write=False)
+    windows = (raster[i : i + FRAME_ROWS] for i in range(0, len(raster), FRAME_ROWS))
+    encoded = encode_recording_windows(packet, header, windows, backend=encoder)
+    np.testing.assert_equal(encoded.backend, encoder)
+
+
+def _member(name: str) -> ZipInfo:
+    """Keep ZIP timestamps, creator system and file permissions stable across hosts."""
+    member = ZipInfo(name)
+    member.create_system = 3
+    member.external_attr = 0o100600 << 16
+    return member
+
+
+def _tiles(source: DvsProjectionRecording, args: argparse.Namespace, scratch: Path) -> None:
+    """Read the camera once and publish or verify the complete set of crop pairs."""
+    width, height = source.receipt.width, source.receipt.height
+    tw, th = args.tiles or args.verify_tiles
+    start, stop = args.ms
+    rows = stop - start
+    if not (0 < tw <= width and 0 < th <= height and 0 <= start < stop <= 2**53):
+        raise ValueError("invalid tile dimensions or interval")
+    nx = (width + tw - 1) // tw
+    count = nx * ((height + th - 1) // th)
+    if (
+        count > 256
+        or rows > 65535
+        or tw * th > 2048
+        or rows * tw * th * 2 > 2**23
+        or rows * height * width * 2 > 2**26
+    ):
+        raise ValueError("tile count or raster dimensions exceed limits")
+    grid = np.zeros((rows, height, width, 2), dtype=np.int8)
+    totals = np.zeros((2, count), dtype=np.int64)
+    dense = hashlib.sha256()
+    for batch in source.batches():
+        dense.update(memoryview(np.ascontiguousarray(batch, dtype="<f8")))
+        time = batch[:, 3]
+        first = bisect_left(time, start)
+        end = bisect_left(time, stop, lo=first)
+        for offset in range(first, end, CROP_BLOCK_EVENTS):
+            block = batch[offset : min(end, offset + CROP_BLOCK_EVENTS)]
+            x, y, polarity, ticks = block.T
+            xx, yy = x.astype(np.intp), y.astype(np.intp)
+            bins = np.floor(ticks).astype(np.int64)
+            ids = (yy // th) * nx + xx // tw
+            totals[0] += np.bincount(ids, minlength=count)
+            totals[1] += np.bincount(ids[ticks != bins], minlength=count)
+            grid[bins - start, yy, xx, (polarity == 1).astype(np.intp)] = 1
+            del block, x, y, polarity, ticks
+        del time, batch
+    archive = scratch / "tiles.zip"
+    packet = scratch / "tile.sc-codec"
+    with ZipFile(archive, "x") as bundle:
+        for i in range(count):
+            left, top = i % nx * tw, i // nx * th
+            window = Window(left, top, min(tw, width - left), min(th, height - top), start, stop)
+            raster = np.ascontiguousarray(grid[:, top : top + th, left : left + tw, :]).reshape(
+                rows, -1
+            )
+            report = _report(
+                source, window, raster, dense.hexdigest(), int(totals[0, i]), int(totals[1, i])
+            )
+            _write_packet(packet, raster, args.encoder)
+            report["file_sha256"] = check_frames(packet, raster, args.decoder)
+            name = f"tile-{i:03d}"
+            bundle.writestr(_member(name + ".sc-codec"), packet.read_bytes())
+            bundle.writestr(_member(name + ".json"), json.dumps(report, sort_keys=True) + "\n")
+            packet.unlink()
+    if args.verify_tiles:
+        # Compare against a trusted reconstruction without interpreting input ZIP entries.
+        with archive.open("rb") as expected, args.recording.open("rb") as received:
+            while chunk := expected.read(1 << 20):
+                if received.read(len(chunk)) != chunk:
+                    raise ValueError("tile archive differs from the projection")
+            if received.read(1):
+                raise ValueError("tile archive differs: trailing bytes")
+    else:
+        args.recording.hardlink_to(archive)
+    print(
+        json.dumps(
+            {
+                **({"verified": True} if args.verify_tiles else {}),
+                "tiles": count,
+                "selected_events": int(totals[0].sum()),
+                "dense_digest": "sha256:" + dense.hexdigest(),
+            },
+            sort_keys=True,
+        )
+    )
+
+
 def main() -> None:
     """Publish a verified file or reproduce its original report without replacing it."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("projection", type=Path)
     parser.add_argument("recording", type=Path)
     parser.add_argument("--receipt-digest", required=True)
-    parser.add_argument(
-        "--crop", nargs=4, type=int, required=True, metavar=("X", "Y", "WIDTH", "HEIGHT")
+    region = parser.add_mutually_exclusive_group(required=True)
+    region.add_argument(
+        "--tiles",
+        nargs=2,
+        type=int,
+        metavar=("WIDTH", "HEIGHT"),
+        help="write a ZIP of all checked tiles and reports",
     )
+    region.add_argument(
+        "--verify-tiles",
+        nargs=2,
+        type=int,
+        metavar=("WIDTH", "HEIGHT"),
+        help="rebuild all checked tiles and compare the exact ZIP bytes",
+    )
+    region.add_argument("--crop", nargs=4, type=int, metavar=("X", "Y", "WIDTH", "HEIGHT"))
     parser.add_argument("--ms", nargs=2, type=int, required=True, metavar=("START", "STOP"))
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--encoder", choices=("python", "rust"), default="python")
     mode.add_argument("--verify-report", type=Path)
     parser.add_argument("--decoder", choices=("python", "rust"), default="python")
     args = parser.parse_args()
+    window = Window(*args.crop, *args.ms) if args.crop else None
+    if args.verify_tiles and not args.recording.is_file():
+        parser.error("--verify-tiles requires an existing file")
+    if window is None and args.verify_report:
+        parser.error("verify one extracted tile with --crop and --verify-report")
     try:
-        window = Window(*args.crop, *args.ms)
         saved = (
             None
-            if args.verify_report is None
+            if args.verify_report is None or window is None
             else _saved_report(args.verify_report, args.receipt_digest, window)
         )
         with TemporaryDirectory(dir=args.recording.parent) as directory:
@@ -236,23 +365,14 @@ def main() -> None:
                 scratch=scratch,
                 backend="numpy",
             )
+            if window is None:
+                _tiles(source, args, scratch)
+                return
             raster, report = project(source, window)
             packet = args.recording
             if saved is None:
                 packet = scratch / "crop.sc-codec"
-                header = CodecFileHeader(
-                    "streaming",
-                    "lossless",
-                    raster.shape[0],
-                    raster.shape[1],
-                    FRAME_ROWS,
-                    RATE_HZ,
-                    {},
-                )
-                raster.setflags(write=False)
-                windows = (raster[i : i + FRAME_ROWS] for i in range(0, len(raster), FRAME_ROWS))
-                encoded = encode_recording_windows(packet, header, windows, backend=args.encoder)
-                np.testing.assert_equal(encoded.backend, args.encoder)
+                _write_packet(packet, raster, args.encoder)
             report["file_sha256"] = check_frames(packet, raster, args.decoder)
             text = json.dumps(report, sort_keys=True)
             if saved is None:

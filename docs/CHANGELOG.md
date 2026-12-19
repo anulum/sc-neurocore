@@ -867,11 +867,17 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   For example, `min()` reports that it needs at least two arguments. The Verilog and C emitters
   use the same argument counts for empty calls.
 
+- The waveform container tests run in the installed environment instead of replacing `zstandard` and `pywt` in
+  `sys.modules`. The round trip, section-geometry and snippet-metadata tests now check that the Python and Rust
+  writers agree with the real section writer and background denoising, and read residuals through the public
+  `waveform_compression.inflate`.
+
 - On a CPython build that links zlib-ng, such as CPython 3.14 on Windows, the Python waveform writer now writes
   Zstandard level-19 sections through the standard library's `compression.zstd` and asks the Rust writer for the
   same. zlib-ng writes different DEFLATE bytes at level 9 than the classic zlib the Rust writer uses, so the
   installed-codec acceptance found native `full` packets that differed from the Python reference on Windows 3.14.
-  Python reads Zstandard sections with `zstandard` or `compression.zstd`.
+  Python reads Zstandard sections with `zstandard` or `compression.zstd`. The section writers and readers are public
+  in `sc_neurocore.spike_codec.waveform_compression`, whose `section_method()` reports the writer in use.
 
 - The Lapicque capture refuses foreign callbacks that wait on its unclaimed monitoring slot and hands each one back
   intact. CPython 3.14 accepts `sys.monitoring.register_callback` for any event on a slot nobody has claimed, and

@@ -72,8 +72,16 @@ def _bounded_size(size: int, limit: int, field: str) -> int:
     return size
 
 
+def unique_json_fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    """Reject duplicate fields in a codec header or report, including nested objects."""
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError("duplicate field in codec JSON")
+    return result
+
+
 def _header(data: bytes) -> CodecFileHeader:
-    payload: object = json.loads(data)
+    payload: object = json.loads(data, object_pairs_hook=unique_json_fields)
     if not isinstance(payload, dict) or set(payload) != {
         "codec",
         "variant",
