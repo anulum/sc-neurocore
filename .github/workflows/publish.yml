@@ -117,7 +117,9 @@ jobs:
         run: |
           npm ci
           npm run build
-      - run: pip install --require-hashes -r requirements/build.txt
+      - run: pip install --require-hashes -r requirements/build.txt -r requirements/runtime.txt
+      - name: Verify Studio model readiness
+        run: python tools/studio_readiness_seal.py --check
       - run: python -m build --no-isolation
         env:
           SC_NEUROCORE_STUDIO_UI: required

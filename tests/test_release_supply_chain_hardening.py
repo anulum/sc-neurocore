@@ -188,3 +188,19 @@ def test_release_workflow_emits_frontend_sbom_uses_runner_temp_and_verifies_bund
         check=False,
     )
     assert bad.returncode != 0
+
+
+def test_python_distributions_require_current_studio_readiness() -> None:
+    """Both release paths must stop before packaging a stale model catalogue."""
+    for workflow, job_name in (
+        ("publish.yml", "build-python-dist"),
+        ("release-build.yml", "build-and-verify"),
+    ):
+        job = _load_workflow(workflow)["jobs"][job_name]
+        steps = job["steps"]
+        check = _step(job, "Verify Studio model readiness")
+        assert check["run"] == "python tools/studio_readiness_seal.py --check"
+        assert "if" not in check and not check.get("continue-on-error")
+        build = next(i for i, step in enumerate(steps) if "python -m build" in step.get("run", ""))
+        assert steps.index(check) < build
+        assert "requirements/runtime.txt" in _run_text({"steps": steps[: steps.index(check)]})

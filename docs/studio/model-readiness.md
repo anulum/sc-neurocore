@@ -60,10 +60,14 @@ models as not enrolled on silicon instead of H1.
 
 An installation therefore serves the verification **sealed** in the checkout
 the distribution was built from (`sc_neurocore/studio/verified_readiness.json`,
-written by `tools/studio_readiness_seal.py --write`). A test compares the
-committed seal with a fresh derivation, so a seal that no longer matches the
-receipts fails before it ships, and the distribution test checks that an
-installed wheel shows every model at the same verified tiers as the checkout.
+written by `tools/studio_readiness_seal.py --write`). Both the release and PyPI
+workflows run `python tools/studio_readiness_seal.py --check` before building
+the Python distribution. A missing seal or a mismatch with the current
+checkout stops packaging. If a compiler change invalidates a co-simulation
+receipt, rerun the affected checks and review the new evidence before
+regenerating the seal. The distribution tests compare every model's verified
+tiers with the checkout for both a direct wheel and a wheel built from the
+source distribution.
 
 The verified block names its `source`: `receipts` when re-derived now,
 `sealed` when read from the seal, and `unsealed` when the seal holds no record,
