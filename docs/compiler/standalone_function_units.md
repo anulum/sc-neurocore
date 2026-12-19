@@ -297,3 +297,47 @@ python benchmarks/bench_cordic.py --timeout 1800 --output /tmp/cordic-q8-8.json
 
 The reference run is recorded in `benchmarks/results/bench_cordic_q8_8.json`.
 Pass `--artifacts` with a new directory to retain the raw tool output.
+
+#### What limits the clock?
+
+The 100 MHz target allows 10 ns per cycle. In all nine default routes,
+the critical path exceeded that budget even after subtracting routing
+delay. Placement alone cannot close timing on those paths. The table
+shows the median clock across seeds 1, 2 and 3 with Yosys 0.70+post
+(`0c11ea098`) and nextpnr-ice40 0.6-3build5. Each column uses the same
+mapped design for each operation. The two optional switches were tested
+separately.
+
+| Operation | Packed logic cells | Default (MHz) | `--opt-timing` (MHz) | `--router router2` (MHz) |
+| --- | ---: | ---: | ---: | ---: |
+| sin | 1,115 | 31.07 | 28.18 | 27.75 |
+| cos | 1,115 | 31.03 | 29.04 | 28.85 |
+| arctan | 745 | 30.07 | 27.86 | 27.99 |
+
+Neither switch improved any matched seed. All three configurations kept
+the same packed cell counts and the 83-edge rotation and 38-edge vectoring
+latencies. The estimates assume unconstrained pins.
+
+Eight of the nine default paths end at cells named for `shift_x` or
+`shift_y`. Those paths spend 13.26–14.42 ns in logic, including clock-to-Q
+and setup, and 17.88–19.45 ns in routing. For sine with seed 3 the path
+instead runs from `remainder` to `phase_magnitude` and spends 19.50 ns in
+logic and 12.21 ns in routing. Check both the shift and accumulation
+loop and the quadrant reduction when changing the datapath.
+
+To reproduce a route, enter the `cordic-sin`, `cordic-cos` or
+`cordic-arctan` directory saved by `--artifacts`. Repeat with each seed
+and optional switch. Use a distinct report name for each run.
+
+```sh
+nextpnr-ice40 --up5k --package sg48 --pcf-allow-unconstrained \
+  --seed 1 --freq 100 --timing-allow-fail --json mapped.json \
+  --report default-1.json
+```
+
+Read the final clock estimate from `fmax` and the packed cell count from
+`utilization.ICESTORM_LC.used`. In `critical_paths`, select the path whose
+source and destination are both the rising edge of the design clock.
+Sum the delays of its `routing` entries and subtract that sum from the
+total path delay to recover the logic time. The timing flag allows the
+tool to write a report even when the clock constraint fails.
