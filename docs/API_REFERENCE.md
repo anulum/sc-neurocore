@@ -18209,6 +18209,64 @@ int or float or None
     The signed value if the underlying node is a real numeric literal,
     otherwise None. Names and binary arithmetic keep their own lowering.
 
+### Function `literal_reciprocal(value)`
+Compute a finite multiplier before fixed-point encoding.
+
+Parameters
+----------
+value : float
+    Literal denominator in a division expression.
+
+Returns
+-------
+float
+    Reciprocal before the target applies its rounding policy.
+
+Raises
+------
+AuthoredRefusal
+    If the literal is zero or its reciprocal overflows.
+
+### Function `floor_divisor(node, q)`
+Validate the shift divisor shared by fixed-point source emitters.
+
+Parameters
+----------
+node : ast.expr
+    Right operand of floor division.
+q : Q88
+    Target fixed-point format.
+
+Returns
+-------
+int
+    Positive power of two in unscaled units.
+
+Raises
+------
+AuthoredRefusal
+    If the divisor cannot be represented by the shift implementation.
+
+### Function `modulo_period(node, q)`
+Encode a positive period for the signed remainder correction.
+
+Parameters
+----------
+node : ast.expr
+    Right operand of modulo.
+q : Q88
+    Target fixed-point format.
+
+Returns
+-------
+int
+    Period in fixed-point units.
+
+Raises
+------
+AuthoredRefusal
+    If the operand is not a positive literal that fits the target.
+
 ---
 
 ## Module `compiler.slr_placement`

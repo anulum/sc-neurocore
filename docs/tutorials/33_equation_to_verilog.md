@@ -211,7 +211,12 @@ not enable stochastic product rounding.
 | `2 * pi * v` | `pi` is encoded as a literal unless a state variable or parameter is named `pi`. |
 
 Dynamic, non-finite, zero, negative, underflowed, or out-of-range modulo
-divisors fail compilation. Unsupported AST nodes and function calls also fail
+divisors fail compilation. For floor division, use a representable integer
+power of two such as `v // 4`. Studio rejects `v % v`, `v // 3` and
+`v / 1e-320` before queuing a job. The last expression overflows when the
+compiler computes the reciprocal.
+
+Unsupported AST nodes and function calls also fail
 closed, and so does a call whose arguments the Python model would not evaluate
 as written: keyword arguments, `max`/`min` with one argument, `clip` without
 both bounds, or a second argument to a one-argument function. The Verilog, C++
@@ -587,24 +592,24 @@ governor, and host load.
 
 | Workload | Median compile time |
 | --- | ---: |
-| Euler registered | 0.163446 ms |
-| Euler folded with parameter port | 0.176126 ms |
-| RK4 registered | 0.375638 ms |
-| Four-substep RK4 registered | 0.754050 ms |
-| Escape-rate registered | 1.323076 ms |
-| Square-root map registered | 0.134507 ms |
-| Negative half-LSB nearest map registered | 0.096405 ms |
-| Quadrant-aware angle map registered | 1.186985 ms |
-| Softplus exponential Euler registered | 5.847046 ms |
-| DPI Neuron Q32.32, Verilog | 3.386270 ms |
-| Medvedev Map Q32.32, Verilog | 2.374613 ms |
-| Morris–Lecar Q32.32, Verilog | 7.555330 ms |
-| Escape Rate Q32.32, Verilog | 2.550984 ms |
-| Escape Rate Q32.32, C | 3.125909 ms |
-| Escape Rate Q32.32, Rust | 2.924261 ms |
-| Poisson Q32.32, Verilog | 0.753268 ms |
-| Poisson Q32.32, C | 0.893519 ms |
-| Poisson Q32.32, Rust | 0.907052 ms |
+| Euler registered | 0.236681 ms |
+| Euler folded with parameter port | 0.274817 ms |
+| RK4 registered | 0.561570 ms |
+| Four-substep RK4 registered | 1.180405 ms |
+| Escape-rate registered | 2.233614 ms |
+| Square-root map registered | 0.224866 ms |
+| Negative half-LSB nearest map registered | 0.148927 ms |
+| Quadrant-aware angle map registered | 2.102890 ms |
+| Softplus exponential Euler registered | 9.456628 ms |
+| DPI Neuron Q32.32, Verilog | 5.134284 ms |
+| Medvedev Map Q32.32, Verilog | 4.038244 ms |
+| Morris–Lecar Q32.32, Verilog | 12.962542 ms |
+| Escape Rate Q32.32, Verilog | 4.440847 ms |
+| Escape Rate Q32.32, C | 5.417870 ms |
+| Escape Rate Q32.32, Rust | 5.245154 ms |
+| Poisson Q32.32, Verilog | 1.366096 ms |
+| Poisson Q32.32, C | 1.607264 ms |
+| Poisson Q32.32, Rust | 1.615207 ms |
 
 The run used Intel Xeon E5-2640 processors with 24 logical CPUs, 251.85 GiB RAM
 and Python 3.12.16. The affinity mask allowed all 24 logical CPUs. The workload ran on the shared host. The artifact records

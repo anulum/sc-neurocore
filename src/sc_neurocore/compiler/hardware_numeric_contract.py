@@ -43,7 +43,7 @@ from typing import Literal
 
 from ..neurons.equation_builder import EquationNeuron
 from . import expr_lut_tables
-from .signed_literals import signed_numeric_literal
+from .signed_literals import literal_reciprocal, signed_numeric_literal
 from .equation_lowering import equation_expressions as _expressions, prepare_neuron
 from .lut_accuracy import LutAccuracy, measure
 from .intelligence.bit_true_kernel import (
@@ -493,9 +493,7 @@ def _literals(
             and isinstance(node.right, ast.Constant)
             and right is not None
         ):
-            if right == 0.0:
-                raise ValueError("an expression divides by the literal 0")
-            yield "literal_divisor", 1.0 / right
+            yield "literal_divisor", literal_reciprocal(right)
             return
         if (
             isinstance(node.op, ast.Mod)

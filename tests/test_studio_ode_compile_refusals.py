@@ -47,6 +47,23 @@ VALID: dict[str, Any] = {
 
 #: One garbled field each, with the whole reason the caller must be given.
 REFUSALS: list[tuple[dict[str, Any], str]] = [
+    ({"equations": ["dv/dt = v % v"]}, "Modulo divisor must be a positive numeric literal"),
+    ({"threshold": "v % 0 > 0"}, "Modulo divisor must be a finite positive numeric literal"),
+    ({"reset": "v = v % 0.001"}, "Modulo divisor 0.001 underflows at fraction=8"),
+    (
+        {"equations": ["dv/dt = v % 128"]},
+        "Modulo divisor 128.0 exceeds fixed-point maximum 127.99609375",
+    ),
+    (
+        {"equations": ["dv/dt = v // 3"]},
+        "Floor divisor must be a positive integer power-of-two literal",
+    ),
+    ({"reset": "v = v // v"}, "Floor divisor must be a positive integer power-of-two literal"),
+    ({"threshold": "v // 128 > 0"}, "Floor divisor 128 exceeds fixed-point maximum 127.99609375"),
+    (
+        {"equations": ["dv/dt = v / 1e-320"]},
+        "Division by this literal produces a non-finite reciprocal",
+    ),
     (
         {"equations": ["dv/dt = v ** 9"]},
         "Only integer powers 2-8 and 1/2, 1/3 supported; other powers require v2",
@@ -223,17 +240,17 @@ def test_the_compile_task_names_the_module_it_is_given() -> None:
     ("change", "error_type", "fault"),
     [
         (
-            {"equations": ["dv/dt = v % v"]},
+            {"equations": ["dv/dt = v and v"]},
             ValueError,
-            "Modulo divisor must be a positive numeric literal",
+            "'and' / 'or' operands must be comparisons in Verilog compilation",
         ),
         (
-            {"equations": ["dv/dt = v / 1e-320"]},
-            OverflowError,
-            "cannot convert Infinity to integer ratio",
+            {"equations": ["dv/dt = v != v"]},
+            ValueError,
+            "Unsupported comparison: NotEq",
         ),
     ],
-    ids=["dynamic-modulo", "reciprocal-overflow"],
+    ids=["non-comparison-operands", "unsupported-comparison"],
 )
 def test_a_fault_that_is_not_an_authored_refusal_is_left_to_the_job(
     tmp_path: Path, change: dict[str, Any], error_type: type[Exception], fault: str
@@ -276,11 +293,12 @@ def test_a_fault_that_is_not_an_authored_refusal_is_left_to_the_job(
     "request_body",
     [
         VALID,
+        {**VALID, "equations": ["dv/dt = (v % 2.5) // 2"]},
         {**VALID, "equations": ["dv/dt = v / 0.001"]},
         {**VALID, "equations": ["dv/dt = v / v"]},
         {**VALID, "equations": ["dv/dt = -w; dw/dt = v"], "init": {"v": 0.0, "w": 0.0}},
     ],
-    ids=["one-ode", "reciprocal", "live-divisor", "semicolon-joined"],
+    ids=["one-ode", "period-and-shift", "reciprocal", "live-divisor", "semicolon-joined"],
 )
 def test_an_equation_compile_the_parser_accepts_still_runs(
     tmp_path: Path, request_body: dict[str, Any]

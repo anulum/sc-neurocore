@@ -19,6 +19,7 @@ from sc_neurocore.compiler.c_expr_emitter import emit_c_expr
 from sc_neurocore.compiler.c_fixed_emitter import emit_c_fixed_expr
 from sc_neurocore.compiler.equation_compiler import compile_to_datapath, compile_to_verilog
 from sc_neurocore.compiler.equation_ir_compiler import compile_to_ir
+from sc_neurocore.compiler.fixed_expression_ranges import expression_code_range
 from sc_neurocore.compiler.hardware_numeric_contract import hardware_numeric_contract
 from sc_neurocore.compiler.intelligence.bit_true_kernel import generate_bittrue_kernel_from_neuron
 from sc_neurocore.compiler.q_format import QFormat
@@ -240,3 +241,52 @@ def test_indexing_is_a_caller_error_across_scalar_targets() -> None:
         for language in ("c", "rust"):
             with pytest.raises(AuthoredRefusal, match="cannot index or slice"):
                 generate_bittrue_kernel_from_neuron(model, language=language)
+
+
+def test_literal_divisor_refusals_across_fixed_targets() -> None:
+    """Reject impossible periods, shifts and reciprocals before emitting a kernel."""
+    for expression in (
+        "v % v",
+        "v % 0",
+        "v % 0.001",
+        "v % 128",
+        "v // v",
+        "v // 3",
+        "v // 128",
+        "v / 1e-320",
+    ):
+        model = EquationNeuron({"v": expression}, method="map")
+        for emit in (compile_to_verilog, compile_to_datapath, compile_to_ir):
+            with pytest.raises(AuthoredRefusal, match="(?i)divisor|reciprocal"):
+                emit(model)
+        for language in ("c", "rust"):
+            with pytest.raises(AuthoredRefusal, match="(?i)divisor|reciprocal"):
+                generate_bittrue_kernel_from_neuron(model, language=language)
+
+
+def test_range_and_numeric_contract_refuse_reciprocal_overflow() -> None:
+    """Never hand an infinite reciprocal to a fixed-point encoder during analysis."""
+    for divisor, reason in (("1e-320", "non-finite reciprocal"), ("0", "literal 0")):
+        expression = f"v / {divisor}"
+        with pytest.raises(AuthoredRefusal, match=reason):
+            expression_code_range(expression, 16, 8, variables={"v"})
+        model = EquationNeuron({"v": expression}, method="map")
+        with pytest.raises(AuthoredRefusal, match=reason):
+            hardware_numeric_contract(model, QFormat.from_string("Q8.8"))
+
+
+def test_signed_literal_division_matches_four_executable_targets(tmp_path: Path) -> None:
+    """Check floor, positive remainder and reciprocal multiplication on a negative word.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Isolated build directory for Rust and native IR replay.
+    """
+    model = EquationNeuron({"x": "I // 2", "y": "I % 2.5", "z": "I / 0.5"}, method="map")
+    current = -3.25
+    direct, kernel = _traces(model, current, 16, 8, 2)
+    rust = _rust_trace(model, current, 16, 8, 2, tmp_path)
+    native = _native_rtl(model, "signed_period", 16, 8, "v2")
+    replay = _word_trace(native, model, "signed_period", current, 2, 16, 8, tmp_path)
+    assert direct == kernel == rust == replay == [["0", "-512", "448", "-1664"]] * 2

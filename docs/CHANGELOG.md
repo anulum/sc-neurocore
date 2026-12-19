@@ -822,6 +822,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- Studio rejects invalid modulo periods, unsupported floor divisors and
+  overflowing literal reciprocals before creating an RTL compile job.
+
 - Studio reports unsupported powers and indexing of scalar values before creating a compile job.
   Compiled equation backends now give the same explanation for indexing and slicing.
 

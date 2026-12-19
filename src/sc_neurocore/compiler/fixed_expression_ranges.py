@@ -27,7 +27,7 @@ from . import expr_lut_tables, function_units
 from .lut_accuracy import GEOMETRY, lut_read_int
 from .narrow_exponential_ranges import narrow_exponential_bounds, q88_exponential_bounds
 from .power_units import power_code
-from .signed_literals import signed_numeric_literal
+from .signed_literals import literal_reciprocal, signed_numeric_literal
 from .verilog_compiler_config import Q88
 from .wide_exponential_ranges import wide_exponential_bounds
 
@@ -341,9 +341,7 @@ class _Ranges:
             and isinstance(node.right, ast.Constant)
             and isinstance(node.right.value, (int, float))
         ):
-            if node.right.value == 0:
-                raise ValueError("an expression divides by the literal 0")
-            return self.multiply(left, self.encode(1.0 / node.right.value))
+            return self.multiply(left, self.encode(literal_reciprocal(node.right.value)))
         if isinstance(node.op, (ast.Mod, ast.FloorDiv)):
             return self.period(node, left)
         right = self.infer(node.right)

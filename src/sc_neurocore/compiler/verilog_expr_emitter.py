@@ -11,11 +11,15 @@
 from __future__ import annotations
 
 import ast
-import math
 from collections.abc import Sequence
 
 from . import expr_lut_tables
-from .signed_literals import signed_numeric_literal
+from .signed_literals import (
+    floor_divisor,
+    literal_reciprocal,
+    modulo_period,
+    signed_numeric_literal,
+)
 from .function_unit_ir import Program, emit_verilog
 from .power_unit_programs import power_program
 from .function_unit_programs import program
@@ -203,7 +207,7 @@ class _VerilogExprEmitter(ast.NodeVisitor):
                 return self._trunc(tmp)
         elif isinstance(node.op, ast.Div):
             if isinstance(node.right, ast.Constant) and isinstance(node.right.value, (int, float)):
-                recip = 1.0 / float(node.right.value)
+                recip = literal_reciprocal(node.right.value)
                 recip_q = self.q.encode_signed_literal(recip)
                 tmp = f"_mul{self._mul_count}"
                 self._mul_count += 1
@@ -238,20 +242,7 @@ class _VerilogExprEmitter(ast.NodeVisitor):
             )
             return res_name
         elif isinstance(node.op, ast.FloorDiv):
-            if (
-                not isinstance(node.right, ast.Constant)
-                or isinstance(node.right.value, bool)
-                or not isinstance(node.right.value, int)
-            ):
-                raise ValueError("Floor divisor must be a positive integer power-of-two literal")
-            divisor = node.right.value
-            if divisor <= 0 or divisor & (divisor - 1):
-                raise ValueError("Floor divisor must be a positive integer power-of-two literal")
-            if divisor > self.q.max_value:
-                raise ValueError(
-                    f"Floor divisor {divisor} exceeds fixed-point maximum {self.q.max_value}"
-                )
-
+            divisor = floor_divisor(node.right, self.q)
             op_index = self._mul_count
             self._mul_count += 1
             dw = self.q.data_width
@@ -278,25 +269,7 @@ class _VerilogExprEmitter(ast.NodeVisitor):
         elif isinstance(node.op, ast.Mod):
             if not self.q.signed:
                 raise ValueError("Positive-literal modulo requires signed fixed-point state")
-            if (
-                not isinstance(node.right, ast.Constant)
-                or isinstance(node.right.value, bool)
-                or not isinstance(node.right.value, (int, float))
-            ):
-                raise ValueError("Modulo divisor must be a positive numeric literal")
-            period = float(node.right.value)
-            if not math.isfinite(period) or period <= 0.0:
-                raise ValueError("Modulo divisor must be a finite positive numeric literal")
-            if period > self.q.max_value:
-                raise ValueError(
-                    f"Modulo divisor {period} exceeds fixed-point maximum {self.q.max_value}"
-                )
-            period_q = int(round(period * (1 << self.q.fraction)))
-            if period_q <= 0:
-                raise ValueError(
-                    f"Modulo divisor {period} underflows at fraction={self.q.fraction}"
-                )
-
+            period_q = modulo_period(node.right, self.q)
             op_index = self._mul_count
             self._mul_count += 1
             dw = self.q.data_width

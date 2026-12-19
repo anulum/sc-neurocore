@@ -36,7 +36,12 @@ from collections.abc import Callable, Sequence
 from fractions import Fraction
 
 from . import expr_lut_tables
-from .signed_literals import signed_numeric_literal
+from .signed_literals import (
+    floor_divisor,
+    literal_reciprocal,
+    modulo_period,
+    signed_numeric_literal,
+)
 from .function_unit_ir import Program, emit_c
 from .power_unit_programs import power_program
 from .function_unit_programs import program
@@ -277,20 +282,7 @@ class _CFixedExprEmitter(ast.NodeVisitor):
         ``fraction + k`` (a signed floor) and shifted back by ``fraction``, the
         result wrapped to the word.
         """
-        right = node.right
-        if (
-            not isinstance(right, ast.Constant)
-            or isinstance(right.value, bool)
-            or not isinstance(right.value, int)
-        ):
-            raise ValueError("Floor divisor must be a positive integer power-of-two literal")
-        divisor = right.value
-        if divisor <= 0 or divisor & (divisor - 1):
-            raise ValueError("Floor divisor must be a positive integer power-of-two literal")
-        if divisor > self.q.max_value:
-            raise ValueError(
-                f"Floor divisor {divisor} exceeds fixed-point maximum {self.q.max_value}"
-            )
+        divisor = floor_divisor(node.right, self.q)
         dw, frac = self.q.data_width, self.q.fraction
         shift = frac + divisor.bit_length() - 1
         floored = f"(sc_wrap({left}, {dw}) >> {shift})"
@@ -299,7 +291,7 @@ class _CFixedExprEmitter(ast.NodeVisitor):
     def _emit_div(self, node: ast.BinOp, left: str) -> str:
         """Emit division: by a constant it becomes a reciprocal multiply, else a shift-divide."""
         if isinstance(node.right, ast.Constant) and isinstance(node.right.value, (int, float)):
-            recip = self._q_signed(1.0 / float(node.right.value))
+            recip = self._q_signed(literal_reciprocal(node.right.value))
             return self._fxmul(left, kernel_integer_literal(recip, self.lang))
         right: str = self._value(node.right)
         dw = self.q.data_width
@@ -333,22 +325,7 @@ class _CFixedExprEmitter(ast.NodeVisitor):
         period when that remainder is negative. This is exactly the correction
         used by the Verilog emitter to reproduce Python's floored ``x % p``.
         """
-        if (
-            not isinstance(node.right, ast.Constant)
-            or isinstance(node.right.value, bool)
-            or not isinstance(node.right.value, (int, float))
-        ):
-            raise ValueError("Modulo divisor must be a positive numeric literal")
-        period = float(node.right.value)
-        if not math.isfinite(period) or period <= 0.0:
-            raise ValueError("Modulo divisor must be a finite positive numeric literal")
-        if period > self.q.max_value:
-            raise ValueError(
-                f"Modulo divisor {period} exceeds fixed-point maximum {self.q.max_value}"
-            )
-        period_q = int(round(period * (1 << self.q.fraction)))
-        if period_q <= 0:
-            raise ValueError(f"Modulo divisor {period} underflows at fraction={self.q.fraction}")
+        period_q = modulo_period(node.right, self.q)
         return self._wide(f"fxmod({left}, {period_q})")
 
     def _emit_pow(self, node: ast.BinOp, left: str) -> str:

@@ -11,6 +11,10 @@
 from __future__ import annotations
 
 import ast
+import math
+
+from ..refusals import AuthoredRefusal
+from .verilog_compiler_config import Q88
 
 
 def signed_numeric_literal(node: ast.AST) -> int | float | None:
@@ -38,3 +42,96 @@ def signed_numeric_literal(node: ast.AST) -> int | float | None:
     if not isinstance(value, (int, float)) or isinstance(value, bool):
         return None
     return -value if negate else value
+
+
+def literal_reciprocal(value: float) -> float:
+    """Compute a finite multiplier before fixed-point encoding.
+
+    Parameters
+    ----------
+    value : float
+        Literal denominator in a division expression.
+
+    Returns
+    -------
+    float
+        Reciprocal before the target applies its rounding policy.
+
+    Raises
+    ------
+    AuthoredRefusal
+        If the literal is zero or its reciprocal overflows.
+    """
+    if value == 0:
+        raise AuthoredRefusal("an expression divides by the literal 0")
+    reciprocal = 1.0 / value
+    if not math.isfinite(reciprocal):
+        raise AuthoredRefusal("Division by this literal produces a non-finite reciprocal")
+    return reciprocal
+
+
+def floor_divisor(node: ast.expr, q: Q88) -> int:
+    """Validate the shift divisor shared by fixed-point source emitters.
+
+    Parameters
+    ----------
+    node : ast.expr
+        Right operand of floor division.
+    q : Q88
+        Target fixed-point format.
+
+    Returns
+    -------
+    int
+        Positive power of two in unscaled units.
+
+    Raises
+    ------
+    AuthoredRefusal
+        If the divisor cannot be represented by the shift implementation.
+    """
+    if not isinstance(node, ast.Constant) or type(node.value) is not int:
+        raise AuthoredRefusal("Floor divisor must be a positive integer power-of-two literal")
+    divisor = node.value
+    if divisor <= 0 or divisor & (divisor - 1):
+        raise AuthoredRefusal("Floor divisor must be a positive integer power-of-two literal")
+    if divisor > q.max_value:
+        raise AuthoredRefusal(f"Floor divisor {divisor} exceeds fixed-point maximum {q.max_value}")
+    return divisor
+
+
+def modulo_period(node: ast.expr, q: Q88) -> int:
+    """Encode a positive period for the signed remainder correction.
+
+    Parameters
+    ----------
+    node : ast.expr
+        Right operand of modulo.
+    q : Q88
+        Target fixed-point format.
+
+    Returns
+    -------
+    int
+        Period in fixed-point units.
+
+    Raises
+    ------
+    AuthoredRefusal
+        If the operand is not a positive literal that fits the target.
+    """
+    if (
+        not isinstance(node, ast.Constant)
+        or isinstance(node.value, bool)
+        or not isinstance(node.value, (int, float))
+    ):
+        raise AuthoredRefusal("Modulo divisor must be a positive numeric literal")
+    period = float(node.value)
+    if not math.isfinite(period) or period <= 0.0:
+        raise AuthoredRefusal("Modulo divisor must be a finite positive numeric literal")
+    if period > q.max_value:
+        raise AuthoredRefusal(f"Modulo divisor {period} exceeds fixed-point maximum {q.max_value}")
+    code = round(period * (1 << q.fraction))
+    if code <= 0:
+        raise AuthoredRefusal(f"Modulo divisor {period} underflows at fraction={q.fraction}")
+    return code

@@ -12,7 +12,8 @@ from __future__ import annotations
 
 import ast
 
-from ..signed_literals import signed_numeric_literal
+from ...refusals import AuthoredRefusal
+from ..signed_literals import literal_reciprocal, signed_numeric_literal
 import math
 from collections.abc import Mapping
 
@@ -231,7 +232,7 @@ class EquationExpressions:
                 and isinstance(node.right, ast.Constant)
                 and isinstance(node.right.value, (int, float))
             ):
-                right = a.literal(1.0 / float(node.right.value), wide)
+                right = a.literal(literal_reciprocal(node.right.value), wide)
             else:
                 right = self.value(node.right, wide)
             if isinstance(node.op, ast.Div) and not isinstance(node.right, ast.Constant):
@@ -257,7 +258,7 @@ class EquationExpressions:
                 or divisor.value & (divisor.value - 1)
                 or divisor.value > q.max_value
             ):
-                raise ValueError(
+                raise AuthoredRefusal(
                     "floor divisor must be a representable positive integer power-of-two literal"
                 )
             left = self.value(node.left, dw)
@@ -275,10 +276,12 @@ class EquationExpressions:
                 or not math.isfinite(divisor.value)
                 or not 0 < divisor.value <= q.max_value
             ):
-                raise ValueError("modulo divisor must be a representable finite positive literal")
+                raise AuthoredRefusal(
+                    "modulo divisor must be a representable finite positive literal"
+                )
             period = round(float(divisor.value) * (1 << q.fraction))
             if period <= 0:
-                raise ValueError("modulo divisor underflows the configured Q format")
+                raise AuthoredRefusal("modulo divisor underflows the configured Q format")
             remainder = b.word_binary(
                 "rem", self.value(node.left, dw), a.constant(period, dw), f"i{dw}"
             )
