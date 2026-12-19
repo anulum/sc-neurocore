@@ -212,11 +212,14 @@ def _exit(process: subprocess.Popen[bytes]) -> None:
     process.wait(timeout=10)
 
 
-def test_queued_delegated_admission_releases_when_api_generation_exits(tmp_path: Path) -> None:
-    """A queued API request cannot be admitted after its owner disappears.
+@pytest.mark.parametrize("queue_commits", [1, 2], ids=["initial-reservation", "still-waiting"])
+def test_queued_delegated_admission_releases_when_api_generation_exits(
+    tmp_path: Path, queue_commits: int
+) -> None:
+    """Release a single reservation even if the owner survived a full retry.
 
-    The owner process really exits when the transaction recording the queued
-    request commits; the next queue pass observes it.
+    The second case keeps the slot occupied through a second admission
+    transaction. Synchronise with SQLite instead of racing the polling interval.
     """
     ledger = StudioJobLedger(root=tmp_path)
     admission = SharedJobAdmission(ledger, max_concurrent=1, max_queued=1)
@@ -226,12 +229,18 @@ def test_queued_delegated_admission_releases_when_api_generation_exits(tmp_path:
         replay=StorageAdmissionReplay("operator", "occupied", "a" * 64),
     )
     owner = _owner()
-    statements: list[str] = []
+    queued = False
+    commits = 0
 
     def exit_when_queued(statement: str) -> None:
-        if statement == "COMMIT" and any("admission_reservations" in s for s in statements):
-            _exit(owner)
-        statements.append(statement)
+        """Stop the owner at the chosen commit while the running job still holds its slot."""
+        nonlocal queued, commits
+        if statement.startswith("INSERT INTO admission_reservations"):
+            queued = True
+        if queued and statement == "COMMIT" and owner.poll() is None:
+            commits += 1
+            if commits == queue_commits:
+                _exit(owner)
 
     connection = ledger.connection()
     connection.set_trace_callback(exit_when_queued)
@@ -243,6 +252,7 @@ def test_queued_delegated_admission_releases_when_api_generation_exits(tmp_path:
                 replay=StorageAdmissionReplay("operator", "queued", "b" * 64),
                 supervisor=supervisor_identity(owner.pid),
             )
+        assert commits == queue_commits
         assert owner.poll() is not None
         assert admission.snapshot().queued == 0
         assert admission.snapshot().admitted == 1

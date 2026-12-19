@@ -230,6 +230,36 @@ def test_cleanup_waits_for_admission_and_signals_a_late_worker(tmp_path: Path) -
     activity.remove_scratch(root, os.getpid(), set(), timeout=0)
 
 
+def test_cleanup_reports_a_missing_root_if_another_owner_reuses_its_name(tmp_path: Path) -> None:
+    """Propagate the failed removal without deleting a replacement owner's results."""
+    activity = JobActivity()
+    root = tmp_path / "scratch"
+    replacement = tmp_path / "replacement"
+    replacement.mkdir()
+    (replacement / "result").write_bytes(b"completed")
+    previous_profile = sys.getprofile()
+
+    def publish_replacement(
+        frame: FrameType,
+        event: Literal["call", "return", "c_call", "c_return", "c_exception"],
+        arg: object,
+    ) -> None:
+        """Rename a real directory after the failed lookup, before the caller checks the path."""
+        if previous_profile is not None:
+            previous_profile(frame, event, arg)
+        if event == "c_exception" and arg is os.lstat and replacement.exists():
+            replacement.rename(root)
+
+    with pytest.raises(FileNotFoundError) as failure:
+        sys.setprofile(publish_replacement)
+        try:
+            activity.remove_scratch(root, os.getpid(), set())
+        finally:
+            sys.setprofile(previous_profile)
+    assert Path(failure.value.filename) == root
+    assert (root / "result").read_bytes() == b"completed"
+
+
 def test_scratch_cleanup_handles_a_concurrently_removed_child(tmp_path: Path) -> None:
     """Observe filesystem removal when another action moves a child out of scratch."""
     root = tmp_path / "scratch"
