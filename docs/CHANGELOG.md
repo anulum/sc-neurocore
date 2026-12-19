@@ -873,6 +873,12 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   installed-codec acceptance found native `full` packets that differed from the Python reference on Windows 3.14.
   Python reads Zstandard sections with `zstandard` or `compression.zstd`.
 
+- The Lapicque capture refuses foreign callbacks that wait on its unclaimed monitoring slot and hands each one back
+  intact. CPython 3.14 accepts `sys.monitoring.register_callback` for any event on a slot nobody has claimed, and
+  claiming then freeing the slot would have destroyed those callbacks, so the capture reads every single event's
+  callback before claiming. A slot freed with a global event set now starts clean, because 3.14's `free_tool_id`
+  clears events.
+
 - Three CI gates pass again under CPython 3.14.11. A test reaches the engine ABI tool's signature-error path with
   `ValueError`, a builtin class that still has no signature; the native Go image contract loads its bytes filename
   through `_ctypes.dlopen`, because 3.14's `ctypes.CDLL` refuses a bytes name; and the Julia lane inventory records

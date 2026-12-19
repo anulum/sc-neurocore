@@ -28,6 +28,10 @@ def main() -> None:
     foreign_name = "lapicque-monitor-ownership-test"
     previous_profile = sys.getprofile()
     stale_before_command = mode in {"stale-global", "stale-callback"}
+    stale_events = {
+        "PY_RETURN": sys.monitoring.events.PY_RETURN,
+        "LINE": sys.monitoring.events.LINE,
+    }
     audit_interference = False
 
     def foreign_callback(*event: object) -> None:
@@ -63,6 +67,8 @@ def main() -> None:
             sys.monitoring.register_callback(5, sys.monitoring.events.PY_RETURN, foreign_callback)
         elif mode == "cleanup-owner-loss":
             pass
+        elif mode == "stale-global":
+            return
         elif mode == "foreign-owner":
             sys.monitoring.set_local_events(5, measured_code, 0)
             sys.monitoring.register_callback(5, sys.monitoring.events.PY_RETURN, None)
@@ -72,13 +78,14 @@ def main() -> None:
             raise ValueError("unknown monitoring scenario")
         changed_after_full_command = True
 
-    if stale_before_command:
+    if mode == "stale-global":
         sys.monitoring.use_tool_id(5, foreign_name)
-        if mode == "stale-global":
-            sys.monitoring.set_events(5, sys.monitoring.events.LINE)
-        else:
-            sys.monitoring.register_callback(5, sys.monitoring.events.PY_RETURN, foreign_callback)
+        sys.monitoring.set_events(5, sys.monitoring.events.LINE)
         sys.monitoring.free_tool_id(5)
+    elif mode == "stale-callback":
+        # CPython 3.14 accepts a callback on a slot nobody has claimed, for any event.
+        for event in stale_events.values():
+            sys.monitoring.register_callback(5, event, foreign_callback)
     if mode == "cleanup-owner-loss":
         sys.addaudithook(audit)
     sys.setprofile(observe)
@@ -86,13 +93,23 @@ def main() -> None:
         run_original_cli()
     finally:
         owner = sys.monitoring.get_tool(5)
+        global_events = sys.monitoring.get_events(5)
+        foreign_callback_retained = (
+            {
+                name: sys.monitoring.register_callback(5, event, None) is foreign_callback
+                for name, event in stale_events.items()
+            }
+            if mode == "stale-callback"
+            else None
+        )
         state = dict(
             scenario=mode,
             stale_before_command=stale_before_command,
             audit_interference=audit_interference,
             changed_after_full_command=changed_after_full_command,
             owner_after_command=owner,
-            global_events_after_command=sys.monitoring.get_events(5),
+            global_events_after_command=global_events,
+            foreign_callback_retained=foreign_callback_retained,
             profile_owner_preserved=sys.getprofile() is observe,
             measured_source_filename=None if measured_code is None else measured_code.co_filename,
         )

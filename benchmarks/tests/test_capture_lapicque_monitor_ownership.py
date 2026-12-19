@@ -74,11 +74,25 @@ def test_monitor_state_changes_reject_capture_and_preserve_ownership(
         assert state["global_events_after_command"] == 0
 
 
-@pytest.mark.parametrize("scenario", ["stale-global", "stale-callback"])
-def test_real_unclaimed_monitor_metadata_refuses_before_measurement(
+def _run_stale(
     pytestconfig: pytest.Config, tmp_path: Path, scenario: str
-) -> None:
-    """A genuinely freed slot with stale configuration cannot be silently reused."""
+) -> tuple[subprocess.CompletedProcess[str], dict[str, object], dict[str, object]]:
+    """Run the complete public CLI after staging real monitoring state on the slot.
+
+    Parameters
+    ----------
+    pytestconfig : pytest.Config
+        Configuration naming the checkout root.
+    tmp_path : pathlib.Path
+        Private directory for the capture output and driver state.
+    scenario : str
+        ``stale-global`` or ``stale-callback``.
+
+    Returns
+    -------
+    tuple
+        The finished process, the driver's monitor state and the retention record.
+    """
     root = Path(pytestconfig.rootpath)
     source = Path(__file__).resolve().parents[1] / "capture_lapicque_samples.py"
     output = tmp_path / scenario
@@ -99,13 +113,46 @@ def test_real_unclaimed_monitor_metadata_refuses_before_measurement(
         text=True,
         check=False,
     )
-    assert result.returncode != 0 and "monitoring slot was not empty" in result.stderr
     state = _read(tmp_path / "actual-monitor-state.json")
     record = _read(output / "original-seven-duration-samples.json")
+    return result, state, record
+
+
+def test_a_freed_slot_carries_no_stale_global_event_into_a_capture(
+    pytestconfig: pytest.Config, tmp_path: Path
+) -> None:
+    """A slot freed with a global event set starts clean, so the capture retains everything.
+
+    CPython 3.14's ``sys.monitoring.free_tool_id`` clears the slot's events.
+    """
+    result, state, record = _run_stale(pytestconfig, tmp_path, "stale-global")
+    assert result.returncode == 0, result.stdout + result.stderr
+    _assert_samples(record)
     assert state["stale_before_command"] is True
     assert state["changed_after_full_command"] is False
     assert state["owner_after_command"] is None
     assert state["global_events_after_command"] == 0
+    assert state["foreign_callback_retained"] is None
+    assert record["raw_retention_valid"] is True
+    assert record["observer_errors"] == []
+
+
+def test_a_foreign_callback_on_an_unclaimed_slot_refuses_before_measurement(
+    pytestconfig: pytest.Config, tmp_path: Path
+) -> None:
+    """Callbacks waiting on the unclaimed slot are refused and handed back intact.
+
+    CPython 3.14 accepts ``register_callback`` on a slot nobody has claimed, for any
+    event; claiming and freeing the slot would otherwise destroy each foreign callback.
+    The driver waits on the measured return event and on ``LINE``.
+    """
+    result, state, record = _run_stale(pytestconfig, tmp_path, "stale-callback")
+    assert result.returncode != 0 and "monitoring slot was not empty" in result.stderr
+    assert state["stale_before_command"] is True
+    assert state["changed_after_full_command"] is False
+    assert state["owner_after_command"] is None
+    assert state["global_events_after_command"] == 0
+    assert state["foreign_callback_retained"] == {"PY_RETURN": True, "LINE": True}
     assert record["rows"] == []
     assert record["raw_retention_valid"] is False and record["performance_admissible"] is False
 

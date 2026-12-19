@@ -32,6 +32,16 @@ _HARNESS = "benchmarks/bench_model_lapicque.py"
 _SOURCE_SHA256 = "de4dcf7a3a96779fcd5272a446baa267e6e1fdbab0eae3b56072bc5f85217d95"
 _TOOL_ID = 5  # CPython OPTIMIZER_ID; an existing optimizer/JIT owner is never displaced.
 _TOOL_NAME = "lapicque-raw-duration-return-observer"
+# Every single sys.monitoring event; a foreign callback can wait on any of them.
+_SINGLE_EVENTS = tuple(
+    sorted(
+        value
+        for name in dir(sys.monitoring.events)
+        if name.isupper()
+        and (value := getattr(sys.monitoring.events, name))
+        and value & (value - 1) == 0
+    )
+)
 
 
 def _sha256(path: Path) -> str:
@@ -236,13 +246,23 @@ class _DurationCapture:
             )
         if sys.monitoring.get_tool(_TOOL_ID) is not None:
             raise RuntimeError("raw-duration monitoring slot is already occupied")
+        # CPython 3.14 lets register_callback act on an unclaimed slot, so a foreign callback
+        # can wait there on any event: claiming the slot would take it over and free_tool_id
+        # would clear it. Read every event's callback before claiming and put each one back.
+        # No stale event can wait: set_events needs a claimed slot and free_tool_id clears
+        # events. BRANCH reads None once BRANCH_LEFT and BRANCH_RIGHT are read.
+        waiting = [
+            (event, callback)
+            for event in _SINGLE_EVENTS
+            if (callback := sys.monitoring.register_callback(_TOOL_ID, event, None)) is not None
+        ]
+        if waiting:
+            for event, callback in waiting:
+                sys.monitoring.register_callback(_TOOL_ID, event, callback)
+            raise RuntimeError("monitoring slot was not empty")
         sys.monitoring.use_tool_id(_TOOL_ID, _TOOL_NAME)
         self.claimed = True
-        previous = sys.monitoring.register_callback(
-            _TOOL_ID, sys.monitoring.events.PY_RETURN, self.callback
-        )
-        if previous is not None or sys.monitoring.get_events(_TOOL_ID) != 0:
-            raise RuntimeError("monitoring slot was not empty")
+        sys.monitoring.register_callback(_TOOL_ID, sys.monitoring.events.PY_RETURN, self.callback)
         sys.monitoring.set_local_events(_TOOL_ID, self.code, sys.monitoring.events.PY_RETURN)
 
     def close(self) -> None:
