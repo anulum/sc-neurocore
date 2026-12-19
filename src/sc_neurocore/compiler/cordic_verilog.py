@@ -10,113 +10,16 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from textwrap import indent
 
 from .cordic import (
     _GUARD_BITS,
-    _RANGE_GUARD_BITS,
     _ROTATION_FUNCTIONS,
     _check_function,
     _constants,
     cordic_latency,
 )
-
-
-@dataclass(frozen=True)
-class _Mode:
-    """Hold the declarations and state logic specific to one circular mode."""
-
-    declarations: str
-    accept: str
-    prepare: str
-    iterate: str
-
-
-def _rotation(function: str, fraction: int, wide_pi: int, gain: int, width: int) -> _Mode:
-    """Emit rotation with an unsigned serial remainder and signed quadrant fold."""
-    wide_width = fraction + _RANGE_GUARD_BITS + 4
-    reduction_shift = _RANGE_GUARD_BITS - _GUARD_BITS
-    source = "y" if function == "sin" else "x"
-    return _Mode(
-        declarations=f"""
-  localparam WIDE_WIDTH = {wide_width};
-  localparam REDUCTION_STEPS = DATA_WIDTH + {_RANGE_GUARD_BITS};
-  localparam signed [WIDE_WIDTH-1:0] WIDE_PI = {wide_width}'sd{wide_pi};
-  localparam [WIDE_WIDTH-1:0] PERIOD = {wide_width}'d{2 * wide_pi};
-  reg [REDUCTION_STEPS-1:0] input_bits;
-  reg [WIDE_WIDTH-2:0] remainder;
-  reg negative_angle, opposite_quadrant, phase_negative;
-  reg [WIDE_WIDTH-1:0] phase_magnitude;
-  reg signed [ACC_WIDTH-1:0] phase;
-  wire signed [DATA_WIDTH:0] extended_input = {{argument0[DATA_WIDTH-1], argument0}};
-  wire [DATA_WIDTH:0] input_magnitude =
-      extended_input < 0 ? -extended_input : extended_input;
-  wire [WIDE_WIDTH-1:0] remainder_step = {{remainder, input_bits[REDUCTION_STEPS-1]}};
-  wire [WIDE_WIDTH:0] subtraction =
-      {{1'b0, remainder_step}} - {{1'b0, PERIOD}};
-  wire [WIDE_WIDTH-1:0] reduced_step =
-      subtraction[WIDE_WIDTH] ? remainder_step : subtraction[WIDE_WIDTH-1:0];
-  wire [WIDE_WIDTH-1:0] unsigned_phase = {{1'b0, remainder}};
-  wire upper_half = unsigned_phase >= WIDE_PI;
-  localparam PHASE_BITS = WIDE_WIDTH - {reduction_shift};
-  wire signed [ACC_WIDTH-1:0] whole_phase =
-      {{{{(ACC_WIDTH-PHASE_BITS){{1'b0}}}}, phase_magnitude[WIDE_WIDTH-1:{reduction_shift}]}};
-  wire [{reduction_shift - 1}:0] phase_tail = phase_magnitude[{reduction_shift - 1}:0];
-  localparam [{reduction_shift - 1}:0] ROUND_HALF =
-      {reduction_shift}'d{1 << (reduction_shift - 1)};
-  wire round_phase = phase_negative ? phase_tail > ROUND_HALF : phase_tail >= ROUND_HALF;
-  // Negating (whole + round) is equivalent to ~whole + (1 - round).
-  // Fold the sign into the rounding increment so only one carry chain is needed.
-  wire signed [ACC_WIDTH-1:0] signed_whole = phase_negative ? ~whole_phase : whole_phase;
-  wire signed [ACC_WIDTH-1:0] rounded_phase =
-      signed_whole + $signed({{{{(ACC_WIDTH-1){{1'b0}}}}, phase_negative ^ round_phase}});
-  wire signed [ACC_WIDTH-1:0] internal_result = opposite_quadrant ? -{source} : {source};
-""",
-        accept=f"""
-          input_bits <= {{input_magnitude[DATA_WIDTH-1:0], {_RANGE_GUARD_BITS}'d0}};
-          remainder <= 0;
-          negative_angle <= extended_input < 0;
-""",
-        prepare=f"""
-        PREPARE: begin
-          remainder <= reduced_step[WIDE_WIDTH-2:0];
-          input_bits <= input_bits << 1;
-          if (step == REDUCTION_STEPS - 1) begin
-            step <= 0;
-            state <= PHASE_MAGNITUDE;
-          end else step <= step + 1'b1;
-        end
-        PHASE_MAGNITUDE: begin
-          phase_negative <= unsigned_phase == WIDE_PI || (upper_half != negative_angle);
-          phase_magnitude <= upper_half ? PERIOD - unsigned_phase : unsigned_phase;
-          state <= PHASE_ROUND;
-        end
-        PHASE_ROUND: begin
-          phase <= rounded_phase;
-          state <= QUADRANT;
-        end
-        QUADRANT: begin
-          x <= {width}'sd{gain};
-          y <= 0;
-          opposite_quadrant <= phase > HALF_PI || phase < -HALF_PI;
-          if (phase > HALF_PI) z <= phase - PI;
-          else if (phase < -HALF_PI) z <= phase + PI;
-          else z <= phase;
-          state <= ITERATE;
-        end
-""",
-        iterate="""
-          if (z >= 0) begin
-            x <= x - shift_y;
-            y <= y + shift_x;
-            z <= z - micro_angle;
-          end else begin
-            x <= x + shift_y;
-            y <= y - shift_x;
-            z <= z + micro_angle;
-          end
-""",
-    )
+from .cordic_rotation import _Mode, _rotation
 
 
 def _vectoring(function: str, fraction: int, width: int) -> _Mode:
@@ -175,6 +78,24 @@ def _vectoring(function: str, fraction: int, width: int) -> _Mode:
     )
 
 
+def _iteration(mode: _Mode) -> str:
+    """Advance the angle index exactly once per completed micro-rotation."""
+    update = f"""{mode.iterate}
+          if (step == ITERATIONS - 1) state <= OUTPUT_RESULT;
+          else step <= step + 1'b1;
+"""
+    if not mode.registered_shifts:
+        return update
+    return f"""          if (!saved) begin
+            sx <= shift_x;
+            sy <= shift_y;
+            saved <= 1;
+          end else begin
+            saved <= 0;
+{indent(update, "  ")}          end
+"""
+
+
 def emit_cordic_verilog(function: str, *, data_width: int = 16, fraction: int = 8) -> str:
     """Emit a clocked ``cordic_unit`` for one circular function.
 
@@ -208,10 +129,11 @@ def emit_cordic_verilog(function: str, *, data_width: int = 16, fraction: int = 
     internal = fraction + _GUARD_BITS
     width = max(data_width + 3, internal + 4)
     mode = (
-        _rotation(function, fraction, constants.wide_pi, constants.inverse_gain, width)
+        _rotation(function, data_width, fraction, constants.wide_pi, constants.inverse_gain, width)
         if function in _ROTATION_FUNCTIONS
         else _vectoring(function, fraction, width)
     )
+    reset_shift = "      saved <= 0;\n" if mode.registered_shifts else ""
     second_port = (
         f"  input wire signed [{data_width - 1}:0] argument1,\n" if function == "atan2" else ""
     )
@@ -278,7 +200,7 @@ module cordic_unit(
     if (rst) begin
       state <= IDLE;
       step <= 0;
-      result <= 0;
+{reset_shift}      result <= 0;
     end else begin
       case (state)
         IDLE: if (in_valid) begin
@@ -288,10 +210,7 @@ module cordic_unit(
         end
 {mode.prepare}
         ITERATE: begin
-{mode.iterate}
-          if (step == ITERATIONS - 1) state <= OUTPUT_RESULT;
-          else step <= step + 1'b1;
-        end
+{_iteration(mode)}        end
         OUTPUT_RESULT: begin
           if (rounded < OUTPUT_MIN) result <= OUTPUT_MIN[DATA_WIDTH-1:0];
           else if (rounded > OUTPUT_MAX) result <= OUTPUT_MAX[DATA_WIDTH-1:0];

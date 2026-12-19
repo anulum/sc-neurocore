@@ -40,6 +40,7 @@ _SOURCE_PATHS = (
     "benchmarks/bench_cordic.py",
     "src/sc_neurocore/compiler/cordic.py",
     "src/sc_neurocore/compiler/cordic_verilog.py",
+    "src/sc_neurocore/compiler/cordic_rotation.py",
     "src/sc_neurocore/compiler/function_unit_hardware.py",
     "src/sc_neurocore/compiler/function_unit_ir.py",
     "src/sc_neurocore/compiler/function_unit_programs.py",

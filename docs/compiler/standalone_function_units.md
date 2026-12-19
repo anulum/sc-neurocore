@@ -231,9 +231,16 @@ any pending transaction on a rising edge and clears the result. Both handshake
 outputs are deasserted while `rst` is high.
 
 The latency is independent of the input for each geometry and operation.
-Rotation spends `data_width + 44` cycles on serial wide angle reduction, three
+The general rotation schedule spends `data_width + 44` cycles on serial wide angle reduction, three
 on phase conversion and the quadrant fold, `fraction + 11` on rotation and one
 on result capture.
+
+For signed Q8.8 sine and cosine, 40 edges process the last three magnitude
+bits and 17 trailing zeros in two steps per bit. Two more edges fold the
+phase, one rounds it and one selects the quadrant. Each of 19 rotations
+stores the shifted coordinates on one edge and updates the accumulators
+on the next. Result capture brings the total to 83 edges, as before.
+
 Vectoring spends `fraction + 10` cycles on shared coordinate scaling,
 `fraction + 11` on iteration and one on result capture. Exact axis results
 follow the same schedule. The origin maps to zero and the negative horizontal
@@ -257,8 +264,8 @@ pins and seed 1. The three routed units all missed the 100 MHz target.
 
 | Operation | Implementation | LUT4 | Carry | Flip-flops | DSP | Result latency (edges) | Routed clock estimate (MHz) |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| sin | CORDIC | 1,030 | 383 | 264 | 0 | 83 | 30.52 |
-| cos | CORDIC | 1,030 | 383 | 264 | 0 | 83 | 31.03 |
+| sin | CORDIC | 944 | 354 | 258 | 0 | 83 | 37.10 |
+| cos | CORDIC | 944 | 354 | 258 | 0 | 83 | 38.95 |
 | arctan | CORDIC | 715 | 180 | 113 | 0 | 38 | 29.95 |
 | atan2 | CORDIC | 806 | 214 | 117 | 0 | 38 | |
 | sin | lut-v1 | 345 | 13 | 0 | 0 | 0 | |
@@ -310,20 +317,22 @@ separately.
 
 | Operation | Packed logic cells | Default (MHz) | `--opt-timing` (MHz) | `--router router2` (MHz) |
 | --- | ---: | ---: | ---: | ---: |
-| sin | 1,115 | 31.07 | 28.18 | 27.75 |
-| cos | 1,115 | 31.03 | 29.04 | 28.85 |
+| sin | 1,057 | 38.79 | 37.95 | 38.79 |
+| cos | 1,057 | 38.95 | 38.01 | 38.79 |
 | arctan | 745 | 30.07 | 27.86 | 27.99 |
 
-Neither switch improved any matched seed. All three configurations kept
-the same packed cell counts and the 83-edge rotation and 38-edge vectoring
-latencies. The estimates assume unconstrained pins.
+All three configurations kept the same packed cell counts and latencies.
+The estimates assume unconstrained pins. With continuous readiness,
+sine and cosine accept one request every 85 edges. At the median default
+clock estimates this gives about 456,000 and 458,000 requests per second,
+respectively. The previous single-edge rotation loop used 1,115 packed
+cells and reached about 366,000 and 365,000 requests per second under
+the same conditions.
 
-Eight of the nine default paths end at cells named for `shift_x` or
-`shift_y`. Those paths spend 13.26–14.42 ns in logic, including clock-to-Q
-and setup, and 17.88–19.45 ns in routing. For sine with seed 3 the path
-instead runs from `remainder` to `phase_magnitude` and spends 19.50 ns in
-logic and 12.21 ns in routing. Check both the shift and accumulation
-loop and the quadrant reduction when changing the datapath.
+All six default sine and cosine paths now end at the result register.
+The three arctangent paths still end at cells named for `shift_x` or
+`shift_y`. Neither optional switch improves the median clock for any
+of the three units.
 
 To reproduce a route, enter the `cordic-sin`, `cordic-cos` or
 `cordic-arctan` directory saved by `--artifacts`. Repeat with each seed

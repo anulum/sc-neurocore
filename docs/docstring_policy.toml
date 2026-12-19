@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5727
+expected_file_count = 5729
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -7135,6 +7135,14 @@ rationale = "The circular reference defines exact integer arithmetic, valid geom
 [[file]]
 path = "src/sc_neurocore/compiler/cordic_native.py"
 rationale = "Portable C11 and Rust source generation mirrors the signed circular reference."
+
+[[file]]
+path = "src/sc_neurocore/compiler/cordic_rotation.py"
+rationale = "Rotation logic selects serial or split range reduction under a fixed latency contract."
+
+[[file]]
+path = "tests/test_cordic_rotation.py"
+rationale = "All signed Q8.8 sine and cosine inputs exercise emitted hardware after a mid-iteration reset."
 
 [[file]]
 path = "src/sc_neurocore/compiler/cordic_verilog.py"

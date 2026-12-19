@@ -52,6 +52,30 @@ rounding to the internal fraction and the subsequent quadrant fold together
 perturb the intended rotation by less than $2h$, taking angles modulo a
 full turn.
 
+The signed Q8.8 sine and cosine RTL uses a smaller range reducer. The
+wide reference stores pi as 14,148,475,504,056,881 at 52 fractional
+bits. Rounding that integer right by 27 bits gives 105,414,357 at 25
+fractional bits. For each signed 16-bit input $x$, the following integer
+calculation gives the same 18-fractional-bit phase at both precisions.
+
+```python
+def phase(x, pi_code, extra):
+    residue = ((x << extra) + pi_code) % (2 * pi_code) - pi_code
+    return (residue + (1 << (extra - 11))) >> (extra - 10)
+
+
+for x in range(-32768, 32768):
+    assert phase(x, 14148475504056881, 44) == phase(x, 105414357, 17)
+```
+
+The first 13 magnitude bits fit below the period, so they initialise
+the remainder directly. The other three bits and 17 zeros complete
+the dividend. Each subtraction saves the borrow from the low 14 bits
+before selecting the high part on the next edge. The signed fold maps
+the half-period to negative pi. Since the rounded phase matches the
+wide reference before quadrant selection, its error bound carries over.
+Other formats retain the wide reducer.
+
 Let $A_i$ be the integer code for $a_i$ and $z_i$ the rotation residual
 in internal codes. The folded phase satisfies $|z_0| \le 2A_0+1$.
 The rounded angle codes satisfy $A_i \le 2A_{i+1}+1$ and $A_{N-1}=1$.

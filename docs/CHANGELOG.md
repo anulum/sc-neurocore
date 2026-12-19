@@ -313,6 +313,13 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Signed Q8.8 sine and cosine RTL now registers shifts before accumulation.
+  A smaller range reducer preserves all 65,536 signed input results per
+  function and the 83-edge latency. On the UP5K SG48 with unconstrained
+  pins and seed 1, the estimated clocks rose to 37.10 and 38.95 MHz.
+  Each design uses 1,057 packed logic cells, down from 1,115. Both
+  estimates remain below the 100 MHz target.
+
 - Clocked CORDIC units use narrower shift controls. Sine and cosine also
   combine phase rounding and sign correction. On the iCE40 UP5K at Q8.8,
   the routed estimates rose from 26.41 to 30.52 MHz for sine, 25.87 to
