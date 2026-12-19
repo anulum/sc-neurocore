@@ -42,6 +42,7 @@ can change without a deprecation window.
 | `constraint_gen` | direct public module | Timing constraint generator has direct tests and documentation. |
 | `cordic` | public facade | Package-level exports evaluate signed circular CORDIC and report the clocked unit's fixed latency. |
 | `cordic_native` | public facade | Package-level exports generate portable C11 and Rust evaluators for the same integer recurrence. |
+| `cordic_rotation` | internal build tool | Builds the rotation datapath used by the clocked sine and cosine generators in `cordic_verilog`. |
 | `cordic_verilog` | public facade | Package-level export generates clocked circular function units with ready/valid flow control. |
 | `deployment` | direct public module | Deployment facade aggregates constraints, drivers, evidence, and multi-target helpers. |
 | `discrete_function_programs` | internal build tool | Builds the exact `round()` (ties to even) and `heaviside()` integer programs that the function-unit programs emit. |

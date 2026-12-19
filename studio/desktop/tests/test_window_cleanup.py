@@ -41,7 +41,7 @@ pytestmark = pytest.mark.usefixtures("application")
 def test_failed_cleanup_retains_the_live_backend_until_native_close_retry(
     desktop_backend: DesktopBackend, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """Report unreadable process membership and retry without losing the backend.
+    """Report an unexpected process group probe failure and retry without losing the backend.
 
     Parameters
     ----------
@@ -67,9 +67,11 @@ def test_failed_cleanup_retains_the_live_backend_until_native_close_retry(
             actual_run = thread.run
 
             def run_restricted() -> None:
-                """Refuse directory reads only in this native thread's actual callback."""
-                flags = os.O_RDONLY | os.O_NONBLOCK | os.O_DIRECTORY | os.O_CLOEXEC
-                install_refusals([Refusal("openat", errno.EMFILE, flags, argument_index=2)])
+                """Fail only the signal-zero group probe in this cleanup thread."""
+                # A failed /proc census now means the group may still be alive.
+                # Exercise the exception path before escalation, leaving SIGTERM
+                # and the retry thread unrestricted.
+                install_refusals([Refusal("kill", errno.EIO, 0, argument_index=1)])
                 filtered_threads.append(threading.get_native_id())
                 actual_run()
 
@@ -92,14 +94,13 @@ def test_failed_cleanup_retains_the_live_backend_until_native_close_retry(
                 )
             assert len(filtered_threads) == 1
             assert filtered_threads[0] != threading.get_native_id()
-            assert os.listdir("/proc")
+            os.killpg(instance.pid, 0)
             assert desktop_backend.returncode is None and window.isVisible()
             assert config.read_bytes() == original
             assert any(
                 record.exc_info
                 and isinstance(record.exc_info[1], OSError)
-                and record.exc_info[1].errno == errno.EMFILE
-                and record.exc_info[1].filename == "/proc"
+                and record.exc_info[1].errno == errno.EIO
                 for record in caplog.records
             )
             with (
