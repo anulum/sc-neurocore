@@ -6,11 +6,17 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - Studio jobs architecture test support
 
-"""Stable file and import-graph fixtures for Studio jobs architecture tests."""
+"""Child startup, file and import-graph fixtures for Studio jobs architecture tests."""
 
 from __future__ import annotations
 
 import ast
+import subprocess
+import sys
+import tempfile
+import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -283,7 +289,49 @@ def assert_acyclic(graph: dict[str, set[str]]) -> None:
             remaining.pop(root)
 
 
+@contextmanager
+def job_interpreter(script: str, *args: str) -> Iterator[subprocess.Popen[bytes]]:
+    """Import Studio in a fresh child before starting the caller's operation deadline.
+
+    The private marker announces completed imports. The child cannot touch a job
+    until the parent acknowledges readiness. On any failure, reap the child even
+    if the test body has not started. Keep stderr visible to pytest.
+    """
+    prelude = """
+import sys
+from pathlib import Path
+from sc_neurocore.studio.platform.jobs import StudioJobManager
+Path(sys.argv.pop()).touch(exist_ok=False)
+if sys.stdin.buffer.read(1) != b'1':
+    raise SystemExit('Studio test launcher closed before release')
+"""
+    with tempfile.TemporaryDirectory(prefix="studio-interpreter-") as directory:
+        marker = Path(directory) / "ready"
+        child = subprocess.Popen(
+            [sys.executable, "-c", prelude + script, *args, str(marker)],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.DEVNULL,
+        )
+        try:
+            assert child.stdin is not None
+            with child.stdin:
+                deadline = time.monotonic() + 30.0
+                while not marker.exists():
+                    if child.poll() is not None:
+                        raise RuntimeError(f"Studio child exited during import: {child.returncode}")
+                    if time.monotonic() >= deadline:
+                        raise TimeoutError("Studio child did not complete imports")
+                    time.sleep(0.01)
+                child.stdin.write(b"1")
+            yield child
+        finally:
+            if child.poll() is None:
+                child.kill()
+            child.wait(timeout=3.0)
+
+
 __all__ = [
+    "job_interpreter",
     "REPO_ROOT",
     "JOBS_PACKAGE",
     "JOBS_FACADE",

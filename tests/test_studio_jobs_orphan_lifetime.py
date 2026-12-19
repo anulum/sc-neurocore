@@ -13,13 +13,13 @@ from __future__ import annotations
 import os
 import signal
 import subprocess
-import sys
 import time
 from pathlib import Path
 
 import pytest
 
 from sc_neurocore.studio.platform.jobs_process_state import group_survivors
+from tests.studio_jobs_support import job_interpreter
 
 
 @pytest.mark.parametrize("collect_supervisor", [False, True])
@@ -28,28 +28,30 @@ def test_supervisor_death_stops_worker_without_reconciliation(
     tmp_path: Path, collect_supervisor: bool, native_descendant: bool
 ) -> None:
     """Exercise the managed entrypoint, real supervisor death and whole-group stop."""
-    child = subprocess.Popen(
-        [
-            sys.executable,
-            "-c",
-            """
-import sys, threading
-from pathlib import Path
-from sc_neurocore.studio.platform.jobs import StudioJobManager
+    script = """
+import threading
 m = StudioJobManager(root=Path(sys.argv[1]), allowed_kinds=frozenset({'analysis'}),
     default_timeout_seconds=30.0)
 m.submit_process_task(kind='analysis', owner='owner', request_id=None,
     task_path=sys.argv[2], payload={})
 threading.Event().wait(60)
-""",
-            str(tmp_path),
-            "tests.studio_job_tasks:native_blocking_descendant_task"
-            if native_descendant
-            else "tests.studio_job_tasks:peer_cancel_process_task",
-        ],
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
+"""
+    task = (
+        "tests.studio_job_tasks:native_blocking_descendant_task"
+        if native_descendant
+        else "tests.studio_job_tasks:peer_cancel_process_task"
     )
+    with job_interpreter(script, str(tmp_path), task) as child:
+        _check_supervisor_death(child, tmp_path, collect_supervisor, native_descendant)
+
+
+def _check_supervisor_death(
+    child: subprocess.Popen[bytes],
+    tmp_path: Path,
+    collect_supervisor: bool,
+    native_descendant: bool,
+) -> None:
+    """Check shutdown after real worker admission with the supervisor live or reaped."""
     group: int | None = None
     try:
         deadline = time.monotonic() + 5.0

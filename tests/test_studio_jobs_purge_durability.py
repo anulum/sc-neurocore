@@ -11,13 +11,12 @@
 import errno
 from contextlib import closing
 import sqlite3
-import subprocess
-import sys
 from pathlib import Path
 
 import pytest
 
 from sc_neurocore.studio.platform.jobs import StudioJobManager
+from tests.studio_jobs_support import job_interpreter
 from tests.studio_purge_child_support import PURGE_PROLOGUE, reopened
 from tests.studio_seccomp_support import SECCOMP_AVAILABLE, run_child
 
@@ -131,14 +130,8 @@ def test_restart_closes_committed_removal_evidence(tmp_path: Path, replacement: 
     assert manager.wait(job.job_id, 2.0).status == "completed"
     assert manager._done_events[job.job_id].wait(1.0)
     inode = (manager.root / job.job_id).stat().st_ino
-    child = subprocess.run(
-        [
-            sys.executable,
-            "-c",
-            """
-import os,sys
-from pathlib import Path
-from sc_neurocore.studio.platform.jobs import StudioJobManager
+    script = """
+import os
 m=StudioJobManager(root=Path(sys.argv[1]),allowed_kinds=frozenset({'analysis'}),
                    default_timeout_seconds=3)
 c=m._ledger.connection()
@@ -146,15 +139,9 @@ c.create_function('interrupt_close',0,lambda:os._exit(71))
 c.execute('CREATE TRIGGER stop_before_close BEFORE DELETE ON job_purges '
           'BEGIN SELECT interrupt_close(); END')
 m.purge_terminal_record(sys.argv[2])
-""",
-            str(tmp_path),
-            job.job_id,
-        ],
-        capture_output=True,
-        text=True,
-        timeout=5.0,
-    )
-    assert child.returncode == 71, child.stderr
+"""
+    with job_interpreter(script, str(tmp_path), job.job_id) as child:
+        assert child.wait(timeout=5.0) == 71
     with closing(sqlite3.connect(manager.ledger_path)) as observer, observer:
         assert observer.execute("SELECT state,inode FROM job_purges").fetchall() == [
             ("removed", inode)
